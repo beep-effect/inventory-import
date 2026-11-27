@@ -11,8 +11,8 @@ import * as Prove from "@alchemy.run/domain/Prove"
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
 import * as Effect from "effect/Effect"
-import { Row } from "../src/Row/Row.aggregate.ts"
 import { aggregateFailures, whatBroke } from "./proving.ts"
+import { Row } from "../src/Row/Row.aggregate.ts"
 
 layer(NodeServices.layer)("Row", (it) => {
   it.effect(

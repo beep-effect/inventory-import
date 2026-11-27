@@ -64,9 +64,9 @@ export class Command extends Domain.Command(
  *
  * **Details**
  *
- * The checks run in this order, and the first that fails is the rejection: `NotImported` for an import that is
- * neither confirmed nor open; `NotPermitted` for a viewer or someone in another organization; `NotImported` when no
- * confirm stands; `ReviewMovedOn` when `seen` is not the last change; `MoreKeptThanInForce` when `kept` is more than
+ * The checks run in this order, and the first that fails is the rejection: `NotPermitted` for a viewer; `ImportNotFound`
+ * for an import never staged or another organization's; `NotImported` for an import that
+ * is neither confirmed nor open, and when no confirm stands; `ReviewMovedOn` when `seen` is not the last change; `MoreKeptThanInForce` when `kept` is more than
  * is in force or `keptReplaced` more than was replaced.
  *
  * @category behavior

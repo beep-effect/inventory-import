@@ -1424,10 +1424,9 @@
       "key": "row-open",
       "target": "DecideRow",
       "kind": "check",
-      "file": "src/Review/Deciding.decision.ts",
+      "file": "src/Review/DecideRow.command.ts",
       "anchors": ["Effect.fn(\"Deciding.decide\")"],
-      "until": "    transitions: {",
-      "old": "      if (!ImportState.guards.Open(life.state)) return yield* NotOpen.make({})\n",
+      "old": "  if (!ImportState.guards.Open(life.state)) return yield* NotOpen.make({})\n",
       "new": "",
       "proof": "test/Deciding.prove.test.ts",
       "expect": "rule",
@@ -1446,10 +1445,9 @@
       "key": "row-permitted",
       "target": "DecideRow",
       "kind": "check",
-      "file": "src/Review/Deciding.decision.ts",
+      "file": "src/Review/DecideRow.command.ts",
       "anchors": ["Effect.fn(\"Deciding.decide\")"],
-      "until": "    transitions: {",
-      "old": "      if (actor.role === \"viewer\") return yield* NotPermitted.make({ required: \"editor\" })\n",
+      "old": "  if (actor.role === \"viewer\") return yield* NotPermitted.make({ required: \"editor\" })\n",
       "new": "",
       "proof": "test/Deciding.prove.test.ts",
       "expect": "rule",
@@ -1464,10 +1462,9 @@
       "key": "row-notfound",
       "target": "DecideRow",
       "kind": "check",
-      "file": "src/Review/Deciding.decision.ts",
+      "file": "src/Review/DecideRow.command.ts",
       "anchors": ["Effect.fn(\"Deciding.decide\")"],
-      "until": "    transitions: {",
-      "old": "      if (ImportState.guards.Unstaged(life.state) || actor.organizationId !== life.state.organizationId) {\n        return yield* ImportNotFound.make({ reason: NoImportThere })\n      }\n",
+      "old": "  if (ImportState.guards.Unstaged(life.state) || actor.organizationId !== life.state.organizationId) {\n    return yield* ImportNotFound.make({ reason: NoImportThere })\n  }\n",
       "new": "",
       "proof": "test/Deciding.prove.test.ts",
       "expect": "rule",
@@ -1485,9 +1482,8 @@
       "key": "row-notpermitted-required",
       "target": "DecideRow",
       "kind": "field",
-      "file": "src/Review/Deciding.decision.ts",
+      "file": "src/Review/DecideRow.command.ts",
       "anchors": ["Effect.fn(\"Deciding.decide\")"],
-      "until": "    transitions: {",
       "old": "NotPermitted.make({ required: \"editor\" })",
       "new": "NotPermitted.make({ required: \"admin\" })",
       "proof": "test/Deciding.prove.test.ts",
@@ -1503,13 +1499,12 @@
       "key": "row-importnotfound-reason",
       "target": "DecideRow",
       "kind": "field",
-      "file": "src/Review/Deciding.decision.ts",
+      "file": "src/Review/DecideRow.command.ts",
       "anchors": [
         "Effect.fn(\"Deciding.decide\")",
         "ImportState.guards.Unstaged(life.state) ||",
         "return yield* ImportNotFound"
       ],
-      "until": "\n",
       "old": "ImportNotFound.make({ reason: NoImportThere })",
       "new": "ImportNotFound.make({ reason: \"No import with that id.\" })",
       "proof": "test/Deciding.prove.test.ts",
@@ -1519,16 +1514,16 @@
         "CatalogApi.api: a member of another organization is answered every command as for an import that does not exist, and nothing is committed",
         "Review: an admin of another organization changes nothing in this one's import, its rows or its groups",
         "Review: an id no import has, and another organization's import in any state, are answered alike: not found"
-      ]
+      ],
+      "until": "\n"
     },
     {
       "key": "row-rowowner",
       "target": "DecideRow",
       "kind": "check",
-      "file": "src/Review/Deciding.decision.ts",
+      "file": "src/Review/DecideRow.command.ts",
       "anchors": ["Effect.fn(\"Deciding.decide\")"],
-      "until": "    transitions: {",
-      "old": "      if (\n        !RowState.guards.Untouched(row.state) &&\n        (row.state.importId !== cmd.importId || row.state.organizationId !== life.state.organizationId)\n      ) {\n        return yield* ImportNotFound.make({ reason: NoImportThere })\n      }\n",
+      "old": "  if (\n    !RowState.guards.Untouched(row.state) &&\n    (row.state.importId !== cmd.importId || row.state.organizationId !== life.state.organizationId)\n  ) {\n    return yield* ImportNotFound.make({ reason: NoImportThere })\n  }\n",
       "new": "",
       "proof": "test/Deciding.prove.test.ts",
       "expect": "rule",
@@ -1544,13 +1539,12 @@
       "key": "row-rowowner-importnotfound-reason",
       "target": "DecideRow",
       "kind": "field",
-      "file": "src/Review/Deciding.decision.ts",
+      "file": "src/Review/DecideRow.command.ts",
       "anchors": [
         "Effect.fn(\"Deciding.decide\")",
         "row.state.organizationId !== life.state.organizationId)",
         "return yield* ImportNotFound"
       ],
-      "until": "\n",
       "old": "ImportNotFound.make({ reason: NoImportThere })",
       "new": "ImportNotFound.make({ reason: \"No import with that id.\" })",
       "proof": "test/Deciding.prove.test.ts",
@@ -1558,16 +1552,16 @@
       "trialRules": [],
       "trialStories": [
         "Review: a row or a group kept under another organization's or import's name is not changed, even by its maker"
-      ]
+      ],
+      "until": "\n"
     },
     {
       "key": "row-opening",
       "target": "DecideRow",
       "kind": "check",
-      "file": "src/Review/Deciding.decision.ts",
+      "file": "src/Review/DecideRow.command.ts",
       "anchors": ["Effect.fn(\"Deciding.decide\")"],
-      "until": "    transitions: {",
-      "old": "      if (cmd.opening !== life.state.confirms) {\n        if (\n          holdsThisAct({ row: row.state, step: cmd.step, by: actor.memberId, flags: cmd.flags, madeOn: cmd.madeOn })\n        ) {\n          return []\n        }\n        return yield* ConfirmedSince.make({})\n      }\n",
+      "old": "  if (cmd.opening !== life.state.confirms) {\n    if (\n      RowState.holdsThisAct({\n        row: row.state,\n        step: cmd.step,\n        by: actor.memberId,\n        flags: cmd.flags,\n        madeOn: cmd.madeOn\n      })\n    ) {\n      return []\n    }\n    return yield* ConfirmedSince.make({})\n  }\n",
       "new": "",
       "proof": "test/Deciding.prove.test.ts",
       "expect": "rule",
@@ -1578,10 +1572,9 @@
       "key": "row-sawgroup",
       "target": "DecideRow",
       "kind": "check",
-      "file": "src/Review/Deciding.decision.ts",
+      "file": "src/Review/DecideRow.command.ts",
       "anchors": ["Effect.fn(\"Deciding.decide\")"],
-      "until": "    transitions: {",
-      "old": "      if (cmd.sawGroup !== life.state.lastGroup) {\n        if (\n          holdsThisAct({ row: row.state, step: cmd.step, by: actor.memberId, flags: cmd.flags, madeOn: cmd.madeOn })\n        ) {\n          return []\n        }\n        return yield* GroupedSince.make({})\n      }\n",
+      "old": "  if (cmd.sawGroup !== life.state.lastGroup) {\n    if (\n      RowState.holdsThisAct({\n        row: row.state,\n        step: cmd.step,\n        by: actor.memberId,\n        flags: cmd.flags,\n        madeOn: cmd.madeOn\n      })\n    ) {\n      return []\n    }\n    return yield* GroupedSince.make({})\n  }\n",
       "new": "",
       "proof": "test/Deciding.prove.test.ts",
       "expect": "rule",
@@ -1595,270 +1588,269 @@
       "key": "row-same",
       "target": "DecideRow",
       "kind": "check",
-      "file": "src/Review/Deciding.decision.ts",
-      "anchors": ["Effect.fn(\"Deciding.decide\")", "        // No group covers the row"],
-      "until": "      const change = life.state.changes + 1",
-      "old": "          if (onItsMatching(row.state) === onItsMatching(cmd)) return []\n",
+      "file": "src/Review/DecideRow.command.ts",
+      "anchors": ["Effect.fn(\"Deciding.decide\")", "// No group covers the row"],
+      "old": "      if (RowState.onItsMatching(row.state) === RowState.onItsMatching(cmd)) return []\n",
       "new": "",
       "proof": "test/Deciding.prove.test.ts",
       "expect": "rule",
       "trialRules": ["Violated AnActThatChangesNothingLeavesTheImport", "Violated AnActThatChangesNothingLeavesTheRow"],
       "trialStories": [
         "Review: a save that leaves the row as it is records nothing, seen or not: the answer says no change"
-      ]
+      ],
+      "until": "  const change = life.state.changes + 1"
     },
     {
       "key": "row-same-untouched",
       "target": "DecideRow",
       "kind": "check",
-      "file": "src/Review/Deciding.decision.ts",
-      "anchors": ["Effect.fn(\"Deciding.decide\")", "        // No group covers the row"],
-      "until": "      const change = life.state.changes + 1",
-      "old": "          if (cmd.flags === NO_DECISION) return []\n",
+      "file": "src/Review/DecideRow.command.ts",
+      "anchors": ["Effect.fn(\"Deciding.decide\")", "// No group covers the row"],
+      "old": "      if (cmd.flags === RowState.NO_DECISION) return []\n",
       "new": "",
       "proof": "test/Deciding.prove.test.ts",
       "expect": "rule",
       "trialRules": ["Violated AnActThatChangesNothingLeavesTheImport"],
-      "trialStories": []
+      "trialStories": [],
+      "until": "  const change = life.state.changes + 1"
     },
     {
       "key": "row-same-unseen",
       "target": "DecideRow",
       "kind": "check",
-      "file": "src/Review/Deciding.decision.ts",
-      "anchors": ["Effect.fn(\"Deciding.decide\")", "        // No group covers the row"],
-      "until": "      const change = life.state.changes + 1",
-      "old": "            if (onItsMatching(row.state) === onItsMatching(cmd) && row.state.change > life.state.lastGroup) return []\n",
+      "file": "src/Review/DecideRow.command.ts",
+      "anchors": ["Effect.fn(\"Deciding.decide\")", "// No group covers the row"],
+      "old": "        if (\n          RowState.onItsMatching(row.state) === RowState.onItsMatching(cmd) &&\n          row.state.change > life.state.lastGroup\n        )\n          return []\n",
       "new": "",
       "proof": "test/Deciding.prove.test.ts",
       "expect": "story",
       "trialRules": [],
       "trialStories": [
         "Review: a save that leaves the row as it is records nothing, seen or not: the answer says no change"
-      ]
+      ],
+      "until": "  const change = life.state.changes + 1"
     },
     {
       "key": "row-same-behind",
       "target": "DecideRow",
       "kind": "check",
-      "file": "src/Review/Deciding.decision.ts",
-      "anchors": ["Effect.fn(\"Deciding.decide\")", "        // No group covers the row"],
-      "until": "      const change = life.state.changes + 1",
-      "old": "            if (onItsMatching(row.state) === onItsMatching(cmd) && row.state.change > life.state.lastGroup) return []\n",
-      "new": "            if (onItsMatching(row.state) === onItsMatching(cmd)) return []\n",
+      "file": "src/Review/DecideRow.command.ts",
+      "anchors": ["Effect.fn(\"Deciding.decide\")", "// No group covers the row"],
+      "old": "        if (\n          RowState.onItsMatching(row.state) === RowState.onItsMatching(cmd) &&\n          row.state.change > life.state.lastGroup\n        )\n          return []\n",
+      "new": "        if (\n          RowState.onItsMatching(row.state) === RowState.onItsMatching(cmd) \n        )\n          return []\n",
       "proof": "test/Deciding.prove.test.ts",
       "expect": "story",
       "trialRules": [],
       "trialStories": [
         "Group: a press that matches what the row holds is held when its screen is behind a group: Dana accepts row 14, Ana's group covers it, Dana types 8 and takes that back, and Carl, who has not received the undo, presses accept there"
-      ]
+      ],
+      "until": "  const change = life.state.changes + 1"
     },
     {
       "key": "row-same-untouched-unseen",
       "target": "DecideRow",
       "kind": "check",
-      "file": "src/Review/Deciding.decision.ts",
-      "anchors": ["Effect.fn(\"Deciding.decide\")", "        // No group covers the row"],
-      "until": "      const change = life.state.changes + 1",
-      "old": "            if (cmd.flags === NO_DECISION && life.state.lastGroup === 0) return []\n",
+      "file": "src/Review/DecideRow.command.ts",
+      "anchors": ["Effect.fn(\"Deciding.decide\")", "// No group covers the row"],
+      "old": "        if (cmd.flags === RowState.NO_DECISION && life.state.lastGroup === 0) return []\n",
       "new": "",
       "proof": "test/Deciding.prove.test.ts",
       "expect": "story",
       "trialRules": [],
       "trialStories": [
         "Review: a save that leaves the row as it is records nothing, seen or not: the answer says no change"
-      ]
+      ],
+      "until": "  const change = life.state.changes + 1"
     },
     {
       "key": "row-same-untouched-behind",
       "target": "DecideRow",
       "kind": "check",
-      "file": "src/Review/Deciding.decision.ts",
-      "anchors": ["Effect.fn(\"Deciding.decide\")", "        // No group covers the row"],
-      "until": "      const change = life.state.changes + 1",
-      "old": "            if (cmd.flags === NO_DECISION && life.state.lastGroup === 0) return []\n",
-      "new": "            if (cmd.flags === NO_DECISION) return []\n",
+      "file": "src/Review/DecideRow.command.ts",
+      "anchors": ["Effect.fn(\"Deciding.decide\")", "// No group covers the row"],
+      "old": "        if (cmd.flags === RowState.NO_DECISION && life.state.lastGroup === 0) return []\n",
+      "new": "        if (cmd.flags === RowState.NO_DECISION ) return []\n",
       "proof": "test/Deciding.prove.test.ts",
       "expect": "story",
       "trialRules": [],
       "trialStories": [
         "Group: the same on a row left with no decision: Ana's group covers row 14, Dana types 8 on it and takes that back, and Carl, who has not received the undo, clears the row"
-      ]
+      ],
+      "until": "  const change = life.state.changes + 1"
     },
     {
       "key": "row-covered",
       "target": "DecideRow",
       "kind": "check",
-      "file": "src/Review/Deciding.decision.ts",
-      "anchors": ["Effect.fn(\"Deciding.decide\")", "        // A group in force covers the row"],
-      "until": "      } else {\n        // No group covers the row",
-      "old": "        if (cmd.asItReads) return []\n",
+      "file": "src/Review/DecideRow.command.ts",
+      "anchors": ["Effect.fn(\"Deciding.decide\")", "// A group in force covers the row"],
+      "old": "    if (cmd.asItReads) return []\n",
       "new": "",
       "proof": "test/Deciding.prove.test.ts",
       "expect": "rule",
       "trialRules": ["Violated AnActThatChangesNothingLeavesTheImport", "Violated AnActThatChangesNothingLeavesTheRow"],
-      "trialStories": []
+      "trialStories": [],
+      "until": "  } else {\n    // No group covers the row"
     },
     {
       "key": "row-covered-early",
       "target": "DecideRow",
       "kind": "check",
-      "file": "src/Review/Deciding.decision.ts",
-      "anchors": ["Effect.fn(\"Deciding.decide\")", "        // A group in force covers the row"],
-      "until": "      } else {\n        // No group covers the row",
-      "old": "        if (RowState.guards.Decided(row.state)) {\n",
-      "new": "        if (cmd.asItReads) return []\n        if (RowState.guards.Decided(row.state)) {\n",
+      "file": "src/Review/DecideRow.command.ts",
+      "anchors": ["Effect.fn(\"Deciding.decide\")", "// A group in force covers the row"],
+      "old": "    if (RowState.guards.Decided(row.state)) {\n",
+      "new": "    if (cmd.asItReads) return []\n    if (RowState.guards.Decided(row.state)) {\n",
       "proof": "test/Deciding.prove.test.ts",
       "expect": "story",
       "trialRules": [],
       "trialStories": [
         "Group: a press from a screen that is behind is held, not lost as no change: Ana's group leaves row 14 out, Dana types 8 on it, and Carl, who has not received her 8, presses leave out there"
-      ]
+      ],
+      "until": "  } else {\n    // No group covers the row"
     },
     {
       "key": "row-covered-before-matching",
       "target": "DecideRow",
       "kind": "check",
-      "file": "src/Review/Deciding.decision.ts",
-      "anchors": ["Effect.fn(\"Deciding.decide\")", "        // A group in force covers the row"],
-      "until": "      } else {\n        // No group covers the row",
-      "old": "        if (cmd.madeOn !== life.state.matching) return yield* MatchedSince.make({ matching: life.state.matching })\n        if (cmd.asItReads) return []\n",
-      "new": "        if (cmd.asItReads) return []\n        if (cmd.madeOn !== life.state.matching) return yield* MatchedSince.make({ matching: life.state.matching })\n",
+      "file": "src/Review/DecideRow.command.ts",
+      "anchors": ["Effect.fn(\"Deciding.decide\")", "// A group in force covers the row"],
+      "old": "    if (cmd.madeOn !== life.state.matching) return yield* MatchedSince.make({ matching: life.state.matching })\n    if (cmd.asItReads) return []\n",
+      "new": "    if (cmd.asItReads) return []\n    if (cmd.madeOn !== life.state.matching) return yield* MatchedSince.make({ matching: life.state.matching })\n",
       "proof": "test/Deciding.prove.test.ts",
       "expect": "story",
       "trialRules": [],
       "trialStories": [
         "Group: a covered press made on an older matching is held too: Ana's group leaves row 14 out, Dana matches a column, and Carl, who has not received the match, presses leave out there"
-      ]
+      ],
+      "until": "  } else {\n    // No group covers the row"
     },
     {
       "key": "row-saw",
       "target": "DecideRow",
       "kind": "check",
-      "file": "src/Review/Deciding.decision.ts",
-      "anchors": ["Effect.fn(\"Deciding.decide\")", "        // No group covers the row"],
-      "until": "      const change = life.state.changes + 1",
-      "old": "            return yield* DecidedSince.make({ by: row.state.by, change: row.state.change })\n",
+      "file": "src/Review/DecideRow.command.ts",
+      "anchors": ["Effect.fn(\"Deciding.decide\")", "// No group covers the row"],
+      "old": "        return yield* DecidedSince.make({ by: row.state.by, change: row.state.change })\n",
       "new": "",
       "proof": "test/Deciding.prove.test.ts",
       "expect": "rule",
       "trialRules": ["Violated ADecisionIsReplacedOnlyByAnActThatSawIt"],
       "trialStories": [
         "Review: when someone else decided the row first, the act is refused with whose decision is there"
-      ]
+      ],
+      "until": "  const change = life.state.changes + 1"
     },
     {
       "key": "row-saw-covered",
       "target": "DecideRow",
       "kind": "check",
-      "file": "src/Review/Deciding.decision.ts",
-      "anchors": ["Effect.fn(\"Deciding.decide\")", "        // A group in force covers the row"],
-      "until": "      } else {\n        // No group covers the row",
-      "old": "            return yield* DecidedSince.make({ by: row.state.by, change: row.state.change })\n",
+      "file": "src/Review/DecideRow.command.ts",
+      "anchors": ["Effect.fn(\"Deciding.decide\")", "// A group in force covers the row"],
+      "old": "        return yield* DecidedSince.make({ by: row.state.by, change: row.state.change })\n",
       "new": "",
       "proof": "test/Deciding.prove.test.ts",
       "expect": "rule",
       "trialRules": ["Violated ADecisionIsReplacedOnlyByAnActThatSawIt"],
-      "trialStories": []
+      "trialStories": [],
+      "until": "  } else {\n    // No group covers the row"
     },
     {
       "key": "row-nolonger",
       "target": "DecideRow",
       "kind": "check",
-      "file": "src/Review/Deciding.decision.ts",
-      "anchors": ["Effect.fn(\"Deciding.decide\")", "        // No group covers the row"],
-      "until": "      const change = life.state.changes + 1",
-      "old": "            return yield* NoLongerThere.make({})\n",
+      "file": "src/Review/DecideRow.command.ts",
+      "anchors": ["Effect.fn(\"Deciding.decide\")", "// No group covers the row"],
+      "old": "        return yield* NoLongerThere.make({})\n",
       "new": "",
       "proof": "test/Deciding.prove.test.ts",
       "expect": "rule",
       "trialRules": ["Violated ADecisionIsReplacedOnlyByAnActThatSawIt"],
       "trialStories": [
         "Review: a decision its sender saw that was taken back since is no longer there, and the act is refused"
-      ]
+      ],
+      "until": "  const change = life.state.changes + 1"
     },
     {
       "key": "row-nolonger-covered",
       "target": "DecideRow",
       "kind": "check",
-      "file": "src/Review/Deciding.decision.ts",
-      "anchors": ["Effect.fn(\"Deciding.decide\")", "        // A group in force covers the row"],
-      "until": "      } else {\n        // No group covers the row",
-      "old": "        } else if (cmd.saw !== 0) {\n          return yield* NoLongerThere.make({})\n        }\n",
-      "new": "        }\n",
+      "file": "src/Review/DecideRow.command.ts",
+      "anchors": ["Effect.fn(\"Deciding.decide\")", "// A group in force covers the row"],
+      "old": "    } else if (cmd.saw !== 0) {\n      return yield* NoLongerThere.make({})\n    }\n",
+      "new": "    } \n",
       "proof": "test/Deciding.prove.test.ts",
       "expect": "rule",
       "trialRules": ["Violated ADecisionIsReplacedOnlyByAnActThatSawIt"],
-      "trialStories": []
+      "trialStories": [],
+      "until": "  } else {\n    // No group covers the row"
     },
     {
       "key": "row-madeon",
       "target": "DecideRow",
       "kind": "check",
-      "file": "src/Review/Deciding.decision.ts",
-      "anchors": ["Effect.fn(\"Deciding.decide\")", "        // No group covers the row"],
-      "until": "      const change = life.state.changes + 1",
-      "old": "        if (cmd.madeOn !== life.state.matching) {\n          // The same press sent again after a match landed: the row holds this very act already (this step, from\n          // this person, with this text on the matching it was made on). It is answered as the first time, with\n          // nothing new, not told it was made on an older matching.\n          if (\n            RowState.guards.Decided(row.state) &&\n            row.state.step === cmd.step &&\n            row.state.by === actor.memberId &&\n            onItsMatching(row.state) === onItsMatching(cmd)\n          ) {\n            return []\n          }\n          return yield* MatchedSince.make({ matching: life.state.matching })\n        }\n",
+      "file": "src/Review/DecideRow.command.ts",
+      "anchors": ["Effect.fn(\"Deciding.decide\")", "// No group covers the row"],
+      "old": "    if (cmd.madeOn !== life.state.matching) {\n      // The same press sent again after a match landed: the row holds this very act already (this step, from\n      // this person, with this text on the matching it was made on). It is answered as the first time, with\n      // nothing new, not told it was made on an older matching.\n      if (\n        RowState.guards.Decided(row.state) &&\n        row.state.step === cmd.step &&\n        row.state.by === actor.memberId &&\n        RowState.onItsMatching(row.state) === RowState.onItsMatching(cmd)\n      ) {\n        return []\n      }\n      return yield* MatchedSince.make({ matching: life.state.matching })\n    }\n",
       "new": "",
       "proof": "test/Deciding.prove.test.ts",
       "expect": "rule",
       "trialRules": ["Violated AnActIsMadeOnTheMatchingNow"],
-      "trialStories": ["Review: an act made on an older matching is refused, whatever it decides"]
+      "trialStories": ["Review: an act made on an older matching is refused, whatever it decides"],
+      "until": "  const change = life.state.changes + 1"
     },
     {
       "key": "row-madeon-covered",
       "target": "DecideRow",
       "kind": "check",
-      "file": "src/Review/Deciding.decision.ts",
-      "anchors": ["Effect.fn(\"Deciding.decide\")", "        // A group in force covers the row"],
-      "until": "      } else {\n        // No group covers the row",
-      "old": "        if (cmd.madeOn !== life.state.matching) return yield* MatchedSince.make({ matching: life.state.matching })\n",
+      "file": "src/Review/DecideRow.command.ts",
+      "anchors": ["Effect.fn(\"Deciding.decide\")", "// A group in force covers the row"],
+      "old": "    if (cmd.madeOn !== life.state.matching) return yield* MatchedSince.make({ matching: life.state.matching })\n",
       "new": "",
       "proof": "test/Deciding.prove.test.ts",
       "expect": "rule",
       "trialRules": ["Violated AnActIsMadeOnTheMatchingNow"],
-      "trialStories": []
+      "trialStories": [],
+      "until": "  } else {\n    // No group covers the row"
     },
     {
       "key": "row-same-matching",
       "target": "DecideRow",
       "kind": "check",
-      "file": "src/Review/Deciding.decision.ts",
-      "anchors": ["Effect.fn(\"Deciding.decide\")", "        // No group covers the row"],
-      "until": "      const change = life.state.changes + 1",
-      "old": "          if (onItsMatching(row.state) === onItsMatching(cmd)) return []\n",
-      "new": "          if (row.state.flags === cmd.flags) return []\n",
+      "file": "src/Review/DecideRow.command.ts",
+      "anchors": ["Effect.fn(\"Deciding.decide\")", "// No group covers the row"],
+      "old": "      if (RowState.onItsMatching(row.state) === RowState.onItsMatching(cmd)) return []\n",
+      "new": "      if (row.state.flags === cmd.flags) return []\n",
       "proof": "test/Deciding.prove.test.ts",
       "expect": "story",
       "trialRules": [],
       "trialStories": [
         "Review: the same decision made again on a newer matching is a change, and made on the older one it is refused: Ana keeps row 12, Dana matches a column, and Ana keeps it again"
-      ]
+      ],
+      "until": "  const change = life.state.changes + 1"
     },
     {
       "key": "row-same-unseen-matching",
       "target": "DecideRow",
       "kind": "check",
-      "file": "src/Review/Deciding.decision.ts",
-      "anchors": ["Effect.fn(\"Deciding.decide\")", "        // No group covers the row"],
-      "until": "      const change = life.state.changes + 1",
-      "old": "            if (onItsMatching(row.state) === onItsMatching(cmd) && row.state.change > life.state.lastGroup) return []\n",
-      "new": "            if (row.state.flags === cmd.flags && row.state.change > life.state.lastGroup) return []\n",
+      "file": "src/Review/DecideRow.command.ts",
+      "anchors": ["Effect.fn(\"Deciding.decide\")", "// No group covers the row"],
+      "old": "        if (\n          RowState.onItsMatching(row.state) === RowState.onItsMatching(cmd) &&\n          row.state.change > life.state.lastGroup\n        )\n          return []\n",
+      "new": "        if (\n          row.state.flags === cmd.flags &&\n          row.state.change > life.state.lastGroup\n        )\n          return []\n",
       "proof": "test/Deciding.prove.test.ts",
       "expect": "story",
       "trialRules": [],
       "trialStories": [
         "Review: the same decision made again on a newer matching is a change, and made on the older one it is refused: Ana keeps row 12, Dana matches a column, and Ana keeps it again"
-      ]
+      ],
+      "until": "  const change = life.state.changes + 1"
     },
     {
       "key": "row-putback",
       "target": "DecideRow",
       "kind": "check",
-      "file": "src/Review/Deciding.decision.ts",
-      "anchors": ["Effect.fn(\"Deciding.decide\")", "        // No group covers the row"],
-      "until": "      const change = life.state.changes + 1",
-      "old": "            if (cmd.saw > row.state.change) {\n              return yield* PutBackSince.make({ by: row.state.by, change: row.state.change })\n            }\n",
+      "file": "src/Review/DecideRow.command.ts",
+      "anchors": ["Effect.fn(\"Deciding.decide\")", "// No group covers the row"],
+      "old": "        if (cmd.saw > row.state.change) {\n          return yield* PutBackSince.make({ by: row.state.by, change: row.state.change })\n        }\n",
       "new": "",
       "proof": "test/Deciding.prove.test.ts",
       "expect": "story",
@@ -1866,47 +1858,47 @@
       "trialStories": [
         "Group: a press that matches what the row holds is held when its screen is behind a group: Dana accepts row 14, Ana's group covers it, Dana types 8 and takes that back, and Carl, who has not received the undo, presses accept there",
         "Review: when the decision its sender saw was taken back and an older one is there again, the refusal says so: Ana leaves row 12 out, Dana keeps it and takes that back, and the admin, who has not received the undo, types a name"
-      ]
+      ],
+      "until": "  const change = life.state.changes + 1"
     },
     {
       "key": "row-putback-covered",
       "target": "DecideRow",
       "kind": "check",
-      "file": "src/Review/Deciding.decision.ts",
-      "anchors": ["Effect.fn(\"Deciding.decide\")", "        // A group in force covers the row"],
-      "until": "      } else {\n        // No group covers the row",
-      "old": "            if (cmd.saw > row.state.change) {\n              return yield* PutBackSince.make({ by: row.state.by, change: row.state.change })\n            }\n",
+      "file": "src/Review/DecideRow.command.ts",
+      "anchors": ["Effect.fn(\"Deciding.decide\")", "// A group in force covers the row"],
+      "old": "        if (cmd.saw > row.state.change) {\n          return yield* PutBackSince.make({ by: row.state.by, change: row.state.change })\n        }\n",
       "new": "",
       "proof": "test/Deciding.prove.test.ts",
       "expect": "story",
       "trialRules": [],
       "trialStories": [
         "Group: a press that matches what the row holds is held when its screen is behind a group: Dana accepts row 14, Ana's group covers it, Dana types 8 and takes that back, and Carl, who has not received the undo, presses accept there"
-      ]
+      ],
+      "until": "  } else {\n    // No group covers the row"
     },
     {
       "key": "row-resend-covered",
       "target": "DecideRow",
       "kind": "check",
-      "file": "src/Review/Deciding.decision.ts",
-      "anchors": ["Effect.fn(\"Deciding.decide\")", "        // A group in force covers the row"],
-      "until": "      } else {\n        // No group covers the row",
-      "old": "            if (row.state.step === cmd.step && row.state.by === actor.memberId && row.state.flags === cmd.flags) {\n              return []\n            }\n",
+      "file": "src/Review/DecideRow.command.ts",
+      "anchors": ["Effect.fn(\"Deciding.decide\")", "// A group in force covers the row"],
+      "old": "        if (row.state.step === cmd.step && row.state.by === actor.memberId && row.state.flags === cmd.flags) {\n          return []\n        }\n",
       "new": "",
       "proof": "test/Deciding.prove.test.ts",
       "expect": "story",
       "trialRules": [],
       "trialStories": [
         "Group: a covered press sent twice is written once and answered the same: Ana's group leaves row 14 out, Dana types 8 on it, and her screen sends the press again"
-      ]
+      ],
+      "until": "  } else {\n    // No group covers the row"
     },
     {
       "key": "row-resend-covered-step",
       "target": "DecideRow",
       "kind": "check",
-      "file": "src/Review/Deciding.decision.ts",
+      "file": "src/Review/DecideRow.command.ts",
       "anchors": ["Effect.fn(\"Deciding.decide\")"],
-      "until": "    transitions: {",
       "old": "if (row.state.step === cmd.step && row.state.by === actor.memberId && row.state.flags === cmd.flags) {",
       "new": "if (row.state.by === actor.memberId && row.state.flags === cmd.flags) {",
       "proof": "test/Deciding.prove.test.ts",
@@ -1920,9 +1912,8 @@
       "key": "row-resend-covered-by",
       "target": "DecideRow",
       "kind": "check",
-      "file": "src/Review/Deciding.decision.ts",
+      "file": "src/Review/DecideRow.command.ts",
       "anchors": ["Effect.fn(\"Deciding.decide\")"],
-      "until": "    transitions: {",
       "old": "if (row.state.step === cmd.step && row.state.by === actor.memberId && row.state.flags === cmd.flags) {",
       "new": "if (row.state.step === cmd.step && row.state.flags === cmd.flags) {",
       "proof": "test/Deciding.prove.test.ts",
@@ -1936,11 +1927,10 @@
       "key": "row-resend-covered-text",
       "target": "DecideRow",
       "kind": "check",
-      "file": "src/Review/Deciding.decision.ts",
+      "file": "src/Review/DecideRow.command.ts",
       "anchors": ["Effect.fn(\"Deciding.decide\")"],
-      "until": "    transitions: {",
       "old": "if (row.state.step === cmd.step && row.state.by === actor.memberId && row.state.flags === cmd.flags) {",
-      "new": "if (row.state.step === cmd.step && row.state.by === actor.memberId) {",
+      "new": "if (row.state.step === cmd.step && row.state.by === actor.memberId ) {",
       "proof": "test/Deciding.prove.test.ts",
       "expect": "story",
       "trialRules": [],
@@ -1952,10 +1942,9 @@
       "key": "row-resend-matched",
       "target": "DecideRow",
       "kind": "check",
-      "file": "src/Review/Deciding.decision.ts",
+      "file": "src/Review/DecideRow.command.ts",
       "anchors": ["Effect.fn(\"Deciding.decide\")"],
-      "until": "    transitions: {",
-      "old": "          // The same press sent again after a match landed: the row holds this very act already (this step, from\n          // this person, with this text on the matching it was made on). It is answered as the first time, with\n          // nothing new, not told it was made on an older matching.\n          if (\n            RowState.guards.Decided(row.state) &&\n            row.state.step === cmd.step &&\n            row.state.by === actor.memberId &&\n            onItsMatching(row.state) === onItsMatching(cmd)\n          ) {\n            return []\n          }\n",
+      "old": "      // The same press sent again after a match landed: the row holds this very act already (this step, from\n      // this person, with this text on the matching it was made on). It is answered as the first time, with\n      // nothing new, not told it was made on an older matching.\n      if (\n        RowState.guards.Decided(row.state) &&\n        row.state.step === cmd.step &&\n        row.state.by === actor.memberId &&\n        RowState.onItsMatching(row.state) === RowState.onItsMatching(cmd)\n      ) {\n        return []\n      }\n",
       "new": "",
       "proof": "test/Deciding.prove.test.ts",
       "expect": "story",
@@ -1968,11 +1957,10 @@
       "key": "row-resend-matched-step",
       "target": "DecideRow",
       "kind": "check",
-      "file": "src/Review/Deciding.decision.ts",
+      "file": "src/Review/DecideRow.command.ts",
       "anchors": ["Effect.fn(\"Deciding.decide\")"],
-      "until": "    transitions: {",
-      "old": "            row.state.step === cmd.step &&\n            row.state.by === actor.memberId &&\n            onItsMatching",
-      "new": "            row.state.by === actor.memberId &&\n            onItsMatching",
+      "old": "        row.state.step === cmd.step &&\n        row.state.by === actor.memberId &&\n        RowState.onItsMatching",
+      "new": "        row.state.by === actor.memberId &&\n        RowState.onItsMatching",
       "proof": "test/Deciding.prove.test.ts",
       "expect": "story",
       "trialRules": [],
@@ -1984,11 +1972,10 @@
       "key": "row-resend-matched-by",
       "target": "DecideRow",
       "kind": "check",
-      "file": "src/Review/Deciding.decision.ts",
+      "file": "src/Review/DecideRow.command.ts",
       "anchors": ["Effect.fn(\"Deciding.decide\")"],
-      "until": "    transitions: {",
-      "old": "            row.state.step === cmd.step &&\n            row.state.by === actor.memberId &&\n            onItsMatching",
-      "new": "            row.state.step === cmd.step &&\n            onItsMatching",
+      "old": "        row.state.step === cmd.step &&\n        row.state.by === actor.memberId &&\n        RowState.onItsMatching",
+      "new": "        row.state.step === cmd.step &&\n        \n        RowState.onItsMatching",
       "proof": "test/Deciding.prove.test.ts",
       "expect": "story",
       "trialRules": [],
@@ -2000,41 +1987,40 @@
       "key": "row-resend-reopened",
       "target": "DecideRow",
       "kind": "check",
-      "file": "src/Review/Deciding.decision.ts",
+      "file": "src/Review/DecideRow.command.ts",
       "anchors": ["Effect.fn(\"Deciding.decide\")", "if (cmd.opening !== life.state.confirms) {\n"],
-      "until": "ConfirmedSince",
-      "old": "        if (\n          holdsThisAct({ row: row.state, step: cmd.step, by: actor.memberId, flags: cmd.flags, madeOn: cmd.madeOn })\n        ) {\n          return []\n        }\n",
+      "old": "    if (\n      RowState.holdsThisAct({\n        row: row.state,\n        step: cmd.step,\n        by: actor.memberId,\n        flags: cmd.flags,\n        madeOn: cmd.madeOn\n      })\n    ) {\n      return []\n    }\n",
       "new": "",
       "proof": "test/Deciding.prove.test.ts",
       "expect": "story",
       "trialRules": [],
       "trialStories": [
         "Review: a press sent twice is answered as the first time when the import was confirmed and opened again between: Dana's keep on row 12, sent again from the first opening"
-      ]
+      ],
+      "until": "ConfirmedSince"
     },
     {
       "key": "row-resend-grouped",
       "target": "DecideRow",
       "kind": "check",
-      "file": "src/Review/Deciding.decision.ts",
+      "file": "src/Review/DecideRow.command.ts",
       "anchors": ["Effect.fn(\"Deciding.decide\")", "if (cmd.sawGroup !== life.state.lastGroup) {\n"],
-      "until": "GroupedSince",
-      "old": "        if (\n          holdsThisAct({ row: row.state, step: cmd.step, by: actor.memberId, flags: cmd.flags, madeOn: cmd.madeOn })\n        ) {\n          return []\n        }\n",
+      "old": "    if (\n      RowState.holdsThisAct({\n        row: row.state,\n        step: cmd.step,\n        by: actor.memberId,\n        flags: cmd.flags,\n        madeOn: cmd.madeOn\n      })\n    ) {\n      return []\n    }\n",
       "new": "",
       "proof": "test/Deciding.prove.test.ts",
       "expect": "story",
       "trialRules": [],
       "trialStories": [
         "Group: a press sent twice is answered as the first time when a group act landed between: Dana types 8 on row 14, Ana accepts a group, and Dana's screen sends the press again"
-      ]
+      ],
+      "until": "GroupedSince"
     },
     {
       "key": "row-resend-held-step",
       "target": "DecideRow",
       "kind": "check",
-      "file": "src/Review/Deciding.decision.ts",
+      "file": "src/Row/Row.state.ts",
       "anchors": ["const holdsThisAct"],
-      "until": "/** One act of the review",
       "old": "  act.row.step === act.step &&\n",
       "new": "",
       "proof": "test/Deciding.prove.test.ts",
@@ -2049,9 +2035,8 @@
       "key": "row-resend-held-by",
       "target": "DecideRow",
       "kind": "check",
-      "file": "src/Review/Deciding.decision.ts",
+      "file": "src/Row/Row.state.ts",
       "anchors": ["const holdsThisAct"],
-      "until": "/** One act of the review",
       "old": "  act.row.by === act.by &&\n",
       "new": "",
       "proof": "test/Deciding.prove.test.ts",
@@ -2066,11 +2051,10 @@
       "key": "row-resend-held-text",
       "target": "DecideRow",
       "kind": "check",
-      "file": "src/Review/Deciding.decision.ts",
+      "file": "src/Row/Row.state.ts",
       "anchors": ["const holdsThisAct"],
-      "until": "/** One act of the review",
       "old": "  act.row.by === act.by &&\n  onItsMatching(act.row) === onItsMatching(act)",
-      "new": "  act.row.by === act.by",
+      "new": "  act.row.by === act.by ",
       "proof": "test/Deciding.prove.test.ts",
       "expect": "story",
       "trialRules": [],
@@ -2083,11 +2067,10 @@
       "key": "row-resend-matched-text",
       "target": "DecideRow",
       "kind": "check",
-      "file": "src/Review/Deciding.decision.ts",
+      "file": "src/Review/DecideRow.command.ts",
       "anchors": ["Effect.fn(\"Deciding.decide\")"],
-      "until": "    transitions: {",
-      "old": "            row.state.by === actor.memberId &&\n            onItsMatching(row.state) === onItsMatching(cmd)\n          ) {",
-      "new": "            row.state.by === actor.memberId\n          ) {",
+      "old": "        row.state.by === actor.memberId &&\n        RowState.onItsMatching(row.state) === RowState.onItsMatching(cmd)\n      ) {",
+      "new": "        row.state.by === actor.memberId \n      ) {",
       "proof": "test/Deciding.prove.test.ts",
       "expect": "story",
       "trialRules": [],
@@ -2099,10 +2082,9 @@
       "key": "row-undone",
       "target": "DecideRow",
       "kind": "check",
-      "file": "src/Review/Deciding.decision.ts",
+      "file": "src/Review/DecideRow.command.ts",
       "anchors": ["Effect.fn(\"Deciding.decide\")"],
-      "until": "    transitions: {",
-      "old": "      // An undo landed on the row that the sender's screen has not received. After an undo the row holds exactly what\n      // it held before the decision taken back, so a press drawn before it (a late copy of the very press that was\n      // taken back, too) names what the row holds and would be written again. It is refused and held.\n      if (cmd.sawUndone !== row.state.undone.change) {\n        return yield* UndoneSince.make({ by: row.state.undone.by, change: row.state.undone.change })\n      }\n",
+      "old": "  // An undo landed on the row that the sender's screen has not received. After an undo the row holds exactly what\n  // it held before the decision taken back, so a press drawn before it (a late copy of the very press that was\n  // taken back, too) names what the row holds and would be written again. It is refused and held.\n  if (cmd.sawUndone !== row.state.undone.change) {\n    return yield* UndoneSince.make({ by: row.state.undone.by, change: row.state.undone.change })\n  }\n",
       "new": "",
       "proof": "test/Deciding.prove.test.ts",
       "expect": "rule",
@@ -2116,11 +2098,10 @@
       "key": "row-nothing",
       "target": "DecideRow",
       "kind": "nothing",
-      "file": "src/Review/Deciding.decision.ts",
+      "file": "src/Review/DecideRow.command.ts",
       "anchors": ["Effect.fn(\"Deciding.decide\")"],
-      "until": "    transitions: {",
-      "old": "      return [\n",
-      "new": "      return []\n      return [\n",
+      "old": "  return [\n",
+      "new": "  return []\n  return [\n",
       "proof": "test/Deciding.prove.test.ts",
       "expect": "story",
       "trialRules": [],
@@ -2136,10 +2117,9 @@
       "key": "undo-open",
       "target": "UndoRowStep",
       "kind": "check",
-      "file": "src/Review/Undoing.decision.ts",
+      "file": "src/Review/UndoRowStep.command.ts",
       "anchors": ["Effect.fn(\"Undoing.decide\")"],
-      "until": "    transitions: {",
-      "old": "      if (!ImportState.guards.Open(life.state)) return yield* NotOpen.make({})\n",
+      "old": "  if (!ImportState.guards.Open(life.state)) return yield* NotOpen.make({})\n",
       "new": "",
       "proof": "test/Undoing.prove.test.ts",
       "expect": "rule",
@@ -2159,10 +2139,9 @@
       "key": "undo-permitted",
       "target": "UndoRowStep",
       "kind": "check",
-      "file": "src/Review/Undoing.decision.ts",
+      "file": "src/Review/UndoRowStep.command.ts",
       "anchors": ["Effect.fn(\"Undoing.decide\")"],
-      "until": "    transitions: {",
-      "old": "      if (actor.role === \"viewer\") return yield* NotPermitted.make({ required: \"editor\" })\n",
+      "old": "  if (actor.role === \"viewer\") return yield* NotPermitted.make({ required: \"editor\" })\n",
       "new": "",
       "proof": "test/Undoing.prove.test.ts",
       "expect": "rule",
@@ -2176,10 +2155,9 @@
       "key": "undo-notfound",
       "target": "UndoRowStep",
       "kind": "check",
-      "file": "src/Review/Undoing.decision.ts",
+      "file": "src/Review/UndoRowStep.command.ts",
       "anchors": ["Effect.fn(\"Undoing.decide\")"],
-      "until": "    transitions: {",
-      "old": "      if (ImportState.guards.Unstaged(life.state) || actor.organizationId !== life.state.organizationId) {\n        return yield* ImportNotFound.make({ reason: NoImportThere })\n      }\n",
+      "old": "  if (ImportState.guards.Unstaged(life.state) || actor.organizationId !== life.state.organizationId) {\n    return yield* ImportNotFound.make({ reason: NoImportThere })\n  }\n",
       "new": "",
       "proof": "test/Undoing.prove.test.ts",
       "expect": "rule",
@@ -2197,9 +2175,8 @@
       "key": "undo-notpermitted-required",
       "target": "UndoRowStep",
       "kind": "field",
-      "file": "src/Review/Undoing.decision.ts",
+      "file": "src/Review/UndoRowStep.command.ts",
       "anchors": ["Effect.fn(\"Undoing.decide\")"],
-      "until": "    transitions: {",
       "old": "NotPermitted.make({ required: \"editor\" })",
       "new": "NotPermitted.make({ required: \"admin\" })",
       "proof": "test/Undoing.prove.test.ts",
@@ -2214,13 +2191,12 @@
       "key": "undo-importnotfound-reason",
       "target": "UndoRowStep",
       "kind": "field",
-      "file": "src/Review/Undoing.decision.ts",
+      "file": "src/Review/UndoRowStep.command.ts",
       "anchors": [
         "Effect.fn(\"Undoing.decide\")",
         "ImportState.guards.Unstaged(life.state) ||",
         "return yield* ImportNotFound"
       ],
-      "until": "\n",
       "old": "ImportNotFound.make({ reason: NoImportThere })",
       "new": "ImportNotFound.make({ reason: \"No import with that id.\" })",
       "proof": "test/Undoing.prove.test.ts",
@@ -2230,16 +2206,16 @@
         "CatalogApi.api: a member of another organization is answered every command as for an import that does not exist, and nothing is committed",
         "Review: an admin of another organization changes nothing in this one's import, its rows or its groups",
         "Review: an id no import has, and another organization's import in any state, are answered alike: not found"
-      ]
+      ],
+      "until": "\n"
     },
     {
       "key": "undo-rowowner",
       "target": "UndoRowStep",
       "kind": "check",
-      "file": "src/Review/Undoing.decision.ts",
+      "file": "src/Review/UndoRowStep.command.ts",
       "anchors": ["Effect.fn(\"Undoing.decide\")"],
-      "until": "    transitions: {",
-      "old": "      if (\n        !RowState.guards.Untouched(row.state) &&\n        (row.state.importId !== cmd.importId || row.state.organizationId !== life.state.organizationId)\n      ) {\n        return yield* ImportNotFound.make({ reason: NoImportThere })\n      }\n",
+      "old": "  if (\n    !RowState.guards.Untouched(row.state) &&\n    (row.state.importId !== cmd.importId || row.state.organizationId !== life.state.organizationId)\n  ) {\n    return yield* ImportNotFound.make({ reason: NoImportThere })\n  }\n",
       "new": "",
       "proof": "test/Undoing.prove.test.ts",
       "expect": "rule",
@@ -2252,13 +2228,12 @@
       "key": "undo-rowowner-importnotfound-reason",
       "target": "UndoRowStep",
       "kind": "field",
-      "file": "src/Review/Undoing.decision.ts",
+      "file": "src/Review/UndoRowStep.command.ts",
       "anchors": [
         "Effect.fn(\"Undoing.decide\")",
         "row.state.organizationId !== life.state.organizationId)",
         "return yield* ImportNotFound"
       ],
-      "until": "\n",
       "old": "ImportNotFound.make({ reason: NoImportThere })",
       "new": "ImportNotFound.make({ reason: \"No import with that id.\" })",
       "proof": "test/Undoing.prove.test.ts",
@@ -2266,15 +2241,15 @@
       "trialRules": [],
       "trialStories": [
         "Review: a row or a group kept under another organization's or import's name is not changed, even by its maker"
-      ]
+      ],
+      "until": "\n"
     },
     {
       "key": "undo-rowowner-import",
       "target": "UndoRowStep",
       "kind": "check",
-      "file": "src/Review/Undoing.decision.ts",
+      "file": "src/Review/UndoRowStep.command.ts",
       "anchors": ["Effect.fn(\"Undoing.decide\")"],
-      "until": "    transitions: {",
       "old": "(row.state.importId !== cmd.importId || row.state.organizationId !== life.state.organizationId)",
       "new": "(row.state.organizationId !== life.state.organizationId)",
       "proof": "test/Undoing.prove.test.ts",
@@ -2286,10 +2261,9 @@
       "key": "undo-opening",
       "target": "UndoRowStep",
       "kind": "check",
-      "file": "src/Review/Undoing.decision.ts",
+      "file": "src/Review/UndoRowStep.command.ts",
       "anchors": ["Effect.fn(\"Undoing.decide\")"],
-      "until": "    transitions: {",
-      "old": "      if (cmd.opening !== life.state.confirms) {\n        if (tookThisUndo({ row: row.state, undo: cmd.undo, step: cmd.step, by: actor.memberId })) return []\n        return yield* ConfirmedSince.make({})\n      }\n",
+      "old": "  if (cmd.opening !== life.state.confirms) {\n    if (RowState.tookThisUndo({ row: row.state, undo: cmd.undo, step: cmd.step, by: actor.memberId })) return []\n    return yield* ConfirmedSince.make({})\n  }\n",
       "new": "",
       "proof": "test/Undoing.prove.test.ts",
       "expect": "rule",
@@ -2302,10 +2276,9 @@
       "key": "undo-sawgroup",
       "target": "UndoRowStep",
       "kind": "check",
-      "file": "src/Review/Undoing.decision.ts",
+      "file": "src/Review/UndoRowStep.command.ts",
       "anchors": ["Effect.fn(\"Undoing.decide\")"],
-      "until": "    transitions: {",
-      "old": "      if (cmd.sawGroup !== life.state.lastGroup) {\n        if (tookThisUndo({ row: row.state, undo: cmd.undo, step: cmd.step, by: actor.memberId })) return []\n        return yield* GroupedSince.make({})\n      }\n",
+      "old": "  if (cmd.sawGroup !== life.state.lastGroup) {\n    if (RowState.tookThisUndo({ row: row.state, undo: cmd.undo, step: cmd.step, by: actor.memberId })) return []\n    return yield* GroupedSince.make({})\n  }\n",
       "new": "",
       "proof": "test/Undoing.prove.test.ts",
       "expect": "rule",
@@ -2318,10 +2291,9 @@
       "key": "undo-own",
       "target": "UndoRowStep",
       "kind": "check",
-      "file": "src/Review/Undoing.decision.ts",
+      "file": "src/Review/UndoRowStep.command.ts",
       "anchors": ["Effect.fn(\"Undoing.decide\")"],
-      "until": "    transitions: {",
-      "old": "      if (!RowState.guards.Decided(row.state) || row.state.by !== actor.memberId || row.state.change !== cmd.undo) {\n        if (tookThisUndo({ row: row.state, undo: cmd.undo, step: cmd.step, by: actor.memberId })) return []\n        return yield* NotYourStep.make({})\n      }\n",
+      "old": "  if (!RowState.guards.Decided(row.state) || row.state.by !== actor.memberId || row.state.change !== cmd.undo) {\n    if (RowState.tookThisUndo({ row: row.state, undo: cmd.undo, step: cmd.step, by: actor.memberId })) return []\n    return yield* NotYourStep.make({})\n  }\n",
       "new": "",
       "proof": "test/Undoing.prove.test.ts",
       "expect": "rule",
@@ -2335,57 +2307,56 @@
       "key": "undo-resend",
       "target": "UndoRowStep",
       "kind": "check",
-      "file": "src/Review/Undoing.decision.ts",
+      "file": "src/Review/UndoRowStep.command.ts",
       "anchors": ["Effect.fn(\"Undoing.decide\")", "row.state.change !== cmd.undo) {\n"],
-      "until": "NotYourStep",
-      "old": "        if (tookThisUndo({ row: row.state, undo: cmd.undo, step: cmd.step, by: actor.memberId })) return []\n",
+      "old": "    if (RowState.tookThisUndo({ row: row.state, undo: cmd.undo, step: cmd.step, by: actor.memberId })) return []\n",
       "new": "",
       "proof": "test/Undoing.prove.test.ts",
       "expect": "story",
       "trialRules": [],
       "trialStories": [
         "Review: an undo sent twice is written once and answered the same, whatever was decided there since: Ana leaves row 12 out, Dana keeps it and takes that back, and her screen sends the undo again"
-      ]
+      ],
+      "until": "NotYourStep"
     },
     {
       "key": "undo-resend-grouped",
       "target": "UndoRowStep",
       "kind": "check",
-      "file": "src/Review/Undoing.decision.ts",
+      "file": "src/Review/UndoRowStep.command.ts",
       "anchors": ["Effect.fn(\"Undoing.decide\")", "if (cmd.sawGroup !== life.state.lastGroup) {\n"],
-      "until": "GroupedSince",
-      "old": "        if (tookThisUndo({ row: row.state, undo: cmd.undo, step: cmd.step, by: actor.memberId })) return []\n",
+      "old": "    if (RowState.tookThisUndo({ row: row.state, undo: cmd.undo, step: cmd.step, by: actor.memberId })) return []\n",
       "new": "",
       "proof": "test/Undoing.prove.test.ts",
       "expect": "story",
       "trialRules": [],
       "trialStories": [
         "Group: an undo sent twice is answered as the first time when a group act landed between: Dana types 8 on row 14 and takes it back, Ana accepts a group, and Dana's screen sends the undo again"
-      ]
+      ],
+      "until": "GroupedSince"
     },
     {
       "key": "undo-resend-reopened",
       "target": "UndoRowStep",
       "kind": "check",
-      "file": "src/Review/Undoing.decision.ts",
+      "file": "src/Review/UndoRowStep.command.ts",
       "anchors": ["Effect.fn(\"Undoing.decide\")", "if (cmd.opening !== life.state.confirms) {\n"],
-      "until": "ConfirmedSince",
-      "old": "        if (tookThisUndo({ row: row.state, undo: cmd.undo, step: cmd.step, by: actor.memberId })) return []\n",
+      "old": "    if (RowState.tookThisUndo({ row: row.state, undo: cmd.undo, step: cmd.step, by: actor.memberId })) return []\n",
       "new": "",
       "proof": "test/Undoing.prove.test.ts",
       "expect": "story",
       "trialRules": [],
       "trialStories": [
         "Review: an undo sent twice is answered as the first time when the import was confirmed and opened again between: Dana's undo of her keep on row 12, sent again from the first opening"
-      ]
+      ],
+      "until": "ConfirmedSince"
     },
     {
       "key": "undo-resend-step",
       "target": "UndoRowStep",
       "kind": "check",
-      "file": "src/Review/Undoing.decision.ts",
+      "file": "src/Row/Row.state.ts",
       "anchors": ["const tookThisUndo"],
-      "until": "export class Undoing extends",
       "old": "act.row.undone.change === act.undo && act.row.undone.step === act.step && act.row.undone.by === act.by",
       "new": "act.row.undone.change === act.undo && act.row.undone.by === act.by",
       "proof": "test/Undoing.prove.test.ts",
@@ -2399,11 +2370,10 @@
       "key": "undo-resend-by",
       "target": "UndoRowStep",
       "kind": "check",
-      "file": "src/Review/Undoing.decision.ts",
+      "file": "src/Row/Row.state.ts",
       "anchors": ["const tookThisUndo"],
-      "until": "export class Undoing extends",
       "old": "act.row.undone.change === act.undo && act.row.undone.step === act.step && act.row.undone.by === act.by",
-      "new": "act.row.undone.change === act.undo && act.row.undone.step === act.step",
+      "new": "act.row.undone.change === act.undo && act.row.undone.step === act.step ",
       "proof": "test/Undoing.prove.test.ts",
       "expect": "story",
       "trialRules": [],
@@ -2415,9 +2385,8 @@
       "key": "undo-resend-change",
       "target": "UndoRowStep",
       "kind": "check",
-      "file": "src/Review/Undoing.decision.ts",
+      "file": "src/Row/Row.state.ts",
       "anchors": ["const tookThisUndo"],
-      "until": "export class Undoing extends",
       "old": "act.row.undone.change === act.undo && act.row.undone.step === act.step && act.row.undone.by === act.by",
       "new": "act.row.undone.step === act.step && act.row.undone.by === act.by",
       "proof": "test/Undoing.prove.test.ts",
@@ -2431,10 +2400,9 @@
       "key": "undo-covered",
       "target": "UndoRowStep",
       "kind": "check",
-      "file": "src/Review/Undoing.decision.ts",
+      "file": "src/Review/UndoRowStep.command.ts",
       "anchors": ["Effect.fn(\"Undoing.decide\")"],
-      "until": "    transitions: {",
-      "old": "      if (cmd.covered) return yield* GroupedAfter.make({ last: life.state.topGroup })\n",
+      "old": "  if (cmd.covered) return yield* GroupedAfter.make({ last: life.state.topGroup })\n",
       "new": "",
       "proof": "test/Undoing.prove.test.ts",
       "expect": "rule",
@@ -2447,10 +2415,9 @@
       "key": "undo-madeon",
       "target": "UndoRowStep",
       "kind": "check",
-      "file": "src/Review/Undoing.decision.ts",
+      "file": "src/Review/UndoRowStep.command.ts",
       "anchors": ["Effect.fn(\"Undoing.decide\")"],
-      "until": "    transitions: {",
-      "old": "      // An undo puts back the decision under the one taken back, another person's included, on the matching that one\n      // was made on. Pressed on a screen that has not received a match, it is refused and held as a row's act is.\n      if (cmd.madeOn !== life.state.matching) return yield* MatchedSince.make({ matching: life.state.matching })\n",
+      "old": "  // An undo puts back the decision under the one taken back, another person's included, on the matching that one\n  // was made on. Pressed on a screen that has not received a match, it is refused and held as a row's act is.\n  if (cmd.madeOn !== life.state.matching) return yield* MatchedSince.make({ matching: life.state.matching })\n",
       "new": "",
       "proof": "test/Undoing.prove.test.ts",
       "expect": "rule",
@@ -2463,10 +2430,9 @@
       "key": "undo-undone",
       "target": "UndoRowStep",
       "kind": "check",
-      "file": "src/Review/Undoing.decision.ts",
+      "file": "src/Review/UndoRowStep.command.ts",
       "anchors": ["Effect.fn(\"Undoing.decide\")"],
-      "until": "    transitions: {",
-      "old": "      // An undo landed on the row that the sender's screen has not received: another person decided over the sender's\n      // decision and took that back, so the row holds the sender's decision again, as the screen that is behind shows\n      // it. The press names what the row holds and would be applied from a screen that has neither act. It is refused\n      // with who took that undo and of which change, and held (2026-11-22, by the rule on a press from a screen that\n      // is behind), as a row's act is.\n      if (cmd.sawUndone !== row.state.undone.change) {\n        return yield* UndoneSince.make({ by: row.state.undone.by, change: row.state.undone.change })\n      }\n",
+      "old": "  // An undo landed on the row that the sender's screen has not received: another person decided over the sender's\n  // decision and took that back, so the row holds the sender's decision again, as the screen that is behind shows\n  // it. The press names what the row holds and would be applied from a screen that has neither act. It is refused\n  // with who took that undo and of which change, and held (2026-11-22, by the rule on a press from a screen that\n  // is behind), as a row's act is.\n  if (cmd.sawUndone !== row.state.undone.change) {\n    return yield* UndoneSince.make({ by: row.state.undone.by, change: row.state.undone.change })\n  }\n",
       "new": "",
       "proof": "test/Undoing.prove.test.ts",
       "expect": "rule",
@@ -2479,10 +2445,9 @@
       "key": "undo-confirmed",
       "target": "UndoRowStep",
       "kind": "check",
-      "file": "src/Review/Undoing.decision.ts",
+      "file": "src/Review/UndoRowStep.command.ts",
       "anchors": ["Effect.fn(\"Undoing.decide\")"],
-      "until": "    transitions: {",
-      "old": "      if (row.state.change <= life.state.confirmedAt) return yield* DecidedBeforeTheConfirm.make({})\n",
+      "old": "  if (row.state.change <= life.state.confirmedAt) return yield* DecidedBeforeTheConfirm.make({})\n",
       "new": "",
       "proof": "test/Undoing.prove.test.ts",
       "expect": "rule",
@@ -2493,10 +2458,9 @@
       "key": "undo-history",
       "target": "UndoRowStep",
       "kind": "check",
-      "file": "src/Review/Undoing.decision.ts",
+      "file": "src/Review/UndoRowStep.command.ts",
       "anchors": ["Effect.fn(\"Undoing.decide\")"],
-      "until": "    transitions: {",
-      "old": "      if (row.state.under.change === -1) return yield* HistoryEnds.make({})\n",
+      "old": "  if (row.state.under.change === -1) return yield* HistoryEnds.make({})\n",
       "new": "",
       "proof": "test/Undoing.prove.test.ts",
       "expect": "rule",
@@ -2509,10 +2473,9 @@
       "key": "undo-seal",
       "target": "UndoRowStep",
       "kind": "check",
-      "file": "src/Review/Undoing.decision.ts",
+      "file": "src/Review/UndoRowStep.command.ts",
       "anchors": ["Effect.fn(\"Undoing.decide\")"],
-      "until": "    transitions: {",
-      "old": "      if (kept && (!sizesAreTrue(cmd.next) || seal({ level: cmd.next, below: cmd.below }) !== row.state.below)) {\n        return yield* NotWhatWasUnder.make({})\n      }\n",
+      "old": "  if (kept && (!sizesAreTrue(cmd.next) || seal({ level: cmd.next, below: cmd.below }) !== row.state.below)) {\n    return yield* NotWhatWasUnder.make({})\n  }\n",
       "new": "",
       "proof": "test/Undoing.prove.test.ts",
       "expect": "rule",
@@ -2529,11 +2492,10 @@
       "key": "undo-nothing",
       "target": "UndoRowStep",
       "kind": "nothing",
-      "file": "src/Review/Undoing.decision.ts",
+      "file": "src/Review/UndoRowStep.command.ts",
       "anchors": ["Effect.fn(\"Undoing.decide\")"],
-      "until": "    transitions: {",
-      "old": "      return [\n",
-      "new": "      return []\n      return [\n",
+      "old": "  return [\n",
+      "new": "  return []\n  return [\n",
       "proof": "test/Undoing.prove.test.ts",
       "expect": "story",
       "trialRules": [],
@@ -2549,10 +2511,9 @@
       "key": "group-open",
       "target": "DecideGroup",
       "kind": "check",
-      "file": "src/Review/DecidingGroup.decision.ts",
+      "file": "src/Review/DecideGroup.command.ts",
       "anchors": ["Effect.fn(\"DecidingGroup.decide\")"],
-      "until": "    transitions: {",
-      "old": "      if (!ImportState.guards.Open(life.state)) return yield* NotOpen.make({})\n",
+      "old": "  if (!ImportState.guards.Open(life.state)) return yield* NotOpen.make({})\n",
       "new": "",
       "proof": "test/DecidingGroup.prove.test.ts",
       "expect": "rule",
@@ -2571,10 +2532,9 @@
       "key": "group-permitted",
       "target": "DecideGroup",
       "kind": "check",
-      "file": "src/Review/DecidingGroup.decision.ts",
+      "file": "src/Review/DecideGroup.command.ts",
       "anchors": ["Effect.fn(\"DecidingGroup.decide\")"],
-      "until": "    transitions: {",
-      "old": "      if (actor.role === \"viewer\") return yield* NotPermitted.make({ required: \"editor\" })\n",
+      "old": "  if (actor.role === \"viewer\") return yield* NotPermitted.make({ required: \"editor\" })\n",
       "new": "",
       "proof": "test/DecidingGroup.prove.test.ts",
       "expect": "rule",
@@ -2588,10 +2548,9 @@
       "key": "group-notfound",
       "target": "DecideGroup",
       "kind": "check",
-      "file": "src/Review/DecidingGroup.decision.ts",
+      "file": "src/Review/DecideGroup.command.ts",
       "anchors": ["Effect.fn(\"DecidingGroup.decide\")"],
-      "until": "    transitions: {",
-      "old": "      if (ImportState.guards.Unstaged(life.state) || actor.organizationId !== life.state.organizationId) {\n        return yield* ImportNotFound.make({ reason: NoImportThere })\n      }\n",
+      "old": "  if (ImportState.guards.Unstaged(life.state) || actor.organizationId !== life.state.organizationId) {\n    return yield* ImportNotFound.make({ reason: NoImportThere })\n  }\n",
       "new": "",
       "proof": "test/DecidingGroup.prove.test.ts",
       "expect": "rule",
@@ -2606,9 +2565,8 @@
       "key": "group-notpermitted-required",
       "target": "DecideGroup",
       "kind": "field",
-      "file": "src/Review/DecidingGroup.decision.ts",
+      "file": "src/Review/DecideGroup.command.ts",
       "anchors": ["Effect.fn(\"DecidingGroup.decide\")"],
-      "until": "    transitions: {",
       "old": "NotPermitted.make({ required: \"editor\" })",
       "new": "NotPermitted.make({ required: \"admin\" })",
       "proof": "test/DecidingGroup.prove.test.ts",
@@ -2623,13 +2581,12 @@
       "key": "group-importnotfound-reason",
       "target": "DecideGroup",
       "kind": "field",
-      "file": "src/Review/DecidingGroup.decision.ts",
+      "file": "src/Review/DecideGroup.command.ts",
       "anchors": [
         "Effect.fn(\"DecidingGroup.decide\")",
         "ImportState.guards.Unstaged(life.state) ||",
         "return yield* ImportNotFound"
       ],
-      "until": "\n",
       "old": "ImportNotFound.make({ reason: NoImportThere })",
       "new": "ImportNotFound.make({ reason: \"No import with that id.\" })",
       "proof": "test/DecidingGroup.prove.test.ts",
@@ -2639,16 +2596,16 @@
         "CatalogApi.api: a member of another organization is answered every command as for an import that does not exist, and nothing is committed",
         "Review: an admin of another organization changes nothing in this one's import, its rows or its groups",
         "Review: an id no import has, and another organization's import in any state, are answered alike: not found"
-      ]
+      ],
+      "until": "\n"
     },
     {
       "key": "group-step",
       "target": "DecideGroup",
       "kind": "check",
-      "file": "src/Review/DecidingGroup.decision.ts",
+      "file": "src/Review/DecideGroup.command.ts",
       "anchors": ["Effect.fn(\"DecidingGroup.decide\")"],
-      "until": "    transitions: {",
-      "old": "      if (!GroupState.guards.Untouched(group.state)) return yield* StepTaken.make({})\n",
+      "old": "  if (!GroupState.guards.Untouched(group.state)) return yield* StepTaken.make({})\n",
       "new": "",
       "proof": "test/DecidingGroup.prove.test.ts",
       "expect": "rule",
@@ -2670,10 +2627,9 @@
       "key": "group-opening",
       "target": "DecideGroup",
       "kind": "check",
-      "file": "src/Review/DecidingGroup.decision.ts",
+      "file": "src/Review/DecideGroup.command.ts",
       "anchors": ["Effect.fn(\"DecidingGroup.decide\")"],
-      "until": "    transitions: {",
-      "old": "      if (cmd.opening !== life.state.confirms) return yield* ConfirmedSince.make({})\n",
+      "old": "  if (cmd.opening !== life.state.confirms) return yield* ConfirmedSince.make({})\n",
       "new": "",
       "proof": "test/DecidingGroup.prove.test.ts",
       "expect": "rule",
@@ -2687,10 +2643,9 @@
       "key": "group-seen",
       "target": "DecideGroup",
       "kind": "check",
-      "file": "src/Review/DecidingGroup.decision.ts",
+      "file": "src/Review/DecideGroup.command.ts",
       "anchors": ["Effect.fn(\"DecidingGroup.decide\")"],
-      "until": "    transitions: {",
-      "old": "      if (cmd.seen !== life.state.changes) return yield* ReviewMovedOn.make({ last: life.state.changes })\n",
+      "old": "  if (cmd.seen !== life.state.changes) return yield* ReviewMovedOn.make({ last: life.state.changes })\n",
       "new": "",
       "proof": "test/DecidingGroup.prove.test.ts",
       "expect": "rule",
@@ -2701,10 +2656,9 @@
       "key": "group-madeon",
       "target": "DecideGroup",
       "kind": "check",
-      "file": "src/Review/DecidingGroup.decision.ts",
+      "file": "src/Review/DecideGroup.command.ts",
       "anchors": ["Effect.fn(\"DecidingGroup.decide\")"],
-      "until": "    transitions: {",
-      "old": "      if (cmd.madeOn !== life.state.matching) return yield* MatchedSince.make({ matching: life.state.matching })\n",
+      "old": "  if (cmd.madeOn !== life.state.matching) return yield* MatchedSince.make({ matching: life.state.matching })\n",
       "new": "",
       "proof": "test/DecidingGroup.prove.test.ts",
       "expect": "rule",
@@ -2715,11 +2669,10 @@
       "key": "group-nothing",
       "target": "DecideGroup",
       "kind": "nothing",
-      "file": "src/Review/DecidingGroup.decision.ts",
+      "file": "src/Review/DecideGroup.command.ts",
       "anchors": ["Effect.fn(\"DecidingGroup.decide\")"],
-      "until": "    transitions: {",
-      "old": "      return [\n",
-      "new": "      return []\n      return [\n",
+      "old": "  return [\n",
+      "new": "  return []\n  return [\n",
       "proof": "test/DecidingGroup.prove.test.ts",
       "expect": "story",
       "trialRules": [],
@@ -2734,10 +2687,9 @@
       "key": "gundo-open",
       "target": "UndoGroup",
       "kind": "check",
-      "file": "src/Review/UndoingGroup.decision.ts",
+      "file": "src/Review/UndoGroup.command.ts",
       "anchors": ["Effect.fn(\"UndoingGroup.decide\")"],
-      "until": "    transitions: {",
-      "old": "      if (!ImportState.guards.Open(life.state)) return yield* NotOpen.make({})\n",
+      "old": "  if (!ImportState.guards.Open(life.state)) return yield* NotOpen.make({})\n",
       "new": "",
       "proof": "test/UndoingGroup.prove.test.ts",
       "expect": "rule",
@@ -2757,10 +2709,9 @@
       "key": "gundo-permitted",
       "target": "UndoGroup",
       "kind": "check",
-      "file": "src/Review/UndoingGroup.decision.ts",
+      "file": "src/Review/UndoGroup.command.ts",
       "anchors": ["Effect.fn(\"UndoingGroup.decide\")"],
-      "until": "    transitions: {",
-      "old": "      if (actor.role === \"viewer\") return yield* NotPermitted.make({ required: \"editor\" })\n",
+      "old": "  if (actor.role === \"viewer\") return yield* NotPermitted.make({ required: \"editor\" })\n",
       "new": "",
       "proof": "test/UndoingGroup.prove.test.ts",
       "expect": "rule",
@@ -2774,10 +2725,9 @@
       "key": "gundo-notfound",
       "target": "UndoGroup",
       "kind": "check",
-      "file": "src/Review/UndoingGroup.decision.ts",
+      "file": "src/Review/UndoGroup.command.ts",
       "anchors": ["Effect.fn(\"UndoingGroup.decide\")"],
-      "until": "    transitions: {",
-      "old": "      if (ImportState.guards.Unstaged(life.state) || actor.organizationId !== life.state.organizationId) {\n        return yield* ImportNotFound.make({ reason: NoImportThere })\n      }\n",
+      "old": "  if (ImportState.guards.Unstaged(life.state) || actor.organizationId !== life.state.organizationId) {\n    return yield* ImportNotFound.make({ reason: NoImportThere })\n  }\n",
       "new": "",
       "proof": "test/UndoingGroup.prove.test.ts",
       "expect": "rule",
@@ -2795,9 +2745,8 @@
       "key": "gundo-notpermitted-required",
       "target": "UndoGroup",
       "kind": "field",
-      "file": "src/Review/UndoingGroup.decision.ts",
+      "file": "src/Review/UndoGroup.command.ts",
       "anchors": ["Effect.fn(\"UndoingGroup.decide\")"],
-      "until": "    transitions: {",
       "old": "NotPermitted.make({ required: \"editor\" })",
       "new": "NotPermitted.make({ required: \"admin\" })",
       "proof": "test/UndoingGroup.prove.test.ts",
@@ -2812,13 +2761,12 @@
       "key": "gundo-importnotfound-reason",
       "target": "UndoGroup",
       "kind": "field",
-      "file": "src/Review/UndoingGroup.decision.ts",
+      "file": "src/Review/UndoGroup.command.ts",
       "anchors": [
         "Effect.fn(\"UndoingGroup.decide\")",
         "ImportState.guards.Unstaged(life.state) ||",
         "return yield* ImportNotFound"
       ],
-      "until": "\n",
       "old": "ImportNotFound.make({ reason: NoImportThere })",
       "new": "ImportNotFound.make({ reason: \"No import with that id.\" })",
       "proof": "test/UndoingGroup.prove.test.ts",
@@ -2828,16 +2776,16 @@
         "CatalogApi.api: a member of another organization is answered every command as for an import that does not exist, and nothing is committed",
         "Review: an admin of another organization changes nothing in this one's import, its rows or its groups",
         "Review: an id no import has, and another organization's import in any state, are answered alike: not found"
-      ]
+      ],
+      "until": "\n"
     },
     {
       "key": "gundo-opening",
       "target": "UndoGroup",
       "kind": "check",
-      "file": "src/Review/UndoingGroup.decision.ts",
+      "file": "src/Review/UndoGroup.command.ts",
       "anchors": ["Effect.fn(\"UndoingGroup.decide\")"],
-      "until": "    transitions: {",
-      "old": "      if (cmd.opening !== life.state.confirms) return yield* ConfirmedSince.make({})\n",
+      "old": "  if (cmd.opening !== life.state.confirms) return yield* ConfirmedSince.make({})\n",
       "new": "",
       "proof": "test/UndoingGroup.prove.test.ts",
       "expect": "rule",
@@ -2850,10 +2798,9 @@
       "key": "gundo-decided",
       "target": "UndoGroup",
       "kind": "check",
-      "file": "src/Review/UndoingGroup.decision.ts",
+      "file": "src/Review/UndoGroup.command.ts",
       "anchors": ["Effect.fn(\"UndoingGroup.decide\")"],
-      "until": "    transitions: {",
-      "old": "      if (!GroupState.guards.Decided(group.state)) return yield* NotYourStep.make({})\n",
+      "old": "  if (!GroupState.guards.Decided(group.state)) return yield* NotYourStep.make({})\n",
       "new": "",
       "proof": "test/UndoingGroup.prove.test.ts",
       "expect": "story",
@@ -2864,10 +2811,9 @@
       "key": "gundo-groupowner",
       "target": "UndoGroup",
       "kind": "check",
-      "file": "src/Review/UndoingGroup.decision.ts",
+      "file": "src/Review/UndoGroup.command.ts",
       "anchors": ["Effect.fn(\"UndoingGroup.decide\")"],
-      "until": "    transitions: {",
-      "old": "      if (group.state.importId !== cmd.importId || group.state.organizationId !== life.state.organizationId) {\n        return yield* ImportNotFound.make({ reason: NoImportThere })\n      }\n",
+      "old": "  if (group.state.importId !== cmd.importId || group.state.organizationId !== life.state.organizationId) {\n    return yield* ImportNotFound.make({ reason: NoImportThere })\n  }\n",
       "new": "",
       "proof": "test/UndoingGroup.prove.test.ts",
       "expect": "rule",
@@ -2883,13 +2829,12 @@
       "key": "gundo-groupowner-importnotfound-reason",
       "target": "UndoGroup",
       "kind": "field",
-      "file": "src/Review/UndoingGroup.decision.ts",
+      "file": "src/Review/UndoGroup.command.ts",
       "anchors": [
         "Effect.fn(\"UndoingGroup.decide\")",
         "group.state.organizationId !== life.state.organizationId",
         "return yield* ImportNotFound"
       ],
-      "until": "\n",
       "old": "ImportNotFound.make({ reason: NoImportThere })",
       "new": "ImportNotFound.make({ reason: \"No import with that id.\" })",
       "proof": "test/UndoingGroup.prove.test.ts",
@@ -2897,15 +2842,15 @@
       "trialRules": [],
       "trialStories": [
         "Review: a row or a group kept under another organization's or import's name is not changed, even by its maker"
-      ]
+      ],
+      "until": "\n"
     },
     {
       "key": "gundo-groupowner-import",
       "target": "UndoGroup",
       "kind": "check",
-      "file": "src/Review/UndoingGroup.decision.ts",
+      "file": "src/Review/UndoGroup.command.ts",
       "anchors": ["Effect.fn(\"UndoingGroup.decide\")"],
-      "until": "    transitions: {",
       "old": "if (group.state.importId !== cmd.importId || group.state.organizationId !== life.state.organizationId) {",
       "new": "if (group.state.organizationId !== life.state.organizationId) {",
       "proof": "test/UndoingGroup.prove.test.ts",
@@ -2917,10 +2862,9 @@
       "key": "gundo-own",
       "target": "UndoGroup",
       "kind": "check",
-      "file": "src/Review/UndoingGroup.decision.ts",
+      "file": "src/Review/UndoGroup.command.ts",
       "anchors": ["Effect.fn(\"UndoingGroup.decide\")"],
-      "until": "    transitions: {",
-      "old": "      if (group.state.by !== actor.memberId || group.state.change !== cmd.undo || group.state.undoneAt !== 0) {\n        return yield* NotYourStep.make({})\n      }\n",
+      "old": "  if (group.state.by !== actor.memberId || group.state.change !== cmd.undo || group.state.undoneAt !== 0) {\n    return yield* NotYourStep.make({})\n  }\n",
       "new": "",
       "proof": "test/UndoingGroup.prove.test.ts",
       "expect": "rule",
@@ -2938,10 +2882,9 @@
       "key": "gundo-confirmed",
       "target": "UndoGroup",
       "kind": "check",
-      "file": "src/Review/UndoingGroup.decision.ts",
+      "file": "src/Review/UndoGroup.command.ts",
       "anchors": ["Effect.fn(\"UndoingGroup.decide\")"],
-      "until": "    transitions: {",
-      "old": "      if (group.state.change <= life.state.confirmedAt) return yield* DecidedBeforeTheConfirm.make({})\n",
+      "old": "  if (group.state.change <= life.state.confirmedAt) return yield* DecidedBeforeTheConfirm.make({})\n",
       "new": "",
       "proof": "test/UndoingGroup.prove.test.ts",
       "expect": "rule",
@@ -2954,10 +2897,9 @@
       "key": "gundo-top",
       "target": "UndoGroup",
       "kind": "check",
-      "file": "src/Review/UndoingGroup.decision.ts",
+      "file": "src/Review/UndoGroup.command.ts",
       "anchors": ["Effect.fn(\"UndoingGroup.decide\")"],
-      "until": "    transitions: {",
-      "old": "      if (group.state.change !== life.state.topGroup) return yield* GroupedAfter.make({ last: life.state.topGroup })\n",
+      "old": "  if (group.state.change !== life.state.topGroup) return yield* GroupedAfter.make({ last: life.state.topGroup })\n",
       "new": "",
       "proof": "test/UndoingGroup.prove.test.ts",
       "expect": "rule",
@@ -2970,10 +2912,9 @@
       "key": "gundo-seen",
       "target": "UndoGroup",
       "kind": "check",
-      "file": "src/Review/UndoingGroup.decision.ts",
+      "file": "src/Review/UndoGroup.command.ts",
       "anchors": ["Effect.fn(\"UndoingGroup.decide\")"],
-      "until": "    transitions: {",
-      "old": "      // The sender's screen has not received every change. The model keeps no reading of a group's rows, so it cannot\n      // say whether what landed since is on one of them: a row another person decided since keeps that whole decision\n      // when the group goes, and the sender would learn it only after. Refused with the import's last change and\n      // held, as a group's act is; taken once the screen has it.\n      if (cmd.seen !== life.state.changes) return yield* ReviewMovedOn.make({ last: life.state.changes })\n",
+      "old": "  // The sender's screen has not received every change. The model keeps no reading of a group's rows, so it cannot\n  // say whether what landed since is on one of them: a row another person decided since keeps that whole decision\n  // when the group goes, and the sender would learn it only after. Refused with the import's last change and\n  // held, as a group's act is; taken once the screen has it.\n  if (cmd.seen !== life.state.changes) return yield* ReviewMovedOn.make({ last: life.state.changes })\n",
       "new": "",
       "proof": "test/UndoingGroup.prove.test.ts",
       "expect": "rule",
@@ -2986,11 +2927,10 @@
       "key": "gundo-nothing",
       "target": "UndoGroup",
       "kind": "nothing",
-      "file": "src/Review/UndoingGroup.decision.ts",
+      "file": "src/Review/UndoGroup.command.ts",
       "anchors": ["Effect.fn(\"UndoingGroup.decide\")"],
-      "until": "    transitions: {",
-      "old": "      return [\n",
-      "new": "      return []\n      return [\n",
+      "old": "  return [\n",
+      "new": "  return []\n  return [\n",
       "proof": "test/UndoingGroup.prove.test.ts",
       "expect": "story",
       "trialRules": [],
@@ -3003,9 +2943,8 @@
       "key": "row-rowdecided-importId",
       "target": "DecideRow",
       "kind": "field",
-      "file": "src/Review/Deciding.decision.ts",
-      "anchors": ["Effect.fn(\"Deciding.decide\")", "RowDecided.make({"],
-      "until": "})",
+      "file": "src/Review/DecideRow.command.ts",
+      "anchors": ["Effect.fn(\"Deciding.decide\")", "RowDecided.Event.make({"],
       "old": "importId: cmd.importId,",
       "new": "importId: cmd.row,",
       "proof": "test/Deciding.prove.test.ts",
@@ -3017,15 +2956,15 @@
         "Review: an act made before a confirm is not taken after the import is opened again",
         "Review: an act made on an older matching is refused, whatever it decides",
         "Review: another person's act lands before the screen's own waiting act: the confirm is refused"
-      ]
+      ],
+      "until": "})"
     },
     {
       "key": "row-rowdecided-organizationId",
       "target": "DecideRow",
       "kind": "field",
-      "file": "src/Review/Deciding.decision.ts",
-      "anchors": ["Effect.fn(\"Deciding.decide\")", "RowDecided.make({"],
-      "until": "})",
+      "file": "src/Review/DecideRow.command.ts",
+      "anchors": ["Effect.fn(\"Deciding.decide\")", "RowDecided.Event.make({"],
       "old": "organizationId: life.state.organizationId,",
       "new": "organizationId: cmd.row,",
       "proof": "test/Deciding.prove.test.ts",
@@ -3037,17 +2976,17 @@
         "Review: an act made before a confirm is not taken after the import is opened again",
         "Review: an act made on an older matching is refused, whatever it decides",
         "Review: another person's act lands before the screen's own waiting act: the confirm is refused"
-      ]
+      ],
+      "until": "})"
     },
     {
       "key": "row-rowdecided-change",
       "target": "DecideRow",
       "kind": "field",
-      "file": "src/Review/Deciding.decision.ts",
-      "anchors": ["Effect.fn(\"Deciding.decide\")", "RowDecided.make({"],
-      "until": "})",
-      "old": "            change,\n",
-      "new": "            change: life.state.changes,\n",
+      "file": "src/Review/DecideRow.command.ts",
+      "anchors": ["Effect.fn(\"Deciding.decide\")", "RowDecided.Event.make({"],
+      "old": "        change,\n",
+      "new": "        change: life.state.changes,\n",
       "proof": "test/Deciding.prove.test.ts",
       "expect": "rule",
       "trialRules": ["Violated OnTheRowToo", "Violated TheImportsEventSaysWhichDecisionTheRowHolds"],
@@ -3057,15 +2996,15 @@
         "Review: an act made before a confirm is not taken after the import is opened again",
         "Review: an act made on an older matching is refused, whatever it decides",
         "Review: another person's act lands before the screen's own waiting act: the confirm is refused"
-      ]
+      ],
+      "until": "})"
     },
     {
       "key": "row-rowdecided-by",
       "target": "DecideRow",
       "kind": "field",
-      "file": "src/Review/Deciding.decision.ts",
-      "anchors": ["Effect.fn(\"Deciding.decide\")", "RowDecided.make({"],
-      "until": "})",
+      "file": "src/Review/DecideRow.command.ts",
+      "anchors": ["Effect.fn(\"Deciding.decide\")", "RowDecided.Event.make({"],
       "old": "by: actor.memberId,",
       "new": "by: life.state.organizationId,",
       "proof": "test/Deciding.prove.test.ts",
@@ -3077,15 +3016,15 @@
         "Review: an act made before a confirm is not taken after the import is opened again",
         "Review: an act made on an older matching is refused, whatever it decides",
         "Review: another person's act lands before the screen's own waiting act: the confirm is refused"
-      ]
+      ],
+      "until": "})"
     },
     {
       "key": "row-rowdecided-step",
       "target": "DecideRow",
       "kind": "field",
-      "file": "src/Review/Deciding.decision.ts",
-      "anchors": ["Effect.fn(\"Deciding.decide\")", "RowDecided.make({"],
-      "until": "})",
+      "file": "src/Review/DecideRow.command.ts",
+      "anchors": ["Effect.fn(\"Deciding.decide\")", "RowDecided.Event.make({"],
       "old": "step: cmd.step,",
       "new": "step: cmd.label,",
       "proof": "test/Deciding.prove.test.ts",
@@ -3097,15 +3036,15 @@
         "Review: an act made before a confirm is not taken after the import is opened again",
         "Review: an act made on an older matching is refused, whatever it decides",
         "Review: another person's act lands before the screen's own waiting act: the confirm is refused"
-      ]
+      ],
+      "until": "})"
     },
     {
       "key": "row-rowdecided-flags",
       "target": "DecideRow",
       "kind": "field",
-      "file": "src/Review/Deciding.decision.ts",
-      "anchors": ["Effect.fn(\"Deciding.decide\")", "RowDecided.make({"],
-      "until": "})",
+      "file": "src/Review/DecideRow.command.ts",
+      "anchors": ["Effect.fn(\"Deciding.decide\")", "RowDecided.Event.make({"],
       "old": "flags: cmd.flags,",
       "new": "flags: cmd.label,",
       "proof": "test/Deciding.prove.test.ts",
@@ -3117,15 +3056,15 @@
         "Review: an act made before a confirm is not taken after the import is opened again",
         "Review: an act made on an older matching is refused, whatever it decides",
         "Review: another person's act lands before the screen's own waiting act: the confirm is refused"
-      ]
+      ],
+      "until": "})"
     },
     {
       "key": "row-rowdecided-madeOn",
       "target": "DecideRow",
       "kind": "field",
-      "file": "src/Review/Deciding.decision.ts",
-      "anchors": ["Effect.fn(\"Deciding.decide\")", "RowDecided.make({"],
-      "until": "})",
+      "file": "src/Review/DecideRow.command.ts",
+      "anchors": ["Effect.fn(\"Deciding.decide\")", "RowDecided.Event.make({"],
       "old": "madeOn: cmd.madeOn,",
       "new": "madeOn: cmd.opening,",
       "proof": "test/Deciding.prove.test.ts",
@@ -3134,15 +3073,15 @@
       "trialStories": [
         "Review: an act made before a confirm is not taken after the import is opened again",
         "Review: an act made on an older matching is refused, whatever it decides"
-      ]
+      ],
+      "until": "})"
     },
     {
       "key": "row-rowdecided-label",
       "target": "DecideRow",
       "kind": "field",
-      "file": "src/Review/Deciding.decision.ts",
-      "anchors": ["Effect.fn(\"Deciding.decide\")", "RowDecided.make({"],
-      "until": "})",
+      "file": "src/Review/DecideRow.command.ts",
+      "anchors": ["Effect.fn(\"Deciding.decide\")", "RowDecided.Event.make({"],
       "old": "label: cmd.label",
       "new": "label: cmd.step",
       "proof": "test/Deciding.prove.test.ts",
@@ -3154,17 +3093,17 @@
         "Review: an act made before a confirm is not taken after the import is opened again",
         "Review: an act made on an older matching is refused, whatever it decides",
         "Review: another person's act lands before the screen's own waiting act: the confirm is refused"
-      ]
+      ],
+      "until": "})"
     },
     {
       "key": "row-actcounted-change",
       "target": "DecideRow",
       "kind": "field",
-      "file": "src/Review/Deciding.decision.ts",
+      "file": "src/Review/DecideRow.command.ts",
       "anchors": ["Effect.fn(\"Deciding.decide\")", "ActCounted.Event.make({"],
-      "until": "})",
-      "old": "            change,\n",
-      "new": "            change: life.state.changes,\n",
+      "old": "        change,\n",
+      "new": "        change: life.state.changes,\n",
       "proof": "test/Deciding.prove.test.ts",
       "expect": "rule",
       "trialRules": [
@@ -3178,15 +3117,15 @@
         "Review: an act made before a confirm is not taken after the import is opened again",
         "Review: an act made on an older matching is refused, whatever it decides",
         "Review: another person's act lands before the screen's own waiting act: the confirm is refused"
-      ]
+      ],
+      "until": "})"
     },
     {
       "key": "row-actcounted-step",
       "target": "DecideRow",
       "kind": "field",
-      "file": "src/Review/Deciding.decision.ts",
+      "file": "src/Review/DecideRow.command.ts",
       "anchors": ["Effect.fn(\"Deciding.decide\")", "ActCounted.Event.make({"],
-      "until": "})",
       "old": "step: cmd.step,",
       "new": "step: cmd.label,",
       "proof": "test/Deciding.prove.test.ts",
@@ -3198,15 +3137,15 @@
         "Review: an act made before a confirm is not taken after the import is opened again",
         "Review: an act made on an older matching is refused, whatever it decides",
         "Review: another person's act lands before the screen's own waiting act: the confirm is refused"
-      ]
+      ],
+      "until": "})"
     },
     {
       "key": "row-actcounted-row",
       "target": "DecideRow",
       "kind": "field",
-      "file": "src/Review/Deciding.decision.ts",
+      "file": "src/Review/DecideRow.command.ts",
       "anchors": ["Effect.fn(\"Deciding.decide\")", "ActCounted.Event.make({"],
-      "until": "})",
       "old": "row: cmd.row,",
       "new": "row: cmd.step,",
       "proof": "test/Deciding.prove.test.ts",
@@ -3218,15 +3157,15 @@
         "Review: an act made before a confirm is not taken after the import is opened again",
         "Review: an act made on an older matching is refused, whatever it decides",
         "Review: another person's act lands before the screen's own waiting act: the confirm is refused"
-      ]
+      ],
+      "until": "})"
     },
     {
       "key": "row-actcounted-label",
       "target": "DecideRow",
       "kind": "field",
-      "file": "src/Review/Deciding.decision.ts",
+      "file": "src/Review/DecideRow.command.ts",
       "anchors": ["Effect.fn(\"Deciding.decide\")", "ActCounted.Event.make({"],
-      "until": "})",
       "old": "label: cmd.label,",
       "new": "label: cmd.step,",
       "proof": "test/Deciding.prove.test.ts",
@@ -3238,15 +3177,15 @@
         "Review: an act made before a confirm is not taken after the import is opened again",
         "Review: an act made on an older matching is refused, whatever it decides",
         "Review: another person's act lands before the screen's own waiting act: the confirm is refused"
-      ]
+      ],
+      "until": "})"
     },
     {
       "key": "row-actcounted-holds",
       "target": "DecideRow",
       "kind": "field",
-      "file": "src/Review/Deciding.decision.ts",
+      "file": "src/Review/DecideRow.command.ts",
       "anchors": ["Effect.fn(\"Deciding.decide\")", "ActCounted.Event.make({"],
-      "until": "})",
       "old": "holds: change,",
       "new": "holds: life.state.changes,",
       "proof": "test/Deciding.prove.test.ts",
@@ -3258,15 +3197,15 @@
         "Review: an act made before a confirm is not taken after the import is opened again",
         "Review: an act made on an older matching is refused, whatever it decides",
         "Review: another person's act lands before the screen's own waiting act: the confirm is refused"
-      ]
+      ],
+      "until": "})"
     },
     {
       "key": "row-actcounted-by",
       "target": "DecideRow",
       "kind": "field",
-      "file": "src/Review/Deciding.decision.ts",
+      "file": "src/Review/DecideRow.command.ts",
       "anchors": ["Effect.fn(\"Deciding.decide\")", "ActCounted.Event.make({"],
-      "until": "})",
       "old": "by: actor.memberId,",
       "new": "by: cmd.row,",
       "proof": "test/Deciding.prove.test.ts",
@@ -3278,15 +3217,15 @@
         "Review: an act made before a confirm is not taken after the import is opened again",
         "Review: an act made on an older matching is refused, whatever it decides",
         "Review: another person's act lands before the screen's own waiting act: the confirm is refused"
-      ]
+      ],
+      "until": "})"
     },
     {
       "key": "row-actcounted-actor",
       "target": "DecideRow",
       "kind": "field",
-      "file": "src/Review/Deciding.decision.ts",
+      "file": "src/Review/DecideRow.command.ts",
       "anchors": ["Effect.fn(\"Deciding.decide\")", "ActCounted.Event.make({"],
-      "until": "})",
       "old": "actor: actor.memberId,",
       "new": "actor: cmd.row,",
       "proof": "test/Deciding.prove.test.ts",
@@ -3298,15 +3237,15 @@
         "Review: an act made before a confirm is not taken after the import is opened again",
         "Review: an act made on an older matching is refused, whatever it decides",
         "Review: another person's act lands before the screen's own waiting act: the confirm is refused"
-      ]
+      ],
+      "until": "})"
     },
     {
       "key": "row-actcounted-flags",
       "target": "DecideRow",
       "kind": "field",
-      "file": "src/Review/Deciding.decision.ts",
+      "file": "src/Review/DecideRow.command.ts",
       "anchors": ["Effect.fn(\"Deciding.decide\")", "ActCounted.Event.make({"],
-      "until": "})",
       "old": "flags: cmd.flags,",
       "new": "flags: cmd.label,",
       "proof": "test/Deciding.prove.test.ts",
@@ -3318,15 +3257,15 @@
         "Review: an act made before a confirm is not taken after the import is opened again",
         "Review: an act made on an older matching is refused, whatever it decides",
         "Review: another person's act lands before the screen's own waiting act: the confirm is refused"
-      ]
+      ],
+      "until": "})"
     },
     {
       "key": "row-actcounted-madeOn",
       "target": "DecideRow",
       "kind": "field",
-      "file": "src/Review/Deciding.decision.ts",
+      "file": "src/Review/DecideRow.command.ts",
       "anchors": ["Effect.fn(\"Deciding.decide\")", "ActCounted.Event.make({"],
-      "until": "})",
       "old": "madeOn: cmd.madeOn",
       "new": "madeOn: cmd.opening",
       "proof": "test/Deciding.prove.test.ts",
@@ -3335,15 +3274,15 @@
       "trialStories": [
         "Review: an act made before a confirm is not taken after the import is opened again",
         "Review: an act made on an older matching is refused, whatever it decides"
-      ]
+      ],
+      "until": "})"
     },
     {
       "key": "undo-stepundone-next",
       "target": "UndoRowStep",
       "kind": "field",
-      "file": "src/Review/Undoing.decision.ts",
-      "anchors": ["Effect.fn(\"Undoing.decide\")", "StepUndone.make({"],
-      "until": "\n",
+      "file": "src/Review/UndoRowStep.command.ts",
+      "anchors": ["Effect.fn(\"Undoing.decide\")", "StepUndone.Event.make({"],
       "old": "next, below",
       "new": "next: noLevel, below",
       "proof": "test/Undoing.prove.test.ts",
@@ -3352,73 +3291,73 @@
       "trialStories": [
         "Review: a full history never refuses a decision: the oldest levels are let go, and an undo stops there and says so",
         "Review: undos go down every level exactly as it was, and end at none"
-      ]
+      ],
+      "until": "\n"
     },
     {
       "key": "undo-stepundone-below",
       "target": "UndoRowStep",
       "kind": "field",
-      "file": "src/Review/Undoing.decision.ts",
-      "anchors": ["Effect.fn(\"Undoing.decide\")", "StepUndone.make({"],
-      "until": "\n",
+      "file": "src/Review/UndoRowStep.command.ts",
+      "anchors": ["Effect.fn(\"Undoing.decide\")", "StepUndone.Event.make({"],
       "old": "below: kept ? cmd.below : \"\"",
-      "new": "below: \"\"",
+      "new": "below:  \"\"",
       "proof": "test/Undoing.prove.test.ts",
       "expect": "rule",
       "trialRules": ["Violated WhatLiesUnderIsWhatWasRecorded"],
-      "trialStories": ["Review: undos go down every level exactly as it was, and end at none"]
+      "trialStories": ["Review: undos go down every level exactly as it was, and end at none"],
+      "until": "\n"
     },
     {
       "key": "undo-stepundone-undo",
       "target": "UndoRowStep",
       "kind": "field",
-      "file": "src/Review/Undoing.decision.ts",
-      "anchors": ["Effect.fn(\"Undoing.decide\")", "StepUndone.make({"],
-      "until": "\n",
+      "file": "src/Review/UndoRowStep.command.ts",
+      "anchors": ["Effect.fn(\"Undoing.decide\")", "StepUndone.Event.make({"],
       "old": "undo: cmd.undo",
       "new": "undo: cmd.undo + 1",
       "proof": "test/Undoing.prove.test.ts",
       "expect": "rule",
       "trialRules": ["Violated TheRowKeepsWhichChangeWasTakenBack"],
-      "trialStories": []
+      "trialStories": [],
+      "until": "\n"
     },
     {
       "key": "undo-stepundone-step",
       "target": "UndoRowStep",
       "kind": "field",
-      "file": "src/Review/Undoing.decision.ts",
-      "anchors": ["Effect.fn(\"Undoing.decide\")", "StepUndone.make({"],
-      "until": "\n",
+      "file": "src/Review/UndoRowStep.command.ts",
+      "anchors": ["Effect.fn(\"Undoing.decide\")", "StepUndone.Event.make({"],
       "old": "step: cmd.step",
       "new": "step: cmd.row",
       "proof": "test/Undoing.prove.test.ts",
       "expect": "rule",
       "trialRules": ["Violated AndTheStepItWasPressedIn"],
-      "trialStories": []
+      "trialStories": [],
+      "until": "\n"
     },
     {
       "key": "undo-stepundone-by",
       "target": "UndoRowStep",
       "kind": "field",
-      "file": "src/Review/Undoing.decision.ts",
-      "anchors": ["Effect.fn(\"Undoing.decide\")", "StepUndone.make({"],
-      "until": "\n",
+      "file": "src/Review/UndoRowStep.command.ts",
+      "anchors": ["Effect.fn(\"Undoing.decide\")", "StepUndone.Event.make({"],
       "old": "by: actor.memberId",
       "new": "by: actor.organizationId",
       "proof": "test/Undoing.prove.test.ts",
       "expect": "rule",
       "trialRules": ["Violated AndWhoPressed"],
-      "trialStories": []
+      "trialStories": [],
+      "until": "\n"
     },
     {
       "key": "undo-actcounted-change",
       "target": "UndoRowStep",
       "kind": "field",
-      "file": "src/Review/Undoing.decision.ts",
+      "file": "src/Review/UndoRowStep.command.ts",
       "anchors": ["Effect.fn(\"Undoing.decide\")", "ActCounted.Event.make({"],
-      "until": "})",
       "old": "change: life.state.changes + 1,",
-      "new": "change: life.state.changes,",
+      "new": "change: life.state.changes ,",
       "proof": "test/Undoing.prove.test.ts",
       "expect": "rule",
       "trialRules": ["Violated Import.EveryChangeHasItsOwnNumber", "Violated AnUndoIsNumbered"],
@@ -3428,15 +3367,15 @@
         "Review: a row's undo pressed before a group reached its sender's screen is refused, and taken once it has",
         "Review: an undo that puts back another person's decision stops there",
         "Review: undos go down every level exactly as it was, and end at none"
-      ]
+      ],
+      "until": "})"
     },
     {
       "key": "undo-actcounted-step",
       "target": "UndoRowStep",
       "kind": "field",
-      "file": "src/Review/Undoing.decision.ts",
+      "file": "src/Review/UndoRowStep.command.ts",
       "anchors": ["Effect.fn(\"Undoing.decide\")", "ActCounted.Event.make({"],
-      "until": "})",
       "old": "step: cmd.step,",
       "new": "step: cmd.row,",
       "proof": "test/Undoing.prove.test.ts",
@@ -3448,15 +3387,15 @@
         "Review: a row's undo pressed before a group reached its sender's screen is refused, and taken once it has",
         "Review: an undo that puts back another person's decision stops there",
         "Review: undos go down every level exactly as it was, and end at none"
-      ]
+      ],
+      "until": "})"
     },
     {
       "key": "undo-actcounted-row",
       "target": "UndoRowStep",
       "kind": "field",
-      "file": "src/Review/Undoing.decision.ts",
+      "file": "src/Review/UndoRowStep.command.ts",
       "anchors": ["Effect.fn(\"Undoing.decide\")", "ActCounted.Event.make({"],
-      "until": "})",
       "old": "row: cmd.row,",
       "new": "row: cmd.step,",
       "proof": "test/Undoing.prove.test.ts",
@@ -3468,16 +3407,16 @@
         "Review: a row's undo pressed before a group reached its sender's screen is refused, and taken once it has",
         "Review: an undo that puts back another person's decision stops there",
         "Review: undos go down every level exactly as it was, and end at none"
-      ]
+      ],
+      "until": "})"
     },
     {
       "key": "undo-actcounted-label",
       "target": "UndoRowStep",
       "kind": "field",
-      "file": "src/Review/Undoing.decision.ts",
+      "file": "src/Review/UndoRowStep.command.ts",
       "anchors": ["Effect.fn(\"Undoing.decide\")", "ActCounted.Event.make({"],
-      "until": "})",
-      "old": "label: \"undo\",",
+      "old": "label: UNDO_LABEL,",
       "new": "label: cmd.step,",
       "proof": "test/Undoing.prove.test.ts",
       "expect": "story",
@@ -3488,15 +3427,15 @@
         "Review: a row's undo pressed before a group reached its sender's screen is refused, and taken once it has",
         "Review: an undo that puts back another person's decision stops there",
         "Review: undos go down every level exactly as it was, and end at none"
-      ]
+      ],
+      "until": "})"
     },
     {
       "key": "undo-actcounted-holds",
       "target": "UndoRowStep",
       "kind": "field",
-      "file": "src/Review/Undoing.decision.ts",
+      "file": "src/Review/UndoRowStep.command.ts",
       "anchors": ["Effect.fn(\"Undoing.decide\")", "ActCounted.Event.make({"],
-      "until": "})",
       "old": "holds: under.change,",
       "new": "holds: row.state.change,",
       "proof": "test/Undoing.prove.test.ts",
@@ -3508,15 +3447,15 @@
         "Review: a row's undo pressed before a group reached its sender's screen is refused, and taken once it has",
         "Review: an undo that puts back another person's decision stops there",
         "Review: undos go down every level exactly as it was, and end at none"
-      ]
+      ],
+      "until": "})"
     },
     {
       "key": "undo-actcounted-by",
       "target": "UndoRowStep",
       "kind": "field",
-      "file": "src/Review/Undoing.decision.ts",
+      "file": "src/Review/UndoRowStep.command.ts",
       "anchors": ["Effect.fn(\"Undoing.decide\")", "ActCounted.Event.make({"],
-      "until": "})",
       "old": "by: under.by,",
       "new": "by: actor.memberId,",
       "proof": "test/Undoing.prove.test.ts",
@@ -3527,15 +3466,15 @@
         "Review: a row's undo pressed before a group reached its sender's screen is refused, and taken once it has",
         "Review: an undo that puts back another person's decision stops there",
         "Review: undos go down every level exactly as it was, and end at none"
-      ]
+      ],
+      "until": "})"
     },
     {
       "key": "undo-actcounted-actor",
       "target": "UndoRowStep",
       "kind": "field",
-      "file": "src/Review/Undoing.decision.ts",
+      "file": "src/Review/UndoRowStep.command.ts",
       "anchors": ["Effect.fn(\"Undoing.decide\")", "ActCounted.Event.make({"],
-      "until": "})",
       "old": "actor: actor.memberId,",
       "new": "actor: under.by,",
       "proof": "test/Undoing.prove.test.ts",
@@ -3546,15 +3485,15 @@
         "Review: a row's undo pressed before a group reached its sender's screen is refused, and taken once it has",
         "Review: an undo that puts back another person's decision stops there",
         "Review: undos go down every level exactly as it was, and end at none"
-      ]
+      ],
+      "until": "})"
     },
     {
       "key": "undo-actcounted-flags",
       "target": "UndoRowStep",
       "kind": "field",
-      "file": "src/Review/Undoing.decision.ts",
+      "file": "src/Review/UndoRowStep.command.ts",
       "anchors": ["Effect.fn(\"Undoing.decide\")", "ActCounted.Event.make({"],
-      "until": "})",
       "old": "flags: under.flags,",
       "new": "flags: row.state.flags,",
       "proof": "test/Undoing.prove.test.ts",
@@ -3566,15 +3505,15 @@
         "Review: a row's undo pressed before a group reached its sender's screen is refused, and taken once it has",
         "Review: an undo that puts back another person's decision stops there",
         "Review: undos go down every level exactly as it was, and end at none"
-      ]
+      ],
+      "until": "})"
     },
     {
       "key": "undo-actcounted-madeOn",
       "target": "UndoRowStep",
       "kind": "field",
-      "file": "src/Review/Undoing.decision.ts",
+      "file": "src/Review/UndoRowStep.command.ts",
       "anchors": ["Effect.fn(\"Undoing.decide\")", "ActCounted.Event.make({"],
-      "until": "})",
       "old": "madeOn: under.madeOn",
       "new": "madeOn: row.state.madeOn",
       "proof": "test/Undoing.prove.test.ts",
@@ -3584,15 +3523,15 @@
         "Review: a decision its sender saw that was taken back since is no longer there, and the act is refused",
         "Review: a row's undo pressed before a group reached its sender's screen is refused, and taken once it has",
         "Review: undos go down every level exactly as it was, and end at none"
-      ]
+      ],
+      "until": "})"
     },
     {
       "key": "group-groupdecided-importId",
       "target": "DecideGroup",
       "kind": "field",
-      "file": "src/Review/DecidingGroup.decision.ts",
-      "anchors": ["Effect.fn(\"DecidingGroup.decide\")", "GroupDecided.make({"],
-      "until": "})",
+      "file": "src/Review/DecideGroup.command.ts",
+      "anchors": ["Effect.fn(\"DecidingGroup.decide\")", "GroupDecided.Event.make({"],
       "old": "importId: cmd.importId,",
       "new": "importId: cmd.step,",
       "proof": "test/DecidingGroup.prove.test.ts",
@@ -3603,15 +3542,15 @@
         "Group: a group is taken only from a screen that has every change, and a step decides one group",
         "Group: a group of 6,000 rows is one act and one change, and a confirm has to have received it",
         "Review: a row's undo pressed before a group reached its sender's screen is refused, and taken once it has"
-      ]
+      ],
+      "until": "})"
     },
     {
       "key": "group-groupdecided-organizationId",
       "target": "DecideGroup",
       "kind": "field",
-      "file": "src/Review/DecidingGroup.decision.ts",
-      "anchors": ["Effect.fn(\"DecidingGroup.decide\")", "GroupDecided.make({"],
-      "until": "})",
+      "file": "src/Review/DecideGroup.command.ts",
+      "anchors": ["Effect.fn(\"DecidingGroup.decide\")", "GroupDecided.Event.make({"],
       "old": "organizationId: life.state.organizationId,",
       "new": "organizationId: actor.memberId,",
       "proof": "test/DecidingGroup.prove.test.ts",
@@ -3622,17 +3561,17 @@
         "Group: a group is taken only from a screen that has every change, and a step decides one group",
         "Group: a group of 6,000 rows is one act and one change, and a confirm has to have received it",
         "Review: a row's undo pressed before a group reached its sender's screen is refused, and taken once it has"
-      ]
+      ],
+      "until": "})"
     },
     {
       "key": "group-groupdecided-change",
       "target": "DecideGroup",
       "kind": "field",
-      "file": "src/Review/DecidingGroup.decision.ts",
-      "anchors": ["Effect.fn(\"DecidingGroup.decide\")", "GroupDecided.make({"],
-      "until": "})",
-      "old": "            change,\n",
-      "new": "            change: life.state.changes,\n",
+      "file": "src/Review/DecideGroup.command.ts",
+      "anchors": ["Effect.fn(\"DecidingGroup.decide\")", "GroupDecided.Event.make({"],
+      "old": "        change,\n",
+      "new": "        change: life.state.changes,\n",
       "proof": "test/DecidingGroup.prove.test.ts",
       "expect": "rule",
       "trialRules": ["Violated OnTheGroupToo"],
@@ -3641,15 +3580,15 @@
         "Group: a group is taken only from a screen that has every change, and a step decides one group",
         "Group: a group of 6,000 rows is one act and one change, and a confirm has to have received it",
         "Review: a row's undo pressed before a group reached its sender's screen is refused, and taken once it has"
-      ]
+      ],
+      "until": "})"
     },
     {
       "key": "group-groupdecided-by",
       "target": "DecideGroup",
       "kind": "field",
-      "file": "src/Review/DecidingGroup.decision.ts",
-      "anchors": ["Effect.fn(\"DecidingGroup.decide\")", "GroupDecided.make({"],
-      "until": "})",
+      "file": "src/Review/DecideGroup.command.ts",
+      "anchors": ["Effect.fn(\"DecidingGroup.decide\")", "GroupDecided.Event.make({"],
       "old": "by: actor.memberId,",
       "new": "by: cmd.step,",
       "proof": "test/DecidingGroup.prove.test.ts",
@@ -3660,15 +3599,15 @@
         "Group: a group is taken only from a screen that has every change, and a step decides one group",
         "Group: a group of 6,000 rows is one act and one change, and a confirm has to have received it",
         "Review: a row's undo pressed before a group reached its sender's screen is refused, and taken once it has"
-      ]
+      ],
+      "until": "})"
     },
     {
       "key": "group-groupdecided-step",
       "target": "DecideGroup",
       "kind": "field",
-      "file": "src/Review/DecidingGroup.decision.ts",
-      "anchors": ["Effect.fn(\"DecidingGroup.decide\")", "GroupDecided.make({"],
-      "until": "})",
+      "file": "src/Review/DecideGroup.command.ts",
+      "anchors": ["Effect.fn(\"DecidingGroup.decide\")", "GroupDecided.Event.make({"],
       "old": "step: cmd.step,",
       "new": "step: cmd.label,",
       "proof": "test/DecidingGroup.prove.test.ts",
@@ -3679,15 +3618,15 @@
         "Group: a group is taken only from a screen that has every change, and a step decides one group",
         "Group: a group of 6,000 rows is one act and one change, and a confirm has to have received it",
         "Review: a row's undo pressed before a group reached its sender's screen is refused, and taken once it has"
-      ]
+      ],
+      "until": "})"
     },
     {
       "key": "group-groupdecided-patch",
       "target": "DecideGroup",
       "kind": "field",
-      "file": "src/Review/DecidingGroup.decision.ts",
-      "anchors": ["Effect.fn(\"DecidingGroup.decide\")", "GroupDecided.make({"],
-      "until": "})",
+      "file": "src/Review/DecideGroup.command.ts",
+      "anchors": ["Effect.fn(\"DecidingGroup.decide\")", "GroupDecided.Event.make({"],
       "old": "patch: cmd.patch,",
       "new": "patch: cmd.rows,",
       "proof": "test/DecidingGroup.prove.test.ts",
@@ -3698,15 +3637,15 @@
         "Group: a group is taken only from a screen that has every change, and a step decides one group",
         "Group: a group of 6,000 rows is one act and one change, and a confirm has to have received it",
         "Review: a row's undo pressed before a group reached its sender's screen is refused, and taken once it has"
-      ]
+      ],
+      "until": "})"
     },
     {
       "key": "group-groupdecided-rows",
       "target": "DecideGroup",
       "kind": "field",
-      "file": "src/Review/DecidingGroup.decision.ts",
-      "anchors": ["Effect.fn(\"DecidingGroup.decide\")", "GroupDecided.make({"],
-      "until": "})",
+      "file": "src/Review/DecideGroup.command.ts",
+      "anchors": ["Effect.fn(\"DecidingGroup.decide\")", "GroupDecided.Event.make({"],
       "old": "rows: cmd.rows,",
       "new": "rows: cmd.patch,",
       "proof": "test/DecidingGroup.prove.test.ts",
@@ -3717,15 +3656,15 @@
         "Group: a group is taken only from a screen that has every change, and a step decides one group",
         "Group: a group of 6,000 rows is one act and one change, and a confirm has to have received it",
         "Review: a row's undo pressed before a group reached its sender's screen is refused, and taken once it has"
-      ]
+      ],
+      "until": "})"
     },
     {
       "key": "group-groupdecided-count",
       "target": "DecideGroup",
       "kind": "field",
-      "file": "src/Review/DecidingGroup.decision.ts",
-      "anchors": ["Effect.fn(\"DecidingGroup.decide\")", "GroupDecided.make({"],
-      "until": "})",
+      "file": "src/Review/DecideGroup.command.ts",
+      "anchors": ["Effect.fn(\"DecidingGroup.decide\")", "GroupDecided.Event.make({"],
       "old": "count: cmd.count,",
       "new": "count: cmd.count + 1,",
       "proof": "test/DecidingGroup.prove.test.ts",
@@ -3736,15 +3675,15 @@
         "Group: a group is taken only from a screen that has every change, and a step decides one group",
         "Group: a group of 6,000 rows is one act and one change, and a confirm has to have received it",
         "Review: a row's undo pressed before a group reached its sender's screen is refused, and taken once it has"
-      ]
+      ],
+      "until": "})"
     },
     {
       "key": "group-groupdecided-madeOn",
       "target": "DecideGroup",
       "kind": "field",
-      "file": "src/Review/DecidingGroup.decision.ts",
-      "anchors": ["Effect.fn(\"DecidingGroup.decide\")", "GroupDecided.make({"],
-      "until": "})",
+      "file": "src/Review/DecideGroup.command.ts",
+      "anchors": ["Effect.fn(\"DecidingGroup.decide\")", "GroupDecided.Event.make({"],
       "old": "madeOn: cmd.madeOn,",
       "new": "madeOn: cmd.opening,",
       "proof": "test/DecidingGroup.prove.test.ts",
@@ -3752,15 +3691,15 @@
       "trialRules": ["Violated OnItsMatching"],
       "trialStories": [
         "Group: a group decided after another was taken back goes over the one still in force, on the matching now"
-      ]
+      ],
+      "until": "})"
     },
     {
       "key": "group-groupdecided-label",
       "target": "DecideGroup",
       "kind": "field",
-      "file": "src/Review/DecidingGroup.decision.ts",
-      "anchors": ["Effect.fn(\"DecidingGroup.decide\")", "GroupDecided.make({"],
-      "until": "})",
+      "file": "src/Review/DecideGroup.command.ts",
+      "anchors": ["Effect.fn(\"DecidingGroup.decide\")", "GroupDecided.Event.make({"],
       "old": "label: cmd.label,",
       "new": "label: cmd.step,",
       "proof": "test/DecidingGroup.prove.test.ts",
@@ -3771,15 +3710,15 @@
         "Group: a group is taken only from a screen that has every change, and a step decides one group",
         "Group: a group of 6,000 rows is one act and one change, and a confirm has to have received it",
         "Review: a row's undo pressed before a group reached its sender's screen is refused, and taken once it has"
-      ]
+      ],
+      "until": "})"
     },
     {
       "key": "group-groupdecided-under",
       "target": "DecideGroup",
       "kind": "field",
-      "file": "src/Review/DecidingGroup.decision.ts",
-      "anchors": ["Effect.fn(\"DecidingGroup.decide\")", "GroupDecided.make({"],
-      "until": "})",
+      "file": "src/Review/DecideGroup.command.ts",
+      "anchors": ["Effect.fn(\"DecidingGroup.decide\")", "GroupDecided.Event.make({"],
       "old": "under: life.state.topGroup",
       "new": "under: life.state.lastGroup",
       "proof": "test/DecidingGroup.prove.test.ts",
@@ -3787,17 +3726,17 @@
       "trialRules": ["Violated AndKeepsWhichOneWasBeforeIt"],
       "trialStories": [
         "Group: a group decided after another was taken back goes over the one still in force, on the matching now"
-      ]
+      ],
+      "until": "})"
     },
     {
       "key": "group-groupcounted-change",
       "target": "DecideGroup",
       "kind": "field",
-      "file": "src/Review/DecidingGroup.decision.ts",
+      "file": "src/Review/DecideGroup.command.ts",
       "anchors": ["Effect.fn(\"DecidingGroup.decide\")", "GroupCounted.Event.make({"],
-      "until": "})",
-      "old": "            change,\n",
-      "new": "            change: life.state.changes,\n",
+      "old": "        change,\n",
+      "new": "        change: life.state.changes,\n",
       "proof": "test/DecidingGroup.prove.test.ts",
       "expect": "rule",
       "trialRules": [
@@ -3811,15 +3750,15 @@
         "Group: a group is taken only from a screen that has every change, and a step decides one group",
         "Group: a group of 6,000 rows is one act and one change, and a confirm has to have received it",
         "Review: a row's undo pressed before a group reached its sender's screen is refused, and taken once it has"
-      ]
+      ],
+      "until": "})"
     },
     {
       "key": "group-groupcounted-step",
       "target": "DecideGroup",
       "kind": "field",
-      "file": "src/Review/DecidingGroup.decision.ts",
+      "file": "src/Review/DecideGroup.command.ts",
       "anchors": ["Effect.fn(\"DecidingGroup.decide\")", "GroupCounted.Event.make({"],
-      "until": "})",
       "old": "step: cmd.step,",
       "new": "step: cmd.label,",
       "proof": "test/DecidingGroup.prove.test.ts",
@@ -3830,15 +3769,15 @@
         "Group: a group is taken only from a screen that has every change, and a step decides one group",
         "Group: a group of 6,000 rows is one act and one change, and a confirm has to have received it",
         "Review: a row's undo pressed before a group reached its sender's screen is refused, and taken once it has"
-      ]
+      ],
+      "until": "})"
     },
     {
       "key": "group-groupcounted-rows",
       "target": "DecideGroup",
       "kind": "field",
-      "file": "src/Review/DecidingGroup.decision.ts",
+      "file": "src/Review/DecideGroup.command.ts",
       "anchors": ["Effect.fn(\"DecidingGroup.decide\")", "GroupCounted.Event.make({"],
-      "until": "})",
       "old": "rows: cmd.count,",
       "new": "rows: cmd.count + 1,",
       "proof": "test/DecidingGroup.prove.test.ts",
@@ -3849,15 +3788,15 @@
         "Group: a group is taken only from a screen that has every change, and a step decides one group",
         "Group: a group of 6,000 rows is one act and one change, and a confirm has to have received it",
         "Review: a row's undo pressed before a group reached its sender's screen is refused, and taken once it has"
-      ]
+      ],
+      "until": "})"
     },
     {
       "key": "group-groupcounted-label",
       "target": "DecideGroup",
       "kind": "field",
-      "file": "src/Review/DecidingGroup.decision.ts",
+      "file": "src/Review/DecideGroup.command.ts",
       "anchors": ["Effect.fn(\"DecidingGroup.decide\")", "GroupCounted.Event.make({"],
-      "until": "})",
       "old": "label: cmd.label,",
       "new": "label: cmd.step,",
       "proof": "test/DecidingGroup.prove.test.ts",
@@ -3868,15 +3807,15 @@
         "Group: a group is taken only from a screen that has every change, and a step decides one group",
         "Group: a group of 6,000 rows is one act and one change, and a confirm has to have received it",
         "Review: a row's undo pressed before a group reached its sender's screen is refused, and taken once it has"
-      ]
+      ],
+      "until": "})"
     },
     {
       "key": "group-groupcounted-by",
       "target": "DecideGroup",
       "kind": "field",
-      "file": "src/Review/DecidingGroup.decision.ts",
+      "file": "src/Review/DecideGroup.command.ts",
       "anchors": ["Effect.fn(\"DecidingGroup.decide\")", "GroupCounted.Event.make({"],
-      "until": "})",
       "old": "by: actor.memberId,",
       "new": "by: cmd.step,",
       "proof": "test/DecidingGroup.prove.test.ts",
@@ -3887,15 +3826,15 @@
         "Group: a group is taken only from a screen that has every change, and a step decides one group",
         "Group: a group of 6,000 rows is one act and one change, and a confirm has to have received it",
         "Review: a row's undo pressed before a group reached its sender's screen is refused, and taken once it has"
-      ]
+      ],
+      "until": "})"
     },
     {
       "key": "group-groupcounted-top",
       "target": "DecideGroup",
       "kind": "field",
-      "file": "src/Review/DecidingGroup.decision.ts",
+      "file": "src/Review/DecideGroup.command.ts",
       "anchors": ["Effect.fn(\"DecidingGroup.decide\")", "GroupCounted.Event.make({"],
-      "until": "})",
       "old": "top: change",
       "new": "top: life.state.topGroup",
       "proof": "test/DecidingGroup.prove.test.ts",
@@ -3906,34 +3845,34 @@
         "Group: a group is taken only from a screen that has every change, and a step decides one group",
         "Group: a group of 6,000 rows is one act and one change, and a confirm has to have received it",
         "Review: a row's undo pressed before a group reached its sender's screen is refused, and taken once it has"
-      ]
+      ],
+      "until": "})"
     },
     {
       "key": "gundo-groupundone-change",
       "target": "UndoGroup",
       "kind": "field",
-      "file": "src/Review/UndoingGroup.decision.ts",
-      "anchors": ["Effect.fn(\"UndoingGroup.decide\")", "GroupUndone.make"],
-      "until": "\n",
+      "file": "src/Review/UndoGroup.command.ts",
+      "anchors": ["Effect.fn(\"UndoingGroup.decide\")", "GroupUndone.Event.make"],
       "old": "({ change })",
-      "new": "({ change: life.state.changes })",
+      "new": "({ change : life.state.changes})",
       "proof": "test/UndoingGroup.prove.test.ts",
       "expect": "rule",
       "trialRules": ["Violated AndTheGroupSaysWhen"],
       "trialStories": [
         "Group: only its maker takes a group back, in one act, once; a row another person decided since is not touched",
         "Group: only the last group still in force is taken back, so undo walks back: Dana takes hers back, then Ana hers"
-      ]
+      ],
+      "until": "\n"
     },
     {
       "key": "gundo-groupcounted-change",
       "target": "UndoGroup",
       "kind": "field",
-      "file": "src/Review/UndoingGroup.decision.ts",
+      "file": "src/Review/UndoGroup.command.ts",
       "anchors": ["Effect.fn(\"UndoingGroup.decide\")", "GroupCounted.Event.make({"],
-      "until": "})",
-      "old": "            change,\n",
-      "new": "            change: life.state.changes,\n",
+      "old": "        change,\n",
+      "new": "        change: life.state.changes,\n",
       "proof": "test/UndoingGroup.prove.test.ts",
       "expect": "rule",
       "trialRules": [
@@ -3944,15 +3883,15 @@
       "trialStories": [
         "Group: only its maker takes a group back, in one act, once; a row another person decided since is not touched",
         "Group: only the last group still in force is taken back, so undo walks back: Dana takes hers back, then Ana hers"
-      ]
+      ],
+      "until": "})"
     },
     {
       "key": "gundo-groupcounted-step",
       "target": "UndoGroup",
       "kind": "field",
-      "file": "src/Review/UndoingGroup.decision.ts",
+      "file": "src/Review/UndoGroup.command.ts",
       "anchors": ["Effect.fn(\"UndoingGroup.decide\")", "GroupCounted.Event.make({"],
-      "until": "})",
       "old": "step: cmd.step,",
       "new": "step: \"undo\",",
       "proof": "test/UndoingGroup.prove.test.ts",
@@ -3961,15 +3900,15 @@
       "trialStories": [
         "Group: only its maker takes a group back, in one act, once; a row another person decided since is not touched",
         "Group: only the last group still in force is taken back, so undo walks back: Dana takes hers back, then Ana hers"
-      ]
+      ],
+      "until": "})"
     },
     {
       "key": "gundo-groupcounted-rows",
       "target": "UndoGroup",
       "kind": "field",
-      "file": "src/Review/UndoingGroup.decision.ts",
+      "file": "src/Review/UndoGroup.command.ts",
       "anchors": ["Effect.fn(\"UndoingGroup.decide\")", "GroupCounted.Event.make({"],
-      "until": "})",
       "old": "rows: group.state.count,",
       "new": "rows: group.state.count + 1,",
       "proof": "test/UndoingGroup.prove.test.ts",
@@ -3978,16 +3917,16 @@
       "trialStories": [
         "Group: only its maker takes a group back, in one act, once; a row another person decided since is not touched",
         "Group: only the last group still in force is taken back, so undo walks back: Dana takes hers back, then Ana hers"
-      ]
+      ],
+      "until": "})"
     },
     {
       "key": "gundo-groupcounted-label",
       "target": "UndoGroup",
       "kind": "field",
-      "file": "src/Review/UndoingGroup.decision.ts",
+      "file": "src/Review/UndoGroup.command.ts",
       "anchors": ["Effect.fn(\"UndoingGroup.decide\")", "GroupCounted.Event.make({"],
-      "until": "})",
-      "old": "label: \"undo\",",
+      "old": "label: UNDO_LABEL,",
       "new": "label: cmd.step,",
       "proof": "test/UndoingGroup.prove.test.ts",
       "expect": "story",
@@ -3995,15 +3934,15 @@
       "trialStories": [
         "Group: only its maker takes a group back, in one act, once; a row another person decided since is not touched",
         "Group: only the last group still in force is taken back, so undo walks back: Dana takes hers back, then Ana hers"
-      ]
+      ],
+      "until": "})"
     },
     {
       "key": "gundo-groupcounted-by",
       "target": "UndoGroup",
       "kind": "field",
-      "file": "src/Review/UndoingGroup.decision.ts",
+      "file": "src/Review/UndoGroup.command.ts",
       "anchors": ["Effect.fn(\"UndoingGroup.decide\")", "GroupCounted.Event.make({"],
-      "until": "})",
       "old": "by: actor.memberId,",
       "new": "by: cmd.step,",
       "proof": "test/UndoingGroup.prove.test.ts",
@@ -4012,15 +3951,15 @@
       "trialStories": [
         "Group: only its maker takes a group back, in one act, once; a row another person decided since is not touched",
         "Group: only the last group still in force is taken back, so undo walks back: Dana takes hers back, then Ana hers"
-      ]
+      ],
+      "until": "})"
     },
     {
       "key": "gundo-groupcounted-top",
       "target": "UndoGroup",
       "kind": "field",
-      "file": "src/Review/UndoingGroup.decision.ts",
+      "file": "src/Review/UndoGroup.command.ts",
       "anchors": ["Effect.fn(\"UndoingGroup.decide\")", "GroupCounted.Event.make({"],
-      "until": "})",
       "old": "top: group.state.under",
       "new": "top: 0",
       "proof": "test/UndoingGroup.prove.test.ts",
@@ -4028,7 +3967,8 @@
       "trialRules": ["Violated ThenTheOneUnderItIsTheLastInForce"],
       "trialStories": [
         "Group: only the last group still in force is taken back, so undo walks back: Dana takes hers back, then Ana hers"
-      ]
+      ],
+      "until": "})"
     }
   ]
 }

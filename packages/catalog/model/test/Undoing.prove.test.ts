@@ -6,8 +6,8 @@ import * as Prove from "@alchemy.run/domain/Prove"
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
 import * as Effect from "effect/Effect"
-import { Undoing } from "../src/Review/Undoing.decision.ts"
 import { missingRules, notProved, standingOf, standings, whatBroke } from "./proving.ts"
+import { Undoing } from "../src/Review/Undoing.decision.ts"
 
 layer(NodeServices.layer)("Undoing", (it) => {
   it.effect(

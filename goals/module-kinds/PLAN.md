@@ -10,7 +10,7 @@ from: explorations/module-taxonomy
 [SPEC](SPEC.md) holds the objective and acceptance. A step is one part of
 [the brief's](../../explorations/module-taxonomy/BRIEF.md) Map. Status is one of `todo`, `doing`, `done`, `closed`
 (tried, did not hold up, with the reason). The packet was written on 2026-11-27; steps 1 to 3 were built the same
-day, and steps 5, 6, 7 and 8 after them.
+day, and steps 5 to 9 after them. Step 4 is the one left.
 
 | # | Step | Built on | Needs first | Status |
 | --- | --- | --- | --- | --- |
@@ -22,7 +22,7 @@ day, and steps 5, 6, 7 and 8 after them.
 | 6 | The kinds of decisions 6, 7 and 9 to 11 in the registry (`.config.ts`, `.route.ts`, `.sealed.ts`, `.host.ts`, `.cron.ts`, `.singleton.ts`, a surface's four); `.handler.ts` and `.live.ts` retired; a model's merged Live in `<Model>.model.ts` | `Kinds.registry.ts`; the brief's placement table | step 2; before `alchemy-domain-uptake` builds the first of them | done |
 | 7 | `Host.ts` to `<Model>.host.ts` in both hosts, `Config.ts` to `Auth.config.ts`, `Adapters.ts` into the host file; `.reference.ts` kept as a kind | `packages/access/host/src`, `packages/catalog/host/src` | step 6 | done |
 | 8 | Every block of `Import` in a file of its kind, read as a namespace; the 60 mutants written again | `Import.aggregate.ts`; `scratchpad/experiments/catalog-model/model/Import` | step 5; his word on the order, given 2026-11-27 | done |
-| 9 | The same for `Row`, `Group` and the four decisions | `Row.aggregate.ts`, `Group.aggregate.ts`, `Review/*.decision.ts`; `catalog-model/model` | step 8 | todo |
+| 9 | The same for `Row`, `Group` and the four decisions | `Row.aggregate.ts`, `Group.aggregate.ts`, `Review/*.decision.ts`; `catalog-model/model` | step 8 | done |
 
 ## First slice
 
@@ -63,7 +63,7 @@ three endings used once. Step 3 cleared nine and steps 6 and 7 the rest.
   none.
 - **The allowance stays**, as the brief's rabbit hole says: an event or a command in its decider's file is still
   kept, and no file of the packages has either ending yet. A misplaced event is now sent to `<Tag>.event.ts`, no
-  longer to its command's file. Step 9 takes the allowance out.
+  longer to its command's file. The allowance is still there after step 9 (see that step's choices).
 - **Decision 8a's count** is on the two kinds the registry gives a folder, a command and an event: more than five
   in a module outside `commands/` or `events/` is refused, and so is such a folder with five or fewer.
 - **`.live.ts` is refused as no kind. `.handler.ts` keeps its row**: ten files of the packages are the endpoint
@@ -101,9 +101,34 @@ three endings used once. Step 3 cleared nine and steps 6 and 7 the rest.
   decisions' mutants changed too, where their text builds `ActCounted` or `GroupCounted`.
 - **The proofs' and Verify's inputs** in `packages/catalog/model/turbo.json` read the six new endings.
 
+## Choices made in step 9
+
+- **`Row`, `Group` and the four decisions are the experiment's files**, with main's role and not-found refusals put
+  back into the four `decide`s. A decision's command file holds its `decide` (`Review/DecideRow.command.ts`), its
+  rules are `Review/<Decision>.transition.ts`, and the rejections several of them return are
+  `Review/Review.rejection.ts`.
+- **Shared files stay the package's.** The experiment had also reworked `Actor.context.ts` (a branded class),
+  `Session.middleware.ts`, `Catalog.api.ts` and the comments of `Change.schema.ts`. None is a block this goal moves,
+  so they are left, and `Change.schema.ts` gains only `Label` and `UNDO_LABEL`, which the new files read.
+- **Field types are the experiment's**, as in step 8: `RowDecided` and `GroupDecided` carry `importId` as
+  `ImportKey`, where the old files had `S.String`.
+- **Twelve export entries are new**, each for a file `catalog/web`'s fold test reads. No key changed.
+- **All 147 mutants of the decisions are carried across by a script**, which matched each one's text without regard
+  to line breaks, since the experiment wraps some lines and reads a row's helpers through `RowState.`. Six now name
+  `Row/Row.state.ts`, where `holdsThisAct` and `tookThisUndo` are. Each of the 229 lands exactly once, counted as the
+  runner counts. Run: the sample of 9 and all 49 of the two group decisions, every one `same`. Not run: the 92 of
+  the two row decisions (about three minutes each) and 73 of the import's.
+- **block-files' allowance is not taken out.** `packages/usage/model/src/Allowance/Allowance.aggregate.ts` still
+  declares an event and a command in its aggregate's file, and that context is not in this goal's SPEC. It comes out
+  when that file is split.
+
 ## Benjamin's
 
-Nothing is waiting on him. On 2026-11-27 he answered the order for steps 8 and 9: "module-kinds first". The catalog
+- Whether `packages/usage/model` is split the same way under this goal, so the allowance can come out, or under
+  `alchemy-domain-uptake`.
+
+
+On 2026-11-27 he answered the order for steps 8 and 9: "module-kinds first". The catalog
 model's blocks move now; `alchemy-domain-uptake` writes its later briefs against the new homes, and a branch of it
 open on those files is rebased over the move.
 

@@ -6,8 +6,8 @@ import * as Prove from "@alchemy.run/domain/Prove"
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
 import * as Effect from "effect/Effect"
-import { Deciding } from "../src/Review/Deciding.decision.ts"
 import { missingRules, notProved, standingOf, standings, whatBroke } from "./proving.ts"
+import { Deciding } from "../src/Review/Deciding.decision.ts"
 
 layer(NodeServices.layer)("Deciding", (it) => {
   it.effect(

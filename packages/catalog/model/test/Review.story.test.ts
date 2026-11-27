@@ -15,7 +15,6 @@ import * as A from "effect/Array"
 import * as Str from "effect/String"
 import { type Actor, CurrentActor } from "../src/Actor/Actor.context.ts"
 import { Catalog } from "../src/Catalog.model.ts"
-import { Group, GroupDecided } from "../src/Group/Group.aggregate.ts"
 import * as ConfirmImport from "../src/Import/commands/ConfirmImport.command.ts"
 import * as MatchColumn from "../src/Import/commands/MatchColumn.command.ts"
 import * as RecordSuggestion from "../src/Import/commands/RecordSuggestion.command.ts"
@@ -47,17 +46,19 @@ import {
   NotPermitted,
   ReviewMovedOn
 } from "../src/Import/Import.rejection.ts"
-import { DecidedSince, DecideRow, NoLongerThere, PutBackSince, UndoneSince } from "../src/Review/Deciding.decision.ts"
-import { DecideGroup } from "../src/Review/DecidingGroup.decision.ts"
-import {
-  DecidedBeforeTheConfirm,
-  HistoryEnds,
-  NotWhatWasUnder,
-  NotYourStep,
-  UndoRowStep
-} from "../src/Review/Undoing.decision.ts"
-import { UndoGroup } from "../src/Review/UndoingGroup.decision.ts"
-import { letGo, Level, noLevel, Row, RowDecided, seal, StepUndone } from "../src/Row/Row.aggregate.ts"
+import * as GroupDecided from "../src/Group/GroupDecided.event.ts"
+import * as DecideRow from "../src/Review/DecideRow.command.ts"
+import * as DecideGroup from "../src/Review/DecideGroup.command.ts"
+import * as UndoRowStep from "../src/Review/UndoRowStep.command.ts"
+import * as UndoGroup from "../src/Review/UndoGroup.command.ts"
+import * as RowDecided from "../src/Row/RowDecided.event.ts"
+import * as StepUndone from "../src/Row/StepUndone.event.ts"
+import { Group } from "../src/Group/Group.aggregate.ts"
+import { DecidedSince, NoLongerThere, PutBackSince } from "../src/Review/DecideRow.command.ts"
+import { DecidedBeforeTheConfirm, NotYourStep, UndoneSince } from "../src/Review/Review.rejection.ts"
+import { HistoryEnds, NotWhatWasUnder } from "../src/Review/UndoRowStep.command.ts"
+import { Level, letGo, noLevel, seal } from "../src/Row/Level.schema.ts"
+import { Row } from "../src/Row/Row.aggregate.ts"
 
 const story = Story.make(Catalog)
 const id = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
@@ -90,7 +91,7 @@ const act = (
   >
 ) => {
   const given = { ...actStart, ...input }
-  return DecideRow.make({
+  return DecideRow.Command.make({
     importId: id,
     row: RowId.make(given.row),
     step: given.step,
@@ -111,7 +112,7 @@ const undo = (
   input: { readonly row: string; readonly undo: number; readonly step: string } & Partial<typeof undoStart>
 ) => {
   const given = { ...undoStart, ...input }
-  return UndoRowStep.make({
+  return UndoRowStep.Command.make({
     importId: id,
     row: RowId.make(given.row),
     undo: given.undo,
@@ -137,8 +138,8 @@ const decided = (
   >
 ) => {
   const given = { ...decidedStart, ...input }
-  return RowDecided.make({
-    importId: given.importId,
+  return RowDecided.Event.make({
+    importId: ImportId.make(given.importId),
     organizationId: given.organizationId,
     change: given.change,
     by: given.by,
@@ -265,7 +266,7 @@ const recorded: {
 // A group act opened at revision 0 unless a story says otherwise.
 const openingStart = { opening: 0 }
 const group = (input: { readonly step: string; readonly seen: number } & Partial<typeof openingStart>) =>
-  DecideGroup.make({
+  DecideGroup.Command.make({
     importId: id,
     step: input.step,
     opening: { ...openingStart, ...input }.opening,
@@ -285,8 +286,8 @@ const groupStart: { readonly organizationId: string; readonly importId: string; 
 }
 const groupDecidedIn = (change: number, where: Partial<typeof groupStart>) => {
   const given = { ...groupStart, ...where }
-  return GroupDecided.make({
-    importId: given.importId,
+  return GroupDecided.Event.make({
+    importId: ImportId.make(given.importId),
     organizationId: given.organizationId,
     change,
     by: "ana",
@@ -378,7 +379,7 @@ it.effect("an admin of another organization changes nothing in this one's import
     Story.rejected(ImportNotFound.make({ reason: NoImportThere })),
     Story.when(group({ step: "g2", seen: 2 })),
     Story.rejected(ImportNotFound.make({ reason: NoImportThere })),
-    Story.when(UndoGroup.make({ importId: id, step: "g1", undo: 2, opening: 0, seen: 2 })),
+    Story.when(UndoGroup.Command.make({ importId: id, step: "g1", undo: 2, opening: 0, seen: 2 })),
     Story.rejected(ImportNotFound.make({ reason: NoImportThere }))
   )
 )
@@ -405,7 +406,7 @@ it.effect("an id no import has, and another organization's import in any state, 
     Story.rejected(ImportNotFound.make({ reason: NoImportThere })),
     Story.when(act({ row: "row-12", step: "a1", saw: 0, flags: leftOut })),
     Story.rejected(ImportNotFound.make({ reason: NoImportThere })),
-    Story.when(UndoGroup.make({ importId: id, step: "g1", undo: 1, opening: 0, seen: 0 })),
+    Story.when(UndoGroup.Command.make({ importId: id, step: "g1", undo: 1, opening: 0, seen: 0 })),
     Story.rejected(ImportNotFound.make({ reason: NoImportThere })),
     Story.given(life, staged, ImportRemoved.Event.make({ change: 1, by: "ana" })),
     Story.provide(CurrentActor, oli),
@@ -426,7 +427,7 @@ it.effect("an id no import has, and another organization's import in any state, 
     Story.rejected(ImportNotFound.make({ reason: NoImportThere })),
     Story.when(group({ step: "g2", seen: 1 })),
     Story.rejected(ImportNotFound.make({ reason: NoImportThere })),
-    Story.when(UndoGroup.make({ importId: id, step: "g1", undo: 1, opening: 0, seen: 1 })),
+    Story.when(UndoGroup.Command.make({ importId: id, step: "g1", undo: 1, opening: 0, seen: 1 })),
     Story.rejected(ImportNotFound.make({ reason: NoImportThere }))
   )
 )
@@ -455,7 +456,7 @@ it.effect("a viewer changes nothing: no match, suggestion, confirm, remove, row 
     Story.rejected(NotPermitted.make({ required: "editor" })),
     Story.when(group({ step: "g2", seen: 2 })),
     Story.rejected(NotPermitted.make({ required: "editor" })),
-    Story.when(UndoGroup.make({ importId: id, step: "g1", undo: 2, opening: 0, seen: 2 })),
+    Story.when(UndoGroup.Command.make({ importId: id, step: "g1", undo: 2, opening: 0, seen: 2 })),
     Story.rejected(NotPermitted.make({ required: "editor" }))
   )
 )
@@ -502,9 +503,9 @@ it.effect("a row or a group kept under another organization's or import's name i
     Story.rejected(ImportNotFound.make({ reason: NoImportThere })),
     Story.when(undo({ row: "row-3", undo: 1, step: "a5", sawGroup: 2 })),
     Story.rejected(ImportNotFound.make({ reason: NoImportThere })),
-    Story.when(UndoGroup.make({ importId: id, step: "g1", undo: 2, opening: 0, seen: 2 })),
+    Story.when(UndoGroup.Command.make({ importId: id, step: "g1", undo: 2, opening: 0, seen: 2 })),
     Story.rejected(ImportNotFound.make({ reason: NoImportThere })),
-    Story.when(UndoGroup.make({ importId: id, step: "g2", undo: 2, opening: 0, seen: 2 })),
+    Story.when(UndoGroup.Command.make({ importId: id, step: "g2", undo: 2, opening: 0, seen: 2 })),
     Story.rejected(ImportNotFound.make({ reason: NoImportThere }))
   )
 )
@@ -538,7 +539,7 @@ it.effect(
       Story.rejected(NotOpen.make({})),
       Story.when(group({ step: "g2", seen: 3, opening: 1 })),
       Story.rejected(NotOpen.make({})),
-      Story.when(UndoGroup.make({ importId: id, step: "g1", undo: 2, opening: 1, seen: 2 })),
+      Story.when(UndoGroup.Command.make({ importId: id, step: "g1", undo: 2, opening: 1, seen: 2 })),
       Story.rejected(NotOpen.make({})),
       Story.when(ReopenImport.Command.make({ importId: id, seen: 3 })),
       Story.then(life, ImportReopened.Event.make({ change: 4, by: "ana" }))
@@ -925,7 +926,7 @@ it.effect(
         row12,
         decided({ change: 1, by: "ana", step: "a1", flags: leftOut }),
         decided({ change: 2, by: "dana", step: "d1", flags: kept }),
-        StepUndone.make({ next: noLevel, below: "", undo: 2, step: "u1", by: "dana" })
+        StepUndone.Event.make({ next: noLevel, below: "", undo: 2, step: "u1", by: "dana" })
       ),
       // The row took this very undo in the first opening: its copy records nothing, and is not refused.
       Story.provide(CurrentActor, dana),
@@ -976,7 +977,7 @@ it.effect(
       Story.when(act({ row: "row-12", step: "d1", saw: 1, flags: kept })),
       ...recorded({ change: 2, by: "dana", step: "d1", flags: kept }, row12, "row-12"),
       Story.when(undo({ row: "row-12", undo: 2, step: "u1" })),
-      Story.then(row12, StepUndone.make({ next: noLevel, below: "", undo: 2, step: "u1", by: "dana" })),
+      Story.then(row12, StepUndone.Event.make({ next: noLevel, below: "", undo: 2, step: "u1", by: "dana" })),
       Story.then(
         life,
         ActCounted.Event.make({
@@ -1006,7 +1007,7 @@ it.effect("a decision its sender saw that was taken back since is no longer ther
     Story.given(row12, decided({ change: 1, by: "ana", step: "a1", flags: leftOut })),
     Story.provide(CurrentActor, ana),
     Story.when(undo({ row: "row-12", undo: 1, step: "u1" })),
-    Story.then(row12, StepUndone.make({ next: noLevel, below: "", undo: 1, step: "u1", by: "ana" })),
+    Story.then(row12, StepUndone.Event.make({ next: noLevel, below: "", undo: 1, step: "u1", by: "ana" })),
     Story.then(life, undone({ change: 2, row: "row-12", step: "u1", holds: 0, by: "", flags: "", madeOn: -1 })),
     // Dana's screen still shows Ana's decision on row 12.
     Story.provide(CurrentActor, dana),
@@ -1087,7 +1088,7 @@ it.effect("undos go down every level exactly as it was, and end at none", () =>
     ),
     Story.then(
       row12,
-      StepUndone.make({
+      StepUndone.Event.make({
         next: level({ change: 2, by: "ana", step: "a2", flags: "2" }),
         below: seal({ level: level({ change: 1, by: "ana", step: "a1", flags: "1" }), below: "" }),
         undo: 4,
@@ -1107,7 +1108,7 @@ it.effect("undos go down every level exactly as it was, and end at none", () =>
     ),
     Story.then(
       row12,
-      StepUndone.make({
+      StepUndone.Event.make({
         next: level({ change: 1, by: "ana", step: "a1", flags: "1" }),
         below: "",
         undo: 3,
@@ -1117,10 +1118,10 @@ it.effect("undos go down every level exactly as it was, and end at none", () =>
     ),
     Story.then(life, undone({ change: 6, row: "row-12", step: "u2", holds: 2, by: "ana", flags: "2" })),
     Story.when(undo({ row: "row-12", undo: 2, step: "u3", sawUndone: 3 })),
-    Story.then(row12, StepUndone.make({ next: noLevel, below: "", undo: 2, step: "u3", by: "ana" })),
+    Story.then(row12, StepUndone.Event.make({ next: noLevel, below: "", undo: 2, step: "u3", by: "ana" })),
     Story.then(life, undone({ change: 7, row: "row-12", step: "u3", holds: 1, by: "ana", flags: "1" })),
     Story.when(undo({ row: "row-12", undo: 1, step: "u4", sawUndone: 2 })),
-    Story.then(row12, StepUndone.make({ next: noLevel, below: "", undo: 1, step: "u4", by: "ana" })),
+    Story.then(row12, StepUndone.Event.make({ next: noLevel, below: "", undo: 1, step: "u4", by: "ana" })),
     Story.then(life, undone({ change: 8, row: "row-12", step: "u4", holds: 0, by: "", flags: "", madeOn: -1 })),
     // A row with no decision has no step to undo.
     Story.when(undo({ row: "row-12", undo: 1, step: "u5" })),
@@ -1139,7 +1140,7 @@ it.effect(
       Story.when(act({ row: "row-12", step: "d1", saw: 1, flags: kept })),
       ...recorded({ change: 2, by: "dana", step: "d1", flags: kept }, row12, "row-12"),
       Story.when(undo({ row: "row-12", undo: 2, step: "u1" })),
-      Story.then(row12, StepUndone.make({ next: noLevel, below: "", undo: 2, step: "u1", by: "dana" })),
+      Story.then(row12, StepUndone.Event.make({ next: noLevel, below: "", undo: 2, step: "u1", by: "dana" })),
       Story.then(
         life,
         ActCounted.Event.make({
@@ -1192,7 +1193,7 @@ it.effect(
       Story.when(act({ row: "row-12", step: "d1", saw: 1, flags: kept })),
       ...recorded({ change: 2, by: "dana", step: "d1", flags: kept }, row12, "row-12"),
       Story.when(undo({ row: "row-12", undo: 2, step: "u1" })),
-      Story.then(row12, StepUndone.make({ next: noLevel, below: "", undo: 2, step: "u1", by: "dana" })),
+      Story.then(row12, StepUndone.Event.make({ next: noLevel, below: "", undo: 2, step: "u1", by: "dana" })),
       Story.then(
         life,
         ActCounted.Event.make({
@@ -1305,7 +1306,7 @@ it.effect(
       Story.then(row12),
       Story.then(life),
       Story.when(undo({ row: "row-12", undo: 2, step: "u1", madeOn: 1 })),
-      Story.then(row12, StepUndone.make({ next: noLevel, below: "", undo: 2, step: "u1", by: "dana" })),
+      Story.then(row12, StepUndone.Event.make({ next: noLevel, below: "", undo: 2, step: "u1", by: "dana" })),
       Story.then(
         life,
         ActCounted.Event.make({
@@ -1332,7 +1333,7 @@ it.effect("an undo that puts back another person's decision stops there", () =>
     ),
     Story.provide(CurrentActor, ana),
     Story.when(undo({ row: "row-12", undo: 2, step: "u1" })),
-    Story.then(row12, StepUndone.make({ next: noLevel, below: "", undo: 2, step: "u1", by: "ana" })),
+    Story.then(row12, StepUndone.Event.make({ next: noLevel, below: "", undo: 2, step: "u1", by: "ana" })),
     Story.then(life, undone({ change: 3, row: "row-12", step: "u1", holds: 1, by: "dana", flags: kept })),
     Story.when(undo({ row: "row-12", undo: 1, step: "u2" })),
     Story.rejected(NotYourStep.make({}))
@@ -1350,7 +1351,7 @@ it.effect(
       Story.when(act({ row: "row-12", step: "a1", saw: 1, flags: leftOut })),
       ...recorded({ change: 2, by: "ana", step: "a1", flags: leftOut }, row12, "row-12"),
       Story.when(undo({ row: "row-12", undo: 2, step: "u1" })),
-      Story.then(row12, StepUndone.make({ next: noLevel, below: "", undo: 2, step: "u1", by: "ana" })),
+      Story.then(row12, StepUndone.Event.make({ next: noLevel, below: "", undo: 2, step: "u1", by: "ana" })),
       Story.then(life, undone({ change: 3, row: "row-12", step: "u1", holds: 1, by: "dana", flags: kept })),
       // The row holds Dana's keep again, as her screen shows it, and her undo names it. It is refused with who took
       // the undo her screen has not received and of which change, and nothing is recorded.
@@ -1359,7 +1360,7 @@ it.effect(
       Story.rejected(UndoneSince.make({ by: "ana", change: 2 })),
       // Once her screen has Ana's undo, the same press is taken.
       Story.when(undo({ row: "row-12", undo: 1, step: "u2", sawUndone: 2 })),
-      Story.then(row12, StepUndone.make({ next: noLevel, below: "", undo: 1, step: "u2", by: "dana" })),
+      Story.then(row12, StepUndone.Event.make({ next: noLevel, below: "", undo: 1, step: "u2", by: "dana" })),
       Story.then(
         life,
         undone({ change: 4, row: "row-12", step: "u2", holds: 0, by: "", flags: "", madeOn: -1, actor: "dana" })
@@ -1383,7 +1384,7 @@ it.effect(
       Story.when(act({ row: "row-12", step: "a6", saw: 5, flags: "6" })),
       ...recorded({ change: 6, by: "ana", step: "a6", flags: "6" }, row12, "row-12"),
       Story.when(undo({ row: "row-12", undo: 6, step: "u1" })),
-      Story.then(row12, StepUndone.make({ next: letGo, below: "", undo: 6, step: "u1", by: "ana" })),
+      Story.then(row12, StepUndone.Event.make({ next: letGo, below: "", undo: 6, step: "u1", by: "ana" })),
       Story.then(life, undone({ change: 7, row: "row-12", step: "u1", holds: 5, by: "ana", flags: "5" })),
       Story.when(undo({ row: "row-12", undo: 5, step: "u2", sawUndone: 6 })),
       Story.rejected(HistoryEnds.make({}))

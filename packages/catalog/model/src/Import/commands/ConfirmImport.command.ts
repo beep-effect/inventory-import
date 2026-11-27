@@ -89,8 +89,9 @@ export class Command extends Domain.Command(
  *
  * **Details**
  *
- * The checks run in this order, and the first that fails is the rejection: `NotOpen` for an import that is not open;
- * `NotPermitted` for a viewer or someone in another organization; `ReviewMovedOn` when `seen` is not the last change;
+ * The checks run in this order, and the first that fails is the rejection: `NotPermitted` for a viewer; `ImportNotFound`
+ * for an import never staged or another organization's; `NotOpen` for an import that is not open;
+ * `ReviewMovedOn` when `seen` is not the last change;
  * `PlanBehind` when `planAt` is not; `NotWhatWasShown` when `plan` is not `shown`; `CountsDoNotAddUp` when the
  * outcomes do not add up to the rows, or when what it creates would put more items in force than the file has rows.
  *
