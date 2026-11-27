@@ -8,11 +8,12 @@
  *
  * Who a call acts as is read here (`Session.ts`, on the one session lookup over Better Auth on Alchemy's package,
  * `SignIn.ts`, and the member directory, both on the site's D1 database, which the stack binds: `Bindings.ts`). What
- * it does not do yet, each an item of its own: send its own spans (host-05), and state how long its dedupe rows are
- * kept (host-07: Benjamin chose "Receipts forever" on 2026-11-27; not passed yet, so the library's defaults still
- * stand). The one thing not to break: every model the Worker hosts is provided the same `layerDurableObjects(...)`
- * options, so they share one platform and one workflow engine (`@alchemy.run/domain/src/Cloudflare/index.ts`,
- * `layerDurableObjects`): that is `modelsOn` (`Models.ts`), which its test calls too.
+ * its platform states: how long its dedupe rows are kept (host-07, `Retention.ts`) and how long a deploy waits for a
+ * new view to be filled (host-08, `BackfillWait.ts`). Where its own spans and metrics go is the stage's collector, as
+ * the stack hands it (host-05, `Telemetry.ts`). The one thing not to break: every model the Worker hosts is provided
+ * the same `layerDurableObjects(...)` options, so they share one platform and one workflow engine
+ * (`@alchemy.run/domain/src/Cloudflare/index.ts`, `layerDurableObjects`): that is `modelsOn` (`Models.ts`), which its
+ * test calls too.
  *
  * @packageDocumentation
  */
@@ -23,11 +24,13 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import { address } from "./Address.ts"
+import { backfillWait } from "./BackfillWait.ts"
 import { bindingsFromStack, boundDatabase } from "./Bindings.ts"
 import { modelD1 } from "./Database.ts"
 import { workerOn } from "./Models.ts"
 import { modelRetention } from "./Retention.ts"
 import { authDatabaseOver, secureCookiesSetting, sessionsOver } from "./SignIn.ts"
+import { ModelTelemetry } from "./Telemetry.ts"
 
 /**
  * The bindings the stack gives this Worker beyond its own Durable Objects (`Bindings.ts`), from the one entry the stack
@@ -35,13 +38,18 @@ import { authDatabaseOver, secureCookiesSetting, sessionsOver } from "./SignIn.t
  */
 export { ModelWorkerEnv, modelWorkerEnv } from "./Bindings.ts"
 
+/** The collector the stack gives this Worker (`Telemetry.ts`), from the same one entry. */
+export { ModelWorkerCollector } from "./Telemetry.ts"
+
 /**
  * The platform of every model of the Worker: Cloudflare's Durable Objects, one set of options (receipts kept for
- * ever, `Retention.ts`), with the Web Crypto random source, which `Domain.InMemory` provides itself to a test.
+ * ever, `Retention.ts`; a deploy waits up to the stated time for a new view to be filled, `BackfillWait.ts`), with the
+ * Web Crypto random source, which `Domain.InMemory` provides itself to a test.
  */
-const DurableObjects = DomainCloudflare.layerDurableObjects({ retention: modelRetention }).pipe(
-  Layer.provideMerge(SecureRandom.layerWebCrypto)
-)
+const DurableObjects = DomainCloudflare.layerDurableObjects({
+  retention: modelRetention,
+  backfillTimeout: backfillWait
+}).pipe(Layer.provideMerge(SecureRandom.layerWebCrypto))
 
 /**
  * The one session lookup on this Worker (`sessionsOver`, which its test runs over stores in memory): Better Auth on
@@ -70,5 +78,5 @@ const SessionsOnWorker = Layer.unwrap(
 export default class ModelWorker extends Cloudflare.Worker<ModelWorker>()(
   "ModelWorker",
   bindingsFromStack({ main: import.meta.url, ...address }),
-  workerOn({ platform: DurableObjects, sessions: SessionsOnWorker })
+  workerOn({ platform: DurableObjects, sessions: SessionsOnWorker, telemetry: ModelTelemetry })
 ) {}

@@ -96,7 +96,8 @@ const signedInWorker = (store: MemoryDB, memberships: ReadonlyArray<ReturnType<t
         auth: Memory(store),
         directory: accessMemory({ memberships: [...memberships] }),
         secureCookies: false
-      })
+      }),
+      telemetry: Layer.empty
     })
   )
 

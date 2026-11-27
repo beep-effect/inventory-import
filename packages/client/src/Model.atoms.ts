@@ -21,6 +21,8 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import type * as Reactivity from "effect/reactivity/Reactivity"
 import * as Stream from "effect/Stream"
+import * as RpcClientError from "effect/rpc/RpcClientError"
+import * as S from "effect/Schema"
 import type { RequestId } from "@inventory/kernel/Ids"
 import {
   type ApiAtoms,
@@ -33,6 +35,8 @@ import {
   type QueryOptions
 } from "@inventory/client/Api"
 import { newRequestId } from "@inventory/client/ApiRuntime"
+import { askedAgainWhenBack } from "@inventory/client/ConnectionAtoms"
+import { ConsistencyTimeout } from "./internal/consistencyTimeout.schema.ts"
 import {
   member as memberAtom,
   memberKey,
@@ -98,7 +102,10 @@ export interface ModelAtoms<Id, Client> extends ApiAtoms<Id, Client> {
    * member's starts from nothing (waiting, with no state). For the same member, a watch nobody looks at is kept open
    * for `keepUnwatched` from when the screen left it, so a return shows its state at once; then it is closed, and
    * `forgetReads` closes every one, shown or not, and opens none: a screen showing one waits until the page's member
-   * changes or it is refreshed. Refreshing it opens the watch again.
+   * changes or it is refreshed. Refreshing it opens the watch again. A watch that ended in a failure that may pass
+   * (`liveReadMayPass`: the library's protocol gave up reconnecting, or the read was behind) is opened again by itself
+   * while a screen shows it: when the browser is online, when the server answers anything else, and every half
+   * minute (`askedAgainWhenBack`); a refusal is never opened again.
    */
   readonly watched: <K, A, E>(self: (client: Client, key: K) => Stream.Stream<A, E>) => (key: K) => Watched<A, E>
 }
@@ -173,6 +180,16 @@ export const makeModelAtoms: {
 })
 
 /**
+ * Whether a live read that ended in `error` may be opened again with a different answer: any failure of the RPC
+ * client (its last reconnect failed, a socket, an HTTP failure under it, the edge's status), and a read that was
+ * behind. The protocol has already reconnected it for about 21 seconds (node_modules/@alchemy.run/domain/src/Api.ts,
+ * `protocolWebSocket`: eight tries in a row, 200 ms doubling to 5 s), so this is the longer drop. A refusal the model
+ * declares (a role taken away, another organization's key, nobody signed in) would be refused again: never.
+ */
+export const liveReadMayPass = (error: unknown): boolean =>
+  S.is(RpcClientError.RpcClientError)(error) || S.is(ConsistencyTimeout)(error)
+
+/**
  * One key's watch, per member: each member's is an atom over the stream, made on first use and held with an ordinary
  * reference; what a screen reads follows the member who is signed in now and the pushes of that member's stream. A
  * member's atom is let go by the registry as soon as nothing reads or holds it (no idle time of its own), which closes
@@ -183,7 +200,8 @@ export const makeModelAtoms: {
  * or the key is refreshed, so no watch is opened again for the person the page is leaving.
  */
 const watchOne = <A, E, R>(open: (who: O.Option<Member>) => Stream.Stream<A, E, R>): Watched<A, E> => {
-  const perMember = MutableHashMap.empty<string, Watched<A, E>>()
+  // Each member's watch, and what opens it again after a failure that may pass, made with it.
+  const perMember = MutableHashMap.empty<string, { readonly read: Watched<A, E>; readonly back: Atom.Atom<void> }>()
   // How each screen that shows this key now is told that `forgetReads` let go of its watch.
   const showing = MutableHashSet.empty<() => void>()
   // In each registry, whether `forgetReads` let go of the watch a screen showed: until the member changes or the key
@@ -199,11 +217,17 @@ const watchOne = <A, E, R>(open: (who: O.Option<Member>) => Stream.Stream<A, E, 
     leave: (member) => MutableHashMap.remove(perMember, member),
     members: () => perMember.pipe(MutableHashMap.keys, A.fromIterable)
   })
-  const forMember = (member: string, who: O.Option<Member>): Watched<A, E> =>
+  const forMember = (member: string, who: O.Option<Member>) =>
     O.match(MutableHashMap.get(perMember, member), {
       onSome: (made) => made,
       onNone: () => {
-        const made: Watched<A, E> = apiRuntime.atom(open(who)).pipe(Atom.setIdleTTL(Duration.zero))
+        const read: Watched<A, E> = apiRuntime.atom(open(who)).pipe(Atom.setIdleTTL(Duration.zero))
+        const back = askedAgainWhenBack({
+          read,
+          askAgain: (registry) => registry.refresh(read),
+          mayPass: liveReadMayPass
+        })
+        const made = { read, back }
         MutableHashMap.set(perMember, member, made)
         return made
       }
@@ -220,14 +244,16 @@ const watchOne = <A, E, R>(open: (who: O.Option<Member>) => Stream.Stream<A, E, 
       const member = get(memberKey)
       const who = get.once(memberAtom)
       shown = { member, who }
-      const read = forMember(member, who)
+      const { read, back } = forMember(member, who)
       // When this is let go (the screen left, or the member changed), it is kept for the same member and let go for
       // another, unless `forgetReads` or a change of member let it go meanwhile: then nothing is.
       get.addFinalizer(() => {
-        if (O.exists(MutableHashMap.get(perMember, member), (now) => now === read))
+        if (O.exists(MutableHashMap.get(perMember, member), (now) => now.read === read))
           holds.left(get.registry, member, read)
       })
       get.subscribe(read, (value) => get.setSelf(value))
+      // Opened again by itself after a failure that may pass, while this is shown.
+      get.mount(back)
       const forgetShown = () => get.set(forgotten, true)
       MutableHashSet.add(showing, forgetShown)
       get.addFinalizer(() => MutableHashSet.remove(showing, forgetShown))
@@ -239,7 +265,7 @@ const watchOne = <A, E, R>(open: (who: O.Option<Member>) => Stream.Stream<A, E, 
       // The watch it shows, if it has one: none after `forgetReads`, and a refresh then opens one for the member.
       const read = MutableHashMap.get(perMember, shown.member)
       refresh(forgotten)
-      O.map(read, refresh)
+      O.map(read, (made) => refresh(made.read))
     }
   )
 }

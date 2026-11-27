@@ -27,6 +27,7 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import type * as RpcClient from "effect/rpc/RpcClient"
 import * as RpcMiddleware from "effect/rpc/RpcMiddleware"
 import * as Socket from "effect/socket/Socket"
+import { traceContextHeld } from "./traceContext.ts"
 
 /** A path under the forwarding route, as an address on the app's own origin (the library's socket needs one whole). */
 const onOwnOrigin = (path: string): string => `${globalThis.location.origin}/api/model${path}`
@@ -69,13 +70,14 @@ const ModelHttp = Layer.effect(
 ).pipe(Layer.provide(modelHttpClient))
 
 /**
- * The usage model's member client over `protocol`, with what every one the page holds is given: the HTTP client and
- * the session's half (`UsageSessionClient`). The page's are over the WebSocket protocol (`usageAt`); its test gives it
- * the protocol in process, so what it holds is the client the page builds.
+ * The usage model's member client over `protocol`, with what every one the page holds is given: the HTTP client, the
+ * session's half (`UsageSessionClient`), and the page's switch on its trace context (`traceContextHeld`: no call or
+ * live read names the page's span until its exporters are plugged in). The page's are over the WebSocket protocol
+ * (`usageAt`); its test gives it the protocol in process, so what it holds is the client the page builds.
  */
 export const usageClientOver = <E, R>(protocol: Layer.Layer<RpcClient.Protocol, E, R>) =>
   UsageMemberApi.layerClient.pipe(
-    Layer.provide(protocol),
+    Layer.provide(traceContextHeld(protocol)),
     Layer.provide(Layer.mergeAll(ModelHttp, Socket.layerWebSocketConstructorGlobal, UsageSessionClient))
   )
 

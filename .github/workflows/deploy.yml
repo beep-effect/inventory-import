@@ -43,8 +43,10 @@ jobs:
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     # Each of the three deploy jobs gets 45 minutes (Benjamin, 2026-11-26, "Deploy jobs to 45 minutes"): a deploy
-    # waits up to 30 for the model's new views to be filled (the library's default `backfillTimeout`), so a job cut
-    # off at 20 would end before the library could say the fill is still running.
+    # waits up to 30 for the model's new views to be filled (the model Worker's `backfillTimeout`, stated in
+    # apps/model/src/BackfillWait.ts), so a job cut off at 20 would end before the library could say the fill is still
+    # running. A deploy that fails with `BackfillStillRunning` is run again (re-run the job): the fill goes on on
+    # Cloudflare, and the next deploy waits on the same runs from where they are.
     timeout-minutes: 45
     environment: preview
     concurrency:

@@ -18,6 +18,7 @@ interface Env {
   readonly LOG_FORMAT?: string
   readonly EFFECT_DEVTOOLS_URL?: string
   readonly OTEL_EXPORTER_OTLP_ENDPOINT?: string
+  readonly OTEL_EXPORTER_OTLP_HEADERS?: string
   readonly OTEL_SERVICE_NAME?: string
   /** Signs session cookies. At least 32 characters; required in production. */
   readonly BETTER_AUTH_SECRET?: string

@@ -29,16 +29,19 @@ export const modelsOn = <A, E, R, E2, R2>(host: {
 }) => Layer.mergeAll(UsageSession, UsageHosted).pipe(Layer.provide(Layer.merge(host.platform, host.sessions)))
 
 /**
- * The Worker's answer on its host's `platform` and `sessions`: what `Effect.provide(modelsOn(host))` does, the
- * library's own form (`DomainCloudflare.layerDurableObjects`'s example), written out: the models built in a scope of
- * the Worker's start, and its `fetch` given their services. The type-check reserves `Effect.provide` with a Layer for
- * an entry point it cannot tell this is.
+ * The Worker's answer on its host's `platform` and `sessions`, with its `telemetry` exporter: what
+ * `Effect.provide(Layer.merge(modelsOn(host), telemetry))` does, the library's own form
+ * (`DomainCloudflare.layerDurableObjects`'s example), written out: the models and the exporter built in a scope of the
+ * Worker's start, and its `fetch` given their services. The type-check reserves `Effect.provide` with a Layer for an
+ * entry point it cannot tell this is. The exporter is the Worker's (`Telemetry.ts`), or none in a test, which records
+ * its spans with a tracer of its own.
  */
-export const workerOn = <A, E, R, E2, R2>(host: {
+export const workerOn = <A, E, R, E2, R2, E3, R3>(host: {
   readonly platform: Layer.Layer<A, E, R>
   readonly sessions: Layer.Layer<SessionLookup, E2, R2>
+  readonly telemetry: Layer.Layer<never, E3, R3>
 }) =>
-  modelsOn(host).pipe(
+  Layer.merge(modelsOn(host), host.telemetry).pipe(
     Layer.build,
     Effect.flatMap((services) => Effect.provideContext(usageWorker, services)),
     Effect.scoped

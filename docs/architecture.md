@@ -317,9 +317,9 @@ apps/model/             @inventory/model-app: the model's Worker (Benjamin, 2026
                         `/member` to the member's Api and one under `/server` to the server's, and any other to a 404.
                         `src/Models.ts` puts it together on the platform it is given (Durable Objects in the Worker,
                         the memory host in its test). It has no public address (`src/Address.ts`): the stack binds it
-                        to the site's Worker as `MODEL`. Not built yet,
-                        each a seam named in its file: who is signed in (`src/Session.ts` refuses every call until
-                        host-03), the database's binding (`src/Database.ts` holds the D1 client), its spans (host-05).
+                        to the site's Worker as `MODEL`. Its own spans, logs and metrics go to the stage's collector,
+                        by the site's rule (`src/Telemetry.ts`, host-05); its platform states how long receipts are
+                        kept (`src/Retention.ts`) and how long a deploy waits for a new view (`src/BackfillWait.ts`).
                         Its tests call it through its own `fetch` in process; `*.slow.test.ts` needs D1.
 packages/ui/             @inventory/ui: the vendored shadcn, Dice UI and tablecn components and hooks (as published, one
                         exact export each), the theme (`theme.css`, the Tailwind entry) and the shared screen pieces.

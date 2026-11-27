@@ -1,7 +1,9 @@
 // A model small enough to hold the kit's model atoms to their word, declared here because this package may not import a
-// context's model (the boundaries law): one aggregate with a command and one that dies, one view with a middleware and a rejection,
-// and the Api over them. Nothing in the app is shaped like it; it stands for any model's Api.
+// context's model (the boundaries law): one aggregate with a command, one that dies and one behind a session of its own
+// that can be refused, one view with a middleware and a rejection, and the Api over them. Nothing in the app is shaped
+// like it; it stands for any model's Api.
 import * as Domain from "@alchemy.run/domain"
+import { NotSignedIn } from "@inventory/kernel/AccessError"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Clock from "effect/Clock"
@@ -32,7 +34,10 @@ export const CounterIds = {
   returned: CounterId.make("c-returned"),
   unsigned: CounterId.make("c-unsigned"),
   unsignedToo: CounterId.make("c-unsigned-too"),
-  lost: CounterId.make("c-lost")
+  lost: CounterId.make("c-lost"),
+  taken: CounterId.make("c-taken"),
+  overdrawn: CounterId.make("c-overdrawn"),
+  nobody: CounterId.make("c-nobody")
 } as const
 
 export class Bumped extends Domain.Event("Bumped", {
@@ -45,6 +50,27 @@ export class Bump extends Domain.Command("Bump", {
     by: S.Int.annotateKey({ description: "How much it adds" })
   },
   events: [Bumped]
+}) {}
+
+/** A take would leave the counter below zero: refused, and nothing is recorded. */
+export class BelowZero extends Domain.Rejection("BelowZero", {
+  total: S.Int.annotateKey({ description: "The counter's total, which the take would pass" })
+}) {}
+
+/** The commands' session: who sends, or `NotSignedIn` when nobody is signed in. Its server half is the test's. */
+export class Signed extends RpcMiddleware.Service<Signed>()("@inventory/client/test/Counting.fixture/Signed", {
+  error: NotSignedIn
+}) {}
+
+/** Takes from a counter, as the person signed in: refused when it would leave the counter below zero. */
+export class Take extends Domain.Command("Take", {
+  middleware: [Signed],
+  input: {
+    counterId: CounterId.annotateKey({ description: "The counter it takes from" }),
+    by: S.Int.annotateKey({ description: "How much it takes" })
+  },
+  events: [Bumped],
+  rejects: [BelowZero]
 }) {}
 
 /** A command whose handler has a bug: it dies, which the model's server answers with its one undeclared failure. */
@@ -61,10 +87,14 @@ export class Counter extends Domain.Aggregate("Counter", {
   id: CounterId,
   state: Total,
   initial: { total: 0 },
-  commands: [Bump, Break],
+  commands: [Bump, Break, Take],
   keyOf: (command) => command.counterId,
   decide: {
     Bump: (counter, command) => [Bumped.make({ total: counter.total + command.by })],
+    Take: Effect.fn("Counter.Take")(function* (counter, command) {
+      if (counter.total - command.by < 0) return yield* BelowZero.make({ total: counter.total })
+      return [Bumped.make({ total: counter.total - command.by })]
+    }),
     Break: () => Effect.die(new Error("Cannot read properties of undefined (reading 'total') at Counter.ts:12"))
   },
   evolve: { Bumped: (_, event) => ({ total: event.total }) }
@@ -99,8 +129,12 @@ export class Counting extends Domain.Model("Counting", { aggregates: [Counter], 
 
 export class CountingApi extends Domain.Api("CountingApi", { model: Counting }) {}
 
+/** The model hosted on `platform` (the library's memory host, or one made with its control in hand). */
+export const countingOn = (platform: typeof Domain.InMemory) =>
+  Counting.layer(CounterTotalLive).pipe(Layer.provide(platform))
+
 /** The model hosted in memory, as one Layer for every client a test connects. */
-export const CountingHost = Counting.layer(CounterTotalLive).pipe(Layer.provide(Domain.InMemory))
+export const CountingHost = countingOn(Domain.InMemory)
 
 /**
  * The middleware's server half: `judged` counts each time it ran, and `holds` (when given) is how long its verdict
@@ -124,3 +158,12 @@ export const judging = (holds: O.Option<Duration.Duration>) => {
   )
   return { judged, layer }
 }
+
+/**
+ * The commands' session's server half: everyone is let in, or (`signedIn` false) nobody is, refused as the app's
+ * session refuses a call with no one signed in.
+ */
+export const signing = (signedIn: boolean) =>
+  Layer.succeed(Signed, (effect) =>
+    signedIn ? effect : Effect.fail(NotSignedIn.make({ reason: "Sign in to continue." }))
+  )

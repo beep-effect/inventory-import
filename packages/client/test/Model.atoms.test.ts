@@ -6,7 +6,19 @@
 // no socket stays open for the one it left; a watch kept for the same member is closed when its five minutes run out
 // or `forgetReads` lets go of every read; and a watch the server closes to judge it again (code 4000) carries on, with
 // nothing on the page failing.
-import { type CounterId, CounterIds, CountingApi, CountingHost, judging, TooHigh } from "./Counting.fixture"
+import {
+  BelowZero,
+  type CounterId,
+  CounterIds,
+  CountingApi,
+  CountingHost,
+  countingOn,
+  judging,
+  type Signed,
+  signing,
+  TooHigh
+} from "./Counting.fixture"
+import * as InMemory from "@alchemy.run/domain/InMemory"
 import * as Domain from "@alchemy.run/domain"
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer"
 import { describe, expect, it } from "@effect/vitest"
@@ -33,7 +45,7 @@ import * as S from "effect/Schema"
 import * as Socket from "effect/socket/Socket"
 import * as Str from "effect/String"
 import * as Stream from "effect/Stream"
-import { vi } from "vitest"
+import { expectTypeOf, vi } from "vitest"
 import { forgetReads, heldReadMembers, keepUnwatched, makeHolds, provideApi } from "@inventory/client/Api"
 import { modelHttpClient } from "@inventory/client/Http"
 import {
@@ -152,8 +164,12 @@ const withJumps = <A, E, R>(body: Effect.Effect<A, E, R>): Effect.Effect<A, E, R
 /** The five minutes a read nobody looks at is kept pass, and a second more. */
 const fiveMinutesPass = Effect.promise(() => vi.advanceTimersByTimeAsync(keepUnwatched + 1_000))
 
-/** The model hosted once, its reads judged by `judge`: every client a test connects reaches this one host. */
-const hosted = (judge: ReturnType<typeof judging>) => Layer.build(Layer.merge(CountingHost, judge.layer))
+/**
+ * The model hosted once, its reads judged by `judge` and its takes by a session that lets everyone in: every client a
+ * test connects reaches this one host.
+ */
+const hosted = (judge: ReturnType<typeof judging>) =>
+  Layer.build(Layer.mergeAll(CountingHost, judge.layer, signing(true)))
 
 type Host = Effect.Success<ReturnType<typeof hosted>>
 
@@ -843,4 +859,98 @@ describe("a model call refused for want of a member", () => {
       })
     )
   )
+})
+
+/** A take's input: the counter and how much it takes. */
+interface TakeInput {
+  readonly counterId: CounterId
+  readonly by: number
+}
+
+const take = counting.command<TakeInput>()((api, input, sent) => api.Take(input, sent), { reactivityKeys: O.none() })
+
+/**
+ * The model hosted on a memory host whose control the test holds (`commits`: every event it stored, by stream), its
+ * takes judged by a session that lets everyone in or (`signedIn` false) nobody.
+ */
+const hostedWithControl = (signedIn: boolean) => {
+  const memory = InMemory.make()
+  const host = Layer.build(Layer.mergeAll(countingOn(memory.layer), noExpiry.pipe(judging).layer, signing(signedIn)))
+  return { control: memory.control, host }
+}
+
+/** The events the memory host stored on `counter`'s stream. */
+const commitsOn = (control: InMemory.Control, counter: CounterId) =>
+  A.filter(control.commits, (commit) => commit.aggregate === "Counter" && commit.id === counter)
+
+describe("the kit's atoms on a real model in process", () => {
+  it.live("a press whose answer was lost is sent again under its command id and stored once", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const { control, host: build } = hostedWithControl(true)
+        const host = yield* build
+        const client = recording(host, true)
+        const { registry } = page(client.layer, memberOf("mem_dana", "org_prairie"), letGoAtOnce)
+        registry.mount(bump)
+        registry.set(bump, { counterId: CounterIds.taken, by: 3 })
+        yield* answered(registry, O.none(), bump)
+        // Sent twice under one id; the model stored one event.
+        expect([client.sent.current.length, A.dedupe(client.sent.current).length]).toEqual([2, 1])
+        expect(commitsOn(control, CounterIds.taken).length).toBe(1)
+      })
+    )
+  )
+
+  it.live("a refused command leaves the atom holding the refusal's own class, and stores nothing", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const { control, host: build } = hostedWithControl(true)
+        const host = yield* build
+        const { registry } = page(served(host).layer, memberOf("mem_dana", "org_prairie"), letGoAtOnce)
+        registry.mount(take)
+        registry.set(take, { counterId: CounterIds.overdrawn, by: 5 })
+        const refused = yield* failureOf(registry, take)
+        const cause = yield* until(() => {
+          const now = registry.get(take)
+          return AsyncResult.isFailure(now) ? O.some(now.cause) : O.none()
+        })
+        expect([S.is(BelowZero)(refused), Cause.hasDies(cause), commitsOn(control, CounterIds.overdrawn)]).toEqual([
+          true,
+          false,
+          []
+        ])
+      })
+    )
+  )
+
+  it.live("a command its session refuses leaves the atom holding the session's error, and stores nothing", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const { control, host: build } = hostedWithControl(false)
+        const host = yield* build
+        const t = askingPage(served(host).layer)
+        t.registry.mount(take)
+        t.registry.set(take, { counterId: CounterIds.nobody, by: 0 })
+        // Refused for want of a member: the page asks who is signed in once, is told the same member, and sends it
+        // once more, which the session refuses again.
+        yield* until(() => O.liftPredicate(MutableRef.get(t.asks), (asks) => asks > 0))
+        t.answer(memberOf("mem_dana", "org_prairie"))
+        const refused = yield* failureOf(t.registry, take)
+        expect([S.is(NotSignedIn)(refused), commitsOn(control, CounterIds.nobody)]).toEqual([true, []])
+      })
+    )
+  )
+
+  it("cannot be given a client whose commands' session is left out: the registry's layer does not type-check", () => {
+    const withoutSession = CountingApi.layerClientInProcess.pipe(
+      Layer.provide(Layer.mergeAll(CountingHost, noExpiry.pipe(judging).layer))
+    )
+    const withSession = CountingApi.layerClientInProcess.pipe(
+      Layer.provide(Layer.mergeAll(CountingHost, noExpiry.pipe(judging).layer, signing(true)))
+    )
+    // `provideApi` takes a layer that needs nothing: the one with the session left out still needs it.
+    expectTypeOf<Layer.Services<typeof withoutSession>>().toEqualTypeOf<Signed>()
+    expectTypeOf<Layer.Services<typeof withSession>>().toEqualTypeOf<never>()
+    expect(provideApi(withSession).length).toBe(2)
+  })
 })

@@ -5,10 +5,12 @@
 // from before Domain version 0. What it does not hold: the Durable Objects host, a missing workflow engine (the memory
 // host brings its own) and the classes a deploy declares (the harness test's).
 import * as Domain from "@alchemy.run/domain"
-import { DefinitionError, WriterKeyMismatch } from "@alchemy.run/domain/DefinitionError"
+import { DefinitionError, LazyViewNeedsOneSource, WriterKeyMismatch } from "@alchemy.run/domain/DefinitionError"
 import { describe, expect, it } from "@effect/vitest"
 import { Allowance, CallTaken } from "@inventory/usage-model/Allowance"
+import { AllowanceTodayLive } from "@inventory/usage-model/AllowanceToday"
 import { UsageMemberApi } from "@inventory/usage-model/MemberApi"
+import { Usage } from "@inventory/usage-model/Model"
 import { UsageServerApi } from "@inventory/usage-model/ServerApi"
 import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
@@ -66,6 +68,27 @@ class Trial extends Domain.Model(
 
 const TrialWriterLive = TakenWriter.toLayer(Effect.succeed(Effect.fn("TakenWriter.write")(function* () {})))
 
+/** A trial view of the allowance's calls keyed by their day, a string: not keyed by the one aggregate it reads. */
+class CallsByDay extends Domain.View(
+  "CallsByDay",
+  {
+    from: [Allowance],
+    key: S.String,
+    keyOf: { CallTaken: ({ event }) => `${event.day}` },
+    state: S.Struct({ taken: S.Int }),
+    initial: { taken: 0 },
+    evolve: { CallTaken: (state) => ({ taken: state.taken + 1 }) }
+  },
+  { description: "Trial: the calls of a day, keyed by the day" }
+) {}
+
+/** A trial model whose view keyed by a string is named to fill lazily: the mistake the build refuses. */
+class LazyTrial extends Domain.Model(
+  "LazyTrial",
+  { aggregates: [Allowance], views: [CallsByDay] },
+  { description: "Trial: a model that names a view keyed otherwise than its source as lazy" }
+) {}
+
 describe("the model's Worker, put together in memory", () => {
   it.effect(
     "builds every model it hosts and serves each of their Apis",
@@ -94,10 +117,91 @@ describe("the model's Worker, put together in memory", () => {
   )
 })
 
+/**
+ * The consumers `hosted` tells its platform about once every store is built, and those among them it asks the platform
+ * to backfill, as a deploy would: on the memory host, with `start` written down.
+ */
+const startedWith = Effect.fnUntraced(function* <A, E, R>(hosted: Layer.Layer<A, E, R>) {
+  const started = yield* Ref.make({ consumers: HashSet.empty<string>(), backfilled: HashSet.empty<string>() })
+  const recording = Layer.effect(
+    Domain.Platform,
+    Effect.gen(function* () {
+      const platform = yield* Domain.Platform
+      return Domain.Platform.of({
+        ...platform,
+        model: Effect.fn("Domain.Platform.model")(function* (model) {
+          const host = yield* platform.model(model)
+          return {
+            ...host,
+            start: (consumers, plans, backfill) =>
+              Ref.set(started, {
+                consumers: HashSet.fromIterable(consumers),
+                backfilled: HashSet.fromIterable(backfill)
+              }).pipe(
+                Effect.andThen(
+                  O.match(O.fromUndefinedOr(host.start), {
+                    onNone: () => Effect.void,
+                    onSome: (start) => start(consumers, plans, backfill)
+                  })
+                )
+              )
+          }
+        })
+      })
+    })
+  )
+  yield* hosted.pipe(
+    Layer.provide(PeopleStillIn),
+    Layer.provide(recording),
+    Layer.provide(Domain.InMemory),
+    Layer.build,
+    Effect.scoped
+  )
+  return yield* Ref.get(started)
+})
+
 describe("how the Worker hosts the usage model", () => {
   it("takes over no earlier Durable Object class: its classes are its own", () => {
     expect(usageLayerOptions.legacyData).toBe(false)
   })
+
+  it.effect(
+    "fills the day's count lazily: a deploy that adds it, or bumps its version, starts no backfill of it",
+    Effect.fnUntraced(function* () {
+      const asHosted = yield* startedWith(UsageHosted)
+      // The view is one of the model's consumers, and the platform is asked to backfill none of them.
+      expect(HashSet.size(asHosted.consumers)).toBe(1)
+      expect(asHosted.backfilled).toEqual(HashSet.empty())
+      // Left at the library's default, the same view would be backfilled by the deploy that adds it.
+      const byDefault = yield* startedWith(Usage.layer(AllowanceTodayLive, { legacyData: false }))
+      expect(byDefault.backfilled).toEqual(byDefault.consumers)
+    })
+  )
+
+  it.effect(
+    "could not name a view keyed by a string as lazy: the build dies LazyViewNeedsOneSource",
+    Effect.fnUntraced(function* () {
+      const exit = yield* LazyTrial.layer(Layer.empty, { lazy: ["CallsByDay"] }).pipe(
+        Layer.provide(Domain.InMemory),
+        Layer.build,
+        Effect.scoped,
+        Effect.exit
+      )
+      expect(whyOf(exit)).toContain("CallsByDay can't be lazy")
+      const defect = Exit.findDefect(exit).pipe(Result.getSuccess)
+      expect(
+        O.exists(defect, (error) => error instanceof DefinitionError && error.reason instanceof LazyViewNeedsOneSource)
+      ).toBe(true)
+      // The same model with the view left out of `lazy` builds: the deploy fills it.
+      const filledByTheDeploy = yield* LazyTrial.layer(Layer.empty).pipe(
+        Layer.provide(Domain.InMemory),
+        Layer.build,
+        Effect.scoped,
+        Effect.exit
+      )
+      expect(whyOf(filledByTheDeploy)).toBe("built")
+    })
+  )
 
   it.effect(
     "tells its platform so, which then gives no class a former name",

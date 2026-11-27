@@ -13,7 +13,7 @@
  */
 import * as Cloudflare from "@alchemy.run/cloudflare"
 import * as DomainCloudflare from "@alchemy.run/domain/Cloudflare"
-import ModelWorker, { ModelWorkerEnv, modelWorkerEnv } from "@inventory/model-app/Worker"
+import ModelWorker, { ModelWorkerCollector, ModelWorkerEnv, modelWorkerEnv } from "@inventory/model-app/Worker"
 import * as Alchemy from "alchemy"
 import * as Secrets from "alchemy/Secrets"
 import * as Output from "alchemy/Output"
@@ -36,6 +36,7 @@ import {
   accessEmailsFor,
   givenTestPassword,
   telemetryFor,
+  modelCollectorFor,
   modelKeyFor,
   previewPasswordVariable,
   testPasswordOf,
@@ -104,7 +105,9 @@ export const inventory = Effect.gen(function* () {
   )
 
   // Decision of 2026-11-26: staging and production send Cloudflare's own traces and logs of the Worker to the
-  // collector their environment names; with no address, and on every other stage, no destination is declared.
+  // collector their environment names; with no address, and on every other stage, no destination is declared. The
+  // model's Worker sends its own spans, logs and metrics to the same collector by the same rule ("Same rule, same
+  // collector").
   const collectorAddress = plan.telemetry.to === "nowhere" ? O.none() : yield* textOf(plan.telemetry.address)
   const collectorHeader = plan.telemetry.to === "nowhere" ? O.none() : yield* secretOf(plan.telemetry.authorization)
   const sendsTo = yield* Result.match(
@@ -164,9 +167,13 @@ export const inventory = Effect.gen(function* () {
   // exactly when the site's address is `https:`: on every deployed stage, and not under `alchemy dev`, where the site
   // answers on `http://localhost:1337`. The names they are bound under are the Worker's (`modelWorkerEnv`), never
   // written here, so neither side can rename one alone.
+  // Its own spans, logs and metrics go where the site's traces and logs go, by the same rule (`sendsTo`), and nowhere
+  // when that is nowhere: the Worker is handed the collector's base address and header, never a variable's name. Its
+  // own default is none, so this line is all that turns it on: the plan guard's test reads that it is here.
   const dev = yield* Alchemy.ALCHEMY_DEV
   const models = yield* ModelWorker.pipe(
-    Effect.provideService(ModelWorkerEnv, modelWorkerEnv({ database, secret: signInSecret.text, secureCookies: !dev }))
+    Effect.provideService(ModelWorkerEnv, modelWorkerEnv({ database, secret: signInSecret.text, secureCookies: !dev })),
+    Effect.provideService(ModelWorkerCollector, modelCollectorFor(sendsTo))
   )
 
   const website = yield* Cloudflare.Website.Vite("Website", {
