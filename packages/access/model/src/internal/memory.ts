@@ -75,10 +75,11 @@ export declare namespace AccessMemoryState {
   }
 }
 
+/** What the twins share: one reference to the access tables. */
+export interface AccessMemoryRefShape extends Ref.Ref<AccessMemoryState> {}
+
 /** The shared state of the in-memory twins. */
-export class AccessMemoryRef extends Context.Service<AccessMemoryRef, Ref.Ref<AccessMemoryState>>()(
-  $I`AccessMemoryRef`
-) {
+export class AccessMemoryRef extends Context.Service<AccessMemoryRef, AccessMemoryRefShape>()($I`AccessMemoryRef`) {
   /** A fresh state holding `seed`. */
   static readonly layer = (seed: AccessMemoryState) => Layer.effect(AccessMemoryRef, Ref.make(seed))
 }

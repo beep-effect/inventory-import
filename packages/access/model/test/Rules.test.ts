@@ -63,10 +63,15 @@ describe("keepsAnAdmin", () => {
 })
 
 describe("handlersOf", () => {
-  class Elsewhere extends Context.Service<Elsewhere, { readonly n: number }>()(
+  /** A service outside the ports. */
+  interface ElsewhereShape {
+    /** A number it holds. */
+    readonly n: number
+  }
+  class Elsewhere extends Context.Service<Elsewhere, ElsewhereShape>()(
     "@inventory/access-model/test/Rules.test/Elsewhere"
   ) {}
-  const outside = Effect.fnUntraced(function* () {
+  const outside = Effect.fnUntraced(function* (): Effect.fn.Return<number, never, Elsewhere> {
     const elsewhere = yield* Elsewhere
     return elsewhere.n
   })
