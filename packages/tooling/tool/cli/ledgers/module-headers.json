@@ -1,5 +1,4 @@
 {
-  "alchemy.run.ts": 1,
   "apps/inventory/scripts/auth-schema.mjs": 1,
   "apps/inventory/scripts/production-identity-markers.d.mts": 1,
   "apps/inventory/scripts/reachable-sources.d.mts": 1,
@@ -86,7 +85,5 @@
   "packages/ui/src/ProposedValue.component.tsx": 1,
   "packages/ui/src/Route.atoms.ts": 1,
   "packages/ui/src/StatusPill.component.tsx": 1,
-  "packages/ui/src/TableSearch.component.tsx": 1,
-  "vitest.retries.ts": 1,
-  "vitest.shared.ts": 1
+  "packages/ui/src/TableSearch.component.tsx": 1
 }
