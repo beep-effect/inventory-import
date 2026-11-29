@@ -73,6 +73,12 @@ can do about it.
   (a deploy replaced it) is `ChunkNotLoaded` (`loadChunk` from `@inventory/client/Chunk`) and reads "A newer version is
   out. Reload to carry on." with a Reload button, and the page never reloads by itself; a chosen file that can no
   longer be read is `FileMoved` (`fileBytes` from `@inventory/client/File`) and reads "The file was moved or changed,
-  choose it again." Both words are in `sayError` (`newerVersion`, `reloadAction`). Check:
-  `packages/client/test/SayError.test.ts` ("a chunk of the page's code that did not load, and a file moved on disk")
-  and `packages/catalog/web/test/ReaderWorker.test.ts`.
+  choose it again." Both words are in `sayError` (`newerVersion`, `reloadAction`). A screen that is its own chunk is
+  `lazyScreen(loadChunk(() => import("…")).pipe(Effect.map((module) => module.Screen)))` from
+  `@inventory/catalog-web/LazyScreen`, never `React.lazy`: one that did not load draws `NewerVersion` in its place, not
+  a blank page. A chunk fetched ahead is `prefetchChunk(load)` (`@inventory/client/Chunk`), never `void import(…)`: one
+  that does not load is logged at Debug, and no rejection goes unhandled. `React.lazy` stays only where a package
+  cannot import both the client and the UI: the data-table filters in `packages/ui` and the review's phone drawer.
+  Check: `packages/client/test/SayError.test.ts` ("a chunk of the page's code that did not load, and a file moved on
+  disk"), `packages/catalog/web/test/ReaderWorker.test.ts` and `packages/catalog/web/test/LazyScreen.test.ts`;
+  `rg 'React\.lazy\(|void import\(' apps packages --glob '!**/test/**'` names only those three places.

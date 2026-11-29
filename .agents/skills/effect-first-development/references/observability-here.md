@@ -121,4 +121,22 @@ const bytes = yield* fileBytes(file) // fails FileMoved
 - `FileMoved` reads "The file was moved or changed, choose it again." under "The file was not read".
 - In the reader worker both cross as their own messages (`Outdated`, `Moved`), never as `Crashed`. A worker script
   that did not load fires `worker.onerror` with no message, and the page reads that as `ChunkNotLoaded` too.
-- A `React.lazy` screen does not use `loadChunk` yet: a missing screen chunk still rejects into React.
+
+A screen that is its own chunk goes through `lazyScreen` (`@inventory/catalog-web/LazyScreen`, an atom read with
+`useAtomSuspense`), and a chunk fetched ahead through `prefetchChunk`:
+
+```ts
+import { loadChunk, prefetchChunk } from "@inventory/client/Chunk"
+import { lazyScreen } from "@inventory/catalog-web/LazyScreen"
+
+// Drawn inside a Suspense as React.lazy is; where its chunk did not load, NewerVersion stands in its place.
+const MatchStep = lazyScreen(loadChunk(() => import("./MatchStep.screen.tsx")).pipe(Effect.map((m) => m.MatchStep)))
+// Fetched ahead: a chunk that does not load is logged at Debug, never an unhandled rejection.
+prefetchChunk(() => import("./ReviewStep.screen.tsx"))
+```
+
+- `lazyScreen` logs a chunk that did not load once, at Warn, and keeps the atom: the alert stays until the person
+  presses Reload.
+- It lives in `catalog-web`, the package that may import both `@inventory/client` and `@inventory/ui`; the app's
+  pages take it from there. `React.lazy` stays where a package cannot: the data-table filters in `packages/ui` and the
+  review's `PhoneDrawer` (decision "lazy-screen-missing-chunk").
