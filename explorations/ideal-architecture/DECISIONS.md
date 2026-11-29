@@ -2827,10 +2827,11 @@ Answer: I chose each; the agent recommended the same each time.
   which could then never be deleted.
 - Four more layers that build the `Session` RpcMiddleware, whose value is one function with no members, are R1
   exceptions, as round five's four: catalog domain's `test/session.ts` (`sessionAs`, `noSession`), `apps/model`'s
-  `src/Session.layer.ts` (`UsageSession`) and `test/support/binding.ts`. Rejected: teaching `service-shape:check` to
-  leave out every service whose shape is a function type.
+  `src/Session.layer.ts` (`UsageSession`) and `test/support/binding.ts`. The two in `apps/model` were asked again by
+  the session of its own lane (#150), with the same answer, and merged first as #163; this entry folds that one in.
+  Rejected: teaching `service-shape:check` to leave out every service whose shape is a function type.
 
-Reverse: lock, write the 20 return types and run the catalog lock's write. Middleware, delete the three entries and
+Reverse: lock, write the 20 return types and run the catalog lock's write. Middleware, delete the four entries and
 teach the law to read a function-typed service.
 
 ### 2026-11-29 — the type-check profile's mirror of beep-effect
@@ -3053,6 +3054,37 @@ a syntactic law cannot tell apart: `CellReading.rules.ts:260` (an item's measure
 Reverse: lock, write the four comparisons back and the lock again. Exceptions, remove them from `emptyChecksSpec` in
 `packages/tooling/tool/cli/src/commands/Laws/IdiomRules.check.ts` and give the two files back to a ledger.
 
+### 2026-11-29 — Effect's collections, round one: one law over every file, the kit included, types too
+
+Question: the ban on the native `Map` and `Set` lived in five nested oxlint configs (`.oxlintrc.web.jsonc`, csv,
+xlsx, infra, the cli) as `no-restricted-globals`. Every domain, contract, host, driver, the kernel, `apps/model`, the
+ontology, patches and every `scripts/` folder was unguarded, no rule saw a type (`ReadonlyMap<K, V>`), and the vendored
+kit (`packages/ui/src/components`, ten files, about thirty places) and two `.mjs` scripts still used them. Answer: I
+chose each; the agent recommended the same each time.
+
+- One law, `collections:check` (`bun run beep laws collections [file…]`), on the listed-law frame of the idiom laws:
+  it reads every code file git would commit, scripts and `.mjs` included, with no ledger and only named exceptions,
+  each mine to add. The five oxlint blocks are removed, so the rule has one home. Rejected: keeping oxlint beside it
+  (two places to keep in step); one root oxlint config over the tree (it cannot see a type).
+- It refuses values and types: `new Map` and `new Set`, `Map(…)` and `Set(…)`, `Map.groupBy`, `globalThis.Map`, and
+  the types `Map`, `Set`, `ReadonlyMap` and `ReadonlySet` anywhere. `WeakMap` and `WeakSet` stay: Effect has no weak
+  collection. Rejected: values only.
+- The vendored kit is held and migrated, as it was for atoms; each changed file says so on its first line. Rejected:
+  leaving the kit exempt.
+
+Reverse: give the kit back to `leftOut` in `CollectionsSpec`, or delete the law and restore the five oxlint blocks
+from this commit's parent.
+
+### 2026-11-29 — Effect's collections, round two: Oxigraph's solutions
+
+Question: `packages/ontology/test/support/ask.ts:33` guards a query result from Oxigraph, which returns each SPARQL
+solution as a native `Map`; the guard names `ReadonlyMap<string, { value: string }>`. It is the one place a library
+hands us a native collection. Answer: I chose a named exception in `collectionsSpec`, one place with its reason; the
+agent recommended the same. Rejected: a structural type in the guard and a copy into a `HashMap`, which meets the law
+without saying what Oxigraph returns (as round three of the idiom rules rejected dodging the syntax).
+
+Reverse: remove the exception from `collectionsSpec` in `packages/tooling/tool/cli/src/commands/Laws/Collections.check.ts`
+and convert the solution at the edge.
 ### 2026-11-29 — no `throw` statement, repository wide
 
 "I thought we had configured @effect/tsgo correctly but it appears we have not as I found
@@ -3093,3 +3125,48 @@ so the ban there is a change to beep-effect, which a later `vendor sync` brings 
 same.
 
 Reverse: delete `throw:check` from the check lists and the law; the throws it replaced need not come back.
+
+### 2026-11-29 — native array and string methods, round one: what moves to `effect/Array`, `effect/String` and `effect/Record`
+
+Question: `preferEffectArray`, `preferEffectString` and `preferEffectRecord` are `error` in the root profile, yet
+native calls remain because the six packages with screens (stage C: `@inventory/catalog-web`, `@inventory/review`,
+`@inventory/ui`'s own code, `@inventory/access-web`, `@inventory/client` and the app's `src/web`) turn them off and
+count 354 findings against ceilings (273 array, 63 string, 18 record), and because the rules never flag `.includes`,
+`.slice`, `.at`, `.indexOf`, `.lastIndexOf`, `.sort`, `.reverse`, `.concat` on a list, nor `Array.from`. What does the
+migration cover; does the fourth stage C rule, `missingPipeableSignature` (32 findings), go too; are the vendored ui
+components and the kit's hashed files in it; and are the plain `.mjs` scripts?
+Answer: I chose each; the agent recommended the same each time.
+
+- The 354 findings are fixed and the three rules are on in those packages. The methods the rules miss are held by a
+  new law, `native-arrays:check` (ID-3 in `docs/standards/idioms.md`), syntax-only as `empty-checks:check` is, and
+  its places swept to none. Mutation (`push`, `splice`, `pop`, `shift`, about 427 places, mostly accumulators in the
+  tooling's tree walkers), `.length` (about 1,445) and indexing (about 480) stay: they have no `effect/Array` twin
+  that keeps the code's cost and meaning. Rejected: the three rules only, which leaves the missed methods legal
+  everywhere; everything, mutation included, about 2,500 more places with copies in hot loops.
+- `missingPipeableSignature`'s 32 are given dual signatures, and stage C is deleted: the five packages with no other
+  exception lose their `tsconfig.base.json` and `strict-ceiling.json` and extend the root profile;
+  `@inventory/ui` keeps its file for stage D and its ceiling file at 0 for the plugin-block drift check;
+  `quality ceilings` caps the sum at 0. Rejected: keeping stage C for the one rule.
+- The vendored ui components and hooks (stage D) and beep-effect's hashed kit files are left as they are; the new law
+  leaves both out. Rejected: rewriting the shadcn components, which makes each upstream update a manual merge.
+- The `.mjs` scripts and `public/theme-init.js` are left out; the law reads TypeScript only. Rejected: converting the
+  scripts to `.ts`, a change of its own.
+
+Reverse: delete the law and its ledger, and put the stage C override back in the six packages with ceilings at their
+counts. The migrated calls stay correct either way.
+
+### 2026-11-29 — native array and string methods, round two: byte arrays and a union's `guards.sort`
+
+Question: the native-arrays law also names 7 places in 3 files that scan a `Uint8Array` of a file's bytes
+(`catalog/web`'s `internal/spreadsheet/read.ts`, `foundation/modeling/csv`'s `Csv.ts`, the tooling's
+`VendorCheck.check.ts`), which `effect/Array` does not cover, and one call that is no array method at all,
+`ViewChange.guards.sort(change)` in `TableView.rules.ts`, the guard `S.TaggedUnion` writes for its `sort` case.
+Answer: I chose each; the agent recommended the same each time.
+
+- The three byte-reading files are the law's named exceptions, each at its exact number of places, with the reason
+  "a Uint8Array of a file's bytes, which effect/Array does not cover". Rejected: copying the bytes into a list first,
+  which slows every upload's binary check and every CSV chunk.
+- The law does not read a call on a `.guards` member: its keys are case names. A test holds it. Rejected: a one-place
+  exception; `S.is(ViewChange.cases.sort)(change)`, which reads unlike its four neighbours.
+
+Reverse: drop the exceptions and the `.guards` clause from `nativeArraysSpec` and `nativeArrayCalls`.

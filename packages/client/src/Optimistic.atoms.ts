@@ -86,7 +86,7 @@ export const optimisticChange: {
   takeOff: (registry, presses) =>
     registry.update(
       target.pending,
-      A.filter((change) => !presses.includes(change.press))
+      A.filter((change) => !A.contains(presses, change.press))
     ),
   source: target.source
 }))

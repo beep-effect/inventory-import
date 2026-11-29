@@ -55,9 +55,10 @@ rules of the catalog's five `*.transition.ts` files whose source `Catalog.lock.j
 `Session` middleware layers in catalog domain's tests and `apps/model` (R1).
 
 Wave C1 (catalog contract, access, usage, review, infra) merged as #136, and wave C2's `apps/model` lane as #150
-(its two `Session` middleware layers are named in round six). The rest of wave C2 is two pull requests from main after
-#130's rename: `shape-rules/wave-c2-catalog` (catalog domain at none; the ten `decide`s are dual with
-`Catalog.lock.json` unchanged) and `shape-rules/wave-c2-tool` (the tooling CLI at none).
+("shape rules, round six" names its two `Session` middleware layers, as #163). The rest of wave C2 is two pull requests from
+main after #130's rename: `shape-rules/wave-c2-catalog` (catalog domain at none; the ten `decide`s are dual with
+`Catalog.lock.json` unchanged) and
+`shape-rules/wave-c2-tool` (the tooling CLI at none).
 
 ## Where steps 2 and 3 stand
 

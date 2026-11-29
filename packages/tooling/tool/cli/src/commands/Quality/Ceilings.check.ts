@@ -1,7 +1,8 @@
 /**
- * The stage C ceilings of every package with screens add up to at most the number recorded when the exception was
- * split between them (decision "ui-packages brief", (d)): 678. Each package's own check keeps its ceiling equal to
- * its count, so the sum only falls; this keeps a package from raising its own while another's falls.
+ * The stage C ceilings of every package with screens add up to at most 0: the exception was split between them at
+ * 678 (decision "ui-packages brief", (d)) and swept to nothing on 2026-11-29 (Benjamin, "native array and string
+ * methods"), when every package but `@inventory/ui` lost its ceiling file. `@inventory/ui` keeps one at 0 for its
+ * profile's drift check; this keeps any package from bringing a ceiling back.
  *
  * @packageDocumentation
  */
@@ -20,7 +21,7 @@ import type { Line } from "../../Report.schema.ts"
 const $I = $RepoCliId.create("commands/Quality/Ceilings.rules")
 
 /** The sum the ceilings may not pass. */
-export const cap = 678
+export const cap = 0
 
 /**
  * What `quality ceilings` finds: each package's ceiling, their sum, and the sum above the cap.

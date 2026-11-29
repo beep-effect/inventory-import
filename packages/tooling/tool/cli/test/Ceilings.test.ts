@@ -1,5 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import { ceilings, ceilingsSentence } from "../src/commands/Quality/Ceilings.check.ts"
 import { render } from "../src/Report.schema.ts"
 import { inTree, json, printed } from "./support/tree.ts"
@@ -12,16 +14,16 @@ describe("quality ceilings", () => {
     Effect.gen(function* () {
       const report = yield* inTree(
         {
-          "apps/shop/strict-ceiling.json": ceilingFile(600),
-          "packages/ui/strict-ceiling.json": ceilingFile(78)
+          "apps/shop/strict-ceiling.json": ceilingFile(0),
+          "packages/ui/strict-ceiling.json": ceilingFile(0)
         },
         Effect.map(ceilings(), render(ceilingsSentence))
       )
       expect(report.failed).toBe(false)
       expect(printed(report)).toEqual([
-        "out:   apps/shop: 600",
-        "out:   packages/ui: 78",
-        "out: ceilings:check  sum 678, cap 678"
+        "out:   apps/shop: 0",
+        "out:   packages/ui: 0",
+        "out: ceilings:check  sum 0, cap 0"
       ])
     })
   )
@@ -30,13 +32,15 @@ describe("quality ceilings", () => {
     Effect.gen(function* () {
       const report = yield* inTree(
         {
-          "apps/shop/strict-ceiling.json": ceilingFile(600),
-          "packages/ui/strict-ceiling.json": ceilingFile(79)
+          "apps/shop/strict-ceiling.json": ceilingFile(0),
+          "packages/ui/strict-ceiling.json": ceilingFile(1)
         },
         Effect.map(ceilings(), render(ceilingsSentence))
       )
       expect(report.failed).toBe(true)
-      expect(printed(report).at(-1)).toBe("err: ceilings:check FAIL  the stage C ceilings add up to 679, above 678")
+      expect(A.last(printed(report))).toEqual(
+        O.some("err: ceilings:check FAIL  the stage C ceilings add up to 1, above 0")
+      )
     })
   )
 })

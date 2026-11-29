@@ -5,13 +5,13 @@
  *
  * @packageDocumentation
  */
+import * as Str from "effect/String"
 import { Csv } from "@beep/csv/Csv"
 import { CsvReadOptions, delimiterName } from "@beep/csv/CsvOptions"
 import { CsvRead } from "@beep/csv/CsvRead"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
-import * as Str from "effect/String"
 import { describeCsv, describeRows } from "@inventory/catalog-domain/Reading/SheetLayout.rules"
 import type { GridRow } from "@inventory/catalog-domain/Reading/SheetLayout.rules"
 import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
@@ -110,7 +110,7 @@ export const readCsv = Effect.fn("readCsv")(function* (input: {
         {
           kind: "strayQuote",
           level: "warning",
-          message: `${describeRows(stray).replace(/^r/, "R")} ${stray.length === 1 ? "has" : "have"} a quote (") in an odd place; check how ${stray.length === 1 ? "it was" : "they were"} split into columns.`,
+          message: `${Str.replace(/^r/, "R")(describeRows(stray))} ${stray.length === 1 ? "has" : "have"} a quote (") in an odd place; check how ${stray.length === 1 ? "it was" : "they were"} split into columns.`,
           rows: stray
         },
         { disableChecks: true }

@@ -6,6 +6,7 @@
  * @packageDocumentation
  */
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 import { useAtomValue } from "@effect/atom-react"
@@ -44,12 +45,15 @@ export const location: Atom.Atom<{ readonly path: string; readonly params: URLSe
 )
 
 /** Goes to an address inside the app without a page load. `replace` keeps the back button on the previous screen. */
-export const navigate = (to: string, options: { readonly replace: boolean }) => {
+export const navigate: {
+  (options: { readonly replace: boolean }): (to: string) => void
+  (to: string, options: { readonly replace: boolean }): void
+} = dual(2, (to: string, options: { readonly replace: boolean }) => {
   if (to === snapshot()) return
   if (options.replace) window.history.replaceState(null, "", to)
   else window.history.pushState(null, "", to)
   for (const follow of followers) follow()
-}
+})
 
 /**
  * The event the page sends just before the app itself leaves it (a sign-out, a sign-in as somebody else): whatever
@@ -66,21 +70,29 @@ export const leaveApp = (to: string): void => {
 /** `location`, read: for the screens that have not moved to reading the atom themselves (goals/atoms). */
 export const useLocation = (): { readonly path: string; readonly params: URLSearchParams } => useAtomValue(location)
 
-/**
- * What a link inside the app takes: the address, and a click that goes there without a page load. A click with a
- * modifier key is left to the browser, so "open in a new tab" still works.
- */
-export const linkTo = (to: string, after: O.Option<() => void>) => ({
-  href: to,
-  onClick: (event: {
+type InternalLink = {
+  readonly href: string
+  readonly onClick: (event: {
     readonly metaKey: boolean
     readonly ctrlKey: boolean
     readonly shiftKey: boolean
     readonly preventDefault: () => void
-  }) => {
+  }) => void
+}
+
+/**
+ * What a link inside the app takes: the address, and a click that goes there without a page load. A click with a
+ * modifier key is left to the browser, so "open in a new tab" still works.
+ */
+export const linkTo: {
+  (after: O.Option<() => void>): (to: string) => InternalLink
+  (to: string, after: O.Option<() => void>): InternalLink
+} = dual(2, (to: string, after: O.Option<() => void>): InternalLink => ({
+  href: to,
+  onClick: (event) => {
     if (event.metaKey || event.ctrlKey || event.shiftKey) return
     event.preventDefault()
     navigate(to, { replace: false })
     O.map(after, (run) => run())
   }
-})
+}))

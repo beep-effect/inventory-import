@@ -8,6 +8,8 @@
  *
  * @packageDocumentation
  */
+import * as MutableHashMap from "effect/MutableHashMap"
+import * as O from "effect/Option"
 import { readFileSync } from "node:fs"
 
 const data = JSON.parse(readFileSync(new URL("../.scratch/bundle/client.json", import.meta.url), "utf8"))
@@ -32,28 +34,34 @@ const ownerOf = (id) => {
   return clean.split("/").slice(-2).join("/")
 }
 
-const chunks = new Map()
+const chunks = MutableHashMap.empty()
 for (const meta of Object.values(data.nodeMetas)) {
   for (const [chunk, partUid] of Object.entries(meta.moduleParts)) {
     const part = data.nodeParts[partUid]
     if (part === undefined || part.renderedLength === 0) continue
-    const entry = chunks.get(chunk) ?? { rendered: 0, brotli: 0, owners: new Map() }
+    const entry = O.match(MutableHashMap.get(chunks, chunk), {
+      onNone: () => ({ rendered: 0, brotli: 0, owners: MutableHashMap.empty() }),
+      onSome: (found) => found
+    })
     entry.rendered += part.renderedLength
     entry.brotli += part.brotliLength
     const owner = ownerOf(meta.id)
-    const sum = entry.owners.get(owner) ?? { rendered: 0, brotli: 0 }
+    const sum = O.match(MutableHashMap.get(entry.owners, owner), {
+      onNone: () => ({ rendered: 0, brotli: 0 }),
+      onSome: (found) => found
+    })
     sum.rendered += part.renderedLength
     sum.brotli += part.brotliLength
-    entry.owners.set(owner, sum)
-    chunks.set(chunk, entry)
+    MutableHashMap.set(entry.owners, owner, sum)
+    MutableHashMap.set(chunks, chunk, entry)
   }
 }
 
-const rows = [...chunks.entries()]
+const rows = [...chunks]
   .filter(([name, entry]) => name.includes(filter) && entry.rendered > 2048)
   .sort((a, b) => b[1].rendered - a[1].rendered)
 for (const [name, entry] of rows) {
-  const owners = [...entry.owners.entries()]
+  const owners = [...entry.owners]
     .sort((a, b) => b[1].rendered - a[1].rendered)
     .slice(0, 8)
     .map(([owner, sum]) => `${owner} ${kb(sum.rendered)}`)
