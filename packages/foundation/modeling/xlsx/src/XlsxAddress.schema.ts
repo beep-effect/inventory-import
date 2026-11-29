@@ -122,7 +122,7 @@ export const columnFromLetters = (letters: string): O.Option<XlsxColumn> => {
       if (O.isNone(place)) return O.none()
       n = n * 26 + place.value + 1
     }
-    return n - 1 > MAX_COLUMN ? O.none() : O.some(n - 1)
+    return O.liftPredicate(n - 1, S.is(XlsxColumn))
   })
 }
 
@@ -153,11 +153,9 @@ export class XlsxAddress extends S.Opaque<XlsxAddress, { readonly brand: unique 
   /** The address a reference such as `B7` or `$B$7` names, when it is on the sheet. */
   static readonly parse = (reference: string): O.Option<XlsxAddress> =>
     O.flatMap(O.fromNullishOr(addressPattern.exec(reference)), (found) =>
-      O.flatMap(O.all([A.get(found, 1), A.get(found, 2)]), ([letters, digits]) => {
-        const row = Number(digits)
-        if (row > MAX_ROW) return O.none()
-        return O.map(columnFromLetters(letters), (column) => XlsxAddress.make({ column, row }))
-      })
+      O.flatMap(O.all([A.get(found, 1), A.get(found, 2)]), ([letters, digits]) =>
+        O.flatMap(columnFromLetters(letters), (column) => XlsxAddress.makeOption({ column, row: Number(digits) }))
+      )
     )
 
   /** The reference Excel writes for an address: `B7`. */

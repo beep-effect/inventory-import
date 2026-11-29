@@ -11,9 +11,11 @@ import * as A from "effect/Array"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as R from "effect/Record"
+import * as SchemaIssue from "effect/SchemaIssue"
 import { Xlsx } from "@beep/xlsx/Xlsx"
+import type { XlsxParseError, XlsxStringifyError } from "@beep/xlsx/XlsxError"
 import type { XlsxRecord } from "@beep/xlsx/Xlsx"
 import { XlsxAddress, XlsxRange } from "@beep/xlsx/XlsxAddress"
 import {
@@ -30,6 +32,9 @@ import {
 import { XlsxWriteOptions, XlsxReadOptions, XlsxCodecOptions } from "@beep/xlsx/XlsxOptions"
 import { XlsxRow, XlsxSheetInfo, XlsxWorkbook, XlsxWorksheet, XlsxSheetNameKey } from "@beep/xlsx/XlsxWorkbook"
 
+import { $XlsxId } from "../src/internal/identity.ts"
+import { sheet, workbook } from "./support/workbooks.ts"
+
 const runs = { arbitrary: { runs: 150 } }
 const workbooks = Arbitrary.schema(XlsxWorkbook)
 
@@ -37,43 +42,65 @@ describe("a workbook written and read back", () => {
   it.effect.prop(
     "is its canonical form",
     [workbooks],
-    ([workbook]) =>
-      Effect.gen(function* () {
-        const bytes = yield* Xlsx.stringify(workbook, XlsxWriteOptions.default)
-        const read = yield* Xlsx.parse(bytes, XlsxReadOptions.default)
-        expect(S.is(XlsxWorkbook)(read.workbook)).toBe(true)
-        expect(read.workbook).toEqual(XlsxWorkbook.canonical(workbook))
-      }),
+    Effect.fnUntraced(function* ([workbook]: readonly [XlsxWorkbook]): Effect.fn.Return<
+      void,
+      XlsxParseError | XlsxStringifyError | S.SchemaError
+    > {
+      const bytes = yield* Xlsx.stringify(workbook, XlsxWriteOptions.default)
+      const read = yield* Xlsx.parse(bytes, XlsxReadOptions.default)
+      expect(S.is(XlsxWorkbook)(read.workbook)).toBe(true)
+      expect(read.workbook).toEqual(XlsxWorkbook.canonical(workbook))
+    }),
     runs
   )
 
   it.effect.prop(
     "is the same stored or deflated",
     [workbooks],
-    ([workbook]) =>
-      Effect.gen(function* () {
-        const stored = yield* Xlsx.stringify(workbook, XlsxWriteOptions.make({ compression: "store" }))
-        const read = yield* Xlsx.parse(stored, XlsxReadOptions.default)
-        expect(read.workbook).toEqual(XlsxWorkbook.canonical(workbook))
-      }),
+    Effect.fnUntraced(function* ([workbook]: readonly [XlsxWorkbook]): Effect.fn.Return<
+      void,
+      XlsxParseError | XlsxStringifyError | S.SchemaError
+    > {
+      const stored = yield* Xlsx.stringify(workbook, XlsxWriteOptions.make({ compression: "store" }))
+      const read = yield* Xlsx.parse(stored, XlsxReadOptions.default)
+      expect(read.workbook).toEqual(XlsxWorkbook.canonical(workbook))
+    }),
     { arbitrary: { runs: 50 } }
   )
 
   it.effect.prop(
     "does not move under a second pass",
     [workbooks],
-    ([workbook]) =>
-      Effect.gen(function* () {
-        const once = yield* Effect.flatMap(Xlsx.stringify(workbook, XlsxWriteOptions.default), (bytes) =>
-          Xlsx.parse(bytes, XlsxReadOptions.default)
-        )
-        const twice = yield* Effect.flatMap(Xlsx.stringify(once.workbook, XlsxWriteOptions.default), (bytes) =>
-          Xlsx.parse(bytes, XlsxReadOptions.default)
-        )
-        expect(twice.workbook).toEqual(once.workbook)
-        expect(XlsxWorkbook.canonical(once.workbook)).toEqual(once.workbook)
-      }),
+    Effect.fnUntraced(function* ([workbook]: readonly [XlsxWorkbook]): Effect.fn.Return<
+      void,
+      XlsxParseError | XlsxStringifyError | S.SchemaError
+    > {
+      const once = yield* Effect.flatMap(Xlsx.stringify(workbook, XlsxWriteOptions.default), (bytes) =>
+        Xlsx.parse(bytes, XlsxReadOptions.default)
+      )
+      const twice = yield* Effect.flatMap(Xlsx.stringify(once.workbook, XlsxWriteOptions.default), (bytes) =>
+        Xlsx.parse(bytes, XlsxReadOptions.default)
+      )
+      expect(twice.workbook).toEqual(once.workbook)
+      expect(XlsxWorkbook.canonical(once.workbook)).toEqual(once.workbook)
+    }),
     { arbitrary: { runs: 50 } }
+  )
+
+  it.effect("writes the selected ZIP method in the local entry header", () =>
+    Effect.gen(function* () {
+      const tiny = XlsxWorkbook.make({ sheets: [XlsxWorksheet.make({ info: XlsxSheetInfo.make({ name: "S" }) })] })
+      const stored = yield* Xlsx.stringify(tiny, XlsxWriteOptions.make({ compression: "store" }))
+      const deflated = yield* Xlsx.stringify(tiny, XlsxWriteOptions.default)
+      for (const [bytes, method] of [
+        [stored, 0],
+        [deflated, 8]
+      ] as const) {
+        const header = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+        expect(header.getUint32(0, true)).toBe(0x04034b50)
+        expect(header.getUint16(8, true)).toBe(method)
+      }
+    })
   )
 
   it.effect("keeps text XML cannot hold as it is, numbers to the last digit, and every kind of value", () =>
@@ -184,13 +211,15 @@ describe("the codecs", () => {
   it.effect.prop(
     "bytes to a workbook and back, as one Schema codec",
     [workbooks],
-    ([workbook]) =>
-      Effect.gen(function* () {
-        const codec = Xlsx.bind(Xlsx.XlsxFromBytes)
-        const bytes = yield* codec.encode(workbook)
-        const back = yield* codec.decode(bytes)
-        expect(back).toEqual(XlsxWorkbook.canonical(workbook))
-      }),
+    Effect.fnUntraced(function* ([workbook]: readonly [XlsxWorkbook]): Effect.fn.Return<
+      void,
+      XlsxParseError | XlsxStringifyError | S.SchemaError
+    > {
+      const codec = Xlsx.bind(Xlsx.XlsxFromBytes)
+      const bytes = yield* codec.encode(workbook)
+      const back = yield* codec.decode(bytes)
+      expect(back).toEqual(XlsxWorkbook.canonical(workbook))
+    }),
     { arbitrary: { runs: 50 } }
   )
 
@@ -203,35 +232,103 @@ describe("the codecs", () => {
 
   class Item extends S.Opaque<Item, { readonly brand: unique symbol }>()(
     S.Struct({
-      SKU: S.toType(XlsxText),
-      Quantity: S.toType(XlsxNumber),
-      Active: S.toType(S.Union([XlsxBoolean, XlsxBlank])),
-      Counted: S.toType(XlsxDate)
-    })
+      SKU: S.toType(XlsxText).annotateKey({ description: "The item code" }),
+      Quantity: S.toType(XlsxNumber).annotateKey({ description: "The item quantity" }),
+      Active: S.Union([XlsxBoolean, XlsxBlank]).pipe(
+        S.toTaggedUnion("kind"),
+        S.toType,
+        S.annotateKey({ description: "Whether the item is active, if recorded" })
+      ),
+      Counted: S.toType(XlsxDate).annotateKey({ description: "The date the item was counted" })
+    }).pipe($XlsxId.annoteSchema("TestItem", { description: "An inventory item under spreadsheet headings" }))
   ) {}
 
   it.effect("one sheet's rows under its first row's headings, through a row schema", () =>
     Effect.gen(function* () {
       const codec = Xlsx.bind(Xlsx.sheetFromBytes(Item, { sheet: "Items", header: "first" }, XlsxCodecOptions.default))
       const items = [
-        {
+        Item.make({
           SKU: XlsxText.make({ text: "BRK-040" }),
           Quantity: XlsxNumber.make({ value: 120 }),
           Active: XlsxBoolean.make({ value: true }),
           Counted: XlsxDate.make({ serial: 46_085 })
-        },
-        {
+        }),
+        Item.make({
           SKU: XlsxText.make({ text: "HB-M8-30" }),
           Quantity: XlsxNumber.make({ value: 1500 }),
           Active: XlsxBlank.make({}),
           Counted: XlsxDate.make({ serial: 46_086.5 })
-        }
+        })
       ]
       const bytes = yield* codec.encode(items)
       const back = yield* codec.decode(bytes)
       expect(back).toEqual(items)
       const read = yield* Xlsx.parse(bytes, XlsxReadOptions.default)
       expect(A.map(read.workbook.sheets, (sheet) => [sheet.info.name, sheet.rows.length])).toEqual([["Items", 3]])
+    })
+  )
+
+  it.effect(
+    "reads numeric and whitespace headings and distinguishes invalid, duplicate, empty and missing sheets",
+    () =>
+      Effect.gen(function* () {
+        const codec = Xlsx.bind(Xlsx.recordsFromBytes({ sheet: "S", header: "first" }, XlsxCodecOptions.default))
+        const build = (headingCells: string) =>
+          workbook({
+            sheets: [
+              {
+                name: "S",
+                xml: sheet(`<row r="1">${headingCells}</row><row r="2"><c><v>24</v></c><c><v>25</v></c></row>`)
+              }
+            ]
+          })
+        const numericHeading = "<c><v>12</v></c>"
+        const valid = yield* build(numericHeading + '<c t="inlineStr"><is><t xml:space="preserve"> </t></is></c>')
+        const records = yield* codec.decode(valid)
+        expect(records).toEqual([{ "12": XlsxNumber.make({ value: 24 }), " ": XlsxNumber.make({ value: 25 }) }])
+        for (const [headings, message] of [
+          ['<c t="inlineStr"><is><t></t></is></c>', 'the heading in column 1 of "S" is not text'],
+          ['<c t="b"><v>1</v></c>', 'the heading in column 1 of "S" is not text'],
+          [numericHeading + '<c t="inlineStr"><is><t>12</t></is></c>', "the heading 12 is used twice"]
+        ] as const) {
+          const bytes = yield* build(headings)
+          const failure = yield* Effect.flip(codec.decode(bytes))
+          expect(failure.message).toBe(message)
+        }
+        const empty = yield* workbook({ sheets: [{ name: "S", xml: sheet("") }] })
+        const noRecords = yield* codec.decode(empty)
+        expect(noRecords).toEqual([])
+        const missing = yield* workbook({ sheets: [{ name: "Other", xml: sheet("") }] })
+        const failure = yield* Effect.flip(codec.decode(missing))
+        expect(failure.message).toBe("the workbook has no sheet S")
+      })
+  )
+
+  it.effect("writes new headings from later records in encounter order and fills missing values with Blank", () =>
+    Effect.gen(function* () {
+      const codec = Xlsx.bind(Xlsx.recordsFromBytes({ sheet: "S", header: "first" }, XlsxCodecOptions.default))
+      const first = XlsxText.make({ text: "first" })
+      const second = XlsxText.make({ text: "second" })
+      const blank = XlsxBlank.make({})
+      const bytes = yield* codec.encode([
+        { Zebra: first, Shared: first },
+        { Shared: second, Apple: second }
+      ])
+      const read = yield* Xlsx.parse(bytes, XlsxReadOptions.default)
+      const header = read.workbook.sheets[0].rows[0]
+      assertDefined(header)
+      expect(A.map(header.cells, (cell) => cell.value)).toEqual(
+        A.map(["Zebra", "Shared", "Apple"], (text) => XlsxText.make({ text }))
+      )
+      const back = yield* codec.decode(bytes)
+      expect(A.map(back, R.keys)).toEqual([
+        ["Zebra", "Shared", "Apple"],
+        ["Zebra", "Shared", "Apple"]
+      ])
+      expect(back).toEqual([
+        { Zebra: first, Shared: first, Apple: blank },
+        { Zebra: blank, Shared: second, Apple: second }
+      ])
     })
   )
 
@@ -262,10 +359,12 @@ describe("sheet comparison keys", () => {
       const bytes = yield* Xlsx.stringify(workbook, XlsxWriteOptions.default)
       const read = yield* Xlsx.parse(bytes, XlsxReadOptions.default)
       expect(read.workbook.sheets[0].info.name).toBe(name)
-      const duplicate = yield* XlsxWorkbook.makeEffect({
-        sheets: [workbook.sheets[0], XlsxWorksheet.make({ info: XlsxSheetInfo.make({ name: "MIXED İ Σ" }) })]
-      }).pipe(Effect.result)
-      expect(Result.isFailure(duplicate)).toBe(true)
+      const duplicate = yield* Effect.flip(
+        XlsxWorkbook.makeEffect({
+          sheets: [workbook.sheets[0], XlsxWorksheet.make({ info: XlsxSheetInfo.make({ name: "MIXED İ Σ" }) })]
+        })
+      )
+      expect(SchemaIssue.makeFormatterDefault()(duplicate)).toContain("sheets with no name twice, whatever the case")
     })
   )
 })

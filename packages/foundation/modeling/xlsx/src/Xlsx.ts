@@ -22,7 +22,7 @@ import * as SchemaIssue from "effect/SchemaIssue"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
-import { XlsxBlank, XlsxCell, XlsxNumberFormat, XlsxText, XlsxValue } from "./XlsxCell.schema.ts"
+import { XlsxBlank, XlsxCell, XlsxNumberFormat, XlsxText, XlsxValue, recordHeading } from "./XlsxCell.schema.ts"
 import { MissingPart } from "./XlsxDiagnostic.schema.ts"
 import type { XlsxContainer, XlsxFatal, XlsxWarning } from "./XlsxDiagnostic.schema.ts"
 import { XlsxParseError, XlsxStringifyError } from "./XlsxError.errors.ts"
@@ -38,10 +38,9 @@ import {
 } from "./XlsxWorkbook.schema.ts"
 import type { XlsxSheetName } from "./XlsxWorkbook.schema.ts"
 import { bodiesOf, capsOf, sniffContainer, stop } from "./internal/container.ts"
-import { renderGeneral } from "./internal/numberFormat.ts"
 import { eventsOf } from "./internal/ooxml.ts"
-import { SheetReader, toRow } from "./internal/sheet.ts"
-import type { ReadRow, SheetLayout } from "./internal/sheet.ts"
+import { SheetReader, emptyLayout, toRow } from "./internal/sheet.ts"
+import type { ReadRow } from "./internal/sheet.ts"
 import { open } from "./internal/workbookPart.ts"
 import type { Opened, SheetEntry } from "./internal/workbookPart.ts"
 import { archiveOf, partsOf } from "./internal/writer.ts"
@@ -87,7 +86,7 @@ const readerOf = (opened: Opened, entry: SheetEntry): SheetReader =>
 interface SheetRead {
   readonly reader: SheetReader
   readonly rows: MutableList.MutableList<ReadRow>
-  readonly layout: MutableRef.MutableRef<O.Option<SheetLayout>>
+  readonly layout: MutableRef.MutableRef<O.Option<ReturnType<SheetReader["finish"]>>>
 }
 
 /** Reads the XML of the wanted sheets in one pass over the archive, keeping their rows when asked to. */
@@ -142,7 +141,7 @@ const chosen = (opened: Opened, options: ReadOptions): ReadonlyArray<SheetEntry>
     }
   })
 
-const infoOf = (entry: SheetEntry, layout: O.Option<SheetLayout>): XlsxSheetInfo =>
+const infoOf = (entry: SheetEntry, layout: O.Option<ReturnType<SheetReader["finish"]>>): XlsxSheetInfo =>
   XlsxSheetInfo.make({
     name: entry.name,
     state: entry.state,
@@ -192,15 +191,11 @@ const readWorkbook: {
         { disableChecks: true }
       )
     })
-    const first = yield* O.match(A.head(sheets), {
-      onNone: () => Effect.die("a workbook that opened has a sheet"),
-      onSome: Effect.succeed
-    })
     return {
       workbook: XlsxWorkbook.make(
         {
           dateSystem: opened.dateSystem,
-          sheets: [first, ...A.drop(sheets, 1)],
+          sheets,
           dropped: opened.dropped
         },
         { disableChecks: true }
@@ -230,20 +225,12 @@ const write = (
 ): Effect.Effect<Uint8Array, XlsxStringifyError> =>
   Effect.mapError(
     Effect.suspend(() =>
-      archiveOf({
-        parts: partsOf(XlsxWorkbook.canonical(workbook)),
-        method: options.compression === "store" ? "Store" : "Deflate"
-      })
+      Effect.flatMap(Effect.fromResult(partsOf(XlsxWorkbook.canonical(workbook))), (parts) =>
+        archiveOf({ parts, method: options.compression === "store" ? "Store" : "Deflate" })
+      )
     ),
     (error) => XlsxStringifyError.make({ reason: error.message })
   )
-
-const headingOf = (value: XlsxValue): O.Option<string> =>
-  value.kind === "Text" && Str.isNonEmpty(value.text)
-    ? O.some(value.text)
-    : value.kind === "Number"
-      ? O.some(renderGeneral(value.value))
-      : O.none()
 
 /** A sheet's rows under the headings of its first row. A heading that is empty or used twice stops the read. */
 const toRecords = (sheet: Pick<XlsxWorksheet, "rows" | "info">): Result.Result<ReadonlyArray<XlsxRecord>, string> =>
@@ -253,7 +240,7 @@ const toRecords = (sheet: Pick<XlsxWorksheet, "rows" | "info">): Result.Result<R
       const headings = MutableHashMap.empty<number, string>()
       const used = MutableHashSet.empty<string>()
       for (const cell of header.cells) {
-        const heading = headingOf(cell.value)
+        const heading = recordHeading(cell.value)
         if (O.isNone(heading))
           return Result.fail(`the heading in column ${cell.column + 1} of "${sheet.info.name}" is not text`)
         if (MutableHashSet.has(used, heading.value)) return Result.fail(`the heading ${heading.value} is used twice`)
@@ -373,16 +360,20 @@ export class Xlsx {
       dateSystem: opened.dateSystem,
       sheets: A.map(opened.sheets, (entry) => {
         const layout = O.flatMap(MutableHashMap.get(reads, entry.path), (found) => found.layout.current)
+        const { rows, rowsWithValues, cellsWithValues, lastRow, merges, hiddenColumns } = O.getOrElse(
+          layout,
+          () => emptyLayout
+        )
         return XlsxSheetOutline.make({
           count: XlsxSheetCount.make({
             info: infoOf(entry, layout),
-            rows: O.match(layout, { onNone: () => 0, onSome: (found) => found.rows }),
-            rowsWithValues: O.match(layout, { onNone: () => 0, onSome: (found) => found.rowsWithValues }),
-            cellsWithValues: O.match(layout, { onNone: () => 0, onSome: (found) => found.cellsWithValues }),
-            lastRow: O.flatMap(layout, (found) => found.lastRow)
+            rows,
+            rowsWithValues,
+            cellsWithValues,
+            lastRow
           }),
-          merges: O.match(layout, { onNone: A.empty, onSome: (found) => found.merges }),
-          hiddenColumns: O.match(layout, { onNone: A.empty, onSome: (found) => A.dedupe(found.hiddenColumns) })
+          merges,
+          hiddenColumns: A.dedupe(hiddenColumns)
         })
       })
     })
@@ -425,7 +416,7 @@ export class Xlsx {
           )
         )
       })
-    ).pipe(Stream.mapError(parseError))
+    ).pipe(Stream.mapError(parseError), Stream.withSpan("Xlsx.rows"))
   }
 
   /** One sheet without its rows: its declared extent, merged ranges and hidden columns. */

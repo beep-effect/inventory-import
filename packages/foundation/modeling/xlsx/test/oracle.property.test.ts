@@ -18,6 +18,7 @@ import * as Str from "effect/String"
 import { read, SSF, utils, write } from "xlsx/dist/xlsx.mini.min.js"
 import type { CellObject, WorkSheet } from "xlsx/dist/xlsx.mini.min.js"
 import { Xlsx } from "@beep/xlsx/Xlsx"
+import type { XlsxParseError, XlsxStringifyError } from "@beep/xlsx/XlsxError"
 import {
   XlsxBoolean,
   XlsxCell,
@@ -75,9 +76,10 @@ const ours = (book: Book): XlsxWorkbook =>
           info: XlsxSheetInfo.make({ name, state: index === 0 ? "visible" : book.state }),
           rows: A.map(book.table, (cells, r) =>
             XlsxRow.make({
-              number: r + 1,
-              cells: A.map(cells, (cell, column) =>
-                Value.match(cell, {
+              number: r * 2 + 1,
+              cells: A.map(cells, (cell, index) => {
+                const column = index * 2
+                return Value.match(cell, {
                   text: ({ text }) => XlsxCell.make({ column, value: XlsxText.make({ text }) }),
                   number: ({ hundredths }) =>
                     XlsxCell.make({ column, value: XlsxNumber.make({ value: hundredths / 100 }) }),
@@ -92,7 +94,7 @@ const ours = (book: Book): XlsxWorkbook =>
                       formula: O.some(`${hundredths}/100`)
                     })
                 })
-              )
+              })
             })
           )
         })
@@ -143,7 +145,7 @@ const errorNumbers: { readonly [code in XlsxErrorCode]: number } = {
 const fromSheetJs = (input: CellObject | undefined) =>
   O.flatMap(O.fromUndefinedOr(input), (cell) => {
     if (cell.t === "z" || (cell.t === "s" && P.isString(cell.v) && Str.isEmpty(cell.v))) return O.none()
-    const format = O.liftPredicate(cell.z, (value): value is string => typeof value === "string" && value !== "General")
+    const format = O.liftPredicate(cell.z, (value): value is string => P.isString(value) && value !== "General")
     return O.some([
       cell.t,
       cell.t === "e" ? errorCodes[Number(cell.v)] : cell.v,
@@ -152,17 +154,29 @@ const fromSheetJs = (input: CellObject | undefined) =>
     ])
   })
 
-// SheetJS leaves holes where a sheet has no row or no cell. Fold each absent row once; keep actual cells as Options.
-const gridOf = (sheet: WorkSheet | undefined) =>
+const workbookCells = (sheet: XlsxWorkbook["sheets"][number]) =>
+  A.flatMap(sheet.rows, (row) =>
+    A.getSomes(
+      A.map(row.cells, (cell) => O.map(asSheetJs(cell), (payload) => [row.number, cell.column, ...payload] as const))
+    )
+  )
+
+// SheetJS dense mode leaves holes at row and column offsets. Keep the offsets when removing the holes.
+const sheetJsCells = (sheet: WorkSheet | undefined) =>
   O.match(
     O.flatMap(O.fromUndefinedOr(sheet), (found) => O.fromUndefinedOr(found["!data"])),
     {
       onNone: A.empty,
       onSome: (data) =>
-        A.map([...data], (row) =>
+        A.flatMap([...data], (row, index) =>
           O.match(O.fromNullishOr(row), {
             onNone: A.empty,
-            onSome: (cells) => A.getSomes(A.map([...cells], fromSheetJs))
+            onSome: (cells) =>
+              A.getSomes(
+                A.map([...cells], (cell, column) =>
+                  O.map(fromSheetJs(cell), (payload) => [index + 1, column, ...payload] as const)
+                )
+              )
           })
         )
     }
@@ -170,37 +184,57 @@ const gridOf = (sheet: WorkSheet | undefined) =>
 
 const large = XlsxReadOptions.make({ limits: XlsxLimits.make({}) })
 
+it.effect("keeps C3 beyond an empty row and column in both directions", () =>
+  Effect.gen(function* () {
+    const expected = [
+      [1, 0, "n", 1, O.none(), O.none()],
+      [3, 2, "n", 7, O.some("3+4"), O.some("0.00")]
+    ]
+    const theirs = utils.book_new()
+    utils.book_append_sheet(
+      theirs,
+      utils.aoa_to_sheet([[1], [], [null, null, { t: "n", v: 7, f: "3+4", z: "0.00" }]], { dense: true }),
+      "Gaps"
+    )
+    const input = yield* S.decodeUnknownEffect(S.instanceOf(ArrayBuffer))(
+      write(theirs, { type: "array", bookType: "xlsx" })
+    )
+    const ours = yield* Xlsx.parse(new Uint8Array(input), large)
+    expect(workbookCells(ours.workbook.sheets[0])).toEqual(expected)
+
+    const output = yield* Xlsx.stringify(ours.workbook, XlsxWriteOptions.default)
+    const back = read(output, { type: "array", dense: true, cellFormula: true, cellNF: true })
+    expect(sheetJsCells(back.Sheets["Gaps"])).toEqual(expected)
+  })
+)
+
 describe("SheetJS reads what the package writes", () => {
   it.effect.prop(
     "to the same values, formulas, formats, sheet names and states",
     [Arbitrary.schema(Book)],
-    ([book]) =>
-      Effect.gen(function* () {
-        const workbook = ours(book)
-        const bytes = yield* Xlsx.stringify(workbook, XlsxWriteOptions.default)
-        const theirs = read(bytes, { type: "array", dense: true, cellFormula: true, cellNF: true, cellStyles: true })
-        expect(theirs.SheetNames).toEqual(A.map(workbook.sheets, (sheet) => sheet.info.name))
-        expect(theirs.Workbook?.WBProps?.date1904 === true).toBe(book.dateSystem === "1904")
-        assertDefined(theirs.Workbook)
-        assertDefined(theirs.Workbook.Sheets)
-        expect(
-          A.map(theirs.Workbook.Sheets, (sheet) => {
-            assertDefined(sheet.Hidden)
-            return sheet.Hidden
-          })
-        ).toEqual(
-          A.map(workbook.sheets, (sheet) =>
-            sheet.info.state === "visible" ? 0 : sheet.info.state === "hidden" ? 1 : 2
-          )
-        )
-        for (const sheet of workbook.sheets) {
-          const expected = A.filter(
-            A.map(sheet.rows, (row) => A.getSomes(A.map(row.cells, asSheetJs))),
-            A.isReadonlyArrayNonEmpty
-          )
-          expect(A.filter(gridOf(theirs.Sheets[sheet.info.name]), A.isReadonlyArrayNonEmpty)).toEqual(expected)
-        }
-      }),
+    Effect.fnUntraced(function* ([book]: readonly [Book]): Effect.fn.Return<
+      void,
+      XlsxParseError | XlsxStringifyError | S.SchemaError
+    > {
+      const workbook = ours(book)
+      const bytes = yield* Xlsx.stringify(workbook, XlsxWriteOptions.default)
+      const theirs = read(bytes, { type: "array", dense: true, cellFormula: true, cellNF: true, cellStyles: true })
+      expect(theirs.SheetNames).toEqual(A.map(workbook.sheets, (sheet) => sheet.info.name))
+      expect(theirs.Workbook?.WBProps?.date1904 === true).toBe(book.dateSystem === "1904")
+      assertDefined(theirs.Workbook)
+      assertDefined(theirs.Workbook.Sheets)
+      expect(
+        A.map(theirs.Workbook.Sheets, (sheet) => {
+          assertDefined(sheet.Hidden)
+          return sheet.Hidden
+        })
+      ).toEqual(
+        A.map(workbook.sheets, (sheet) => (sheet.info.state === "visible" ? 0 : sheet.info.state === "hidden" ? 1 : 2))
+      )
+      for (const sheet of workbook.sheets) {
+        expect(sheetJsCells(theirs.Sheets[sheet.info.name])).toEqual(workbookCells(sheet))
+      }
+    }),
     runs
   )
 })
@@ -209,49 +243,47 @@ describe("the package reads what SheetJS writes", () => {
   it.effect.prop(
     "to the same values, formulas, formats, sheet names and states",
     [Arbitrary.schema(Book)],
-    ([book]) =>
-      Effect.gen(function* () {
-        const theirs = utils.book_new()
-        for (const name of named(book)) {
-          const rows = A.map(book.table, (cells) =>
-            A.map(cells, (cell) =>
-              Value.match(cell, {
-                text: ({ text }): CellObject => ({ t: "s", v: text }),
-                number: ({ hundredths }): CellObject => ({ t: "n", v: hundredths / 100 }),
-                boolean: ({ value }): CellObject => ({ t: "b", v: value }),
-                error: ({ code }): CellObject => ({ t: "e", v: errorNumbers[code] }),
-                date: ({ day }): CellObject => ({ t: "n", v: day, z: "yyyy-mm-dd" }),
-                formula: ({ hundredths }): CellObject => ({ t: "n", v: hundredths / 100, f: `${hundredths}/100` })
-              })
-            )
+    Effect.fnUntraced(function* ([book]: readonly [Book]): Effect.fn.Return<
+      void,
+      XlsxParseError | XlsxStringifyError | S.SchemaError
+    > {
+      const theirs = utils.book_new()
+      for (const name of named(book)) {
+        const rows = A.map(book.table, (cells) =>
+          A.map(cells, (cell) =>
+            Value.match(cell, {
+              text: ({ text }): CellObject => ({ t: "s", v: text }),
+              number: ({ hundredths }): CellObject => ({ t: "n", v: hundredths / 100 }),
+              boolean: ({ value }): CellObject => ({ t: "b", v: value }),
+              error: ({ code }): CellObject => ({ t: "e", v: errorNumbers[code] }),
+              date: ({ day }): CellObject => ({ t: "n", v: day, z: "yyyy-mm-dd" }),
+              formula: ({ hundredths }): CellObject => ({ t: "n", v: hundredths / 100, f: `${hundredths}/100` })
+            })
           )
-          utils.book_append_sheet(theirs, utils.aoa_to_sheet(rows, { dense: true }), name)
-        }
-        theirs.Workbook = {
-          WBProps: { date1904: book.dateSystem === "1904" },
-          Sheets: A.map(book.names, (_, index) => ({
-            Hidden: index === 0 || book.state === "visible" ? 0 : book.state === "hidden" ? 1 : 2
-          }))
-        }
-        const buffer = yield* S.decodeUnknownEffect(S.instanceOf(ArrayBuffer))(
-          write(theirs, { type: "array", bookType: "xlsx", compression: true })
         )
-        const bytes = new Uint8Array(buffer)
-        const found = yield* Xlsx.parse(bytes, large)
-        expect(S.is(XlsxWorkbook)(found.workbook)).toBe(true)
-        expect(found.workbook.dateSystem).toBe(book.dateSystem)
-        expect(A.map(found.workbook.sheets, (sheet) => [sheet.info.name, sheet.info.state])).toEqual(
-          A.map(named(book), (name, index) => [name, index === 0 ? "visible" : book.state])
-        )
-        const again = read(bytes, { type: "array", dense: true, cellFormula: true, cellNF: true, cellStyles: true })
-        for (const sheet of found.workbook.sheets) {
-          const mine = A.filter(
-            A.map(sheet.rows, (row) => A.getSomes(A.map(row.cells, asSheetJs))),
-            A.isReadonlyArrayNonEmpty
-          )
-          expect(mine).toEqual(A.filter(gridOf(again.Sheets[sheet.info.name]), A.isReadonlyArrayNonEmpty))
-        }
-      }),
+        utils.book_append_sheet(theirs, utils.aoa_to_sheet(rows, { dense: true }), name)
+      }
+      theirs.Workbook = {
+        WBProps: { date1904: book.dateSystem === "1904" },
+        Sheets: A.map(book.names, (_, index) => ({
+          Hidden: index === 0 || book.state === "visible" ? 0 : book.state === "hidden" ? 1 : 2
+        }))
+      }
+      const buffer = yield* S.decodeUnknownEffect(S.instanceOf(ArrayBuffer))(
+        write(theirs, { type: "array", bookType: "xlsx", compression: true })
+      )
+      const bytes = new Uint8Array(buffer)
+      const found = yield* Xlsx.parse(bytes, large)
+      expect(S.is(XlsxWorkbook)(found.workbook)).toBe(true)
+      expect(found.workbook.dateSystem).toBe(book.dateSystem)
+      expect(A.map(found.workbook.sheets, (sheet) => [sheet.info.name, sheet.info.state])).toEqual(
+        A.map(named(book), (name, index) => [name, index === 0 ? "visible" : book.state])
+      )
+      const again = read(bytes, { type: "array", dense: true, cellFormula: true, cellNF: true, cellStyles: true })
+      for (const sheet of found.workbook.sheets) {
+        expect(workbookCells(sheet)).toEqual(sheetJsCells(again.Sheets[sheet.info.name]))
+      }
+    }),
     runs
   )
 })

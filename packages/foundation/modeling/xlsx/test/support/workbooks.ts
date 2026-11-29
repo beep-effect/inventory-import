@@ -11,6 +11,10 @@ import * as S from "effect/Schema"
 import * as Zip from "effect/encoding/Zip"
 import * as Stream from "effect/Stream"
 
+import { $XlsxId } from "../../src/internal/identity.ts"
+
+const $I = $XlsxId.create("Fixtures")
+
 const main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
 const strictMain = "http://purl.oclc.org/ooxml/spreadsheetml/main"
 const rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
@@ -37,6 +41,11 @@ export const archive = (parts: ReadonlyArray<Part>): Effect.Effect<Uint8Array> =
     Effect.orDie
   )
 
+const emptyText = Effect.succeed("")
+const defaultNamespace = Effect.succeed(main)
+const defaultOrdering = Effect.succeed(false)
+const noParts = Effect.succeed(A.empty<Part>())
+
 /** Workbook fixture inputs with absent XML parts represented as Options after decoding. */
 export class Recipe extends S.Opaque<Recipe, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -55,21 +64,30 @@ export class Recipe extends S.Opaque<Recipe, { readonly brand: unique symbol }>(
     styles: S.String.annotateKey({ description: "Styles XML part; left out when the archive has none" }).pipe(
       S.OptionFromOptionalKey
     ),
-    workbookPr: S.String.annotateKey({
-      description: "Workbook properties XML, including the explicit empty starting text"
-    }),
-    stringsFirst: S.Boolean.annotateKey({ description: "Whether the shared text part precedes worksheet parts" }),
-    namespace: S.String.annotateKey({ description: "The workbook XML namespace" }),
+    workbookPr: S.String.annotateKey({ description: "Workbook properties XML" }).pipe(
+      S.withConstructorDefault(emptyText),
+      S.withDecodingDefaultTypeKey(emptyText)
+    ),
+    stringsFirst: S.Boolean.annotateKey({ description: "Whether the shared text part precedes worksheet parts" }).pipe(
+      S.withConstructorDefault(defaultOrdering),
+      S.withDecodingDefaultTypeKey(defaultOrdering)
+    ),
+    namespace: S.String.annotateKey({ description: "The workbook XML namespace" }).pipe(
+      S.withConstructorDefault(defaultNamespace),
+      S.withDecodingDefaultTypeKey(defaultNamespace)
+    ),
     extra: S.Array(
       S.Tuple([
         S.String.annotateKey({ description: "The extra part path in the archive" }),
         S.Union([
-          S.String.annotate({ description: "An extra text part" }),
-          S.Uint8Array.annotate({ description: "An extra binary part" })
+          S.String.annotateKey({ description: "An extra text part" }),
+          S.Uint8Array.annotateKey({ description: "An extra binary part" })
         ]).annotateKey({ description: "The exact text or bytes of the extra part" })
       ]).annotateKey({ description: "One extra archive part" })
-    ).annotateKey({ description: "Additional parts in the requested order" })
-  }).annotate({ description: "Hand-built workbook XML parts and explicit archive ordering" })
+    )
+      .annotateKey({ description: "Additional parts in the requested order" })
+      .pipe(S.withConstructorDefault(noParts), S.withDecodingDefaultTypeKey(noParts))
+  }).pipe($I.annoteSchema("Recipe", { description: "Hand-built workbook XML parts and archive ordering" }))
 ) {}
 
 /** `Recipe` on the wire: the explicit fixture inputs before decoding. */
@@ -82,23 +100,15 @@ export declare namespace Recipe {
     }>
     readonly sharedStrings?: string
     readonly styles?: string
-    readonly workbookPr: string
-    readonly stringsFirst: boolean
-    readonly namespace: string
-    readonly extra: ReadonlyArray<readonly [string, string | Uint8Array]>
+    readonly workbookPr?: string
+    readonly stringsFirst?: boolean
+    readonly namespace?: string
+    readonly extra?: ReadonlyArray<readonly [string, string | Uint8Array]>
   }
 }
 
 /** The explicit fixture inputs before decoding at the builder boundary. */
 export type RecipeInput = Recipe.Encoded
-
-/** Starting arguments for a workbook recipe; each caller spreads these before its chosen parts. */
-export const recipeStart = {
-  namespace: main,
-  workbookPr: "",
-  stringsFirst: false,
-  extra: A.empty<Part>()
-}
 
 /** The parts of a hand-built workbook. */
 export const partsOf = (input: RecipeInput): Effect.Effect<ReadonlyArray<Part>, S.SchemaError> =>
@@ -159,15 +169,32 @@ export const partsOf = (input: RecipeInput): Effect.Effect<ReadonlyArray<Part>, 
 export const workbook = (recipe: RecipeInput): Effect.Effect<Uint8Array, S.SchemaError> =>
   Effect.flatMap(partsOf(recipe), archive)
 
-/** A worksheet part around its rows. */
-export const sheet = (rows: string): string => sheetWith({ ...sheetStart, rows })
+class SheetWrapper extends S.Opaque<SheetWrapper, { readonly brand: unique symbol }>()(
+  S.Struct({
+    rows: S.String.annotateKey({ description: "Rows as worksheet XML" }),
+    before: S.String.annotateKey({ description: "XML before the sheet data" }).pipe(
+      S.withConstructorDefault(emptyText),
+      S.withDecodingDefaultTypeKey(emptyText)
+    ),
+    after: S.String.annotateKey({ description: "XML after the sheet data" }).pipe(
+      S.withConstructorDefault(emptyText),
+      S.withDecodingDefaultTypeKey(emptyText)
+    ),
+    ns: S.String.annotateKey({ description: "The worksheet namespace" }).pipe(
+      S.withConstructorDefault(defaultNamespace),
+      S.withDecodingDefaultTypeKey(defaultNamespace)
+    )
+  }).pipe($I.annoteSchema("SheetWrapper", { description: "Worksheet XML and its surroundings" }))
+) {}
 
-/** Starting arguments for a worksheet wrapper, spread explicitly at each caller. */
-export const sheetStart = { before: "", after: "", ns: main }
+/** A worksheet part around its rows. */
+export const sheet = (rows: string): string => sheetWith({ rows })
 
 /** A worksheet part around its rows, with what comes before or after the sheet data, or another namespace. */
-export const sheetWith = (value: { readonly rows: string } & typeof sheetStart): string =>
-  `${head}<worksheet xmlns="${value.ns}">${value.before}<sheetData>${value.rows}</sheetData>${value.after}</worksheet>`
+export const sheetWith = (input: Parameters<typeof SheetWrapper.make>[0]): string => {
+  const { rows, ns, before, after } = SheetWrapper.make(input)
+  return `${head}<worksheet xmlns="${ns}">${before}<sheetData>${rows}</sheetData>${after}</worksheet>`
+}
 
 /** A shared text table from its entries, each already XML. */
 export const strings = (entries: ReadonlyArray<string>): string =>

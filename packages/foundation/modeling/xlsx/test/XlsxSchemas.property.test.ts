@@ -49,6 +49,49 @@ import {
   XlsxWorksheet
 } from "@beep/xlsx/XlsxWorkbook"
 
+import {
+  XlsxGeneralFormat,
+  XlsxDateFormat,
+  XlsxZeroPaddedFormat,
+  XlsxFixedFormat,
+  XlsxOtherFormat,
+  XlsxBlank,
+  XlsxBoolean,
+  XlsxError,
+  XlsxUnreadable
+} from "@beep/xlsx/XlsxCell"
+
+import {
+  NotAWorkbook,
+  MissingPart,
+  DuplicatePart,
+  XlsxArchiveDamage,
+  DamagedArchive,
+  DamagedXml,
+  XlsxLimit,
+  LimitExceeded,
+  NoSheets,
+  XlsxUnreadableReason,
+  UnreadableCell,
+  BadAddress,
+  RowOutOfOrder,
+  UnknownStyle,
+  FormatNotShown,
+  FormulaWithoutResult,
+  FictitiousLeapDay,
+  DeclaredExtentWrong,
+  XlsxWarningFinding,
+  XlsxFatalFinding,
+  XlsxWarning,
+  XlsxFatal
+} from "@beep/xlsx/XlsxDiagnostic"
+
+import { XlsxSheetNameKey, XlsxDroppedKind } from "@beep/xlsx/XlsxWorkbook"
+
+import { XlsxAllSheets, XlsxNamedSheets, XlsxFirstSheet, XlsxCompression } from "@beep/xlsx/XlsxOptions"
+
+import { XlsxParseError, XlsxStringifyError } from "@beep/xlsx/XlsxError"
+
 const runs = { arbitrary: { runs: 50 } }
 const schemas: Record<string, S.Top> = {
   XlsxColumn,
@@ -80,20 +123,74 @@ const schemas: Record<string, S.Top> = {
   XlsxContainer,
   XlsxRead,
   XlsxSheetOutline,
-  XlsxOutline
+  XlsxOutline,
+  XlsxGeneralFormat,
+  XlsxDateFormat,
+  XlsxZeroPaddedFormat,
+  XlsxFixedFormat,
+  XlsxOtherFormat,
+  XlsxBlank,
+  XlsxBoolean,
+  XlsxError,
+  XlsxUnreadable,
+  NotAWorkbook,
+  MissingPart,
+  DuplicatePart,
+  XlsxArchiveDamage,
+  DamagedArchive,
+  DamagedXml,
+  XlsxLimit,
+  LimitExceeded,
+  NoSheets,
+  XlsxUnreadableReason,
+  UnreadableCell,
+  BadAddress,
+  RowOutOfOrder,
+  UnknownStyle,
+  FormatNotShown,
+  FormulaWithoutResult,
+  FictitiousLeapDay,
+  DeclaredExtentWrong,
+  XlsxWarningFinding,
+  XlsxFatalFinding,
+  XlsxWarning,
+  XlsxFatal,
+  XlsxSheetNameKey,
+  XlsxDroppedKind,
+  XlsxAllSheets,
+  XlsxNamedSheets,
+  XlsxFirstSheet,
+  XlsxCompression,
+  XlsxParseError,
+  XlsxStringifyError
 }
 
 describe("every schema generates only valid values", () => {
   for (const [name, schema] of R.toEntries(schemas)) {
+    const decoded = S.toType(schema)
     it.prop(
       name,
-      [Arbitrary.schema(schema)],
+      [Arbitrary.schema(decoded)],
       ([value]) => {
-        expect(S.is(schema)(value)).toBe(true)
+        expect(S.is(decoded)(value)).toBe(true)
       },
       runs
     )
   }
+})
+
+describe("display rounding", () => {
+  it("rounds half ties away from zero and keeps a negative sign on rounded zero", () => {
+    const format = XlsxNumberFormat.make({ id: 2, code: "0.00" })
+    const shown = (value: number) => XlsxCell.shown({ value: XlsxNumber.make({ value }), format }, "1900")
+    expect(A.map([1.125, -1.125, -0.001], shown)).toEqual(A.map(["1.13", "-1.13", "-0.00"], O.some))
+  })
+
+  it("carries a fractional second past midnight in the 1904 system", () => {
+    const format = XlsxNumberFormat.make({ id: 164, code: "yyyy-mm-dd h:mm:ss AM/PM" })
+    const value = XlsxDate.make({ serial: 1 - 0.25 / 86_400 })
+    expect(XlsxCell.shown({ value, format }, "1904")).toEqual(O.some("1904-01-02 12:00:00 AM"))
+  })
 })
 
 describe("addresses", () => {
@@ -118,7 +215,10 @@ describe("addresses", () => {
   })
   it("reads absolute references and refuses what is off the sheet", () => {
     expect(O.map(XlsxAddress.parse("$B$7"), XlsxAddress.format)).toEqual(O.some("B7"))
+    expect(XlsxAddress.parse("xfd1048576")).toEqual(O.some(XlsxAddress.make({ column: 16_383, row: 1_048_576 })))
+    expect(XlsxAddress.parse("XFE1")).toEqual(O.none())
     expect(XlsxAddress.parse("A0")).toEqual(O.none())
+    expect(XlsxAddress.parse("A01")).toEqual(O.none())
     expect(XlsxAddress.parse("A1048577")).toEqual(O.none())
   })
 })

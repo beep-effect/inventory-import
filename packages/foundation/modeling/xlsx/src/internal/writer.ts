@@ -11,6 +11,8 @@ import * as Effect from "effect/Effect"
 import * as Zip from "effect/encoding/Zip"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 import { XlsxAddress, XlsxRange, columnLetters } from "../XlsxAddress.schema.ts"
@@ -68,55 +70,67 @@ const escaped = (text: string, cell: boolean): string => {
   return out
 }
 
-const numberText = (value: number): string => (Object.is(value, -0) ? "-0" : String(value))
+const numberText = S.encodeResult(S.FiniteFromString)
 
-const cellXml = (cell: Cell, row: number, styleOf: (id: number) => number): string => {
+const cellXml = (cell: Cell, row: number, styleOf: (id: number) => number): Result.Result<string, S.SchemaError> => {
   const reference = `${columnLetters(cell.column)}${row}`
   const style = styleOf(cell.format.id)
   const open = `<c r="${reference}"${style === 0 ? "" : ` s="${style}"`}`
   const formula = O.match(cell.formula, { onNone: () => "", onSome: (text) => `<f>${escaped(text, false)}</f>` })
+  const numeric = (value: number) => Result.map(numberText(value), (text) => `${open}>${formula}<v>${text}</v></c>`)
   return XlsxValue.match(cell.value, {
-    Blank: () => `${open}>${formula}</c>`,
+    Blank: () => Result.succeed(`${open}>${formula}</c>`),
     Text: ({ text }) =>
-      `${open} t="inlineStr">${formula}<is><t xml:space="preserve">${escaped(text, true)}</t></is></c>`,
-    Number: ({ value }) => `${open}>${formula}<v>${numberText(value)}</v></c>`,
-    Date: ({ serial }) => `${open}>${formula}<v>${numberText(serial)}</v></c>`,
-    Boolean: ({ value }) => `${open} t="b">${formula}<v>${value ? "1" : "0"}</v></c>`,
-    Error: ({ code }) => `${open} t="e">${formula}<v>${escaped(code, false)}</v></c>`,
-    Unreadable: ({ raw }) => `${open} t="e">${formula}<v xml:space="preserve">${escaped(raw, true)}</v></c>`
+      Result.succeed(`${open} t="inlineStr">${formula}<is><t xml:space="preserve">${escaped(text, true)}</t></is></c>`),
+    Number: ({ value }) => numeric(value),
+    Date: ({ serial }) => numeric(serial),
+    Boolean: ({ value }) => Result.succeed(`${open} t="b">${formula}<v>${value ? "1" : "0"}</v></c>`),
+    Error: ({ code }) => Result.succeed(`${open} t="e">${formula}<v>${escaped(code, false)}</v></c>`),
+    Unreadable: ({ raw }) =>
+      Result.succeed(`${open} t="e">${formula}<v xml:space="preserve">${escaped(raw, true)}</v></c>`)
   })
 }
 
-const sheetXml = (sheet: Sheet, styleOf: (id: number) => number): string => {
-  const pieces: Array<string> = [head, `<worksheet xmlns="${main}">`]
-  if (O.isSome(sheet.info.declared)) pieces.push(`<dimension ref="${XlsxRange.format(sheet.info.declared.value)}"/>`)
-  if (A.isReadonlyArrayNonEmpty(sheet.hiddenColumns)) {
-    pieces.push("<cols>")
-    for (const column of sheet.hiddenColumns) pieces.push(`<col min="${column + 1}" max="${column + 1}" hidden="1"/>`)
-    pieces.push("</cols>")
-  }
-  pieces.push("<sheetData>")
-  for (const row of sheet.rows) {
-    pieces.push(`<row r="${row.number}"${row.hidden ? ' hidden="1"' : ""}>`)
-    for (const cell of row.cells) pieces.push(cellXml(cell, row.number, styleOf))
-    pieces.push("</row>")
-  }
-  pieces.push("</sheetData>")
-  if (A.isReadonlyArrayNonEmpty(sheet.merges)) {
-    pieces.push(`<mergeCells count="${sheet.merges.length}">`)
-    for (const range of sheet.merges) {
-      pieces.push(`<mergeCell ref="${XlsxAddress.format(range.first)}:${XlsxAddress.format(range.last)}"/>`)
-    }
-    pieces.push("</mergeCells>")
-  }
-  pieces.push("</worksheet>")
-  return A.join(pieces, "")
+const sheetXml = (sheet: Sheet, styleOf: (id: number) => number): Result.Result<string, S.SchemaError> => {
+  const dimension = O.match(sheet.info.declared, {
+    onNone: () => "",
+    onSome: (range) => `<dimension ref="${XlsxRange.format(range)}"/>`
+  })
+  const columns = A.join(
+    A.map(sheet.hiddenColumns, (column) => `<col min="${column + 1}" max="${column + 1}" hidden="1"/>`),
+    ""
+  )
+  const rows = Result.all(
+    A.map(sheet.rows, (row) =>
+      Result.map(
+        Result.all(A.map(row.cells, (cell) => cellXml(cell, row.number, styleOf))),
+        (cells) => `<row r="${row.number}"${row.hidden ? ' hidden="1"' : ""}>${A.join(cells, "")}</row>`
+      )
+    )
+  )
+  const merges = A.join(
+    A.map(
+      sheet.merges,
+      (range) => `<mergeCell ref="${XlsxAddress.format(range.first)}:${XlsxAddress.format(range.last)}"/>`
+    ),
+    ""
+  )
+  return Result.map(
+    rows,
+    (written) =>
+      head +
+      `<worksheet xmlns="${main}">${dimension}` +
+      (Str.isEmpty(columns) ? "" : `<cols>${columns}</cols>`) +
+      `<sheetData>${A.join(written, "")}</sheetData>` +
+      (Str.isEmpty(merges) ? "" : `<mergeCells count="${sheet.merges.length}">${merges}</mergeCells>`) +
+      "</worksheet>"
+  )
 }
 
 /** The parts of a canonical workbook, each with its path in the archive. */
 export const partsOf = (
   workbook: Pick<XlsxWorkbook, "dateSystem" | "sheets">
-): ReadonlyArray<readonly [string, string]> => {
+): Result.Result<ReadonlyArray<readonly [string, string]>, S.SchemaError> => {
   const styles = MutableHashMap.empty<number, number>()
   const formats: Array<{ readonly id: number; readonly code: string }> = []
   MutableHashMap.set(styles, 0, 0)
@@ -193,14 +207,17 @@ export const partsOf = (
     ) +
     `<Relationship Id="rId${workbook.sheets.length + 1}" Type="${relationships}/styles" Target="styles.xml"/>` +
     "</Relationships>"
-  return [
+  const sheets = Result.all(
+    A.map(workbook.sheets, (sheet, i) => Result.map(sheetXml(sheet, styleOf), (xml) => [sheetPath(i), xml] as const))
+  )
+  return Result.map(sheets, (parts) => [
     ["[Content_Types].xml", contentTypes],
     ["_rels/.rels", rootRelationships],
     ["xl/workbook.xml", workbookXml],
     ["xl/_rels/workbook.xml.rels", workbookRelationships],
     ["xl/styles.xml", stylesXml],
-    ...A.map(workbook.sheets, (sheet, i) => [sheetPath(i), sheetXml(sheet, styleOf)] as const)
-  ]
+    ...parts
+  ])
 }
 
 /** The parts as one archive. Deflating needs the runtime's `CompressionStream`, so this is an Effect. */

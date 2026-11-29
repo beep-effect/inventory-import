@@ -77,9 +77,14 @@ export declare namespace XlsxErrorCode {
   export type Encoded = "#NULL!" | "#DIV/0!" | "#VALUE!" | "#REF!" | "#NAME?" | "#NUM!" | "#N/A" | "#GETTING_DATA"
 }
 
-const xmlSafe = S.makeFilter((text: string) => isXmlSafe(text), {
-  expected: "text without control characters or lone surrogates"
-})
+const xmlSafe = S.makeFilter(
+  isXmlSafe,
+  $I.annote("XmlSafe", {
+    title: "XML-safe text",
+    description: "Text that XML can represent without control characters or lone surrogates",
+    expected: "text without control characters or lone surrogates"
+  })
+)
 
 /** A format whose number is shown by Excel's default rule. */
 export class XlsxGeneralFormat extends S.Opaque<XlsxGeneralFormat, { readonly brand: unique symbol }>()(
@@ -355,7 +360,16 @@ export class XlsxUnreadable extends S.Opaque<XlsxUnreadable, { readonly brand: u
   S.Struct({
     kind: S.tag("Unreadable"),
     raw: cellText
-      .check(S.makeFilter((raw: string) => !S.is(XlsxErrorCode)(raw), { expected: "text that is not an error code" }))
+      .check(
+        S.makeFilter(
+          (raw: string) => !S.is(XlsxErrorCode)(raw),
+          $I.annote("UnreadableText", {
+            title: "Unreadable cell text",
+            description: "Raw text that cannot be mistaken for a recognized Excel error code",
+            expected: "text that is not an error code"
+          })
+        )
+      )
       .pipe(S.annotateKey({ description: "What the file wrote in the cell" }))
   }).pipe($I.annoteSchema("XlsxUnreadable", { description: "A cell the file itself got wrong" }))
 ) {}
@@ -404,6 +418,21 @@ export declare namespace XlsxValue {
 export const holdsSomething = (value: XlsxValue): boolean =>
   !(value.kind === "Blank" || value.kind === "Unreadable" || (value.kind === "Text" && Str.isEmpty(value.text)))
 
+/** The heading contributed by a value in the first row of a record sheet. */
+export const recordHeading = (value: XlsxValue): O.Option<string> =>
+  XlsxValue.matchOrElse(
+    value,
+    {
+      Text: ({ text }) => O.liftPredicate(text, Str.isNonEmpty),
+      Number: ({ value }) => O.some(renderGeneral(value))
+    },
+    O.none<string>
+  )
+
+const FormulaText = S.String.check(S.isMaxLength(MAX_FORMULA_CHARS), xmlSafe).pipe(
+  $I.annoteSchema("FormulaText", { description: "XML-safe formula text without its equals sign" })
+)
+
 /**
  * One cell: where it is in its row, what it holds, its formula and its number format. A formula is kept without its
  * `=`, and the value beside it is the result the file saved. A cell read from a file holds a date exactly when its
@@ -428,7 +457,7 @@ export class XlsxCell extends S.Opaque<XlsxCell, { readonly brand: unique symbol
   S.Struct({
     column: XlsxColumn.pipe(S.annotateKey({ description: "The cell's 0-based column" })),
     value: XlsxValue.pipe(S.annotateKey({ description: "What the cell holds; for a formula, its saved result" })),
-    formula: S.Option(S.String.check(S.isMaxLength(MAX_FORMULA_CHARS), xmlSafe)).pipe(
+    formula: S.Option(FormulaText).pipe(
       S.annotateKey({ description: "The cell's formula without its equals sign, when it has one" }),
       S.withConstructorDefault(Effect.succeedNone),
       S.withDecodingDefaultTypeKey(Effect.succeedNone)
@@ -440,6 +469,9 @@ export class XlsxCell extends S.Opaque<XlsxCell, { readonly brand: unique symbol
     )
   }).pipe($I.annoteSchema("XlsxCell", { description: "One cell of a worksheet" }))
 ) {
+  /** Whether text can be kept as a cell formula. */
+  static readonly isFormulaText = S.is(FormulaText)
+
   /**
    * The cell as a file gives it back: a date under a format that is not a date format gets Excel's short date
    * (`m/d/yy`), and a number in the range of dates under a date format is the date it would be read as.

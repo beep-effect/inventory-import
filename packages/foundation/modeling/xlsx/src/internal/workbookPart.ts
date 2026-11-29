@@ -10,6 +10,7 @@ import * as HashMap from "effect/HashMap"
 import * as Match from "effect/Match"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableHashSet from "effect/MutableHashSet"
+import * as P from "effect/Predicate"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
@@ -19,8 +20,14 @@ import { MAX_FORMAT_CHARS, XlsxNumberFormat } from "../XlsxCell.schema.ts"
 import { DamagedXml, LimitExceeded, MissingPart, NoSheets, NotAWorkbook } from "../XlsxDiagnostic.schema.ts"
 import type { XlsxFatal } from "../XlsxDiagnostic.schema.ts"
 import type { XlsxDateSystem } from "../XlsxSerial.schema.ts"
-import { XlsxDroppedPart, XlsxSheetName } from "../XlsxWorkbook.schema.ts"
-import type { XlsxDroppedKind, XlsxSheetState } from "../XlsxWorkbook.schema.ts"
+import {
+  XlsxDroppedPart,
+  XlsxSheetInfo,
+  XlsxSheetName,
+  XlsxSheetNameKey,
+  XlsxSheetState
+} from "../XlsxWorkbook.schema.ts"
+import type { XlsxDroppedKind } from "../XlsxWorkbook.schema.ts"
 import { census, collect, sniffContainer, stop } from "./container.ts"
 import type { Caps } from "./container.ts"
 import { builtinFormats, classify, isDateFormat, renderDate } from "./numberFormat.ts"
@@ -41,11 +48,10 @@ import { isXmlSafe } from "./text.ts"
 import { detached } from "./trusted.ts"
 
 /** A sheet as the workbook part names it, and where its XML is. */
-export interface SheetEntry {
-  readonly name: XlsxSheetName
-  readonly state: XlsxSheetState
-  readonly path: string
-}
+export type SheetEntry = Pick<XlsxSheetInfo, "name" | "state"> & { readonly path: string }
+
+const sheetNameKey = S.decodeUnknownOption(XlsxSheetNameKey)
+const sheetState = S.decodeUnknownOption(XlsxSheetState)
 
 /** A style's number format, with what the sheet reader asks of it worked out once. */
 export interface StyleFormat {
@@ -61,7 +67,7 @@ export interface Opened {
   readonly bytes: Uint8Array
   readonly caps: Caps
   readonly dateSystem: XlsxDateSystem
-  readonly sheets: ReadonlyArray<SheetEntry>
+  readonly sheets: A.NonEmptyReadonlyArray<SheetEntry>
   readonly styles: ReadonlyArray<StyleFormat>
   readonly strings: ReadonlyArray<string>
   readonly dropped: ReadonlyArray<XlsxDroppedPart>
@@ -123,7 +129,7 @@ const stylesOf = Effect.fnUntraced(function* (input: {
   })
   const countOf = (name: string): number => {
     const element = child({ of: root, name })
-    return element === undefined ? 0 : A.length(A.filter(element.children, (c) => typeof c !== "string"))
+    return element === undefined ? 0 : A.length(A.filter(element.children, (c) => !P.isString(c)))
   }
   const more = countOf("fonts") > 1 || countOf("fills") > 2 || countOf("borders") > 1 || countOf("dxfs") > 0
   return { styles, more }
@@ -290,7 +296,7 @@ export const open = Effect.fnUntraced(function* (input: {
     properties !== undefined && isTrue(properties.attributes["date1904"]) ? "1904" : "1900"
   const listed = child({ of: root, name: "sheets" })
   const sheets: Array<SheetEntry> = []
-  const names = MutableHashSet.empty<string>()
+  const names = MutableHashSet.empty<O.Option<XlsxSheetNameKey>>()
   const read = MutableHashSet.make(workbookPath, ...O.toArray(stylesPath), ...O.toArray(stringsPath))
   for (const sheet of listed === undefined ? [] : children({ of: listed, name: "sheet" })) {
     const id = attribute({ attributes: sheet.attributes, name: "id" })
@@ -304,20 +310,23 @@ export const open = Effect.fnUntraced(function* (input: {
     const written = sheet.attributes["name"] ?? ""
     const name = Str.isEmpty(written) ? `Sheet${sheets.length + 1}` : written
     if (!S.is(XlsxSheetName)(name)) return yield* Effect.fail(malformed(workbookPath, "a sheet's name cannot be read"))
-    if (MutableHashSet.has(names, Str.toLowerCase(name))) {
+    const key = sheetNameKey(name)
+    if (MutableHashSet.has(names, key)) {
       return yield* Effect.fail(malformed(workbookPath, "two sheets have one name"))
     }
-    MutableHashSet.add(names, Str.toLowerCase(name))
-    const state = sheet.attributes["state"]
-    sheets.push({
-      name,
-      state: state === "hidden" ? "hidden" : state === "veryHidden" ? "veryHidden" : "visible",
-      path: link.value.path
-    })
+    MutableHashSet.add(names, key)
+    const state = sheetState(sheet.attributes["state"])
+    const info = XlsxSheetInfo.make(
+      O.match(state, {
+        onNone: () => ({ name }),
+        onSome: (state) => ({ name, state })
+      })
+    )
+    sheets.push({ name: info.name, state: info.state, path: link.value.path })
     MutableHashSet.add(read, link.value.path)
     if (sheets.length > caps.sheets) return yield* Effect.fail(stop(LimitExceeded.make({ limit: "sheets", path: "" })))
   }
-  if (A.isReadonlyArrayEmpty(sheets)) return yield* Effect.fail(stop(NoSheets.make({})))
+  if (!A.isArrayNonEmpty(sheets)) return yield* Effect.fail(stop(NoSheets.make({})))
   const styled = O.isSome(stylesPath)
     ? yield* stylesOf({
         path: stylesPath.value,

@@ -10,6 +10,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Xml from "effect/encoding/Xml"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
@@ -106,7 +107,7 @@ export const rootOf = Effect.fnUntraced(function* (input: {
 export const children = (input: { readonly of: XmlElement; readonly name: string }): ReadonlyArray<XmlElement> =>
   A.filter(
     input.of.children,
-    (child): child is XmlElement => typeof child !== "string" && localName(child.name) === input.name
+    (child): child is XmlElement => !P.isString(child) && localName(child.name) === input.name
   )
 
 /** The first child element with a local name. */

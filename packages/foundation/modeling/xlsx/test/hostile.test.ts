@@ -9,11 +9,12 @@ import { assertDefined } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
 import * as Effect from "effect/Effect"
+import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
 import { Xlsx } from "@beep/xlsx/Xlsx"
 import { XlsxLimits, XlsxReadOptions } from "@beep/xlsx/XlsxOptions"
-import { archive, partsOf, recipeStart, sheet, workbook } from "./support/workbooks.ts"
+import { archive, partsOf, sheet, strings, workbook } from "./support/workbooks.ts"
 import type { RecipeInput } from "./support/workbooks.ts"
 
 const big = { maxInputBytes: ByteSize.mebibytes(64) }
@@ -24,7 +25,7 @@ const findingOf = (bytes: Uint8Array, limits: Parameters<typeof XlsxLimits.make>
   )
 const builtFindingOf = (recipe: RecipeInput, limits: Parameters<typeof XlsxLimits.make>[0]) =>
   Effect.flatMap(workbook(recipe), (bytes) => findingOf(bytes, limits))
-const one = (xml: string): RecipeInput => ({ ...recipeStart, sheets: [{ name: "S", xml }] })
+const one = (xml: string): RecipeInput => ({ sheets: [{ name: "S", xml }] })
 const cell = "<c><v>1</v></c>"
 
 describe("hostile files", () => {
@@ -58,6 +59,74 @@ describe("hostile files", () => {
       )
       expect(finding).toMatchObject({ kind: "LimitExceeded", path: "xl/worksheets/sheet1.xml" })
       expect(["cellChars", "xml"]).toContain(finding.kind === "LimitExceeded" ? finding.limit : "")
+    })
+  )
+
+  it.effect("counts inline and joined shared text at the exact cell cap", () =>
+    Effect.gen(function* () {
+      const options = XlsxReadOptions.make({ limits: XlsxLimits.make({ maxCellChars: 8 }) })
+      const inline = (text: string) => one(sheet(`<row><c t="inlineStr"><is><t>${text}</t></is></c></row>`))
+      const shared = (tail: string) => ({
+        ...one(sheet('<row><c t="s"><v>0</v></c></row>')),
+        sharedStrings: strings([`<r><t>abcd</t></r><r><t>${tail}</t></r>`])
+      })
+      for (const [recipe, tooLong, path] of [
+        [inline("abcdefgh"), inline("abcdefghi"), "xl/worksheets/sheet1.xml"],
+        [shared("efgh"), shared("efghi"), "xl/sharedStrings.xml"]
+      ] as const) {
+        const read = yield* Effect.flatMap(workbook(recipe), (bytes) => Xlsx.parse(bytes, options))
+        expect(read.workbook.sheets[0].rows[0]?.cells[0]?.value).toEqual({ kind: "Text", text: "abcdefgh" })
+        const failure = yield* builtFindingOf(tooLong, { maxCellChars: 8 })
+        expect(failure).toMatchObject({ kind: "LimitExceeded", limit: "cellChars", path })
+      }
+    })
+  )
+
+  it.effect("allows exactly the part and sheet caps and refuses one more", () =>
+    Effect.gen(function* () {
+      const recipe = one(sheet(""))
+      const parts = yield* partsOf(recipe)
+      const bytes = yield* archive(parts)
+      const options = XlsxReadOptions.make({ limits: XlsxLimits.make({ maxParts: parts.length, maxSheets: 1 }) })
+      const read = yield* Xlsx.parse(bytes, options)
+      expect(read.workbook.sheets).toHaveLength(1)
+      const extra = yield* archive([...parts, ["extra.xml", "<extra/>"]])
+      const partFailure = yield* findingOf(extra, { maxParts: parts.length })
+      expect(partFailure).toMatchObject({ kind: "LimitExceeded", limit: "parts" })
+      const sheetFailure = yield* builtFindingOf(
+        {
+          sheets: [...recipe.sheets, { name: "Second", xml: sheet("") }]
+        },
+        { maxSheets: 1 }
+      )
+      expect(sheetFailure).toMatchObject({ kind: "LimitExceeded", limit: "sheets" })
+    })
+  )
+
+  it.effect("counts inflated bytes across separate parts", () =>
+    Effect.gen(function* () {
+      const extra = Str.repeat(2048)("x")
+      const parts = yield* partsOf({
+        ...one(sheet("")),
+        extra: [
+          ["first.txt", extra],
+          ["second.txt", extra]
+        ]
+      })
+      const bytes = yield* archive(parts)
+      const total = A.reduce(
+        parts,
+        0,
+        (count, [, body]) => count + (P.isString(body) ? new TextEncoder().encode(body).length : body.length)
+      )
+      const maxPartBytes = ByteSize.bytes(2048)
+      const options = XlsxReadOptions.make({
+        limits: XlsxLimits.make({ maxPartBytes, maxInflatedBytes: ByteSize.bytes(total) })
+      })
+      const read = yield* Xlsx.parse(bytes, options)
+      expect(read.workbook.sheets).toHaveLength(1)
+      const failure = yield* findingOf(bytes, { maxPartBytes, maxInflatedBytes: ByteSize.bytes(total - 1) })
+      expect(failure).toMatchObject({ kind: "LimitExceeded", limit: "inflatedBytes", path: "second.txt" })
     })
   )
 
@@ -137,6 +206,27 @@ describe("hostile files", () => {
     Effect.gen(function* () {
       const bytes = yield* workbook(one(sheet('<row r="1"><c r="A1"><v>1</v></c></row>')))
       const whole = yield* Xlsx.parse(bytes, XlsxReadOptions.default)
+      const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+      const endRecord = bytes.length - 22
+      expect(view.getUint32(endRecord, true)).toBe(0x06054b50)
+      const directory = view.getUint32(endRecord + 16, true)
+      expect(view.getUint32(directory, true)).toBe(0x02014b50)
+      const clipped = yield* Xlsx.parse(bytes.subarray(0, directory + 8), XlsxReadOptions.default)
+      expect(clipped.workbook).toEqual(whole.workbook)
+
+      // Follow the directory to the workbook part so the cut leaves the workbook's local filename intact.
+      let lastEntry = directory
+      for (let i = 1; i < view.getUint16(endRecord + 10, true); i += 1) {
+        lastEntry +=
+          46 +
+          view.getUint16(lastEntry + 28, true) +
+          view.getUint16(lastEntry + 30, true) +
+          view.getUint16(lastEntry + 32, true)
+      }
+      const local = view.getUint32(lastEntry + 42, true)
+      const body = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true)
+      const broken = yield* findingOf(bytes.subarray(0, body + 1), big)
+      expect(broken).toMatchObject({ kind: "DamagedArchive" })
       const cuts = A.filter(A.range(1, Math.floor(bytes.length / 100)), (n) => n * 100 < bytes.length)
       const kinds = A.map(cuts, (n) => {
         const found = Xlsx.parseResult(bytes.subarray(0, n * 100), XlsxReadOptions.default)

@@ -47,10 +47,12 @@ export declare namespace XlsxSheetState {
 const uniqueBy = <T>(key: (value: T) => unknown, expected: string) =>
   S.makeFilter<ReadonlyArray<T>>(
     (values) => A.dedupeWith(values, (a, b) => Eq.equals(key(a), key(b))).length === values.length,
-    {
+    $I.annote("UniqueBy", {
+      title: "Unique keys",
+      description: "Each value has a distinct comparison key",
       expected,
       arbitraryConstraint: { uniqueBy: key }
-    }
+    })
   )
 
 /**
@@ -103,7 +105,14 @@ export declare namespace XlsxRow {
 export const XlsxSheetName = S.String.check(
   S.isMinLength(1),
   S.isMaxLength(255),
-  S.makeFilter((name: string) => isXmlSafe(name), { expected: "a name without control characters" })
+  S.makeFilter(
+    isXmlSafe,
+    $I.annote("SheetNameXmlSafe", {
+      title: "XML-safe sheet name",
+      description: "A sheet name that can be represented in workbook XML",
+      expected: "a name without control characters"
+    })
+  )
 ).pipe($I.annoteSchema("XlsxSheetName", { description: "A sheet's name" }))
 
 /**
@@ -223,6 +232,36 @@ const builtinIds: { readonly [code: string]: number } = R.fromEntries(
 const byRowNumber = Order.mapInput(Order.Number, (row: { readonly number: number }) => row.number)
 const byColumn = Order.mapInput(Order.Number, (cell: { readonly column: number }) => cell.column)
 
+const isWritten = (cell: Pick<XlsxCell, "value" | "formula">): boolean =>
+  cell.value.kind !== "Blank" || O.isSome(cell.formula)
+
+const boundsOf = (
+  sheet: Pick<XlsxWorksheet, "rows">,
+  includes: (cell: XlsxRow["cells"][number]) => boolean
+): O.Option<XlsxRange> => {
+  let firstRow = MAX_ROW + 1
+  let lastRow = 0
+  let firstColumn = MAX_COLUMN + 1
+  let lastColumn = -1
+  for (const row of sheet.rows) {
+    for (const cell of row.cells) {
+      if (!includes(cell)) continue
+      firstRow = Math.min(firstRow, row.number)
+      lastRow = Math.max(lastRow, row.number)
+      firstColumn = Math.min(firstColumn, cell.column)
+      lastColumn = Math.max(lastColumn, cell.column)
+    }
+  }
+  return lastRow === 0
+    ? O.none()
+    : O.some(
+        XlsxRange.make({
+          first: XlsxAddress.make({ column: firstColumn, row: firstRow }),
+          last: XlsxAddress.make({ column: lastColumn, row: lastRow })
+        })
+      )
+}
+
 /**
  * One sheet with its rows. No row number is used twice; the reader hands rows in rising order.
  *
@@ -253,29 +292,8 @@ export class XlsxWorksheet extends S.Opaque<XlsxWorksheet, { readonly brand: uni
   }).pipe($I.annoteSchema("XlsxWorksheet", { description: "One sheet of a workbook" }))
 ) {
   /** The smallest range that holds every cell with something in it, when the sheet has one. */
-  static readonly extent = (sheet: Pick<XlsxWorksheet, "rows">): O.Option<XlsxRange> => {
-    let firstRow = MAX_ROW + 1
-    let lastRow = 0
-    let firstColumn = MAX_COLUMN + 1
-    let lastColumn = -1
-    for (const row of sheet.rows) {
-      for (const cell of row.cells) {
-        if (!holdsSomething(cell.value)) continue
-        firstRow = Math.min(firstRow, row.number)
-        lastRow = Math.max(lastRow, row.number)
-        firstColumn = Math.min(firstColumn, cell.column)
-        lastColumn = Math.max(lastColumn, cell.column)
-      }
-    }
-    return lastRow === 0
-      ? O.none()
-      : O.some(
-          XlsxRange.make({
-            first: XlsxAddress.make({ column: firstColumn, row: firstRow }),
-            last: XlsxAddress.make({ column: lastColumn, row: lastRow })
-          })
-        )
-  }
+  static readonly extent = (sheet: Pick<XlsxWorksheet, "rows">): O.Option<XlsxRange> =>
+    boundsOf(sheet, (cell) => holdsSomething(cell.value))
 
   /** How much a sheet holds, counted from its rows. */
   static readonly count = (sheet: Pick<XlsxWorksheet, "info" | "rows">): XlsxSheetCount => {
@@ -299,29 +317,7 @@ export class XlsxWorksheet extends S.Opaque<XlsxWorksheet, { readonly brand: uni
   }
 
   /** The smallest range that holds every cell the sheet writes, formulas without a result included. */
-  static readonly written = (sheet: Pick<XlsxWorksheet, "rows">): O.Option<XlsxRange> => {
-    let firstRow = MAX_ROW + 1
-    let lastRow = 0
-    let firstColumn = MAX_COLUMN + 1
-    let lastColumn = -1
-    for (const row of sheet.rows) {
-      for (const cell of row.cells) {
-        if (cell.value.kind === "Blank" && O.isNone(cell.formula)) continue
-        firstRow = Math.min(firstRow, row.number)
-        lastRow = Math.max(lastRow, row.number)
-        firstColumn = Math.min(firstColumn, cell.column)
-        lastColumn = Math.max(lastColumn, cell.column)
-      }
-    }
-    return lastRow === 0
-      ? O.none()
-      : O.some(
-          XlsxRange.make({
-            first: XlsxAddress.make({ column: firstColumn, row: firstRow }),
-            last: XlsxAddress.make({ column: lastColumn, row: lastRow })
-          })
-        )
-  }
+  static readonly written = (sheet: Pick<XlsxWorksheet, "rows">): O.Option<XlsxRange> => boundsOf(sheet, isWritten)
 }
 
 /** `XlsxWorksheet` on the wire. */
@@ -446,21 +442,15 @@ export class XlsxWorkbook extends S.Opaque<XlsxWorkbook, { readonly brand: uniqu
         XlsxRow.make({
           number: row.number,
           hidden: row.hidden,
-          cells: A.map(
-            A.sort(
-              A.filter(row.cells, (cell) => cell.value.kind !== "Blank" || O.isSome(cell.formula)),
-              byColumn
-            ),
-            (cell) => {
-              const canonical = XlsxCell.canonical(cell)
-              return XlsxCell.make({
-                column: canonical.column,
-                value: canonical.value,
-                formula: canonical.formula,
-                format: XlsxNumberFormat.make({ id: idOf(canonical.format.code), code: canonical.format.code })
-              })
-            }
-          )
+          cells: A.map(A.sort(A.filter(row.cells, isWritten), byColumn), (cell) => {
+            const canonical = XlsxCell.canonical(cell)
+            return XlsxCell.make({
+              column: canonical.column,
+              value: canonical.value,
+              formula: canonical.formula,
+              format: XlsxNumberFormat.make({ id: idOf(canonical.format.code), code: canonical.format.code })
+            })
+          })
         })
       )
       return XlsxWorksheet.make({

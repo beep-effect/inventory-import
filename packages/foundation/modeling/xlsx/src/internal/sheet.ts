@@ -9,6 +9,7 @@
  */
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as Match from "effect/Match"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableList from "effect/MutableList"
@@ -23,6 +24,7 @@ import {
   MAX_FORMULA_CHARS,
   XlsxBlank,
   XlsxBoolean,
+  XlsxCell,
   XlsxError,
   XlsxErrorCode,
   XlsxNumberFormat,
@@ -47,14 +49,15 @@ import {
 } from "../XlsxDiagnostic.schema.ts"
 import type { XlsxFatal, XlsxLimit } from "../XlsxDiagnostic.schema.ts"
 import { MAX_SERIAL } from "../XlsxSerial.schema.ts"
-import { XlsxRow } from "../XlsxWorkbook.schema.ts"
+import { XlsxSheetOutline } from "../XlsxRead.schema.ts"
+import { XlsxRow, XlsxSheetCount, XlsxSheetInfo } from "../XlsxWorkbook.schema.ts"
 import { stop } from "./container.ts"
 import type { Caps } from "./container.ts"
+import { $XlsxId } from "./identity.ts"
 import { shifted } from "./formula.ts"
 import { isTrue, localName, unescaped } from "./ooxml.ts"
 import type { XmlEvent } from "./ooxml.ts"
 import { serialOf } from "./serial.ts"
-import { isXmlSafe } from "./text.ts"
 import { detached } from "./trusted.ts"
 import { styleOf } from "./workbookPart.ts"
 import type { StyleFormat } from "./workbookPart.ts"
@@ -69,18 +72,28 @@ export interface ReadRow {
   readonly cells: ReadonlyArray<ReadCell>
 }
 
+const zero = Effect.succeed(0)
+const empty = Effect.succeed([])
+
 /** What a sheet's XML says beside its rows. */
-export interface SheetLayout {
-  readonly declared: O.Option<XlsxRange>
-  readonly merges: ReadonlyArray<XlsxRange>
-  readonly hiddenColumns: ReadonlyArray<number>
-  readonly rows: number
-  readonly rowsWithValues: number
-  readonly cellsWithValues: number
-  readonly lastRow: O.Option<number>
-  /** Whether a row came after a later one, so the rows are not in rising order as they were handed on. */
-  readonly unordered: boolean
-}
+class SheetLayout extends S.Opaque<SheetLayout, { readonly brand: unique symbol }>()(
+  S.Struct({
+    declared: XlsxSheetInfo.fields.declared,
+    rows: XlsxSheetCount.fields.rows.pipe(S.withConstructorDefault(zero)),
+    rowsWithValues: XlsxSheetCount.fields.rowsWithValues.pipe(S.withConstructorDefault(zero)),
+    cellsWithValues: XlsxSheetCount.fields.cellsWithValues.pipe(S.withConstructorDefault(zero)),
+    lastRow: XlsxSheetCount.fields.lastRow.pipe(S.withConstructorDefault(Effect.succeedNone)),
+    merges: XlsxSheetOutline.fields.merges.pipe(S.withConstructorDefault(empty)),
+    hiddenColumns: XlsxSheetOutline.fields.hiddenColumns.pipe(S.withConstructorDefault(empty)),
+    unordered: S.Boolean.pipe(
+      S.annotateKey({ description: "Whether any row came after a later one" }),
+      S.withConstructorDefault(Effect.succeed(false))
+    )
+  }).pipe($XlsxId.annoteSchema("SheetLayout", { description: "Counts and layout of a parsed worksheet" }))
+) {}
+
+/** Layout for a sheet whose rows were not read. */
+export const emptyLayout: SheetLayout = SheetLayout.make({})
 
 const none: ReadonlyArray<ReadRow> = []
 /**
@@ -90,16 +103,7 @@ const none: ReadonlyArray<ReadRow> = []
 const CellType = LiteralKit(["s", "str", "b", "e", "d", "inlineStr", "n"])
 type CellType = typeof CellType.Type
 
-/** The cell types by the text a file writes for them. */
-const cellTypes: Readonly<Record<string, CellType>> = {
-  s: "s",
-  str: "str",
-  b: "b",
-  e: "e",
-  d: "d",
-  inlineStr: "inlineStr",
-  n: "n"
-}
+const cellTypeByName: Readonly<Record<string, CellType>> = CellType.Enum
 
 const numberText = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/
 const isoDate = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?Z?)?$/
@@ -297,16 +301,19 @@ export class SheetReader {
         this.warn(DeclaredExtentWrong.make({ sheet: this.sheet, declared, found }))
       }
     }
-    return {
-      declared: this.declared.current,
-      merges: MutableList.toArray(this.merges),
-      hiddenColumns: MutableList.toArray(this.hiddenColumns),
-      rows: this.rowCount.current,
-      rowsWithValues: this.rowsWithValues.current,
-      cellsWithValues: this.cellsWithValues.current,
-      lastRow: this.lastRowWithValues.current === 0 ? O.none() : O.some(this.lastRowWithValues.current),
-      unordered: this.unordered.current
-    }
+    return SheetLayout.make(
+      {
+        declared: this.declared.current,
+        merges: MutableList.toArray(this.merges),
+        hiddenColumns: MutableList.toArray(this.hiddenColumns),
+        rows: this.rowCount.current,
+        rowsWithValues: this.rowsWithValues.current,
+        cellsWithValues: this.cellsWithValues.current,
+        lastRow: this.lastRowWithValues.current === 0 ? O.none() : O.some(this.lastRowWithValues.current),
+        unordered: this.unordered.current
+      },
+      { disableChecks: true }
+    )
   }
 
   private warn(finding: XlsxWarning["finding"]): void {
@@ -438,7 +445,7 @@ export class SheetReader {
     this.inCell.current = true
     this.cellColumn.current = column
     this.cellReference.current = written ?? ""
-    this.cellType.current = O.getOrElse(R.get(cellTypes, attributes["t"] ?? "n"), (): CellType => "n")
+    this.cellType.current = O.getOrElse(R.get(cellTypeByName, attributes["t"] ?? "n"), (): CellType => "n")
     const style = attributes["s"]
     this.cellStyle.current = style === undefined ? -1 : Number(style)
     this.hasValue.current = false
@@ -492,7 +499,7 @@ export class SheetReader {
         this.fail("cellChars")
         return
       }
-      formula = O.some(text.length <= MAX_FORMULA_CHARS && isXmlSafe(text) ? text : "")
+      formula = O.some(XlsxCell.isFormulaText(text) ? text : "")
     }
     let style = this.styleFormat(address)
     let value: XlsxValue = blank
