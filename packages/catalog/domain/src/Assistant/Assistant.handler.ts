@@ -18,7 +18,8 @@ import * as Str from "effect/String"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import { ViewRequest } from "@inventory/catalog-contract/Assistant/View.payload"
-import { ViewAnswer, ViewCommand, ViewOutcome, ViewRefusal } from "@inventory/catalog-contract/Assistant/View.read"
+import { ViewAnswer, ViewOutcome, ViewRefusal } from "@inventory/catalog-contract/Assistant/View.read"
+import { ViewCommand } from "@inventory/catalog-contract/Assistant/values/ViewCommand.value"
 /** What an answer says when there is no key; the panel says once what the rules read (`rulesRead`). */
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { Activity } from "@inventory/kernel/Activity"
@@ -27,8 +28,10 @@ import { asAgent } from "@inventory/kernel/Agent"
 import { AgentRun } from "@inventory/kernel/AgentRun"
 import { ActivityId } from "@inventory/kernel/Ids"
 
-import { Answerer, ModelQuestion } from "../Answer/Answerer.port.ts"
-import { AllowanceAnswer, ModelAllowance } from "../Answer/ModelAllowance.port.ts"
+import { Answerer } from "../Answer/Answerer.port.ts"
+import { ModelAllowance } from "../Answer/ModelAllowance.port.ts"
+import { AllowanceAnswer } from "../Answer/values/AllowanceAnswer.value.ts"
+import { ModelQuestion } from "../Answer/values/ModelQuestion.value.ts"
 import { ModelAvailability } from "../values/ModelAvailability.value.ts"
 import { AssistantLog } from "./AssistantLog.port.ts"
 import { checkCommand, readByRules } from "./TableView.rules.ts"
@@ -80,7 +83,7 @@ const system = A.join(
  * answer from the rules is a read and leaves none. Answers are data (`ViewOutcome`), so a refusal is a sentence the
  * screen shows, never a request error.
  */
-export const view = Effect.fn("TableAssistant.view")(function* (
+export const answerView = Effect.fn("TableAssistant.view")(function* (
   request: ViewRequest
 ): Effect.fn.Return<
   ViewOutcome,
@@ -163,13 +166,12 @@ export const view = Effect.fn("TableAssistant.view")(function* (
 /** What the assistant group's one endpoint does. Any member may ask, because it changes only their own view. */
 export const assistantEndpoints = Effect.gen(function* () {
   const ports = yield* Effect.context<Answerer | ModelAllowance | AssistantLog | SecureRandom.SecureRandom>()
-  return {
-    view: Effect.fn("assistant.view")(function* ({
-      payload
-    }: {
-      readonly payload: ViewRequest
-    }): Effect.fn.Return<ViewOutcome, never, CurrentActor> {
-      return yield* view(payload).pipe(Effect.provideContext(ports))
-    })
-  }
+  const view = Effect.fn("assistant.view")(function* ({
+    payload
+  }: {
+    readonly payload: ViewRequest
+  }): Effect.fn.Return<ViewOutcome, never, CurrentActor> {
+    return yield* answerView(payload).pipe(Effect.provideContext(ports))
+  })
+  return { view }
 })

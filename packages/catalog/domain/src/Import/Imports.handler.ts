@@ -19,17 +19,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
-import type { DecidedSince, StaleAccept } from "@inventory/catalog-contract/Import/Decision.payload"
-import {
-  ConfirmRequest,
-  DecisionDelta,
-  RowDecision,
-  SaveRequest,
-  SavedDecisions,
-  rowId
-} from "@inventory/catalog-contract/Import/Decision.payload"
-import type { MatchTakeBack } from "@inventory/catalog-contract/Import/Import.read"
-import type { ChangeRecord } from "@inventory/catalog-contract/Import/Import.read"
+import { ConfirmRequest, SaveRequest, rowId } from "@inventory/catalog-contract/Import/Decision.payload"
 import {
   ImportView,
   OpenImports,
@@ -49,17 +39,27 @@ import {
   RevisionAhead,
   UploadNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
-import type { ColumnMove } from "@inventory/catalog-contract/Import/Mapping.read"
-import { MappingChoice } from "@inventory/catalog-contract/Import/Mapping.read"
-import type { ItemFields, StoredItem } from "@inventory/catalog-contract/Item/Item.read"
-import { fieldsOf } from "@inventory/catalog-contract/Item/Item.read"
+import type { ChangeRecord } from "@inventory/catalog-contract/Import/values/ChangeRecord.value"
+import type { ColumnMove } from "@inventory/catalog-contract/Import/values/ColumnMove.value"
+import type { DecidedSince } from "@inventory/catalog-contract/Import/values/DecidedSince.value"
+import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
+import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
+import type { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
+import type { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
-import { StagedHead, StagedHeadJson, StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import type { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
+import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import { fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { UploadDiscard } from "@inventory/catalog-contract/Staging/Upload.payload"
 import { UploadChunk, UploadStart, uploadDiscard } from "@inventory/catalog-contract/Staging/Upload.payload"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
-import type { Suggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
+import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
+import { StagedHeadJson } from "@inventory/catalog-contract/Staging/values/StagedHeadJson.value"
+import type { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { ConfirmId as ConfirmIdSchema } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { Field, fieldLabels, fields } from "@inventory/catalog-contract/values/Field.value"
@@ -81,19 +81,9 @@ import { carryDecisions, firstDecisions, noHistory, review, ruleFixes } from "..
 import { stagingProblem } from "../Staging/Staging.rules.ts"
 import { chunkProblem } from "../Staging/Upload.rules.ts"
 import { SuggestionStore } from "../Suggestion/SuggestionStore.port.ts"
-import { suggest } from "../Suggestion/Suggestions.handler.ts"
+import { suggest as suggestFor } from "../Suggestion/Suggestions.handler.ts"
 import { PlannedRow } from "../values/PlannedRow.value.ts"
-import type { Upload } from "./ImportStore.port.ts"
-import {
-  ConfirmWrite,
-  Confirmed,
-  Decided,
-  Draft,
-  ImportListQuery,
-  ImportStore,
-  TakeBackWrite,
-  draftTries
-} from "./ImportStore.port.ts"
+import { ImportStore, draftTries } from "./ImportStore.port.ts"
 import type { CompareAtMatch, Compared, ComparisonQuestion, HeldTries } from "./Rematch.rules.ts"
 import {
   comparisonQuestions,
@@ -106,9 +96,16 @@ import {
 import type { Over } from "./Waited.rules.ts"
 import { decidedSince, overOfSave } from "./Waited.rules.ts"
 import { ChoicesSaved } from "./values/ChoicesSaved.value.ts"
+import { ConfirmWrite } from "./values/ConfirmWrite.value.ts"
+import { Confirmed } from "./values/Confirmed.value.ts"
+import { Decided } from "./values/Decided.value.ts"
+import { Draft } from "./values/Draft.value.ts"
 import { DraftStatus } from "./values/DraftStatus.value.ts"
+import { ImportListQuery } from "./values/ImportListQuery.value.ts"
 import { ItemsAsRead, noItemsRead } from "./values/ItemsAsRead.value.ts"
 import { StoredDecisions, noStoredDecisions } from "./values/StoredDecisions.value.ts"
+import { TakeBackWrite } from "./values/TakeBackWrite.value.ts"
+import type { Upload } from "./values/Upload.value.ts"
 
 /**
  * What kept changing under a request that gave up busy: its import (a save or a match landed between its read and
@@ -1057,6 +1054,8 @@ export const importsEndpoints = Effect.gen(function* () {
     return yield* imports.table(draft, actor.organizationId)
   })
 
+  // Any member may read the list. Each view runs the full review of its file, which is why only the newest
+  // `openImportsShown` are sent and the rest are counted.
   const open = Effect.fn("imports.open")(function* (): Effect.fn.Return<OpenImports, never, CurrentActor> {
     const actor = yield* CurrentActor
     const { drafts, total } = yield* imports.listOpen(
@@ -1089,6 +1088,106 @@ export const importsEndpoints = Effect.gen(function* () {
     return yield* imports.changes(actor.organizationId)
   })
 
+  // Asks for suggestions where the rules have none. It stores proposals only: no decision and no item changes,
+  // and the review the person sees next shows each one waiting on its row.
+  const suggest = Effect.fn("imports.suggest")(function* ({
+    params
+  }: {
+    readonly params: { readonly id: ImportId }
+  }): Effect.fn.Return<SuggestOutcome, AlreadyImported | Forbidden | ImportNotFound, CurrentActor> {
+    const { actor, draft, table } = yield* openDraftTable(params.id)
+    const { current, suggestions } = yield* reviewOf(actor, draft, table, O.none())
+    const done = yield* suggestFor({
+      importId: draft.id,
+      fileName: draft.fileName,
+      source: { table, review: current, suggestions }
+    }).pipe(Effect.provideContext(asking))
+    return SuggestOutcome.make({
+      made: done.made,
+      suggestions: yield* suggestionStore.list(draft.id, actor.organizationId),
+      answeredBy: done.answeredBy,
+      lines: done.lines
+    })
+  })
+  const decide = Effect.fn("imports.decide")(function* ({
+    params,
+    payload
+  }: {
+    readonly params: { readonly id: ImportId }
+    readonly payload: SaveRequest
+  }): Effect.fn.Return<Saved, AlreadyImported | DraftBusy | Forbidden | ImportNotFound | RevisionAhead, CurrentActor> {
+    const actor = yield* requireRole("editor")
+    const { set, clear } = payload
+    const over = overOfSave(payload)
+    const madeOn = madeOnRead({ madeOn: payload.madeOn, set, over })
+    return yield* saveChecked(actor, params.id, { madeOn, over, set, clear }, latestNamed(madeOn, stagedRevision), {
+      left: draftTries,
+      overtaken: { draft: false, items: false },
+      held: O.none()
+    })
+  })
+  const commit = Effect.fn("imports.commit")(function* ({
+    params,
+    payload
+  }: {
+    readonly params: { readonly id: ImportId }
+    readonly payload: ConfirmRequest
+  }): Effect.fn.Return<
+    ImportView,
+    AcceptsTakenBack | AlreadyImported | DraftBusy | DraftMoved | Forbidden | ImportNotFound | RevisionAhead,
+    CurrentActor
+  > {
+    const actor = yield* requireRole("editor")
+    const draft = yield* confirmChecked(actor, params.id, payload, draftTries, O.none())
+    const after = yield* find(actor, draft.id)
+    return yield* viewOf(actor, after)
+  })
+  // Takes back the confirms the person was shown, if they are still in force. A second press finds them taken back
+  // already and writes nothing; either way the answer is the import as it now is, counted from what is stored.
+  const takeBack = Effect.fn("imports.takeBack")(function* ({
+    params,
+    payload
+  }: {
+    readonly params: { readonly id: ImportId }
+    readonly payload: { readonly confirms: ReadonlyArray<ConfirmId> }
+  }): Effect.fn.Return<ImportView, Forbidden | ImportNotFound, CurrentActor> {
+    const actor = yield* requireRole("editor")
+    const draft = yield* find(actor, params.id)
+    const takeBack = yield* random.uuidV4()
+    const audit = yield* auditLine(actor, "Took back an import")
+    yield* imports.takeBack(
+      TakeBackWrite.make({ draft: draft.id, fileName: draft.fileName, takeBack, confirms: payload.confirms, audit })
+    )
+    const after = yield* find(actor, draft.id)
+    return yield* viewOf(actor, after)
+  })
+  const reopen = Effect.fn("imports.reopen")(function* ({
+    params
+  }: {
+    readonly params: { readonly id: ImportId }
+  }): Effect.fn.Return<ImportView, Forbidden | ImportNotFound, CurrentActor> {
+    const actor = yield* requireRole("editor")
+    const draft = yield* find(actor, params.id)
+    if (!DraftStatus.is.open(draft.status)) yield* imports.reopen(draft, actor)
+    const after = yield* find(actor, draft.id)
+    return yield* viewOf(actor, after)
+  })
+  const remove = Effect.fn("imports.remove")(function* ({
+    params
+  }: {
+    readonly params: { readonly id: ImportId }
+  }): Effect.fn.Return<void, Forbidden | ImportKept | ImportNotFound, CurrentActor> {
+    const actor = yield* requireRole("editor")
+    const draft = yield* find(actor, params.id)
+    if (!DraftStatus.is.open(draft.status)) return yield* kept(draft)
+    // An open import that still has items (reopened, or taken back with one kept) is refused by the batch,
+    // as is one a confirm closed after the read above.
+    if (yield* imports.remove(draft, actor)) return
+    // Nothing was removed. Either another request removed it first (a double click), which answers as a second
+    // remove does, or it has created items and stays.
+    yield* find(actor, draft.id)
+    return yield* kept(draft)
+  })
   return {
     beginUpload,
     putChunk,
@@ -1097,114 +1196,14 @@ export const importsEndpoints = Effect.gen(function* () {
     match,
     get,
     table,
-    // Any member may read the list. Each view runs the full review of its file, which is why only the newest
-    // `openImportsShown` are sent and the rest are counted.
     open,
     past,
     changes,
-    // Asks for suggestions where the rules have none. It stores proposals only: no decision and no item changes,
-    // and the review the person sees next shows each one waiting on its row.
-    suggest: Effect.fn("imports.suggest")(function* ({
-      params
-    }: {
-      readonly params: { readonly id: ImportId }
-    }): Effect.fn.Return<SuggestOutcome, AlreadyImported | Forbidden | ImportNotFound, CurrentActor> {
-      const { actor, draft, table } = yield* openDraftTable(params.id)
-      const { current, suggestions } = yield* reviewOf(actor, draft, table, O.none())
-      const done = yield* suggest({
-        importId: draft.id,
-        fileName: draft.fileName,
-        source: { table, review: current, suggestions }
-      }).pipe(Effect.provideContext(asking))
-      return SuggestOutcome.make({
-        made: done.made,
-        suggestions: yield* suggestionStore.list(draft.id, actor.organizationId),
-        answeredBy: done.answeredBy,
-        lines: done.lines
-      })
-    }),
-    decide: Effect.fn("imports.decide")(function* ({
-      params,
-      payload
-    }: {
-      readonly params: { readonly id: ImportId }
-      readonly payload: SaveRequest
-    }): Effect.fn.Return<
-      Saved,
-      AlreadyImported | DraftBusy | Forbidden | ImportNotFound | RevisionAhead,
-      CurrentActor
-    > {
-      const actor = yield* requireRole("editor")
-      const { set, clear } = payload
-      const over = overOfSave(payload)
-      const madeOn = madeOnRead({ madeOn: payload.madeOn, set, over })
-      return yield* saveChecked(actor, params.id, { madeOn, over, set, clear }, latestNamed(madeOn, stagedRevision), {
-        left: draftTries,
-        overtaken: { draft: false, items: false },
-        held: O.none()
-      })
-    }),
-    commit: Effect.fn("imports.commit")(function* ({
-      params,
-      payload
-    }: {
-      readonly params: { readonly id: ImportId }
-      readonly payload: ConfirmRequest
-    }): Effect.fn.Return<
-      ImportView,
-      AcceptsTakenBack | AlreadyImported | DraftBusy | DraftMoved | Forbidden | ImportNotFound | RevisionAhead,
-      CurrentActor
-    > {
-      const actor = yield* requireRole("editor")
-      const draft = yield* confirmChecked(actor, params.id, payload, draftTries, O.none())
-      const after = yield* find(actor, draft.id)
-      return yield* viewOf(actor, after)
-    }),
-    // Takes back the confirms the person was shown, if they are still in force. A second press finds them taken back
-    // already and writes nothing; either way the answer is the import as it now is, counted from what is stored.
-    takeBack: Effect.fn("imports.takeBack")(function* ({
-      params,
-      payload
-    }: {
-      readonly params: { readonly id: ImportId }
-      readonly payload: { readonly confirms: ReadonlyArray<ConfirmId> }
-    }): Effect.fn.Return<ImportView, Forbidden | ImportNotFound, CurrentActor> {
-      const actor = yield* requireRole("editor")
-      const draft = yield* find(actor, params.id)
-      const takeBack = yield* random.uuidV4()
-      const audit = yield* auditLine(actor, "Took back an import")
-      yield* imports.takeBack(
-        TakeBackWrite.make({ draft: draft.id, fileName: draft.fileName, takeBack, confirms: payload.confirms, audit })
-      )
-      const after = yield* find(actor, draft.id)
-      return yield* viewOf(actor, after)
-    }),
-    reopen: Effect.fn("imports.reopen")(function* ({
-      params
-    }: {
-      readonly params: { readonly id: ImportId }
-    }): Effect.fn.Return<ImportView, Forbidden | ImportNotFound, CurrentActor> {
-      const actor = yield* requireRole("editor")
-      const draft = yield* find(actor, params.id)
-      if (!DraftStatus.is.open(draft.status)) yield* imports.reopen(draft, actor)
-      const after = yield* find(actor, draft.id)
-      return yield* viewOf(actor, after)
-    }),
-    remove: Effect.fn("imports.remove")(function* ({
-      params
-    }: {
-      readonly params: { readonly id: ImportId }
-    }): Effect.fn.Return<void, Forbidden | ImportKept | ImportNotFound, CurrentActor> {
-      const actor = yield* requireRole("editor")
-      const draft = yield* find(actor, params.id)
-      if (!DraftStatus.is.open(draft.status)) return yield* kept(draft)
-      // An open import that still has items (reopened, or taken back with one kept) is refused by the batch,
-      // as is one a confirm closed after the read above.
-      if (yield* imports.remove(draft, actor)) return
-      // Nothing was removed. Either another request removed it first (a double click), which answers as a second
-      // remove does, or it has created items and stays.
-      yield* find(actor, draft.id)
-      return yield* kept(draft)
-    })
+    suggest,
+    decide,
+    commit,
+    takeBack,
+    reopen,
+    remove
   }
 })

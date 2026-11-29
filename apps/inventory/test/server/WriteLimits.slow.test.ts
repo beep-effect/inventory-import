@@ -24,21 +24,22 @@ import type { D1Shape } from "@beep/d1/D1"
 // SQL, so the tests spend their time on the statements they are about.
 import { D1 } from "@beep/d1/D1"
 
-import type { RowDecision } from "@inventory/catalog-contract/Import/Decision.payload"
-import {
-  ConfirmRequest,
-  DecisionDelta,
-  SaveRequest,
-  decisionFromFlags
-} from "@inventory/catalog-contract/Import/Decision.payload"
-import { ColumnMove, MappingChoice } from "@inventory/catalog-contract/Import/Mapping.read"
-import { StagedHead, StagedHeadJson, maxStagedRows } from "@inventory/catalog-contract/Staging/Staged.read"
+import { ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
+import { ColumnMove } from "@inventory/catalog-contract/Import/values/ColumnMove.value"
+import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
+import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
+import type { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { maxStagedRows } from "@inventory/catalog-contract/Staging/Staged.read"
+import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
+import { StagedHeadJson } from "@inventory/catalog-contract/Staging/values/StagedHeadJson.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
-import { ConfirmWrite, ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { noComparison } from "@inventory/catalog-domain/Import/Rematch.rules"
+import { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
 import { ItemsAsRead, noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
 import { ConfirmPlan } from "@inventory/catalog-domain/values/ConfirmPlan.value"
 import { ImportStoreD1 } from "@inventory/catalog-host/ImportStoreD1"

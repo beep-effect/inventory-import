@@ -17,7 +17,7 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 
-import type { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 
 import type { DraftEvent } from "../../src/Draft.state.ts"
 import { over, sameDecision } from "../../src/Draft.state.ts"

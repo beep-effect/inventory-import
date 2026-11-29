@@ -3,7 +3,8 @@
  * numbers, Notes, format) or exactly the problem the papaparse reader gave, for every CSV fixture, both samples and
  * generated text with stray quotes, quoted line breaks and an unclosed quote, read whole and in pieces of any size.
  * The papaparse reader's results were recorded in test/fixtures/csv-expected/ while it was still installed;
- * `bun apps/inventory/scripts/record-csv-parity.mjs` writes current-reader snapshots for an intentional wire-shape change.
+ * `bun cli/src/bin.main.ts parity record csv` (from apps/inventory) writes current-reader snapshots for an
+ * intentional wire-shape change.
  * The comparison only reads the recorded snapshots.
  *
  * @packageDocumentation

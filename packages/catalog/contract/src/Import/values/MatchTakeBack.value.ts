@@ -1,0 +1,81 @@
+/**
+ * Decisions a match took back from what was stored, of one kind on one re-matched field, with the rows. The one
+ * thing not to break: `count` is every row, `rows` names at most `takenBackRowsNamed` of them.
+ *
+ * @packageDocumentation
+ */
+
+import * as S from "effect/Schema"
+
+import { absentAsNone } from "@inventory/kernel/Wire"
+
+import { personName } from "../../internal/Described.ts"
+import { Field } from "../../values/Field.value.ts"
+import { RowId } from "../../values/RowId.id.ts"
+import { TakenBackKind } from "./TakenBackKind.value.ts"
+
+/** How many rows of one match's take-backs are named by row; the rest are counted. */
+export const takenBackRowsNamed = 200
+
+/**
+ * Decisions a match took back from what was stored, of one kind on one re-matched field (Benjamin, 2026-11-20, group
+ * 3: "the screen names it as taken back"). Every screen of the import names them from its picture, the matcher's
+ * included, until the person dismisses them: a decision already saved is the usual case, and the match rewrites it
+ * where nobody's save or confirm would say so. `rows` names up to `takenBackRowsNamed` of them; `count` is all.
+ * `saved` says, for each row named, which stored decision the part was taken from (the revision it was saved at): a
+ * row that waited over a decision is written across this match only when the decision the match took from is one the
+ * sender named, never a colleague's made since that happens to read the same.
+ */
+export class MatchTakeBack extends S.Opaque<MatchTakeBack, { readonly brand: unique symbol }>()(
+  S.Struct({
+    revision: S.Int.check(S.isGreaterThanOrEqualTo(0)).annotateKey({
+      description: "The draft's revision the match wrote: a screen holding an earlier one has not been told"
+    }),
+    by: personName("Who matched the column"),
+    field: Field.annotateKey({ description: "The field that reads another column, or none, since this match" }),
+    matched: Field.pipe(
+      absentAsNone({
+        description:
+          "The field the person matched by hand: another than `field` when that one lost its column to it. Left out on an entry stored before this was kept"
+      })
+    ),
+    reads: S.Boolean.pipe(
+      absentAsNone({
+        description:
+          "Whether `field` reads a column since this match; false when it was cleared, or lost its only one. Left out on an entry stored before this was kept"
+      })
+    ),
+    kind: TakenBackKind.annotateKey({
+      description: "What was taken back: accepts, Replaces or Keep-stored, keeps of one of two, undone fixes"
+    }),
+    count: S.Int.check(S.isGreaterThanOrEqualTo(1)).annotateKey({ description: "How many rows had one taken back" }),
+    rows: S.Array(RowId)
+      .check(S.isMaxLength(takenBackRowsNamed))
+      .annotateKey({ description: "The first rows, in the file's order; `count` says how many there are in all" }),
+    saved: S.Record(RowId, S.Int.check(S.isGreaterThanOrEqualTo(0)))
+      .check(S.isMaxProperties(takenBackRowsNamed))
+      .pipe(
+        absentAsNone({
+          description:
+            "For each row in `rows`, the draft's revision the stored decision the match took the part from was saved at: which decision it was, since a match never changes it and every save of another decision does. Left out on an entry stored before this was kept: such an entry cannot say whose decision it took from"
+        })
+      )
+  }).annotate({
+    identifier: "MatchTakeBack",
+    description: "Decisions of one kind a match of one field took back from what was stored, with the rows"
+  })
+) {}
+/** `MatchTakeBack` on the wire. */
+export declare namespace MatchTakeBack {
+  export interface Encoded {
+    readonly revision: number
+    readonly by: string
+    readonly field: Field.Encoded
+    readonly matched?: Field.Encoded
+    readonly reads?: boolean
+    readonly kind: TakenBackKind.Encoded
+    readonly count: number
+    readonly rows: ReadonlyArray<string>
+    readonly saved?: { readonly [rowId: string]: number }
+  }
+}

@@ -13,9 +13,9 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { ViewChange } from "@inventory/catalog-contract/Assistant/View.read"
 import type { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
 import type { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values/ColumnCatalog.value"
+import { ViewChange } from "@inventory/catalog-contract/Assistant/values/ViewChange.value"
 import type { ViewOperator } from "@inventory/catalog-contract/Assistant/values/ViewOperator.value"
 /** One sort as captured by an undo patch. */
 export class Sort extends S.Opaque<Sort, { readonly brand: unique symbol }>()(

@@ -30,10 +30,13 @@ import { toast } from "sonner"
 
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { UploadNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
-import { matchedColumn } from "@inventory/catalog-contract/Import/Mapping.read"
-import { StagedHead, StagedRow, StagedTable, UploadHead } from "@inventory/catalog-contract/Staging/Staged.read"
+import { matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
+import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { UploadChunk } from "@inventory/catalog-contract/Staging/Upload.payload"
 import { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
+import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
+import { UploadHead } from "@inventory/catalog-contract/Staging/values/UploadHead.value"
 import { requiredFields } from "@inventory/catalog-contract/values/Field.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
@@ -55,7 +58,7 @@ import { navigate } from "@inventory/ui/Route"
 
 import { catalogKeys } from "./Catalog.data.ts"
 import type { Client } from "./Catalog.runtime.ts"
-import { apiPrefixOf, fork, runExit } from "./Catalog.runtime.ts"
+import { apiPrefixOf, catalogRuntime, fork, runExit } from "./Catalog.runtime.ts"
 import { importTable, importView, openWorkbook } from "./Imports.atoms.ts"
 import { UploadState, rowsOf } from "./Upload.state.ts"
 import { ReadMessage, ReadRequest, ReaderProgress, ReaderWorkbook } from "./internal/protocol.ts"
@@ -483,7 +486,10 @@ const start = (input: {
         void request(`${prefix}/imports/uploads/${encodeURIComponent(id)}`, {
           method: "DELETE",
           keepalive: true
-        }).catch(() => {})
+        }).catch((cause: unknown) => {
+          // The page is leaving: nothing can be said. The server deletes what arrived within the hour.
+          catalogRuntime().runFork(Effect.logDebug("The upload could not be deleted on leaving the page", cause))
+        })
       }
     )
   }

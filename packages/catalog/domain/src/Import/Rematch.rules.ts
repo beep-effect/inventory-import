@@ -28,17 +28,21 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
-import type { RowDecisionFlags, SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
-import { RowDecision, StaleAccept } from "@inventory/catalog-contract/Import/Decision.payload"
-import { MatchTakeBack, takenBackRowsNamed } from "@inventory/catalog-contract/Import/Import.read"
-import { ColumnMove, MappingChoice, matchedColumn } from "@inventory/catalog-contract/Import/Mapping.read"
+import { matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
+import { ColumnMove } from "@inventory/catalog-contract/Import/values/ColumnMove.value"
+import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
+import { MatchTakeBack, takenBackRowsNamed } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { hasKeep, isLeftOut, placeLeftOut, placeOpen } from "@inventory/catalog-contract/Import/values/RowPlace.value"
+import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
+import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
 import { StoredChoice, storedUndecided } from "@inventory/catalog-contract/Import/values/StoredChoice.value"
 import { TakenBackKind } from "@inventory/catalog-contract/Import/values/TakenBackKind.value"
-import type { ItemFields } from "@inventory/catalog-contract/Item/Item.read"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
-import { StagedHead, StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
-import type { Suggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
+import type { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
+import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
+import type { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import type { Field } from "@inventory/catalog-contract/values/Field.value"
 import { fields } from "@inventory/catalog-contract/values/Field.value"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
@@ -46,11 +50,13 @@ import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { matchColumns } from "../Review/Mapping.rules.ts"
 import type { ItemsOfRow, StoredDifference } from "../Review/Review.rules.ts"
 import { carryDecisions, readsAsItem, review, ruleFixes } from "../Review/Review.rules.ts"
-import { Patch as GroupPatch, Part, applyPatch } from "../Review/ReviewFold.rules.ts"
-import { Change } from "../values/Change.value.ts"
+import { applyPatch } from "../Review/ReviewFold.rules.ts"
+import { Patch as GroupPatch } from "../Review/values/Patch.value.ts"
 import { ImportEvent } from "./events/ImportEvent.union.ts"
 import type { ColumnsAt } from "./values/ColumnsAt.value.ts"
 import { MatchingColumns } from "./values/ColumnsAt.value.ts"
+import type { GroupMade, OwnMade } from "./values/DecisionsMade.value.ts"
+import { DecisionsMade } from "./values/DecisionsMade.value.ts"
 import { ColumnsText, columnRead } from "./values/FieldColumns.value.ts"
 import { ItemsAsRead, noItemsRead } from "./values/ItemsAsRead.value.ts"
 import { OutOfForce } from "./values/OutOfForce.value.ts"
@@ -549,84 +555,6 @@ export const columnsAtOf = Effect.fn("columnsAtOf")(function* (
     entry.matching === 0 ? [entry] : [...list, entry]
   )
 })
-
-// Every decision of one import's review with the matching it was made on: each row's own decision and every act on a
-// group, as their instances hold them. A decision is made whole on one matching (an act is taken only on the matching
-// now, or refused `MatchedSince`), so each part of it was made on that matching and none needs a number of its own.
-const matchingMadeOn = S.Int.check(S.isGreaterThanOrEqualTo(0))
-
-/**
- * **Details**
- *
- * `own`: each decided row's own decision, the change that recorded it and the matching it was made on. `groups`: every
- * act on a group, its change, the change that took it back (0 while it is in force), the matching it was made on and
- * its rows split by the exact patch each got.
- *
- * @category models
- * @since 0.0.0
- */
-export class DecisionsMade extends S.Opaque<DecisionsMade, { readonly brand: unique symbol }>()(
-  S.Struct({
-    own: S.Record(
-      S.String,
-      S.Struct({
-        change: Change.pipe(S.annotateKey({ description: "The change that recorded the decision" })),
-        madeOn: matchingMadeOn.pipe(S.annotateKey({ description: "The import's matching it was made on" })),
-        decision: RowDecision.pipe(S.annotateKey({ description: "The row's own decision, as its instance holds it" }))
-      }).annotate({ description: "One row's own decision and the matching it was made on" })
-    ).pipe(S.annotateKey({ description: "Each decided row's own decision, by row id" })),
-    groups: S.Array(
-      S.Struct({
-        change: Change.pipe(S.annotateKey({ description: "The group act's own change" })),
-        undoneAt: Change.pipe(S.annotateKey({ description: "The change that took it back; 0 while it is in force" })),
-        madeOn: matchingMadeOn.pipe(S.annotateKey({ description: "The import's matching it was made on" })),
-        parts: S.Array(Part.pipe(S.annotateKey({ description: "Some rows and their one patch" }))).pipe(
-          S.annotateKey({ description: "The group's rows, split by the exact patch each got" })
-        )
-      }).annotate({ description: "One act on a group and the matching it was made on" })
-    ).pipe(S.annotateKey({ description: "Every act on a group of the import, in any order" }))
-  }).annotate({ description: "Every decision of one import's review, with the matching it was made on" })
-) {}
-/**
- * The encoded side of `DecisionsMade`: the same fields, each decision and patch encoded.
- *
- * @category models
- * @since 0.0.0
- */
-export declare namespace DecisionsMade {
-  export interface Encoded {
-    readonly own: {
-      readonly [row: string]: {
-        readonly change: number
-        readonly madeOn: number
-        readonly decision: RowDecisionFlags.Encoded
-      }
-    }
-    readonly groups: ReadonlyArray<{
-      readonly change: number
-      readonly undoneAt: number
-      readonly madeOn: number
-      readonly parts: ReadonlyArray<{
-        readonly patch: GroupPatch.Encoded
-        readonly rows: ReadonlyArray<string>
-      }>
-    }>
-  }
-}
-/**
- * One row's own decision, as `DecisionsMade` holds it.
- *
- * @category models
- * @since 0.0.0
- */
-export type OwnMade = DecisionsMade["own"][string]
-/**
- * One act on a group, as `DecisionsMade` holds it.
- *
- * @category models
- * @since 0.0.0
- */
-export type GroupMade = DecisionsMade["groups"][number]
 
 // Every field on the column it reads under these columns, as a person's choice: what the review is asked with.
 const choicesOf = (read: (field: Field) => O.Option<number>): ReadonlyArray<MappingChoice> =>

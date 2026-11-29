@@ -13,11 +13,15 @@ import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
-import { matchedColumn } from "@inventory/catalog-contract/Import/Mapping.read"
-import { maxNameLength } from "@inventory/catalog-contract/Item/Item.read"
+import { matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
+import { maxNameLength } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
-import type { NewSuggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
-import { Suggestion, suggestionField, suggestionFits } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
+import type { NewSuggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
+import {
+  Suggestion,
+  suggestionField,
+  suggestionFits
+} from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { SuggestionBy, SuggestionByKind } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
 import type { SuggestionKind } from "@inventory/catalog-contract/Suggestion/values/SuggestionKind.value"
 import { categories } from "@inventory/catalog-contract/values/Category.value"
