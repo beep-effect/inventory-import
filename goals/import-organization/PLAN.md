@@ -30,7 +30,7 @@ None for steps 2 and 3 (#130 merged 2026-11-29). Step 4 waits on #139.
 
 ## Steps 2 and 3, where they stand
 
-Pull request 1 is branch `feat/import-checks`, built on #141's branch. `laws imports` (`imports:check`) holds IM-4,
+Pull request 1 is #156, branch `feat/import-checks`, open for review with main merged in (#139, #141 and #142). `laws imports` (`imports:check`) holds IM-4,
 IM-5, IM-7 and IM-8 and wrote 180 files: 402 test imports by their package's name, 117 own-name imports as relative
 paths, 111 React imports whole, one app `../` as `@/`. Each repair is in `test/ImportPaths.test.ts`. A React import
 holding a comment is left for a person: ten kit files kept `useContext` with a reason inside the import, and the
@@ -39,7 +39,9 @@ imports of `packages/review/test/fixtures/` now go through `@inventory/review/fi
 review's column sizing moved into review. IM-7 met the atoms rule, which refused a whole `react` import; the hook ban
 moved to `no-restricted-properties` (round seven). `.oxlintrc.sort-imports.jsonc` and `sort-imports:check` and
 `:fix` exist for IM-3; it finds 371 imports, sorted and added to `bun run check` in step 4. oxfmt's `sortImports`
-leaves the names in braces alone (tried on 0.80.0), so the two do not fight.
+leaves the names in braces alone (tried on 0.80.0), so the two do not fight. After the merge with main, `--write`
+ran again over the kit's batch 4; four more kit files (action-bar, file-upload, stepper, tour) held a reason inside
+their React import and were done by hand, 14 in all. Steps 2 and 3 are done when #156 merges.
 
 ## The trial configuration
 
