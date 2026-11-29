@@ -185,9 +185,8 @@ how much of `rest`'s time is checkout and install and how much the root laws.
 
 ## Steps 5 and 6
 
-Built on the branch `goal/change-classification-skip`, on top of step 4 (#194). The plan put both after step 4 was
-seen on CI; they were built before, because step 4 cannot be seen until it is on main, and nothing here is merged
-by the agent. Step 4's skip has since been seen (the table above), so nothing holds them.
+On main since 2026-11-29, as pull request #197, merged after step 4's skip was seen (the table above). The pull
+request that added this sentence changes this file only, so its own run is the first to show these two steps.
 
 - **`web`, `slow`, the proofs' three parts and `reason`** skip their work on `run != 'false'`, where step 4 had
   `documents != 'true'`. `run=false` covers both: documents only, and a code change that reaches nothing the job
