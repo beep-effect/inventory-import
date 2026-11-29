@@ -7,6 +7,8 @@
 import * as Domain from "@alchemy.run/domain"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
+import * as Tuple from "effect/Tuple"
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 /** Where a meter is: a room, and the floor it is on. */
 export const Place = S.Struct({
@@ -23,9 +25,14 @@ export declare namespace Place {
   export type Encoded = { readonly room: string; readonly floor: number }
 }
 
+const MeterStatus = LiteralKit(["Idle", "Running"]).annotate({
+  identifier: "MeterStatus",
+  description: "Whether the meter has started"
+})
+
 /** A meter that was never started. */
 export const Idle = S.Struct({
-  status: S.tag("Idle").pipe(S.annotateKey({ description: "The idle status" }))
+  status: S.tag(MeterStatus.Enum.Idle).pipe(S.annotateKey({ description: "The idle status" }))
 }).annotate({ identifier: "Idle", description: "A meter that was never started" })
 /** A meter that was never started, as code holds it. */
 export type Idle = typeof Idle.Type
@@ -36,7 +43,7 @@ export declare namespace Idle {
 
 /** A meter that runs: what it reads, in which unit, and how many steps it was started with. */
 export const Running = S.Struct({
-  status: S.tag("Running").pipe(S.annotateKey({ description: "The running status" })),
+  status: S.tag(MeterStatus.Enum.Running).pipe(S.annotateKey({ description: "The running status" })),
   reading: S.Int.pipe(S.annotateKey({ description: "The meter reading" }), S.withConstructorDefault(Effect.succeed(0))),
   unit: S.String.pipe(
     S.annotateKey({ description: "The unit of the reading" }),
@@ -74,7 +81,7 @@ export declare namespace Running {
 }
 
 /** A meter, idle or running. */
-export const MeterState = S.Union([Idle, Running]).pipe(
+export const MeterState = MeterStatus.mapMembers(() => Tuple.make(Idle, Running)).pipe(
   S.annotate({ identifier: "MeterState", description: "An idle or running meter" }),
   S.toTaggedUnion("status")
 )

@@ -60,7 +60,7 @@ export declare namespace Enclosure {
 export class EnclosedMeter extends Domain.Aggregate("EnclosedMeter", {
   id: S.String,
   state: Enclosure,
-  initial: Enclosure.make({ meter: { reading: 0, steps: 0 } }),
+  initial: Enclosure.make({ meter: { steps: 0 } }),
   transitions: {
     AnEnclosedMeterReadsZero: ({ after }) => after.meter.reading === 0
   },

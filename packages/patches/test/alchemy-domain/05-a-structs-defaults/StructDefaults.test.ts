@@ -47,7 +47,7 @@ layer(NodeServices.layer)("a struct made without the fields that have a construc
       expect(said).toMatch(broken("AStartedMeterReadsOne"))
       expect(said).toMatch(broken("AStartedMeterIsOnTheSecondFloor"))
       expect(said).not.toMatch(/not supported|read wrongly|not decided|not proved/)
-      expect(said).toMatch(/Agreed with the real code: inputs picked for each of 2 paths/)
+      expect(report.agreement, said).toMatchObject({ compared: 2, uncompared: 0, differs: [] })
     }),
     120_000
   )

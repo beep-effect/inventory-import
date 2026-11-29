@@ -23,7 +23,8 @@ layer(NodeServices.layer)("a sequence the search found, of a model whose decide 
         apis: [DiaryApi],
         story: Story.make(Diaries),
         source: new URL("./Diary.model.ts", import.meta.url),
-        depth: 1
+        depth: 1,
+        walks: { count: 0 }
       })
       const said = Verify.render(report)
       expect(report.undone, said).toEqual([])

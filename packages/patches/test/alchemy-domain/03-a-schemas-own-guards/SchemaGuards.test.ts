@@ -14,7 +14,7 @@ import * as Effect from "effect/Effect"
 import type * as FileSystem from "effect/FileSystem"
 import type * as Path from "effect/Path"
 import { Code } from "./Code.aggregate.ts"
-import { Exact } from "./Exact.aggregate.ts"
+import { Exact, OptionalKey } from "./Exact.aggregate.ts"
 import { Ticket } from "./Ticket.aggregate.ts"
 import { Mark } from "./Unread.aggregate.ts"
 
@@ -42,7 +42,7 @@ layer(NodeServices.layer)("a schema's own guards", (it) => {
       const said = Prove.render(report)
       // Nothing was left unread, and the real code did what the prover read on every path it took.
       expect(said).not.toMatch(/not supported|read wrongly|not decided|not proved/)
-      expect(said).toMatch(/Agreed with the real code: inputs picked for each of 9 paths/)
+      expect(report.agreement, said).toMatchObject({ compared: 9, uncompared: 0, differs: [] })
       expect(A.map(report.commands, (command) => [command.command, command.accepted])).toEqual([
         ["Open", true],
         ["Note", true],
@@ -150,7 +150,19 @@ layer(NodeServices.layer)("a schema's own guards", (it) => {
       expect(said).toMatch(kept("NothingIsMarkedByItsVoid"))
       expect(said).toMatch(kept("The state stays in its schema"))
       expect(said).not.toMatch(/not supported|read wrongly|not decided|not proved/)
-      expect(said).toMatch(/Agreed with the real code: inputs picked for each of 9 paths/)
+      expect(report.agreement, said).toMatchObject({ compared: 9, uncompared: 0, differs: [] })
+    }),
+    120_000
+  )
+
+  it.effect(
+    "accept an omitted optional key and record the accepted command",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Prove.ProveError, FileSystem.FileSystem | Path.Path> {
+      const report = yield* Prove.report(OptionalKey, { source: new URL("./Exact.aggregate.ts", import.meta.url) })
+      const said = Prove.render(report)
+      expect(said).toMatch(
+        /✗ NothingIsMarkedByItsOptionalPair\n\s+✓ holds on the initial state\n\s+✗ AskOptionalPair: violated\n[\s\S]*?events\s+Marked \{ which: "optional pair" \}/
+      )
     }),
     120_000
   )

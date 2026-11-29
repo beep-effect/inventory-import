@@ -34,6 +34,21 @@ export declare namespace Pair {
   export type Encoded = { readonly first: number; readonly second: string | undefined }
 }
 
+/** A pair whose second part may be left out. */
+export class OptionalPair extends S.Opaque<OptionalPair, { readonly brand: unique symbol }>()(
+  S.Struct({
+    first: Pair.fields.first,
+    second: S.String.pipe(S.optionalKey, S.annotateKey({ description: "The second part, when supplied" }))
+  }).annotate({ identifier: "OptionalPair", description: "A pair whose second part may be omitted" })
+) {}
+/** `OptionalPair` on the wire. */
+export declare namespace OptionalPair {
+  export interface Encoded {
+    readonly first: number
+    readonly second?: string
+  }
+}
+
 /** Anything at all. */
 export const Whatever = S.Void.annotate({ identifier: "Whatever", description: "Anything at all" })
 /** Anything at all, as code holds it. */
@@ -150,6 +165,32 @@ export class Exact extends Domain.Aggregate("Exact", {
         ? [Marked.make({ which: "written pair" })]
         : NotMarked.make({}),
     AskVoid: (_mark, cmd) => (S.is(Whatever)(cmd.first) ? NotMarked.make({}) : [Marked.make({ which: "void" })])
+  },
+  evolve: {
+    Marked: (_mark, event) => ({ which: event.which })
+  }
+}) {}
+
+/** Ask the guard of a pair whose optional second part was left out. */
+export class AskOptionalPair extends Domain.Command("AskOptionalPair", {
+  input: { markId: S.String, first: S.Int },
+  events: [Marked],
+  rejects: [NotMarked]
+}) {}
+
+/** Records whether a guard accepts omission of an optional key. */
+export class OptionalKey extends Domain.Aggregate("OptionalKey", {
+  id: S.String,
+  state: S.Struct({ which: S.String }),
+  initial: { which: "" },
+  invariants: {
+    NothingIsMarkedByItsOptionalPair: (mark) => mark.which !== "optional pair"
+  },
+  commands: [AskOptionalPair],
+  keyOf: (cmd) => cmd.markId,
+  decide: {
+    AskOptionalPair: (_mark, cmd) =>
+      S.is(OptionalPair)({ first: cmd.first }) ? [Marked.make({ which: "optional pair" })] : NotMarked.make({})
   },
   evolve: {
     Marked: (_mark, event) => ({ which: event.which })

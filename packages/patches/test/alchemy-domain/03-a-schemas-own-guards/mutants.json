@@ -210,6 +210,13 @@
       "old": "`(>= ${value.term.text} ${literal(\"Real\", -Number.MAX_SAFE_INTEGER)})`,\n                `(<= ${value.term.text} ${literal(\"Real\", Number.MAX_SAFE_INTEGER)})`,",
       "new": "`(> ${value.term.text} ${literal(\"Real\", -Number.MAX_SAFE_INTEGER)})`,\n                `(< ${value.term.text} ${literal(\"Real\", Number.MAX_SAFE_INTEGER)})`,",
       "why": "the two safe-integer endpoints refused by strict symbolic bounds"
+    },
+    {
+      "key": "omitted-optional-key-refused",
+      "file": "lib/Prove/internal/Symbolic.js",
+      "old": "        ? \"true\"\n        : \"false\"\n      : decides(held, signature.type, run);",
+      "new": "        ? \"false\"\n        : \"false\"\n      : decides(held, signature.type, run);",
+      "why": "an absent optional field refused by a guard"
     }
   ]
 }

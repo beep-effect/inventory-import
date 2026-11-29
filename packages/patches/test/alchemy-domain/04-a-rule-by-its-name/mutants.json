@@ -21,6 +21,13 @@
       "old": "                        kind: \"relation\",\n                        source: ruleText(modules, definition, node),",
       "new": "                        kind: \"relation\",\n                        source: Paths.textOf(definition, node),",
       "why": "reads the relation holds reference instead of its declaration"
+    },
+    {
+      "key": "local-rule-reference-text",
+      "file": "lib/Prove/internal/Lock.js",
+      "old": "      return module.source.slice(declaration.init.start, declaration.init.end);",
+      "new": "      return hops === 0 && node.type === \"Identifier\"\n        ? Paths.textOf(definition, node)\n        : module.source.slice(declaration.init.start, declaration.init.end);",
+      "why": "a shorthand rule declared in the same module locked as its name"
     }
   ]
 }

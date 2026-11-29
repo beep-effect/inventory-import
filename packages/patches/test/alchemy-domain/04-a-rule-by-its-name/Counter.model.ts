@@ -9,13 +9,26 @@ export class Incremented extends Domain.Event("Incremented", {}) {}
 /** Increase the count. */
 export class Increment extends Domain.Command("Increment", { input: { counterId: S.String }, events: [Incremented] }) {}
 
+/** The count held by a counter. */
+export class CounterState extends S.Opaque<CounterState, { readonly brand: unique symbol }>()(
+  S.Struct({
+    count: S.Int.pipe(S.annotateKey({ description: "The current count" }))
+  }).annotate({ identifier: "CounterState", description: "The count held by a counter" })
+) {}
+/** `CounterState` on the wire. */
+export declare namespace CounterState {
+  export interface Encoded {
+    readonly count: number
+  }
+}
+
 /** A counter incremented by a decision. */
 export class Counter extends Domain.Aggregate("Counter", {
   id: S.String,
-  state: S.Struct({ count: S.Int }),
-  initial: { count: 0 },
+  state: CounterState,
+  initial: CounterState.make({ count: 0 }),
   events: [Incremented],
-  evolve: { Incremented: (counter) => ({ count: counter.count + 1 }) }
+  evolve: { Incremented: (counter) => CounterState.make({ count: counter.count + 1 }) }
 }) {}
 
 /** The decision with an imported transition. */

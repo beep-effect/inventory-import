@@ -86,20 +86,27 @@ export declare namespace TicketCommand {
     | { readonly _tag: "Close"; readonly ticketId: string; readonly by: string }
 }
 
-const Title = S.String.check(S.isMaxLength(20)).annotate({
-  identifier: "Title",
-  description: "A ticket title of at most twenty characters"
-})
-const Notes = S.Int.check(S.isBetween({ minimum: 0, maximum: 3 })).annotate({
-  identifier: "Notes",
-  description: "The number of notes on a ticket"
-})
+const Title = S.String.check(S.isMaxLength(20))
+  .annotate({ identifier: "Title", description: "A ticket title of at most twenty characters" })
+  .pipe(S.annotateKey({ description: "The title under which the ticket was opened" }))
+const Notes = S.Int.check(S.isBetween({ minimum: 0, maximum: 3 }))
+  .annotate({ identifier: "Notes", description: "The number of notes on a ticket" })
+  .pipe(S.annotateKey({ description: "The number of notes added to the ticket" }))
 
 /** What a ticket is: new, open under a title of at most 20 characters with at most 3 notes, or closed. */
 export const TicketState = S.Union([
-  S.Struct({ status: S.Literal("New") }),
-  S.Struct({ status: S.Literal("Open"), title: Title, notes: Notes }),
-  S.Struct({ status: S.Literal("Closed"), title: Title, notes: Notes, by: S.String })
+  S.Struct({ status: S.Literal("New").pipe(S.annotateKey({ description: "The ticket has yet to open" })) }),
+  S.Struct({
+    status: S.Literal("Open").pipe(S.annotateKey({ description: "The ticket is open" })),
+    title: Title,
+    notes: Notes
+  }),
+  S.Struct({
+    status: S.Literal("Closed").pipe(S.annotateKey({ description: "The ticket is closed" })),
+    title: Title,
+    notes: Notes,
+    by: S.String.pipe(S.annotateKey({ description: "The person who closed the ticket" }))
+  })
 ]).pipe(
   S.annotate({ identifier: "TicketState", description: "A new, open, or closed ticket" }),
   S.toTaggedUnion("status")

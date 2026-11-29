@@ -7,6 +7,8 @@
 import * as Domain from "@alchemy.run/domain"
 import { constFalse, constTrue } from "effect/Function"
 import * as S from "effect/Schema"
+import * as Tuple from "effect/Tuple"
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 /** A whole number, said as a check on a union: a check the prover applies to a number only, not to a union. */
 export const WholeOrOne = S.Union([S.Finite, S.Literal(1)])
@@ -19,11 +21,12 @@ export declare namespace WholeOrOne {
   export type Encoded = number
 }
 
+const Size = LiteralKit([1, 2]).annotate({ identifier: "Size", description: "The numeric size discriminator" })
+
 /** A union told by a number. The library finds a case by the text the number turns into; the prover reads text only. */
-export const Sized = S.Union([
-  S.Struct({ size: S.Literal(1), held: S.Int }),
-  S.Struct({ size: S.Literal(2), held: S.Int })
-]).pipe(
+export const Sized = Size.mapMembers(([one, two]) =>
+  Tuple.make(S.Struct({ size: one, held: S.Int }), S.Struct({ size: two, held: S.Int }))
+).pipe(
   S.annotate({ identifier: "Sized", description: "A held value with a numeric size discriminator" }),
   S.toTaggedUnion("size")
 )
@@ -78,14 +81,14 @@ export class AskUnion extends Domain.Command("AskUnion", {
 
 /** Asks a union told by a number which case a value is. */
 export class AskSize extends Domain.Command("AskSize", {
-  input: { markId: S.String, size: S.Literals([1, 2]) },
+  input: { markId: S.String, size: Size },
   events: [Marked],
   rejects: [NotMarked]
 }) {}
 
 /** Asks a union told by a number whether a value is one of some cases. */
 export class AskEither extends Domain.Command("AskEither", {
-  input: { markId: S.String, size: S.Literals([1, 2]) },
+  input: { markId: S.String, size: Size },
   events: [Marked],
   rejects: [NotMarked]
 }) {}
