@@ -17,12 +17,12 @@ request of its own.
 | 1 | The laws that read oxlint's report pass in a JetBrains terminal | an hour | done (2026-11-29) |
 | 2 | Loose ends: the push rule, `docs:check`'s warnings, the explorations' README | an hour | done (2026-11-29) |
 | 3 | `CLAUDE.md` under 400 lines; the two agent files name folders that exist | half a day | `CLAUDE.md`: moved to [focus-and-friction](../focus-and-friction/PLAN.md), step 4, at 200 lines (2026-11-26); the agent files: done (2026-11-29) |
-| 4 | The prover reads a case's own `status` (a fourth patch) | a day or two | todo |
+| 4 | The prover reads a case's own `status` (a fourth patch) | a day or two | done (2026-11-29) |
 | 5 | The transitions say their claim, if the prover reads a helper | a day, after an experiment | todo |
 | 6 | The five longest files split | several days, one file a pull request | todo |
 | 7 | The review a person uses runs on the model | the exploration's moves 2 on: weeks | todo |
 
-**Current blocker:** none. Next is step 4.
+**Current blocker:** none. Next is step 5, which opens with an experiment.
 
 ## What was done before this plan
 
@@ -236,3 +236,19 @@ there was the other 21. Nothing was left to fix.
   files of the catalog in the recipe's order. It had to guess where the migration and the test go; the file now says.
   That second wording was not put to a fresh agent again, and `frontend.md` was put to none.
 
+### Step 4 (2026-11-29)
+
+- **The patch was already on `main`**, written under another goal: `packages/patches/alchemy-domain/05-a-structs-defaults.patch`
+  (`ba3ac17f`; reported upstream as issue 3861, `docs/upstream-prover-struct-defaults.md`). It is the repository's
+  fifth, not a fourth, and wider than this step asked: the prover reads the tag of `Schema.tag` and every constructor
+  default that is a number, a text, a truth or `null`. The catalog's model writes no status in a `make` on `main` today. No
+  patch was written here, and the question kept for a patch larger than the third was never asked.
+- **What this step did.** The usage model still wrote its status in three `make` calls
+  (`Allowance.aggregate.ts`, `CallTaken.event.ts`): they are out. Its proof, its Verify on the lock as it was, and
+  its tests pass; the lock was not written again, since no rule changed. `docs/building.md`, "The model's blocks",
+  still said "with the status written out": it now says the status is not written, and which defaults the prover
+  reads. `CLAUDE.md` did not hold the rule any more, nor the header of `Import.aggregate.ts`.
+- **Left as they are:** a state written as a plain value in a story's expectation (`Story.state(prairie, { status:
+  "Fresh" })`) keeps its status. It is what the state must equal, not a `make`.
+- **Checked:** `env -u TERMINAL_EMULATOR bun run check:full` on this tree, 130 of 130 tasks, 113 of them from turbo's
+  cache of a run made minutes before on the same tree.

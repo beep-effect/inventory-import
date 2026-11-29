@@ -55,7 +55,7 @@ which is why `from` names it; the other four rest on no exploration, and each sa
 
 - [x] `TERMINAL_EMULATOR=JetBrains-JediTerm bun run check` passes, and a test feeds each law that reads oxlint's
   report a finding whose file is a `file://` address.
-- [ ] `bun run --cwd packages/catalog/model prove` passes with no `status:` written in any `make` of a state, the
+- [x] `bun run --cwd packages/catalog/model prove` passes with no `status:` written in any `make` of a state, the
   patch's own test fails without the patch (`bun run beep patches prove`), and `CLAUDE.md` no longer asks for the
   status to be written out.
 - [ ] Either `Group`, `Row` and `Import` say their transitions through helpers and `bun run --cwd packages/catalog/model verify`
