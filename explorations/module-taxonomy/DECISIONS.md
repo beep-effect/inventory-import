@@ -19,6 +19,19 @@ decisions 14 to 21 on 2026-11-28, decisions 22 and 23, the first raised by him, 
 
 ## Answered
 
+### 2026-11-29: decision 25b after its experiment, step 18 goes ahead
+
+[Research 03](research/03-a-pattern-export-key-in-six-tools.md) ran the experiment 25b asks for. The type-check,
+Vite, the Worker's build, Verify, the docs check and the app's two `.mjs` scripts each resolve a pattern key. One law
+outside the six does not read one: `laws boundaries` looks an import up in `exports` by the key as written, so under
+a pattern key it passes a screen that loads a port.
+
+Question: should step 18 go ahead with `laws boundaries` taught to read a pattern key in the same change? Answer:
+"Yes, go ahead". I chose; the agent recommended the same. The change that writes the first pattern key also makes
+the law read the kind from the specifier's own ending, with a test that a screen loading a port through a pattern
+key is refused; no key changes in a change that leaves the law as it is. Rejected: "Hold step 18". Reverse: write
+the keys out by hand again, as 25b says; the law keeps reading both.
+
 ### 2026-11-29: decision 34, three kinds with nothing of their own to check
 
 Asked by dialog after decision 25e reached the census ([research 02](research/02-the-census.md), "Each kind outside

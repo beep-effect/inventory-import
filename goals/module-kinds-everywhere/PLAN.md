@@ -31,7 +31,7 @@ were added on 2026-11-29 with decision 25; they keep the numbers after 15 so no 
 | 15 | The registry names no file by its path; `docs/architecture.md`, `docs/laws.md` and `docs/kit.md` say the layout as it is | the docs' "Layout" and "What the type-check enforces" | steps 6 to 14, 16 to 20 and 22 | todo |
 | 16 | A kind's folder whatever the count (decision 25a): `block-files`' count replaced by the folder; `Review/`'s four commands, `Row/`'s and `Group/`'s events with their unions and usage's `Allowance` moved, each model's lock unchanged | `BlockFiles.rules.ts` (`foldered`); module-kinds' step 5 | step 2 for `Allowance` | todo |
 | 17 | The experiment: a pattern export key per kind on a copy of the catalog's model and contract, read by the type-check, Vite, the Worker's build, Verify, the docs check and the app's two `.mjs` scripts; a NET-NEW report in `explorations/module-taxonomy/research/` | `scratchpad/experiments/kind-registry` (its resolving of an import through `exports`) | nothing | done |
-| 18 | The three models and the three contracts export by a pattern for each kind; every import of them rewritten; a law refuses a key that names one file | 113 keys (58, 21, 15, 7, 9, 3) and their imports; `Kinds.schema.ts` (which kinds a layer opens) | step 17, and **Benjamin's** word if a tool did not resolve the key; steps 11, 14 and 16, so each import is rewritten once | todo |
+| 18 | The three models and the three contracts export by a pattern for each kind; every import of them rewritten; a law refuses a key that names one file; `laws boundaries` reads a pattern key, with a test | 113 keys (58, 21, 15, 7, 9, 3) and their imports; `Kinds.schema.ts` (which kinds a layer opens) | step 17, and **Benjamin's** word if a tool did not resolve the key; steps 11, 14 and 16, so each import is rewritten once | todo |
 | 19 | The contracts' values and ids in files of their kind, as step 14 did the models' | the 87 values of the three contracts in research 01 | steps 13 and 18 | todo |
 | 20 | `laws block-files` reads a model's tests: a block is read as a namespace there too (decision 25f) | `BlockFiles.rules.ts`; the census' count | step 3 | todo |
 | 21 | An upstream note for patch `04` and one for patch `05`, listed in `docs/index.md`. Sending either is **Benjamin's** | `docs/upstream-prover-schema-guards.md`, the third patch's note; `packages/patches/alchemy-domain` | nothing | todo |
@@ -229,8 +229,9 @@ All six tools resolve a pattern key, and no package's `exports` was changed.
   ([DECISIONS](../../explorations/module-taxonomy/DECISIONS.md)), the recommended option in each.
 - Step 18's go-ahead, if step 17 finds a tool that does not resolve a pattern key. Where every tool does, the
   step goes ahead on decision 25b.
-  Step 17 found that all six do, and that `laws boundaries` does not read one: whether step 18 goes ahead with the
-  law taught in the same change is his.
+  Step 17 found that all six do, and that `laws boundaries` does not read one. He answered on 2026-11-29: "Yes, go
+  ahead", with the law taught to read a pattern key in the same change that writes the first one
+  ([DECISIONS](../../explorations/module-taxonomy/DECISIONS.md), "decision 25b after its experiment").
 - Sending the upstream notes of step 21 to the library's authors.
 - Which goal moves first on a package where the uptake goal has a branch open, when a step meets one.
 
