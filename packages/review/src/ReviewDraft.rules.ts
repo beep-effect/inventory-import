@@ -18,6 +18,7 @@ import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
 import {
+  Act,
   CellMark,
   ColumnMatch,
   DraftStep,
@@ -26,11 +27,13 @@ import {
   HeldRow,
   ImportChange,
   ImportResult,
+  Patch,
   Problem,
   ReadyRow,
   ReviewDraft
 } from "@inventory/review/ReviewTypes"
 import type {
+  ActPart,
   Choice,
   Counts,
   QueueEntry,
@@ -45,6 +48,7 @@ import type {
   RowView,
   ReviewWords,
   SavedDecisions,
+  Step,
   UndoStep,
   Why,
   Decided
@@ -740,10 +744,18 @@ export type Outcome = {
   readonly changed: ReadonlyArray<string>
   /** After an undo or a redo: the row to return focus to; none otherwise. */
   readonly focus: O.Option<string>
+  /**
+   * What the press wrote, in the order it wrote it: each row, what the press did to it and the row's whole decision
+   * after it. Empty after an undo or a redo, which hand on no act. `actsOf` makes the acts to hand on from it.
+   */
+  readonly written: ReadonlyArray<Written>
 }
 
+/** One row a press wrote: what the press did to it, and its whole decision after the press. */
+export type Written = { readonly row: string; readonly patch: Patch; readonly decision: RowDecision }
+
 /** Nothing changed: the state as it was, nothing to announce. */
-const unchanged = (state: ReviewState): Outcome => ({ state, label: "", changed: [], focus: O.none() })
+const unchanged = (state: ReviewState): Outcome => ({ state, label: "", changed: [], focus: O.none(), written: [] })
 
 /**
  * Takes `step` off one stack and puts its mirror on the other: the rows go back to the decisions `step` holds, and
@@ -781,7 +793,8 @@ const travel = (state: ReviewState, way: "undo" | "redo"): Outcome => {
             : { decisions, undo: [...state.undo, mirror], redo: state.redo.slice(0, -1) },
         label: `${way === "undo" ? "Undone" : "Redone"}: ${step.label}`,
         changed: [...HashMap.keys(step.before)],
-        focus: step.focus
+        focus: step.focus,
+        written: []
       }
     }
   })
@@ -802,7 +815,8 @@ interface Deciding {
   readonly viewOf: (rowId: string) => O.Option<RowView>
   readonly decisionOf: (rowId: string) => O.Option<RowDecision>
   readonly has: (rowId: string) => boolean
-  readonly set: (rowId: string, decision: RowDecision) => void
+  /** Writes one row: its decision after the press, and what the press did to it. */
+  readonly set: (rowId: string, decision: RowDecision, patch: Patch) => void
   readonly written: () => number
   /** Accepting a fix: an undone rule fix goes back into force, a proposal is marked accepted. */
   readonly accept: (view: RowView) => void
@@ -838,8 +852,13 @@ const decide: {
   const byId = MutableHashMap.fromIterable(views.map((view) => [view.row.id, view] as const))
   const decisionOf = (rowId: string): O.Option<RowDecision> => HashMap.get(state.decisions, rowId)
   const next = MutableHashMap.empty<string, RowDecision>()
-  const set = (rowId: string, decision: RowDecision): void => {
+  // What the press did to each row it wrote, and the rows in the order it first wrote them.
+  const patches = MutableHashMap.empty<string, Patch>()
+  const order: Array<string> = []
+  const set = (rowId: string, decision: RowDecision, patch: Patch): void => {
+    if (!MutableHashMap.has(next, rowId)) order.push(rowId)
     MutableHashMap.set(next, rowId, decision)
+    MutableHashMap.set(patches, rowId, patch)
   }
   const accept = (view: RowView): void => {
     const proposed = O.flatMap(view.problem, (problem) => problem.fix)
@@ -859,7 +878,8 @@ const decide: {
                 accepted: [...without(decision.accepted, fix.column), fix.column]
               })
             : ReviewDecision.make({ ...decision, accepted: [...without(decision.accepted, fix.column), fix.column] })
-      })
+      }),
+      Patch.cases.accept.make({ kind: "accept", column: fix.column, lift: wasApplied })
     )
   }
   const label = write({
@@ -881,7 +901,12 @@ const decide: {
     state: { decisions, undo: [...state.undo, step], redo: [] },
     label,
     changed: changes.map(([rowId]) => rowId),
-    focus: O.none()
+    focus: O.none(),
+    written: A.getSomes(
+      A.map(order, (row) =>
+        O.all({ row: O.some(row), patch: MutableHashMap.get(patches, row), decision: MutableHashMap.get(next, row) })
+      )
+    )
   }
 })
 
@@ -896,6 +921,11 @@ const reverting = (decision: O.Option<RowDecision>, column: string): RowDecision
         accepted: without(decision.accepted, column)
       })
   })
+
+// Made when a press needs them, not when this module loads: `ReviewTypes` reads this module while it is loading, so
+// `Patch` is not there yet at the top of this file.
+const leaving = (): Patch => Patch.cases.leaveOut.make({ kind: "leaveOut" })
+const keeping = (): Patch => Patch.cases.keep.make({ kind: "keep" })
 
 /** Applies one action. Unknown rows and rows the action does not fit are skipped, never guessed at. */
 export function act(input: ActInput): Outcome {
@@ -935,13 +965,14 @@ export function act(input: ActInput): Outcome {
           O.match(d.decisionOf(rowId), {
             onNone: () => ReviewDecision.make({ place: kept }),
             onSome: (decision) => ReviewDecision.make({ ...decision, place: kept })
-          })
+          }),
+          keeping()
         )
         let left = 0
         for (const rival of rivals.value) {
           const decision = d.decisionOf(rival)
           if (!d.has(rival) || decidedByPerson(decision)) continue
-          d.set(rival, leaveOut(decision))
+          d.set(rival, leaveOut(decision), leaving())
           left += 1
         }
         return left === 0 ? "Row kept" : `Row kept, ${plural(left, "copy", "copies")} left out`
@@ -979,7 +1010,8 @@ export function act(input: ActInput): Outcome {
                 onNone: () => ReviewDecision.make({ edits: { [column]: value } }),
                 onSome: (decision) =>
                   ReviewDecision.make({ ...decision, edits: { ...decision.edits, [column]: value } })
-              })
+              }),
+              Patch.cases.edit.make({ kind: "edit", column, value })
             )
           }
         }
@@ -994,7 +1026,7 @@ export function act(input: ActInput): Outcome {
           // A row already in the system, or one nothing here can fix, is not imported whatever the person does:
           // there is nothing to leave out.
           if (view.status === "out" || view.status === "stored" || view.status === "cannot") continue
-          d.set(rowId, leaveOut(d.decisionOf(rowId)))
+          d.set(rowId, leaveOut(d.decisionOf(rowId)), leaving())
         }
         return `${plural(d.written(), "row", "rows")} left out`
       }),
@@ -1002,7 +1034,11 @@ export function act(input: ActInput): Outcome {
       decide(input, O.some(rowId), (d) => {
         const decision = d.decisionOf(rowId)
         if (O.isNone(decision) || !isLeftOut(decision.value.place)) return ""
-        d.set(rowId, ReviewDecision.make({ ...decision.value, place: putBack(decision.value.place) }))
+        d.set(
+          rowId,
+          ReviewDecision.make({ ...decision.value, place: putBack(decision.value.place) }),
+          Patch.cases.putBack.make({ kind: "putBack" })
+        )
         return "Row put back"
       }),
     edit: ({ rowId, column, value }) =>
@@ -1015,7 +1051,8 @@ export function act(input: ActInput): Outcome {
           O.match(decision, {
             onNone: () => ReviewDecision.make({ edits: { [column]: value } }),
             onSome: (decision) => ReviewDecision.make({ ...decision, edits: { ...decision.edits, [column]: value } })
-          })
+          }),
+          Patch.cases.edit.make({ kind: "edit", column, value })
         )
         return "Value changed"
       }),
@@ -1025,7 +1062,7 @@ export function act(input: ActInput): Outcome {
         const mark = O.flatMap(view, (view) => R.get(view.marks, column))
         // Only a fix that is in force or waiting, and not a value the person typed themselves.
         if (O.isNone(view) || O.isNone(mark) || mark.value.by === "you" || view.value.status === "stored") return ""
-        d.set(rowId, reverting(d.decisionOf(rowId), column))
+        d.set(rowId, reverting(d.decisionOf(rowId), column), Patch.cases.revert.make({ kind: "revert", column }))
         return RevertHow.match(how, { undo: () => "Fix undone", reject: () => "Proposal rejected" })
       }),
     revertGroup: ({ groupId }) =>
@@ -1034,11 +1071,95 @@ export function act(input: ActInput): Outcome {
         if (O.isNone(foundGroup)) return ""
         const group = foundGroup.value
         for (const rowId of group.rowIds) {
-          d.set(rowId, reverting(d.decisionOf(rowId), group.column))
+          d.set(
+            rowId,
+            reverting(d.decisionOf(rowId), group.column),
+            Patch.cases.revert.make({ kind: "revert", column: group.column })
+          )
         }
         return `${plural(d.written(), "fix", "fixes")} undone`
       })
   })
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// One press, as it is handed on
+// ---------------------------------------------------------------------------------------------------------------
+
+/**
+ * Whether a press is handed on as one act on a group of rows: the group presses always; an accept, a leave-out and a
+ * keep when they wrote more than one row. Every other press is one row's decision; undo and redo are neither.
+ *
+ * @example isGroupAct({ type: "keep", rowId: "a" }, 3) // true: the row kept and two copies left out
+ */
+export const isGroupAct: {
+  (rows: number): (action: Action) => boolean
+  (action: Action, rows: number): boolean
+} = dual(2, (action: Action, rows: number): boolean =>
+  Action.match(action, {
+    acceptGroup: () => true,
+    chooseGroup: () => true,
+    revertGroup: () => true,
+    accept: () => rows > 1,
+    leaveOut: () => rows > 1,
+    keep: () => rows > 1,
+    putBack: () => false,
+    edit: () => false,
+    revert: () => false,
+    undo: () => false,
+    redo: () => false
+  })
+)
+
+/**
+ * The rows a press wrote, split by the exact patch each got, in the order the press first wrote each patch. A group
+ * read back through its parts equals what `act` wrote only when the split is exact: two rows share a part only when
+ * the press did the very same thing to both.
+ */
+export const partsOf = (written: ReadonlyArray<Pick<Written, "row" | "patch">>): ReadonlyArray<ActPart> => {
+  const samePatch = S.toEquivalence(Patch)
+  // The distinct patches in the order the press first wrote each: few, however many rows the press wrote.
+  const patches = A.dedupeWith(
+    A.map(written, (one) => one.patch),
+    samePatch
+  )
+  return A.map(patches, (patch) => ({
+    patch,
+    rows: A.map(
+      A.filter(written, (one) => samePatch(one.patch, patch)),
+      (one) => one.row
+    )
+  }))
+}
+
+/**
+ * The acts one press hands on, under the step made for it: one `group` act for a press on a group of rows, one `row`
+ * act with the row's whole decision for a press on one row, and none for a press that changed nothing, an undo or a
+ * redo.
+ *
+ * @example actsOf({ action, outcome: act({ ...input, action }), step }) // [{ type: "row", step, row, decision, label }]
+ */
+export const actsOf = (input: {
+  readonly action: Action
+  readonly outcome: Pick<Outcome, "written" | "label">
+  readonly step: Step
+}): ReadonlyArray<Act> => {
+  const { written, label } = input.outcome
+  if (isGroupAct(input.action, written.length))
+    return A.isReadonlyArrayNonEmpty(written)
+      ? [
+          Act.cases.group.make({
+            type: "group",
+            step: input.step,
+            parts: partsOf(written),
+            count: written.length,
+            label
+          })
+        ]
+      : []
+  return A.map(written, (one) =>
+    Act.cases.row.make({ type: "row", step: input.step, row: one.row, decision: one.decision, label })
+  )
 }
 
 // ---------------------------------------------------------------------------------------------------------------

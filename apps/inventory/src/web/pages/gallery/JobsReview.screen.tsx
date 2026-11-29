@@ -40,7 +40,7 @@ const statusTone = { ready: "info", waiting: "warning", out: "neutral" } as cons
 /** Which view is open, which jobs it lists, the region's decisions and the jobs left out. */
 const jobsView = Atom.make<View>("jobs")
 const jobsFilter = Atom.make<JobFilter>("waiting")
-// The region's decisions with their undo: the region writes them here, and they outlive the region, so switching
+// The region's decisions with their undo: the region hands them here after every press, and they outlive the region, so switching
 // views and coming back finds every answer and "Undo last step" where they were.
 const jobState = Atom.make(restored({}))
 const jobDecisions = Atom.map(jobState, saved)
@@ -235,6 +235,7 @@ export function JobsReview() {
             columns={lineColumnsAtom}
             rows={jobQuestionRows}
             decisions={jobState}
+            onState={jobState}
             problemKinds={jobLineKinds}
             summary={[]}
             recheck={lineRecheck}

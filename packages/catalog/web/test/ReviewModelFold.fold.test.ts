@@ -39,6 +39,7 @@ import { Row } from "@inventory/catalog-model/Row/Row.aggregate"
 import { ReviewMovedOn } from "@inventory/catalog-model/Import/Import.rejection"
 import * as ImportStaged from "@inventory/catalog-model/Import/events/ImportStaged.event"
 import { Catalog, CatalogHandlers } from "@inventory/catalog-model/Catalog.model"
+import * as ReviewFold from "@inventory/catalog-model/Review/ReviewFold.rules"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import {
@@ -56,16 +57,7 @@ import {
   toRegionRows,
   toServerDecisions
 } from "@inventory/catalog-web/ImportReview"
-import {
-  isKept,
-  isLeftOut,
-  kept,
-  leftOut,
-  putBack,
-  ReviewDecision,
-  RowPlace,
-  toFlags
-} from "@inventory/review/ReviewDecision"
+import { isKept, isLeftOut, ReviewDecision, RowPlace, toFlags } from "@inventory/review/ReviewDecision"
 import { act, Action, appliedGroups, columnFor, saved, viewRows, waitingGroups } from "@inventory/review/ReviewDraft"
 import {
   Fix,
@@ -82,7 +74,6 @@ import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
-import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -95,41 +86,33 @@ const reviewColumns: ReadonlyArray<ReviewColumn> = []
 // What a group act does to one row, and the fold
 // ---------------------------------------------------------------------------------------------------------------
 
-/**
- * What one press did to one row, read from the press and never from the row's later state: an `accept` says whether
- * it also put an undone rule fix back in force (`lift`), because the rows a screen draws change with the decisions and
- * would answer that differently later.
- */
-const Patch = S.Union([
-  S.Struct({ kind: S.tag("accept"), column: S.String, lift: S.Boolean }),
-  S.Struct({ kind: S.tag("edit"), column: S.String, value: S.String }),
-  S.Struct({ kind: S.tag("leaveOut") }),
-  S.Struct({ kind: S.tag("keep") }),
-  S.Struct({ kind: S.tag("putBack") }),
-  S.Struct({ kind: S.tag("revert"), column: S.String })
-])
-  .annotate({ description: "What one press did to one row" })
-  .pipe(S.toTaggedUnion("kind"))
-type Patch = typeof Patch.Type
+// The patch, a group's two texts and the fold itself are the model's (`@inventory/catalog-model/ReviewFold`), on the
+// contract's `RowDecision`. This file holds the screen's decisions as the region does (`ReviewDecision`), so each call
+// crosses with the two functions the Review step crosses with (`toServerDecisions`, `toRegionDecisions`), and two
+// decisions are the same when the server holds them as the same: a decision holds a field once, as accepted or as
+// undone, where the region can list a field under both.
+type Patch = ReviewFold.Patch
+type Part = ReviewFold.Part
+type GroupUnit = ReviewFold.GroupUnit
+const { Patch, GroupPatches, GroupRows } = ReviewFold
 const samePatch = S.toEquivalence(Patch)
 
-/** A group's `patch` text: its distinct patches. Its `rows` text: the rows that got each, in the same order. */
-const GroupPatches = Patch.pipe(S.Array, S.fromJsonString)
-const GroupRows = S.String.pipe(S.Array, S.Array, S.fromJsonString)
-
 const undecided = ReviewDecision.make({})
-const sameDecision = S.toEquivalence(ReviewDecision)
+const sameStored = S.toEquivalence(RowDecision)
 
-/** One complete patch application, starting from an open row when no decision has been recorded. */
-class PatchApplication extends S.Opaque<PatchApplication, { readonly brand: unique symbol }>()(
-  S.Struct({
-    decision: ReviewDecision.pipe(
-      S.annotateKey({ description: "Decision before the press, initially open" }),
-      S.withConstructorDefault(Effect.succeed(undecided))
-    ),
-    patch: Patch.annotateKey({ description: "The press applied to that decision" })
-  }).annotate({ description: "The independent fold's complete input for applying one patch" })
-) {}
+/** One decision as the server holds it. */
+const toServer = (decision: ReviewDecision): RowDecision =>
+  O.getOrThrow(R.get(toServerDecisions({ row: decision }), "row"))
+/** One decision as the region holds it. */
+const toRegion = (decision: RowDecision): ReviewDecision =>
+  O.getOrThrow(R.get(toRegionDecisions({ row: decision }), "row"))
+const sameDecision = (one: ReviewDecision, other: ReviewDecision): boolean => sameStored(toServer(one), toServer(other))
+
+/** A value typed in a column, as the model's patch: the answer for a stored item is a patch of its own. */
+const typedIn = (column: string, value: string): Patch =>
+  column === storedChoice && (value === "keep" || value === "replace")
+    ? Patch.cases.stored.make({ kind: "stored", choice: value })
+    : Patch.cases.edit.make({ kind: "edit", column, value })
 
 /** Every staged row starts with no undo recorded; a taken undo replaces both fields together. */
 class LastUndo extends S.Opaque<LastUndo, { readonly brand: unique symbol }>()(
@@ -145,97 +128,43 @@ class LastUndo extends S.Opaque<LastUndo, { readonly brand: unique symbol }>()(
   }).annotate({ description: "A staged row's complete last-undo comparison" })
 ) {}
 
-const without = (list: ReadonlyArray<string>, item: string): ReadonlyArray<string> =>
-  A.filter(list, (entry) => entry !== item)
 const keptFlag = (decision: ReviewDecision): boolean =>
   isKept(decision.place) || (RowPlace.guards.leftOut(decision.place) && decision.place.wasKept)
 
-/** One patch on a row's decision, as `act` writes it. */
-const applyPatch = (before: O.Option<ReviewDecision>, patch: Patch): ReviewDecision => {
-  const application = PatchApplication.make({ patch, ...R.getSomes({ decision: before }) })
-  const d = application.decision
-  return Patch.match(application.patch, {
-    accept: ({ column, lift }) =>
-      ReviewDecision.make({
-        ...d,
-        reverted: lift ? without(d.reverted, column) : d.reverted,
-        accepted: [...without(d.accepted, column), column]
-      }),
-    edit: ({ column, value }) => ReviewDecision.make({ ...d, edits: { ...d.edits, [column]: value } }),
-    leaveOut: () => ReviewDecision.make({ ...d, place: leftOut(O.exists(before, keptFlag)) }),
-    keep: () => ReviewDecision.make({ ...d, place: kept }),
-    putBack: () => ReviewDecision.make({ ...d, place: putBack(d.place) }),
-    revert: ({ column }) =>
-      ReviewDecision.make({
-        ...d,
-        reverted: [...without(d.reverted, column), column],
-        accepted: without(d.accepted, column)
-      })
-  })
-}
+/** One patch on a row's decision, as the model lays it. */
+const applyPatch = (before: O.Option<ReviewDecision>, patch: Patch): ReviewDecision =>
+  toRegion(ReviewFold.applyPatch(O.map(before, toServer), patch))
 
 /** A decision equal to another, a row with none counting as one that says nothing. */
 const holdsAlready = (before: O.Option<ReviewDecision>, after: ReviewDecision): boolean =>
   O.match(before, { onNone: () => ReviewDecision.isEmpty(after), onSome: (d) => sameDecision(d, after) })
 
-/** A row's own decision and the change that recorded it. */
+/** A row's own decision, as the region holds it, and the change that recorded it. */
 interface Own {
   readonly change: number
   readonly decision: ReviewDecision
 }
-/** Some rows of a group and the one patch each of them got. */
-interface Part {
-  readonly patch: Patch
-  readonly rows: ReadonlyArray<string>
-}
-/** One group act: its number, the change that took it back (0 while in force), and its parts. */
-interface GroupUnit {
-  readonly change: number
-  readonly undoneAt: number
-  readonly parts: ReadonlyArray<Part>
-}
-/** The model's instances, decoded: each decided row's own decision, and every group act. */
+/** The model's instances as a screen holds them: each decided row's own decision, and every group act. */
 interface Instances {
   readonly own: Readonly<Record<string, Own>>
   readonly groups: ReadonlyArray<GroupUnit>
 }
+/** The same instances as the model's fold takes them. */
+const asModel = (instances: Instances): ReviewFold.Instances => ({
+  own: R.map(instances.own, (own) => ({ change: own.change, decision: toServer(own.decision) })),
+  groups: instances.groups
+})
 
-const byChange = Order.mapInput(Order.Number, (group: GroupUnit) => group.change)
-
-/** The patches a row reads through: of the groups in force that name it and came after its own decision. */
-const patchesOver = (instances: Instances, row: string): ReadonlyArray<Patch> => {
-  const since = O.match(R.get(instances.own, row), { onNone: () => 0, onSome: (own) => own.change })
-  return A.flatMap(A.sort(instances.groups, byChange), (group: GroupUnit) =>
-    group.undoneAt !== 0 || group.change <= since
-      ? []
-      : A.map(
-          A.filter(group.parts, (part) => A.contains(part.rows, row)),
-          (part) => part.patch
-        )
-  )
-}
-
-/** What one row reads as: its own decision, then each group in force over it, oldest first. */
+/** What one row reads as, by the model's fold. */
 const foldRow = (instances: Instances, row: string): O.Option<ReviewDecision> =>
-  A.reduce(
-    patchesOver(instances, row),
-    O.map(R.get(instances.own, row), (own) => own.decision),
-    (decision, patch) => O.some(applyPatch(decision, patch))
-  )
+  O.map(ReviewFold.foldRow(asModel(instances), row), toRegion)
 
 /** A group in force over the row came after its own decision: the row is not as its own instance has it. */
-const coveredIn = (instances: Instances, row: string): boolean => A.isReadonlyArrayNonEmpty(patchesOver(instances, row))
+const coveredIn = (instances: Instances, row: string): boolean => ReviewFold.coveredIn(asModel(instances), row)
 
-/** Every row's decision, read through its groups. */
-const fold = (instances: Instances): Readonly<Record<string, ReviewDecision>> => {
-  const rows = A.dedupe([
-    ...R.keys(instances.own),
-    ...A.flatMap(instances.groups, (group) => A.flatMap(group.parts, (part) => part.rows))
-  ])
-  return R.fromEntries(
-    A.getSomes(A.map(rows, (row) => O.map(foldRow(instances, row), (decision) => [row, decision] as const)))
-  )
-}
+/** Every row's decision, read through its groups by the model's fold. */
+const fold = (instances: Instances): Readonly<Record<string, ReviewDecision>> =>
+  toRegionDecisions(ReviewFold.fold(asModel(instances)))
 
 // ---------------------------------------------------------------------------------------------------------------
 // The translation of a press
@@ -306,7 +235,7 @@ const patchesFor = (input: {
               const fix = O.flatMap(view.problem, (problem) => problem.fix)
               if (O.exists(fix, (fix) => value === fix.to)) return accept(view)
               const column = O.match(fix, { onNone: () => group.column, onSome: (fix) => columnFor(fix, value) })
-              set(view.row.id, Patch.cases.edit.make({ kind: "edit", column, value }))
+              set(view.row.id, typedIn(column, value))
             }
           )
       ),
@@ -335,7 +264,7 @@ const patchesFor = (input: {
     edit: ({ rowId, column, value }) =>
       each([rowId], (view) => {
         if (view.status === "stored" || view.status === "cannot") return
-        set(rowId, Patch.cases.edit.make({ kind: "edit", column, value }))
+        set(rowId, typedIn(column, value))
       }),
     revert: ({ rowId, column }) =>
       each([rowId], (view) => {

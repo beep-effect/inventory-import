@@ -30,6 +30,7 @@ import { CatalogMemberApi } from "../src/CatalogMember.api.ts"
 import { CatalogServerApi } from "../src/CatalogServer.api.ts"
 import { ImportNotFound, NoImportThere } from "../src/Import/Import.rejection.ts"
 import * as ImportState from "../src/Import/Import.state.ts"
+import { ImportStatus } from "../src/Import/ImportStatus.view.ts"
 import { noSession, sessionAs } from "./session.ts"
 
 const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c58")
@@ -186,6 +187,70 @@ describe("ImportStatus, read in process through Session", () => {
       })
     }).pipe(Effect.scoped)
   )
+
+  it.effect(
+    "a member reads through the view's readers whether a confirm stands and whether a group is in force, as the events imply",
+    () =>
+      Effect.gen(function* () {
+        const { asAna, receipts } = yield* stagedAndMatched
+        const { confirmStands, hasGroupInForce } = ImportStatus.computed
+        // What the two readers say of the import as a member reads it now; a key with no state would say nothing.
+        const read = Effect.map(asAna.member.ImportStatus.get(importId), (state) =>
+          O.map(O.fromNullOr(state), (held) => ({
+            confirmStands: confirmStands(held),
+            hasGroupInForce: hasGroupInForce(held)
+          }))
+        )
+        yield* asAna.member.ImportStatus.get(importId, { atLeast: receipts })
+        const open = yield* read
+        expect(open).toEqual(O.some({ confirmStands: false, hasGroupInForce: false }))
+        yield* asAna.member.DecideGroup(
+          {
+            importId,
+            step: "g1",
+            opening: 0,
+            seen: 1,
+            madeOn: 1,
+            patch: '{"accept":"unit"}',
+            rows: "row-2,row-3",
+            count: 2,
+            label: "2 fixes accepted"
+          },
+          { consistency: "strong" }
+        )
+        const grouped = yield* read
+        expect(grouped).toEqual(O.some({ confirmStands: false, hasGroupInForce: true }))
+        yield* asAna.member.UndoGroup({ importId, step: "g1", undo: 2, opening: 0, seen: 2 }, { consistency: "strong" })
+        const undone = yield* read
+        expect(undone).toEqual(O.some({ confirmStands: false, hasGroupInForce: false }))
+        yield* asAna.server.ConfirmImport(
+          {
+            importId,
+            seen: 3,
+            planAt: 3,
+            shown: "plan",
+            plan: "plan",
+            created: 2,
+            updated: 0,
+            already: 0,
+            notImported: 1
+          },
+          { consistency: "strong" }
+        )
+        const confirmed = yield* read
+        expect(confirmed).toEqual(O.some({ confirmStands: true, hasGroupInForce: false }))
+        yield* asAna.server.TakeBackImport({ importId, seen: 4, kept: 0, keptReplaced: 0 }, { consistency: "strong" })
+        const takenBack = yield* read
+        expect(takenBack).toEqual(O.some({ confirmStands: false, hasGroupInForce: false }))
+      }).pipe(Effect.scoped)
+  )
+
+  it("an import no file was staged for, and a removed one, have no confirm standing and no group in force", () => {
+    const { confirmStands, hasGroupInForce } = ImportStatus.computed
+    const none = [ImportState.Unstaged.make({}), ImportState.Removed.make({ organizationId: "org_prairie" })]
+    expect(A.map(none, confirmStands)).toEqual([false, false])
+    expect(A.map(none, hasGroupInForce)).toEqual([false, false])
+  })
 
   it.effect("with no session nothing is read: NotSignedIn", () =>
     Effect.gen(function* () {
