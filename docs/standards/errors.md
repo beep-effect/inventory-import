@@ -56,3 +56,23 @@ can do about it.
   not keep is said in the Upload step beside the file's name for as long as it is true, in `sayError`'s words
   (`fileNotKept`), and logged at Warn. Check: `bun run swallow:check` refuses a bare `Effect.ignore`,
   `Effect.ignoreCause` and `.catch(() => {})`; with IndexedDB refused, choose a file and read the line.
+- **A routine refusal is one log line with no stack** (Benjamin, 2026-11-29): a 403, a 404 or a 409 is the app
+  working, not a bug. Every error class with a 4xx `httpApiStatus` declares its level, `[ErrorReporter.severity]`:
+  Warn for a 409 and a 429, Info for the rest. The server's reporter (`apps/inventory/src/server/Observability.layer.ts`,
+  `logReporter`) writes it as "Refused POST /api/v1/people: Forbidden", with `error.type` and the actor and
+  organization ids, never its `reason` (which can name a person) and never a stack; only a defect carries one. Check:
+  `bun run reporting:check` refuses a 4xx class that does not declare it; `apps/inventory/test/server/RefusalLines.test.ts`
+  sends a 403 and a 409 and reads one line each.
+- **A defect is a broken invariant, and `Effect.die` takes an `Invariant`** (`@inventory/kernel/Invariant`), never a
+  text: `Effect.die(Invariant.make({ message: "item count returned no row" }))`. Its line has a tag to search by, and
+  its message says what broke, never row content or a secret. Anything the person is meant to read is a typed failure
+  instead. Check: `bun run die:check` refuses `Effect.die` given a string or a template, tests included.
+- **A write not sent after a switch of organization is a refusal** (Benjamin, 2026-11-29): `NotSentElsewhere` is in
+  the write atoms' failures, said in its own words ("You opened another organization before it was sent…"), and is
+  never a defect, so the browser does not report it as a bug. Check: `packages/client/test/SignedIn.atoms.test.ts` and
+  `apps/inventory/test/web/session.test.ts`, "a write she pressed for the organization she left".
+- **Who is not signed in says why** (Benjamin, 2026-11-29): `NotSignedIn` keeps its tag and gains a `cause`, "no
+  session" or "another member" (a page opened for somebody else than the browser's session now). Its log line carries
+  `app.not_signed_in.cause`, and the person reads "You are signed in as someone else in this browser. Reload to carry
+  on as them." for the second. Check: `packages/client/test/SayError.test.ts`, "says who is not signed in by its
+  cause".
