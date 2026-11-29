@@ -73,25 +73,37 @@ export interface BetterAuthClient {
  */
 export const makeBetterAuthClient = (load: Effect.Effect<BrowserClient>): BetterAuthClient => ({
   preload: Effect.asVoid(load),
-  signIn: Effect.fn("BetterAuthClient.signIn")(function* ({ email, password }) {
+  signIn: Effect.fn("BetterAuthClient.signIn")(function* ({
+    email,
+    password
+  }): Effect.fn.Return<void, BetterAuthRefused> {
     const client = yield* load
     return yield* asked(() => client.signIn.email({ email, password }))
   }),
-  signUp: Effect.fn("BetterAuthClient.signUp")(function* ({ name, email, password }) {
+  signUp: Effect.fn("BetterAuthClient.signUp")(function* ({
+    name,
+    email,
+    password
+  }): Effect.fn.Return<void, BetterAuthRefused> {
     const client = yield* load
     return yield* asked(() => client.signUp.email({ name, email, password }))
   }),
   signOut: Effect.flatMap(load, (client) => asked(() => client.signOut())).pipe(
     Effect.withSpan("BetterAuthClient.signOut")
   ),
-  createOrganization: Effect.fn("BetterAuthClient.createOrganization")(function* ({ name, slug }) {
+  createOrganization: Effect.fn("BetterAuthClient.createOrganization")(function* ({
+    name,
+    slug
+  }): Effect.fn.Return<void, BetterAuthRefused> {
     const client = yield* load
     return yield* asked(() => client.organization.create({ name, slug }))
   }),
-  setActiveOrganization: Effect.fn("BetterAuthClient.setActiveOrganization")(function* (organizationId) {
-    const client = yield* load
-    return yield* asked(() => client.organization.setActive({ organizationId }))
-  })
+  setActiveOrganization: Effect.fn("BetterAuthClient.setActiveOrganization")(
+    function* (organizationId): Effect.fn.Return<void, BetterAuthRefused> {
+      const client = yield* load
+      return yield* asked(() => client.organization.setActive({ organizationId }))
+    }
+  )
 })
 
 /**
