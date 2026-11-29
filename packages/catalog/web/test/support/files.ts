@@ -6,7 +6,7 @@ import { readBytes } from "./fixture.ts"
 import * as Effect from "effect/Effect"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { readSpreadsheet } from "@inventory/catalog-web/Spreadsheet"
-import { stageTable } from "@inventory/catalog-model/Staging/Staging.rules"
+import { stageTable } from "@inventory/catalog-domain/Staging/Staging.rules"
 
 /** A sample file, as the browser would hold it after the person chose it. */
 export const sample = (name: string): File =>

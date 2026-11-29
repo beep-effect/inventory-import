@@ -9,8 +9,14 @@
 import { D1 } from "@beep/d1/D1"
 import { Person } from "@inventory/access-contract/People/Person.read"
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
-import { Account, AddWrite, PeopleStore, RemoveWrite, RoleWrite } from "@inventory/access-model/People/PeopleStore.port"
-import type { PeopleStoreShape } from "@inventory/access-model/People/PeopleStore.port"
+import {
+  Account,
+  AddWrite,
+  PeopleStore,
+  RemoveWrite,
+  RoleWrite
+} from "@inventory/access-domain/People/PeopleStore.port"
+import type { PeopleStoreShape } from "@inventory/access-domain/People/PeopleStore.port"
 import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Role } from "@inventory/kernel/Role"
 import { DisplayName, Instant } from "@inventory/kernel/Text"

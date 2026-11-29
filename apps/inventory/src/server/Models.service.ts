@@ -20,10 +20,10 @@ import { CurrentActor } from "@inventory/kernel/Actor"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import { modelsOn } from "@inventory/model-app/Models"
 import { memberPrefix, serverPrefix } from "@inventory/model-app/ModelRoutes"
-import { UsageMemberApi } from "@inventory/usage-model/UsageMember.api"
-import { UsageServerApi } from "@inventory/usage-model/Usage.api"
-import { SessionSaidPerCall } from "@inventory/usage-model/Actor/Session.middleware"
-import type { Session } from "@inventory/usage-model/Actor/Session.middleware"
+import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
+import { UsageServerApi } from "@inventory/usage-domain/Usage.api"
+import { SessionSaidPerCall } from "@inventory/usage-domain/Actor/Session.middleware"
+import type { Session } from "@inventory/usage-domain/Actor/Session.middleware"
 import {
   ModelAllowanceGateway,
   taken,

@@ -329,7 +329,7 @@ describe("laws tags", () => {
 
   it.effect("excepts no file: a ledger of counts at the root changes nothing", () =>
     Effect.gen(function* () {
-      const file = "packages/catalog/model/src/Rules.ts"
+      const file = "packages/catalog/domain/src/Rules.ts"
       const report = yield* inTree({ [file]: byHand, "tags-ledger.json": json({ files: { [file]: 8 } }) }, inRepository)
       expect(report.failed).toBe(true)
       expect(printed(report).length).toBe(9)
@@ -467,8 +467,8 @@ describe("laws tags", () => {
     Effect.gen(function* () {
       const report = yield* inTree(
         {
-          "packages/catalog/model/src/Rules.ts": byHand,
-          "packages/catalog/model/test/Rules.test.ts": byHand,
+          "packages/catalog/domain/src/Rules.ts": byHand,
+          "packages/catalog/domain/test/Rules.test.ts": byHand,
           "apps/inventory/test/server/App.test.ts": byHand,
           "packages/ui/src/components/table.tsx": byHand,
           "packages/foundation/modeling/schema/vendor.json": "{}",
@@ -486,8 +486,8 @@ describe("laws tags", () => {
         "apps/inventory/src/server/App.layer.ts",
         "apps/inventory/src/web/App.component.tsx",
         "apps/inventory/test/server/App.test.ts",
-        "packages/catalog/model/src/Rules.ts",
-        "packages/catalog/model/test/Rules.test.ts"
+        "packages/catalog/domain/src/Rules.ts",
+        "packages/catalog/domain/test/Rules.test.ts"
       ])
     })
   )

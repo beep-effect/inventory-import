@@ -52,7 +52,8 @@ the published packages when they exist.
 Question: how is the app's code cut and named? Answer: two contexts, `access` and `catalog`, each as contract, model,
 host and web; `@beep/*` for product-neutral foundation, drivers and infra; `@inventory/*` for kernel, contexts, ui and
 the app. Rationale: items and imports share one atomic write; `@beep/ui` would collide with beep-effect's. Rejected
-were one scope and a package per feature. Reverse: a context can be split when it gains its own invariant.
+were one scope and a package per feature. Reverse: a context can be split when it gains its own invariant. The `model`
+package was renamed `domain` on 2026-11-29 ("slice layers: `model` becomes `domain`", below).
 
 ### 2026-11-18 — file naming
 

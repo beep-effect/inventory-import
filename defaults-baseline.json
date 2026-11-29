@@ -18,9 +18,9 @@
     "toLowerCase",
     "toUpperCase",
     "Option/Result/Exit guard in a test if or ternary",
-    "onNone number/empty string/empty array/empty object/null/undefined arrow in contract/model/host",
+    "onNone number/empty string/empty array/empty object/null/undefined arrow in contract/domain/host",
     "Result.getOrThrow/O.getOrThrow/Effect.runSync calls in src, outside tests",
-    "unwrapped S.optionalKey in contract/model/host"
+    "unwrapped S.optionalKey in contract/domain/host"
   ],
   "files": {}
 }

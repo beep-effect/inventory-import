@@ -1,6 +1,6 @@
 /**
- * `mutants <package>`: a model package's mutants, each one change to its source that its proof or its stories must
- * notice, run in copies of the package (`Mutants.task.ts`; the catalog's `packages/catalog/model/mutants/README.md`).
+ * `mutants <package>`: a domain package's mutants, each one change to its source that its proof or its stories must
+ * notice, run in copies of the package (`Mutants.task.ts`; the catalog's `packages/catalog/domain/mutants/README.md`).
  *
  * @packageDocumentation
  */
@@ -14,7 +14,7 @@ import { mutants, mutantsSentence } from "./Mutants.task.ts"
 import type { MutantsFinding } from "./Mutants.task.ts"
 
 const folder = Argument.String("package").pipe(
-  Argument.withDescription("The model package's folder, from where the command is run: packages/catalog/model, or .")
+  Argument.withDescription("The domain package's folder, from where the command is run: packages/catalog/domain, or .")
 )
 const all = Flag.Boolean("all").pipe(Flag.withDescription("Every mutant"), Flag.withDefault(false))
 const sample = Flag.Boolean("sample").pipe(
@@ -66,6 +66,6 @@ export const mutantsCommand = Command.make(
   (flags) => Effect.flatMap(mutants(flags, said), emit(mutantsSentence))
 ).pipe(
   Command.withDescription(
-    "Run a model package's mutants, each one change to its source in a copy, against its proof and the stories"
+    "Run a domain package's mutants, each one change to its source in a copy, against its proof and the stories"
   )
 )

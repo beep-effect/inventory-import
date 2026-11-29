@@ -59,12 +59,12 @@ export const serviceShapeExceptions: ReadonlyArray<ListedException> = [
     reason: "the twin builds the Identity HTTP middleware, whose value is a function with no members"
   },
   {
-    file: "packages/usage/model/test/session.ts",
+    file: "packages/usage/domain/test/session.ts",
     places: 1,
     reason: "the twin builds the Session RpcMiddleware, whose value is a function with no members"
   },
   {
-    file: "packages/usage/model/test/inProcess.ts",
+    file: "packages/usage/domain/test/inProcess.ts",
     places: 1,
     reason: "the twin builds the Session RpcMiddleware, whose value is a function with no members"
   },
@@ -107,7 +107,7 @@ export const opaqueStructsExceptions: ReadonlyArray<ListedException> = [
  */
 export const fnReturnExceptions: ReadonlyArray<ListedException> = [
   {
-    file: "packages/usage/model/src/Allowance/Allowance.transition.ts",
+    file: "packages/usage/domain/src/Allowance/Allowance.transition.ts",
     places: 3,
     reason: "test/Usage.lock.json stores the three rules' source text, so a stated return type changes a proved rule"
   }

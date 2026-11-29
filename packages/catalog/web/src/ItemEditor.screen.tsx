@@ -49,8 +49,8 @@ import { ItemChanged } from "@inventory/catalog-contract/Catalog.contract"
 import { sayError } from "@inventory/client/SayError"
 import { catalogKeys } from "./Catalog.data.ts"
 import { costOf, dimensionsText } from "./internal/itemText.ts"
-import { readItemForm } from "@inventory/catalog-model/Item/ItemEdit.rules"
-import type { ItemForm, ItemFormProblems } from "@inventory/catalog-model/Item/ItemEdit.rules"
+import { readItemForm } from "@inventory/catalog-domain/Item/ItemEdit.rules"
+import type { ItemForm, ItemFormProblems } from "@inventory/catalog-domain/Item/ItemEdit.rules"
 
 /** The item with an edit's values in it: what the table shows the moment the person saves. */
 const withEdit = (item: StoredItem, edit: ItemEdit): StoredItem => {
