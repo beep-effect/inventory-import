@@ -1,30 +1,34 @@
-// What holds a ban's list of today's files: each file with the number of places in it that break the rule, kept in a
-// JSON file of its own under `packages/tooling/tool/cli/ledgers/`. The number may only fall, and that is held by the
-// code, not by a review: a file that gains a place is refused, so no new one goes in under a file already listed; a
-// file that loses one is refused until its number is lowered, so it cannot gain it back later; a file at none comes
-// off; an entry for a file that is not there is refused; and the ledger itself is compared with the same file at its
-// base, so a number that rose or a file added is refused, whatever the same commit wrote.
-//
-// The base is where this branch left `main` (the merge base of HEAD and `origin/main`, else `main`). In CI's run for a
-// push, a step of its own runs the laws again with the commit CI names in `LEDGER_BASE` (ci.yml): the last commit
-// pushed to that branch whose run passed, else on main the push's `before`, each taken only when it is fetched, holds
-// every ledger and HEAD holds it; failing that, where such a candidate and HEAD meet (their merge base, after a force
-// push), when that holds every ledger; with none, it names no base and the law takes its own. Only that step sees
-// `LEDGER_BASE`: the laws' tests build repositories that do not hold the commit (their vitest configs clear it). On
-// the branch `main` with no `LEDGER_BASE`, the base is `origin/main` when HEAD is ahead of it, the commit before HEAD
-// (HEAD^1) only when HEAD is `origin/main` itself, and otherwise their merge base. A `LEDGER_BASE` that is not fetched
-// or not in HEAD's history is refused: CI only names one it checked, so it is one set by hand, and is not taken in
-// silence. "" reads as unset. A shallow checkout is refused, since its base may be missing and the comparison would
-// pass in silence. A ledger its base does not hold (a ban that lands in this change) comes in whole: nothing is
-// compared for it.
-//
-// A file git sees renamed since the base is held at its old name's number: git sees a rename once both paths are
-// staged (`git mv`, or `git add` of both), so an unstaged one reads as a file removed and one added. A file deleted and
-// made again at the same path in one change is the same path to git, and keeps that path's number. A move lends its
-// number only while the law lists no file at the old name: a file there keeps what the old name held, so the two do
-// not hold it twice. The law names the move while git sees one: once the file at the old name is staged (or
-// committed), git sees no move but a new file, beside the old name changed or, when the file there is the base's own,
-// unchanged; and the moved file is refused as any new file is.
+/**
+ * What holds a ban's list of today's files: each file with the number of places in it that break the rule, kept in a
+ * JSON file of its own under `packages/tooling/tool/cli/ledgers/`. The number may only fall, and that is held by the
+ * code, not by a review: a file that gains a place is refused, so no new one goes in under a file already listed; a
+ * file that loses one is refused until its number is lowered, so it cannot gain it back later; a file at none comes
+ * off; an entry for a file that is not there is refused; and the ledger itself is compared with the same file at its
+ * base, so a number that rose or a file added is refused, whatever the same commit wrote.
+ *
+ * The base is where this branch left `main` (the merge base of HEAD and `origin/main`, else `main`). In CI's run for a
+ * push, a step of its own runs the laws again with the commit CI names in `LEDGER_BASE` (ci.yml): the last commit
+ * pushed to that branch whose run passed, else on main the push's `before`, each taken only when it is fetched, holds
+ * every ledger and HEAD holds it; failing that, where such a candidate and HEAD meet (their merge base, after a force
+ * push), when that holds every ledger; with none, it names no base and the law takes its own. Only that step sees
+ * `LEDGER_BASE`: the laws' tests build repositories that do not hold the commit (their vitest configs clear it). On
+ * the branch `main` with no `LEDGER_BASE`, the base is `origin/main` when HEAD is ahead of it, the commit before HEAD
+ * (HEAD^1) only when HEAD is `origin/main` itself, and otherwise their merge base. A `LEDGER_BASE` that is not fetched
+ * or not in HEAD's history is refused: CI only names one it checked, so it is one set by hand, and is not taken in
+ * silence. "" reads as unset. A shallow checkout is refused, since its base may be missing and the comparison would
+ * pass in silence. A ledger its base does not hold (a ban that lands in this change) comes in whole: nothing is
+ * compared for it.
+ *
+ * A file git sees renamed since the base is held at its old name's number: git sees a rename once both paths are
+ * staged (`git mv`, or `git add` of both), so an unstaged one reads as a file removed and one added. A file deleted and
+ * made again at the same path in one change is the same path to git, and keeps that path's number. A move lends its
+ * number only while the law lists no file at the old name: a file there keeps what the old name held, so the two do
+ * not hold it twice. The law names the move while git sees one: once the file at the old name is staged (or
+ * committed), git sees no move but a new file, beside the old name changed or, when the file there is the base's own,
+ * unchanged; and the moved file is refused as any new file is.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"

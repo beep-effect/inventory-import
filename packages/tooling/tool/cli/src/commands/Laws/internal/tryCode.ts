@@ -1,10 +1,14 @@
-// The `try` statements of one file: in its code, read from the syntax tree, and in the code examples of its doc
-// comments (an `@example`, or a fenced block of code), each parsed on its own, or, when it does not parse as a
-// module, scanned with the code's strings, regular expressions and comments skipped. It ends on any input: the scan
-// before parsing (`budget.ts`) refuses what the parser cannot survive; the walk keeps its own list, so no file nests
-// it past the stack, and visits each node once; the fragment scan moves forward at every turn. So it takes no step
-// budget: its work grows with the file's length and no faster. A file, or an example, that the scan or the parser
-// refuses is refused at the place being read: never passed in silence.
+/**
+ * The `try` statements of one file: in its code, read from the syntax tree, and in the code examples of its doc
+ * comments (an `@example`, or a fenced block of code), each parsed on its own, or, when it does not parse as a
+ * module, scanned with the code's strings, regular expressions and comments skipped. It ends on any input: the scan
+ * before parsing (`budget.ts`) refuses what the parser cannot survive; the walk keeps its own list, so no file nests
+ * it past the stack, and visits each node once; the fragment scan moves forward at every turn. So it takes no step
+ * budget: its work grows with the file's length and no faster. A file, or an example, that the scan or the parser
+ * refuses is refused at the place being read: never passed in silence.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"

@@ -1,5 +1,9 @@
-// The import store in memory, its uploads: a file sent up in pieces, until it is finished or discarded.
-// Its package's own: `ImportStoreMemory` in `Catalog.memory.ts` is built from it.
+/**
+ * The import store in memory, its uploads: a file sent up in pieces, until it is finished or discarded.
+ * Its package's own: `ImportStoreMemory` in `Catalog.memory.ts` is built from it.
+ *
+ * @packageDocumentation
+ */
 import { dual } from "effect/Function"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"

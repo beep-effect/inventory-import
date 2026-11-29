@@ -1,10 +1,14 @@
-// The call path both the real service and the test layer run: one plan step with the policy's retries and the
-// explicit transient predicate, a timeout per attempt inside it and a deadline around it, failures turned into
-// `ModelUnavailable` with the provider's own words logged once per failed attempt.
-//
-// One step is a rule, not a convenience: a step whose `while` answers false hands over to the NEXT step of an
-// ExecutionPlan (effect/src/internal/executionPlan.ts), so a second step would ask another model after a bad answer,
-// which is a retry in all but name.
+/**
+ * The call path both the real service and the test layer run: one plan step with the policy's retries and the
+ * explicit transient predicate, a timeout per attempt inside it and a deadline around it, failures turned into
+ * `ModelUnavailable` with the provider's own words logged once per failed attempt.
+ *
+ * One step is a rule, not a convenience: a step whose `while` answers false hands over to the NEXT step of an
+ * ExecutionPlan (effect/src/internal/executionPlan.ts), so a second step would ask another model after a bad answer,
+ * which is a retry in all but name.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import * as AiError from "effect/ai/AiError"
 import * as LanguageModel from "effect/ai/LanguageModel"

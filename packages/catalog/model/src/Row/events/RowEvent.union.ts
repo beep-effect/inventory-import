@@ -1,4 +1,8 @@
-// Every event a row folds, as one union told by its `_tag`.
+/**
+ * Every event a row folds, as one union told by its `_tag`.
+ *
+ * @packageDocumentation
+ */
 import * as S from "effect/Schema"
 import * as RowDecided from "./RowDecided.event.ts"
 import * as StepUndone from "./StepUndone.event.ts"

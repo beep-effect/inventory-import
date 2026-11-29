@@ -1,6 +1,10 @@
-// A staged file is what a browser sends before any review runs, so its schema is the one wall between a request and
-// the review: every row it admits has a row id, every row a note names is a row Excel could show, and the counts an
-// upload announces are ones the browser's own chunking produces. All data here is generated from the schemas.
+/**
+ * A staged file is what a browser sends before any review runs, so its schema is the one wall between a request and
+ * the review: every row it admits has a row id, every row a note names is a row Excel could show, and the counts an
+ * upload announces are ones the browser's own chunking produces. All data here is generated from the schemas.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
 import {

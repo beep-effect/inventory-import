@@ -1,7 +1,11 @@
-// The modules one file imports, read from its syntax tree: `import … from "x"`, `export … from "x"`, `import "x"`,
-// `import x = require("x")`, `import("x")` with a written-out name (a string, or a template with nothing put into it,
-// `import(\`x\`)`), and the type `import("x")` (`typeof import("x")`, `import("x").T`). A pattern over the text would
-// also take the word out of a comment, and an import planted in a test's fixture text for one of the file's own.
+/**
+ * The modules one file imports, read from its syntax tree: `import … from "x"`, `export … from "x"`, `import "x"`,
+ * `import x = require("x")`, `import("x")` with a written-out name (a string, or a template with nothing put into it,
+ * `import(\`x\`)`), and the type `import("x")` (`typeof import("x")`, `import("x").T`). A pattern over the text would
+ * also take the word out of a comment, and an import planted in a test's fixture text for one of the file's own.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"

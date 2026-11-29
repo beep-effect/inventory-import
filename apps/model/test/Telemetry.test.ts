@@ -1,12 +1,16 @@
-// Where the model's Worker sends its own telemetry (host-05): the exporter it binds while it is put together, for the
-// collector the stack hands it (`ModelWorkerCollector`). Read here on a runtime context of the test's, which writes
-// down every key the Worker binds onto itself and the value bound under it, as a deploy's would, and the value is
-// resolved as a deploy resolves it. What it holds: with no collector, the stage's rule for a preview, a test stage, a
-// personal one, or staging and production with no address (`packages/infra/test/StagePlan.test.ts`), the Worker binds
-// no exporter, so nothing is sent and nothing waits; with one, it binds Alchemy's list of OTLP destinations, and only
-// that: each signal's path under the collector's base address with its header, bound as a secret when there is a
-// header, so the collector's credential is never a plain Worker variable. What it does not hold: a running Worker
-// reading them back, and a real collector.
+/**
+ * Where the model's Worker sends its own telemetry (host-05): the exporter it binds while it is put together, for the
+ * collector the stack hands it (`ModelWorkerCollector`). Read here on a runtime context of the test's, which writes
+ * down every key the Worker binds onto itself and the value bound under it, as a deploy's would, and the value is
+ * resolved as a deploy resolves it. What it holds: with no collector, the stage's rule for a preview, a test stage, a
+ * personal one, or staging and production with no address (`packages/infra/test/StagePlan.test.ts`), the Worker binds
+ * no exporter, so nothing is sent and nothing waits; with one, it binds Alchemy's list of OTLP destinations, and only
+ * that: each signal's path under the collector's base address with its header, bound as a secret when there is a
+ * header, so the collector's credential is never a plain Worker variable. What it does not hold: a running Worker
+ * reading them back, and a real collector.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import * as Output from "alchemy/Output"
 import { RuntimeContext } from "alchemy/RuntimeContext"

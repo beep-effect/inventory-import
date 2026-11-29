@@ -1,5 +1,9 @@
-// The ids the usage model takes: an organization's and a member's text, never empty and at most 64 characters, so the
-// prover tries only ids a real request can carry.
+/**
+ * The ids the usage model takes: an organization's and a member's text, never empty and at most 64 characters, so the
+ * prover tries only ids a real request can carry.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"

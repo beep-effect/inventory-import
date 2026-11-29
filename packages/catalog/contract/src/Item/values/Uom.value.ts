@@ -1,4 +1,8 @@
-// The unit of measure an item is counted in, from a fixed list.
+/**
+ * The unit of measure an item is counted in, from a fixed list.
+ *
+ * @packageDocumentation
+ */
 import * as S from "effect/Schema"
 
 /** The units of measure an item may be counted in: the list the unit column is checked against. */

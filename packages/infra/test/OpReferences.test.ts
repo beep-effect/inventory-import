@@ -1,6 +1,10 @@
-// Which references a stack asks 1Password for: only lines of `env/op.env` that are references, only the names its
-// stage's plan reads as secrets, and none at all in a workflow. 1Password itself is never contacted here: the tests
-// stop at the references that would be handed to Alchemy's provider.
+/**
+ * Which references a stack asks 1Password for: only lines of `env/op.env` that are references, only the names its
+ * stage's plan reads as secrets, and none at all in a workflow. 1Password itself is never contacted here: the tests
+ * stop at the references that would be handed to Alchemy's provider.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it, layer } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import { vi } from "vitest"

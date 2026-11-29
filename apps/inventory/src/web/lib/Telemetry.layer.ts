@@ -1,3 +1,12 @@
+/**
+ * THE BROWSER'S TRACES AND LOGS, to the collector when the server says telemetry is on (src/server/Telemetry.layer.ts).
+ * The browser's one runtime (`appRuntime` in ./Api.runtime.ts) runs with the tracer and logger below, which pass everything
+ * on to whatever is plugged in. At start the page asks the server once (`GET /api/otlp/status`); off, nothing more
+ * happens. On, the exporters (./Otlp.layer.ts, a chunk of its own) are fetched and plugged in: they post to /api/otlp on this
+ * origin, which the Worker forwards to the collector, so the page's policy (`connect-src 'self'`) needs nothing new.
+ *
+ * @packageDocumentation
+ */
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Logger from "effect/Logger"
@@ -7,12 +16,6 @@ import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
 import { sendTraceContext, traceContextGate } from "./TraceContext.layer.ts"
-
-// THE BROWSER'S TRACES AND LOGS, to the collector when the server says telemetry is on (src/server/Telemetry.layer.ts).
-// The browser's one runtime (`appRuntime` in ./Api.runtime.ts) runs with the tracer and logger below, which pass everything
-// on to whatever is plugged in. At start the page asks the server once (`GET /api/otlp/status`); off, nothing more
-// happens. On, the exporters (./Otlp.layer.ts, a chunk of its own) are fetched and plugged in: they post to /api/otlp on this
-// origin, which the Worker forwards to the collector, so the page's policy (`connect-src 'self'`) needs nothing new.
 
 let tracer: Tracer.Tracer = Tracer.nativeTracer
 let loggers: ReadonlyArray<Logger.Logger<unknown, void>> = []

@@ -1,7 +1,11 @@
-// A problem in the person's file is data, not a request error. The rule that would hurt if wrong: a server step that
-// stages a file answers 200 with a `StagingOutcome` holding either what it made or the `FileProblem`, so the screen
-// can say what is wrong and what to do; a 4xx would reach the screen as "This was not accepted". Sent through a real
-// HttpApi in memory, so the status and the body are what a browser gets.
+/**
+ * A problem in the person's file is data, not a request error. The rule that would hurt if wrong: a server step that
+ * stages a file answers 200 with a `StagingOutcome` holding either what it made or the `FileProblem`, so the screen
+ * can say what is wrong and what to do; a 4xx would reach the screen as "This was not accepted". Sent through a real
+ * HttpApi in memory, so the status and the body are what a browser gets.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"

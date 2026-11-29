@@ -1,6 +1,10 @@
-// The search box's words, read before the database sees them. The claims that would hurt most if wrong: a search
-// longer than the box allows is refused, not cut; a word's quotes, `%` and `_` are text, never syntax; and a word
-// with one letter missing, extra, wrong or swapped is always found by one of its near spellings.
+/**
+ * The search box's words, read before the database sees them. The claims that would hurt most if wrong: a search
+ * longer than the box allows is refused, not cut; a word's quotes, `%` and `_` are text, never syntax; and a word
+ * with one letter missing, extra, wrong or swapped is always found by one of its near spellings.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"

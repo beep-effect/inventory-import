@@ -1,4 +1,8 @@
-// Nullable browser reads become Options here. Selectors and DOM ownership stay with their callers.
+/**
+ * Nullable browser reads become Options here. Selectors and DOM ownership stay with their callers.
+ *
+ * @packageDocumentation
+ */
 import * as O from "effect/Option"
 
 /** Finds a node at the moment the caller needs it. */

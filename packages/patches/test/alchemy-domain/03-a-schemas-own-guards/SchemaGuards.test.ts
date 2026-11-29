@@ -1,7 +1,11 @@
-// The test of `alchemy-domain/03-a-schemas-own-guards.patch`. Without the patch the prover has no model of
-// `Schema.is`: each command that asks it comes back "not supported" ("calls a schema, which the prover does not
-// model"). A union told by a number is read wrongly: its `matchOrElse` finds no case where the library finds one under
-// the number's text. And a union's guard answers yes of a case whose check the prover does not read.
+/**
+ * The test of `alchemy-domain/03-a-schemas-own-guards.patch`. Without the patch the prover has no model of
+ * `Schema.is`: each command that asks it comes back "not supported" ("calls a schema, which the prover does not
+ * model"). A union told by a number is read wrongly: its `matchOrElse` finds no case where the library finds one under
+ * the number's text. And a union's guard answers yes of a case whose check the prover does not read.
+ *
+ * @packageDocumentation
+ */
 import * as Prove from "@alchemy.run/domain/Prove"
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"

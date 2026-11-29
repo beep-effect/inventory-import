@@ -1,5 +1,9 @@
-// A moment D1 stores is compared as text: `createdAt < before`, `createdAt >= since`. SQLite compares TEXT byte by
-// byte, so the text a moment is bound as must sort exactly as the moments do, for any two the schema accepts.
+/**
+ * A moment D1 stores is compared as text: `createdAt < before`, `createdAt >= since`. SQLite compares TEXT byte by
+ * byte, so the text a moment is bound as must sort exactly as the moments do, for any two the schema accepts.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as DateTime from "effect/DateTime"

@@ -1,5 +1,9 @@
-// The key a browser gives an upload. Branded, so no other id can stand in for it, and bounded, so a request cannot
-// send a key no row could have.
+/**
+ * The key a browser gives an upload. Branded, so no other id can stand in for it, and bounded, so a request cannot
+ * send a key no row could have.
+ *
+ * @packageDocumentation
+ */
 import * as S from "effect/Schema"
 
 /** The key a browser chooses for one file, so a begin sent twice is one upload. */

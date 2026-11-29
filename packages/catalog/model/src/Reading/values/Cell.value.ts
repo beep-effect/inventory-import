@@ -1,5 +1,9 @@
-// One cell of a read file, its text with nothing coerced. `shown` and `formula` stay keys left out: a table
-// crosses the reader's worker by postMessage, where an Option loses its prototype (`shownOf`, `formulaOf`).
+/**
+ * One cell of a read file, its text with nothing coerced. `shown` and `formula` stay keys left out: a table
+ * crosses the reader's worker by postMessage, where an Option loses its prototype (`shownOf`, `formulaOf`).
+ *
+ * @packageDocumentation
+ */
 import * as S from "effect/Schema"
 import { CellType } from "./CellType.value.ts"
 

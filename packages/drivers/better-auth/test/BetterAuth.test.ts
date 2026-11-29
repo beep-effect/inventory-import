@@ -1,5 +1,9 @@
-// The secret policy (a guessable key never signs sessions in production), the session answer as Better Auth gives it,
-// and what a span may carry.
+/**
+ * The secret policy (a guessable key never signs sessions in production), the session answer as Better Auth gives it,
+ * and what a span may carry.
+ *
+ * @packageDocumentation
+ */
 import { assertSome, assertFailure } from "@effect/vitest/utils"
 import { describe, expect, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"

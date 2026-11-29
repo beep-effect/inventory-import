@@ -1,5 +1,9 @@
-// What a judgement of the decisions across a re-match read beyond the draft: the stored items under its SKU
-// keys, the rows an earlier confirm created, and the import's suggestions.
+/**
+ * What a judgement of the decisions across a re-match read beyond the draft: the stored items under its SKU
+ * keys, the rows an earlier confirm created, and the import's suggestions.
+ *
+ * @packageDocumentation
+ */
 import * as S from "effect/Schema"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"

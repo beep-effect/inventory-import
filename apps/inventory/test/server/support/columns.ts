@@ -1,4 +1,8 @@
-// The Items table's columns as a request for a view carries them: the catalog every answer is checked against.
+/**
+ * The Items table's columns as a request for a view carries them: the catalog every answer is checked against.
+ *
+ * @packageDocumentation
+ */
 import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
 import type { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values/ColumnCatalog.value"
 

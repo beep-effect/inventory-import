@@ -1,4 +1,8 @@
-// Every event the import folds, as one union told by its `_tag`.
+/**
+ * Every event the import folds, as one union told by its `_tag`.
+ *
+ * @packageDocumentation
+ */
 import * as S from "effect/Schema"
 import * as ActCounted from "./ActCounted.event.ts"
 import * as ColumnMatched from "./ColumnMatched.event.ts"

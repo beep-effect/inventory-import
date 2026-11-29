@@ -1,4 +1,8 @@
-// A file column that fills a field: where it is, what it is headed, and a few of its values.
+/**
+ * A file column that fills a field: where it is, what it is headed, and a few of its values.
+ *
+ * @packageDocumentation
+ */
 import * as S from "effect/Schema"
 
 /** A file column that fills a field: where it is, what it is headed, and a few of its values. */

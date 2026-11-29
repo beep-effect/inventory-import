@@ -1,5 +1,9 @@
-// The shapes of `infra setup`: how much to set up, the accounts' roles, the steps, the options, what was found and
-// the stop. `InfraSetup.task.ts` runs them.
+/**
+ * The shapes of `infra setup`: how much to set up, the accounts' roles, the steps, the options, what was found and
+ * the stop. `InfraSetup.task.ts` runs them.
+ *
+ * @packageDocumentation
+ */
 import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import type * as O from "effect/Option"

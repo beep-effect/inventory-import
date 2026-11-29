@@ -1,7 +1,11 @@
-// The browser's seam to the API, with no contract in it. The app builds one runtime with one client for the whole
-// contract (one runtime, one DevTools connection) and each web package binds these helpers to the client tag it
-// declares, so a screen calls `call((api) => api.people.list())` against its own context's groups only. The rule this
-// file protects: a write is retried only for a failure that may pass, never for a refusal.
+/**
+ * The browser's seam to the API, with no contract in it. The app builds one runtime with one client for the whole
+ * contract (one runtime, one DevTools connection) and each web package binds these helpers to the client tag it
+ * declares, so a screen calls `call((api) => api.people.list())` against its own context's groups only. The rule this
+ * file protects: a write is retried only for a failure that may pass, never for a refusal.
+ *
+ * @packageDocumentation
+ */
 import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"

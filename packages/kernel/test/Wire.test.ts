@@ -1,6 +1,10 @@
-// A key left out while it holds its empty value: code always has it, and what is stored or sent looks as it did
-// before the key was always there. A stored draft written by an older build must read, and one written now must
-// look the same, or every draft in the database would change shape on its next save.
+/**
+ * A key left out while it holds its empty value: code always has it, and what is stored or sent looks as it did
+ * before the key was always there. A stored draft written by an older build must read, and one written now must
+ * look the same, or every draft in the database would change shape on its next save.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"

@@ -1,4 +1,8 @@
-// Every event the item folds, as one union told by its `_tag`.
+/**
+ * Every event the item folds, as one union told by its `_tag`.
+ *
+ * @packageDocumentation
+ */
 import * as S from "effect/Schema"
 import type { ConfirmKey, Fields, SourcePart, SourceRow, Version } from "../ItemText.schema.ts"
 import * as ItemCreated from "./ItemCreated.event.ts"

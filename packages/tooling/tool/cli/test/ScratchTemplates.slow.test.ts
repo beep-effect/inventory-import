@@ -1,13 +1,17 @@
-// Every template runs as written: `scratch new` makes an experiment from each, and then the real test runner and
-// the real type-checker, with the Effect diagnostics, pass over all of them. Slow, because it starts both.
-//
-// The experiments are made in a temporary repository, not in this one's scratchpad: its scratchpad is built from the
-// configuration the CLI keeps (ScratchFiles.data.ts), so nothing of this repository's scratchpad is read, and its
-// `node_modules` is a link to this repository's root install, so `effect` and every workspace package resolve as they
-// do for a real experiment.
-//
-// What the test runner found is read from its JSON report, never from what it prints: its summary line is coloured
-// on CI (`CI` is set there) and not in a terminal, and a test that read it passed here and failed on GitHub.
+/**
+ * Every template runs as written: `scratch new` makes an experiment from each, and then the real test runner and
+ * the real type-checker, with the Effect diagnostics, pass over all of them. Slow, because it starts both.
+ *
+ * The experiments are made in a temporary repository, not in this one's scratchpad: its scratchpad is built from the
+ * configuration the CLI keeps (ScratchFiles.data.ts), so nothing of this repository's scratchpad is read, and its
+ * `node_modules` is a link to this repository's root install, so `effect` and every workspace package resolve as they
+ * do for a real experiment.
+ *
+ * What the test runner found is read from its JSON report, never from what it prints: its summary line is coloured
+ * on CI (`CI` is set there) and not in a terminal, and a test that read it passed here and failed on GitHub.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"

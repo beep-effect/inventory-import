@@ -13,7 +13,7 @@ Progress shows as each law's ledger shrinking. A package is done when no ledger 
 This packet was on branch `docs/idiom-rules-goal`, cut from `main` at `62379396`. Each later step gets its own
 branch. Steps 2 and 3 are on `idiom-rules/standards-and-laws`, cut from `main` at `0845825a` (pull request #120).
 Step 4 is on `idiom-rules/worked-example`, built on that branch; each later step is built on the one before it, so
-none waits for a merge.
+none waits for a merge. Step 5 is on `idiom-rules/headers`.
 
 ## Order
 
@@ -24,7 +24,7 @@ none waits for a merge.
 | 2 | Standards: I1 to I3 with their checks, I1 beside SF-3 to SF-5 in `schema-first.md`; `building.md`'s "Comments and documentation" amended for I3; `docs/laws.md` and `docs/commands.md` name each law | agent | done |
 | 3 | Laws, each with today's ledger and tests: `empty-checks:check` (I2, `.length` and `""`) and `module-headers:check` (I3), both `listedLaw`s over `oxc-parser`'s tree, as the shape-rules laws are | agent | done |
 | 4 | Worked example by hand: Benjamin's three files (`PeopleStore.adapter.ts`, `data-table-state.ts`, `Imports.handler.ts`), then the rest of `packages/access` | agent | done |
-| 5 | Header script: every `//` header becomes JSDoc, one package for each commit, then the script is deleted | agent | todo |
+| 5 | Header script: every `//` header becomes JSDoc, one package for each commit, then the script is deleted | agent | done |
 | 6 | Lanes, one package each, for I2 read against I1 and for the 101 missing headers: catalog model, contract, host and web; review; ui (its own pieces, then the vendored components); foundation outside the hashed kit; ontology; client; usage; drivers; kernel; infra; patches; `apps/model`; `apps/inventory`; tooling last, since it holds the laws | volume pool, then agent | todo |
 | 7 | Agents and hooks: `backend.md`, `frontend.md` and `domain.md` told the rules; the edit hook names a new break | agent | todo |
 | 8 | Close: ledgers empty and deleted, `bun run check:full`, the messy sample seen on screen, the closing note | agent | todo |
@@ -36,7 +36,7 @@ writing a missing header does not also convert one: after step 5, every header t
 
 ## Current blocker
 
-None. Step 5 is next.
+None. Step 6 is next.
 
 ## Where steps 2 and 3 stand
 
@@ -97,6 +97,24 @@ drift tests were written again (seven, after main brought those of `catalog/host
 
 Checked: `bun run check:changed` passed (126 of 126 tasks), with the type-check confirming each predicate's pick.
 Not checked on screen: nothing a person sees was meant to change, and step 8 looks at the messy sample.
+
+## Where step 5 stands
+
+On `idiom-rules/headers`, built on step 4. A throwaway script, run from the scratchpad over `oxc-parser`'s tree and
+never committed, turned every header the ledger named into JSDoc in the same words, closed by `@packageDocumentation`:
+a `//` block, the one `/* */` block, the one header after `"use client"` (`data-grid.tsx`, moved above it), and a `//`
+header written below the imports (moved up). It touched only the first comment block and only files the ledger named.
+One commit for each package, with `bun run check:changed` passing before each; `packages/drivers` and
+`packages/foundation` are one commit each for their packages, since each package there holds 1 to 17 files. The
+script was deleted after the last commit.
+
+`module-headers:check` fell from 765 files to 87. Every one left is a source module with no header (72) or a first
+JSDoc block with no `@packageDocumentation` (15), which step 6's lanes write by hand. `empty-checks:check` is
+unchanged at 617 places.
+
+Checked: `bun run check:changed` passed before each of the 18 commits and on the merge with step 4, and the script's
+output was read over the whole tree as a dry run first (no tool pragma such as `@vitest-environment` among the
+headers, no line longer than it was). Not checked on screen: comments change nothing a person sees.
 
 ## What the laws read
 

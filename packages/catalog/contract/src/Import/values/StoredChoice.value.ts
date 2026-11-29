@@ -1,5 +1,9 @@
-// For a row whose SKU is stored with other values: keep the stored item, replace it, or not said yet. A union and
-// its cases are one value, with its constructors.
+/**
+ * For a row whose SKU is stored with other values: keep the stored item, replace it, or not said yet. A union and
+ * its cases are one value, with its constructors.
+ *
+ * @packageDocumentation
+ */
 import * as Tuple from "effect/Tuple"
 import * as S from "effect/Schema"
 import { LiteralKit } from "@beep/schema/LiteralKit"

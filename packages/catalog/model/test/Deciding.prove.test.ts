@@ -1,7 +1,11 @@
-// Proves `Deciding`, the decision behind every act on one row, for every state of the import and the row and every
-// input: its own 26 rules, and every rule of the two aggregates it records on. A rule that is no longer proved fails
-// here by name, with the state and the command the solver found. Seconds; it runs in `prove`, which turbo replays
-// until the model's files or the pinned library change.
+/**
+ * Proves `Deciding`, the decision behind every act on one row, for every state of the import and the row and every
+ * input: its own 26 rules, and every rule of the two aggregates it records on. A rule that is no longer proved fails
+ * here by name, with the state and the command the solver found. Seconds; it runs in `prove`, which turbo replays
+ * until the model's files or the pinned library change.
+ *
+ * @packageDocumentation
+ */
 import * as Prove from "@alchemy.run/domain/Prove"
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"

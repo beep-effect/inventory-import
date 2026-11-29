@@ -1,5 +1,9 @@
-// The CSV inputs the old and new readers are compared on: every CSV fixture, both samples, and generated text (stray
-// quotes, quoted line breaks, a closing quote followed by text, an unclosed quote near the end, a semicolon file).
+/**
+ * The CSV inputs the old and new readers are compared on: every CSV fixture, both samples, and generated text (stray
+ * quotes, quoted line breaks, a closing quote followed by text, an unclosed quote near the end, a semicolon file).
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 
 const fixtures = ["quoted.csv", "ragged.csv", "semicolon-crlf.csv", "tab.csv", "utf8-bom.csv", "windows-1252.csv"]

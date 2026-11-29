@@ -1,9 +1,13 @@
-// The model's Worker put together in memory (tests-08): the Layer the Worker exports apart from its platform
-// (`modelsOn`: each model's `layer` with its real handler Layers, each view's `validate`), given `Domain.InMemory` and
-// built, with each served Api yielded once in process, so a model put together wrong dies here, with its reason by
-// name, and not on a page. And how the Worker hosts the usage model (host-12): it takes over no Durable Object class
-// from before Domain version 0. What it does not hold: the Durable Objects host, a missing workflow engine (the memory
-// host brings its own) and the classes a deploy declares (the harness test's).
+/**
+ * The model's Worker put together in memory (tests-08): the Layer the Worker exports apart from its platform
+ * (`modelsOn`: each model's `layer` with its real handler Layers, each view's `validate`), given `Domain.InMemory` and
+ * built, with each served Api yielded once in process, so a model put together wrong dies here, with its reason by
+ * name, and not on a page. And how the Worker hosts the usage model (host-12): it takes over no Durable Object class
+ * from before Domain version 0. What it does not hold: the Durable Objects host, a missing workflow engine (the memory
+ * host brings its own) and the classes a deploy declares (the harness test's).
+ *
+ * @packageDocumentation
+ */
 import * as Domain from "@alchemy.run/domain"
 import {
   DefinitionError,

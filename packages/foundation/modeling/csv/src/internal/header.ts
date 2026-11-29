@@ -1,6 +1,10 @@
-// The header view: the first record names the columns, every later record becomes an object of own properties keyed
-// by those names. `R.fromEntries` makes own properties, so a heading named `__proto__` is data, never a prototype.
-// A short record fills its missing cells with ""; a long record's extra cells have no heading and are dropped.
+/**
+ * The header view: the first record names the columns, every later record becomes an object of own properties keyed
+ * by those names. `R.fromEntries` makes own properties, so a heading named `__proto__` is data, never a prototype.
+ * A short record fills its missing cells with ""; a long record's extra cells have no heading and are dropped.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as R from "effect/Record"

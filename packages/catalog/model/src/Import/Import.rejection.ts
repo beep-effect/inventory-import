@@ -1,4 +1,8 @@
-// The rejections several commands of the import return, and the four decisions with them.
+/**
+ * The rejections several commands of the import return, and the four decisions with them.
+ *
+ * @packageDocumentation
+ */
 import * as Domain from "@alchemy.run/domain"
 import { Role } from "@inventory/kernel/Role"
 import * as S from "effect/Schema"

@@ -1,4 +1,8 @@
-// The five things a confirm can have done with a row: the tags of a row's outcome.
+/**
+ * The five things a confirm can have done with a row: the tags of a row's outcome.
+ *
+ * @packageDocumentation
+ */
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 /** The five things a confirm can have done with a row. */

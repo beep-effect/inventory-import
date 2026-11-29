@@ -1,5 +1,9 @@
-// The import counts every match (its matching) and holds which column fills each of the app's fifteen fields as one
-// text, the headings' own choices included, because one match can move more than one field's column.
+/**
+ * The import counts every match (its matching) and holds which column fills each of the app's fifteen fields as one
+ * text, the headings' own choices included, because one match can move more than one field's column.
+ *
+ * @packageDocumentation
+ */
 import * as S from "effect/Schema"
 
 /**

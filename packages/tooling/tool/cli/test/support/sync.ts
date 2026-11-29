@@ -1,6 +1,10 @@
-// A sync command run four times on one small repository: a check that names what differs, a write, a second check
-// that finds nothing left, and a second write that changes nothing. The files a test names are read back after the
-// first write, so it holds the text the command left, not only what it said.
+/**
+ * A sync command run four times on one small repository: a check that names what differs, a write, a second check
+ * that finds nothing left, and a second write that changes nothing. The files a test names are read back after the
+ * first write, so it holds the text the command left, not only what it said.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as R from "effect/Record"

@@ -1,6 +1,10 @@
-// The test of `alchemy-domain/04-a-rule-by-its-name.patch`. Without the patch the lock keeps, for a rule an aggregate
-// lists by name, the name: the first tally fails with "ACountNeverFalls changed from the rule locked", though the rule
-// is the one that was locked, and a lock written again would hold `ACountNeverFalls` and never notice its text change.
+/**
+ * The test of `alchemy-domain/04-a-rule-by-its-name.patch`. Without the patch the lock keeps, for a rule an aggregate
+ * lists by name, the name: the first tally fails with "ACountNeverFalls changed from the rule locked", though the rule
+ * is the one that was locked, and a lock written again would hold `ACountNeverFalls` and never notice its text change.
+ *
+ * @packageDocumentation
+ */
 import * as Verify from "@alchemy.run/domain/Verify"
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"

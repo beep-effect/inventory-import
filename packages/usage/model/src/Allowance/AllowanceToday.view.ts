@@ -1,15 +1,19 @@
-// How many model calls an organization has taken on the day of its last call, kept per allowance and pushed live to a
-// reader. The organization is the key, never the state (`initial` is one value for every key), and the forty stay
-// the aggregate's. What is left on a given day is not a field and not `computed`: `computed` sees the state only
-// (`@alchemy.run/domain/src/View.ts:277`, kept as the static `computed` at :561), and the view moves only when a call
-// is taken, so after midnight UTC it still holds yesterday's count until the first call of the new day.
-// `leftOn` (`AllowanceLeft.rules.ts`) works it out from the state and today's day number.
-//
-// Who may read it: every member of the key's organization, viewers included, and nobody else (Benjamin, 2026-11-26:
-// "No screen yet; any member may read"). Before move 6 the member record is the `member` table, read through the
-// kernel's `SessionLookup`: `validate` compares the key with the actor's organization, then asks whether the record
-// still holds the actor (decision 22). The one thing not to break: a filter never grants access, so every read of a
-// key goes through `validate`.
+/**
+ * How many model calls an organization has taken on the day of its last call, kept per allowance and pushed live to a
+ * reader. The organization is the key, never the state (`initial` is one value for every key), and the forty stay
+ * the aggregate's. What is left on a given day is not a field and not `computed`: `computed` sees the state only
+ * (`@alchemy.run/domain/src/View.ts:277`, kept as the static `computed` at :561), and the view moves only when a call
+ * is taken, so after midnight UTC it still holds yesterday's count until the first call of the new day.
+ * `leftOn` (`AllowanceLeft.rules.ts`) works it out from the state and today's day number.
+ *
+ * Who may read it: every member of the key's organization, viewers included, and nobody else (Benjamin, 2026-11-26:
+ * "No screen yet; any member may read"). Before move 6 the member record is the `member` table, read through the
+ * kernel's `SessionLookup`: `validate` compares the key with the actor's organization, then asks whether the record
+ * still holds the actor (decision 22). The one thing not to break: a filter never grants access, so every read of a
+ * key goes through `validate`.
+ *
+ * @packageDocumentation
+ */
 import * as Domain from "@alchemy.run/domain"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"

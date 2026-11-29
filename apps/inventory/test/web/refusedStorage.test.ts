@@ -1,8 +1,12 @@
-// A browser that refuses its storage (a private window refuses even to hand it over; blocked site data refuses every
-// call) costs the frame only what was to be kept. The rule that would hurt if wrong: a refusal that reached the page as
-// a throw would leave the person on a blank page before the session answers, or with no theme at all. What is drawn
-// before the answer is the placeholder (nobody signed in here, nobody signed out, no session ended), the theme is
-// light, and a theme chosen lasts until the page is loaded again.
+/**
+ * A browser that refuses its storage (a private window refuses even to hand it over; blocked site data refuses every
+ * call) costs the frame only what was to be kept. The rule that would hurt if wrong: a refusal that reached the page as
+ * a throw would leave the person on a blank page before the session answers, or with no theme at all. What is drawn
+ * before the answer is the placeholder (nobody signed in here, nobody signed out, no session ended), the theme is
+ * light, and a theme chosen lasts until the page is loaded again.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { vi } from "vitest"

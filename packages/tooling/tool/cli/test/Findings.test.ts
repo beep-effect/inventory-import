@@ -1,6 +1,10 @@
-// One test per member of every rule's finding union: the member, made with its own constructor, is a value of its schema
-// and prints its sentence.
-// Each table is keyed by the union's own tags, so a new member without a row here does not compile.
+/**
+ * One test per member of every rule's finding union: the member, made with its own constructor, is a value of its schema
+ * and prints its sentence.
+ * Each table is keyed by the union's own tags, so a new member without a row here does not compile.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"

@@ -1,6 +1,10 @@
-// A reason quotes a cell cut short, and a stored reason longer than the result reads is read cut short: `clipped`
-// keeps at most `max` UTF-16 units, ends with "…" when it cut, and never cuts a character in two. Held against a cut
-// worked out character by character, whole code points only.
+/**
+ * A reason quotes a cell cut short, and a stored reason longer than the result reads is read cut short: `clipped`
+ * keeps at most `max` UTF-16 units, ends with "…" when it cut, and never cuts a character in two. Held against a cut
+ * worked out character by character, whole code points only.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import { clipped } from "@inventory/catalog-host/ImportRows"
 import * as A from "effect/Array"

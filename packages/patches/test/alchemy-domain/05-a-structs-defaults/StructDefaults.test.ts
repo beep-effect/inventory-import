@@ -1,6 +1,10 @@
-// The test of `alchemy-domain/05-a-structs-defaults.patch`. Without the patch the prover reads `Running.make({...})`
-// as the fields written and nothing more: every rule of the meter comes back "read wrongly", because the real `make`
-// adds the status, the reading, the unit, the seal and the floor from their constructor defaults.
+/**
+ * The test of `alchemy-domain/05-a-structs-defaults.patch`. Without the patch the prover reads `Running.make({...})`
+ * as the fields written and nothing more: every rule of the meter comes back "read wrongly", because the real `make`
+ * adds the status, the reading, the unit, the seal and the floor from their constructor defaults.
+ *
+ * @packageDocumentation
+ */
 import * as Prove from "@alchemy.run/domain/Prove"
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"

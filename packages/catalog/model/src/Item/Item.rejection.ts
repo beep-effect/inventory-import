@@ -1,4 +1,8 @@
-// The rejection several commands of the item return.
+/**
+ * The rejection several commands of the item return.
+ *
+ * @packageDocumentation
+ */
 import * as Domain from "@alchemy.run/domain"
 
 /**

@@ -1,6 +1,10 @@
-// The catalog for tests, with no database: every port on its in-memory twin, and the state they share. This is the
-// model's own `catalogMemory`, named here so a test of the app composes a context's test layer from its host, as it
-// does for access. With no option there is no model and 40 calls a day.
+/**
+ * The catalog for tests, with no database: every port on its in-memory twin, and the state they share. This is the
+ * model's own `catalogMemory`, named here so a test of the app composes a context's test layer from its host, as it
+ * does for access. With no option there is no model and 40 calls a day.
+ *
+ * @packageDocumentation
+ */
 import { Answerer } from "@inventory/catalog-model/Answer/Answerer.port"
 import { catalogMemory, CatalogMemoryRef } from "@inventory/catalog-model/Catalog.memory"
 

@@ -1,3 +1,12 @@
+/**
+ * WHAT THE TABLE ASSISTANT MAY ASK OF A TABLE, AND NOTHING MORE. A person types what they want to see; a model (or the
+ * fixed rules) answers with a `ViewCommand`: sort, filter, search, show or hide a column, clear. The command changes
+ * the person's own view of a table, never stored data. The one thing not to break: every column and operator in an
+ * answer is checked against the catalog the request carried (`checkCommand`), and an answer that names anything else
+ * is refused whole, with a sentence, never applied in part.
+ *
+ * @packageDocumentation
+ */
 import * as S from "effect/Schema"
 import { AnsweredBy } from "../values/AnsweredBy.value.ts"
 import { ColumnId } from "./values/ColumnId.value.ts"
@@ -6,12 +15,6 @@ import { ViewOperator } from "./values/ViewOperator.value.ts"
 import { nullAsNone } from "@inventory/kernel/Wire"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import * as Tuple from "effect/Tuple"
-
-// WHAT THE TABLE ASSISTANT MAY ASK OF A TABLE, AND NOTHING MORE. A person types what they want to see; a model (or the
-// fixed rules) answers with a `ViewCommand`: sort, filter, search, show or hide a column, clear. The command changes
-// the person's own view of a table, never stored data. The one thing not to break: every column and operator in an
-// answer is checked against the catalog the request carried (`checkCommand`), and an answer that names anything else
-// is refused whole, with a sentence, never applied in part.
 
 const Text = (max: number) => S.String.check(S.isMaxLength(max))
 

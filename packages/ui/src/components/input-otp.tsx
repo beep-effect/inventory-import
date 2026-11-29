@@ -1,5 +1,9 @@
-// Local change: held to the atoms rule (goals/atoms, "The kit on atoms", batch 3), React's values imported by name and
-// the library's context kept; no longer as its registry has it.
+/**
+ * Local change: held to the atoms rule (goals/atoms, "The kit on atoms", batch 3), React's values imported by name and
+ * the library's context kept; no longer as its registry has it.
+ *
+ * @packageDocumentation
+ */
 "use client"
 
 import {

@@ -1,20 +1,24 @@
-// Gates 1, 2 and 3 on the three generated files (report 14 sections 6.1 to 6.3).
-//
-// Gate 1: what the projector and the writer make now is, byte for byte, what is committed under `generated/`.
-// Gate 2: each committed text, read back with N3.js, holds exactly the triples the writer was given.
-// Gate 3: each committed text states only what its file may: its predicates, its types, the namespaces it may name,
-// and no blank node.
-//
-// Each gate has its planted mistake, and gates 2 and 3 the further negatives the report and SPEC name. The files
-// under `fixtures/negative/` are hand-written Turtle that exists to be refused here; nothing else reads them. A
-// refused IRI is named as a namespace of the registry followed by a local name, never as one text, so the source law
-// that scans code for forbidden constructs is silent on this file.
-//
-// The party slice's constructs (PLAN, step 2) are tried on an in-memory copy of the kernel's literal that holds each
-// of them (`support/constructs.ts`): what the projector writes for each, that the writer's text reads back, and what
-// gate 3 refuses. Since step 9 the kernel's module holds the constructs that step brings (category parents, the two
-// gist properties and their subPropertyOf links, boolean ranges), and the committed files carry them; the copy still
-// tries the ones the kernel lacks, such as the retirements and the planted attribute.
+/**
+ * Gates 1, 2 and 3 on the three generated files (report 14 sections 6.1 to 6.3).
+ *
+ * Gate 1: what the projector and the writer make now is, byte for byte, what is committed under `generated/`.
+ * Gate 2: each committed text, read back with N3.js, holds exactly the triples the writer was given.
+ * Gate 3: each committed text states only what its file may: its predicates, its types, the namespaces it may name,
+ * and no blank node.
+ *
+ * Each gate has its planted mistake, and gates 2 and 3 the further negatives the report and SPEC name. The files
+ * under `fixtures/negative/` are hand-written Turtle that exists to be refused here; nothing else reads them. A
+ * refused IRI is named as a namespace of the registry followed by a local name, never as one text, so the source law
+ * that scans code for forbidden constructs is silent on this file.
+ *
+ * The party slice's constructs (PLAN, step 2) are tried on an in-memory copy of the kernel's literal that holds each
+ * of them (`support/constructs.ts`): what the projector writes for each, that the writer's text reads back, and what
+ * gate 3 refuses. Since step 9 the kernel's module holds the constructs that step brings (category parents, the two
+ * gist properties and their subPropertyOf links, boolean ranges), and the committed files carry them; the copy still
+ * tries the ones the kernel lacks, such as the retirements and the planted attribute.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import { ClassTerm, IdentityCriterion, Vocabulary } from "@beep/vocabulary/Model"
 import { RdfVocab } from "@beep/vocabulary/Rdf"

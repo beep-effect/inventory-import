@@ -1,6 +1,10 @@
-// The round-trip laws, over workbooks the schema generates. They are about values, never bytes, and are stated up
-// to `XlsxWorkbook.canonical`, the form a file gives a workbook back in: writing then reading returns the canonical
-// workbook, and the canonical form does not move under a second pass.
+/**
+ * The round-trip laws, over workbooks the schema generates. They are about values, never bytes, and are stated up
+ * to `XlsxWorkbook.canonical`, the form a file gives a workbook back in: writing then reading returns the canonical
+ * workbook, and the canonical form does not move under a second pass.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import { assertDefined, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"

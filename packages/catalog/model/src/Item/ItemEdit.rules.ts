@@ -1,5 +1,9 @@
-// The editor's form for one item, read into an edit or into a sentence per box that cannot be read. The same
-// readers the import uses on a file's cells, so an edit cannot store what a file could not.
+/**
+ * The editor's form for one item, read into an edit or into a sentence per box that cannot be read. The same
+ * readers the import uses on a file's cells, so an edit cannot store what a file could not.
+ *
+ * @packageDocumentation
+ */
 /** The edit form as the person filled it in: the text of each box, and the choices as they are. */
 import { ItemEdit, maxDescriptionLength, maxNameLength } from "@inventory/catalog-contract/Item/Item.read"
 import { Category } from "@inventory/catalog-contract/values/Category.value"

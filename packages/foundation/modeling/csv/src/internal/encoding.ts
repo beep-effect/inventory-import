@@ -1,6 +1,10 @@
-// From bytes to text. A byte-order mark names UTF-8 or UTF-16; otherwise valid UTF-8 is UTF-8 and anything else is
-// read as Windows-1252, the encoding Excel writes "CSV (Comma delimited)" in, as the app's old reader did. UTF-8 is
-// validated here, so the first invalid byte has an offset; `TextDecoder` with `fatal` would only throw.
+/**
+ * From bytes to text. A byte-order mark names UTF-8 or UTF-16; otherwise valid UTF-8 is UTF-8 and anything else is
+ * read as Windows-1252, the encoding Excel writes "CSV (Comma delimited)" in, as the app's old reader did. UTF-8 is
+ * validated here, so the first invalid byte has an offset; `TextDecoder` with `fatal` would only throw.
+ *
+ * @packageDocumentation
+ */
 import * as O from "effect/Option"
 import type { CsvEncodingName } from "../CsvOptions.schema.ts"
 

@@ -1,4 +1,8 @@
-// The category an item is filed under, from a fixed list.
+/**
+ * The category an item is filed under, from a fixed list.
+ *
+ * @packageDocumentation
+ */
 import * as S from "effect/Schema"
 
 /** The categories an item may be filed under: the list the category column is checked against. */

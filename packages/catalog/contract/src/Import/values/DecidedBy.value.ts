@@ -1,5 +1,9 @@
-// For a row that was not imported: the person who left it out, or that nobody had settled it yet. A union and its
-// cases are one value, with its constructors.
+/**
+ * For a row that was not imported: the person who left it out, or that nobody had settled it yet. A union and its
+ * cases are one value, with its constructors.
+ *
+ * @packageDocumentation
+ */
 import * as O from "effect/Option"
 import * as Tuple from "effect/Tuple"
 import * as S from "effect/Schema"

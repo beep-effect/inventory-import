@@ -1,5 +1,9 @@
-// Where an import is in its life, and the rules that hold of every state of it. Read as a namespace named
-// `ImportState`: `ImportState.State`, `ImportState.Open`, `ImportState.guards.Open`.
+/**
+ * Where an import is in its life, and the rules that hold of every state of it. Read as a namespace named
+ * `ImportState`: `ImportState.State`, `ImportState.Open`, `ImportState.guards.Open`.
+ *
+ * @packageDocumentation
+ */
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import { Change } from "../values/Change.value.ts"

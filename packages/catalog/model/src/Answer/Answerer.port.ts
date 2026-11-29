@@ -1,6 +1,10 @@
-// The model, as the catalog needs it: whether one can be asked, and one structured answer to one question. Which
-// provider answers, with which key and how often it is tried again is the host's (`AnswererOpenRouter`). The one
-// thing not to break: a feature that asks ends with `answeredByRules`, so it always answers and says who did.
+/**
+ * The model, as the catalog needs it: whether one can be asked, and one structured answer to one question. Which
+ * provider answers, with which key and how often it is tried again is the host's (`AnswererOpenRouter`). The one
+ * thing not to break: a feature that asks ends with `answeredByRules`, so it always answers and says who did.
+ *
+ * @packageDocumentation
+ */
 import { aiUnavailable } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
 import type { AiUnavailable } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
 import type { AiTrouble } from "@inventory/catalog-contract/Answer/values/AiTrouble.value"

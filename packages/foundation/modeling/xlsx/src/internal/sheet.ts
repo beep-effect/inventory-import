@@ -1,8 +1,12 @@
-// One worksheet part, read event by event: its rows of cells, its merged ranges, its hidden columns and the extent
-// it declares. A reader is fed the part's XML events and hands back each row as its end tag arrives, so a sheet of
-// any length costs one row of memory until the caller keeps the rows. Nothing here trusts the file: a reference
-// that cannot be read is placed after the one before it, and a value that cannot be read is kept as what was
-// written and reported.
+/**
+ * One worksheet part, read event by event: its rows of cells, its merged ranges, its hidden columns and the extent
+ * it declares. A reader is fed the part's XML events and hands back each row as its end tag arrives, so a sheet of
+ * any length costs one row of memory until the caller keeps the rows. Nothing here trusts the file: a reference
+ * that cannot be read is placed after the one before it, and a value that cannot be read is kept as what was
+ * written and reported.
+ *
+ * @packageDocumentation
+ */
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import * as A from "effect/Array"
 import * as Match from "effect/Match"

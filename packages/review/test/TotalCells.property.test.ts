@@ -1,4 +1,8 @@
-// A complete drawing row must never change the sparse cells sent back to the caller or stored in a draft.
+/**
+ * A complete drawing row must never change the sparse cells sent back to the caller or stored in a draft.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import { assertDefined, assertNone, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"

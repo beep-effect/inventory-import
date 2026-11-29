@@ -1,14 +1,18 @@
-// Who is signed in, for the screens of every web package, as an atom: the app reads the session once (the access
-// screens' session atom) and points `memberSource` at it at the root, so a screen mirrors the server's role rule with
-// `useAtomValue(member)` without knowing how the session is read. The server enforces the rule; this only keeps a
-// refused button off the screen.
-//
-// The one thing not to break: one page is one member's. While who is signed in is asked again, the page keeps the
-// member it had, and nothing is written until the answer comes; an answer that is somebody else, another organization
-// or nobody is never given to the page at all: the page is left, with a full page load (`answeredFor`), so nothing a
-// person typed, chose or read is there for whoever is next. The one exception is the person's own switch of
-// organization, which keeps their reads (Benjamin, 2026-11-19): what a screen holds beside its reads is then started
-// again (`ofMember`).
+/**
+ * Who is signed in, for the screens of every web package, as an atom: the app reads the session once (the access
+ * screens' session atom) and points `memberSource` at it at the root, so a screen mirrors the server's role rule with
+ * `useAtomValue(member)` without knowing how the session is read. The server enforces the rule; this only keeps a
+ * refused button off the screen.
+ *
+ * The one thing not to break: one page is one member's. While who is signed in is asked again, the page keeps the
+ * member it had, and nothing is written until the answer comes; an answer that is somebody else, another organization
+ * or nobody is never given to the page at all: the page is left, with a full page load (`answeredFor`), so nothing a
+ * person typed, chose or read is there for whoever is next. The one exception is the person's own switch of
+ * organization, which keeps their reads (Benjamin, 2026-11-19): what a screen holds beside its reads is then started
+ * again (`ofMember`).
+ *
+ * @packageDocumentation
+ */
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"

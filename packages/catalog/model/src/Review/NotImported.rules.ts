@@ -1,4 +1,8 @@
-// The rows a confirm did not import, as a file the person can open and fix: each with its reason.
+/**
+ * The rows a confirm did not import, as a file the person can open and fix: each with its reason.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as R from "effect/Record"

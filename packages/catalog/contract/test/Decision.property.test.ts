@@ -1,7 +1,11 @@
-// A saved decision is what the person said about a row, and the review reads it to settle the row's outcome: so it
-// names only fields of an item, each once, never one both accepted and undone, and only rows a row id can name. A
-// value that names nothing (a junk field, a junk row) is never read as something the person said. All data here is
-// generated from the schemas; the oracle is the list of fields and the row number a row id spells.
+/**
+ * A saved decision is what the person said about a row, and the review reads it to settle the row's outcome: so it
+ * names only fields of an item, each once, never one both accepted and undone, and only rows a row id can name. A
+ * value that names nothing (a junk field, a junk row) is never read as something the person said. All data here is
+ * generated from the schemas; the oracle is the list of fields and the row number a row id spells.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import {

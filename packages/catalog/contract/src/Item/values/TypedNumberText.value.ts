@@ -1,4 +1,8 @@
-// A number as a person typed it into a filter's box, without the spaces round it.
+/**
+ * A number as a person typed it into a filter's box, without the spaces round it.
+ *
+ * @packageDocumentation
+ */
 import * as S from "effect/Schema"
 
 /**

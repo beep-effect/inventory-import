@@ -1,7 +1,11 @@
-// A workbook written as the parts of an .xlsx archive: content types, relationships, the workbook part, the styles
-// that carry the number formats, and one part per sheet. Only values are written (decision X2): text goes inline in
-// its cell, so there is no shared text table, and a cell's style says its number format and nothing else. The
-// workbook must be in canonical form (`XlsxWorkbook.canonical`), which gives every format code one id.
+/**
+ * A workbook written as the parts of an .xlsx archive: content types, relationships, the workbook part, the styles
+ * that carry the number formats, and one part per sheet. Only values are written (decision X2): text goes inline in
+ * its cell, so there is no shared text table, and a cell's style says its number format and nothing else. The
+ * workbook must be in canonical form (`XlsxWorkbook.canonical`), which gives every format code one id.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Zip from "effect/encoding/Zip"

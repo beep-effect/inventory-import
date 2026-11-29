@@ -1,6 +1,10 @@
-// A browser that refuses even to hand over its storage (some private windows) keeps nothing for the review, and that
-// is no error on the screen. The rule that would hurt if wrong: the row height and each import's saved progress would
-// fail to read, and the review region with them; here each is its default, and a choice is held for the visit.
+/**
+ * A browser that refuses even to hand over its storage (some private windows) keeps nothing for the review, and that
+ * is no error on the screen. The rule that would hurt if wrong: the row height and each import's saved progress would
+ * fail to read, and the review region with them; here each is its default, and a choice is held for the visit.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import * as S from "effect/Schema"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"

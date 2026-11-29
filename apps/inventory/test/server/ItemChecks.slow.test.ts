@@ -1,8 +1,12 @@
-// What the item table itself refuses, whoever writes to it: a cost that is not digits with up to four decimals and
-// twelve whole digits, in an item or in the copy a replace keeps; a SKU not in the contract's form; and a key that is
-// not its SKU's key, which would let "one item per SKU" compare something the import never compared. SQLite's `upper`
-// knows only ASCII, so the table holds the SKU's form itself, where the key is the SKU, rather than redoing the key
-// (Unicode spaces and case) in SQL. On a fresh D1, with the migrations applied.
+/**
+ * What the item table itself refuses, whoever writes to it: a cost that is not digits with up to four decimals and
+ * twelve whole digits, in an item or in the copy a replace keeps; a SKU not in the contract's form; and a key that is
+ * not its SKU's key, which would let "one item per SKU" compare something the import never compared. SQLite's `upper`
+ * knows only ASCII, so the table holds the SKU's form itself, where the key is the SKU, rather than redoing the key
+ * (Unicode spaces and case) in SQL. On a fresh D1, with the migrations applied.
+ *
+ * @packageDocumentation
+ */
 import { expect, layer } from "@effect/vitest"
 import { ItemFields, skuPattern } from "@inventory/catalog-contract/Item/Item.read"
 import { decimalPattern, UnitCost } from "@inventory/catalog-contract/Item/values/UnitCost.value"

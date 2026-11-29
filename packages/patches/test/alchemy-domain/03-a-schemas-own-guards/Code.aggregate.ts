@@ -1,5 +1,9 @@
-// A code kept only when a pattern allows it. The prover does not read a pattern, so it cannot say what `Schema.is`
-// answers here, and has to say so: a rule that rests on the answer is "not supported", never proved.
+/**
+ * A code kept only when a pattern allows it. The prover does not read a pattern, so it cannot say what `Schema.is`
+ * answers here, and has to say so: a rule that rests on the answer is "not supported", never proved.
+ *
+ * @packageDocumentation
+ */
 import * as Domain from "@alchemy.run/domain"
 import * as S from "effect/Schema"
 

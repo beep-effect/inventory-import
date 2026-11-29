@@ -1,7 +1,11 @@
-// Every refusal the page can meet from a model's Api has its sentence (web-07): each refusal of the Api's commands and
-// of every view it serves, and its session's, reads in words, never the fallback "Something went wrong", with no tag,
-// status or "Internal server error" in it; except a refusal Benjamin decided reads the plain words for any failure.
-// A refusal added to the usage member Api fails the first check here until it is given words or named by his decision.
+/**
+ * Every refusal the page can meet from a model's Api has its sentence (web-07): each refusal of the Api's commands and
+ * of every view it serves, and its session's, reads in words, never the fallback "Something went wrong", with no tag,
+ * status or "Internal server error" in it; except a refusal Benjamin decided reads the plain words for any failure.
+ * A refusal added to the usage member Api fails the first check here until it is given words or named by his decision.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { sayError } from "@inventory/client/SayError"

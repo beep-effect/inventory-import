@@ -1,4 +1,8 @@
-// A stock number: a whole number from 0, no higher than stays exact in JavaScript and SQLite.
+/**
+ * A stock number: a whole number from 0, no higher than stays exact in JavaScript and SQLite.
+ *
+ * @packageDocumentation
+ */
 import * as S from "effect/Schema"
 
 /** The most a stock number may be, so it stays an exact integer in JavaScript and SQLite. */

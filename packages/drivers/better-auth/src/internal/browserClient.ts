@@ -1,5 +1,9 @@
-// Better Auth's own browser client. Imported only dynamically (BetterAuthClient.service.ts), so a page that never
-// signs in, switches or signs out does not download it.
+/**
+ * Better Auth's own browser client. Imported only dynamically (BetterAuthClient.service.ts), so a page that never
+ * signs in, switches or signs out does not download it.
+ *
+ * @packageDocumentation
+ */
 import { createAuthClient } from "better-auth/client"
 import { organizationClient } from "better-auth/client/plugins"
 
