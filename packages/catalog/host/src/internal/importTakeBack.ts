@@ -15,8 +15,12 @@ import * as S from "effect/Schema"
 import type * as SqlError from "effect/sql/SqlError"
 import { D1, NoRows } from "@beep/d1/D1"
 import type { D1Error } from "@beep/d1/D1Error"
-import { ChangedItem, ImportEvent, changedItemsShown } from "@inventory/catalog-contract/Import/Import.read"
-import type { TakeBackState } from "@inventory/catalog-contract/Import/Import.read"
+import {
+  ChangedItem,
+  ImportEvent,
+  changedItemsShown,
+  TakeBackState
+} from "@inventory/catalog-contract/Import/Import.read"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { nothingInForce, tookBack } from "@inventory/catalog-model/Import/ImportStore.port"
 import type { ImportStore, TakeBackWrite, TookBack } from "@inventory/catalog-model/Import/ImportStore.port"
@@ -289,7 +293,7 @@ export const takeBackOf = (deps: ImportStoreKit & Pick<ImportReads, "findBatches
             changedAt: row.changedAt
           })
         )
-      return {
+      return TakeBackState.make({
         confirms: A.map(confirms, (row) => row.id),
         removable: yield* O.match(A.head(removable), {
           onNone: () => Effect.die("removable count returned no row"),
@@ -303,7 +307,7 @@ export const takeBackOf = (deps: ImportStoreKit & Pick<ImportReads, "findBatches
         changedCount: changed.length,
         kept: named(kept),
         keptCount: kept.length
-      }
+      })
     }, Effect.orDie)
   )
 

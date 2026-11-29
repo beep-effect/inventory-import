@@ -1118,6 +1118,18 @@ so step 23, which waits on shape-rules' step 4, can start in any gap between ite
 import paths with the rest. Rejected: one long branch that step 23 would wait behind; holding the uptake until
 step 23 is in main. Reverse: a new decision by him.
 
+### 2026-11-29 — Move 3: what a match does to a group in force (catalog-08)
+
+| Asked | Options (recommended first) | Answer |
+| --- | --- | --- |
+| A group in force has a patch on a field that a later match moves to another column. What happens to the group? | The moved field's parts out of force on each of its rows, named as taken back to everyone, the rest stands; the whole group taken back; the group untouched | "Out of force, named" |
+
+I chose; the agent recommended the same. It is the line the inventory put on the list "Decided by the rule, for him
+to overrule", asked before it was built because it changes the "taken back" counts. Built in the reader
+(`Import/Rematch.rules.ts`) and, at catalog-09, `DraftRows`. A group made on an older matching is still refused
+`MatchedSince`. Rejected: taking back parts a match never touched; a value chosen for the old column standing over the
+new one without a word. Reverse: a new decision by him.
+
 ### 2026-11-29 — staging is rebuilt freely
 
 | Asked | Options (recommended first) | Answer |

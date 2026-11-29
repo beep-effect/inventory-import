@@ -49,10 +49,12 @@ Places left on 2026-11-29 (`bun run beep laws places packages` and `apps`): 1,72
 73, access model 67, infra 48, usage model 35, access contract 14, usage contract 4, access web 4. By law: fn-return
 663, schema-types 513, opaque-structs 240, service-shape 178, dual 135.
 
-Proposed exceptions, Benjamin's to decide: access's Identity HTTP middleware (`AccessTest.test-layer.ts`,
-`SessionIdentity.adapter.ts`) and usage's Session RpcMiddleware twins (`usage/model/test/inProcess.ts`,
-`test/session.ts`), each a service whose value is a function with no members; and the three rules of
-`Allowance.transition.ts`, whose source text `Usage.lock.json` stores, so a stated return type changes the lock.
+Exceptions, answered in "shape rules, round five" (Benjamin chose the recommendation each time): the four
+middleware layers (access's `Identity` and usage's `Session` twins) and `InfraStage` are R1 exceptions, and the three
+rules of `Allowance.transition.ts` whose source `Usage.lock.json` stores are R2 exceptions.
+
+Wave C1 (catalog contract, access, usage, review, infra) is on branch `shape-rules/wave-c1`, each at none. Wave C2
+(catalog model, `apps/model`, and the tooling CLI in three lanes) is next.
 
 ## Where steps 2 and 3 stand
 

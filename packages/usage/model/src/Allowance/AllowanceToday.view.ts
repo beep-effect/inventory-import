@@ -26,12 +26,19 @@ import { Allowance } from "./Allowance.aggregate.ts"
 import { AllowanceNotFound } from "./Allowance.rejection.ts"
 
 /** The day of the allowance's last call and how many calls it took: no call yet reads day 0 and none taken. */
-export const AllowanceTodayState = S.Struct({
-  day: S.Int.pipe(S.annotateKey({ description: "The UTC day of the last call, as days since 1970-01-01" })),
-  taken: S.Int.pipe(S.annotateKey({ description: "How many calls that day took" }))
-}).annotate({ description: "The day of an organization's last model call, and how many calls that day took" })
-/** The decoded value of `AllowanceTodayState`. */
-export type AllowanceTodayState = typeof AllowanceTodayState.Type
+export class AllowanceTodayState extends S.Opaque<AllowanceTodayState, { readonly brand: unique symbol }>()(
+  S.Struct({
+    day: S.Int.pipe(S.annotateKey({ description: "The UTC day of the last call, as days since 1970-01-01" })),
+    taken: S.Int.pipe(S.annotateKey({ description: "How many calls that day took" }))
+  }).annotate({ description: "The day of an organization's last model call, and how many calls that day took" })
+) {}
+/** `AllowanceTodayState` on the wire. */
+export declare namespace AllowanceTodayState {
+  export interface Encoded {
+    readonly day: number
+    readonly taken: number
+  }
+}
 
 /** One organization's count of the day's model calls, as a member's screen follows it. */
 export class AllowanceToday extends Domain.View(
@@ -42,9 +49,10 @@ export class AllowanceToday extends Domain.View(
     middleware: [Session],
     rejects: [AllowanceNotFound],
     state: AllowanceTodayState,
-    initial: { day: 0, taken: 0 },
+    initial: AllowanceTodayState.make({ day: 0, taken: 0 }),
     evolve: {
-      CallTaken: (s, e) => (e.day === s.day ? { day: s.day, taken: s.taken + 1 } : { day: e.day, taken: 1 })
+      CallTaken: (s, e) =>
+        AllowanceTodayState.make(e.day === s.day ? { day: s.day, taken: s.taken + 1 } : { day: e.day, taken: 1 })
     },
     // The library's count of changes to what the view computes, 0 by default (`@alchemy.run/domain/src/View.ts:260`):
     // a bump rebuilds every key from the history. The view has never been deployed, so nothing is rebuilt from an
@@ -65,7 +73,11 @@ export class AllowanceToday extends Domain.View(
 export const AllowanceTodayLive = AllowanceToday.toLayer(
   Effect.gen(function* () {
     const sessions = yield* SessionLookup
-    return Effect.fn("AllowanceToday.validate")(function* (request) {
+    return Effect.fn("AllowanceToday.validate")(function* (request): Effect.fn.Return<
+      void,
+      AllowanceNotFound,
+      CurrentActor
+    > {
       const actor = yield* CurrentActor
       if (request.key.id !== actor.organizationId) return yield* AllowanceNotFound.make({})
       const stillIn = yield* sessions.memberNow({

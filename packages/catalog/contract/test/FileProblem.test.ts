@@ -23,7 +23,7 @@ import {
   fileProblem,
   fileProblemTitles
 } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
-const Staged = S.Struct({ rows: S.Int })
+class Staged extends S.Opaque<Staged, { readonly brand: unique symbol }>()(S.Struct({ rows: S.Int })) {}
 
 class StagingApi extends HttpApi.make("staging").add(
   HttpApiGroup.make("files").add(
@@ -40,7 +40,7 @@ const FilesLive = HttpApiBuilder.group(StagingApi, "files", (handlers) =>
     Effect.succeed(
       payload.rows === 0
         ? Result.fail(fileProblem.noRows({ fileName: payload.fileName }))
-        : Result.succeed({ rows: payload.rows })
+        : Result.succeed(Staged.make({ rows: payload.rows }))
     )
   )
 )
@@ -87,7 +87,7 @@ describe("a file that cannot be staged", () => {
       })
       expect(empty).toEqual({ status: 200, json: yield* wire(Result.fail(problem)) })
       const made = yield* send({ fileName: "items.csv", rows: 12 })
-      expect(made).toEqual({ status: 200, json: yield* wire(Result.succeed({ rows: 12 })) })
+      expect(made).toEqual({ status: 200, json: yield* wire(Result.succeed(Staged.make({ rows: 12 }))) })
     })
   )
 

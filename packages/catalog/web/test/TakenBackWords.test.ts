@@ -11,7 +11,7 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as HttpApiError from "effect/http-api/HttpApiError"
 import { vi } from "vitest"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+import { decisionFromFlags, StaleAccept } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { SavedDecisions, SaveRequest, DecidedSince } from "@inventory/catalog-contract/Import/Decision.payload"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { MatchTakeBack } from "@inventory/catalog-contract/Import/Import.read"
@@ -61,15 +61,15 @@ const keepStored = decisionFromFlags({ stored: "keep" })
 interface Saved {
   readonly revision: number
   readonly changed: boolean
-  readonly notApplied: ReadonlyArray<{ readonly rowId: string; readonly field: string; readonly kind: "stored" }>
+  readonly notApplied: ReadonlyArray<StaleAccept>
   readonly decidedSince: ReadonlyArray<DecidedSince>
 }
 
 /** Rows 7 and 9 as the server names them: taken back because Unit cost was matched again. */
 const taken = [
-  { rowId: "row-7", field: "unitCost", kind: "stored" },
-  { rowId: "row-9", field: "unitCost", kind: "stored" }
-] as const
+  StaleAccept.make({ rowId: "row-7", field: "unitCost", kind: "stored" }, { disableChecks: true }),
+  StaleAccept.make({ rowId: "row-9", field: "unitCost", kind: "stored" }, { disableChecks: true })
+]
 
 /** The Review step on one import at revision 10: each save and confirm answers only when the test says. */
 const world = (id: ImportId, parts: Partial<ImportView>) => {

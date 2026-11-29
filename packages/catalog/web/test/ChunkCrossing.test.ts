@@ -19,14 +19,14 @@ const Chunk = S.Array(StagedRow)
 
 // Row 2 of an Excel file whose date cell shows a formatted day, and row 3 of plain cells.
 const rows: ReadonlyArray<StagedRow> = [
-  {
+  StagedRow.make({
     rowNumber: 2,
     cells: [
       StagedCell.make({ text: "BLT-0042", shown: O.none() }),
       StagedCell.make({ text: "45306", shown: O.some("2024-01-15") })
     ]
-  },
-  { rowNumber: 3, cells: [StagedCell.make({ text: "NUT-0007", shown: O.none() })] }
+  }),
+  StagedRow.make({ rowNumber: 3, cells: [StagedCell.make({ text: "NUT-0007", shown: O.none() })] })
 ]
 
 describe("a chunk of rows crossing from the reader to the page", () => {

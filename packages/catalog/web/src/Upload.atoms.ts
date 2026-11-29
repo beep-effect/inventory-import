@@ -40,10 +40,10 @@ import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import { UploadNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import { Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
 import { matchedColumn } from "@inventory/catalog-contract/Import/Mapping.read"
-import { StagedHead, StagedRow } from "@inventory/catalog-contract/Staging/Staged.read"
-import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import { StagedHead, StagedRow, StagedTable, UploadHead } from "@inventory/catalog-contract/Staging/Staged.read"
 import { requiredFields } from "@inventory/catalog-contract/values/Field.value"
 import { savedRows } from "@inventory/catalog-model/Staging/Upload.rules"
+import { UploadChunk } from "@inventory/catalog-contract/Staging/Upload.payload"
 import { rowsOf, UploadState } from "./Upload.state.ts"
 import { fork, runExit, apiPrefixOf } from "./Catalog.runtime.ts"
 import type { Client } from "./Catalog.runtime.ts"
@@ -254,9 +254,19 @@ const program = Effect.fn("upload.program")(function* (
         // One key for this file: a begin sent again after a lost answer is the same upload on the server, so the
         // begin can be retried like every other step.
         const key = UploadKey.make(SecureRandom.uuidV4Unsafe())
-        const { id } = yield* client.imports
-          .beginUpload({ payload: { key, head: read, rowCount: rows, chunkCount: message.chunkSizes.length } })
-          .pipe(mine, staged)
+        const { id } = yield* (
+          client.imports
+            // Its bound on notes is checked as the begin is encoded, as before.
+            .beginUpload({
+              payload: {
+                key,
+                head: UploadHead.make(read, { disableChecks: true }),
+                rowCount: rows,
+                chunkCount: message.chunkSizes.length
+              }
+            })
+            .pipe(mine, staged)
+        )
         registry.update(
           uploadRunning,
           O.map((now) => ({ ...now, uploadId: O.some(id) }))
@@ -270,9 +280,15 @@ const program = Effect.fn("upload.program")(function* (
         const decoded = yield* decodeChunk(message.rows).pipe(Effect.orDie)
         chunks[message.seq] = decoded
         const { id, sizes } = yield* Deferred.await(begun)
-        yield* client.imports
-          .putChunk({ params: { id }, payload: { seq: message.seq, rows: decoded } })
-          .pipe(mine, staged)
+        yield* (
+          client.imports
+            // Its bounds are checked as the chunk is encoded, as before.
+            .putChunk({
+              params: { id },
+              payload: UploadChunk.make({ seq: message.seq, rows: decoded }, { disableChecks: true })
+            })
+            .pipe(mine, staged)
+        )
         acknowledged.push(message.seq)
         const rows = sizes.reduce((sum, size) => sum + size, 0)
         set(
@@ -296,7 +312,8 @@ const program = Effect.fn("upload.program")(function* (
   const rows = sizes.reduce((sum, size) => sum + size, 0)
   set(registry, UploadState.cases.Preparing.make({ fileName, uploadId: id, rows }))
   const view = yield* client.imports.finishUpload({ params: { id } }).pipe(mine, staged)
-  const table: StagedTable = { ...head, rows: chunks.flat() }
+  // Each chunk was decoded as it came: the rows are not checked again.
+  const table = StagedTable.make({ ...head, rows: chunks.flat() }, { disableChecks: true })
   return { view, table, workbook } satisfies Finished
 })
 

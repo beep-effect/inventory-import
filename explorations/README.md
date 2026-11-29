@@ -20,6 +20,8 @@ An exploration is a question being shaped before anyone builds. Each lives in `e
 
 ## Packets
 
+- [Repository acceptance](repository-acceptance/README.md) graduated to the [goal](../goals/repository-acceptance/SPEC.md) covering the five deductions in the inventory importer review.
+
 - [ideal-architecture](ideal-architecture/README.md): what inventory-import becomes as a model-first Turborepo of deep
   packages, shipped with Alchemy. Its goals are being built.
 - [erp-ontology](erp-ontology/README.md): a vocabulary for an operations ERP that this repository's records point
@@ -34,6 +36,9 @@ An exploration is a question being shaped before anyone builds. Each lives in `e
   experiments, the whole catalog model tried in the shape, and twenty-five decisions, all answered. Graduated to the
   goal `module-kinds` (2026-11-27), done on 2026-11-29, and to `module-kinds-everywhere` (2026-11-28), which
   takes the structure to every package.
+- [fallow](fallow/README.md): how fallow's dead-code, dependency, cycle, duplication, health and changed-code
+  analyses, its agent kit and its GitHub Action are adopted without duplicating the repository's own gates. Graduated
+  to the goal `fallow` (2026-11-29).
 
 An exploration that has graduated stays here, with its research and its decisions: the goals link to them, and
 nothing is deleted (Benjamin, 2026-11-29). `rg '^status:' explorations/*/README.md` lists where each stands.

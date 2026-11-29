@@ -13,7 +13,6 @@
   "apps/model/src/Session.layer.ts": 1,
   "apps/model/test/SignIn.test.ts": 1,
   "apps/model/test/support/signIn.ts": 1,
-  "packages/access/model/src/People/People.handler.ts": 2,
   "packages/catalog/host/src/ImportStore.adapter.ts": 4,
   "packages/catalog/host/src/ItemStore.adapter.ts": 7,
   "packages/catalog/host/src/SuggestionStore.adapter.ts": 1,
@@ -35,7 +34,6 @@
   "packages/catalog/web/test/DraftServer.test.ts": 1,
   "packages/catalog/web/test/ReviewModelFold.fold.test.ts": 8,
   "packages/catalog/web/test/SessionAsked.test.ts": 1,
-  "packages/review/src/SavedProgress.hook.ts": 1,
   "packages/tooling/tool/cli/src/Repo.service.ts": 1,
   "packages/tooling/tool/cli/src/Sync.schema.ts": 1,
   "packages/tooling/tool/cli/src/commands/ConfigSync/ConfigSync.task.ts": 3,
@@ -64,6 +62,5 @@
   "packages/tooling/tool/cli/test/SchemaIdiomsCommand.test.ts": 2,
   "packages/tooling/tool/cli/test/SchemaIdiomsHook.test.ts": 3,
   "packages/tooling/tool/cli/test/SchemaIdiomsIndex.test.ts": 1,
-  "packages/tooling/tool/cli/test/Shapes.test.ts": 1,
-  "packages/usage/model/src/Allowance/commands/TakeCall.command.ts": 1
+  "packages/tooling/tool/cli/test/Shapes.test.ts": 1
 }

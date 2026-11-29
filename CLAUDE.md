@@ -28,7 +28,7 @@ Benjamin's rules, each with its check; the ones the person feels come first. Loo
 before calling a screen done.
 
 **Before writing or changing any Effect Schema, read `docs/standards/schema-first.md`**: Benjamin's schema rules
-(SF-1 to SF-9), each with its check. They bind every new package and all code as it moves into one.
+(SF-1 to SF-10), each with its check. They bind every new package and all code as it moves into one.
 
 **Every Effect import follows `docs/standards/effect-imports.md`** (beep-effect's rules): each module whole from its
 own path under its one name (`import * as O from "effect/Option"`, `import * as HttpClient from
