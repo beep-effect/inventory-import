@@ -16,11 +16,11 @@
  * `building-blocks.md`, "Decision", puts the same in a file each. A `Domain.Model` sits in `.model.ts`, with the
  * `Domain.Relation`s it lists; a `Domain.Aggregate` in `.aggregate.ts`, a `Domain.Decision` in `.decision.ts`; a
  * `Domain.Command`, its `Domain.Event`s and its `Domain.Rejection`s in `.command.ts` (the layout's
- * `OpenAccount.command.ts`, "command + its events + its rejections") or in a `.aggregate.ts` or `.decision.ts` that
- * holds the aggregate or decision deciding it (the catalog's hold theirs), and a rejection shared by several commands
- * in `.rejection.ts`; a `Domain.RequestContext` in `.context.ts`, with the schema it carries. A relation in a
- * `.model.ts`, and a command, event or rejection in a `.aggregate.ts` or `.decision.ts`, is kept only where the file
- * declares its model, aggregate or decision. A hand-written `Context.Service` port is free in any other file
+ * `OpenAccount.command.ts`, "command + its events + its rejections"), and a rejection shared by several commands in
+ * `.rejection.ts` or beside the aggregate or decision that returns it; a `Domain.RequestContext` in `.context.ts`,
+ * with the schema it carries. A relation in a `.model.ts`, and a rejection in a `.aggregate.ts` or `.decision.ts`, is
+ * kept only where the file declares its model, aggregate or decision. A command or an event is never kept in an
+ * aggregate's or a decision's file (explorations/module-taxonomy, decisions 1 and 20): each has a file of its own. A hand-written `Context.Service` port is free in any other file
  * (`.port.ts`, a memory twin), and refused in a file with one of those endings. (`.tsx`, `.mts` or `.cts`
  * the same, and each refusal keeps the file's own.)
  *
@@ -54,8 +54,7 @@
  * picks `Event` or `Command` by name out of such a file, a type included. A model's or a contract's `.event.ts` holds
  * its event alone. A module's files of a kind that takes a folder (`commands/`, `events/`) sit beside the module's
  * own while they are five or fewer and in that folder when they are more (decision 8a); the union that joins them is
- * not counted. Until the models' events and commands have moved, an event or a command is still kept in its
- * decider's file as well.
+ * not counted.
  *
  * The blocks are read from each file's syntax tree (`internal/blocksCode.ts`), never from its text, so a comment, a
  * string or a fixture that names one is not taken for it, and a callee is read through what only wraps it
@@ -210,7 +209,7 @@ const holds: Readonly<Record<string, ReadonlyArray<string>>> = R.filter(
 
 /**
  * The kinds an ending keeps only in a file that declares the block the ending names: a model's relations, a
- * decider's commands, events and rejections, and the second kinds the library's templates write beside a view, a
+ * decider's rejections, and the second kinds the library's templates write beside a view, a
  * stream and a saga.
  */
 const besideItsOwn: Readonly<Record<string, ReadonlyArray<string>>> = R.filter(
