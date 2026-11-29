@@ -1,5 +1,5 @@
 {
-  "packages/ui/src/components/action-bar.tsx": 31,
+  "packages/ui/src/components/action-bar.tsx": 15,
   "packages/ui/src/components/alert-dialog.tsx": 1,
   "packages/ui/src/components/attachment.tsx": 2,
   "packages/ui/src/components/avatar.tsx": 1,
@@ -58,7 +58,7 @@
   "packages/ui/src/components/dropdown-menu.tsx": 4,
   "packages/ui/src/components/faceted.tsx": 17,
   "packages/ui/src/components/field.tsx": 5,
-  "packages/ui/src/components/file-upload.tsx": 74,
+  "packages/ui/src/components/file-upload.tsx": 45,
   "packages/ui/src/components/form.tsx": 2,
   "packages/ui/src/components/input-otp.tsx": 2,
   "packages/ui/src/components/item.tsx": 1,
@@ -73,10 +73,10 @@
   "packages/ui/src/components/sheet.tsx": 2,
   "packages/ui/src/components/sidebar.tsx": 24,
   "packages/ui/src/components/sortable.tsx": 38,
-  "packages/ui/src/components/stepper.tsx": 61,
+  "packages/ui/src/components/stepper.tsx": 30,
   "packages/ui/src/components/sticky-table.tsx": 22,
   "packages/ui/src/components/switch.tsx": 1,
   "packages/ui/src/components/toggle-group.tsx": 2,
-  "packages/ui/src/components/tour.tsx": 110,
+  "packages/ui/src/components/tour.tsx": 70,
   "packages/ui/src/hooks/use-data-table.ts": 9
 }

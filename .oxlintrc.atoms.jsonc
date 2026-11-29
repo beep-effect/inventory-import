@@ -1,8 +1,8 @@
 {
   // Benjamin's rule (goals/atoms, decision "atoms A1"): "Also no react hooks where effect/reactivity +
   // @effect/react-atom should can be used." and "useEffect banned with no exceptions." A web package extends this once
-  // its state has moved to atoms; at the end every package does, the vendored kit (packages/ui/src/components,
-  // packages/ui/src/hooks) excepted. What stays: the hooks of @effect/atom-react, useRef for a DOM node only (not
+  // its state has moved to atoms; every package does, and since the kit's batch 4 (2026-11-29) the vendored kit
+  // too (packages/ui/src/components and src/hooks, through packages/ui/.oxlintrc.kit.json). What stays: the hooks of @effect/atom-react, useRef for a DOM node only (not
   // checkable here; `rg useRef` in the PLAN), useId, useDeferredValue and useTransition. A namespace import of react is
   // refused too, and so is the default import, so React.useEffect cannot be reached through either.
   "$schema": "./node_modules/@effect/tsgo/oxlint-schema.json",
@@ -10,16 +10,7 @@
     "no-restricted-imports": [
       "error",
       {
-        // The same hooks reached by a relative path from inside the design system's own pieces.
         "patterns": [
-          {
-            "group": [
-              "**/hooks/use-isomorphic-layout-effect*",
-              "**/hooks/use-ref-with-init*",
-              "**/hooks/use-value-as-ref*"
-            ],
-            "message": "The kit's effect and ref hooks are for the vendored kit alone: an effect is banned with no exception, and a ref holds a DOM node only (goals/atoms)."
-          },
           {
             // A pause in typing is an atom's (Atom.debounce): the kit's hook keeps its function in a ref that a
             // layout effect points anew after every draw.
@@ -76,18 +67,6 @@
             "name": "react-dom",
             "importNames": ["useFormStatus", "useFormState", "default"],
             "message": "A form's pending state is the write atom's own (useAtomValue(write).waiting), not react-dom's (goals/atoms)."
-          },
-          {
-            "name": "@inventory/ui/hooks/use-isomorphic-layout-effect",
-            "message": "The kit's layout effect is an effect all the same, and effects are banned with no exception: use a ref callback or an atom's subscription (goals/atoms)."
-          },
-          {
-            "name": "@inventory/ui/hooks/use-ref-with-init",
-            "message": "A ref that holds a value is state outside atoms: hold it in an atom; useRef is for a DOM node only (goals/atoms)."
-          },
-          {
-            "name": "@inventory/ui/hooks/use-value-as-ref",
-            "message": "A ref that follows a value is state outside atoms (and a layout effect underneath): read the atom where the value is needed (goals/atoms)."
           },
           {
             "name": "radix-ui/internal",

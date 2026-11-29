@@ -1,4 +1,3 @@
-import * as React from "react"
 import { cn } from "cn"
 import { ChevronLeftIcon, ChevronRightIcon, MoreHorizontalIcon } from "lucide-react"
 
