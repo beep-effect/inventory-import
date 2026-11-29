@@ -51,7 +51,9 @@ Scope, not time. In:
 - Each rule of a step to `<Noun>.transition.ts`, listed by name, behind the repository's patch to the lock; each
   tagged union to `<Union>.union.ts`; a state's cases as branded classes with starting values on their fields,
   behind the patch to the prover (decision 12).
-- A folder for a kind with more than five files in its module, held by a count (decision 8).
+- A folder for a module's commands and one for its events, whatever their count (decision 25a, which replaced
+  decision 8's "more than five").
+- A pattern key per kind in a model's and a contract's `exports`, once an experiment has proved it (decision 25b).
 - `.event.ts`, `.state.ts`, `.transition.ts` and `.union.ts` as kinds of the registry, with the kinds decisions 9 to
   11 add (`.sealed.ts`, `.host.ts`, `.cron.ts`, `.singleton.ts`, and a surface's `.http.ts`, `.cli.ts`,
   `.toolkit.ts`, `.mcp.ts`), and the model's mutants that name a moved line written again (60 name
@@ -64,7 +66,6 @@ Scope, not time. In:
 Out:
 
 - Any change to what the code does, to a rule of the model, or to a sentence a person reads.
-- Export keys (decision 5: "Leave them").
 - The packages outside a context: the kernel, the drivers, the client, the review package, infra, the CLI, the app.
 - Splitting the 23 `.rules.ts` files of the two models by what each is.
 - `evolve` or `decide` as a static of a class, and any change to the prover or the lock beyond the two patches.
@@ -111,10 +112,11 @@ system's) is a file with its tag for a stem, `SuggesterUnavailable.rejection.ts`
 helper through the state's namespace (`RowState.holdsThisAct`), while a rule's text calls one bare, by a named
 import, because the lock holds the text.
 
-**Folders (decision 8).** A kind with more than five files in its module moves into a folder named for the kind's
-plural, with its union beside the files it joins: `Import/commands/` (seven commands and `ImportCommand.union.ts`)
-and `Import/events/` (nine events and `ImportEvent.union.ts`). `Row/`, `Group/` and `Review/` stay flat. No file is
-named `index.ts`.
+**Folders (decisions 8 and 25a).** A module's commands sit in `commands/`, its events in `events/` and its values
+and ids in `values/`, whatever their count, each folder named for the kind's plural with its union beside the files
+it joins: `Import/commands/` (seven commands and `ImportCommand.union.ts`) and `Import/events/` (nine events and
+`ImportEvent.union.ts`). Until `module-kinds-everywhere` moves them, `Row/`, `Group/` and `Review/` are flat, as
+decision 8's count of "more than five" left them. No file is named `index.ts`.
 
 **The blocks to come (decision 9).** A module is a subject and need not hold an aggregate. Each block is one file
 holding its declaration and its Live, which reaches a store through a `.port.ts`; an external system's adapter is the
@@ -194,15 +196,16 @@ its home here (decision 9c). Its `NOTE.md` says what each needed and what Verify
   through `./ImportAggregate` needs an entry of its own and a namespace import there. Eight files import one of the
   import's events or commands by name today: four of the model's source, three of its tests and one test of
   `catalog/web`. The experiment rewrote the four. A new file gets an entry only when another package imports it;
-  where two such files share a stem, how their keys differ is not decided (decision 5 left the keys as they are).
+  where two such files share a stem, how their keys differ was not decided (decision 5 left the keys as they were; decision 25b gives each kind a
+  pattern key, so a key is the file's path and kind and no two files share one).
 - **`.rules.ts`.** The registry holds it as one kind. Asking what each of the 23 is belongs to another goal.
 - **The table of who holds what was written from today's tree.** It refuses no file for its layer by construction.
   Before it is a law, each row is read against what the layer is for, not against what is there.
 
 ## No-gos
 
-- No folder for one block and no `index.ts` anywhere: a folder is for a kind with more than five files in its module
-  (decision 8), and a union has its own `.union.ts`. No role names beyond `Event`, `evolve`, `Command`, `decide` and
+- No folder for one block and no `index.ts` anywhere: a folder is for a kind (a module's commands, events and
+  values, decision 25a), and a union has its own `.union.ts`. No role names beyond `Event`, `evolve`, `Command`, `decide` and
   a state file's `State`.
 - No event or command moved before `block-files` holds decision 2's three checks.
 - No rule of the model changes, and the lock is not updated: a run that needs `UPDATE_VERIFY_LOCK=1` is a failed move.

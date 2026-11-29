@@ -12,7 +12,7 @@
 ## What is here
 
 <!-- pin:start (written by repin.py from sources.json; do not edit by hand) -->
-The commit is `32b476f` of the library's `main`, pinned on 2026-11-28: 19 packages, 40.4 MB as files.
+The commit is `449ba5c` of the library's `main`, pinned on 2026-11-29: 19 packages, 40.4 MB as files.
 
 | Package | Version | Licence | Size | Sibling addresses replaced |
 | --- | --- | --- | ---: | ---: |

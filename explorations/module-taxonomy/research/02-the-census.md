@@ -1,7 +1,7 @@
 ---
 type: Research
 title: "The census: every code file by layer and kind"
-description: "Every code file of the workspace's 31 packages counted by layer and kind at 760ef4d8, the 74 .rules.ts files read one by one for what each declares, each ending the registry does not know with the kind it is or the row it asks for, and each file with no ending outside a library with the kind it would take. Step 3 of module-kinds-everywhere; step 4 puts its proposals to Benjamin."
+description: "Every code file of the workspace's 31 packages counted by layer and kind at 760ef4d8, the 74 .rules.ts files read one by one for what each declares, each ending the registry does not know with the kind it is or the row it asks for, and each file with no ending outside a library with the kind it would take. Also, for decision 25, what each kind outside a model must declare and the tests that pick a block by name. Step 3 of module-kinds-everywhere; step 4 puts its proposals to Benjamin."
 from: explorations/module-taxonomy
 ---
 
@@ -286,6 +286,70 @@ From the mechanical mark only; each is a file to read before its step, not a fin
 The seven `.handler.ts`, two `.handlers.ts` and two `.http.ts` files of the contexts are the endpoint handlers
 module-kinds left for the uptake goal.
 
+## Each kind outside a model: what its files must declare
+
+Added on 2026-11-29 for decision 25e, counted at `cd64167d`. A kind earns its row when its files must declare
+something a law could check. "The parser finds it" means `block-files` already reads that declarer in a model
+(`Context.Service`, a `Domain.*` block) or could by the same reading of a file's top-level statements.
+
+| Kind | Layer | Files | What a file must declare | Can a law check it |
+| --- | --- | --- | --- | --- |
+| `read` | contract | 13 | Schemas of what an endpoint answers | In part: every export is a schema or its type |
+| `payload` | contract | 6 | Schemas of what an endpoint takes | In part, the same |
+| `contract` | contract | 2 | The context's `HttpApiGroup`s | Yes: the parser finds `HttpApiGroup.make` |
+| `handler`, `handlers` | model | 7, 2 | What a group of endpoints does | They go with the uptake goal; not read here |
+| `memory`, `ports` | model | 2, 2 | The ports' in-memory twins; the ports as one type | Yes: a Layer for each port; one exported type |
+| `port` | contract, model | 11 | One `Context.Service` | Yes, and it is checked today |
+| `reference` | model | 1 | One `Context.Reference` | Yes: the parser finds it |
+| `adapter` | host | 11 | A `Layer` of one port over a driver | Yes: exports a `Layer` whose first type is a port |
+| `http` | host | 2 | The context's endpoints, served | Yes: `HttpApiBuilder` |
+| `host` | host | 2 | The model's merged Layer on a platform | In part: exports one `Layer` |
+| `test-layer` | host, driver | 5 | A `Layer` for tests | In part: exports a `Layer` |
+| `route` | host | 1 | One `HttpRouter` route | Yes |
+| `config` | host | 1 | Settings through Effect `Config` | Yes: names `Config.` |
+| `cron`, `singleton`, `cli`, `toolkit`, `mcp` | host | 0 each | Decisions 10 and 11 placed them before any file | Nothing to read yet |
+| `screen` | web | 14 | One React component the router shows | In part: a `.tsx` with one exported component |
+| `atoms` | web, client, review | 17 | Atoms | Yes: every exported value is made by `Atom.` or a helper over it |
+| `state` | model, web | 5 | One tagged union of states, with functions over it | Yes: exports one `S.TaggedUnion` |
+| `runtime` | web, client | 5 | In a web package, the context's client: one `Context.Service` and the api atoms bound to it | Yes for the two of the web packages; the client's three are helpers and a Layer |
+| `machine` | web | 3 | "A state machine" | **No.** Nothing a `state` file does not declare |
+| `controller` | web, client | 3 | "A screen's controller" | **No.** The three hold three different things |
+| `keys` | web | 2 | One record of reactivity keys | **No** more than a table of constants |
+
+Three kinds have nothing of their own to check, and decision 25e asks a merge or a rename of each:
+
+- **`machine` (3) is `state`.** `Upload.machine.ts` exports the tagged union `UploadState` and the functions over
+  it (136 lines); `Conversation.machine.ts` a conversation's schemas and the functions over them (142);
+  `Draft.machine.ts` the review's draft as tagged unions and the steps over them (2,257). None uses a state-machine
+  library. Proposal: the three are renamed `.state.ts` and the `machine` row goes. Example:
+  `packages/catalog/web/src/Upload.machine.ts`.
+- **`controller` (3) is three things.** `Upload.controller.ts` exports atoms (`uploadState`, `startUpload`,
+  `cancelUpload`): `.atoms.ts`. `ImportReview.controller.ts` exports functions that turn the server's review into
+  the review region's rows and back, with no atom and no Effect: `.rules.ts`. The client's `SayError.controller.ts`
+  turns a failure into words: functions, with two tables other packages fill at start-up: `.rules.ts`. Proposal:
+  the three are renamed and the `controller` row goes; the web layer then holds `rules`. Example:
+  `packages/catalog/web/src/ImportReview.controller.ts`.
+- **`keys` (2) is `data`.** `Access.keys.ts` (14 lines) and `Catalog.keys.ts` (32) each export one record of
+  constants. Proposal: `.data.ts`, held by the web layer, and the `keys` row goes. Example:
+  `packages/access/web/src/Access.keys.ts`.
+
+`runtime` keeps its row for the two web packages. Of the client's three, `Early.runtime.ts` is a `browser` file
+(above); `ApiRuntime.runtime.ts` and `Http.runtime.ts` are what the contexts' runtimes are built on and stay.
+
+Of the twelve rows decisions 26 to 31 added, a law can check `service` (one `Context.Service`), `errors` (every
+export a tagged error), `layer` (one exported `Layer`), `stack`, `check` (a finding's schema, an Effect and a
+sentence), `component` and `hook` in part, and cannot check `data`, `vocab`, `browser`, `main` or `task` beyond the
+file's place. None repeats another row.
+
+## Tests that pick a block by name
+
+Added on 2026-11-29 for decision 25f, at `cd64167d`. Every `import { ... } from` of the 379 test files of `apps/`
+and `packages/` was read, across lines. Four pick `Event`, `Command`, `decide` or `evolve` by name. Three are text
+inside the fixtures of the law's own test (`packages/tooling/tool/cli/test/BlockFiles.test.ts`). The fourth is
+`packages/catalog/web/test/Draft.machine.test.ts`, which takes a type named `Command` from its own support file,
+no block of a model. No test picks a block's role out of an event's or a command's file, by path or by export key,
+so step 20 turns the check on with nothing to rewrite.
+
 ## Tests and `packages/patches`
 
 320 test files, by their last two endings: `.test` 277, `.slow.test` 17, `.story.test` 8, `.prove.test` 6,
@@ -314,6 +378,12 @@ One rule for each group of `.rules.ts` files (decision 16):
 - **Group C (34)**: keeps `.rules.ts`, with the row saying what "pure" allows: an Effect that needs no service (six
   functions of three files), and a tagged error beside the function that returns it (infra's seven).
 
+New on 2026-11-29, for decision 25e, each a merge or a rename:
+
+- **`machine`** (3 files): renamed `.state.ts`, and the row goes.
+- **`controller`** (3): one to `.atoms.ts`, two to `.rules.ts`, and the row goes.
+- **`keys`** (2): renamed `.data.ts`, and the row goes.
+
 ## Not checked
 
 - The second model's reading of the 74 files was held against the files for 14 of them and against export counts
@@ -323,7 +393,9 @@ One rule for each group of `.rules.ts` files (decision 16):
   reading.
 - The 109 files under `internal/` are listed and were not read.
 - The kind proposed for each of the apps' 54 files is from its opening comment and its exports.
-- No test file was read; `scratchpad/` was not counted.
+- The tests were read for their imports alone; `scratchpad/` was not counted.
+- For decision 25e, each kind's "what a file must declare" was read from two to four of its files, and no law
+  was written to try the check.
 
 ## Appendix: every code file, by package
 
