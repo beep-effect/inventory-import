@@ -1,8 +1,9 @@
 /**
- * `check affects`: which changes select the two-reviewer job (goals/repository-acceptance, step 4). On a small graph,
- * then on this repository's own workspaces with the subjects the CI job passes, read from `.github/workflows/ci.yml`,
- * so a subject renamed in one place and not the other fails here: a change to the review, to where a draft is kept,
- * to sign-in and to a package they depend on two steps down selects it; a change to the ontology or the docs does not.
+ * `check affects`: which changes reach a set of workspaces. On a small graph, then on this repository's own
+ * workspaces with the subjects of the two-reviewer job (goals/repository-acceptance, step 4), taken from the table of
+ * jobs `check profile` answers from, which is what the CI job asks: a change to the review, to where a draft is
+ * kept, to sign-in and to a package they depend on two steps down selects it; a change to the ontology or the docs
+ * does not.
  *
  * @packageDocumentation
  */
@@ -11,12 +12,11 @@ import { describe, expect, it, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import * as O from "effect/Option"
-import * as R from "effect/Record"
-import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
 import type { AffectsVerdict } from "../src/commands/Check/CheckAffects.schema.ts"
 import { AffectsInput, AffectsPackage, affectsVerdict } from "../src/commands/Check/CheckAffects.schema.ts"
+import { workspacePackages } from "../src/commands/Check/CheckChange.task.ts"
+import { jobs } from "../src/commands/Check/CheckProfile.schema.ts"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 
@@ -83,14 +83,8 @@ describe("check affects, on a small graph", () => {
 
 const here = Repo.layer().pipe(Layer.provide(Digest.layerWebCrypto), Layer.provide(NodeServices.layer))
 
-/** The subjects the CI job passes, from the line in ci.yml that runs `check affects`. */
-const ciSubjects = Effect.fn("ciSubjects")(function* (): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
-  const repo = yield* Repo
-  const text = yield* repo.text(repo.join(repo.root, ".github/workflows/ci.yml"))
-  const line = A.findFirst(Str.split("\n")(text), (each) => Str.includes("beep check affects")(each))
-  const words = O.match(line, { onNone: () => [], onSome: (found) => Str.split(/\s+/)(Str.trim(found)) })
-  return A.filter(words, Str.startsWith("@"))
-})
+/** The subjects of the two-reviewer job, from the one table of jobs that `check profile` answers from. */
+const ciSubjects = jobs["two-reviewers"].subjects
 
 /** This repository's workspaces, as the command reads them. */
 const workspaces = Effect.fn("workspaces")(function* (): Effect.fn.Return<
@@ -98,35 +92,21 @@ const workspaces = Effect.fn("workspaces")(function* (): Effect.fn.Return<
   RepoError,
   Repo
 > {
-  const repo = yield* Repo
-  const found = yield* repo.workspaces
-  return A.flatMap(found, ({ dir, manifest }) =>
-    A.map(O.toArray(O.fromUndefinedOr(manifest.name)), (name) =>
-      AffectsPackage.make({
-        name,
-        dir: repo.relative(dir, repo.root),
-        dependencies: A.flatMap(
-          [manifest.dependencies, manifest.devDependencies, manifest.peerDependencies],
-          (dependencies) => A.flatMap(O.toArray(O.fromUndefinedOr(dependencies)), R.keys)
-        )
-      })
-    )
-  )
+  const found = yield* workspacePackages()
+  return A.map(found, ({ name, dir, dependencies }) => AffectsPackage.make({ name, dir, dependencies }))
 })
 
 layer(here)("check affects, on this repository with the CI job's subjects", (it) => {
   const decide = Effect.fn("decide")(function* (
     changedFiles: ReadonlyArray<string>
   ): Effect.fn.Return<AffectsVerdict, RepoError, Repo> {
-    const subjects = yield* ciSubjects()
     const packages = yield* workspaces()
-    return affectsVerdict(AffectsInput.make({ base: "1234567890abcdef", subjects, packages, changedFiles }))
+    return affectsVerdict(AffectsInput.make({ base: "1234567890abcdef", subjects: ciSubjects, packages, changedFiles }))
   })
 
   it.effect("names ten subjects, each a workspace here", () =>
     Effect.gen(function* () {
-      const subjects = yield* ciSubjects()
-      expect(subjects).toHaveLength(10)
+      expect(ciSubjects).toHaveLength(10)
       expect((yield* decide([])).unknownSubjects).toEqual([])
     })
   )
@@ -150,10 +130,9 @@ layer(here)("check affects, on this repository with the CI job's subjects", (it)
       expect(answer.run).toBe(true)
       expect(answer.matches[0]?.why).toBe("@beep/types, which a subject depends on")
       const packages = yield* workspaces()
-      const subjects = yield* ciSubjects()
       // Transitive: no subject names it among its own dependencies.
       const direct = A.flatMap(
-        A.filter(packages, (each) => A.contains(subjects, each.name)),
+        A.filter(packages, (each) => A.contains(ciSubjects, each.name)),
         (each: AffectsPackage): ReadonlyArray<string> => each.dependencies
       )
       expect(A.contains(direct, "@beep/types")).toBe(false)
