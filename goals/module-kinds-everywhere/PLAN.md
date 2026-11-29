@@ -33,7 +33,7 @@ were added on 2026-11-29 with decision 25; they keep the numbers after 15 so no 
 | 17 | The experiment: a pattern export key per kind on a copy of the catalog's model and contract, read by the type-check, Vite, the Worker's build, Verify, the docs check and the app's two `.mjs` scripts; a NET-NEW report in `explorations/module-taxonomy/research/` | `scratchpad/experiments/kind-registry` (its resolving of an import through `exports`) | nothing | done |
 | 18 | The three models and the three contracts export by a pattern for each kind; every import of them rewritten; a law refuses a key that names one file; `laws boundaries` reads a pattern key, with a test | 113 keys (58, 21, 15, 7, 9, 3) and their imports; `Kinds.schema.ts` (which kinds a layer opens) | step 17, and **Benjamin's** word if a tool did not resolve the key; steps 11, 14 and 16, so each import is rewritten once | todo |
 | 19 | The contracts' values and ids in files of their kind, as step 14 did the models' | the 87 values of the three contracts in research 01 | steps 13 and 18 | todo |
-| 20 | `laws block-files` reads a model's tests: a block is read as a namespace there too (decision 25f) | `BlockFiles.check.ts`; the census' count | step 3 | todo |
+| 20 | `laws block-files` reads a model's tests: a block is read as a namespace there too (decision 25f) | `BlockFiles.check.ts`; the census' count | step 3 | done |
 | 21 | An upstream note for patch `04` and one for patch `05`, listed in `docs/index.md`. Sending either is **Benjamin's** | `docs/upstream-prover-schema-guards.md`, the third patch's note; `packages/patches/alchemy-domain` | nothing | done |
 | 22 | The web layer's `machine`, `controller` and `keys` files renamed and the three rows taken out (decision 34); the client's `SayError.controller.ts` goes with step 7 | 3 `.machine.ts`, 2 `.controller.ts` and 1 `.keys.ts` of `packages/catalog/web`, 1 `.keys.ts` of `packages/access/web`, with their tests | step 5 | done |
 
@@ -372,6 +372,18 @@ All six tools resolve a pattern key, and no package's `exports` was changed.
   are sent, as a comment there or otherwise, is Benjamin's.
 - **Written from the patches, their headers and their tests**, and from `docs/patches.md`. The code example in the
   fifth patch's note is an example, not the test's fixture, and says so.
+## Choices made in step 20
+
+- **`laws block-files` reads every TypeScript file under a model's `test`**, its support files included (53 files of
+  the three models today), and asks one thing of each: what it picks by name out of an event's or a command's file.
+  `Event`, `Command`, `decide` and `evolve` are refused there, a type's import included (decision 25f). None is
+  picked today, as the census counted.
+- **A test is asked nothing else**: not its ending, not what it declares. A contract's tests are not read: the
+  decision names a model's.
+- **`decide` and `evolve` are refused in tests only.** In `src` the law refuses `Event` and `Command` by name, as
+  before; whether `src` should refuse the other two as well is not decided, and no file of `src` picks either today.
+- **The law's count includes the tests it read** (760 files where it said 707).
+- **Not looked at on screen**: no file of `packages/catalog`, `packages/client` or an app was renamed.
 
 ## Benjamin's
 
