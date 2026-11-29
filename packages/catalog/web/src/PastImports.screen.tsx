@@ -10,7 +10,7 @@ import * as DateTime from "effect/DateTime"
 import * as O from "effect/Option"
 import * as Atom from "effect/reactivity/Atom"
 
-import type { PastImport } from "@inventory/catalog-contract/Import/Import.read"
+import type { PastImport } from "@inventory/catalog-contract/Import/values/PastImport.value"
 import { answerOf } from "@inventory/client/Api"
 import { whenShort } from "@inventory/ui/Dates"
 import type { ListColumn } from "@inventory/ui/ListTable"

@@ -298,17 +298,20 @@ describe("a chunk of the page's code that did not load, and a file moved on disk
 
   effectIt.effect("loads a chunk as a typed failure, and reads a moved file as one, never as a defect", () =>
     Effect.gen(function* () {
-      // What the platform hands back when it fails: a body whose stream failed rejects with `reason`.
-      const rejected = (reason: unknown) =>
-        new Response(new ReadableStream({ start: (controller) => controller.error(reason) })).arrayBuffer()
+      // What the platform hands back when it fails: a body whose stream fails, so reading it rejects.
+      const failing = (reason: unknown) =>
+        new Response(new ReadableStream({ start: (controller) => controller.error(reason) }))
       const missing = yield* Effect.flip(
-        loadChunk(() => rejected(new DOMException("Failed to fetch dynamically imported module", "NetworkError")))
+        loadChunk(() =>
+          failing(new DOMException("Failed to fetch dynamically imported module", "NetworkError")).arrayBuffer()
+        )
       )
       expect(S.is(ChunkNotLoaded)(missing)).toBe(true)
       const loaded = yield* loadChunk(() => import("@inventory/client/File"))
       expect(loaded.fileBytes).toBe(fileBytes)
       const gone = Object.assign(new File(["SKU\n"], "items.csv"), {
-        arrayBuffer: () => rejected(new DOMException("The requested file could not be read", "NotReadableError"))
+        arrayBuffer: () =>
+          failing(new DOMException("The requested file could not be read", "NotReadableError")).arrayBuffer()
       })
       const moved = yield* Effect.flip(fileBytes(gone))
       expect(S.is(FileMoved)(moved)).toBe(true)

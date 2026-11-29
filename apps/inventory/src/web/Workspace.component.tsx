@@ -21,6 +21,7 @@ import { askBeforeLeaving, importViewShown } from "@inventory/catalog-web/Import
 import { KeptNotices } from "@inventory/catalog-web/KeptNotices"
 import { lazyScreen } from "@inventory/catalog-web/LazyScreen"
 import { importInAddress } from "@inventory/catalog-web/Route"
+import type { ChunkLoad } from "@inventory/client/Chunk"
 import { loadChunk, prefetchChunk } from "@inventory/client/Chunk"
 import { sayError } from "@inventory/client/SayError"
 import { isNarrow } from "@inventory/ui/ContentWidth"
@@ -44,7 +45,8 @@ import { AppSidebar, appPages } from "@/components/app/AppSidebar.component"
 
 // Each page is its own chunk, fetched when it is first opened: the shell loads without the review table, the
 // spreadsheet reader or the other pages.
-const importPage = () => import("@inventory/catalog-web/ImportPage")
+const importPage: ChunkLoad<typeof import("@inventory/catalog-web/ImportPage")> = () =>
+  import("@inventory/catalog-web/ImportPage")
 // A page whose code did not load (a deploy replaced it) reads "A newer version is out" in its place (lazyScreen).
 const ImportPage = lazyScreen(loadChunk(importPage).pipe(Effect.map((module) => module.ImportPage)))
 // A signed-in person most likely lands on the import page: its code is fetched with this chunk, not after it. An

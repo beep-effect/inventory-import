@@ -17,7 +17,8 @@ import { early } from "@inventory/client/Early"
 import { apiPrefix } from "../api/v1/Version.data.ts"
 
 /** The workspace's chunk: the shell's sidebar, the API client and every page's way in. */
-export const workspace = () => import("./Workspace.component.tsx")
+export const workspace: ChunkLoad<typeof import("./Workspace.component.tsx")> = () =>
+  import("./Workspace.component.tsx")
 
 // The code of the page the address names, for the moment the workspace asks for it. Asked for with the workspace's
 // chunk, so the two arrive together instead of one after the other.

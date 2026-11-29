@@ -20,7 +20,8 @@
     "./TabAtoms": "./src/Tab.atoms.ts",
     "./Storage": "./src/Storage.browser.ts",
     "./Chunk": "./src/Chunk.browser.ts",
-    "./File": "./src/File.browser.ts"
+    "./File": "./src/File.browser.ts",
+    "./Locks": "./src/Locks.browser.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",

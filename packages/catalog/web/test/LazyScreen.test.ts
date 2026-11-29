@@ -24,9 +24,9 @@ const page = vi.hoisted(() => {
   return { reloads }
 })
 
-/** What the platform hands back when it fails to fetch: a body whose stream failed rejects with `reason`. */
-const rejected = (reason: unknown) =>
-  new Response(new ReadableStream({ start: (controller) => controller.error(reason) })).arrayBuffer()
+/** What the platform hands back when it fails: a body whose stream fails with `reason`, so reading it rejects. */
+const failing = (reason: unknown) =>
+  new Response(new ReadableStream({ start: (controller) => controller.error(reason) }))
 
 /** The screen a chunk holds, standing in for a step of the import. */
 function MatchStand() {
@@ -52,8 +52,11 @@ describe("a lazy screen", () => {
 
   it.live("draws the newer-version words and the Reload button where its chunk did not load, and never reloads", () =>
     Effect.gen(function* () {
-      const missing = rejected(new DOMException("Failed to fetch dynamically imported module", "NetworkError"))
-      const Screen = lazyScreen(loadChunk(() => missing).pipe(Effect.as(MatchStand)))
+      const Screen = lazyScreen(
+        loadChunk(() =>
+          failing(new DOMException("Failed to fetch dynamically imported module", "NetworkError")).arrayBuffer()
+        ).pipe(Effect.as(MatchStand))
+      )
       const html = yield* drawn(Screen)
       expect(Str.includes("A newer version is out")(html)).toBe(true)
       expect(Str.includes("Reload to carry on.")(html)).toBe(true)

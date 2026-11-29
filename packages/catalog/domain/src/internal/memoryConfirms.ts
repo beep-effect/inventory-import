@@ -17,27 +17,28 @@ import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 
-import { Change, changeDecidedBy } from "@inventory/catalog-contract/Import/Change.read"
-import {
-  ChangeRecord,
-  ChangedItem,
-  ImportEvent,
-  PastImport,
-  TakeBackState,
-  changedItemsShown
-} from "@inventory/catalog-contract/Import/Import.read"
+import { Change, changeDecidedBy } from "@inventory/catalog-contract/Import/values/Change.value"
+import { ChangeRecord } from "@inventory/catalog-contract/Import/values/ChangeRecord.value"
+import { ChangedItem } from "@inventory/catalog-contract/Import/values/ChangedItem.value"
+import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
 import { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKind.value"
+import { PastImport } from "@inventory/catalog-contract/Import/values/PastImport.value"
 import type { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { outcomeOf } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
-import type { StoredItem } from "@inventory/catalog-contract/Item/Item.read"
+import { TakeBackState, changedItemsShown } from "@inventory/catalog-contract/Import/values/TakeBackState.value"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
+import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import type { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import type { OrganizationId } from "@inventory/kernel/Ids"
 
 import type { CatalogState } from "../Catalog.memory.ts"
-import type { ImportListQuery } from "../Import/ImportStore.port.ts"
-import type { ConfirmWrite, Confirmed, ImportStoreShape, TakeBackWrite, TookBack } from "../Import/ImportStore.port.ts"
+import type { ImportStoreShape } from "../Import/ImportStore.port.ts"
 import { takeBackCounts } from "../Import/TakeBackHistory.rules.ts"
+import type { ConfirmWrite } from "../Import/values/ConfirmWrite.value.ts"
+import type { Confirmed } from "../Import/values/Confirmed.value.ts"
+import type { ImportListQuery } from "../Import/values/ImportListQuery.value.ts"
+import type { TakeBackWrite } from "../Import/values/TakeBackWrite.value.ts"
+import type { TookBack } from "../Import/values/TookBack.value.ts"
 import type { MemConfirm, MemItem, MemOutcome, MemReplaced } from "./memoryRows.ts"
 import type { TwinParts } from "./memoryState.ts"
 import { DecisionJson, inForce, sameDraft } from "./memoryState.ts"

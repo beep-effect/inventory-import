@@ -9,10 +9,12 @@ import * as A from "effect/Array"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
 
-import { StagedTable, maxColumns, maxNotes, maxStagedRows } from "@inventory/catalog-contract/Staging/Staged.read"
+import { StagedTable, maxStagedRows } from "@inventory/catalog-contract/Staging/Staged.read"
 import { FileProblem, fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import { StagedNote } from "@inventory/catalog-contract/Staging/values/StagedNote.value"
+import { maxColumns } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
+import { maxNotes } from "@inventory/catalog-contract/Staging/values/UploadHead.value"
 import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 
 import { shownOf } from "../Reading/Spreadsheet.rules.ts"

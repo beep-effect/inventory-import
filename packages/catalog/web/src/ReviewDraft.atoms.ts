@@ -21,16 +21,17 @@ import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { toast } from "sonner"
 
-import type { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
 import { ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
-import type { ImportView, MatchTakeBack, SuggestOutcome } from "@inventory/catalog-contract/Import/Import.read"
-import { ImportEvent } from "@inventory/catalog-contract/Import/Import.read"
+import type { ImportView, SuggestOutcome } from "@inventory/catalog-contract/Import/Import.read"
 import {
   AcceptsTakenBack,
   DraftBusy,
   DraftMoved,
   ImportNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
+import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
+import type { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
+import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import type { TakenBackKind } from "@inventory/catalog-contract/Import/values/TakenBackKind.value"
 import { fieldLabels } from "@inventory/catalog-contract/values/Field.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"

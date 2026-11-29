@@ -19,6 +19,7 @@ import * as S from "effect/Schema"
 
 import { vi } from "vitest"
 
+import type { ChunkLoad } from "@inventory/client/Chunk"
 import { ChunkNotLoaded } from "@inventory/client/Chunk"
 import { FileMoved } from "@inventory/client/File"
 
@@ -45,18 +46,13 @@ const scope = vi.hoisted(() => {
  */
 type CsvChunk = "built" | "missing" | "broken"
 
-/** What the platform hands back when it fails to fetch: a body whose stream failed rejects with `reason`. */
-const rejected = (reason: unknown) =>
-  new Response(new ReadableStream({ start: (controller) => controller.error(reason) })).arrayBuffer()
+/** What the platform hands back when it fails: a body whose stream fails with `reason`, so reading it rejects. */
+const failing = (reason: unknown) =>
+  new Response(new ReadableStream({ start: (controller) => controller.error(reason) }))
 
-/** The CSV chunk as the worker meets it when it did not load or breaks: `read.ts` takes `readCsv` and `pieceChars`. */
-const csvChunk = (now: Exclude<CsvChunk, "built">) => () =>
-  now === "missing"
-    ? rejected(new DOMException("Failed to fetch dynamically imported module", "NetworkError"))
-    : {
-        pieceChars: 256 * 1024,
-        readCsv: () => Effect.die(new DOMException("The reader broke on a cell", "InvalidStateError"))
-      }
+/** The CSV chunk as the worker meets it when it did not load: asking for it rejects, as a failed fetch does. */
+const missingCsv: ChunkLoad<ArrayBuffer> = () =>
+  failing(new DOMException("Failed to fetch dynamically imported module", "NetworkError")).arrayBuffer()
 
 /** Starts a fresh worker with the CSV chunk as `csv` says, hands it `file`, and answers what it posted but progress. */
 const readIn = Effect.fn("test.readIn")(function* (input: {
@@ -66,7 +62,13 @@ const readIn = Effect.fn("test.readIn")(function* (input: {
   scope.posted.length = 0
   vi.resetModules()
   if (input.csv === "built") vi.doUnmock("../src/internal/spreadsheet/csv.ts")
-  else vi.doMock("../src/internal/spreadsheet/csv.ts", csvChunk(input.csv))
+  // The CSV chunk as the worker meets it when it did not load or breaks: `read.ts` takes `readCsv` and `pieceChars`.
+  else if (input.csv === "missing") vi.doMock("../src/internal/spreadsheet/csv.ts", missingCsv)
+  else
+    vi.doMock("../src/internal/spreadsheet/csv.ts", () => ({
+      pieceChars: 256 * 1024,
+      readCsv: () => Effect.die(new DOMException("The reader broke on a cell", "InvalidStateError"))
+    }))
   yield* Effect.promise(() => import("../src/internal/reader.worker.ts"))
   const request: ReadRequest.Encoded = { file: input.file, sheet: null }
   const onmessage = A.last(scope.handlers).pipe(O.filter(P.isFunction))
@@ -104,7 +106,8 @@ describe("the reader worker", () => {
   it.live("says a file moved on disk after it was chosen as the file's own, never a crash", () =>
     Effect.gen(function* () {
       const gone = Object.assign(new File(["SKU\n"], "items.csv"), {
-        arrayBuffer: () => rejected(new DOMException("The requested file could not be read", "NotReadableError"))
+        arrayBuffer: () =>
+          failing(new DOMException("The requested file could not be read", "NotReadableError")).arrayBuffer()
       })
       const said = yield* readIn({ csv: "built", file: gone })
       const moved = yield* S.decodeEffect(FileMoved)(onlyOne({ said, tag: "Moved" }).error)

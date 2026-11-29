@@ -10,7 +10,7 @@ import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 
-import type { StaleAccept } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
 
 import type { Draft, Side, Stepped } from "../Draft.state.ts"
 import { DraftEffect, HeldBack, changesBetween, deltaOf, hasDecision, only, sameDecision } from "../Draft.state.ts"
