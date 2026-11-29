@@ -36,22 +36,25 @@ import { Sessions } from "./SessionIdentity.adapter.ts"
 export const identityEndpoints = Effect.gen(function* () {
   const sessions = yield* Sessions
   const directory = yield* MemberDirectory
-  return {
-    session: Effect.fn("identity.session")(function* (): Effect.fn.Return<
-      SessionState,
-      never,
-      HttpServerRequest.HttpServerRequest
-    > {
-      const request = yield* HttpServerRequest.HttpServerRequest
-      return yield* sessions.state(new Headers(request.headers))
-    }),
-    members: Effect.fn("identity.members")(function* (): Effect.fn.Return<ReadonlyArray<Member>, never, CurrentActor> {
-      return yield* accessHandlers.membersOfActor().pipe(Effect.provideService(MemberDirectory, directory))
-    }),
-    me: Effect.fn("identity.me")(function* (): Effect.fn.Return<Member, never, CurrentActor> {
-      return yield* CurrentActor
-    })
-  }
+  const session = Effect.fn("identity.session")(function* (): Effect.fn.Return<
+    SessionState,
+    never,
+    HttpServerRequest.HttpServerRequest
+  > {
+    const request = yield* HttpServerRequest.HttpServerRequest
+    return yield* sessions.state(new Headers(request.headers))
+  })
+  const members = Effect.fn("identity.members")(function* (): Effect.fn.Return<
+    ReadonlyArray<Member>,
+    never,
+    CurrentActor
+  > {
+    return yield* accessHandlers.membersOfActor().pipe(Effect.provideService(MemberDirectory, directory))
+  })
+  const me = Effect.fn("identity.me")(function* (): Effect.fn.Return<Member, never, CurrentActor> {
+    return yield* CurrentActor
+  })
+  return { session, members, me }
 })
 
 /**
@@ -61,29 +64,28 @@ export const identityEndpoints = Effect.gen(function* () {
  */
 export const peopleEndpoints = Effect.gen(function* () {
   const ports = yield* Effect.context<PeopleStore | SecureRandom.SecureRandom>()
-  return {
-    list: Effect.fn("people.list")(function* (): Effect.fn.Return<ReadonlyArray<Person>, never, CurrentActor> {
-      return yield* accessHandlers.listPeople().pipe(Effect.provideContext(ports))
-    }),
-    add: Effect.fn("people.add")(function* (request: {
-      readonly payload: AddPerson
-    }): Effect.fn.Return<AddPersonOutcome, Forbidden, CurrentActor> {
-      return yield* accessHandlers.addPerson(request.payload).pipe(Effect.provideContext(ports))
-    }),
-    setRole: Effect.fn("people.setRole")(function* (request: {
-      readonly params: { readonly memberId: MemberId }
-      readonly payload: ChangeRole
-    }): Effect.fn.Return<Person, Forbidden | PersonNotFound | LastAdmin, CurrentActor> {
-      return yield* accessHandlers
-        .changeRole({ member: request.params.memberId, command: request.payload })
-        .pipe(Effect.provideContext(ports))
-    }),
-    remove: Effect.fn("people.remove")(function* (request: {
-      readonly params: { readonly memberId: MemberId }
-    }): Effect.fn.Return<void, Forbidden | PersonNotFound | LastAdmin, CurrentActor> {
-      return yield* accessHandlers.removePerson(request.params.memberId).pipe(Effect.provideContext(ports))
-    })
-  }
+  const list = Effect.fn("people.list")(function* (): Effect.fn.Return<ReadonlyArray<Person>, never, CurrentActor> {
+    return yield* accessHandlers.listPeople().pipe(Effect.provideContext(ports))
+  })
+  const add = Effect.fn("people.add")(function* (request: {
+    readonly payload: AddPerson
+  }): Effect.fn.Return<AddPersonOutcome, Forbidden, CurrentActor> {
+    return yield* accessHandlers.addPerson(request.payload).pipe(Effect.provideContext(ports))
+  })
+  const setRole = Effect.fn("people.setRole")(function* (request: {
+    readonly params: { readonly memberId: MemberId }
+    readonly payload: ChangeRole
+  }): Effect.fn.Return<Person, Forbidden | PersonNotFound | LastAdmin, CurrentActor> {
+    return yield* accessHandlers
+      .changeRole({ member: request.params.memberId, command: request.payload })
+      .pipe(Effect.provideContext(ports))
+  })
+  const remove = Effect.fn("people.remove")(function* (request: {
+    readonly params: { readonly memberId: MemberId }
+  }): Effect.fn.Return<void, Forbidden | PersonNotFound | LastAdmin, CurrentActor> {
+    return yield* accessHandlers.removePerson(request.params.memberId).pipe(Effect.provideContext(ports))
+  })
+  return { list, add, setRole, remove }
 })
 
 /**
@@ -93,11 +95,14 @@ export const peopleEndpoints = Effect.gen(function* () {
  */
 export const activityEndpoints = Effect.gen(function* () {
   const store = yield* AuditTrailStore
-  return {
-    recent: Effect.fn("activity.recent")(function* (): Effect.fn.Return<ReadonlyArray<Activity>, never, CurrentActor> {
-      return yield* accessHandlers.recentActivity().pipe(Effect.provideService(AuditTrailStore, store))
-    })
-  }
+  const recent = Effect.fn("activity.recent")(function* (): Effect.fn.Return<
+    ReadonlyArray<Activity>,
+    never,
+    CurrentActor
+  > {
+    return yield* accessHandlers.recentActivity().pipe(Effect.provideService(AuditTrailStore, store))
+  })
+  return { recent }
 })
 
 /**

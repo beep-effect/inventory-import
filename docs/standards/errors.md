@@ -50,3 +50,9 @@ can do about it.
 - **A cause is made text by `Formatter.format`** (`effect/Formatter`), never `String(cause)` or `${cause}`: an object
   would read "[object Object]" and a nested cause would be lost. For an Effect `Cause`, `Cause.pretty(cause)`, or pass
   the cause itself to `Effect.logError`. Check: `bun run cause-string:check`.
+- **Nothing is dropped in silence** (Benjamin, 2026-11-29): a failure the code lets go on purpose names its log level,
+  `Effect.ignore({ log: "Warn", message: "what was dropped" })`: Warn where the person loses something, Debug where
+  nothing is lost. Where the person should know, it is said on the screen instead: a chosen file the browser would
+  not keep is said in the Upload step beside the file's name for as long as it is true, in `sayError`'s words
+  (`fileNotKept`), and logged at Warn. Check: `bun run swallow:check` refuses a bare `Effect.ignore`,
+  `Effect.ignoreCause` and `.catch(() => {})`; with IndexedDB refused, choose a file and read the line.

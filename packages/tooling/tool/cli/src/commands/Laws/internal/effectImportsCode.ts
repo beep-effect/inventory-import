@@ -82,7 +82,8 @@ const boundNames = (program: Node): ReadonlyArray<string> => {
     if (node.type === "ImportDeclaration") {
       return O.exists(sourceOf(node), isEffect) ? [] : A.map(nodes(node["specifiers"]), localOf)
     }
-    if (typeIs(node, "ExportNamedDeclaration", "ExportDefaultDeclaration")) return declared(child(node, "declaration"))
+    if (typeIs(node, ["ExportNamedDeclaration", "ExportDefaultDeclaration"]))
+      return declared(child(node, "declaration"))
     return declared(O.some(node))
   })
 }
@@ -161,8 +162,7 @@ const isName = (node: Node, parent: Node): boolean =>
   (parent.type === "TSQualifiedName" && is(parent, "right", node)) ||
   (parent.type === "JSXMemberExpression" && is(parent, "property", node)) ||
   (parent.type === "JSXAttribute" && is(parent, "name", node)) ||
-  (typeIs(
-    parent,
+  (typeIs(parent, [
     "Property",
     "MethodDefinition",
     "PropertyDefinition",
@@ -170,19 +170,18 @@ const isName = (node: Node, parent: Node): boolean =>
     "TSPropertySignature",
     "TSMethodSignature",
     "TSEnumMember"
-  ) &&
+  ]) &&
     is(parent, "key", node) &&
     parent["computed"] !== true &&
     parent["shorthand"] !== true) ||
-  (typeIs(parent, "LabeledStatement", "BreakStatement", "ContinueStatement") && is(parent, "label", node)) ||
-  typeIs(parent, "ImportSpecifier", "ImportNamespaceSpecifier", "ImportDefaultSpecifier") ||
+  (typeIs(parent, ["LabeledStatement", "BreakStatement", "ContinueStatement"]) && is(parent, "label", node)) ||
+  typeIs(parent, ["ImportSpecifier", "ImportNamespaceSpecifier", "ImportDefaultSpecifier"]) ||
   (parent.type === "TSModuleDeclaration" && is(parent, "id", node))
 
 /** Positions where an identifier declares a new binding, which would shadow an import of the same name. */
 const declares = (node: Node, parent: Node): boolean =>
   (parent.type === "VariableDeclarator" && is(parent, "id", node)) ||
-  (typeIs(
-    parent,
+  (typeIs(parent, [
     "FunctionDeclaration",
     "FunctionExpression",
     "ClassDeclaration",
@@ -190,10 +189,10 @@ const declares = (node: Node, parent: Node): boolean =>
     "TSTypeAliasDeclaration",
     "TSInterfaceDeclaration",
     "TSEnumDeclaration"
-  ) &&
+  ]) &&
     is(parent, "id", node)) ||
   (parent.type === "TSTypeParameter" && is(parent, "name", node)) ||
-  (typeIs(parent, "FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression") &&
+  (typeIs(parent, ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"]) &&
     A.contains(nodes(parent["params"]), node)) ||
   (parent.type === "CatchClause" && is(parent, "param", node)) ||
   parent.type === "ArrayPattern" ||
@@ -338,9 +337,9 @@ export const repairCode =
     if (A.isReadonlyArrayNonEmpty(renamed)) {
       walk(program, O.none(), (node, parent) => {
         const above = O.getOrUndefined(parent)
-        if (above !== undefined && typeIs(above, "ImportDeclaration", "ImportSpecifier")) return
-        if (!typeIs(node, "Identifier", "JSXIdentifier") || !A.contains(renamed, nameOf(node))) return
-        if (above !== undefined && typeIs(above, "ImportNamespaceSpecifier", "ImportDefaultSpecifier")) return
+        if (above !== undefined && typeIs(above, ["ImportDeclaration", "ImportSpecifier"])) return
+        if (!typeIs(node, ["Identifier", "JSXIdentifier"]) || !A.contains(renamed, nameOf(node))) return
+        if (above !== undefined && typeIs(above, ["ImportNamespaceSpecifier", "ImportDefaultSpecifier"])) return
         if (above !== undefined && isName(node, above)) return
         if (above !== undefined && (declares(node, above) || above.type === "ExportSpecifier")) {
           shadowed = A.append(shadowed, nameOf(node))
