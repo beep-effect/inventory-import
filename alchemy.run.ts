@@ -5,4 +5,5 @@
  *
  * @packageDocumentation
  */
+
 export { default } from "./packages/infra/src/Inventory.stack.ts"

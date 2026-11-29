@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+
 import * as S from "effect/Schema"
 
 /** One sentence of a reason: at least one character that is not a space. */

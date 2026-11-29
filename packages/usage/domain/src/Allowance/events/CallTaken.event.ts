@@ -3,10 +3,14 @@
  *
  * @packageDocumentation
  */
-import * as Domain from "@alchemy.run/domain"
-import { ModelCallPurpose } from "@inventory/usage-contract/Allowance/values/ModelCallPurpose.value"
+
 import { dual } from "effect/Function"
 import * as S from "effect/Schema"
+
+import * as Domain from "@alchemy.run/domain"
+
+import { ModelCallPurpose } from "@inventory/usage-contract/Allowance/values/ModelCallPurpose.value"
+
 import { IdText } from "../../values/IdText.value.ts"
 import * as AllowanceState from "../Allowance.state.ts"
 

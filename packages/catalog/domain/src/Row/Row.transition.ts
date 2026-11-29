@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+
 import * as RowState from "./Row.state.ts"
 
 /** One step of a row: the states around what a decision recorded on it. */

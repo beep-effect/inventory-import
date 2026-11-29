@@ -8,22 +8,26 @@
  *
  * @packageDocumentation
  */
-import { Memory } from "@alchemy.run/better-auth/Memory"
-import { BetterAuth } from "@beep/better-auth/BetterAuth"
-import type { BetterAuthError } from "@beep/better-auth/BetterAuthError"
-import type { AuthSession } from "@beep/better-auth/BetterAuthSession"
+
 import { describe, expect, it, vi } from "@effect/vitest"
 import { assertSome } from "@effect/vitest/utils"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
-import { dual } from "effect/Function"
 import * as Exit from "effect/Exit"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import type * as Scope from "effect/Scope"
-import { ModelSignIn } from "../src/SignIn.layer.ts"
+
+import { Memory } from "@alchemy.run/better-auth/Memory"
 import type { MemoryDB } from "better-auth/adapters/memory"
+
+import { BetterAuth } from "@beep/better-auth/BetterAuth"
+import type { BetterAuthError } from "@beep/better-auth/BetterAuthError"
+import type { AuthSession } from "@beep/better-auth/BetterAuthSession"
+
+import { ModelSignIn } from "../src/SignIn.layer.ts"
 import { authStore, signedInMember, siteAuth, siteSecret, withWorkerSettings } from "./support/signIn.ts"
 
 /** The model's construction on `store`, the settings it reads its secret from given at each call. */

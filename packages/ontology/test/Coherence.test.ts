@@ -11,17 +11,21 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
-import { Vocabulary } from "@beep/vocabulary/Model"
-import { coherenceFindings, decisionHeadings, ExceptionList } from "@beep/vocabulary/Rules"
-import type { Finding } from "@beep/vocabulary/Rules"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import { Vocabulary } from "@beep/vocabulary/Model"
+import type { Finding } from "@beep/vocabulary/Rules"
+import { ExceptionList, coherenceFindings, decisionHeadings } from "@beep/vocabulary/Rules"
+
 import { vocabulary } from "@inventory/kernel/Terms"
+
 import decisionLog from "../../../explorations/erp-ontology/DECISIONS.md?raw"
 import exceptionFile from "../exceptions/no-gist-parent.json" with { type: "json" }
 import { constructsExceptions, constructsVocabulary } from "./support/constructs.ts"

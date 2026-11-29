@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
 import { assertNone } from "@effect/vitest/utils"
 import * as A from "effect/Array"
@@ -11,10 +12,11 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as Str from "effect/String"
-import { CheckedOut } from "../src/commands/Pr/CheckedOut.service.ts"
-import { needsBranch, pushesOf, pushRefusal } from "../src/commands/Pr/PushHook.rules.ts"
-import { pushHookOutput } from "../src/commands/Pr/PrHook.task.ts"
+
 import { Repo } from "../src/Repo.service.ts"
+import { CheckedOut } from "../src/commands/Pr/CheckedOut.service.ts"
+import { pushHookOutput } from "../src/commands/Pr/PrHook.task.ts"
+import { needsBranch, pushRefusal, pushesOf } from "../src/commands/Pr/PushHook.rules.ts"
 import { inTree, json } from "./support/tree.ts"
 
 const HOME = O.some("/home/someone")

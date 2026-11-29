@@ -4,11 +4,14 @@
  *
  * @packageDocumentation
  */
-import * as O from "effect/Option"
+
 import * as Effect from "effect/Effect"
-import { Named } from "../Draft.state.ts"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
+
 import { RowDecision } from "@inventory/catalog-contract/Import/Decision.payload"
+
+import { Named } from "../Draft.state.ts"
 import { namedWords, rowsWords } from "./leftOver.ts"
 
 /**

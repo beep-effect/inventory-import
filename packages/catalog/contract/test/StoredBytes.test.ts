@@ -5,14 +5,16 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
-import { RowDecision } from "@inventory/catalog-contract/Import/Decision.payload"
-import { discontinuedOn, isActive, Stocking, stockingOf } from "@inventory/catalog-contract/Item/values/Stocking.value"
-import { MappingChoice } from "@inventory/catalog-contract/Import/Mapping.read"
-import { StagedHead, StagedRow } from "@inventory/catalog-contract/Staging/Staged.read"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+
+import { RowDecision } from "@inventory/catalog-contract/Import/Decision.payload"
+import { MappingChoice } from "@inventory/catalog-contract/Import/Mapping.read"
+import { Stocking, discontinuedOn, isActive, stockingOf } from "@inventory/catalog-contract/Item/values/Stocking.value"
+import { StagedHead, StagedRow } from "@inventory/catalog-contract/Staging/Staged.read"
 
 const sameBytes = <A, I extends string>(codec: S.Codec<A, I>, stored: I) =>
   Effect.map(Effect.flatMap(S.decodeEffect(codec)(stored), S.encodeEffect(codec)), (again) => {

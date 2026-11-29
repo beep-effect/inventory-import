@@ -16,11 +16,11 @@
  *
  * @packageDocumentation
  */
-import { $RepoCliId } from "@beep/identity/packages"
-import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as Formatter from "effect/Formatter"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -29,11 +29,16 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
+
+import { $RepoCliId } from "@beep/identity/packages"
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import { err, out } from "../../Report.schema.ts"
 import type { Line } from "../../Report.schema.ts"
+import { err, out } from "../../Report.schema.ts"
 import type { Compared } from "./ReleaseVersion.rules.ts"
+import type { Version } from "./ReleaseVersion.rules.ts"
 import {
   branchOf,
   comparedOf,
@@ -51,7 +56,6 @@ import {
   withVersion,
   written
 } from "./ReleaseVersion.rules.ts"
-import type { Version } from "./ReleaseVersion.rules.ts"
 
 // What the test and the command import from this path, which keeps serving them.
 export { comparedOf, notesOf, versionOf } from "./ReleaseVersion.rules.ts"
@@ -389,7 +393,9 @@ export const checkFull: ReleaseCheck<Repo | ChildProcessSpawner.ChildProcessSpaw
     return yield* handle.exitCode
   }).pipe(
     Effect.scoped,
-    Effect.mapError((cause) => RepoError.make({ path: "bun", message: `bun could not be run: ${String(cause)}` }))
+    Effect.mapError((cause) =>
+      RepoError.make({ path: "bun", message: `bun could not be run: ${Formatter.format(cause)}` })
+    )
   )
 }
 

@@ -3,13 +3,15 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
+import * as Arbitrary from "effect/Arbitrary"
 import * as ByteSize from "effect/ByteSize"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import * as Arbitrary from "effect/Arbitrary"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+
 import {
   CellText,
   ColumnKey,
@@ -19,7 +21,6 @@ import {
   RowKey,
   RowPlace
 } from "@inventory/review/ReviewDecision"
-import { ProgressStep, SavedProgress, StoredFile, StoredReview, StoredStep } from "@inventory/review/SavedProgress"
 import {
   Activity,
   ActivityStep,
@@ -45,6 +46,7 @@ import {
   UndoStep,
   Why
 } from "@inventory/review/ReviewTypes"
+import { ProgressStep, SavedProgress, StoredFile, StoredReview, StoredStep } from "@inventory/review/SavedProgress"
 
 const runs = { arbitrary: { runs: 50 } }
 const schemas: Record<string, S.Top> = {

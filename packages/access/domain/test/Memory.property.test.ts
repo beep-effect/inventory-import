@@ -3,12 +3,15 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
+
 import { EmailToFind } from "@inventory/access-contract/People/values/EmailToFind.value"
-import { MemoryAccount, MemoryMembership, AccessMemoryState } from "../src/internal/memory.ts"
+
+import { AccessMemoryState, MemoryAccount, MemoryMembership } from "../src/internal/memory.ts"
 import { seed } from "./support.ts"
 
 const empty = { accounts: [], memberships: [], lines: [] }

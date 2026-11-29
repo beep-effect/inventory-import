@@ -7,9 +7,7 @@
  *
  * @packageDocumentation
  */
-import { D1, D1Binding, NoRows } from "@beep/d1/D1"
-import { D1Error } from "@beep/d1/D1Error"
-import { D1Test, D1TestOptions } from "@beep/d1/D1Test"
+
 import { describe, expect, layer } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -17,6 +15,11 @@ import * as S from "effect/Schema"
 import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
 import * as SqlSchema from "effect/sql/SqlSchema"
+
+import { D1, D1Binding, NoRows } from "@beep/d1/D1"
+import { D1Error } from "@beep/d1/D1Error"
+import { D1Test, D1TestOptions } from "@beep/d1/D1Test"
+
 import { modelD1 } from "../src/Database.layer.ts"
 
 const TestDatabase = D1Test.layer(

@@ -4,17 +4,19 @@
  *
  * @packageDocumentation
  */
+
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
-import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
-import * as Atom from "effect/reactivity/Atom"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
+import * as Atom from "effect/reactivity/Atom"
+
+import type { LucideIcon } from "lucide-react"
 import {
   CheckIcon,
   ChevronsUpDownIcon,
@@ -28,9 +30,13 @@ import {
   UserRoundIcon,
   UsersIcon
 } from "lucide-react"
-import type { LucideIcon } from "lucide-react"
 import { toast } from "sonner"
-import { toastError } from "@inventory/client/SayError"
+
+import { sessionView, signInAs, signOut, switchOrganization } from "@inventory/access-web/Session"
+import { toastCause, toastError } from "@inventory/client/SayError"
+import { linkTo, navigate } from "@inventory/ui/Route"
+import type { Theme } from "@inventory/ui/Theme"
+import { theme as themeChoice } from "@inventory/ui/Theme"
 import { Avatar, AvatarFallback } from "@inventory/ui/components/avatar"
 import {
   DropdownMenu,
@@ -56,10 +62,7 @@ import {
   SidebarRail,
   useSidebar
 } from "@inventory/ui/components/sidebar"
-import { sessionView, signInAs, signOut, switchOrganization } from "@inventory/access-web/Session"
-import { linkTo, navigate } from "@inventory/ui/Route"
-import { theme as themeChoice } from "@inventory/ui/Theme"
-import type { Theme } from "@inventory/ui/Theme"
+
 import { BrandMark } from "./BrandMark.component.tsx"
 
 /** A page the sidebar links to. `path` is its address; `icon` is all that shows when the sidebar is collapsed. */
@@ -121,7 +124,7 @@ const switchSaid = Atom.fn(
     const switching = toast.loading(`Switching to ${target.name}`)
     const exit = yield* Effect.exit(get.setResult(switchOrganization, target.id))
     toast.dismiss(switching)
-    if (Exit.isFailure(exit)) toastError(Cause.squash(exit.cause), { lead: O.some(`Still in ${target.from}.`) })
+    if (Exit.isFailure(exit)) toastCause(exit.cause, { lead: O.some(`Still in ${target.from}.`) })
   })
 )
 

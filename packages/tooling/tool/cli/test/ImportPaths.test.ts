@@ -4,13 +4,14 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as HashSet from "effect/HashSet"
 
-import { faultSentence, leftSentence, RepairLeft } from "../src/commands/Laws/EffectImports.schema.ts"
-import { judgePaths, repairPaths } from "../src/commands/Laws/internal/importPathsCode.ts"
+import { RepairLeft, faultSentence, leftSentence } from "../src/commands/Laws/EffectImports.schema.ts"
 import type { Layout } from "../src/commands/Laws/internal/importPathsCode.ts"
+import { judgePaths, repairPaths } from "../src/commands/Laws/internal/importPathsCode.ts"
 
 const layout: Layout = {
   packages: [

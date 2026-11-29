@@ -6,10 +6,13 @@
  *
  * @packageDocumentation
  */
-import { apiPrefix } from "../api/v1/Version.data.ts"
+
 import * as O from "effect/Option"
 import * as UrlParams from "effect/http/UrlParams"
+
 import { early } from "@inventory/client/Early"
+
+import { apiPrefix } from "../api/v1/Version.data.ts"
 
 /** The workspace's chunk: the shell's sidebar, the API client and every page's way in. */
 export const workspace = () => import("./Workspace.component.tsx")

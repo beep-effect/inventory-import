@@ -3,9 +3,11 @@
  *
  * @packageDocumentation
  */
+
 import * as Effect from "effect/Effect"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
+
 import { emit } from "../../Report.schema.ts"
 import { syncSentence } from "../../Sync.schema.ts"
 import { bunInstall } from "../Scratch/Scratch.task.ts"

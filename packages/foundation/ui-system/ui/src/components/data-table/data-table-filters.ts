@@ -4,24 +4,25 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Str from "effect/String"
-import { constructFilterFn, constructRow, makeObjectMap, tableMemo } from "@tanstack/react-table"
+
 import type { ColumnFilter, FilterFn, Row, RowData, RowModel, Table, TableFeatures } from "@tanstack/react-table"
+import { constructFilterFn, constructRow, makeObjectMap, tableMemo } from "@tanstack/react-table"
 
 import type {
   ColumnFilterItem,
   DataTableColumnMeta,
   JoinOperator
 } from "@inventory/ui/components/data-table/data-table-types"
-
 import {
-  asFilterItems,
   FilterOperators,
   OrderingOperators,
+  asFilterItems,
   createPlainFilter,
   getActiveFiltersKey,
   getFilterVariant,

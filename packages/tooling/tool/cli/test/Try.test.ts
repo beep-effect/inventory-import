@@ -2,11 +2,12 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Str from "effect/String"
-import { tryStatements, trySentence } from "../src/commands/Laws/Try.check.ts"
+
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
-import { render } from "../src/Report.schema.ts"
 import type { Report } from "../src/Report.schema.ts"
+import { render } from "../src/Report.schema.ts"
+import { trySentence, tryStatements } from "../src/commands/Laws/Try.check.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 
 // git answers "every file git would commit", so the folder is made a repository first.

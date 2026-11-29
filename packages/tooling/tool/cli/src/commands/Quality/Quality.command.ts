@@ -3,10 +3,12 @@
  *
  * @packageDocumentation
  */
+
 import * as Effect from "effect/Effect"
 import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
+
 import { emit } from "../../Report.schema.ts"
 import { ceilings, ceilingsSentence } from "./Ceilings.check.ts"
 import { strict, strictSentence } from "./Strict.check.ts"

@@ -4,30 +4,30 @@
  *
  * @packageDocumentation
  */
-import { ReviewText } from "./internal/ReviewText.rules.ts"
+
+import { useAtomMount, useAtomSet, useAtomSubscribe, useAtomValue } from "@effect/atom-react"
+import * as A from "effect/Array"
+import * as HashSet from "effect/HashSet"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
-import { facetColumn } from "./internal/facetColumn.ts"
-import { platform, byId } from "./internal/browser.ts"
-import { ColumnMatch } from "./ReviewRegion.schema.ts"
+import * as Atom from "effect/reactivity/Atom"
+
 import {
   CheckIcon,
   CircleHelpIcon,
   Columns3Icon,
   DownloadIcon,
   HistoryIcon,
+  Redo2Icon,
   Rows2Icon,
   Rows3Icon,
-  Redo2Icon,
   SearchIcon,
   Undo2Icon
 } from "lucide-react"
-import * as HashSet from "effect/HashSet"
-import * as A from "effect/Array"
-import * as O from "effect/Option"
-import { useAtomMount, useAtomSet, useAtomSubscribe, useAtomValue } from "@effect/atom-react"
-import * as Atom from "effect/reactivity/Atom"
 import * as React from "react"
+
+import { saveCsv } from "@inventory/ui/SaveFile"
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
 import {
   AlertDialog,
@@ -58,17 +58,21 @@ import { Spinner } from "@inventory/ui/components/spinner"
 import { ToggleGroup, ToggleGroupItem } from "@inventory/ui/components/toggle-group"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@inventory/ui/components/tooltip"
 import { useDataTable } from "@inventory/ui/hooks/use-data-table"
-import { saveCsv } from "@inventory/ui/SaveFile"
-import { confirmLine, heldLine, importSummary, Primary, primary, result } from "./ReviewDraft.rules.ts"
-import { PhoneDrawer, regionLayout } from "./internal/parts.tsx"
-import { ReviewGrid } from "./internal/ReviewGrid.tsx"
-import { GridScope } from "./internal/ReviewGrid.atoms.ts"
-import { ReviewQueue } from "./internal/ReviewQueue.tsx"
-import { WorkList } from "./internal/WorkList.tsx"
-import { Density, density as keptDensity, RegionScope, TableScope } from "./ReviewRegion.atoms.ts"
+
+import { Primary, confirmLine, heldLine, importSummary, primary, result } from "./ReviewDraft.rules.ts"
 import type { Region, RegionInput, RegionTable, RegionUi } from "./ReviewRegion.atoms.ts"
-import { FilterId } from "./ReviewRegion.schema.ts"
+import { Density, RegionScope, TableScope, density as keptDensity } from "./ReviewRegion.atoms.ts"
 import type { ReviewRegionProps, RowView } from "./ReviewRegion.schema.ts"
+import { ColumnMatch } from "./ReviewRegion.schema.ts"
+import { FilterId } from "./ReviewRegion.schema.ts"
+import { GridScope } from "./internal/ReviewGrid.atoms.ts"
+import { ReviewGrid } from "./internal/ReviewGrid.tsx"
+import { ReviewQueue } from "./internal/ReviewQueue.tsx"
+import { ReviewText } from "./internal/ReviewText.rules.ts"
+import { WorkList } from "./internal/WorkList.tsx"
+import { byId, platform } from "./internal/browser.ts"
+import { facetColumn } from "./internal/facetColumn.ts"
+import { PhoneDrawer, regionLayout } from "./internal/parts.tsx"
 import { ActivityPanel } from "./internal/region/ActivityPanel.tsx"
 import { ToolButton } from "./internal/region/ToolButton.tsx"
 

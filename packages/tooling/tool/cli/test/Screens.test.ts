@@ -1,8 +1,9 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { screens, screensSentence } from "../src/commands/Laws/Screens.check.ts"
+
 import { render } from "../src/Report.schema.ts"
+import { screens, screensSentence } from "../src/commands/Laws/Screens.check.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 
 const tree = (css: string, vite: string) => ({

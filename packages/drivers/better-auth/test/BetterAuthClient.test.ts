@@ -3,18 +3,22 @@
  *
  * @packageDocumentation
  */
-import { makeBetterAuthClient } from "@beep/better-auth/Client"
-import type { BetterAuthClient } from "@beep/better-auth/Client"
-import { BetterAuthError } from "@beep/better-auth/BetterAuthError"
-import { ClientAnswer, Credentials, NewAccount, NewOrganization } from "@beep/better-auth/ClientSchema"
-import { throwInTest } from "@beep/test-throw"
+
 import { describe, expect, it } from "@effect/vitest"
 import { assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+
 import { vi } from "vitest"
+
+import { BetterAuthError } from "@beep/better-auth/BetterAuthError"
+import type { BetterAuthClient } from "@beep/better-auth/Client"
+import { makeBetterAuthClient } from "@beep/better-auth/Client"
+import { ClientAnswer, Credentials, NewAccount, NewOrganization } from "@beep/better-auth/ClientSchema"
+import { throwInTest } from "@beep/test-throw"
+
 import { makeBrowserClient } from "../src/internal/browserClient.ts"
 import { authServer, browser, origin } from "./support/browser.ts"
 

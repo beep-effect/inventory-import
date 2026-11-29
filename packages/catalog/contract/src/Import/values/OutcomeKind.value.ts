@@ -3,6 +3,7 @@
  *
  * @packageDocumentation
  */
+
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 /** The five things a confirm can have done with a row. */

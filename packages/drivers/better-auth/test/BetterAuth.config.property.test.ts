@@ -3,11 +3,14 @@
  *
  * @packageDocumentation
  */
-import { BetterAuthSettings, PublicUrl } from "@beep/better-auth/BetterAuthConfig"
+
 import { describe, expect, it } from "@effect/vitest"
 import { assertSuccess } from "@effect/vitest/utils"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+
+import { BetterAuthSettings, PublicUrl } from "@beep/better-auth/BetterAuthConfig"
+
 import { generatesOnlyValid } from "./support/generatesOnlyValid.ts"
 
 generatesOnlyValid(BetterAuthSettings)("BetterAuthSettings")

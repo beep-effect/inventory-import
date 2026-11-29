@@ -7,15 +7,19 @@
  *
  * @packageDocumentation
  */
+
+import type * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Tuple from "effect/Tuple"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import { nullAsNone } from "@inventory/kernel/Wire"
+
 import { AnsweredBy } from "../values/AnsweredBy.value.ts"
 import { ColumnId } from "./values/ColumnId.value.ts"
 import type { ColumnType } from "./values/ColumnType.value.ts"
 import { ViewOperator } from "./values/ViewOperator.value.ts"
-import { nullAsNone } from "@inventory/kernel/Wire"
-import { LiteralKit } from "@beep/schema/LiteralKit"
-import type * as Result from "effect/Result"
-import * as Tuple from "effect/Tuple"
 
 const Text = (max: number) => S.String.check(S.isMaxLength(max))
 

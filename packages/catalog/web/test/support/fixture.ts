@@ -4,12 +4,13 @@
  *
  * @packageDocumentation
  */
+
 import { assertDefined, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
-import * as Base64 from "effect/encoding/Base64"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
+import * as Base64 from "effect/encoding/Base64"
 
 const fixtures = R.fromEntries(
   A.map(

@@ -14,13 +14,17 @@
  *
  * @packageDocumentation
  */
-import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
+
 import { parseSync } from "oxc-parser"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import { linesOf } from "./lines.ts"
 
 /** The four ways code answers a question its schema should have answered. */

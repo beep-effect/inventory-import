@@ -7,15 +7,18 @@
  */
 
 import * as Console from "effect/Console"
+import * as Effect from "effect/Effect"
+import type * as FileSystem from "effect/FileSystem"
+import * as O from "effect/Option"
+import type * as Path from "effect/Path"
 import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"
-import * as Effect from "effect/Effect"
-import * as O from "effect/Option"
+
+import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { idiomIndexFlags, idiomIndexHandler } from "../IdiomIndex/IdiomIndex.command.ts"
 import { isSchemaIdiomHintPath } from "./SchemaIdiomHints.rules.ts"
 import { SchemaIdiomsLookupTopic } from "./SchemaIdioms.schema.ts"
-import { SCHEMA_INDEX_DIRECTORY } from "./SchemaIdiomsRender.rules.ts"
 import {
   diffSchemaIndexFiles,
   generateSchemaIndexFiles,
@@ -23,9 +26,7 @@ import {
   readSchemaIndexSlice,
   writeSchemaIndexFiles
 } from "./SchemaIdioms.task.ts"
-import type * as FileSystem from "effect/FileSystem"
-import type * as Path from "effect/Path"
-import type { RepoError } from "../../Cli.errors.ts"
+import { SCHEMA_INDEX_DIRECTORY } from "./SchemaIdiomsRender.rules.ts"
 
 const printLines = (lines: ReadonlyArray<string>) =>
   Effect.forEach(lines, (line) => Console.log(line), { concurrency: 1, discard: true })

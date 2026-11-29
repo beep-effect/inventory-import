@@ -25,19 +25,22 @@
  *
  * @packageDocumentation
  */
-import { $RepoCliId } from "@beep/identity/packages"
+
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import { $RepoCliId } from "@beep/identity/packages"
+
 import { scratchpadFolder } from "../../Repo.schema.ts"
-import { err, out } from "../../Report.schema.ts"
 import type { Line } from "../../Report.schema.ts"
+import { err, out } from "../../Report.schema.ts"
+import { packages as kitPackages } from "../Vendor/VendorSubset.data.ts"
 import { silencedBy } from "./internal/directives.ts"
 import { notReadOf, statementFindings, statementLawOf } from "./internal/statementLaw.ts"
-import { readThrow, throwHelper } from "./internal/throwCode.ts"
 import type { ThrowForm } from "./internal/throwCode.ts"
-import { packages as kitPackages } from "../Vendor/VendorSubset.data.ts"
+import { readThrow, throwHelper } from "./internal/throwCode.ts"
 
 const $I = $RepoCliId.create("commands/Laws/Throw.rules")
 

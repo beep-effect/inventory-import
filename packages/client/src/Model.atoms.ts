@@ -11,8 +11,9 @@
  *
  * @packageDocumentation
  */
-import type * as Cause from "effect/Cause"
+
 import * as A from "effect/Array"
+import type * as Cause from "effect/Cause"
 import type * as Context from "effect/Context"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
@@ -21,18 +22,20 @@ import * as Layer from "effect/Layer"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
+import * as Stream from "effect/Stream"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import type * as Reactivity from "effect/reactivity/Reactivity"
-import * as Stream from "effect/Stream"
 import * as RpcClientError from "effect/rpc/RpcClientError"
-import * as S from "effect/Schema"
+
 import type { RequestId } from "@inventory/kernel/Ids"
-import { apiRuntime, invalidate, makeApiAtoms, makeHolds, perKey } from "./Api.atoms.ts"
+import type { Member } from "@inventory/kernel/Member"
+
 import type { ApiAtoms, Query, QueryOptions } from "./Api.atoms.ts"
+import { apiRuntime, invalidate, makeApiAtoms, makeHolds, perKey } from "./Api.atoms.ts"
 import { newRequestId } from "./ApiRuntime.runtime.ts"
 import { askedAgainWhenBack } from "./Connection.atoms.ts"
-import { ConsistencyTimeout } from "./internal/consistencyTimeout.schema.ts"
 import {
   member as memberAtom,
   memberKey,
@@ -40,7 +43,7 @@ import {
   refusedForWantOfAMember,
   sentAsPageMember
 } from "./Member.atoms.ts"
-import type { Member } from "@inventory/kernel/Member"
+import { ConsistencyTimeout } from "./internal/consistencyTimeout.schema.ts"
 
 /**
  * What a press sends beside its input: the command's id, made once at the press. The library takes it as

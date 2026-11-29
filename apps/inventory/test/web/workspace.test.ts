@@ -5,19 +5,23 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
+
 import * as React from "react"
 import * as ReactDOMStatic from "react-dom/static"
 import { vi } from "vitest"
+
 import { progressKey } from "@inventory/review/SavedProgress"
-import { openPage, signedInAs, pageStart } from "./support/page.ts"
-import { dual } from "effect/Function"
-import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
+
+import { openPage, pageStart, signedInAs } from "./support/page.ts"
 
 // A cold start of the app's modules, on a busy machine.
 

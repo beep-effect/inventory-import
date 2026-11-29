@@ -16,10 +16,17 @@
  *
  * @packageDocumentation
  */
-import { useAtomMount, useAtomValue } from "@effect/atom-react"
-import type { Virtualizer, VirtualizerOptions } from "@tanstack/react-virtual"
 
-import { functionalUpdate, makeStateUpdater, useTable } from "@tanstack/react-table"
+import { useAtomMount, useAtomValue } from "@effect/atom-react"
+import * as A from "effect/Array"
+import * as HashSet from "effect/HashSet"
+import * as Match from "effect/Match"
+import * as MutableHashMap from "effect/MutableHashMap"
+// Local change: `Result`, for the `try` statement upstream has here (none in this repository).
+import * as Result from "effect/Result"
+import * as Atom from "effect/reactivity/Atom"
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
+
 import type {
   CellSelectionState,
   ColumnDef,
@@ -32,27 +39,14 @@ import type {
   TableState,
   Updater
 } from "@tanstack/react-table"
-import * as A from "effect/Array"
-import * as HashSet from "effect/HashSet"
-import * as Match from "effect/Match"
-import * as MutableHashMap from "effect/MutableHashMap"
-import * as Atom from "effect/reactivity/Atom"
-import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
-// Local change: `Result`, for the `try` statement upstream has here (none in this repository).
-import * as Result from "effect/Result"
+import { functionalUpdate, makeStateUpdater, useTable } from "@tanstack/react-table"
+import type { Virtualizer, VirtualizerOptions } from "@tanstack/react-virtual"
 import * as React from "react"
 import { toast } from "sonner"
 
-import type {
-  CellPosition,
-  ClipboardNotice,
-  CreateRowDetails,
-  DataChangeDetails,
-  NavigationDirection
-} from "@inventory/ui/components/data-grid/data-grid-types"
-
-import { dataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
 import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
+import { dataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
+import type { Keep } from "@inventory/ui/components/data-grid/data-grid-state"
 import {
   afterCommitOf,
   afterEachCommit,
@@ -60,7 +54,13 @@ import {
   keepOne,
   onScreenRef
 } from "@inventory/ui/components/data-grid/data-grid-state"
-import type { Keep } from "@inventory/ui/components/data-grid/data-grid-state"
+import type {
+  CellPosition,
+  ClipboardNotice,
+  CreateRowDetails,
+  DataChangeDetails,
+  NavigationDirection
+} from "@inventory/ui/components/data-grid/data-grid-types"
 import {
   getCellElement,
   getCellFocusTarget,

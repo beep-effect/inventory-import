@@ -11,14 +11,16 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
+
 import { bare, isNamed } from "./idiomsCode.ts"
 import { nodesOf } from "./shapesCode.ts"
-import { isNode } from "./tryCode.ts"
 import type { Node } from "./tryCode.ts"
+import { isNode } from "./tryCode.ts"
 
 /** The native collections as values. */
 const valueNames: ReadonlyArray<string> = ["Map", "Set"]

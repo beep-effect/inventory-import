@@ -14,9 +14,9 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Config from "effect/Config"
-import * as Digest from "effect/crypto/Digest"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import { constFalse, dual } from "effect/Function"
@@ -27,8 +27,10 @@ import * as S from "effect/Schema"
 import * as Stdio from "effect/Stdio"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
-import { parseIdiomSource, writtenFragments } from "./IdiomHook.rules.ts"
+import * as Digest from "effect/crypto/Digest"
+
 import type { IdiomScanner } from "./IdiomHook.rules.ts"
+import { parseIdiomSource, writtenFragments } from "./IdiomHook.rules.ts"
 import {
   IdiomHintKey,
   IdiomHookInput,

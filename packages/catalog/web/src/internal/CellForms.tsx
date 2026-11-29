@@ -5,15 +5,19 @@
  *
  * @packageDocumentation
  */
-import * as A from "effect/Array"
-import * as Match from "effect/Match"
-import { PlusIcon, Trash2Icon } from "lucide-react"
+
 import { useAtom } from "@effect/atom-react"
 import * as ScopedAtom from "@effect/atom-react/ScopedAtom"
+import * as A from "effect/Array"
+import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
+
+import { PlusIcon, Trash2Icon } from "lucide-react"
 import * as React from "react"
+
+import { readDimensions, readVendors } from "@inventory/catalog-domain/Review/CellReading.rules"
 import { stringify } from "@inventory/ui/Json"
 import { Button } from "@inventory/ui/components/button"
 import { Field, FieldError, FieldLabel, FieldLegend, FieldSet } from "@inventory/ui/components/field"
@@ -21,9 +25,9 @@ import { Input } from "@inventory/ui/components/input"
 import { Label } from "@inventory/ui/components/label"
 import { NativeSelect, NativeSelectOption } from "@inventory/ui/components/native-select"
 import { RadioGroup, RadioGroupItem } from "@inventory/ui/components/radio-group"
+
 import { dimensionsDraft, emptyVendor, numberOrText, vendorsDraft } from "./cellDrafts.ts"
 import { DimensionsDraft, VendorDraft } from "./cellDrafts.ts"
-import { readDimensions, readVendors } from "@inventory/catalog-domain/Review/CellReading.rules"
 
 /** The dimensions as the brief's JSON text. */
 const dimensionsCell = (draft: DimensionsDraft): string =>

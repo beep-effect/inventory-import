@@ -4,7 +4,13 @@
  *
  * @packageDocumentation
  */
+
+import { it } from "@effect/vitest"
+import * as A from "effect/Array"
 import { dual } from "effect/Function"
+import * as O from "effect/Option"
+import * as Str from "effect/String"
+
 // undo. Acts on groups of rows are in `Group.story.test.ts`. No rule of the model holds that a valid act is taken (a
 // `sometimes` rule only finds one sequence that takes it); these stories do (Benjamin, 2026-11-22: "Yes, one per
 // command"). Every command is sent and every rejection named in a story here or in `Group.story.test.ts`, and
@@ -13,40 +19,13 @@ import { dual } from "effect/Function"
 // The one thing not to break: a story fails on a rejection no `rejected` names and on an event no `then` names, so
 // nothing a command does goes unseen. Keep every accepted step followed by a `then` for each instance it touches.
 import { Story } from "@alchemy.run/domain/Story"
-import { it } from "@effect/vitest"
+
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
-import { AgentRun } from "@inventory/kernel/AgentRun"
-import * as A from "effect/Array"
-import * as O from "effect/Option"
-import * as Str from "effect/String"
 import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
 import { Catalog } from "@inventory/catalog-domain/Catalog.model"
-import * as ConfirmImport from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
-import * as MatchColumn from "@inventory/catalog-domain/Import/commands/MatchColumn.command"
-import * as RecordSuggestion from "@inventory/catalog-domain/Import/commands/RecordSuggestion.command"
-import * as RemoveImport from "@inventory/catalog-domain/Import/commands/RemoveImport.command"
-import * as ReopenImport from "@inventory/catalog-domain/Import/commands/ReopenImport.command"
-import * as StageImport from "@inventory/catalog-domain/Import/commands/StageImport.command"
-import * as TakeBackImport from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
-import { AlreadyStaged } from "@inventory/catalog-domain/Import/commands/StageImport.command"
-import {
-  CountsDoNotAddUp,
-  NotWhatWasShown,
-  PlanBehind
-} from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
-import { HasItemsInForce } from "@inventory/catalog-domain/Import/commands/RemoveImport.command"
-import { MoreKeptThanInForce, NotImported } from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
-import { NotClosed } from "@inventory/catalog-domain/Import/commands/ReopenImport.command"
-import * as ActCounted from "@inventory/catalog-domain/Import/events/ActCounted.event"
-import * as ColumnMatched from "@inventory/catalog-domain/Import/events/ColumnMatched.event"
-import * as GroupCounted from "@inventory/catalog-domain/Import/events/GroupCounted.event"
-import * as ImportConfirmed from "@inventory/catalog-domain/Import/events/ImportConfirmed.event"
-import * as ImportRemoved from "@inventory/catalog-domain/Import/events/ImportRemoved.event"
-import * as ImportReopened from "@inventory/catalog-domain/Import/events/ImportReopened.event"
-import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
-import * as ImportTakenBack from "@inventory/catalog-domain/Import/events/ImportTakenBack.event"
-import * as SuggestionRecorded from "@inventory/catalog-domain/Import/events/SuggestionRecorded.event"
+import { Group } from "@inventory/catalog-domain/Group/Group.aggregate"
+import * as GroupDecided from "@inventory/catalog-domain/Group/events/GroupDecided.event"
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import {
   ConfirmedSince,
@@ -57,19 +36,44 @@ import {
   NotPermitted,
   ReviewMovedOn
 } from "@inventory/catalog-domain/Import/Import.rejection"
-import * as GroupDecided from "@inventory/catalog-domain/Group/events/GroupDecided.event"
-import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
+import * as ConfirmImport from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
+import {
+  CountsDoNotAddUp,
+  NotWhatWasShown,
+  PlanBehind
+} from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
+import * as MatchColumn from "@inventory/catalog-domain/Import/commands/MatchColumn.command"
+import * as RecordSuggestion from "@inventory/catalog-domain/Import/commands/RecordSuggestion.command"
+import * as RemoveImport from "@inventory/catalog-domain/Import/commands/RemoveImport.command"
+import { HasItemsInForce } from "@inventory/catalog-domain/Import/commands/RemoveImport.command"
+import * as ReopenImport from "@inventory/catalog-domain/Import/commands/ReopenImport.command"
+import { NotClosed } from "@inventory/catalog-domain/Import/commands/ReopenImport.command"
+import * as StageImport from "@inventory/catalog-domain/Import/commands/StageImport.command"
+import { AlreadyStaged } from "@inventory/catalog-domain/Import/commands/StageImport.command"
+import * as TakeBackImport from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
+import { MoreKeptThanInForce, NotImported } from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
+import * as ActCounted from "@inventory/catalog-domain/Import/events/ActCounted.event"
+import * as ColumnMatched from "@inventory/catalog-domain/Import/events/ColumnMatched.event"
+import * as GroupCounted from "@inventory/catalog-domain/Import/events/GroupCounted.event"
+import * as ImportConfirmed from "@inventory/catalog-domain/Import/events/ImportConfirmed.event"
+import * as ImportRemoved from "@inventory/catalog-domain/Import/events/ImportRemoved.event"
+import * as ImportReopened from "@inventory/catalog-domain/Import/events/ImportReopened.event"
+import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
+import * as ImportTakenBack from "@inventory/catalog-domain/Import/events/ImportTakenBack.event"
+import * as SuggestionRecorded from "@inventory/catalog-domain/Import/events/SuggestionRecorded.event"
+import { DecidedBeforeTheConfirm, NotYourStep, UndoneSince } from "@inventory/catalog-domain/Review/Review.rejection"
 import * as DecideGroup from "@inventory/catalog-domain/Review/commands/DecideGroup.command"
-import * as UndoRowStep from "@inventory/catalog-domain/Review/commands/UndoRowStep.command"
+import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
+import { DecidedSince, NoLongerThere, PutBackSince } from "@inventory/catalog-domain/Review/commands/DecideRow.command"
 import * as UndoGroup from "@inventory/catalog-domain/Review/commands/UndoGroup.command"
+import * as UndoRowStep from "@inventory/catalog-domain/Review/commands/UndoRowStep.command"
+import { HistoryEnds, NotWhatWasUnder } from "@inventory/catalog-domain/Review/commands/UndoRowStep.command"
+import { Row } from "@inventory/catalog-domain/Row/Row.aggregate"
 import * as RowDecided from "@inventory/catalog-domain/Row/events/RowDecided.event"
 import * as StepUndone from "@inventory/catalog-domain/Row/events/StepUndone.event"
-import { Group } from "@inventory/catalog-domain/Group/Group.aggregate"
-import { DecidedSince, NoLongerThere, PutBackSince } from "@inventory/catalog-domain/Review/commands/DecideRow.command"
-import { DecidedBeforeTheConfirm, NotYourStep, UndoneSince } from "@inventory/catalog-domain/Review/Review.rejection"
-import { HistoryEnds, NotWhatWasUnder } from "@inventory/catalog-domain/Review/commands/UndoRowStep.command"
 import { Level, letGo, noLevel, seal } from "@inventory/catalog-domain/values/Level.value"
-import { Row } from "@inventory/catalog-domain/Row/Row.aggregate"
+import { AgentRun } from "@inventory/kernel/AgentRun"
+
 import { columnsByHand, columnsByHeading, skuInA, skuInB, tagsNone, unitCostListPrice, uomUnit } from "./columnTexts.ts"
 import { CatalogHandlersAnyone } from "./session.ts"
 

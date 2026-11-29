@@ -4,12 +4,15 @@
  *
  * @packageDocumentation
  */
-import { D1, NoRows } from "@beep/d1/D1"
-import { Activity } from "@inventory/kernel/Activity"
-import { MemberId } from "@inventory/kernel/Ids"
+
 import * as S from "effect/Schema"
 import type * as SqlClient from "effect/sql/SqlClient"
 import type * as Statement from "effect/sql/Statement"
+
+import { D1, NoRows } from "@beep/d1/D1"
+
+import { Activity } from "@inventory/kernel/Activity"
+import { MemberId } from "@inventory/kernel/Ids"
 
 /** An audit line and the member its change is about, for the guard. */
 class Guarded extends S.Opaque<Guarded, { readonly brand: unique symbol }>()(

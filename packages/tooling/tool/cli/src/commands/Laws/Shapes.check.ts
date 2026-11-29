@@ -31,11 +31,13 @@
  *
  * @packageDocumentation
  */
+
 import * as O from "effect/Option"
+
 import { scratchpadFolder } from "../../Repo.schema.ts"
 import { ledgersFolder } from "./internal/ledger.ts"
-import { listedLaw, listedSentence } from "./internal/listed.ts"
 import type { ListedSpec } from "./internal/listed.ts"
+import { listedLaw, listedSentence } from "./internal/listed.ts"
 import { helpersNotDual, mutableProperties } from "./internal/shapesCode.ts"
 
 /** What neither law reads, from the root. */

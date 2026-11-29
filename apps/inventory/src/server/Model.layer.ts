@@ -7,15 +7,18 @@
  *
  * @packageDocumentation
  */
-import { OpenRouter } from "@beep/openrouter/OpenRouter"
-import { ModelPolicy, OpenRouterSettings } from "@beep/openrouter/OpenRouterConfig"
-import { ModelId, ModelStatus, OffReason } from "@beep/openrouter/OpenRouterModel"
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as S from "effect/Schema"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import type * as HttpClient from "effect/http/HttpClient"
+
+import { OpenRouter } from "@beep/openrouter/OpenRouter"
+import { ModelPolicy, OpenRouterSettings } from "@beep/openrouter/OpenRouterConfig"
+import { ModelId, ModelStatus, OffReason } from "@beep/openrouter/OpenRouterModel"
+
 import { AiRoute, AiStatus } from "../api/v1/Api.contract.ts"
 import { aiSettings } from "./Settings.config.ts"
 

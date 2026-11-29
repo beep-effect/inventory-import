@@ -3,8 +3,10 @@
  *
  * @packageDocumentation
  */
+
 import type * as A from "effect/Array"
 import * as S from "effect/Schema"
+
 import { CsvFatal, describeFinding } from "./CsvDiagnostic.schema.ts"
 import { $CsvId } from "./internal/identity.ts"
 

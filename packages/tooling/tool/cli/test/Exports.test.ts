@@ -1,7 +1,8 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
-import { exactExports, exportsSentence } from "../src/commands/Laws/Exports.check.ts"
+
 import { render } from "../src/Report.schema.ts"
+import { exactExports, exportsSentence } from "../src/commands/Laws/Exports.check.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 
 const manifest = (exports: Record<string, unknown>) => json({ name: "@inventory/ui", exports })

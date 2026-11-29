@@ -3,14 +3,17 @@
  *
  * @packageDocumentation
  */
-import { BetterAuthError } from "@beep/better-auth/BetterAuthError"
-import { AuthOrganizationId, authSessionOf } from "@beep/better-auth/BetterAuthSession"
-import { Credentials, NewAccount, NewOrganization } from "@beep/better-auth/ClientSchema"
+
 import { describe, expect, it } from "@effect/vitest"
 import { assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+
+import { BetterAuthError } from "@beep/better-auth/BetterAuthError"
+import { AuthOrganizationId, authSessionOf } from "@beep/better-auth/BetterAuthSession"
+import { Credentials, NewAccount, NewOrganization } from "@beep/better-auth/ClientSchema"
+
 import { authServer, browser } from "./support/browser.ts"
 
 const sessionError = (cause: unknown) => BetterAuthError.make({ operation: "session", cause })

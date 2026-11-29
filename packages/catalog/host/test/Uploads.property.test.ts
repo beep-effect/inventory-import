@@ -5,15 +5,17 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
-import { AbandonedBefore, UploadInsert } from "@inventory/catalog-host/ImportRows"
 import * as Arbitrary from "effect/Arbitrary"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import { AbandonedBefore, UploadInsert } from "@inventory/catalog-host/ImportRows"
 
 const runs = { arbitrary: { runs: 300 } }
 

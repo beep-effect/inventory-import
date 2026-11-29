@@ -5,6 +5,7 @@
  *
  * @packageDocumentation
  */
+
 import * as S from "effect/Schema"
 
 /** The journey stopped: `message` is the sentence the last line prints, naming the step and what was seen. */

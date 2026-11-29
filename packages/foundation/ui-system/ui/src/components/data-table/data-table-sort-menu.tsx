@@ -4,25 +4,27 @@
  *
  * @packageDocumentation
  */
+
 "use client"
 
 import { useAtom, useAtomMount, useAtomSet } from "@effect/atom-react"
-import { Subscribe } from "@tanstack/react-table"
-import type { ColumnSort, ReactTable, RowData, SortDirection, SortingState } from "@tanstack/react-table"
-import { cn } from "cn"
 import * as A from "effect/Array"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as Tuple from "effect/Tuple"
 import * as Atom from "effect/reactivity/Atom"
+
+import type { ColumnSort, ReactTable, RowData, SortDirection, SortingState } from "@tanstack/react-table"
+import { Subscribe } from "@tanstack/react-table"
+import { cn } from "cn"
+import { ArrowDownUp, ChevronsUpDown, GripVertical, Trash2 } from "lucide-react"
 import * as React from "react"
 
-import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
-
-import { getIsTableShortcutTarget, SORT_ORDERS } from "@inventory/ui/components/data-table/data-table-utils"
 import { Badge } from "@inventory/ui/components/badge"
 import { Button } from "@inventory/ui/components/button"
+import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
+import { SORT_ORDERS, getIsTableShortcutTarget } from "@inventory/ui/components/data-table/data-table-utils"
 import { useDirection } from "@inventory/ui/components/direction"
 import {
   Faceted,
@@ -51,7 +53,6 @@ import {
   SortableItemHandle,
   SortableOverlay
 } from "@inventory/ui/components/sortable"
-import { ArrowDownUp, ChevronsUpDown, GripVertical, Trash2 } from "lucide-react"
 
 const SORT_SHORTCUT_KEY = "s"
 const REMOVE_SORT_SHORTCUTS = ["backspace", "delete"]

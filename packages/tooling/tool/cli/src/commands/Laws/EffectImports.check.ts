@@ -26,6 +26,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
@@ -33,15 +34,16 @@ import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
+
 import type { RepoError } from "../../Cli.errors.ts"
-import { Repo } from "../../Repo.service.ts"
 import { scratchpadFolder } from "../../Repo.schema.ts"
+import { Repo } from "../../Repo.service.ts"
 import { EffectImportsFinding } from "./EffectImports.schema.ts"
 import { judgeCode, repairCode } from "./internal/effectImportsCode.ts"
-import { judgeText, lineOf } from "./internal/effectImportsJudge.ts"
 import type { Installed } from "./internal/effectImportsJudge.ts"
-import { asOwner, judgePaths, repairPaths } from "./internal/importPathsCode.ts"
+import { judgeText, lineOf } from "./internal/effectImportsJudge.ts"
 import type { Layout } from "./internal/importPathsCode.ts"
+import { asOwner, judgePaths, repairPaths } from "./internal/importPathsCode.ts"
 
 /** The standard shows wrong imports on purpose. */
 const standard = "docs/standards/effect-imports.md"

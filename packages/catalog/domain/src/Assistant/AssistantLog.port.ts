@@ -4,9 +4,11 @@
  *
  * @packageDocumentation
  */
-import type { Activity } from "@inventory/kernel/Activity"
+
 import * as Context from "effect/Context"
 import type * as Effect from "effect/Effect"
+
+import type { Activity } from "@inventory/kernel/Activity"
 
 /** What the table assistant's log does: record one audit line. */
 export interface AssistantLogShape {

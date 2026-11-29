@@ -3,10 +3,13 @@
  *
  * @packageDocumentation
  */
-import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import { dual } from "effect/Function"
-import { $KernelId } from "./internal/identity.ts"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import { aboutScheme } from "./Terms.rules.ts"
+import { $KernelId } from "./internal/identity.ts"
 
 const $I = $KernelId.create("Role")
 

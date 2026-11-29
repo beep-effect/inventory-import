@@ -2,8 +2,9 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import { ceilings, ceilingsSentence } from "../src/commands/Quality/Ceilings.check.ts"
+
 import { render } from "../src/Report.schema.ts"
+import { ceilings, ceilingsSentence } from "../src/commands/Quality/Ceilings.check.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 
 const ceilingFile = (ceiling: number) =>

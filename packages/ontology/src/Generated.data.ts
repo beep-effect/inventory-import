@@ -8,18 +8,20 @@
  *
  * @packageDocumentation
  */
+
 import * as Effect from "effect/Effect"
-import type * as S from "effect/Schema"
 import { dual } from "effect/Function"
-import type { Triple } from "./Graph.schema.ts"
-import { graphProjection, owlProjection, skosProjection, triplesOf } from "./Project.rules.ts"
-import type { Projection } from "./Project.rules.ts"
+import type * as S from "effect/Schema"
+
 import type { FileKind } from "./Constructs.rules.ts"
+import type { Triple } from "./Graph.schema.ts"
 import type { LiftRefused } from "./Lift.rules.ts"
+import type { Projection } from "./Project.rules.ts"
+import { graphProjection, owlProjection, skosProjection, triplesOf } from "./Project.rules.ts"
 import { threadContext, threadGraph } from "./Thread.rules.ts"
 import type { TurtleRefused } from "./Turtle.rules.ts"
-import { writeTurtle } from "./Write.rules.ts"
 import type { WriteRefused } from "./Write.rules.ts"
+import { writeTurtle } from "./Write.rules.ts"
 
 /** The module every term comes from, as the files' first line names it. */
 const vocabularySource = "packages/kernel/src/Terms.vocab.ts"
