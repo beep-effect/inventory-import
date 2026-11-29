@@ -21,8 +21,14 @@ import type { Node } from "./tryCode.ts"
 import { isNode } from "./tryCode.ts"
 
 /** A plain member (`x.name`, `x?.name`) whose property is one of `names`. */
-const isMemberNamed = (node: unknown, names: ReadonlyArray<string>): node is Node =>
-  isNode(node) && node.type === "MemberExpression" && node["computed"] !== true && isNamed(node["property"], names)
+const isMemberNamed: {
+  (names: ReadonlyArray<string>): (node: unknown) => node is Node
+  (node: unknown, names: ReadonlyArray<string>): node is Node
+} = dual(
+  2,
+  (node: unknown, names: ReadonlyArray<string>): node is Node =>
+    isNode(node) && node.type === "MemberExpression" && node["computed"] !== true && isNamed(node["property"], names)
+)
 
 /**
  * The offset of each `Cause.squash` in a file that is not a test.
@@ -46,10 +52,13 @@ const isCauseByName = (value: unknown): boolean => {
 }
 
 /** The nodes a field of a node holds, when it holds a list: a call's arguments, a template's expressions. */
-const listIn = (node: Node, key: string): ReadonlyArray<unknown> => {
+const listIn: {
+  (key: string): (node: Node) => ReadonlyArray<unknown>
+  (node: Node, key: string): ReadonlyArray<unknown>
+} = dual(2, (node: Node, key: string): ReadonlyArray<unknown> => {
   const value = node[key]
   return A.isArray(value) ? value : []
-}
+})
 
 /**
  * The offset of each cause made text by `String(…)` or in a template, in a file that is not a test.

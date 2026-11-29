@@ -1,4 +1,7 @@
+import * as NodeServices from "@effect/platform-node/NodeServices"
 import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 import * as Str from "effect/String"
 
 // Build configuration, run by Node. Its settings come from the environment through Vite's own `loadEnv`, only the
@@ -13,7 +16,7 @@ import { defineConfig, loadEnv } from "vite"
 
 import { unsafeAssert } from "@beep/unsafe-assert"
 
-import { reachableSources } from "./scripts/reachable-sources.mjs"
+import { ReachableSources } from "./src/build/ReachableSources.service.ts"
 
 // One dev server: Vite serves the React app, and the Cloudflare plugin runs
 // src/server/worker.main.ts in workerd (the production runtime) for /api/*.
@@ -40,8 +43,9 @@ const buildSettings = (mode: string): BuildSettings => {
     "INVENTORY_LOCAL_STATE"
   ])
   return {
-    // `bun run dev:https` (scripts/dev-https.mjs) sets these to a local certificate and key (PEM text), so the dev
-    // server speaks HTTPS the way a deployed copy does. `bun run dev` leaves them unset and serves plain HTTP.
+    // `bun run dev:https` (the app CLI's `dev https`, cli/src/commands/Dev/Https.command.ts) sets these to a local
+    // certificate and key (PEM text), so the dev server speaks HTTPS the way a deployed copy does. `bun run dev` leaves
+    // them unset and serves plain HTTP.
     httpsCertificate: env["INVENTORY_HTTPS_CERT_PEM"],
     httpsKey: env["INVENTORY_HTTPS_KEY_PEM"],
     previewCompression: env["PREVIEW_COMPRESSION"] !== "off",
@@ -52,7 +56,7 @@ const buildSettings = (mode: string): BuildSettings => {
     servedByAlchemy: env["ALCHEMY_CLOUDFLARE_VITE_INJECTED"] === "1",
     // The folder the local database and the Worker's other state are kept in, in place of `.wrangler/state`.
     // `bun run two-reviewers` (scripts/two-reviewers.mjs) gives each run a new one, so it starts on an empty database
-    // and leaves the developer's own alone; scripts/migrate-local.mjs reads the same name. Unset everywhere else.
+    // and leaves the developer's own alone; `db migrate` (cli/src/commands/Db/Migrate.command.ts) reads the same name. Unset everywhere else.
     localState: env["INVENTORY_LOCAL_STATE"]
   }
 }
@@ -105,7 +109,7 @@ const bundleReport = (settings: BuildSettings): Array<PluginOption> =>
 
 // The production stylesheet holds the classes of the files the app can load, not of every component installed:
 // `@source "./"` in index.css (all of src/web, what development scans) becomes one `@source` per file reached from
-// the entry (scripts/reachable-sources.mjs), the design-system packages' files it imports included, and the
+// the entry (src/build/ReachableSources.service.ts), the design-system packages' files it imports included, and the
 // packages' whole-folder `@source` lines are dropped. Runs before Tailwind reads the file.
 const web = fileURLToPath(new URL("./src/web", import.meta.url))
 const screenPackages = {
@@ -119,29 +123,44 @@ const screenPackages = {
 // following it put 19 kB of its classes into every page's stylesheet (143,797 bytes against 124,636).
 const developmentPages = [`${web}/pages/GridGallery.screen.tsx`]
 
+/** The walk over the machine's own files, which the build runs on. */
+const walkOnDisk = ReachableSources.layer.pipe(Layer.provide(NodeServices.layer))
+
 const usedSourcesOnly = (): Plugin => ({
   name: "inventory:used-sources",
   apply: "build",
   enforce: "pre",
   transform(code, id) {
     if (!Str.endsWith("/src/web/index.css")(id)) return undefined
-    const reached = reachableSources({
-      entry: `${web}/web.main.tsx`,
-      root: web,
-      alias: web,
-      packages: screenPackages,
-      except: developmentPages
-    })
-    // A file the walk could not follow, or a stylesheet with nowhere to put the list, stops the build: Rollup's own
-    // way for a plugin to fail, which names the plugin and the file.
-    if (reached.problem !== undefined) return this.error(reached.problem)
+    // A stylesheet with nowhere to put the list stops the build: Rollup's own way for a plugin to fail, which names the
+    // plugin and the file.
     if (!Str.includes('@source "./";')(code)) return this.error('index.css must name its sources with @source "./";')
-    const sources = A.join(
-      A.map(reached.files, (file) => `@source "${file}";`),
-      "\n"
+    // Vite calls this hook and awaits it, so the walk runs here, at the edge, as an Effect run as a Promise (decision
+    // 2026-11-29, explorations/ideal-architecture/decisions). A file the walk could not follow fails it with
+    // `SourcesUnreachable`, and the build stops on it.
+    return Effect.runPromise(
+      Effect.flatMap(ReachableSources, (walk) =>
+        walk.reachable({
+          entry: `${web}/web.main.tsx`,
+          root: web,
+          alias: web,
+          packages: screenPackages,
+          except: developmentPages
+        })
+      ).pipe(
+        Effect.map((files) => {
+          const sources = A.join(
+            A.map(files, (file) => `@source "${file}";`),
+            "\n"
+          )
+          const narrowed = Str.replace(/^@source "\.\.\/\.\.\/\.\.\/\.\.\/packages\/[^"]+";\n/gm, "")(code)
+          return Str.replace('@source "./";', sources)(narrowed)
+        }),
+        // Rollup's own way for a plugin to fail, as for the stylesheet above: it names the plugin and the file.
+        Effect.catchTag("SourcesUnreachable", (unreachable) => Effect.sync(() => this.error(unreachable.message))),
+        Effect.provide(walkOnDisk)
+      )
     )
-    const narrowed = Str.replace(/^@source "\.\.\/\.\.\/\.\.\/\.\.\/packages\/[^"]+";\n/gm, "")(code)
-    return Str.replace('@source "./";', sources)(narrowed)
   }
 })
 

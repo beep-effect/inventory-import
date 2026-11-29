@@ -82,7 +82,8 @@ Write these correctly the first time. Each one costs a fix cycle.
    `class X extends Context.Service<X, XShape>()(…)`; every layer names each member, `const ask: XShape["ask"] = …`,
    and ends `return X.of({ status, ask })` (a layer of plain values is `Layer.sync(X, () => { … })`). Every
    `Effect.fn` and `Effect.fnUntraced` generator states `function* (…): Effect.fn.Return<A, E, R>`. A named
-   generator of two values or more is `dual(2, …)` with its two signatures on the const, the value it acts on first.
+   generator of two values or more, and a plain function named at module scope of two values or more (not a hook), is
+   `dual(n, …)` with its two signatures on the const, the value it acts on first.
    A named struct is `class X extends S.Opaque<X, { readonly brand: unique symbol }>()(S.Struct({ … }))`, built
    with `X.make({ … })` (`{ disableChecks: true }` where the data is not validated yet). An exported schema has
    `export type X = typeof X.Type` (not for a class) and `export declare namespace X { export type Encoded = … }`

@@ -5,7 +5,9 @@
  *   them dual & pipe friendly with properly ordered parameters. i.e `cause` should be first parameter"). The law
  *   reads the clear case: a helper declared with a name (`const f = (…) =>`, `function f(…)`), of two values or more,
  *   that names one `cause`, `error`, `self` or `input` and is not written `dual(…)`, wherever that one stands. A
- *   helper of two values that names none of them is not read: which one it acts on is not in its words. A function
+ *   helper of two values that names none of them is not read here: R3 and its widening ("dual, widened", 2026-11-29,
+ *   `ShapeRules.check.ts`) read every named generator, and every plain function named at module scope, whatever its
+ *   values are called. A function
  *   handed to a call as an argument is not read: the call sets its order. Service contracts declared with
  *   `Context.Service<Self, Shape>()` are ours: their multi-value methods require data-first (`self` first) and
  *   data-last signatures. Inline shapes and local interfaces/object aliases are read, imported types are not.
