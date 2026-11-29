@@ -600,6 +600,7 @@
         "ts-morph": "28.0.0",
       },
       "devDependencies": {
+        "@alchemy.run/domain": "2.0.0-beta.87-449ba5c",
         "@effect/platform-node": "catalog:",
         "@effect/vitest": "catalog:",
         "@types/node": "catalog:",

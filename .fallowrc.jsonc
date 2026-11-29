@@ -22,9 +22,6 @@
   // @shadcn/lint is an oxlint plugin, loaded by name from .oxlintrc.shadcn.jsonc; fallow-similar-code is the companion
   // fallow itself loads for `fallow similar-code` (decision 6).
   "ignoreDependencies": ["@shadcn/lint", "fallow-similar-code"],
-  // Its `import.meta.resolve("@alchemy.run/domain/package.json")` asks whether the prover is installed at the root, so
-  // it runs the Verify template only then; listing the package would answer the question. Only that file's findings.
-  "ignoreFindings": ["packages/tooling/tool/cli/test/ScratchTemplates.slow.test.ts"],
   // Installed on the machine, not from npm: mkcert is a Go program `dev:https` runs only to make a missing certificate,
   // and portless is a global install whose proxy is a service of the machine, shared by every project.
   "ignoreBinaries": ["mkcert", "portless"],
