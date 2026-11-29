@@ -26,14 +26,8 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as DateTime from "effect/DateTime"
 import { ItemsOfRow } from "../Review/ItemsOfRow.reference.ts"
 import { Member } from "@inventory/kernel/Member"
-import {
-  StagedTable,
-  type StagedHead,
-  StagedHeadJson,
-  Field,
-  fieldLabels,
-  fields
-} from "@inventory/catalog-contract/Staging/Staged.read"
+import { StagedTable, type StagedHead, StagedHeadJson } from "@inventory/catalog-contract/Staging/Staged.read"
+import { Field, fieldLabels, fields } from "@inventory/catalog-contract/values/Field.value"
 import { type ColumnMove, MappingChoice } from "@inventory/catalog-contract/Import/Mapping.read"
 import {
   SavedDecisions,

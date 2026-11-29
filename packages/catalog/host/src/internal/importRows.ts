@@ -6,14 +6,8 @@ import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import { ItemFields } from "@inventory/catalog-contract/Item/Item.read"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
-import {
-  DecidedBy,
-  maxReason,
-  RowOutcome,
-  decidedByNobody,
-  decidedByPerson,
-  outcomeOf
-} from "@inventory/catalog-contract/Import/Import.read"
+import { maxReason, RowOutcome, outcomeOf } from "@inventory/catalog-contract/Import/Import.read"
+import { DecidedBy, decidedByNobody, decidedByPerson } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { StagedHeadJson } from "@inventory/catalog-contract/Staging/Staged.read"
 import { said, saidParts } from "@inventory/catalog-model/Review/CellReading.rules"
 import { PlannedRow } from "@inventory/catalog-model/values/PlannedRow.value"

@@ -14,7 +14,8 @@ import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id
 import type { MatchTakeBack } from "@inventory/catalog-contract/Import/Import.read"
 import { AcceptsTakenBack, DraftBusy, RevisionAhead } from "@inventory/catalog-contract/Import/Import.rejection"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
-import { storedSuggestion, suggestedByRule } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
+import { storedSuggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
+import { suggestedByRule } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
 import {
   confirmItemsChanged,
   type ConfirmWrite,

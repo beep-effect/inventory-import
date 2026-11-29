@@ -18,16 +18,14 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import { chunkRows } from "@inventory/catalog-contract/Staging/Upload.payload"
 import * as S from "effect/Schema"
-import { StagedHead, StagedHeadJson, StagedRow, Field } from "@inventory/catalog-contract/Staging/Staged.read"
+import { StagedHead, StagedHeadJson, StagedRow } from "@inventory/catalog-contract/Staging/Staged.read"
+import { Field } from "@inventory/catalog-contract/values/Field.value"
 import { RowDecision, DecisionDelta } from "@inventory/catalog-contract/Import/Decision.payload"
 import { ColumnMove, MappingChoice } from "@inventory/catalog-contract/Import/Mapping.read"
 import { OrganizationId, MemberId } from "@inventory/kernel/Ids"
-import {
-  ChangeSource,
-  Confidence,
-  changeToStored,
-  changeFromStored
-} from "@inventory/catalog-contract/Import/Change.read"
+import { changeToStored, changeFromStored } from "@inventory/catalog-contract/Import/Change.read"
+import { ChangeSource } from "@inventory/catalog-contract/Import/values/ChangeSource.value"
+import { Confidence } from "@inventory/catalog-contract/Import/values/Confidence.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"

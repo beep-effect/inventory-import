@@ -1,7 +1,8 @@
 // A reason says a value back without carrying it: however long a cell is, the reasons of its row, joined, are what a
 // store can write. Cells are drawn from the staged cell's own schema, in every band of length up to its bound.
 import { describe, expect, it } from "@effect/vitest"
-import { StagedCell, type StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import { type StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { maxSaid, said } from "@inventory/catalog-model/Review/CellReading.rules"
 import { maxReason } from "@inventory/catalog-contract/Import/Import.read"

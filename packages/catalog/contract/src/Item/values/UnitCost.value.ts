@@ -1,0 +1,87 @@
+// A cost in US dollars, read from its digits as a decimal, never through a float, with what is worked out of it.
+import * as BigDecimal from "effect/BigDecimal"
+import * as Str from "effect/String"
+import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
+import * as SchemaTransformation from "effect/SchemaTransformation"
+
+/** A cost as stored: digits, with up to four decimals, no sign, no exponent. */
+export const decimalPattern = /^\d{1,12}(?:\.\d{1,4})?$/
+
+// A cost drawn for a test is built from its whole dollars and its ten-thousandths, so every draw is a cost: a decimal
+// drawn at random and then checked would almost never have four decimals or fewer, and the draw would run out.
+const CostParts = S.Struct({
+  dollars: S.Int.check(S.isBetween({ minimum: 0, maximum: 999_999_999_999 })),
+  tenThousandths: S.Int.check(S.isBetween({ minimum: 0, maximum: 9_999 }))
+})
+const isCost = (input: unknown): input is BigDecimal.BigDecimal =>
+  BigDecimal.isBigDecimal(input) && decimalPattern.test(BigDecimal.format(input))
+const Cost = S.declare(isCost, {
+  identifier: "Cost",
+  description: "A cost in US dollars, exact",
+  expected: "a cost of 0 or more with up to 4 decimals and 12 whole digits",
+  toCodecArbitrary: () =>
+    S.link<BigDecimal.BigDecimal>()(CostParts, {
+      decode: SchemaGetter.transform((parts: typeof CostParts.Type) =>
+        BigDecimal.normalize(BigDecimal.make(BigInt(parts.dollars) * 10_000n + BigInt(parts.tenThousandths), 4))
+      ),
+      encode: SchemaGetter.forbiddenEncoding
+    })
+})
+
+/**
+ * A cost in US dollars: a decimal in code, exact, and its shortest digits on the wire and in the database ("12.5",
+ * never "12.50"), so two costs that are equal are stored as the same text. Never negative, at most four decimals and
+ * twelve whole digits. Decision (C2) of the contexts brief.
+ *
+ * @example S.decodeSync(UnitCost)("12.50") // BigDecimal 12.5, encoded again as "12.5"
+ */
+export const UnitCost = S.String.check(S.isPattern(decimalPattern))
+  .annotate({ examples: ["12.33"] })
+  .pipe(
+    S.decodeTo(
+      Cost,
+      SchemaTransformation.transform({
+        decode: (digits: string) => BigDecimal.fromStringUnsafe(digits),
+        encode: (cost: BigDecimal.BigDecimal) => BigDecimal.format(cost)
+      })
+    ),
+    S.annotate({
+      identifier: "UnitCost",
+      description: "A cost in US dollars, as a decimal string read from the digits"
+    }),
+    // The wire side named too: where the document is written from the wire side alone, an unnamed one would be a
+    // second, different copy of every schema that holds a cost.
+    S.annotateEncoded({
+      identifier: "UnitCost",
+      description: "A cost in US dollars, as a decimal string read from the digits"
+    })
+  )
+/** The decoded value of `UnitCost`. */
+export type UnitCost = typeof UnitCost.Type
+
+/**
+ * A cost as its shortest digits: what the wire and the database hold.
+ *
+ * @example costDigits(BigDecimal.fromStringUnsafe("12.50")) // "12.5"
+ */
+export const costDigits = (cost: UnitCost): string => BigDecimal.format(cost)
+
+/**
+ * A cost as ten-thousandths of a dollar, exact, for adding costs up without a float.
+ *
+ * @example decimalUnits(BigDecimal.fromStringUnsafe("12.5")) // 125000n
+ */
+export const decimalUnits = (cost: UnitCost): bigint => BigDecimal.scale(cost, 4).value
+
+/**
+ * Ten-thousandths of a dollar as dollars with at least two decimals ("48.6", exact) for a total on screen.
+ *
+ * @example unitsToDecimal(125000n) // "12.50"
+ */
+export const unitsToDecimal = (units: bigint): string => {
+  const whole = units / 10000n
+  const fraction = Str.padStart(4, "0")(`${units % 10000n}`)
+  const trimmed = Str.replace(/0{1,2}$/, "")(fraction)
+  return `${whole}.${trimmed}`
+}

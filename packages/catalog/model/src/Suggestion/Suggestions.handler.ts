@@ -13,12 +13,11 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import {
   type NewSuggestion,
-  suggestedByRule,
-  suggestedByModel,
   Suggestion,
   storedSuggestion
 } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
-import { AnsweredBy } from "@inventory/catalog-contract/Answer/AnsweredBy.read"
+import { suggestedByRule, suggestedByModel } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
+import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { type SuggestSource, digest, questions, guard, answerByRules, suggestLines } from "./Suggest.rules.ts"
 import { SuggestAnswer } from "./values/SuggestAnswer.value.ts"
 import { AllowanceAnswer, taken, ModelAllowance } from "../Answer/ModelAllowance.port.ts"

@@ -3,7 +3,8 @@
 // review made an item for it, so the store can never be handed an item the screen refused.
 import { changeDecidedBy } from "@inventory/catalog-contract/Import/Change.read"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { decidedByNobody, decidedByPerson, maxReason } from "@inventory/catalog-contract/Import/Import.read"
+import { maxReason } from "@inventory/catalog-contract/Import/Import.read"
+import { decidedByNobody, decidedByPerson } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { DisplayName } from "@inventory/kernel/Text"
 import * as A from "effect/Array"
 import * as O from "effect/Option"

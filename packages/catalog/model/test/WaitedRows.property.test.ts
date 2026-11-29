@@ -13,7 +13,8 @@ import {
   type RowDecisionFlags
 } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import type { Field, StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import type { Field } from "@inventory/catalog-contract/values/Field.value"
 import { importsEndpoints } from "@inventory/catalog-model/Import/Imports.handler"
 import { catalogMemory, CatalogMemoryRef } from "@inventory/catalog-model/Catalog.memory"
 import type { Member } from "@inventory/kernel/Member"

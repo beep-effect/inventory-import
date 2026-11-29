@@ -5,22 +5,9 @@ import * as O from "effect/Option"
 import * as Tuple from "effect/Tuple"
 import * as S from "effect/Schema"
 import { LiteralKit } from "@beep/schema/LiteralKit"
-import { Field } from "../Staging/Staged.read.ts"
-
-/** How sure a proposal's source is, in a word. Code sets it from the file's own rows. */
-export const Confidence = S.Literals(["high", "medium", "low"]).annotate({
-  description: "How sure a proposal's source is, in a word"
-})
-/** The decoded value of `Confidence`: how sure a proposal's source is, in a word. */
-export type Confidence = typeof Confidence.Type
-
-/** Where a written value came from: a rule, a model's suggestion, or the person. */
-export const ChangeSource = LiteralKit(["rule", "model", "person"]).annotate({
-  identifier: "ChangeSource",
-  description: "Where the new value came from: a rule, a model's suggestion the person accepted, or the person"
-})
-/** The decoded value of `ChangeSource`. */
-export type ChangeSource = typeof ChangeSource.Type
+import { Field } from "../values/Field.value.ts"
+import { ChangeSource } from "./values/ChangeSource.value.ts"
+import { Confidence } from "./values/Confidence.value.ts"
 
 /** The three ways a value that differs from the file came to stand. */
 export const ChangeHow = LiteralKit(["appliedByRule", "acceptedProposal", "typed"]).annotate({

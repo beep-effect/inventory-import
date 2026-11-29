@@ -33,16 +33,12 @@ import {
   type DecisionDelta,
   RowDecision as DecisionValue,
   decisionFromFlags,
-  hasKeep,
-  isLeftOut,
-  placeLeftOut,
-  placeOpen,
   type SavedDecisions,
-  StoredChoice,
-  storedUndecided,
-  StaleAccept,
-  type TakenBackKind
+  StaleAccept
 } from "@inventory/catalog-contract/Import/Decision.payload"
+import { hasKeep, isLeftOut, placeLeftOut, placeOpen } from "@inventory/catalog-contract/Import/values/RowPlace.value"
+import { StoredChoice, storedUndecided } from "@inventory/catalog-contract/Import/values/StoredChoice.value"
+import type { TakenBackKind } from "@inventory/catalog-contract/Import/values/TakenBackKind.value"
 
 /** One row's decision, as the server keeps it. */
 export type RowDecision = SavedDecisions[string]

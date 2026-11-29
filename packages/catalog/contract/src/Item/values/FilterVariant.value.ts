@@ -1,0 +1,9 @@
+// What kind of value a filter carries, as the data table kit names it.
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+/** What kind of value a filter carries, as the data table kit names it. */
+export const FilterVariant = LiteralKit(["text", "number", "date", "boolean", "select"]).annotate({
+  description: "What kind of value a filter carries, as the data table kit names it"
+})
+/** The decoded value of `FilterVariant`: what kind of value a filter carries, as the data table kit names it. */
+export type FilterVariant = typeof FilterVariant.Type

@@ -6,11 +6,15 @@ import * as O from "effect/Option"
 import * as Tuple from "effect/Tuple"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
-import { LiteralKit } from "@beep/schema/LiteralKit"
-import { AnsweredBy } from "../Answer/AnsweredBy.read.ts"
+import { AnsweredBy } from "../values/AnsweredBy.value.ts"
+import { DecidedBy } from "./values/DecidedBy.value.ts"
+import { OutcomeKind } from "./values/OutcomeKind.value.ts"
 import { Change } from "./Change.read.ts"
-import { SavedDecisions, TakenBackKind } from "./Decision.payload.ts"
-import { Field, maxPart, RowNumber } from "../Staging/Staged.read.ts"
+import { SavedDecisions } from "./Decision.payload.ts"
+import { TakenBackKind } from "./values/TakenBackKind.value.ts"
+import { maxPart } from "../Staging/Staged.read.ts"
+import { Field } from "../values/Field.value.ts"
+import { RowNumber } from "../values/RowNumber.value.ts"
 import { personName } from "../internal/Described.ts"
 import { ConfirmId } from "../values/ConfirmId.id.ts"
 import { ImportId } from "../values/ImportId.id.ts"
@@ -18,57 +22,8 @@ import { RowId } from "../values/RowId.id.ts"
 import { ItemFields } from "../Item/Item.read.ts"
 import { ColumnMatch, MappingChoice, UnusedColumn } from "./Mapping.read.ts"
 import { Suggestion } from "../Suggestion/Suggestion.read.ts"
-import { DisplayName, Instant } from "@inventory/kernel/Text"
+import { Instant } from "@inventory/kernel/Text"
 import { absentAsNone, nullAsNone } from "@inventory/kernel/Wire"
-
-/** Who settled a row that was not imported: a person left it out, or nobody had settled it yet. */
-export const DecidedByKind = LiteralKit(["person", "nobody"]).annotate({
-  identifier: "DecidedByKind",
-  description: "A person left the row out, or nobody had settled it yet"
-})
-
-class DecidedByPerson extends S.Opaque<DecidedByPerson, { readonly brand: unique symbol }>()(
-  S.Struct({
-    kind: S.tag("person"),
-    name: DisplayName.pipe(
-      S.annotateKey({
-        description:
-          "Who left the row out: the member's name as it was then, for the screen. Not an id. Left out when no " +
-          "name is recorded for the decision: the result then says so, and never names the person who confirmed"
-      }),
-      S.OptionFromOptionalKey
-    )
-  }).annotate({ identifier: "DecidedByPerson", description: "A person left the row out" })
-) {}
-
-class DecidedByNobody extends S.Opaque<DecidedByNobody, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("nobody") }).annotate({
-    identifier: "DecidedByNobody",
-    description: "Nobody had settled the row when the import was confirmed"
-  })
-) {}
-
-/** For a row that was not imported: the person who left it out, or that nobody had settled it yet. */
-export const DecidedBy = DecidedByKind.mapMembers(() => Tuple.make(DecidedByPerson, DecidedByNobody)).pipe(
-  S.annotate({ identifier: "DecidedBy", description: "Who left a row out, or that nobody had settled it" }),
-  S.toTaggedUnion("kind")
-)
-/** The decoded value of `DecidedBy`. */
-export type DecidedBy = typeof DecidedBy.Type
-
-/** `name` left the row out; none when a person did and no name is recorded for it. */
-export const decidedByPerson = (name: O.Option<DisplayName>): DecidedBy => DecidedByPerson.make({ name })
-/** Nobody had settled the row. */
-export const decidedByNobody: DecidedBy = DecidedByNobody.make({})
-
-/** The five things a confirm can have done with a row. */
-export const OutcomeKind = LiteralKit(["created", "updated", "already", "notImported", "takenBack"]).annotate({
-  identifier: "OutcomeKind",
-  description:
-    "Created an item, replaced a stored item as the person chose, found the SKU already there, not imported, or taken back: the item it created was removed, or the stored item it replaced was put back as it was"
-})
-/** The decoded value of `OutcomeKind`. */
-export type OutcomeKind = typeof OutcomeKind.Type
 
 // What every outcome says of its row: where it is in the file and what it is called.
 const outcomeRow = {

@@ -1,0 +1,8 @@
+// The three ways a field's column was settled: the tags of a column match.
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+/** The three ways a field's column was settled. */
+export const MatchHow = LiteralKit(["heading", "person", "none"]).annotate({
+  identifier: "MatchHow",
+  description: "Matched by its heading, chosen by a person, or not matched"
+})

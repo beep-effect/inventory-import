@@ -9,10 +9,10 @@ import {
   maxStagedRows,
   StagedHead,
   StagedHeadJson,
-  StagedNote,
   StagedRow,
   UploadHead
 } from "@inventory/catalog-contract/Staging/Staged.read"
+import { StagedNote } from "@inventory/catalog-contract/Staging/values/StagedNote.value"
 import { chunkRows, UploadChunk, UploadStart } from "@inventory/catalog-contract/Staging/Upload.payload"
 import * as A from "effect/Array"
 import * as O from "effect/Option"

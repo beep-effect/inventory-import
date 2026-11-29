@@ -2,13 +2,7 @@
 // fallback), or the rules, with the reason no model was used. One shape for every feature, so the screen says it the
 // same way everywhere and the table assistant does not keep a second one.
 import * as S from "effect/Schema"
-
-/** The model provider the server can reach. A union of one, so the wire keeps naming it. */
-export const AiProvider = S.Literals(["openrouter"]).annotate({
-  description: "The model provider: OpenRouter (OPENROUTER_API_KEY)."
-})
-/** One of the `AiProvider` names. */
-export type AiProvider = typeof AiProvider.Type
+import { AiProvider } from "../Answer/values/AiProvider.value.ts"
 
 /**
  * Who produced a result that a model may have helped with: a model (which provider and model, and whether it was a

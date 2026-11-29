@@ -40,12 +40,8 @@ import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import { UploadNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import { Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
 import { matchedColumn } from "@inventory/catalog-contract/Import/Mapping.read"
-import {
-  requiredFields,
-  StagedHead,
-  StagedRow,
-  type StagedTable
-} from "@inventory/catalog-contract/Staging/Staged.read"
+import { StagedHead, StagedRow, type StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import { requiredFields } from "@inventory/catalog-contract/values/Field.value"
 import { savedRows } from "@inventory/catalog-model/Staging/Upload.rules"
 import { rowsOf, UploadState } from "./Upload.state.ts"
 import { type Client, fork, runExit, apiPrefixOf } from "./Catalog.runtime.ts"

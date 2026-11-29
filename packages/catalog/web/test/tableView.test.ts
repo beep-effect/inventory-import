@@ -3,7 +3,9 @@ import { assertDefined } from "@effect/vitest/utils"
 // change takes back only that change, and undoing the request puts the view back as it was before it.
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
-import type { CatalogColumn, ColumnCatalog, ViewChange } from "@inventory/catalog-contract/Assistant/View.read"
+import type { ViewChange } from "@inventory/catalog-contract/Assistant/View.read"
+import type { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
+import type { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values/ColumnCatalog.value"
 import {
   applyAll,
   describe as say,
