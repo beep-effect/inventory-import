@@ -82,7 +82,9 @@ profile, its copied tests included, with no override.
   override must hold zero assertions. The vendored kit and registry lists retain their existing accounting.
 - **Failures stay typed**: errors a caller can act on are `Schema.TaggedError`s (no class extending `Error`); no
   `try/catch` in a generator, no `async` function, no `new Promise`; `Effect.try` and `Effect.tryPromise` always have
-  a `catch` that returns a typed error.
+  a `catch` that returns a typed error. The global `Error` is refused in an Effect's failure channel and in a `catch`
+  callback (`globalErrorInEffectFailure`, `globalErrorInEffectCatch`); the type-check reads no `throw` in plain code,
+  so `throw:check` refuses every `throw` statement ([no throw statement](standards/no-throw.md)).
 - **Shapes** (Benjamin, 2026-11-29; `docs/standards/shapes.md` and SF-9 in `docs/standards/schema-first.md`): a
   service's shape is a named `XShape` interface and each layer names its members, `const member: XShape["member"] = …`
   then `return X.of({ member, … })` (`service-shape:check`); every `Effect.fn` and `Effect.fnUntraced` generator

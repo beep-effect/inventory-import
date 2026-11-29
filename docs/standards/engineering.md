@@ -33,6 +33,10 @@ My engineering rules are in `CLAUDE.md` and [patterns](../patterns.md). This pag
   typed `catch` inside an Effect, `Result.try` or `Option.liftThrowable` outside one, `Effect.ensuring` or
   `Effect.acquireUseRelease` for a `finally` ([no try statement](no-try.md)). `apps/inventory/public/theme-init.js`
   is the one file allowed one. Check: `bun run check` (`try:check`).
+- **No `throw` statement**, in any code file or a doc comment's example: `Effect.fail` or `Effect.die` with a tagged
+  error inside an Effect, a `Result` or an `Option` outside one; a test double that must fail as the platform does
+  calls `throwInTest` from `@beep/test-throw` ([no throw statement](no-throw.md)). The vendored kits are not read.
+  Check: `bun run check` (`throw:check`).
 - **`bun` is the only package manager** (`bun run`, `bun install`, `bunx`). Check: `packageManager` in
   `package.json` names bun, and `bun.lock` is the only lockfile.
 - **Migrations before features**, and **deployable at every commit**, deployed only when I ask. Check: `bun run

@@ -9,13 +9,12 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import { describe, expect, it } from "vitest"
 import { browserStorage, sharedStorage, tabStorage } from "@inventory/client/Storage"
+import { throwInTest } from "@beep/test-throw"
 
 /** A storage that keeps what it is given, and refuses whatever `refuse` names. */
 const storageThat = (refuse: { readonly reads?: boolean; readonly writes?: boolean }): Storage => {
   const kept: Record<string, string> = {}
-  const refused = (): never => {
-    throw new DOMException("The quota has been exceeded.", "QuotaExceededError")
-  }
+  const refused = (): never => throwInTest(new DOMException("The quota has been exceeded.", "QuotaExceededError"))
   return {
     getItem: (key: string) =>
       refuse.reads === true ? refused() : O.match(R.get(kept, key), { onNone: () => null, onSome: (value) => value }),
@@ -69,9 +68,9 @@ describe("the browser's storage", () => {
   })
 
   it("answers none when the browser refuses to hand over the storage at all (a private window)", () => {
-    const storage = browserStorage((): Storage => {
-      throw new DOMException("The operation is insecure.", "SecurityError")
-    })
+    const storage = browserStorage((): Storage =>
+      throwInTest(new DOMException("The operation is insecure.", "SecurityError"))
+    )
     expect(storage.read("theme")).toEqual(O.none())
     expect(storage.write("theme", "dark")).toEqual(O.none())
     expect(storage.remove("theme")).toEqual(O.none())

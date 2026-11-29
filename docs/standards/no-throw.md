@@ -1,0 +1,79 @@
+---
+type: Standard
+title: No throw statement
+description: Code that can fail is an Effect, or a Result or an Option outside one, never a throw statement, in every code file and in the examples of doc comments; a test double that must fail as the platform does calls the one helper; a check that reads every file's syntax tree holds it, with what it does not read and why.
+tags: [effect, engineering]
+status: draft
+---
+
+No `throw` statement is written, whatever it throws: a global `Error`, a tagged error, a squashed cause. My rule,
+2026-11-29, the twin of [no try statement](no-try.md): a throw hides what can fail from the type as a `try` does. A
+caller sees a value, and the failure arrives as a defect nobody named.
+
+The Effect language service does not hold this. `globalErrorInEffectFailure` refuses the global `Error` in an Effect's
+failure channel, and `globalErrorInEffectCatch` refuses it as what a `catch` callback returns; no rule of @effect/tsgo
+(0.74.1, the newest when this was written) reads a `throw` in plain code, so
+`throw new Error("configureCatalog was not called …")` in a function passed every check. This law does.
+
+## What to write instead
+
+- **Inside an Effect**, `Effect.fail` with a tagged error a caller can act on, or `Effect.die` with one for a
+  programming mistake; `Effect.filterOrFail` for a value that must hold:
+
+  ```ts
+  const ok = Effect.filterOrFail(answer, (response) => response.ok, () => SessionUnreadable.make({}))
+  ```
+
+- **Outside an Effect**, a `Result` when the failure says something, an `Option` when only "it did not work" matters,
+  returned to the caller, who decides: `apiPrefixOf()` answers `O.Option<string>`, the stylesheet walk answers its
+  files or its `problem`.
+- **At a Promise boundary**, `runtime.runPromise`, which rejects with the squashed cause as the code did by hand.
+- **Before something is set up**, a stand-in whose every use fails through its own channel: the catalog's runtime
+  before `configureCatalog` is a `ManagedRuntime` whose layer dies with `CatalogUnbound`, so a call rejects, a fork
+  dies and a run ends in that defect (`packages/catalog/web/src/Catalog.runtime.ts`).
+- **In a build plugin**, the plugin API's own failure: Vite's and Rollup's `this.error(message)` in a hook.
+- **In a plain script**, the message on standard error and `process.exit(1)`.
+- **In a test**, the test runner's own: `assertTrue(S.is(X)(value), "…")` from `@effect/vitest/utils` narrows as the
+  throw did, and `fail("…")` from there ends a test with words.
+- **A test double that must fail as the platform does** (a `localStorage` that refuses with a `SecurityError`, a
+  `fetch` that fails at once, a callback that throws) calls `throwInTest` from `@beep/test-throw`, the one function
+  that throws:
+
+  ```ts
+  import { throwInTest } from "@beep/test-throw"
+
+  const refused = (): never => throwInTest(new DOMException("The operation is insecure.", "SecurityError"))
+  ```
+
+Building an `Error` without throwing it passes: a test's `Effect.die(new Error("boom"))`, or a transport error's
+`cause: new TypeError("Failed to fetch")`.
+
+## The check
+
+`bun run throw:check` (`bun run beep laws throw`), part of `bun run check` and `bun run check:full`. It reads the
+syntax tree of every code file git would commit (`.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs`, `.cjs`),
+wherever it is, a file in a new folder too, and the code examples of doc comments, read as `try:check` reads them
+(the reading is shared, `internal/tryCode.ts`), and refuses each `throw` statement at its line, with what to write
+instead. It also refuses `@beep/test-throw` named by a file that is no test (under a `test` folder, or named
+`*.test.*`): only a test double may throw, and only through it.
+
+What passes: a generator's `.throw` method, an `Error` built and not thrown, and the word in a name, a key, a string
+or a comment.
+
+Nothing turns it off. It reads no configuration, no ledger and no comment that excepts a file or a line, and it
+refuses a comment that would turn a linter's rule against `throw` off: `oxlint-disable` or `eslint-disable` that
+names `no-throw-literal`, `only-throw-error`, `no-restricted-syntax`, a rule named `no-throw…`, or no rule at all.
+
+## What it does not read
+
+Each by name in the law (`throwLeftOut`) and in the line it prints each time it runs, by my decisions of 2026-11-29
+(explorations/ideal-architecture/DECISIONS.md, "no `throw` statement, repository wide"):
+
+- **`.agents/`** and **`scratchpad/`**, as for [no try statement](no-try.md).
+- **`packages/ui/src/components/`** and **`packages/ui/src/hooks/`**, the vendored kit, which stage D leaves out of
+  every Effect rule: their throws (`useX must be used within <Provider>`) fire only on a mistake the first render
+  shows.
+- **The four packages vendored from beep-effect** (`@beep/types`, `@beep/identity`, `@beep/schema`, `@beep/utils`),
+  read from the vendored list (`VendorSubset.data.ts`): beep-effect owns that code and it is not edited here. The
+  rule reaches them when beep-effect holds it and `bun run beep vendor sync` brings the change in.
+- **`packages/foundation/testing/test-throw/src/throwInTest.ts`**, the helper's file, which holds the one throw.

@@ -100,7 +100,10 @@ const installed = (path) => {
   for (let dir = dirname(fileURLToPath(import.meta.url)); ; dir = dirname(dir)) {
     const candidate = join(dir, "node_modules", path)
     if (existsSync(candidate)) return candidate
-    if (dirname(dir) === dir) throw new Error(`${path} is not installed: run \`bun install\` at the repository root.`)
+    if (dirname(dir) === dir) {
+      console.error(`${path} is not installed: run \`bun install\` at the repository root.`)
+      process.exit(1)
+    }
   }
 }
 
@@ -111,7 +114,8 @@ const browserPath = () => {
     named === undefined ? ["/usr/bin/chromium", "/usr/bin/google-chrome", "/usr/bin/chromium-browser"] : [named]
   const found = places.find((place) => existsSync(place))
   if (found === undefined) {
-    throw new Error(`no browser at ${places.join(", ")}: set CHROME_PATH to Chromium or Chrome. Nothing was typed.`)
+    console.error(`no browser at ${places.join(", ")}: set CHROME_PATH to Chromium or Chrome. Nothing was typed.`)
+    process.exit(1)
   }
   return found
 }
