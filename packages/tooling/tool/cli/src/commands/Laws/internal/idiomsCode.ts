@@ -89,10 +89,13 @@ const readsLength = (value: unknown): boolean => {
   )
 }
 
-const isNumber = (value: unknown, number: number): boolean => {
+const isNumber: {
+  (number: number): (value: unknown) => boolean
+  (value: unknown, number: number): boolean
+} = dual(2, (value: unknown, number: number): boolean => {
   const node = bare(value)
   return isNode(node) && node.type === "Literal" && node["value"] === number
-}
+})
 
 const isEmptyText = (value: unknown): boolean => {
   const node = bare(value)
@@ -195,12 +198,15 @@ const memberCallees = (node: Node): ReadonlyArray<Node> => {
 }
 
 /** A member ID-3 refuses: one of the list methods on a value, or `Array.from`/`Array.of`; never a module's function. */
-const isNativeArrayMember = (callee: Node, modules: ReadonlyArray<string>): boolean => {
+const isNativeArrayMember: {
+  (modules: ReadonlyArray<string>): (callee: Node) => boolean
+  (callee: Node, modules: ReadonlyArray<string>): boolean
+} = dual(2, (callee: Node, modules: ReadonlyArray<string>): boolean => {
   const property = callee["property"]
   const object = bare(callee["object"])
   if (isNamed(object, modules) || isGuards(object)) return false
   return isNamed(property, nativeArrayMethods) || (isNamed(property, nativeArrayStatics) && isNamed(object, ["Array"]))
-}
+})
 
 /** `X.guards`: a tagged union's guards, keyed by its case names, so `X.guards.sort(…)` tests for the `sort` case. */
 const isGuards = (object: unknown): boolean =>
@@ -210,10 +216,13 @@ const isGuards = (object: unknown): boolean =>
   isNamed(object["property"], ["guards"])
 
 /** The nodes a field of a node holds, when it holds a list: a program's statements, an import's specifiers. */
-const nodesIn = (node: Node, key: string): ReadonlyArray<Node> => {
+const nodesIn: {
+  (key: string): (node: Node) => ReadonlyArray<Node>
+  (node: Node, key: string): ReadonlyArray<Node>
+} = dual(2, (node: Node, key: string): ReadonlyArray<Node> => {
   const value = node[key]
   return A.isArray(value) ? A.filter(value, isNode) : []
-}
+})
 
 /** The name a namespace specifier binds (`* as X`), or none for any other specifier. */
 const namespaceName = (specifier: Node): ReadonlyArray<string> => {

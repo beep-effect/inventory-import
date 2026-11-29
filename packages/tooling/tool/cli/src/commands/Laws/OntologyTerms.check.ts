@@ -32,6 +32,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
@@ -242,8 +243,28 @@ const lineOfPlace = (finding: OntologyTermsFinding): number =>
   })
 const byLine = Order.mapInput(Order.Number, lineOfPlace)
 
-const at = (file: string, line: number, rule: "1" | "1b" | "3" | "4" | "5" | "6" | "7", what: string) =>
-  OntologyTermsFinding.cases.At.make({ place: `${file}:${line}`, rule, what })
+const at: {
+  (
+    line: number,
+    rule: "1" | "1b" | "3" | "4" | "5" | "6" | "7",
+    what: string
+  ): (file: string) => typeof OntologyTermsFinding.cases.At.Type
+  (
+    file: string,
+    line: number,
+    rule: "1" | "1b" | "3" | "4" | "5" | "6" | "7",
+    what: string
+  ): typeof OntologyTermsFinding.cases.At.Type
+} = dual(
+  4,
+  (
+    file: string,
+    line: number,
+    rule: "1" | "1b" | "3" | "4" | "5" | "6" | "7",
+    what: string
+  ): typeof OntologyTermsFinding.cases.At.Type =>
+    OntologyTermsFinding.cases.At.make({ place: `${file}:${line}`, rule, what })
+)
 
 /** Every string a conditional `exports` or `imports` target leads to: a string, or the leaves of an object of conditions. */
 const leaves = (target: unknown): ReadonlyArray<string> => {
@@ -266,7 +287,10 @@ const leaves = (target: unknown): ReadonlyArray<string> => {
 }
 
 /** The targets a map of patterns gives a name: an exact key, or a key with one `*` that the name fills. */
-const targetsOf = (map: Readonly<Record<string, ReadonlyArray<string>>>, name: string): ReadonlyArray<string> =>
+const targetsOf: {
+  (name: string): (map: Readonly<Record<string, ReadonlyArray<string>>>) => ReadonlyArray<string>
+  (map: Readonly<Record<string, ReadonlyArray<string>>>, name: string): ReadonlyArray<string>
+} = dual(2, (map: Readonly<Record<string, ReadonlyArray<string>>>, name: string): ReadonlyArray<string> =>
   A.flatMap(R.toEntries(map), ([pattern, targets]) => {
     if (pattern === name) return targets
     const star = Str.indexOf("*")(pattern)
@@ -279,6 +303,7 @@ const targetsOf = (map: Readonly<Record<string, ReadonlyArray<string>>>, name: s
     const filled = Str.slice(before.length, name.length - after.length)(name)
     return A.map(targets, Str.replaceAll("*", filled))
   })
+)
 
 const asMap = (value: unknown): Readonly<Record<string, ReadonlyArray<string>>> =>
   P.isObject(value) ? R.map(value, leaves) : {}
@@ -315,7 +340,10 @@ const folderOf = (file: string): string =>
   O.match(Str.lastIndexOf("/")(file), { onNone: () => "", onSome: (slash) => Str.slice(0, slash)(file) })
 
 /** Whether `folder`, from the root (`""` is the root), holds `file`. */
-const holds = (folder: string, file: string): boolean => Str.isEmpty(folder) || Str.startsWith(`${folder}/`)(file)
+const holds: {
+  (file: string): (folder: string) => boolean
+  (folder: string, file: string): boolean
+} = dual(2, (folder: string, file: string): boolean => Str.isEmpty(folder) || Str.startsWith(`${folder}/`)(file))
 
 /**
  * Reads every code file git would commit, from the repository's root.
