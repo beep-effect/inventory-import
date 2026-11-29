@@ -110,6 +110,60 @@ export const DiagnosticsFinding = S.TaggedUnion({
  */
 export type DiagnosticsFinding = typeof DiagnosticsFinding.Type
 
+/** The encoded value of `DiagnosticsFinding`, written out, and each of its cases. */
+export declare namespace DiagnosticsFinding {
+  export type Clean = Extract<DiagnosticsFinding, { readonly _tag: "Clean" }>
+  export namespace Clean {
+    export interface Encoded {
+      readonly _tag: "Clean"
+    }
+  }
+  export type Refused = Extract<DiagnosticsFinding, { readonly _tag: "Refused" }>
+  export namespace Refused {
+    export interface Encoded {
+      readonly _tag: "Refused"
+      readonly directive: boolean
+    }
+  }
+  export type Unlisted = Extract<DiagnosticsFinding, { readonly _tag: "Unlisted" }>
+  export namespace Unlisted {
+    export interface Encoded {
+      readonly _tag: "Unlisted"
+      readonly why: string
+    }
+  }
+  export type At = Extract<DiagnosticsFinding, { readonly _tag: "At" }>
+  export namespace At {
+    export interface Encoded {
+      readonly _tag: "At"
+      readonly place: string
+    }
+  }
+  export type Standing = Extract<DiagnosticsFinding, { readonly _tag: "Standing" }>
+  export namespace Standing {
+    export interface Encoded {
+      readonly _tag: "Standing"
+      readonly file: string
+      readonly grew: boolean
+      readonly words: string
+    }
+  }
+  export type Ledger = Extract<DiagnosticsFinding, { readonly _tag: "Ledger" }>
+  export namespace Ledger {
+    export interface Encoded {
+      readonly _tag: "Ledger"
+      readonly said: string
+    }
+  }
+  export type Encoded =
+    | Clean.Encoded
+    | Refused.Encoded
+    | Unlisted.Encoded
+    | At.Encoded
+    | Standing.Encoded
+    | Ledger.Encoded
+}
+
 /**
  * The line each finding prints.
  *

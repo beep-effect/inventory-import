@@ -21,6 +21,13 @@ export class CheckFailed extends S.TaggedError<CheckFailed, { readonly brand: un
   $I.annote("CheckFailed", { description: "A rule found problems and printed them: exit with 1" })
 ) {}
 
+/** The encoded value of `CheckFailed`, written out. */
+export declare namespace CheckFailed {
+  export interface Encoded {
+    readonly _tag: "CheckFailed"
+  }
+}
+
 /**
  * The command could not do its work: a file it needs cannot be read or does not decode, or a tool it runs is not
  * installed. `message` is the whole sentence for the person, naming the path.
@@ -35,3 +42,12 @@ export class RepoError extends S.TaggedError<RepoError, { readonly brand: unique
   },
   $I.annote("RepoError", { description: "A file or tool the command needs could not be used" })
 ) {}
+
+/** The encoded value of `RepoError`, written out. */
+export declare namespace RepoError {
+  export interface Encoded {
+    readonly _tag: "RepoError"
+    readonly path: string
+    readonly message: string
+  }
+}

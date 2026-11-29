@@ -24,6 +24,14 @@ export const Stream = LiteralKit(["out", "err"]).pipe(
   $I.annoteSchema("Stream", { description: "Standard output or standard error" })
 )
 
+/** The decoded value of `Stream`. */
+export type Stream = typeof Stream.Type
+
+/** The encoded value of `Stream`, written out. */
+export declare namespace Stream {
+  export type Encoded = "out" | "err"
+}
+
 /**
  * One printed line (it may hold line breaks: it is one call to print).
  *
@@ -37,6 +45,14 @@ export class Line extends S.Class<Line, { readonly brand: unique symbol }>($I`Li
   $I.annote("Line", { description: "One printed line and the stream it goes to" })
 ) {}
 
+/** The encoded value of `Line`, written out. */
+export declare namespace Line {
+  export interface Encoded {
+    readonly to: Stream.Encoded
+    readonly text: string
+  }
+}
+
 /**
  * A rule's findings, rendered: the lines, and whether the rule failed.
  *
@@ -49,6 +65,14 @@ export class Report extends S.Class<Report, { readonly brand: unique symbol }>($
   },
   $I.annote("Report", { description: "The lines a rule prints and whether it failed" })
 ) {}
+
+/** The encoded value of `Report`, written out. */
+export declare namespace Report {
+  export interface Encoded {
+    readonly lines: ReadonlyArray<Line.Encoded>
+    readonly failed: boolean
+  }
+}
 
 /** A line for standard output. */
 export const out = (text: string): Line => Line.make({ to: "out", text })

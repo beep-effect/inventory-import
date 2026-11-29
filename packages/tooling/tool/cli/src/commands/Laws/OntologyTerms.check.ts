@@ -102,6 +102,7 @@ class Enrolled extends S.Opaque<Enrolled, { readonly brand: unique symbol }>()(
   S.Struct({ file: S.String, export: S.String, as: S.String })
 ) {}
 const EnrolmentList = S.Array(Enrolled)
+type EnrolmentList = typeof EnrolmentList.Type
 
 /** The parts of a `package.json` and a tsconfig that say where a specifier leads. */
 class PackageJson extends S.Opaque<PackageJson, { readonly brand: unique symbol }>()(
@@ -157,6 +158,47 @@ export const OntologyTermsFinding = S.TaggedUnion({
  * @category models
  */
 export type OntologyTermsFinding = typeof OntologyTermsFinding.Type
+
+/** The encoded value of `OntologyTermsFinding`, written out, and each of its cases. */
+export declare namespace OntologyTermsFinding {
+  export type Clean = Extract<OntologyTermsFinding, { readonly _tag: "Clean" }>
+  export namespace Clean {
+    export interface Encoded {
+      readonly _tag: "Clean"
+    }
+  }
+  export type Refused = Extract<OntologyTermsFinding, { readonly _tag: "Refused" }>
+  export namespace Refused {
+    export interface Encoded {
+      readonly _tag: "Refused"
+    }
+  }
+  export type Unlisted = Extract<OntologyTermsFinding, { readonly _tag: "Unlisted" }>
+  export namespace Unlisted {
+    export interface Encoded {
+      readonly _tag: "Unlisted"
+      readonly why: string
+    }
+  }
+  export type At = Extract<OntologyTermsFinding, { readonly _tag: "At" }>
+  export namespace At {
+    export interface Encoded {
+      readonly _tag: "At"
+      readonly place: string
+      readonly rule: "1" | "1b" | "3" | "4" | "5" | "6" | "7"
+      readonly what: string
+    }
+  }
+  export type Unread = Extract<OntologyTermsFinding, { readonly _tag: "Unread" }>
+  export namespace Unread {
+    export interface Encoded {
+      readonly _tag: "Unread"
+      readonly place: string
+      readonly why: string
+    }
+  }
+  export type Encoded = Clean.Encoded | Refused.Encoded | Unlisted.Encoded | At.Encoded | Unread.Encoded
+}
 
 /**
  * The line each finding prints.
@@ -397,7 +439,7 @@ export const ontologyTerms = Effect.fn("OntologyTerms.ontologyTerms")(function* 
     ? yield* Effect.option(
         Effect.flatMap(text(enrolmentList), (json) => decodeJsonc(EnrolmentList)(enrolmentList, json))
       )
-    : O.some<typeof EnrolmentList.Type>([])
+    : O.some<EnrolmentList>([])
   if (O.isNone(enrolment)) {
     return [
       OntologyTermsFinding.cases.Refused.make({}),

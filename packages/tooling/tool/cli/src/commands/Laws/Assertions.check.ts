@@ -331,6 +331,68 @@ export const AssertionsFinding = S.TaggedUnion({
  */
 export type AssertionsFinding = typeof AssertionsFinding.Type
 
+/** The encoded value of `AssertionsFinding`, written out, and each of its cases. */
+export declare namespace AssertionsFinding {
+  export type Clean = Extract<AssertionsFinding, { readonly _tag: "Clean" }>
+  export namespace Clean {
+    export interface Encoded {
+      readonly _tag: "Clean"
+      readonly listed: number
+    }
+  }
+  export type Refused = Extract<AssertionsFinding, { readonly _tag: "Refused" }>
+  export namespace Refused {
+    export interface Encoded {
+      readonly _tag: "Refused"
+    }
+  }
+  export type Unreadable = Extract<AssertionsFinding, { readonly _tag: "Unreadable" }>
+  export namespace Unreadable {
+    export interface Encoded {
+      readonly _tag: "Unreadable"
+      readonly why: string
+    }
+  }
+  export type Standing = Extract<AssertionsFinding, { readonly _tag: "Standing" }>
+  export namespace Standing {
+    export interface Encoded {
+      readonly _tag: "Standing"
+      readonly file: string
+      readonly words: string
+    }
+  }
+  export type Uncounted = Extract<AssertionsFinding, { readonly _tag: "Uncounted" }>
+  export namespace Uncounted {
+    export interface Encoded {
+      readonly _tag: "Uncounted"
+      readonly file: string
+    }
+  }
+  export type Ledger = Extract<AssertionsFinding, { readonly _tag: "Ledger" }>
+  export namespace Ledger {
+    export interface Encoded {
+      readonly _tag: "Ledger"
+      readonly said: string
+    }
+  }
+  export type Silenced = Extract<AssertionsFinding, { readonly _tag: "Silenced" }>
+  export namespace Silenced {
+    export interface Encoded {
+      readonly _tag: "Silenced"
+      readonly place: string
+      readonly directive: string
+    }
+  }
+  export type Encoded =
+    | Clean.Encoded
+    | Refused.Encoded
+    | Unreadable.Encoded
+    | Standing.Encoded
+    | Uncounted.Encoded
+    | Ledger.Encoded
+    | Silenced.Encoded
+}
+
 /**
  * The line each finding prints.
  *

@@ -63,6 +63,11 @@ export const ReachedBy = LiteralKit(["imports", "names"]).pipe(
 )
 export type ReachedBy = typeof ReachedBy.Type
 
+/** The encoded value of `ReachedBy`, written out. */
+export declare namespace ReachedBy {
+  export type Encoded = "imports" | "names"
+}
+
 /**
  * What `laws model-inputs` finds: every file a model reaches in the inputs of each task that reads it, or each one that
  * is not (missing, or taken out by a `!` glob), and each relative import that names no file.
@@ -128,6 +133,86 @@ export const ModelInputsFinding = S.TaggedUnion({
  * @category models
  */
 export type ModelInputsFinding = typeof ModelInputsFinding.Type
+
+/** The encoded value of `ModelInputsFinding`, written out, and each of its cases. */
+export declare namespace ModelInputsFinding {
+  export type Held = Extract<ModelInputsFinding, { readonly _tag: "Held" }>
+  export namespace Held {
+    export interface Encoded {
+      readonly _tag: "Held"
+      readonly walked: number
+      readonly files: number
+    }
+  }
+  export type Refused = Extract<ModelInputsFinding, { readonly _tag: "Refused" }>
+  export namespace Refused {
+    export interface Encoded {
+      readonly _tag: "Refused"
+    }
+  }
+  export type Unmatched = Extract<ModelInputsFinding, { readonly _tag: "Unmatched" }>
+  export namespace Unmatched {
+    export interface Encoded {
+      readonly _tag: "Unmatched"
+      readonly task: string
+      readonly file: string
+      readonly from: string
+      readonly by: ReachedBy.Encoded
+      readonly turbo: string
+      readonly glob: string
+    }
+  }
+  export type Outside = Extract<ModelInputsFinding, { readonly _tag: "Outside" }>
+  export namespace Outside {
+    export interface Encoded {
+      readonly _tag: "Outside"
+      readonly task: string
+      readonly file: string
+      readonly from: string
+      readonly by: ReachedBy.Encoded
+      readonly turbo: string
+      readonly dir: string
+      readonly glob: string
+    }
+  }
+  export type TakenOut = Extract<ModelInputsFinding, { readonly _tag: "TakenOut" }>
+  export namespace TakenOut {
+    export interface Encoded {
+      readonly _tag: "TakenOut"
+      readonly task: string
+      readonly file: string
+      readonly from: string
+      readonly by: ReachedBy.Encoded
+      readonly turbo: string
+      readonly glob: string
+    }
+  }
+  export type Unresolved = Extract<ModelInputsFinding, { readonly _tag: "Unresolved" }>
+  export namespace Unresolved {
+    export interface Encoded {
+      readonly _tag: "Unresolved"
+      readonly file: string
+      readonly specifier: string
+    }
+  }
+  export type NotAFile = Extract<ModelInputsFinding, { readonly _tag: "NotAFile" }>
+  export namespace NotAFile {
+    export interface Encoded {
+      readonly _tag: "NotAFile"
+      readonly file: string
+      readonly named: string
+      readonly dir: string
+    }
+  }
+  export type Encoded =
+    | Held.Encoded
+    | Refused.Encoded
+    | Unmatched.Encoded
+    | Outside.Encoded
+    | TakenOut.Encoded
+    | Unresolved.Encoded
+    | NotAFile.Encoded
+}
 
 /** Every file inside the package, as turbo reads it: what a task with no `inputs` reads. */
 const turboDefault = "$TURBO_DEFAULT$"

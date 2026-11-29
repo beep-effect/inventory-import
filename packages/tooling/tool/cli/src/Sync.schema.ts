@@ -38,6 +38,11 @@ export const Mode = LiteralKit(["check", "write", "dry-run"]).pipe(
  */
 export type Mode = typeof Mode.Type
 
+/** The encoded value of `Mode`, written out. */
+export declare namespace Mode {
+  export type Encoded = "check" | "write" | "dry-run"
+}
+
 /**
  * The mode two flags ask for: `--dry-run` wins over `--write`, and with neither the command only checks.
  *
@@ -64,6 +69,14 @@ export const RepoFile = S.String.check(
     description: "A file from the repository's root: relative, with no . or .. segment, so it stays inside it"
   })
 )
+
+/** The decoded value of `RepoFile`. */
+export type RepoFile = typeof RepoFile.Type
+
+/** The encoded value of `RepoFile`, written out. */
+export declare namespace RepoFile {
+  export type Encoded = string
+}
 
 /** A line of a file, from 1. */
 const LineNumber = S.Int.check(S.isGreaterThanOrEqualTo(1))
@@ -95,6 +108,20 @@ export class Drift extends S.Class<Drift, { readonly brand: unique symbol }>($I`
   $I.annote("Drift", { description: "A place whose text differs from its source, and the text that repairs it" })
 ) {}
 
+/** The encoded value of `Drift`, written out. */
+export declare namespace Drift {
+  export interface Encoded {
+    readonly file: string
+    readonly line: number
+    readonly what: string
+    readonly found: string
+    readonly expected: string
+    readonly start: number
+    readonly end: number
+    readonly text: string
+  }
+}
+
 /**
  * Whether two repairs of one file touch the same characters. The same stretch with the same text is one repair
  * twice, which `repaired` writes once; any other two that meet would write some characters twice.
@@ -118,6 +145,14 @@ export class Problem extends S.Class<Problem, { readonly brand: unique symbol }>
   $I.annote("Problem", { description: "Something the command cannot repair, as a sentence a person can act on" })
 ) {}
 
+/** The encoded value of `Problem`, written out. */
+export declare namespace Problem {
+  export interface Encoded {
+    readonly file: string
+    readonly message: string
+  }
+}
+
 /**
  * What a command planned: the places it looked at, the ones that differ, and what it cannot repair.
  *
@@ -139,6 +174,15 @@ export class Plan extends S.Class<Plan, { readonly brand: unique symbol }>($I`Pl
   },
   $I.annote("Plan", { description: "The places a sync command compared, those that differ, and what it cannot repair" })
 ) {}
+
+/** The encoded value of `Plan`, written out. */
+export declare namespace Plan {
+  export interface Encoded {
+    readonly checked: number
+    readonly drifts: ReadonlyArray<Drift.Encoded>
+    readonly problems: ReadonlyArray<Problem.Encoded>
+  }
+}
 
 /** Several plans as one. */
 export const mergePlans = (plans: ReadonlyArray<Plan>): Plan =>
@@ -204,6 +248,113 @@ export const SyncFinding = S.TaggedUnion({
  * @category models
  */
 export type SyncFinding = typeof SyncFinding.Type
+
+/** The encoded value of `SyncFinding`, written out, and each of its cases. */
+export declare namespace SyncFinding {
+  export type Agrees = Extract<SyncFinding, { readonly _tag: "Agrees" }>
+  export namespace Agrees {
+    export interface Encoded {
+      readonly _tag: "Agrees"
+      readonly command: string
+      readonly checked: number
+    }
+  }
+  export type Refused = Extract<SyncFinding, { readonly _tag: "Refused" }>
+  export namespace Refused {
+    export interface Encoded {
+      readonly _tag: "Refused"
+      readonly command: string
+      readonly places: number
+      readonly problems: number
+      readonly repair: string
+    }
+  }
+  export type Differs = Extract<SyncFinding, { readonly _tag: "Differs" }>
+  export namespace Differs {
+    export interface Encoded {
+      readonly _tag: "Differs"
+      readonly file: string
+      readonly line: number
+      readonly what: string
+      readonly found: string
+      readonly expected: string
+    }
+  }
+  export type Wrote = Extract<SyncFinding, { readonly _tag: "Wrote" }>
+  export namespace Wrote {
+    export interface Encoded {
+      readonly _tag: "Wrote"
+      readonly command: string
+      readonly places: number
+      readonly files: number
+    }
+  }
+  export type Written = Extract<SyncFinding, { readonly _tag: "Written" }>
+  export namespace Written {
+    export interface Encoded {
+      readonly _tag: "Written"
+      readonly file: string
+      readonly line: number
+      readonly what: string
+      readonly found: string
+      readonly expected: string
+    }
+  }
+  export type WouldWrite = Extract<SyncFinding, { readonly _tag: "WouldWrite" }>
+  export namespace WouldWrite {
+    export interface Encoded {
+      readonly _tag: "WouldWrite"
+      readonly command: string
+      readonly places: number
+      readonly files: number
+    }
+  }
+  export type Pending = Extract<SyncFinding, { readonly _tag: "Pending" }>
+  export namespace Pending {
+    export interface Encoded {
+      readonly _tag: "Pending"
+      readonly file: string
+      readonly line: number
+      readonly what: string
+      readonly found: string
+      readonly expected: string
+    }
+  }
+  export type Installed = Extract<SyncFinding, { readonly _tag: "Installed" }>
+  export namespace Installed {
+    export interface Encoded {
+      readonly _tag: "Installed"
+      readonly command: string
+    }
+  }
+  export type InstallFailed = Extract<SyncFinding, { readonly _tag: "InstallFailed" }>
+  export namespace InstallFailed {
+    export interface Encoded {
+      readonly _tag: "InstallFailed"
+      readonly command: string
+      readonly output: string
+    }
+  }
+  export type Unrepaired = Extract<SyncFinding, { readonly _tag: "Unrepaired" }>
+  export namespace Unrepaired {
+    export interface Encoded {
+      readonly _tag: "Unrepaired"
+      readonly file: string
+      readonly message: string
+    }
+  }
+  export type Encoded =
+    | Agrees.Encoded
+    | Refused.Encoded
+    | Differs.Encoded
+    | Wrote.Encoded
+    | Written.Encoded
+    | WouldWrite.Encoded
+    | Pending.Encoded
+    | Installed.Encoded
+    | InstallFailed.Encoded
+    | Unrepaired.Encoded
+}
 
 const placed = (at: { readonly file: string; readonly line: number; readonly what: string }) =>
   `  ${at.file}:${at.line}  ${at.what}`

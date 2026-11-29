@@ -122,6 +122,46 @@ export const TagsFinding = S.TaggedUnion({
  */
 export type TagsFinding = typeof TagsFinding.Type
 
+/** The encoded value of `TagsFinding`, written out, and each of its cases. */
+export declare namespace TagsFinding {
+  export type Clean = Extract<TagsFinding, { readonly _tag: "Clean" }>
+  export namespace Clean {
+    export interface Encoded {
+      readonly _tag: "Clean"
+    }
+  }
+  export type Refused = Extract<TagsFinding, { readonly _tag: "Refused" }>
+  export namespace Refused {
+    export interface Encoded {
+      readonly _tag: "Refused"
+    }
+  }
+  export type Unlisted = Extract<TagsFinding, { readonly _tag: "Unlisted" }>
+  export namespace Unlisted {
+    export interface Encoded {
+      readonly _tag: "Unlisted"
+      readonly why: string
+    }
+  }
+  export type At = Extract<TagsFinding, { readonly _tag: "At" }>
+  export namespace At {
+    export interface Encoded {
+      readonly _tag: "At"
+      readonly place: string
+      readonly how: string
+    }
+  }
+  export type Unread = Extract<TagsFinding, { readonly _tag: "Unread" }>
+  export namespace Unread {
+    export interface Encoded {
+      readonly _tag: "Unread"
+      readonly place: string
+      readonly why: string
+    }
+  }
+  export type Encoded = Clean.Encoded | Refused.Encoded | Unlisted.Encoded | At.Encoded | Unread.Encoded
+}
+
 /** The words for each way a tag is told apart by hand; a comparison is said with its operator. */
 const howWords: Readonly<Record<string, string>> = {
   switch: "switch over a _tag",

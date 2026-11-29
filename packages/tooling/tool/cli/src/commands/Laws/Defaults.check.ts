@@ -385,6 +385,98 @@ export const DefaultsFinding = S.TaggedUnion({
 /** The decoded value of `DefaultsFinding`. */
 export type DefaultsFinding = typeof DefaultsFinding.Type
 
+/** The encoded value of `DefaultsFinding`, written out, and each of its cases. */
+export declare namespace DefaultsFinding {
+  export type Clean = Extract<DefaultsFinding, { readonly _tag: "Clean" }>
+  export namespace Clean {
+    export interface Encoded {
+      readonly _tag: "Clean"
+      readonly files: number
+      readonly held: readonly [number, number, number, number]
+    }
+  }
+  export type Below = Extract<DefaultsFinding, { readonly _tag: "Below" }>
+  export namespace Below {
+    export interface Encoded {
+      readonly _tag: "Below"
+      readonly files: number
+    }
+  }
+  export type Wrote = Extract<DefaultsFinding, { readonly _tag: "Wrote" }>
+  export namespace Wrote {
+    export interface Encoded {
+      readonly _tag: "Wrote"
+      readonly files: number
+    }
+  }
+  export type NoWrite = Extract<DefaultsFinding, { readonly _tag: "NoWrite" }>
+  export namespace NoWrite {
+    export interface Encoded {
+      readonly _tag: "NoWrite"
+    }
+  }
+  export type Refused = Extract<DefaultsFinding, { readonly _tag: "Refused" }>
+  export namespace Refused {
+    export interface Encoded {
+      readonly _tag: "Refused"
+      readonly broken: boolean
+    }
+  }
+  export type Ledger = Extract<DefaultsFinding, { readonly _tag: "Ledger" }>
+  export namespace Ledger {
+    export interface Encoded {
+      readonly _tag: "Ledger"
+      readonly said: string
+      readonly grew: boolean
+    }
+  }
+  export type Unlisted = Extract<DefaultsFinding, { readonly _tag: "Unlisted" }>
+  export namespace Unlisted {
+    export interface Encoded {
+      readonly _tag: "Unlisted"
+      readonly why: string
+    }
+  }
+  export type Unread = Extract<DefaultsFinding, { readonly _tag: "Unread" }>
+  export namespace Unread {
+    export interface Encoded {
+      readonly _tag: "Unread"
+      readonly file: string
+      readonly why: string
+    }
+  }
+  export type Over = Extract<DefaultsFinding, { readonly _tag: "Over" }>
+  export namespace Over {
+    export interface Encoded {
+      readonly _tag: "Over"
+      readonly file: string
+      readonly kind: "fallback" | "absence" | "unwrap" | "normalise"
+      readonly now: number
+      readonly may: number
+      readonly test: boolean
+    }
+  }
+  export type At = Extract<DefaultsFinding, { readonly _tag: "At" }>
+  export namespace At {
+    export interface Encoded {
+      readonly _tag: "At"
+      readonly place: string
+      readonly code: string
+    }
+  }
+  export type Encoded =
+    | Clean.Encoded
+    | Below.Encoded
+    | Wrote.Encoded
+    | NoWrite.Encoded
+    | Refused.Encoded
+    | Ledger.Encoded
+    | Unlisted.Encoded
+    | Unread.Encoded
+    | Over.Encoded
+    | At.Encoded
+}
+
 /** What to write instead, for each kind: the line an agent reads the moment it wrote the place. */
 const remedy: Readonly<Record<DefaultsKind, string>> = {
   fallback:
@@ -683,7 +775,7 @@ export const defaults = Effect.fn("Defaults.defaults")(function* (
     ? yield* atBase(baselineFile, present)
     : { problem: O.none(), text: O.none(), renamed: {}, retaken: {}, commit: O.none() }
   // Given files, the law leaves the baseline to the run over the whole tree.
-  const against: ReadonlyArray<typeof Said.Type> =
+  const against: ReadonlyArray<DefaultsFinding.Ledger> =
     !kept || A.isReadonlyArrayNonEmpty(only)
       ? []
       : !stale

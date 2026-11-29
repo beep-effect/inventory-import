@@ -129,6 +129,159 @@ export const BoundariesFinding = S.TaggedUnion({
  */
 export type BoundariesFinding = typeof BoundariesFinding.Type
 
+/** The encoded value of `BoundariesFinding`, written out, and each of its cases. */
+export declare namespace BoundariesFinding {
+  export type Held = Extract<BoundariesFinding, { readonly _tag: "Held" }>
+  export namespace Held {
+    export interface Encoded {
+      readonly _tag: "Held"
+      readonly workspaces: number
+    }
+  }
+  export type Refused = Extract<BoundariesFinding, { readonly _tag: "Refused" }>
+  export namespace Refused {
+    export interface Encoded {
+      readonly _tag: "Refused"
+    }
+  }
+  export type DeclaredAgainstRow = Extract<BoundariesFinding, { readonly _tag: "DeclaredAgainstRow" }>
+  export namespace DeclaredAgainstRow {
+    export interface Encoded {
+      readonly _tag: "DeclaredAgainstRow"
+      readonly name: string
+      readonly dependency: string
+    }
+  }
+  export type IntoApps = Extract<BoundariesFinding, { readonly _tag: "IntoApps" }>
+  export namespace IntoApps {
+    export interface Encoded {
+      readonly _tag: "IntoApps"
+      readonly where: string
+      readonly specifier: string
+    }
+  }
+  export type Undeclared = Extract<BoundariesFinding, { readonly _tag: "Undeclared" }>
+  export namespace Undeclared {
+    export interface Encoded {
+      readonly _tag: "Undeclared"
+      readonly where: string
+      readonly imported: string
+      readonly name: string
+    }
+  }
+  export type UndeclaredThirdParty = Extract<BoundariesFinding, { readonly _tag: "UndeclaredThirdParty" }>
+  export namespace UndeclaredThirdParty {
+    export interface Encoded {
+      readonly _tag: "UndeclaredThirdParty"
+      readonly where: string
+      readonly imported: string
+      readonly name: string
+    }
+  }
+  export type TestOnly = Extract<BoundariesFinding, { readonly _tag: "TestOnly" }>
+  export namespace TestOnly {
+    export interface Encoded {
+      readonly _tag: "TestOnly"
+      readonly where: string
+      readonly imported: string
+      readonly name: string
+    }
+  }
+  export type ImportedAgainstRow = Extract<BoundariesFinding, { readonly _tag: "ImportedAgainstRow" }>
+  export namespace ImportedAgainstRow {
+    export interface Encoded {
+      readonly _tag: "ImportedAgainstRow"
+      readonly where: string
+      readonly imported: string
+    }
+  }
+  export type ClosedKind = Extract<BoundariesFinding, { readonly _tag: "ClosedKind" }>
+  export namespace ClosedKind {
+    export interface Encoded {
+      readonly _tag: "ClosedKind"
+      readonly where: string
+      readonly specifier: string
+      readonly ending: string
+      readonly from: "contract" | "model" | "host" | "web" | "app"
+      readonly importedBy: ReadonlyArray<"contract" | "model" | "host" | "web" | "app">
+    }
+  }
+  export type OneFileKey = Extract<BoundariesFinding, { readonly _tag: "OneFileKey" }>
+  export namespace OneFileKey {
+    export interface Encoded {
+      readonly _tag: "OneFileKey"
+      readonly where: string
+      readonly key: string
+      readonly layer:
+        | "contract"
+        | "model"
+        | "host"
+        | "web"
+        | "app"
+        | "infra"
+        | "ontology"
+        | "client"
+        | "review"
+        | "kernel"
+        | "driver"
+        | "tool"
+        | "library"
+    }
+  }
+  export type NotAKindPattern = Extract<BoundariesFinding, { readonly _tag: "NotAKindPattern" }>
+  export namespace NotAKindPattern {
+    export interface Encoded {
+      readonly _tag: "NotAKindPattern"
+      readonly where: string
+      readonly key: string
+      readonly layer:
+        | "contract"
+        | "model"
+        | "host"
+        | "web"
+        | "app"
+        | "infra"
+        | "ontology"
+        | "client"
+        | "review"
+        | "kernel"
+        | "driver"
+        | "tool"
+        | "library"
+    }
+  }
+  export type DeclaresScratchpad = Extract<BoundariesFinding, { readonly _tag: "DeclaresScratchpad" }>
+  export namespace DeclaresScratchpad {
+    export interface Encoded {
+      readonly _tag: "DeclaresScratchpad"
+      readonly name: string
+      readonly dependency: string
+    }
+  }
+  export type IntoScratchpad = Extract<BoundariesFinding, { readonly _tag: "IntoScratchpad" }>
+  export namespace IntoScratchpad {
+    export interface Encoded {
+      readonly _tag: "IntoScratchpad"
+      readonly where: string
+      readonly specifier: string
+    }
+  }
+  export type Encoded =
+    | Held.Encoded
+    | Refused.Encoded
+    | DeclaredAgainstRow.Encoded
+    | IntoApps.Encoded
+    | Undeclared.Encoded
+    | UndeclaredThirdParty.Encoded
+    | TestOnly.Encoded
+    | ImportedAgainstRow.Encoded
+    | ClosedKind.Encoded
+    | OneFileKey.Encoded
+    | NotAKindPattern.Encoded
+    | DeclaresScratchpad.Encoded
+    | IntoScratchpad.Encoded
+}
+
 const importerName = (from: Importer): string => (from === "app" ? "the app" : `a ${from} package`)
 
 /**

@@ -200,6 +200,105 @@ export const PromiseFinding = S.TaggedUnion({
  */
 export type PromiseFinding = typeof PromiseFinding.Type
 
+/** The encoded value of `PromiseFinding`, written out, and each of its cases. */
+export declare namespace PromiseFinding {
+  export type Clean = Extract<PromiseFinding, { readonly _tag: "Clean" }>
+  export namespace Clean {
+    export interface Encoded {
+      readonly _tag: "Clean"
+    }
+  }
+  export type Refused = Extract<PromiseFinding, { readonly _tag: "Refused" }>
+  export namespace Refused {
+    export interface Encoded {
+      readonly _tag: "Refused"
+      readonly broken: boolean
+    }
+  }
+  export type Unlisted = Extract<PromiseFinding, { readonly _tag: "Unlisted" }>
+  export namespace Unlisted {
+    export interface Encoded {
+      readonly _tag: "Unlisted"
+      readonly why: string
+    }
+  }
+  export type At = Extract<PromiseFinding, { readonly _tag: "At" }>
+  export namespace At {
+    export interface Encoded {
+      readonly _tag: "At"
+      readonly place: string
+      readonly use: "async" | "await" | "new" | "static" | "type" | "chain" | "run" | "value"
+    }
+  }
+  export type Standing = Extract<PromiseFinding, { readonly _tag: "Standing" }>
+  export namespace Standing {
+    export interface Encoded {
+      readonly _tag: "Standing"
+      readonly file: string
+      readonly grew: boolean
+      readonly words: string
+    }
+  }
+  export type Typed = Extract<PromiseFinding, { readonly _tag: "Typed" }>
+  export namespace Typed {
+    export interface Encoded {
+      readonly _tag: "Typed"
+      readonly place: string
+      readonly note: string
+    }
+  }
+  export type Silenced = Extract<PromiseFinding, { readonly _tag: "Silenced" }>
+  export namespace Silenced {
+    export interface Encoded {
+      readonly _tag: "Silenced"
+      readonly place: string
+      readonly directive: string
+    }
+  }
+  export type Loosened = Extract<PromiseFinding, { readonly _tag: "Loosened" }>
+  export namespace Loosened {
+    export interface Encoded {
+      readonly _tag: "Loosened"
+      readonly why: string
+    }
+  }
+  export type Skipped = Extract<PromiseFinding, { readonly _tag: "Skipped" }>
+  export namespace Skipped {
+    export interface Encoded {
+      readonly _tag: "Skipped"
+      readonly handed: number
+      readonly read: number
+    }
+  }
+  export type Ledger = Extract<PromiseFinding, { readonly _tag: "Ledger" }>
+  export namespace Ledger {
+    export interface Encoded {
+      readonly _tag: "Ledger"
+      readonly said: string
+    }
+  }
+  export type Unread = Extract<PromiseFinding, { readonly _tag: "Unread" }>
+  export namespace Unread {
+    export interface Encoded {
+      readonly _tag: "Unread"
+      readonly place: string
+      readonly why: string
+    }
+  }
+  export type Encoded =
+    | Clean.Encoded
+    | Refused.Encoded
+    | Unlisted.Encoded
+    | At.Encoded
+    | Standing.Encoded
+    | Typed.Encoded
+    | Silenced.Encoded
+    | Loosened.Encoded
+    | Skipped.Encoded
+    | Ledger.Encoded
+    | Unread.Encoded
+}
+
 /** What each use is, and what to write instead. */
 const insteadOf = (use: PromiseUse): string => {
   switch (use) {

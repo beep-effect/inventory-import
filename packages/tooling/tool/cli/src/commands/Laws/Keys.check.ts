@@ -40,6 +40,30 @@ export const KeysFinding = S.TaggedUnion({
  */
 export type KeysFinding = typeof KeysFinding.Type
 
+/** The encoded value of `KeysFinding`, written out, and each of its cases. */
+export declare namespace KeysFinding {
+  export type Clean = Extract<KeysFinding, { readonly _tag: "Clean" }>
+  export namespace Clean {
+    export interface Encoded {
+      readonly _tag: "Clean"
+    }
+  }
+  export type Refused = Extract<KeysFinding, { readonly _tag: "Refused" }>
+  export namespace Refused {
+    export interface Encoded {
+      readonly _tag: "Refused"
+    }
+  }
+  export type At = Extract<KeysFinding, { readonly _tag: "At" }>
+  export namespace At {
+    export interface Encoded {
+      readonly _tag: "At"
+      readonly place: string
+    }
+  }
+  export type Encoded = Clean.Encoded | Refused.Encoded | At.Encoded
+}
+
 /**
  * The line each finding prints.
  *
