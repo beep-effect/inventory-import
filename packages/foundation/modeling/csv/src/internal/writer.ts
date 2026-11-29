@@ -1,6 +1,10 @@
-// The canonical writer: minimal (or full) quoting, one terminator, a final terminator and an optional BOM, so that
-// reading the text back gives the same table. A record of one empty cell is written `""`, so it does not read back as
-// a blank line when blank lines are skipped.
+/**
+ * The canonical writer: minimal (or full) quoting, one terminator, a final terminator and an optional BOM, so that
+ * reading the text back gives the same table. A record of one empty cell is written `""`, so it does not read back as
+ * a blank line when blank lines are skipped.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import * as Str from "effect/String"
 import { applyFormulaGuard, CsvTerminator, type CsvCodecOptions } from "../CsvOptions.schema.ts"

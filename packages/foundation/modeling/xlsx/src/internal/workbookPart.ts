@@ -1,5 +1,9 @@
-// The workbook part and what hangs off it: the sheets with their names, states and paths, the date system, the
-// number format of every style, the shared text table, and the names of the parts that are not modelled.
+/**
+ * The workbook part and what hangs off it: the sheets with their names, states and paths, the date system, the
+ * number format of every style, the shared text table, and the names of the parts that are not modelled.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"

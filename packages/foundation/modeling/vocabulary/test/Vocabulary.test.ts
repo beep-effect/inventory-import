@@ -1,6 +1,10 @@
-// A hand-written vocabulary literal decodes through `Vocabulary` strictly, and a ratification that names a `rat-`
-// record, or a field the metamodel does not have, is refused. The literal is an example library's, not this
-// repository's: the package names no term of any one vocabulary.
+/**
+ * A hand-written vocabulary literal decodes through `Vocabulary` strictly, and a ratification that names a `rat-`
+ * record, or a field the metamodel does not have, is refused. The literal is an example library's, not this
+ * repository's: the package names no term of any one vocabulary.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import type { Curie } from "@beep/identity/Vocab"
 import { ClassTerm, Ratification, Vocabulary } from "@beep/vocabulary/Model"

@@ -1,5 +1,9 @@
-// Strict mode against Effect's own `effect/encoding/Csv`, the only file that imports it: on RFC 4180 text both accept
-// the same records, on text with misplaced quotes both refuse, and each reads the other's output back unchanged.
+/**
+ * Strict mode against Effect's own `effect/encoding/Csv`, the only file that imports it: on RFC 4180 text both accept
+ * the same records, on text with misplaced quotes both refuse, and each reads the other's output back unchanged.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"

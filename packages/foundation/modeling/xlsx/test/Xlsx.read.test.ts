@@ -1,6 +1,10 @@
-// What the reader makes of each kind of file, on workbooks built from hand-written parts (test/support/workbooks.ts).
-// Every workbook read here is also held to its schema, which is what lets the reader build cells without walking
-// each one through `make`.
+/**
+ * What the reader makes of each kind of file, on workbooks built from hand-written parts (test/support/workbooks.ts).
+ * Every workbook read here is also held to its schema, which is what lets the reader build cells without walking
+ * each one through `make`.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import { assertDefined } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"

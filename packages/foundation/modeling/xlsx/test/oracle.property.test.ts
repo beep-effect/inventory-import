@@ -1,7 +1,11 @@
-// Against SheetJS, the reader this package replaced, and the only file here that imports it. A round-trip law run by
-// one reader and one writer proves only that the two agree with each other; this is the outside check. SheetJS reads
-// what the package writes, the package reads what SheetJS writes, and the text the package displays for a number or
-// a date is the text SheetJS displayed, except where the comments below say the old text was wrong.
+/**
+ * Against SheetJS, the reader this package replaced, and the only file here that imports it. A round-trip law run by
+ * one reader and one writer proves only that the two agree with each other; this is the outside check. SheetJS reads
+ * what the package writes, the package reads what SheetJS writes, and the text the package displays for a number or
+ * a date is the text SheetJS displayed, except where the comments below say the old text was wrong.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import { assertDefined } from "@effect/vitest/utils"
 import * as A from "effect/Array"

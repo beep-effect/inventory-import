@@ -1,5 +1,9 @@
-// Every exported schema generates only values it accepts (schema-first rule SF-7), and the behaviour beside the
-// schemas holds on values read off the fixtures.
+/**
+ * Every exported schema generates only values it accepts (schema-first rule SF-7), and the behaviour beside the
+ * schemas holds on values read off the fixtures.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Arbitrary from "effect/Arbitrary"
