@@ -18,18 +18,20 @@ import { PrNumber } from "./Provenance.schema.ts"
 
 const $I = $RepoCliId.create("commands/Pr/Sources.schema")
 
-const jsonOption = <Value extends S.Constraint>(value: Value, annotations: S.Annotations.Key<Value["Type"] | null>) =>
-  S.NullOr(value).pipe(
-    S.annotateKey<S.NullOr<Value>>(annotations),
-    S.optionalKey,
-    S.decodeTo(
-      S.Option(S.toType(value)),
-      SchemaTransformation.transformOptional<O.Option<Value["Type"]>, Value["Type"] | null>({
-        decode: (present) => O.some(O.filter(present, P.isNotNull)),
-        encode: O.flatten
-      })
+const jsonOption =
+  <Value extends S.Constraint>(value: Value) =>
+  (annotations: S.Annotations.Key<Value["Type"] | null>) =>
+    S.NullOr(value).pipe(
+      S.annotateKey<S.NullOr<Value>>(annotations),
+      S.optionalKey,
+      S.decodeTo(
+        S.Option(S.toType(value)),
+        SchemaTransformation.transformOptional<O.Option<Value["Type"]>, Value["Type"] | null>({
+          decode: (present) => O.some(O.filter(present, P.isNotNull)),
+          encode: O.flatten
+        })
+      )
     )
-  )
 
 /**
  * A lookup of one source failed: which, and what it said. Detection says it and goes on.
@@ -66,9 +68,9 @@ export declare namespace LookupFailed {
 export class T3Thread extends S.Opaque<T3Thread, { readonly brand: unique symbol }>()(
   S.Struct({
     threadId: S.String.pipe(S.annotateKey({ description: "The thread's id" })),
-    title: jsonOption(S.String, { description: "The thread's title" }),
-    parentThreadId: jsonOption(S.String, { description: "The thread that spawned it, for a sub-agent's thread" }),
-    model: jsonOption(S.String, { description: "The thread's model" })
+    title: jsonOption(S.String)({ description: "The thread's title" }),
+    parentThreadId: jsonOption(S.String)({ description: "The thread that spawned it, for a sub-agent's thread" }),
+    model: jsonOption(S.String)({ description: "The thread's model" })
   }).pipe($I.annoteSchema("T3Thread", { description: "A T3 thread, as far as provenance reads it" }))
 ) {}
 
@@ -117,8 +119,8 @@ export declare namespace T3ThreadShow {
 export class ClaudeIndex extends S.Opaque<ClaudeIndex, { readonly brand: unique symbol }>()(
   S.Struct({
     sessionId: S.String.pipe(S.annotateKey({ description: "The session the process runs" })),
-    name: jsonOption(S.String, { description: "The session's name" }),
-    entrypoint: jsonOption(S.String, { description: "How the session was started" })
+    name: jsonOption(S.String)({ description: "The session's name" }),
+    entrypoint: jsonOption(S.String)({ description: "How the session was started" })
   }).pipe($I.annoteSchema("ClaudeIndex", { description: "A live Claude Code session's index file" }))
 ) {}
 
@@ -167,10 +169,9 @@ export class ClaudeTranscriptLine extends S.Opaque<ClaudeTranscriptLine, { reado
     type: S.String.pipe(S.annotateKey({ description: "The kind of line: assistant, user, …" })),
     message: jsonOption(
       S.Struct({
-        model: jsonOption(S.String, { description: "The model that wrote the message" })
-      }),
-      { description: "The message" }
-    )
+        model: jsonOption(S.String)({ description: "The model that wrote the message" })
+      })
+    )({ description: "The message" })
   }).pipe($I.annoteSchema("ClaudeTranscriptLine", { description: "A transcript line's kind and model" }))
 ) {}
 
@@ -195,9 +196,9 @@ export declare namespace ClaudeTranscriptLine {
 export class CodexThreadRow extends S.Opaque<CodexThreadRow, { readonly brand: unique symbol }>()(
   S.Struct({
     id: S.String.pipe(S.annotateKey({ description: "The thread's id" })),
-    name: jsonOption(S.String, { description: "The name a person gave it" }),
-    model: jsonOption(S.String, { description: "Its model" }),
-    source: jsonOption(S.String, { description: "How it was started: cli, exec, vscode…" })
+    name: jsonOption(S.String)({ description: "The name a person gave it" }),
+    model: jsonOption(S.String)({ description: "Its model" }),
+    source: jsonOption(S.String)({ description: "How it was started: cli, exec, vscode…" })
   }).pipe($I.annoteSchema("CodexThreadRow", { description: "A Codex thread's row, without its prompt" }))
 ) {}
 
@@ -223,7 +224,7 @@ export declare namespace CodexThreadRow {
 export class CodexIndexLine extends S.Opaque<CodexIndexLine, { readonly brand: unique symbol }>()(
   S.Struct({
     id: S.String.pipe(S.annotateKey({ description: "The thread's id" })),
-    thread_name: jsonOption(S.String, { description: "The thread's name" })
+    thread_name: jsonOption(S.String)({ description: "The thread's name" })
   }).pipe($I.annoteSchema("CodexIndexLine", { description: "A line of Codex's session index" }))
 ) {}
 

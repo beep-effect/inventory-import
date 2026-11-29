@@ -159,7 +159,7 @@ export const inTempFolder = Effect.fn("Patches.inTempFolder")(function* <Value, 
       return dir
     }),
     use,
-    (dir) => Effect.ignore(repo.remove(dir))
+    (dir) => Effect.ignore(repo.remove(dir), { log: "Debug", message: "A temporary folder could not be removed" })
   )
 })
 

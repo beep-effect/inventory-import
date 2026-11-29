@@ -1,7 +1,7 @@
 #!/bin/sh
 # After an agent edits a .ts or .tsx file, the dual and shape-rules laws read that one file
 # (`bun run beep laws shapes <file>`). If it now holds more places than its exceptions allow (a service
-# with no named shape, a generator with no `Effect.fn.Return`, a named generator of two values that is not dual, a
+# with no named shape, a generator with no `Effect.fn.Return`, a named generator or module-scope function of two values that is not dual, a
 # schema without its types, a named struct), the agent is told the law, the lines and what to write instead while it
 # still holds the change in mind. Exit 2 hands the words back to the agent; the edit stays. A file the laws do not
 # read, or a checkout without them, says nothing.

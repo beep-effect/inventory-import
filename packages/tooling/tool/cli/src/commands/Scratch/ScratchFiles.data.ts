@@ -6,6 +6,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 
 import type { TemplateFile } from "./ScratchTemplates.data.ts"

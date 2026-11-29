@@ -358,7 +358,9 @@ export const databaseDump = Effect.fn("Infra.databaseDump")(function* (
     .pipe(Effect.timeoutOption(Duration.minutes(exportMinutes)))
   const finished = O.exists(exported, (code) => code === 0)
   if (!finished) {
-    yield* fs.remove(file, { force: true }).pipe(Effect.ignore)
+    yield* fs
+      .remove(file, { force: true })
+      .pipe(Effect.ignore({ log: "Warn", message: "The unfinished dump file could not be removed" }))
     return yield* stop(
       O.match(exported, {
         onNone: () => `The export was stopped after ${exportMinutes} minutes and its file removed. No dump was taken.`,
@@ -366,7 +368,9 @@ export const databaseDump = Effect.fn("Infra.databaseDump")(function* (
       })
     )
   }
-  yield* fs.chmod(file, 0o600).pipe(Effect.ignore)
+  yield* fs
+    .chmod(file, 0o600)
+    .pipe(Effect.ignore({ log: "Warn", message: "The dump file could not be made readable by its owner only" }))
   const dump = yield* fs
     .readFileString(file)
     .pipe(

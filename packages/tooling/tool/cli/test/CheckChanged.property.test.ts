@@ -32,7 +32,13 @@ const input = ChangedCheckInput.make({
   globalChange: false
 })
 
-const dispatchedFor = (file: string, selected: ReadonlyArray<{ readonly name: string }>) =>
+const dispatchedFor = ({
+  file,
+  selected
+}: {
+  readonly file: string
+  readonly selected: ReadonlyArray<{ readonly name: string }>
+}) =>
   inTree(
     {
       "package.json": json({
@@ -103,7 +109,7 @@ const dispatchedFor = (file: string, selected: ReadonlyArray<{ readonly name: st
 describe("changed check planner", () => {
   it.effect("dispatches every package's own tests and proofs when a shared root file is untracked", () =>
     Effect.gen(function* () {
-      const { run: args } = yield* dispatchedFor("tsconfig.base.json", [])
+      const { run: args } = yield* dispatchedFor({ file: "tsconfig.base.json", selected: [] })
       expect(A.take(args, 9)).toEqual([
         "run",
         "check",
@@ -120,7 +126,11 @@ describe("changed check planner", () => {
 
   it.effect("dispatches tests and proofs only for the workspace selected by Turbo", () =>
     Effect.gen(function* () {
-      const { base, ls, run: args } = yield* dispatchedFor("packages/leaf/edited.ts", [{ name: "@x/leaf" }])
+      const {
+        base,
+        ls,
+        run: args
+      } = yield* dispatchedFor({ file: "packages/leaf/edited.ts", selected: [{ name: "@x/leaf" }] })
       expect(ls).toContain(`--filter=[${base}]`)
       expect(args).toContain(`--filter=...[${base}]`)
       expect(args).toContain("@x/leaf#test")

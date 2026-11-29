@@ -47,7 +47,7 @@ create index "invitation_email_idx" on "invitation" ("email");
 -- that names a row of another. `member` carries UNIQUE (organizationId, id) for exactly that reason.
 --
 -- `organization` and `member` are shared with Better Auth's organization plugin (src/server/authOptions.ts): their
--- columns are the ones it reads and writes, and scripts/auth-schema.mjs checks that nothing it needs is missing.
+-- columns are the ones it reads and writes, and `bun run auth:schema` checks that nothing it needs is missing.
 
 -- The tenant itself. `slug` and `createdAt` are the plugin's; the seeded organizations fill them in below.
 CREATE TABLE organization (

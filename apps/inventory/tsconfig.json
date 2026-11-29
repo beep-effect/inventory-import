@@ -20,6 +20,9 @@
       "path": "./scripts"
     },
     {
+      "path": "./cli"
+    },
+    {
       "path": "./tsconfig.public.json"
     }
   ],

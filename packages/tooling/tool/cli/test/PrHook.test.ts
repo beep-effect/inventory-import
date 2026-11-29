@@ -112,7 +112,7 @@ const runHook = prHookMain.pipe(
   Effect.provideService(
     CheckedOut,
     CheckedOut.of({
-      branchIn: () => Effect.succeedNone
+      branchIn: Effect.fn("CheckedOut.branchIn")(() => Effect.succeedNone)
     })
   )
 )

@@ -1,10 +1,11 @@
-import { describe, expect, it } from "@effect/vitest"
 /**
  * The Promise ban: each use is refused where it stands, a module's own `.then` or `.catch` passes, an entry point
  * may run an Effect as a Promise, and the lists only shrink.
  *
  * @packageDocumentation
  */
+
+import { describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -87,15 +88,15 @@ export const d = Effect.promise(() => fetch("/"))
 export const words = "async () => await Promise.all(x).then(y)"
 `
 
-const readUses = (file: string, source: string): ReadonlyArray<PromiseAt> => {
-  const read = readPromises({ file, source })
+const readUses = (input: { readonly file: string; readonly source: string }): ReadonlyArray<PromiseAt> => {
+  const read = readPromises(input)
   assertTrue(promiseReadIs.Read(read))
   return read.found
 }
 
 describe("laws promises", () => {
   it("reads each use of a Promise, and passes a module's own members", () => {
-    expect(A.map(readUses("a.ts", uses), (found) => `${found.line} ${found.use}`)).toEqual([
+    expect(A.map(readUses({ file: "a.ts", source: uses }), (found) => `${found.line} ${found.use}`)).toEqual([
       "3 async",
       "4 async",
       "4 await",
@@ -108,11 +109,11 @@ describe("laws promises", () => {
       "11 async",
       "11 await"
     ])
-    expect(readUses("b.ts", passes)).toEqual([])
+    expect(readUses({ file: "b.ts", source: passes })).toEqual([])
   })
 
   it("refuses runPromise itself, called or not, and Promise taken out of the global object", () => {
-    const uses = (source: string) => A.map(readUses("c.ts", source), (found) => found.use)
+    const uses = (source: string) => A.map(readUses({ file: "c.ts", source: source }), (found) => found.use)
     expect(
       uses(`import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
@@ -142,7 +143,7 @@ export const d = go
   })
 
   it("catches Promise however it is reached: through the global object, in brackets, or under another name", () => {
-    const uses = (source: string) => A.map(readUses("c.ts", source), (found) => found.use)
+    const uses = (source: string) => A.map(readUses({ file: "c.ts", source: source }), (found) => found.use)
     expect(uses("const Q = Promise\nQ.all([])\nnew Q(() => {})\n")).toEqual(["value"])
     expect(uses("globalThis.Promise.resolve(1)\n")).toEqual(["static"])
     expect(

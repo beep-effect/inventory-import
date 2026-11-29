@@ -19,7 +19,7 @@ const body = "export const a = 1\n"
 const hash = "a3b135bcfeaabda5d6780642cf256059889ad4649c9ba4f7a4d5d6e83a68b402"
 const exportsMap = { ".": "./src/A.ts" }
 
-const record = (file: Record<string, unknown>, revision = commit) =>
+const record = ({ file, revision = commit }: { readonly file: Record<string, unknown>; readonly revision?: string }) =>
   json({
     source: { repository: "beep-effect", commit: revision, path: "packages/kit", license: "MIT" },
     exports: exportsMap,
@@ -29,7 +29,7 @@ const record = (file: Record<string, unknown>, revision = commit) =>
 
 const tree = (files: Record<string, string>) => ({
   "packages/kit/package.json": json({ name: "@x/kit", exports: exportsMap }),
-  "packages/kit/vendor.json": record({}),
+  "packages/kit/vendor.json": record({ file: {} }),
   "packages/kit/src/A.ts": first + body,
   "packages/kit/src/local.ts": "",
   ...files
@@ -51,7 +51,7 @@ describe("vendor check", () => {
         const provenance = `// Vendored from beep-effect ${Str.slice(0, 12)(revision)}:packages/kit/src/A.ts as it is there.\n`
         const findings = yield* inTree(
           tree({
-            "packages/kit/vendor.json": record({}, revision),
+            "packages/kit/vendor.json": record({ file: {}, revision }),
             "packages/kit/src/A.ts": provenance + body
           }),
           vendorCheck(O.some(upstreamRepo.root))
@@ -92,7 +92,7 @@ describe("vendor check", () => {
   it.effect("names a missing file, and one whose first line is not its provenance line", () =>
     Effect.gen(function* () {
       const lost = yield* inTree(
-        tree({ "packages/kit/vendor.json": record({ path: "src/Gone.ts" }) }),
+        tree({ "packages/kit/vendor.json": record({ file: { path: "src/Gone.ts" } }) }),
         Effect.map(vendorCheck(O.none()), render(vendorCheckSentence))
       )
       expect(printed(lost)[0]).toBe("err: packages/kit/src/Gone.ts: listed in vendor.json but missing")
@@ -144,7 +144,7 @@ describe("vendor check", () => {
   it.effect("holds a listed patch to a reason, a difference and a first line that says so", () =>
     Effect.gen(function* () {
       const report = yield* inTree(
-        tree({ "packages/kit/vendor.json": record({ patches: [{ reason: "" }] }) }),
+        tree({ "packages/kit/vendor.json": record({ file: { patches: [{ reason: "" }] } }) }),
         Effect.map(vendorCheck(O.none()), render(vendorCheckSentence))
       )
       expect(printed(report)).toEqual([

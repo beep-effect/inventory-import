@@ -28,16 +28,14 @@ import {
   isDeclaration as declares,
   editedText,
   isPropertyName as isName,
-  nameOf,
-  nodes,
   parseFile as parse,
   sourceOf,
   specifiersOf,
-  typeIs,
   walkTree as walk
 } from "./effectImportsCode.ts"
 import type { Hit } from "./effectImportsJudge.ts"
 import type { Node } from "./tryCode.ts"
+import { nameOf, nodes, typeIs } from "./tryCode.ts"
 
 /** One workspace package: its name, its folder from the root, and its `exports`. */
 export interface Owner {
