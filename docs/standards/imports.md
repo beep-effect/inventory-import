@@ -65,7 +65,7 @@ does. Checked by `laws module-headers` (to build).
 A test imports what its package exports by the package's name, so it proves the exports a consumer reads:
 
 ```ts
-import { ImportStore } from "@inventory/catalog-model/Import/ImportStore.port"
+import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 ```
 
 A file the package does not export (`src/**/internal/`) is imported by its relative path, and so is an app's
