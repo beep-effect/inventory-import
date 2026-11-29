@@ -1,7 +1,7 @@
 /**
  * The PreToolUse hook that refuses a pull request body written past the provenance footer: which commands it refuses
- * and which it lets through, the line it says to write instead, the program reading Claude Code's payload, and the
- * shell script itself, started as Claude Code starts it.
+ * and which it lets through, the line it says to write instead, the program reading Claude Code's payload, and
+ * `hook bash` itself, started as Claude Code starts it.
  *
  * @packageDocumentation
  */
@@ -11,18 +11,13 @@ import { assertNone } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import * as P from "effect/Predicate"
-import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
-import * as Sink from "effect/Sink"
-import * as Stdio from "effect/Stdio"
-import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 
 import { Repo } from "../src/Repo.service.ts"
 import { CheckedOut } from "../src/commands/Pr/CheckedOut.service.ts"
 import { refusalFor } from "../src/commands/Pr/PrHook.rules.ts"
-import { prHookMain, prHookOutput } from "../src/commands/Pr/PrHook.task.ts"
+import { prHookOutput, prHookSays } from "../src/commands/Pr/PrHook.task.ts"
 import { inTree, json } from "./support/tree.ts"
 
 const refused = (command: string) => O.isSome(refusalFor(command))
@@ -124,21 +119,10 @@ describe("the hook program", () => {
     assertNone(prHookOutput(json({ tool_name: "Bash", tool_input: {} })))
   })
 
-  it.effect("prints the refusal on standard output, and nothing for a command it lets through", () =>
+  it.effect("says the refusal, and nothing for a command it lets through", () =>
     Effect.gen(function* () {
-      const printedFor = Effect.fn("test.printedFor")(function* (stdin: string): Effect.fn.Return<string> {
-        const printed = yield* Ref.make(A.empty<string>())
-        const stdio = Stdio.make({
-          args: Effect.succeed([]),
-          stdin: Stream.make(new TextEncoder().encode(stdin)),
-          stdout: () =>
-            Sink.forEach((chunk: string | Uint8Array) =>
-              Ref.update(printed, A.append(P.isString(chunk) ? chunk : new TextDecoder().decode(chunk)))
-            ),
-          stderr: () => Sink.drain
-        })
-        yield* prHookMain.pipe(
-          Effect.provideService(Stdio.Stdio, stdio),
+      const saidFor = (stdin: string) =>
+        prHookSays(stdin).pipe(
           Effect.provideService(
             CheckedOut,
             CheckedOut.of({
@@ -148,21 +132,19 @@ describe("the hook program", () => {
             })
           )
         )
-        const lines = yield* Ref.get(printed)
-        return A.join(lines, "")
-      })
-      const refusal = yield* printedFor(payload("gh pr create --fill"))
-      const quiet = yield* printedFor(payload("gh pr view 1"))
-      expect(Str.startsWith("Refused: a pull request's body is written with the repository's command")(refusal)).toBe(
-        true
-      )
-      expect(Str.endsWith("\n")(refusal)).toBe(true)
-      expect(quiet).toBe("")
+      const refusal = yield* saidFor(payload("gh pr create --fill"))
+      const quiet = yield* saidFor(payload("gh pr view 1"))
+      expect(
+        Str.startsWith("Refused: a pull request's body is written with the repository's command")(
+          O.getOrElse(refusal, () => "")
+        )
+      ).toBe(true)
+      assertNone(quiet)
     })
   )
 })
 
-const SCRIPT = new URL("../../../../../.claude/hooks/bash-guard.sh", import.meta.url).pathname
+const BIN = new URL("../src/bin.main.ts", import.meta.url).pathname
 const SETTINGS = new URL("../../../../../.claude/settings.json", import.meta.url).pathname
 
 /** The part of the project's Claude Code settings that registers hooks before a tool runs. */
@@ -176,7 +158,7 @@ const decodeSettings = S.decodeUnknownEffect(
   )
 )
 
-describe("the hook script, as Claude Code starts it", () => {
+describe("hook bash, as Claude Code starts it", () => {
   it.effect(
     "exits 2 with the refusal on standard error; exits 0 and says nothing otherwise",
     () =>
@@ -184,10 +166,10 @@ describe("the hook script, as Claude Code starts it", () => {
         {},
         Effect.gen(function* () {
           const repo = yield* Repo
-          const create = yield* repo.run("sh", [SCRIPT], { stdin: payload("gh pr create --fill") })
-          const view = yield* repo.run("sh", [SCRIPT], { stdin: payload("gh pr view 1") })
-          const other = yield* repo.run("sh", [SCRIPT], { stdin: payload("ls -la") })
-          const unreadable = yield* repo.run("sh", [SCRIPT], { stdin: "gh pr create, not json" })
+          const create = yield* repo.run("bun", [BIN, "hook", "bash"], { stdin: payload("gh pr create --fill") })
+          const view = yield* repo.run("bun", [BIN, "hook", "bash"], { stdin: payload("gh pr view 1") })
+          const other = yield* repo.run("bun", [BIN, "hook", "bash"], { stdin: payload("ls -la") })
+          const unreadable = yield* repo.run("bun", [BIN, "hook", "bash"], { stdin: "gh pr create, not json" })
           expect(create.code).toBe(2)
           expect(create.stdout).toBe("")
           expect(Str.includes("bun run beep pr open --title '<title>' --body-file <file.md>")(create.stderr)).toBe(true)
@@ -208,7 +190,7 @@ describe("the hook script, as Claude Code starts it", () => {
         const settings = yield* decodeSettings(text)
         const bash = A.filter(settings.hooks.PreToolUse, (entry) => entry.matcher === "Bash")
         expect(A.flatMap(bash, (entry) => A.map(entry.hooks, (hook) => hook.command))).toContain(
-          '"$CLAUDE_PROJECT_DIR"/.claude/hooks/bash-guard.sh'
+          'PATH="$HOME/.local/share/mise/shims:$PATH" bun "$CLAUDE_PROJECT_DIR"/packages/tooling/tool/cli/src/bin.main.ts hook bash'
         )
       })
     )

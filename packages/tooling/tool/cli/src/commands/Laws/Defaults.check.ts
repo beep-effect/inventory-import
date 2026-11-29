@@ -29,7 +29,7 @@
  *
  * Given files, it parses only those and leaves the baseline's comparison to the run over the whole tree: git's lists
  * still cover the tree, but the run takes under half a second, most of it starting bun, so the same law can answer the
- * moment a file is edited (`.claude/hooks/defaults.sh`) as well as before a commit. Where a file is over, the places
+ * moment a file is edited (`beep hook defaults`) as well as before a commit. Where a file is over, the places
  * said are the ones its committed version does not have, so the line just written is the line named.
  *
  * A place that is where the rule wants it is not left in the baseline to be argued over: its file is named in

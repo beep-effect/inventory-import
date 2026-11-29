@@ -1,0 +1,332 @@
+/**
+ * Claude Code's hooks after an edit: `hook defaults`, `hook shapes` and `hook idioms` run laws on the one file an
+ * edit wrote and refuse with the law's words, so the agent is told the line and what to write while it still holds
+ * the change in mind; `hook schema-idiom` only hints. Each reads `tool_input.file_path` of the payload, reads only the
+ * endings its laws read (`Hook.rules.ts`) and a file that is there, and runs no law otherwise.
+ *
+ * **The file's own checkout.** An edit is judged by the checkout the file is in (git's answer for its folder), not
+ * by the one Claude Code started the program from: an edit inside `.claude/worktrees/<lane>` is read by that
+ * worktree's laws, against its ledgers and baselines. When the file's checkout is the one this program is in, the
+ * laws run here, in this process, with the repository rooted there. Otherwise that checkout's own program is started
+ * with the same payload (`bun <root>/packages/tooling/tool/cli/src/bin.main.ts hook <name>`, one process more) and
+ * what it says is said: the laws of a branch are its own code, which this program's may not be. A checkout whose
+ * `Hook.command.ts` does not make the command (one cut before it came in), or that has none, says nothing.
+ *
+ * The one thing not to break: a hook never stops an agent because the hook broke. A payload it cannot read, a file
+ * it does not read, a law that cannot run and a checkout it cannot start all end with nothing said and exit 0; only
+ * a law that refuses ends with exit 2.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as Config from "effect/Config"
+import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
+import * as O from "effect/Option"
+import * as Path from "effect/Path"
+import type * as PlatformError from "effect/PlatformError"
+import * as S from "effect/Schema"
+import * as Stdio from "effect/Stdio"
+import * as Stream from "effect/Stream"
+import * as Str from "effect/String"
+import type * as Digest from "effect/crypto/Digest"
+import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
+
+import type { HookRefused, RepoError } from "../../Cli.errors.ts"
+import type { ToolAnswer } from "../../Repo.service.ts"
+import { Repo } from "../../Repo.service.ts"
+import type { Report } from "../../Report.schema.ts"
+import { render } from "../../Report.schema.ts"
+import { collections, collectionsSentence } from "../Laws/Collections.check.ts"
+import { defaults, defaultsSentence, exemptions } from "../Laws/Defaults.check.ts"
+import {
+  causeString,
+  causeStringSentence,
+  squash,
+  squashSentence,
+  swallow,
+  swallowSentence
+} from "../Laws/Failures.check.ts"
+import { FormatHookInput } from "../Laws/FormatHook.task.ts"
+import {
+  emptyChecks,
+  emptyChecksSentence,
+  moduleHeaders,
+  moduleHeadersSentence,
+  nativeArrays,
+  nativeArraysSentence
+} from "../Laws/IdiomRules.check.ts"
+import { checkoutOf } from "../Laws/Scripts.check.ts"
+import { sweepFiles, sweepSentence } from "../Laws/Sweep.check.ts"
+import { SCHEMA_IDIOM_STATE_ENV, schemaIdiomHookOutput } from "../SchemaIdioms/SchemaIdiomsHook.task.ts"
+import { codeFile, posixCksum, schemaFile, typeScriptFile } from "./Hook.rules.ts"
+import type { EditHook, LawHook } from "./Hook.schema.ts"
+import { hereRepo, refuse, within } from "./Hook.task.ts"
+
+/** What a hook needs of the platform: files, paths, processes and a digest. */
+type Platform = FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner | Digest.Digest
+
+/** One law of an edit hook: its report on one file, read from the file's checkout. */
+type EditLaw = (file: string) => Effect.Effect<Report, RepoError | S.SchemaError, Repo>
+
+/** What an edit hook reads, and its laws in the order their words are said. */
+interface LawHookSpec {
+  readonly endings: RegExp
+  readonly laws: ReadonlyArray<EditLaw>
+}
+
+/**
+ * The laws of each hook that refuses, as the shell hooks ran them: `laws defaults <file>`, `laws shapes <file>`, and
+ * for `idioms` the seven idiom and failure laws in the order the shell hook looped over them, now in one process.
+ */
+const lawHooks: { readonly [hook in LawHook]: LawHookSpec } = {
+  defaults: {
+    endings: typeScriptFile,
+    laws: [(file) => Effect.map(defaults([file], { write: false, exempt: exemptions }), render(defaultsSentence))]
+  },
+  shapes: { endings: typeScriptFile, laws: [(file) => Effect.map(sweepFiles([file]), render(sweepSentence))] },
+  idioms: {
+    endings: codeFile,
+    laws: [
+      (file) => Effect.map(emptyChecks([file]), render(emptyChecksSentence)),
+      (file) => Effect.map(moduleHeaders([file]), render(moduleHeadersSentence)),
+      (file) => Effect.map(nativeArrays([file]), render(nativeArraysSentence)),
+      (file) => Effect.map(collections([file]), render(collectionsSentence)),
+      (file) => Effect.map(squash([file]), render(squashSentence)),
+      (file) => Effect.map(causeString([file]), render(causeStringSentence)),
+      (file) => Effect.map(swallow([file]), render(swallowSentence))
+    ]
+  }
+}
+
+/** The repository CLI's entry, from a checkout's root. */
+const entry = "packages/tooling/tool/cli/src/bin.main.ts"
+
+/** The file that makes the `hook` commands, from a checkout's root. */
+const hookCommands = "packages/tooling/tool/cli/src/commands/Hook/Hook.command.ts"
+
+/** The file an edit wrote, absolute, and the checkout it is in. */
+interface Edited {
+  readonly file: string
+  readonly root: string
+}
+
+const decodeEdit = S.decodeUnknownOption(S.fromJsonString(FormatHookInput))
+
+/**
+ * The file a payload names, when it ends as `endings` asks, is there and is in a checkout; none otherwise.
+ *
+ * @category use-cases
+ */
+export const editedIn = Effect.fn("EditHook.editedIn")(function* (input: {
+  readonly payload: string
+  readonly endings: RegExp
+}): Effect.fn.Return<O.Option<Edited>, RepoError, Repo | Path.Path> {
+  const decoded = decodeEdit(input.payload)
+  if (O.isNone(decoded)) return O.none()
+  const path = yield* Path.Path
+  const repo = yield* Repo
+  const file = path.resolve(decoded.value.tool_input.file_path)
+  if (O.isNone(Str.match(input.endings)(file)) || !(yield* repo.exists(file))) return O.none()
+  const root = yield* checkoutOf(path.dirname(file))
+  return O.map(root, (root): Edited => ({ file, root }))
+})
+
+/**
+ * The answer of the file's own checkout's program to the same payload: `hook <name>` started there, or none when
+ * that checkout does not make the command.
+ *
+ * @category use-cases
+ */
+export const askItsCheckout = Effect.fn("EditHook.askItsCheckout")(function* (input: {
+  readonly hook: EditHook
+  readonly root: string
+  readonly payload: string
+}): Effect.fn.Return<O.Option<ToolAnswer>, RepoError, Repo> {
+  const repo = yield* Repo
+  const commands = repo.join(input.root, hookCommands)
+  if (!(yield* repo.exists(commands))) return O.none()
+  const text = yield* repo.text(commands)
+  if (!Str.includes(`Command.make("${input.hook}"`)(text)) return O.none()
+  const answer = yield* repo.run("bun", [repo.join(input.root, entry), "hook", input.hook], {
+    cwd: input.root,
+    stdin: input.payload
+  })
+  return O.some(answer)
+})
+
+/** Each law's words on the file, for the laws that refuse it, run in the file's checkout; a law that fails says nothing. */
+const lawWords = Effect.fn("EditHook.lawWords")(function* (input: {
+  readonly spec: LawHookSpec
+  readonly edited: Edited
+}): Effect.fn.Return<ReadonlyArray<string>, RepoError | PlatformError.BadArgument, Platform> {
+  const said = yield* Effect.forEach(
+    input.spec.laws,
+    (law) =>
+      law(input.edited.file).pipe(
+        Effect.map((report) => (report.failed ? A.map(report.lines, (line) => line.text) : A.empty<string>())),
+        Effect.catchCause((cause) =>
+          Effect.logDebug("A law of an edit hook failed; it says nothing", cause).pipe(Effect.as(A.empty<string>()))
+        )
+      ),
+    { concurrency: 1 }
+  ).pipe(within(Repo.layer({ cwd: input.edited.root })))
+  return A.flatten(said)
+})
+
+/**
+ * What a hook that refuses says of one payload, judged from `here` (the checkout this program is in): the words of
+ * every law that refuses the file, or none. It never fails.
+ *
+ * @category use-cases
+ */
+export const lawHookSays = Effect.fn("EditHook.lawHookSays")(
+  function* (input: {
+    readonly hook: LawHook
+    readonly payload: string
+    readonly here: string
+  }): Effect.fn.Return<O.Option<string>, RepoError | PlatformError.BadArgument, Repo | Platform> {
+    const spec = lawHooks[input.hook]
+    const edited = yield* editedIn({ payload: input.payload, endings: spec.endings })
+    if (O.isNone(edited)) return O.none()
+    if (edited.value.root !== input.here) {
+      const answer = yield* askItsCheckout({ hook: input.hook, root: edited.value.root, payload: input.payload })
+      return O.filter(
+        O.flatMap(answer, (answer) => (answer.code === 2 ? O.some(answer.stderr) : O.none())),
+        Str.isNonEmpty
+      )
+    }
+    const said = yield* lawWords({ spec, edited: edited.value })
+    return A.match(said, { onEmpty: O.none, onNonEmpty: (lines) => O.some(A.join(lines, "\n")) })
+  },
+  Effect.catchCause((cause) =>
+    Effect.logDebug("An edit hook failed; a hook never stops an edit", cause).pipe(Effect.as(O.none<string>()))
+  )
+)
+
+/** The checkout this program is in: git's answer for the folder `hereRepo` starts in. */
+const hereCheckout = Effect.fn("EditHook.hereCheckout")(function* (): Effect.fn.Return<
+  O.Option<string>,
+  RepoError,
+  Repo
+> {
+  const repo = yield* Repo
+  return yield* checkoutOf(repo.cwd)
+})
+
+/** Runs `says` from the checkout this program is in; none when it cannot tell which that is, or anything fails. */
+const fromHere = <E>(
+  says: (here: string) => Effect.Effect<O.Option<string>, E, Repo | Platform>
+): Effect.Effect<O.Option<string>, never, Platform> =>
+  Effect.flatMap(hereCheckout(), O.match({ onNone: () => Effect.succeedNone, onSome: says })).pipe(
+    within(hereRepo),
+    Effect.catchCause((cause) =>
+      Effect.logDebug("An edit hook could not start; a hook never stops an edit", cause).pipe(
+        Effect.as(O.none<string>())
+      )
+    )
+  )
+
+/**
+ * The program of a hook that refuses: the law's words on standard error and `HookRefused` (exit 2), or nothing.
+ *
+ * @category use-cases
+ */
+export const lawHookMain = Effect.fn("EditHook.lawHookMain")(function* (input: {
+  readonly hook: LawHook
+  readonly payload: string
+}): Effect.fn.Return<void, HookRefused, Platform> {
+  const said = yield* fromHere((here) => lawHookSays({ ...input, here }))
+  if (O.isSome(said)) return yield* refuse(said.value)
+})
+
+/** A variable of the environment, when it is set and not empty. */
+const variable = (name: string) => Config.option(Config.String(name)).pipe(Config.map(O.filter(Str.isNonEmpty)))
+
+/**
+ * The file that remembers the schema idiom hints a session saw, for a checkout, as the shell hook made it: in an
+ * owner-only folder `beep-schema-idiom-<uid>` under `$XDG_RUNTIME_DIR` (else `$TMPDIR`, else `/tmp`), named by POSIX
+ * `cksum` of the checkout's path, unless `BEEP_SCHEMA_IDIOM_STATE` names one. None when the folder cannot be made,
+ * is a symbolic link or is not the user's own, and when the file is a symbolic link: its target is never written.
+ *
+ * @category use-cases
+ */
+export const schemaIdiomState = Effect.fn("EditHook.schemaIdiomState")(function* (
+  root: string
+): Effect.fn.Return<O.Option<string>, RepoError | PlatformError.PlatformError | Config.ConfigError, Repo | Platform> {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const repo = yield* Repo
+  const runtime = yield* variable("XDG_RUNTIME_DIR")
+  const tmp = yield* variable("TMPDIR")
+  const under = O.getOrElse(
+    O.orElse(runtime, () => tmp),
+    () => "/tmp"
+  )
+  const id = yield* repo.run("id", ["-u"])
+  const uid = Number(Str.trim(id.stdout))
+  if (id.code !== 0 || !Number.isInteger(uid)) return O.none()
+  const folder = path.join(under, `beep-schema-idiom-${uid}`)
+  yield* fs.makeDirectory(folder, { recursive: true, mode: 0o700 })
+  const info = yield* fs.lstat(folder)
+  if (info.type !== "Directory" || !O.contains(info.uid, uid)) return O.none()
+  yield* fs.chmod(folder, 0o700)
+  const named = yield* variable(SCHEMA_IDIOM_STATE_ENV)
+  const file = O.getOrElse(named, () => path.join(folder, `${posixCksum(new TextEncoder().encode(root))}.json`))
+  const linked = yield* fs.lstat(file).pipe(
+    Effect.map((info) => info.type === "SymbolicLink"),
+    Effect.orElseSucceed(() => false)
+  )
+  return linked ? O.none() : O.some(file)
+})
+
+/**
+ * What `hook schema-idiom` prints for one payload, judged from `here`: the hint line for Claude Code, or none. It
+ * never fails.
+ *
+ * @category use-cases
+ */
+export const schemaIdiomHookSays = Effect.fn("EditHook.schemaIdiomHookSays")(
+  function* (input: {
+    readonly payload: string
+    readonly here: string
+  }): Effect.fn.Return<
+    O.Option<string>,
+    RepoError | PlatformError.PlatformError | Config.ConfigError,
+    Repo | Platform
+  > {
+    const edited = yield* editedIn({ payload: input.payload, endings: schemaFile })
+    if (O.isNone(edited)) return O.none()
+    if (edited.value.root !== input.here) {
+      const answer = yield* askItsCheckout({ hook: "schema-idiom", root: edited.value.root, payload: input.payload })
+      return O.filter(
+        O.map(answer, (answer) => answer.stdout),
+        Str.isNonEmpty
+      )
+    }
+    const state = yield* schemaIdiomState(edited.value.root)
+    if (O.isNone(state)) return O.none()
+    const line = yield* schemaIdiomHookOutput(input.payload, state)
+    return O.map(line, (line) => `${line}\n`)
+  },
+  Effect.catchCause((cause) =>
+    Effect.logDebug("The schema idiom hook failed; it only hints", cause).pipe(Effect.as(O.none<string>()))
+  )
+)
+
+/**
+ * The program of `hook schema-idiom`: the hint line on standard output, or nothing. It always ends with exit 0.
+ *
+ * @category use-cases
+ */
+export const schemaIdiomHookMain = Effect.fn("EditHook.schemaIdiomHookMain")(function* (
+  payload: string
+): Effect.fn.Return<void, never, Platform | Stdio.Stdio> {
+  const said = yield* fromHere((here) => schemaIdiomHookSays({ payload, here }))
+  if (O.isNone(said)) return
+  const stdio = yield* Stdio.Stdio
+  yield* Stream.run(Stream.make(said.value), stdio.stdout()).pipe(
+    Effect.catchCause((cause) => Effect.logDebug("The schema idiom hint could not be printed", cause))
+  )
+})
