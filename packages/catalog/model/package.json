@@ -64,7 +64,9 @@
     "./UndoingGroup": "./src/Review/UndoingGroup.decision.ts",
     "./ReviewChange": "./src/Review/Change.schema.ts",
     "./Model": "./src/Catalog.model.ts",
-    "./Api": "./src/Catalog.api.ts"
+    "./Api": "./src/Catalog.api.ts",
+    "./MemberApi": "./src/CatalogMember.api.ts",
+    "./ServerApi": "./src/CatalogServer.api.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",
