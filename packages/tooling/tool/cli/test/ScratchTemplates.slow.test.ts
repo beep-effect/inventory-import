@@ -74,7 +74,7 @@ const aScratchpad = Effect.fnUntraced(function* (): Effect.fn.Return<string, Rep
   const repo = yield* Repo
   yield* Effect.forEach(
     copied,
-    Effect.fnUntraced(function* (file) {
+    Effect.fnUntraced(function* (file): Effect.fn.Return<void, RepoError> {
       const text = yield* repo.text(repo.join(here, file))
       yield* repo.write(repo.join(repo.root, file), text)
     }),
