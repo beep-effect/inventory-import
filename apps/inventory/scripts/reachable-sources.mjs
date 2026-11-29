@@ -8,6 +8,7 @@
  * @packageDocumentation
  */
 import * as A from "effect/Array"
+import * as MutableHashSet from "effect/MutableHashSet"
 import { existsSync, readFileSync, statSync } from "node:fs"
 import { dirname, join, relative, resolve } from "node:path"
 
@@ -38,15 +39,15 @@ const exported = (specifier, packages) => {
 export function reachableSources(input) {
   const { entry, root, alias } = input
   // Pages only a development build shows: their imports are not followed, so their classes stay out of the stylesheet.
-  const except = new Set((input.except ?? []).map((file) => resolve(file)))
+  const except = MutableHashSet.fromIterable((input.except ?? []).map((file) => resolve(file)))
   const packages = Object.fromEntries(Object.entries(input.packages ?? {}).map(([name, dir]) => [name, resolve(dir)]))
   const inside = (path) => path.startsWith(root) || Object.values(packages).some((dir) => path.startsWith(`${dir}/`))
-  const seen = new Set()
+  const seen = MutableHashSet.empty()
   const pending = [resolve(entry)]
   while (A.isReadonlyArrayNonEmpty(pending)) {
     const file = pending.pop()
-    if (file === undefined || seen.has(file)) continue
-    seen.add(file)
+    if (file === undefined || MutableHashSet.has(seen, file)) continue
+    MutableHashSet.add(seen, file)
     const text = readFileSync(file, "utf8")
     for (const match of text.matchAll(specifiers)) {
       const specifier = match[1] ?? match[2] ?? match[3] ?? ""
@@ -60,7 +61,7 @@ export function reachableSources(input) {
         .map((ext) => `${local}${ext}`)
         .find((path) => existsSync(path) && statSync(path).isFile())
       if (found === undefined) throw new Error(`${relative(root, file)} imports "${specifier}", which was not found`)
-      if (inside(found) && !except.has(found)) pending.push(found)
+      if (inside(found) && !MutableHashSet.has(except, found)) pending.push(found)
     }
   }
   return [...seen].sort()
