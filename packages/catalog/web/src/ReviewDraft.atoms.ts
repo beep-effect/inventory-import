@@ -65,18 +65,11 @@ import {
 import type { Owner } from "./Draft.atoms.ts"
 import { thisTab } from "@inventory/client/TabAtoms"
 import { leftOverLines, namedWords, rowsWords, takeBackLine } from "./internal/leftOver.ts"
-import {
-  changesBetween,
-  DraftEffect,
-  DraftEvent,
-  linesShown,
-  notSaved,
-  Said,
-  shown,
-  step,
-  waiting
-} from "./Draft.state.ts"
+import { changesBetween, DraftEffect, DraftEvent, notSaved, Said } from "./Draft.state.ts"
 import type { Named, RowChanges, StaleAccept } from "./Draft.state.ts"
+import { step } from "./Draft.rules.ts"
+import { linesShown, shown } from "./internal/draftHolds.ts"
+import { waiting } from "./internal/draftSends.ts"
 import { toRegionDecisions, toServerDecisions } from "./ImportReview.rules.ts"
 import { changeView, importTable, importView, importViewShown, putConfirmed, viewWith } from "./Imports.atoms.ts"
 

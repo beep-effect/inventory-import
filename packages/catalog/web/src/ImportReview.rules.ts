@@ -5,7 +5,7 @@
  *
  * @packageDocumentation
  */
-import { identity } from "effect/Function"
+import { dual, identity } from "effect/Function"
 import * as A from "effect/Array"
 import * as R from "effect/Record"
 import * as O from "effect/Option"
@@ -37,7 +37,7 @@ import type { Field } from "@inventory/catalog-contract/values/Field.value"
 import { costText, countText, dimensionsCellText, tagsCellText, vendorsCellText } from "./internal/itemText.ts"
 
 /** The problem kinds in the region's shape, in the order their headings show. */
-export const regionKinds: ReadonlyArray<ProblemKind> = problemKinds.map((kind) =>
+export const regionKinds: ReadonlyArray<ProblemKind> = A.map(problemKinds, (kind) =>
   ProblemKind.make({
     id: kind.id,
     label: kind.label,
@@ -114,7 +114,10 @@ const choicesFor = (problem: Problem): O.Option<{ readonly ask: string; readonly
  * A domain problem as the region shows it. Its proposal rides along as the fix; a value with no proposal that has to
  * be one of a short list is a pick between equal buttons (`choices`) instead of a box to type in.
  */
-export const toRegionProblem = (problem: Problem, options: { readonly withoutRivals: boolean }): RegionProblem => {
+export const toRegionProblem: {
+  (options: { readonly withoutRivals: boolean }): (problem: Problem) => RegionProblem
+  (problem: Problem, options: { readonly withoutRivals: boolean }): RegionProblem
+} = dual(2, (problem: Problem, options: { readonly withoutRivals: boolean }): RegionProblem => {
   const pick = choicesFor(problem)
   return RegionProblem.make({
     kind: problem.kind,
@@ -130,7 +133,7 @@ export const toRegionProblem = (problem: Problem, options: { readonly withoutRiv
     fix: O.map(problem.proposal, (proposal) => toFix(proposal, O.none())),
     rivals: A.isReadonlyArrayEmpty(problem.rivals) || options.withoutRivals ? O.none() : O.some(problem.rivals)
   })
-}
+})
 
 /**
  * A row's reason on screen: its first problem's sentence and, when the row has more, how many more wait behind it
@@ -138,8 +141,10 @@ export const toRegionProblem = (problem: Problem, options: { readonly withoutRiv
  *
  * @example reasonShown("SKU is empty.", 3) // "SKU is empty. And 2 more."
  */
-export const reasonShown = (first: string, count: number): string =>
-  count > 1 ? `${first} And ${count - 1} more.` : first
+export const reasonShown: {
+  (count: number): (first: string) => string
+  (first: string, count: number): string
+} = dual(2, (first: string, count: number): string => (count > 1 ? `${first} And ${count - 1} more.` : first))
 
 /**
  * What a row left out for a kept row offers, as the region takes it: the SKU the two share and the kept row as its
@@ -213,8 +218,12 @@ const toRegionRow = (row: ReviewedRow, decisions: SavedDecisions): ReviewRow => 
  * The rows the person reviews: every item row of the file, the ones whose SKU is already stored as `stored` rows
  * (counted apart, nothing to decide), so the tabs add up to the file and a second load of the same file says so.
  */
-export const toRegionRows = (current: Review, decisions: SavedDecisions): ReadonlyArray<ReviewRow> =>
+export const toRegionRows: {
+  (decisions: SavedDecisions): (current: Review) => ReadonlyArray<ReviewRow>
+  (current: Review, decisions: SavedDecisions): ReadonlyArray<ReviewRow>
+} = dual(2, (current: Review, decisions: SavedDecisions): ReadonlyArray<ReviewRow> =>
   A.map(current.rows, (row) => toRegionRow(row, decisions))
+)
 
 const isStoredChoice = (value: string): value is "keep" | "replace" => value === "keep" || value === "replace"
 
@@ -299,7 +308,7 @@ const samplesOf = (table: StagedTable, index: number): ReadonlyArray<string> => 
   const seen: Array<string> = []
   for (const row of table.rows) {
     const text = filledAt(row, index)
-    if (O.isSome(text) && !seen.includes(text.value)) seen.push(text.value)
+    if (O.isSome(text) && !A.contains(seen, text.value)) seen.push(text.value)
     if (seen.length === 3) break
   }
   return seen
@@ -310,22 +319,35 @@ const samplesOf = (table: StagedTable, index: number): ReadonlyArray<string> => 
  * no column is marked unmatched with the unused file columns as candidates: the region then asks for it before
  * anything can be imported.
  */
-export const regionColumns = (
-  mapping: ReadonlyArray<ColumnMatch>,
-  unused: ReadonlyArray<UnusedColumn>,
-  table: StagedTable
-): ReadonlyArray<ReviewColumn> => [
-  ...itemColumns(mapping, unused, table),
-  // Holds the answer for a row whose SKU is stored with other values; never a column of the file.
-  ReviewColumn.make({ display: identity, id: storedChoice, label: "Stored item", hidden: true })
-]
+export const regionColumns: {
+  (
+    unused: ReadonlyArray<UnusedColumn>,
+    table: StagedTable
+  ): (mapping: ReadonlyArray<ColumnMatch>) => ReadonlyArray<ReviewColumn>
+  (
+    mapping: ReadonlyArray<ColumnMatch>,
+    unused: ReadonlyArray<UnusedColumn>,
+    table: StagedTable
+  ): ReadonlyArray<ReviewColumn>
+} = dual(
+  3,
+  (
+    mapping: ReadonlyArray<ColumnMatch>,
+    unused: ReadonlyArray<UnusedColumn>,
+    table: StagedTable
+  ): ReadonlyArray<ReviewColumn> => [
+    ...itemColumns(mapping, unused, table),
+    // Holds the answer for a row whose SKU is stored with other values; never a column of the file.
+    ReviewColumn.make({ display: identity, id: storedChoice, label: "Stored item", hidden: true })
+  ]
+)
 
 const itemColumns = (
   mapping: ReadonlyArray<ColumnMatch>,
   unused: ReadonlyArray<UnusedColumn>,
   table: StagedTable
 ): ReadonlyArray<ReviewColumn> =>
-  order.map((field) => {
+  A.map(order, (field) => {
     const match = A.findFirst(mapping, (candidate) => candidate.field === field)
     const column = O.flatMap(match, matchedColumn)
     const missing =
@@ -345,7 +367,10 @@ const itemColumns = (
         () =>
           missing
             ? RegionColumnMatch.cases.unmatched.makeOption({
-                candidates: unused.map((column) => ({ source: column.label, samples: samplesOf(table, column.index) }))
+                candidates: A.map(unused, (column) => ({
+                  source: column.label,
+                  samples: samplesOf(table, column.index)
+                }))
               })
             : O.none()
       )

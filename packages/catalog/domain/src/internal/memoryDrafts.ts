@@ -26,7 +26,7 @@ import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import type { ChoicesSaved } from "../Import/values/ChoicesSaved.value.ts"
-import { draftTries, ImportStore } from "../Import/ImportStore.port.ts"
+import { draftTries } from "../Import/ImportStore.port.ts"
 import {
   decisionsClosed,
   decisionsItemsChanged,
@@ -34,7 +34,7 @@ import {
   decisionsRematched,
   decisionsSaved
 } from "../Import/values/Decided.value.ts"
-import type { ComparedAt } from "../Import/ImportStore.port.ts"
+import type { ComparedAt, ImportStoreShape } from "../Import/ImportStore.port.ts"
 import type { Decided } from "../Import/values/Decided.value.ts"
 import type { Draft } from "../Import/values/Draft.value.ts"
 import { DraftStatus } from "../Import/values/DraftStatus.value.ts"
@@ -70,7 +70,7 @@ export const memoryDrafts = ({
   ref,
   random
 }: TwinParts): Pick<
-  ImportStore["Service"],
+  ImportStoreShape,
   | "find"
   | "listOpen"
   | "remove"

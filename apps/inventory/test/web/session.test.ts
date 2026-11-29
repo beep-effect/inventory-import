@@ -576,7 +576,7 @@ describe("somebody else signed in in another tab of the browser", () => {
       t.registry.refresh(t.rows)
       yield* settle
       // Both went named for Dana, were refused, and wait for who is signed in, which is asked once.
-      expect([t.server.named.slice(-2), t.page.asked.length]).toEqual([
+      expect([A.takeRight(t.server.named, 2), t.page.asked.length]).toEqual([
         ["POST for mem_dana/org_prairie", "GET for mem_dana/org_prairie"],
         2
       ])
@@ -733,7 +733,7 @@ describe("a read refused while the person switches organization", () => {
       const before = t.server.named.length
       yield* go("prairie")
       expect(t.registry.get(t.member.memberKey)).toBe("mem_dana/org_prairie")
-      expect(A.contains(t.server.named.slice(before), "GET for mem_dana/org_prairie")).toBe(true)
+      expect(A.contains(A.drop(t.server.named, before), "GET for mem_dana/org_prairie")).toBe(true)
       expect([t.drawn(), t.registry.get(t.rows).waiting]).toEqual(["rows of mem_dana/org_prairie", false])
     })
   )

@@ -1011,15 +1011,16 @@ export const answeredAcrossTries = (input: {
 
 // Which columns a try was asked with: what every field reads, and every move that led there. Never the revisions, which
 // a save on any row moves.
-const ColumnsAsked = S.Struct({
-  reads: S.Int.pipe(S.Option, S.Array).annotateKey({
-    description: "The column every field reads, in the fields' order"
-  }),
-  moves: S.Array(ColumnMove.mapFields(Struct.pick(["field", "was", "column"]))).annotateKey({
-    description: "Every move that led there: the field, the column it read before and the one it reads now"
-  })
-}).annotate({ description: "The columns a try was asked with" })
-type ColumnsAsked = typeof ColumnsAsked.Type
+class ColumnsAsked extends S.Opaque<ColumnsAsked, { readonly brand: unique symbol }>()(
+  S.Struct({
+    reads: S.Int.pipe(S.Option, S.Array).annotateKey({
+      description: "The column every field reads, in the fields' order"
+    }),
+    moves: S.Array(ColumnMove.mapFields(Struct.pick(["field", "was", "column"]))).annotateKey({
+      description: "Every move that led there: the field, the column it read before and the one it reads now"
+    })
+  }).annotate({ description: "The columns a try was asked with" })
+) {}
 const sameColumns = S.toEquivalence(ColumnsAsked)
 
 /** A request's earlier tries, held: what they answered, and the columns they were asked with. */
@@ -1045,10 +1046,13 @@ export const heldToTries = (input: {
   readonly questions: ReadonlyArray<ComparisonQuestion>
   readonly changed: ReadonlyArray<ComparisonChanged>
 }): { readonly changed: ReadonlyArray<ComparisonChanged>; readonly held: HeldTries } => {
-  const columns: ColumnsAsked = {
-    reads: A.map(fields, columnsOf({ head: input.head, choices: input.choices })),
-    moves: input.moves
-  }
+  const columns = ColumnsAsked.make(
+    {
+      reads: A.map(fields, columnsOf({ head: input.head, choices: input.choices })),
+      moves: input.moves
+    },
+    { disableChecks: true }
+  )
   const earlier = O.match(
     O.filter(input.earlier, (held) => sameColumns(held.columns, columns)),
     { onNone: A.empty<Answered>, onSome: (held) => held.answered }
@@ -1190,6 +1194,17 @@ export const withTakeBacks = (input: {
   readonly added: ReadonlyArray<MatchTakeBack>
 }): ReadonlyArray<MatchTakeBack> => [...input.kept, ...input.added]
 
+/** What one match writes: its revision, the columns and moves after it, the decisions it rewrites and takes back. */
+type MatchPlan = {
+  readonly at: number
+  readonly choices: ReadonlyArray<MappingChoice>
+  readonly moves: ReadonlyArray<ColumnMove>
+  readonly rewrites: Readonly<Record<string, RowDecision>>
+  readonly notApplied: ReadonlyArray<StaleAccept>
+  readonly reads: (moved: Field) => boolean
+  readonly read: O.Option<ItemsAsRead>
+}
+
 /**
  * One match worked out from a draft as it is stored: the choices it leaves, the moves it adds, and the stored decisions
  * it takes back, each judged as made on the revision before the match: the rows whose decision changes (`rewrites`), and
@@ -1217,7 +1232,7 @@ export const planMatch = Effect.fnUntraced(function* (input: {
   readonly choice: { readonly field: Field; readonly column: O.Option<number> }
   readonly revision: number
   readonly compare: CompareAtMatch
-}) {
+}): Effect.fn.Return<MatchPlan> {
   const { field, column } = input.choice
   const at = input.revision + 1
   const leaving = (stamp: number): ReadonlyArray<MappingChoice> => [

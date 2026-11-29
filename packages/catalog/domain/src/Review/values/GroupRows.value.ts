@@ -12,7 +12,7 @@ export const GroupRows = S.String.pipe(S.Array, S.Array, S.fromJsonString).annot
 })
 /** The decoded value of `GroupRows`. */
 export type GroupRows = typeof GroupRows.Type
-/** `GroupRows` as it is encoded: the JSON text. */
+/** `GroupRows` on the wire. */
 export declare namespace GroupRows {
   export type Encoded = string
 }

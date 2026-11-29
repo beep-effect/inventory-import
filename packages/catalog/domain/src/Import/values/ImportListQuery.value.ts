@@ -19,10 +19,10 @@ export class ImportListQuery extends S.Opaque<ImportListQuery, { readonly brand:
     description: "Which of an organization's imports a list asks for, and how many at most"
   })
 ) {}
-/** `ImportListQuery` as it is encoded. */
+/** {@link ImportListQuery} on the wire. */
 export declare namespace ImportListQuery {
   export interface Encoded {
-    readonly organizationId: string
+    readonly organizationId: OrganizationId.Encoded
     readonly limit: number
   }
 }

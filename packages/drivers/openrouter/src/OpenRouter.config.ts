@@ -13,6 +13,9 @@ import { $OpenrouterId } from "./internal/identity.ts"
 
 const $I = $OpenrouterId.create("OpenRouterConfig")
 
+const enabledDefault = Effect.succeed(true)
+const fallbackModelsDefault = Effect.succeed<ReadonlyArray<ModelId>>([])
+
 /**
  * The model settings, as the host reads them. AI is on only when `enabled` is true and a key is set; a blank key is
  * no key.
@@ -23,15 +26,15 @@ export class OpenRouterSettings extends S.Opaque<OpenRouterSettings, { readonly 
   S.Struct({
     enabled: S.Boolean.pipe(
       S.annotateKey({ description: "False turns AI off even with a key set" }),
-      S.withConstructorDefault(Effect.succeed(true)),
-      S.withDecodingDefaultTypeKey(Effect.succeed(true))
+      S.withConstructorDefault(enabledDefault),
+      S.withDecodingDefaultTypeKey(enabledDefault)
     ),
     model: ModelId.pipe(S.annotateKey({ description: "The vendor/model id asked first" })),
     fallbackModels: S.Array(ModelId.pipe(S.annotateKey({ description: "One fallback vendor/model id" }))).pipe(
       S.check(S.isMaxLength(3)),
       S.annotateKey({ description: "Models OpenRouter tries, in order, inside one call when the first one fails" }),
-      S.withConstructorDefault(Effect.succeed([])),
-      S.withDecodingDefaultTypeKey(Effect.succeed([]))
+      S.withConstructorDefault(fallbackModelsDefault),
+      S.withDecodingDefaultTypeKey(fallbackModelsDefault)
     ),
     apiKey: S.Redacted(S.String.check(S.isPattern(/\S/))).pipe(
       S.annotateKey({ description: "The OpenRouter key. None, or only spaces: AI is off" }),
@@ -57,6 +60,11 @@ export declare namespace OpenRouterSettings {
   }
 }
 
+const attemptTimeoutDefault = Effect.succeed(Duration.seconds(15))
+const retriesDefault = Effect.succeed(2)
+const backoffDefault = Effect.succeed(Duration.millis(500))
+const deadlineDefault = Effect.succeed(Duration.seconds(40))
+
 /**
  * The one retry policy for model calls: each attempt has a timeout, a transient failure (busy, provider down,
  * unreachable) is tried again up to `retries` more times with exponential, jittered backoff, and the whole call has a
@@ -68,23 +76,23 @@ export class ModelPolicy extends S.Opaque<ModelPolicy, { readonly brand: unique 
   S.Struct({
     attemptTimeout: S.Duration.pipe(
       S.annotateKey({ description: "How long one attempt may take" }),
-      S.withConstructorDefault(Effect.succeed(Duration.seconds(15))),
-      S.withDecodingDefaultTypeKey(Effect.succeed(Duration.seconds(15)))
+      S.withConstructorDefault(attemptTimeoutDefault),
+      S.withDecodingDefaultTypeKey(attemptTimeoutDefault)
     ),
     retries: S.Int.check(S.isBetween({ minimum: 0, maximum: 5 })).pipe(
       S.annotateKey({ description: "How many more times a transient failure is tried" }),
-      S.withConstructorDefault(Effect.succeed(2)),
-      S.withDecodingDefaultTypeKey(Effect.succeed(2))
+      S.withConstructorDefault(retriesDefault),
+      S.withDecodingDefaultTypeKey(retriesDefault)
     ),
     backoff: S.Duration.pipe(
       S.annotateKey({ description: "The first wait before a retry; it doubles, with jitter" }),
-      S.withConstructorDefault(Effect.succeed(Duration.millis(500))),
-      S.withDecodingDefaultTypeKey(Effect.succeed(Duration.millis(500)))
+      S.withConstructorDefault(backoffDefault),
+      S.withDecodingDefaultTypeKey(backoffDefault)
     ),
     deadline: S.Duration.pipe(
       S.annotateKey({ description: "How long the whole call may take, retries included" }),
-      S.withConstructorDefault(Effect.succeed(Duration.seconds(40))),
-      S.withDecodingDefaultTypeKey(Effect.succeed(Duration.seconds(40)))
+      S.withConstructorDefault(deadlineDefault),
+      S.withDecodingDefaultTypeKey(deadlineDefault)
     )
   }).pipe($I.annoteSchema("ModelPolicy", { description: "The one retry policy for model calls" }))
 ) {

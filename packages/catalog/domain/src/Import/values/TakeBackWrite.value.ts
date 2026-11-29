@@ -22,7 +22,7 @@ export class TakeBackWrite extends S.Opaque<TakeBackWrite, { readonly brand: uni
     )
   }).annotate({ identifier: "TakeBackWrite", description: "One take-back of an import, as it is written" })
 ) {}
-/** `TakeBackWrite` as it is encoded. */
+/** `TakeBackWrite` on the wire. */
 export declare namespace TakeBackWrite {
   export interface Encoded {
     readonly draft: string

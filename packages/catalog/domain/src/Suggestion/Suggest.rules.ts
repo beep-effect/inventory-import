@@ -114,15 +114,19 @@ export const questions = (input: SuggestDigest): number =>
  * The fixed rules' own answer, for when no model can be asked: a name from each description, and nothing else. A
  * rule does not guess a category or a column.
  */
-export const answerByRules = (input: SuggestDigest): SuggestAnswer => ({
-  names: A.getSomes(
-    A.map(input.rowsWithoutName, (row) =>
-      O.map(nameFromDescription(row.description), (name) => ({ rowNumber: row.rowNumber, name }))
-    )
-  ),
-  categories: [],
-  columns: []
-})
+export const answerByRules = (input: SuggestDigest): SuggestAnswer =>
+  SuggestAnswer.make(
+    {
+      names: A.getSomes(
+        A.map(input.rowsWithoutName, (row) =>
+          O.map(nameFromDescription(row.description), (name) => ({ rowNumber: row.rowNumber, name }))
+        )
+      ),
+      categories: [],
+      columns: []
+    },
+    { disableChecks: true }
+  )
 
 /** One answer the guard turned down, and why, in a sentence. */
 export type Refused = { readonly what: string; readonly why: string }

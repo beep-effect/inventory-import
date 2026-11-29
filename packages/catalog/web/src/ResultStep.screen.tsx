@@ -114,7 +114,7 @@ function Changed(props: { readonly item: ChangedItem }) {
 function ChangedList(props: { readonly items: ReadonlyArray<ChangedItem>; readonly count: number }) {
   return (
     <ul className="mt-1 flex flex-col gap-0.5">
-      {props.items.map((item) => (
+      {A.map(props.items, (item) => (
         <li key={item.sku}>
           <Changed item={item} />
         </li>
@@ -242,12 +242,15 @@ export function ResultStep(props: {
   const noLonger =
     !takenBack && A.isReadonlyArrayNonEmpty(confirms) && removable === 0 && restorable === 0 && changedCount > 0
   // What a take-back does now: removes the items the import created and puts back the ones it replaced.
-  const undoes = [
-    ...(removable === 0 ? [] : [`removes the ${items(removable)} that ${view.fileName} created`]),
-    ...(restorable === 0
-      ? []
-      : [`puts back the ${items(restorable)} it replaced as ${restorable === 1 ? "it was" : "they were"} before`])
-  ].join(" and ")
+  const undoes = A.join(
+    [
+      ...(removable === 0 ? [] : [`removes the ${items(removable)} that ${view.fileName} created`]),
+      ...(restorable === 0
+        ? []
+        : [`puts back the ${items(restorable)} it replaced as ${restorable === 1 ? "it was" : "they were"} before`])
+    ],
+    " and "
+  )
   const putsBack = O.map(
     O.liftPredicate((replaced: number) => !takenBack && replaced > 0)(result.updated),
     (replaced) =>
@@ -264,10 +267,10 @@ export function ResultStep(props: {
         variant="outline"
         onClick={() =>
           download(
-            `not-imported-${view.fileName.replace(/\.[^.]+$/, "")}.csv`,
+            `not-imported-${Str.replace(/\.[^.]+$/, "")(view.fileName)}.csv`,
             notImportedCsv({
               table,
-              rows: result.rows.flatMap((row) =>
+              rows: A.flatMap(result.rows, (row) =>
                 row.outcome === "notImported"
                   ? [
                       {
@@ -424,7 +427,7 @@ export function ResultStep(props: {
           aria-label="History of this import"
           className="flex flex-wrap gap-x-4 gap-y-0.5 px-4 pb-2 text-sm text-muted-foreground sm:px-9"
         >
-          {view.history.map((event, index) => (
+          {A.map(view.history, (event, index) => (
             <li key={`${event.batchId}:${event._tag}`} className="tabular-nums">
               {index === 0 ? "" : "Then: "}
               {eventLine(event)}
@@ -433,7 +436,7 @@ export function ResultStep(props: {
         </ol>
       ) : null}
       <Views label="Rows to show">
-        {views.map(([id, label, n]) => (
+        {A.map(views, ([id, label, n]) => (
           <Button key={id} variant="ghost" size="sm" aria-pressed={filter === id} onClick={() => setFilter(id)}>
             {label} {n}
           </Button>

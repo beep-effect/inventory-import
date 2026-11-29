@@ -13,7 +13,7 @@ import type { ReviewWords } from "@inventory/review/ReviewTypes"
 
 /** A cell's text, or "Not set" in grey when the file left it empty. */
 export function Text(props: { readonly value: string }) {
-  return Str.isEmpty(props.value.trim()) ? <NotSet /> : <>{props.value}</>
+  return Str.isEmpty(Str.trim(props.value)) ? <NotSet /> : <>{props.value}</>
 }
 
 /**

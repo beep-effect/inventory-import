@@ -113,8 +113,12 @@ const decodeV1 = S.decodeUnknownOption(S.fromJsonString(ConversationV1))
 const encode = S.encodeOption(S.fromJsonString(Conversation))
 
 /** The storage key of one table's conversation for one person. */
-export const conversationKey = (scope: Omit<ProgressScope, "screen">, table: string) =>
+export const conversationKey: {
+  (table: string): (scope: Omit<ProgressScope, "screen">) => string
+  (scope: Omit<ProgressScope, "screen">, table: string): string
+} = dual(2, (scope: Omit<ProgressScope, "screen">, table: string): string =>
   progressKey({ ...scope, screen: `assistant:${table}` })
+)
 
 // The global `localStorage`, as this module has always read it (the same storage as `window.localStorage`).
 const conversations = browserStorage(() => localStorage)

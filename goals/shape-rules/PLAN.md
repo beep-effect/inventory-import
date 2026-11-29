@@ -34,8 +34,7 @@ are written, not derived.
 
 ## Current blocker
 
-None. Step 5's next lanes: catalog contract, access, usage, review and infra; then catalog model; then catalog host,
-catalog web and `apps/model`; then `apps/inventory`; tooling last.
+None. Step 5's next lanes, once wave C2 is merged: catalog host and catalog web, then `apps/inventory`.
 
 ## Where step 5 stands
 
@@ -51,13 +50,15 @@ Places left on 2026-11-29 (`bun run beep laws places packages` and `apps`): 1,72
 
 Exceptions, answered in "shape rules, round five" (Benjamin chose the recommendation each time): the four
 middleware layers (access's `Identity` and usage's `Session` twins) and `InfraStage` are R1 exceptions, and the three
-rules of `Allowance.transition.ts` whose source `Usage.lock.json` stores are R2 exceptions.
+rules of `Allowance.transition.ts` whose source `Usage.lock.json` stores are R2 exceptions. "Round six" adds the 20
+rules of the catalog's five `*.transition.ts` files whose source `Catalog.lock.json` stores (R2), and four more
+`Session` middleware layers in catalog domain's tests and `apps/model` (R1).
 
-Wave C1 (catalog contract, access, usage, review, infra) is on branch `shape-rules/wave-c1`, each at none. Wave C2
-(catalog model, `apps/model`, and the tooling CLI in three lanes) is next. Its `apps/model` lane is a pull request of
-its own, branch `shape-rules/c2-apps-model-pr`: every law at none there but service-shape's two `Session` middleware
-layers (`src/Session.layer.ts`, `test/support/binding.ts`), the kind round five made exceptions, which stay in the
-ledger until Benjamin names them.
+Wave C1 (catalog contract, access, usage, review, infra) merged as #136, and wave C2's `apps/model` lane as #150
+("shape rules, round six" names its two `Session` middleware layers, as #163). The rest of wave C2 is two pull requests from
+main after #130's rename: `shape-rules/wave-c2-catalog` (catalog domain at none; the ten `decide`s are dual with
+`Catalog.lock.json` unchanged) and
+`shape-rules/wave-c2-tool` (the tooling CLI at none).
 
 ## Where steps 2 and 3 stand
 

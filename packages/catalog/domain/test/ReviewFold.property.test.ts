@@ -18,10 +18,13 @@ import {
   fold,
   foldRow,
   GroupPatches,
+  GroupUnit,
+  Instances,
+  Own,
+  Part,
   Patch,
   patchesOver
 } from "@inventory/catalog-domain/Review/ReviewFold.rules"
-import type { GroupUnit, Instances, Part } from "@inventory/catalog-domain/Review/ReviewFold.rules"
 import { GroupRows } from "@inventory/catalog-domain/Review/values/GroupRows.value"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -38,24 +41,21 @@ const revertUom = Patch.cases.revert.make({ kind: "revert", column: "uom" })
 const leaveOut = Patch.cases.leaveOut.make({ kind: "leaveOut" })
 const keep = Patch.cases.keep.make({ kind: "keep" })
 const putBack = Patch.cases.putBack.make({ kind: "putBack" })
-const groupOf = (change: number, parts: ReadonlyArray<Part>, undoneAt: number): GroupUnit => ({
-  change,
-  undoneAt,
-  parts
-})
+const groupOf = (change: number, parts: ReadonlyArray<Part>, undoneAt: number): GroupUnit =>
+  GroupUnit.make({ change, undoneAt, parts })
 
 describe("the fold, one example a rule", () => {
   it("a row's own decision is what it reads as when no group is over it", () => {
-    const instances: Instances = { own: { "row-1": { change: 3, decision: typedSku } }, groups: [] }
+    const instances: Instances = Instances.make({ own: { "row-1": { change: 3, decision: typedSku } }, groups: [] })
     expect(fold(instances)).toEqual({ "row-1": typedSku })
     expect(coveredIn(instances, "row-1")).toBe(false)
   })
 
   it("a group in force over a row applies its patch, to a row with no decision of its own too", () => {
-    const instances: Instances = {
+    const instances: Instances = Instances.make({
       own: { "row-1": { change: 3, decision: typedSku } },
-      groups: [groupOf(5, [{ patch: acceptUom, rows: ["row-1", "row-2"] }], 0)]
-    }
+      groups: [groupOf(5, [Part.make({ patch: acceptUom, rows: ["row-1", "row-2"] })], 0)]
+    })
     expect(fold(instances)).toEqual({
       "row-1": decisionOf({ accepted: ["uom"], edits: { sku: "HB-8" } }),
       "row-2": decisionOf({ accepted: ["uom"] })
@@ -64,34 +64,40 @@ describe("the fold, one example a rule", () => {
   })
 
   it("a group taken back gives no row anything", () => {
-    const instances: Instances = {
+    const instances: Instances = Instances.make({
       own: { "row-1": { change: 3, decision: typedSku } },
-      groups: [groupOf(5, [{ patch: acceptUom, rows: ["row-1", "row-2"] }], 6)]
-    }
+      groups: [groupOf(5, [Part.make({ patch: acceptUom, rows: ["row-1", "row-2"] })], 6)]
+    })
     expect(fold(instances)).toEqual({ "row-1": typedSku })
     expect(coveredIn(instances, "row-2")).toBe(false)
   })
 
   it("a row decided after a group keeps its whole decision; the group stays on its other rows", () => {
-    const instances: Instances = {
+    const instances: Instances = Instances.make({
       own: { "row-1": { change: 7, decision: typed("KG") } },
-      groups: [groupOf(5, [{ patch: typeUom("EA"), rows: ["row-1", "row-2"] }], 0)]
-    }
+      groups: [groupOf(5, [Part.make({ patch: typeUom("EA"), rows: ["row-1", "row-2"] })], 0)]
+    })
     expect(fold(instances)).toEqual({ "row-1": typed("KG"), "row-2": typed("EA") })
     expect(patchesOver(instances, "row-1")).toEqual([])
   })
 
   it("of two groups over a row the later is laid over the earlier, and its undo uncovers the earlier", () => {
-    const earlier = groupOf(5, [{ patch: typeUom("EA"), rows: ["row-1"] }], 0)
-    const later = (undoneAt: number) => groupOf(8, [{ patch: typeUom("KG"), rows: ["row-1"] }], undoneAt)
+    const earlier = groupOf(5, [Part.make({ patch: typeUom("EA"), rows: ["row-1"] })], 0)
+    const later = (undoneAt: number) => groupOf(8, [Part.make({ patch: typeUom("KG"), rows: ["row-1"] })], undoneAt)
     // Listed out of order on purpose: the fold orders groups by their number, not by how they are read back.
-    expect(fold({ own: {}, groups: [later(0), earlier] })).toEqual({ "row-1": typed("KG") })
-    expect(fold({ own: {}, groups: [later(9), earlier] })).toEqual({ "row-1": typed("EA") })
+    expect(fold(Instances.make({ own: {}, groups: [later(0), earlier] }))).toEqual({ "row-1": typed("KG") })
+    expect(fold(Instances.make({ own: {}, groups: [later(9), earlier] }))).toEqual({ "row-1": typed("EA") })
   })
 
   it("a row a part names twice gets its patch once", () => {
-    const instances: Instances = { own: {}, groups: [groupOf(2, [{ patch: keep, rows: ["row-1", "row-1"] }], 0)] }
-    const twice: Instances = { own: {}, groups: [groupOf(2, [{ patch: leaveOut, rows: ["row-1", "row-1"] }], 0)] }
+    const instances: Instances = Instances.make({
+      own: {},
+      groups: [groupOf(2, [Part.make({ patch: keep, rows: ["row-1", "row-1"] })], 0)]
+    })
+    const twice: Instances = Instances.make({
+      own: {},
+      groups: [groupOf(2, [Part.make({ patch: leaveOut, rows: ["row-1", "row-1"] })], 0)]
+    })
     expect(fold(instances)).toEqual({ "row-1": decisionOf({ place: placeKept }) })
     expect(fold(twice)).toEqual({ "row-1": decisionOf({ place: placeLeftOut(false) }) })
     expect(patchesOver(twice, "row-1")).toEqual([leaveOut])
@@ -155,37 +161,52 @@ describe("one patch on a row's decision", () => {
 const Rows = S.Literals(["row-1", "row-2", "row-3", "row-4", "row-5", "row-6"])
 const rowIds = Rows.literals
 const Patches = S.Array(Patch).check(S.isMaxLength(4))
-const GeneratedOwn = S.Struct({ change: S.Int.check(S.isBetween({ minimum: 0, maximum: 8 })), patches: Patches })
-const GeneratedPart = S.Struct({ patch: Patch, rows: S.Array(Rows).check(S.isMaxLength(4)) })
-const GeneratedGroup = S.Struct({
-  undone: S.Boolean,
-  parts: S.Array(GeneratedPart).check(S.isMaxLength(3))
-})
-const Generated = S.Struct({
-  own: S.Tuple(A.map(rowIds, () => S.Option(GeneratedOwn))),
-  groups: S.Array(GeneratedGroup).check(S.isMaxLength(6))
-})
+class GeneratedOwn extends S.Opaque<GeneratedOwn, { readonly brand: unique symbol }>()(
+  S.Struct({ change: S.Int.check(S.isBetween({ minimum: 0, maximum: 8 })), patches: Patches })
+) {}
+class GeneratedPart extends S.Opaque<GeneratedPart, { readonly brand: unique symbol }>()(
+  S.Struct({ patch: Patch, rows: S.Array(Rows).check(S.isMaxLength(4)) })
+) {}
+class GeneratedGroup extends S.Opaque<GeneratedGroup, { readonly brand: unique symbol }>()(
+  S.Struct({
+    undone: S.Boolean,
+    parts: S.Array(GeneratedPart).check(S.isMaxLength(3))
+  })
+) {}
+class Generated extends S.Opaque<Generated, { readonly brand: unique symbol }>()(
+  S.Struct({
+    own: S.Tuple(A.map(rowIds, () => S.Option(GeneratedOwn))),
+    groups: S.Array(GeneratedGroup).check(S.isMaxLength(6))
+  })
+) {}
 
 const laid = (patches: ReadonlyArray<Patch>): RowDecision =>
   A.reduce(patches, decisionOf({}), (decision, patch) => applyPatch(O.some(decision), patch))
 
-const instancesOf = (generated: typeof Generated.Type): Instances => ({
-  own: R.fromEntries(
-    A.getSomes(
-      A.zipWith(rowIds, generated.own, (row, own) =>
-        O.map(own, ({ change, patches }) => [row, { change, decision: laid(patches) }] as const)
+const instancesOf = (generated: Generated): Instances =>
+  Instances.make({
+    own: R.fromEntries(
+      A.getSomes(
+        A.zipWith(rowIds, generated.own, (row, own) =>
+          O.map(own, ({ change, patches }) => [row, Own.make({ change, decision: laid(patches) })] as const)
+        )
+      )
+    ),
+    groups: A.map(generated.groups, (group, index) =>
+      groupOf(
+        index + 1,
+        A.map(group.parts, (part) => Part.make(part)),
+        group.undone ? index + 20 : 0
       )
     )
-  ),
-  groups: A.map(generated.groups, (group, index) => groupOf(index + 1, group.parts, group.undone ? index + 20 : 0))
-})
+  })
 
 describe("the fold, over any instances", () => {
   it.prop(
     "gives each row what reading that row alone gives, and names no row nothing was said about",
     [Generated],
     ([generated]) => {
-      const instances = instancesOf(generated)
+      const instances = instancesOf(Generated.make(generated))
       const byRow = R.fromEntries(
         A.getSomes(A.map(rowIds, (row) => O.map(foldRow(instances, row), (decision) => [row, decision] as const)))
       )
@@ -194,12 +215,12 @@ describe("the fold, over any instances", () => {
   )
 
   it.prop("reads the same however the groups are listed", [Generated], ([generated]) => {
-    const instances = instancesOf(generated)
+    const instances = instancesOf(Generated.make(generated))
     expect(fold({ ...instances, groups: A.reverse(instances.groups) })).toEqual(fold(instances))
   })
 
   it.prop("reads a group taken back as if it had never been made", [Generated], ([generated]) => {
-    const instances = instancesOf(generated)
+    const instances = instancesOf(Generated.make(generated))
     const inForce = A.filter(instances.groups, (group) => group.undoneAt === 0)
     expect(fold({ ...instances, groups: inForce })).toEqual(fold(instances))
   })
@@ -208,7 +229,7 @@ describe("the fold, over any instances", () => {
     "leaves a row as its own instance has it when every group came before its decision",
     [Generated],
     ([generated]) => {
-      const instances = instancesOf(generated)
+      const instances = instancesOf(Generated.make(generated))
       const own = R.map(instances.own, (held) => ({ ...held, change: instances.groups.length }))
       expect(R.filter(fold({ ...instances, own }), (_decision, row) => R.has(own, row))).toEqual(
         R.map(own, (held) => held.decision)
@@ -218,7 +239,7 @@ describe("the fold, over any instances", () => {
 
   it.effect.prop("gives a decision that is stored and read back the same", [Generated], ([generated]) =>
     Effect.gen(function* () {
-      for (const decision of R.values(fold(instancesOf(generated)))) {
+      for (const decision of R.values(fold(instancesOf(Generated.make(generated))))) {
         const stored = yield* S.encodeEffect(RowDecision)(decision)
         const read = yield* S.decodeEffect(RowDecision)(stored)
         expect(read).toEqual(decision)

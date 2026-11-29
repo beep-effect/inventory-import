@@ -5,12 +5,14 @@ import { assertTrue } from "@effect/vitest/utils"
 import { describe, expect, layer } from "@effect/vitest"
 import { assistantEndpoints } from "@inventory/catalog-domain/Assistant/Assistant.handler"
 import { Answerer } from "@inventory/catalog-domain/Answer/Answerer.port"
-import type { AnswerSchema, ModelAnswered } from "@inventory/catalog-domain/Answer/Answerer.port"
+import type { AnswererShape, AnswerSchema, ModelAnswered } from "@inventory/catalog-domain/Answer/Answerer.port"
 import type { ModelQuestion } from "@inventory/catalog-domain/Answer/values/ModelQuestion.value"
 import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
 import { itemsEndpoints } from "@inventory/catalog-domain/Item/Items.handler"
 import { catalogMemory, catalogMemoryWith, CatalogMemoryRef } from "@inventory/catalog-domain/Catalog.memory"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+import type { Confirmed } from "@inventory/catalog-domain/Import/values/Confirmed.value"
 import type { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
 import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
 import { usedUpSentence } from "@inventory/catalog-domain/Assistant/Assistant.handler"
@@ -378,25 +380,26 @@ const request = (prompt: string) => ({
 // A model that counts how often it is asked, and answers one sort.
 const sortByName: unknown = { changes: [{ kind: "sort", column: "name", direction: "desc" }], cannot: "" }
 const asked = Ref.makeUnsafe(0)
-const Counting = Layer.succeed(
-  Answerer,
-  Answerer.of({
-    status: "on",
-    ask: dual(
-      2,
-      Effect.fnUntraced(function* <Sc extends AnswerSchema>(self: ModelQuestion, schema: Sc) {
-        yield* Ref.update(asked, (n) => n + 1)
-        yield* Effect.annotateCurrentSpan("ai.question", self.name)
-        const value: Sc["Type"] = yield* S.decodeUnknownEffect(schema)(sortByName).pipe(Effect.orDie)
-        const answered: ModelAnswered<Sc["Type"]> = {
-          value,
-          answeredBy: AnsweredBy.cases.Model.make({ provider: "openrouter", model: "twin/model", fallback: false })
-        }
-        return answered
-      })
-    )
-  })
-)
+const Counting = Layer.sync(Answerer, () => {
+  const status: AnswererShape["status"] = "on"
+  const ask: AnswererShape["ask"] = dual(
+    2,
+    Effect.fnUntraced(function* <Sc extends AnswerSchema>(
+      self: ModelQuestion,
+      schema: Sc
+    ): Effect.fn.Return<ModelAnswered<Sc["Type"]>> {
+      yield* Ref.update(asked, (n) => n + 1)
+      yield* Effect.annotateCurrentSpan("ai.question", self.name)
+      const value: Sc["Type"] = yield* S.decodeUnknownEffect(schema)(sortByName).pipe(Effect.orDie)
+      const answered: ModelAnswered<Sc["Type"]> = {
+        value,
+        answeredBy: AnsweredBy.cases.Model.make({ provider: "openrouter", model: "twin/model", fallback: false })
+      }
+      return answered
+    })
+  )
+  return Answerer.of({ status, ask })
+})
 
 describe("the table assistant, over the twins", () => {
   layer(withCrypto(catalogMemoryWith({ answerer: Counting, calls: 1 })))("one call left", (it) => {
@@ -433,25 +436,81 @@ const danaSavesDuringTheConfirm = Layer.effect(
   Effect.gen(function* () {
     const inner = yield* ImportStore
     const raced = yield* Ref.make(false)
+    const beginUpload: ImportStoreShape["beginUpload"] = inner.beginUpload
+    const findUpload: ImportStoreShape["findUpload"] = inner.findUpload
+    const putChunk: ImportStoreShape["putChunk"] = inner.putChunk
+    const uploadChunks: ImportStoreShape["uploadChunks"] = inner.uploadChunks
+    const finishUpload: ImportStoreShape["finishUpload"] = inner.finishUpload
+    const discardUpload: ImportStoreShape["discardUpload"] = inner.discardUpload
+    const find: ImportStoreShape["find"] = inner.find
+    const listOpen: ImportStoreShape["listOpen"] = inner.listOpen
+    const listPast: ImportStoreShape["listPast"] = inner.listPast
+    const remove: ImportStoreShape["remove"] = inner.remove
+    const decisions: ImportStoreShape["decisions"] = inner.decisions
+    const decide: ImportStoreShape["decide"] = inner.decide
+    const choices: ImportStoreShape["choices"] = inner.choices
+    const moves: ImportStoreShape["moves"] = inner.moves
+    const takenBack: ImportStoreShape["takenBack"] = inner.takenBack
+    const matchColumn: ImportStoreShape["matchColumn"] = inner.matchColumn
+    const createdRows: ImportStoreShape["createdRows"] = inner.createdRows
+    const reopen: ImportStoreShape["reopen"] = inner.reopen
+    const changes: ImportStoreShape["changes"] = inner.changes
+    const table: ImportStoreShape["table"] = inner.table
+    const storedAmong: ImportStoreShape["storedAmong"] = inner.storedAmong
+    const fixed: ImportStoreShape["fixed"] = inner.fixed
+    const takeBack: ImportStoreShape["takeBack"] = inner.takeBack
+    const history: ImportStoreShape["history"] = inner.history
+    const takeBackState: ImportStoreShape["takeBackState"] = inner.takeBackState
+    const outcomes: ImportStoreShape["outcomes"] = inner.outcomes
+    const items: ImportStoreShape["items"] = inner.items
+    const commit: ImportStoreShape["commit"] = Effect.fnUntraced(function* (
+      write: ConfirmWrite
+    ): Effect.fn.Return<Confirmed> {
+      const first = !(yield* Ref.getAndSet(raced, true))
+      if (first) {
+        const found = yield* inner.find(write.draft, write.audit.organizationId)
+        yield* inner.decide(
+          O.getOrThrow(found),
+          dana,
+          DecisionDelta.make(
+            { set: { "row-2": decisionFromFlags({ out: true }) }, clear: [] },
+            { disableChecks: true }
+          ),
+          noItemsRead,
+          O.none()
+        )
+      }
+      return yield* inner.commit(write)
+    })
     return ImportStore.of({
-      ...inner,
-      commit: Effect.fnUntraced(function* (write: ConfirmWrite) {
-        const first = !(yield* Ref.getAndSet(raced, true))
-        if (first) {
-          const found = yield* inner.find(write.draft, write.audit.organizationId)
-          yield* inner.decide(
-            O.getOrThrow(found),
-            dana,
-            DecisionDelta.make(
-              { set: { "row-2": decisionFromFlags({ out: true }) }, clear: [] },
-              { disableChecks: true }
-            ),
-            noItemsRead,
-            O.none()
-          )
-        }
-        return yield* inner.commit(write)
-      })
+      beginUpload,
+      findUpload,
+      putChunk,
+      uploadChunks,
+      finishUpload,
+      discardUpload,
+      find,
+      listOpen,
+      listPast,
+      remove,
+      decisions,
+      decide,
+      choices,
+      moves,
+      takenBack,
+      matchColumn,
+      createdRows,
+      reopen,
+      changes,
+      table,
+      storedAmong,
+      fixed,
+      takeBack,
+      history,
+      takeBackState,
+      outcomes,
+      items,
+      commit
     })
   })
 )

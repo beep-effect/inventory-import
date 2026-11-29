@@ -4,6 +4,10 @@
  * @packageDocumentation
  */
 import * as S from "effect/Schema"
+import type { Change } from "../../values/Change.value.ts"
+import type { ImportKey } from "../../values/ImportKey.id.ts"
+import type { Columns } from "../values/Columns.value.ts"
+import type { Digest } from "../values/Digest.value.ts"
 import * as ConfirmImport from "./ConfirmImport.command.ts"
 import * as MatchColumn from "./MatchColumn.command.ts"
 import * as RecordSuggestion from "./RecordSuggestion.command.ts"
@@ -52,3 +56,42 @@ export const ImportCommand = S.Union([
  * @since 0.0.0
  */
 export type ImportCommand = typeof ImportCommand.Type
+/** `ImportCommand` on the wire. */
+export declare namespace ImportCommand {
+  export type Encoded =
+    | {
+        readonly _tag: "StageImport"
+        readonly importId: ImportKey.Encoded
+        readonly rows: number
+        readonly columns: Columns.Encoded
+      }
+    | {
+        readonly _tag: "MatchColumn"
+        readonly importId: ImportKey.Encoded
+        readonly columns: Columns.Encoded
+        readonly saw: number
+        readonly opening: number
+      }
+    | { readonly _tag: "RecordSuggestion"; readonly importId: ImportKey.Encoded }
+    | {
+        readonly _tag: "ConfirmImport"
+        readonly importId: ImportKey.Encoded
+        readonly seen: Change.Encoded
+        readonly planAt: Change.Encoded
+        readonly shown: Digest.Encoded
+        readonly plan: Digest.Encoded
+        readonly created: number
+        readonly updated: number
+        readonly already: number
+        readonly notImported: number
+      }
+    | {
+        readonly _tag: "TakeBackImport"
+        readonly importId: ImportKey.Encoded
+        readonly seen: Change.Encoded
+        readonly kept: number
+        readonly keptReplaced: number
+      }
+    | { readonly _tag: "ReopenImport"; readonly importId: ImportKey.Encoded; readonly seen: Change.Encoded }
+    | { readonly _tag: "RemoveImport"; readonly importId: ImportKey.Encoded; readonly seen: Change.Encoded }
+}

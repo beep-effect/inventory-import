@@ -1,0 +1,21 @@
+{
+  "name": "@beep/test-throw",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The one throw the repository writes: a test double that fails as the platform it stands for does",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": [],
+  "exports": {
+    ".": "./src/throwInTest.ts",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "check": "tsrs -p tsconfig.json",
+    "lint": "oxlint --quiet src"
+  },
+  "beep": {
+    "family": "foundation",
+    "kind": "testing"
+  }
+}

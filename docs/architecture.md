@@ -382,7 +382,8 @@ packages/foundation/     Product-neutral packages: this repository's own @beep/c
                         @beep/types (primitive/), @beep/identity, @beep/schema and @beep/utils (modeling/). Also this repository's own
                         @beep/vocabulary (modeling/vocabulary): the model a vocabulary is written in, its coherence
                         rules and the makers of the typed helpers; it knows no term of the ERP. `@beep/unsafe-assert` (typing/) holds
-                        the sole explicit compiler claim for approved library typing gaps. Never edit
+                        the sole explicit compiler claim for approved library typing gaps; `@beep/test-throw`
+                        (testing/) the sole `throw`, for a test double that fails as the platform does. Never edit
                         the kit: each vendor.json
                         records its beep-effect commit and file hashes, and `bun run vendor:check` fails on a change.
 docs/                   Standards, the kit, patterns, the glossary and sign-in (`docs/index.md` lists them); qa/ is evidence.

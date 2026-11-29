@@ -16,6 +16,7 @@ import { maxNotes, UploadHead } from "@inventory/catalog-contract/Staging/values
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { maxRowNumber } from "@inventory/catalog-contract/values/RowNumber.value"
 import { StagedNote } from "@inventory/catalog-contract/Staging/values/StagedNote.value"
+import { Column } from "@inventory/catalog-domain/Reading/values/Column.value"
 import { Note } from "@inventory/catalog-domain/Reading/values/Note.value"
 import { NoteKind } from "@inventory/catalog-domain/Reading/values/NoteKind.value"
 import { SpreadsheetTable } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
@@ -29,49 +30,51 @@ import * as S from "effect/Schema"
 const LayoutKind = NoteKind.check(
   S.makeFilter((kind: string) => kind !== "formatNotShown", { expected: "a kind of note other than a number format's" })
 )
+type LayoutKind = typeof LayoutKind.Type
 const LayoutKinds = S.NonEmptyArray(LayoutKind)
 const Message = S.String.check(S.isMinLength(1), S.isMaxLength(200))
 const Tier = S.Literals(["warning", "layout", "format"])
+type Tier = typeof Tier.Type
 const Aim = S.Literals(["anywhere", "atTheFilesBound", "oneTierAtTheFilesBound", "atTheWarningsBound"])
+type Aim = typeof Aim.Type
 const Count = S.Int.check(S.isBetween({ minimum: 0, maximum: 2 * maxNotes }))
 const Shift = S.Int.check(S.isBetween({ minimum: -1, maximum: 1 }))
 
 // How many notes of each tier a file has.
-const Counts = S.Struct({ warning: Count, layout: Count, format: Count })
-type Counts = typeof Counts.Type
+class Counts extends S.Opaque<Counts, { readonly brand: unique symbol }>()(
+  S.Struct({ warning: Count, layout: Count, format: Count })
+) {}
 
 /** How many notes of each tier the file has, from the draw. */
-const countsOf = (aim: typeof Aim.Type, drawn: Counts, shift: number, only: typeof Tier.Type): Counts => {
+const countsOf = (aim: Aim, drawn: Counts, shift: number, only: Tier): Counts => {
   const bound = maxNotes + shift
   if (aim === "atTheFilesBound") {
     const warning = Math.min(drawn.warning, bound)
     const layout = Math.min(drawn.layout, bound - warning)
-    return { warning, layout, format: bound - warning - layout }
+    return Counts.make({ warning, layout, format: bound - warning - layout })
   }
   if (aim === "oneTierAtTheFilesBound") {
-    return {
+    return Counts.make({
       warning: only === "warning" ? bound : 0,
       layout: only === "layout" ? bound : 0,
       format: only === "format" ? bound : 0
-    }
+    })
   }
-  if (aim === "atTheWarningsBound") return { ...drawn, warning: maxNotes - 1 + shift }
+  if (aim === "atTheWarningsBound") return Counts.make({ ...drawn, warning: maxNotes - 1 + shift })
   return drawn
 }
 
 /** `count` notes of one tier, each with a message and a row of its own. */
-const tier = (
-  count: number,
-  make: (n: number) => Omit<Note, "message" | "rows">,
-  message: string
-): ReadonlyArray<Note> =>
+const tier = (count: number, make: (n: number) => Pick<Note, "kind" | "level">, message: string): ReadonlyArray<Note> =>
   count === 0
     ? []
-    : A.makeBy(count, (n) => ({
-        ...make(n),
-        message: `${message} ${make(n).kind} ${n}`,
-        rows: [(n % maxRowNumber) + 1]
-      }))
+    : A.makeBy(count, (n) =>
+        Note.make({
+          ...make(n),
+          message: `${message} ${make(n).kind} ${n}`,
+          rows: [(n % maxRowNumber) + 1]
+        })
+      )
 
 describe("a staged file's notes", () => {
   it.prop(
@@ -89,11 +92,11 @@ describe("a staged file's notes", () => {
     ],
     ([table, staged, kinds, message, totalRows, aim, drawn, shift, only]) => {
       const counts = countsOf(aim, drawn, shift, only)
-      const kindAt = (n: number): typeof LayoutKind.Type => O.getOrThrow(A.get(kinds, n % kinds.length))
+      const kindAt = (n: number): LayoutKind => O.getOrThrow(A.get(kinds, n % kinds.length))
       const warnings: ReadonlyArray<Note> = A.map(
         tier(counts.warning, (n) => ({ kind: kindAt(n), level: "warning" }), message),
         // The first warning is a total row, naming its rows: the review reads them.
-        (note, n) => (n === 0 ? { ...note, kind: "totalRow", rows: totalRows } : note)
+        (note, n) => (n === 0 ? Note.make({ ...note, kind: "totalRow", rows: totalRows }) : note)
       )
       const layouts = tier(counts.layout, (n) => ({ kind: kindAt(n), level: "info" }), message)
       const formats = tier(counts.format, () => ({ kind: "formatNotShown", level: "info" }), message)
@@ -103,7 +106,7 @@ describe("a staged file's notes", () => {
           ...table,
           fileName: staged.fileName,
           headerRowNumber: staged.headerRowNumber,
-          columns: A.map(staged.columns, (column) => ({ ...column, header: column.label })),
+          columns: A.map(staged.columns, (column) => Column.make({ ...column, header: column.label })),
           rows: A.map(staged.rows, (row) =>
             Row.make({
               rowNumber: row.rowNumber,

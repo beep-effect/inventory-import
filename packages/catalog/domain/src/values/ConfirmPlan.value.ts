@@ -14,7 +14,7 @@ export class ConfirmPlan extends S.Opaque<ConfirmPlan, { readonly brand: unique 
     rows: S.Array(PlannedRow)
   }).annotate({ identifier: "ConfirmPlan", description: "What one confirm will do with each item of a file" })
 ) {}
-/** `ConfirmPlan` as it is encoded. */
+/** `ConfirmPlan` on the wire. */
 export declare namespace ConfirmPlan {
   export interface Encoded {
     readonly draft: string

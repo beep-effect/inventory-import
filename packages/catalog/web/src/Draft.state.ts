@@ -1,6 +1,8 @@
 /**
- * The review's draft for one import, as one pure transition. It says what to send and what to ask; it sends and asks
- * nothing itself, so every ordering of what can happen is tested without a server. The model it is built on:
+ * The review's draft for one import: what it holds, the events that can happen to it and what it asks for, as the one
+ * pure transition (`step`, in `Draft.rules.ts`) reads and writes them. The transition says what to send and what to ask;
+ * it sends and asks nothing itself, so every ordering of what can happen is tested without a server. The model it is
+ * built on:
  *
  * 1. What is sent is what the person did. A save and a confirm carry the rows the person changed here and nothing else;
  *    the server's picture is something the screen follows, never the base a difference is worked out from. A confirm
@@ -29,7 +31,7 @@ import * as A from "effect/Array"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
-import { dual, identity } from "effect/Function"
+import { dual } from "effect/Function"
 import * as Eq from "effect/Equal"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -40,26 +42,6 @@ import {
 } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
-import {
-  changesOf,
-  flying,
-  heldAt,
-  heldDecisions,
-  isGood,
-  landedRows,
-  noRows,
-  noSides,
-  ownEarlier,
-  rowSaidAt,
-  shownSide
-} from "./internal/draftHolds.ts"
-import { lined } from "./internal/draftLines.ts"
-import { eachNamed, naming } from "./internal/draftNaming.ts"
-import type { OfRow } from "./internal/draftNaming.ts"
-import { landingUnknown, outWith, withoutStray } from "./internal/draftSaves.ts"
-import { reached } from "./internal/draftConfirm.ts"
-import { closing } from "./internal/draftPictures.ts"
-import { transition } from "./internal/draftEvents.ts"
 
 /** One row's decision, as the server keeps it. */
 export type RowDecision = SavedDecisions[string]
@@ -605,10 +587,6 @@ export const sameDecision: {
   return Eq.equals(meaningful(one), meaningful(other))
 })
 
-/** True when two screens show the same decision on every row: one with nothing in it reads as none. */
-const sameShown = (one: SavedDecisions, other: SavedDecisions): boolean =>
-  A.every(A.dedupe([...R.keys(one), ...R.keys(other)]), (rowId) => sameDecision(R.get(one, rowId), R.get(other, rowId)))
-
 /** These decisions of a row, each once. */
 export const eachDecision = (several: ReadonlyArray<O.Option<RowDecision>>): ReadonlyArray<O.Option<RowDecision>> =>
   A.dedupeWith(several, (one, other) => sameDecision(one, other))
@@ -622,17 +600,6 @@ export const hasDecision: {
 
 // -- What the draft holds --------------------------------------------------------------------------------------------
 
-/** The person's changes that are not in a picture the screen has read yet, the latest over the earliest. */
-export const mine = (draft: Draft): RowChanges => ({
-  ...landedRows(draft),
-  ...changesOf(flying(draft)),
-  ...changesOf(draft.unsent),
-  ...R.getSomes(R.map(draft.lines, (_line, rowId) => O.map(shownSide(draft, rowId), (side) => side.decision)))
-})
-
-/** What the screen shows: the server's decisions as held, with the person's own changes over them. */
-export const shown = (draft: Draft): SavedDecisions => over(heldDecisions(draft), mine(draft))
-
 /** True when the draft holds nothing of the person's that the server has not put in a picture the screen has read. */
 export const settled = (draft: Draft): boolean =>
   O.isNone(draft.landed) && O.isNone(draft.flight) && R.isEmptyReadonlyRecord(draft.unsent)
@@ -640,48 +607,6 @@ export const settled = (draft: Draft): boolean =>
 /** How many of the person's decisions wait after a save the server did not take: 0 while one is on its way. */
 export const notSaved = (draft: Draft): number =>
   O.isSome(draft.flight) || draft.waitsForPicture ? 0 : A.length(A.filter(R.values(draft.unsent), (side) => !side.live))
-
-/**
- * A line as the screen draws it, with this tab's decision of the row that is on its way (`going`: the line's picks wait
- * for its answer, which may change what the server holds), and whether what the server holds is somebody else's or
- * another tab's (`since`). It is not where this tab's own decision of the row stands over it: the server holds, as far
- * as this tab can tell, an earlier decision of the person's or what a match left of one, and could not tell it from
- * somebody else's. The line then says what is saved, and not who saved it.
- */
-export interface LineShown extends Line {
-  readonly going: O.Option<O.Option<RowDecision>>
-  readonly since: boolean
-}
-
-/** The lines above the review, as the screen draws them. */
-export const linesShown = (draft: Draft): Readonly<Record<string, LineShown>> =>
-  R.map(draft.lines, (line, rowId) => ({
-    ...line,
-    going: O.map(R.get(flying(draft), rowId), (side) => side.decision),
-    // Said as somebody else's or another tab's only against a decision of this tab's that does not stand over it, over
-    // a picture that says what the matches took back: with none, this tab may have written it itself, and the line
-    // says what is saved. An answer newer than the picture held says what is stored, not what a match in between took
-    // back of hers: until a picture of that revision is read, the line says what is saved too.
-    since: O.exists(line.theirs, (theirs) => {
-      const own = A.filter(line.sides, (side) => side.here && isGood(side))
-      return (
-        O.isSome(draft.held) &&
-        rowSaidAt(draft, rowId) <= heldAt(draft) &&
-        A.isReadonlyArrayNonEmpty(own) &&
-        !A.some(own, (side) =>
-          ownEarlier(
-            draft,
-            rowId,
-            {
-              ...side,
-              seen: [...side.seen, ...O.match(R.get(draft.sentBefore, rowId), { onNone: A.empty, onSome: identity })]
-            },
-            theirs
-          )
-        )
-      )
-    })
-  }))
 
 /**
  * The draft let go, or ended: nothing of it is left. Its epoch goes on (the next visit's region is another one), and so
@@ -701,155 +626,3 @@ export const startAgain = (draft: Draft): Draft => ({
     onSome: (flight) => ({ ...draft.strays, [flight.id]: { rows: flight.rows, owed: [], closedAt: 0 } })
   })
 })
-
-// -- Naming ----------------------------------------------------------------------------------------------------------
-
-/**
- * Several namings as one: each decision of each row once.
- *
- * @example eachOnce([decisionsIn(own), decisionsIn(closedTabs)]).rows // { "row-12": some(left out) }
- */
-export const eachOnce = (several: ReadonlyArray<Named>): Named =>
-  naming(
-    A.flatMap(several, eachNamed),
-    A.reduce(several, noRows, (all, one) => ({ ...all, ...one.theirs }))
-  )
-
-/**
- * Every decision of the person's in what a browser kept, to be named: waiting, a side of a line with what the server
- * held beside it, or left over by an import that was closed.
- *
- * @example decisionsIn(kept).rows // { "row-12": some(left out) }
- */
-export const decisionsIn = (kept: Waiting): Named =>
-  O.match(kept.leftOver, {
-    onSome: identity,
-    onNone: () =>
-      naming(
-        [
-          ...R.toEntries(changesOf(kept.rows)),
-          ...A.flatMap(R.toEntries(kept.lines), ([rowId, line]) =>
-            A.map(line.sides, (side): OfRow => [rowId, side.decision])
-          )
-        ],
-        R.getSomes(R.map(kept.lines, (line) => line.theirs))
-      )
-  })
-
-/**
- * The person's decisions the server has not taken (waiting, on their way, on a line; or left over by an import that was
- * closed), for this browser to keep: none when there are none. The fate of a save that is out is not known after a
- * reload: what it carries may be on the server.
- */
-export const waiting = (draft: Draft): O.Option<Waiting> => {
-  if (draft.ended) {
-    return O.map(draft.leftOver, (named) => ({
-      rows: noSides,
-      lines: {},
-      confirms: draft.confirms,
-      leftOver: O.some(named)
-    }))
-  }
-  const { lines, unsent: rows } = landingUnknown(draft, flying(draft))
-  return R.isEmptyReadonlyRecord(rows) && R.isEmptyReadonlyRecord(lines)
-    ? O.none()
-    : O.some({ rows, lines, confirms: draft.confirms, leftOver: O.none() })
-}
-
-// -- The confirm -----------------------------------------------------------------------------------------------------
-
-/** The confirm of this id was not made: its rows go back, and the draft ends where a picture said so meanwhile. */
-export const notConfirmed: {
-  (
-    draft: Draft,
-    id: number,
-    by: {
-      readonly back: (draft: Draft, rows: Sides) => Draft
-      readonly then: (back: Draft, rows: Sides) => Stepped
-    }
-  ): Stepped
-  (
-    id: number,
-    by: {
-      readonly back: (draft: Draft, rows: Sides) => Draft
-      readonly then: (back: Draft, rows: Sides) => Stepped
-    }
-  ): (draft: Draft) => Stepped
-} = dual(
-  3,
-  (
-    draft: Draft,
-    id: number,
-    by: {
-      readonly back: (draft: Draft, rows: Sides) => Draft
-      readonly then: (back: Draft, rows: Sides) => Stepped
-    }
-  ): Stepped =>
-    O.match(outWith(draft, id), {
-      onNone: () => only(withoutStray(draft, id)),
-      onSome: (rows) => {
-        const back: Draft = { ...by.back(draft, rows), confirm: "idle" }
-        return O.match(draft.closedSeen, { onNone: () => by.then(back, rows), onSome: (seen) => closing(back, seen) })
-      }
-    })
-)
-
-// -- The transition --------------------------------------------------------------------------------------------------
-
-/**
- * What one event does to a draft, and what to do about it.
- *
- * @example step(emptyDraft, DraftEvent.ViewArrived({waiting: false, matches: [], takenBack: [],  revision: 4, decisions: {}, open: true, confirms: 0 })).draft.held // some: revision 4
- */
-export const step: {
-  (event: DraftEvent): (draft: Draft) => Stepped
-  (draft: Draft, event: DraftEvent): Stepped
-} = dual(2, (draft: Draft, event: DraftEvent): Stepped => {
-  const stepped = transition(draft, event)
-  // The import is asked for once per event, however many parts of the transition want a fresh picture.
-  const asks = A.findFirstIndex(stepped.effects, DraftEffect.$is("Ask"))
-  const effects = O.match(asks, {
-    onNone: () => stepped.effects,
-    onSome: (first) => A.filter(stepped.effects, (effect, at) => at === first || !DraftEffect.$is("Ask")(effect))
-  })
-  return told(draft, event, { draft: reached(lined(stepped.draft)), effects })
-})
-
-/**
- * The rule every transition is held to, whatever it did: when what the screen shows is another thing after an event
- * that was not the person's own decision, the region is told to start again. Its own state (the decisions it drew,
- * their undo history) would otherwise go on saying what it said, while the totals and the confirm say the new
- * thing. A transition that says so itself (with its own `announce`) is left as it is.
- */
-const told = (before: Draft, event: DraftEvent, stepped: Stepped): Stepped => {
-  if (A.some(stepped.effects, DraftEffect.$is("Restart")) || O.isNone(before.held)) return stepped
-  // The person's own press is drawn by the region as she made it; where the screen shows another thing for it (the row
-  // went onto a line: somebody decided it since), the region is drawn again from what is shown.
-  if (DraftEvent.$is("Decided")(event)) {
-    return sameShown(over(shown(before), event.changes), shown(stepped.draft))
-      ? stepped
-      : {
-          draft: { ...stepped.draft, epoch: stepped.draft.epoch + 1 },
-          effects: [...stepped.effects, DraftEffect.Restart({ announce: false })]
-        }
-  }
-  // The draft was let go while nobody looked: the next visit reads it anew, and the region must too. A return inside
-  // the idle time would otherwise find the region as it was, over a view that may have changed meanwhile.
-  if (O.isNone(stepped.draft.held)) {
-    return stepped.draft.onScreen
-      ? stepped
-      : { draft: stepped.draft, effects: [...stepped.effects, DraftEffect.Restart({ announce: false })] }
-  }
-  if (Eq.equals(shown(before), shown(stepped.draft))) return stepped
-  // Said as a change on another screen only where it was one: not the person's own pick or press, a save refused, or
-  // accepts taken back (said in their own words).
-  const elsewhere =
-    !DraftEvent.$is("Settled")(event) &&
-    !DraftEvent.$is("ConfirmPressed")(event) &&
-    !DraftEvent.$is("SaveRefused")(event) &&
-    !A.some(stepped.effects, (effect) => DraftEffect.$is("Say")(effect) && Said.$is("AcceptsTakenBack")(effect.what))
-  return {
-    draft: { ...stepped.draft, epoch: stepped.draft.epoch + 1 },
-    effects: [...stepped.effects, DraftEffect.Restart({ announce: elsewhere })]
-  }
-}

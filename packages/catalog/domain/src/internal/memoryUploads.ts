@@ -20,7 +20,7 @@ import * as Order from "effect/Order"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
-import { ImportStore } from "../Import/ImportStore.port.ts"
+import type { ImportStoreShape } from "../Import/ImportStore.port.ts"
 import { Draft } from "../Import/values/Draft.value.ts"
 import { Upload } from "../Import/values/Upload.value.ts"
 import { abandonedAfterMinutes } from "../Staging/Upload.rules.ts"
@@ -33,7 +33,7 @@ export const memoryUploads = ({
   ref,
   random
 }: TwinParts): Pick<
-  ImportStore["Service"],
+  ImportStoreShape,
   "beginUpload" | "findUpload" | "putChunk" | "uploadChunks" | "finishUpload" | "discardUpload"
 > => {
   const uploadOf = (state: CatalogState, actor: Member, id: string): O.Option<MemUpload> =>

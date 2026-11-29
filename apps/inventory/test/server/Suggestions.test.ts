@@ -24,6 +24,7 @@ import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { ModelPolicy } from "@beep/openrouter/OpenRouterConfig"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 import { propose } from "@inventory/catalog-domain/Suggestion/Suggestions.handler"
+import { SuggestAnswer } from "@inventory/catalog-domain/Suggestion/values/SuggestAnswer.value"
 import {
   taken as callTaken,
   usedUp as callsUsedUp
@@ -63,7 +64,7 @@ describe("the guard", () => {
       const checked = guard({
         source,
         by: suggestedByModel("scripted/model"),
-        answer: {
+        answer: SuggestAnswer.make({
           names: [
             {
               rowNumber: 7,
@@ -81,7 +82,7 @@ describe("the guard", () => {
             { rowNumber: 116, category: "packaging" }
           ],
           columns: [{ field: "sku", heading: "Internal Notes" }]
-        }
+        })
       })
       expect(
         A.map(checked.suggestions, (s) => (s.kind === "column" ? [] : [s.rowNumber, s.kind, s.to, s.by.kind]))
@@ -110,7 +111,7 @@ describe("a stored suggestion", () => {
       const made = guard({
         source: blank,
         by: suggestedByModel("scripted/model"),
-        answer: { names: [{ rowNumber: 7, name: "Nylon Coil" }], categories: [], columns: [] }
+        answer: SuggestAnswer.make({ names: [{ rowNumber: 7, name: "Nylon Coil" }], categories: [], columns: [] })
       }).suggestions
       const stored = A.map(made, (suggestion, index): Suggestion =>
         storedSuggestion({ id: SuggestionId.make(`00000000-0000-4000-8000-00000000000${index}`), made: suggestion })

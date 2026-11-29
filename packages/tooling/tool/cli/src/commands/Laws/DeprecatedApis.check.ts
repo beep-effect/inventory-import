@@ -33,7 +33,7 @@ import { Repo } from "../../Repo.service.ts"
 import { scratchpadFolder } from "../../Repo.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import type { Line } from "../../Report.schema.ts"
-import { silencings } from "./internal/directives.ts"
+import { silencedBy, silencings } from "./internal/directives.ts"
 import { oxlintReport } from "./internal/oxlintReport.ts"
 
 const $I = $RepoCliId.create("commands/Laws/DeprecatedApis.rules")
@@ -76,8 +76,7 @@ const readProfile = S.decodeEffect(S.fromJsonString(Profile), { onExcessProperty
  * Whether a directive (`internal/directives.ts`) turns this rule off: it names it, under any plugin's spelling, or
  * names no rule at all.
  */
-const silences = (rules: ReadonlyArray<string>) =>
-  A.isReadonlyArrayEmpty(rules) || A.some(rules, (name) => Str.match(/(?:^|\/)no-deprecated$/)(name).pipe(O.isSome))
+const silences = silencedBy(/(?:^|\/)no-deprecated$/)
 
 /**
  * What `laws deprecated-apis` finds: nothing, or each use; and what keeps it from being sure.

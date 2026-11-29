@@ -15,3 +15,7 @@ export const DraftStatus = LiteralKit(["open", "imported", "takenBack"]).annotat
 })
 /** The decoded value of `DraftStatus`. */
 export type DraftStatus = typeof DraftStatus.Type
+/** `DraftStatus` on the wire. */
+export declare namespace DraftStatus {
+  export type Encoded = "open" | "imported" | "takenBack"
+}

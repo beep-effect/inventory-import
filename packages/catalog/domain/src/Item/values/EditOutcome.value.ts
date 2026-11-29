@@ -20,11 +20,34 @@ export const EditOutcome = S.TaggedUnion({
 })
 /** The decoded value of `EditOutcome`. Branch with `EditOutcome.match`. */
 export type EditOutcome = typeof EditOutcome.Type
-/** `EditOutcome` as it is encoded. */
+/** `EditOutcome` on the wire, and each of its cases. */
 export declare namespace EditOutcome {
-  export type Encoded =
-    | { readonly _tag: "Edited"; readonly item: StoredItem.Encoded }
-    | { readonly _tag: "Same"; readonly item: StoredItem.Encoded }
-    | { readonly _tag: "Changed"; readonly item: StoredItem.Encoded }
-    | { readonly _tag: "Missing" }
+  export type Edited = Extract<EditOutcome, { readonly _tag: "Edited" }>
+  export namespace Edited {
+    export interface Encoded {
+      readonly _tag: "Edited"
+      readonly item: StoredItem.Encoded
+    }
+  }
+  export type Same = Extract<EditOutcome, { readonly _tag: "Same" }>
+  export namespace Same {
+    export interface Encoded {
+      readonly _tag: "Same"
+      readonly item: StoredItem.Encoded
+    }
+  }
+  export type Changed = Extract<EditOutcome, { readonly _tag: "Changed" }>
+  export namespace Changed {
+    export interface Encoded {
+      readonly _tag: "Changed"
+      readonly item: StoredItem.Encoded
+    }
+  }
+  export type Missing = Extract<EditOutcome, { readonly _tag: "Missing" }>
+  export namespace Missing {
+    export interface Encoded {
+      readonly _tag: "Missing"
+    }
+  }
+  export type Encoded = Edited.Encoded | Same.Encoded | Changed.Encoded | Missing.Encoded
 }

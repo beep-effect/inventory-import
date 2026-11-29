@@ -1,6 +1,6 @@
 /**
  * A draft's confirm: what is sent with it, and what holds it back until a newer picture is read.
- * Its package's own: the events of `Draft.state.ts` (`draftEvents.ts`) confirm through it.
+ * Its package's own: the events of the draft (`draftEvents.ts`) confirm through it.
  *
  * @packageDocumentation
  */
@@ -9,21 +9,12 @@ import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import type { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
-import {
-  DraftEffect,
-  HeldBack,
-  changesBetween,
-  deltaOf,
-  hasDecision,
-  only,
-  sameDecision,
-  shown
-} from "../Draft.state.ts"
+import { DraftEffect, HeldBack, changesBetween, deltaOf, hasDecision, only, sameDecision } from "../Draft.state.ts"
 import type { Draft, Side, Stepped } from "../Draft.state.ts"
 import { matchWithin, oldestOf } from "./draftParts.ts"
-import { changesOf, heldAt, heldDecisions } from "./draftHolds.ts"
+import { changesOf, heldAt, heldDecisions, shown } from "./draftHolds.ts"
 import { lined } from "./draftLines.ts"
-import { sending } from "./draftSaves.ts"
+import { sending } from "./draftSends.ts"
 
 /**
  * The confirm is not made: the import changed since the picture it was pressed on. Said on the screen: nothing was

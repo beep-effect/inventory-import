@@ -189,6 +189,28 @@ export const listedSentence = (spec: ListedSpec): ((finding: ListedFinding) => L
 }
 
 /**
+ * The code files git would commit that `keep` answers for, from the root, or what git said when it could not list
+ * them. Every file, each ended by a zero byte: with no `-z` git quotes a name that has a letter outside ASCII, and a
+ * quoted name is no file. Once each, though a merge holds a file at three stages. No pathspec either: a code file in a
+ * folder nobody thought of is still listed. A tracked file gone from the folder is passed over.
+ *
+ * @category rules
+ */
+export const codeFiles = Effect.fn("listed.codeFiles")(function* (
+  keep: (file: string) => boolean
+): Effect.fn.Return<Result.Result<ReadonlyArray<string>, string>, RepoError, Repo> {
+  const repo = yield* Repo
+  const git = yield* repo.run("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--deduplicate"])
+  if (git.code !== 0) return Result.fail(Str.trim(git.stderr))
+  const files = yield* Effect.filter(
+    A.filter(Str.split("\0")(git.stdout), (file) => isCode(file) && keep(file)),
+    (file) => repo.exists(repo.join(repo.root, file)),
+    { concurrency: 1 }
+  )
+  return Result.succeed(files)
+})
+
+/**
  * The code files git would commit that `spec`'s law reads, from the root, or what git said when it could not list them.
  *
  * @category rules
@@ -196,19 +218,10 @@ export const listedSentence = (spec: ListedSpec): ((finding: ListedFinding) => L
 export const listedFiles = Effect.fn("listed.listedFiles")(function* (
   spec: ListedSpec
 ): Effect.fn.Return<Result.Result<ReadonlyArray<string>, string>, RepoError, Repo> {
-  const repo = yield* Repo
-  const git = yield* repo.run("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--deduplicate"])
-  if (git.code !== 0) return Result.fail(Str.trim(git.stderr))
   const hashed = spec.leavesHashedKit ? yield* hashedKitFiles() : []
-  const files = yield* Effect.filter(
-    A.filter(
-      Str.split("\0")(git.stdout),
-      (file) => isCode(file) && !A.some(spec.leftOut, (path) => Str.startsWith(path)(file)) && !A.contains(hashed, file)
-    ),
-    (file) => repo.exists(repo.join(repo.root, file)),
-    { concurrency: 1 }
+  return yield* codeFiles(
+    (file) => !A.some(spec.leftOut, (path) => Str.startsWith(path)(file)) && !A.contains(hashed, file)
   )
-  return Result.succeed(files)
 })
 
 /**

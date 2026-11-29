@@ -12,7 +12,10 @@ import { CurrentActor, requireRole } from "@inventory/kernel/Actor"
 import { ItemQueryParams, ItemChanged, ItemNotFound } from "@inventory/catalog-contract/Catalog.contract"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
+import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
+import type { ItemFacets, ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
+import type { Forbidden } from "@inventory/kernel/AccessError"
 
 /**
  * What each endpoint of the items group does. Any member may read them, and only their own organization's: the
@@ -22,11 +25,15 @@ export const itemsEndpoints = Effect.gen(function* () {
   const imports = yield* ImportStore
   const items = yield* ItemStore
   return {
-    list: Effect.fn("items.list")(function* () {
+    list: Effect.fn("items.list")(function* (): Effect.fn.Return<ReadonlyArray<StoredItem>, never, CurrentActor> {
       const actor = yield* CurrentActor
       return yield* imports.items(actor.organizationId)
     }),
-    page: Effect.fn("items.page")(function* ({ query }: { readonly query: ItemQueryParams }) {
+    page: Effect.fn("items.page")(function* ({
+      query
+    }: {
+      readonly query: ItemQueryParams
+    }): Effect.fn.Return<ItemPage, never, CurrentActor> {
       const actor = yield* CurrentActor
       return yield* items.page(
         ItemQuery.make({
@@ -40,7 +47,7 @@ export const itemsEndpoints = Effect.gen(function* () {
         actor.organizationId
       )
     }),
-    facets: Effect.fn("items.facets")(function* () {
+    facets: Effect.fn("items.facets")(function* (): Effect.fn.Return<ItemFacets, never, CurrentActor> {
       const actor = yield* CurrentActor
       return yield* items.facets(actor.organizationId)
     }),
@@ -51,7 +58,7 @@ export const itemsEndpoints = Effect.gen(function* () {
     }: {
       readonly params: { readonly id: ItemId }
       readonly payload: ItemEdit
-    }) {
+    }): Effect.fn.Return<StoredItem, Forbidden | ItemChanged | ItemNotFound, CurrentActor> {
       const actor = yield* requireRole("editor")
       const done = yield* items.edit(params.id, actor, payload)
       return yield* EditOutcome.match(done, {

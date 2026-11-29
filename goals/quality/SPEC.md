@@ -80,8 +80,8 @@ which is why `from` names it; the other four rest on no exploration, and each sa
 
 ## Decisions
 
-None is answered for this goal yet. The open ones are in [PLAN.md](PLAN.md), "His to decide", and each is put to
+The questions of steps 2, 5 and 6 were answered on 2026-11-29; the answers are in PLAN.md beside them. The open ones are in [PLAN.md](PLAN.md), "His to decide", and each is put to
 Benjamin when its step opens. Step 7's are in the exploration's
-[DECISIONS.md](../../explorations/alchemy-domain/DECISIONS.md): of decisions 1 to 40 only 21a is open, and 42 to 56
-and 60 to 62 are asked each when its move opens. The one answer this session gave is there too: "a change number's 0
+[DECISIONS.md](../../explorations/alchemy-domain/DECISIONS.md): of decisions 1 to 40 only 21a is open, and 42 to 55
+and 60 to 62 are asked each when its move opens (56 was answered when move 3 opened). The one answer this session gave is there too: "a change number's 0
 for none stays in the model's state" (2026-11-25).

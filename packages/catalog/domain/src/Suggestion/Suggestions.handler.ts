@@ -83,7 +83,7 @@ export const propose = Effect.fn("Suggestions.propose")(function* <R>(input: {
   readonly source: SuggestSource
   readonly fileName: string
   readonly take: Effect.Effect<AllowanceAnswer, never, R>
-}) {
+}): Effect.fn.Return<Proposed, never, R | Answerer> {
   const answerer = yield* Answerer
   const asked = digest(input.source)
   if (questions(asked) === 0) {
@@ -140,6 +140,13 @@ export const propose = Effect.fn("Suggestions.propose")(function* <R>(input: {
   return proposed
 })
 
+/** What a request for suggestions stored, who answered, and what happened, in lines. */
+type Suggested = {
+  readonly made: ReadonlyArray<Suggestion>
+  readonly answeredBy: AnsweredBy
+  readonly lines: ReadonlyArray<string>
+}
+
 /**
  * Asks for suggestions for what is still open in an import and stores the ones that pass the guard, with one audit
  * line, in one batch. A row that has a suggestion keeps it, so a second request stores nothing twice. Answers what
@@ -149,7 +156,11 @@ export const suggest = Effect.fn("Suggestions.suggest")(function* (input: {
   readonly importId: ImportId
   readonly fileName: string
   readonly source: SuggestSource
-}) {
+}): Effect.fn.Return<
+  Suggested,
+  never,
+  Answerer | CurrentActor | ModelAllowance | SecureRandom.SecureRandom | SuggestionStore
+> {
   const actor = yield* CurrentActor
   const store = yield* SuggestionStore
   const allowance = yield* ModelAllowance

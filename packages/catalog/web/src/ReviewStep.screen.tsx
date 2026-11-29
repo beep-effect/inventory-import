@@ -229,13 +229,14 @@ function ReviewBody(props: { readonly view: ImportView; readonly table: StagedTa
   const summary = [
     read,
     ...(fixed.cells === 0 ? [] : [`${fixed.cells} values fixed for you`]),
-    ...current.unusedColumns.map(notImportedColumn)
+    ...A.map(current.unusedColumns, notImportedColumn)
   ]
   // A file column suggested for a field that still has none: offered, matched only when the person presses it.
-  const columnSuggestions = view.suggestions.filter(
+  const columnSuggestions = A.filter(
+    view.suggestions,
     (suggestion): suggestion is Extract<Suggestion, { readonly kind: "column" }> =>
       suggestion.kind === "column" &&
-      current.mapping.some((matched) => matched.field === suggestion.field && O.isNone(matchedColumn(matched)))
+      A.some(current.mapping, (matched) => matched.field === suggestion.field && O.isNone(matchedColumn(matched)))
   )
   // Offered for a row that cannot be imported, and for a heading no field reads while a field has no column.
   const canSuggest = offersSuggestions({
@@ -252,7 +253,7 @@ function ReviewBody(props: { readonly view: ImportView; readonly table: StagedTa
             {suggesting ? "Suggesting fixes" : "Suggest fixes"}
           </Button>
         )}
-        {columnSuggestions.map((suggestion) => (
+        {A.map(columnSuggestions, (suggestion) => (
           <Button
             key={suggestion.id}
             variant="outline"
@@ -269,13 +270,16 @@ function ReviewBody(props: { readonly view: ImportView; readonly table: StagedTa
             onNone: () => null,
             onSome: (suggested) => (
               <span role="status" className="min-w-0 text-foreground">
-                {[
-                  ...(A.isReadonlyArrayEmpty(suggested.lines) ? ["Suggested nothing new"] : suggested.lines),
-                  AnsweredBy.match(suggested.answeredBy, {
-                    Model: (by) => `Answered by the model ${by.model}.`,
-                    Rules: (by) => `Answered by the fixed rules, not a model: ${by.reason}`
-                  })
-                ].join(". ")}
+                {A.join(
+                  [
+                    ...(A.isReadonlyArrayEmpty(suggested.lines) ? ["Suggested nothing new"] : suggested.lines),
+                    AnsweredBy.match(suggested.answeredBy, {
+                      Model: (by) => `Answered by the model ${by.model}.`,
+                      Rules: (by) => `Answered by the fixed rules, not a model: ${by.reason}`
+                    })
+                  ],
+                  ". "
+                )}
               </span>
             )
           }
@@ -284,9 +288,9 @@ function ReviewBody(props: { readonly view: ImportView; readonly table: StagedTa
     )
   const activity: Activity = Activity.make({
     steps: [
-      ...table.notes.map((note, index) => ({ id: `note-${index}`, by: "read" as const, label: note.message })),
+      ...A.map(table.notes, (note, index) => ({ id: `note-${index}`, by: "read" as const, label: note.message })),
       // A column of the file no field of an item reads: said here, never stored.
-      ...current.unusedColumns.map((column) => ({
+      ...A.map(current.unusedColumns, (column) => ({
         id: `unused-${column.index}`,
         by: "read" as const,
         label: notImportedColumn(column)
@@ -343,7 +347,7 @@ function ReviewBody(props: { readonly view: ImportView; readonly table: StagedTa
         // added). The same value over every row of the file is in the activity.
         totals={[
           { label: "Stock value", value: totalText(sums.readyStockValue) },
-          ...sums.readyQuantities.map((total) => ({ label: total.unit, value: whole.format(total.quantity) }))
+          ...A.map(sums.readyQuantities, (total) => ({ label: total.unit, value: whole.format(total.quantity) }))
         ]}
         activity={activity}
         recheck={given.recheck}

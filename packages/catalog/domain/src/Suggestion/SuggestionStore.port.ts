@@ -11,19 +11,21 @@ import * as Context from "effect/Context"
 import type * as Effect from "effect/Effect"
 import type { StoreSuggestions } from "./values/StoreSuggestions.value.ts"
 
-/** The suggestions of an import, as stored. */
-export class SuggestionStore extends Context.Service<
-  SuggestionStore,
-  {
-    /** Every suggestion stored for the import, oldest first: what the review is given, on the server and the screen. */
-    readonly list: {
-      (organizationId: OrganizationId): (self: ImportId) => Effect.Effect<ReadonlyArray<Suggestion>>
-      (self: ImportId, organizationId: OrganizationId): Effect.Effect<ReadonlyArray<Suggestion>>
-    }
-    /**
-     * Stores the suggestions and the audit line in one batch, only while the import is open. A row and field that
-     * already has a suggestion keeps it, so a second request stores nothing twice. Answers the ones this write stored.
-     */
-    readonly store: (write: StoreSuggestions) => Effect.Effect<ReadonlyArray<Suggestion>>
+/** What the suggestion store does, member by member. */
+export interface SuggestionStoreShape {
+  /** Every suggestion stored for the import, oldest first: what the review is given, on the server and the screen. */
+  readonly list: {
+    (organizationId: OrganizationId): (self: ImportId) => Effect.Effect<ReadonlyArray<Suggestion>>
+    (self: ImportId, organizationId: OrganizationId): Effect.Effect<ReadonlyArray<Suggestion>>
   }
->()("@inventory/catalog-domain/Suggestion/SuggestionStore.port/SuggestionStore") {}
+  /**
+   * Stores the suggestions and the audit line in one batch, only while the import is open. A row and field that
+   * already has a suggestion keeps it, so a second request stores nothing twice. Answers the ones this write stored.
+   */
+  readonly store: (write: StoreSuggestions) => Effect.Effect<ReadonlyArray<Suggestion>>
+}
+
+/** The suggestions of an import, as stored. */
+export class SuggestionStore extends Context.Service<SuggestionStore, SuggestionStoreShape>()(
+  "@inventory/catalog-domain/Suggestion/SuggestionStore.port/SuggestionStore"
+) {}

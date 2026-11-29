@@ -15,3 +15,7 @@ export const ChoicesSaved = LiteralKit(["saved", "same", "closed", "busy"]).anno
 })
 /** The decoded value of `ChoicesSaved`. */
 export type ChoicesSaved = typeof ChoicesSaved.Type
+/** `ChoicesSaved` on the wire. */
+export declare namespace ChoicesSaved {
+  export type Encoded = "saved" | "same" | "closed" | "busy"
+}

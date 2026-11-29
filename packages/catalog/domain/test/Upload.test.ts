@@ -55,7 +55,7 @@ describe("pieces", () => {
     const check = (chunks: typeof pieces) =>
       chunkProblem({ fileName: "items.csv", rowCount: rows.length, chunkCount: 3, chunks })
     expect(check(pieces)).toEqual(O.none())
-    expect(check(pieces.slice(0, 2))).toEqual(
+    expect(check(A.take(pieces, 2))).toEqual(
       O.some(
         expect.objectContaining({
           kind: "incomplete",
@@ -67,7 +67,7 @@ describe("pieces", () => {
     const [first, second, third] = O.getOrThrow(O.all([A.get(pieces, 0), A.get(pieces, 1), A.get(pieces, 2)]))
     expect(check([first, first, third])).not.toEqual(O.none())
     // The second piece carries rows of the first again: the count adds up, the order does not.
-    const overlapping = { seq: 1, rows: [...first.rows.slice(-1), ...second.rows.slice(0, -1)] }
+    const overlapping = { seq: 1, rows: A.appendAll(A.takeRight(first.rows, 1), A.dropRight(second.rows, 1)) }
     expect(check([first, overlapping, third])).toEqual(
       O.some(expect.objectContaining({ kind: "incomplete", problem: 'The rows of "items.csv" arrived out of order.' }))
     )

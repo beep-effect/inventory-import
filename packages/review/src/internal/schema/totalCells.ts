@@ -1,6 +1,7 @@
 /**
  * A region row's text completed for its columns, and the one constructor that completes it.
- * The review package's own: `ReviewDraft.rules.ts` hands `TotalCells` and `totalCells` on under its own path.
+ * The review package's own: `ReviewDraft.rules.ts` hands `TotalCells` and `totalCells` on under its own path, and
+ * `ReviewRegion.schema.ts` reads `TotalCells` from here, so the schema module never imports the rules module.
  *
  * @packageDocumentation
  */
@@ -72,7 +73,7 @@ const completeSource = (
 ): Completed => {
   const cells = Completed.make(source)
   Object.setPrototypeOf(cells, null)
-  for (const column of columns) if (!Object.hasOwn(cells, column.id)) Object.assign(cells, { [column.id]: "" })
+  for (const column of columns) if (!R.has<string, string>(cells, column.id)) Object.assign(cells, { [column.id]: "" })
   completed.add(cells)
   completedSources.set(source, { columns, cells })
   return cells

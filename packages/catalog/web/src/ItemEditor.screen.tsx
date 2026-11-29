@@ -45,7 +45,7 @@ import { invalidate } from "@inventory/client/Api"
 import { keptOfMember, memberKey } from "@inventory/client/MemberAtoms"
 import { optimisticChange, optimisticWrite } from "@inventory/client/OptimisticAtoms"
 import { catalogApi } from "./Catalog.runtime.ts"
-import { itemsPage } from "./ItemsPage.screen.tsx"
+import { itemsPage } from "./Items.atoms.ts"
 import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import type { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import { categories, Category } from "@inventory/catalog-contract/values/Category.value"
@@ -83,7 +83,7 @@ function FromTheFile(props: { readonly item: StoredItem }) {
     <dl className="flex flex-col gap-2 text-sm">
       <div className="flex gap-2">
         <dt className="w-24 shrink-0 text-muted-foreground">Tags</dt>
-        <dd>{A.isReadonlyArrayEmpty(item.tags) ? <NotSet /> : item.tags.join(", ")}</dd>
+        <dd>{A.isReadonlyArrayEmpty(item.tags) ? <NotSet /> : A.join(item.tags, ", ")}</dd>
       </div>
       <div className="flex gap-2">
         <dt className="w-24 shrink-0 text-muted-foreground">Dimensions</dt>
@@ -98,7 +98,7 @@ function FromTheFile(props: { readonly item: StoredItem }) {
             <NotSet />
           ) : (
             <ul className="flex flex-col gap-1">
-              {item.vendors.map((vendor, index) => (
+              {A.map(item.vendors, (vendor, index) => (
                 <li key={`${vendor.vendorName}:${index}`}>
                   <span className="font-medium">{vendor.vendorName}</span>
                   {vendor.isPreferred ? " · preferred" : ""}
@@ -402,7 +402,7 @@ export function ItemEditor(props: {
                     O.map(S.decodeUnknownOption(Category)(event.target.value), (category) => set("category", category))
                   }}
                 >
-                  {categories.map((category) => (
+                  {A.map(categories, (category) => (
                     <NativeSelectOption key={category} value={category}>
                       {category}
                     </NativeSelectOption>
@@ -418,7 +418,7 @@ export function ItemEditor(props: {
                     O.map(S.decodeUnknownOption(Uom)(event.target.value), (uom) => set("uom", uom))
                   }}
                 >
-                  {uoms.map((uom) => (
+                  {A.map(uoms, (uom) => (
                     <NativeSelectOption key={uom} value={uom}>
                       {uom}
                     </NativeSelectOption>

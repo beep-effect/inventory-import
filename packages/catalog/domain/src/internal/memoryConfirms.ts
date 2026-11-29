@@ -29,7 +29,7 @@ import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
-import { ImportStore } from "../Import/ImportStore.port.ts"
+import type { ImportStoreShape } from "../Import/ImportStore.port.ts"
 import type { Confirmed } from "../Import/values/Confirmed.value.ts"
 import type { ConfirmWrite } from "../Import/values/ConfirmWrite.value.ts"
 import type { TakeBackWrite } from "../Import/values/TakeBackWrite.value.ts"
@@ -45,7 +45,7 @@ const byMoment = Order.mapInput(DateTime.Order, (confirm: MemConfirm) => confirm
 export const memoryConfirms = ({
   ref
 }: TwinParts): Pick<
-  ImportStore["Service"],
+  ImportStoreShape,
   | "listPast"
   | "createdRows"
   | "changes"

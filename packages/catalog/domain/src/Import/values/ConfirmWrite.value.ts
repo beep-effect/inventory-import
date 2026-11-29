@@ -54,7 +54,7 @@ export class ConfirmWrite extends S.Opaque<ConfirmWrite, { readonly brand: uniqu
     )
     .annotate({ identifier: "ConfirmWrite", description: "One confirm of an import, as it is written" })
 ) {}
-/** `ConfirmWrite` as it is encoded. */
+/** `ConfirmWrite` on the wire. */
 export declare namespace ConfirmWrite {
   export interface Encoded {
     readonly draft: string

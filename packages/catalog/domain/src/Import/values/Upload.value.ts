@@ -16,7 +16,7 @@ export class Upload extends S.Opaque<Upload, { readonly brand: unique symbol }>(
     chunkCount: S.Int
   }).annotate({ description: "An unfinished upload, without its pieces" })
 ) {}
-/** `Upload` as it is stored. */
+/** `Upload` on the wire: an upload that has not finished. */
 export declare namespace Upload {
   export interface Encoded {
     readonly id: string

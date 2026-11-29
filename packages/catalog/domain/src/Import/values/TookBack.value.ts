@@ -14,7 +14,7 @@ export const TookBackKind = LiteralKit(["tookBack", "nothingInForce"]).annotate(
 })
 /** The decoded value of `TookBackKind`. */
 export type TookBackKind = typeof TookBackKind.Type
-/** `TookBackKind` as it is encoded. */
+/** `TookBackKind` on the wire. */
 export declare namespace TookBackKind {
   export type Encoded = "tookBack" | "nothingInForce"
 }
@@ -40,7 +40,7 @@ export const TookBack = TookBackKind.mapMembers(() => Tuple.make(TakenBack, Noth
 )
 /** The decoded value of `TookBack`. */
 export type TookBack = typeof TookBack.Type
-/** `TookBack` as it is encoded. */
+/** `TookBack` on the wire. */
 export declare namespace TookBack {
   export type Encoded = { readonly kind: "tookBack" } | { readonly kind: "nothingInForce" }
 }

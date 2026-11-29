@@ -19,7 +19,8 @@ import type { TakenBackKind } from "@inventory/catalog-contract/Import/values/Ta
 import type { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
 import { fieldLabels } from "@inventory/catalog-contract/values/Field.value"
 import { Keep, sameDecision } from "../Draft.state.ts"
-import type { LinePick, LineShown, Named, RowDecision, Side } from "../Draft.state.ts"
+import type { LinePick, Named, RowDecision, Side } from "../Draft.state.ts"
+import type { LineShown } from "./draftHolds.ts"
 
 const label = (field: string): string =>
   O.match(R.get<string, string>(fieldLabels, field), { onNone: () => field, onSome: identity })

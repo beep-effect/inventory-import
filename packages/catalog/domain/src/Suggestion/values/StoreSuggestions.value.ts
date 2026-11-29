@@ -18,7 +18,7 @@ export class StoreSuggestions extends S.Opaque<StoreSuggestions, { readonly bran
     audit: Activity.pipe(S.annotateKey({ description: '"Asked for suggestions", written in the same batch' }))
   }).annotate({ identifier: "StoreSuggestions", description: "New suggestions for an import, with their audit line" })
 ) {}
-/** `StoreSuggestions` as it is encoded. */
+/** `StoreSuggestions` on the wire. */
 export declare namespace StoreSuggestions {
   export interface Encoded {
     readonly draft: string

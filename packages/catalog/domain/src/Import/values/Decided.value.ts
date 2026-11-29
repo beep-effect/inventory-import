@@ -16,7 +16,7 @@ export const DecidedKind = LiteralKit(["saved", "closed", "rematched", "moved", 
 })
 /** The decoded value of `DecidedKind`. */
 export type DecidedKind = typeof DecidedKind.Type
-/** `DecidedKind` as it is encoded. */
+/** `DecidedKind` on the wire. */
 export declare namespace DecidedKind {
   export type Encoded = "saved" | "closed" | "rematched" | "moved" | "itemsChanged"
 }
@@ -69,7 +69,7 @@ export const Decided = DecidedKind.mapMembers(() =>
 ).pipe(S.annotate({ identifier: "Decided", description: "What a save of decisions did" }), S.toTaggedUnion("kind"))
 /** The decoded value of `Decided`. */
 export type Decided = typeof Decided.Type
-/** `Decided` as it is encoded. */
+/** `Decided` on the wire. */
 export declare namespace Decided {
   export type Encoded =
     | { readonly kind: "saved"; readonly revision: number; readonly changed: boolean }

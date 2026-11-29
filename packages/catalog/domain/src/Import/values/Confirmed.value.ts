@@ -15,7 +15,7 @@ export const ConfirmedKind = LiteralKit(["confirmed", "closed", "moved", "itemsC
 })
 /** The decoded value of `ConfirmedKind`. */
 export type ConfirmedKind = typeof ConfirmedKind.Type
-/** `ConfirmedKind` as it is encoded. */
+/** `ConfirmedKind` on the wire. */
 export declare namespace ConfirmedKind {
   export type Encoded = "confirmed" | "closed" | "moved" | "itemsChanged"
 }
@@ -64,7 +64,7 @@ export const Confirmed = ConfirmedKind.mapMembers(() =>
 )
 /** The decoded value of `Confirmed`. */
 export type Confirmed = typeof Confirmed.Type
-/** `Confirmed` as it is encoded. */
+/** `Confirmed` on the wire. */
 export declare namespace Confirmed {
   export type Encoded =
     | { readonly kind: "confirmed" }

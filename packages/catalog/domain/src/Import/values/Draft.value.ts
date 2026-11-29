@@ -36,18 +36,18 @@ export class Draft extends S.Opaque<Draft, { readonly brand: unique symbol }>()(
     })
   }).annotate({ description: "An import as stored, without its rows" })
 ) {}
-/** `Draft` as it is stored. */
+/** `Draft` on the wire: an import as stored, without its rows. */
 export declare namespace Draft {
   export interface Encoded {
     readonly id: string
     readonly fileName: string
     readonly headJson: string
     readonly rowCount: number
-    readonly status: "open" | "imported" | "takenBack"
+    readonly status: DraftStatus.Encoded
     readonly actorName: string
-    readonly createdAt: string
+    readonly createdAt: Instant.Encoded
     readonly importedBy: string | null
-    readonly importedAt: string | null
+    readonly importedAt: Instant.Encoded | null
     readonly revision: number
     readonly needsAtStart: number
     readonly choicesJson: string

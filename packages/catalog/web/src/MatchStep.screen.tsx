@@ -55,7 +55,7 @@ export function MatchStep(props: {
       if (Exit.isFailure(exit)) toastError(exit.cause.pipe(Cause.squash), { lead: O.none() })
     })
 
-  const rows: ReadonlyArray<Row> = view.mapping.map((entry) => ({ match: entry }))
+  const rows: ReadonlyArray<Row> = A.map(view.mapping, (entry) => ({ match: entry }))
   const columns: ReadonlyArray<RecordColumn<Row>> = [
     {
       id: "field",
@@ -64,7 +64,7 @@ export function MatchStep(props: {
       cell: ({ match: entry }) => (
         <span className="inline-flex items-center gap-2">
           {fieldLabels[entry.field]}
-          {requiredFields.includes(entry.field) ? <StatusPill tone="outline">Required</StatusPill> : null}
+          {A.contains(requiredFields, entry.field) ? <StatusPill tone="outline">Required</StatusPill> : null}
         </span>
       )
     },
@@ -100,15 +100,16 @@ export function MatchStep(props: {
       label: "Examples",
       cell: ({ match: entry }) => {
         const examples = O.match(matchedColumn(entry), { onNone: () => [], onSome: (column) => column.examples })
-        return A.isReadonlyArrayEmpty(examples) ? <NotSet /> : examples.join(" · ")
+        return A.isReadonlyArrayEmpty(examples) ? <NotSet /> : A.join(examples, " · ")
       }
     }
   ]
 
-  const matched = view.mapping.filter((entry) => O.isSome(matchedColumn(entry))).length
-  const missing = view.mapping
-    .filter((entry) => O.isNone(matchedColumn(entry)) && requiredFields.includes(entry.field))
-    .map((entry) => fieldLabels[entry.field])
+  const matched = A.filter(view.mapping, (entry) => O.isSome(matchedColumn(entry))).length
+  const missing = A.map(
+    A.filter(view.mapping, (entry) => O.isNone(matchedColumn(entry)) && A.contains(requiredFields, entry.field)),
+    (entry) => fieldLabels[entry.field]
+  )
   // Not one column found by its heading or chosen: most likely another kind of file than the one this screen takes.
   const wrongFile = matched === 0 && A.isReadonlyArrayNonEmpty(view.mapping)
   return (
@@ -151,7 +152,7 @@ export function MatchStep(props: {
       })}
       {A.isReadonlyArrayEmpty(view.unusedColumns) ? null : (
         <p className="px-4 pb-2 text-sm text-muted-foreground sm:px-9">
-          {view.unusedColumns.map(notImportedColumn).join(" · ")}
+          {A.join(A.map(view.unusedColumns, notImportedColumn), " · ")}
         </p>
       )}
       <RecordsTable
