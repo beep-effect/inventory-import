@@ -6,6 +6,11 @@
  * @packageDocumentation
  */
 import { describe, expect, it } from "@effect/vitest"
+import * as Arbitrary from "effect/Arbitrary"
+import * as Effect from "effect/Effect"
+import * as S from "effect/Schema"
+
+import { StagedHeadJson } from "@inventory/catalog-contract/Staging/values/StagedHeadJson.value"
 import {
   AbandonedBefore,
   ItemInsert,
@@ -17,10 +22,6 @@ import {
   RowNumber,
   UploadInsert
 } from "@inventory/catalog-host/ImportRows"
-import { StagedHeadJson } from "@inventory/catalog-contract/Staging/values/StagedHeadJson.value"
-import * as Arbitrary from "effect/Arbitrary"
-import * as Effect from "effect/Effect"
-import * as S from "effect/Schema"
 
 const runs = { arbitrary: { runs: 50 } }
 

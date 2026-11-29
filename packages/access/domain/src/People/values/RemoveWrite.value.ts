@@ -4,6 +4,7 @@
  * @packageDocumentation
  */
 import * as S from "effect/Schema"
+
 import { $AccessDomainId } from "../../internal/identity.ts"
 
 // The identifier keeps the subject it had in PeopleStore.port.ts: the annotation reads "People/PeopleStore".

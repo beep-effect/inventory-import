@@ -6,17 +6,19 @@
  * @packageDocumentation
  */
 import * as A from "effect/Array"
-import { dual } from "effect/Function"
 import * as Eq from "effect/Equal"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
-import { DraftEffect, DraftEvent, Said, over, sameDecision } from "./Draft.state.ts"
+
 import type { Draft, Stepped } from "./Draft.state.ts"
-import { shown } from "./internal/draftHolds.ts"
-import { lined } from "./internal/draftLines.ts"
+import { DraftEffect, DraftEvent, Said, over, sameDecision } from "./Draft.state.ts"
 import { reached } from "./internal/draftConfirm.ts"
 import { transition } from "./internal/draftEvents.ts"
+import { shown } from "./internal/draftHolds.ts"
+import { lined } from "./internal/draftLines.ts"
 
 /** True when two screens show the same decision on every row: one with nothing in it reads as none. */
 const sameShown = (one: SavedDecisions, other: SavedDecisions): boolean =>

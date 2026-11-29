@@ -5,28 +5,30 @@
  * @packageDocumentation
  */
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
+import * as A from "effect/Array"
 import * as Exit from "effect/Exit"
 import * as O from "effect/Option"
-import * as A from "effect/Array"
 import * as Str from "effect/String"
-import { PageHeader } from "@inventory/ui/PageHeader"
+
+import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
+import type { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
+import { matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
+import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import type { Field } from "@inventory/catalog-contract/values/Field.value"
+import { fieldLabels, requiredFields } from "@inventory/catalog-contract/values/Field.value"
+import { toastCause } from "@inventory/client/SayError"
 import { NotSet } from "@inventory/ui/NotSet"
-import { RecordsTable } from "@inventory/ui/components/data-table/data-table-records"
-import type { RecordColumn } from "@inventory/ui/components/data-table/data-table-records"
+import { PageHeader } from "@inventory/ui/PageHeader"
+import { navigate } from "@inventory/ui/Route"
 import { StatusPill } from "@inventory/ui/StatusPill"
 import { Button } from "@inventory/ui/components/button"
+import type { RecordColumn } from "@inventory/ui/components/data-table/data-table-records"
+import { RecordsTable } from "@inventory/ui/components/data-table/data-table-records"
 import { NativeSelect, NativeSelectOption } from "@inventory/ui/components/native-select"
+
 import { matchColumn } from "./Imports.atoms.ts"
-import { navigate } from "@inventory/ui/Route"
-import { importAddress } from "./internal/route.ts"
-import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
-import { matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
-import type { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
-import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
-import { fieldLabels, requiredFields } from "@inventory/catalog-contract/values/Field.value"
-import type { Field } from "@inventory/catalog-contract/values/Field.value"
-import { toastCause } from "@inventory/client/SayError"
 import { notImportedColumn } from "./internal/format.tsx"
+import { importAddress } from "./internal/route.ts"
 
 const howWords = {
   heading: "By its heading",

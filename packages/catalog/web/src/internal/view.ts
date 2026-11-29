@@ -1,3 +1,5 @@
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 /**
  * These pure functions apply assistant changes and take them back. Keep the table's own view as the source
  * of truth, and let a take-back undo only the change it names.
@@ -5,15 +7,14 @@
  * @packageDocumentation
  */
 import { dual } from "effect/Function"
-import * as R from "effect/Record"
-import * as A from "effect/Array"
-import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
-import { ViewChange } from "@inventory/catalog-contract/Assistant/values/ViewChange.value"
+
 import type { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
 import type { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values/ColumnCatalog.value"
+import { ViewChange } from "@inventory/catalog-contract/Assistant/values/ViewChange.value"
 import type { ViewOperator } from "@inventory/catalog-contract/Assistant/values/ViewOperator.value"
 /** One sort as captured by an undo patch. */
 export class Sort extends S.Opaque<Sort, { readonly brand: unique symbol }>()(

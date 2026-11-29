@@ -1,3 +1,9 @@
+import type * as O from "effect/Option"
+import * as S from "effect/Schema"
+import * as Tuple from "effect/Tuple"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 /**
  * What a confirm does with one item of a file, by `status`, worked out before anything is written. A row is
  * planned as ready only where the review made an item for it, so the store is never handed an item the screen refused.
@@ -5,15 +11,12 @@
  * @packageDocumentation
  */
 import { Change } from "@inventory/catalog-contract/Import/values/Change.value"
-import { maxReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
+import { maxReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { maxPart } from "@inventory/catalog-contract/Staging/Staged.read"
 import { RowNumber } from "@inventory/catalog-contract/values/RowNumber.value"
-import { LiteralKit } from "@beep/schema/LiteralKit"
-import type * as O from "effect/Option"
-import * as Tuple from "effect/Tuple"
-import * as S from "effect/Schema"
+
 import { Sentence } from "../Confirm/values/Sentence.value.ts"
 
 /** A value of a ready row that differs from its file, and who decided it when a person did. */

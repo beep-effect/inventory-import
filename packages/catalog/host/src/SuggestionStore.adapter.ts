@@ -1,3 +1,5 @@
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 /**
  * Where an import's suggestions are stored: the `importSuggestion` table, read and written through the two mappers
  * of the contract, so the stored rows keep their shape. The one thing a reader must not break: each write
@@ -6,37 +8,38 @@
  * @packageDocumentation
  */
 import { dual } from "effect/Function"
+import { identity } from "effect/Function"
+import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
-import { identity } from "effect/Function"
-import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
-import { RowId } from "@inventory/catalog-contract/values/RowId.id"
-import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import * as Str from "effect/String"
+import * as SqlClient from "effect/sql/SqlClient"
+import type * as SqlError from "effect/sql/SqlError"
+import * as SqlSchema from "effect/sql/SqlSchema"
+
+import { D1 } from "@beep/d1/D1"
+import type { D1Error } from "@beep/d1/D1Error"
+import { D1Instant } from "@beep/d1/D1Instant"
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import type { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import {
   suggestionFromStored,
   suggestionToStored
 } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
-import type { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
-import { SuggestionKind } from "@inventory/catalog-contract/Suggestion/values/SuggestionKind.value"
 import { SuggestionByKind } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
+import { SuggestionKind } from "@inventory/catalog-contract/Suggestion/values/SuggestionKind.value"
 import { Field } from "@inventory/catalog-contract/values/Field.value"
-import * as A from "effect/Array"
-import * as Effect from "effect/Effect"
-import * as Layer from "effect/Layer"
-import * as Str from "effect/String"
-import { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
 import type { SuggestionStoreShape } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
+import { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
 import { StoreSuggestions } from "@inventory/catalog-domain/Suggestion/values/StoreSuggestions.value"
-import * as SqlClient from "effect/sql/SqlClient"
-import type * as SqlError from "effect/sql/SqlError"
-import * as SqlSchema from "effect/sql/SqlSchema"
-import { D1 } from "@beep/d1/D1"
-import type { D1Error } from "@beep/d1/D1Error"
-import { D1Instant } from "@beep/d1/D1Instant"
+import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+
 import { auditLine, lineOf } from "./internal/auditLine.ts"
-import { OrganizationId, MemberId } from "@inventory/kernel/Ids"
-import { LiteralKit } from "@beep/schema/LiteralKit"
 
 // A suggestion as its table's columns hold it; `suggestionFromStored` reads it and `suggestionToStored` writes it.
 const noRowId = "" as const

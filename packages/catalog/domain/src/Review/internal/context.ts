@@ -1,31 +1,33 @@
+import * as A from "effect/Array"
+import { identity } from "effect/Function"
+import * as HashMap from "effect/HashMap"
+import * as O from "effect/Option"
+import * as R from "effect/Record"
+
+import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
+import { ColumnMatch, matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
+import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
+import { UnusedColumn } from "@inventory/catalog-contract/Import/values/UnusedColumn.value"
+import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
+import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
+import { Vendor } from "@inventory/catalog-contract/Item/values/Vendor.value"
+import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
+import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 /**
  * What every rule of the review reads: the rows of the file as items, what is stored, and the decisions in force.
  * Its package's own: `Review.rules.ts` builds one for each review and hands it to the rules.
  *
  * @packageDocumentation
  */
-import { Field, fields, fieldLabels } from "@inventory/catalog-contract/values/Field.value"
-import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
-import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import { Field, fieldLabels, fields } from "@inventory/catalog-contract/values/Field.value"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
-import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
-import { Vendor } from "@inventory/catalog-contract/Item/values/Vendor.value"
-import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
-import { ColumnMatch, matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
-import { UnusedColumn } from "@inventory/catalog-contract/Import/values/UnusedColumn.value"
-import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
-import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
-import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
-import * as A from "effect/Array"
-import { identity } from "effect/Function"
-import * as HashMap from "effect/HashMap"
-import * as O from "effect/Option"
-import * as R from "effect/Record"
+
 import { dateReadings } from "../CellReading.rules.ts"
 import { cellAt, cellValue, filledAt, reviewText } from "../CellRules.rules.ts"
-import { DateField } from "../values/DateField.value.ts"
 import { keepSome, matchColumns, totalRowNumbers } from "../Mapping.rules.ts"
-import type { RowPart, RowItem, ItemsOfRow } from "../Review.rules.ts"
+import type { ItemsOfRow, RowItem, RowPart } from "../Review.rules.ts"
+import { DateField } from "../values/DateField.value.ts"
 
 export const preferredOf = (vendors: ReadonlyArray<Vendor>): ReadonlyArray<Vendor> =>
   A.filter(vendors, (vendor) => vendor.isPreferred)

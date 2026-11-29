@@ -5,11 +5,13 @@
  * @packageDocumentation
  */
 import * as S from "effect/Schema"
+
 import { nullAsNone } from "@inventory/kernel/Wire"
+
 import { RowNumber } from "../values/RowNumber.value.ts"
 import { StagedColumn } from "../values/StagedColumn.value.ts"
 import { StagedNote } from "./values/StagedNote.value.ts"
-import { maxColumns, StagedRow } from "./values/StagedRow.value.ts"
+import { StagedRow, maxColumns } from "./values/StagedRow.value.ts"
 
 const bounded = (max: number) => S.String.check(S.isMaxLength(max))
 

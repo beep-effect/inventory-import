@@ -1,21 +1,23 @@
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 // Stages a table the way the browser does, through the real upload endpoints: begin with the head, send every
 // chunk, finish. Tests that need an import to work on start here, so they exercise the one staging path there is.
 // Each step answers a StagingOutcome; these helpers turn a FileProblem into the test's failure, as the browser does.
 import * as SecureRandom from "effect/crypto/SecureRandom"
-import * as Effect from "effect/Effect"
 import type * as HttpApiClient from "effect/http-api/HttpApiClient"
-import type { Api } from "../../../src/api/v1/Api.contract.ts"
-import { UploadHead } from "@inventory/catalog-contract/Staging/values/UploadHead.value"
+
+import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
-import { uploadChunks } from "@inventory/catalog-domain/Staging/Upload.rules"
-import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import { UploadChunk } from "@inventory/catalog-contract/Staging/Upload.payload"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
-import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
+import { UploadHead } from "@inventory/catalog-contract/Staging/values/UploadHead.value"
+import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
+import { uploadChunks } from "@inventory/catalog-domain/Staging/Upload.rules"
+
+import type { Api } from "../../../src/api/v1/Api.contract.ts"
 type Client = HttpApiClient.ForApi<typeof Api>
 
 // Each upload a test starts gets its own key, a fresh version 4 UUID, as each file the browser starts to send does.

@@ -1,3 +1,19 @@
+import * as NodeServices from "@effect/platform-node/NodeServices"
+import { expect, layer } from "@effect/vitest"
+import * as A from "effect/Array"
+import type * as Cause from "effect/Cause"
+import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
+import { identity } from "effect/Function"
+import * as Match from "effect/Match"
+import * as MutableHashMap from "effect/MutableHashMap"
+import * as O from "effect/Option"
+import * as Path from "effect/Path"
+import type * as PlatformError from "effect/PlatformError"
+import * as R from "effect/Record"
+import * as S from "effect/Schema"
+
+import type { Step } from "@alchemy.run/domain/Story"
 /**
  * The whole model under Verify: every proof again, then a search of every sequence of up to three commands through
  * its Api, each event delivered twice, and 200 longer walks of commands picked at random, each run on the real model
@@ -17,24 +33,9 @@
  * @packageDocumentation
  */
 import { Story } from "@alchemy.run/domain/Story"
-import type { Step } from "@alchemy.run/domain/Story"
 import * as Verify from "@alchemy.run/domain/Verify"
-import * as NodeServices from "@effect/platform-node/NodeServices"
-import { expect, layer } from "@effect/vitest"
+
 import { decisionOf } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import * as A from "effect/Array"
-import type * as Cause from "effect/Cause"
-import * as Effect from "effect/Effect"
-import * as FileSystem from "effect/FileSystem"
-import { identity } from "effect/Function"
-import * as Match from "effect/Match"
-import * as MutableHashMap from "effect/MutableHashMap"
-import * as O from "effect/Option"
-import * as Path from "effect/Path"
-import type * as PlatformError from "effect/PlatformError"
-import * as R from "effect/Record"
-import * as S from "effect/Schema"
-import { CatalogApi } from "../src/Catalog.api.ts"
 import { Catalog } from "@inventory/catalog-domain/Catalog.model"
 import * as GroupDecided from "@inventory/catalog-domain/Group/events/GroupDecided.event"
 import * as MatchColumn from "@inventory/catalog-domain/Import/commands/MatchColumn.command"
@@ -47,13 +48,15 @@ import * as DecideGroup from "@inventory/catalog-domain/Review/commands/DecideGr
 import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
 import * as UndoRowStep from "@inventory/catalog-domain/Review/commands/UndoRowStep.command"
 import { GroupPatches } from "@inventory/catalog-domain/Review/values/GroupPatches.value"
-import { Patch } from "@inventory/catalog-domain/Review/values/Patch.value"
 import { GroupRows } from "@inventory/catalog-domain/Review/values/GroupRows.value"
+import { Patch } from "@inventory/catalog-domain/Review/values/Patch.value"
+import { NO_DECISION } from "@inventory/catalog-domain/Row/Row.state"
 import * as RowDecided from "@inventory/catalog-domain/Row/events/RowDecided.event"
 import * as StepUndone from "@inventory/catalog-domain/Row/events/StepUndone.event"
-import { NO_DECISION } from "@inventory/catalog-domain/Row/Row.state"
 import { FlagsText } from "@inventory/catalog-domain/values/FlagsText.value"
 import { Level } from "@inventory/catalog-domain/values/Level.value"
+
+import { CatalogApi } from "../src/Catalog.api.ts"
 import { CatalogHandlersAnyone } from "./session.ts"
 
 /** The lock file as Verify writes it: each rule's kind and text, under the model's name. */

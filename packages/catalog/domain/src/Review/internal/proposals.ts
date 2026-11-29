@@ -1,3 +1,15 @@
+import * as A from "effect/Array"
+import { dual } from "effect/Function"
+import * as O from "effect/Option"
+import * as Str from "effect/String"
+
+import { skuPattern } from "@inventory/catalog-contract/Item/values/ItemFields.value"
+import {
+  Suggestion,
+  suggestionField as suggestionFieldOf,
+  suggestionFits
+} from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
+import { categories } from "@inventory/catalog-contract/values/Category.value"
 /**
  * What the review proposes for a cell that could be read another way: a stored suggestion, or a rule's one reading.
  * Its package's own: `Review.rules.ts` asks `proposeFor`, and `review` decides what a proposal does to a row.
@@ -5,28 +17,20 @@
  * @packageDocumentation
  */
 import { Field, fieldWords } from "@inventory/catalog-contract/values/Field.value"
-import { skuPattern } from "@inventory/catalog-contract/Item/values/ItemFields.value"
-import { categories } from "@inventory/catalog-contract/values/Category.value"
+
+import { plural } from "../../Words.rules.ts"
 import {
-  Suggestion,
-  suggestionField as suggestionFieldOf,
-  suggestionFits
-} from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
-import * as A from "effect/Array"
-import * as O from "effect/Option"
-import * as Str from "effect/String"
-import {
+  categoryStem,
+  dateReadings,
+  decimalComma,
+  isCategory,
+  named,
   readDate,
   readDecimal,
-  dateReadings,
   readVendors,
   said,
-  named,
-  isCategory,
-  twoDigitYear,
   thousandsComma,
-  decimalComma,
-  categoryStem,
+  twoDigitYear,
   wasRead,
   withPreferred
 } from "../CellReading.rules.ts"
@@ -40,11 +44,9 @@ import {
   ruleFor
 } from "../CellRules.rules.ts"
 import { keepSome } from "../Mapping.rules.ts"
-import { plural } from "../../Words.rules.ts"
 import type { ProblemKindId, Proposal } from "../Review.rules.ts"
+import type { Context, FileRow } from "./context.ts"
 import { preferredOf } from "./context.ts"
-import type { FileRow, Context } from "./context.ts"
-import { dual } from "effect/Function"
 
 const quoted = (text: string): string => (Str.isEmpty(text) ? "An empty cell" : said(text))
 

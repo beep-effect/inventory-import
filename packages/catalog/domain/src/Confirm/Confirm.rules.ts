@@ -1,3 +1,9 @@
+import * as A from "effect/Array"
+import * as O from "effect/Option"
+import * as R from "effect/Record"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+
 /**
  * What a confirm will do with each item of a file, worked out from the review before anything is written. The one
  * thing not to break: the plan is the review's verdict and nothing else. A row is planned as ready only where the
@@ -6,30 +12,26 @@
  * @packageDocumentation
  */
 import { changeDecidedBy } from "@inventory/catalog-contract/Import/values/Change.value"
-import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { maxReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { decidedByNobody, decidedByPerson } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
+import { maxReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { DisplayName } from "@inventory/kernel/Text"
-import * as Str from "effect/String"
-import * as A from "effect/Array"
-import * as O from "effect/Option"
-import * as R from "effect/Record"
-import * as S from "effect/Schema"
+
 import { saidParts } from "../Review/CellReading.rules.ts"
-import { unreadReason } from "../Review/Review.rules.ts"
 import type { Review } from "../Review/Review.rules.ts"
-import { RowStatus } from "../values/RowStatus.value.ts"
+import { unreadReason } from "../Review/Review.rules.ts"
 import { plural } from "../Words.rules.ts"
 import { ConfirmPlan } from "../values/ConfirmPlan.value.ts"
 import {
-  oneItemPart,
   PlannedAlready,
   PlannedChange,
   PlannedNotImported,
   PlannedReady,
   PlannedRow,
-  PlannedUpdate
+  PlannedUpdate,
+  oneItemPart
 } from "../values/PlannedRow.value.ts"
+import { RowStatus } from "../values/RowStatus.value.ts"
 import { Sentence } from "./values/Sentence.value.ts"
 
 // Whether a reason's sentence holds something to say (`Sentence`).

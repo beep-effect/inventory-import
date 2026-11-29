@@ -1,5 +1,3 @@
-import { emptyFacets } from "./support/catalog.ts"
-import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 // One item's save, after the row that pressed it has left the screen. A save runs to its end whatever happens to its
 // row, so two things must outlive the row: that a save of the item is out (or the row that comes back offers Edit on
 // the revision the first save is about to move, and the second save is refused as "changed by someone else": their
@@ -8,27 +6,32 @@ import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 // again only after it, still shows the saved values on the old one.
 import { describe, expect, it } from "@effect/vitest"
 import { assertDefined, assertTrue } from "@effect/vitest/utils"
-import { EditorForm, EditorState } from "../src/ItemEditor.state.ts"
 import * as A from "effect/Array"
+import * as BigDecimal from "effect/BigDecimal"
+import * as DateTime from "effect/DateTime"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import * as BigDecimal from "effect/BigDecimal"
-import * as DateTime from "effect/DateTime"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
+
 import { vi } from "vitest"
+
+import { ItemChanged } from "@inventory/catalog-contract/Catalog.contract"
+import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
+import { ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
+import { active } from "@inventory/catalog-contract/Item/values/Stocking.value"
+import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
+import { editItem, itemEditor, saveOut } from "@inventory/catalog-web/ItemEditor"
+import { Forbidden } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
-import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
-import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
-import { active } from "@inventory/catalog-contract/Item/values/Stocking.value"
-import { ItemChanged } from "@inventory/catalog-contract/Catalog.contract"
-import { ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
-import { Forbidden } from "@inventory/kernel/AccessError"
-import { editItem, itemEditor, saveOut } from "@inventory/catalog-web/ItemEditor"
+
+import { EditorForm, EditorState } from "../src/ItemEditor.state.ts"
 import { itemsPage } from "../src/Items.atoms.ts"
+import { emptyFacets } from "./support/catalog.ts"
 import { registryFor, registryStart } from "./support/catalog.ts"
 
 // A desk-wide page on another screen than Items, with no row of any item drawn unless the test says so; where the

@@ -8,12 +8,14 @@ import * as A from "effect/Array"
 import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+
 import type { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
-import { DraftEffect, HeldBack, changesBetween, deltaOf, hasDecision, only, sameDecision } from "../Draft.state.ts"
+
 import type { Draft, Side, Stepped } from "../Draft.state.ts"
-import { matchWithin, oldestOf } from "./draftParts.ts"
+import { DraftEffect, HeldBack, changesBetween, deltaOf, hasDecision, only, sameDecision } from "../Draft.state.ts"
 import { changesOf, heldAt, heldDecisions, shown } from "./draftHolds.ts"
 import { lined } from "./draftLines.ts"
+import { matchWithin, oldestOf } from "./draftParts.ts"
 import { sending } from "./draftSends.ts"
 
 /**

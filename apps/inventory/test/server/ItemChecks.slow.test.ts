@@ -8,15 +8,17 @@
  * @packageDocumentation
  */
 import { expect, layer } from "@effect/vitest"
-import { ItemFields, skuPattern } from "@inventory/catalog-contract/Item/values/ItemFields.value"
-import { decimalPattern, UnitCost } from "@inventory/catalog-contract/Item/values/UnitCost.value"
-import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
+
+import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
+import { ItemFields, skuPattern } from "@inventory/catalog-contract/Item/values/ItemFields.value"
+import { UnitCost, decimalPattern } from "@inventory/catalog-contract/Item/values/UnitCost.value"
+
 import { TestDatabase } from "./support/app.ts"
 
 const runs = { arbitrary: { runs: 40 } }

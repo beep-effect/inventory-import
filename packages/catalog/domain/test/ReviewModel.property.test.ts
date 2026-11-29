@@ -9,24 +9,25 @@
  * @packageDocumentation
  */
 import { describe, expect, it } from "@effect/vitest"
-import * as A from "effect/Array"
 import * as Arbitrary from "effect/Arbitrary"
+import * as A from "effect/Array"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
 import { Actor } from "@inventory/catalog-domain/Actor/Actor.context"
+import { DraftWrite } from "@inventory/catalog-domain/Draft/values/DraftWrite.value"
+import * as GroupState from "@inventory/catalog-domain/Group/Group.state"
 import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
-import { Change } from "@inventory/catalog-domain/values/Change.value"
 import { Columns } from "@inventory/catalog-domain/Import/values/Columns.value"
+import { ItemRowWrite } from "@inventory/catalog-domain/Item/ItemRowStore.port"
+import * as RowState from "@inventory/catalog-domain/Row/Row.state"
+import { Change } from "@inventory/catalog-domain/values/Change.value"
 import { Flags } from "@inventory/catalog-domain/values/Flags.value"
 import { Label } from "@inventory/catalog-domain/values/Label.value"
+import { Level } from "@inventory/catalog-domain/values/Level.value"
 import { Patch } from "@inventory/catalog-domain/values/Patch.value"
 import { Rows } from "@inventory/catalog-domain/values/Rows.value"
 import { Step } from "@inventory/catalog-domain/values/Step.value"
-import * as GroupState from "@inventory/catalog-domain/Group/Group.state"
-import * as RowState from "@inventory/catalog-domain/Row/Row.state"
-import { Level } from "@inventory/catalog-domain/values/Level.value"
-import { ItemRowWrite } from "@inventory/catalog-domain/Item/ItemRowStore.port"
-import { DraftWrite } from "@inventory/catalog-domain/Draft/values/DraftWrite.value"
 
 describe("generates only valid values", () => {
   it.prop("Step", [Arbitrary.schema(Step)], ([value]) => {

@@ -1,3 +1,12 @@
+import * as A from "effect/Array"
+import { dual, identity } from "effect/Function"
+import * as HashSet from "effect/HashSet"
+import * as MutableHashMap from "effect/MutableHashMap"
+import * as O from "effect/Option"
+import * as Order from "effect/Order"
+import * as R from "effect/Record"
+import * as S from "effect/Schema"
+
 /**
  * What a row's decision is now, read from the review's instances. The model holds no such thing: a row's own instance
  * holds only its own acts, and an act on a group of rows is one instance of its own. A row reads as its own decision,
@@ -9,24 +18,17 @@
  *
  * @packageDocumentation
  */
-import { decisionOf, nothingDecided, RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
+import { RowDecision, decisionOf, nothingDecided } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import {
+  RowPlace,
   hasKeep,
   placeKept,
   placeLeftOut,
-  placeOpen,
-  RowPlace
+  placeOpen
 } from "@inventory/catalog-contract/Import/values/RowPlace.value"
+import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import { storedKeep, storedReplace } from "@inventory/catalog-contract/Import/values/StoredChoice.value"
-import * as A from "effect/Array"
-import { dual, identity } from "effect/Function"
-import * as HashSet from "effect/HashSet"
-import * as MutableHashMap from "effect/MutableHashMap"
-import * as O from "effect/Option"
-import * as Order from "effect/Order"
-import * as R from "effect/Record"
-import * as S from "effect/Schema"
+
 import { Part } from "./values/Part.value.ts"
 import { Patch } from "./values/Patch.value.ts"
 

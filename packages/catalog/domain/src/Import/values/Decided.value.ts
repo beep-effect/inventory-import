@@ -1,3 +1,6 @@
+import * as S from "effect/Schema"
+import * as Tuple from "effect/Tuple"
+
 /**
  * What a save of decisions did, with its five makers: written (at which revision, and whether it moved the draft), or
  * why nothing was saved.
@@ -5,8 +8,6 @@
  * @packageDocumentation
  */
 import { LiteralKit } from "@beep/schema/LiteralKit"
-import * as Tuple from "effect/Tuple"
-import * as S from "effect/Schema"
 
 /** What a save of decisions did. */
 export const DecidedKind = LiteralKit(["saved", "closed", "rematched", "moved", "itemsChanged"]).annotate({

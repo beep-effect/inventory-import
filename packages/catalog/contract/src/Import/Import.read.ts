@@ -5,23 +5,25 @@
  * @packageDocumentation
  */
 import * as S from "effect/Schema"
-import { AnsweredBy } from "../values/AnsweredBy.value.ts"
-import { SavedDecisions } from "./values/SavedDecisions.value.ts"
-import { personName } from "../internal/Described.ts"
-import { ImportId } from "../values/ImportId.id.ts"
-import { RowId } from "../values/RowId.id.ts"
-import { ItemFields } from "../Item/values/ItemFields.value.ts"
-import { ColumnMatch } from "./values/ColumnMatch.value.ts"
-import { MappingChoice } from "./values/MappingChoice.value.ts"
-import { UnusedColumn } from "./values/UnusedColumn.value.ts"
-import { ImportEvent } from "./values/ImportEvent.value.ts"
-import { ImportResult } from "./values/ImportResult.value.ts"
-import { MatchTakeBack } from "./values/MatchTakeBack.value.ts"
-import { TakeBackState } from "./values/TakeBackState.value.ts"
-import { PastImport } from "./values/PastImport.value.ts"
-import { Suggestion } from "../Suggestion/values/Suggestion.value.ts"
+
 import { Instant } from "@inventory/kernel/Text"
 import { nullAsNone } from "@inventory/kernel/Wire"
+
+import { ItemFields } from "../Item/values/ItemFields.value.ts"
+import { Suggestion } from "../Suggestion/values/Suggestion.value.ts"
+import { personName } from "../internal/Described.ts"
+import { AnsweredBy } from "../values/AnsweredBy.value.ts"
+import { ImportId } from "../values/ImportId.id.ts"
+import { RowId } from "../values/RowId.id.ts"
+import { ColumnMatch } from "./values/ColumnMatch.value.ts"
+import { ImportEvent } from "./values/ImportEvent.value.ts"
+import { ImportResult } from "./values/ImportResult.value.ts"
+import { MappingChoice } from "./values/MappingChoice.value.ts"
+import { MatchTakeBack } from "./values/MatchTakeBack.value.ts"
+import { PastImport } from "./values/PastImport.value.ts"
+import { SavedDecisions } from "./values/SavedDecisions.value.ts"
+import { TakeBackState } from "./values/TakeBackState.value.ts"
+import { UnusedColumn } from "./values/UnusedColumn.value.ts"
 
 /**
  * One file on its way in, without its rows (those are fetched once from `table`, since they never change). While

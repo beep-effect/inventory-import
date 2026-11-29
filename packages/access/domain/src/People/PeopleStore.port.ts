@@ -1,3 +1,10 @@
+import * as A from "effect/Array"
+import * as Context from "effect/Context"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import * as Ref from "effect/Ref"
+
 /**
  * Where an organization's people are read and changed. Every write carries its audit line, which is written in the
  * same atomic write as the change or not at all, and every write is scoped by that line's organization.
@@ -10,15 +17,10 @@ import type { Activity } from "@inventory/kernel/Activity"
 import type { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import type { Role } from "@inventory/kernel/Role"
-import * as Context from "effect/Context"
-import * as Effect from "effect/Effect"
-import * as Layer from "effect/Layer"
-import * as Ref from "effect/Ref"
-import * as A from "effect/Array"
-import * as O from "effect/Option"
+
 import { $AccessDomainId } from "../internal/identity.ts"
-import { AccessMemoryRef, MemoryMembership } from "../internal/memory.ts"
 import type { AccessMemoryState } from "../internal/memory.ts"
+import { AccessMemoryRef, MemoryMembership } from "../internal/memory.ts"
 import { keepsAnAdmin } from "./LastAdmin.rules.ts"
 import { Account } from "./values/Account.value.ts"
 import { AddWrite } from "./values/AddWrite.value.ts"

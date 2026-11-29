@@ -1,14 +1,16 @@
+import type * as Result from "effect/Result"
+import * as S from "effect/Schema"
+
 /**
  * What an admin may ask about an organization's people, and what adding a person comes to.
  *
  * @packageDocumentation
  */
 import { Role } from "@inventory/kernel/Role"
-import type * as Result from "effect/Result"
-import * as S from "effect/Schema"
+
 import { $AccessContractId } from "../internal/identity.ts"
-import { emailDescription, EmailToFind } from "./values/EmailToFind.value.ts"
 import { AddPersonProblem } from "./values/AddPersonProblem.value.ts"
+import { EmailToFind, emailDescription } from "./values/EmailToFind.value.ts"
 import { Person } from "./values/Person.value.ts"
 
 const $I = $AccessContractId.create("People/People")

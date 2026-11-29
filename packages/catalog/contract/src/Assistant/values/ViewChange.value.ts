@@ -7,7 +7,9 @@
  */
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
+
 import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import { ColumnId } from "./ColumnId.value.ts"
 import { ViewOperator } from "./ViewOperator.value.ts"
 

@@ -5,15 +5,17 @@
  * @packageDocumentation
  */
 import * as S from "effect/Schema"
+
+import { Instant } from "@inventory/kernel/Text"
+
 import { personName } from "../../internal/Described.ts"
-import { ItemId } from "../../values/ItemId.id.ts"
 import type { Category } from "../../values/Category.value.ts"
+import { ItemId } from "../../values/ItemId.id.ts"
 import type { Dimensions } from "./Dimensions.value.ts"
 import { ItemFields } from "./ItemFields.value.ts"
 import type { Stocking } from "./Stocking.value.ts"
 import type { Uom } from "./Uom.value.ts"
 import type { Vendor } from "./Vendor.value.ts"
-import { Instant } from "@inventory/kernel/Text"
 
 /** An item as stored for one organization. */
 export class StoredItem extends S.Opaque<StoredItem, { readonly brand: unique symbol }>()(

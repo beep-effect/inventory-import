@@ -1,33 +1,35 @@
+import * as Arbitrary from "effect/Arbitrary"
+import * as A from "effect/Array"
+import type * as Cause from "effect/Cause"
+import * as Effect from "effect/Effect"
+import * as MutableHashSet from "effect/MutableHashSet"
+import * as O from "effect/Option"
+import * as R from "effect/Record"
+
+import { inject } from "vitest"
+
+import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
+import type { UploadNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
+import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import { UploadChunk } from "@inventory/catalog-contract/Staging/Upload.payload"
+import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
+import { UploadHead } from "@inventory/catalog-contract/Staging/values/UploadHead.value"
+import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 /**
  * A small file of items and three members, for the tests over the in-memory twins: no sample file, no database.
  *
  * @packageDocumentation
  */
 import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
-import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
-import { UploadHead } from "@inventory/catalog-contract/Staging/values/UploadHead.value"
 import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
+import { columnLetter } from "@inventory/catalog-domain/Reading/SheetLayout.rules"
+import { emptyText } from "@inventory/catalog-domain/Review/CellReading.rules"
+import type { Forbidden } from "@inventory/kernel/AccessError"
 import { CurrentActor } from "@inventory/kernel/Actor"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import type { Role } from "@inventory/kernel/Role"
-import * as A from "effect/Array"
-import * as Arbitrary from "effect/Arbitrary"
-import * as Effect from "effect/Effect"
-import * as MutableHashSet from "effect/MutableHashSet"
-import * as O from "effect/Option"
-import * as R from "effect/Record"
-import { emptyText } from "@inventory/catalog-domain/Review/CellReading.rules"
-import { columnLetter } from "@inventory/catalog-domain/Reading/SheetLayout.rules"
-import { inject } from "vitest"
-import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
-import type { UploadNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
-import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
-import type { Forbidden } from "@inventory/kernel/AccessError"
-import type * as Cause from "effect/Cause"
-import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
-import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
-import { UploadChunk } from "@inventory/catalog-contract/Staging/Upload.payload"
 
 const member = (id: string, name: string, role: Role, organization: string): Member =>
   Member.make({

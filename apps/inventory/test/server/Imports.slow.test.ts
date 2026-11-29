@@ -1,27 +1,29 @@
-import { assertTrue } from "@effect/vitest/utils"
 // An import of inventory items through the real handlers and SQL, on a fresh D1 database: staged, decided, confirmed,
 // counted back from what is stored, loaded a second time, a stored item replaced only when the person says so, and
 // taken back. The claims are the screens': the result's numbers add up to the rows of the file and are read from the
 // stored rows, a second load creates nothing twice, and the server reviews with the same rules as the screen.
 import { expect, layer } from "@effect/vitest"
-import { cost, digits } from "../support/cost.ts"
+import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
-import clean from "../../public/samples/items_clean.csv?raw"
-import messy from "../../public/samples/items_messy.csv?raw"
-import { Api } from "../../src/api/v1/Api.contract.ts"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+
+import { ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
 import { ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
-import { as, TypedApp } from "./support/app.ts"
-import { stage } from "./support/files.ts"
-import { upload } from "./support/upload.ts"
+import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import { ItemFilter } from "@inventory/catalog-contract/Item/values/ItemFilter.value"
 import { ItemSort } from "@inventory/catalog-contract/Item/values/ItemSort.value"
-import { ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
+
+import clean from "../../public/samples/items_clean.csv?raw"
+import messy from "../../public/samples/items_messy.csv?raw"
+import { Api } from "../../src/api/v1/Api.contract.ts"
+import { cost, digits } from "../support/cost.ts"
+import { TypedApp, as } from "./support/app.ts"
+import { stage } from "./support/files.ts"
+import { upload } from "./support/upload.ts"
 
 layer(TypedApp)("an import of items", (it) => {
   it.effect(

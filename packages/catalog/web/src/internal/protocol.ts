@@ -1,3 +1,6 @@
+import * as Data from "effect/Data"
+import * as S from "effect/Schema"
+
 /**
  * What the upload screen and its reader worker say to each other. Requests cross in the schema's encoded form and
  * are decoded by the worker. Heads and chunks are likewise encoded before the clone and decoded by the page.
@@ -10,8 +13,6 @@ import type { StagedHead } from "@inventory/catalog-contract/Staging/values/Stag
 import type { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
 import { SheetChoice } from "@inventory/catalog-domain/Reading/values/SheetChoice.value"
 import { SheetSummary } from "@inventory/catalog-domain/Reading/values/SheetSummary.value"
-import * as Data from "effect/Data"
-import * as S from "effect/Schema"
 
 /** What the page asks the reader: one file, and the sheet the person chose (null the first time). */
 export class ReadRequest extends S.Opaque<ReadRequest, { readonly brand: unique symbol }>()(

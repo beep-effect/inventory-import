@@ -7,13 +7,8 @@
  * @packageDocumentation
  */
 import { describe, expect, it } from "@effect/vitest"
-import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
-import { calendarDayPattern, isoDate } from "@inventory/catalog-contract/Item/values/IsoDate.value"
-import { discontinuedOn } from "@inventory/catalog-contract/Item/values/Stocking.value"
-import { UnitCost } from "@inventory/catalog-contract/Item/values/UnitCost.value"
-import { Vendor } from "@inventory/catalog-contract/Item/values/Vendor.value"
-import * as A from "effect/Array"
 import * as Arbitrary from "effect/Arbitrary"
+import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -21,6 +16,12 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import { calendarDayPattern, isoDate } from "@inventory/catalog-contract/Item/values/IsoDate.value"
+import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
+import { discontinuedOn } from "@inventory/catalog-contract/Item/values/Stocking.value"
+import { UnitCost } from "@inventory/catalog-contract/Item/values/UnitCost.value"
+import { Vendor } from "@inventory/catalog-contract/Item/values/Vendor.value"
 
 const twoDigits = Str.padStart(2, "0")
 // Twelve whole digits at most: a cost is below 10^12 dollars.

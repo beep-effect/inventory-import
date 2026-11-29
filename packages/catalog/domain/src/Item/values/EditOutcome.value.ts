@@ -1,10 +1,11 @@
+import * as S from "effect/Schema"
+
 /**
  * What one edit of an item by hand did, as the items' store answers it.
  *
  * @packageDocumentation
  */
 import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
-import * as S from "effect/Schema"
 
 /**
  * What an edit did: changed the item (`Edited`), found it already as asked (`Same`: the same edit sent again, which

@@ -9,12 +9,14 @@ import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
+
+import { SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
+import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
+
 import messy from "../../public/samples/items_messy.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
-import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import { SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
-import { as, TypedApp } from "./support/app.ts"
+import { TypedApp, as } from "./support/app.ts"
 import { stage } from "./support/files.ts"
 import { upload } from "./support/upload.ts"
 

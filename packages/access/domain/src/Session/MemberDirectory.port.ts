@@ -1,3 +1,10 @@
+import * as A from "effect/Array"
+import * as Context from "effect/Context"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import * as Ref from "effect/Ref"
+
 /**
  * Who a signed-in user acts as. Only the identity seam reads it: unlike every other port, it is not scoped to one
  * organization, because it is what finds the organization.
@@ -9,15 +16,10 @@ import { OrganizationChoice } from "@inventory/access-contract/Session/values/Or
 import { TestAccount } from "@inventory/access-contract/Session/values/TestAccount.value"
 import type { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
-import * as Context from "effect/Context"
-import * as Effect from "effect/Effect"
-import * as Layer from "effect/Layer"
-import * as Ref from "effect/Ref"
-import * as A from "effect/Array"
-import * as O from "effect/Option"
+
 import { $AccessDomainId } from "../internal/identity.ts"
-import { AccessMemoryRef } from "../internal/memory.ts"
 import type { AccessMemoryState, MemoryMembership } from "../internal/memory.ts"
+import { AccessMemoryRef } from "../internal/memory.ts"
 import type { SignedInUser } from "./values/SignedInUser.value.ts"
 
 // Spans of this port are named `Members.<method>`, in memory as on D1: the names the traces have always carried.

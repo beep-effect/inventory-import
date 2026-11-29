@@ -1,3 +1,4 @@
+import type * as Result from "effect/Result"
 /**
  * WHAT THE TABLE ASSISTANT MAY ASK OF A TABLE, AND NOTHING MORE. A person types what they want to see; a model (or the
  * fixed rules) answers with a `ViewCommand`: sort, filter, search, show or hide a column, clear. The command changes
@@ -8,12 +9,13 @@
  * @packageDocumentation
  */
 import * as S from "effect/Schema"
+
+import { nullAsNone } from "@inventory/kernel/Wire"
+
 import { AnsweredBy } from "../values/AnsweredBy.value.ts"
 import type { ColumnType } from "./values/ColumnType.value.ts"
 import { ViewChange } from "./values/ViewChange.value.ts"
 import type { ViewOperator } from "./values/ViewOperator.value.ts"
-import { nullAsNone } from "@inventory/kernel/Wire"
-import type * as Result from "effect/Result"
 
 /** The longest request a person can type, in characters. */
 export const maxPrompt = 300

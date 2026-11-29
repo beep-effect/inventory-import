@@ -1,37 +1,40 @@
-import { StorageTwin } from "@inventory/ui/StorageTwin"
-import type { SaveAnswer } from "./support/catalog.ts"
-import * as MutableRef from "effect/MutableRef"
-import { assertTrue } from "@effect/vitest/utils"
 // The review while who is signed in is asked again, on the page the app has: one session everything derives from. The
 // step stays drawn and goes on being decided; its saves and its confirm wait for the answer, and go as the member who
 // pressed them or not at all. Anybody else: the page is left, their rows stay kept in this browser for them alone, and
 // the page loaded after it has nothing of theirs. And an import not found asks who is signed in once at most, never in a
 // loop, and is never drawn again from what was read before.
 import { afterEach, beforeEach, describe, expect, it } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as HttpApiError from "effect/http-api/HttpApiError"
+
 import { vi } from "vitest"
+
+import type { SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
+import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
+import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { importView, importViewShown } from "@inventory/catalog-web/Imports"
 import { memberKey } from "@inventory/client/MemberAtoms"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { OrganizationId } from "@inventory/kernel/Ids"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import type { SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
-import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
-import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
+import { StorageTwin } from "@inventory/ui/StorageTwin"
+
 import { DraftEvent } from "../src/Draft.state.ts"
-import { importView, importViewShown } from "@inventory/catalog-web/Imports"
 import { draftEvents, draftOf, followDraft, reviewLocal, shownDecisions } from "../src/ReviewDraft.atoms.ts"
 import { openedOf } from "../src/internal/result.ts"
-import { importNo, registryFor, viewAt, registryStart } from "./support/catalog.ts"
-import { memberStart, memberOf, sessionStandIn } from "./support/session.ts"
+import type { SaveAnswer } from "./support/catalog.ts"
+import { importNo, registryFor, registryStart, viewAt } from "./support/catalog.ts"
+import { memberOf, memberStart, sessionStandIn } from "./support/session.ts"
 
 // The browser: its storage, which outlives a page, and the tab's own.
 const browser = vi.hoisted(() => {

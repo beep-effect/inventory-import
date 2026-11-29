@@ -1,4 +1,3 @@
-import { Row } from "@inventory/catalog-domain/Reading/values/Row.value"
 // A workbook can make the reader write thousands of notes (one for each number format Excel shows another way), and an
 // upload sends at most `maxNotes`: so staging keeps every note when they fit, and past it the warnings first, then
 // every other information note (called layout notes here: rows above the heading, blank rows), then the number-format
@@ -12,20 +11,22 @@ import { Row } from "@inventory/catalog-domain/Reading/values/Row.value"
 // of which is a total row naming generated rows. The counts are drawn anywhere, at the file's bound with every tier
 // there or with only one, or at the warnings' bound. The oracle is the three lists, compared whole.
 import { describe, expect, it } from "@effect/vitest"
-import { maxNotes, UploadHead } from "@inventory/catalog-contract/Staging/values/UploadHead.value"
-import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
-import { maxRowNumber } from "@inventory/catalog-contract/values/RowNumber.value"
-import { StagedNote } from "@inventory/catalog-contract/Staging/values/StagedNote.value"
-import { Column } from "@inventory/catalog-domain/Reading/values/Column.value"
-import { Note } from "@inventory/catalog-domain/Reading/values/Note.value"
-import { NoteKind } from "@inventory/catalog-domain/Reading/values/NoteKind.value"
-import { SpreadsheetTable } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
-import { stageTable } from "@inventory/catalog-domain/Staging/Staging.rules"
-import * as A from "effect/Array"
 import * as Arbitrary from "effect/Arbitrary"
+import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+
+import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import { StagedNote } from "@inventory/catalog-contract/Staging/values/StagedNote.value"
+import { UploadHead, maxNotes } from "@inventory/catalog-contract/Staging/values/UploadHead.value"
+import { maxRowNumber } from "@inventory/catalog-contract/values/RowNumber.value"
+import { Column } from "@inventory/catalog-domain/Reading/values/Column.value"
+import { Note } from "@inventory/catalog-domain/Reading/values/Note.value"
+import { NoteKind } from "@inventory/catalog-domain/Reading/values/NoteKind.value"
+import { Row } from "@inventory/catalog-domain/Reading/values/Row.value"
+import { stageTable } from "@inventory/catalog-domain/Staging/Staging.rules"
+import { SpreadsheetTable } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
 
 const LayoutKind = NoteKind.check(
   S.makeFilter((kind: string) => kind !== "formatNotShown", { expected: "a kind of note other than a number format's" })

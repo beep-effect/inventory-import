@@ -5,18 +5,20 @@
  * @packageDocumentation
  */
 import * as A from "effect/Array"
-import { dual } from "effect/Function"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import * as Tuple from "effect/Tuple"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaTransformation from "effect/SchemaTransformation"
-import { fields } from "../../values/Field.value.ts"
-import { placeKept, placeLeftOut, placeOpen, RowPlace } from "./RowPlace.value.ts"
-import { StoredChoice, storedKeep, storedReplace, storedUndecided } from "./StoredChoice.value.ts"
+import * as Tuple from "effect/Tuple"
+
 import { emptyWhenLeftOut } from "@inventory/kernel/Wire"
+
+import { fields } from "../../values/Field.value.ts"
+import { RowPlace, placeKept, placeLeftOut, placeOpen } from "./RowPlace.value.ts"
+import { StoredChoice, storedKeep, storedReplace, storedUndecided } from "./StoredChoice.value.ts"
 
 const bounded = (max: number) => S.String.check(S.isMaxLength(max))
 

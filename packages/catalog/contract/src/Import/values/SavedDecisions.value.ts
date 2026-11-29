@@ -8,7 +8,8 @@ import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
-import { nothingDecided, RowDecision } from "./RowDecision.value.ts"
+
+import { RowDecision, nothingDecided } from "./RowDecision.value.ts"
 import { RowKey } from "./RowKey.value.ts"
 
 /** Every row's decision by row id (`row-56`). This is the draft the server keeps while the person reviews. */

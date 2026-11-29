@@ -8,17 +8,19 @@ import { expect } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Eq from "effect/Equal"
-import { identity, dual } from "effect/Function"
+import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
+
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
-import { DraftEvent, Side, emptyDraft, over, sameDecision } from "../../src/Draft.state.ts"
+import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
+
 import type { Draft, Waiting } from "../../src/Draft.state.ts"
+import { DraftEvent, Side, emptyDraft, over, sameDecision } from "../../src/Draft.state.ts"
 import { decisionsIn } from "../../src/internal/draftNaming.ts"
 import { keptForm } from "../../src/internal/storedWaiting.ts"
-import { Command, change, regionShows, updateWorld, valueOf, writerAtStart } from "./draftWorld.ts"
 import type { Value, World } from "./draftWorld.ts"
+import { Command, change, regionShows, updateWorld, valueOf, writerAtStart } from "./draftWorld.ts"
 import {
   allWaited,
   arrive,

@@ -1,36 +1,39 @@
-import { assertTrue } from "@effect/vitest/utils"
 // "Suggest what the rules cannot" on items_messy.csv: the guard turns down what the file does not support, a stored
 // suggestion never applies itself, with no model the rules answer and say so, and a model's answer is rated by the
 // guard, never by the model.
 import { describe, expect, it, layer } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
+
+import { ModelPolicy } from "@beep/openrouter/OpenRouterConfig"
+import { ModelId } from "@beep/openrouter/OpenRouterModel"
+import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
+
+import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import type { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
+import { storedSuggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
+import { suggestedByModel } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
-import messy from "../../public/samples/items_messy.csv?raw"
-import { noHistory, review } from "@inventory/catalog-domain/Review/Review.rules"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import { storedSuggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
-import type { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
-import { suggestedByModel } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
-import { digest, guard } from "@inventory/catalog-domain/Suggestion/Suggest.rules"
-import type { SuggestSource } from "@inventory/catalog-domain/Suggestion/Suggest.rules"
-import { ModelId } from "@beep/openrouter/OpenRouterModel"
-import { ModelPolicy } from "@beep/openrouter/OpenRouterConfig"
-import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
-import { propose } from "@inventory/catalog-domain/Suggestion/Suggestions.handler"
-import { SuggestAnswer } from "@inventory/catalog-domain/Suggestion/values/SuggestAnswer.value"
 import {
   taken as callTaken,
   usedUp as callsUsedUp
 } from "@inventory/catalog-domain/Answer/values/AllowanceAnswer.value"
+import { noHistory, review } from "@inventory/catalog-domain/Review/Review.rules"
+import type { SuggestSource } from "@inventory/catalog-domain/Suggestion/Suggest.rules"
+import { digest, guard } from "@inventory/catalog-domain/Suggestion/Suggest.rules"
+import { propose } from "@inventory/catalog-domain/Suggestion/Suggestions.handler"
+import { SuggestAnswer } from "@inventory/catalog-domain/Suggestion/values/SuggestAnswer.value"
 import { AnswererOpenRouter } from "@inventory/catalog-host/Model"
 import { usedUpWords } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
+
+import messy from "../../public/samples/items_messy.csv?raw"
 import { stage } from "./support/files.ts"
 
 const sourceOf = (suggestions: ReadonlyArray<Suggestion>, flags: Readonly<Record<string, RowDecisionFlags.Encoded>>) =>

@@ -1,3 +1,6 @@
+import * as S from "effect/Schema"
+
+import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 /**
  * Every decision of one import's review with the matching it was made on: each row's own decision and every act on a
  * group, as their instances hold them. The one thing not to break: a decision is made whole on one matching, so each
@@ -6,8 +9,7 @@
  * @packageDocumentation
  */
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import * as S from "effect/Schema"
+
 import { Part } from "../../Review/values/Part.value.ts"
 import { Change } from "../../values/Change.value.ts"
 

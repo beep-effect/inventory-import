@@ -9,29 +9,30 @@
  * @packageDocumentation
  */
 import { describe, expect, it } from "@effect/vitest"
-import { decisionOf, RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import { placeKept, placeLeftOut } from "@inventory/catalog-contract/Import/values/RowPlace.value"
-import { storedKeep } from "@inventory/catalog-contract/Import/values/StoredChoice.value"
-import {
-  applyPatch,
-  coveredIn,
-  fold,
-  foldRow,
-  GroupUnit,
-  Instances,
-  Own,
-  patchesOver
-} from "@inventory/catalog-domain/Review/ReviewFold.rules"
-import { GroupPatches } from "@inventory/catalog-domain/Review/values/GroupPatches.value"
-import { Part } from "@inventory/catalog-domain/Review/values/Part.value"
-import { Patch } from "@inventory/catalog-domain/Review/values/Patch.value"
-import { GroupRows } from "@inventory/catalog-domain/Review/values/GroupRows.value"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import { RowDecision, decisionOf } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { placeKept, placeLeftOut } from "@inventory/catalog-contract/Import/values/RowPlace.value"
+import { storedKeep } from "@inventory/catalog-contract/Import/values/StoredChoice.value"
+import {
+  GroupUnit,
+  Instances,
+  Own,
+  applyPatch,
+  coveredIn,
+  fold,
+  foldRow,
+  patchesOver
+} from "@inventory/catalog-domain/Review/ReviewFold.rules"
+import { GroupPatches } from "@inventory/catalog-domain/Review/values/GroupPatches.value"
+import { GroupRows } from "@inventory/catalog-domain/Review/values/GroupRows.value"
+import { Part } from "@inventory/catalog-domain/Review/values/Part.value"
+import { Patch } from "@inventory/catalog-domain/Review/values/Patch.value"
 
 const typedSku = decisionOf({ edits: { sku: "HB-8" } })
 const typed = (uom: string) => decisionOf({ edits: { uom } })

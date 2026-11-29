@@ -1,3 +1,7 @@
+import * as A from "effect/Array"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+
 /**
  * The columns' texts the stories and the Api's tests send, each written by the one encoder (`ColumnsText`) from the
  * matches of a small file, so no test holds a text no screen could send. The file: column A is headed "Name", B
@@ -14,9 +18,6 @@ import {
 import { ColumnPick } from "@inventory/catalog-contract/Import/values/ColumnPick.value"
 import type { Field } from "@inventory/catalog-contract/values/Field.value"
 import { fields } from "@inventory/catalog-contract/values/Field.value"
-import * as A from "effect/Array"
-import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import type { Columns } from "@inventory/catalog-domain/Import/values/Columns.value"
 import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 

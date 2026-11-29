@@ -1,29 +1,31 @@
-import { RowId } from "@inventory/catalog-contract/values/RowId.id"
-import { assertTrue } from "@effect/vitest/utils"
 // A Replace or a Keep-stored the server took back on an import matched before moves were kept (Benjamin, 2026-11-21,
 // "Take it back, say so"): the screen names it with the field that was matched again, which is not the SKU, in each place
 // it can learn of it: a save's answer, a confirm's refusal, and the import's view. The words are read here as the person
 // reads them, through the runner.
 import { describe, expect, it } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as HttpApiError from "effect/http-api/HttpApiError"
+
 import { vi } from "vitest"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
-import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
+
 import type { SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
-import type { DecidedSince } from "@inventory/catalog-contract/Import/values/DecidedSince.value"
-import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { AcceptsTakenBack } from "@inventory/catalog-contract/Import/Import.rejection"
-import { DraftEvent } from "../src/Draft.state.ts"
-import { importView, importViewShown } from "@inventory/catalog-web/Imports"
+import type { DecidedSince } from "@inventory/catalog-contract/Import/values/DecidedSince.value"
+import { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
+import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
+import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { heldBackSentence } from "@inventory/catalog-web/ImportWords"
-import { takeBackWords } from "../src/internal/leftOver.ts"
+import { importView, importViewShown } from "@inventory/catalog-web/Imports"
+
+import { DraftEvent } from "../src/Draft.state.ts"
 import {
   acceptsWords,
   confirmHeldBack,
@@ -33,6 +35,7 @@ import {
   shownDecisions,
   takeBacksNamed
 } from "../src/ReviewDraft.atoms.ts"
+import { takeBackWords } from "../src/internal/leftOver.ts"
 import { importNo, registryWith, viewAt } from "./support/catalog.ts"
 
 // What is said to the person, title and description.

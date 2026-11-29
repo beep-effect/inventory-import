@@ -1,3 +1,5 @@
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 /**
  * This worker runs the shared spreadsheet reader away from the page and returns the chunks the server will
  * stage. Keep it as a same-origin module emitted by the build so the page's content security policy permits it.
@@ -5,21 +7,21 @@
  * @packageDocumentation
  */
 import * as Match from "effect/Match"
-import { stringify } from "@inventory/ui/Json"
-import * as A from "effect/Array"
-import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+
+import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
 import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
-import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
-import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
-import { maxChunkChars, uploadChunks } from "@inventory/catalog-domain/Staging/Upload.rules"
-import { readSpreadsheet } from "./spreadsheet/read.ts"
-import type { ReadProgress } from "./spreadsheet/read.ts"
-import { ReadMessage, ReadRequest } from "./protocol.ts"
 import { stageTable, stagingProblem } from "@inventory/catalog-domain/Staging/Staging.rules"
+import { maxChunkChars, uploadChunks } from "@inventory/catalog-domain/Staging/Upload.rules"
+import { stringify } from "@inventory/ui/Json"
+
+import { ReadMessage, ReadRequest } from "./protocol.ts"
+import type { ReadProgress } from "./spreadsheet/read.ts"
+import { readSpreadsheet } from "./spreadsheet/read.ts"
 
 const post = (message: ReadMessage) => self.postMessage(message)
 

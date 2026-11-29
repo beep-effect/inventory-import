@@ -1,3 +1,5 @@
+import * as S from "effect/Schema"
+
 /**
  * An import as stored, without its rows: what both stores read back and the handlers work from.
  *
@@ -5,7 +7,7 @@
  */
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { Instant } from "@inventory/kernel/Text"
-import * as S from "effect/Schema"
+
 import { DraftStatus } from "./DraftStatus.value.ts"
 
 /** An import as stored, without its rows. */

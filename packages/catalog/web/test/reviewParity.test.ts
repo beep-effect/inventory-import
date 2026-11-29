@@ -1,14 +1,5 @@
-import type { ReviewColumn } from "@inventory/review/ReviewTypes"
-import { defaultReviewWords } from "@inventory/review/ReviewWords"
-import { fixableBy } from "@inventory/review/ReviewDraft"
-import { assertDefined, assertTrue } from "@effect/vitest/utils"
-// The server applies the person's decisions with `review` (src/domain); the screen applies them with the review
-// region's own logic (src/web/components/review). These must agree, or the button would say "Import 9 items" and
-// the server would write a different number. This test drives the region's logic the way the screen does, through
-// the same adapter, and compares the two after every step.
-import { readBytes } from "./support/fixture.ts"
-import { cost } from "./support/cost.ts"
 import { describe, expect, it } from "@effect/vitest"
+import { assertDefined, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
@@ -16,6 +7,13 @@ import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import { changeToStored } from "@inventory/catalog-contract/Import/values/Change.value"
+import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
+import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
+import { active } from "@inventory/catalog-contract/Item/values/Stocking.value"
+import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import {
   firstDecisions,
   itemsOfRow,
@@ -23,25 +21,7 @@ import {
   recheckRow,
   review
 } from "@inventory/catalog-domain/Review/Review.rules"
-import { changeToStored } from "@inventory/catalog-contract/Import/values/Change.value"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
-import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
-import { readSpreadsheet } from "@inventory/catalog-web/Spreadsheet"
-import {
-  act,
-  columnFor,
-  count,
-  Action,
-  restored,
-  result,
-  saved,
-  viewRows,
-  waitingGroups
-} from "@inventory/review/ReviewDraft"
-import type { ReviewRow, ReviewState } from "@inventory/review/ReviewTypes"
-import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
-import { active } from "@inventory/catalog-contract/Item/values/Stocking.value"
+import { stageTable } from "@inventory/catalog-domain/Staging/Staging.rules"
 import {
   regionKinds,
   storedChoice,
@@ -50,7 +30,29 @@ import {
   toRegionRows,
   toServerDecisions
 } from "@inventory/catalog-web/ImportReview"
-import { stageTable } from "@inventory/catalog-domain/Staging/Staging.rules"
+import { readSpreadsheet } from "@inventory/catalog-web/Spreadsheet"
+import { fixableBy } from "@inventory/review/ReviewDraft"
+import {
+  Action,
+  act,
+  columnFor,
+  count,
+  restored,
+  result,
+  saved,
+  viewRows,
+  waitingGroups
+} from "@inventory/review/ReviewDraft"
+import type { ReviewColumn } from "@inventory/review/ReviewTypes"
+import type { ReviewRow, ReviewState } from "@inventory/review/ReviewTypes"
+import { defaultReviewWords } from "@inventory/review/ReviewWords"
+
+import { cost } from "./support/cost.ts"
+// The server applies the person's decisions with `review` (src/domain); the screen applies them with the review
+// region's own logic (src/web/components/review). These must agree, or the button would say "Import 9 items" and
+// the server would write a different number. This test drives the region's logic the way the screen does, through
+// the same adapter, and compares the two after every step.
+import { readBytes } from "./support/fixture.ts"
 
 /** These rule-only cases declare no drawing columns; the same domain is reused between decisions. */
 const reviewColumns: ReadonlyArray<ReviewColumn> = []

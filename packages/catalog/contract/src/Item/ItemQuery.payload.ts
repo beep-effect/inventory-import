@@ -10,18 +10,20 @@
  * @packageDocumentation
  */
 import * as A from "effect/Array"
-import { dual } from "effect/Function"
 import * as BigDecimal from "effect/BigDecimal"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
-import { StoredItem } from "./values/StoredItem.value.ts"
-import { categories, Category } from "../values/Category.value.ts"
+
+import { nullAsNone } from "@inventory/kernel/Wire"
+
+import { Category, categories } from "../values/Category.value.ts"
 import { maxCount } from "./values/Count.value.ts"
+import { StoredItem } from "./values/StoredItem.value.ts"
 import { UnitCost } from "./values/UnitCost.value.ts"
 import { Uom, uoms } from "./values/Uom.value.ts"
-import { nullAsNone } from "@inventory/kernel/Wire"
 
 /**
  * How each column that can be filtered is compared: `text` is searched, `select` is one of a fixed list, and

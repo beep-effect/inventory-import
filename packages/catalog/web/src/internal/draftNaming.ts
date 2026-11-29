@@ -8,9 +8,11 @@ import * as A from "effect/Array"
 import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
-import { hasDecision, Named, sameDecision } from "../Draft.state.ts"
+
 import type { Draft, RowChanges, RowDecision, Waiting } from "../Draft.state.ts"
+import { Named, hasDecision, sameDecision } from "../Draft.state.ts"
 import { changesOf, noRows } from "./draftHolds.ts"
 
 /** One decision of one row. */

@@ -1,3 +1,6 @@
+import * as S from "effect/Schema"
+import * as Tuple from "effect/Tuple"
+
 /**
  * Whether a model call was taken from the day's allowance, as the catalog reads it, with its two makers. The one thing
  * not to break: a call is taken before a model is asked, so `usedUp` is the only answer that lets the rules answer.
@@ -5,8 +8,6 @@
  * @packageDocumentation
  */
 import { LiteralKit } from "@beep/schema/LiteralKit"
-import * as Tuple from "effect/Tuple"
-import * as S from "effect/Schema"
 
 /** The two answers to taking a call. */
 export const AllowanceAnswerKind = LiteralKit(["taken", "usedUp"]).annotate({

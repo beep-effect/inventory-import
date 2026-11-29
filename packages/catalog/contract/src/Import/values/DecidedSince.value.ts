@@ -5,8 +5,10 @@
  * @packageDocumentation
  */
 import * as S from "effect/Schema"
-import { RowDecision } from "./RowDecision.value.ts"
+
 import { nullAsNone } from "@inventory/kernel/Wire"
+
+import { RowDecision } from "./RowDecision.value.ts"
 
 /** A row of a save that was not written: it waited, and what is stored of it is none of the decisions named in `over`. */
 export class DecidedSince extends S.Opaque<DecidedSince, { readonly brand: unique symbol }>()(

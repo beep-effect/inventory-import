@@ -8,11 +8,13 @@
  * @packageDocumentation
  */
 import * as S from "effect/Schema"
+
+import { nullAsNone } from "@inventory/kernel/Wire"
+
 import { Category } from "../values/Category.value.ts"
 import { ItemFields } from "./values/ItemFields.value.ts"
 import { Stocking } from "./values/Stocking.value.ts"
 import { Uom } from "./values/Uom.value.ts"
-import { nullAsNone } from "@inventory/kernel/Wire"
 
 /** The longest description an item may be given by an edit, in characters. */
 export const maxDescriptionLength = 32_767

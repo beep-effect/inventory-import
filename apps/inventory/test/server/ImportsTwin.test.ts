@@ -1,30 +1,33 @@
-import { assertTrue } from "@effect/vitest/utils"
 // The messy sample through the catalog's in-memory twins, held to the numbers the D1 adapter gives for the same
 // steps (Imports.slow.test.ts and TakeBack.slow.test.ts): one save, a confirm, a second load of the same file and a
 // take-back. A twin whose counts drifted from the adapter's fails here, fast. The twin's refusals (a stale accept, a
 // confirm overtaken by a save, a revision ahead of the draft) are held in the domain package's Endpoints.test.ts.
 import { expect, layer } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
-import messy from "../../public/samples/items_messy.csv?raw"
-import { Api } from "../../src/api/v1/Api.contract.ts"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import { ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
-import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
+
 import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
+
+import { ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
+import { ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
+import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
+import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { ItemFilter } from "@inventory/catalog-contract/Item/values/ItemFilter.value"
+import { ItemSort } from "@inventory/catalog-contract/Item/values/ItemSort.value"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
+
+import messy from "../../public/samples/items_messy.csv?raw"
+import { Api } from "../../src/api/v1/Api.contract.ts"
 import { digits } from "../support/cost.ts"
 import { inMemoryHandlers } from "./support/app.ts"
 import { stage } from "./support/files.ts"
 import { upload } from "./support/upload.ts"
-import { ItemFilter } from "@inventory/catalog-contract/Item/values/ItemFilter.value"
-import { ItemSort } from "@inventory/catalog-contract/Item/values/ItemSort.value"
-import { ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
 
 const marcus = Member.make({
   id: MemberId.make("mem_marcus"),

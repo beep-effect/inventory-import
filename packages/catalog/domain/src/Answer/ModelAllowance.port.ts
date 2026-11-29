@@ -1,3 +1,8 @@
+import * as Context from "effect/Context"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as Ref from "effect/Ref"
+
 /**
  * The day's allowance of model calls, as the catalog needs it: one call taken before a model is asked. The allowance
  * is the usage context's to keep; the host translates (`ModelAllowanceViaUsage`), so nothing here knows how many
@@ -6,12 +11,9 @@
  * @packageDocumentation
  */
 import { CurrentActor } from "@inventory/kernel/Actor"
-import * as Context from "effect/Context"
-import * as Effect from "effect/Effect"
-import * as Layer from "effect/Layer"
-import * as Ref from "effect/Ref"
-import { taken, usedUp } from "./values/AllowanceAnswer.value.ts"
+
 import type { AllowanceAnswer } from "./values/AllowanceAnswer.value.ts"
+import { taken, usedUp } from "./values/AllowanceAnswer.value.ts"
 import { CatalogModelPurpose } from "./values/CatalogModelPurpose.value.ts"
 
 /** The words a twin says when its calls are used. */

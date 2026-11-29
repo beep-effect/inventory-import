@@ -1,15 +1,9 @@
-import { assertTrue } from "@effect/vitest/utils"
-// D1 binds at most 100 values to a statement, and a file may have 50,000 rows (`maxStagedRows`). A save, a match and a
-// confirm check, inside their own batch, everything the judgement of a Replace across a re-match read: every SKU of the
-// file, every item stored under them, the import's created rows and its suggestions. None of them may stop working
-// because the file is large: each is done here at that size, on the real SQL and a fresh D1. The rows are written by
-// SQL, so the tests spend their time on the statements they are about.
-import { D1 } from "@beep/d1/D1"
-import type { Pending } from "@beep/d1/D1"
 import { expect, layer } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
@@ -18,34 +12,43 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import * as SqlClient from "effect/sql/SqlClient"
+import type * as SqlError from "effect/sql/SqlError"
 import * as SqlSchema from "effect/sql/SqlSchema"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+
+import type { Pending } from "@beep/d1/D1"
+import type { D1Shape } from "@beep/d1/D1"
+// D1 binds at most 100 values to a statement, and a file may have 50,000 rows (`maxStagedRows`). A save, a match and a
+// confirm check, inside their own batch, everything the judgement of a Replace across a re-match read: every SKU of the
+// file, every item stored under them, the import's created rows and its suggestions. None of them may stop working
+// because the file is large: each is done here at that size, on the real SQL and a fresh D1. The rows are written by
+// SQL, so the tests spend their time on the statements they are about.
+import { D1 } from "@beep/d1/D1"
+
 import { ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
-import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
-import type { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
-import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import { ColumnMove } from "@inventory/catalog-contract/Import/values/ColumnMove.value"
+import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
+import type { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { maxStagedRows } from "@inventory/catalog-contract/Staging/Staged.read"
 import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
 import { StagedHeadJson } from "@inventory/catalog-contract/Staging/values/StagedHeadJson.value"
-import { ImportStoreD1 } from "@inventory/catalog-host/ImportStoreD1"
-import { ConfirmPlan } from "@inventory/catalog-domain/values/ConfirmPlan.value"
+import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
+import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+import { noComparison } from "@inventory/catalog-domain/Import/Rematch.rules"
 import { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
 import { ItemsAsRead, noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
-import { noComparison } from "@inventory/catalog-domain/Import/Rematch.rules"
+import { ConfirmPlan } from "@inventory/catalog-domain/values/ConfirmPlan.value"
+import { ImportStoreD1 } from "@inventory/catalog-host/ImportStoreD1"
 import { Activity } from "@inventory/kernel/Activity"
 import { ActivityId, MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
+
 import { Api } from "../../src/api/v1/Api.contract.ts"
 import { as, testAppAround } from "./support/app.ts"
-import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
-import type { D1Shape } from "@beep/d1/D1"
-import type * as SqlError from "effect/sql/SqlError"
-import { dual } from "effect/Function"
 
 /** The most values a statement of a save, a match or a confirm binds (the store's own arithmetic, beside its lists). */
 const mostBound = 31

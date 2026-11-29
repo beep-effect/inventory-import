@@ -1,46 +1,48 @@
-import { dual } from "effect/Function"
 // Rows of a save that waited (Benjamin, 2026-11-20: "Hold it, show both, ask"): such a row is written only while what is
 // stored of it is one of the decisions the sender knows the server may hold, or one of those as a match since left it.
 // Anything else is somebody's decision made since: it stays, the save names it, and the save's other rows are written.
 // The comparison and the write are one thing, whatever lands in between. Over the in-memory twins; the same on D1 is in
 // the app's WaitedRows and MatchAtomic slow tests.
 import { describe, expect, layer } from "@effect/vitest"
-import { decisionFromFlags, RowDecisionFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
+import * as Layer from "effect/Layer"
+import * as MutableRef from "effect/MutableRef"
+import * as O from "effect/Option"
+import * as R from "effect/Record"
+import * as Ref from "effect/Ref"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+import * as SecureRandom from "effect/crypto/SecureRandom"
+
 import { ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
-import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
-import type { DecidedSince } from "@inventory/catalog-contract/Import/values/DecidedSince.value"
-import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import {
   AlreadyImported,
   DraftBusy,
   ImportNotFound,
   RevisionAhead
 } from "@inventory/catalog-contract/Import/Import.rejection"
+import type { DecidedSince } from "@inventory/catalog-contract/Import/values/DecidedSince.value"
+import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
+import { MatchTakeBack, takenBackRowsNamed } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
+import { RowDecisionFlags, decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { Field } from "@inventory/catalog-contract/values/Field.value"
-import { MatchTakeBack, takenBackRowsNamed } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
-import { draftTries, ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
-import { decisionsMoved } from "@inventory/catalog-domain/Import/values/Decided.value"
-import type { Decided } from "@inventory/catalog-domain/Import/values/Decided.value"
-import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
-import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
-import { ItemsOfRow } from "@inventory/catalog-domain/Review/ItemsOfRow.reference"
-import { itemsOfRow } from "@inventory/catalog-domain/Review/Review.rules"
-import type { ItemsOfRow as ItemsOfRowShape } from "@inventory/catalog-domain/Review/Review.rules"
-import { catalogMemory, CatalogMemoryRef } from "@inventory/catalog-domain/Catalog.memory"
+import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { CatalogState } from "@inventory/catalog-domain/Catalog.memory"
+import { CatalogMemoryRef, catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
+import { ImportStore, draftTries } from "@inventory/catalog-domain/Import/ImportStore.port"
+import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
+import type { Decided } from "@inventory/catalog-domain/Import/values/Decided.value"
+import { decisionsMoved } from "@inventory/catalog-domain/Import/values/Decided.value"
+import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
+import { ItemsOfRow } from "@inventory/catalog-domain/Review/ItemsOfRow.reference"
+import type { ItemsOfRow as ItemsOfRowShape } from "@inventory/catalog-domain/Review/Review.rules"
+import { itemsOfRow } from "@inventory/catalog-domain/Review/Review.rules"
 import { Forbidden } from "@inventory/kernel/AccessError"
 import type { Member } from "@inventory/kernel/Member"
-import * as A from "effect/Array"
-import * as Effect from "effect/Effect"
-import * as Layer from "effect/Layer"
-import * as MutableRef from "effect/MutableRef"
-import * as O from "effect/Option"
-import * as R from "effect/Record"
-import * as Ref from "effect/Ref"
-import * as SecureRandom from "effect/crypto/SecureRandom"
-import * as S from "effect/Schema"
-import * as Str from "effect/String"
+
 import { as, dana, elena, marcus, priya, stage, stagedTableOf } from "./support.ts"
 
 const App = Layer.mergeAll(catalogMemory, SecureRandom.layerWebCrypto)

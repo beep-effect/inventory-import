@@ -1,3 +1,5 @@
+import * as S from "effect/Schema"
+
 /**
  * A sign-in account an email found, as the people's store reads and adds it.
  *
@@ -5,7 +7,7 @@
  */
 import { UserId } from "@inventory/kernel/Ids"
 import { DisplayName } from "@inventory/kernel/Text"
-import * as S from "effect/Schema"
+
 import { $AccessDomainId } from "../../internal/identity.ts"
 
 // The identifier keeps the subject it had in PeopleStore.port.ts: the annotation reads "People/PeopleStore".

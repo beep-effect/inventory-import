@@ -5,9 +5,11 @@
  * @packageDocumentation
  */
 import * as S from "effect/Schema"
+
+import { Instant } from "@inventory/kernel/Text"
+
 import { personName } from "../../internal/Described.ts"
 import { ConfirmId } from "../../values/ConfirmId.id.ts"
-import { Instant } from "@inventory/kernel/Text"
 
 /**
  * One thing that happened to a confirmed import, for its history: a confirm, with what it did, or the take-back of

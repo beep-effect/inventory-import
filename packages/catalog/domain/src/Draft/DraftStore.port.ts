@@ -1,3 +1,7 @@
+import * as Context from "effect/Context"
+import type * as Effect from "effect/Effect"
+import type * as O from "effect/Option"
+
 /**
  * Where `DraftRows` writes what one import's review says: each row's decision as it reads now, the history of every
  * act on a row, the parts a match took back, the import's place, and the facts it reads them from. Read as a
@@ -12,9 +16,7 @@
 import type { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
-import * as Context from "effect/Context"
-import type * as Effect from "effect/Effect"
-import type * as O from "effect/Option"
+
 import type { ImportKey } from "../values/ImportKey.id.ts"
 import type { DraftFact } from "./values/DraftFact.value.ts"
 import type { DraftWrite } from "./values/DraftWrite.value.ts"

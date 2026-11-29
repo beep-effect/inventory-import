@@ -5,12 +5,14 @@
  * @packageDocumentation
  */
 import * as O from "effect/Option"
-import * as Tuple from "effect/Tuple"
 import * as S from "effect/Schema"
+import * as Tuple from "effect/Tuple"
+
+import { nullAsNone } from "@inventory/kernel/Wire"
+
 import { Field } from "../../values/Field.value.ts"
 import { ColumnPick } from "./ColumnPick.value.ts"
 import { MatchHow } from "./MatchHow.value.ts"
-import { nullAsNone } from "@inventory/kernel/Wire"
 
 class MatchedByHeading extends S.Opaque<MatchedByHeading, { readonly brand: unique symbol }>()(
   S.Struct({ how: S.tag("heading"), field: Field, column: ColumnPick }).annotate({

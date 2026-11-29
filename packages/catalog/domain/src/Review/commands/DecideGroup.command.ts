@@ -1,20 +1,21 @@
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
+import * as S from "effect/Schema"
+
 /**
  * One command of the review: the rejections only it returns, what its decision decides of it, and what it answers.
  *
  * @packageDocumentation
  */
 import * as Domain from "@alchemy.run/domain"
-import * as A from "effect/Array"
-import * as Effect from "effect/Effect"
-import { dual } from "effect/Function"
-import * as S from "effect/Schema"
+
 import { CurrentActor } from "../../Actor/Actor.context.ts"
 import { Session } from "../../Actor/Session.middleware.ts"
+import { commandText } from "../../CommandText.rules.ts"
 import { Group } from "../../Group/Group.aggregate.ts"
 import * as GroupState from "../../Group/Group.state.ts"
 import * as GroupDecided from "../../Group/events/GroupDecided.event.ts"
-import { Size } from "../../values/Size.value.ts"
-import * as GroupCounted from "../../Import/events/GroupCounted.event.ts"
 import { Import } from "../../Import/Import.aggregate.ts"
 import {
   ConfirmedSince,
@@ -26,15 +27,16 @@ import {
   ReviewMovedOn
 } from "../../Import/Import.rejection.ts"
 import * as ImportState from "../../Import/Import.state.ts"
+import * as GroupCounted from "../../Import/events/GroupCounted.event.ts"
 import { Change } from "../../values/Change.value.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
 import { Label } from "../../values/Label.value.ts"
-import { commandText } from "../../CommandText.rules.ts"
-import { GroupPatches } from "../values/GroupPatches.value.ts"
-import { GroupRows } from "../values/GroupRows.value.ts"
 import { Patch } from "../../values/Patch.value.ts"
 import { Rows } from "../../values/Rows.value.ts"
+import { Size } from "../../values/Size.value.ts"
 import { Step } from "../../values/Step.value.ts"
+import { GroupPatches } from "../values/GroupPatches.value.ts"
+import { GroupRows } from "../values/GroupRows.value.ts"
 
 /**
  * **Details**

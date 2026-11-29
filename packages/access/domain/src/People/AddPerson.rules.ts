@@ -1,3 +1,5 @@
+import * as O from "effect/Option"
+
 /**
  * What adding a person comes to when it adds nobody, and when an add asked again is the same add.
  *
@@ -8,7 +10,6 @@ import type { Person } from "@inventory/access-contract/People/values/Person.val
 import type { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import type { Role } from "@inventory/kernel/Role"
 import type { DisplayName } from "@inventory/kernel/Text"
-import * as O from "effect/Option"
 
 /**
  * Nobody has signed up with the email. It is named as the lookup read it: trimmed and lower-cased.

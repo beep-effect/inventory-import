@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 import { describe, expectTypeOf, it } from "vitest"
+
 import type * as M0 from "@inventory/access-contract/Activity/AuditTrail.read"
 import type * as M1 from "@inventory/access-contract/People/People.payload"
 import type * as M2 from "@inventory/access-contract/People/People.rejection"

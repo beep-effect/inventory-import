@@ -1,57 +1,60 @@
-import { StorageTwin } from "@inventory/ui/StorageTwin"
-import type { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
-import type { SaveAnswer } from "./support/catalog.ts"
-import * as MutableRef from "effect/MutableRef"
-import { RowId } from "@inventory/catalog-contract/values/RowId.id"
-import { identity } from "effect/Function"
+import { describe, expect, it } from "@effect/vitest"
 // The person's waiting rows as this browser keeps them, wired: kept under the member who decided them, whoever is
 // signed in when the server answers; read for nobody else; erased with a removed import; named, then dropped, when
 // the import turns out to be closed; and the question before the page is left, asked wherever the person is while
 // rows wait to be sent, never for rows that are only to be named, never once the app itself leaves.
 import { assertDefined, assertTrue } from "@effect/vitest/utils"
-import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
+import { identity } from "effect/Function"
+import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
+import * as HttpApiError from "effect/http-api/HttpApiError"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
-import * as HttpApiError from "effect/http-api/HttpApiError"
+
 import { vi } from "vitest"
+
+import type { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
+import { OpenImports } from "@inventory/catalog-contract/Import/Import.read"
+import { DraftBusy, ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
+import { DecidedSince } from "@inventory/catalog-contract/Import/values/DecidedSince.value"
+import { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
+import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+import { askBeforeLeaving, importView, importViewShown, removeImport } from "@inventory/catalog-web/Imports"
+import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
 import { progressKey } from "@inventory/review/SavedProgress"
 import { leavingApp } from "@inventory/ui/Route"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import { DecidedSince } from "@inventory/catalog-contract/Import/values/DecidedSince.value"
-import type { SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
-import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
-import { OpenImports } from "@inventory/catalog-contract/Import/Import.read"
-import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
-import { DraftBusy, ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
-import { NotSignedIn } from "@inventory/kernel/AccessError"
+import { StorageTwin } from "@inventory/ui/StorageTwin"
+
 import { DraftEvent } from "../src/Draft.state.ts"
-import { askBeforeLeaving, importView, importViewShown, removeImport } from "@inventory/catalog-web/Imports"
+import { dismissNotice, notices } from "../src/Notices.atoms.ts"
 import {
   dismissTakeBack,
-  takeBacksNamed,
   draftEvents,
   followDraft,
   namingLeftOver,
+  reviewLines,
   reviewLocal,
   rowsLeftOver,
   rowsNotSaved,
-  reviewLines,
-  shownDecisions
+  shownDecisions,
+  takeBacksNamed
 } from "../src/ReviewDraft.atoms.ts"
 import { noticeWords } from "../src/internal/notices.ts"
-import { dismissNotice, notices } from "../src/Notices.atoms.ts"
-import { importNo, registryFor, viewAt, registryStart } from "./support/catalog.ts"
-import { memberStart, memberOf, sessionStandIn } from "./support/session.ts"
+import type { SaveAnswer } from "./support/catalog.ts"
+import { importNo, registryFor, registryStart, viewAt } from "./support/catalog.ts"
+import { memberOf, memberStart, sessionStandIn } from "./support/session.ts"
 
 // The browser: its storage, which outlives a page, the tab's own storage (every page here is one tab, loaded again),
 // and the listeners a page adds to its window. It has no locks: a page loaded again is one whose old page is gone.

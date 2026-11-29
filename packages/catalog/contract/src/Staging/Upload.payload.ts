@@ -1,3 +1,5 @@
+import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
 /**
  * An upload as the browser sends it: its start, its pieces, and what cancelling one answers. An upload is not an
  * import: its rows are kept apart until every piece has arrived, and only then become an import, in one step.
@@ -5,9 +7,9 @@
  * @packageDocumentation
  */
 import * as Tuple from "effect/Tuple"
-import * as S from "effect/Schema"
+
 import { LiteralKit } from "@beep/schema/LiteralKit"
-import * as SchemaGetter from "effect/SchemaGetter"
+
 import { UploadKey } from "../values/UploadKey.id.ts"
 import { maxStagedRows } from "./Staged.read.ts"
 import { StagedRow } from "./values/StagedRow.value.ts"

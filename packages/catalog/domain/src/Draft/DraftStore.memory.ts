@@ -21,6 +21,9 @@ import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
+
+import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+
 import type { TakenBack } from "../Import/values/TakenBack.value.ts"
 import type { RowKey } from "../values/RowKey.id.ts"
 import type { DraftCompared, DraftStoreShape } from "./DraftStore.port.ts"
@@ -31,7 +34,6 @@ import type { DraftPlace } from "./values/DraftPlace.value.ts"
 import type { DraftWrite } from "./values/DraftWrite.value.ts"
 import type { HistoryRow } from "./values/HistoryRow.value.ts"
 import type { InputPlace } from "./values/InputPlace.value.ts"
-import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 
 /**
  * What the drafts in memory hold, each by its import: the facts written, each row's decision, the history of acts on

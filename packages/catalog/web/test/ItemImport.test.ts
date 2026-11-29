@@ -1,24 +1,26 @@
-import { assertTrue } from "@effect/vitest/utils"
 // The review of a file of inventory items: the clean sample loads as it is, each kind of mess in the messy sample
 // lands in the outcome DECISIONS.md gives it, the counts add up to the rows, the form-only fixes are in force, listed
 // and undoable while everything else waits for the person, and a stored item is never changed without a choice.
 import { describe, expect, it } from "@effect/vitest"
-import { cost, digits } from "./support/cost.ts"
+import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
-import clean from "./fixtures/samples/items_clean.csv?raw"
-import messy from "./fixtures/samples/items_messy.csv?raw"
+
+import { matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
+import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { Vendor } from "@inventory/catalog-contract/Item/values/Vendor.value"
-import { noHistory, review } from "@inventory/catalog-domain/Review/Review.rules"
-import type { Review } from "@inventory/catalog-domain/Review/Review.rules"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import { matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import type { Review } from "@inventory/catalog-domain/Review/Review.rules"
+import { noHistory, review } from "@inventory/catalog-domain/Review/Review.rules"
+
+import clean from "./fixtures/samples/items_clean.csv?raw"
+import messy from "./fixtures/samples/items_messy.csv?raw"
+import { cost, digits } from "./support/cost.ts"
 import { stage } from "./support/files.ts"
 
 // Decisions are written here as the flags a draft stores, and read through `decisionFromFlags`.

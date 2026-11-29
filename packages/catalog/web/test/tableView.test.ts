@@ -1,8 +1,12 @@
-import { assertDefined } from "@effect/vitest/utils"
 // The pure part of applying an assistant's answer: a request's changes land in the table's own state, removing one
 // change takes back only that change, and undoing the request puts the view back as it was before it.
 import { describe, expect, it } from "@effect/vitest"
+import { assertDefined } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+
+import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
+import type { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values/ColumnCatalog.value"
+import type { ViewChange } from "@inventory/catalog-contract/Assistant/values/ViewChange.value"
 import {
   ClearChange,
   FilterChange,
@@ -11,19 +15,16 @@ import {
   ShowChange,
   SortChange
 } from "@inventory/catalog-contract/Assistant/values/ViewChange.value"
-import type { ViewChange } from "@inventory/catalog-contract/Assistant/values/ViewChange.value"
-import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
-import type { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values/ColumnCatalog.value"
+import type { ViewState } from "@inventory/catalog-web/TableViewState"
 import {
+  ViewFilter,
   applyAll,
-  describe as say,
   overtaken,
   revert,
   revertAll,
-  takeBack,
-  ViewFilter
+  describe as say,
+  takeBack
 } from "@inventory/catalog-web/TableViewState"
-import type { ViewState } from "@inventory/catalog-web/TableViewState"
 
 const columnStart = { sortable: true, hideable: true, operators: [], values: [] }
 const column = (input: (typeof CatalogColumn)["~type.make.in"]): CatalogColumn => CatalogColumn.make(input)

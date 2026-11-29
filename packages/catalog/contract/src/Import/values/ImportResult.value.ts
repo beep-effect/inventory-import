@@ -8,9 +8,11 @@
 import * as A from "effect/Array"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
+
+import { Instant } from "@inventory/kernel/Text"
+
 import { personName } from "../../internal/Described.ts"
 import { RowOutcome } from "./RowOutcome.value.ts"
-import { Instant } from "@inventory/kernel/Text"
 
 // A count of rows: never negative.
 const RowCount = S.Natural

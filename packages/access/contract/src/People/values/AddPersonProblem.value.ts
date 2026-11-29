@@ -1,11 +1,14 @@
+import * as S from "effect/Schema"
+
 /**
  * Why an admin's "add a person" could not add them, with the two kinds of reason.
  *
  * @packageDocumentation
  */
 import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import { Sentence } from "@inventory/kernel/Text"
-import * as S from "effect/Schema"
+
 import { $AccessContractId } from "../../internal/identity.ts"
 
 // The identifiers keep the subject they had in People.payload.ts: the annotations read "People/People".

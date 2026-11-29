@@ -5,18 +5,20 @@
  * @packageDocumentation
  */
 import { describe, expect, it } from "@effect/vitest"
-import { digest, offersSuggestions, questions } from "@inventory/catalog-domain/Suggestion/Suggest.rules"
-import { review, noHistory } from "@inventory/catalog-domain/Review/Review.rules"
-import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
-import { fields } from "@inventory/catalog-contract/values/Field.value"
-import { matchedByHeading } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
-import { fiveLines, tableOf } from "./support.ts"
-import type { Line } from "./support.ts"
+
+import { matchedByHeading } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { ColumnPick } from "@inventory/catalog-contract/Import/values/ColumnPick.value"
+import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
+import { fields } from "@inventory/catalog-contract/values/Field.value"
 import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+import { noHistory, review } from "@inventory/catalog-domain/Review/Review.rules"
+import { digest, offersSuggestions, questions } from "@inventory/catalog-domain/Suggestion/Suggest.rules"
+
+import type { Line } from "./support.ts"
+import { fiveLines, tableOf } from "./support.ts"
 
 const ready: ReadonlyArray<Line> = A.take(fiveLines, 3)
 

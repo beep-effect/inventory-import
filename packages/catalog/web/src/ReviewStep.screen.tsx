@@ -1,3 +1,64 @@
+import { useAtom, useAtomMount, useAtomSet, useAtomValue } from "@effect/atom-react"
+import * as A from "effect/Array"
+import * as Exit from "effect/Exit"
+import * as O from "effect/Option"
+import * as Atom from "effect/reactivity/Atom"
+
+import { TriangleAlertIcon } from "lucide-react"
+import * as React from "react"
+import { toast } from "sonner"
+
+import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
+import { matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
+import type { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
+import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import type { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
+import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
+import type { Field } from "@inventory/catalog-contract/values/Field.value"
+import { fieldLabels, fields } from "@inventory/catalog-contract/values/Field.value"
+import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { recheckRow, review, ruleFixes } from "@inventory/catalog-domain/Review/Review.rules"
+import { readerWarnings } from "@inventory/catalog-domain/Staging/Staging.rules"
+import { offersSuggestions } from "@inventory/catalog-domain/Suggestion/Suggest.rules"
+import { perKey } from "@inventory/client/Api"
+import { member } from "@inventory/client/MemberAtoms"
+import { toastCause } from "@inventory/client/SayError"
+import { hasRole } from "@inventory/kernel/Role"
+import { rowName } from "@inventory/review/ReviewDraft"
+import { ReviewRegion } from "@inventory/review/ReviewRegion"
+import type { Problem, ReviewColumn, ReviewRow } from "@inventory/review/ReviewTypes"
+import { Activity } from "@inventory/review/ReviewTypes"
+import { isNarrow } from "@inventory/ui/ContentWidth"
+import { navigate } from "@inventory/ui/Route"
+import { ReviewSkeleton } from "@inventory/ui/Skeletons"
+import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
+import { Button } from "@inventory/ui/components/button"
+import { Spinner } from "@inventory/ui/components/spinner"
+
+import type { HeldBack, LinePick } from "./Draft.state.ts"
+import { DraftEvent } from "./Draft.state.ts"
+import { regionColumns, regionKinds, storedChoice, toRegionProblem, toRegionRows } from "./ImportReview.rules.ts"
+import { matchColumn, suggestFixes } from "./Imports.atoms.ts"
+import {
+  confirmHeldBack,
+  confirmingImport,
+  dismissTakeBack,
+  draftEvents,
+  followDraft,
+  importStopped,
+  regionEpoch,
+  reviewInput,
+  reviewLines,
+  reviewLocal,
+  reviewStateAt,
+  rowsNotSaved,
+  shownDecisions,
+  takeBackLines,
+  whileCurrent
+} from "./ReviewDraft.atoms.ts"
+import { acceptsWords } from "./ReviewDraft.atoms.ts"
+import { DimensionsForm, VendorsForm } from "./internal/CellForms.tsx"
+import { WhyFlagged } from "./internal/WhyFlagged.tsx"
 /**
  * This step shows the rows that need a decision and what the import rules propose. Keep its review on the
  * same pure function the server runs at confirmation so the same file and decisions produce the same outcomes.
@@ -5,69 +66,11 @@
  * @packageDocumentation
  */
 import { refCallback } from "./internal/browser.ts"
-import { rowName } from "@inventory/review/ReviewDraft"
-import { useAtom, useAtomMount, useAtomSet, useAtomValue } from "@effect/atom-react"
-import * as A from "effect/Array"
-import * as Exit from "effect/Exit"
-import * as O from "effect/Option"
-import * as Atom from "effect/reactivity/Atom"
-import * as React from "react"
-import { TriangleAlertIcon } from "lucide-react"
-import { toast } from "sonner"
-import { ReviewSkeleton } from "@inventory/ui/Skeletons"
-import { ReviewRegion } from "@inventory/review/ReviewRegion"
-import { Activity } from "@inventory/review/ReviewTypes"
-import type { Problem, ReviewColumn, ReviewRow } from "@inventory/review/ReviewTypes"
-import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
-import { isNarrow } from "@inventory/ui/ContentWidth"
-import { Button } from "@inventory/ui/components/button"
-import { Spinner } from "@inventory/ui/components/spinner"
-import { member } from "@inventory/client/MemberAtoms"
-import { hasRole } from "@inventory/kernel/Role"
-import { perKey } from "@inventory/client/Api"
-import {
-  confirmHeldBack,
-  confirmingImport,
-  dismissTakeBack,
-  importStopped,
-  reviewLines,
-  rowsNotSaved,
-  takeBackLines,
-  draftEvents,
-  followDraft,
-  regionEpoch,
-  reviewInput,
-  reviewLocal,
-  reviewStateAt,
-  shownDecisions,
-  whileCurrent
-} from "./ReviewDraft.atoms.ts"
-import { acceptsWords } from "./ReviewDraft.atoms.ts"
-import { DraftEvent } from "./Draft.state.ts"
-import type { HeldBack, LinePick } from "./Draft.state.ts"
-import { lineGroups, linesAsk, linesAtOnce, linesDrawn, linesTitle } from "./internal/leftOver.ts"
-import type { LineGroup } from "./internal/leftOver.ts"
-import { matchColumn, suggestFixes } from "./Imports.atoms.ts"
-import { navigate } from "@inventory/ui/Route"
-import { importAddress } from "./internal/route.ts"
-import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
-import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
-import type { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
-import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { recheckRow, review, ruleFixes } from "@inventory/catalog-domain/Review/Review.rules"
-import { readerWarnings } from "@inventory/catalog-domain/Staging/Staging.rules"
-import { matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
-import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
-import { fieldLabels, fields } from "@inventory/catalog-contract/values/Field.value"
-import type { Field } from "@inventory/catalog-contract/values/Field.value"
-import type { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
-import { WhyFlagged } from "./internal/WhyFlagged.tsx"
-import { DimensionsForm, VendorsForm } from "./internal/CellForms.tsx"
 import { heldBackSentence, notImportedColumn, reviewStepWords } from "./internal/format.tsx"
 import { totalText } from "./internal/itemText.ts"
-import { regionColumns, regionKinds, storedChoice, toRegionProblem, toRegionRows } from "./ImportReview.rules.ts"
-import { toastCause } from "@inventory/client/SayError"
-import { offersSuggestions } from "@inventory/catalog-domain/Suggestion/Suggest.rules"
+import type { LineGroup } from "./internal/leftOver.ts"
+import { lineGroups, linesAsk, linesAtOnce, linesDrawn, linesTitle } from "./internal/leftOver.ts"
+import { importAddress } from "./internal/route.ts"
 
 const whole = new Intl.NumberFormat("en-US")
 

@@ -1,3 +1,4 @@
+import * as A from "effect/Array"
 /**
  * The confirm and the take-back in memory, each as one pure step from a state to the next, as each is one atomic
  * batch on D1. Its package's own: `Catalog.memory.ts`'s import store runs them.
@@ -5,26 +6,27 @@
  * @packageDocumentation
  */
 import { dual } from "effect/Function"
-import type { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
+import * as O from "effect/Option"
+
 import { decidedByNobody } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKind.value"
-import { fieldsOf, StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
-import type { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
+import type { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
+import { StoredItem, fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import type { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { Activity } from "@inventory/kernel/Activity"
-import * as A from "effect/Array"
-import * as O from "effect/Option"
+
+import type { CatalogState } from "../Catalog.memory.ts"
 import { plannedItems } from "../Confirm/Confirm.rules.ts"
-import { PlannedRow } from "../values/PlannedRow.value.ts"
-import { confirmClosed, confirmItemsChanged, confirmMoved, confirmWritten } from "../Import/values/Confirmed.value.ts"
-import { nothingInForce, tookBack } from "../Import/values/TookBack.value.ts"
-import type { Confirmed } from "../Import/values/Confirmed.value.ts"
+import { stillAsRead } from "../Import/Rematch.rules.ts"
 import type { ConfirmWrite } from "../Import/values/ConfirmWrite.value.ts"
+import type { Confirmed } from "../Import/values/Confirmed.value.ts"
+import { confirmClosed, confirmItemsChanged, confirmMoved, confirmWritten } from "../Import/values/Confirmed.value.ts"
+import { DraftStatus } from "../Import/values/DraftStatus.value.ts"
 import type { TakeBackWrite } from "../Import/values/TakeBackWrite.value.ts"
 import type { TookBack } from "../Import/values/TookBack.value.ts"
-import { DraftStatus } from "../Import/values/DraftStatus.value.ts"
-import { stillAsRead } from "../Import/Rematch.rules.ts"
-import type { CatalogState } from "../Catalog.memory.ts"
+import { nothingInForce, tookBack } from "../Import/values/TookBack.value.ts"
+import { PlannedRow } from "../values/PlannedRow.value.ts"
 import type { MemConfirm, MemDecision, MemItem, MemOutcome, MemReplaced, MemSet } from "./memoryRows.ts"
 import { inForce, mapDraft, readNow, sameDraft } from "./memoryState.ts"
 

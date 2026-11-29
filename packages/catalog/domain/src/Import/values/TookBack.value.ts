@@ -1,11 +1,12 @@
+import * as S from "effect/Schema"
+import * as Tuple from "effect/Tuple"
+
 /**
  * Whether a take-back's write reversed anything, with its two makers.
  *
  * @packageDocumentation
  */
 import { LiteralKit } from "@beep/schema/LiteralKit"
-import * as Tuple from "effect/Tuple"
-import * as S from "effect/Schema"
 
 /** What a take-back's write did. */
 export const TookBackKind = LiteralKit(["tookBack", "nothingInForce"]).annotate({

@@ -5,6 +5,9 @@
  * @packageDocumentation
  */
 import * as S from "effect/Schema"
+
+import { nullAsNone } from "@inventory/kernel/Wire"
+
 import { Category } from "../../values/Category.value.ts"
 import { Count } from "./Count.value.ts"
 import { Dimensions } from "./Dimensions.value.ts"
@@ -13,7 +16,6 @@ import { Stocking } from "./Stocking.value.ts"
 import { UnitCost } from "./UnitCost.value.ts"
 import { Uom } from "./Uom.value.ts"
 import { Vendor } from "./Vendor.value.ts"
-import { nullAsNone } from "@inventory/kernel/Wire"
 
 /** The SKU's form: three capital letters, a hyphen, four digits. */
 export const skuPattern = /^[A-Z]{3}-[0-9]{4}$/

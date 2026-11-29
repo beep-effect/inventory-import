@@ -1,3 +1,5 @@
+import * as S from "effect/Schema"
+
 /**
  * New suggestions for one import and the audit line of the request that made them: stored together or not at all.
  *
@@ -6,7 +8,6 @@
 import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { Activity } from "@inventory/kernel/Activity"
-import * as S from "effect/Schema"
 
 /** New suggestions for one import and the audit line of the request that made them: stored together or not at all. */
 export class StoreSuggestions extends S.Opaque<StoreSuggestions, { readonly brand: unique symbol }>()(

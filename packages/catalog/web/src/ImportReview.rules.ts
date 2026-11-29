@@ -1,3 +1,4 @@
+import * as A from "effect/Array"
 /**
  * This module translates between the catalog review and the review region. A row's problem must be the first
  * one still open after applying the current decisions, since accepting a fix does not make the region
@@ -6,34 +7,35 @@
  * @packageDocumentation
  */
 import { dual, identity } from "effect/Function"
-import * as A from "effect/Array"
-import * as R from "effect/Record"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
+
+import type { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
+import { matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
+import { decisionFromFlags, decisionToFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { hasKeep } from "@inventory/catalog-contract/Import/values/RowPlace.value"
+import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
+import { decisionOfRow } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
+import { storedKeep, storedReplace } from "@inventory/catalog-contract/Import/values/StoredChoice.value"
+import type { UnusedColumn } from "@inventory/catalog-contract/Import/values/UnusedColumn.value"
+import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import type { Field } from "@inventory/catalog-contract/values/Field.value"
+import { fieldLabels, fieldWords, requiredFields } from "@inventory/catalog-contract/values/Field.value"
 import { filledAt } from "@inventory/catalog-domain/Review/CellRules.rules"
+import type { Problem, Proposal, Review, ReviewedRow } from "@inventory/catalog-domain/Review/Review.rules"
+import { problemKinds, rowPlace } from "@inventory/catalog-domain/Review/Review.rules"
+import { DecisionFlags, fromFlags, toFlags } from "@inventory/review/ReviewDecision"
+import type { SavedDecisions as RegionDecisions } from "@inventory/review/ReviewTypes"
 import {
   Choice,
-  ColumnMatch as RegionColumnMatch,
   Fix,
-  Problem as RegionProblem,
   ProblemKind,
+  ColumnMatch as RegionColumnMatch,
+  Problem as RegionProblem,
   ReviewColumn,
   ReviewRow
 } from "@inventory/review/ReviewTypes"
-import type { SavedDecisions as RegionDecisions } from "@inventory/review/ReviewTypes"
-import { DecisionFlags, fromFlags, toFlags } from "@inventory/review/ReviewDecision"
-import { problemKinds, rowPlace } from "@inventory/catalog-domain/Review/Review.rules"
-import type { Problem, Proposal, Review, ReviewedRow } from "@inventory/catalog-domain/Review/Review.rules"
-import { decisionFromFlags, decisionToFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import { decisionOfRow } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
-import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
-import { storedKeep, storedReplace } from "@inventory/catalog-contract/Import/values/StoredChoice.value"
-import { hasKeep } from "@inventory/catalog-contract/Import/values/RowPlace.value"
-import { matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
-import type { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
-import type { UnusedColumn } from "@inventory/catalog-contract/Import/values/UnusedColumn.value"
-import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
-import { fieldLabels, fieldWords, requiredFields } from "@inventory/catalog-contract/values/Field.value"
-import type { Field } from "@inventory/catalog-contract/values/Field.value"
+
 import { costText, countText, dimensionsCellText, tagsCellText, vendorsCellText } from "./internal/itemText.ts"
 
 /** The problem kinds in the region's shape, in the order their headings show. */

@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 import * as S from "effect/Schema"
+
 import { StagedHead } from "./StagedHead.value.ts"
 
 /**

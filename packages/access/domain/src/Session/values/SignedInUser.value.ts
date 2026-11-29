@@ -1,3 +1,6 @@
+import type * as O from "effect/Option"
+import * as S from "effect/Schema"
+
 /**
  * What a valid session says: whose it is, and the organization they last chose.
  *
@@ -5,8 +8,7 @@
  */
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { OrganizationId, UserId } from "@inventory/kernel/Ids"
-import type * as O from "effect/Option"
-import * as S from "effect/Schema"
+
 import { $AccessDomainId } from "../../internal/identity.ts"
 
 // The identifier keeps the subject it had in MemberDirectory.port.ts: the annotation reads "Session/MemberDirectory".

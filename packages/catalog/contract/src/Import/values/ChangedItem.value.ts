@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 import * as S from "effect/Schema"
+
 import { Instant } from "@inventory/kernel/Text"
 import { nullAsNone } from "@inventory/kernel/Wire"
 

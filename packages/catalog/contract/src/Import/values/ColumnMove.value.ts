@@ -5,8 +5,10 @@
  * @packageDocumentation
  */
 import * as S from "effect/Schema"
-import { Field } from "../../values/Field.value.ts"
+
 import { absentAsNone, nullAsNone } from "@inventory/kernel/Wire"
+
+import { Field } from "../../values/Field.value.ts"
 
 const ColumnIndex = S.Int.check(S.isGreaterThanOrEqualTo(0))
 

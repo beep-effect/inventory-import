@@ -1,3 +1,11 @@
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+import * as SqlClient from "effect/sql/SqlClient"
+import * as SqlSchema from "effect/sql/SqlSchema"
+
 /**
  * People and their organizations on D1, for the identity seam: the one adapter whose reads are not scoped to an
  * organization, because it is what finds the organization.
@@ -8,20 +16,13 @@ import { Membership } from "@inventory/access-contract/Session/values/Membership
 import { OrganizationChoice } from "@inventory/access-contract/Session/values/OrganizationChoice.value"
 import { TestAccount } from "@inventory/access-contract/Session/values/TestAccount.value"
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
-import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
 import type { MemberDirectoryShape } from "@inventory/access-domain/Session/MemberDirectory.port"
+import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
 import type { SignedInUser } from "@inventory/access-domain/Session/values/SignedInUser.value"
 import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { Role } from "@inventory/kernel/Role"
 import { DisplayName } from "@inventory/kernel/Text"
-import * as A from "effect/Array"
-import * as Effect from "effect/Effect"
-import * as Layer from "effect/Layer"
-import * as O from "effect/Option"
-import * as S from "effect/Schema"
-import * as SqlClient from "effect/sql/SqlClient"
-import * as SqlSchema from "effect/sql/SqlSchema"
 
 /** One membership row of a test account, as the database holds it. */
 class AccountRow extends S.Opaque<AccountRow, { readonly brand: unique symbol }>()(

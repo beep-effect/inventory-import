@@ -1,4 +1,3 @@
-import { identity } from "effect/Function"
 // The review's draft against a server and a network that answer in any order (`support/draftWorld.ts`): the person
 // decides, somebody else saves or matches a column, a save is taken by the server and answered late or out of order,
 // fails or is refused, reads and other answers arrive out of turn, the person leaves the Review step and comes back,
@@ -6,19 +5,22 @@ import { identity } from "effect/Function"
 // without a word, or writes over one somebody else made unasked.
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import { identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+
 import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
-import { DraftEffect, DraftEvent, Keep, Named, Said, Side, emptyDraft, notSaved } from "../src/Draft.state.ts"
-import type { Draft, Waiting } from "../src/Draft.state.ts"
+import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
+
 import { step } from "../src/Draft.rules.ts"
+import type { Draft, Waiting } from "../src/Draft.state.ts"
+import { DraftEffect, DraftEvent, Keep, Named, Said, Side, emptyDraft, notSaved } from "../src/Draft.state.ts"
 import { shown } from "../src/internal/draftHolds.ts"
 import { waiting } from "../src/internal/draftSends.ts"
-import { accepted, Choices, Command, kept, out, regionShows } from "./support/draftWorld.ts"
 import type { World } from "./support/draftWorld.ts"
+import { Choices, Command, accepted, kept, out, regionShows } from "./support/draftWorld.ts"
 import { broken, dispatch, holds, opened, play, quiet, run } from "./support/draftWorldPlay.ts"
 
 const sentRows = (delta: DecisionDelta): ReadonlyArray<string> => [...R.keys(delta.set), ...delta.clear]

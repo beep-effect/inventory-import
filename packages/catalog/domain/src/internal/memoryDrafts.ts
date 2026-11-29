@@ -1,3 +1,6 @@
+import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
 /**
  * The import store in memory, its drafts: an import being reviewed, its decisions, its matches, and its reopening
  * and removal. Its package's own: `ImportStoreMemory` in `Catalog.memory.ts` is built from it.
@@ -5,28 +8,37 @@
  * @packageDocumentation
  */
 import { dual } from "effect/Function"
-import type { ImportListQuery } from "../Import/values/ImportListQuery.value.ts"
-import type { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
-import type { ColumnMove } from "@inventory/catalog-contract/Import/values/ColumnMove.value"
-import type { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
-import { StoredDecisions } from "../Import/values/StoredDecisions.value.ts"
-import type { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
-import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { StagedHeadJson } from "@inventory/catalog-contract/Staging/values/StagedHeadJson.value"
-import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
-import type { Field } from "@inventory/catalog-contract/values/Field.value"
-import type { OrganizationId } from "@inventory/kernel/Ids"
-import type { Member } from "@inventory/kernel/Member"
-import * as A from "effect/Array"
-import * as DateTime from "effect/DateTime"
-import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
-import type { ChoicesSaved } from "../Import/values/ChoicesSaved.value.ts"
+
+import type { ColumnMove } from "@inventory/catalog-contract/Import/values/ColumnMove.value"
+import type { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
+import type { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
+import type { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
+import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import { StagedHeadJson } from "@inventory/catalog-contract/Staging/values/StagedHeadJson.value"
+import type { Field } from "@inventory/catalog-contract/values/Field.value"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import type { OrganizationId } from "@inventory/kernel/Ids"
+import type { Member } from "@inventory/kernel/Member"
+
+import type { CatalogState } from "../Catalog.memory.ts"
+import type { ComparedAt, ImportStoreShape } from "../Import/ImportStore.port.ts"
 import { draftTries } from "../Import/ImportStore.port.ts"
+import type { CompareAtMatch } from "../Import/Rematch.rules.ts"
+import {
+  planMatch,
+  sameColumn,
+  stillAsRead,
+  takenBackOfMatch,
+  takenBackWords,
+  withTakeBacks
+} from "../Import/Rematch.rules.ts"
+import type { ChoicesSaved } from "../Import/values/ChoicesSaved.value.ts"
+import type { Decided } from "../Import/values/Decided.value.ts"
 import {
   decisionsClosed,
   decisionsItemsChanged,
@@ -34,36 +46,26 @@ import {
   decisionsRematched,
   decisionsSaved
 } from "../Import/values/Decided.value.ts"
-import type { ComparedAt, ImportStoreShape } from "../Import/ImportStore.port.ts"
-import type { Decided } from "../Import/values/Decided.value.ts"
 import type { Draft } from "../Import/values/Draft.value.ts"
 import { DraftStatus } from "../Import/values/DraftStatus.value.ts"
-import {
-  stillAsRead,
-  planMatch,
-  takenBackOfMatch,
-  takenBackWords,
-  withTakeBacks,
-  sameColumn
-} from "../Import/Rematch.rules.ts"
-import type { CompareAtMatch } from "../Import/Rematch.rules.ts"
+import type { ImportListQuery } from "../Import/values/ImportListQuery.value.ts"
 import type { ItemsAsRead } from "../Import/values/ItemsAsRead.value.ts"
+import { StoredDecisions } from "../Import/values/StoredDecisions.value.ts"
 import { plural } from "../Words.rules.ts"
-import type { CatalogState } from "../Catalog.memory.ts"
 import type { MemDecision, MemDraft } from "./memoryRows.ts"
+import type { TwinParts } from "./memoryState.ts"
 import {
   ChoicesJson,
   DecisionJson,
+  MovesJson,
+  TakenBackJson,
   inForce,
   isOpen,
   line,
   mapDraft,
-  MovesJson,
   readNow,
-  sameDraft,
-  TakenBackJson
+  sameDraft
 } from "./memoryState.ts"
-import type { TwinParts } from "./memoryState.ts"
 import { withSaved } from "./memorySteps.ts"
 
 export const memoryDrafts = ({

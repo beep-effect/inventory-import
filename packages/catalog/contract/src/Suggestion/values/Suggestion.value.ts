@@ -6,17 +6,19 @@
  * @packageDocumentation
  */
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Tuple from "effect/Tuple"
-import * as S from "effect/Schema"
+
 import { LiteralKit } from "@beep/schema/LiteralKit"
-import { RowId } from "../../values/RowId.id.ts"
-import { SuggestionId } from "../../values/SuggestionId.id.ts"
+
 import { maxNameLength } from "../../Item/values/ItemFields.value.ts"
 import { Category } from "../../values/Category.value.ts"
 import { Field } from "../../values/Field.value.ts"
-import { SuggestionBy, suggestedByModel, suggestedByRule } from "./SuggestionBy.value.ts"
+import { RowId } from "../../values/RowId.id.ts"
+import { SuggestionId } from "../../values/SuggestionId.id.ts"
 import type { SuggestionByKind } from "./SuggestionBy.value.ts"
+import { SuggestionBy, suggestedByModel, suggestedByRule } from "./SuggestionBy.value.ts"
 import { SuggestionKind } from "./SuggestionKind.value.ts"
 
 const suggestionId = SuggestionId.pipe(S.annotateKey({ description: "The suggestion's id" }))

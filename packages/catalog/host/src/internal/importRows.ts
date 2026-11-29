@@ -1,3 +1,12 @@
+import * as A from "effect/Array"
+import { dual } from "effect/Function"
+import * as HashSet from "effect/HashSet"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
+import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
+
 /**
  * What the import store's statements bind and read, as schemas a test can generate from: the store's statements are
  * built inside its layer, so the shapes they encode live here. The one thing not to break: every moment is a
@@ -6,25 +15,19 @@
  * @packageDocumentation
  */
 import { D1Instant } from "@beep/d1/D1Instant"
+
+import { DecidedBy, decidedByNobody, decidedByPerson } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
+import { RowOutcome, maxReason, outcomeOf } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
+import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
+import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
+import { StagedHeadJson } from "@inventory/catalog-contract/Staging/values/StagedHeadJson.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
-import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
-import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
-import { maxReason, RowOutcome, outcomeOf } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
-import { DecidedBy, decidedByNobody, decidedByPerson } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
-import { StagedHeadJson } from "@inventory/catalog-contract/Staging/values/StagedHeadJson.value"
 import { said, saidParts } from "@inventory/catalog-domain/Review/CellReading.rules"
 import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
-import { DisplayName } from "@inventory/kernel/Text"
-import * as A from "effect/Array"
-import * as HashSet from "effect/HashSet"
-import { dual } from "effect/Function"
-import * as O from "effect/Option"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
-import * as S from "effect/Schema"
-import * as SchemaTransformation from "effect/SchemaTransformation"
-import * as Str from "effect/String"
-import * as Struct from "effect/Struct"
+import { DisplayName } from "@inventory/kernel/Text"
+
 import { piece } from "./pieces.ts"
 
 /** Who is acting and where: every write is scoped to the actor's organization and names them in the audit line. */

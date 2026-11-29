@@ -6,8 +6,10 @@
  */
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
-import { Field } from "../../values/Field.value.ts"
+
 import { nullAsNone } from "@inventory/kernel/Wire"
+
+import { Field } from "../../values/Field.value.ts"
 
 /** A column the person chose for a field. `column` none (null on the wire) means none, on purpose. */
 export class MappingChoice extends S.Opaque<MappingChoice, { readonly brand: unique symbol }>()(

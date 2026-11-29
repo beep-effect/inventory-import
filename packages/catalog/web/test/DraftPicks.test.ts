@@ -1,24 +1,26 @@
-import { RowId } from "@inventory/catalog-contract/values/RowId.id"
-import { assertTrue } from "@effect/vitest/utils"
 // What a line offers and what a pick does: nothing a pick could be undone by this tab's own save on its way, and the
 // line then follows what the server holds; a closed tab's refused decision lets the confirm go once the row is decided
 // again and saved; a member who can only view is offered nothing that sends; the confirm sends a waiting row before it
 // rides; a refused confirm's put-back; the take-back line; what an older page kept; and how many lines are drawn.
 import { describe, expect, it } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Formatter from "effect/Formatter"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
-import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
+
 import { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
-import { DraftEffect, DraftEvent, Keep, Side, emptyDraft } from "../src/Draft.state.ts"
-import type { Draft, Stepped, Waiting } from "../src/Draft.state.ts"
+import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
+import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
+import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+
 import { step } from "../src/Draft.rules.ts"
-import { linesShown } from "../src/internal/draftHolds.ts"
+import type { Draft, Stepped, Waiting } from "../src/Draft.state.ts"
+import { DraftEffect, DraftEvent, Keep, Side, emptyDraft } from "../src/Draft.state.ts"
 import type { LineShown } from "../src/internal/draftHolds.ts"
-import { lineGroups, linesDrawn, lineWords, takeBackLine } from "../src/internal/leftOver.ts"
+import { linesShown } from "../src/internal/draftHolds.ts"
+import { lineGroups, lineWords, linesDrawn, takeBackLine } from "../src/internal/leftOver.ts"
 import { Notice, noticeWords } from "../src/internal/notices.ts"
 import { waitingFromText } from "../src/internal/storedWaiting.ts"
 

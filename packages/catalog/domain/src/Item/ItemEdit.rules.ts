@@ -1,3 +1,9 @@
+import * as A from "effect/Array"
+import * as Data from "effect/Data"
+import * as O from "effect/Option"
+import * as R from "effect/Record"
+import * as Str from "effect/String"
+
 /**
  * The editor's form for one item, read into an edit or into a sentence per box that cannot be read. The same
  * readers the import uses on a file's cells, so an edit cannot store what a file could not.
@@ -7,15 +13,11 @@
 /** The edit form as the person filled it in: the text of each box, and the choices as they are. */
 import { ItemEdit, maxDescriptionLength } from "@inventory/catalog-contract/Item/Item.read"
 import { maxNameLength } from "@inventory/catalog-contract/Item/values/ItemFields.value"
-import { Category } from "@inventory/catalog-contract/values/Category.value"
-import { Uom } from "@inventory/catalog-contract/Item/values/Uom.value"
 import { stockingOf } from "@inventory/catalog-contract/Item/values/Stocking.value"
-import * as Str from "effect/String"
-import * as A from "effect/Array"
-import * as Data from "effect/Data"
-import * as O from "effect/Option"
-import * as R from "effect/Record"
-import { readUnitCost, readCount, readDate } from "../Review/CellReading.rules.ts"
+import { Uom } from "@inventory/catalog-contract/Item/values/Uom.value"
+import { Category } from "@inventory/catalog-contract/values/Category.value"
+
+import { readCount, readDate, readUnitCost } from "../Review/CellReading.rules.ts"
 import { cellValue, isBlank } from "../Review/CellRules.rules.ts"
 export type ItemForm = {
   readonly name: string

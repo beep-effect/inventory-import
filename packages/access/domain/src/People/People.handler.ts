@@ -1,3 +1,10 @@
+import * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
+import * as O from "effect/Option"
+import * as Result from "effect/Result"
+import * as SecureRandom from "effect/crypto/SecureRandom"
+
 /**
  * The four things done about an organization's people. Reading the list is any member's; adding, changing a role
  * and removing need the admin role, and each writes one audit line with its change or nothing at all.
@@ -7,17 +14,12 @@
 import type { AddPerson, AddPersonOutcome, ChangeRole } from "@inventory/access-contract/People/People.payload"
 import { LastAdmin, PersonNotFound } from "@inventory/access-contract/People/People.rejection"
 import type { Person } from "@inventory/access-contract/People/values/Person.value"
-import { Activity } from "@inventory/kernel/Activity"
 import type { Forbidden } from "@inventory/kernel/AccessError"
+import { Activity } from "@inventory/kernel/Activity"
 import { CurrentActor, requireRole } from "@inventory/kernel/Actor"
 import { ActivityId, MemberId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
-import * as DateTime from "effect/DateTime"
-import * as Effect from "effect/Effect"
-import { dual } from "effect/Function"
-import * as SecureRandom from "effect/crypto/SecureRandom"
-import * as O from "effect/Option"
-import * as Result from "effect/Result"
+
 import { alreadyMember, noAccount, sameAdd } from "./AddPerson.rules.ts"
 import { lastAdminSentence, personNotFoundSentence } from "./LastAdmin.rules.ts"
 import { PeopleStore } from "./PeopleStore.port.ts"

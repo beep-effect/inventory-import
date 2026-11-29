@@ -1,6 +1,73 @@
-import type { ReviewColumn } from "@inventory/review/ReviewTypes"
+import { expect, it } from "@effect/vitest"
+import { assertDefined, assertSome, assertTrue } from "@effect/vitest/utils"
+import * as A from "effect/Array"
+import * as Data from "effect/Data"
+import * as Effect from "effect/Effect"
 import { dual, identity } from "effect/Function"
-import { fixableBy } from "@inventory/review/ReviewDraft"
+import * as HashMap from "effect/HashMap"
+import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import * as R from "effect/Record"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+
+import type { StoryFailure } from "@alchemy.run/domain/Story"
+import { Story } from "@alchemy.run/domain/Story"
+
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
+import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import { fields } from "@inventory/catalog-contract/values/Field.value"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
+import { Catalog, CatalogHandlers } from "@inventory/catalog-domain/Catalog.model"
+import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
+import { Group } from "@inventory/catalog-domain/Group/Group.aggregate"
+import * as GroupState from "@inventory/catalog-domain/Group/Group.state"
+import * as GroupDecided from "@inventory/catalog-domain/Group/events/GroupDecided.event"
+import * as GroupUndone from "@inventory/catalog-domain/Group/events/GroupUndone.event"
+import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
+import { ReviewMovedOn } from "@inventory/catalog-domain/Import/Import.rejection"
+import * as ActCounted from "@inventory/catalog-domain/Import/events/ActCounted.event"
+import * as GroupCounted from "@inventory/catalog-domain/Import/events/GroupCounted.event"
+import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
+import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+import { GroupedAfter, GroupedSince, NotYourStep, UndoneSince } from "@inventory/catalog-domain/Review/Review.rejection"
+import {
+  firstDecisions,
+  itemsOfRow,
+  noHistory,
+  recheckRow,
+  review,
+  ruleFixes
+} from "@inventory/catalog-domain/Review/Review.rules"
+import * as ReviewFold from "@inventory/catalog-domain/Review/ReviewFold.rules"
+import * as DecideGroup from "@inventory/catalog-domain/Review/commands/DecideGroup.command"
+import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
+import { DecidedSince, NoLongerThere, PutBackSince } from "@inventory/catalog-domain/Review/commands/DecideRow.command"
+import * as UndoGroup from "@inventory/catalog-domain/Review/commands/UndoGroup.command"
+import * as UndoRowStep from "@inventory/catalog-domain/Review/commands/UndoRowStep.command"
+import { GroupPatches } from "@inventory/catalog-domain/Review/values/GroupPatches.value"
+import { GroupRows } from "@inventory/catalog-domain/Review/values/GroupRows.value"
+import { Part } from "@inventory/catalog-domain/Review/values/Part.value"
+import { Patch } from "@inventory/catalog-domain/Review/values/Patch.value"
+import { Row } from "@inventory/catalog-domain/Row/Row.aggregate"
+import * as RowState from "@inventory/catalog-domain/Row/Row.state"
+import { NO_DECISION } from "@inventory/catalog-domain/Row/Row.state"
+import * as RowDecided from "@inventory/catalog-domain/Row/events/RowDecided.event"
+import * as StepUndone from "@inventory/catalog-domain/Row/events/StepUndone.event"
+import { Level, noLevel, seal } from "@inventory/catalog-domain/values/Level.value"
+import {
+  storedChoice,
+  toRegionDecisions,
+  toRegionProblem,
+  toRegionRows,
+  toServerDecisions
+} from "@inventory/catalog-web/ImportReview"
+import { NotSignedIn } from "@inventory/kernel/AccessError"
+import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
+import { SessionLookup } from "@inventory/kernel/SessionLookup"
 // The review's model holds no "what a row's decision is now": a row's own instance holds only its own acts, and an act
 // on a group of rows is one instance of its own. What a row reads as is a fold, written here: the row's own decision,
 // then the patch of every group in force that names it and came after that decision, oldest first. A group's two
@@ -11,77 +78,13 @@ import { fixableBy } from "@inventory/review/ReviewDraft"
 // a redo a new act naming the undone unit's own rows and patches) to the real model in memory, under `Story`, whose
 // instances are read back and folded.
 import type { DecisionFlags } from "@inventory/review/ReviewDecision"
-import { Story } from "@alchemy.run/domain/Story"
-import type { StoryFailure } from "@alchemy.run/domain/Story"
-import { expect, it } from "@effect/vitest"
-import { assertDefined, assertSome, assertTrue } from "@effect/vitest/utils"
-import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
-import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { RowId } from "@inventory/catalog-contract/values/RowId.id"
-import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
-import { fields } from "@inventory/catalog-contract/values/Field.value"
-import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
-import * as ActCounted from "@inventory/catalog-domain/Import/events/ActCounted.event"
-import * as GroupCounted from "@inventory/catalog-domain/Import/events/GroupCounted.event"
-import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
-import * as DecideGroup from "@inventory/catalog-domain/Review/commands/DecideGroup.command"
-import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
-import * as GroupDecided from "@inventory/catalog-domain/Group/events/GroupDecided.event"
-import * as GroupState from "@inventory/catalog-domain/Group/Group.state"
-import * as GroupUndone from "@inventory/catalog-domain/Group/events/GroupUndone.event"
-import * as RowDecided from "@inventory/catalog-domain/Row/events/RowDecided.event"
-import * as RowState from "@inventory/catalog-domain/Row/Row.state"
-import * as StepUndone from "@inventory/catalog-domain/Row/events/StepUndone.event"
-import * as UndoGroup from "@inventory/catalog-domain/Review/commands/UndoGroup.command"
-import * as UndoRowStep from "@inventory/catalog-domain/Review/commands/UndoRowStep.command"
-import { DecidedSince, NoLongerThere, PutBackSince } from "@inventory/catalog-domain/Review/commands/DecideRow.command"
-import { Group } from "@inventory/catalog-domain/Group/Group.aggregate"
-import { GroupedAfter, GroupedSince, NotYourStep, UndoneSince } from "@inventory/catalog-domain/Review/Review.rejection"
-import { Level, noLevel, seal } from "@inventory/catalog-domain/values/Level.value"
-import { NO_DECISION } from "@inventory/catalog-domain/Row/Row.state"
-import { Row } from "@inventory/catalog-domain/Row/Row.aggregate"
-import { ReviewMovedOn } from "@inventory/catalog-domain/Import/Import.rejection"
-import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
-import { Catalog, CatalogHandlers } from "@inventory/catalog-domain/Catalog.model"
-import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
-import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
-import * as ReviewFold from "@inventory/catalog-domain/Review/ReviewFold.rules"
-import { GroupPatches } from "@inventory/catalog-domain/Review/values/GroupPatches.value"
-import { GroupRows } from "@inventory/catalog-domain/Review/values/GroupRows.value"
-import { Part } from "@inventory/catalog-domain/Review/values/Part.value"
-import { Patch } from "@inventory/catalog-domain/Review/values/Patch.value"
-import { NotSignedIn } from "@inventory/kernel/AccessError"
-import { SessionLookup } from "@inventory/kernel/SessionLookup"
-import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
-import {
-  firstDecisions,
-  itemsOfRow,
-  noHistory,
-  recheckRow,
-  review,
-  ruleFixes
-} from "@inventory/catalog-domain/Review/Review.rules"
-import {
-  storedChoice,
-  toRegionDecisions,
-  toRegionProblem,
-  toRegionRows,
-  toServerDecisions
-} from "@inventory/catalog-web/ImportReview"
-import { isLeftOut, ReviewDecision, toFlags } from "@inventory/review/ReviewDecision"
-import { act, Action, appliedGroups, columnFor, saved, viewRows, waitingGroups } from "@inventory/review/ReviewDraft"
-import { Fix, Problem, ReviewRow, Why } from "@inventory/review/ReviewTypes"
+import { ReviewDecision, isLeftOut, toFlags } from "@inventory/review/ReviewDecision"
+import { fixableBy } from "@inventory/review/ReviewDraft"
+import { Action, act, appliedGroups, columnFor, saved, viewRows, waitingGroups } from "@inventory/review/ReviewDraft"
+import type { ReviewColumn } from "@inventory/review/ReviewTypes"
 import type { ReviewState, RowView, UndoStep } from "@inventory/review/ReviewTypes"
-import * as A from "effect/Array"
-import * as Data from "effect/Data"
-import * as Effect from "effect/Effect"
-import * as HashMap from "effect/HashMap"
-import * as Layer from "effect/Layer"
-import * as O from "effect/Option"
-import * as R from "effect/Record"
-import * as S from "effect/Schema"
-import * as Str from "effect/String"
+import { Fix, Problem, ReviewRow, Why } from "@inventory/review/ReviewTypes"
+
 import { sample, stage } from "./support/files.ts"
 
 /** These rule-only cases declare no drawing columns; the same domain is reused between decisions. */

@@ -1,3 +1,6 @@
+import * as S from "effect/Schema"
+
+import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 /**
  * What the matches of one import put out of force, as the screen and the projection that writes the decisions read
  * it: what each row reads as with those parts left out, and the parts themselves.
@@ -5,8 +8,7 @@
  * @packageDocumentation
  */
 import { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
-import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import * as S from "effect/Schema"
+
 import { TakenBack } from "./TakenBack.value.ts"
 
 /**

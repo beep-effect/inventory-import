@@ -5,11 +5,13 @@
  * @packageDocumentation
  */
 import * as S from "effect/Schema"
+
+import { absentAsNone } from "@inventory/kernel/Wire"
+
 import { personName } from "../../internal/Described.ts"
 import { Field } from "../../values/Field.value.ts"
 import { RowId } from "../../values/RowId.id.ts"
 import { TakenBackKind } from "./TakenBackKind.value.ts"
-import { absentAsNone } from "@inventory/kernel/Wire"
 
 /** How many rows of one match's take-backs are named by row; the rest are counted. */
 export const takenBackRowsNamed = 200

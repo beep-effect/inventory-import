@@ -1,3 +1,15 @@
+import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
+import { dual } from "effect/Function"
+import * as O from "effect/Option"
+import * as Ref from "effect/Ref"
+import * as S from "effect/Schema"
+import * as SecureRandom from "effect/crypto/SecureRandom"
+
+import { ColumnMove } from "@inventory/catalog-contract/Import/values/ColumnMove.value"
+import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
+import { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
+import { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKind.value"
 /**
  * What the twins and their steps read of the catalog's state in memory: a draft by its id, a confirm in force, an
  * audit line. Its package's own: `Catalog.memory.ts` and the parts of its import store use them.
@@ -5,25 +17,15 @@
  * @packageDocumentation
  */
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
-import { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKind.value"
-import { ColumnMove } from "@inventory/catalog-contract/Import/values/ColumnMove.value"
-import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
-import { Activity } from "@inventory/kernel/Activity"
-import { ActivityId } from "@inventory/kernel/Ids"
-import type { MemberId, OrganizationId } from "@inventory/kernel/Ids"
-import type { Member } from "@inventory/kernel/Member"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import type { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
-import * as A from "effect/Array"
-import { dual } from "effect/Function"
-import * as DateTime from "effect/DateTime"
-import * as O from "effect/Option"
-import * as Ref from "effect/Ref"
-import * as SecureRandom from "effect/crypto/SecureRandom"
-import * as S from "effect/Schema"
-import { DraftStatus } from "../Import/values/DraftStatus.value.ts"
+import { Activity } from "@inventory/kernel/Activity"
+import type { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import { ActivityId } from "@inventory/kernel/Ids"
+import type { Member } from "@inventory/kernel/Member"
+
 import type { CatalogState } from "../Catalog.memory.ts"
+import { DraftStatus } from "../Import/values/DraftStatus.value.ts"
 import type { MemConfirm, MemDraft } from "./memoryRows.ts"
 
 /** What each part of the import store in memory is built on: the state the twins share, and where an id comes from. */

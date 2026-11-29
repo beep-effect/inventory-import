@@ -30,18 +30,19 @@
 import * as A from "effect/Array"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
-import * as S from "effect/Schema"
-import { dual } from "effect/Function"
 import * as Eq from "effect/Equal"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as S from "effect/Schema"
+
 import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
 import {
   RowDecision as DecisionValue,
   decisionFromFlags
 } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
+import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
 
 /** One row's decision, as the server keeps it. */
 export type RowDecision = SavedDecisions[string]

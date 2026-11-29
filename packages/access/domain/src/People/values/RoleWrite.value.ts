@@ -1,10 +1,12 @@
+import * as S from "effect/Schema"
+
 /**
  * What the people's store wrote for a change of role: the person changed, or why nothing was.
  *
  * @packageDocumentation
  */
 import { Person } from "@inventory/access-contract/People/values/Person.value"
-import * as S from "effect/Schema"
+
 import { $AccessDomainId } from "../../internal/identity.ts"
 
 // The identifier keeps the subject it had in PeopleStore.port.ts: the annotation reads "People/PeopleStore".

@@ -5,11 +5,12 @@
  */
 import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
-import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
-import { Dimensions } from "@inventory/catalog-contract/Item/values/Dimensions.value"
-import { Vendor } from "@inventory/catalog-contract/Item/values/Vendor.value"
-import { stockingOf } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import * as SqlClient from "effect/sql/SqlClient"
+
+import { Dimensions } from "@inventory/catalog-contract/Item/values/Dimensions.value"
+import { stockingOf } from "@inventory/catalog-contract/Item/values/Stocking.value"
+import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import { Vendor } from "@inventory/catalog-contract/Item/values/Vendor.value"
 
 /**
  * An item as SQLite stores it, decoded by the services that read `item` (here and `Items`): the two switches are 0 or

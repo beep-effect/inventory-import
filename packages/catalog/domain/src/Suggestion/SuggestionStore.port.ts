@@ -1,3 +1,7 @@
+import * as Context from "effect/Context"
+import type * as Effect from "effect/Effect"
+
+import type { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 /**
  * Where an import's suggestions are kept, as the suggestions handler asks for it: the stored ones, and storing new
  * ones with their audit line, all or nothing. Who suggested is the handler's; this only keeps them.
@@ -5,10 +9,8 @@
  * @packageDocumentation
  */
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import type { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import type { OrganizationId } from "@inventory/kernel/Ids"
-import * as Context from "effect/Context"
-import type * as Effect from "effect/Effect"
+
 import type { StoreSuggestions } from "./values/StoreSuggestions.value.ts"
 
 /** What the suggestion store does, member by member. */

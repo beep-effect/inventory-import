@@ -26,10 +26,6 @@
  * @packageDocumentation
  */
 import { describe, expect, it } from "@effect/vitest"
-import type { Curie } from "@beep/identity/Vocab"
-import { Vocabulary } from "@beep/vocabulary/Model"
-import { noTermFor, pathFor, pointerFor, readKeyMark } from "@beep/vocabulary/Pointer"
-import type { LiftPath, PathMark } from "@beep/vocabulary/Pointer"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual, identity } from "effect/Function"
@@ -37,6 +33,12 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Model from "effect/schema/Model"
+
+import type { Curie } from "@beep/identity/Vocab"
+import { Vocabulary } from "@beep/vocabulary/Model"
+import type { LiftPath, PathMark } from "@beep/vocabulary/Pointer"
+import { noTermFor, pathFor, pointerFor, readKeyMark } from "@beep/vocabulary/Pointer"
+
 import { Activity } from "@inventory/kernel/Activity"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
@@ -44,10 +46,11 @@ import { Role } from "@inventory/kernel/Role"
 import { vocabulary } from "@inventory/kernel/Terms"
 import { aboutClass, aboutPath, aboutProperty, aboutScheme, noTerm } from "@inventory/kernel/TermsPointer"
 import { DisplayName } from "@inventory/kernel/Text"
+
 import enrolmentFile from "../enrolment.json" with { type: "json" }
 import { enrolled, variants } from "../src/Enrolled.data.ts"
-import { Enrolment, Placement, pointerFindings } from "../src/Pointers.rules.ts"
 import type { PointerFinding, PointerInput } from "../src/Pointers.rules.ts"
+import { Enrolment, Placement, pointerFindings } from "../src/Pointers.rules.ts"
 import { constructsVocabulary } from "./support/constructs.ts"
 
 const strict = { onExcessProperty: "error", errors: "all" } as const

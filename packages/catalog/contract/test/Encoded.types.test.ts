@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 import { describe, expectTypeOf, it } from "vitest"
+
 import type * as M0 from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
 import type * as M1 from "@inventory/catalog-contract/Answer/values/AiProvider.value"
 import type * as M2 from "@inventory/catalog-contract/Answer/values/AiTrouble.value"
@@ -78,7 +79,6 @@ import type * as M69 from "@inventory/catalog-contract/Staging/values/StagedRow.
 import type * as M70 from "@inventory/catalog-contract/Staging/values/UploadHead.value"
 import type * as M71 from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
 import type * as M72 from "@inventory/catalog-contract/Suggestion/values/SuggestionKind.value"
-import type * as M73 from "../src/internal/Described.ts"
 import type * as M74 from "@inventory/catalog-contract/values/AnsweredBy.value"
 import type * as M75 from "@inventory/catalog-contract/values/Category.value"
 import type * as M76 from "@inventory/catalog-contract/values/Field.value"
@@ -87,6 +87,8 @@ import type * as M78 from "@inventory/catalog-contract/values/RowNumber.value"
 import type * as M79 from "@inventory/catalog-contract/values/StagedColumn.value"
 import type * as M80 from "@inventory/catalog-contract/values/UploadKey.id"
 import type * as M81 from "@inventory/catalog-contract/values/Uuid.value"
+
+import type * as M73 from "../src/internal/Described.ts"
 
 describe("each written-out Encoded", () => {
   it("is its schema's own encoded type", () => {

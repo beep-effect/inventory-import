@@ -6,12 +6,14 @@
  */
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+
+import { emptyWhenLeftOut } from "@inventory/kernel/Wire"
+
 import { RowId } from "../values/RowId.id.ts"
-import { clearsNoRowItSets, DecisionDelta } from "./values/DecisionDelta.value.ts"
-import { noEdits, RowDecision } from "./values/RowDecision.value.ts"
+import { DecisionDelta, clearsNoRowItSets } from "./values/DecisionDelta.value.ts"
+import { RowDecision, noEdits } from "./values/RowDecision.value.ts"
 import { RowKey } from "./values/RowKey.value.ts"
 import type { SavedDecisions } from "./values/SavedDecisions.value.ts"
-import { emptyWhenLeftOut } from "@inventory/kernel/Wire"
 
 /**
  * The id the review screen, the saved decisions and the commit use for one item of the file: its row's number,

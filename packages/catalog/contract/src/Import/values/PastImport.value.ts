@@ -5,9 +5,11 @@
  * @packageDocumentation
  */
 import * as S from "effect/Schema"
+
+import { Instant } from "@inventory/kernel/Text"
+
 import { personName } from "../../internal/Described.ts"
 import { ImportId } from "../../values/ImportId.id.ts"
-import { Instant } from "@inventory/kernel/Text"
 
 /**
  * One import that was confirmed at least once, as a list shows it so the person can open its result again: the file,

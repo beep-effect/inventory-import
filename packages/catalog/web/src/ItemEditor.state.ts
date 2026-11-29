@@ -6,11 +6,12 @@
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
-import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
-import { Category } from "@inventory/catalog-contract/values/Category.value"
-import { Uom } from "@inventory/catalog-contract/Item/values/Uom.value"
-import { costDigits } from "@inventory/catalog-contract/Item/values/UnitCost.value"
+
 import { discontinuedOn, isActive } from "@inventory/catalog-contract/Item/values/Stocking.value"
+import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import { costDigits } from "@inventory/catalog-contract/Item/values/UnitCost.value"
+import { Uom } from "@inventory/catalog-contract/Item/values/Uom.value"
+import { Category } from "@inventory/catalog-contract/values/Category.value"
 
 /** Text fields of an edit form, including the blank starting value of each optional box. */
 export class EditorForm extends S.Opaque<EditorForm, { readonly brand: unique symbol }>()(

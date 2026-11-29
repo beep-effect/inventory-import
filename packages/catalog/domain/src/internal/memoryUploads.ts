@@ -1,3 +1,6 @@
+import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
 /**
  * The import store in memory, its uploads: a file sent up in pieces, until it is finished or discarded.
  * Its package's own: `ImportStoreMemory` in `Catalog.memory.ts` is built from it.
@@ -5,29 +8,28 @@
  * @packageDocumentation
  */
 import { dual } from "effect/Function"
-import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
-import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import type { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
-import { StagedHeadJson } from "@inventory/catalog-contract/Staging/values/StagedHeadJson.value"
-import type { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
-import type { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
-import type { Member } from "@inventory/kernel/Member"
-import * as A from "effect/Array"
-import * as DateTime from "effect/DateTime"
-import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+
+import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+import type { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
+import { StagedHeadJson } from "@inventory/catalog-contract/Staging/values/StagedHeadJson.value"
+import type { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import type { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
+import type { Member } from "@inventory/kernel/Member"
+
+import type { CatalogState } from "../Catalog.memory.ts"
 import type { ImportStoreShape } from "../Import/ImportStore.port.ts"
 import { Draft } from "../Import/values/Draft.value.ts"
 import { Upload } from "../Import/values/Upload.value.ts"
 import { abandonedAfterMinutes } from "../Staging/Upload.rules.ts"
-import type { CatalogState } from "../Catalog.memory.ts"
 import type { MemDraft, MemUpload } from "./memoryRows.ts"
-import { line } from "./memoryState.ts"
 import type { TwinParts } from "./memoryState.ts"
+import { line } from "./memoryState.ts"
 
 export const memoryUploads = ({
   ref,

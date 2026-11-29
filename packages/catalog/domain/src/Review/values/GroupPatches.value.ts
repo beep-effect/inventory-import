@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 import * as S from "effect/Schema"
+
 import { Patch } from "./Patch.value.ts"
 
 /** A group's `patch` text: its distinct patches, as JSON. */

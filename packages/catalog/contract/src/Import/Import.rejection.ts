@@ -4,9 +4,11 @@
  * @packageDocumentation
  */
 import * as S from "effect/Schema"
+
+import { OrganizationId } from "@inventory/kernel/Ids"
+
 import { reasonForPerson } from "../internal/Described.ts"
 import { StaleAccept } from "./values/StaleAccept.value.ts"
-import { OrganizationId } from "@inventory/kernel/Ids"
 
 /**
  * The import id in the address matches nothing in the caller's organization. `organizationId` is the organization the

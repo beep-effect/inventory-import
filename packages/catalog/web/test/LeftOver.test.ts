@@ -5,7 +5,9 @@
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as O from "effect/Option"
+
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+
 import { Named } from "../src/Draft.state.ts"
 import { decisionWords, leftOverLines } from "../src/internal/leftOver.ts"
 

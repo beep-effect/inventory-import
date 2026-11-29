@@ -5,21 +5,23 @@
  * @packageDocumentation
  */
 import * as A from "effect/Array"
-import { identity } from "effect/Function"
 import * as Eq from "effect/Equal"
+import { identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
+
+import type { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
 import { decisionFromFlags, editsInFieldOrder } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import { hasKeep, isLeftOut } from "@inventory/catalog-contract/Import/values/RowPlace.value"
+import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import { StoredChoice } from "@inventory/catalog-contract/Import/values/StoredChoice.value"
 import type { TakenBackKind } from "@inventory/catalog-contract/Import/values/TakenBackKind.value"
-import type { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
 import { fieldLabels } from "@inventory/catalog-contract/values/Field.value"
-import { Keep, sameDecision } from "../Draft.state.ts"
+
 import type { LinePick, Named, RowDecision, Side } from "../Draft.state.ts"
+import { Keep, sameDecision } from "../Draft.state.ts"
 import type { LineShown } from "./draftHolds.ts"
 
 const label = (field: string): string =>

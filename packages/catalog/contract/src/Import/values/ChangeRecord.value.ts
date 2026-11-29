@@ -5,10 +5,12 @@
  * @packageDocumentation
  */
 import * as S from "effect/Schema"
-import { ImportId } from "../../values/ImportId.id.ts"
-import { Change } from "./Change.value.ts"
+
 import { Instant } from "@inventory/kernel/Text"
 import { absentAsNone, nullAsNone } from "@inventory/kernel/Wire"
+
+import { ImportId } from "../../values/ImportId.id.ts"
+import { Change } from "./Change.value.ts"
 
 /** One changed value of an imported row as the activity view shows it: the file it came from, when, and who. */
 export class ChangeRecord extends S.Opaque<ChangeRecord, { readonly brand: unique symbol }>()(

@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 import * as S from "effect/Schema"
+
 import type { StagedColumn } from "../../values/StagedColumn.value.ts"
 import { StagedTable } from "../Staged.read.ts"
 import type { StagedNote } from "./StagedNote.value.ts"

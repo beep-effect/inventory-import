@@ -1,3 +1,13 @@
+import * as A from "effect/Array"
+import * as Context from "effect/Context"
+import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
+import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import * as Ref from "effect/Ref"
+import * as S from "effect/Schema"
+
+import type { AiUnavailable } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
 /**
  * The model, as the catalog needs it: whether one can be asked, and one structured answer to one question. Which
  * provider answers, with which key and how often it is tried again is the host's (`AnswererOpenRouter`). The one
@@ -6,17 +16,9 @@
  * @packageDocumentation
  */
 import { aiUnavailable } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
-import type { AiUnavailable } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
 import type { AiTrouble } from "@inventory/catalog-contract/Answer/values/AiTrouble.value"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
-import * as A from "effect/Array"
-import * as Context from "effect/Context"
-import * as Effect from "effect/Effect"
-import * as Layer from "effect/Layer"
-import { dual } from "effect/Function"
-import * as O from "effect/Option"
-import * as Ref from "effect/Ref"
-import * as S from "effect/Schema"
+
 import { ModelAvailability } from "../values/ModelAvailability.value.ts"
 import type { ModelQuestion } from "./values/ModelQuestion.value.ts"
 

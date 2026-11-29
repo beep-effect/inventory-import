@@ -1,3 +1,6 @@
+import * as A from "effect/Array"
+import * as S from "effect/Schema"
+
 /**
  * What one press did to one row, as a group's act holds it: accept, edit, leave out, keep, put back, revert or answer
  * a stored item. The one thing not to break: a patch names only a field an item has, so none is laid half.
@@ -6,8 +9,6 @@
  */
 import { StoredChoiceKind } from "@inventory/catalog-contract/Import/values/StoredChoice.value"
 import { fields } from "@inventory/catalog-contract/values/Field.value"
-import * as A from "effect/Array"
-import * as S from "effect/Schema"
 
 // A field of an item as text, as a decision names it (`RowDecision` holds its lists and its typed values by the same
 // names): a patch that names anything else is no patch, so none is laid half.

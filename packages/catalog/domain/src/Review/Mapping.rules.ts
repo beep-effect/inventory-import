@@ -8,21 +8,23 @@ import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
-import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
-import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
-import { fields, Field } from "@inventory/catalog-contract/values/Field.value"
-import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
-import { StagedNote } from "@inventory/catalog-contract/Staging/values/StagedNote.value"
-import { filledAt, isTotalCell } from "./CellRules.rules.ts"
-import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
+
 import {
   ColumnMatch,
+  matchedByHeading,
   matchedByPerson,
-  notMatched,
-  matchedByHeading
+  notMatched
 } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { ColumnPick } from "@inventory/catalog-contract/Import/values/ColumnPick.value"
+import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
 import { MatchHow } from "@inventory/catalog-contract/Import/values/MatchHow.value"
+import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import { StagedNote } from "@inventory/catalog-contract/Staging/values/StagedNote.value"
+import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
+import { Field, fields } from "@inventory/catalog-contract/values/Field.value"
+import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+
+import { filledAt, isTotalCell } from "./CellRules.rules.ts"
 
 /** Maps and keeps the values that exist. Effect 4's `A.filterMap` takes a Result, not an Option. */
 export const keepSome: {

@@ -1,3 +1,5 @@
+import type * as S from "effect/Schema"
+
 /**
  * The enrolled schemas as values: each `file#export` that `enrolment.json` lists, mapped to the schema it names, and
  * the variants of each enrolled `Model.Class`, which a collection's `of` names and rule P10 reads (report 14 sections
@@ -17,7 +19,6 @@ import { AgentRun } from "@inventory/kernel/AgentRun"
 import { Member } from "@inventory/kernel/Member"
 import { Role } from "@inventory/kernel/Role"
 import { ModelCallPurpose } from "@inventory/usage-contract/Allowance/values/ModelCallPurpose.value"
-import type * as S from "effect/Schema"
 
 const member = "packages/kernel/src/Member.schema.ts#Member"
 const role = "packages/kernel/src/Role.schema.ts#Role"

@@ -1,3 +1,6 @@
+import * as S from "effect/Schema"
+
+import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 /**
  * One row's decision as it reads now, as `DraftRows` writes it, and whose act last shaped it. The one thing not to
  * break: `decision` is the contract's `RowDecision` as it is, so the stored decision is the one the screens read.
@@ -5,8 +8,7 @@
  * @packageDocumentation
  */
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import * as S from "effect/Schema"
+
 import { Change } from "../../values/Change.value.ts"
 import { RowKey } from "../../values/RowKey.id.ts"
 

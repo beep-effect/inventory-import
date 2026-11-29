@@ -1,3 +1,4 @@
+import { describe, expect, it } from "@effect/vitest"
 /**
  * The reader worker hands the page each chunk of rows by postMessage, a structured clone, which keeps an Option's
  * fields and loses what makes it an Option. The rule that would hurt if wrong: every upload fails with "The file was
@@ -7,13 +8,13 @@
  * @packageDocumentation
  */
 import { assertSome, deepStrictEqual } from "@effect/vitest/utils"
-import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
-import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
+
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
+import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
 
 const Chunk = S.Array(StagedRow)
 

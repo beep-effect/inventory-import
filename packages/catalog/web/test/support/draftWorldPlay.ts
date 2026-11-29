@@ -15,14 +15,16 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
+
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
+
 import type { DraftEvent } from "../../src/Draft.state.ts"
 import { over, sameDecision } from "../../src/Draft.state.ts"
 import { shown } from "../../src/internal/draftHolds.ts"
-import { Command, change, isRow, plain, regionShows, start, updateWorld } from "./draftWorld.ts"
 import type { Choices, Save, World } from "./draftWorld.ts"
-import { dispatchIn, isPartOf, pending, placed, rows, saveOf } from "./draftWorldParts.ts"
+import { Command, change, isRow, plain, regionShows, start, updateWorld } from "./draftWorld.ts"
 import { runIn } from "./draftWorldCommands.ts"
+import { dispatchIn, isPartOf, pending, placed, rows, saveOf } from "./draftWorldParts.ts"
 
 /** Nothing is on its way between the screen and the server, and nothing of the person's waits to be sent. */
 const still = (world: World): boolean =>

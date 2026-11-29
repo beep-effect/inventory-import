@@ -6,48 +6,49 @@
  * @packageDocumentation
  */
 import { describe, expect, it } from "@effect/vitest"
-import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
+import * as Arbitrary from "effect/Arbitrary"
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import * as R from "effect/Record"
+import * as S from "effect/Schema"
+
+import { ViewChange } from "@inventory/catalog-contract/Assistant/values/ViewChange.value"
 import { Change, changeFromStored, changeToStored } from "@inventory/catalog-contract/Import/values/Change.value"
-import {
-  decisionFromFlags,
-  RowDecision,
-  RowDecisionFlags
-} from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
-import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
-import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
-import { RowId } from "@inventory/catalog-contract/values/RowId.id"
-import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
-import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
-import { TakeBackState } from "@inventory/catalog-contract/Import/values/TakeBackState.value"
-import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
+import { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
-import { Category } from "@inventory/catalog-contract/values/Category.value"
+import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
+import {
+  RowDecision,
+  RowDecisionFlags,
+  decisionFromFlags
+} from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
+import { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
+import { TakeBackState } from "@inventory/catalog-contract/Import/values/TakeBackState.value"
+import { UnusedColumn } from "@inventory/catalog-contract/Import/values/UnusedColumn.value"
 import { Dimensions } from "@inventory/catalog-contract/Item/values/Dimensions.value"
 import { Stocking } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import { UnitCost } from "@inventory/catalog-contract/Item/values/UnitCost.value"
 import { Uom } from "@inventory/catalog-contract/Item/values/Uom.value"
-import { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
-import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
-import { UnusedColumn } from "@inventory/catalog-contract/Import/values/UnusedColumn.value"
-import { Field, fieldLabels, fields } from "@inventory/catalog-contract/values/Field.value"
+import { UploadDiscard } from "@inventory/catalog-contract/Staging/Upload.payload"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
-import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 import {
   Suggestion,
+  storedSuggestion,
   suggestionFromStored,
-  suggestionToStored,
-  storedSuggestion
+  suggestionToStored
 } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { suggestedByModel } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
-import { ViewChange } from "@inventory/catalog-contract/Assistant/values/ViewChange.value"
-import { UploadDiscard } from "@inventory/catalog-contract/Staging/Upload.payload"
-import * as Effect from "effect/Effect"
-import * as Arbitrary from "effect/Arbitrary"
-import * as O from "effect/Option"
-import * as R from "effect/Record"
-import * as S from "effect/Schema"
+import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
+import { Category } from "@inventory/catalog-contract/values/Category.value"
+import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
+import { Field, fieldLabels, fields } from "@inventory/catalog-contract/values/Field.value"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
+import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
+import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 
 const runs = { arbitrary: { runs: 50 } }
 const schemas: Readonly<Record<string, S.Top>> = {

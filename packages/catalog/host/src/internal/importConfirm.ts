@@ -8,24 +8,27 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+
 import { D1, NoRows } from "@beep/d1/D1"
 import type { D1Error } from "@beep/d1/D1Error"
+
 import { changeToStored } from "@inventory/catalog-contract/Import/values/Change.value"
 import { plannedItems } from "@inventory/catalog-domain/Confirm/Confirm.rules"
+import type { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
+import type { Confirmed } from "@inventory/catalog-domain/Import/values/Confirmed.value"
 import {
   confirmClosed,
   confirmItemsChanged,
   confirmMoved,
   confirmWritten
 } from "@inventory/catalog-domain/Import/values/Confirmed.value"
-import type { Confirmed } from "@inventory/catalog-domain/Import/values/Confirmed.value"
-import type { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
 import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
+
+import type { ImportStoreKit } from "../ImportStore.adapter.ts"
 import { lineOf } from "./auditLine.ts"
+import type { ImportLists } from "./importLists.ts"
 import { ItemInsert, ItemsPiece, OutcomeInsert, outcomeInsertOf } from "./importRows.ts"
 import { piece } from "./pieces.ts"
-import type { ImportStoreKit } from "../ImportStore.adapter.ts"
-import type { ImportLists } from "./importLists.ts"
 
 /** The member that writes a confirm. */
 export const confirmOf = (

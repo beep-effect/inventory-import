@@ -1,23 +1,25 @@
-import type { SuggestAnswer } from "./support/catalog.ts"
-import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
-import { suggestedByRule } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
-import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
-import { RowId } from "@inventory/catalog-contract/values/RowId.id"
-import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
-import * as A from "effect/Array"
-import { assertTrue } from "@effect/vitest/utils"
 // An answer put into the import's view (suggestions, a match) must change only its own part of what the view holds
 // when the answer arrives. Built from the view as it was at the press, it took back the decisions saved, or the match
 // made, while the request was out: the screen then showed less than the server holds.
 import { describe, expect, it } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
+import * as A from "effect/Array"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import { SuggestOutcome } from "@inventory/catalog-contract/Import/Import.read"
+
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
+import { SuggestOutcome } from "@inventory/catalog-contract/Import/Import.read"
+import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
+import { suggestedByRule } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
+import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
+import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
 import { importView, matchColumn, suggestFixes } from "@inventory/catalog-web/Imports"
+
+import type { SuggestAnswer } from "./support/catalog.ts"
 import { importId, registryWith, viewAt } from "./support/catalog.ts"
 
 const settle = Effect.sleep("10 millis")

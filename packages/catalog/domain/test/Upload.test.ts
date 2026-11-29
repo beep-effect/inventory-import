@@ -8,10 +8,11 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
-import { chunkProblem, uploadChunks } from "@inventory/catalog-domain/Staging/Upload.rules"
+
 import { chunkRows, piecesCarry } from "@inventory/catalog-contract/Staging/Upload.payload"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
+import { chunkProblem, uploadChunks } from "@inventory/catalog-domain/Staging/Upload.rules"
 describe("pieces", () => {
   const rows = A.makeBy(1_201, (i) =>
     StagedRow.make({
