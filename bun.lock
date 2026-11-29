@@ -547,12 +547,14 @@
       "dependencies": {
         "@alchemy.run/domain": "2.0.0-beta.87-449ba5c",
         "alchemy": "2.0.0-beta.87-449ba5c",
+        "cloudflare": "5.2.0",
         "effect": "catalog:",
       },
       "devDependencies": {
         "@effect/platform-node": "catalog:",
         "@effect/vitest": "catalog:",
         "@types/node": "catalog:",
+        "typescript": "catalog:",
         "vitest": "catalog:",
       },
     },
@@ -699,6 +701,7 @@
     "workerd",
   ],
   "patchedDependencies": {
+    "cloudflare@5.2.0": "packages/patches/cloudflare.patch",
     "@alchemy.run/domain@vendor/alchemy/alchemy.run-domain-449ba5c.tgz": "packages/patches/alchemy-domain.patch",
   },
   "overrides": {
