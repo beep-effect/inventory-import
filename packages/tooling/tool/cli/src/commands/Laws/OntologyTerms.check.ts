@@ -98,24 +98,30 @@ const isLeftOut = (file: string): boolean => A.some(leftOut, (path) => Str.start
 const isWorkspaceSource = (file: string): boolean => O.isSome(Str.match(/^(?:apps|packages)\/(?:[^/]+\/)*src\//)(file))
 
 /** One entry of the enrolment list, as far as this law reads it. */
-const Enrolled = S.Struct({ file: S.String, export: S.String, as: S.String })
+class Enrolled extends S.Opaque<Enrolled, { readonly brand: unique symbol }>()(
+  S.Struct({ file: S.String, export: S.String, as: S.String })
+) {}
 const EnrolmentList = S.Array(Enrolled)
 
 /** The parts of a `package.json` and a tsconfig that say where a specifier leads. */
-const PackageJson = S.Struct({
-  name: S.optionalKey(S.String),
-  exports: S.optionalKey(S.Unknown),
-  imports: S.optionalKey(S.Unknown)
-})
-const TsConfig = S.Struct({
-  extends: S.optionalKey(S.Union([S.String, S.Array(S.String)])),
-  compilerOptions: S.optionalKey(
-    S.Struct({
-      baseUrl: S.optionalKey(S.String),
-      paths: S.optionalKey(S.Record(S.String, S.Array(S.String)))
-    })
-  )
-})
+class PackageJson extends S.Opaque<PackageJson, { readonly brand: unique symbol }>()(
+  S.Struct({
+    name: S.optionalKey(S.String),
+    exports: S.optionalKey(S.Unknown),
+    imports: S.optionalKey(S.Unknown)
+  })
+) {}
+class TsConfig extends S.Opaque<TsConfig, { readonly brand: unique symbol }>()(
+  S.Struct({
+    extends: S.optionalKey(S.Union([S.String, S.Array(S.String)])),
+    compilerOptions: S.optionalKey(
+      S.Struct({
+        baseUrl: S.optionalKey(S.String),
+        paths: S.optionalKey(S.Record(S.String, S.Array(S.String)))
+      })
+    )
+  })
+) {}
 
 /**
  * What `laws ontology-terms` finds: nothing, or a refusal and each place a rule refuses.

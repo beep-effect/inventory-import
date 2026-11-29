@@ -172,24 +172,30 @@ const isCode = (file: string) => Str.match(/\.[cm]?[jt]sx?$/)(file).pipe(O.isSom
 const leftOut = [".agents/", ".codex/", `${scratchpadFolder}/`, "vendor/"]
 
 /** An override that turns the rule off for the files it lists, and nothing else. */
-const Override = S.Struct({
-  files: S.Array(S.String).pipe(S.annotateKey({ description: "The files the rule is off for, from the root" })),
-  rules: S.Struct({ "typescript/consistent-type-assertions": S.Literal("off") }).pipe(
-    S.annotateKey({ description: "The rule, off, and no other" })
-  )
-})
+class Override extends S.Opaque<Override, { readonly brand: unique symbol }>()(
+  S.Struct({
+    files: S.Array(S.String).pipe(S.annotateKey({ description: "The files the rule is off for, from the root" })),
+    rules: S.Struct({ "typescript/consistent-type-assertions": S.Literal("off") }).pipe(
+      S.annotateKey({ description: "The rule, off, and no other" })
+    )
+  })
+) {}
 
 /**
  * The vendored kit's list: both rules off, since its files are beep-effect's as published (`bun run vendor:check`) and
  * one of them writes `x!`.
  */
-const KitOverride = S.Struct({
-  files: S.Array(S.String).pipe(S.annotateKey({ description: "The kit's files the rules are off for, from the root" })),
-  rules: S.Struct({
-    "typescript/consistent-type-assertions": S.Literal("off"),
-    "typescript/no-non-null-assertion": S.Literal("off")
-  }).pipe(S.annotateKey({ description: "The two rules, off, and no other" }))
-})
+class KitOverride extends S.Opaque<KitOverride, { readonly brand: unique symbol }>()(
+  S.Struct({
+    files: S.Array(S.String).pipe(
+      S.annotateKey({ description: "The kit's files the rules are off for, from the root" })
+    ),
+    rules: S.Struct({
+      "typescript/consistent-type-assertions": S.Literal("off"),
+      "typescript/no-non-null-assertion": S.Literal("off")
+    }).pipe(S.annotateKey({ description: "The two rules, off, and no other" }))
+  })
+) {}
 
 /**
  * The configuration as it must be: the one rule, an error with no assertion style allowed, every other rule off, the

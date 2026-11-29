@@ -168,25 +168,31 @@ export const modelInputsSentence: (finding: ModelInputsFinding) => Line = ModelI
 })
 
 /** One task's inputs: the globs, or none written, which reads every file. */
-const TaskInputs = S.Struct({
-  inputs: S.String.pipe(
-    S.Array,
-    S.OptionFromOptionalKey,
-    S.annotateKey({ description: "The globs whose files the task's hash is taken from" })
-  )
-}).annotate({ description: "One task of a domain package's turbo.json" })
+class TaskInputs extends S.Opaque<TaskInputs, { readonly brand: unique symbol }>()(
+  S.Struct({
+    inputs: S.String.pipe(
+      S.Array,
+      S.OptionFromOptionalKey,
+      S.annotateKey({ description: "The globs whose files the task's hash is taken from" })
+    )
+  }).annotate({ description: "One task of a domain package's turbo.json" })
+) {}
 
 /** The part of a domain package's `turbo.json` this reads: the inputs of the four tasks that read the model. */
-const ModelTurbo = S.Struct({
-  tasks: S.Struct({
-    verify: S.OptionFromOptionalKey(TaskInputs).pipe(S.annotateKey({ description: "The search of the whole model" })),
-    prove: S.OptionFromOptionalKey(TaskInputs).pipe(S.annotateKey({ description: "The proofs of the model's rules" })),
-    mutants: S.OptionFromOptionalKey(TaskInputs).pipe(S.annotateKey({ description: "Every mutant of the model" })),
-    "mutants:sample": S.OptionFromOptionalKey(TaskInputs).pipe(
-      S.annotateKey({ description: "A sample of the model's mutants" })
-    )
-  }).pipe(S.annotateKey({ description: "The package's tasks" }))
-}).annotate({ description: "The tasks of a domain package's turbo.json that read the model" })
+class ModelTurbo extends S.Opaque<ModelTurbo, { readonly brand: unique symbol }>()(
+  S.Struct({
+    tasks: S.Struct({
+      verify: S.OptionFromOptionalKey(TaskInputs).pipe(S.annotateKey({ description: "The search of the whole model" })),
+      prove: S.OptionFromOptionalKey(TaskInputs).pipe(
+        S.annotateKey({ description: "The proofs of the model's rules" })
+      ),
+      mutants: S.OptionFromOptionalKey(TaskInputs).pipe(S.annotateKey({ description: "Every mutant of the model" })),
+      "mutants:sample": S.OptionFromOptionalKey(TaskInputs).pipe(
+        S.annotateKey({ description: "A sample of the model's mutants" })
+      )
+    }).pipe(S.annotateKey({ description: "The package's tasks" }))
+  }).annotate({ description: "The tasks of a domain package's turbo.json that read the model" })
+) {}
 
 /** Every glob `{a,b}` stands for, braces inside braces included. */
 const expanded = (glob: string): ReadonlyArray<string> =>

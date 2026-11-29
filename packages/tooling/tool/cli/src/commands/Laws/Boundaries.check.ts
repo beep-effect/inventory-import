@@ -387,7 +387,9 @@ export const keysAgainstKinds = ({
 
 const Declared = S.optionalKey(S.Record(S.String, S.String))
 /** The part of the root manifest this rule reads: what it declares for every workspace. */
-const RootDeclared = S.Struct({ dependencies: Declared, devDependencies: Declared })
+class RootDeclared extends S.Opaque<RootDeclared, { readonly brand: unique symbol }>()(
+  S.Struct({ dependencies: Declared, devDependencies: Declared })
+) {}
 
 const packageOf = (specifier: string): string =>
   Str.startsWith("@")(specifier)

@@ -274,28 +274,36 @@ const none: Held = [0, 0, 0, 0]
 /**
  * The baseline as it is stored. A file it does not name holds nothing, which is the state every file ends in.
  */
-export const DefaultsBaseline = S.Struct({
-  counts: S.Tuple([S.tag("fallback"), S.tag("absence"), S.tag("unwrap"), S.tag("normalise")]).pipe(
-    S.annotateKey({ description: "What the four numbers of a file count, in order" })
-  ),
-  reads: S.Array(S.String).pipe(
-    S.annotateKey({
-      description: "What the reader counted when this was written. One written for less is written anew, not raised"
-    }),
-    S.withDecodingDefaultTypeKey(Effect.succeed([]))
-  ),
-  files: S.Record(S.String, Held).pipe(
-    S.annotateKey({ description: "Each file that still holds a place, from the root, with its four counts" }),
-    S.withDecodingDefaultTypeKey(Effect.succeed({}))
+export class DefaultsBaseline extends S.Opaque<DefaultsBaseline, { readonly brand: unique symbol }>()(
+  S.Struct({
+    counts: S.Tuple([S.tag("fallback"), S.tag("absence"), S.tag("unwrap"), S.tag("normalise")]).pipe(
+      S.annotateKey({ description: "What the four numbers of a file count, in order" })
+    ),
+    reads: S.Array(S.String).pipe(
+      S.annotateKey({
+        description: "What the reader counted when this was written. One written for less is written anew, not raised"
+      }),
+      S.withDecodingDefaultTypeKey(Effect.succeed([]))
+    ),
+    files: S.Record(S.String, Held).pipe(
+      S.annotateKey({ description: "Each file that still holds a place, from the root, with its four counts" }),
+      S.withDecodingDefaultTypeKey(Effect.succeed({}))
+    )
+  }).pipe(
+    $I.annoteSchema("DefaultsBaseline", {
+      description: "For each file, how many fallbacks, absence checks, unwraps and clean-ups it may still hold"
+    })
   )
-}).pipe(
-  $I.annoteSchema("DefaultsBaseline", {
-    description: "For each file, how many fallbacks, absence checks, unwraps and clean-ups it may still hold"
-  })
-)
+) {}
 
-/** The decoded value of `DefaultsBaseline`. */
-export type DefaultsBaseline = typeof DefaultsBaseline.Type
+/** The encoded value of `DefaultsBaseline`, written out: the baseline as its file holds it. */
+export declare namespace DefaultsBaseline {
+  export interface Encoded {
+    readonly counts: readonly ["fallback", "absence", "unwrap", "normalise"]
+    readonly reads?: ReadonlyArray<string>
+    readonly files?: { readonly [x: string]: readonly [number, number, number, number] }
+  }
+}
 
 // Whether a baseline was written for what the reader counts now.
 const readsAsNow = (reads: ReadonlyArray<string>): boolean => A.join(reads, "\n") === A.join(whatIsCounted, "\n")

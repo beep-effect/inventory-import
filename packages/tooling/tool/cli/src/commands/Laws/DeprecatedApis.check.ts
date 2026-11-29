@@ -56,19 +56,21 @@ const isCode = (file: string) => Str.match(/\.[cm]?[jt]sx?$/)(file).pipe(O.isSom
 const leftOut: ReadonlyArray<string> = [".agents/", `${scratchpadFolder}/`]
 
 /** The profile as it must be: the one rule, an error, and nothing that turns it off or leaves a file out. */
-const Profile = S.Struct({
-  $schema: S.optionalKey(S.String).pipe(S.annotateKey({ description: "oxlint's own schema, for an editor" })),
-  plugins: S.Tuple([S.Literal("typescript")]).pipe(S.annotateKey({ description: "The one plugin the rule is in" })),
-  options: S.Struct({
-    typeAware: S.Literal(true).pipe(S.annotateKey({ description: "The rule reads types" }))
-  }).pipe(S.annotateKey({ description: "How oxlint runs" })),
-  categories: S.Record(S.String, S.Literal("off")).pipe(
-    S.annotateKey({ description: "Every category of other rules, off" })
-  ),
-  rules: S.Struct({
-    "typescript/no-deprecated": S.Literal("error").pipe(S.annotateKey({ description: "The rule, as an error" }))
-  }).pipe(S.annotateKey({ description: "The one rule" }))
-}).pipe($I.annoteSchema("Profile", { description: "The deprecated-API profile: one rule, an error, no exception" }))
+class Profile extends S.Opaque<Profile, { readonly brand: unique symbol }>()(
+  S.Struct({
+    $schema: S.optionalKey(S.String).pipe(S.annotateKey({ description: "oxlint's own schema, for an editor" })),
+    plugins: S.Tuple([S.Literal("typescript")]).pipe(S.annotateKey({ description: "The one plugin the rule is in" })),
+    options: S.Struct({
+      typeAware: S.Literal(true).pipe(S.annotateKey({ description: "The rule reads types" }))
+    }).pipe(S.annotateKey({ description: "How oxlint runs" })),
+    categories: S.Record(S.String, S.Literal("off")).pipe(
+      S.annotateKey({ description: "Every category of other rules, off" })
+    ),
+    rules: S.Struct({
+      "typescript/no-deprecated": S.Literal("error").pipe(S.annotateKey({ description: "The rule, as an error" }))
+    }).pipe(S.annotateKey({ description: "The one rule" }))
+  }).pipe($I.annoteSchema("Profile", { description: "The deprecated-API profile: one rule, an error, no exception" }))
+) {}
 
 const readProfile = S.decodeEffect(S.fromJsonString(Profile), { onExcessProperty: "error", errors: "all" })
 
@@ -148,13 +150,15 @@ export const deprecatedApisSentence: (finding: DeprecatedApisFinding) => Line = 
 })
 
 /** What `tsgolint` is asked: these files, with these rules. With no rule it only finds each file's project. */
-const OwnersRequest = S.Struct({
-  version: S.Literal(2).pipe(S.annotateKey({ description: "The version of its protocol" })),
-  configs: S.Struct({
-    file_paths: S.Array(S.String).pipe(S.annotateKey({ description: "The files, absolute" })),
-    rules: S.Array(S.String).pipe(S.annotateKey({ description: "The rules to run: none" }))
-  }).pipe(S.Array, S.annotateKey({ description: "The files, by the rules to run on them" }))
-}).pipe($I.annoteSchema("OwnersRequest", { description: "A request to tsgolint in its headless mode" }))
+class OwnersRequest extends S.Opaque<OwnersRequest, { readonly brand: unique symbol }>()(
+  S.Struct({
+    version: S.Literal(2).pipe(S.annotateKey({ description: "The version of its protocol" })),
+    configs: S.Struct({
+      file_paths: S.Array(S.String).pipe(S.annotateKey({ description: "The files, absolute" })),
+      rules: S.Array(S.String).pipe(S.annotateKey({ description: "The rules to run: none" }))
+    }).pipe(S.Array, S.annotateKey({ description: "The files, by the rules to run on them" }))
+  }).pipe($I.annoteSchema("OwnersRequest", { description: "A request to tsgolint in its headless mode" }))
+) {}
 
 const asRequest = S.encodeEffect(S.fromJsonString(OwnersRequest))
 
@@ -204,10 +208,13 @@ export const deprecatedApis = Effect.fn("DeprecatedApis.deprecatedApis")(functio
 
   /** The files with no project, by the summary `tsgolint` logs: no summary is not an empty one. */
   const unowned = Effect.gen(function* () {
-    const request = yield* asRequest({
-      version: 2,
-      configs: [{ file_paths: A.map(files, (file) => repo.join(repo.root, file)), rules: [] }]
-    }).pipe(Effect.orDie)
+    // Checked when it encodes, as before.
+    const request = yield* asRequest(
+      OwnersRequest.make(
+        { version: 2, configs: [{ file_paths: A.map(files, (file) => repo.join(repo.root, file)), rules: [] }] },
+        { disableChecks: true }
+      )
+    ).pipe(Effect.orDie)
     const answer = yield* repo.run(owners, ["headless"], { stdin: request, env: { OXC_LOG: "debug" } })
     const summary = Str.match(/Done assigning files to programs\. Total programs: \d+\. Unmatched files: (\d+)/)(
       answer.stderr
