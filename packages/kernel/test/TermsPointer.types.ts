@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+
 import { aboutClass, aboutPath, aboutProperty, aboutScheme } from "@inventory/kernel/TermsPointer"
 
 const node = { property: "inv:grantedTo", reverse: true, node: "inv:Grant" } as const

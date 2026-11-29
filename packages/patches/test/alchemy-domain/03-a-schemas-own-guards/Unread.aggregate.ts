@@ -4,10 +4,13 @@
  *
  * @packageDocumentation
  */
-import * as Domain from "@alchemy.run/domain"
+
 import { constFalse, constTrue } from "effect/Function"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
+
+import * as Domain from "@alchemy.run/domain"
+
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 /** A whole number, said as a check on a union: a check the prover applies to a number only, not to a union. */

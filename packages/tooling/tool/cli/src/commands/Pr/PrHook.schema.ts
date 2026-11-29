@@ -1,6 +1,8 @@
 /** What the `PreToolUse` hook on Bash reads of Claude Code's payload: the command and its folder. @packageDocumentation */
-import { $RepoCliId } from "@beep/identity/packages"
+
 import * as S from "effect/Schema"
+
+import { $RepoCliId } from "@beep/identity/packages"
 
 const $I = $RepoCliId.create("commands/Pr/PrHook.schema")
 

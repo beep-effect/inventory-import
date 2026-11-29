@@ -15,9 +15,12 @@
  *
  * @packageDocumentation
  */
+
 import * as O from "effect/Option"
-import { listedLaw, listedSentence } from "./internal/listed.ts"
+
+import { shapesLeftOut } from "./Shapes.check.ts"
 import type { ListedException, ListedSpec } from "./internal/listed.ts"
+import { listedLaw, listedSentence } from "./internal/listed.ts"
 import {
   generatorsNotDual,
   generatorsUntyped,
@@ -25,7 +28,6 @@ import {
   schemaTypesBroken,
   servicesUnshaped
 } from "./internal/shapesCode.ts"
-import { shapesLeftOut } from "./Shapes.check.ts"
 
 /**
  * R1's exceptions: a layer whose service is a value it does not make, so `X.of({ member, … })` has nothing to name.

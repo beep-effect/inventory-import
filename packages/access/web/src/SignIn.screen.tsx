@@ -5,6 +5,7 @@
  *
  * @packageDocumentation
  */
+
 import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as Data from "effect/Data"
@@ -13,22 +14,26 @@ import { identity, pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
+import * as Str from "effect/String"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
-import * as Str from "effect/String"
+
 import * as React from "react"
+
+import { betterAuthClient } from "@beep/better-auth/Client"
+import type { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
+import { Credentials, NewAccount, NewOrganization } from "@beep/better-auth/ClientSchema"
+
+import type { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
+import type { TestAccount } from "@inventory/access-contract/Session/values/TestAccount.value"
 import { Button } from "@inventory/ui/components/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@inventory/ui/components/card"
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@inventory/ui/components/field"
 import { Input } from "@inventory/ui/components/input"
 import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from "@inventory/ui/components/item"
 import { Spinner } from "@inventory/ui/components/spinner"
-import type { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
-import type { TestAccount } from "@inventory/access-contract/Session/values/TestAccount.value"
-import { betterAuthClient } from "@beep/better-auth/Client"
-import { Credentials, NewAccount, NewOrganization } from "@beep/better-auth/ClientSchema"
-import type { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
+
 import { authSentence } from "./internal/authWords.ts"
 
 /** Fetches Better Auth's client as soon as the person reaches for the page, so the press itself does not wait. */

@@ -5,12 +5,15 @@
  *
  * @packageDocumentation
  */
-import type { ActivityApi, IdentityApi, PeopleApi } from "@inventory/access-contract/Access.contract"
-import { makeApiAtoms } from "@inventory/client/Api"
-import type { SameOrigin } from "@inventory/kernel/SameOrigin"
+
 import * as Context from "effect/Context"
 import type * as HttpApiClient from "effect/http-api/HttpApiClient"
 import type * as HttpApiMiddleware from "effect/http-api/HttpApiMiddleware"
+
+import type { ActivityApi, IdentityApi, PeopleApi } from "@inventory/access-contract/Access.contract"
+import { makeApiAtoms } from "@inventory/client/Api"
+import type { SameOrigin } from "@inventory/kernel/SameOrigin"
+
 import { $AccessWebId } from "./internal/identity.ts"
 
 export { accessKeys } from "./Access.data.ts"

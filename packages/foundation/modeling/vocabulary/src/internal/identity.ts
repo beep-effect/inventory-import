@@ -5,6 +5,7 @@
  *
  * @packageDocumentation
  */
+
 import { $I } from "@beep/identity/packages"
 
 /** Identity composer for `@beep/vocabulary`. */

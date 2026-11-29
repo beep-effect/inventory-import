@@ -11,7 +11,7 @@
  *
  * @packageDocumentation
  */
-import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
@@ -19,23 +19,26 @@ import { dual, identity, pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
-import graph from "../generated/fixtures/CQ-P06.graph.ttl?raw"
-import ontology from "../generated/inventory.owl.ttl?raw"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import tradingFixture from "../../../explorations/erp-ontology/assets/requirements/cq/CQ-P01.fixture.ttl?raw"
+import rolelessFixture from "../../../explorations/erp-ontology/assets/requirements/cq/CQ-P02.fixture.ttl?raw"
+import contactsFixture from "../../../explorations/erp-ontology/assets/requirements/cq/CQ-P03.fixture.ttl?raw"
+import identityFixture from "../../../explorations/erp-ontology/assets/requirements/cq/CQ-P04.fixture.ttl?raw"
+import samenessFixture from "../../../explorations/erp-ontology/assets/requirements/cq/CQ-P05.fixture.ttl?raw"
+import stewardshipFixture from "../../../explorations/erp-ontology/assets/requirements/cq/CQ-P07.fixture.ttl?raw"
+import tenancyFixture from "../../../explorations/erp-ontology/assets/requirements/cq/CQ-P09.fixture.ttl?raw"
+import bareTypeFixture from "../../../explorations/erp-ontology/assets/requirements/cq/bare-type.fixture.ttl?raw"
+import modelCallFixture from "../../../explorations/erp-ontology/assets/requirements/cq/model-call.ttl?raw"
+import suttonPartyFixture from "../../../explorations/erp-ontology/assets/requirements/cq/sutton-party.ttl?raw"
 import entryIsPerson from "../fixtures/reason/entry-is-person.ttl?raw"
 import entryIsTenant from "../fixtures/reason/entry-is-tenant.ttl?raw"
 import entryNamesMember from "../fixtures/reason/entry-names-member.ttl?raw"
 import personIsTenant from "../fixtures/reason/person-is-tenant.ttl?raw"
 import recordIsOrganization from "../fixtures/reason/record-is-organization.ttl?raw"
-import bareTypeFixture from "../../../explorations/erp-ontology/assets/requirements/cq/bare-type.fixture.ttl?raw"
-import tradingFixture from "../../../explorations/erp-ontology/assets/requirements/cq/CQ-P01.fixture.ttl?raw"
-import rolelessFixture from "../../../explorations/erp-ontology/assets/requirements/cq/CQ-P02.fixture.ttl?raw"
-import tenancyFixture from "../../../explorations/erp-ontology/assets/requirements/cq/CQ-P09.fixture.ttl?raw"
-import identityFixture from "../../../explorations/erp-ontology/assets/requirements/cq/CQ-P04.fixture.ttl?raw"
-import samenessFixture from "../../../explorations/erp-ontology/assets/requirements/cq/CQ-P05.fixture.ttl?raw"
-import modelCallFixture from "../../../explorations/erp-ontology/assets/requirements/cq/model-call.ttl?raw"
-import stewardshipFixture from "../../../explorations/erp-ontology/assets/requirements/cq/CQ-P07.fixture.ttl?raw"
-import contactsFixture from "../../../explorations/erp-ontology/assets/requirements/cq/CQ-P03.fixture.ttl?raw"
-import suttonPartyFixture from "../../../explorations/erp-ontology/assets/requirements/cq/sutton-party.ttl?raw"
+import graph from "../generated/fixtures/CQ-P06.graph.ttl?raw"
+import ontology from "../generated/inventory.owl.ttl?raw"
 import lock from "../robot.lock.json" with { type: "json" }
 import { $OntologyId } from "./internal/identity.ts"
 

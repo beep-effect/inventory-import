@@ -6,8 +6,11 @@
  *
  * @packageDocumentation
  */
-import { $RepoCliId } from "@beep/identity/packages"
+
 import * as S from "effect/Schema"
+
+import { $RepoCliId } from "@beep/identity/packages"
+
 import { PrNumber } from "./Provenance.schema.ts"
 
 const $I = $RepoCliId.create("commands/Pr/Sources.schema")

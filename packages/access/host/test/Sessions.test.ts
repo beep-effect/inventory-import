@@ -4,15 +4,18 @@
  *
  * @packageDocumentation
  */
-import { BetterAuthTest } from "@beep/better-auth/BetterAuthTest"
+
 import { expect, layer } from "@effect/vitest"
-import { accessServices } from "@inventory/access-host/Host"
-import { Sessions } from "@inventory/access-host/SessionIdentity"
-import { accessMemory } from "@inventory/access-domain/Access.memory"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+
+import { BetterAuthTest } from "@beep/better-auth/BetterAuthTest"
+
+import { accessMemory } from "@inventory/access-domain/Access.memory"
+import { accessServices } from "@inventory/access-host/Host"
+import { Sessions } from "@inventory/access-host/SessionIdentity"
 
 const app = (build: { readonly production: boolean }, settings?: Record<string, string>) =>
   accessServices(build).pipe(

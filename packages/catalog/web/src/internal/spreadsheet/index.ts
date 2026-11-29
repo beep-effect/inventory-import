@@ -5,9 +5,12 @@
  *
  * @packageDocumentation
  */
+
 import * as Effect from "effect/Effect"
+
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import type { SpreadsheetTable } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
+
 import type { ReadSpreadsheetInput } from "./read.ts"
 
 export type { ReadProgress, ReadSpreadsheetInput } from "./read.ts"

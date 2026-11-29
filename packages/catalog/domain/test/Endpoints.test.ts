@@ -1,29 +1,34 @@
-import { dual, pipe } from "effect/Function"
-import { assertTrue } from "@effect/vitest/utils"
-// The catalog's endpoints over its in-memory twins: what the screens rely on, with no SQL and no HTTP. The same
-// scenarios run on D1 through HTTP in the app's Imports, TakeBack, Suggestions and Assistant slow tests.
+/**
+ * The catalog's endpoints over its in-memory twins: what the screens rely on, with no SQL and no HTTP. The same
+ * scenarios run on D1 through HTTP in the app's Imports, TakeBack, Suggestions and Assistant slow tests.
+ *
+ * @packageDocumentation
+ */
+
 import { describe, expect, layer } from "@effect/vitest"
-import { assistantEndpoints } from "@inventory/catalog-domain/Assistant/Assistant.handler"
-import { Answerer } from "@inventory/catalog-domain/Answer/Answerer.port"
-import type {
-  AnswererShape,
-  AnswerSchema,
-  ModelAnswered,
-  ModelQuestion
-} from "@inventory/catalog-domain/Answer/Answerer.port"
-import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
-import { itemsEndpoints } from "@inventory/catalog-domain/Item/Items.handler"
-import { catalogMemory, catalogMemoryWith, CatalogMemoryRef } from "@inventory/catalog-domain/Catalog.memory"
-import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
-import type { Confirmed, ConfirmWrite, ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
-import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
-import { usedUpSentence } from "@inventory/catalog-domain/Assistant/Assistant.handler"
-import { memoryUsedUpWords } from "@inventory/catalog-domain/Answer/ModelAllowance.port"
+import { assertTrue } from "@effect/vitest/utils"
+import * as A from "effect/Array"
+import * as BigDecimal from "effect/BigDecimal"
+import * as Effect from "effect/Effect"
+import { dual, pipe } from "effect/Function"
+import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import * as R from "effect/Record"
+import * as Ref from "effect/Ref"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+import * as SecureRandom from "effect/crypto/SecureRandom"
+
+import { ViewRequest } from "@inventory/catalog-contract/Assistant/View.payload"
+import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
+import type { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values/ColumnCatalog.value"
+import { ItemChanged } from "@inventory/catalog-contract/Catalog.contract"
 import {
-  decisionFromFlags,
   ConfirmRequest,
   DecisionDelta,
-  SaveRequest
+  SaveRequest,
+  decisionFromFlags
 } from "@inventory/catalog-contract/Import/Decision.payload"
 import {
   AcceptsTakenBack,
@@ -32,28 +37,30 @@ import {
   ImportNotFound,
   RevisionAhead
 } from "@inventory/catalog-contract/Import/Import.rejection"
-import { ItemChanged } from "@inventory/catalog-contract/Catalog.contract"
-import { Forbidden } from "@inventory/kernel/AccessError"
-import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
-import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
-import { Suggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
-import type { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values/ColumnCatalog.value"
-import * as A from "effect/Array"
-import * as BigDecimal from "effect/BigDecimal"
-import * as Effect from "effect/Effect"
-import * as Layer from "effect/Layer"
-import * as O from "effect/Option"
-import * as R from "effect/Record"
-import * as Ref from "effect/Ref"
-import * as Result from "effect/Result"
-import * as Str from "effect/String"
-import * as SecureRandom from "effect/crypto/SecureRandom"
-import * as S from "effect/Schema"
-import { as, dana, elena, fiveLines, marcus, priya, stage, tableOf } from "./support.ts"
-import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
+import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
-import { ViewRequest } from "@inventory/catalog-contract/Assistant/View.payload"
+import { Suggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
+import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
+import type {
+  AnswerSchema,
+  AnswererShape,
+  ModelAnswered,
+  ModelQuestion
+} from "@inventory/catalog-domain/Answer/Answerer.port"
+import { Answerer } from "@inventory/catalog-domain/Answer/Answerer.port"
+import { memoryUsedUpWords } from "@inventory/catalog-domain/Answer/ModelAllowance.port"
+import { assistantEndpoints } from "@inventory/catalog-domain/Assistant/Assistant.handler"
+import { usedUpSentence } from "@inventory/catalog-domain/Assistant/Assistant.handler"
+import { CatalogMemoryRef, catalogMemory, catalogMemoryWith } from "@inventory/catalog-domain/Catalog.memory"
+import type { ConfirmWrite, Confirmed, ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
+import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
+import { itemsEndpoints } from "@inventory/catalog-domain/Item/Items.handler"
+import { Forbidden } from "@inventory/kernel/AccessError"
+
+import { as, dana, elena, fiveLines, marcus, priya, stage, tableOf } from "./support.ts"
 
 const withCrypto = <A, E>(memory: Layer.Layer<A, E>) => Layer.mergeAll(memory, SecureRandom.layerWebCrypto)
 const App = withCrypto(catalogMemory)

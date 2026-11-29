@@ -3,16 +3,18 @@
  *
  * @packageDocumentation
  */
+
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
-import * as O from "effect/Option"
+
 import { emit } from "../../Report.schema.ts"
 import {
+  bunFiles,
   bunInstall,
   bunTests,
-  bunFiles,
   bunTypes,
   scratchCheck,
   scratchEnd,

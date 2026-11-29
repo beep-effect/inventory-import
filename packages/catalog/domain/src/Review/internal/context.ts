@@ -4,30 +4,33 @@
  *
  * @packageDocumentation
  */
-import { Field, fields, fieldLabels } from "@inventory/catalog-contract/values/Field.value"
-import { StagedRow, StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
-import { RowId } from "@inventory/catalog-contract/values/RowId.id"
-import { ItemFields } from "@inventory/catalog-contract/Item/Item.read"
-import { Vendor } from "@inventory/catalog-contract/Item/values/Vendor.value"
-import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
-import {
-  ColumnMatch,
-  UnusedColumn,
-  MappingChoice,
-  matchedColumn
-} from "@inventory/catalog-contract/Import/Mapping.read"
-import { Suggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
-import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
+
 import * as A from "effect/Array"
 import { identity } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+
+import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
+import {
+  ColumnMatch,
+  MappingChoice,
+  UnusedColumn,
+  matchedColumn
+} from "@inventory/catalog-contract/Import/Mapping.read"
+import { ItemFields } from "@inventory/catalog-contract/Item/Item.read"
+import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
+import { Vendor } from "@inventory/catalog-contract/Item/values/Vendor.value"
+import { StagedRow, StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import { Suggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
+import { Field, fieldLabels, fields } from "@inventory/catalog-contract/values/Field.value"
+import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+
 import { dateReadings } from "../CellReading.rules.ts"
 import { cellAt, cellValue, filledAt, reviewText } from "../CellRules.rules.ts"
-import { DateField } from "../values/DateField.value.ts"
 import { keepSome, matchColumns, totalRowNumbers } from "../Mapping.rules.ts"
-import type { RowPart, RowItem, ItemsOfRow } from "../Review.rules.ts"
+import type { ItemsOfRow, RowItem, RowPart } from "../Review.rules.ts"
+import { DateField } from "../values/DateField.value.ts"
 
 export const preferredOf = (vendors: ReadonlyArray<Vendor>): ReadonlyArray<Vendor> =>
   A.filter(vendors, (vendor) => vendor.isPreferred)

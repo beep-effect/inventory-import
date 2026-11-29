@@ -9,6 +9,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -18,8 +19,9 @@ import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import type { Harness, Place, PrNumber, Role, SessionFacts } from "./Provenance.schema.ts"
 import { Footer, Packet, Session } from "./Provenance.schema.ts"
-import type { Harness, PrNumber, Role, SessionFacts, Place } from "./Provenance.schema.ts"
 
 /** The line that opens the footer. */
 export const START_MARKER = "<!-- pr-provenance:start -->"

@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { describe, expect, it, layer } from "@effect/vitest"
 import * as A from "effect/Array"
@@ -13,6 +14,8 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
+
+import { Repo } from "../src/Repo.service.ts"
 import { ProfileJob } from "../src/commands/Check/CheckProfile.schema.ts"
 import {
   CheckRun,
@@ -23,7 +26,6 @@ import {
   replayLines,
   replaySentence
 } from "../src/commands/Check/CheckReplay.schema.ts"
-import { Repo } from "../src/Repo.service.ts"
 
 const run = (name: string, conclusion: O.Option<string>, completed_at: O.Option<string>) =>
   CheckRun.make({ name, conclusion, completed_at })

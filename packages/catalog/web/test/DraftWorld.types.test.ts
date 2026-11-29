@@ -5,7 +5,9 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expectTypeOf, it } from "vitest"
+
 import type { Choices, Command } from "./support/draftWorld.ts"
 
 describe("the draft world's written-out Encoded", () => {

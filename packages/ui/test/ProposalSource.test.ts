@@ -1,10 +1,12 @@
 import * as Arbitrary from "effect/Arbitrary"
-import * as Eq from "effect/Equal"
 import * as Effect from "effect/Effect"
+import * as Eq from "effect/Equal"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+
 import { describe, expect, it } from "vitest"
+
 import { ProposalAttribution, sourceAndConfidence } from "@inventory/ui/ProposalSource"
 
 const read = S.decodeResult(ProposalAttribution)

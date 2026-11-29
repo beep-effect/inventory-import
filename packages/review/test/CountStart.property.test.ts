@@ -1,7 +1,8 @@
 import { describe, it } from "@effect/vitest"
-import { strictEqual, deepStrictEqual } from "@effect/vitest/utils"
+import { deepStrictEqual, strictEqual } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as S from "effect/Schema"
+
 import { CountStart, FacetStart } from "../src/internal/CountStart.schema.ts"
 import { ReviewText } from "../src/internal/ReviewText.rules.ts"
 

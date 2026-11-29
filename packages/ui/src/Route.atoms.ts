@@ -5,11 +5,12 @@
  *
  * @packageDocumentation
  */
+
+import { useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
-import { useAtomValue } from "@effect/atom-react"
 import * as Atom from "effect/reactivity/Atom"
 
 const snapshot = () => `${window.location.pathname}${window.location.search}`

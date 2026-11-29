@@ -3,6 +3,12 @@
  *
  * @packageDocumentation
  */
+
+import { describe, expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
+import * as O from "effect/Option"
+import * as SemVer from "effect/SemVer"
+
 import {
   EffectModuleEntry,
   EffectModuleExclusion,
@@ -15,10 +21,6 @@ import {
   tableCell
 } from "../src/commands/EffectIdioms/EffectIdiomsRender.rules.ts"
 import { EFFECT_NEED_TITLES } from "../src/commands/EffectIdioms/EffectModuleNeeds.data.ts"
-import { describe, expect, it } from "@effect/vitest"
-import * as A from "effect/Array"
-import * as O from "effect/Option"
-import * as SemVer from "effect/SemVer"
 import type { IdiomIndexFile } from "../src/commands/IdiomIndex/IdiomIndex.schema.ts"
 
 const VERSION = SemVer.make({ major: 4, minor: 1, patch: 7 })

@@ -3,20 +3,22 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
-import { handlersOf } from "@inventory/access-domain/Access.ports"
-import { keepsAnAdmin } from "@inventory/access-domain/People/LastAdmin.rules"
-import type { AdminCandidate } from "@inventory/access-domain/People/LastAdmin.rules"
-import { listPeople } from "@inventory/access-domain/People/People.handler"
-import { MemberId } from "@inventory/kernel/Ids"
-import { Role } from "@inventory/kernel/Role"
+import * as Arbitrary from "effect/Arbitrary"
+import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
-import * as A from "effect/Array"
-import * as Arbitrary from "effect/Arbitrary"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+
+import { handlersOf } from "@inventory/access-domain/Access.ports"
+import type { AdminCandidate } from "@inventory/access-domain/People/LastAdmin.rules"
+import { keepsAnAdmin } from "@inventory/access-domain/People/LastAdmin.rules"
+import { listPeople } from "@inventory/access-domain/People/People.handler"
+import { MemberId } from "@inventory/kernel/Ids"
+import { Role } from "@inventory/kernel/Role"
 
 const runs = { arbitrary: { runs: 100 } }
 const Candidates = S.Array(S.Struct({ role: Role, linked: S.Boolean })).check(S.isMinLength(1), S.isMaxLength(6))

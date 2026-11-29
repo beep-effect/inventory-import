@@ -6,10 +6,12 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Console from "effect/Console"
-import * as Flag from "effect/cli/Flag"
 import * as Effect from "effect/Effect"
+import * as Flag from "effect/cli/Flag"
+
 import { CheckFailed } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { IdiomIndexDrift, IdiomIndexFile } from "./IdiomIndex.schema.ts"

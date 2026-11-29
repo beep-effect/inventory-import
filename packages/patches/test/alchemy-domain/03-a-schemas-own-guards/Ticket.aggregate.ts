@@ -6,10 +6,12 @@
  *
  * @packageDocumentation
  */
-import * as Domain from "@alchemy.run/domain"
+
 import { constFalse, constTrue } from "effect/Function"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import * as Domain from "@alchemy.run/domain"
 
 /** A ticket was opened under this title. */
 export class Opened extends Domain.Event("Opened", { title: S.String }) {}

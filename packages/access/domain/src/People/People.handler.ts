@@ -4,20 +4,23 @@
  *
  * @packageDocumentation
  */
-import type { AddPerson, AddPersonOutcome, ChangeRole } from "@inventory/access-contract/People/People.payload"
-import { LastAdmin, PersonNotFound } from "@inventory/access-contract/People/People.rejection"
-import type { Person } from "@inventory/access-contract/People/Person.read"
-import { Activity } from "@inventory/kernel/Activity"
-import type { Forbidden } from "@inventory/kernel/AccessError"
-import { CurrentActor, requireRole } from "@inventory/kernel/Actor"
-import { ActivityId, MemberId } from "@inventory/kernel/Ids"
-import type { Member } from "@inventory/kernel/Member"
+
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
-import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
+import * as SecureRandom from "effect/crypto/SecureRandom"
+
+import type { AddPerson, AddPersonOutcome, ChangeRole } from "@inventory/access-contract/People/People.payload"
+import { LastAdmin, PersonNotFound } from "@inventory/access-contract/People/People.rejection"
+import type { Person } from "@inventory/access-contract/People/Person.read"
+import type { Forbidden } from "@inventory/kernel/AccessError"
+import { Activity } from "@inventory/kernel/Activity"
+import { CurrentActor, requireRole } from "@inventory/kernel/Actor"
+import { ActivityId, MemberId } from "@inventory/kernel/Ids"
+import type { Member } from "@inventory/kernel/Member"
+
 import { alreadyMember, noAccount, sameAdd } from "./AddPerson.rules.ts"
 import { lastAdminSentence, personNotFoundSentence } from "./LastAdmin.rules.ts"
 import { AddWrite, PeopleStore, RemoveWrite, RoleWrite } from "./PeopleStore.port.ts"

@@ -8,15 +8,18 @@
  *
  * @packageDocumentation
  */
-import { readBytes, readText } from "./support/fixture.ts"
+
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+
 import { SpreadsheetTable } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
+
 import { readXlsx } from "../src/internal/spreadsheet/xlsx.ts"
+import { readBytes, readText } from "./support/fixture.ts"
 import { lyingExtent } from "./xlsxCorpus.ts"
 import { xlsxParityCases } from "./xlsxParityCases.ts"
 

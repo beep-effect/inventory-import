@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -11,9 +12,13 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Runtime from "effect/Runtime"
 import * as Str from "effect/String"
-import { HookRefused } from "../src/Cli.errors.ts"
+
 import type { RepoError } from "../src/Cli.errors.ts"
-import { lineRuns, workflowPlaces } from "../src/commands/Laws/internal/scriptsCode.ts"
+import { HookRefused } from "../src/Cli.errors.ts"
+import { Repo } from "../src/Repo.service.ts"
+import type { Report } from "../src/Report.schema.ts"
+import { render } from "../src/Report.schema.ts"
+import type { ScriptsException } from "../src/commands/Laws/Scripts.check.ts"
 import {
   scripts,
   scriptsExceptions,
@@ -21,12 +26,9 @@ import {
   scriptsLedger,
   scriptsSentence
 } from "../src/commands/Laws/Scripts.check.ts"
-import type { ScriptsException } from "../src/commands/Laws/Scripts.check.ts"
-import { Repo } from "../src/Repo.service.ts"
-import { render } from "../src/Report.schema.ts"
-import type { Report } from "../src/Report.schema.ts"
-import { inTree, json, onMain, printed } from "./support/tree.ts"
+import { lineRuns, workflowPlaces } from "../src/commands/Laws/internal/scriptsCode.ts"
 import type { Tree } from "./support/tree.ts"
+import { inTree, json, onMain, printed } from "./support/tree.ts"
 
 // git answers "every file git would commit", and the ledger is compared with main: main holds what `inTree` wrote
 // (an empty ledger unless the tree has one), and `after` is the branch's change.
