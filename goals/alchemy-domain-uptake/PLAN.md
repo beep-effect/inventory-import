@@ -118,7 +118,7 @@ His answers of 2026-11-29 (the exploration's DECISIONS, "Move 3 opens"):
 | 0: model, contract and the review region, in memory | catalog-04, catalog-11, web-16 (`edits`) | done (web-16's two lists wait on Q12) |
 | 0, once main had module-kinds 7, 11 and 12 | web-17 (the region's half), web-22 (the model's half) | done |
 | 0, after module-kinds 13, 14 and 16 | catalog-02, catalog-14, catalog-06's `reply` | done, in memory |
-| 1: the read side and the reactions, in memory | catalog-07, 08, 09, 10, 12, 13, 15, 18, 22, 23, 28, 29, access-05, host-15, host-23, tests-17, tests-18, web-18 | doing: catalog-29's model half and web-18's rule and region half done; the rest is open now that layer 0 is done |
+| 1: the read side and the reactions, in memory | catalog-07, 08, 09, 10, 12, 13, 15, 18, 22, 23, 28, 29, access-05, host-15, host-23, tests-17, tests-18, web-18 | doing: catalog-29's model half and web-18's rule and region half done; the rest one item to a pull request, before module-kinds' step 23 (his answer of 2026-11-29, "Layer 1, a PR per item") |
 | 2: D1 behind the ports, and the handlers | host-16, catalog-05, 16, 17, 19, 20, 21, 24, 25, host-18, host-21, host-22, tests-19, 22, 23, 24, 25 | todo, after module-kinds 9 |
 | 3: hosted, under `alchemy dev` | host-14, host-17, host-20, tests-20 | todo |
 | 4: the screens | web-09 to 15, web-19, 20, 21, 23 to 28, catalog-03, tests-26 | todo |
