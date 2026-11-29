@@ -28,6 +28,9 @@ layer(NodeServices.layer)("a sequence the search found, of a model whose decide 
       const said = Verify.render(report)
       expect(report.undone, said).toEqual([])
       expect(Verify.verified(report), said).toBe(true)
+      expect(report.runs, said).toContainEqual(
+        expect.objectContaining({ of: "Diary.WriteEntry → EntryWritten", failure: undefined })
+      )
     }),
     120_000
   )

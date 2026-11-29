@@ -182,6 +182,27 @@
       "old": "return field._tag === \"Str\" ||",
       "new": "return field._tag === \"Str\" || field._tag === \"Num\" ||",
       "why": "match on a union told by a number, read as finding no case where the library finds one under the number's text"
+    },
+    {
+      "key": "whole-input-below-range",
+      "file": "lib/Prove/internal/Symbolic.js",
+      "old": "`(>= ${value.term.text} ${literal(\"Real\", -Number.MAX_SAFE_INTEGER)})`,",
+      "new": "",
+      "why": "an input below the safe-integer range accepted"
+    },
+    {
+      "key": "whole-input-with-fraction",
+      "file": "lib/Prove/internal/Symbolic.js",
+      "old": "                `(is_int ${value.term.text})`,",
+      "new": "",
+      "why": "a fractional input within the safe range accepted"
+    },
+    {
+      "key": "written-undefined-key-as-missing",
+      "file": "lib/Prove/internal/Symbolic.js",
+      "old": "return held === undefined\n      ? isOptional(signature.type)",
+      "new": "return held === undefined || held._tag === \"Undef\"\n      ? isOptional(signature.type)",
+      "why": "a required key holding undefined treated as absent"
     }
   ]
 }

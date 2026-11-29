@@ -1,7 +1,7 @@
 /**
  * The test of `alchemy-domain/05-a-structs-defaults.patch`. Without the patch the prover reads `Running.make({...})`
  * as the fields written and nothing more: every rule of the meter comes back "read wrongly", because the real `make`
- * adds the status, the reading, the unit, the seal and the floor from their constructor defaults.
+ * adds the status, the reading, the unit, the seal, the floor and the label from their constructor defaults.
  *
  * @packageDocumentation
  */
@@ -20,7 +20,7 @@ const proved = (rule: string): RegExp => new RegExp(`✓ ${rule}\\n\\s+✓ prove
 const broken = (rule: string): RegExp =>
   new RegExp(
     `✗ ${rule}\\n\\s+✗ Start: violated\\n[\\s\\S]*?after\\s+` +
-      '\\{ status: "Running", reading: 0, unit: "kWh", sealed: true, steps: -?\\d+, place: \\{ room: "[^"]*", floor: 1 \\} \\}\\n'
+      '\\{ status: "Running", reading: 0, unit: "kWh", sealed: true, steps: -?\\d+, place: \\{ room: "[^"]*", floor: 1 \\}, label: null, multiplier: 2 \\}\\n'
   )
 
 const unread = (rule: string, command: string, field: string, schema: string): RegExp =>
@@ -35,8 +35,8 @@ layer(NodeServices.layer)("a struct made without the fields that have a construc
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Prove.ProveError, FileSystem.FileSystem | Path.Path> {
       const report = yield* Prove.report(Meter, { source: new URL("./Meter.aggregate.ts", import.meta.url) })
       const said = Prove.render(report)
-      expect(said).not.toMatch(/not supported|read wrongly|not decided|not proved/)
-      expect(said).toMatch(/Agreed with the real code: inputs picked for each of 2 paths/)
+      expect.soft(said).toMatch(proved("AStartedMeterHasNoLabel"))
+      expect.soft(said).toMatch(proved("AStartedMeterKeepsItsSuppliedMultiplier"))
       expect(said).toMatch(/✓ The state stays in its schema\n\s+✓ holds on the initial state\n\s+✓ proved for Start\n/)
       // A number, a text, a truth, and a number in a struct held inside the state.
       expect(said).toMatch(proved("AStartedMeterReadsZero"))
@@ -46,6 +46,8 @@ layer(NodeServices.layer)("a struct made without the fields that have a construc
       // Each false of the real code, and shown with the state the real `make` builds.
       expect(said).toMatch(broken("AStartedMeterReadsOne"))
       expect(said).toMatch(broken("AStartedMeterIsOnTheSecondFloor"))
+      expect(said).not.toMatch(/not supported|read wrongly|not decided|not proved/)
+      expect(said).toMatch(/Agreed with the real code: inputs picked for each of 2 paths/)
     }),
     120_000
   )

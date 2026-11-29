@@ -9,7 +9,9 @@ import { constFalse, constTrue } from "effect/Function"
 import * as S from "effect/Schema"
 
 /** A whole number, said as a check on a union: a check the prover applies to a number only, not to a union. */
-export const WholeOrOne = S.Union([S.Finite, S.Literal(1)]).check(S.isInt())
+export const WholeOrOne = S.Union([S.Finite, S.Literal(1)])
+  .check(S.isInt())
+  .annotate({ identifier: "WholeOrOne", description: "A numeric union with an integer check on the union itself" })
 /** A whole number, as code holds it. */
 export type WholeOrOne = typeof WholeOrOne.Type
 /** `WholeOrOne` on the wire. */
@@ -21,7 +23,10 @@ export declare namespace WholeOrOne {
 export const Sized = S.Union([
   S.Struct({ size: S.Literal(1), held: S.Int }),
   S.Struct({ size: S.Literal(2), held: S.Int })
-]).pipe(S.toTaggedUnion("size"))
+]).pipe(
+  S.annotate({ identifier: "Sized", description: "A held value with a numeric size discriminator" }),
+  S.toTaggedUnion("size")
+)
 /** A union told by a number, as code holds it. */
 export type Sized = typeof Sized.Type
 /** Each case of `Sized`, and `Sized` on the wire. */
@@ -38,7 +43,10 @@ export declare namespace Sized {
 }
 
 /** The largest number below one. A division JavaScript rounds can be it where the exact quotient is not. */
-export const JustBelowOne = S.Literal(0.9999999999999999)
+export const JustBelowOne = S.Literal(0.9999999999999999).annotate({
+  identifier: "JustBelowOne",
+  description: "The largest number below one"
+})
 /** The largest number below one, as code holds it. */
 export type JustBelowOne = typeof JustBelowOne.Type
 /** `JustBelowOne` on the wire. */
@@ -47,7 +55,7 @@ export declare namespace JustBelowOne {
 }
 
 /** A struct with no key: it allows a list, as it allows everything but `null` and `undefined`. */
-export const Anything = S.Struct({})
+export const Anything = S.Struct({}).annotate({ identifier: "Anything", description: "A struct with no required keys" })
 /** Anything but `null` and `undefined`, as code holds it. */
 export type Anything = typeof Anything.Type
 /** `Anything` on the wire. */

@@ -22,7 +22,9 @@ const proved = (rule: string): RegExp =>
   new RegExp(`✓ ${rule}\\n\\s+✓ holds on the initial state\\n\\s+✓ proved for Open, Note, Close\\n`)
 
 const kept = (rule: string): RegExp =>
-  new RegExp(`✓ ${rule}\\n\\s+✓ holds on the initial state\\n\\s+✓ proved for AskName, AskWhole, AskPair, AskVoid\\n`)
+  new RegExp(
+    `✓ ${rule}\\n\\s+✓ holds on the initial state\\n\\s+✓ proved for AskName, AskWhole, AskPair, AskWrittenPair, AskVoid\\n`
+  )
 
 const unread = (command: string, why: string): RegExp => new RegExp(`✗ ${command}: not supported\\n.*\\n\\s+${why}\\n`)
 
@@ -118,11 +120,16 @@ layer(NodeServices.layer)("a schema's own guards", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Prove.ProveError, FileSystem.FileSystem | Path.Path> {
       const report = yield* Prove.report(Exact, { source: new URL("./Exact.aggregate.ts", import.meta.url) })
       const said = Prove.render(report)
-      expect(said).not.toMatch(/not supported|read wrongly|not decided|not proved/)
-      expect(said).toMatch(/Agreed with the real code: inputs picked for each of 5 paths/)
+      expect.soft(said).toMatch(kept("NothingIsMarkedByItsNegativeWhole"))
+      expect.soft(said).toMatch(kept("NothingIsMarkedByItsFraction"))
+      expect
+        .soft(said)
+        .toMatch(
+          /✗ NothingIsMarkedByItsWrittenPair\n\s+✓ holds on the initial state\n\s+✓ proved for AskName, AskWhole, AskPair, AskVoid\n\s+✗ AskWrittenPair: violated\n[\s\S]*?events\s+Marked \{ which: "written pair" \}/
+        )
       // The guard of the event `Copied` says yes to a rejection named "Copied", so the mark is made.
       expect(said).toMatch(
-        /✗ NothingIsMarkedByItsName\n\s+✓ holds on the initial state\n\s+✓ proved for AskWhole, AskPair, AskVoid\n\s+✗ AskName: violated\n[\s\S]*?events\s+Marked \{ which: "name" \}/
+        /✗ NothingIsMarkedByItsName\n\s+✓ holds on the initial state\n\s+✓ proved for AskWhole, AskPair, AskWrittenPair, AskVoid\n\s+✗ AskName: violated\n[\s\S]*?events\s+Marked \{ which: "name" \}/
       )
       // `isInt` refuses 2^53, written out or sent in a command.
       expect(said).toMatch(kept("NothingIsMarkedByItsLargeWhole"))
@@ -132,6 +139,8 @@ layer(NodeServices.layer)("a schema's own guards", (it) => {
       // `Schema.Void` says yes to a number.
       expect(said).toMatch(kept("NothingIsMarkedByItsVoid"))
       expect(said).toMatch(kept("The state stays in its schema"))
+      expect(said).not.toMatch(/not supported|read wrongly|not decided|not proved/)
+      expect(said).toMatch(/Agreed with the real code: inputs picked for each of 7 paths/)
     }),
     120_000
   )

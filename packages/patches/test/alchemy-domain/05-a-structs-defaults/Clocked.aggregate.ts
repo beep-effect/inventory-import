@@ -10,9 +10,12 @@ import * as S from "effect/Schema"
 
 /** A reading, with where it starts worked out when asked. */
 export const Reading = S.Struct({
-  reading: S.Int.pipe(S.withConstructorDefault(Effect.suspend(() => Effect.succeed(0)))),
-  steps: S.Int
-})
+  reading: S.Int.pipe(
+    S.annotateKey({ description: "The meter reading" }),
+    S.withConstructorDefault(Effect.suspend(() => Effect.succeed(0)))
+  ),
+  steps: S.Int.pipe(S.annotateKey({ description: "The steps used to start the meter" }))
+}).annotate({ identifier: "Reading", description: "The meter reading and the starting steps" })
 /** A reading, as code holds it. */
 export type Reading = typeof Reading.Type
 /** `Reading` on the wire. */
@@ -30,7 +33,7 @@ export class Clock extends Domain.Command("Clock", { input: { meterId: S.String,
 export class ClockedMeter extends Domain.Aggregate("ClockedMeter", {
   id: S.String,
   state: Reading,
-  initial: { reading: 0, steps: 0 },
+  initial: Reading.make({ steps: 0 }),
   transitions: {
     AClockedMeterReadsZero: ({ after }) => after.reading === 0
   },
