@@ -53,6 +53,7 @@
       ["side_effect_style", "side_effect"]
     ]
   },
+  "sortPackageJson": { "sortScripts": true },
   "sortTailwindcss": {
     "stylesheet": "packages/ui/src/theme.css",
     "functions": ["cn", "cva"]
