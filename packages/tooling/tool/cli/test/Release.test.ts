@@ -1,11 +1,13 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
+import * as TestClock from "effect/testing/TestClock"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
@@ -155,6 +157,9 @@ const releasing: {
   })
 )
 
+/** Sets the test clock to the instant named: the day the release notes carry. Left frozen, they read 1970-01-01. */
+const on = (instant: string) => DateTime.makeUnsafe(instant).pipe(DateTime.toEpochMillis, TestClock.setTime)
+
 const appVersion = Effect.gen(function* () {
   const repo = yield* Repo
   const text = yield* repo.text(repo.join(repo.root, "apps/inventory/package.json"))
@@ -189,6 +194,7 @@ describe("release", () => {
         files,
         Effect.gen(function* () {
           yield* started
+          yield* on("2026-11-29T12:00:00Z")
           const result = yield* releasing("minor", green)
           expect(result.lines).toEqual([
             A.join(
@@ -212,8 +218,8 @@ describe("release", () => {
           const onMain = yield* repo.run("git", ["merge-base", "--is-ancestor", "v0.7.0", "main"])
           expect(onMain.code).toBe(1)
           const notes = yield* repo.text(repo.join(repo.root, "CHANGELOG.md"))
-          expect(Str.replace(/\d{4}-\d{2}-\d{2}/, "<date>")(notes)).toBe(
-            "# Releases\n\n## v0.7.0 — <date>\n\nAdded\n\n- a staging stage\n\nFixed\n\n- the grid keeps the key\n\nUpkeep\n\n- the app as submitted\n"
+          expect(notes).toBe(
+            "# Releases\n\n## v0.7.0 — 2026-11-29\n\nAdded\n\n- a staging stage\n\nFixed\n\n- the grid keeps the key\n\nUpkeep\n\n- the app as submitted\n"
           )
           const seen4 = yield* git("status", "--porcelain")
           expect(seen4).toBe("")
@@ -633,25 +639,29 @@ describe("release", () => {
         files,
         Effect.gen(function* () {
           yield* started
+          yield* on("2026-11-29T12:00:00Z")
           yield* cutAndPushed
           yield* git("switch", "-q", "main")
           const fix = yield* landed("c.txt", "fix: a waited row is never written over")
           yield* git("switch", "-q", "release/0.7")
           yield* git("cherry-pick", "-x", fix)
+          yield* on("2026-12-03T12:00:00Z")
           yield* releasing("patch", green)
           yield* git("switch", "-q", "main")
           yield* landed("p.txt", "feat: a new page")
+          yield* on("2026-12-10T12:00:00Z")
           const result = yield* releasing("minor", green)
           expect(result.branch).toBe("release/0.8")
           const repo = yield* Repo
           const notes = yield* repo.text(repo.join(repo.root, "CHANGELOG.md"))
-          expect(Str.replace(/\d{4}-\d{2}-\d{2}/g, "<date>")(notes)).toBe(
+          // Each release keeps the day it was cut on.
+          expect(notes).toBe(
             A.join(
               [
                 "# Releases\n",
-                "## v0.8.0 — <date>\n\nAdded\n\n- a new page\n",
-                "## v0.7.1 — <date>\n\nFixed\n\n- a waited row is never written over\n",
-                "## v0.7.0 — <date>\n\nAdded\n\n- a staging stage\n\nFixed\n\n- the grid keeps the key\n\nUpkeep\n\n- the app as submitted\n"
+                "## v0.8.0 — 2026-12-10\n\nAdded\n\n- a new page\n",
+                "## v0.7.1 — 2026-12-03\n\nFixed\n\n- a waited row is never written over\n",
+                "## v0.7.0 — 2026-11-29\n\nAdded\n\n- a staging stage\n\nFixed\n\n- the grid keeps the key\n\nUpkeep\n\n- the app as submitted\n"
               ],
               "\n"
             )
