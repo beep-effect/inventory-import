@@ -94,12 +94,12 @@ export const exceptedIn =
     )
 
 /**
- * What a law of this shape finds.
+ * The fields of the cases every law with a ledger answers with, whatever it reads: that it refused, that git could
+ * not list the files, and what the ledger says. A law's own finding spreads them beside its own cases.
  *
  * @category schemas
  */
-export const ListedFinding = S.TaggedUnion({
-  Clean: {},
+export const ledgerLawCases = {
   Refused: {
     broken: S.Boolean.pipe(
       S.annotateKey({ description: "Whether a place breaks the rule, or only the ledger or what it reads fails" })
@@ -108,6 +108,19 @@ export const ListedFinding = S.TaggedUnion({
   Unlisted: {
     why: S.String.pipe(S.annotateKey({ description: "What git said when it could not list the files" }))
   },
+  Ledger: {
+    said: S.String.pipe(S.annotateKey({ description: "What the ledger says against the files and against main" }))
+  }
+}
+
+/**
+ * What a law of this shape finds.
+ *
+ * @category schemas
+ */
+export const ListedFinding = S.TaggedUnion({
+  Clean: {},
+  ...ledgerLawCases,
   At: {
     place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" }))
   },
@@ -117,9 +130,6 @@ export const ListedFinding = S.TaggedUnion({
       S.annotateKey({ description: "Whether its number rose above the ledger's, which is code that breaks the rule" })
     ),
     words: S.String.pipe(S.annotateKey({ description: "How it moved, and what to do" }))
-  },
-  Ledger: {
-    said: S.String.pipe(S.annotateKey({ description: "What the ledger says against the files and against main" }))
   },
   Unread: {
     place: S.String.pipe(S.annotateKey({ description: "The file and line the law stopped at, as file:line" })),
@@ -189,6 +199,27 @@ export const listedSentence = (spec: ListedSpec): ((finding: ListedFinding) => L
 }
 
 /**
+ * The files git would commit that `keep` answers for, code or not, from the root, or what git said when it could not
+ * list them. Every file, each ended by a zero byte, once each, and a tracked file gone from the folder passed over:
+ * `codeFiles` says why.
+ *
+ * @category rules
+ */
+export const committedFiles = Effect.fn("listed.committedFiles")(function* (
+  keep: (file: string) => boolean
+): Effect.fn.Return<Result.Result<ReadonlyArray<string>, string>, RepoError, Repo> {
+  const repo = yield* Repo
+  const git = yield* repo.run("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--deduplicate"])
+  if (git.code !== 0) return Result.fail(Str.trim(git.stderr))
+  const files = yield* Effect.filter(
+    A.filter(Str.split("\0")(git.stdout), (file) => Str.isNonEmpty(file) && keep(file)),
+    (file) => repo.exists(repo.join(repo.root, file)),
+    { concurrency: 1 }
+  )
+  return Result.succeed(files)
+})
+
+/**
  * The code files git would commit that `keep` answers for, from the root, or what git said when it could not list
  * them. Every file, each ended by a zero byte: with no `-z` git quotes a name that has a letter outside ASCII, and a
  * quoted name is no file. Once each, though a merge holds a file at three stages. No pathspec either: a code file in a
@@ -196,19 +227,10 @@ export const listedSentence = (spec: ListedSpec): ((finding: ListedFinding) => L
  *
  * @category rules
  */
-export const codeFiles = Effect.fn("listed.codeFiles")(function* (
+export const codeFiles = (
   keep: (file: string) => boolean
-): Effect.fn.Return<Result.Result<ReadonlyArray<string>, string>, RepoError, Repo> {
-  const repo = yield* Repo
-  const git = yield* repo.run("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--deduplicate"])
-  if (git.code !== 0) return Result.fail(Str.trim(git.stderr))
-  const files = yield* Effect.filter(
-    A.filter(Str.split("\0")(git.stdout), (file) => isCode(file) && keep(file)),
-    (file) => repo.exists(repo.join(repo.root, file)),
-    { concurrency: 1 }
-  )
-  return Result.succeed(files)
-})
+): Effect.Effect<Result.Result<ReadonlyArray<string>, string>, RepoError, Repo> =>
+  committedFiles((file) => isCode(file) && keep(file))
 
 /**
  * The code files git would commit that `spec`'s law reads, from the root, or what git said when it could not list them.
