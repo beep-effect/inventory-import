@@ -27,7 +27,7 @@ import {
   VitestReport
 } from "../src/commands/Mutants/Mutants.schema.ts"
 import { Vitest } from "../src/commands/Mutants/Vitest.service.ts"
-import type { VitestAnswer } from "../src/commands/Mutants/Vitest.service.ts"
+import type { VitestAnswer, VitestShape } from "../src/commands/Mutants/Vitest.service.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import { inTree, json, printed } from "./support/tree.ts"
@@ -190,9 +190,9 @@ const standIn = (
   repo: Repo["Service"],
   seen: MutableRef.MutableRef<Seen>,
   answer: Answer = asVitestDoes
-): Vitest["Service"] => ({
+): VitestShape => ({
   missing: Effect.succeedNone,
-  run: Effect.fn("standIn.run")(function* (request) {
+  run: Effect.fn("standIn.run")(function* (request): Effect.fn.Return<VitestAnswer, RepoError> {
     const proofText = yield* repo.text(repo.join(request.copy, proofFile))
     MutableRef.update(seen, (s) => ({
       copies: [...s.copies, repo.relative(request.copy, repo.root)],
@@ -403,7 +403,7 @@ describe("beep mutants <package>", () => {
       tree,
       Effect.gen(function* () {
         const repo = yield* Repo
-        const breaking: Vitest["Service"] = {
+        const breaking: VitestShape = {
           missing: Effect.succeedNone,
           run: () => Effect.fail(RepoError.make({ path: "node", message: "node could not be run" }))
         }

@@ -5,28 +5,20 @@
  * @packageDocumentation
  */
 import { ReviewText } from "./ReviewText.rules.ts"
-import { TotalCells } from "@inventory/review/ReviewDraft"
+import { TotalCells } from "../ReviewDraft.rules.ts"
 import { dual } from "effect/Function"
 import * as Str from "effect/String"
-import { CellMark, Entry } from "@inventory/review/ReviewTypes"
+import { CellMark, Entry } from "../ReviewRegion.schema.ts"
 import type { RowActionFor } from "../ReviewRegion.atoms.ts"
 import * as HashMap from "effect/HashMap"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import { textWidth } from "@inventory/ui/TextWidth"
-import {
-  askFor,
-  choicesOf,
-  shownWith,
-  choiceText,
-  rowName,
-  spellingOf,
-  valueWords
-} from "@inventory/review/ReviewDraft"
+import { askFor, choicesOf, shownWith, choiceText, rowName, spellingOf, valueWords } from "../ReviewDraft.rules.ts"
 import { longValue } from "./parts.tsx"
-import { ReviewColumn } from "@inventory/review/ReviewTypes"
-import type { ProblemKind, ReviewWords, RowView } from "@inventory/review/ReviewTypes"
+import { ReviewColumn } from "../ReviewRegion.schema.ts"
+import type { ProblemKind, ReviewWords, RowView } from "../ReviewRegion.schema.ts"
 
 // Each enum's own guard, made once: these run for every row and every cell.
 const isCellMarkProposed = CellMark.guards.proposed

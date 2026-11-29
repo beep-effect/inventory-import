@@ -12,7 +12,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Atom from "effect/reactivity/Atom"
-import { tabStorage, browserLocks, requestAvailable } from "@inventory/client/Storage"
+import { tabStorage, browserLocks, requestAvailable } from "./Storage.browser.ts"
 
 /** Where a tab keeps its id: in the tab's own storage, which a reload of the tab keeps and a new tab does not. */
 const tabSlot = "inventory:tab"
@@ -45,7 +45,7 @@ export const lockOf = (tab: string): string => `inventory-tab:${tab}`
 export const takingOf = (tab: string): string => `inventory-taking:${tab}`
 
 /** The browser's locks, or none where it has none (an old browser, a test). */
-export { browserLocks } from "@inventory/client/Storage"
+export { browserLocks } from "./Storage.browser.ts"
 
 /**
  * This tab's id, once it is the tab's own: none until the tab holds its lock. A tab opened as a copy of another (its

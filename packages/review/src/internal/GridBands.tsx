@@ -4,10 +4,10 @@
  *
  * @packageDocumentation
  */
-import { TotalCells } from "@inventory/review/ReviewDraft"
-import { Entry } from "@inventory/review/ReviewTypes"
+import { TotalCells } from "../ReviewDraft.rules.ts"
+import { Entry } from "../ReviewRegion.schema.ts"
 import { CircleHelpIcon, SparklesIcon } from "lucide-react"
-import type { ReactNode } from "react"
+import type * as React from "react"
 import type { GroupActions } from "../ReviewRegion.atoms.ts"
 import { cn } from "cn"
 import * as A from "effect/Array"
@@ -21,10 +21,10 @@ import { Badge } from "@inventory/ui/components/badge"
 import { Button } from "@inventory/ui/components/button"
 import { ButtonGroup } from "@inventory/ui/components/button-group"
 import { StickyTableBand } from "@inventory/ui/components/sticky-table"
-import { choicesOf, shownWith, groupUse, inSentence, rowsWord, valueWords } from "@inventory/review/ReviewDraft"
+import { choicesOf, shownWith, groupUse, inSentence, rowsWord, valueWords } from "../ReviewDraft.rules.ts"
 import { CellValue, codeFace, EditForm, GroupChange, Overlay, Reason } from "./parts.tsx"
-import { ReviewColumn } from "@inventory/review/ReviewTypes"
-import type { FixGroup, RowView } from "@inventory/review/ReviewTypes"
+import { ReviewColumn } from "../ReviewRegion.schema.ts"
+import type { FixGroup, RowView } from "../ReviewRegion.schema.ts"
 import { actionsChrome, cellText, xsButton } from "./GridWidths.rules.ts"
 
 /** The columns with no room in the table at this width, under their row: each label and its value, change and all. */
@@ -158,7 +158,7 @@ export function GroupRow(props: {
       }}
     />
   )
-  const answers: ReactNode = props.readOnly ? null : props.applied ? (
+  const answers: React.ReactNode = props.readOnly ? null : props.applied ? (
     <Button variant="outline" size="xs" onClick={() => props.actions.revert(group.id)}>
       Undo {n} {n === 1 ? "fix" : "fixes"}
     </Button>

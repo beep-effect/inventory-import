@@ -5,7 +5,7 @@
  * @packageDocumentation
  */
 import { describe, expectTypeOf, it } from "vitest"
-import type * as M0 from "../src/Auth.config.ts"
+import type * as M0 from "@inventory/access-host/Config"
 
 describe("each written-out Encoded", () => {
   it("is its schema's own encoded type", () => {

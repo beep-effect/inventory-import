@@ -19,6 +19,7 @@
 import { $RepoCliId } from "@beep/identity/packages"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -28,6 +29,7 @@ import type { Line } from "../../Report.schema.ts"
 import { patchesFolder, TestRun } from "./Patches.schema.ts"
 import { firstLine, gitApply, headerOf, installedAt, isKeptFile, readPatches, unpack } from "./PatchesRead.task.ts"
 import type { PatchFile, PatchSet } from "./PatchesRead.task.ts"
+import type { RepoError } from "../../Cli.errors.ts"
 
 const $I = $RepoCliId.create("commands/Patches/PatchesProve.rules")
 
@@ -63,6 +65,74 @@ export const PatchesProveFinding = S.TaggedUnion({
  * @category models
  */
 export type PatchesProveFinding = typeof PatchesProveFinding.Type
+
+/** `PatchesProveFinding` as it is written, and each of its cases. */
+export declare namespace PatchesProveFinding {
+  export type Proved = Extract<PatchesProveFinding, { readonly _tag: "Proved" }>
+  export namespace Proved {
+    export interface Encoded {
+      readonly _tag: "Proved"
+      readonly patch: string
+      readonly failed: number
+      readonly onTop: ReadonlyArray<string>
+    }
+  }
+  export type Held = Extract<PatchesProveFinding, { readonly _tag: "Held" }>
+  export namespace Held {
+    export interface Encoded {
+      readonly _tag: "Held"
+      readonly patches: number
+    }
+  }
+  export type PassesWithout = Extract<PatchesProveFinding, { readonly _tag: "PassesWithout" }>
+  export namespace PassesWithout {
+    export interface Encoded {
+      readonly _tag: "PassesWithout"
+      readonly patch: string
+      readonly test: string
+    }
+  }
+  export type NotItsOwn = Extract<PatchesProveFinding, { readonly _tag: "NotItsOwn" }>
+  export namespace NotItsOwn {
+    export interface Encoded {
+      readonly _tag: "NotItsOwn"
+      readonly patch: string
+      readonly test: string
+      readonly onTop: ReadonlyArray<string>
+    }
+  }
+  export type DidNotRun = Extract<PatchesProveFinding, { readonly _tag: "DidNotRun" }>
+  export namespace DidNotRun {
+    export interface Encoded {
+      readonly _tag: "DidNotRun"
+      readonly patch: string
+      readonly test: string
+      readonly said: string
+    }
+  }
+  export type Unread = Extract<PatchesProveFinding, { readonly _tag: "Unread" }>
+  export namespace Unread {
+    export interface Encoded {
+      readonly _tag: "Unread"
+      readonly folder: string
+    }
+  }
+  export type Failed = Extract<PatchesProveFinding, { readonly _tag: "Failed" }>
+  export namespace Failed {
+    export interface Encoded {
+      readonly _tag: "Failed"
+      readonly problems: number
+    }
+  }
+  export type Encoded =
+    | Proved.Encoded
+    | Held.Encoded
+    | PassesWithout.Encoded
+    | NotItsOwn.Encoded
+    | DidNotRun.Encoded
+    | Unread.Encoded
+    | Failed.Encoded
+}
 
 const listed = (names: ReadonlyArray<string>) => A.join(names, ", ")
 
@@ -114,27 +184,39 @@ export const proofFolder = ".scratch/patch-proof"
  *
  * @category rules
  */
-export const withoutPatches = Effect.fn("PatchesProve.withoutPatches")(function* (
-  set: PatchSet,
-  name: string,
-  appliesTo: string,
-  into: string
-) {
-  const repo = yield* Repo
-  const installed = repo.join(repo.root, installedAt(name))
-  if (isKeptFile(appliesTo) && (yield* repo.exists(repo.join(repo.root, appliesTo)))) {
-    yield* unpack(appliesTo, into)
-    // What the package itself installs beside it is not in the kept file: the copy reads the installed ones.
-    const nested = repo.join(installed, "node_modules")
-    if (yield* repo.exists(nested)) yield* repo.run("ln", ["-s", nested, repo.join(into, "node_modules")])
-    return O.none<string>()
-  }
-  yield* repo.run("mkdir", ["-p", repo.dirname(into)])
-  const copied = yield* repo.run("cp", ["-R", installed, into])
-  if (copied.code !== 0) return O.some(firstLine(copied.stderr))
-  const taken = yield* gitApply(into, ["--reverse"], repo.join(repo.root, set.built))
-  return taken.code === 0 ? O.none<string>() : O.some(firstLine(taken.stderr))
-})
+export const withoutPatches: {
+  (name: string, appliesTo: string, into: string): (set: PatchSet) => Effect.Effect<O.Option<string>, RepoError, Repo>
+  (set: PatchSet, name: string, appliesTo: string, into: string): Effect.Effect<O.Option<string>, RepoError, Repo>
+} = dual(
+  4,
+  Effect.fn("PatchesProve.withoutPatches")(function* (
+    set: PatchSet,
+    name: string,
+    appliesTo: string,
+    into: string
+  ): Effect.fn.Return<O.Option<string>, RepoError, Repo> {
+    const repo = yield* Repo
+    const installed = repo.join(repo.root, installedAt(name))
+    if (isKeptFile(appliesTo) && (yield* repo.exists(repo.join(repo.root, appliesTo)))) {
+      yield* unpack(appliesTo, into)
+      // What the package itself installs beside it is not in the kept file: the copy reads the installed ones.
+      const nested = repo.join(installed, "node_modules")
+      if (yield* repo.exists(nested)) yield* repo.run("ln", ["-s", nested, repo.join(into, "node_modules")])
+      return O.none<string>()
+    }
+    yield* repo.run("mkdir", ["-p", repo.dirname(into)])
+    const copied = yield* repo.run("cp", ["-R", installed, into])
+    if (copied.code !== 0) return O.some(firstLine(copied.stderr))
+    const taken = yield* gitApply(into, ["--reverse"], repo.join(repo.root, set.built))
+    return taken.code === 0 ? O.none<string>() : O.some(firstLine(taken.stderr))
+  })
+)
+
+/** What one test run beside a package said: its counts, when it wrote a report, and its first line. */
+interface TestRunSaid {
+  readonly counts: O.Option<TestRun>
+  readonly said: string
+}
 
 /** A package put into a folder with some of its patches left out. */
 export interface Without {
@@ -150,27 +232,44 @@ export interface Without {
  *
  * @category rules
  */
-export const withoutSome = Effect.fn("PatchesProve.withoutSome")(function* (
-  set: PatchSet,
-  name: string,
-  appliesTo: string,
-  out: ReadonlyArray<string>,
-  into: string
-) {
-  const said = yield* withoutPatches(set, name, appliesTo, into)
-  if (O.isSome(said)) return { said, refused: A.empty<PatchFile>() } satisfies Without
-  const refused = yield* Effect.reduce(
-    set.patches,
-    () => A.empty<PatchFile>(),
-    (refused, file) =>
-      A.contains(out, file.name)
-        ? Effect.succeed(refused)
-        : Effect.map(gitApply(into, [], file.absolute), (answer) =>
-            answer.code === 0 ? refused : A.append(refused, file)
-          )
-  )
-  return { said, refused } satisfies Without
-})
+export const withoutSome: {
+  (
+    name: string,
+    appliesTo: string,
+    out: ReadonlyArray<string>,
+    into: string
+  ): (set: PatchSet) => Effect.Effect<Without, RepoError, Repo>
+  (
+    set: PatchSet,
+    name: string,
+    appliesTo: string,
+    out: ReadonlyArray<string>,
+    into: string
+  ): Effect.Effect<Without, RepoError, Repo>
+} = dual(
+  5,
+  Effect.fn("PatchesProve.withoutSome")(function* (
+    set: PatchSet,
+    name: string,
+    appliesTo: string,
+    out: ReadonlyArray<string>,
+    into: string
+  ): Effect.fn.Return<Without, RepoError, Repo> {
+    const said = yield* withoutPatches(set, name, appliesTo, into)
+    if (O.isSome(said)) return { said, refused: A.empty<PatchFile>() } satisfies Without
+    const refused = yield* Effect.reduce(
+      set.patches,
+      () => A.empty<PatchFile>(),
+      (refused, file) =>
+        A.contains(out, file.name)
+          ? Effect.succeed(refused)
+          : Effect.map(gitApply(into, [], file.absolute), (answer) =>
+              answer.code === 0 ? refused : A.append(refused, file)
+            )
+    )
+    return { said, refused } satisfies Without
+  })
+)
 
 /**
  * Runs every patch's test beside its package with that one patch left out, and says which patches that shows to be
@@ -178,41 +277,53 @@ export const withoutSome = Effect.fn("PatchesProve.withoutSome")(function* (
  *
  * @category rules
  */
-export const patchesProve = Effect.fn("PatchesProve.patchesProve")(function* () {
+export const patchesProve = Effect.fn("PatchesProve.patchesProve")(function* (): Effect.fn.Return<
+  A.NonEmptyReadonlyArray<PatchesProveFinding>,
+  RepoError,
+  Repo
+> {
   const repo = yield* Repo
   const { sets } = yield* readPatches()
   const home = repo.join(repo.root, proofFolder)
   const vitest = repo.join(repo.root, "node_modules/vitest/vitest.mjs")
 
   /** Runs a test from a folder that holds its files and, under `node_modules`, the package it is to meet. */
-  const runIn = Effect.fnUntraced(function* (copy: string, testFile: string) {
-    const source = repo.dirname(testFile)
-    const files = yield* repo.files(source)
-    yield* Effect.forEach(
-      A.filter(files, (path) => !Str.includes("/node_modules/")(path)),
-      Effect.fnUntraced(function* (path) {
-        const data = yield* repo.bytes(path)
-        yield* repo.writeBytes(repo.join(copy, repo.relative(path, source)), data)
-      }),
-      { concurrency: 1, discard: true }
-    )
-    const result = repo.join(copy, ".result.json")
-    const ran = yield* repo.run("node", [
-      vitest,
-      "run",
-      "--root",
-      copy,
-      "--reporter=json",
-      `--outputFile=${result}`,
-      repo.relative(testFile, source)
-    ])
-    const said = firstLine(`${ran.stderr}\n${ran.stdout}`)
-    if (!(yield* repo.exists(result))) return { counts: O.none<TestRun>(), said }
-    const counts = yield* repo.json(TestRun)(result)
-    return { counts: O.some(counts), said: counts.numTotalTests === 0 ? "the run found no test in it" : said }
-  })
+  const runIn: {
+    (testFile: string): (copy: string) => Effect.Effect<TestRunSaid, RepoError>
+    (copy: string, testFile: string): Effect.Effect<TestRunSaid, RepoError>
+  } = dual(
+    2,
+    Effect.fnUntraced(function* (copy: string, testFile: string): Effect.fn.Return<TestRunSaid, RepoError> {
+      const source = repo.dirname(testFile)
+      const files = yield* repo.files(source)
+      yield* Effect.forEach(
+        A.filter(files, (path) => !Str.includes("/node_modules/")(path)),
+        Effect.fnUntraced(function* (path): Effect.fn.Return<void, RepoError> {
+          const data = yield* repo.bytes(path)
+          yield* repo.writeBytes(repo.join(copy, repo.relative(path, source)), data)
+        }),
+        { concurrency: 1, discard: true }
+      )
+      const result = repo.join(copy, ".result.json")
+      const ran = yield* repo.run("node", [
+        vitest,
+        "run",
+        "--root",
+        copy,
+        "--reporter=json",
+        `--outputFile=${result}`,
+        repo.relative(testFile, source)
+      ])
+      const said = firstLine(`${ran.stderr}\n${ran.stdout}`)
+      if (!(yield* repo.exists(result))) return { counts: O.none<TestRun>(), said }
+      const counts = yield* repo.json(TestRun)(result)
+      return { counts: O.some(counts), said: counts.numTotalTests === 0 ? "the run found no test in it" : said }
+    })
+  )
 
-  const proveSet = Effect.fnUntraced(function* (set: PatchSet) {
+  const proveSet = Effect.fnUntraced(function* (
+    set: PatchSet
+  ): Effect.fn.Return<ReadonlyArray<PatchesProveFinding>, RepoError, Repo> {
     const shared = headerOf(set)
     if (O.isNone(shared))
       return A.of<PatchesProveFinding>(cases.Unread.make({ folder: `${patchesFolder}/${set.name}` }))
@@ -220,7 +331,9 @@ export const patchesProve = Effect.fn("PatchesProve.patchesProve")(function* () 
     const root = repo.join(home, set.name)
     yield* repo.remove(root)
 
-    const proveOne = Effect.fnUntraced(function* (file: PatchFile) {
+    const proveOne = Effect.fnUntraced(function* (
+      file: PatchFile
+    ): Effect.fn.Return<PatchesProveFinding, RepoError, Repo> {
       const named = O.getOrElse(
         O.map(file.read.header, (own) => own.test),
         () => header.test

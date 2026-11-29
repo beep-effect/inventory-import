@@ -22,7 +22,7 @@ import * as Config from "effect/Config"
 import * as Digest from "effect/crypto/Digest"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
-import { constFalse } from "effect/Function"
+import { constFalse, dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
@@ -32,6 +32,7 @@ import * as Str from "effect/String"
 import { SchemaIdiomHintInput } from "./SchemaIdiomHints.schema.ts"
 import { isSchemaIdiomHintPath, schemaIdiomHints } from "./SchemaIdiomHints.rules.ts"
 import { renderSchemaIdiomHintMessage } from "./SchemaIdiomsRender.rules.ts"
+import type * as PlatformError from "effect/PlatformError"
 import type { SchemaIdiomHint } from "./SchemaIdiomHints.schema.ts"
 
 import {
@@ -64,13 +65,25 @@ const writtenFragments = (input: SchemaIdiomHookInput): O.Option<A.NonEmptyReado
     Write: () => O.none()
   })
 
-const hintKey = Effect.fn("SchemaIdioms.hintKey")(function* (session: string, file: string, hint: SchemaIdiomHint) {
-  const digest = yield* Digest.Digest
-  const key = yield* encodeHintKey([session, file, hint.field, hint.kind])
-  return yield* digest.digestHex(Digest.sha256, new TextEncoder().encode(key))
-})
+const hintKey: {
+  (file: string, hint: SchemaIdiomHint): (session: string) => Effect.Effect<string, S.SchemaError, Digest.Digest>
+  (session: string, file: string, hint: SchemaIdiomHint): Effect.Effect<string, S.SchemaError, Digest.Digest>
+} = dual(
+  3,
+  Effect.fn("SchemaIdioms.hintKey")(function* (
+    session: string,
+    file: string,
+    hint: SchemaIdiomHint
+  ): Effect.fn.Return<string, S.SchemaError, Digest.Digest> {
+    const digest = yield* Digest.Digest
+    const key = yield* encodeHintKey([session, file, hint.field, hint.kind])
+    return yield* digest.digestHex(Digest.sha256, new TextEncoder().encode(key))
+  })
+)
 
-const isSymbolicLinkState = Effect.fn("SchemaIdioms.isSymbolicLinkState")(function* (statePath: O.Option<string>) {
+const isSymbolicLinkState = Effect.fn("SchemaIdioms.isSymbolicLinkState")(function* (
+  statePath: O.Option<string>
+): Effect.fn.Return<boolean, never, FileSystem.FileSystem> {
   const fs = yield* FileSystem.FileSystem
   return yield* O.match(statePath, {
     onNone: () => Effect.succeed(false),
@@ -82,7 +95,9 @@ const isSymbolicLinkState = Effect.fn("SchemaIdioms.isSymbolicLinkState")(functi
   })
 })
 
-const readSeen = Effect.fn("SchemaIdioms.readSeenHints")(function* (statePath: O.Option<string>) {
+const readSeen = Effect.fn("SchemaIdioms.readSeenHints")(function* (
+  statePath: O.Option<string>
+): Effect.fn.Return<ReadonlyArray<string>, never, FileSystem.FileSystem> {
   const fs = yield* FileSystem.FileSystem
   return yield* O.match(statePath, {
     onNone: () => Effect.succeed(A.empty<string>()),
@@ -97,21 +112,27 @@ const readSeen = Effect.fn("SchemaIdioms.readSeenHints")(function* (statePath: O
   })
 })
 
-const writeSeen = Effect.fn("SchemaIdioms.writeSeenHints")(function* (
-  statePath: O.Option<string>,
-  seen: ReadonlyArray<string>
-) {
-  const fs = yield* FileSystem.FileSystem
-  yield* O.match(statePath, {
-    onNone: () => Effect.void,
-    onSome: (file) =>
-      S.encodeEffect(SeenHintsJson)(A.takeRight(seen, STATE_LIMIT)).pipe(
-        Effect.flatMap((text) => fs.writeFileString(file, text, { mode: STATE_FILE_MODE })),
-        Effect.andThen(fs.chmod(file, STATE_FILE_MODE)),
-        Effect.ignore({ log: "Debug", message: "The seen hints could not be written" })
-      )
+const writeSeen: {
+  (seen: ReadonlyArray<string>): (statePath: O.Option<string>) => Effect.Effect<void, never, FileSystem.FileSystem>
+  (statePath: O.Option<string>, seen: ReadonlyArray<string>): Effect.Effect<void, never, FileSystem.FileSystem>
+} = dual(
+  2,
+  Effect.fn("SchemaIdioms.writeSeenHints")(function* (
+    statePath: O.Option<string>,
+    seen: ReadonlyArray<string>
+  ): Effect.fn.Return<void, never, FileSystem.FileSystem> {
+    const fs = yield* FileSystem.FileSystem
+    yield* O.match(statePath, {
+      onNone: () => Effect.void,
+      onSome: (file) =>
+        S.encodeEffect(SeenHintsJson)(A.takeRight(seen, STATE_LIMIT)).pipe(
+          Effect.flatMap((text) => fs.writeFileString(file, text, { mode: STATE_FILE_MODE })),
+          Effect.andThen(fs.chmod(file, STATE_FILE_MODE)),
+          Effect.ignore({ log: "Debug", message: "The seen hints could not be written" })
+        )
+    })
   })
-})
+)
 
 /**
  * Compute the hook's stdout for one `PostToolUse` payload.
@@ -131,49 +152,67 @@ const writeSeen = Effect.fn("SchemaIdioms.writeSeenHints")(function* (
  * @returns The JSON line to print, or none.
  * @category use-cases
  */
-export const schemaIdiomHookOutput = Effect.fn("SchemaIdioms.schemaIdiomHookOutput")(
-  function* (stdin: string, statePath: O.Option<string>) {
-    const fs = yield* FileSystem.FileSystem
-    const input = yield* decodeHookInput(stdin)
-    const file = input.tool_input.file_path
-    const refusedState = yield* isSymbolicLinkState(statePath)
-    if (refusedState || !isSchemaIdiomHintPath(file)) {
-      return O.none<string>()
-    }
-    const text = yield* fs.readFileString(file)
-    const hints = schemaIdiomHints(SchemaIdiomHintInput.make({ file, text, written: writtenFragments(input) }))
-    if (!A.isReadonlyArrayNonEmpty(hints)) {
-      return O.none<string>()
-    }
-    const keyed = yield* Effect.forEach(
-      hints,
-      (hint) =>
-        Effect.map(hintKey(input.session_id, file, hint), (key): readonly [SchemaIdiomHint, string] => [hint, key]),
-      { concurrency: 1 }
-    )
-    const seen = yield* readSeen(statePath)
-    const seenSet = HashSet.fromIterable(seen)
-    const fresh = A.filter(keyed, ([, key]) => !HashSet.has(seenSet, key))
-    if (!A.isReadonlyArrayNonEmpty(fresh)) {
-      return O.none<string>()
-    }
-    yield* writeSeen(
-      statePath,
-      A.appendAll(
-        seen,
-        A.map(fresh, ([, key]) => key)
+export const schemaIdiomHookOutput: {
+  (
+    statePath: O.Option<string>
+  ): (stdin: string) => Effect.Effect<O.Option<string>, never, FileSystem.FileSystem | Digest.Digest>
+  (
+    stdin: string,
+    statePath: O.Option<string>
+  ): Effect.Effect<O.Option<string>, never, FileSystem.FileSystem | Digest.Digest>
+} = dual(
+  2,
+  Effect.fn("SchemaIdioms.schemaIdiomHookOutput")(
+    function* (
+      stdin: string,
+      statePath: O.Option<string>
+    ): Effect.fn.Return<
+      O.Option<string>,
+      S.SchemaError | PlatformError.PlatformError,
+      FileSystem.FileSystem | Digest.Digest
+    > {
+      const fs = yield* FileSystem.FileSystem
+      const input = yield* decodeHookInput(stdin)
+      const file = input.tool_input.file_path
+      const refusedState = yield* isSymbolicLinkState(statePath)
+      if (refusedState || !isSchemaIdiomHintPath(file)) {
+        return O.none<string>()
+      }
+      const text = yield* fs.readFileString(file)
+      const hints = schemaIdiomHints(SchemaIdiomHintInput.make({ file, text, written: writtenFragments(input) }))
+      if (!A.isReadonlyArrayNonEmpty(hints)) {
+        return O.none<string>()
+      }
+      const keyed = yield* Effect.forEach(
+        hints,
+        (hint) =>
+          Effect.map(hintKey(input.session_id, file, hint), (key): readonly [SchemaIdiomHint, string] => [hint, key]),
+        { concurrency: 1 }
       )
-    )
-    const output = yield* encodeHookOutput(
-      SchemaIdiomHookOutput.make({
-        hookSpecificOutput: {
-          additionalContext: renderSchemaIdiomHintMessage(A.map(fresh, ([hint]) => hint))
-        }
-      })
-    )
-    return O.some(output)
-  },
-  Effect.catchCause(() => Effect.succeed(O.none<string>()))
+      const seen = yield* readSeen(statePath)
+      const seenSet = HashSet.fromIterable(seen)
+      const fresh = A.filter(keyed, ([, key]) => !HashSet.has(seenSet, key))
+      if (!A.isReadonlyArrayNonEmpty(fresh)) {
+        return O.none<string>()
+      }
+      yield* writeSeen(
+        statePath,
+        A.appendAll(
+          seen,
+          A.map(fresh, ([, key]) => key)
+        )
+      )
+      const output = yield* encodeHookOutput(
+        SchemaIdiomHookOutput.make({
+          hookSpecificOutput: {
+            additionalContext: renderSchemaIdiomHintMessage(A.map(fresh, ([hint]) => hint))
+          }
+        })
+      )
+      return O.some(output)
+    },
+    Effect.catchCause(() => Effect.succeed(O.none<string>()))
+  )
 )
 
 /**

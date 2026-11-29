@@ -25,6 +25,9 @@ import {
   readSchemaIndexSlice,
   writeSchemaIndexFiles
 } from "./SchemaIdioms.task.ts"
+import type * as FileSystem from "effect/FileSystem"
+import type * as Path from "effect/Path"
+import type { RepoError } from "../../Cli.errors.ts"
 import type { SchemaIndexDrift, SchemaIndexFile } from "./SchemaIdioms.schema.ts"
 
 const printLines = (lines: ReadonlyArray<string>) =>
@@ -52,7 +55,10 @@ const schemaIdiomsIndexCommand = Command.make(
       Flag.withDescription("Exit non-zero when the committed index differs from the installed effect")
     )
   },
-  Effect.fn("SchemaIdioms.indexCommand")(function* ({ write, check }) {
+  Effect.fn("SchemaIdioms.indexCommand")(function* ({
+    write,
+    check
+  }): Effect.fn.Return<void, CheckFailed | RepoError, FileSystem.FileSystem | Path.Path | Repo> {
     if (write && check) {
       return yield* refuse("beep schema-idioms index: pass --write or --check, not both.")
     }
@@ -91,7 +97,9 @@ const schemaIdiomsLookupCommand = Command.make(
       Argument.withDescription("Wire type (string, number, bigint, date, other) or collections, constructors, getters")
     )
   },
-  Effect.fn("SchemaIdioms.lookupCommand")(function* ({ topic }) {
+  Effect.fn("SchemaIdioms.lookupCommand")(function* ({
+    topic
+  }): Effect.fn.Return<void, RepoError, FileSystem.FileSystem | Path.Path | Repo> {
     const repoRoot = (yield* Repo).root
     const slice = yield* readSchemaIndexSlice(repoRoot, topic)
     yield* Console.log(slice)
@@ -105,7 +113,7 @@ const schemaIdiomsHintCommand = Command.make(
       Argument.withDescription("TypeScript source file to read; test, generated and .d.ts files are not scanned")
     )
   },
-  Effect.fn("SchemaIdioms.hintCommand")(function* ({ file }) {
+  Effect.fn("SchemaIdioms.hintCommand")(function* ({ file }): Effect.fn.Return<void, RepoError, Repo> {
     if (!isSchemaIdiomHintPath(file)) {
       return yield* Console.log("[schema-idiom] Not scanned: test, generated, declaration or non-TypeScript path.")
     }

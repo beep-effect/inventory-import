@@ -1,7 +1,7 @@
 "use client"
 
 import * as A from "effect/Array"
-import { memo } from "react"
+import * as React from "react"
 import { FlexRender, Subscribe } from "@tanstack/react-table"
 import type { Cell, ColumnPinningPosition, Header, ReactTable, Row, RowData, TableState } from "@tanstack/react-table"
 import { cn } from "cn"
@@ -229,7 +229,7 @@ interface DataTableRowProps<TData extends RowData> {
   row: Row<DataTableFeatures, TData>
 }
 
-const DataTableRow = memo(DataTableRowImpl) as typeof DataTableRowImpl
+const DataTableRow = React.memo(DataTableRowImpl) as typeof DataTableRowImpl
 
 function DataTableRowImpl<TData extends RowData>({ row }: DataTableRowProps<TData>) {
   return (
@@ -258,7 +258,7 @@ interface DataTableCellProps<TData extends RowData> {
   pinned: ColumnPinningPosition
 }
 
-const DataTableCell = memo(DataTableCellImpl) as typeof DataTableCellImpl
+const DataTableCell = React.memo(DataTableCellImpl) as typeof DataTableCellImpl
 
 function DataTableCellImpl<TData extends RowData>({ cell, pinned }: DataTableCellProps<TData>) {
   return (

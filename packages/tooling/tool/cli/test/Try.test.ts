@@ -3,8 +3,10 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Str from "effect/String"
 import { tryStatements, trySentence } from "../src/commands/Laws/Try.check.ts"
+import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
+import type { Report } from "../src/Report.schema.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 
 // git answers "every file git would commit", so the folder is made a repository first.
@@ -16,7 +18,9 @@ const inRepository = Effect.gen(function* () {
 })
 
 // The same, with `paths` tracked: added to git's index, as a committed file is.
-const tracking = Effect.fn("tracking")(function* (paths: ReadonlyArray<string>) {
+const tracking = Effect.fn("tracking")(function* (
+  paths: ReadonlyArray<string>
+): Effect.fn.Return<Report, RepoError, Repo> {
   const repo = yield* Repo
   yield* repo.run("git", ["init", "-q"])
   yield* repo.run("git", ["add", "--", ...paths])

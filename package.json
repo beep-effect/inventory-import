@@ -70,7 +70,7 @@
     "refs:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws ref-callbacks",
     "tags:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws tags",
     "defaults:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws defaults",
-    "imports:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws effect-imports",
+    "imports:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws imports",
     "deprecated:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws deprecated-apis",
     "ontology-terms:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws ontology-terms",
     "scripts:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws scripts",
@@ -95,9 +95,11 @@
     "fast-refresh:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws fast-refresh",
     "type-imports:check": "oxlint --disable-nested-config --deny-warnings -c .oxlintrc.type-imports.jsonc .",
     "type-imports:fix": "oxlint --disable-nested-config -c .oxlintrc.type-imports.jsonc --fix . && oxfmt",
+    "sort-imports:check": "oxlint --disable-nested-config --deny-warnings -c .oxlintrc.sort-imports.jsonc .",
+    "sort-imports:fix": "oxlint --disable-nested-config -c .oxlintrc.sort-imports.jsonc --fix . && oxfmt",
     "assertions:check": "oxlint --disable-nested-config --deny-warnings -c .oxlintrc.assertions.jsonc . && bun packages/tooling/tool/cli/src/bin.main.ts laws assertions",
     "configs:check": "tsrs -p tsconfig.config.json --noEmit",
-    "imports:fix": "bun packages/tooling/tool/cli/src/bin.main.ts laws effect-imports --write"
+    "imports:fix": "bun packages/tooling/tool/cli/src/bin.main.ts laws imports --write"
   },
   "devDependencies": {
     "@effect/tsgo": "catalog:",

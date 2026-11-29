@@ -6,6 +6,10 @@ description: Ideal architecture decisions: open questions in the order they bloc
 
 # Decisions
 
+> Frozen on 2026-11-29: this log takes no further entry. A new decision is its own file in the folder `decisions/` beside
+> this file, named `<date>-<slug>.md`; `bun run beep decisions move` moves an entry a branch added here. The reason is in
+> `explorations/merge-conflicts/decisions/2026-11-29-old-logs-frozen.md`.
+
 Open decisions are listed first, in the order they block work. Each names the report section that argues it.
 Answered decisions move below with the date, the answer and how to reverse it.
 

@@ -23,7 +23,7 @@
  *
  * @packageDocumentation
  */
-import { CellText, ColumnKey, ReviewDecision, RowKey } from "@inventory/review/ReviewDecision"
+import { CellText, ColumnKey, ReviewDecision, RowKey } from "./ReviewDecision.schema.ts"
 import * as Effect from "effect/Effect"
 import type * as HashMap from "effect/HashMap"
 import type * as O from "effect/Option"

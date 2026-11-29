@@ -26,14 +26,14 @@ import type * as Scope from "effect/Scope"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
-import { Actor } from "../src/Actor/Actor.context.ts"
+import { Actor } from "@inventory/catalog-domain/Actor/Actor.context"
 import type { Session } from "../src/Actor/Session.middleware.ts"
-import { Catalog } from "../src/Catalog.model.ts"
+import { Catalog } from "@inventory/catalog-domain/Catalog.model"
 import { CatalogMemberApi } from "../src/CatalogMember.api.ts"
 import { CatalogServerApi } from "../src/CatalogServer.api.ts"
-import { ImportNotFound, NoImportThere, NotPermitted } from "../src/Import/Import.rejection.ts"
-import { Item } from "../src/Item/Item.aggregate.ts"
-import { noLevel } from "../src/values/Level.value.ts"
+import { ImportNotFound, NoImportThere, NotPermitted } from "@inventory/catalog-domain/Import/Import.rejection"
+import { Item } from "@inventory/catalog-domain/Item/Item.aggregate"
+import { noLevel } from "@inventory/catalog-domain/values/Level.value"
 import { columnsByHeading, skuInA } from "./columnTexts.ts"
 import { CatalogHandlersAnyone, noSession, sessionAs } from "./session.ts"
 
@@ -220,8 +220,7 @@ describe("CatalogMemberApi and CatalogServerApi, served in process through Sessi
     expect(tagsOf([...CatalogMemberApi.commands, ...CatalogServerApi.commands, ...Item.definition.commands])).toEqual(
       tagsOf(Catalog.commands)
     )
-    // The one read is the member's view of an import's status (`ImportStatus.api.test.ts`).
-    expect(A.dedupe(A.map(CatalogMemberApi.serves, (served) => served.kind))).toEqual(["Command", "View"])
+    expect(A.dedupe(A.map(CatalogMemberApi.serves, (served) => served.kind))).toEqual(["Command", "View", "Stream"])
     expect(A.dedupe(A.map(CatalogServerApi.serves, (served) => served.kind))).toEqual(["Command"])
   })
 

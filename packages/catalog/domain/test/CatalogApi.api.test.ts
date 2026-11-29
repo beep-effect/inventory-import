@@ -26,25 +26,25 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
-import { Actor } from "../src/Actor/Actor.context.ts"
+import { Actor } from "@inventory/catalog-domain/Actor/Actor.context"
 import type { Session } from "../src/Actor/Session.middleware.ts"
 import { CatalogApi } from "../src/Catalog.api.ts"
-import { Catalog } from "../src/Catalog.model.ts"
-import { AlreadyStaged } from "../src/Import/commands/StageImport.command.ts"
-import { NotClosed } from "../src/Import/commands/ReopenImport.command.ts"
-import { NotImported } from "../src/Import/commands/TakeBackImport.command.ts"
+import { Catalog } from "@inventory/catalog-domain/Catalog.model"
+import { AlreadyStaged } from "@inventory/catalog-domain/Import/commands/StageImport.command"
+import { NotClosed } from "@inventory/catalog-domain/Import/commands/ReopenImport.command"
+import { NotImported } from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
 import {
   ImportNotFound,
   MatchedSince,
   NoImportThere,
   NotPermitted,
   ReviewMovedOn
-} from "../src/Import/Import.rejection.ts"
-import { ItemNotFound } from "../src/Item/Item.rejection.ts"
+} from "@inventory/catalog-domain/Import/Import.rejection"
+import { ItemNotFound } from "@inventory/catalog-domain/Item/Item.rejection"
 import { columnsByHeading, skuInA } from "./columnTexts.ts"
 import { CatalogHandlersAnyone, noSession, sessionAs } from "./session.ts"
-import { NotYourStep } from "../src/Review/Review.rejection.ts"
-import { noLevel } from "../src/values/Level.value.ts"
+import { NotYourStep } from "@inventory/catalog-domain/Review/Review.rejection"
+import { noLevel } from "@inventory/catalog-domain/values/Level.value"
 
 const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
 const row = RowId.make("row-2")
@@ -268,7 +268,7 @@ const named = (said: unknown): string =>
  * The reads the Api serves whose cases are a file of their own, through the member's Api, where a viewer reads and is
  * not refused: `ImportStatus.api.test.ts`. A read served later with no test of its own still fails here by name.
  */
-const readsHeldElsewhere = ["ImportStatus"]
+const readsHeldElsewhere = ["ImportStatus", "ImportActs"]
 
 describe("CatalogApi, served in process through Session", () => {
   it("has a case for every entry it serves, and no case for one it does not", () => {
