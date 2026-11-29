@@ -11,7 +11,6 @@
  * @packageDocumentation
  */
 import { LiteralKit } from "@beep/schema/LiteralKit"
-import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
@@ -89,7 +88,10 @@ export declare namespace SchemeKey {
   export type Encoded = string
 }
 
-const rdfKeywords: ReadonlyArray<string> = ["domain", "range", "label", "type", "comment", "subClassOf"]
+const RdfKeyword = LiteralKit(["domain", "range", "label", "type", "comment", "subClassOf"]).pipe(
+  $I.annoteSchema("RdfKeyword", { description: "A reserved RDF keyword excluded from local property keys" })
+)
+const isRdfKeyword = S.is(RdfKeyword)
 
 /**
  * The local name of a property IRI, lowerCamelCase. An RDF keyword (domain, range, label, type, comment, subClassOf)
@@ -100,7 +102,7 @@ const rdfKeywords: ReadonlyArray<string> = ["domain", "range", "label", "type", 
 export const PropertyKey = S.String.check(
   S.isPattern(/^[a-z][A-Za-z0-9]{0,63}$/).and(
     S.makeFilter(
-      (key: string) => !A.contains(rdfKeywords, key),
+      (key: string) => !isRdfKeyword(key),
       $I.annote("PropertyKeyNotRdfKeyword", {
         title: "Local property key",
         description: "Keeps reserved RDF keywords out of local property names",

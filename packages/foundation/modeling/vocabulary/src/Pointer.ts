@@ -14,7 +14,6 @@ import type { Curie, VocabShape } from "@beep/identity/Vocab"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
@@ -580,10 +579,10 @@ export declare namespace SchemaMarks {
 
 const strict = { onExcessProperty: "error", errors: "all" } as const
 
-const malformed: {
-  (key: MarkKey): (error: S.SchemaError) => MarkReading
-  (error: S.SchemaError, key: MarkKey): MarkReading
-} = dual(2, (error: S.SchemaError, key: MarkKey): MarkReading => MalformedMark.make({ key, message: error.message }))
+const malformed =
+  (key: MarkKey) =>
+  (error: S.SchemaError): MarkReading =>
+    MalformedMark.make({ key, message: error.message })
 
 const readOne = (key: MarkKey, value: unknown): MarkReading =>
   MarkKey.match(key, {
@@ -633,12 +632,11 @@ const readStore = (store: S.Annotations.Annotations | undefined): MarkReading =>
 export const readSchemaMark = (ast: SchemaAST.AST): MarkReading => readStore(SchemaAST.resolve(ast))
 
 /**
- * Reads the mark in a node's key annotations, where `S.annotateKey` writes it, as `S.resolveAnnotationsKey` reads
- * them. A mark is found only when its `annotateKey` is the last step that builds the field's node: any step after it
- * makes a new node with no key annotations, and the mark is lost. So `S.optional(X.pipe(S.annotateKey(mark)))`,
- * `S.NullOr(...)`, `S.UndefinedOr(...)` or `S.Array(...)` around a marked schema, and a `decodeTo` after it (inside
- * `S.OptionFromOptionalKey`, say, where the mark is left on the encoded side), all read as unmarked. Put the
- * `annotateKey` last in the field's pipe.
+ * Reads a pointer mark from the outer AST's key annotations, where `S.annotateKey` writes it.
+ * `S.annotate`, `S.check` and `S.optionalKey` preserve that mark. Place it after a wrapper or transformation
+ * that moves the annotation off the outer AST, such as `S.optional`, `S.NullOr`, `S.Array` or
+ * `S.OptionFromOptionalKey`. For an option field, put its JSON Schema description on the encoded side before
+ * `S.OptionFromOptionalKey` and its pointer mark on the outer field after it.
  *
  * @example readKeyMark(Book.fields.title.ast) // TermReading { term: "lib:title" }
  */

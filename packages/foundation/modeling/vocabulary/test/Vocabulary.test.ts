@@ -269,6 +269,21 @@ describe("Vocabulary", () => {
       expect(refusal.message).toContain('["base"]')
     })
   )
+
+  it.effect("requires an HTTPS gist release IRI and preserves it after decoding", () =>
+    Effect.gen(function* () {
+      const vocabulary = yield* decodeStrict(twoTerms)
+      expect(vocabulary.gist.versionIri).toBe(twoTerms.gist.versionIri)
+
+      const refusal = yield* Effect.flip(
+        decodeStrict({
+          ...twoTerms,
+          gist: { ...twoTerms.gist, versionIri: "http://w3id.org/semanticarts/ontology/gistCore14.1.0" }
+        })
+      )
+      expect(refusal.message).toContain('["gist"]["versionIri"]')
+    })
+  )
 })
 
 describe("the types a vocabulary module leans on", () => {

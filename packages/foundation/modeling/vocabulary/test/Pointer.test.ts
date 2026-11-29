@@ -11,9 +11,9 @@ import { assertDefined, assertNone, assertSome, assertTrue } from "@effect/vites
 import type { Curie, VocabShape } from "@beep/identity/Vocab"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Model from "effect/schema/Model"
 import { $VocabularyId } from "../src/internal/identity.ts"
@@ -235,13 +235,12 @@ describe("reading a schema that is not a record", () => {
 
   it("reads the same schema mark with or without checks and keeps the key mark separate", () => {
     const plain = S.String.annotate(aboutClass("lib:Book")).annotateKey(aboutProperty("lib:title"))
-    const checked = S.String.check(S.isMaxLength(64))
-      .annotate(aboutClass("lib:Book"))
-      .annotateKey(aboutProperty("lib:title"))
+    const checked = plain.check(S.isMaxLength(64)).annotate(aboutClass("lib:Book"))
     expect(readSchemaMark(plain.ast)).toEqual(term("lib:Book"))
     expect(readSchemaMark(checked.ast)).toEqual(readSchemaMark(plain.ast))
     expect(readKeyMark(checked.ast)).toEqual(readKeyMark(plain.ast))
     expect(readKeyMark(checked.ast)).toEqual(term("lib:title"))
+    expect(readKeyMark(S.optionalKey(checked).ast)).toEqual(term("lib:title"))
   })
 
   it("reads an unmarked schema as none", () => {
@@ -410,31 +409,45 @@ describe("reading marks that are not well formed", () => {
     expect(unregistered).toEqual(term("other:Book"))
   })
 
-  it("rejects a slice on a closed reason with strict decoding and in both mark readers", () => {
-    const noTerm = { reason: "screen", slice: "party" }
-    const result = S.decodeUnknownResult(NoTermRead, { onExcessProperty: "error" })(noTerm)
-    assertTrue(Result.isFailure(result))
-    const message = 'Expected no excess property\n  at ["slice"]'
-    expect(result.failure.message).toBe(message)
-    const expected = MalformedMark.make({ key: "noTerm", message })
-    expect(readKeyMark(S.String.annotateKey({ noTerm }).ast)).toEqual(expected)
-    expect(readSchemaMark(S.String.annotate({ noTerm }).ast)).toEqual(expected)
-  })
+  it.effect("rejects a slice on a closed reason with strict decoding and in both mark readers", () =>
+    Effect.gen(function* () {
+      const noTerm = { reason: "screen", slice: "party" }
+      const refusal = yield* Effect.flip(S.decodeUnknownEffect(NoTermRead, { onExcessProperty: "error" })(noTerm))
+      const message = 'Expected no excess property\n  at ["slice"]'
+      expect(refusal.message).toBe(message)
+      const expected = MalformedMark.make({ key: "noTerm", message })
+      expect(readKeyMark(S.String.annotateKey({ noTerm }).ast)).toEqual(expected)
+      expect(readSchemaMark(S.String.annotate({ noTerm }).ast)).toEqual(expected)
+    })
+  )
 
   it("reports a deferred reason with no slice", () => {
     const noSlice = readKeyMark(S.String.annotateKey({ noTerm: { reason: "deferred" } }).ast)
     expect(noSlice).toMatchObject({ kind: "malformed", key: "noTerm" })
   })
 
-  it("rejects a final node step with strict decoding and in both mark readers", () => {
-    const path = [{ property: "lib:loanOf", node: "lib:Loan" }]
-    const result = S.decodeUnknownResult(LiftPathRead, { onExcessProperty: "error" })(path)
-    assertTrue(Result.isFailure(result))
-    const message = 'Expected no excess property\n  at [0]["node"]'
-    expect(result.failure.message).toBe(message)
-    const expected = MalformedMark.make({ key: "path", message })
-    expect(readKeyMark(S.String.annotateKey({ path }).ast)).toEqual(expected)
-    expect(readSchemaMark(S.String.annotate({ path }).ast)).toEqual(expected)
+  it.effect("rejects a final node step with strict decoding and in both mark readers", () =>
+    Effect.gen(function* () {
+      const path = [{ property: "lib:loanOf", node: "lib:Loan" }]
+      const refusal = yield* Effect.flip(S.decodeUnknownEffect(LiftPathRead, { onExcessProperty: "error" })(path))
+      const message = 'Expected no excess property\n  at [0]["node"]'
+      expect(refusal.message).toBe(message)
+      const expected = MalformedMark.make({ key: "path", message })
+      expect(readKeyMark(S.String.annotateKey({ path }).ast)).toEqual(expected)
+      expect(readSchemaMark(S.String.annotate({ path }).ast)).toEqual(expected)
+    })
+  )
+
+  it("requires a value step in both annotation stores and allows it to stand alone", () => {
+    const empty = { path: [] }
+    const missing = MalformedMark.make({ key: "path", message: "Missing key\n  at [0]" })
+    expect(readKeyMark(S.String.annotateKey(empty).ast)).toEqual(missing)
+    expect(readSchemaMark(S.String.annotate(empty).ast)).toEqual(missing)
+
+    const valueOnly = { path: [{ property: "lib:loanStatus" }] }
+    const expected = PathReading.make({ path: [ValueStepRead.make({ property: "lib:loanStatus" })] })
+    expect(readKeyMark(S.String.annotateKey(valueOnly).ast)).toEqual(expected)
+    expect(readSchemaMark(S.String.annotate(valueOnly).ast)).toEqual(expected)
   })
 
   it("reports a path that has a value step before a node step", () => {
@@ -447,8 +460,14 @@ describe("reading marks that are not well formed", () => {
     expect(readKeyMark(S.String.annotateKey({ path }).ast)).toMatchObject({ kind: "malformed", key: "path" })
   })
 
-  it("reads a key set to undefined as absent, as Effect does", () => {
-    expect(readKeyMark(S.String.pipe(S.annotateKey({ term: undefined })).ast)).toEqual(none)
+  it("reads undefined as absent and null as malformed in both annotation stores", () => {
+    const absent = { term: undefined }
+    expect(readKeyMark(S.String.annotateKey(absent).ast)).toEqual(none)
+    expect(readSchemaMark(S.String.annotate(absent).ast)).toEqual(none)
+
+    const malformed = { term: null }
+    expect(readKeyMark(S.String.annotateKey(malformed).ast)).toMatchObject({ kind: "malformed", key: "term" })
+    expect(readSchemaMark(S.String.annotate(malformed).ast)).toMatchObject({ kind: "malformed", key: "term" })
   })
 })
 

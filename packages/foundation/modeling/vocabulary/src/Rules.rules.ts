@@ -18,7 +18,9 @@
  */
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import * as A from "effect/Array"
+import { identity } from "effect/Function"
 import * as HashSet from "effect/HashSet"
+import * as MutableHashSet from "effect/MutableHashSet"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -267,14 +269,16 @@ const tables = (vocabulary: Vocabulary): ReadonlyArray<readonly [TermKind, Reado
 
 /** C1: a key names one term across classes, properties and schemes. Reported at each table after the first. */
 const c1 = (vocabulary: Vocabulary): ReadonlyArray<Finding> => {
-  const all = tables(vocabulary)
-  return A.flatMap(all, ([kind, keys], index) =>
-    A.flatMap(keys, (key) =>
-      A.some(A.take(all, index), ([, earlier]) => A.contains(earlier, key))
+  const earlierKeys = MutableHashSet.empty<string>()
+  return A.flatMap(tables(vocabulary), ([kind, keys]) => {
+    const collisions = A.flatMap(keys, (key) =>
+      MutableHashSet.has(earlierKeys, key)
         ? [finding("C1", kind, key, `The key ${key} is used by more than one term.`)]
         : []
     )
-  )
+    A.forEach(keys, (key) => MutableHashSet.add(earlierKeys, key))
+    return collisions
+  })
 }
 
 /** True when following local and category parents from `start` comes back to it. */
@@ -430,7 +434,8 @@ const c7 = (vocabulary: Vocabulary): ReadonlyArray<Finding> =>
       onNone: (): "absent" => "absent",
       onSome: (identity) => identity.kind
     })
-    if (term.tag === "role" && O.isNone(localParentKey(term))) {
+    const hasLocalParent = ParentLink.guards.local(term.parent)
+    if (term.tag === "role" && !hasLocalParent) {
       return []
     }
     if (expected !== actual) {
@@ -443,7 +448,7 @@ const c7 = (vocabulary: Vocabulary): ReadonlyArray<Finding> =>
         )
       ]
     }
-    return actual === "inherited" && O.isNone(localParentKey(term))
+    return actual === "inherited" && !hasLocalParent
       ? [finding("C7", "class", key, "It inherits its identity criterion but has no parent in the vocabulary.")]
       : []
   })
@@ -620,7 +625,7 @@ const c10 = (vocabulary: Vocabulary): ReadonlyArray<Finding> =>
 /** C11: a `role` class has a parent in the vocabulary, the kind it is a role of. */
 const c11 = (vocabulary: Vocabulary): ReadonlyArray<Finding> =>
   A.flatMap(R.toEntries(vocabulary.classes), ([key, term]) =>
-    term.tag === "role" && O.isNone(localParentKey(term))
+    term.tag === "role" && !ParentLink.guards.local(term.parent)
       ? [finding("C11", "class", key, "It is tagged role but has no parent in the vocabulary.")]
       : []
   )
@@ -776,12 +781,11 @@ const c15 = (vocabulary: Vocabulary): ReadonlyArray<Finding> => {
   const { classes, datatypeProperties, objectProperties, schemes } = vocabulary
   const live = <T extends Retirable>(table: Readonly<Record<string, T>>): ReadonlyArray<readonly [string, T]> =>
     A.filter(R.toEntries(table), ([, term]) => O.isNone(term.deprecation))
-  const same = (key: string): string => key
   return [
-    ...retirements(vocabulary, "class", classes, same),
-    ...retirements(vocabulary, "objectProperty", objectProperties, same),
-    ...retirements(vocabulary, "datatypeProperty", datatypeProperties, same),
-    ...retirements(vocabulary, "scheme", schemes, same),
+    ...retirements(vocabulary, "class", classes, identity),
+    ...retirements(vocabulary, "objectProperty", objectProperties, identity),
+    ...retirements(vocabulary, "datatypeProperty", datatypeProperties, identity),
+    ...retirements(vocabulary, "scheme", schemes, identity),
     ...A.flatMap(R.toEntries(schemes), ([schemeKey, scheme]) =>
       retirements(vocabulary, "concept", scheme.concepts, (notation) => `${schemeKey}-${notation}`)
     ),
