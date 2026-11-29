@@ -4,13 +4,16 @@
  *
  * @packageDocumentation
  */
-import type { Activity } from "@inventory/kernel/Activity"
-import type { OrganizationId } from "@inventory/kernel/Ids"
+
+import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Ref from "effect/Ref"
-import * as A from "effect/Array"
+
+import type { Activity } from "@inventory/kernel/Activity"
+import type { OrganizationId } from "@inventory/kernel/Ids"
+
 import { $AccessDomainId } from "../internal/identity.ts"
 import { AccessMemoryRef } from "../internal/memory.ts"
 

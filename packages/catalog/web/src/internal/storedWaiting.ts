@@ -5,6 +5,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual, identity } from "effect/Function"
@@ -12,10 +13,12 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
-import { emptyWhenLeftOut } from "@inventory/kernel/Wire"
+
 import { RowDecision } from "@inventory/catalog-contract/Import/Decision.payload"
-import { Named, Side } from "../Draft.state.ts"
+import { emptyWhenLeftOut } from "@inventory/kernel/Wire"
+
 import type { Line, Waiting } from "../Draft.state.ts"
+import { Named, Side } from "../Draft.state.ts"
 
 const StoredDecision = S.OptionFromNullOr(RowDecision)
 type StoredDecisionEncoded = RowDecision.Encoded | null

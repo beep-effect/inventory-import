@@ -6,6 +6,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
@@ -16,10 +17,11 @@ import * as Order from "effect/Order"
 import * as Path from "effect/Path"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
 import type { RepoError } from "../../Cli.errors.ts"
 import { mapFileError } from "./IdiomIndex.errors.ts"
-import { IdiomIndexDrift } from "./IdiomIndex.schema.ts"
 import type { IdiomIndexDirectory, IdiomIndexFile } from "./IdiomIndex.schema.ts"
+import { IdiomIndexDrift } from "./IdiomIndex.schema.ts"
 
 const byFile: Order.Order<IdiomIndexDrift> = Order.mapInput(Order.String, (drift: IdiomIndexDrift) => drift.file)
 

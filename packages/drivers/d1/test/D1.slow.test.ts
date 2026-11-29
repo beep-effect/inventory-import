@@ -5,10 +5,10 @@
  *
  * @packageDocumentation
  */
-import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import { expect, expectTypeOf, layer } from "@effect/vitest"
-import * as A from "effect/Array"
 import * as Arbitrary from "effect/Arbitrary"
+import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -16,15 +16,17 @@ import * as Layer from "effect/Layer"
 import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 import * as SqlClient from "effect/sql/SqlClient"
 import * as SqlError from "effect/sql/SqlError"
-import * as Str from "effect/String"
 import * as SqlSchema from "effect/sql/SqlSchema"
-import { D1, D1Binding, NoRows } from "@beep/d1/D1"
+
 import type { Pending } from "@beep/d1/D1"
+import { D1, D1Binding, NoRows } from "@beep/d1/D1"
 import { D1Error } from "@beep/d1/D1Error"
 import { D1Instant } from "@beep/d1/D1Instant"
 import { D1Test, D1TestOptions } from "@beep/d1/D1Test"
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $D1Id } from "../src/internal/identity.ts"
 import { Note, NoteKey } from "./fixtures/Note.ts"

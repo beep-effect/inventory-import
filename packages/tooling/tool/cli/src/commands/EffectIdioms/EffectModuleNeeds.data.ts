@@ -13,9 +13,10 @@
  * @packageDocumentation
  */
 
-import { EffectModuleTables } from "./EffectIdioms.schema.ts"
 import type * as A from "effect/Array"
+
 import type { EffectNeed } from "./EffectIdioms.schema.ts"
+import { EffectModuleTables } from "./EffectIdioms.schema.ts"
 
 /**
  * The human label of each need, as the module index titles its slice.

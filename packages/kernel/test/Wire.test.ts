@@ -5,11 +5,13 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+
 import { emptyWhenLeftOut } from "@inventory/kernel/Wire"
 
 class Flags extends S.Opaque<Flags, { readonly brand: unique symbol }>()(

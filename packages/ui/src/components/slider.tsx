@@ -3,9 +3,10 @@
  *
  * @packageDocumentation
  */
-import type * as React from "react"
+
 import { cn } from "cn"
 import { Slider as SliderPrimitive } from "radix-ui"
+import type * as React from "react"
 
 function Slider({
   className,

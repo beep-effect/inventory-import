@@ -3,10 +3,12 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as R from "effect/Record"
+
 import type { EffectInstalledModules, EffectModuleTables } from "./EffectIdioms.schema.ts"
 
 /**

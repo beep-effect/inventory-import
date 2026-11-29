@@ -3,8 +3,11 @@
  *
  * @packageDocumentation
  */
-import * as Domain from "@alchemy.run/domain"
+
 import { dual } from "effect/Function"
+
+import * as Domain from "@alchemy.run/domain"
+
 import { Change } from "../../values/Change.value.ts"
 import * as GroupState from "../Group.state.ts"
 

@@ -4,13 +4,15 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+
 import { CurrentActor } from "../Actor/Actor.context.ts"
 import * as GroupState from "../Group/Group.state.ts"
 import * as GroupDecided from "../Group/events/GroupDecided.event.ts"
-import * as GroupCounted from "../Import/events/GroupCounted.event.ts"
 import * as ImportState from "../Import/Import.state.ts"
+import * as GroupCounted from "../Import/events/GroupCounted.event.ts"
 import { ImportEvent } from "../Import/events/ImportEvent.union.ts"
 import * as DecideGroup from "./commands/DecideGroup.command.ts"
 

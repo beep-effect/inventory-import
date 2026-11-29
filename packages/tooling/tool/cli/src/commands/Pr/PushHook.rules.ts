@@ -19,10 +19,12 @@
  *
  * @packageDocumentation
  */
-import { dual } from "effect/Function"
+
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
+
 import { program, simpleCommands } from "./PrHook.rules.ts"
 
 /** A simple command's words, quotes taken off. */

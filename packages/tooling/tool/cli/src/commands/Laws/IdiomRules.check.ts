@@ -8,7 +8,7 @@
  *   `.length` against zero or one, a `.length` as a condition, or a comparison with `""`. I1, an emptiness rule on data
  *   made a schema's check, has no law: a reader cannot tell a rule on data from a branch on a result.
  * - `module-headers:check` (I3): a module opens with a JSDoc header closed by `@packageDocumentation`, never a `//`
- *   comment, and every source module has one.
+ *   comment, and every source module has one; a blank line follows the header (`docs/standards/imports.md`, IM-2).
  * - `native-arrays:check` (ID-3): an array method `@effect/tsgo`'s `preferEffectArray` does not flag (`.includes`,
  *   `.slice`, `.at`, `.indexOf`, `.lastIndexOf`, `.sort`, `.reverse`, `.concat`) and `Array.from`/`Array.of` are
  *   `effect/Array` calls (Benjamin, 2026-11-29, "native array and string methods"). It reads TypeScript only, and
@@ -18,12 +18,14 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as O from "effect/Option"
-import { emptinessTests, headersBroken, nativeArrayCalls } from "./internal/idiomsCode.ts"
-import { listedLawOf, listedSentence } from "./internal/listed.ts"
-import type { ListedSpec } from "./internal/listed.ts"
+
 import { shapesLeftOut } from "./Shapes.check.ts"
+import { emptinessTests, headersBroken, nativeArrayCalls } from "./internal/idiomsCode.ts"
+import type { ListedSpec } from "./internal/listed.ts"
+import { listedLawOf, listedSentence } from "./internal/listed.ts"
 
 /** What the emptiness-test law is (I2). */
 export const emptyChecksSpec: ListedSpec = {
@@ -55,9 +57,9 @@ export const emptyChecksSpec: ListedSpec = {
 /** What the module-header law is (I3). */
 export const moduleHeadersSpec: ListedSpec = {
   check: "module-headers:check",
-  rule: "every module opens with a JSDoc header closed by @packageDocumentation, and every source module has one",
+  rule: "every module opens with a JSDoc header closed by @packageDocumentation, every source module has one, and a blank line follows it",
   instead:
-    'a header that is not JSDoc, a source module with none, or a header after "use client": open the file with /** a lead on what the module is for and the one thing a reader must not break, then a line @packageDocumentation */, with no @since; only a hashbang or a tool\'s directive comment (// @ts-…, /// <reference …>, // oxlint-…) comes before it, and "use client" after it',
+    'a header that is not JSDoc, a source module with none, or a header after "use client": open the file with /** a lead on what the module is for and the one thing a reader must not break, then a line @packageDocumentation */, with no @since; only a hashbang or a tool\'s directive comment (// @ts-…, /// <reference …>, // oxlint-…) comes before it, and "use client" after it; a header with no blank line after it: add one (imports.md, IM-2)',
   ledger: O.none(),
   leftOut: shapesLeftOut,
   leavesHashedKit: true,

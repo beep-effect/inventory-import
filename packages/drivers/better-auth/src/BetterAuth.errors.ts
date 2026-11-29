@@ -3,10 +3,13 @@
  *
  * @packageDocumentation
  */
-import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import * as S from "effect/Schema"
-import { minimumSecretLength } from "./internal/signingSecret.ts"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import { $BetterAuthId } from "./internal/identity.ts"
+import { minimumSecretLength } from "./internal/signingSecret.ts"
 
 const $I = $BetterAuthId.create("BetterAuthError")
 

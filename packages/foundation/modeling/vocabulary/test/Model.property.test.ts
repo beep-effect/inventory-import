@@ -3,7 +3,12 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
+import * as Arbitrary from "effect/Arbitrary"
+import * as R from "effect/Record"
+import * as S from "effect/Schema"
+
 import {
   BaseIri,
   ClassKey,
@@ -47,9 +52,6 @@ import {
   WithdrawnTerm,
   XsdDatatype
 } from "@beep/vocabulary/Model"
-import * as Arbitrary from "effect/Arbitrary"
-import * as R from "effect/Record"
-import * as S from "effect/Schema"
 
 const runs = { arbitrary: { runs: 30 } }
 const schemas = {

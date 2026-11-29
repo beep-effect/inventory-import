@@ -1,4 +1,5 @@
 import { defineConfig } from "vitest/config"
+
 import { limits } from "../../../../vitest.shared.ts"
 
 // Every test starts with no `LEDGER_BASE`: CI names one for the laws it runs on the real tree, and a test's own

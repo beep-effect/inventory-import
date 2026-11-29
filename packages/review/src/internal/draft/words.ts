@@ -5,24 +5,26 @@
  *
  * @packageDocumentation
  */
-import { ReviewText } from "../ReviewText.rules.ts"
-import * as Str from "effect/String"
+
+import * as A from "effect/Array"
+import { dual, identity } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
+import * as Str from "effect/String"
+
 import type {
   Choice,
   FixGroup,
   ProblemKind,
   ReviewColumn,
-  RowView,
   ReviewWords,
+  RowView,
   Why
 } from "../../ReviewRegion.schema.ts"
-import * as A from "effect/Array"
-import * as R from "effect/Record"
-import { dual, identity } from "effect/Function"
-import { rowName } from "./standing.ts"
+import { ReviewText } from "../ReviewText.rules.ts"
 import { TotalCells } from "../schema/totalCells.ts"
+import { rowName } from "./standing.ts"
 
 /** What the import will carry, by how each row got ready: the lines of the confirm step. */
 export function importSummary(

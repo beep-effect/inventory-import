@@ -8,11 +8,13 @@
  *
  * @packageDocumentation
  */
-import * as SecureRandom from "effect/crypto/SecureRandom"
+
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as Atom from "effect/reactivity/Atom"
-import { tabStorage, browserLocks, requestAvailable } from "./Storage.browser.ts"
+
+import { browserLocks, requestAvailable, tabStorage } from "./Storage.browser.ts"
 
 /** Where a tab keeps its id: in the tab's own storage, which a reload of the tab keeps and a new tab does not. */
 const tabSlot = "inventory:tab"

@@ -4,12 +4,14 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expectTypeOf, it } from "vitest"
+
 import type * as M0 from "@beep/better-auth/BetterAuthConfig"
 import type * as M1 from "@beep/better-auth/BetterAuthError"
-import type * as M2 from "@beep/better-auth/Hooks"
 import type * as M3 from "@beep/better-auth/BetterAuthSession"
 import type * as M4 from "@beep/better-auth/ClientSchema"
+import type * as M2 from "@beep/better-auth/Hooks"
 
 describe("each written-out Encoded", () => {
   it("is its schema's own encoded type", () => {

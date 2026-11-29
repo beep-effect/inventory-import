@@ -3,6 +3,7 @@
  *
  * @packageDocumentation
  */
+
 import * as S from "effect/Schema"
 
 /** What kind of thing a Note reports. The screen may group or filter by it. */

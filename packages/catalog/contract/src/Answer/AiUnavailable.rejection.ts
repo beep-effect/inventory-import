@@ -4,9 +4,11 @@
  *
  * @packageDocumentation
  */
+
 import * as S from "effect/Schema"
-import { AiTrouble } from "./values/AiTrouble.value.ts"
+
 import type { ModelTrouble } from "./values/AiTrouble.value.ts"
+import { AiTrouble } from "./values/AiTrouble.value.ts"
 
 /**
  * The five model failures, each with what happened and what to do: the one place they are worded. A refused key or an

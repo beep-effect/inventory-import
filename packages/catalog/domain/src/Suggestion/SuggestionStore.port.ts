@@ -4,14 +4,16 @@
  *
  * @packageDocumentation
  */
-import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { Suggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
-import { Activity } from "@inventory/kernel/Activity"
-import { ImportId as ImportIdSchema } from "@inventory/catalog-contract/values/ImportId.id"
-import type { OrganizationId } from "@inventory/kernel/Ids"
+
 import * as Context from "effect/Context"
 import type * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
+
+import { Suggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
+import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { ImportId as ImportIdSchema } from "@inventory/catalog-contract/values/ImportId.id"
+import { Activity } from "@inventory/kernel/Activity"
+import type { OrganizationId } from "@inventory/kernel/Ids"
 
 /** New suggestions for one import and the audit line of the request that made them: stored together or not at all. */
 export class StoreSuggestions extends S.Opaque<StoreSuggestions, { readonly brand: unique symbol }>()(

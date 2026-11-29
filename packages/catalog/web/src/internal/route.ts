@@ -3,11 +3,14 @@
  *
  * @packageDocumentation
  */
+
 import { dual } from "effect/Function"
-import { parameter } from "./browser.ts"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+
+import { parameter } from "./browser.ts"
 /**
  * The import an address names, if it names one: `import=` holds an import's id, and anything else there (a link cut
  * short, a typed word) names none and is said so, never sent to the server.

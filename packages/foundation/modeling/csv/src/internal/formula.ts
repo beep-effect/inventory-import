@@ -3,7 +3,9 @@
  *
  * @packageDocumentation
  */
+
 import * as S from "effect/Schema"
+
 import { $CsvId } from "./identity.ts"
 
 const $I = $CsvId.create("CsvOptions")

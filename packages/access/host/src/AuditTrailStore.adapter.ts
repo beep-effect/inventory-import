@@ -4,10 +4,7 @@
  *
  * @packageDocumentation
  */
-import { AuditTrailStore } from "@inventory/access-domain/Activity/AuditTrailStore.port"
-import type { AuditTrailStoreShape } from "@inventory/access-domain/Activity/AuditTrailStore.port"
-import { Activity } from "@inventory/kernel/Activity"
-import { OrganizationId } from "@inventory/kernel/Ids"
+
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
@@ -15,6 +12,11 @@ import * as S from "effect/Schema"
 import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
 import * as SqlSchema from "effect/sql/SqlSchema"
+
+import type { AuditTrailStoreShape } from "@inventory/access-domain/Activity/AuditTrailStore.port"
+import { AuditTrailStore } from "@inventory/access-domain/Activity/AuditTrailStore.port"
+import { Activity } from "@inventory/kernel/Activity"
+import { OrganizationId } from "@inventory/kernel/Ids"
 
 /** How many lines of the audit trail one organization has, as the count query answers it. */
 class ActivityCount extends S.Opaque<ActivityCount, { readonly brand: unique symbol }>()(

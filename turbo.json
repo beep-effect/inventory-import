@@ -700,6 +700,22 @@
       ],
       "outputs": []
     },
+    // The names in an import's braces are sorted, case first (`docs/standards/imports.md`, IM-3; oxlint's
+    // `sort-imports`, `.oxlintrc.sort-imports.jsonc`, from the root); `sort-imports:fix` repairs code.
+    "//#sort-imports:check": {
+      "inputs": [
+        ".oxlintrc.sort-imports.jsonc",
+        ".gitignore",
+        "bun.lock",
+        "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "!**/node_modules/**",
+        "!apps/**/{dist,.wrangler,.turbo}/**",
+        "!packages/**/{dist,.turbo}/**",
+        "!.claude/worktrees/**",
+        "!{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**"
+      ],
+      "outputs": []
+    },
     // No type assertion is written (oxlint, `.oxlintrc.assertions.jsonc`, from the root), and its lists only shrink
     // (`beep laws assertions`).
     "//#assertions:check": {

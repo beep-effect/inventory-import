@@ -4,8 +4,10 @@
  *
  * @packageDocumentation
  */
-import * as Tuple from "effect/Tuple"
+
 import * as S from "effect/Schema"
+import * as Tuple from "effect/Tuple"
+
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 /** What to do with a row whose SKU is stored with other values. */

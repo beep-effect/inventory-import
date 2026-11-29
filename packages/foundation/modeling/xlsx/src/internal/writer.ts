@@ -6,20 +6,22 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Bytes from "effect/Bytes"
 import * as Effect from "effect/Effect"
-import * as Zip from "effect/encoding/Zip"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
+import * as Zip from "effect/encoding/Zip"
+
 import { XlsxAddress, XlsxRange, columnLetters } from "../XlsxAddress.schema.ts"
 import { XlsxValue } from "../XlsxCell.schema.ts"
-import { FIRST_CUSTOM_FORMAT } from "../XlsxWorkbook.schema.ts"
 import type { XlsxWorkbook } from "../XlsxWorkbook.schema.ts"
+import { FIRST_CUSTOM_FORMAT } from "../XlsxWorkbook.schema.ts"
 
 type Sheet = XlsxWorkbook["sheets"][number]
 type Cell = Sheet["rows"][number]["cells"][number]

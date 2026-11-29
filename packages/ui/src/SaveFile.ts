@@ -4,11 +4,12 @@
  *
  * @packageDocumentation
  */
+
 import * as Cause from "effect/Cause"
-import * as Exit from "effect/Exit"
-import * as Result from "effect/Result"
 import * as Effect from "effect/Effect"
-import { dual } from "effect/Function"
+import * as Exit from "effect/Exit"
+import { dual, identity } from "effect/Function"
+import * as Result from "effect/Result"
 
 /**
  * Saves text as a CSV file from the browser, under the name given. The text is made by the caller at the press, so a
@@ -33,5 +34,7 @@ export const saveCsv: {
       (url) => Effect.sync(() => URL.revokeObjectURL(url))
     )
   )
-  if (Exit.isFailure(exit)) Result.getOrThrowWith(Result.fail(exit.cause), Cause.squash)
+  // The run can only die (each step is Effect.sync): the browser's own error is thrown on to the caller as it was; an
+  // interrupt has nothing to say.
+  if (Exit.isFailure(exit)) exit.cause.pipe(Cause.findDefect, Result.flip, Result.getOrThrowWith(identity))
 })

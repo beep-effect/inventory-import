@@ -5,17 +5,20 @@
  *
  * @packageDocumentation
  */
-import * as Prove from "@alchemy.run/domain/Prove"
+
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import type * as FileSystem from "effect/FileSystem"
-import type * as Path from "effect/Path"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
+import type * as Path from "effect/Path"
 import * as S from "effect/Schema"
+
+import * as Prove from "@alchemy.run/domain/Prove"
+
 import { Card, CardWritten } from "./Card.aggregate.ts"
 import { WriteCard, WritingCard } from "./WritingCard.decision.ts"
 import { WritingSecondCard } from "./WritingSecondCard.decision.ts"

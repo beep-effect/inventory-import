@@ -6,15 +6,17 @@
  *
  * @packageDocumentation
  */
-import * as Order from "effect/Order"
-import { Code } from "@inventory/ui/Code"
-import type { ReviewRow } from "@inventory/review/ReviewTypes"
+
 import * as A from "effect/Array"
-import * as R from "effect/Record"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
+import * as R from "effect/Record"
 import * as Str from "effect/String"
-import { problemKinds, rowPlace } from "@inventory/catalog-domain/Review/Review.rules"
+
 import type { Proposal, Review } from "@inventory/catalog-domain/Review/Review.rules"
+import { problemKinds, rowPlace } from "@inventory/catalog-domain/Review/Review.rules"
+import type { ReviewRow } from "@inventory/review/ReviewTypes"
+import { Code } from "@inventory/ui/Code"
 
 /** How many rows the panel lists in full; past it, it says how many more and how to narrow the view. */
 const listed = 100

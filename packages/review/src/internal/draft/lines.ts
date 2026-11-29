@@ -5,15 +5,17 @@
  *
  * @packageDocumentation
  */
+
+import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
-import { Fix } from "../../ReviewRegion.schema.ts"
-import type { Counts, Entry, FixGroup, ProblemKind, QueueEntry, RowView } from "../../ReviewRegion.schema.ts"
-import * as A from "effect/Array"
 import * as S from "effect/Schema"
+
+import type { Counts, Entry, FixGroup, ProblemKind, QueueEntry, RowView } from "../../ReviewRegion.schema.ts"
+import { Fix } from "../../ReviewRegion.schema.ts"
 import { kindCount, waitingGroups } from "./groups.ts"
 
 /**

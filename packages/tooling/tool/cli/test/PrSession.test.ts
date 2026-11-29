@@ -5,6 +5,7 @@
  *
  * @packageDocumentation
  */
+
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { describe, expect, it } from "@effect/vitest"
 import { assertNone, assertSome } from "@effect/vitest/utils"
@@ -18,14 +19,15 @@ import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as TestClock from "effect/testing/TestClock"
-import { detectSession, LOOKUP_BUDGET } from "../src/commands/Pr/Session.task.ts"
-import type { Detected } from "../src/commands/Pr/Session.task.ts"
-import { codexRootQuery, SessionSources, SessionSourcesLive } from "../src/commands/Pr/SessionSources.service.ts"
-import { SessionFacts } from "../src/commands/Pr/Provenance.schema.ts"
-import { ClaudeIndex, CodexThreadRow } from "../src/commands/Pr/Sources.schema.ts"
+
 import { Repo } from "../src/Repo.service.ts"
-import { standInSources, thread, withEnv } from "./support/pr.ts"
+import { SessionFacts } from "../src/commands/Pr/Provenance.schema.ts"
+import type { Detected } from "../src/commands/Pr/Session.task.ts"
+import { LOOKUP_BUDGET, detectSession } from "../src/commands/Pr/Session.task.ts"
+import { SessionSources, SessionSourcesLive, codexRootQuery } from "../src/commands/Pr/SessionSources.service.ts"
+import { ClaudeIndex, CodexThreadRow } from "../src/commands/Pr/Sources.schema.ts"
 import type { SourceTable } from "./support/pr.ts"
+import { standInSources, thread, withEnv } from "./support/pr.ts"
 import { inTree, json } from "./support/tree.ts"
 
 /** Detection with these variables over stand-in sources; what it found, and which lookups it made. */

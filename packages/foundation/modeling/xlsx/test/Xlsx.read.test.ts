@@ -5,6 +5,7 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
 import { assertDefined, assertTrue } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
@@ -16,15 +17,21 @@ import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
-import * as Tracer from "effect/Tracer"
 import * as Str from "effect/String"
+import * as Tracer from "effect/Tracer"
+
 import { Xlsx } from "@beep/xlsx/Xlsx"
 import { XlsxCell, XlsxDate, XlsxNumber, XlsxValue } from "@beep/xlsx/XlsxCell"
 import { XlsxFirstSheet, XlsxLimits, XlsxNamedSheets, XlsxReadOptions } from "@beep/xlsx/XlsxOptions"
 import type { XlsxRead } from "@beep/xlsx/XlsxRead"
 import { MAX_SERIAL, XlsxCalendar } from "@beep/xlsx/XlsxSerial"
 import { XlsxDroppedPart, XlsxWorkbook, XlsxWorksheet } from "@beep/xlsx/XlsxWorkbook"
+
+import { shifted } from "../src/internal/formula.ts"
+import type { Part, RecipeInput } from "./support/workbooks.ts"
 import {
+  Recipe,
+  SheetWrapper,
   archive,
   partsOf,
   sheet,
@@ -32,12 +39,8 @@ import {
   strict,
   strings,
   styles,
-  workbook,
-  Recipe,
-  SheetWrapper
+  workbook
 } from "./support/workbooks.ts"
-import { shifted } from "../src/internal/formula.ts"
-import type { Part, RecipeInput } from "./support/workbooks.ts"
 
 const read = (bytes: Uint8Array, options: XlsxReadOptions) =>
   Xlsx.parse(bytes, options).pipe(

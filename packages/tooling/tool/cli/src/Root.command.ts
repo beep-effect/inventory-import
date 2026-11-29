@@ -7,12 +7,15 @@
  *
  * @packageDocumentation
  */
+
 import * as Command from "effect/cli/Command"
+
 import { checkCommand } from "./commands/Check/Check.command.ts"
 import { configSyncCommand } from "./commands/ConfigSync/ConfigSync.command.ts"
 import { decisionsCommand } from "./commands/Decisions/Decisions.command.ts"
 import { depsCommand } from "./commands/Deps/Deps.command.ts"
 import { docsCommand } from "./commands/Docs/Docs.command.ts"
+import { effectIdiomsCommand } from "./commands/EffectIdioms/EffectIdioms.command.ts"
 import { hookCommand } from "./commands/Hook/Hook.command.ts"
 import { infraCommand } from "./commands/Infra/Infra.command.ts"
 import { lawsCommand } from "./commands/Laws/Laws.command.ts"
@@ -21,7 +24,6 @@ import { patchesCommand } from "./commands/Patches/Patches.command.ts"
 import { prCommand } from "./commands/Pr/Pr.command.ts"
 import { qualityCommand } from "./commands/Quality/Quality.command.ts"
 import { releaseCommand } from "./commands/Release/Release.command.ts"
-import { effectIdiomsCommand } from "./commands/EffectIdioms/EffectIdioms.command.ts"
 import { schemaIdiomsCommand } from "./commands/SchemaIdioms/SchemaIdioms.command.ts"
 import { scratchCommand } from "./commands/Scratch/Scratch.command.ts"
 import { vendorCommand } from "./commands/Vendor/Vendor.command.ts"

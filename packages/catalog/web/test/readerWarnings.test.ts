@@ -1,11 +1,18 @@
-import * as O from "effect/Option"
-// Which of the reader's Notes the Review step shows above the table before the person imports: the warnings, from a
-// workbook and from a CSV alike, and never a Note that only says how the file was read.
+/**
+ * Which of the reader's Notes the Review step shows above the table before the person imports: the warnings, from a
+ * workbook and from a CSV alike, and never a Note that only says how the file was read.
+ *
+ * @packageDocumentation
+ */
+
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+
 import { readerWarnings, stageTable } from "@inventory/catalog-domain/Staging/Staging.rules"
 import { readSpreadsheet } from "@inventory/catalog-web/Spreadsheet"
+
 import { built, workbookStart } from "./xlsxCorpus.ts"
 
 const text = (ref: string) => (value: string) => `<c r="${ref}" t="inlineStr"><is><t>${value}</t></is></c>`

@@ -4,12 +4,14 @@
  *
  * @packageDocumentation
  */
+
 import * as Effect from "effect/Effect"
 import type * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
-import { minimumSecretLength } from "./internal/signingSecret.ts"
+
 import { $BetterAuthId } from "./internal/identity.ts"
+import { minimumSecretLength } from "./internal/signingSecret.ts"
 
 const $I = $BetterAuthId.create("BetterAuthConfig")
 
