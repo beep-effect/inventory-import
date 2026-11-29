@@ -28,8 +28,8 @@
  * And a file of a context's package is loaded only by who its kind is for (goals/module-kinds, step 4;
  * explorations/module-taxonomy, decisions 3 and 5). The row above says a screen may import its context's model; the
  * registry of kinds (`Kinds.schema.ts`) says which files of it. Each import of a context's package from the `src` of
- * another context package or of an app is resolved through that package's `exports` to a file, and the file's ending
- * names its kind: a port, a handler, an in-memory twin, a policy or a saga is never loaded by a screen. `import type`
+ * another context package or of an app is resolved through that package's `exports` to a file, by the key as written
+ * or by a pattern key as node reads one (`resolveExport`), and the file's ending names its kind: a port, a handler, an in-memory twin, a policy or a saga is never loaded by a screen. `import type`
  * loads nothing and is not asked, nor is a test, nor an entry whose file has no ending the registry knows
  * (`laws block-files` refuses that file where it sits).
  *
@@ -41,6 +41,7 @@ import { $RepoCliId } from "@beep/identity/packages"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
@@ -277,6 +278,58 @@ const closedTo = ({
     )
   )
 
+/** A key of `exports` written as a pattern, split at its one `*`. */
+const patternOf = (key: string): O.Option<{ readonly prefix: string; readonly suffix: string }> =>
+  O.flatMap(
+    O.liftPredicate(Str.split("*")(key), (parts) => A.length(parts) === 2),
+    (parts) => O.all({ prefix: A.get(parts, 0), suffix: A.get(parts, 1) })
+  )
+
+/**
+ * The target an entry of `exports` gives a subpath, as node resolves it: the key as written, else the pattern whose
+ * prefix and suffix the subpath has, the longest prefix first, with its `*` written as what the subpath holds there.
+ * Under a pattern key the kind is the specifier's own ending (decision 25b): `./Item/ItemStore.port` resolves through
+ * `"./*.port": "./src/*.port.ts"` to `./src/Item/ItemStore.port.ts`.
+ *
+ * @category rules
+ */
+export const resolveExport = ({
+  exports,
+  subpath
+}: {
+  readonly exports: Readonly<Record<string, unknown>>
+  readonly subpath: string
+}): O.Option<unknown> =>
+  O.orElse(R.get(exports, subpath), () =>
+    A.head(
+      A.sort(
+        A.flatMap(R.toEntries(exports), ([key, target]) =>
+          O.toArray(
+            O.map(
+              O.filter(
+                patternOf(key),
+                ({ prefix, suffix }) =>
+                  Str.startsWith(prefix)(subpath) &&
+                  Str.endsWith(suffix)(subpath) &&
+                  Str.length(subpath) > Str.length(prefix) + Str.length(suffix)
+              ),
+              ({ prefix, suffix }) => ({
+                prefix,
+                target: P.isString(target)
+                  ? Str.replaceAll(
+                      "*",
+                      Str.slice(Str.length(prefix), Str.length(subpath) - Str.length(suffix))(subpath)
+                    )(target)
+                  : target
+              })
+            )
+          )
+        ),
+        Order.mapInput(Order.flip(Order.Number), ({ prefix }: { readonly prefix: string }) => Str.length(prefix))
+      )
+    ).pipe(O.map(({ target }) => target))
+  )
+
 const Declared = S.optionalKey(S.Record(S.String, S.String))
 /** The part of the root manifest this rule reads: what it declares for every workspace. */
 const RootDeclared = S.Struct({ dependencies: Declared, devDependencies: Declared })
@@ -432,7 +485,10 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* () {
           target: R.get(byName, imported).pipe(
             O.filter((other) => kindOf(other).family === "context"),
             O.flatMap((other) =>
-              R.get({ ...other.manifest.exports }, `.${Str.slice(Str.length(imported))(specifier)}`)
+              resolveExport({
+                exports: { ...other.manifest.exports },
+                subpath: `.${Str.slice(Str.length(imported))(specifier)}`
+              })
             ),
             // An entry written as conditions names no one file, and is not asked.
             O.filter(P.isString)
