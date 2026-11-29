@@ -27,16 +27,18 @@ const Origin = S.String.pipe(
   S.decodeTo(S.String, SchemaTransformation.toLowerCase()),
   $I.annoteSchema("Origin", { description: "An origin compared without case, as before" })
 )
-const ComparedSource = S.Struct({
-  method: Method,
-  fetchSite: S.Option(S.String),
-  origin: S.Option(Origin),
-  own: S.Array(Origin)
-}).pipe(
-  $I.annoteSchema("ComparedSource", {
-    description: "Only the request fields used for the same-origin decision, canonicalized for comparison"
-  })
-)
+class ComparedSource extends S.Opaque<ComparedSource, { readonly brand: unique symbol }>()(
+  S.Struct({
+    method: Method,
+    fetchSite: S.Option(S.String),
+    origin: S.Option(Origin),
+    own: S.Array(Origin)
+  }).pipe(
+    $I.annoteSchema("ComparedSource", {
+      description: "Only the request fields used for the same-origin decision, canonicalized for comparison"
+    })
+  )
+) {}
 
 /**
  * What the cross-site rule reads from one request.
@@ -93,6 +95,20 @@ export class RequestSource extends S.Opaque<RequestSource, { readonly brand: uni
           O.match(compared.origin, { onNone: () => true, onSome: (origin) => A.contains(compared.own, origin) })
       })
     })
+}
+
+/**
+ * `RequestSource` on the wire.
+ *
+ * @category schemas
+ */
+export declare namespace RequestSource {
+  export interface Encoded {
+    readonly method: string
+    readonly fetchSite?: string
+    readonly origin?: string
+    readonly own: ReadonlyArray<string>
+  }
 }
 
 /**

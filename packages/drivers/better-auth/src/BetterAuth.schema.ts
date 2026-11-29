@@ -4,8 +4,10 @@
  * @packageDocumentation
  */
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import type * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import type * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
@@ -38,6 +40,15 @@ export const AuthUserId = IdText.pipe(
 export type AuthUserId = typeof AuthUserId.Type
 
 /**
+ * `AuthUserId` : its text, without the brand.
+ *
+ * @category ids
+ */
+export declare namespace AuthUserId {
+  export type Encoded = string
+}
+
+/**
  * Better Auth's organization id: the organization a session last chose.
  *
  * @category ids
@@ -55,6 +66,15 @@ export const AuthOrganizationId = IdText.pipe(
 export type AuthOrganizationId = typeof AuthOrganizationId.Type
 
 /**
+ * `AuthOrganizationId` : its text, without the brand.
+ *
+ * @category ids
+ */
+export declare namespace AuthOrganizationId {
+  export type Encoded = string
+}
+
+/**
  * The email an account signs in with.
  *
  * @category schemas
@@ -62,6 +82,22 @@ export type AuthOrganizationId = typeof AuthOrganizationId.Type
 export const AuthEmail = S.String.check(S.isMaxLength(254), S.isPattern(/^[^\s@]+@[^\s@]+$/)).pipe(
   $I.annoteSchema("AuthEmail", { description: "The email an account signs in with" })
 )
+
+/**
+ * The decoded value of `AuthEmail`.
+ *
+ * @category models
+ */
+export type AuthEmail = typeof AuthEmail.Type
+
+/**
+ * `AuthEmail` on the wire.
+ *
+ * @category models
+ */
+export declare namespace AuthEmail {
+  export type Encoded = string
+}
 
 /**
  * What a valid session cookie says: whose it is, which organization they are working in, and when the session ends
@@ -91,6 +127,20 @@ export class AuthSession extends S.Opaque<AuthSession, { readonly brand: unique 
 ) {}
 
 /**
+ * `AuthSession` on the wire.
+ *
+ * @category schemas
+ */
+export declare namespace AuthSession {
+  export interface Encoded {
+    readonly userId: AuthUserId.Encoded
+    readonly email: AuthEmail.Encoded
+    readonly activeOrganizationId?: AuthOrganizationId.Encoded | null | undefined
+    readonly expiresAt: DateTime.Utc
+  }
+}
+
+/**
  * The part of Better Auth's `getSession` answer this driver reads: nobody, or a session and its user. Anything else in
  * it is ignored. Better Auth hands the session's end as a `Date`.
  *
@@ -106,6 +156,29 @@ export const AuthSessionAnswer = S.OptionFromNullOr(
     user: S.Struct({ email: AuthEmail })
   })
 ).pipe($I.annoteSchema("AuthSessionAnswer", { description: "Better Auth's getSession answer, as far as it is read" }))
+
+/**
+ * The decoded value of `AuthSessionAnswer`.
+ *
+ * @category models
+ */
+export type AuthSessionAnswer = typeof AuthSessionAnswer.Type
+
+/**
+ * `AuthSessionAnswer` as Better Auth hands it: nobody (`null`), or a session and its user.
+ *
+ * @category models
+ */
+export declare namespace AuthSessionAnswer {
+  export type Encoded = {
+    readonly session: {
+      readonly userId: AuthUserId.Encoded
+      readonly activeOrganizationId?: AuthOrganizationId.Encoded | null | undefined
+      readonly expiresAt: Date
+    }
+    readonly user: { readonly email: AuthEmail.Encoded }
+  } | null
+}
 
 /**
  * The session a `getSession` answer names, or none for nobody: what every construction of Better Auth hands its host,
@@ -136,6 +209,22 @@ export const authSessionOf = (answer: unknown) =>
 export const AuthEndpoint = S.String.check(S.isMinLength(1), S.isMaxLength(200)).pipe(
   $I.annoteSchema("AuthEndpoint", { description: "The Better Auth endpoint a request is for, under the base path" })
 )
+
+/**
+ * The decoded value of `AuthEndpoint`.
+ *
+ * @category models
+ */
+export type AuthEndpoint = typeof AuthEndpoint.Type
+
+/**
+ * `AuthEndpoint` on the wire.
+ *
+ * @category models
+ */
+export declare namespace AuthEndpoint {
+  export type Encoded = string
+}
 
 /**
  * The endpoint `url` names under `basePath`, cut to the schema's bound.
@@ -200,6 +289,30 @@ export const AuthSecret = LiteralKit(["configured", "ephemeral"])
 export type AuthSecret = typeof AuthSecret.Type
 
 /**
+ * Each case of `AuthSecret`, and `AuthSecret` on the wire.
+ *
+ * @category models
+ */
+export declare namespace AuthSecret {
+  /** Sessions are signed with the configured secret. */
+  export type Configured = Extract<AuthSecret, { readonly kind: "configured" }>
+  /** Development only: a random secret for this process. */
+  export type Ephemeral = Extract<AuthSecret, { readonly kind: "ephemeral" }>
+  export type Encoded = Configured.Encoded | Ephemeral.Encoded
+  export namespace Configured {
+    export interface Encoded {
+      readonly kind: "configured"
+      readonly secret: Redacted.Redacted<string>
+    }
+  }
+  export namespace Ephemeral {
+    export interface Encoded {
+      readonly kind: "ephemeral"
+    }
+  }
+}
+
+/**
  * The secret policy: a configured secret of 32 characters or more is used; none, or a shorter one, fails in
  * production and is `ephemeral` in development.
  *
@@ -221,20 +334,28 @@ export const resolveAuthSecret = (
 /** The library's resolved options read by this driver.
  * @category schemas
  */
-export const AuthDriverOptions = S.Struct({
-  basePath: S.NullishOr(S.String).pipe(
-    S.annotateKey({ description: "The path under which Better Auth serves its endpoints" }),
-    S.decodeTo(S.String, {
-      decode: SchemaGetter.transformOptional<string, string | null | undefined>(O.flatMap(O.fromNullishOr)).pipe(
-        SchemaGetter.compose(SchemaGetter.withDefault(Effect.succeed("/api/auth")))
-      ),
-      encode: SchemaGetter.passthrough()
-    }),
-    S.withDecodingDefaultType(Effect.succeed("/api/auth"))
-  )
-}).pipe($I.annoteSchema("AuthDriverOptions", { description: "Better Auth options read by the driver" }))
+export class AuthDriverOptions extends S.Opaque<AuthDriverOptions, { readonly brand: unique symbol }>()(
+  S.Struct({
+    basePath: S.NullishOr(S.String).pipe(
+      S.annotateKey({ description: "The path under which Better Auth serves its endpoints" }),
+      S.decodeTo(S.String, {
+        decode: SchemaGetter.transformOptional<string, string | null | undefined>(O.flatMap(O.fromNullishOr)).pipe(
+          SchemaGetter.compose(SchemaGetter.withDefault(Effect.succeed("/api/auth")))
+        ),
+        encode: SchemaGetter.passthrough()
+      }),
+      S.withDecodingDefaultType(Effect.succeed("/api/auth"))
+    )
+  }).pipe($I.annoteSchema("AuthDriverOptions", { description: "Better Auth options read by the driver" }))
+) {}
 
-/** The decoded driver options.
- * @category models
+/**
+ * `AuthDriverOptions` as the library resolves them.
+ *
+ * @category schemas
  */
-export type AuthDriverOptions = typeof AuthDriverOptions.Type
+export declare namespace AuthDriverOptions {
+  export interface Encoded {
+    readonly basePath?: string | null | undefined
+  }
+}

@@ -95,7 +95,7 @@ const readSheets = Effect.fnUntraced(function* (input: {
   readonly opened: Opened
   readonly wanted: ReadonlyArray<SheetEntry>
   readonly keep: boolean
-}) {
+}): Effect.fn.Return<MutableHashMap.MutableHashMap<string, SheetRead>, XlsxFatal> {
   const { opened, keep } = input
   const reads = MutableHashMap.empty<string, SheetRead>()
   for (const entry of input.wanted) {
@@ -149,50 +149,66 @@ const infoOf = (entry: SheetEntry, layout: O.Option<SheetLayout>): XlsxSheetInfo
     declared: O.flatMap(layout, (found) => found.declared)
   })
 
-const readWorkbook = Effect.fnUntraced(function* (bytes: Uint8Array, options: ReadOptions) {
-  const opened = yield* open({ bytes, caps: capsOf(options.limits) })
-  const reads = yield* readSheets({ opened, wanted: chosen(opened, options), keep: true })
-  const warnings: Array<XlsxWarning> = []
-  const sheets = A.map(opened.sheets, (entry) => {
-    const read = MutableHashMap.get(reads, entry.path)
-    const layout = O.flatMap(read, (found) => found.layout.current)
-    if (O.isSome(read)) for (const warning of read.value.reader.warnings) warnings.push(warning)
-    return XlsxWorksheet.make(
-      {
-        info: infoOf(entry, layout),
-        rows: O.match(read, {
-          onNone: A.empty,
-          onSome: (found) =>
-            A.map(
-              settled(
-                MutableList.toArray(found.rows),
-                O.exists(found.layout.current, (l) => l.unordered)
-              ),
-              toRow
-            )
-        }),
-        merges: O.match(layout, { onNone: A.empty, onSome: (found) => found.merges }),
-        hiddenColumns: O.match(layout, { onNone: A.empty, onSome: (found) => A.dedupe(found.hiddenColumns) })
-      },
-      { disableChecks: true }
-    )
+const readWorkbook: {
+  (
+    options: ReadOptions
+  ): (
+    bytes: Uint8Array
+  ) => Effect.Effect<{ readonly workbook: XlsxWorkbook; readonly warnings: ReadonlyArray<XlsxWarning> }, XlsxFatal>
+  (
+    bytes: Uint8Array,
+    options: ReadOptions
+  ): Effect.Effect<{ readonly workbook: XlsxWorkbook; readonly warnings: ReadonlyArray<XlsxWarning> }, XlsxFatal>
+} = dual(
+  2,
+  Effect.fnUntraced(function* (
+    bytes: Uint8Array,
+    options: ReadOptions
+  ): Effect.fn.Return<{ readonly workbook: XlsxWorkbook; readonly warnings: ReadonlyArray<XlsxWarning> }, XlsxFatal> {
+    const opened = yield* open({ bytes, caps: capsOf(options.limits) })
+    const reads = yield* readSheets({ opened, wanted: chosen(opened, options), keep: true })
+    const warnings: Array<XlsxWarning> = []
+    const sheets = A.map(opened.sheets, (entry) => {
+      const read = MutableHashMap.get(reads, entry.path)
+      const layout = O.flatMap(read, (found) => found.layout.current)
+      if (O.isSome(read)) for (const warning of read.value.reader.warnings) warnings.push(warning)
+      return XlsxWorksheet.make(
+        {
+          info: infoOf(entry, layout),
+          rows: O.match(read, {
+            onNone: A.empty,
+            onSome: (found) =>
+              A.map(
+                settled(
+                  MutableList.toArray(found.rows),
+                  O.exists(found.layout.current, (l) => l.unordered)
+                ),
+                toRow
+              )
+          }),
+          merges: O.match(layout, { onNone: A.empty, onSome: (found) => found.merges }),
+          hiddenColumns: O.match(layout, { onNone: A.empty, onSome: (found) => A.dedupe(found.hiddenColumns) })
+        },
+        { disableChecks: true }
+      )
+    })
+    const first = yield* O.match(A.head(sheets), {
+      onNone: () => Effect.die("a workbook that opened has a sheet"),
+      onSome: Effect.succeed
+    })
+    return {
+      workbook: XlsxWorkbook.make(
+        {
+          dateSystem: opened.dateSystem,
+          sheets: [first, ...A.drop(sheets, 1)],
+          dropped: opened.dropped
+        },
+        { disableChecks: true }
+      ),
+      warnings
+    }
   })
-  const first = yield* O.match(A.head(sheets), {
-    onNone: () => Effect.die("a workbook that opened has a sheet"),
-    onSome: Effect.succeed
-  })
-  return {
-    workbook: XlsxWorkbook.make(
-      {
-        dateSystem: opened.dateSystem,
-        sheets: [first, ...A.drop(sheets, 1)],
-        dropped: opened.dropped
-      },
-      { disableChecks: true }
-    ),
-    warnings
-  }
-})
+)
 
 const readOf = (found: { readonly workbook: XlsxWorkbook; readonly warnings: ReadonlyArray<XlsxWarning> }): XlsxRead =>
   XlsxRead.make(found, { disableChecks: true })
@@ -347,7 +363,7 @@ export class Xlsx {
   static readonly outline = Effect.fn("Xlsx.outline")(function* (
     bytes: Uint8Array,
     options: XlsxReadOptions | ReadOptions
-  ) {
+  ): Effect.fn.Return<XlsxOutline, XlsxFatal> {
     const opened = yield* open({ bytes, caps: capsOf(options.limits) })
     const reads = yield* readSheets({ opened, wanted: opened.sheets, keep: false })
     return XlsxOutline.make({
@@ -414,7 +430,7 @@ export class Xlsx {
     bytes: Uint8Array,
     sheet: string,
     options: XlsxReadOptions | ReadOptions
-  ) {
+  ): Effect.fn.Return<XlsxWorksheet, XlsxFatal> {
     const opened = yield* open({ bytes, caps: capsOf(options.limits) })
     const entry = A.findFirst(opened.sheets, (found) =>
       Eq.equals(S.decodeOption(XlsxSheetNameKey)(found.name), S.decodeOption(XlsxSheetNameKey)(sheet))

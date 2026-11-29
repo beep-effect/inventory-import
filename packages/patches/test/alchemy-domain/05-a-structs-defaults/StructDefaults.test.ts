@@ -9,6 +9,8 @@ import * as Prove from "@alchemy.run/domain/Prove"
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
 import * as Effect from "effect/Effect"
+import type * as FileSystem from "effect/FileSystem"
+import type * as Path from "effect/Path"
 import { ClockedMeter } from "./Clocked.aggregate.ts"
 import { ListedMeter } from "./Listed.aggregate.ts"
 import { Meter } from "./Meter.aggregate.ts"
@@ -30,7 +32,7 @@ const unread = (rule: string, command: string, field: string, schema: string): R
 layer(NodeServices.layer)("a struct made without the fields that have a constructor default", (it) => {
   it.effect(
     "holds each default as the library's make gives it: a rule that rests on one is proved, a false one is broken",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Prove.ProveError, FileSystem.FileSystem | Path.Path> {
       const report = yield* Prove.report(Meter, { source: new URL("./Meter.aggregate.ts", import.meta.url) })
       const said = Prove.render(report)
       expect(said).not.toMatch(/not supported|read wrongly|not decided|not proved/)
@@ -50,7 +52,7 @@ layer(NodeServices.layer)("a struct made without the fields that have a construc
 
   it.effect(
     "says so of a default that is worked out when asked for: the rule is not proved",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Prove.ProveError, FileSystem.FileSystem | Path.Path> {
       const report = yield* Prove.report(ClockedMeter, { source: new URL("./Clocked.aggregate.ts", import.meta.url) })
       const said = Prove.render(report)
       expect(said).toMatch(unread("AClockedMeterReadsZero", "Clock", "reading", "Reading"))
@@ -61,7 +63,7 @@ layer(NodeServices.layer)("a struct made without the fields that have a construc
 
   it.effect(
     "says so of a default that is a list: the rule is not proved",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Prove.ProveError, FileSystem.FileSystem | Path.Path> {
       const report = yield* Prove.report(ListedMeter, { source: new URL("./Listed.aggregate.ts", import.meta.url) })
       const said = Prove.render(report)
       expect(said).toMatch(unread("AListedMeterHoldsNoMark", "List", "marks", "Marks"))

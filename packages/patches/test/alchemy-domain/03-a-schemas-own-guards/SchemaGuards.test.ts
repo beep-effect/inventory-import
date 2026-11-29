@@ -11,6 +11,8 @@ import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import type * as FileSystem from "effect/FileSystem"
+import type * as Path from "effect/Path"
 import { Code } from "./Code.aggregate.ts"
 import { Exact } from "./Exact.aggregate.ts"
 import { Ticket } from "./Ticket.aggregate.ts"
@@ -33,7 +35,7 @@ const broken = (rule: string, others: string, by: string, command: string, after
 layer(NodeServices.layer)("a schema's own guards", (it) => {
   it.effect(
     "are read as the library writes them: each rule that holds is proved, each broken one comes back with what breaks it",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Prove.ProveError, FileSystem.FileSystem | Path.Path> {
       const report = yield* Prove.report(Ticket, { source: new URL("./Ticket.aggregate.ts", import.meta.url) })
       const said = Prove.render(report)
       // Nothing was left unread, and the real code did what the prover read on every path it took.
@@ -100,7 +102,7 @@ layer(NodeServices.layer)("a schema's own guards", (it) => {
 
   it.effect(
     "are not guessed: of a schema with a check the prover does not read, it says so and proves nothing",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Prove.ProveError, FileSystem.FileSystem | Path.Path> {
       const report = yield* Prove.report(Code, { source: new URL("./Code.aggregate.ts", import.meta.url) })
       const said = Prove.render(report)
       expect(said).toMatch(
@@ -113,7 +115,7 @@ layer(NodeServices.layer)("a schema's own guards", (it) => {
 
   it.effect(
     "are answered as the library answers: a class by its name, a whole number within 2^53 - 1, a key that is written",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Prove.ProveError, FileSystem.FileSystem | Path.Path> {
       const report = yield* Prove.report(Exact, { source: new URL("./Exact.aggregate.ts", import.meta.url) })
       const said = Prove.render(report)
       expect(said).not.toMatch(/not supported|read wrongly|not decided|not proved/)
@@ -136,7 +138,7 @@ layer(NodeServices.layer)("a schema's own guards", (it) => {
 
   it.effect(
     "are not guessed where the prover applies no check or reads no tag: each such guard comes back not read",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Prove.ProveError, FileSystem.FileSystem | Path.Path> {
       const report = yield* Prove.report(Mark, { source: new URL("./Unread.aggregate.ts", import.meta.url) })
       const said = Prove.render(report)
       const inexact = (schema: string): string =>

@@ -15,6 +15,7 @@ import * as Order from "effect/Order"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import type { RepoError } from "../../../Cli.errors.ts"
 import { Repo } from "../../../Repo.service.ts"
 import { err, out } from "../../../Report.schema.ts"
 import type { Line } from "../../../Report.schema.ts"
@@ -33,6 +34,19 @@ export interface ListedRead {
   /** One line for each place, so a line with two places is said twice: the ledger counts places, not lines. */
   readonly found: ReadonlyArray<number>
   readonly unread: O.Option<{ readonly line: number; readonly unread: Unread }>
+}
+
+/**
+ * A file that may hold a number of places that break a law's rule for good, with the reason: code that cannot follow
+ * the rule without changing what it does. Adding one is Benjamin's decision ("shape rules, round four").
+ */
+export interface ListedException {
+  /** The file, from the root. */
+  readonly file: string
+  /** How many places it may hold: exactly these, so one fixed lowers it. */
+  readonly places: number
+  /** Why the code cannot follow the rule, in words. */
+  readonly reason: string
 }
 
 /** The file a law reads besides its tree: its path from the root, its text, and the comments the parser gave. */
@@ -58,7 +72,22 @@ export interface ListedSpec {
   readonly leavesHashedKit: boolean
   /** The offsets in a file's tree that break the rule, given the file's path, text and comments beside it. */
   readonly offsets: (program: Node, read: ListedSource) => ReadonlyArray<number>
+  /** The files that may hold places for good, each with its number and reason. */
+  readonly exceptions: ReadonlyArray<ListedException>
 }
+
+/**
+ * How many of a file's places its law's exceptions allow: none for a file they do not name.
+ *
+ * @example exceptedIn({ exceptions: [{ file: "a.ts", places: 2, reason: "…" }] })("a.ts") // 2
+ */
+export const exceptedIn =
+  (spec: Pick<ListedSpec, "exceptions">) =>
+  (file: string): number =>
+    O.match(
+      A.findFirst(spec.exceptions, (exception) => exception.file === file),
+      { onNone: () => 0, onSome: (exception) => exception.places }
+    )
 
 /**
  * What a law of this shape finds.
@@ -156,6 +185,29 @@ export const listedSentence = (spec: ListedSpec): ((finding: ListedFinding) => L
 }
 
 /**
+ * The code files git would commit that `spec`'s law reads, from the root, or what git said when it could not list them.
+ *
+ * @category rules
+ */
+export const listedFiles = Effect.fn("listed.listedFiles")(function* (
+  spec: ListedSpec
+): Effect.fn.Return<Result.Result<ReadonlyArray<string>, string>, RepoError, Repo> {
+  const repo = yield* Repo
+  const git = yield* repo.run("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--deduplicate"])
+  if (git.code !== 0) return Result.fail(Str.trim(git.stderr))
+  const hashed = spec.leavesHashedKit ? yield* hashedKitFiles() : []
+  const files = yield* Effect.filter(
+    A.filter(
+      Str.split("\0")(git.stdout),
+      (file) => isCode(file) && !A.some(spec.leftOut, (path) => Str.startsWith(path)(file)) && !A.contains(hashed, file)
+    ),
+    (file) => repo.exists(repo.join(repo.root, file)),
+    { concurrency: 1 }
+  )
+  return Result.succeed(files)
+})
+
+/**
  * Runs `spec`'s law over every code file git would commit, from the repository's root.
  *
  * @category rules
@@ -174,17 +226,9 @@ export const listedLaw = Effect.fn("listed.listedLaw")(function* (spec: ListedSp
     )
   const ledger = yield* readLedger(spec.ledger)
   if (Result.isFailure(ledger)) return refused([ListedFinding.cases.Ledger.make({ said: ledger.failure })])
-  const git = yield* repo.run("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--deduplicate"])
-  if (git.code !== 0) return refused([ListedFinding.cases.Unlisted.make({ why: Str.trim(git.stderr) })])
-  const hashed = spec.leavesHashedKit ? yield* hashedKitFiles() : []
-  const files = yield* Effect.filter(
-    A.filter(
-      Str.split("\0")(git.stdout),
-      (file) => isCode(file) && !A.some(spec.leftOut, (path) => Str.startsWith(path)(file)) && !A.contains(hashed, file)
-    ),
-    (file) => repo.exists(repo.join(repo.root, file)),
-    { concurrency: 1 }
-  )
+  const listed = yield* listedFiles(spec)
+  if (Result.isFailure(listed)) return refused([ListedFinding.cases.Unlisted.make({ why: listed.failure })])
+  const files = listed.success
   const found = yield* Effect.forEach(
     files,
     (file) =>
@@ -198,9 +242,19 @@ export const listedLaw = Effect.fn("listed.listedLaw")(function* (spec: ListedSp
             })
           )
         }
-        return O.match(standingOf(ledger.success, { file, now: A.length(read.found) }), {
+        const excepted = exceptedIn(spec)(file)
+        if (A.length(read.found) < excepted) {
+          return A.of(
+            ListedFinding.cases.Ledger.make({
+              said: `${file}  holds ${A.length(read.found)} places, and its exception in ${spec.check}'s source allows ${excepted}: lower the exception to what it holds`
+            })
+          )
+        }
+        return O.match(standingOf(ledger.success, { file, now: A.length(read.found) - excepted }), {
           onNone: () =>
-            A.map(A.dedupe(read.found), (line) => ListedFinding.cases.At.make({ place: `${file}:${line}` })),
+            A.length(read.found) === excepted
+              ? []
+              : A.map(A.dedupe(read.found), (line) => ListedFinding.cases.At.make({ place: `${file}:${line}` })),
           onSome: (standing) =>
             O.match(standingWords(standing, spec.ledger), {
               onNone: () => [],

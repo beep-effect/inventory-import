@@ -52,7 +52,9 @@ const termDecisions = (decoded: Vocabulary): ReadonlyArray<number> =>
   A.map(termRatifications(decoded), ([, decision]) => decision)
 
 /** Gate 4 on a copy of the constructs' literal, read with the copied list and the real log. */
-const findingsOfCopy = Effect.fn("findingsOfCopy")(function* (copy: unknown) {
+const findingsOfCopy = Effect.fn("findingsOfCopy")(function* (
+  copy: unknown
+): Effect.fn.Return<ReadonlyArray<ReadonlyArray<string>>, S.SchemaError> {
   const decoded = yield* decodeVocabulary(copy)
   const exceptions = yield* decodeExceptions(constructsExceptions)
   return named(coherenceFindings({ vocabulary: decoded, exceptions, decisions }))

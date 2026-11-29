@@ -144,7 +144,9 @@ describe("chunk invariance", () => {
 describe("decodeSchema", () => {
   it.effect("decodes rows through the header view", () =>
     Effect.gen(function* () {
-      const Row = S.Struct({ SKU: S.String, Qty: S.FiniteFromString })
+      class Row extends S.Opaque<Row, { readonly brand: unique symbol }>()(
+        S.Struct({ SKU: S.String, Qty: S.FiniteFromString })
+      ) {}
       const bytes = new TextEncoder().encode("SKU,Qty\nBRK-040,12\nBLT-0042,3\n")
       const rows = yield* Stream.make(bytes).pipe(
         Stream.pipeThroughChannel(Csv.decodeSchema(Row)(CsvReadOptions.default)),
