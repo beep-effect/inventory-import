@@ -223,7 +223,45 @@ it.prop("Count generates only valid values", [Arbitrary.schema(Count)], ([n]) =>
 })
 ```
 
-Check: each new schema file has a `*.property.test.ts` with that property, and `Arbitrary.schema` does not throw.
+SF-7 accepts both forms. My rule, 2026-11-29
+([TestSchema named for new codec tests](../../explorations/effect-test-services/decisions/2026-11-29-testschema-named-for-new-codec-tests.md)):
+a new codec test uses `effect/testing/TestSchema`, with `new TestSchema.Asserts(X)`.
+`arbitrary().verifyGeneration()` is the property above, `verifyRoundTripEffect()` the round trip, and
+`decoding()` and `encoding()` give `succeedEffect` and `failEffect`, each run inside `it.effect`. Only the Effect forms
+and `verifyGeneration`: the other forms return promises. `promises:check` refuses one that is awaited or used in an
+`async` function; one returned straight from `it()` (`it("x", () => asserts.verifyRoundTrip())`) passes it, and is
+caught by review. A codec that is lossy on
+purpose (it trims or lower-cases, say) gets `decoding` and `encoding` cases, never the round trip. The
+existing "generates only valid values" tests stay as they are until each is touched for another reason.
+
+```ts
+export const Count = S.Int.check(
+  S.isBetween({ minimum: 0, maximum: 1_000_000 }, { expected: "a count from 0 to 1,000,000" })
+)
+
+const asserts = new TestSchema.Asserts(Count)
+
+it("Count generates only valid values", () => {
+  asserts.arbitrary().verifyGeneration()
+})
+
+it.effect("Count encodes and decodes back to itself", () => asserts.verifyRoundTripEffect())
+
+it.effect("Count reads 12", () => asserts.decoding().succeedEffect(12))
+
+it.effect("Count refuses -1 in our words", () =>
+  asserts.decoding().failEffect(-1, "Expected a count from 0 to 1,000,000")
+)
+```
+
+A refusal's exact words are asserted only where the words are this repository's own: an `expected` annotation, as
+above, or a message we wrote
+([exact refusal words only where ours](../../explorations/effect-test-services/decisions/2026-11-29-exact-refusal-words-only-where-ours.md)).
+Elsewhere a refusal is checked as a failure, named per input; Effect's own wording is never asserted.
+
+Check: each new schema file has a `*.property.test.ts` with that property, and `Arbitrary.schema` does not throw. A
+new codec test imports `effect/testing/TestSchema`, uses none of its promise forms (`promises:check` for an awaited or
+`async` one, review for one returned straight from `it()`), and asserts no refusal's words that Effect wrote.
 
 ## SF-8. Behaviour sits with the data it reads
 
