@@ -38,8 +38,8 @@ import { ModelTelemetry } from "./Telemetry.layer.ts"
  */
 export { ModelWorkerEnv, modelWorkerEnv } from "./Bindings.rules.ts"
 
-/** The collector the stack gives this Worker (`Telemetry.ts`), from the same one entry. */
-export { ModelWorkerCollector } from "./Telemetry.layer.ts"
+/** The collector the stack gives this Worker (`Telemetry.ts`), and its schema, from the same one entry. */
+export { Collector, ModelWorkerCollector } from "./Telemetry.layer.ts"
 
 /**
  * The platform of every model of the Worker: Cloudflare's Durable Objects, one set of options (receipts kept for
