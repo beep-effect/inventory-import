@@ -1,0 +1,236 @@
+/**
+ * Each family's file plan and manifest keys equal a real sibling's (goals/create-package, step 2): the files outside
+ * `src/` and `test/` that git holds in the sibling's folder, and the top-level keys and script names of its
+ * `package.json`. A sibling's entry the empty shell does not have is named with its reason, and so is one only the
+ * shell has; nothing else may differ. Sources are not compared: a sibling's code is its own.
+ *
+ * @packageDocumentation
+ */
+
+import * as NodeServices from "@effect/platform-node/NodeServices"
+import { expect, layer } from "@effect/vitest"
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import * as Order from "effect/Order"
+import * as R from "effect/Record"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+import * as Digest from "effect/crypto/Digest"
+
+import { Repo } from "../src/Repo.service.ts"
+import { filesOf, manifestOf } from "../src/commands/CreatePackage/CreatePackage.data.ts"
+import { targetOf } from "../src/commands/CreatePackage/CreatePackage.rules.ts"
+import { PackageJson, PackageRequest } from "../src/commands/CreatePackage/CreatePackage.schema.ts"
+
+const here = new URL("../../../../../", import.meta.url).pathname
+
+/** One family and layer or kind, the sibling it is held to, and what may differ, each with its reason. */
+interface Case {
+  readonly label: string
+  readonly request: PackageRequest.Encoded
+  readonly sibling: string
+  /** Files of the sibling the shell has not, by path or folder prefix, with the reason. */
+  readonly siblingFiles: Readonly<Record<string, string>>
+  /** Files of the shell the sibling has not, with the reason. */
+  readonly shellFiles: Readonly<Record<string, string>>
+  /** Top-level `package.json` keys and script names of the sibling the shell has not, with the reason. */
+  readonly siblingKeys: Readonly<Record<string, string>>
+}
+
+const cases: ReadonlyArray<Case> = [
+  {
+    label: "context contract",
+    request: { name: "pricing", family: "context", layer: "contract" },
+    sibling: "packages/catalog/contract",
+    siblingFiles: {},
+    shellFiles: {},
+    siblingKeys: {}
+  },
+  {
+    label: "context domain",
+    request: { name: "pricing", family: "context", layer: "domain" },
+    sibling: "packages/catalog/domain",
+    siblingFiles: { "mutants/": "the mutation run's settings and notes come with its first rules worth mutating" },
+    shellFiles: {},
+    siblingKeys: {
+      "scripts.prove": "vitest exits 1 when a project matches no file: the script comes with the first proof",
+      "scripts.verify": "the same, with the first search under Verify",
+      "scripts.explore": "the nightly's longer search: the catalog's alone",
+      "scripts.mutants": "comes with mutants/",
+      "scripts.mutants:sample": "comes with mutants/"
+    }
+  },
+  {
+    label: "context host",
+    request: { name: "pricing", family: "context", layer: "host" },
+    sibling: "packages/catalog/host",
+    siblingFiles: {},
+    shellFiles: {},
+    siblingKeys: {}
+  },
+  {
+    label: "context web",
+    request: { name: "pricing", family: "context", layer: "web" },
+    sibling: "packages/catalog/web",
+    siblingFiles: {},
+    shellFiles: {},
+    siblingKeys: { "scripts.fold": "the review region's long property: the catalog's alone" }
+  },
+  {
+    label: "drivers",
+    request: { name: "stripe", family: "drivers" },
+    sibling: "packages/drivers/d1",
+    siblingFiles: { "wrangler.d1-test.jsonc": "the local D1 its slow test runs against: the D1 driver's alone" },
+    shellFiles: {},
+    siblingKeys: {
+      peerDependencies: "the Cloudflare packages the D1 driver expects of its host",
+      peerDependenciesMeta: "which of those are optional",
+      "scripts.test:slow": "comes with the first slow test"
+    }
+  },
+  {
+    label: "drivers",
+    request: { name: "stripe", family: "drivers" },
+    sibling: "packages/drivers/openrouter",
+    siblingFiles: {},
+    shellFiles: {},
+    siblingKeys: {}
+  },
+  {
+    label: "foundation modeling",
+    request: { name: "money", family: "foundation", kind: "modeling" },
+    sibling: "packages/foundation/modeling/csv",
+    siblingFiles: { ".oxlintrc.json": "the csv reader's own lint settings" },
+    shellFiles: {},
+    siblingKeys: {}
+  },
+  {
+    label: "foundation modeling",
+    request: { name: "money", family: "foundation", kind: "modeling" },
+    sibling: "packages/foundation/modeling/vocabulary",
+    siblingFiles: {},
+    shellFiles: {},
+    siblingKeys: {}
+  },
+  {
+    label: "tooling",
+    request: { name: "release-notes", family: "tooling" },
+    sibling: "packages/tooling/tool/cli",
+    siblingFiles: {
+      ".oxlintrc.json": "the CLI's own lint settings",
+      "ledgers/": "the laws' ledgers, which only the CLI holds",
+      "vitest.slow.config.ts": "comes with the first slow test"
+    },
+    shellFiles: {},
+    siblingKeys: { bin: "the `beep` command", "scripts.test:slow": "comes with the first slow test" }
+  },
+  {
+    label: "ui-system review",
+    request: { name: "charts", family: "ui-system", layer: "review" },
+    sibling: "packages/review",
+    siblingFiles: {},
+    shellFiles: {},
+    siblingKeys: {}
+  },
+  {
+    label: "ui-system library",
+    request: { name: "charts", family: "ui-system", layer: "library" },
+    sibling: "packages/ui",
+    siblingFiles: {
+      ".oxlintrc.kit.json": "the lint of the installed components, the kit's alone",
+      "strict-ceiling.json": "the kit's ledger of strict-mode errors in vendored components",
+      "tsconfig.base.json": "the kit's compiler settings, which its consumers extend"
+    },
+    shellFiles: { "tsconfig.test.json": "the kit compiles its tests in its one project; a new package keeps two" },
+    siblingKeys: {}
+  }
+]
+
+const sorted = A.sort(Order.String)
+
+/** Whether a path is one of `listed`: the path itself, or under a folder named with a trailing slash. */
+const listedIn =
+  (listed: Readonly<Record<string, string>>) =>
+  (path: string): boolean =>
+    A.some(R.keys(listed), (entry) => (Str.endsWith("/")(entry) ? Str.startsWith(entry)(path) : entry === path))
+
+const isShell = (path: string): boolean => !Str.startsWith("src/")(path) && !Str.startsWith("test/")(path)
+
+/** A manifest's top-level keys and script names, the scripts as `scripts.<name>`. */
+const keysOf = (manifest: Readonly<Record<string, unknown>>): ReadonlyArray<string> => {
+  const scripts = R.get(manifest, "scripts").pipe(
+    O.flatMap(O.liftPredicate(S.is(S.Record(S.String, S.String)))),
+    O.map(R.keys),
+    O.match({ onNone: A.empty<string>, onSome: (names) => A.map(names, (name) => `scripts.${name}`) })
+  )
+  return sorted(A.appendAll(R.keys(manifest), scripts))
+}
+
+const Manifest = S.Record(S.String, S.Unknown)
+
+const real = Repo.layer({ cwd: here }).pipe(
+  Layer.provide(Digest.layerWebCrypto),
+  Layer.provideMerge(NodeServices.layer)
+)
+
+layer(real)("create-package parity", (it) => {
+  for (const each of cases) {
+    it.effect(`${each.label} has the files and keys of ${each.sibling}`, () =>
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        const target = yield* Effect.fromResult(
+          targetOf(
+            PackageRequest.make({
+              name: each.request.name,
+              family: each.request.family,
+              layer: O.fromUndefinedOr(each.request.layer),
+              kind: O.fromUndefinedOr(each.request.kind)
+            })
+          )
+        )
+        const listed = yield* repo.run("git", ["ls-files", "--", each.sibling], { cwd: repo.root })
+        const siblingFiles = A.filter(
+          A.map(A.filter(Str.split("\n")(listed.stdout), Str.isNonEmpty), (path) =>
+            Str.slice(Str.length(each.sibling) + 1)(path)
+          ),
+          isShell
+        )
+        const shellFiles = A.filter(
+          A.append(
+            A.map(filesOf(target), (file) => file.path),
+            "package.json"
+          ),
+          isShell
+        )
+        // Each named difference is one: it names a file of the one and none of the other.
+        expect(
+          A.filter(R.keys(each.siblingFiles), (entry) => {
+            const names = listedIn({ [entry]: "" })
+            return !A.some(siblingFiles, names) || A.some(shellFiles, names)
+          })
+        ).toStrictEqual([])
+        expect(
+          A.filter(
+            R.keys(each.shellFiles),
+            (entry) => !A.some(shellFiles, (path) => path === entry) || A.some(siblingFiles, (path) => path === entry)
+          )
+        ).toStrictEqual([])
+        expect(sorted(A.filter(shellFiles, (path) => !listedIn(each.shellFiles)(path)))).toStrictEqual(
+          sorted(A.filter(siblingFiles, (path) => !listedIn(each.siblingFiles)(path)))
+        )
+
+        const sibling = yield* repo.json(Manifest)(repo.join(repo.root, each.sibling, "package.json"))
+        const shell = yield* S.encodeEffect(PackageJson)(manifestOf({ target, description: O.none() }))
+        expect(
+          A.filter(
+            R.keys(each.siblingKeys),
+            (key) => !A.contains(keysOf(sibling), key) || A.contains(keysOf(shell), key)
+          )
+        ).toStrictEqual([])
+        expect(keysOf(shell)).toStrictEqual(A.filter(keysOf(sibling), (key) => !R.has(each.siblingKeys, key)))
+      })
+    )
+  }
+})

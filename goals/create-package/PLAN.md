@@ -15,8 +15,8 @@ from: explorations/ideal-architecture
 | --- | --- | --- | --- |
 | 0 | Three rounds answered and recorded; this packet | Benjamin, agent | done |
 | 1 | The input schema (name, family, layer, kind) and the name and folder it derives; the refusals, with tests | agent | done |
-| 2 | The file plan as data, one family at a time, with the fast parity test against a sibling | agent | doing |
-| 3 | The empty-shell proof: a slow test generates each family and layer and runs the laws and the type-check on it | agent | todo |
+| 2 | The file plan as data, one family at a time, with the fast parity test against a sibling | agent | done |
+| 3 | The empty-shell proof: a slow test generates each family and layer and runs the laws and the type-check on it | agent | doing |
 | 4 | Registration: workspaces, `.fallowrc.jsonc`, the two screen lists, then `config-sync` and the install; `--dry-run` | agent | todo |
 | 5 | The command on `Root.command.ts`; a real run in a scratch worktree, then `bun run check` | agent | todo |
 | 6 | The standard, `CLAUDE.md`, `docs/commands.md`; the pull request | agent | todo |
@@ -49,3 +49,11 @@ None.
   layer for tooling, the one sibling sits there, and beep-effect's layout uses `tooling/tool/` too.
 - A ui-system package goes to `packages/foundation/ui-system/<name>`, as SPEC's table says, though the two that exist
   sit at `packages/ui` and `packages/review` (asked under Needs Benjamin in the hand-back).
+- A domain's shell has the three-project vitest config and a `turbo.json` naming the `prove` and `verify` inputs, but
+  no `prove` or `verify` script: vitest exits 1 when a project matches no file, so an empty domain with either script
+  would fail `bun run check`. Each script comes with the package's first proof (asked under Needs Benjamin).
+- A web or ui-system shell's `vitest.config.ts` is the plain one (`limits` only): `realTime` and `saidAloud` are for
+  tests that wait in real time, and the one smoke test does not.
+- The parity test (`test/CreatePackageParity.test.ts`) holds each family to the siblings SPEC names and, where a plain
+  one exists, to a second that matches exactly: the drivers to `d1` and `openrouter`, foundation to `csv` and
+  `vocabulary`. Each difference it allows is named with its reason, and a named difference that is not one fails it.
