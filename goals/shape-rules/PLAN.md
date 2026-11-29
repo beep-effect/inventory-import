@@ -22,9 +22,9 @@ moved the catalog's and access's values into files of their own.
 | 2 | Standards: R1 to R6 written with their checks; SF-9 amended; `docs/laws.md` names each law | agent | done |
 | 3 | Laws, each with today's ledger and tests: `service-shape:check` (R1), `fn-return:check` (R2), `dual:check` widened (R3), `schema-types:check` (R4, R5), `opaque-structs:check` (R6), and the generated `Encoded` drift test | agent | done |
 | 4 | Worked example by hand: `Answerer`, from Benjamin's edits on main; the rest of `packages/catalog/host` and `packages/catalog/model` are lanes of step 5 | agent | done |
-| 5 | Lanes, a package each: catalog contract and web; access; usage; drivers; kernel; foundation outside the hashed kit; ontology; review; client; infra; patches; `apps/model`; `apps/inventory`; tooling last, since it holds the laws | volume pool, then agent | doing |
+| 5 | Lanes, a package each: catalog contract and web; access; usage; drivers; kernel; foundation outside the hashed kit; ontology; review; client; infra; patches; `apps/model`; `apps/inventory`; tooling last, since it holds the laws | volume pool, then agent | done |
 | 6 | Agents and hooks: `backend.md`, `effect-code-writer`, `domain` told the rules; the edit hook names a new break | agent | done |
-| 7 | Close: ledgers empty and deleted, `bun run check:full`, the messy sample seen on screen, the closing note | agent | todo |
+| 7 | Close: ledgers empty and deleted, `bun run check:full`, the messy sample seen on screen, the closing note | agent | done |
 | — | Merging each pull request | Benjamin | — |
 
 Step 3 goes before any sweep, so a count cannot rise while the sweep runs. In step 5, R4 and R5's `typeof X.Type` to
@@ -34,11 +34,44 @@ are written, not derived.
 
 ## Current blocker
 
-None. Step 5's next lanes, once wave C2 is merged: catalog host and catalog web, then `apps/inventory`.
+None. What is left is Benjamin's: merging wave C4 (`shape-rules/wave-c4-inventory`) and the three fallow follow-ups
+(#181, #187, #191).
 
-## Where step 5 stands
+## Closing note (2026-11-29)
 
-On `shape-rules/sweep`, with `bun run check` passing: the laws' sweep tools (`laws places`, `laws lower`), the
+Every rule of R1 to R6 now holds without a ledger. `bun run beep laws places .` finds 0 places: from 1,729 on the
+morning of 2026-11-29 (2,469 when the laws first counted). The five shape-rule ledgers and `dual.json` are deleted on
+`shape-rules/wave-c4-inventory`. Each law's spec has no ledger (`ledger: O.none()`), so a place outside its named
+exceptions fails `bun run check`. `readonly.json` stays, because it belongs to another law. The edit hook
+(`laws shapes`) reads each edited file against the exceptions alone. `laws lower` says "0 files lowered in 0 ledgers".
+
+The waves: C1 #136; C2 `apps/model` #150, catalog domain #158, tooling #176; C3 catalog host and web #174; C4
+`apps/inventory`, which is the closing pull request. "Shape rules, round seven" names the last four R1 exceptions, the
+`apps/inventory` server layers and test twins that `Layer.succeed` an inline middleware. Benjamin chose the
+recommendation. The fallow audits of C2 and C3 named duplication and complexity the waves brought in. #181, #187 and
+#191 take them out, or say why each one that is left stays.
+
+Checked on `shape-rules/wave-c4-inventory` after main's merge (#175, #176, #177, #179, #182):
+
+- `bun run check:full`: 147 of 147 tasks.
+- A scratch file holding one untyped generator failed `fn-return:check`, and the hook named it ("1 new breaks in 1
+  files"). It was then removed.
+- The messy sample, seen on screen. The dev server ran from this worktree on port 5181 with its own fresh database
+  (`bun run db:reset`), and was stopped after.
+  - "Use items_messy.csv" read 200 rows: 20 values fixed, Ready 155, Needs a decision 24, Cannot import 21. The total
+    line read "155 to import: Stock value $40,259,038.27, EA 135,602, BX 87,424, KG 32,687, M 33,705, L 8,804".
+  - "Import 155, skip 45" opened "Import 155 items?", and "Import 155 items" confirmed it.
+  - The result screen read "Imported items_messy.csv", with Not imported 45, Imported 155, Already there 0 and All 200.
+    Each of the 45 rows named its column and value (row 19: "Quantity on hand "12.5" is not a whole number.").
+  - Items read "155 items".
+  - The stored rows: 155 `item` rows in `org_prairie`, quantity 298,222 (the five unit totals added up), stock value
+    40,259,038.27. `importOutcome` holds created 155 and notImported 45.
+
+Not checked: the hosted preview of the closing pull request.
+
+## Where step 5 stood
+
+Before the last waves, on `shape-rules/sweep`, with `bun run check` passing: the laws' sweep tools (`laws places`, `laws lower`), the
 lane brief ([LANE.md](LANE.md)), each law's named exceptions, and the lanes for foundation, client, kernel, drivers,
 ui, patches and ontology, each at none. The first lanes for access, usage and review were written against main's
 old layout and are redone on the new one.
