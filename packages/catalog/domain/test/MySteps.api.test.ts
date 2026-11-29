@@ -50,10 +50,9 @@ type MemberClient = ClientOf<typeof CatalogMemberApi>
 type RowInput = Parameters<MemberClient["DecideRow"]>[0]
 type UndoInput = Parameters<MemberClient["UndoRowStep"]>[0]
 
-const row = (step: string, fields?: Partial<RowInput>): RowInput => ({
+const row = (fields: Partial<RowInput> & { readonly step: string }): RowInput => ({
   importId,
   row: row1,
-  step,
   opening: 0,
   madeOn: 0,
   sawGroup: 0,
@@ -62,15 +61,14 @@ const row = (step: string, fields?: Partial<RowInput>): RowInput => ({
   covered: false,
   asItReads: false,
   flags: leaveOut,
-  label: step,
+  label: fields.step,
   ...fields
 })
 
-const undo = (change: number, fields?: Partial<UndoInput>): UndoInput => ({
+const undo = (fields: Partial<UndoInput> & { readonly undo: number }): UndoInput => ({
   importId,
   row: row1,
-  undo: change,
-  step: `undo-${change}`,
+  step: `undo-${fields.undo}`,
   opening: 0,
   madeOn: 0,
   sawGroup: 0,
@@ -122,10 +120,10 @@ const hosted = Effect.gen(function* () {
 const twoUndone = Effect.gen(function* () {
   const world = yield* hosted
   const a = yield* world.as(ana)
-  yield* world.synced(a.DecideRow(row("A")))
-  yield* world.synced(a.DecideRow(row("B", { row: row2, flags: edit })))
-  yield* world.synced(a.UndoRowStep(undo(2, { row: row2 })))
-  yield* world.synced(a.UndoRowStep(undo(1)))
+  yield* world.synced(a.DecideRow(row({ step: "A" })))
+  yield* world.synced(a.DecideRow(row({ step: "B", row: row2, flags: edit })))
+  yield* world.synced(a.UndoRowStep(undo({ undo: 2, row: row2 })))
+  yield* world.synced(a.UndoRowStep(undo({ undo: 1 })))
   const page = yield* a.MySteps({ importId })
   expect(readyToRedo(page.entries)).toEqual([1, 2])
   return { ...world, a }
@@ -137,9 +135,9 @@ describe("MySteps on the memory host", () => {
       Effect.gen(function* () {
         const { as, synced } = yield* hosted
         const a = yield* as(ana)
-        yield* synced(a.DecideRow(row("A")))
-        yield* synced(a.DecideRow(row("B", { saw: 1, flags: edit })))
-        yield* synced(a.DecideRow(row("C", { saw: 2, flags: keep })))
+        yield* synced(a.DecideRow(row({ step: "A" })))
+        yield* synced(a.DecideRow(row({ step: "B", saw: 1, flags: edit })))
+        yield* synced(a.DecideRow(row({ step: "C", saw: 2, flags: keep })))
         const latest = yield* a.MySteps({ importId }, { take: 2 })
         expect(A.map(latest.entries, (step) => step.change)).toEqual([3, 2])
         expect(latest.cursor).toBe("2")
@@ -148,13 +146,13 @@ describe("MySteps on the memory host", () => {
         expect(A.map(oldest.entries, (step) => step.change)).toEqual([1])
         expect(oldest.cursor).toBeNull()
 
-        const forged = yield* Effect.flip(a.UndoRowStep(undo(3)))
+        const forged = yield* Effect.flip(a.UndoRowStep(undo({ undo: 3 })))
         expect(S.is(NotWhatWasUnder)(forged)).toBe(true)
         let sawUndone = 0
         for (const change of [3, 2, 1]) {
           const under = yield* a.MyStepUnder({ importId, change })
           assertTrue(O.isSome(under))
-          yield* synced(a.UndoRowStep(undo(change, { ...under.value, sawUndone })))
+          yield* synced(a.UndoRowStep(undo({ undo: change, ...under.value, sawUndone })))
           sawUndone = change
         }
         const undone = yield* a.MySteps({ importId })
@@ -164,7 +162,8 @@ describe("MySteps on the memory host", () => {
         if (!DecisionStep.guards.Row(first.value)) return yield* Effect.die("No recorded row decision")
         yield* synced(
           a.DecideRow(
-            row("redo-A", {
+            row({
+              step: "redo-A",
               row: first.value.row,
               sawUndone,
               redoes: first.value.change,
@@ -183,19 +182,21 @@ describe("MySteps on the memory host", () => {
     Effect.scoped(
       Effect.gen(function* () {
         const named = yield* twoUndone
-        yield* named.synced(named.a.DecideRow(row("redo-A", { sawUndone: 1, redoes: 1 })))
+        yield* named.synced(named.a.DecideRow(row({ step: "redo-A", sawUndone: 1, redoes: 1 })))
         expect(readyToRedo((yield* named.a.MySteps({ importId })).entries)).toEqual([2])
         const fresh = yield* twoUndone
-        yield* fresh.synced(fresh.a.DecideRow(row("fresh-A", { sawUndone: 1 })))
+        yield* fresh.synced(fresh.a.DecideRow(row({ step: "fresh-A", sawUndone: 1 })))
         expect(readyToRedo((yield* fresh.a.MySteps({ importId })).entries)).toEqual([])
         const wrong = yield* twoUndone
-        yield* wrong.synced(wrong.a.DecideRow(row("other-row-marker", { sawUndone: 1, redoes: 2 })))
+        yield* wrong.synced(wrong.a.DecideRow(row({ step: "other-row-marker", sawUndone: 1, redoes: 2 })))
         expect(readyToRedo((yield* wrong.a.MySteps({ importId })).entries)).toEqual([])
         const foreign = yield* twoUndone
         const d = yield* foreign.as(dana)
-        yield* foreign.synced(d.DecideRow(row("D", { row: row3 })))
-        yield* foreign.synced(d.UndoRowStep(undo(5, { row: row3 })))
-        yield* foreign.synced(foreign.a.DecideRow(row("claims Dana's change", { row: row3, sawUndone: 5, redoes: 5 })))
+        yield* foreign.synced(d.DecideRow(row({ step: "D", row: row3 })))
+        yield* foreign.synced(d.UndoRowStep(undo({ undo: 5, row: row3 })))
+        yield* foreign.synced(
+          foreign.a.DecideRow(row({ step: "claims Dana's change", row: row3, sawUndone: 5, redoes: 5 }))
+        )
         expect(readyToRedo((yield* foreign.a.MySteps({ importId })).entries)).toEqual([])
       })
     )
@@ -206,16 +207,16 @@ describe("MySteps on the memory host", () => {
       Effect.gen(function* () {
         const { as, a, synced } = yield* twoUndone
         const d = yield* as(dana)
-        yield* synced(d.DecideRow(row("Dana leaves row 1 out", { sawUndone: 1 })))
+        yield* synced(d.DecideRow(row({ step: "Dana leaves row 1 out", sawUndone: 1 })))
         const page = yield* a.MySteps({ importId })
         expect(A.map(page.entries, (step) => step.change)).toEqual([1, 2])
         expect(readyToRedo(page.entries)).toEqual([2])
         expect(A.head(page.entries)).toMatchObject(O.some({ inForce: false, undone: true, redo: false }))
         const hidden = yield* a.MyStepUnder({ importId, change: 5 })
         assertNone(hidden)
-        yield* synced(d.DecideRow(row("Dana puts row 1 back", { saw: 5, sawUndone: 1, flags: "{}" })))
+        yield* synced(d.DecideRow(row({ step: "Dana puts row 1 back", saw: 5, sawUndone: 1, flags: "{}" })))
         expect(readyToRedo((yield* a.MySteps({ importId })).entries)).toEqual([2])
-        yield* synced(a.DecideRow(row("Ana leaves row 1 out again", { saw: 6, sawUndone: 1 })))
+        yield* synced(a.DecideRow(row({ step: "Ana leaves row 1 out again", saw: 6, sawUndone: 1 })))
         expect(readyToRedo((yield* a.MySteps({ importId })).entries)).toEqual([])
       })
     )
@@ -227,11 +228,11 @@ describe("MySteps on the memory host", () => {
         const { as, synced } = yield* hosted
         const a = yield* as(ana)
         const d = yield* as(dana)
-        yield* synced(a.DecideRow(row("A")))
-        yield* synced(d.DecideRow(row("Dana edits row 1", { saw: 1, flags: edit })))
+        yield* synced(a.DecideRow(row({ step: "A" })))
+        yield* synced(d.DecideRow(row({ step: "Dana edits row 1", saw: 1, flags: edit })))
         const covered = yield* a.MySteps({ importId })
         expect(covered.entries).toMatchObject([{ change: 1, inForce: false, undone: false }])
-        yield* synced(d.UndoRowStep(undo(2)))
+        yield* synced(d.UndoRowStep(undo({ undo: 2 })))
         const restored = yield* a.MySteps({ importId })
         expect(restored.entries).toMatchObject([{ change: 1, inForce: true, undone: false }])
       })
@@ -244,11 +245,11 @@ describe("MySteps on the memory host", () => {
         const { as, synced } = yield* hosted
         const a = yield* as(ana)
         const d = yield* as(dana)
-        yield* synced(d.DecideRow(row("D")))
-        yield* synced(a.DecideRow(row("A", { saw: 1, flags: edit })))
-        yield* synced(a.UndoRowStep(undo(2)))
+        yield* synced(d.DecideRow(row({ step: "D" })))
+        yield* synced(a.DecideRow(row({ step: "A", saw: 1, flags: edit })))
+        yield* synced(a.UndoRowStep(undo({ undo: 2 })))
         expect(readyToRedo((yield* a.MySteps({ importId })).entries)).toEqual([2])
-        yield* synced(d.UndoRowStep(undo(1, { sawUndone: 2 })))
+        yield* synced(d.UndoRowStep(undo({ undo: 1, sawUndone: 2 })))
         expect(readyToRedo((yield* a.MySteps({ importId })).entries)).toEqual([])
       })
     )
@@ -259,11 +260,12 @@ describe("MySteps on the memory host", () => {
       Effect.gen(function* () {
         const { as, synced } = yield* hosted
         const a = yield* as(ana)
-        yield* synced(a.DecideRow(row("step-1")))
+        yield* synced(a.DecideRow(row({ step: "step-1" })))
         for (const change of A.range(2, 51)) {
           yield* synced(
             a.DecideRow(
-              row(`step-${change}`, {
+              row({
+                step: `step-${change}`,
                 row: row2,
                 saw: change === 2 ? 0 : change - 1,
                 flags: change % 2 === 1 ? leaveOut : edit
@@ -278,7 +280,7 @@ describe("MySteps on the memory host", () => {
         const next = yield* a.MySteps({ importId }, { after: page.cursor })
         expect(A.map(next.entries, (entry) => entry.change)).toEqual([1])
         expect(next.cursor).toBeNull()
-        yield* synced(a.UndoRowStep(undo(1)))
+        yield* synced(a.UndoRowStep(undo({ undo: 1 })))
         const newest = yield* a.MySteps({ importId }, { take: 1 })
         expect(readyToRedo(newest.entries)).toEqual([1])
         expect(newest.cursor).toBe("52")
@@ -310,8 +312,8 @@ describe("MySteps on the memory host", () => {
         expect(readyToRedo((yield* reopened.MySteps({ importId })).entries)).toEqual([])
         yield* synced(reopened.ReopenImport({ importId, seen: 5 }))
         expect(readyToRedo((yield* reopened.MySteps({ importId })).entries)).toEqual([])
-        yield* synced(reopened.DecideRow(row("C", { opening: 1, sawUndone: 1 })))
-        yield* synced(reopened.UndoRowStep(undo(7, { opening: 1, sawUndone: 1 })))
+        yield* synced(reopened.DecideRow(row({ step: "C", opening: 1, sawUndone: 1 })))
+        yield* synced(reopened.UndoRowStep(undo({ undo: 7, opening: 1, sawUndone: 1 })))
         expect(readyToRedo((yield* reopened.MySteps({ importId })).entries)).toEqual([7])
       })
     )
@@ -350,14 +352,14 @@ describe("MySteps on the memory host", () => {
         ])
         const groupUnder = yield* a.MyStepUnder({ importId, change: 1 })
         assertNone(groupUnder)
-        yield* synced(a.DecideRow(row("B", { row: row3, sawGroup: 1 })))
-        yield* synced(a.UndoRowStep(undo(2, { row: row3, sawGroup: 1 })))
+        yield* synced(a.DecideRow(row({ step: "B", row: row3, sawGroup: 1 })))
+        yield* synced(a.UndoRowStep(undo({ undo: 2, row: row3, sawGroup: 1 })))
         yield* synced(a.UndoGroup({ importId, step: "G", undo: 1, opening: 0, seen: 3 }))
         expect(readyToRedo((yield* a.MySteps({ importId })).entries)).toEqual([1, 2])
         yield* synced(a.DecideGroup({ ...group, step: "redone-G", seen: 4, redoes: 1 }))
         expect(readyToRedo((yield* a.MySteps({ importId })).entries)).toEqual([2])
         yield* synced(a.UndoGroup({ importId, step: "redone-G", undo: 5, opening: 0, seen: 5 }))
-        yield* synced(d.DecideRow(row("Dana edits row 2", { row: row2, sawGroup: 6, flags: edit })))
+        yield* synced(d.DecideRow(row({ step: "Dana edits row 2", row: row2, sawGroup: 6, flags: edit })))
         expect(readyToRedo((yield* a.MySteps({ importId })).entries)).toEqual([2])
       })
     )
@@ -382,15 +384,15 @@ describe("MySteps on the memory host", () => {
               unitCost: text
             }
           })
-          yield* synced(a.DecideRow(row(`large-${index}`, { saw: index - 1, flags })))
+          yield* synced(a.DecideRow(row({ step: `large-${index}`, saw: index - 1, flags })))
         }
         const under = yield* a.MyStepUnder({ importId, change: 7 })
         assertTrue(O.isSome(under))
         expect(under.value.next.change).toBe(-1)
-        yield* synced(a.UndoRowStep(undo(7, under.value)))
+        yield* synced(a.UndoRowStep(undo({ undo: 7, ...under.value })))
         const cut = yield* a.MyStepUnder({ importId, change: 6 })
         assertTrue(O.isSome(cut))
-        const refused = yield* Effect.flip(a.UndoRowStep(undo(6, { ...cut.value, sawUndone: 7 })))
+        const refused = yield* Effect.flip(a.UndoRowStep(undo({ undo: 6, ...cut.value, sawUndone: 7 })))
         expect(S.is(HistoryEnds)(refused)).toBe(true)
       })
     )

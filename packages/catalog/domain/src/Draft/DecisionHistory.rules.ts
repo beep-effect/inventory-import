@@ -5,7 +5,7 @@
  */
 
 import * as A from "effect/Array"
-import { identity } from "effect/Function"
+import { dual, identity } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
@@ -44,10 +44,14 @@ const readPatches = S.decodeOption(GroupPatches)
 
 const addressedBy = (act: Act): ReadonlyArray<string> => (DraftFact.guards.Own(act) ? [act.row] : act.targets)
 
-const sameTarget = (act: Act, earlier: Act): boolean =>
+const sameTarget: {
+  (earlier: Act): (act: Act) => boolean
+  (act: Act, earlier: Act): boolean
+} = dual(2, (act: Act, earlier: Act): boolean =>
   DraftFact.guards.Own(act)
     ? DraftFact.guards.Own(earlier) && act.row === earlier.row
     : DraftFact.guards.Group(earlier) && act.rows === earlier.rows && act.patch === earlier.patch
+)
 
 type RowHistory = {
   readonly state: RowState.Decided
@@ -74,7 +78,10 @@ const belowOf = (row: RowHistory): string =>
       })
 
 /** The two group streams can arrive in either order. Read a group only once its import count has arrived. */
-const inputsOf = (facts: ReadonlyArray<DraftFact>, through: number): ReadonlyArray<HistoryInput> => {
+const inputsOf: {
+  (through: number): (facts: ReadonlyArray<DraftFact>) => ReadonlyArray<HistoryInput>
+  (facts: ReadonlyArray<DraftFact>, through: number): ReadonlyArray<HistoryInput>
+} = dual(2, (facts: ReadonlyArray<DraftFact>, through: number): ReadonlyArray<HistoryInput> => {
   const counts = HashMap.fromIterable(
     A.filterMap(facts, (fact) =>
       DraftFact.guards.Counted(fact) && fact.group ? Result.succeed([fact.change, fact] as const) : Result.failVoid
@@ -93,7 +100,7 @@ const inputsOf = (facts: ReadonlyArray<DraftFact>, through: number): ReadonlyArr
   })
   const byChange = HashMap.fromIterable(A.map(inputs, (act) => [changeOf(act), act] as const))
   return A.sort(HashMap.values(byChange), Order.mapInput(Order.Number, changeOf))
-}
+})
 
 /** Build the row seals and the person's Redo offers from the same ordered acts. */
 export const decisionHistoryOf = ({
