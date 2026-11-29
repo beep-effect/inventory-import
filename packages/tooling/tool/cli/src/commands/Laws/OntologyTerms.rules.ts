@@ -58,7 +58,7 @@ const helperPackage = "packages/foundation/modeling/vocabulary/"
 /** The module that returns a mark, the one source file that writes a mark's keys by hand (section 6.7, rule 6). */
 const helperFiles: ReadonlyArray<string> = [`${helperPackage}src/Pointer.mark.ts`]
 /** The one module that makes the five helpers, from the vocabulary's types. */
-const helperModule = "packages/kernel/src/Terms.pointer.ts"
+const helperModule = "packages/kernel/src/Terms.rules.ts"
 const enrolmentList = "packages/ontology/enrolment.json"
 
 /**

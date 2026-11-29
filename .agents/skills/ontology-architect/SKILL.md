@@ -25,7 +25,7 @@ write scratch copies.
 
 Read `../_shared/project-profile.md` first; where it and this file disagree, it wins. Every term fact has one
 hand-written home, `packages/kernel/src/Terms.vocab.ts` (17 classes, 62 properties, 9 schemes, 28 concepts), with helpers
-in `Terms.pointer.ts`. The projector in `packages/ontology` writes the Turtle (`bun run ontology:write`; decisions 2 and 5).
+in `Terms.rules.ts`. The projector in `packages/ontology` writes the Turtle (`bun run ontology:write`; decisions 2 and 5).
 This skill still writes no OWL file: a change is a proposed edit of the module, for Benjamin, then regeneration. Any
 term beyond the module's, an alignment row and the slices after the party slice are not built.
 

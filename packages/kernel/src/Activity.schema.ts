@@ -10,7 +10,7 @@
 import * as S from "effect/Schema"
 import * as Model from "effect/schema/Model"
 import { ActivityId, MemberId, OrganizationId } from "./Ids.id.ts"
-import { aboutClass, aboutPath, aboutProperty, noTerm } from "./Terms.pointer.ts"
+import { aboutClass, aboutPath, aboutProperty, noTerm } from "./Terms.rules.ts"
 import { DisplayName } from "./Text.schema.ts"
 
 // The marks of the three fields built as a `Model` `Field` (report 14 section 3.5). A `Field` is marked on each variant

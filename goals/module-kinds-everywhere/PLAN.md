@@ -17,7 +17,7 @@ not hold up, with the reason). The packet was written on 2026-11-28 and step 1 b
 | 3 | The census: every code file of every package by layer and kind, the `.rules.ts` files read one by one, each unknown ending with its proposal | `scratchpad/experiments/kind-registry/KindRegistry.test.ts`, widened; NET-NEW report in `explorations/module-taxonomy/research/` | nothing | done |
 | 4 | **Benjamin's**: the new kinds the census asks for, one batch for each family; one rule for each group of `.rules.ts` files | the census | step 3 | done |
 | 5 | The registry's layers for every package, a library's layer among them; `block-files` asks every package | `Kinds.schema.ts` (its `Layer`), `BlockFiles.rules.ts` | step 4 for the kinds; the layers can land first with each package's unknown files listed by path | done |
-| 6 | Kernel and the three drivers renamed | `packages/kernel`, `packages/drivers/*` | step 5 | todo |
+| 6 | Kernel and the three drivers renamed | `packages/kernel`, `packages/drivers/*` | step 5 | done |
 | 7 | Client and review renamed | `packages/client`, `packages/review` | step 5 | todo |
 | 8 | Infra, ontology and the CLI renamed | `packages/infra`, `packages/ontology`, `packages/tooling/tool/cli` | step 5 | todo |
 | 9 | The two apps' files given endings | `apps/inventory/src`, `apps/model/src` | step 5; no uptake branch open on the app | todo |
@@ -131,6 +131,26 @@ common.
   and `.task.ts` (held as `rules` until step 12), `client`'s `Early.runtime.ts` and `SayError.controller.ts`, and
   `catalog/web`'s `Upload.machine.ts`, each held by an ending research 02 says holds another thing.
 - **`laws block-files` reads 712 files in 31 packages**, where it read 228 in 10.
+
+## Choices made in step 6
+
+- **Two files renamed.** `packages/kernel/src/Terms.pointer.ts` is `Terms.rules.ts` (five typed helpers bound to the
+  kernel's vocabulary, functions that ask for no service; research 02 proposed the stem `TermMarks`, and `Terms`
+  stays so the file sits beside `Terms.vocab.ts`). `packages/drivers/better-auth/src/BetterAuth.hooks.ts` is
+  `BetterAuth.hook.ts`. Their export keys, `./TermsPointer` and `./Hooks`, name the same things (decision 5).
+  `laws ontology-terms` and the Promises ledger name the new paths.
+- **Four barrels removed** (decision 32): `src/index.ts` of the kernel and the three drivers, with each `"."` key.
+- **The kernel's `Actor.context.ts` and `Agent.context.ts` keep their ending.** Research 02 listed them as a known
+  ending that holds another thing: a `Context.Service`, no `Domain.RequestContext`. Read whole, each is what a
+  model's `Actor.context.ts` wraps, the actor or the agent a request carries. The `context` row is held by the kernel
+  and says so (`elsewhere`). The agent's placement, his to overturn; the other way is `.service.ts`, two renames and
+  no importer changed, since both are read by export key.
+- **The drivers' `BetterAuth.config.ts` and `OpenRouter.config.ts` keep theirs too.** Each declares the settings its
+  driver is made with as schemas, which a host fills from its Effect Config. The `config` row is held by a driver and
+  says so. The other way is `<Driver>Settings.schema.ts`.
+- **The inventory of the uptake goal** names the two new paths (9 lines), as step 1 did for module-kinds' renames.
+  Research reports are left as they were written.
+- **Not looked at on screen**: no file of `packages/catalog`, `packages/client` or an app was renamed.
 
 ## Benjamin's
 
