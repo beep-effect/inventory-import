@@ -8,13 +8,11 @@
 import { unsafeAssert } from "@beep/unsafe-assert"
 import * as R from "effect/Record"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
-import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as A from "effect/Array"
 import * as Order from "effect/Order"
 import * as Str from "effect/String"
 import { createColumnHelper } from "@tanstack/react-table"
-import type { ColumnDef, FilterFn, RowData } from "@tanstack/react-table"
+import type { ColumnDef, RowData } from "@tanstack/react-table"
 import * as Atom from "effect/reactivity/Atom"
 import type { ReactNode } from "react"
 import { TableSearch } from "@inventory/ui/TableSearch"
@@ -31,6 +29,7 @@ import { useDataTable } from "@inventory/ui/hooks/use-data-table"
 import { useAtomValue } from "@effect/atom-react"
 import * as ScopedAtom from "@effect/atom-react/ScopedAtom"
 import { contentWidth, isNarrow } from "@inventory/ui/ContentWidth"
+import { everyWord } from "./internal/ListSearch.rules.ts"
 
 /** One column of a held list. The first column is the record's name: semibold, and the card's heading on a phone. */
 export type ListColumn<Row> = {
@@ -75,34 +74,6 @@ const leastFlexible = 160
  * The search box's rule for a held list: every word typed, in any order, is somewhere in the row's visible columns
  * that are searched, ignoring case. "rule cost" finds a cost decided by a rule.
  */
-const SearchKey = S.String.pipe(S.decode(SchemaTransformation.toLowerCase())).annotate({
-  description: "Case-insensitive list search comparison key."
-})
-const readSearchKey = S.decodeOption(SearchKey)
-
-const everyWord = <Row extends RowData>(...args: Parameters<FilterFn<DataTableFeatures, Row>>): boolean => {
-  const [row, _columnId, filterValue] = args
-  const words = O.map(readSearchKey(typeof filterValue === "string" ? filterValue : ""), (text) =>
-    A.filter(Str.split(/\s+/)(text), Str.isNonEmpty)
-  )
-  if (O.exists(words, A.isReadonlyArrayEmpty)) return true
-  // The row's text is put together each time it is asked for, and nothing of it is kept: these lists are held whole
-  // and are short (the server sends at most a few thousand rows), and the table keeps each cell's value itself.
-  const found = readSearchKey(
-    A.join(
-      A.map(
-        A.filter(row.table.getVisibleLeafColumns(), (column) => column.getCanGlobalFilter()),
-        (column) => {
-          const value = row.getValue(column.id)
-          return typeof value === "string" || typeof value === "number" ? String(value) : ""
-        }
-      ),
-      " "
-    )
-  )
-  return O.exists(words, (words) => O.exists(found, (found) => A.every(words, (word) => Str.includes(word)(found))))
-}
-
 /** Every value a column has in these rows, with how many rows have it, for its quick filter. */
 const optionsOf = <Row,>(rows: ReadonlyArray<Row>, value: (row: Row) => string | number): ColumnSelectOption[] => {
   const counts: Record<string, number> = {}

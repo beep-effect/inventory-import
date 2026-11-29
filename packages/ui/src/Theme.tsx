@@ -6,13 +6,27 @@
  *
  * @packageDocumentation
  */
+import { LiteralKit } from "@beep/schema/LiteralKit"
 import { useAtomMount, useAtomSet, useAtomValue } from "@effect/atom-react"
+import { identity } from "effect/Function"
 import * as O from "effect/Option"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Atom from "effect/reactivity/Atom"
 import type { ReactNode } from "react"
 
 /** What the person chose: light, dark, or whatever their device is set to. */
-export type Theme = "light" | "dark" | "system"
+const Theme = LiteralKit(["light", "dark", "system"]).annotate({
+  identifier: "Theme",
+  description: "The bare-word theme choice shared with the pre-paint script."
+})
+type Theme = typeof Theme.Type
+declare namespace Theme {
+  /** A theme preference as stored by the browser. */
+  export type Encoded = "light" | "dark" | "system"
+}
+export type { Theme }
 type Resolved = "light" | "dark"
 
 const storageKey = "theme"
@@ -24,21 +38,26 @@ const pageColour = { light: "#ffffff", dark: "#09090b" } as const
 // The browser's storage may refuse (a private window, blocked site data, a full disk): a refused read is light, and a
 // refused write lasts until reload. Not `@inventory/client/Storage`, which this package may not use.
 const stored = O.liftThrowable((): string | null => window.localStorage.getItem(storageKey))
-const store = O.liftThrowable((next: Theme): void => window.localStorage.setItem(storageKey, next))
+const store = O.liftThrowable((next: Theme.Encoded): void => window.localStorage.setItem(storageKey, next))
 
-const readStored = (): Theme =>
-  O.match(stored(), {
-    // Light unless the person has chosen otherwise, including when storage refused the read.
-    onNone: () => "light",
-    onSome: (value) => (value === "dark" || value === "system" ? value : "light")
-  })
+const readChoice = S.decodeUnknownOption(Theme)
+const StoredTheme = S.Unknown.pipe(
+  S.decodeTo(
+    Theme,
+    SchemaTransformation.transform({
+      decode: (raw) => O.match(readChoice(raw), { onNone: () => Theme.Enum.light, onSome: identity }),
+      encode: identity
+    })
+  )
+).annotate({ description: "Use Light when the stored choice is missing, refused or unrecognized." })
+const readStored = S.decodeResult(StoredTheme)
 
 /**
  * What the person chose, kept in localStorage as the bare word. Not `Atom.kvs`: it stores JSON (`"dark"` in quotes),
  * which the pre-paint script (`public/theme-init.js`) does not read, and every choice already stored would be lost.
  */
 export const theme: Atom.Writable<Theme> = Atom.writable(
-  () => readStored(),
+  () => Result.getOrThrowWith(readStored(O.match(stored(), { onNone: () => null, onSome: identity })), identity),
   (ctx, next: Theme) => {
     // Storage can be refused in private windows. The choice then lasts until reload.
     store(next)

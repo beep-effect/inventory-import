@@ -340,15 +340,16 @@ export function dataTableStore(input: {
    * column that changed is a typed kind and still has a value. Clearing a field, or choosing from a list, is not.
    */
   function isTyping(current: ColumnFilterItem[], next: ColumnFilterItem[]) {
-    const changed = filterableIds.filter((id) => {
-      const before = current.filter((filter) => filter.id === id)
-      const after = next.filter((filter) => filter.id === id)
+    const changed = A.filter(filterableIds, (id) => {
+      const before = A.filter(current, (filter) => filter.id === id)
+      const after = A.filter(next, (filter) => filter.id === id)
       return getColumnFiltersKey(before) !== getColumnFiltersKey(after)
     })
     return (
       A.isReadonlyArrayNonEmpty(changed) &&
-      changed.every(
-        (id) => typedVariants.includes(String(filterVariants[id])) && next.some((filter) => filter.id === id)
+      A.every(
+        changed,
+        (id) => A.contains(typedVariants, String(filterVariants[id])) && A.some(next, (filter) => filter.id === id)
       )
     )
   }
@@ -393,7 +394,7 @@ export function dataTableStore(input: {
     onColumnFiltersChange(updater: Updater<ColumnFiltersState>) {
       const { columnFilters, urlFilters, urlFiltersKey } = now()
       const filters = functionalUpdate(updater, columnFilters)
-      const activeFilters = getActiveFilters(asFilterItems(filters)).filter((filter) =>
+      const activeFilters = A.filter(getActiveFilters(asFilterItems(filters)), (filter) =>
         Object.hasOwn(filterVariants, filter.id)
       )
       const nextUrlFiltersKey = getColumnFiltersKey(activeFilters)
@@ -490,7 +491,7 @@ function useDataTable<TData extends RowData>({
 }
 
 function getFilterColumnOrder(filters: ColumnFilterItem[]) {
-  return stringify(A.dedupe(filters.map((filter) => filter.id)))
+  return stringify(A.dedupe(A.map(filters, (filter) => filter.id)))
 }
 
 function getGlobalFilterValue(value: unknown) {
