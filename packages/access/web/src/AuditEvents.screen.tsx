@@ -31,7 +31,7 @@ export const auditEventColumns: ReadonlyArray<ListColumn<AuditEvent>> = [
     cell: O.none(),
     id: "action",
     label: "What",
-    width: O.some(220),
+    width: O.some(260),
     value: O.some((event) => event.action),
     facet: true
   },

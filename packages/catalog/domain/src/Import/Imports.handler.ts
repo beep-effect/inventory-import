@@ -337,7 +337,8 @@ export const importsEndpoints = Effect.gen(function* () {
             Effect.flatMap(imports.failed),
             Effect.flatMap((written) =>
               written
-                ? Effect.void
+                ? // The line's reference on a log line too, so what a person quotes from Activity is found in the logs.
+                  Effect.logInfo(failedAction[failure.kind]).pipe(Effect.annotateLogs(R.getSomes({ reference })))
                 : Effect.logDebug("A write died after it was stored, or its import is gone: no failure line")
             ),
             Effect.ignoreCause({ log: "Warn", message: "The audit line of a failed write could not be written" })

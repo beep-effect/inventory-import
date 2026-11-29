@@ -180,6 +180,18 @@ describe("a confirm or take-back that dies on our side", () => {
           ])
           // The reference is the request's trace id: 32 hex digits.
           expect(A.map(lines, (line) => O.exists(line.reference, (id) => /^[0-9a-f]{32}$/.test(id)))).toEqual([true])
+          // And it leads somewhere: one log line says the same words and carries the same reference.
+          const logged = yield* Effect.map(Effect.zip(TestConsole.logLines, TestConsole.errorLines), ([out, err]) =>
+            A.map(A.appendAll(out, err), (line) => Formatter.format(line))
+          )
+          // The pretty logger prints the words and the annotations as lines of one entry.
+          expect(A.filter(logged, Str.includes("Import failed, nothing was written")).length).toBe(1)
+          expect(
+            A.map(
+              lines,
+              (line) => A.filter(logged, (text) => O.exists(line.reference, (id) => Str.includes(id)(text))).length
+            )
+          ).toEqual([1])
           // Nothing was written: no item, the import open at the revision it had, no line for an import.
           const stored = yield* items.list().pipe(as(marcus))
           const still = yield* imports.get({ params }).pipe(as(marcus))
