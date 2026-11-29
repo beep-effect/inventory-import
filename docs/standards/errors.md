@@ -38,3 +38,15 @@ can do about it.
   Check: with an invalid key, the screen shows the sentence, and the log line has the provider's text.
 - **An error never leaks what is sensitive**: no key, cookie, header, path, query or other organization's data, on
   screen or in the response. Check: read the response body of each refusal above.
+- **An interrupt says nothing** (Benjamin, 2026-11-29): Cancel on an upload, or leaving a page mid-request, is not a
+  failure. No words, no toast, no error log line. A screen reads a cause through `failureOf(cause)` (what there is to
+  say, none for an interrupt), `sayCause(cause, { fields })` (its words) or `toastCause(cause, { lead })`, all from
+  `@inventory/client/SayError`. Check: `bun run squash:check` refuses `Cause.squash` outside a test; press Cancel on an
+  upload and read no error words.
+- **A defect reads as a server error does**: "Something went wrong on our side. It may not have gone through. Reload
+  the page to see what is stored before trying again." A defect in the browser may also mean the action did not go
+  through, so it never says "try again" first. Its text and stack go to the console as the whole cause, never to the
+  screen. Check: `packages/client/test/SayError.test.ts`, "saying a cause".
+- **A cause is made text by `Formatter.format`** (`effect/Formatter`), never `String(cause)` or `${cause}`: an object
+  would read "[object Object]" and a nested cause would be lost. For an Effect `Cause`, `Cause.pretty(cause)`, or pass
+  the cause itself to `Effect.logError`. Check: `bun run cause-string:check`.

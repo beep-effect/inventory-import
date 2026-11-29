@@ -28,6 +28,7 @@ import { createServer } from "node:net"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
+import * as Formatter from "effect/Formatter"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
@@ -59,7 +60,7 @@ const untouched = { name: "Poly Label Roll", sku: "GZN-1338" }
 const marcusDate = "2024-06-04"
 
 /** A failed step, as the failure the last line prints. */
-const failed = (cause) => new TwoReviewersFailed({ message: String(cause) })
+const failed = (cause) => new TwoReviewersFailed({ message: Formatter.format(cause) })
 /** A platform's Promise, as an Effect: every call to the browser goes through it. */
 const tried = (promise) => Effect.tryPromise({ try: promise, catch: failed })
 
