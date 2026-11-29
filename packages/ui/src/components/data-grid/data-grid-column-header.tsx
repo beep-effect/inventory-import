@@ -16,8 +16,7 @@ import * as O from "effect/Option"
 import { Subscribe } from "@tanstack/react-table"
 import type { Column, Header, ReactTable, RowData, SortDirection, Table } from "@tanstack/react-table"
 import { cn } from "cn"
-import { memo } from "react"
-import type { ComponentProps, MouseEvent, PointerEvent, TouchEvent } from "react"
+import * as React from "react"
 
 import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
 
@@ -50,7 +49,9 @@ import {
   EyeOffIcon
 } from "lucide-react"
 
-interface DataGridColumnHeaderProps<TData extends RowData, TValue> extends ComponentProps<typeof DropdownMenuTrigger> {
+interface DataGridColumnHeaderProps<TData extends RowData, TValue> extends React.ComponentProps<
+  typeof DropdownMenuTrigger
+> {
   table: ReactTable<DataGridFeatures, TData, unknown>
   header: Header<DataGridFeatures, TData, TValue>
 }
@@ -82,7 +83,7 @@ function DataGridColumnHeaderContent<TData extends RowData, TValue>({
   // Local taste: no type icon per column. Pass `meta.icon` to show one deliberately.
   const ColumnIcon = meta?.icon
 
-  function onTriggerPointerDown(event: PointerEvent<HTMLButtonElement>) {
+  function onTriggerPointerDown(event: React.PointerEvent<HTMLButtonElement>) {
     onPointerDown?.(event)
     if (event.defaultPrevented) return
 
@@ -266,7 +267,7 @@ interface DataGridColumnResizerProps<TData extends RowData, TValue> extends Data
   isNextColumnPinned: boolean
 }
 
-const DataGridColumnResizer = memo(
+const DataGridColumnResizer = React.memo(
   DataGridColumnResizerImpl,
   (prev, next) =>
     prev.isResizing === next.isResizing &&
@@ -285,11 +286,11 @@ function DataGridColumnResizerImpl<TData extends RowData, TValue>({
   const minSize = header.column.columnDef.minSize ?? defaultColumnDef.minSize ?? 0
   const maxSize = header.column.columnDef.maxSize ?? defaultColumnDef.maxSize ?? Number.POSITIVE_INFINITY
 
-  function onPointerDown(event: PointerEvent<HTMLDivElement>) {
+  function onPointerDown(event: React.PointerEvent<HTMLDivElement>) {
     event.currentTarget.setPointerCapture(event.pointerId)
   }
 
-  function onResizeStart(event: MouseEvent<HTMLDivElement> | TouchEvent<HTMLDivElement>) {
+  function onResizeStart(event: React.MouseEvent<HTMLDivElement> | React.TouchEvent<HTMLDivElement>) {
     if (event.type === "mousedown") event.preventDefault()
     if (table.getEditingCell()) {
       if (document.activeElement instanceof HTMLElement) {
@@ -300,7 +301,7 @@ function DataGridColumnResizerImpl<TData extends RowData, TValue>({
     header.getResizeHandler()(event)
   }
 
-  function onDoubleClick(event: MouseEvent<HTMLDivElement>) {
+  function onDoubleClick(event: React.MouseEvent<HTMLDivElement>) {
     const column = header.column
     const gridElement = event.currentTarget.closest<HTMLElement>('[role="grid"]')
     const fitSize = gridElement

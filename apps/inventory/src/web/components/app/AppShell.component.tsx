@@ -5,7 +5,7 @@
  * @packageDocumentation
  */
 import { useAtom, useAtomSet } from "@effect/atom-react"
-import type { ReactNode } from "react"
+import type * as React from "react"
 import { Separator } from "@inventory/ui/components/separator"
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@inventory/ui/components/sidebar"
 import { sidebarExpanded } from "@inventory/ui/ContentWidth"
@@ -30,10 +30,10 @@ const skipLink = (
 export function AppShell(props: {
   readonly title: string
   /** The app's sidebar. Left out, the frame is a plain header: nobody is signed in yet. */
-  readonly sidebar?: ReactNode
+  readonly sidebar?: React.ReactNode
   /** Where the person is, beside the sidebar's button: a breadcrumb. */
-  readonly crumbs?: ReactNode
-  readonly actions?: ReactNode
+  readonly crumbs?: React.ReactNode
+  readonly actions?: React.ReactNode
   /** Full width with a gutter, for a page that is mostly a table. Default is a centred reading column. */
   readonly wide?: boolean
   /**
@@ -41,7 +41,7 @@ export function AppShell(props: {
    * table). The page brings its own gutters. Implies `wide`.
    */
   readonly fill?: boolean
-  readonly children: ReactNode
+  readonly children: React.ReactNode
 }) {
   const frame =
     props.wide === true || props.fill === true ? "w-full px-4 sm:px-9" : "mx-auto w-full max-w-5xl px-4 sm:px-6"

@@ -13,8 +13,7 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
-import { useId } from "react"
-import type { FocusEvent, KeyboardEvent, MouseEvent } from "react"
+import * as React from "react"
 
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 import { boundsDraft, oneTimer } from "@inventory/ui/components/data-table/data-table-state"
@@ -67,7 +66,7 @@ function DataTableSliderFilterContent<TData extends RowData>({
   columnFilterValue: unknown
 }) {
   const dir = useDirection()
-  const id = useId()
+  const id = React.useId()
 
   const numberMeta = getColumnNumberOptions(column.columnDef.meta)
   const declaredMin = numberMeta?.min
@@ -146,12 +145,12 @@ function DataTableSliderFilterContent<TData extends RowData>({
     onInvalidChange(false)
   }
 
-  function onInputsBlur(event: FocusEvent<HTMLDivElement>) {
+  function onInputsBlur(event: React.FocusEvent<HTMLDivElement>) {
     if (event.currentTarget.contains(event.relatedTarget)) return
     onDraftCommit()
   }
 
-  function onInputKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+  function onInputKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
     if (event.key === "Enter") onDraftCommit()
   }
 
@@ -163,7 +162,7 @@ function DataTableSliderFilterContent<TData extends RowData>({
     }
   }
 
-  function onReset(event: MouseEvent) {
+  function onReset(event: React.MouseEvent) {
     event.stopPropagation()
     setDrafts([null, null])
     onInvalidChange(false)
