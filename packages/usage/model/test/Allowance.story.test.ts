@@ -1,9 +1,13 @@
-// The allowance's days as stories on the model in memory, every call sent as a command with the story's clock set:
-// forty calls in a UTC day, the forty-first refused and nothing recorded, the count back at 1 on the first call after
-// midnight UTC (decision 25), a second organization's own count, a viewer taking only the table assistant's call, and
-// a member of another organization refused, the role asked before the organization. Each story reads `AllowanceToday` too, the count a member's screen would
-// follow. The one thing not to break: a story fails on a rejection no `rejected` names and on an event no `then`
-// names, so a refused take is shown to record nothing.
+/**
+ * The allowance's days as stories on the model in memory, every call sent as a command with the story's clock set:
+ * forty calls in a UTC day, the forty-first refused and nothing recorded, the count back at 1 on the first call after
+ * midnight UTC (decision 25), a second organization's own count, a viewer taking only the table assistant's call, and
+ * a member of another organization refused, the role asked before the organization. Each story reads `AllowanceToday` too, the count a member's screen would
+ * follow. The one thing not to break: a story fails on a rejection no `rejected` names and on an event no `then`
+ * names, so a refused take is shown to record nothing.
+ *
+ * @packageDocumentation
+ */
 import { Story } from "@alchemy.run/domain/Story"
 import { it } from "@effect/vitest"
 import * as A from "effect/Array"

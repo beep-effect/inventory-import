@@ -1,7 +1,11 @@
-// The first call that moved to a model's Api, tested on the support alone (tests-10, `inProcess.ts`): the server's
-// take of a model call, as a member of one organization, forty times on one UTC day and refused the forty-first, with
-// the other organization's count untouched. No workerd, no HTTP, no in-memory twin: the model on its memory host, and
-// each client acting as the member the test names.
+/**
+ * The first call that moved to a model's Api, tested on the support alone (tests-10, `inProcess.ts`): the server's
+ * take of a model call, as a member of one organization, forty times on one UTC day and refused the forty-first, with
+ * the other organization's count untouched. No workerd, no HTTP, no in-memory twin: the model on its memory host, and
+ * each client acting as the member the test names.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"

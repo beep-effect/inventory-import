@@ -1,12 +1,16 @@
-// The usage model's Apis in process, for a fast test of a call that moved to the model (tests-10): the model hosted in
-// memory, and a client of either Api that acts as one member, named by the test, with no workerd, no HTTP, no header
-// and no in-memory twin of a store. It is the model's own session, given the member outright, so what it tests is the
-// model's rules: who may take a call and whose count it is (decision 31: the moved calls are tested on the model's
-// Api). The one thing not to break: the session is the only way a member reaches the model here, so a client built
-// without it does not type-check (`layerClientInProcess` needs every middleware's service, and its client half).
-//
-// What stays HTTP stays on the site Worker's in-memory app (`apps/inventory/test/server/support/app.ts`): the uploads,
-// the import's table, sign-in, the session, the status, the table assistant's view, `SameOrigin` and the address limit.
+/**
+ * The usage model's Apis in process, for a fast test of a call that moved to the model (tests-10): the model hosted in
+ * memory, and a client of either Api that acts as one member, named by the test, with no workerd, no HTTP, no header
+ * and no in-memory twin of a store. It is the model's own session, given the member outright, so what it tests is the
+ * model's rules: who may take a call and whose count it is (decision 31: the moved calls are tested on the model's
+ * Api). The one thing not to break: the session is the only way a member reaches the model here, so a client built
+ * without it does not type-check (`layerClientInProcess` needs every middleware's service, and its client half).
+ *
+ * What stays HTTP stays on the site Worker's in-memory app (`apps/inventory/test/server/support/app.ts`): the uploads,
+ * the import's table, sign-in, the session, the status, the table assistant's view, `SameOrigin` and the address limit.
+ *
+ * @packageDocumentation
+ */
 import * as InMemory from "@alchemy.run/domain/InMemory"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
