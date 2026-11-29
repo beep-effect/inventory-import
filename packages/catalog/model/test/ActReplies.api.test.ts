@@ -19,6 +19,7 @@ import { CatalogMemberApi } from "../src/CatalogMember.api.ts"
 import { CatalogServerApi } from "../src/CatalogServer.api.ts"
 import { StepTaken } from "../src/Review/commands/DecideGroup.command.ts"
 import { noLevel } from "../src/values/Level.value.ts"
+import { columnsByHeading } from "./columnTexts.ts"
 import { CatalogHandlersAnyone, sessionAs } from "./session.ts"
 
 const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
@@ -81,7 +82,7 @@ const staged = Effect.gen(function* () {
   const built = yield* Layer.build(CatalogMemberApi.layerClientInProcess.pipe(Layer.provide(over)))
   const member = Context.get(built, CatalogMemberApi.Client)
   yield* Context.get(server, CatalogServerApi.Client).StageImport(
-    { importId, rows: 3, columns: "by heading" },
+    { importId, rows: 3, columns: columnsByHeading },
     { consistency: "strong" }
   )
   const status = (atLeast: Parameters<typeof member.ImportStatus.get>[1]) => member.ImportStatus.get(importId, atLeast)

@@ -89,6 +89,17 @@ export const GroupRows = S.String.pipe(S.Array, S.Array, S.fromJsonString).annot
   description: "The rows that got each of a group's patches, as the text the group holds"
 })
 
+/**
+ * The rows one patch of a group names, as its text holds them: each once, in the order of their ids' text. A press
+ * hands its rows on in the order it wrote them; written through this, the same rows in any order, named any number of
+ * times, are the same text. The order of a group's patches is not touched: a row two of them name gets them in that
+ * order.
+ *
+ * @example rowsOf(["row-9", "row-12", "row-9"]) // ["row-12", "row-9"]
+ */
+export const rowsOf = (rows: ReadonlyArray<string>): ReadonlyArray<string> =>
+  A.dedupeAdjacent(A.sort(rows, Order.String))
+
 /** A row's own decision and the change that recorded it. */
 export const Own = S.Struct({
   change: S.Int.annotateKey({ description: "The change that recorded the decision" }),

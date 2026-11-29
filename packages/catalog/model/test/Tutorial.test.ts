@@ -17,6 +17,7 @@ import * as ImportStaged from "../src/Import/events/ImportStaged.event.ts"
 import { Import } from "../src/Import/Import.aggregate.ts"
 import * as ImportState from "../src/Import/Import.state.ts"
 import { ImportStatus } from "../src/Import/ImportStatus.view.ts"
+import { columnsByHeading } from "./columnTexts.ts"
 import { CatalogHandlersAnyone } from "./session.ts"
 
 const id = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c57")
@@ -27,10 +28,10 @@ it.effect("Tutorial part 1: an aggregate with a story: an editor stages a file, 
     expect(A.isReadonlyArrayNonEmpty(Catalog.aggregates)).toBe(true)
     yield* Story.make(Catalog, { layer: CatalogHandlersAnyone })(
       Story.provide(CurrentActor, ana),
-      Story.when(StageImport.Command.make({ importId: id, rows: 25, columns: "by heading" })),
+      Story.when(StageImport.Command.make({ importId: id, rows: 25, columns: columnsByHeading })),
       Story.then(
         Import.ref(id),
-        ImportStaged.Event.make({ organizationId: "org_prairie", rows: 25, columns: "by heading", by: "ana" })
+        ImportStaged.Event.make({ organizationId: "org_prairie", rows: 25, columns: columnsByHeading, by: "ana" })
       )
     )
   })
@@ -39,14 +40,14 @@ it.effect("Tutorial part 1: an aggregate with a story: an editor stages a file, 
 it.effect("Tutorial part 2: a view reads the import: nothing before a file is staged, then open with its rows", () =>
   Effect.gen(function* () {
     expect(A.map(Catalog.definitions.views, (view) => view.viewName)).toEqual(["ImportStatus"])
-    const staged = ImportState.Open.make({ organizationId: "org_prairie", rows: 25, columns: "by heading" })
+    const staged = ImportState.Open.make({ organizationId: "org_prairie", rows: 25, columns: columnsByHeading })
     yield* Story.make(Catalog, { layer: CatalogHandlersAnyone })(
       Story.provide(CurrentActor, ana),
       Story.view(ImportStatus, Import.ref(id), Story.none),
-      Story.when(StageImport.Command.make({ importId: id, rows: 25, columns: "by heading" })),
+      Story.when(StageImport.Command.make({ importId: id, rows: 25, columns: columnsByHeading })),
       Story.then(
         Import.ref(id),
-        ImportStaged.Event.make({ organizationId: "org_prairie", rows: 25, columns: "by heading", by: "ana" })
+        ImportStaged.Event.make({ organizationId: "org_prairie", rows: 25, columns: columnsByHeading, by: "ana" })
       ),
       // The view holds what the import itself holds: open, at no change yet, every count at zero.
       Story.view(ImportStatus, Import.ref(id), (state) => expect(state).toEqual(staged)),
@@ -54,7 +55,7 @@ it.effect("Tutorial part 2: a view reads the import: nothing before a file is st
       // And it emits the event it applied, unchanged: a screen follows these.
       Story.emitted(ImportStatus, Import.ref(id), (entries) =>
         expect(A.map(entries, (entry) => entry.event)).toEqual([
-          ImportStaged.Event.make({ organizationId: "org_prairie", rows: 25, columns: "by heading", by: "ana" })
+          ImportStaged.Event.make({ organizationId: "org_prairie", rows: 25, columns: columnsByHeading, by: "ana" })
         ])
       )
     )
