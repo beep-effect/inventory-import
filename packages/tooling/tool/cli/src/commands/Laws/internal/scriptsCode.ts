@@ -243,6 +243,32 @@ const workflowKeyEnd = (lines: ReadonlyArray<string>, start: number, keyIndent: 
   return end
 }
 
+const workflowStepPlaces = ({
+  name,
+  value,
+  block,
+  body,
+  line
+}: {
+  readonly name: string
+  readonly value: string
+  readonly block: boolean
+  readonly body: ReadonlyArray<string>
+  readonly line: number
+}): ReadonlyArray<WorkflowPlace> => {
+  const places: Array<WorkflowPlace> = []
+  if (name === "run") {
+    if (block && body.length > runLinesAllowed) places.push({ line, kind: "long-run" })
+    if (A.some(A.prepend(body, value), (part) => inlineEval.test(part))) {
+      places.push({ line, kind: "inline-eval" })
+    }
+  }
+  if (name === "uses" && /^['"]?actions\/github-script(@|['"\s]|$)/.test(Str.trim(value))) {
+    places.push({ line, kind: "github-script" })
+  }
+  return places
+}
+
 /**
  * Each step of a workflow that holds inline script: a step that uses `actions/github-script`, a `run:` with inline
  * code for `node`, `bun` or `python`, and a `run:` block of more than {@link runLinesAllowed} lines. A `run:` that is
@@ -267,15 +293,7 @@ export const workflowPlaces = (text: string): ReadonlyArray<WorkflowPlace> => {
     const end = workflowKeyEnd(lines, at + 1, keyIndent)
     const body = A.filter(A.take(A.drop(lines, at + 1), end - at - 1), (below) => !isBlankOrComment(below))
     const block = blockHeader.test(Str.trim(value))
-    if (name === "run") {
-      if (block && body.length > runLinesAllowed) places.push({ line: at + 1, kind: "long-run" })
-      if (A.some(A.prepend(body, value), (part) => inlineEval.test(part))) {
-        places.push({ line: at + 1, kind: "inline-eval" })
-      }
-    }
-    if (name === "uses" && /^['"]?actions\/github-script(@|['"\s]|$)/.test(Str.trim(value))) {
-      places.push({ line: at + 1, kind: "github-script" })
-    }
+    places.push(...workflowStepPlaces({ name, value, block, body, line: at + 1 }))
     // A block scalar's lines are its text, never keys; a mapping's lines below are read as keys in their turn.
     at = block ? end : at + 1
   }
