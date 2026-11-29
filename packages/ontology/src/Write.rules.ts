@@ -58,7 +58,10 @@ const isPrefixName = (prefix: string): boolean => /^[A-Za-z][A-Za-z0-9]*$/.test(
 type Rendering = { readonly text: string; readonly prefix: O.Option<string> }
 
 /** An IRI as the file writes it: `prefix:local` under the longest prefix that leaves a plain local name, else `<iri>`. */
-const renderIri = (prefixes: ReadonlyArray<readonly [string, Iri]>, iri: Iri): Rendering =>
+const renderIri: {
+  (prefixes: ReadonlyArray<readonly [string, Iri]>): (iri: Iri) => Rendering
+  (iri: Iri, prefixes: ReadonlyArray<readonly [string, Iri]>): Rendering
+} = dual(2, (iri: Iri, prefixes: ReadonlyArray<readonly [string, Iri]>): Rendering =>
   O.match(
     A.findFirst(
       prefixes,
@@ -72,6 +75,7 @@ const renderIri = (prefixes: ReadonlyArray<readonly [string, Iri]>, iri: Iri): R
       })
     }
   )
+)
 
 const isNfc = (value: string): boolean => Str.normalize("NFC")(value) === value
 
@@ -154,7 +158,7 @@ export const writeTurtle = Effect.fnUntraced(function* (
   )
   const used: Array<string> = []
   const iri = (value: Iri): string => {
-    const rendered = renderIri(prefixes, value)
+    const rendered = renderIri(value, prefixes)
     if (O.isSome(rendered.prefix)) {
       used.push(rendered.prefix.value)
     }

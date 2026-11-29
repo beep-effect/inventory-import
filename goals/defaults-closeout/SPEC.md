@@ -23,7 +23,7 @@ it is done when all of it is on `main`.
 3. **The facet filter is tested on a real table.** `ad798804` fixed the facet control losing its table; no test
    covers it.
 4. **The defaults baseline names only edges.** 162 places in 34 files on 2026-11-26: `packages/review` 110 (98 in
-   src, 12 in tests), `packages/catalog/web` 21, `packages/ui/src` 16, `apps/inventory` 8, the codecs under
+   src, 12 in tests), `packages/catalog/web` 21, `packages/foundation/ui-system/ui/src` 16, `apps/inventory` 8, the codecs under
    `packages/foundation/modeling` 5, `packages/client` 2. Every place moves onto a schema, or is an edge the law
    names in `exemptions` with Benjamin's word.
 
@@ -31,7 +31,7 @@ it is done when all of it is on `main`.
 
 - The bans' ledgers for the registry components (readonly, assertions, dual) and the strict ceilings. They fall on
   their own goals.
-- The vendored kit, `packages/ui/src/components`, `packages/ui/src/hooks`, `vendor/alchemy`.
+- The vendored kit, `packages/foundation/ui-system/ui/src/components`, `packages/foundation/ui-system/ui/src/hooks`, `vendor/alchemy`.
 - Any stored data. A D1 column and a JSON column keep the form they are written in.
 
 ## Constraints

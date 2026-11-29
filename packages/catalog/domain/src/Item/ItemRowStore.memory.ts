@@ -20,8 +20,13 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 
-import type { ItemInstance, ItemRowStoreShape, WritePlace } from "./ItemRowStore.port.ts"
-import { ItemRow, ItemRowStore, ItemRowWrite, ReplacedCopy } from "./ItemRowStore.port.ts"
+import type { ItemRowStoreShape } from "./ItemRowStore.port.ts"
+import { ItemRowStore } from "./ItemRowStore.port.ts"
+import type { ItemInstance } from "./values/ItemInstance.value.ts"
+import { ItemRow } from "./values/ItemRow.value.ts"
+import { ItemRowWrite } from "./values/ItemRowWrite.value.ts"
+import { ReplacedCopy } from "./values/ReplacedCopy.value.ts"
+import type { WritePlace } from "./values/WritePlace.value.ts"
 
 /**
  * What the item rows in memory hold: each stored item's row by its instance, every copy a replace put aside in the

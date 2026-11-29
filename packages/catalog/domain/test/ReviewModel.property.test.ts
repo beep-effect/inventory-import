@@ -20,7 +20,7 @@ import { DraftWrite } from "@inventory/catalog-domain/Draft/values/DraftWrite.va
 import * as GroupState from "@inventory/catalog-domain/Group/Group.state"
 import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
 import { Columns } from "@inventory/catalog-domain/Import/values/Columns.value"
-import { ItemRowWrite } from "@inventory/catalog-domain/Item/ItemRowStore.port"
+import { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
 import * as RowState from "@inventory/catalog-domain/Row/Row.state"
 import { Change } from "@inventory/catalog-domain/values/Change.value"
 import { Flags } from "@inventory/catalog-domain/values/Flags.value"
