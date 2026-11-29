@@ -586,22 +586,20 @@ export const changeProfile = (input: ProfileInput): ChangeProfile => {
       `runs: ${unknown.value.path} changed ${since}; it is no document, in no workspace and no task's named input, so what it reaches cannot be told.`
     )
   const count = placed.length
+  const documentsSaid =
+    count === 1 ? `the 1 changed file ${since} is a document` : `all ${changed(count)} ${since} are documents`
   if (A.every(placed, (one) => one.document))
     return input.job === "rest"
-      ? answer(
-          ChangeKind.cases.Documents.make({ files: count }),
-          true,
-          `runs the root laws only: all ${changed(count)} ${since} are documents.`
-        )
-      : answer(
-          ChangeKind.cases.Documents.make({ files: count }),
-          false,
-          `skips: all ${changed(count)} ${since} are documents.`
-        )
+      ? answer(ChangeKind.cases.Documents.make({ files: count }), true, `runs the root laws only: ${documentsSaid}.`)
+      : answer(ChangeKind.cases.Documents.make({ files: count }), false, `skips: ${documentsSaid}.`)
   const code = ChangeKind.cases.Code.make({ files: count })
   const rule = jobs[input.job]
   if (rule.always)
-    return answer(code, true, `runs: ${changed(count)} ${since} hold code, and every code change runs it.`)
+    return answer(
+      code,
+      true,
+      `runs: ${changed(count)} ${since} ${count === 1 ? "holds" : "hold"} code, and every code change runs it.`
+    )
   const names = A.map(input.packages, (pkg) => pkg.name)
   const unknownSubjects = A.filter(rule.subjects, (subject) => !A.contains(names, subject))
   if (A.isReadonlyArrayNonEmpty(unknownSubjects))

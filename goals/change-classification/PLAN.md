@@ -77,16 +77,25 @@ one. No job in a workflow asks it yet.
 - **No file changed runs everything.** It cannot be told from a diff that was not read.
 - **An unknown job is a failure** (exit 1, with the list of jobs), the one way the command is red on purpose.
 
-Seen in this worktree, with the step's own changes uncommitted: every job answered "runs: …
-commands/Check/Check.command.ts changed …, and a skip is decided by packages/tooling/tool/cli/src/commands/Check/",
-`run=true`; `check profile lint origin/main` printed "No job is named lint" and exited 1; `check profile web
-0000000000000000000000000000000000000000` printed "runs: HEAD has no merge base with 0000…, so the change could
-not be read", `run=true`, exit 0. The skips were seen in tests on this repository's own graph only
-(`CheckProfile.test.ts`, "on this repository"): a goal's plan runs `rest` alone; a `packages/ui` file runs `rest`,
-`web`, `slow`, `fold`, `two-reviewers`, `preview` and `fallow` and skips `reason`; one CLI law runs `rest`, `slow`
-and `fallow` and skips the other seven.
+Seen in this worktree, each with one untracked file and `HEAD` as the base:
 
-Checked: `bun run check:changed`, 46 of 46 tasks, the CLI's 1,211 tests among them.
+| The file | Job | What it printed |
+| --- | --- | --- |
+| `goals/change-classification/tmp-probe.md` | `rest` | "runs the root laws only", `documents=true`, `run=true` |
+| the same | `fold`, `preview` | "skips: … a document", `documents=true`, `run=false` |
+| `packages/ontology/src/tmp-probe.ts` | `rest` | "runs: … every code change runs it", `run=true` |
+| the same | `reason` | "runs: 1 of 1 changed file … reach it, first … (@inventory/ontology)", `run=true` |
+| the same | `web`, `prove` | "skips: none … is in the 16 (11) workspaces it reaches", `run=false` |
+| `tmp-probe.txt` at the root | `web` | "runs: … it is no document, in no workspace and no task's named input", `run=true` |
+
+Before the step was committed every job answered "runs: … commands/Check/Check.command.ts changed …, and a skip is
+decided by packages/tooling/tool/cli/src/commands/Check/". `check profile lint origin/main` printed "No job is named
+lint" and exited 1. `check profile web 0000000000000000000000000000000000000000` printed "runs: HEAD has no merge
+base with 0000…, so the change could not be read", `run=true`, exit 0. A `packages/ui` file and one CLI law were
+seen in tests on this repository's own graph only (`CheckProfile.test.ts`, "on this repository").
+
+Checked: `bun run check` after main was merged in, 134 of 134 tasks, the CLI's tests among them. Its first run
+had two CLI tests time out at 30 s (`OxlintReport.test.ts`, `Release.test.ts`); the second passed with no change.
 
 ## What the design left unchecked
 
