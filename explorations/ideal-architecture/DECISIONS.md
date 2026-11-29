@@ -3303,3 +3303,60 @@ Rejected: the prompt audit as a command (`beep agents prompts`, tallying the tra
 command and rule) for now, and both.
 
 Reverse: give the hook its own Bun entry again (`PrHook.main.ts`, from git history) and point `bash-guard.sh` at it.
+
+### 2026-11-29 — commands only: no loose script, and what keeps one from coming back
+
+Question: `apps/inventory/scripts/` holds 12 `.mjs` files and one `.sh`, each run by `node` or `bash` from a
+`package.json` line, none of them a command with typed arguments. In beep-effect no such script stands where an
+`effect/cli` module can. What becomes of them here, how far does the rule reach, and what holds it? Answer, round
+one: I chose each; the agent recommended the same each time.
+
+- The rule reaches everything we write: the 13 files of `apps/inventory/scripts/`, the 5 hook files of
+  `.claude/hooks/` (each reads the hook's JSON with `python3`, then calls the repository CLI), the 2 Python files
+  (`vendor/alchemy/repin.py`, `packages/patches/mutants/run.py`) and the 2 scripts of `packages/ontology/scripts/`.
+  What stays is named with its reason: the vendored skills under `.agents/skills/`, kept as published, and
+  `apps/inventory/public/theme-init.js`, which the browser runs before the bundle. Rejected: the app's scripts and
+  the hooks only; the app's scripts only.
+- The app's commands live on the app's own CLI, `apps/inventory/cli/src/bin.main.ts`, one `*.command.ts` each, and
+  the `package.json` lines keep their names and call it. `@beep/repo-cli` keeps to the repository's rules and
+  imports no product package for them. Four scripts reach into a package's `internal/` or `test/` folder by a
+  relative path, which the boundaries law cannot read in a `.mjs`; as commands they import what the package exports.
+  Rejected: a tooling package for them (`packages/tooling/inventory/cli`); command groups on `@beep/repo-cli`.
+- Commands only. Every runnable thing is a command on a CLI's one `bin.main.ts`, with typed arguments, `--help`, a
+  tagged error and its failure sentence. No `scripts/` folder, no `.ts` file run directly, no `node -e` or `bash -c`
+  in a `package.json`. A module other code imports (`reachable-sources` for `vite.config.ts`, the identity markers
+  for a test) becomes an ordinary `.ts` module, not a command. Rejected: allowing a plain `.ts` script run with bun.
+- A law with a ledger that only shrinks, and an edit hook. `beep laws scripts` (`bun run scripts:check`) joins
+  `bun run check` at once with today's places in `ledgers/scripts.json`; each port removes its line; at zero only the
+  named exceptions are left. The hook refuses a new script file as it is written and says what to write. Rejected:
+  porting everything first and adding the law at zero, which leaves nothing to stop a new script meanwhile; the law
+  with no hook.
+
+Round two: I chose each; the agent recommended the same each time.
+
+- Workflows are read too. A step calls a command: the law refuses `actions/github-script`, inline `node -e`,
+  `bun -e` and `python -c`, and a `run:` block of more than 5 lines. Today's four workflows hold 19 multi-line
+  `run:` blocks (the longest 29 lines), 5 `github-script` blocks and one `node -e`; the ones over the limit go in the
+  same ledger and become `beep ci <step>` commands, which then run on a workstation as well. Rejected: refusing only
+  inline JavaScript and Python; leaving workflows out.
+- A command lives with what owns its meaning. The app's on the app's CLI, the repository's on `@beep/repo-cli`
+  (`repin.py` and the mutants runner go there), and a package's on that package's own `src/bin.main.ts`:
+  `packages/ontology` gets one for `write` and `reason`, and its `package.json` lines and turbo task keep their
+  names. Rejected: an `ontology` group on `@beep/repo-cli`, which would make it depend on the package; the app's CLI.
+- An exception is mine to give. Each is a line in the law's source with its reason, and its answer is written here
+  with the date. An agent that believes it needs a script asks; the law's refusal says so. The ledger of files that
+  wait for a port is a separate list and never grows. Rejected: an agent adding one with a reason for me to see at
+  review.
+- A goal, the law first: `goals/commands-only`. The first pull request holds this entry, the standard
+  (`docs/standards/commands-only.md`), the packet, the law, its ledger and the hook. The ports follow as pull
+  requests of their own: the app's CLI and its small commands, the two browser journeys, the hooks, the ontology's
+  two, the workflows, Python last. A command's name (`bun run dev:https`), what it does and its failure sentences
+  stay as they are. Rejected: the packet alone for now; one pull request for everything.
+
+Checked before asking: bun 1.4.4, which runs the repository CLI, has `node:sqlite` (`auth-schema.mjs` needs it),
+so no command needs `node` to run it.
+
+Reverse: reach, take a path out of the law's extensions or give it an exception. Home, move the `*.command.ts`
+files and their `package.json` lines. Commands only, drop the `scripts` path rule from the law. Law, remove
+`//#scripts:check` from the three check lines, the hook's entry from `.claude/settings.json` and the ledger.
+Workflows, drop that reader from the law. Exceptions, nothing to reverse.

@@ -189,26 +189,37 @@ export const listedSentence = (spec: ListedSpec): ((finding: ListedFinding) => L
 }
 
 /**
- * The code files git would commit that `keep` answers for, from the root, or what git said when it could not list
- * them. Every file, each ended by a zero byte: with no `-z` git quotes a name that has a letter outside ASCII, and a
- * quoted name is no file. Once each, though a merge holds a file at three stages. No pathspec either: a code file in a
- * folder nobody thought of is still listed. A tracked file gone from the folder is passed over.
+ * The files git would commit that `keep` answers for, from the root, or what git said when it could not list them.
+ * Every file, each ended by a zero byte: with no `-z` git quotes a name that has a letter outside ASCII, and a quoted
+ * name is no file. Once each, though a merge holds a file at three stages. No pathspec either: a file in a folder
+ * nobody thought of is still listed. A tracked file gone from the folder is passed over.
  *
  * @category rules
  */
-export const codeFiles = Effect.fn("listed.codeFiles")(function* (
+export const committedFiles = Effect.fn("listed.committedFiles")(function* (
   keep: (file: string) => boolean
 ): Effect.fn.Return<Result.Result<ReadonlyArray<string>, string>, RepoError, Repo> {
   const repo = yield* Repo
   const git = yield* repo.run("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--deduplicate"])
   if (git.code !== 0) return Result.fail(Str.trim(git.stderr))
   const files = yield* Effect.filter(
-    A.filter(Str.split("\0")(git.stdout), (file) => isCode(file) && keep(file)),
+    A.filter(Str.split("\0")(git.stdout), keep),
     (file) => repo.exists(repo.join(repo.root, file)),
     { concurrency: 1 }
   )
   return Result.succeed(files)
 })
+
+/**
+ * The code files git would commit that `keep` answers for, from the root, or what git said when it could not list
+ * them (`committedFiles`, kept to code).
+ *
+ * @category rules
+ */
+export const codeFiles = (
+  keep: (file: string) => boolean
+): Effect.Effect<Result.Result<ReadonlyArray<string>, string>, RepoError, Repo> =>
+  committedFiles((file) => isCode(file) && keep(file))
 
 /**
  * The code files git would commit that `spec`'s law reads, from the root, or what git said when it could not list them.
