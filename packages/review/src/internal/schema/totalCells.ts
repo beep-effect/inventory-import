@@ -1,6 +1,7 @@
 /**
  * A region row's text completed for its columns, and the one constructor that completes it.
- * The review package's own: `ReviewDraft.rules.ts` hands `TotalCells` and `totalCells` on under its own path.
+ * The review package's own: `ReviewDraft.rules.ts` hands `TotalCells` and `totalCells` on under its own path, and
+ * `ReviewRegion.schema.ts` reads `TotalCells` from here, so the schema module never imports the rules module.
  *
  * @packageDocumentation
  */
