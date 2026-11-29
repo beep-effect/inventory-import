@@ -13,7 +13,7 @@ import * as Cause from "effect/Cause"
 import * as Data from "effect/Data"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
-import { dual } from "effect/Function"
+import { dual, identity } from "effect/Function"
 import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
 import * as O from "effect/Option"
@@ -53,8 +53,12 @@ import type { Client } from "./Catalog.runtime.ts"
 import { importTable, importView, openWorkbook } from "./Imports.atoms.ts"
 import { navigate } from "@inventory/ui/Route"
 import { importAddress } from "./internal/route.ts"
-import { ReadMessage, ReadRequest, ReaderWorkbook, ReaderProgress } from "./internal/protocol.ts"
+import { ReadMessage, ReadRequest, ReaderCause, ReaderWorkbook, ReaderProgress } from "./internal/protocol.ts"
 import { failureOf, sayError } from "@inventory/client/SayError"
+import { ChunkNotLoaded } from "@inventory/client/Chunk"
+import { FileMoved } from "@inventory/client/File"
+import * as P from "effect/Predicate"
+import * as Str from "effect/String"
 import { catalogKeys } from "./Catalog.data.ts"
 
 export type { UploadState } from "./Upload.state.ts"
@@ -70,12 +74,15 @@ const isLeftBehind = S.is(LeftBehind)
 
 /**
  * What the upload can end in short of an import: the file's own problem (from the reader or the server's answer), the
- * reader failing, the person leaving its organization, or a request failing (a typed refusal, the network, an answer
- * that did not decode).
+ * file changed on disk after it was chosen, a chunk of the reader's code that did not load (a newer version is out),
+ * the reader failing, the person leaving its organization, or a request failing (a typed refusal, the network, an
+ * answer that did not decode).
  */
 type Refused<K extends "beginUpload" | "putChunk" | "finishUpload"> = Effect.Error<ReturnType<Client["imports"][K]>>
 type UploadError =
   | FileProblem
+  | FileMoved
+  | ChunkNotLoaded
   | ReadFailed
   | LeftBehind
   | Refused<"beginUpload">
@@ -108,10 +115,13 @@ const staged = <A, E>(answer: Effect.Effect<Result.Result<A, FileProblem>, E>): 
 const inFlight = 3
 
 /** Errors that say something about the request itself; sending it again would get the same answer. */
-const final = S.Union([UploadNotFound, Forbidden, NotSignedIn, ReadFailed, LeftBehind])
+const final = S.Union([UploadNotFound, Forbidden, NotSignedIn, ReadFailed, LeftBehind, FileMoved, ChunkNotLoaded])
 const transient = (error: unknown): boolean => !S.is(final)(error)
 
-/** The reader's last word: the file is read (`Done`), cannot be staged (`Refused`), or the reader failed (`Crashed`). */
+/**
+ * The reader's last word: the file is read (`Done`), cannot be staged (`Refused`), moved on disk (`Moved`), the
+ * reader's code did not load (`Outdated`), or the reader failed (`Crashed`).
+ */
 const isLast = (message: ReadMessage): boolean =>
   ReadMessage.$match(message, {
     Progress: () => false,
@@ -119,6 +129,8 @@ const isLast = (message: ReadMessage): boolean =>
     Chunk: () => false,
     Done: () => true,
     Refused: () => true,
+    Moved: () => true,
+    Outdated: () => true,
     Crashed: () => true
   })
 
@@ -153,6 +165,8 @@ export type UploadEnd = Data.TaggedEnum<{
   readonly Refused: {}
   /** Reading the file or saving its rows failed; a save may work when tried again. */
   readonly Failed: { readonly step: "read" | "save" }
+  /** The page is older than the server: after a reload the file is read again from where it is kept. */
+  readonly Outdated: {}
 }>
 /** Builds and tells apart how an upload ended. */
 export const UploadEnd = Data.taggedEnum<UploadEnd>()
@@ -185,6 +199,36 @@ type Finished = {
   readonly workbook: ReaderWorkbook
 }
 
+const encodeStopped = S.encodeOption(ReaderCause)
+const encodeUnloaded = S.encodeOption(ChunkNotLoaded)
+
+/**
+ * What the page says when the worker itself stopped (`worker.onerror`). An error with a message is the reader crashing
+ * outside its own catch, and crosses as its cause, with the line it names. An error with none is the browser failing to
+ * load the worker's code: after a deploy, its file is no longer served, so it is a chunk that did not load.
+ */
+const stopped = ({ event, fileName }: { readonly event: Event; readonly fileName: string }): ReadMessage => {
+  const where = P.hasProperty(event, "filename") && P.isString(event.filename) ? event.filename : ""
+  const message = P.hasProperty(event, "message") && P.isString(event.message) ? event.message : ""
+  const line = P.hasProperty(event, "lineno") && P.isNumber(event.lineno) ? event.lineno : 0
+  if (Str.isEmpty(message)) {
+    const unloaded = ChunkNotLoaded.make({ cause: { message: "The reader's code did not load", where } })
+    return O.match(encodeUnloaded(unloaded), {
+      onNone: () => ReadMessage.Crashed({ message: crashedSentence(fileName), cause: [] }),
+      onSome: (error) => ReadMessage.Outdated({ error })
+    })
+  }
+  const error = P.hasProperty(event, "error") && P.isError(event.error) ? O.some(event.error) : O.none()
+  const defect = O.match(error, { onNone: () => ({ message: `${message} (${where}:${line})` }), onSome: identity })
+  return ReadMessage.Crashed({
+    message: crashedSentence(fileName),
+    cause: O.match(encodeStopped(Cause.die(defect)), { onNone: () => [], onSome: identity })
+  })
+}
+
+/** What the person reads when the reader itself failed: a sentence about the page, not a problem with the file. */
+const crashedSentence = (fileName: string) => `"${fileName}" could not be read. Reload the page and choose it again.`
+
 /** The reader worker as a stream of its messages. Closing the stream (done, failed or interrupted) ends the worker. */
 const reader = (request: ReadRequest) =>
   Stream.callback<ReadMessage>((queue) =>
@@ -200,15 +244,10 @@ const reader = (request: ReadRequest) =>
             Queue.offerUnsafe(queue, event.data)
             if (isLast(event.data)) Queue.endUnsafe(queue)
           }
-          // The worker's file could not be loaded or crashed: a sentence, not a hang.
+          // The worker stopped: a sentence, not a hang, and one record of why (`handle`, below).
           worker.onerror = (event) => {
             event.preventDefault()
-            Queue.offerUnsafe(
-              queue,
-              ReadMessage.Crashed({
-                message: `"${request.file.name}" could not be read. Reload the page and choose it again.`
-              })
-            )
+            Queue.offerUnsafe(queue, stopped({ event, fileName: request.file.name }))
             Queue.endUnsafe(queue)
           }
           worker.postMessage(wire)
@@ -222,6 +261,9 @@ const reader = (request: ReadRequest) =>
 // The head is internal wire data; parse its structure/Options here, leaving bounds to the existing server read.
 const decodeHead = S.decodeEffect(StagedHead, { disableChecks: true })
 const decodeChunk = S.decodeEffect(S.Array(StagedRow))
+const decodeMoved = S.decodeEffect(FileMoved)
+const decodeUnloaded = S.decodeEffect(ChunkNotLoaded)
+const decodeCrash = S.decodeOption(ReaderCause)
 
 interface UploadProgramOptions {
   readonly registry: AtomRegistry.AtomRegistry
@@ -322,7 +364,25 @@ const program: {
         Done: () => Effect.void,
         Refused: ({ problem: { kind, fileName: name, problem, todo } }) =>
           Effect.fail(FileProblem.make({ kind, fileName: name, problem, todo })),
-        Crashed: ({ message }) => Effect.fail(ReadFailed.make({ message }))
+        // The file's own: said, and never retried.
+        Moved: ({ error }) => Effect.flatMap(Effect.orDie(decodeMoved(error)), Effect.fail),
+        // A typed failure, not a bug: one Warn line with what the browser rejected, and the person's words.
+        Outdated: ({ error }) =>
+          Effect.orDie(decodeUnloaded(error)).pipe(
+            Effect.tap((unloaded) =>
+              Effect.logWarning(
+                "The reader's code did not load: the page is older than the server",
+                Cause.fail(unloaded)
+              )
+            ),
+            Effect.flatMap(Effect.fail)
+          ),
+        // The reader crashed: its whole cause, every reason with its stack, is this crash's one record.
+        Crashed: ({ cause, message }) =>
+          O.match(decodeCrash(cause), {
+            onNone: () => Effect.logError("The file reader stopped"),
+            onSome: (crash) => Effect.logError("The file reader stopped", crash)
+          }).pipe(Effect.andThen(Effect.fail(ReadFailed.make({ message }))))
       })
 
     yield* reader(request).pipe(Stream.mapEffect(handle, { concurrency: inFlight }), Stream.runDrain)
@@ -553,14 +613,22 @@ const start = (input: {
       set(registry, UploadState.cases.Refused.make({ problem: error }))
       return
     }
-    const read = S.is(ReadFailed)(error)
+    // The page is older than the server: said with a Reload button, and the chosen file kept, so saved progress offers
+    // Continue once the person has reloaded. The page never reloads by itself.
+    if (S.is(ChunkNotLoaded)(error)) {
+      onEnd(UploadEnd.Outdated())
+      set(registry, UploadState.cases.Outdated.make({ fileName: file.name }))
+      return
+    }
+    // The file changed on disk: it is read from the disk again only when chosen again, so it is not kept to continue.
+    const read = S.is(ReadFailed)(error) || S.is(FileMoved)(error)
     onEnd(UploadEnd.Failed({ step: read ? "read" : "save" }))
     set(
       registry,
       UploadState.cases.Failed.make({
         fileName: file.name,
         step: read ? "read" : "save",
-        message: read ? error.message : sayError(error, { fields: {} }).sentence
+        message: S.is(ReadFailed)(error) ? error.message : sayError(error, { fields: {} }).sentence
       })
     )
   })

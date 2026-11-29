@@ -26,7 +26,6 @@
   "packages/catalog/web/src/TableAssistant.screen.tsx": 2,
   "packages/catalog/web/src/Upload.atoms.ts": 13,
   "packages/catalog/web/src/UploadStep.screen.tsx": 5,
-  "packages/catalog/web/src/internal/reader.worker.ts": 2,
   "packages/catalog/web/test/ImportPage.test.ts": 2,
   "packages/catalog/web/test/RemoveImport.test.ts": 1,
   "packages/catalog/web/test/RemoveImportAddress.test.ts": 1,

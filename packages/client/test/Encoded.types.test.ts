@@ -5,12 +5,16 @@
  * @packageDocumentation
  */
 import { describe, expectTypeOf, it } from "vitest"
-import type * as M0 from "@inventory/client/MemberAtoms"
-import type * as M1 from "../src/internal/consistencyTimeout.schema.ts"
+import type * as M0 from "@inventory/client/Chunk"
+import type * as M1 from "@inventory/client/File"
+import type * as M2 from "@inventory/client/MemberAtoms"
+import type * as M3 from "../src/internal/consistencyTimeout.schema.ts"
 
 describe("each written-out Encoded", () => {
   it("is its schema's own encoded type", () => {
-    expectTypeOf<M0.NotSentElsewhere.Encoded>().toEqualTypeOf<typeof M0.NotSentElsewhere.Encoded>()
-    expectTypeOf<M1.ConsistencyTimeout.Encoded>().toEqualTypeOf<typeof M1.ConsistencyTimeout.Encoded>()
+    expectTypeOf<M0.ChunkNotLoaded.Encoded>().toEqualTypeOf<typeof M0.ChunkNotLoaded.Encoded>()
+    expectTypeOf<M1.FileMoved.Encoded>().toEqualTypeOf<typeof M1.FileMoved.Encoded>()
+    expectTypeOf<M2.NotSentElsewhere.Encoded>().toEqualTypeOf<typeof M2.NotSentElsewhere.Encoded>()
+    expectTypeOf<M3.ConsistencyTimeout.Encoded>().toEqualTypeOf<typeof M3.ConsistencyTimeout.Encoded>()
   })
 })

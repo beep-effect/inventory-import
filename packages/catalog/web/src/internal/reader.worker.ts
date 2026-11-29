@@ -4,12 +4,13 @@
  *
  * @packageDocumentation
  */
+import * as Cause from "effect/Cause"
+import { identity } from "effect/Function"
 import * as Match from "effect/Match"
 import { stringify } from "@inventory/ui/Json"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import { StagedHead, StagedRow } from "@inventory/catalog-contract/Staging/Staged.read"
 import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
@@ -17,7 +18,10 @@ import type { FileProblem } from "@inventory/catalog-contract/Staging/values/Fil
 import { maxChunkChars, uploadChunks } from "@inventory/catalog-domain/Staging/Upload.rules"
 import { readSpreadsheet } from "./spreadsheet/read.ts"
 import type { ReadProgress } from "./spreadsheet/read.ts"
-import { ReadMessage, ReadRequest } from "./protocol.ts"
+import { ReadMessage, ReadRequest, ReaderCause } from "./protocol.ts"
+import { ChunkNotLoaded } from "@inventory/client/Chunk"
+import { FileMoved } from "@inventory/client/File"
+import type { SpreadsheetTable } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
 import { stageTable, stagingProblem } from "@inventory/catalog-domain/Staging/Staging.rules"
 
 const post = (message: ReadMessage) => self.postMessage(message)
@@ -28,10 +32,25 @@ const post = (message: ReadMessage) => self.postMessage(message)
 const encodeHead = S.encodeOption(StagedHead, { disableChecks: true })
 const encodeChunk = S.encodeOption(S.Array(StagedRow))
 
-const crashed = (file: File) =>
-  ReadMessage.Crashed({
-    message: `"${file.name}" could not be read. Try again, and reload the page if it keeps happening.`
-  })
+/** What the person reads when the reader itself failed: a sentence about the page, not a problem with the file. */
+const crashedSentence = (fileName: string) =>
+  `"${fileName}" could not be read. Try again, and reload the page if it keeps happening.`
+
+const encodeCause = S.encodeOption(ReaderCause)
+const encodeMoved = S.encodeOption(FileMoved)
+const encodeOutdated = S.encodeOption(ChunkNotLoaded)
+
+/**
+ * The reader failed: its whole cause crosses to the page, every reason with its stack, where it is written to the log
+ * as one record (Upload.atoms.ts). A cause that would not encode crosses as none: the page still says the sentence.
+ */
+const crash = ({ cause, fileName }: { readonly fileName: string; readonly cause: Cause.Cause<unknown> }) =>
+  post(
+    ReadMessage.Crashed({
+      message: crashedSentence(fileName),
+      cause: O.match(encodeCause(cause), { onNone: () => [], onSome: identity })
+    })
+  )
 
 /** The file cannot be staged: its problem goes to the page as plain fields. */
 const refuse = (problem: FileProblem) =>
@@ -52,53 +71,73 @@ const throttle = (send: (message: ReadMessage) => void) => {
   }
 }
 
+/** The table read: refused, or its head and chunks posted to the page, in its schema's encoded form. */
+const staged = Effect.fnUntraced(function* (table: SpreadsheetTable): Effect.fn.Return<void, Cause.NoSuchElementError> {
+  const { rows, ...stagedHead } = stageTable({ table })
+  const problem = stagingProblem({
+    fileName: stagedHead.fileName,
+    rowCount: rows.length,
+    columnCount: stagedHead.columns.length
+  })
+  if (O.isSome(problem)) return refuse(problem.value)
+  // Keep the staging refusals above ahead of encoding, as for chunks below.
+  // The complete head crosses in its schema's encoded form, just as the chunks do. Rows the reader made always encode:
+  // a head or a chunk that does not is the reader's own failure, not the file's, and crashes with its stack.
+  const head = yield* encodeHead(StagedHead.make(stagedHead, { disableChecks: true })).pipe(Effect.fromOption)
+  const chunks = yield* O.all(A.map(uploadChunks({ rows }), (chunk) => encodeChunk(chunk))).pipe(Effect.fromOption)
+  // The server refuses a chunk or a head over this size with the same words; saying it here sends nothing.
+  if (stringify(head).length > maxChunkChars) {
+    return refuse(fileProblem.tooLong({ fileName: head.fileName, part: "headings" }))
+  }
+  if (A.some(chunks, (chunk) => stringify(chunk).length > maxChunkChars)) {
+    return refuse(fileProblem.tooLong({ fileName: head.fileName, part: "cells" }))
+  }
+  post(
+    ReadMessage.Head({
+      head,
+      chunkSizes: A.map(chunks, (chunk) => chunk.length),
+      workbook: Match.valueTags(table.format, {
+        xlsx: (format) => ({ sheets: format.sheets, chosen: format.chosen }),
+        csv: () => null
+      })
+    })
+  )
+  A.forEach(chunks, (chunk, seq) => post(ReadMessage.Chunk({ seq, rows: chunk })))
+  post(ReadMessage.Done())
+}, Effect.orDie)
+
+/**
+ * Reads the file and tells the page how it went. What is the file's (its problem, a move on disk) and a chunk of the
+ * reader's code that did not load are each their own message; anything else is the reader's crash.
+ */
 const read = ({ file, sheet }: ReadRequest) =>
   readSpreadsheet({ file, sheet, onProgress: throttle(post) }).pipe(
-    Effect.result,
-    Effect.map((result) => {
-      if (Result.isFailure(result)) return refuse(result.failure)
-      const table = result.success
-      const { rows, ...stagedHead } = stageTable({ table })
-      const problem = stagingProblem({
-        fileName: stagedHead.fileName,
-        rowCount: rows.length,
-        columnCount: stagedHead.columns.length
-      })
-      if (O.isSome(problem)) return refuse(problem.value)
-      // Keep the staging refusals above ahead of encoding, as for chunks below.
-      // The complete head crosses in its schema's encoded form, just as the chunks do.
-      const encodedHead = encodeHead(StagedHead.make(stagedHead, { disableChecks: true }))
-      if (O.isNone(encodedHead)) return post(crashed(file))
-      const head = encodedHead.value
-      const encoded = O.all(A.map(uploadChunks({ rows }), (chunk) => encodeChunk(chunk)))
-      // Rows the reader made always encode: a chunk that does not is the reader's own failure, not the file's.
-      if (O.isNone(encoded)) return post(crashed(file))
-      const chunks = encoded.value
-      // The server refuses a chunk or a head over this size with the same words; saying it here sends nothing.
-      if (stringify(head).length > maxChunkChars) {
-        return refuse(fileProblem.tooLong({ fileName: head.fileName, part: "headings" }))
-      }
-      if (A.some(chunks, (chunk) => stringify(chunk).length > maxChunkChars)) {
-        return refuse(fileProblem.tooLong({ fileName: head.fileName, part: "cells" }))
-      }
-      post(
-        ReadMessage.Head({
-          head,
-          chunkSizes: A.map(chunks, (chunk) => chunk.length),
-          workbook: Match.valueTags(table.format, {
-            xlsx: (format) => ({ sheets: format.sheets, chosen: format.chosen }),
-            csv: () => null
+    Effect.flatMap(staged),
+    Effect.catchTags({
+      FileProblem: (problem) => Effect.sync(() => refuse(problem)),
+      FileMoved: (moved) =>
+        Effect.sync(() =>
+          O.match(encodeMoved(moved), {
+            onNone: () => crash({ fileName: file.name, cause: Cause.fail(moved) }),
+            onSome: (error) => post(ReadMessage.Moved({ error }))
           })
-        })
-      )
-      A.forEach(chunks, (chunk, seq) => post(ReadMessage.Chunk({ seq, rows: chunk })))
-      post(ReadMessage.Done())
+        ),
+      ChunkNotLoaded: (missing) =>
+        Effect.sync(() =>
+          O.match(encodeOutdated(missing), {
+            onNone: () => crash({ fileName: file.name, cause: Cause.fail(missing) }),
+            onSome: (error) => post(ReadMessage.Outdated({ error }))
+          })
+        )
     })
   )
 
 self.onmessage = (event: MessageEvent<ReadRequest.Encoded>) => {
-  // The reader itself broke (not the file): a sentence about the page, not a problem with the file.
-  S.decodeEffect(ReadRequest)(event.data)
-    .pipe(Effect.flatMap(read), Effect.runPromise)
-    .catch(() => post(crashed(event.data.file)))
+  // The reader itself broke (not the file): its whole cause goes to the page, which records it once.
+  Effect.runFork(
+    S.decodeEffect(ReadRequest)(event.data).pipe(
+      Effect.flatMap(read),
+      Effect.catchCause((cause) => Effect.sync(() => crash({ fileName: event.data.file.name, cause })))
+    )
+  )
 }

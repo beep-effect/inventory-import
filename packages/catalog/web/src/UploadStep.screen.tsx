@@ -46,7 +46,7 @@ import { cancelUpload, startUpload, UploadEnd, uploadState } from "./Upload.atom
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { fileProblemTitle } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { fileNameOf, isBusy, isStoppable, progressOf, UploadState } from "./Upload.state.ts"
-import { fileNotKept, sayError } from "@inventory/client/SayError"
+import { fileNotKept, newerVersion, reloadAction, sayError } from "@inventory/client/SayError"
 
 /**
  * What the picker offers: the spreadsheets the reader takes, and the ones it recognises to say how to convert them
@@ -385,7 +385,9 @@ export function UploadStep(props: { readonly canImport: boolean; readonly viewOn
         Refused: () => clear(),
         Failed: ({ step }) => {
           if (step === "read") clear()
-        }
+        },
+        // Kept: after the reload, Continue reads it again from this browser.
+        Outdated: () => {}
       })
     })
   }
@@ -431,6 +433,7 @@ export function UploadStep(props: { readonly canImport: boolean; readonly viewOn
   const dragging = useAtomValue(fileOverPage) && props.canImport && !busy
 
   const failed = O.liftPredicate(UploadState.guards.Failed)(state)
+  const outdated = UploadState.guards.Outdated(state)
   const refused = O.map(O.liftPredicate(UploadState.guards.Refused)(state), (state) => state.problem)
   return (
     <div
@@ -617,6 +620,18 @@ export function UploadStep(props: { readonly canImport: boolean; readonly viewOn
               </Alert>
             )
           })}
+          {outdated ? (
+            // The page is older than the server: the person reloads when ready; the page never reloads by itself.
+            <Alert aria-live="polite">
+              <AlertTitle>{newerVersion.title}</AlertTitle>
+              <AlertDescription>
+                <p>{newerVersion.sentence}</p>
+                <Button variant="outline" size="sm" onClick={reloadAction.onClick}>
+                  {reloadAction.label}
+                </Button>
+              </AlertDescription>
+            </Alert>
+          ) : null}
           {O.match(
             O.orElse(problem, () => O.map(failed, (failure) => failure.message)),
             {

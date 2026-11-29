@@ -5,6 +5,8 @@
  *
  * @packageDocumentation
  */
+import type { ChunkNotLoaded } from "@inventory/client/Chunk"
+import type { FileMoved } from "@inventory/client/File"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import type { StagedHead, StagedRow } from "@inventory/catalog-contract/Staging/Staged.read"
 import { SheetChoice } from "@inventory/catalog-domain/Reading/values/SheetChoice.value"
@@ -72,8 +74,25 @@ export declare namespace ReaderProgress {
 export type PlainHead = StagedHead.Encoded
 
 /**
+ * A failure of the reader as it crosses to the page: every reason of its cause, each failure and defect with its stack
+ * (`S.Defect({ includeStack: true })`: both ends are ours, and it never leaves the page). The page writes it to the log
+ * as one record; it is never shown.
+ */
+export const ReaderCause = S.toCodecJson(
+  S.Cause(S.Defect({ includeStack: true }), S.Defect({ includeStack: true }))
+).annotate({ description: "A failure of the reader worker, every reason with its stack, for the page's log" })
+/** A failure of the reader, decoded: a `Cause` whose failures and defects are `Error`s with their stacks. */
+export type ReaderCause = typeof ReaderCause.Type
+/** `ReaderCause` as it crosses between threads: JSON. */
+export declare namespace ReaderCause {
+  export type Encoded = S.Json
+}
+
+/**
  * What the reader tells the page, in this order: `Progress` any number of times, then either `Refused` (the file
- * cannot be staged), `Crashed` (the reader itself failed), or `Head`, every `Chunk` in order, and `Done`.
+ * cannot be staged), `Moved` (the file changed on disk after it was chosen), `Outdated` (a chunk of the reader's code
+ * did not load: a newer version is out), `Crashed` (the reader itself failed), or `Head`, every `Chunk` in order, and
+ * `Done`.
  */
 export type ReadMessage = Data.TaggedEnum<{
   readonly Progress: ReaderProgress.Encoded
@@ -90,7 +109,12 @@ export type ReadMessage = Data.TaggedEnum<{
   readonly Done: {}
   /** The file's problem as its plain fields: a class does not survive the copy between threads. */
   readonly Refused: { readonly problem: Pick<FileProblem, "kind" | "fileName" | "problem" | "todo"> }
-  readonly Crashed: { readonly message: string }
+  /** The chosen file could not be read any more, in its schema's encoded form. */
+  readonly Moved: { readonly error: FileMoved.Encoded }
+  /** A chunk of the reader's code did not load, in its schema's encoded form. */
+  readonly Outdated: { readonly error: ChunkNotLoaded.Encoded }
+  /** The reader itself failed: `message` for the person, `cause` (`ReaderCause`'s encoded form) for the log. */
+  readonly Crashed: { readonly message: string; readonly cause: S.Json }
 }>
 
 /**

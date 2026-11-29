@@ -6,6 +6,7 @@
  * @packageDocumentation
  */
 import type { D1 } from "@beep/d1/D1"
+import type * as Cause from "effect/Cause"
 import * as Digest from "effect/crypto/Digest"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -186,8 +187,19 @@ const secured = (request: Request) => (response: Response) =>
   )
 
 /**
+ * What a request is answered with when the app could not answer it at all: its layer failed to build (a missing
+ * binding, a setting that does not decode, a model Worker that is not bound), so every request rejects, and the
+ * reporter that would have said why lived in that layer. The answer is a 500 that still carries the security headers,
+ * with no body, and the whole cause is one log line on the runtime the entry runs (the edge's, not the app's), with
+ * every reason and its stack. Nothing of it reaches the response.
+ */
+const unanswered = (cause: Cause.Cause<unknown>): Effect.Effect<Response> =>
+  Effect.logError("The app could not answer", cause).pipe(Effect.as(unsecuredAnswer()))
+
+/**
  * `answer` served in the services of `edge` (the hashing the headers need, and whatever `answer` asks for), each
- * response secured; `dispose` closes the router's layer and `edge`.
+ * response secured; `dispose` closes the router's layer and `edge`. A request the app could not answer at all is
+ * `unanswered`: never a rejection, which the platform would answer with its own page and no headers.
  */
 const servedIn = <R, ER>(
   edge: ManagedRuntime.ManagedRuntime<R | Digest.Digest, ER>,
@@ -197,7 +209,7 @@ const servedIn = <R, ER>(
   serve: (request) =>
     edge.contextEffect.pipe(
       Effect.flatMap((context) => Effect.provideContext(Effect.flatMap(answer(request), secured(request)), context)),
-      Effect.orDie
+      Effect.catchCause(unanswered)
     ),
   dispose: Effect.all([dispose, edge.disposeEffect], { concurrency: "unbounded", discard: true })
 })
