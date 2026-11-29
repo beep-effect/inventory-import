@@ -9,6 +9,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
@@ -24,6 +25,9 @@ import { Repo } from "../../src/Repo.service.ts"
 export type Tree = Readonly<Record<string, string>>
 
 /** JSON text for a file in a tree, written before any Effect runs: a value a test gives is always JSON. */
+/** A law's ledger file, for a test of a law that has one: a law with none has "", which no test writes. */
+export const ledgerOf = (spec: { readonly ledger: O.Option<string> }): string => O.getOrElse(spec.ledger, () => "")
+
 export const json = (value: unknown): string =>
   S.encodeUnknownResult(S.fromJsonString(S.Unknown))(value).pipe(Result.getOrThrow)
 

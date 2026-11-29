@@ -6,7 +6,8 @@
  */
 /**
  * Every file under `root`, or inside one of the workspace `packages` (name to folder), reachable from `entry` by
- * static or dynamic imports, `@/` meaning `alias` and a package specifier meaning the file its exact export names.
+ * static or dynamic imports, `@/` meaning `alias` and a package specifier meaning the file its exact export names: the
+ * files, sorted, or the first import that could not be followed (`problem`), with no files.
  */
 export declare function reachableSources(input: {
   readonly entry: string
@@ -15,4 +16,6 @@ export declare function reachableSources(input: {
   readonly packages?: Readonly<Record<string, string>>
   /** Files that are not followed: pages only a development build shows. */
   readonly except?: ReadonlyArray<string>
-}): ReadonlyArray<string>
+}):
+  | { readonly files: ReadonlyArray<string>; readonly problem: undefined }
+  | { readonly files: ReadonlyArray<string>; readonly problem: string }

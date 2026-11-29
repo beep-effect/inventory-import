@@ -36,8 +36,12 @@ const equalities: ReadonlyArray<string> = ["===", "!==", "==", "!="]
 /** The Effect modules whose `length` reads a list's or a text's length, under the names `imports:check` fixes. */
 const lengthModules: ReadonlyArray<string> = ["A", "Str"]
 
-/** What a value is under parentheses, an optional chain, `!`, `as` or `satisfies`. */
-const bare = (node: unknown): unknown =>
+/**
+ * What a value is under parentheses, an optional chain, `!`, `as` or `satisfies`.
+ *
+ * @example bare(parenthesized) // the expression inside
+ */
+export const bare = (node: unknown): unknown =>
   isNode(node) &&
   (node.type === "ParenthesizedExpression" ||
     node.type === "ChainExpression" ||
@@ -47,8 +51,19 @@ const bare = (node: unknown): unknown =>
     ? bare(node["expression"])
     : node
 
-const isNamed = (node: unknown, names: ReadonlyArray<string>): boolean =>
-  isNode(node) && node.type === "Identifier" && P.isString(node["name"]) && A.contains(names, node["name"])
+/**
+ * Whether a node is an identifier with one of `names`.
+ *
+ * @example isNamed(identifierA, ["A", "Str"]) // true
+ */
+export const isNamed: {
+  (names: ReadonlyArray<string>): (node: unknown) => boolean
+  (node: unknown, names: ReadonlyArray<string>): boolean
+} = dual(
+  2,
+  (node: unknown, names: ReadonlyArray<string>): boolean =>
+    isNode(node) && node.type === "Identifier" && P.isString(node["name"]) && A.contains(names, node["name"])
+)
 
 /** Whether a value reads a length: `xs.length`, `xs?.length`, `A.length(xs)` or `Str.length(s)`. */
 const readsLength = (value: unknown): boolean => {

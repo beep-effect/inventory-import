@@ -94,27 +94,5 @@
         "allowConstantExport": true
       }
     ]
-  },
-  "overrides": [
-    {
-      // Effect's collections, never the native ones, in the app and its tests: HashMap and HashSet for a value handed
-      // on, MutableHashMap and MutableHashSet for one a function fills. WeakMap and WeakSet stay where an entry must go
-      // with its key (Effect has no weak collection). The vendored components in @inventory/ui are ignored by its
-      // config, as published. See "Effect" in CLAUDE.md.
-      "files": ["**/src/**", "**/test/**", "src/**", "test/**"],
-      "rules": {
-        "no-restricted-globals": [
-          "error",
-          {
-            "name": "Map",
-            "message": "Use HashMap (a value handed on) or MutableHashMap (one a function fills) from effect."
-          },
-          {
-            "name": "Set",
-            "message": "Use HashSet (a value handed on) or MutableHashSet (one a function fills) from effect."
-          }
-        ]
-      }
-    }
-  ]
+  }
 }

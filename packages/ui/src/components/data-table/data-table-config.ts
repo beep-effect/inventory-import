@@ -1,3 +1,10 @@
+/**
+ * Local change: its native Map and Set moved to Effect's collections (collections:check, 2026-11-29); no longer as its
+ * registry has it.
+ *
+ * @packageDocumentation
+ */
+import * as HashSet from "effect/HashSet"
 import * as P from "effect/Predicate"
 import * as Str from "effect/String"
 import type { ColumnDef, RowData } from "@tanstack/react-table"
@@ -207,8 +214,8 @@ export function getUnmatchedConfigIds<TData extends RowData>(
   configs: DataTableColumnConfigs,
   columns: readonly ColumnDef<DataTableFeatures, TData>[]
 ) {
-  const columnIds = new Set(getLeafColumns(columns).map((column) => getColumnId(column)))
-  return Object.keys(configs).filter((columnId) => !columnIds.has(columnId))
+  const columnIds = HashSet.fromIterable(getLeafColumns(columns).map((column) => getColumnId(column)))
+  return Object.keys(configs).filter((columnId) => !HashSet.has(columnIds, columnId))
 }
 
 function getFilterVariants<TColumns extends DataTableColumnConfigs>(columns: TColumns) {
