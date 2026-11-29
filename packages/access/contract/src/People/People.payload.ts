@@ -6,6 +6,7 @@
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { Role } from "@inventory/kernel/Role"
 import { Sentence } from "@inventory/kernel/Text"
+import type * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import { $AccessContractId } from "../internal/identity.ts"
 import { emailDescription, EmailToFind } from "./values/EmailToFind.value.ts"
@@ -26,6 +27,13 @@ export class AddPerson extends S.Opaque<AddPerson, { readonly brand: unique symb
     role: Role.pipe(S.annotateKey({ messageMissingKey: "Choose a role: viewer, editor or admin." }))
   }).pipe($I.annoteSchema("AddPerson", { description: "Add the person who signed up with this email, with this role" }))
 ) {}
+/** The encoded value of `AddPerson`, written out. */
+export declare namespace AddPerson {
+  export interface Encoded {
+    readonly email: EmailToFind.Encoded
+    readonly role: Role.Encoded
+  }
+}
 
 /**
  * Give a member this role.
@@ -37,6 +45,12 @@ export class ChangeRole extends S.Opaque<ChangeRole, { readonly brand: unique sy
     role: Role.pipe(S.annotateKey({ messageMissingKey: "Choose a role: viewer, editor or admin." }))
   }).pipe($I.annoteSchema("ChangeRole", { description: "Give a member this role" }))
 ) {}
+/** The encoded value of `ChangeRole`, written out. */
+export declare namespace ChangeRole {
+  export interface Encoded {
+    readonly role: Role.Encoded
+  }
+}
 
 /**
  * The two reasons an add comes to nothing: nobody signed up with the email, or they are already a member.
@@ -55,6 +69,10 @@ export const AddPersonProblemKind = LiteralKit(["noAccount", "alreadyMember"]).p
  * @category models
  */
 export type AddPersonProblemKind = typeof AddPersonProblemKind.Type
+/** The encoded value of `AddPersonProblemKind`, written out. */
+export declare namespace AddPersonProblemKind {
+  export type Encoded = "noAccount" | "alreadyMember"
+}
 
 /**
  * Why an admin's "add a person" could not add them, as data the form shows beside the email typed: nobody has
@@ -74,6 +92,15 @@ export class AddPersonProblem extends S.Opaque<AddPersonProblem, { readonly bran
     })
   )
 ) {}
+/** The encoded value of `AddPersonProblem`, written out. */
+export declare namespace AddPersonProblem {
+  export interface Encoded {
+    readonly _tag: "AddPersonProblem"
+    readonly kind: AddPersonProblemKind.Encoded
+    readonly problem: Sentence.Encoded
+    readonly todo: Sentence.Encoded
+  }
+}
 
 /**
  * What adding a person comes to: the person added (or already there with that role), or why not
@@ -94,3 +121,7 @@ export const AddPersonOutcome = S.Result(Person, AddPersonProblem).pipe(
  * @category models
  */
 export type AddPersonOutcome = typeof AddPersonOutcome.Type
+/** The encoded value of `AddPersonOutcome`, written out. */
+export declare namespace AddPersonOutcome {
+  export type Encoded = Result.Result<Person.Encoded, AddPersonProblem.Encoded>
+}

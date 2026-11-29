@@ -92,6 +92,18 @@ export class IncompleteCacheSettings extends S.TaggedError<IncompleteCacheSettin
 }
 
 /**
+ * `IncompleteCacheSettings` on the wire.
+ *
+ * @category errors
+ */
+export declare namespace IncompleteCacheSettings {
+  export interface Encoded {
+    readonly _tag: "IncompleteCacheSettings"
+    readonly missing: ReadonlyArray<string>
+  }
+}
+
+/**
  * The cache's settings from what the owner gave: all three, none (the stack then writes no cache setting, and CI
  * runs with turbo's local cache only), or a refusal naming what is missing.
  *

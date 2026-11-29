@@ -11,9 +11,11 @@
  * @packageDocumentation
  */
 import { describe, expect, it, layer } from "@effect/vitest"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+import { ConfirmRequest, decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { RowDecisionFlags, SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
-import type { ColumnMove, MappingChoice } from "@inventory/catalog-contract/Import/Mapping.read"
+import { MappingChoice } from "@inventory/catalog-contract/Import/Mapping.read"
+import type { ColumnMove } from "@inventory/catalog-contract/Import/Mapping.read"
+import { StagedHead } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { Field } from "@inventory/catalog-contract/values/Field.value"
 import type { ItemFields } from "@inventory/catalog-contract/Item/Item.read"
@@ -115,12 +117,13 @@ const reviewed = tableOf("reviewed.csv", [
 ])
 
 /** A pick by hand of a heading's column for a field, or of none. */
-const pick = (field: Field, heading: O.Option<Heading>): MappingChoice => ({
-  field,
-  column: O.map(heading, column),
-  by: "person",
-  at: 0
-})
+const pick = (field: Field, heading: O.Option<Heading>): MappingChoice =>
+  MappingChoice.make({
+    field,
+    column: O.map(heading, column),
+    by: "person",
+    at: 0
+  })
 const to = (field: Field, heading: Heading): MappingChoice => pick(field, O.some(heading))
 
 /** What fills each field under these picks of `table`, as a screen writes it into a match. */
@@ -195,7 +198,13 @@ const storedFor = Effect.fn("storedFor")(function* (
   const imports = yield* importsEndpoints
   const first = yield* stage(stocked).pipe(as(marcus))
   yield* imports
-    .commit({ params: { id: first.id }, payload: { revision: first.revision, madeOn: {}, set: {}, clear: [] } })
+    .commit({
+      params: { id: first.id },
+      payload: ConfirmRequest.make(
+        { revision: first.revision, madeOn: {}, set: {}, clear: [] },
+        { disableChecks: true }
+      )
+    })
     .pipe(as(marcus))
   const view = yield* stage(table).pipe(as(marcus))
   return view.storedItems
@@ -770,7 +779,8 @@ describe("what a match took back, read from the columns at each matching", () =>
     it.effect("for any matches and decisions on the file, in any order", () =>
       Effect.gen(function* () {
         const storedItems = yield* storedFor(reviewed)
-        const { rows: _rows, ...head } = reviewed
+        const { rows: _rows, ...fromTable } = reviewed
+        const head = StagedHead.make(fromTable)
         const compare: CompareAtMatch = (asked) =>
           Effect.succeed({
             changed: comparisonsChanged({

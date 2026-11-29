@@ -27,14 +27,13 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
-import { takenBackRowsNamed } from "@inventory/catalog-contract/Import/Import.read"
-import type { MatchTakeBack } from "@inventory/catalog-contract/Import/Import.read"
-import type { StagedHead, StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import { MatchTakeBack, takenBackRowsNamed } from "@inventory/catalog-contract/Import/Import.read"
+import { StagedHead, StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { fields } from "@inventory/catalog-contract/values/Field.value"
 import type { Field } from "@inventory/catalog-contract/values/Field.value"
 import { ColumnMove, MappingChoice, matchedColumn } from "@inventory/catalog-contract/Import/Mapping.read"
-import { RowDecision } from "@inventory/catalog-contract/Import/Decision.payload"
-import type { RowDecisionFlags, SavedDecisions, StaleAccept } from "@inventory/catalog-contract/Import/Decision.payload"
+import { RowDecision, StaleAccept } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { RowDecisionFlags, SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
 import { ImportEvent } from "./events/ImportEvent.union.ts"
 import { applyPatch, Part, Patch as GroupPatch } from "../Review/ReviewFold.rules.ts"
 import { Change } from "../values/Change.value.ts"
@@ -64,7 +63,7 @@ export const columnsOf = (input: {
   readonly head: StagedHead
   readonly choices: ReadonlyArray<MappingChoice>
 }): ((field: Field) => O.Option<number>) => {
-  const mapping = matchColumns({ table: { ...input.head, rows: [] }, choices: input.choices })
+  const mapping = matchColumns({ table: StagedTable.make({ ...input.head, rows: [] }), choices: input.choices })
   return (field) =>
     O.map(
       O.flatMap(
@@ -124,7 +123,8 @@ export const movesOfMatch = (input: {
   const unkept = matchedUnkept({ choices: input.before, moves: input.kept })
   return A.map(
     A.filter(fields, (field) => !sameColumn(was(field), now(field))),
-    (field): ColumnMove => ({ field, at: input.at, was: was(field), column: now(field), knownFrom: unkept(field) })
+    (field): ColumnMove =>
+      ColumnMove.make({ field, at: input.at, was: was(field), column: now(field), knownFrom: unkept(field) })
   )
 }
 
@@ -236,13 +236,13 @@ const judgeRow = (input: {
       : A.findFirst(otherFields, (field) => stale(field) && input.changed(field))
   const twin = skuMoved && hasKeep(decision)
   const taken: ReadonlyArray<StaleAccept> = [
-    ...A.map(A.filter(decision.accepted, stale), (field) => ({ rowId, field, kind: "accept" as const })),
-    ...A.map(A.filter(decision.reverted, stale), (field) => ({ rowId, field, kind: "undo" as const })),
+    ...A.map(A.filter(decision.accepted, stale), (field) => StaleAccept.make({ rowId, field, kind: "accept" })),
+    ...A.map(A.filter(decision.reverted, stale), (field) => StaleAccept.make({ rowId, field, kind: "undo" })),
     ...O.match(storedBy, {
       onNone: A.empty,
-      onSome: (field) => [{ rowId, field, kind: "stored" as const }]
+      onSome: (field) => [StaleAccept.make({ rowId, field, kind: "stored" })]
     }),
-    ...(twin ? [{ rowId, field: "sku", kind: "twin" as const }] : [])
+    ...(twin ? [StaleAccept.make({ rowId, field: "sku", kind: "twin" })] : [])
   ]
   return {
     decision: {
@@ -390,7 +390,7 @@ export const comparisonsChanged = (input: {
   readonly itemsOf: ItemsOfRow
   readonly questions: ReadonlyArray<ComparisonQuestion>
 }): ReadonlyArray<ComparisonChanged> => {
-  const now = columnsOf({ head: input.table, choices: input.choices })
+  const now = columnsOf({ head: StagedHead.make(input.table), choices: input.choices })
   return changedComparisons({ ...input, now, then: columnAt({ choices: input.choices, moves: input.moves, now }) })
 }
 
@@ -458,15 +458,17 @@ const changedComparisons = (
   }
   // Every field on the column it reads now, but those pinned to the column they read then.
   const pinned = (pins: ReadonlyArray<Pin>): ReadonlyArray<MappingChoice> =>
-    A.map(fields, (field): MappingChoice => ({
-      field,
-      column: O.match(
-        A.findFirst(pins, (pin) => pin.field === field),
-        { onNone: () => now(field), onSome: (pin) => pin.column }
-      ),
-      by: "person",
-      at: 0
-    }))
+    A.map(fields, (field): MappingChoice =>
+      MappingChoice.make({
+        field,
+        column: O.match(
+          A.findFirst(pins, (pin) => pin.field === field),
+          { onNone: () => now(field), onSome: (pin) => pin.column }
+        ),
+        by: "person",
+        at: 0
+      })
+    )
   const nowComparison = comparisonOf(
     input.choices,
     R.fromEntries(A.map(asked, ({ question }) => [question.rowId, question.now] as const))
@@ -632,7 +634,7 @@ export type GroupMade = DecisionsMade["groups"][number]
 
 // Every field on the column it reads under these columns, as a person's choice: what the review is asked with.
 const choicesOf = (read: (field: Field) => O.Option<number>): ReadonlyArray<MappingChoice> =>
-  A.map(fields, (field): MappingChoice => ({ field, column: read(field), by: "person", at: 0 }))
+  A.map(fields, (field): MappingChoice => MappingChoice.make({ field, column: read(field), by: "person", at: 0 }))
 
 // One part an act on a group laid on one row, and that act.
 type Laid = { readonly group: GroupMade; readonly patch: GroupPatch }
@@ -899,7 +901,7 @@ export const takenBackAt: {
   A.dedupeWith(
     A.map(
       A.filter(found.takenBack, (part) => part.matching === matching),
-      (part): StaleAccept => ({ rowId: part.rowId, field: part.field, kind: part.kind })
+      (part): StaleAccept => StaleAccept.make({ rowId: part.rowId, field: part.field, kind: part.kind })
     ),
     (a, b) => a.rowId === b.rowId && a.field === b.field && a.kind === b.kind
   )
@@ -1115,23 +1117,27 @@ export const takenBackOfMatch = (input: {
         return A.isReadonlyArrayEmpty(rows)
           ? []
           : [
-              {
-                revision: input.revision,
-                by: input.by,
-                field,
-                matched: O.some(input.matched),
-                reads: O.some(input.reads(field)),
-                kind,
-                count: rows.length,
-                rows: named,
-                saved: O.some(
-                  R.fromEntries(
-                    A.getSomes(
-                      A.map(named, (rowId) => O.map(R.get(input.savedAt, rowId), (at) => [rowId, at] as const))
+              // Its rows are the ones the match took back, as named: not checked again.
+              MatchTakeBack.make(
+                {
+                  revision: input.revision,
+                  by: input.by,
+                  field,
+                  matched: O.some(input.matched),
+                  reads: O.some(input.reads(field)),
+                  kind,
+                  count: rows.length,
+                  rows: named,
+                  saved: O.some(
+                    R.fromEntries(
+                      A.getSomes(
+                        A.map(named, (rowId) => O.map(R.get(input.savedAt, rowId), (at) => [rowId, at] as const))
+                      )
                     )
                   )
-                )
-              }
+                },
+                { disableChecks: true }
+              )
             ]
       })
     )
@@ -1211,7 +1217,7 @@ export const planMatch = Effect.fnUntraced(function* (input: {
   const at = input.revision + 1
   const leaving = (stamp: number): ReadonlyArray<MappingChoice> => [
     ...A.filter(input.choices, (old) => old.field !== field),
-    { field, column, by: "person", at: stamp }
+    MappingChoice.make({ field, column, by: "person", at: stamp })
   ]
   const added = movesOfMatch({ head: input.head, before: input.choices, after: leaving(at), kept: input.moves, at })
   const stamp = A.some(added, (move) => move.field === field)
