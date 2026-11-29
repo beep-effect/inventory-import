@@ -40,6 +40,7 @@ import {
   serviceShapes,
   serviceShapeSentence
 } from "./ShapeRules.check.ts"
+import { sweepLower, sweepPlaces, sweepSentence } from "./Sweep.check.ts"
 import { dualHelpers, dualSentence, readonlyProperties, readonlySentence } from "./Shapes.check.ts"
 import { tags, tagsSentence } from "./Tags.check.ts"
 import { tryStatements, trySentence } from "./Try.check.ts"
@@ -158,6 +159,20 @@ export const encodedCommand = Command.make(
   (flags) => Effect.flatMap(encodedTests(flags.write), emit(encodedSentence))
 ).pipe(Command.withDescription("Each schema's written-out Encoded is compared with its own by a generated type test"))
 
+/** `laws places <path>`: every place under a path that breaks the dual or a shape-rules law, listed files included. */
+export const placesCommand = Command.make(
+  "places",
+  {
+    path: Argument.String("path").pipe(Argument.withDescription("A path from the root: a package's folder or a file"))
+  },
+  (flags) => Effect.flatMap(sweepPlaces(flags.path), emit(sweepSentence))
+).pipe(Command.withDescription("Every place under a path that breaks the dual or a shape-rules law, listed or not"))
+
+/** `laws lower`: each shape-rules ledger lowered to what the tree holds, never raised. */
+export const lowerCommand = Command.make("lower", {}, () => Effect.flatMap(sweepLower(), emit(sweepSentence))).pipe(
+  Command.withDescription("Lower each dual and shape-rules ledger to what the tree holds; a file that rose is named")
+)
+
 /** `laws service-shape`: a service's shape is a named interface, and its layers name each member (R1). */
 export const serviceShapeCommand = Command.make("service-shape", {}, () =>
   Effect.flatMap(serviceShapes, emit(serviceShapeSentence))
@@ -246,8 +261,10 @@ export const lawsCommand = Command.make("laws").pipe(
     fastRefreshCommand,
     fnReturnCommand,
     keysCommand,
+    lowerCommand,
     modelInputsCommand,
     ontologyTermsCommand,
+    placesCommand,
     opaqueStructsCommand,
     privatePathsCommand,
     promisesCommand,

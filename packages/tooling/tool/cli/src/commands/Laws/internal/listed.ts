@@ -11,6 +11,7 @@ import * as Order from "effect/Order"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import type { RepoError } from "../../../Cli.errors.ts"
 import { Repo } from "../../../Repo.service.ts"
 import { err, type Line, out } from "../../../Report.schema.ts"
 import { type Stopped, Unread, unreadable, unreadSentence } from "./budget.ts"
@@ -139,6 +140,29 @@ export const listedSentence = (spec: ListedSpec): ((finding: ListedFinding) => L
 }
 
 /**
+ * The code files git would commit that `spec`'s law reads, from the root, or what git said when it could not list them.
+ *
+ * @category rules
+ */
+export const listedFiles = Effect.fn("listed.listedFiles")(function* (
+  spec: ListedSpec
+): Effect.fn.Return<Result.Result<ReadonlyArray<string>, string>, RepoError, Repo> {
+  const repo = yield* Repo
+  const git = yield* repo.run("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--deduplicate"])
+  if (git.code !== 0) return Result.fail(Str.trim(git.stderr))
+  const hashed = spec.leavesHashedKit ? yield* hashedKitFiles() : []
+  const files = yield* Effect.filter(
+    A.filter(
+      Str.split("\0")(git.stdout),
+      (file) => isCode(file) && !A.some(spec.leftOut, (path) => Str.startsWith(path)(file)) && !A.contains(hashed, file)
+    ),
+    (file) => repo.exists(repo.join(repo.root, file)),
+    { concurrency: 1 }
+  )
+  return Result.succeed(files)
+})
+
+/**
  * Runs `spec`'s law over every code file git would commit, from the repository's root.
  *
  * @category rules
@@ -157,17 +181,9 @@ export const listedLaw = Effect.fn("listed.listedLaw")(function* (spec: ListedSp
     )
   const ledger = yield* readLedger(spec.ledger)
   if (Result.isFailure(ledger)) return refused([ListedFinding.cases.Ledger.make({ said: ledger.failure })])
-  const git = yield* repo.run("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--deduplicate"])
-  if (git.code !== 0) return refused([ListedFinding.cases.Unlisted.make({ why: Str.trim(git.stderr) })])
-  const hashed = spec.leavesHashedKit ? yield* hashedKitFiles() : []
-  const files = yield* Effect.filter(
-    A.filter(
-      Str.split("\0")(git.stdout),
-      (file) => isCode(file) && !A.some(spec.leftOut, (path) => Str.startsWith(path)(file)) && !A.contains(hashed, file)
-    ),
-    (file) => repo.exists(repo.join(repo.root, file)),
-    { concurrency: 1 }
-  )
+  const listed = yield* listedFiles(spec)
+  if (Result.isFailure(listed)) return refused([ListedFinding.cases.Unlisted.make({ why: listed.failure })])
+  const files = listed.success
   const found = yield* Effect.forEach(
     files,
     (file) =>

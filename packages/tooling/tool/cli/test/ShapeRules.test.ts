@@ -18,6 +18,7 @@ import {
   serviceShapeSpec,
   dualGeneratorsSpec
 } from "../src/commands/Laws/ShapeRules.check.ts"
+import { sweepLower, sweepPlaces, sweepSentence, sweptSpecs } from "../src/commands/Laws/Sweep.check.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import { inTree, json, onMain, printed } from "./support/tree.ts"
@@ -158,6 +159,37 @@ describe("the shape-rules laws over a repository", () => {
         })
       )
       expect(said).toContain(`err: packages/x/src/a.ts:2  ${fnReturnSpec.instead}`)
+    })
+  )
+
+  it.effect("lowers a ledger to what the tree holds, never raises one, and names every place under a path", () =>
+    Effect.gen(function* () {
+      const generators =
+        'import * as Effect from "effect/Effect"\nexport const f = Effect.fn("f")(function* () { return 1 })\n'
+      const said = yield* inTree(
+        { "packages/x/src/a.ts": generators, "packages/x/src/b.ts": generators },
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          for (const spec of sweptSpecs) yield* repo.write(repo.join(repo.root, spec.ledger), json({}))
+          yield* repo.write(repo.join(repo.root, fnReturnSpec.ledger), json({ "packages/x/src/a.ts": 3 }))
+          yield* onMain()
+          const placed = yield* sweepPlaces("packages/x")
+          const lowered = yield* sweepLower()
+          const ledger = yield* repo.text(repo.join(repo.root, fnReturnSpec.ledger))
+          return {
+            placed: printed(render(sweepSentence)(placed)),
+            lowered: printed(render(sweepSentence)(lowered)),
+            ledger
+          }
+        })
+      )
+      expect(said.placed).toContain("out: packages/x/src/a.ts:2  fn-return:check")
+      expect(said.placed).toContain("out: packages/x/src/b.ts:2  fn-return:check")
+      expect(said.lowered).toContain(`out: lowered ${fnReturnSpec.ledger}  packages/x/src/a.ts  3 -> 1`)
+      expect(said.lowered).toContain(
+        `err: ${fnReturnSpec.ledger}  packages/x/src/b.ts  rose from 0 to 1: the law refuses it; write what its lines say instead`
+      )
+      expect(said.ledger).toBe('{\n  "packages/x/src/a.ts": 1\n}\n')
     })
   )
 })
