@@ -23,8 +23,9 @@ My engineering rules are in `CLAUDE.md` and [patterns](../patterns.md). This pag
   Effect 3 from memory. Check: `bun run typecheck` passes, and no import names `@effect/platform`.
 - **Effect's collections, never `Map` or `Set`**, in every code file, as a value or as a type: `HashMap` and `HashSet`
   for a value handed on (React state included), `MutableHashMap` and `MutableHashSet` for one a function fills and
-  reads. `WeakMap` and `WeakSet` stay where an entry must go with its key; Effect has no weak collection. Neither keeps
-  insertion order, and both compare objects by their fields: [the laws](../laws.md) say what to do about each. Check:
+  reads. `WeakMap` and `WeakSet` stay where an entry must go with its key; Effect has no weak collection. `HashMap` and
+  `HashSet` keep no insertion order, and all four compare objects by their fields: [the laws](../laws.md) say what to
+  do about each. Check:
   `bun run check` (`collections:check`).
 - **No deprecated API is used**, a library's or our own ([deprecated APIs](deprecated-apis.md)). Check: `bun run
   check` (`deprecated:check`).

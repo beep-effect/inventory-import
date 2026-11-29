@@ -114,9 +114,9 @@ profile, its copied tests included, with no override.
   `ReadonlySet`). `HashMap` and `HashSet` for a value handed on (React state and atoms included), `MutableHashMap` and
   `MutableHashSet` for one a function fills, or a `Record` keyed by text, or `A.dedupe`. `WeakMap` and `WeakSet` stay
   where an entry must go with its key (Effect has no weak collection), holding no native collection. Two differences
-  bite when one is moved: Effect's collections keep **no insertion order**, so where the order reaches the screen
-  (files in the order added, steps on the page, undo history) keep an ordered `ReadonlyArray` and look up in it, or
-  keep the order beside the lookup; and Effect's `Equal` and `Hash` are **structural for every object** that does not
+  bite when one is moved: `HashMap` and `HashSet` keep **no insertion order** (`MutableHashMap` and `MutableHashSet`
+  do, as they iterate a native `Map` inside), so where a value handed on is shown in order (files in the order added,
+  steps on the page) keep an ordered `ReadonlyArray` and look up in it, or keep the order beside the lookup; and Effect's `Equal` and `Hash` are **structural for every object** that does not
   implement `Equal`, so two distinct objects with the same fields (two `File`s, two empty sets of listeners) are one
   key: key by a primitive id, or mark the object with `Equal.byReferenceUnsafe`. The law has no ledger; its one named
   exception (`collectionsSpec` in `Laws/Collections.check.ts`) is Oxigraph's solutions, which the library returns as a
