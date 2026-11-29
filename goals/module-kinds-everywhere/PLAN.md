@@ -23,7 +23,7 @@ were added on 2026-11-29 with decision 25; they keep the numbers after 15 so no 
 | 7 | Client and review renamed | `packages/client`, `packages/review` | step 5 | done |
 | 8 | Infra, ontology and the CLI renamed | `packages/infra`, `packages/ontology`, `packages/tooling/tool/cli` | step 5 | done |
 | 9 | The two apps' files given endings | `apps/inventory/src`, `apps/model/src` | step 5; no uptake branch open on the app | done |
-| 10 | Foundation and `ui`: a file is named for its module or carries a kind; an ending the registry does not know is renamed | `packages/foundation/*`, `packages/ui` | step 5 | todo |
+| 10 | Foundation and `ui`: a file is named for its module or carries a kind; an ending the registry does not know is renamed | `packages/foundation/*`, `packages/ui` | step 5 | done |
 | 11 | The models' `.rules.ts` files renamed by their group's rule, each model's lock unchanged | 17 of catalog's model, 5 of access's, 1 of usage's, 1 of catalog's contract | step 4 | done |
 | 12 | The other `.rules.ts` files renamed by their group's rule | 41 of the CLI, 9 elsewhere | step 4; step 8 for the CLI | done |
 | 13 | `.value.ts` as a kind of a model and a contract, always in a `values/` folder (decision 25a), a module's or the model's own; `.id.ts` held to one id; the models' `turbo.json` inputs read the ending | `Kinds.schema.ts` (its `schema` row says "value schemas" today), `BlockFiles.check.ts` (`foldered` knows two folders), `packages/*/model/turbo.json` | [research 01](../../explorations/module-taxonomy/research/01-the-values-of-the-models.md) | todo |
@@ -282,3 +282,19 @@ file in common.
 - **Seen on screen**, fresh database, port 5179: "Use items_messy.csv" read Ready 155, Needs a decision 24, Cannot
   import 21, All 200; "Import 155, skip 45" then "Import 155 items" read Imported 155, Not imported 45, Already
   there 0, All 200; Items read "155 items".
+
+## Choices made in step 10
+
+- **Nine files take their module's name** (decision 29): `Csv.codec.ts` is `Csv.ts`, `Xlsx.codec.ts` is `Xlsx.ts`,
+  `Pointer.mark.ts` is `Pointer.ts`, and in `ui` `Dates.format.ts`, `Json.codec.ts`, `ProposalSource.words.ts`,
+  `SaveFile.browser.ts`, `TextWidth.measure.ts` and `Theme.provider.tsx` lose their ending. Each was an ending the
+  registry does not hold, or holds for another layer (`browser`). No export key changed: `@beep/csv/Csv`,
+  `@inventory/ui/Theme` and the rest read as before.
+- **The csv and xlsx barrels are gone** with their `"."` keys (decision 33): no file imported `@beep/csv` or
+  `@beep/xlsx` bare. The vendored barrels of `identity`, `utils` and `types` stay: the law asks nothing of a
+  vendored file.
+- **The registry's waiting list is empty.** The table itself leaves at step 15.
+- **The dated briefs under `explorations/ideal-architecture` and the finished goals keep the old names**: they say
+  what was planned then.
+- **Not looked at on screen**: no file of `packages/catalog`, `packages/client` or an app was renamed; `ui`'s six
+  kept their export keys, and the type-check and the screens' tests pass.
