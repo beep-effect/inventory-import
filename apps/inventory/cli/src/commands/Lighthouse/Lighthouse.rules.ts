@@ -1,0 +1,151 @@
+/**
+ * What `lighthouse` runs and prints: Lighthouse's words for each preset, and from each JSON report every category's
+ * score and every audit that scored below 90 with the element it names.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import * as R from "effect/Record"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+
+import { CommandFailed } from "../../Cli.errors.ts"
+
+/**
+ * Where the reports and the preview's log go, from the app's folder (git-ignored).
+ *
+ * @category constants
+ */
+export const reportFolder = ".scratch/lighthouse"
+
+/**
+ * The two presets, in the order they run.
+ *
+ * @category constants
+ */
+export const presets: ReadonlyArray<"mobile" | "desktop"> = ["mobile", "desktop"]
+
+/**
+ * Lighthouse's words for one preset of the page at `url`, its reports written beside each other.
+ *
+ * @category rules
+ */
+export const lighthouseArgs = (input: {
+  readonly url: string
+  readonly preset: "mobile" | "desktop"
+}): ReadonlyArray<string> => [
+  "lighthouse@13.6.0",
+  input.url,
+  "--quiet",
+  "--chrome-flags=--headless=new --no-sandbox",
+  ...(input.preset === "desktop" ? ["--preset=desktop"] : []),
+  "--output=json",
+  "--output=html",
+  `--output-path=${reportFolder}/${input.preset}`
+]
+
+/** The parts of a Lighthouse JSON report the summary reads; the rest of the file is ignored. */
+const Report = S.fromJsonString(
+  S.Struct({
+    categories: S.Record(
+      S.String,
+      S.Struct({
+        title: S.String.pipe(S.annotateKey({ description: "The category's name: Performance, Accessibility, ..." })),
+        score: S.NullOr(S.Finite).pipe(S.annotateKey({ description: "From 0 to 1, or null when it was not scored" })),
+        auditRefs: S.Array(
+          S.Struct({
+            id: S.String.pipe(S.annotateKey({ description: "The audit's key in `audits`" })),
+            weight: S.Finite.pipe(S.annotateKey({ description: "Its weight in the category's score" }))
+          })
+        ).pipe(S.annotateKey({ description: "The audits the category is made of, in order" }))
+      })
+    ).pipe(S.annotateKey({ description: "Each category, in the report's order" })),
+    audits: S.Record(
+      S.String,
+      S.Struct({
+        title: S.String.pipe(S.annotateKey({ description: "What the audit checks" })),
+        score: S.NullOr(S.Finite).pipe(S.annotateKey({ description: "From 0 to 1, or null when it is not scored" })),
+        displayValue: S.optionalKey(S.String).pipe(S.annotateKey({ description: "The measured value, as shown" })),
+        details: S.optionalKey(
+          S.Struct({
+            items: S.optionalKey(S.Unknown).pipe(S.annotateKey({ description: "What the audit found, one item each" }))
+          })
+        ).pipe(S.annotateKey({ description: "The audit's findings" }))
+      })
+    ).pipe(S.annotateKey({ description: "Every audit, by its id" }))
+  })
+)
+
+/**
+ * An audit's items, when they are a list (some audits keep an object there): each item's element, when it names one.
+ * Only the summary reads them, and an audit whose items are not a list names no element.
+ */
+const itemsOf = S.decodeUnknownOption(
+  S.Struct({
+    node: S.optionalKey(
+      S.Struct({
+        snippet: S.optionalKey(S.String).pipe(S.annotateKey({ description: "The element's HTML" }))
+      })
+    ).pipe(S.annotateKey({ description: "The element the item names" }))
+  }).pipe(S.Array)
+)
+
+/** A score from 0 to 1 as a whole number from 0 to 100, as `Math.round(score * 100)` reads one (null is 0). */
+const hundred = (score: number | null): number => Math.round((score === null ? 0 : score) * 100)
+
+/**
+ * The summary's lines for one preset's report: its scores, then each weighted audit below 90.
+ *
+ * @category rules
+ */
+export const summaryLines = Effect.fn("lighthouse.summaryLines")(function* (input: {
+  readonly preset: string
+  readonly text: string
+}): Effect.fn.Return<ReadonlyArray<string>, CommandFailed> {
+  const report = yield* S.decodeEffect(Report)(input.text).pipe(
+    Effect.mapError((cause) =>
+      CommandFailed.make({
+        message: `${reportFolder}/${input.preset}.report.json is not a Lighthouse report: ${cause.message}`
+      })
+    )
+  )
+  const categories = R.values(report.categories)
+  const scores = A.join(
+    A.map(categories, (category) => `${category.title} ${hundred(category.score)}`),
+    ", "
+  )
+  const below = A.flatMap(categories, (category) =>
+    A.flatMap(category.auditRefs, (ref): ReadonlyArray<string> =>
+      O.match(R.get(report.audits, ref.id), {
+        onNone: () => [],
+        onSome: (audit) => {
+          if (ref.weight === 0 || audit.score === null || audit.score >= 0.9) return []
+          const items = O.match(itemsOf(audit.details?.items), {
+            onNone: A.empty,
+            onSome: A.fromIterable
+          })
+          const snippet = O.match(
+            A.findFirst(items, (item) => item.node !== undefined),
+            {
+              onNone: () => "",
+              onSome: (item) => (item.node?.snippet === undefined ? "" : item.node.snippet)
+            }
+          )
+          const shown = audit.displayValue === undefined ? "" : audit.displayValue
+          return [`  ${category.title}: ${audit.title} ${shown} ${Str.slice(0, 120)(snippet)}`]
+        }
+      })
+    )
+  )
+  return [`${input.preset}: ${scores}`, ...below]
+})
+
+/**
+ * The last line: where the HTML reports are.
+ *
+ * @category constants
+ */
+export const reportsLine = `HTML reports: ${reportFolder}/mobile.report.html, ${reportFolder}/desktop.report.html`

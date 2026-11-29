@@ -41,3 +41,26 @@ print it.
 ```ts
 Effect.mapError((cause) => RepoError.make({ path, message: `${path} could not be read: ${Formatter.format(cause)}` }))
 ```
+
+## A failure dropped on purpose
+
+A swallow names its log level (`bun run swallow:check`). `Effect.ignore` and `Effect.ignoreCause` take
+`{ log, message }` (`node_modules/effect/src/Effect.ts`, `ignore`): `log` is a severity (`"Warn"`, `"Debug"`, …) and
+the failure or the whole cause is logged at it under `message`.
+
+```ts
+// Nothing is lost: Debug.
+dropFile(scope).pipe(Effect.ignore({ log: "Debug", message: "The kept file could not be removed" }))
+// The person loses something: Warn, and say it where they are.
+saveFile(scope, file).pipe(
+  Effect.tapError((refused) => Effect.logWarning("The browser would not keep the chosen file", refused)),
+  Effect.catch(() => Effect.sync(() => setNotKept(true)))
+)
+```
+
+- Warn where the person loses something, Debug where nothing is lost. A hook or a clean-up that must never fail is
+  Debug.
+- If the person should know, the screen says it: dropping it with a log line is not enough (`FileNotKept` is the
+  example: `useSavedProgress(...).notKept`, drawn by the Upload step in `fileNotKept`'s words).
+- A promise's `.catch(() => {})` is refused too: log in the handler on the app's runtime, or make the call an Effect.
+- A message never holds row content, a secret or a person's search text.

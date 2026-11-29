@@ -80,7 +80,7 @@ const system = A.join(
  * answer from the rules is a read and leaves none. Answers are data (`ViewOutcome`), so a refusal is a sentence the
  * screen shows, never a request error.
  */
-export const view = Effect.fn("TableAssistant.view")(function* (
+export const answerView = Effect.fn("TableAssistant.view")(function* (
   request: ViewRequest
 ): Effect.fn.Return<
   ViewOutcome,
@@ -163,13 +163,12 @@ export const view = Effect.fn("TableAssistant.view")(function* (
 /** What the assistant group's one endpoint does. Any member may ask, because it changes only their own view. */
 export const assistantEndpoints = Effect.gen(function* () {
   const ports = yield* Effect.context<Answerer | ModelAllowance | AssistantLog | SecureRandom.SecureRandom>()
-  return {
-    view: Effect.fn("assistant.view")(function* ({
-      payload
-    }: {
-      readonly payload: ViewRequest
-    }): Effect.fn.Return<ViewOutcome, never, CurrentActor> {
-      return yield* view(payload).pipe(Effect.provideContext(ports))
-    })
-  }
+  const view = Effect.fn("assistant.view")(function* ({
+    payload
+  }: {
+    readonly payload: ViewRequest
+  }): Effect.fn.Return<ViewOutcome, never, CurrentActor> {
+    return yield* answerView(payload).pipe(Effect.provideContext(ports))
+  })
+  return { view }
 })

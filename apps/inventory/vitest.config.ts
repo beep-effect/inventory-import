@@ -29,7 +29,7 @@ export default defineConfig({
         extends: true,
         test: {
           name: "fast",
-          include: ["test/**/*.test.ts"],
+          include: ["test/**/*.test.ts", "cli/test/**/*.test.ts"],
           exclude: [...configDefaults.exclude, ...slow, ...live],
           ...limits,
           ...realTime
