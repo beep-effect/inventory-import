@@ -60,6 +60,7 @@
     "alchemy:check": "python3 vendor/alchemy/repin.py --check",
     "prepare": "effect-tsgo patch --typescript --oxlint --tsrs",
     "keys:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws keys",
+    "fallow-projects:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws fallow-projects",
     "vendor:check": "bun packages/tooling/tool/cli/src/bin.main.ts vendor check",
     "ceilings:check": "bun packages/tooling/tool/cli/src/bin.main.ts quality ceilings",
     "boundaries:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws boundaries",
@@ -94,8 +95,10 @@
   },
   "devDependencies": {
     "@effect/tsgo": "catalog:",
+    "effect": "catalog:",
     "fallow": "catalog:",
     "fallow-similar-code": "catalog:",
+    "fallow-type-aware": "catalog:",
     "oxfmt": "^0.80.0",
     "oxlint": "catalog:",
     "oxlint-tsgolint": "catalog:",
@@ -159,6 +162,7 @@
     "embla-carousel-react": "^8.6.0",
     "fallow": "3.51.0",
     "fallow-similar-code": "3.51.0",
+    "fallow-type-aware": "3.51.0",
     "input-otp": "^1.5.0",
     "lucide-react": "^1.84.0",
     "oxlint": "1.95.0",
@@ -181,7 +185,8 @@
     "wrangler": "^4.169.1"
   },
   "patchedDependencies": {
-    "@alchemy.run/domain@vendor/alchemy/alchemy.run-domain-449ba5c.tgz": "packages/patches/alchemy-domain.patch"
+    "@alchemy.run/domain@vendor/alchemy/alchemy.run-domain-449ba5c.tgz": "packages/patches/alchemy-domain.patch",
+    "cloudflare@5.2.0": "packages/patches/cloudflare.patch"
   },
   "trustedDependencies": [
     "esbuild",
