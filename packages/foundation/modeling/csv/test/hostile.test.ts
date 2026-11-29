@@ -7,6 +7,7 @@
 import { describe, it } from "@effect/vitest"
 import { assertFailure, assertSuccess } from "@effect/vitest/utils"
 import * as ByteSize from "effect/ByteSize"
+import { dual } from "effect/Function"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
@@ -16,13 +17,16 @@ import { CsvFatal, LimitExceeded, TooManyBytes, UnterminatedQuote } from "@beep/
 import { CsvFixedDelimiter, CsvFixedEncoding, CsvLimits, CsvReadOptions } from "@beep/csv/CsvOptions"
 import { CsvTextSpan } from "@beep/csv/CsvPosition"
 
-const assertFinding = (text: string, options: CsvReadOptions, expected: CsvFatalFinding): void => {
+const assertFinding: {
+  (options: CsvReadOptions, expected: CsvFatalFinding): (text: string) => void
+  (text: string, options: CsvReadOptions, expected: CsvFatalFinding): void
+} = dual(3, (text: string, options: CsvReadOptions, expected: CsvFatalFinding): void => {
   const result = Csv.parseResult(text, options)
   assertFailure(
     Result.mapError(result, (error) => error.diagnostics),
     [CsvFatal.make({ finding: expected })]
   )
-}
+})
 
 describe("hostile input", () => {
   it("rejects a 20 MiB cell above the field-length cap", () => {

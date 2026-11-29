@@ -34,7 +34,7 @@ change to the import's rules or counts; no third context; drivers and the vendor
 ## Acceptance
 
 - [x] `check-boundaries.mjs` in the root check, failing on a planted forbidden import. Proof: a planted
-  `@inventory/review` import in `packages/ui` fails with "imports @inventory/review, which @inventory/ui does not
+  `@inventory/review` import in `packages/foundation/ui-system/ui` fails with "imports @inventory/review, which @inventory/ui does not
   declare"; removed, 13 workspaces pass.
 - [x] `@inventory/client` with the app switched to it. Proof: `check:full` 42 of 42 tasks; on a fresh database
   the messy sample reads "Import 155, skip 45", then "Not imported 45 · Imported 155 · Already there 0 · All 200",

@@ -36,7 +36,7 @@ every package.
   `packages/usage/domain/test/Usage.lock.json`) is edited, and no lock is written again. Such a finding is listed for him with its file, line and the change proposed.
 - The four packages copied from beep-effect (`@beep/types`, `@beep/identity`, `@beep/schema`, `@beep/utils`, each with
   a `vendor.json`) are reviewed but not edited here. Their findings are a list for beep-effect.
-- The shadcn components in `packages/ui/src/components/` are not reviewed, except a component changed by hand here.
+- The shadcn components in `packages/foundation/ui-system/ui/src/components/` are not reviewed, except a component changed by hand here.
   `vendor/`, `scratchpad/` and generated files (the ontology's Turtle, `routeTree.gen.ts` and the like) are not in
   the loop, and generated files are never edited by hand.
 - No new law in `bun run check`. A finding seen in three packages or more is a candidate, for him.

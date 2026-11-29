@@ -7,6 +7,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as Match from "effect/Match"
 import * as MutableHashMap from "effect/MutableHashMap"
@@ -122,10 +123,17 @@ export const styleOf = (format: XlsxNumberFormat): StyleFormat => {
 /** The style used when the workbook supplies no applicable format. */
 export const generalStyle = styleOf(XlsxNumberFormat.general)
 
-const malformed = (path: string, reason: string) =>
+const malformed: {
+  (reason: string): (path: string) => XlsxFatal
+  (path: string, reason: string): XlsxFatal
+} = dual(2, (path: string, reason: string): XlsxFatal =>
   stop(DamagedXml.make({ path: Str.slice(0, 1024)(path), line: 0, column: 0, reason }))
+)
 
-const endsWith = (type: string, kind: string): boolean => Str.endsWith(`/${kind}`)(type)
+const endsWith: {
+  (kind: string): (type: string) => boolean
+  (type: string, kind: string): boolean
+} = dual(2, (type: string, kind: string): boolean => Str.endsWith(`/${kind}`)(type))
 
 /** The number format of each style index, from the styles part. */
 const stylesOf = Effect.fnUntraced(function* (input: {
