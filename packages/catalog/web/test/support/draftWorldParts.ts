@@ -1,7 +1,7 @@
 /**
  * The parts of the draft's test world that a command moves: the server and what it stores of a save, the saves and
  * pictures on their way, the draft's own events and effects, and the person's presses and picks.
- * Support code beside `draftWorld.ts`, which alone imports it for the tests.
+ * Support code beside `draftWorld.ts`, imported for the tests through `draftWorldPlay.ts`.
  *
  * @packageDocumentation
  */
@@ -23,8 +23,7 @@ import { linesShown, shown } from "../../src/internal/draftHolds.ts"
 import { waiting } from "../../src/internal/draftSends.ts"
 import { lineGroups, lineWords } from "../../src/internal/leftOver.ts"
 import { updateWorld } from "./draftWorld.ts"
-import type { Save, Snapshot, Value, World, WorldState } from "./draftWorld.ts"
-import type { Writer } from "./draftWorldCommands.ts"
+import type { Save, Snapshot, Value, World, WorldState, Writer } from "./draftWorld.ts"
 
 /** A decision without its accept, as a match leaves it. */
 export const withoutAccept = (value: Value): Value => O.map(value, (decision) => ({ ...decision, accepted: [] }))

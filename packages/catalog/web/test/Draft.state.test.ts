@@ -15,22 +15,9 @@ import type { Draft, Side, Waiting } from "../src/Draft.state.ts"
 import { step } from "../src/Draft.rules.ts"
 import { shown } from "../src/internal/draftHolds.ts"
 import { waiting } from "../src/internal/draftSends.ts"
-import {
-  accepted,
-  broken,
-  Choices,
-  Command,
-  dispatch,
-  holds,
-  kept,
-  opened,
-  out,
-  play,
-  quiet,
-  regionShows,
-  run
-} from "./support/draftWorld.ts"
+import { accepted, Choices, Command, kept, out, regionShows } from "./support/draftWorld.ts"
 import type { World } from "./support/draftWorld.ts"
+import { broken, dispatch, holds, opened, play, quiet, run } from "./support/draftWorldPlay.ts"
 
 const sentRows = (delta: DecisionDelta): ReadonlyArray<string> => [...R.keys(delta.set), ...delta.clear]
 

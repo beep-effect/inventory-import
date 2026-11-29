@@ -69,7 +69,6 @@
   "packages/catalog/web/test/KeptRows.test.ts": 1,
   "packages/catalog/web/test/SessionAsked.test.ts": 2,
   "packages/catalog/web/test/TabRows.test.ts": 1,
-  "packages/catalog/web/test/support/draftWorld.ts": 3,
   "packages/catalog/web/test/support/draftWorldCommands.ts": 2,
   "packages/catalog/web/test/support/draftWorldParts.ts": 1,
   "packages/catalog/web/test/support/session.ts": 1,

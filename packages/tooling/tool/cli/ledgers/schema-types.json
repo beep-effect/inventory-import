@@ -74,7 +74,7 @@
   "packages/catalog/web/src/internal/storedWaiting.ts": 4,
   "packages/catalog/web/src/internal/view.ts": 2,
   "packages/catalog/web/test/support/TabIdentity.schema.ts": 1,
-  "packages/catalog/web/test/support/draftWorld.ts": 5,
+  "packages/catalog/web/test/support/draftWorld.ts": 2,
   "packages/tooling/tool/cli/src/Cli.errors.ts": 2,
   "packages/tooling/tool/cli/src/Repo.schema.ts": 3,
   "packages/tooling/tool/cli/src/Report.schema.ts": 3,
