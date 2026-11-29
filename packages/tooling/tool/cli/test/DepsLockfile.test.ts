@@ -1,6 +1,9 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+
+import { Repo } from "../src/Repo.service.ts"
+import { render } from "../src/Report.schema.ts"
 import {
   changedLines,
   depsLockfile,
@@ -8,8 +11,6 @@ import {
   lockfileScratch,
   lockfileSentence
 } from "../src/commands/Deps/DepsLockfile.task.ts"
-import { Repo } from "../src/Repo.service.ts"
-import { render } from "../src/Report.schema.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 
 // Two workspaces with no dependency outside them, so bun resolves them offline with an empty cache: the case that
