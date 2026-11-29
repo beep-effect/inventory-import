@@ -24,6 +24,7 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
 const typedSku = decisionOf({ edits: { sku: "HB-8" } })
 const typed = (uom: string) => decisionOf({ edits: { uom } })
@@ -136,7 +137,7 @@ describe("one patch on a row's decision", () => {
   })
 
   it("an edit's value is bounded as a decision's typed value is, so a patch that decodes can be laid", () => {
-    const longest = "x".repeat(32767)
+    const longest = Str.repeat(32767)("x")
     expect(S.is(Patch)({ kind: "edit", column: "description", value: longest })).toBe(true)
     expect(S.is(Patch)({ kind: "edit", column: "description", value: `${longest}x` })).toBe(false)
     expect(
