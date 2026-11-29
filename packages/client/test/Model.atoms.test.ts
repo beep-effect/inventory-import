@@ -1,11 +1,15 @@
-// A model's Api through the kit's atoms, on a small model hosted in memory. The rules that would hurt if wrong: one
-// press is one command, and its resend after a lost answer carries the same command id, so the model decides it once;
-// a watched key changes on every open page when anyone's command changes it, with nothing asked again; a key the view
-// refuses ends in the view's own refusal; a watch is opened on the page's member's own client, with the member's id in
-// the socket's address, and closed the moment the page leaves that member, so another member starts from nothing and
-// no socket stays open for the one it left; a watch kept for the same member is closed when its five minutes run out
-// or `forgetReads` lets go of every read; and a watch the server closes to judge it again (code 4000) carries on, with
-// nothing on the page failing.
+/**
+ * A model's Api through the kit's atoms, on a small model hosted in memory. The rules that would hurt if wrong: one
+ * press is one command, and its resend after a lost answer carries the same command id, so the model decides it once;
+ * a watched key changes on every open page when anyone's command changes it, with nothing asked again; a key the view
+ * refuses ends in the view's own refusal; a watch is opened on the page's member's own client, with the member's id in
+ * the socket's address, and closed the moment the page leaves that member, so another member starts from nothing and
+ * no socket stays open for the one it left; a watch kept for the same member is closed when its five minutes run out
+ * or `forgetReads` lets go of every read; and a watch the server closes to judge it again (code 4000) carries on, with
+ * nothing on the page failing.
+ *
+ * @packageDocumentation
+ */
 import {
   BelowZero,
   type CounterId,

@@ -1,7 +1,11 @@
-// A model small enough to hold the kit's model atoms to their word, declared here because this package may not import a
-// context's model (the boundaries law): one aggregate with a command, one that dies and one behind a session of its own
-// that can be refused, one view with a middleware and a rejection, and the Api over them. Nothing in the app is shaped
-// like it; it stands for any model's Api.
+/**
+ * A model small enough to hold the kit's model atoms to their word, declared here because this package may not import a
+ * context's model (the boundaries law): one aggregate with a command, one that dies and one behind a session of its own
+ * that can be refused, one view with a middleware and a rejection, and the Api over them. Nothing in the app is shaped
+ * like it; it stands for any model's Api.
+ *
+ * @packageDocumentation
+ */
 import * as Domain from "@alchemy.run/domain"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import * as Duration from "effect/Duration"
