@@ -18,9 +18,15 @@ from: explorations/ideal-architecture
 | 2 | Pull request 1, the checks, no ledger (round four): `laws effect-imports` becomes `laws imports` and adds IM-4, IM-5, IM-7 and IM-8 with tests and a `--write`; `laws boundaries` refuses a relative path out of a package (IM-6); the `sort-imports` `.oxlintrc` (IM-3). IM-2's rule in `laws module-headers` waits for step 4, where the tree is made to meet it | agent | done |
 | 3 | Pull request 1, the rewrites, once #130 is on `main` (round six), in the same commits as their checks: tests by name, own-name imports, React and react-dom whole, the app's `@/`, `@inventory/review`'s `"./fixtures/*"` export and the gallery's imports | agent | done |
 | 4 | Pull request 2, once #130 and #139 are merged: the 55 `//` lead comments made JSDoc headers, the blank line after every header and IM-2's rule in `laws module-headers`, oxfmt pinned exactly in the catalog, `sortImports` in `.oxfmtrc.json` (`vendor/**` ignored), `bun run format`, the names sorted with `--fix`, oxfmt in the Edit/Write hook | agent | doing |
-| 5 | Close: `bun run check:full`, `/gallery/review` and the messy sample seen on screen, the standard's status `accepted`, the closing note | agent | todo |
+| 5 | After step 4 is on `main` (formatter options decision): `sortTailwindcss` in `.oxfmtrc.json` with the theme stylesheet and `cn` and `cva`, the nine copied registry components ignored; none of our own files is rewritten | agent | doing |
+| 6 | After step 5: an override setting `experimentalOperatorPosition: "start"` for `packages/**/domain/src/**/*.rules.ts` and `*.transition.ts`, and `bun run format` (16 files in the trial) | agent | todo |
+| 7 | After step 6, when the fewest open pull requests touch a `package.json`: `sortPackageJson.sortScripts` and `bun run format` (5 files in the trial) | agent | todo |
+| 8 | Close: `bun run check:full`, `/gallery/review` and the messy sample seen on screen, the standard's status `accepted`, the closing note | agent | todo |
 
 Not steps, and Benjamin's throughout: merging each pull request.
+
+Steps 5 to 7 are each one pull request from `main` holding the one option and its reformat, nothing else (formatter
+options decision, 2026-11-29). They wait for step 4 because it owns `.oxfmtrc.json` and the exact oxfmt pin.
 
 Step 2 comes before step 3 so that no count can rise while the rewrites run. Step 4 comes last so that the rewrites'
 import lines are sorted once, and a branch it conflicts with is repaired by `bun run format` alone.
@@ -54,6 +60,15 @@ top of the file, where they became JSDoc headers. `sort-imports:fix` sorted the 
 comment inside its braces (`data-grid-features.ts`) was sorted by hand. `sort-imports:check` is in `check`,
 `check:full` and `check:ci`. `laws format-hook` (a command, as docs/standards/commands-only.md asks) runs oxfmt on each file an agent edits, first among the
 Edit/Write hooks.
+
+## Step 5, where it stands
+
+`sortTailwindcss` is in `.oxfmtrc.json` with `packages/ui/src/theme.css` as its stylesheet and `cn` and `cva` as
+functions. `bun run format:check` passes with no own file rewritten. The nine copied components it would have
+rewritten (combobox, three of the data grid, faceted, file-upload, navigation-menu, sticky-table, table) are held by
+an override that turns the option off for `packages/ui/src/components/**`. Tried on a screen and on a `cn(...)` call:
+with two classes swapped `format:check` named the file, and `bun run format` put them back. The stylesheet's path moves
+with the kit (#205): whichever of the two merges second changes the path in `.oxfmtrc.json` and its override.
 
 ## The trial configuration
 
@@ -89,4 +104,6 @@ The `sortImports` block the trial ran (step 4 starts from it):
 
 ## Choices made along the way
 
-None yet.
+- Step 5: the copied components are exempted by an override (`sortTailwindcss: false`), not by `ignorePatterns` as the
+  decision's words had it. Ignoring them would have stopped oxfmt formatting those files at all, their import order
+  with it; the override leaves only their class strings as they came.

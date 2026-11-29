@@ -47,6 +47,8 @@ import { scripts, scriptsExceptions, scriptsHookMain, scriptsSentence } from "./
 import {
   dualGenerators,
   dualGeneratorsSentence,
+  dualPlain,
+  dualPlainSentence,
   fnReturnSentence,
   fnReturns,
   opaqueStructs,
@@ -202,8 +204,14 @@ export const diagnosticsCommand = Command.make("diagnostics", {}, () =>
 
 /** `laws dual`: every helper declared with two values or more takes the one it acts on first and is dual. */
 export const dualCommand = Command.make("dual", {}, () =>
-  Effect.flatMap(Effect.all([dualHelpers, dualGenerators], { concurrency: 1 }), ([helpers, generators]) =>
-    emit((line: Line) => line)([...A.map(helpers, dualSentence), ...A.map(generators, dualGeneratorsSentence)])
+  Effect.flatMap(
+    Effect.all([dualHelpers, dualGenerators, dualPlain], { concurrency: 1 }),
+    ([helpers, generators, plain]) =>
+      emit((line: Line) => line)([
+        ...A.map(helpers, dualSentence),
+        ...A.map(generators, dualGeneratorsSentence),
+        ...A.map(plain, dualPlainSentence)
+      ])
   )
 ).pipe(
   Command.withDescription(

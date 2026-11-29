@@ -29,6 +29,7 @@ import type { Field } from "@inventory/catalog-contract/values/Field.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import type { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
+import { Uuid } from "@inventory/catalog-contract/values/Uuid.value"
 import { Activity } from "@inventory/kernel/Activity"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
@@ -247,7 +248,7 @@ export class TakeBackWrite extends S.Opaque<TakeBackWrite, { readonly brand: uni
   S.Struct({
     draft: ImportId,
     fileName: S.String.pipe(S.annotateKey({ description: "The import's file, for the audit line" })),
-    takeBack: S.String.check(S.isUUID()).pipe(S.annotateKey({ description: "This take-back's own id" })),
+    takeBack: Uuid.pipe(S.annotateKey({ description: "This take-back's own id" })),
     confirms: S.Array(ConfirmId).pipe(
       S.annotateKey({ description: "The confirms the person was shown; only those still in force are reversed" })
     ),

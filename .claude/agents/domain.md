@@ -51,7 +51,7 @@ library file is cited as `node_modules/@alchemy.run/domain/src/<File>.ts:<line>`
 The library's blocks (`Domain.Command`, `Domain.Event`, `Model.Class` and the rest) keep the shapes the library gives
 them. The code around them follows Benjamin's shape rules (`docs/standards/shapes.md`, and SF-9 in
 `docs/standards/schema-first.md`): a service's shape is a named `XShape` and its layers name each member; every
-`Effect.fn` generator states `Effect.fn.Return<A, E, R>`; a named generator of two values or more is `dual`; a named
+`Effect.fn` generator states `Effect.fn.Return<A, E, R>`; a named generator, or a plain function named at module scope, of two values or more is `dual`; a named
 `S.Struct` is an `S.Opaque` class built with `X.make`; an exported schema exports `type X` and its written-out
 `Encoded` under `namespace X`. `service-shape:check`, `fn-return:check`, `dual:check`, `schema-types:check` and
 `opaque-structs:check` refuse a new break, and the edit hook names it at once. A file the prover reads as source

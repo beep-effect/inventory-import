@@ -57,7 +57,8 @@ type Break = "midway" | "afterward"
 const armed = MutableRef.make<O.Option<{ readonly at: "commit" | "takeBack"; readonly how: Break }>>(O.none())
 /** What the next batch does, once that write has begun. */
 const nextBatch = MutableRef.make<O.Option<Break>>(O.none())
-const arm = (at: "commit" | "takeBack", how: Break) => Effect.sync(() => MutableRef.set(armed, O.some({ at, how })))
+const arm = (next: { readonly at: "commit" | "takeBack"; readonly how: Break }) =>
+  Effect.sync(() => MutableRef.set(armed, O.some(next)))
 const nothingArmed = () => {
   MutableRef.set(armed, O.none())
   MutableRef.set(nextBatch, O.none())
@@ -70,15 +71,15 @@ afterEach(nothingArmed)
  * is the one checked: the batch it is given to never answers (it fails at `failing`), so its answers keep the types of
  * the statements as given.
  */
-function failingBeforeLast<const Queries extends ReadonlyArray<Pending<unknown, unknown, unknown>>>(
-  queries: Queries,
-  failing: Pending<unknown, never>
-): Queries
-function failingBeforeLast<E, R>(
-  queries: ReadonlyArray<Pending<unknown, E, R>>,
-  failing: Pending<unknown, never>
-): ReadonlyArray<Pending<unknown, E, R>> {
-  return A.appendAll(A.append(A.dropRight(queries, 1), failing), A.takeRight(queries, 1))
+function failingBeforeLast<const Queries extends ReadonlyArray<Pending<unknown, unknown, unknown>>>(input: {
+  readonly queries: Queries
+  readonly failing: Pending<unknown, never>
+}): Queries
+function failingBeforeLast<E, R>(input: {
+  readonly queries: ReadonlyArray<Pending<unknown, E, R>>
+  readonly failing: Pending<unknown, never>
+}): ReadonlyArray<Pending<unknown, E, R>> {
+  return A.appendAll(A.append(A.dropRight(input.queries, 1), input.failing), A.takeRight(input.queries, 1))
 }
 
 // D1 as it is, but the batch after an armed write began breaks as it says.
@@ -103,7 +104,7 @@ const BreakingD1 = Layer.effect(
           onSome: (how) =>
             how === "midway"
               ? Effect.andThen(
-                  d1.batch(failingBeforeLast(queries, failing)),
+                  d1.batch(failingBeforeLast({ queries, failing })),
                   Effect.die(AnswerLost.make({ message: "the batch with a failing statement answered" }))
                 )
               : Effect.andThen(
@@ -221,7 +222,7 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
         const staged = yield* upload({ client, table: yield* stage(new File([clean], "items_clean.csv")) }).pipe(marcus)
         const params = { id: staged.id }
         const itemsBefore = yield* client.items.list().pipe(marcus)
-        yield* arm("commit", "midway")
+        yield* arm({ at: "commit", how: "midway" })
         const exit = yield* client.imports
           .commit({ params, payload: confirmOf(staged.revision) })
           .pipe(marcus, Effect.exit)
@@ -257,7 +258,7 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
       const marcus = as("mem_marcus")
       const staged = yield* upload({ client, table: yield* stage(new File([clean], "landed.csv")) }).pipe(marcus)
       const before = yield* client.activity.recent().pipe(marcus)
-      yield* arm("commit", "afterward")
+      yield* arm({ at: "commit", how: "afterward" })
       const exit = yield* client.imports
         .commit({ params: { id: staged.id }, payload: confirmOf(staged.revision) })
         .pipe(marcus, Effect.exit)
@@ -287,7 +288,7 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
       const params = { id: staged.id }
       const confirmed = yield* client.imports.commit({ params, payload: confirmOf(staged.revision) }).pipe(marcus)
       const itemsBefore = yield* client.items.list().pipe(marcus)
-      yield* arm("takeBack", "midway")
+      yield* arm({ at: "takeBack", how: "midway" })
       const exit = yield* client.imports
         .takeBack({ params, payload: { confirms: confirmed.takeBack.confirms } })
         .pipe(marcus, Effect.exit)
