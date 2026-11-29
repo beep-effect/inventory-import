@@ -81,7 +81,8 @@ const lookupSeeing = (seen: MutableRef.MutableRef<ReadonlyArray<Seen>>) =>
         if (!O.contains(cookie, anasCookie)) return yield* NotSignedIn.make({ reason: "Sign in to continue." })
         if (O.exists(pageMember, (page) => page !== `${ana.id}/${ana.organizationId}`)) {
           return yield* NotSignedIn.make({
-            reason: "This page was opened for somebody else than is signed in now. Load the page again."
+            reason: "This page was opened for somebody else than is signed in now. Load the page again.",
+            cause: "another member"
           })
         }
         return SessionVerdict.judged({ member: ana, at: yield* DateTime.now, sessionEnds: O.none() })

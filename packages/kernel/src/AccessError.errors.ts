@@ -5,9 +5,12 @@
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
 import * as ErrorReporter from "effect/ErrorReporter"
 import type * as LogLevel from "effect/LogLevel"
 import * as S from "effect/Schema"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { Role } from "./Role.schema.ts"
 import { Sentence } from "./Text.schema.ts"
@@ -16,21 +19,64 @@ import { $KernelId } from "./internal/identity.ts"
 const $I = $KernelId.create("AccessError")
 
 /**
- * No member could be resolved for this request. The reason says what to do, without echoing what was sent.
+ * Why no member was resolved (Benjamin, 2026-11-29, "NotSignedIn keeps its tag and gains a cause"): no session,
+ * or a page opened for another member than the session's now (somebody signed in, out or switched in another tab of
+ * the same browser). Traces, logs and the person's words tell the two apart.
+ *
+ * @category schemas
+ */
+export const NotSignedInCause = LiteralKit(["no session", "another member"]).pipe(
+  $I.annoteSchema("NotSignedInCause", {
+    description: "Why no member was resolved: no session, or a page opened for another member than the session's.",
+    examples: ["another member"]
+  })
+)
+
+/**
+ * One of the two causes of `NotSignedIn`.
+ *
+ * @category models
+ */
+export type NotSignedInCause = typeof NotSignedInCause.Type
+
+/**
+ * `NotSignedInCause` on the wire.
+ *
+ * @category models
+ */
+export declare namespace NotSignedInCause {
+  export type Encoded = "no session" | "another member"
+}
+
+/**
+ * No member could be resolved for this request. The reason says what to do, without echoing what was sent; the cause
+ * says which case it is, "no session" unless it is made otherwise.
  *
  * @category errors
  */
 export class NotSignedIn extends S.TaggedError<NotSignedIn, { readonly brand: unique symbol }>($I`NotSignedIn`)(
   "NotSignedIn",
-  { reason: Sentence.pipe(S.annotateKey({ description: "What to do next, in words for the person." })) },
+  {
+    reason: Sentence.pipe(S.annotateKey({ description: "What to do next, in words for the person." })),
+    cause: NotSignedInCause.pipe(
+      S.annotateKey({ description: "Why no member was resolved: no session, or another member's page." }),
+      S.withConstructorDefault(Effect.succeed<NotSignedInCause>("no session"))
+    )
+  },
   $I.annoteError<NotSignedIn>("NotSignedIn", {
-    description: "The request has no session, or its person is in no organization yet.",
+    description:
+      "The request has no session, its person is in no organization yet, or its page was opened for another member.",
     httpApiStatus: 401
   })
 ) {
   /** A refusal: one Info line naming what was refused and why, with no stack (`docs/standards/errors.md`). */
   override get [ErrorReporter.severity](): LogLevel.Severity {
     return "Info"
+  }
+
+  /** Which case it is, on the line the reporter writes. */
+  override get [ErrorReporter.attributes](): Readonly<Record<string, unknown>> {
+    return { "app.not_signed_in.cause": this.cause }
   }
 }
 
@@ -43,6 +89,7 @@ export declare namespace NotSignedIn {
   export interface Encoded {
     readonly _tag: "NotSignedIn"
     readonly reason: Sentence.Encoded
+    readonly cause: NotSignedInCause.Encoded
   }
 }
 

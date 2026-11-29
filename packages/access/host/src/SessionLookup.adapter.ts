@@ -54,7 +54,8 @@ export const SessionLookupLive: Layer.Layer<SessionLookup, never, BetterAuth | M
       // browser): refused before anything runs, so nothing is done as, or read for, whoever the cookie is now.
       if (O.exists(Headers.get(headers, pageMemberHeader), (page) => page !== pageKeyOf(member))) {
         return yield* NotSignedIn.make({
-          reason: "This page was opened for somebody else than is signed in now. Load the page again."
+          reason: "This page was opened for somebody else than is signed in now. Load the page again.",
+          cause: "another member"
         })
       }
       const now = yield* DateTime.now

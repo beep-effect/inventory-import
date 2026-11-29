@@ -12,7 +12,7 @@ import * as Redacted from "effect/Redacted"
 import * as TestConsole from "effect/testing/TestConsole"
 
 import { LastAdmin } from "@inventory/access-contract/People/People.rejection"
-import { Forbidden } from "@inventory/kernel/AccessError"
+import { Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
 
 import * as Observability from "../../src/server/Observability.layer.ts"
 import { settingsLayer } from "./support/app.ts"
@@ -75,6 +75,20 @@ layer(production, { buildPerTest: true })("logging in production", (it) => {
     })
   )
 
+  it.effect("says which case a refusal for want of a member is, on its line: another member, or no session", () =>
+    Effect.gen(function* () {
+      const reason = "This page was opened for somebody else than is signed in now. Load the page again."
+      yield* ErrorReporter.report(NotSignedIn.make({ reason, cause: "another member" }).pipe(Cause.fail))
+      yield* ErrorReporter.report(NotSignedIn.make({ reason: "Sign in to continue." }).pipe(Cause.fail))
+      const lines = yield* written
+      expect(lines.length).toBe(2)
+      expect(lines[0]).toContain('"level":"INFO"')
+      expect(lines[0]).toContain('"message":"Refused: NotSignedIn"')
+      expect(lines[0]).toContain('"app.not_signed_in.cause":"another member"')
+      expect(lines[0]).not.toContain(reason)
+      expect(lines[1]).toContain('"app.not_signed_in.cause":"no session"')
+    })
+  )
 })
 
 layer(Layer.empty)("settings that are not valid", (it) => {

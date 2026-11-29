@@ -36,6 +36,7 @@ import {
   sayCause,
   sayError
 } from "@inventory/client/SayError"
+import { NotSignedIn } from "@inventory/kernel/AccessError"
 
 import { BelowZero, CounterIds, CountingApi, CountingHost, TooHigh, judging, signing } from "./Counting.fixture"
 
@@ -104,6 +105,19 @@ describe("saying a failure", () => {
       "Unit cost was not accepted. Check it and try again.",
       "Line was not accepted. Check it and try again."
     ])
+  })
+
+  it("says who is not signed in by its cause: another member in this browser reads as such, no session as before", () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined)
+    const reason = "This page was opened for somebody else than is signed in now. Load the page again."
+    expect(sayError(NotSignedIn.make({ reason, cause: "another member" }), { fields: {} })).toEqual({
+      title: "We could not tell who you are",
+      sentence: "You are signed in as someone else in this browser. Reload to carry on as them.",
+      problems: []
+    })
+    expect(sayError(NotSignedIn.make({ reason: "Sign in to continue." }), { fields: {} }).sentence).toBe(
+      "Reload the page. If it happens again, sign in again."
+    )
   })
 
   it("says the model's trouble in one of five sentences, never the provider's", () => {
