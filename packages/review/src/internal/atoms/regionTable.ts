@@ -45,7 +45,7 @@ const flip = (set: HashSet.HashSet<string>, id: string): HashSet.HashSet<string>
 const isTyping = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement &&
   (target.isContentEditable ||
-    ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) ||
+    A.contains(["INPUT", "TEXTAREA", "SELECT"], target.tagName) ||
     O.isSome(closest("[role=dialog], [role=alertdialog], [role=menu]")(target)))
 
 /**
@@ -106,7 +106,7 @@ export const makeRegionTable: {
       // Between the region working the rows out and the table being given them (the same change), the table still
       // holds the rows before: the order already read is kept, and `given` reads it again a moment later.
       if (core().options.data !== data) return AtomContext.previous<ReadonlyArray<RowView>>(get, A.empty)
-      return table.getPrePaginatedRowModel().rows.map((row) => row.original)
+      return A.map(table.getPrePaginatedRowModel().rows, (row) => row.original)
     })
     const visibility = Atom.readable((get): Readonly<Record<string, boolean>> => {
       const subscription = table.atoms.columnVisibility.subscribe((next) => get.setSelf(next))

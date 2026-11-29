@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+import { dual } from "effect/Function"
 import * as R from "effect/Record"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -85,7 +86,7 @@ const labelOf = (columns: ColumnCatalog, id: string) =>
 
 const valueWords = (column: O.Option<CatalogColumn>, values: ReadonlyArray<string>): O.Option<string> => {
   if (O.exists(column, (column) => column.type === "boolean")) return O.some(values[0] === "true" ? "Yes" : "No")
-  if (values.length > 1) return O.some(`${values.slice(0, -1).join(", ")} or ${values[values.length - 1]}`)
+  if (values.length > 1) return O.some(`${A.join(A.dropRight(values, 1), ", ")} or ${values[values.length - 1]}`)
   return A.head(values)
 }
 
@@ -94,7 +95,10 @@ const valueWords = (column: O.Option<CatalogColumn>, values: ReadonlyArray<strin
  *
  * @example describe(columns, { kind: "sort", column: "name", direction: "desc" }) // "Sorted by Name, Z to A"
  */
-export const describe = (columns: ColumnCatalog, change: ViewChange): string =>
+export const describe: {
+  (change: ViewChange): (columns: ColumnCatalog) => string
+  (columns: ColumnCatalog, change: ViewChange): string
+} = dual(2, (columns: ColumnCatalog, change: ViewChange): string =>
   ViewChange.match(change, {
     sort: (change) => {
       const column = A.findFirst(columns, (c) => c.id === change.column)
@@ -126,6 +130,7 @@ export const describe = (columns: ColumnCatalog, change: ViewChange): string =>
           ? "Cleared the order"
           : `Cleared the ${change.what}`
   })
+)
 
 /**
  * Applies one change and returns the view after it, with the patch that takes it back. `opened` is the view as the
@@ -201,7 +206,10 @@ export const applyChange = (input: {
 }
 
 /** Puts back what one patch holds, leaving every other part of the view as it is now. */
-export const revert = (state: ViewState, patch: Patch): ViewState => ({
+export const revert: {
+  (patch: Patch): (state: ViewState) => ViewState
+  (state: ViewState, patch: Patch): ViewState
+} = dual(2, (state: ViewState, patch: Patch): ViewState => ({
   sorting: O.match(patch.sorting, { onNone: () => state.sorting, onSome: (sorting) => sorting }),
   filters: O.match(patch.filters, {
     onSome: (filters) => filters,
@@ -219,7 +227,7 @@ export const revert = (state: ViewState, patch: Patch): ViewState => ({
     onSome: (visibility) => ({ ...state.visibility, ...visibility })
   }),
   search: O.match(patch.search, { onNone: () => state.search, onSome: (search) => search })
-})
+}))
 
 /** Applies changes in order, returning the view after them and one patch per change. */
 export const applyAll = (input: {
@@ -245,8 +253,12 @@ export const applyAll = (input: {
 }
 
 /** Takes back several changes, the last one first, so the view ends as it was before the first. */
-export const revertAll = (state: ViewState, patches: ReadonlyArray<Patch>): ViewState =>
+export const revertAll: {
+  (patches: ReadonlyArray<Patch>): (state: ViewState) => ViewState
+  (state: ViewState, patches: ReadonlyArray<Patch>): ViewState
+} = dual(2, (state: ViewState, patches: ReadonlyArray<Patch>): ViewState =>
   A.reduceRight(patches, state, (view, patch) => revert(view, patch))
+)
 
 const targets: (change: ViewChange) => ReadonlyArray<string> = ViewChange.match({
   sort: () => ["sorting"],
@@ -266,8 +278,8 @@ const targets: (change: ViewChange) => ReadonlyArray<string> = ViewChange.match(
 
 const touches = (a: string, b: string) => {
   if (a === b) return true
-  const [kindA, nameA] = a.split(":")
-  const [kindB, nameB] = b.split(":")
+  const [kindA, nameA] = Str.split(a, ":")
+  const [kindB, nameB] = Str.split(b, ":")
   return kindA === kindB && (nameA === "*" || nameB === "*")
 }
 
@@ -277,8 +289,12 @@ const touches = (a: string, b: string) => {
  *
  * @example overtaken({ kind: "sort", column: "name", direction: "asc" }, [{ kind: "sort", column: "sku", direction: "asc" }]) // true
  */
-export const overtaken = (change: ViewChange, later: ReadonlyArray<ViewChange>): boolean =>
+export const overtaken: {
+  (later: ReadonlyArray<ViewChange>): (change: ViewChange) => boolean
+  (change: ViewChange, later: ReadonlyArray<ViewChange>): boolean
+} = dual(2, (change: ViewChange, later: ReadonlyArray<ViewChange>): boolean =>
   A.some(later, (next) => A.some(targets(change), (a) => A.some(targets(next), (b) => touches(a, b))))
+)
 
 /** A change as the conversation keeps it: what it was, what takes it back, and whether the person removed it. */
 export type Kept = { readonly change: ViewChange; readonly patch: Patch; readonly removed: boolean }
@@ -287,7 +303,10 @@ export type Kept = { readonly change: ViewChange; readonly patch: Patch; readonl
  * Takes one change back. What it replaced is put back, unless that was itself a change the person removed since:
  * then what that one replaced is put back too, so a removed change never returns.
  */
-export const takeBack = (state: ViewState, kept: Kept, earlier: ReadonlyArray<Kept>): ViewState => {
+export const takeBack: {
+  (kept: Kept, earlier: ReadonlyArray<Kept>): (state: ViewState) => ViewState
+  (state: ViewState, kept: Kept, earlier: ReadonlyArray<Kept>): ViewState
+} = dual(3, (state: ViewState, kept: Kept, earlier: ReadonlyArray<Kept>): ViewState => {
   const patches: Array<Patch> = [kept.patch]
   for (const before of A.reverse(earlier)) {
     if (!overtaken(kept.change, [before.change])) continue
@@ -295,4 +314,4 @@ export const takeBack = (state: ViewState, kept: Kept, earlier: ReadonlyArray<Ke
     patches.unshift(before.patch)
   }
   return revertAll(state, patches)
-}
+})

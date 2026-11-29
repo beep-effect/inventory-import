@@ -1,7 +1,7 @@
 import { cycle } from "./cycle.ts"
 import { ReviewText } from "../../src/internal/ReviewText.rules.ts"
-import { identity } from "effect/Function"
 import * as Str from "effect/String"
+import { identity, pipe } from "effect/Function"
 /**
  * Made-up stock for a small fabrication shop, for the review gallery and its tests. Development only: nothing in
  * the app imports this. The shape of the mess is fixed per block of 178 rows: 136 ready (17 of them with a
@@ -155,7 +155,7 @@ export const columns: ReadonlyArray<ReviewColumn> = [
 ]
 
 /** The same columns with Unit tied between two file columns, so the import is blocked until the person picks. */
-export const columnsUnmatched: ReadonlyArray<ReviewColumn> = columns.map((column) =>
+export const columnsUnmatched: ReadonlyArray<ReviewColumn> = A.map(columns, (column) =>
   column.id === "unit"
     ? {
         ...column,
@@ -184,7 +184,11 @@ type Family = {
 const pairs = (list: A.NonEmptyReadonlyArray<string>): A.NonEmptyReadonlyArray<readonly [string, string]> =>
   A.map(
     list,
-    (label) => [label, label.replace(/ mm$/, "").replace(/ × /g, "-").replace(/ /g, "-").replace(/\./g, "")] as const
+    (label) =>
+      [
+        label,
+        pipe(label, Str.replace(/ mm$/, ""), Str.replace(/ × /g, "-"), Str.replace(/ /g, "-"), Str.replace(/\./g, ""))
+      ] as const
   )
 
 const families: A.NonEmptyReadonlyArray<Family> = [
@@ -540,11 +544,11 @@ export function makeRows(input: {
     // The role picks the kind of item so the mess is believable: bolts counted "each", bar bought in "lengths".
     const pool =
       role === "each" || role === "pcs"
-        ? cycling.filter((family) => family.unit === "pcs")
+        ? A.filter(cycling, (family) => family.unit === "pcs")
         : role === "length"
-          ? cycling.filter((family) => family.unit === "m")
+          ? A.filter(cycling, (family) => family.unit === "m")
           : role === "kg"
-            ? cycling.filter((family) => family.unit === "kg")
+            ? A.filter(cycling, (family) => family.unit === "kg")
             : cycling
     const family = A.match(pool, {
       onEmpty: () => A.headNonEmpty(cycling),
@@ -562,14 +566,14 @@ export function makeRows(input: {
     const onHand = ((position * 37) % 23) * (family.unit === "pcs" ? 50 : 5) + (family.unit === "pcs" ? 100 : 10)
     const cells: StockCells = {
       name: `${family.name} ${size[0]}${suffix}`,
-      sku: `${family.code}-${size[1]}${Str.isEmpty(suffix) ? "" : `-${suffix.slice(3)}`}`,
+      sku: `${family.code}-${size[1]}${Str.isEmpty(suffix) ? "" : `-${Str.slice(3)(suffix)}`}`,
       category: family.category,
       unit: family.unit,
       onHand: whole.format(onHand),
       reorder: whole.format(Math.max(5, Math.round(onHand / 5))),
       cost: money.format(family.cost + (turn % 7) * 0.35),
       supplier: family.supplier,
-      bin: `${"ABCDEF"[position % 6]}-${String((position % 14) + 1).padStart(2, "0")}`,
+      bin: `${"ABCDEF"[position % 6]}-${Str.padStart(2, "0")(String((position % 14) + 1))}`,
       lead: String(3 + (position % 5) * 2)
     }
     let problem: O.Option<Problem> = O.none()
@@ -644,21 +648,21 @@ export function makeRows(input: {
   }
   // The guess for "length" is made from the file, not from a sentence: which unit the other rows of the same
   // categories use decides what is suggested, and the count is the basis shown to the person.
-  const guessed = rows.filter((row) =>
+  const guessed = A.filter(rows, (row) =>
     O.exists(
       O.flatMap(row.problem, (problem) => problem.fix),
       (fix) => O.contains(fix.group, "unit:length")
     )
   )
   if (A.isReadonlyArrayNonEmpty(guessed)) {
-    const categories = A.dedupe(guessed.map((row) => row.cells.category))
+    const categories = A.dedupe(A.map(guessed, (row) => row.cells.category))
     const tally = { m: 0, pcs: 0 }
     for (const row of rows) {
       O.match(row.problem, {
         onNone: () => {
           const unit = row.cells.unit
           if (A.isReadonlyArrayNonEmpty(row.applied)) return
-          if (!categories.includes(row.cells.category) || (unit !== "m" && unit !== "pcs")) return
+          if (!A.contains(categories, row.cells.category) || (unit !== "m" && unit !== "pcs")) return
           tally[unit] += 1
         },
         onSome: () => undefined
@@ -671,7 +675,7 @@ export function makeRows(input: {
       ...lengthFix,
       to,
       why: {
-        basis: `${Math.max(m, pcs)} other ${categories.join(" and ")} rows in this file use ${to}; ${Math.min(m, pcs)} use ${other}.`,
+        basis: `${Math.max(m, pcs)} other ${A.join(categories, " and ")} rows in this file use ${to}; ${Math.min(m, pcs)} use ${other}.`,
         detail: O.some("Only the unit changes; quantities stay as they are."),
         alternatives: [other]
       }
@@ -687,8 +691,8 @@ export function makeRows(input: {
     }
   }
   // The later row of each pair repeats the earlier row's SKU: that is what makes them copies.
-  const byId = MutableHashMap.fromIterable(rows.map((row) => [row.id, row] as const))
-  return rows.map((row) => {
+  const byId = MutableHashMap.fromIterable(A.map(rows, (row) => [row.id, row] as const))
+  return A.map(rows, (row) => {
     const rival = O.flatMap(
       O.flatMap(row.problem, (problem) => problem.rivals),
       A.head
@@ -713,7 +717,7 @@ export function recheck(input: {
     return Problem.makeOption({ kind: "unit", column: O.some("unit") })
   if (!O.exists(R.get(cells, "cost"), (cost) => /^\$?\d[\d,]*(\.\d+)?$/.test(ReviewText.comparison(cost))))
     return Problem.makeOption({ kind: "cost", column: O.some("cost") })
-  if (O.exists(R.get(cells, "onHand"), (onHand) => ReviewText.comparison(onHand).startsWith("-")))
+  if (O.exists(R.get(cells, "onHand"), (onHand) => Str.startsWith("-")(ReviewText.comparison(onHand))))
     return Problem.makeOption({ kind: "below", column: O.some("onHand") })
   return O.none()
 }
