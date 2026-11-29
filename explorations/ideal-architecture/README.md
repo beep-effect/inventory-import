@@ -91,8 +91,8 @@ Each step ends with the full check and an import of the messy sample in a browse
 ## Trail
 
 - 2026-11-29: [goals/shape-rules](../../goals/shape-rules/SPEC.md) written from Benjamin's six rules on services,
-  `Effect.fn` generators, `dual`, Opaque structs and schema types (decision "shape rules"); five questions open
-  before its laws.
+  `Effect.fn` generators, `dual`, Opaque structs and schema types (decisions "shape rules", rounds one and two);
+  every question answered before its laws.
 - 2026-11-26: [goals/ci-speed](../../goals/ci-speed/SPEC.md) written from an audit of `turbo.json`, the workflows, the
   tests and the checks ([AUDIT](../../goals/ci-speed/AUDIT.md)): a run is about 11 minutes, replays nothing in its
   check job and carries everything on two slots. Nothing built; its decisions answered the same day in three

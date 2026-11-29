@@ -137,31 +137,21 @@ on every class. It does not ask for the namespace, and nothing counts it.
 - Model routing follows `~/.claude/CLAUDE.md`. Package lanes are bounded volume work, so they go to the volume pool
   first. Each lane commits and hands back; the session that owns the branch pushes and opens the pull request.
 
-## Open, Benjamin's
+## Answered, Benjamin's
 
-These are asked before step 1. Each changes what a law reads.
+Answered on 2026-11-29 ("shape rules, round one" and "round two" in the decision log). He chose the recommendation each time.
 
-1. **R4 and R5: is `Encoded` written out, or `typeof X.Encoded`?** Written out, as in his examples, it reads without
-   a hover, but it can drift from the schema. The recommendation is written out, plus a generated type test per
-   package (`Equals<X.Encoded, (typeof X)["Encoded"]>` for each schema) that `bun run check` type-checks. The other
-   choice is `export type Encoded = typeof X.Encoded` inside the namespace, as `RowDecisionFlags` does today, which
-   cannot drift and needs no test.
-2. **R1 on a static twin.** His `Answerer.off` example still writes `ask: dual(…)` inside `Answerer.of(...)`, in a
-   `Layer.succeed`. Does R1 cover `Layer.succeed` twins and memory layers too? Recommendation: yes. A member is named
-   in a `const` before `X.of` wherever it is built, and an `Effect.gen` is not needed for that.
-3. **R3's exceptions.** A function handed to a call as an argument (an `HttpApiBuilder` handler, an
-   `Effect.forEach` body) takes the order its caller sets. Is it outside R3, as it is outside `dual:check` today?
-   Recommendation: yes. A generator with an optional or rest value cannot be told apart by `dual(2, …)`. Does it take
-   a predicate `dual((args) => isSubject(args[0]), …)`, or is it rewritten to take one options value instead?
-   Recommendation: one options value.
-4. **R4 for a tagged union's cases.** Code writes `typeof AnsweredBy.cases.Model.Type` today. Does the union's
-   namespace export a type per case (`AnsweredBy.Model`), or does each case get a same-name type at top level?
-   Recommendation: a type per case in the union's namespace.
-
-5. **R6's reach.** Does it cover only a named struct (a `const`, 307 today), or also a struct written inline as a
-   field's type or a union's member? Recommendation: named only. A nested struct becomes a named Opaque only where
-   code outside the schema names its type. Is a `S.TaggedStruct` case of a tagged union one too? Recommendation:
-   yes, where the case is named, because that is the struct people build with `make`.
+- **R6 covers named structs only**: the 307 `const X = S.Struct(…)` and `S.TaggedStruct(…)`. A nested struct
+  becomes a named Opaque only where code outside its schema names its type.
+- **`Encoded` is written out**, and a generated type test per package (`Equals<X.Encoded, typeof X.Encoded>` for
+  each schema) fails `bun run check` when it drifts.
+- **R1 covers every layer**: `Layer.effect`, `Layer.succeed`, static twins such as `Answerer.off`, and memory layers.
+- **R3, an optional or rest value**: the generator is rewritten to take its subject and one required options value,
+  so `dual(2, …)` stays exact.
+- **R3, a callback**: a function handed to a call as an argument is outside R3. Only a function declared with a name
+  (a const or a service member) must be `dual`.
+- **R4, a tagged union's cases**: the union's namespace exports a type per case (`AnsweredBy.Model`) and each case's
+  encoded type. Code writes `AnsweredBy.Model`, never `typeof AnsweredBy.cases.Model.Type`.
 
 ## Acceptance
 
@@ -170,8 +160,7 @@ These are asked before step 1. Each changes what a law reads.
 - [ ] `bun run beep laws` lists a law for R1, R2, R3 (the widened `dual:check`), R4/R5 and R6, each in `bun run check`.
       Each has a test in `packages/tooling/tool/cli/test/` that refuses a broken case and passes a good one.
 - [ ] Every ledger for these laws is empty and deleted. `bun run check` passes with none of them.
-- [ ] A hand-written `Encoded` changed by one field fails `bun run check`, shown by doing it on a scratch branch
-      (only if open question 1 is answered "written out").
+- [ ] A hand-written `Encoded` changed by one field fails `bun run check`, shown by doing it on a scratch branch.
 - [ ] `bun run check:full` passes. `git diff main -- '**/*.lock.json'` is empty.
 - [ ] The messy sample stores 155 items through Confirm, and the result screen, the Items table and the stored rows
       agree, seen on screen. Nothing a person sees changed.

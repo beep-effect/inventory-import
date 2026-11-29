@@ -17,9 +17,9 @@ Branch `docs/shape-rules-goal`, from `main` at `214b9477`, holds this packet. Ea
 | # | Step | Owner | Status |
 | --- | --- | --- | --- |
 | 0 | This packet | agent | done |
-| 1 | Open questions 1 to 5 in SPEC answered and written in the decision log | Benjamin | todo |
+| 1 | Open questions answered and written in the decision log (all six, 2026-11-29) | Benjamin | done |
 | 2 | Standards: R1 to R6 written with their checks; SF-9 amended; `docs/laws.md` names each law | agent | todo |
-| 3 | Laws, each with today's ledger and tests: `service-shape:check` (R1), `fn-return:check` (R2), `dual:check` widened (R3), `schema-types:check` (R4, R5), `opaque-structs:check` (R6), and the `Encoded` drift test if question 1 says so | agent | todo |
+| 3 | Laws, each with today's ledger and tests: `service-shape:check` (R1), `fn-return:check` (R2), `dual:check` widened (R3), `schema-types:check` (R4, R5), `opaque-structs:check` (R6), and the generated `Encoded` drift test | agent | todo |
 | 4 | Worked example by hand: `Answerer` first, from Benjamin's edits on main, then the rest of `packages/catalog/host` and `packages/catalog/model` | agent | todo |
 | 5 | Lanes, a package each: catalog contract and web; access; usage; drivers; kernel; foundation outside the hashed kit; ontology; review; client; infra; patches; `apps/model`; `apps/inventory`; tooling last, since it holds the laws | volume pool, then agent | todo |
 | 6 | Agents and hooks: `backend.md`, `effect-code-writer`, `domain` told the rules; the edit hook names a new break | agent | todo |
@@ -33,8 +33,8 @@ are written, not derived.
 
 ## Current blocker
 
-Step 1: open questions 1 to 5 in SPEC. Steps 2 and 3 can be drafted before the answers, but a law's reading of a case
-the answers decide is not built until then.
+None. Step 2 is next. Step 4 needs Benjamin's `Answerer` edits from the primary clone, or his word to redo them on
+the branch.
 
 ## Benjamin's edits on main
 
