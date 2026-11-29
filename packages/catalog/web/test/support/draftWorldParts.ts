@@ -47,6 +47,19 @@ export const moves: {
   updateWorld(world, { history: { ...world.current.history, [world.current.server.revision]: world.current.server } })
 })
 
+/** Appends a decision and its writer to the row's history. */
+export const recordWrite: {
+  (row: string, value: Value, by: Writer): (world: World) => void
+  (world: World, row: string, value: Value, by: Writer): void
+} = dual(4, (world: World, row: string, value: Value, by: Writer): void => {
+  updateWorld(world, {
+    writes: R.set(world.current.writes, row, [
+      ...O.match(R.get(world.current.writes, row), { onNone: A.empty, onSome: identity }),
+      { value, by }
+    ])
+  })
+})
+
 /** The server stores one row's decision, written by this tab, another tab of the person's, or somebody else. */
 export const stores: {
   (row: string, value: Value, by: Writer): (world: World) => void
@@ -58,12 +71,7 @@ export const stores: {
   const history = R.get(world.current.everHeld, row)
   assertTrue(O.isSome(history), `history exists for fixture row ${row}`)
   updateWorld(world, { everHeld: R.set(world.current.everHeld, row, [...history.value, value]) })
-  updateWorld(world, {
-    writes: R.set(world.current.writes, row, [
-      ...O.match(R.get(world.current.writes, row), { onNone: A.empty, onSome: identity }),
-      { value, by }
-    ])
-  })
+  recordWrite(world, row, value, by)
   updateWorld(world, { byElse: R.set(world.current.byElse, row, byElse) })
   // What the person picked to stay is moot once somebody else writes the row again.
   if (byElse) updateWorld(world, { promised: R.remove(world.current.promised, row) })

@@ -867,6 +867,81 @@ const copiedFiles = Effect.fn("Mutants.copiedFiles")(function* (
   )
 })
 
+const dash = (text: string) => (Str.isNonEmpty(text) ? text : "-")
+
+const trialTable = (chosen: ReadonlyArray<Mutant>, trialFor: (mutant: Mutant) => Trial): string => {
+  const rows = A.map(chosen, (m) => {
+    const trial = trialFor(m)
+    return A.join(
+      [
+        m.key,
+        m.target,
+        m.kind,
+        m.expect,
+        classOf(trial),
+        verdictOf(m, trial),
+        inSeconds(tookOf(trial), 1),
+        dash(A.join(whyOf(trial), "; ")),
+        dash(A.join(storiesOf(trial), " | ")),
+        dash(noteOf(trial))
+      ],
+      "\t"
+    )
+  })
+  return `${A.join(["key\ttarget\tkind\ttrial\tclass\tverdict\tseconds\tproof said\tstories failed\tnote", ...rows], "\n")}\n`
+}
+
+const mutantUsageProblem = (flags: MutantsFlags): O.Option<MutantsFinding> => {
+  const picked = A.filter([flags.all, flags.sample, flags.list, O.isSome(flags.only)], (on) => on)
+  if (picked.length !== 1) {
+    return O.some(cases.Usage.make({ said: "choose one of --all, --sample, --only <keys> or --list" }))
+  }
+  if (O.isSome(flags.proofLimit) && flags.proofLimit.value >= flags.timeout) {
+    return O.some(
+      cases.Usage.make({ said: "--proof-limit must be below --timeout: a run stopped from outside leaves no result" })
+    )
+  }
+  return O.none()
+}
+
+const pickMutants = ({
+  file,
+  fileName,
+  flags
+}: {
+  readonly file: MutantsFile
+  readonly fileName: string
+  readonly flags: MutantsFlags
+}): Result.Result<
+  { readonly chosen: ReadonlyArray<Mutant>; readonly leftOut: ReadonlyArray<string> },
+  MutantsFinding
+> => {
+  const allKeys = A.map(file.mutants, (m) => m.key)
+  const twice = A.dedupe(A.filter(allKeys, (k, i) => A.contains(A.take(allKeys, i), k)))
+  if (A.isReadonlyArrayNonEmpty(twice)) return Result.fail(cases.Duplicated.make({ keys: twice, file: fileName }))
+  const byKey = HashMap.fromIterable(A.map(file.mutants, (m): readonly [string, Mutant] => [m.key, m]))
+
+  const wanted =
+    flags.all || flags.list
+      ? allKeys
+      : flags.sample
+        ? A.map(file.sample, (s) => s.key)
+        : keysOf(O.getOrElse(flags.only, () => ""))
+  const unknown = A.filter(wanted, (k) => !HashMap.has(byKey, k))
+  if (A.isReadonlyArrayNonEmpty(unknown)) return Result.fail(cases.Unknown.make({ what: "keys", keys: unknown }))
+  const leftOut = keysOf(flags.except)
+  const unknownLeft = A.filter(leftOut, (k) => !HashMap.has(byKey, k))
+  if (A.isReadonlyArrayNonEmpty(unknownLeft))
+    return Result.fail(cases.Unknown.make({ what: "keys to leave out", keys: unknownLeft }))
+  const chosen = A.getSomes(
+    A.map(
+      A.filter(wanted, (k) => !A.contains(leftOut, k)),
+      (k) => HashMap.get(byKey, k)
+    )
+  )
+  return Result.succeed({ chosen, leftOut })
+}
+
 /**
  * Runs a package's mutants as `flags` say, saying each line as it goes, and gives the summary.
  *
@@ -887,38 +962,11 @@ export const mutants: {
     const fileName = repo.relative(repo.join(packageFolder, mutantsFile), repo.root)
     const file = yield* repo.json(MutantsFile)(repo.join(packageFolder, mutantsFile))
 
-    const picked = A.filter([flags.all, flags.sample, flags.list, O.isSome(flags.only)], (on) => on)
-    if (picked.length !== 1) {
-      return alone(cases.Usage.make({ said: "choose one of --all, --sample, --only <keys> or --list" }))
-    }
-    if (O.isSome(flags.proofLimit) && flags.proofLimit.value >= flags.timeout) {
-      return alone(
-        cases.Usage.make({ said: "--proof-limit must be below --timeout: a run stopped from outside leaves no result" })
-      )
-    }
-    const allKeys = A.map(file.mutants, (m) => m.key)
-    const twice = A.dedupe(A.filter(allKeys, (k, i) => A.contains(A.take(allKeys, i), k)))
-    if (A.isReadonlyArrayNonEmpty(twice)) return alone(cases.Duplicated.make({ keys: twice, file: fileName }))
-    const byKey = HashMap.fromIterable(A.map(file.mutants, (m) => [m.key, m] as const))
-
-    const wanted =
-      flags.all || flags.list
-        ? allKeys
-        : flags.sample
-          ? A.map(file.sample, (s) => s.key)
-          : keysOf(O.getOrElse(flags.only, () => ""))
-    const unknown = A.filter(wanted, (k) => !HashMap.has(byKey, k))
-    if (A.isReadonlyArrayNonEmpty(unknown)) return alone(cases.Unknown.make({ what: "keys", keys: unknown }))
-    const leftOut = keysOf(flags.except)
-    const unknownLeft = A.filter(leftOut, (k) => !HashMap.has(byKey, k))
-    if (A.isReadonlyArrayNonEmpty(unknownLeft))
-      return alone(cases.Unknown.make({ what: "keys to leave out", keys: unknownLeft }))
-    const chosen = A.getSomes(
-      A.map(
-        A.filter(wanted, (k) => !A.contains(leftOut, k)),
-        (k) => HashMap.get(byKey, k)
-      )
-    )
+    const usage = mutantUsageProblem(flags)
+    if (O.isSome(usage)) return alone(usage.value)
+    const picked = pickMutants({ file, fileName, flags })
+    if (Result.isFailure(picked)) return alone(picked.failure)
+    const { chosen, leftOut } = picked.success
     if (A.isReadonlyArrayNonEmpty(leftOut)) yield* say(cases.LeftOut.make({ keys: leftOut }))
     if (A.isReadonlyArrayEmpty(chosen)) return alone(cases.NothingLeft.make({}))
     if (flags.list) {
@@ -1114,29 +1162,7 @@ export const mutants: {
         Trial.cases.NoResult.make({ key: m.key, took: Duration.zero, notes: ["not run"] })
       )
 
-    const dash = (text: string) => (Str.isNonEmpty(text) ? text : "-")
-    const rows = A.map(chosen, (m) => {
-      const trial = trialFor(m)
-      return A.join(
-        [
-          m.key,
-          m.target,
-          m.kind,
-          m.expect,
-          classOf(trial),
-          verdictOf(m, trial),
-          inSeconds(tookOf(trial), 1),
-          dash(A.join(whyOf(trial), "; ")),
-          dash(A.join(storiesOf(trial), " | ")),
-          dash(noteOf(trial))
-        ],
-        "\t"
-      )
-    })
-    yield* repo.write(
-      repo.join(home, "results.tsv"),
-      `${A.join(["key\ttarget\tkind\ttrial\tclass\tverdict\tseconds\tproof said\tstories failed\tnote", ...rows], "\n")}\n`
-    )
+    yield* repo.write(repo.join(home, "results.tsv"), trialTable(chosen, trialFor))
 
     const countOf = (ms: ReadonlyArray<Mutant>, name: TrialClass) =>
       A.filter(ms, (m) => classOf(trialFor(m)) === name).length

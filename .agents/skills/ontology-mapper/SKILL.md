@@ -31,7 +31,7 @@ module are not built. SSSOM is only the candidate and review format here.
 | Source ontology | The terms in `packages/kernel/src/Terms.vocab.ts`. Alignment rows are not built: match a term from the module by hand, or say "not built" |
 | Target ontology | A local file of the external ontology (for gist, the pinned 14.1.0 `gistCore.ttl`, profile "What exists"), never a `sqlite:obo:` adapter. oaklib finds no `skos:prefLabel` labels: a zero-row lexmatch is "not run", not "no candidates"; derive candidates by hand or with an rdflib query over `skos:prefLabel` |
 | Step 1-3 candidate files | `explorations/erp-ontology/assets/mappings/{source}-to-{target}-proposed.sssom.tsv` |
-| Steward ratification | Benjamin's answer, scribed as a `rat-` file under `assets/audit/<name>/governance/ratifications/` and mirrored in `DECISIONS.md` |
+| Steward ratification | Benjamin's answer, scribed as a `rat-` file under `assets/audit/<name>/governance/ratifications/` and mirrored in `decisions/` folder (a file of its own; `DECISIONS.md` is frozen) |
 | Step 4 predicates | `skos:exactMatch`, `closeMatch`, `broadMatch`, `narrowMatch`, `relatedMatch` only. A gist parent is `subClassOf` in the vocabulary, not a mapping |
 | Accepted row | A proposed alignment row for the vocabulary module, as a diff or TypeScript sketch in a research report |
 | Step 6 quality report | A section of a research report, `explorations/erp-ontology/research/NN-title.md` |
@@ -118,7 +118,7 @@ Step 2 against the rules file in use.
 
 ### Step 2: Confidence Triage
 
-> Here: every row, at any tier, is a proposal until Benjamin answers and his answer is scribed in a `rat-` record (mirrored in `DECISIONS.md`).
+> Here: every row, at any tier, is a proposal until Benjamin answers and his answer is scribed in a `rat-` record (mirrored in `decisions/` folder (a file of its own; `DECISIONS.md` is frozen)).
 
 **Practitioner warning**: Lexical matching at the 0.7-0.95 confidence level
 produces 40-60% false positives in practice. Labels match but meanings differ

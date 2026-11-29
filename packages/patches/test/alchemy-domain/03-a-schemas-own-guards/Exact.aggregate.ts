@@ -9,7 +9,7 @@ import * as Domain from "@alchemy.run/domain"
 import * as S from "effect/Schema"
 
 /** A whole number as `Schema.isInt` means it: `Number.isSafeInteger`. */
-export const Whole = S.Finite.check(S.isInt())
+export const Whole = S.Finite.check(S.isInt()).annotate({ identifier: "Whole", description: "A safe integer" })
 /** A whole number, as code holds it. */
 export type Whole = typeof Whole.Type
 /** `Whole` on the wire. */
@@ -18,7 +18,15 @@ export declare namespace Whole {
 }
 
 /** A pair whose second part may be `undefined` and must still be written. */
-export const Pair = S.Struct({ first: S.Int, second: S.UndefinedOr(S.String) })
+export const Pair = S.Struct({
+  first: S.Int.pipe(S.annotateKey({ description: "The first part of the pair" })),
+  second: S.UndefinedOr(S.String).pipe(
+    S.annotateKey({ description: "The required second part, even when its value is undefined" })
+  )
+}).annotate({
+  identifier: "Pair",
+  description: "A pair whose required second part may be undefined"
+})
 /** A pair, as code holds it. */
 export type Pair = typeof Pair.Type
 /** `Pair` on the wire. */
@@ -26,8 +34,23 @@ export declare namespace Pair {
   export type Encoded = { readonly first: number; readonly second: string | undefined }
 }
 
+/** A pair whose second part may be left out. */
+export class OptionalPair extends S.Opaque<OptionalPair, { readonly brand: unique symbol }>()(
+  S.Struct({
+    first: Pair.fields.first,
+    second: S.String.pipe(S.optionalKey, S.annotateKey({ description: "The second part, when supplied" }))
+  }).annotate({ identifier: "OptionalPair", description: "A pair whose second part may be omitted" })
+) {}
+/** `OptionalPair` on the wire. */
+export declare namespace OptionalPair {
+  export interface Encoded {
+    readonly first: number
+    readonly second?: string
+  }
+}
+
 /** Anything at all. */
-export const Whatever = S.Void.annotate({ description: "Anything at all" })
+export const Whatever = S.Void.annotate({ identifier: "Whatever", description: "Anything at all" })
 /** Anything at all, as code holds it. */
 export type Whatever = typeof Whatever.Type
 /** `Whatever` on the wire. */
@@ -48,7 +71,10 @@ export class NotCopied extends Domain.Rejection("Copied", { of: S.String }) {}
 export class NotMarked extends Domain.Rejection("NotMarked", {}) {}
 
 /** The events of a mark, told by their `_tag`. */
-export const MarkEvent = S.Union([Marked, Copied]).pipe(S.toTaggedUnion("_tag"))
+export const MarkEvent = S.Union([Marked, Copied]).pipe(
+  S.annotate({ identifier: "MarkEvent", description: "An event of a mark" }),
+  S.toTaggedUnion("_tag")
+)
 /** An event of a mark. */
 export type MarkEvent = typeof MarkEvent.Type
 /** `MarkEvent` on the wire. */
@@ -65,7 +91,7 @@ export class AskName extends Domain.Command("AskName", {
   rejects: [NotMarked]
 }) {}
 
-/** Asks whether a number past 2^53 - 1 is whole. */
+/** Asks whether a number at or beyond the safe-integer limits, or a fraction, is whole. */
 export class AskWhole extends Domain.Command("AskWhole", {
   input: { markId: S.String, part: S.Finite },
   events: [Marked],
@@ -74,6 +100,13 @@ export class AskWhole extends Domain.Command("AskWhole", {
 
 /** Asks a pair of an object with its second part left out. */
 export class AskPair extends Domain.Command("AskPair", {
+  input: { markId: S.String, first: S.Int },
+  events: [Marked],
+  rejects: [NotMarked]
+}) {}
+
+/** Asks whether a pair can explicitly hold undefined. */
+export class AskWrittenPair extends Domain.Command("AskWrittenPair", {
   input: { markId: S.String, first: S.Int },
   events: [Marked],
   rejects: [NotMarked]
@@ -96,27 +129,80 @@ export class Exact extends Domain.Aggregate("Exact", {
     NothingIsMarkedByItsName: (mark) => mark.which !== "name",
     // Kept by the real code: no number past 2^53 - 1 is whole to `isInt`, written out or sent.
     NothingIsMarkedByItsWhole: (mark) => mark.which !== "whole",
+    NothingIsMarkedByItsNegativeWhole: (mark) => mark.which !== "negative",
+    NothingIsMarkedByItsFraction: (mark) => mark.which !== "fraction",
     NothingIsMarkedByItsLargeWhole: (mark) => mark.which !== "large",
+    // Broken by the real code: both safe-integer endpoints pass the guard.
+    NothingIsMarkedByItsMaximumWhole: (mark) => mark.which !== "maximum",
+    NothingIsMarkedByItsMinimumWhole: (mark) => mark.which !== "minimum",
     // Kept: an object with its second part left out is no pair.
     NothingIsMarkedByItsPair: (mark) => mark.which !== "pair",
+    // Broken: the same pair with its second part explicitly written is accepted.
+    NothingIsMarkedByItsWrittenPair: (mark) => mark.which !== "written pair",
     // Kept: `Schema.Void` refuses nothing.
     NothingIsMarkedByItsVoid: (mark) => mark.which !== "void"
   },
-  commands: [AskName, AskWhole, AskPair, AskVoid],
-  keyOf: (cmd: AskName | AskWhole | AskPair | AskVoid) => cmd.markId,
+  commands: [AskName, AskWhole, AskPair, AskWrittenPair, AskVoid],
+  keyOf: (cmd: AskName | AskWhole | AskPair | AskWrittenPair | AskVoid) => cmd.markId,
   decide: {
     AskName: (_mark, cmd) =>
       MarkEvent.guards.Copied(NotCopied.make({ of: cmd.markId }))
         ? [Marked.make({ which: "name" })]
         : NotMarked.make({}),
-    AskWhole: (_mark, cmd) =>
-      S.is(Whole)(9007199254740992)
-        ? [Marked.make({ which: "large" })]
-        : S.is(Whole)(cmd.part) && cmd.part > 9007199254740991
-          ? [Marked.make({ which: "whole" })]
-          : NotMarked.make({}),
+    AskWhole: (_mark, cmd) => {
+      if (S.is(Whole)(9007199254740992)) return [Marked.make({ which: "large" })]
+      if (!S.is(Whole)(cmd.part)) return NotMarked.make({})
+      if (cmd.part > 9007199254740991) return [Marked.make({ which: "whole" })]
+      if (cmd.part < -9007199254740991) return [Marked.make({ which: "negative" })]
+      if (cmd.part === 9007199254740991) return [Marked.make({ which: "maximum" })]
+      if (cmd.part === -9007199254740991) return [Marked.make({ which: "minimum" })]
+      if (cmd.part > 0 && cmd.part < 1) return [Marked.make({ which: "fraction" })]
+      return NotMarked.make({})
+    },
     AskPair: (_mark, cmd) => (S.is(Pair)({ first: cmd.first }) ? [Marked.make({ which: "pair" })] : NotMarked.make({})),
+    AskWrittenPair: (_mark, cmd) =>
+      S.is(Pair)({ first: cmd.first, second: undefined })
+        ? [Marked.make({ which: "written pair" })]
+        : NotMarked.make({}),
     AskVoid: (_mark, cmd) => (S.is(Whatever)(cmd.first) ? NotMarked.make({}) : [Marked.make({ which: "void" })])
+  },
+  evolve: {
+    Marked: (_mark, event) => ({ which: event.which })
+  }
+}) {}
+
+/** Ask the guard of a pair whose optional second part was left out. */
+export class AskOptionalPair extends Domain.Command("AskOptionalPair", {
+  input: { markId: S.String, first: S.Int },
+  events: [Marked],
+  rejects: [NotMarked]
+}) {}
+
+/** Ask the same guard of a pair whose optional second part is a number. */
+export class AskNumericSecond extends Domain.Command("AskNumericSecond", {
+  input: { markId: S.String, first: S.Int },
+  events: [Marked],
+  rejects: [NotMarked]
+}) {}
+
+/** Records whether a guard accepts omission or a numeric value for an optional key. */
+export class OptionalKey extends Domain.Aggregate("OptionalKey", {
+  id: S.String,
+  state: S.Struct({ which: S.String }),
+  initial: { which: "" },
+  invariants: {
+    NothingIsMarkedByItsOptionalPair: (mark) => mark.which !== "optional pair",
+    NothingIsMarkedByItsNumericSecond: (mark) => mark.which !== "numeric second"
+  },
+  commands: [AskOptionalPair, AskNumericSecond],
+  keyOf: (cmd) => cmd.markId,
+  decide: {
+    AskOptionalPair: (_mark, cmd) =>
+      S.is(OptionalPair)({ first: cmd.first }) ? [Marked.make({ which: "optional pair" })] : NotMarked.make({}),
+    AskNumericSecond: (_mark, cmd) =>
+      S.is(OptionalPair)({ first: cmd.first, second: 2 })
+        ? [Marked.make({ which: "numeric second" })]
+        : NotMarked.make({})
   },
   evolve: {
     Marked: (_mark, event) => ({ which: event.which })
