@@ -35,17 +35,28 @@ export const unknownSource: SourceWords = {
 }
 
 /** The source and confidence carried by a suggestion's presentation. */
-export const ProposalAttribution = S.Struct({
-  by: S.Literals(["rule", "model", "person"]).pipe(
-    S.annotateKey({ description: "Who made the suggestion" }),
-    S.OptionFromOptionalKey
-  ),
-  confidence: S.Literals(["high", "medium", "low"]).pipe(
-    S.annotateKey({ description: "How sure its source is" }),
-    S.OptionFromOptionalKey
-  )
-}).annotate({ description: "Attribution without inventing a source or confidence." })
-export type ProposalAttribution = typeof ProposalAttribution.Type
+export class ProposalAttribution extends S.Opaque<ProposalAttribution, { readonly brand: unique symbol }>()(
+  S.Struct({
+    by: S.Literals(["rule", "model", "person"]).pipe(
+      S.annotateKey({ description: "Who made the suggestion" }),
+      S.OptionFromOptionalKey
+    ),
+    confidence: S.Literals(["high", "medium", "low"]).pipe(
+      S.annotateKey({ description: "How sure its source is" }),
+      S.OptionFromOptionalKey
+    )
+  }).annotate({ description: "Attribution without inventing a source or confidence." })
+) {}
+/** `ProposalAttribution` on the wire. */
+export declare namespace ProposalAttribution {
+  export interface Encoded {
+    readonly by?: ProposalSource
+    readonly confidence?: "high" | "medium" | "low"
+  }
+}
+
+/** What the words below read of an attribution: its source and its confidence, from any value that has both. */
+type Attributed = Pick<ProposalAttribution, "by" | "confidence">
 
 /** Words for an explicitly known or unknown source. */
 export const sourceWordsFor = (source: O.Option<ProposalSource>): SourceWords =>
@@ -54,7 +65,7 @@ export const sourceWordsFor = (source: O.Option<ProposalSource>): SourceWords =>
 const confidenceWords = { high: "High", medium: "Medium", low: "Low" } as const
 
 /** Source and confidence on the Why card; without confidence, the source alone. */
-export const sourceAndConfidence = (fix: ProposalAttribution): string => {
+export const sourceAndConfidence = (fix: Attributed): string => {
   const who = sourceWordsFor(fix.by).tag
   return O.match(fix.confidence, {
     onNone: () => who,
@@ -66,7 +77,7 @@ export const sourceAndConfidence = (fix: ProposalAttribution): string => {
  * The lead of a Why answer. A suggestion with no confidence recorded says none: the sentence never states a
  * confidence its source did not give (Benjamin, 2026-11-26).
  */
-export const sourceLead = (fix: ProposalAttribution): string => {
+export const sourceLead = (fix: Attributed): string => {
   if (O.contains(fix.by, "rule")) return O.contains(fix.confidence, "low") ? "Rule, low confidence" : "Rule"
   if (O.contains(fix.by, "person")) return "You"
   const who = O.contains(fix.by, "model") ? "Model's suggestion" : "Suggestion"
