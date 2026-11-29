@@ -26,10 +26,11 @@ import * as Str from "effect/String"
 import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { dateText, describeSheets, emptyCell, numberText } from "@inventory/catalog-domain/Reading/SheetLayout.rules"
-import type { GridRow, MergedRange } from "@inventory/catalog-domain/Reading/SheetLayout.rules"
+import type { GridRow, MergedRange, SheetGrid } from "@inventory/catalog-domain/Reading/SheetLayout.rules"
 import { maxFileBytes, maxWorkbookInflatedBytes } from "@inventory/catalog-domain/Reading/Spreadsheet.rules"
 import { Cell } from "@inventory/catalog-domain/Reading/values/Cell.value"
 import { Note } from "@inventory/catalog-domain/Reading/values/Note.value"
+import type { SpreadsheetTable } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
 import type { ReadProgress } from "./read.ts"
 
 const options = XlsxReadOptions.make({
@@ -117,7 +118,7 @@ export const readXlsx = Effect.fn("readXlsx")(function* (input: {
   readonly sheet: O.Option<string>
   readonly notes: ReadonlyArray<Note>
   readonly onProgress: (progress: ReadProgress) => void
-}) {
+}): Effect.fn.Return<SpreadsheetTable, FileProblem> {
   const { fileName, bytes } = input
   const failed = (error: XlsxParseError): FileProblem => problemOf(error, fileName, bytes.length)
   const outline = yield* Effect.mapError(Xlsx.outline(bytes, options), failed)
@@ -132,7 +133,9 @@ export const readXlsx = Effect.fn("readXlsx")(function* (input: {
     })),
     sheet: input.sheet,
     notes: input.notes,
-    grid: Effect.fnUntraced(function* (index: number) {
+    grid: Effect.fnUntraced(function* (
+      index: number
+    ): Effect.fn.Return<{ readonly grid: SheetGrid; readonly notes: ReadonlyArray<Note> }, FileProblem> {
       const sheet = yield* O.match(A.get(outline.sheets, index), {
         onNone: () => Effect.die("sheet index out of range"),
         onSome: Effect.succeed
