@@ -36,7 +36,7 @@ export class Allowance extends Domain.Aggregate(
   {
     id: IdText,
     state: AllowanceState.State,
-    initial: AllowanceState.Fresh.make({ status: "Fresh" }),
+    initial: AllowanceState.Fresh.make({}),
     invariants: {
       NeverMoreThanFortyInADay: AllowanceState.NeverMoreThanFortyInADay
     },
