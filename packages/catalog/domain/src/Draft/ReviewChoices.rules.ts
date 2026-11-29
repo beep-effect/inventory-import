@@ -12,6 +12,7 @@
  */
 
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Result from "effect/Result"
@@ -28,8 +29,12 @@ import { FieldColumn, columnRead } from "../Import/values/FieldColumns.value.ts"
 const byMatching = Order.mapInput(Order.Number, (entry: MatchingColumns) => entry.matching)
 
 /** The column a field reads at one matching, in a file of `columnCount` columns. */
-const readIn = (entry: MatchingColumns, field: Field, columnCount: number): O.Option<number> =>
-  columnRead(entry.columns, { field, columnCount })
+const readIn: {
+  (at: { readonly field: Field; readonly columnCount: number }): (entry: MatchingColumns) => O.Option<number>
+  (entry: MatchingColumns, at: { readonly field: Field; readonly columnCount: number }): O.Option<number>
+} = dual(2, (entry: MatchingColumns, at: { readonly field: Field; readonly columnCount: number }): O.Option<number> =>
+  columnRead(entry.columns, at)
+)
 
 /**
  * **Details**
@@ -64,7 +69,7 @@ export const choicesAt = (input: {
   // The first matching from which `field` has read `column`, without a break up to the last.
   const since = (field: Field, column: O.Option<number>): number =>
     A.reduceRight(matchings, { at: now.matching, open: true }, (sofar, entry) =>
-      sofar.open && sameColumn(readIn(entry, field, columnCount), column)
+      sofar.open && sameColumn(readIn(entry, { field, columnCount }), column)
         ? { at: entry.matching, open: true }
         : { at: sofar.at, open: false }
     ).at
@@ -73,7 +78,7 @@ export const choicesAt = (input: {
   // Every field that reads a column, as a choice of it; every field set to none, or past the file, as a choice of none.
   const candidates = A.filterMap(fields, (field) =>
     FieldColumn.match(now.columns[field], {
-      column: () => Result.succeed(choiceOf(field, readIn(now, field, columnCount))),
+      column: () => Result.succeed(choiceOf(field, readIn(now, { field, columnCount }))),
       noneOnPurpose: () => Result.succeed(choiceOf(field, O.none())),
       notMatched: () => Result.failVoid
     })

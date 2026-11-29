@@ -414,7 +414,9 @@ export const switchOrganization = Atom.fn((organizationId: string, get) =>
       get.set(switchingTo, O.some(organizationId))
       get.refresh(session)
       // A session that cannot be read now is asked again by itself, and the switch is taken up then.
-      return AtomRegistry.getResult(get.registry, session, { suspendOnWaiting: true }).pipe(Effect.ignore)
+      return AtomRegistry.getResult(get.registry, session, { suspendOnWaiting: true }).pipe(
+        Effect.ignore({ log: "Debug", message: "The session could not be read after a switch; it is asked again" })
+      )
     })
   )
 )
@@ -429,7 +431,7 @@ export const signInAs = (account: {
   readonly password: string
 }): Effect.Effect<void, BetterAuthRefused> =>
   betterAuthClient.signOut.pipe(
-    Effect.ignore,
+    Effect.ignore({ log: "Warn", message: "Signing out before signing in as another account was refused" }),
     Effect.andThen(betterAuthClient.signIn(Credentials.make(account))),
     Effect.andThen(
       Effect.sync(() => {

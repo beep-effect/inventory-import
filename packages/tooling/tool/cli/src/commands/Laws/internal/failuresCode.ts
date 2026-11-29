@@ -7,6 +7,9 @@
  *   turns an interrupt into an error and drops a defect that stands beside a failure.
  * - A cause made text by `String`: `String(cause)` and `${cause}` in a template, where the value is a name `cause` or
  *   a member `.cause`, anywhere but a test. An object reads "[object Object]" and a nested cause is lost.
+ * - A swallow with no log: `Effect.ignore` or `Effect.ignoreCause` that is not called with options naming `log`
+ *   (`Effect.ignore({ log: "Warn" })`, `Effect.ignore(effect, { log: "Debug" })`), and a promise's `.catch` given a
+ *   function that does nothing (`.catch(() => {})`, `.catch(() => undefined)`), anywhere but a test.
  *
  * @packageDocumentation
  */
@@ -80,5 +83,64 @@ export const causeStrings: {
       )
     }
     return []
+  })
+})
+
+/** An object literal with a key `log`: the options that name a swallow's log level. */
+const namesLog = (value: unknown): boolean => {
+  const node = bare(value)
+  return (
+    isNode(node) &&
+    node.type === "ObjectExpression" &&
+    A.some(listIn(node, "properties"), (property) => isNode(property) && isNamed(property["key"], ["log"]))
+  )
+}
+
+/** `Effect.ignore` or `Effect.ignoreCause`, as a plain member. */
+const isIgnore = (value: unknown): boolean => {
+  const node = bare(value)
+  return isMemberNamed(node, ["ignore", "ignoreCause"]) && isNamed(bare(node["object"]), ["Effect"])
+}
+
+/** A function that does nothing: an empty block, or an arrow that answers `undefined` or `void 0`. */
+const doesNothing = (value: unknown): boolean => {
+  const node = bare(value)
+  if (!isNode(node) || (node.type !== "ArrowFunctionExpression" && node.type !== "FunctionExpression")) return false
+  const body = bare(node["body"])
+  if (!isNode(body)) return false
+  if (body.type === "BlockStatement") return A.isReadonlyArrayEmpty(listIn(body, "body"))
+  return isNamed(body, ["undefined"]) || body.type === "UnaryExpression"
+}
+
+/**
+ * The offset of each swallow that names no log level, in a file that is not a test.
+ *
+ * @example swallows(program, { file: "a.ts", source, comments }) // [offset of `Effect.ignore`]
+ */
+export const swallows: {
+  (read: ListedSource): (program: Node) => ReadonlyArray<number>
+  (program: Node, read: ListedSource): ReadonlyArray<number>
+} = dual(2, (program: Node, read: ListedSource): ReadonlyArray<number> => {
+  if (isTest(read.file)) return []
+  const nodes = nodesOf(program)
+  // Each `Effect.ignore` that is called with options naming `log`, by where it starts.
+  const logged = A.flatMap(nodes, (node): ReadonlyArray<number> => {
+    const callee = bare(node["callee"])
+    return node.type === "CallExpression" &&
+      isNode(callee) &&
+      isIgnore(callee) &&
+      A.some(listIn(node, "arguments"), namesLog)
+      ? [callee.start]
+      : []
+  })
+  return A.flatMap(nodes, (node): ReadonlyArray<number> => {
+    if (isIgnore(node)) return A.contains(logged, node.start) ? [] : [node.start]
+    if (node.type !== "CallExpression") return []
+    const callee = bare(node["callee"])
+    return isMemberNamed(callee, ["catch"]) &&
+      !isNamed(bare(callee["object"]), ["Effect"]) &&
+      A.some(listIn(node, "arguments"), doesNothing)
+      ? [node.start]
+      : []
   })
 })
