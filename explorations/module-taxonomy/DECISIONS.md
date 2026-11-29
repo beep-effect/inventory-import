@@ -33,9 +33,9 @@ files. He was told so and asked four things by dialog; he chose the recommended 
   through 17 export keys named for those files). Answer: "Models first, contracts after their own look". The goal
   moves the models' values; the contracts' wait for a decision on export keys, and decision 22 still holds for them.
   Rejected: every old file kept as a re-export, and a key for each value against decision 5.
-- **23c. A branded id** (8; seven sit in `Catalog.id.ts`, and the model's `ImportKey` and `RowKey` in
+- **23c. A branded id** (8; six sit in `Catalog.id.ts`, and the model's `ImportKey` and `RowKey` in
   `Change.schema.ts`). Answer: "Ids keep .id.ts, one to a file", with a value's folder rule. Answers what decision 22
-  left. Rejected: an id as a `.value.ts`, and `Catalog.id.ts` left as one file of seven.
+  left. Rejected: an id as a `.value.ts`, and `Catalog.id.ts` left as one file. He was asked with "7 sit in Catalog.id.ts"; the seventh declaration there is `Uuid`, a plain value.
 - **23d. A record of fields that an event and a state both spread** (12; `GroupState.act`, `decision`, `whose`).
   Answer: "Not a value; it stays with its state or block". Rejected: a `.value.ts` for each, and a kind of its own,
   `.fields.ts`.
