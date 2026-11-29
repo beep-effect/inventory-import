@@ -1,7 +1,9 @@
 import { describe, expect, it } from "@effect/vitest"
 import { assertDefined, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
+import * as HashSet from "effect/HashSet"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
@@ -29,13 +31,14 @@ import { vi } from "vitest"
 import { unsafeAssert } from "@beep/unsafe-assert"
 
 import { Action, choicesOf, proposing, saved, waitingGroups } from "@inventory/review/ReviewDraft"
-import type { ProblemKind, ReviewRow, ReviewState, RowView } from "@inventory/review/ReviewTypes"
-import { Act, ActPart, Entry, Step } from "@inventory/review/ReviewTypes"
+import type { ReviewState, RowView } from "@inventory/review/ReviewTypes"
+import { Act, ActPart, Entry, Problem, ProblemKind, ReviewRow, Step } from "@inventory/review/ReviewTypes"
 import { columns, makeRows, problemKinds, recheck } from "@inventory/review/fixtures/fabrication"
 import { dataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 
 import { Wanted, regionAtom, regionTableAtom } from "../src/ReviewRegion.atoms.ts"
 import { gridAtom, reasonColumn } from "../src/internal/ReviewGrid.tsx"
+import { regionLayout } from "../src/internal/parts.tsx"
 
 /** A key as the page hears it. */
 type Key = {
@@ -45,7 +48,7 @@ type Key = {
   readonly altKey: boolean
   readonly shiftKey: boolean
   readonly defaultPrevented: boolean
-  readonly target: null
+  readonly target: EventTarget | null
   readonly preventDefault: () => void
 }
 
@@ -102,7 +105,11 @@ const passFrames = () => {
 
 /** Raises a key on the page; says whether somebody took it. */
 const noModifiers = { ctrl: false, shift: false }
-const press = (key: string, held: { readonly ctrl: boolean; readonly shift: boolean }): boolean => {
+const press = (
+  key: string,
+  held: { readonly ctrl: boolean; readonly shift: boolean },
+  target: EventTarget | null
+): boolean => {
   const defaultPrevented = MutableRef.make(false)
   const event: Key = {
     key,
@@ -113,7 +120,7 @@ const press = (key: string, held: { readonly ctrl: boolean; readonly shift: bool
     get defaultPrevented() {
       return MutableRef.get(defaultPrevented)
     },
-    target: null,
+    target,
     preventDefault: () => {
       MutableRef.set(defaultPrevented, true)
     }
@@ -169,10 +176,11 @@ const world = (given: {
       acts.push(act)
     }
   )
+  const rowSource = Atom.make(rows)
   const readOnly = Atom.make(false)
   const region = registry.get(
     regionAtom({
-      rows: Atom.make(rows),
+      rows: rowSource,
       columns: Atom.make(columns),
       recheck: Atom.make(O.some(recheck)),
       decisions: held,
@@ -267,6 +275,7 @@ const world = (given: {
     ordered,
     release,
     readOnly,
+    rowSource,
     rows,
     settle,
     search,
@@ -325,10 +334,19 @@ describe("the review region's atoms", () => {
 
     at.regionTable.run(Action.cases.acceptGroup.make({ groupId: group.id, except: [] }), O.none())
     expect(at.told).toHaveLength(1)
+    const editor = Object.assign(new HTMLElement(), { tagName: "INPUT" })
+    const dialog = new HTMLElement()
+    const descendant = Object.assign(new HTMLElement(), {
+      closest: (selector: string) => (Str.includes("[role=dialog]")(selector) ? dialog : null)
+    })
+    expect(press("z", { ...noModifiers, ctrl: true }, editor)).toBe(false)
+    expect(press("z", { ...noModifiers, ctrl: true }, descendant)).toBe(false)
+    expect(at.told).toHaveLength(1)
+
     // On the page, Ctrl+Z is the region's: it takes the key and undoes the step.
-    expect(press("z", { ...noModifiers, ctrl: true })).toBe(true)
+    expect(press("z", { ...noModifiers, ctrl: true }, null)).toBe(true)
     expect(at.told).toHaveLength(2)
-    expect(press("z", { ctrl: true, shift: true })).toBe(true)
+    expect(press("z", { ctrl: true, shift: true }, null)).toBe(true)
     expect(at.told).toHaveLength(3)
 
     const ui = at.registry.get(at.region.ui)
@@ -343,9 +361,9 @@ describe("the review region's atoms", () => {
     offered.undo()
     // A key raised while the listener is still there reaches nobody either, and is left for whoever is on the page:
     // the region does not take it.
-    expect(press("z", { ...noModifiers, ctrl: true })).toBe(false)
-    expect(press("y", { ...noModifiers, ctrl: true })).toBe(false)
-    expect(press("j", noModifiers)).toBe(false)
+    expect(press("z", { ...noModifiers, ctrl: true }, null)).toBe(false)
+    expect(press("y", { ...noModifiers, ctrl: true }, null)).toBe(false)
+    expect(press("j", noModifiers, null)).toBe(false)
     at.regionTable.run(Action.cases.undo.make({}), O.none())
     const rowId = group.rowIds[0]
     assertDefined(rowId)
@@ -363,6 +381,126 @@ describe("the review region's atoms", () => {
     at.settle()
     expect(page.keys).toHaveLength(heard)
   })
+
+  it("undoes the latest bulk decision from its toast and restores the rows", () => {
+    const at = onPage(startWorld)
+    const group = firstGroup(at)
+    const statuses = () =>
+      A.map(
+        A.filter(at.registry.get(at.region.views), (view) => A.contains(group.rowIds, view.row.id)),
+        (view) => view.status
+      )
+    at.regionTable.run(Action.cases.acceptGroup.make({ groupId: group.id, except: [] }), O.none())
+    expect(statuses()).toEqual(A.replicate("ready", group.rowIds.length))
+    const toast = A.last(page.toasts)
+    assertTrue(O.isSome(toast))
+    toast.value.undo()
+    expect(at.told).toHaveLength(2)
+    expect(statuses()).toEqual(A.replicate("needs", group.rowIds.length))
+    passFrames()
+    at.registry.dispose()
+  })
+
+  it("ignores an older bulk toast while a newer decision is in force", () => {
+    const at = onPage(startWorld)
+    const group = firstGroup(at)
+    at.regionTable.run(Action.cases.acceptGroup.make({ groupId: group.id, except: [] }), O.none())
+    const toast = A.last(page.toasts)
+    assertTrue(O.isSome(toast))
+    const row = A.findFirst(at.rows, (row) => O.isNone(row.problem) && !A.contains(group.rowIds, row.id))
+    assertTrue(O.isSome(row))
+    at.regionTable.run(Action.cases.edit.make({ rowId: row.value.id, column: "name", value: "New name" }), O.none())
+    const before = at.registry.get(at.held)
+    expect(O.map(HashMap.get(before.decisions, row.value.id), (decision) => decision.edits.name)).toEqual(
+      O.some("New name")
+    )
+    expect(
+      A.every(group.rowIds, (id) =>
+        O.exists(HashMap.get(before.decisions, id), (decision) => A.contains(decision.accepted, group.column))
+      )
+    ).toBe(true)
+    toast.value.undo()
+    expect(at.told).toHaveLength(2)
+    expect(at.registry.get(at.held)).toBe(before)
+    passFrames()
+    at.registry.dispose()
+  })
+
+  it("steps to the next problem and back, and enters a folded kind at its last row when stepping backward", () => {
+    const kind = ProblemKind.make({ id: "ask", label: "Ask", tone: "decision", fixable: true })
+    const rows = A.map(["first", "second", "last"], (id, index) =>
+      ReviewRow.make({ id, line: index + 2, cells: { name: id }, problem: Problem.makeOption({ kind: kind.id }) })
+    )
+    const at = onPage({ kinds: [kind], rows })
+    const revealed = () => O.map(at.registry.get(at.region.reveal), (reveal) => reveal.rowId)
+    const step = (back: boolean) => {
+      at.regionTable.step(back)
+      at.settle()
+      passFrames()
+    }
+    step(false)
+    expect(revealed()).toEqual(O.some("first"))
+    step(false)
+    expect(revealed()).toEqual(O.some("second"))
+    step(true)
+    expect(revealed()).toEqual(O.some("first"))
+    at.region.change(() => ({ folded: HashSet.make(kind.id) }))
+    at.registry.set(at.region.nav, { wanted: O.none(), stepped: O.none() })
+    step(true)
+    expect(revealed()).toEqual(O.some("last"))
+    expect(HashSet.has(at.registry.get(at.region.ui).folded, kind.id)).toBe(false)
+    passFrames()
+    at.registry.dispose()
+  })
+
+  it("opens on the first fixable blocker, retains the tab after fixing it, and opens ready files on All", () => {
+    const kind = ProblemKind.make({ id: "block", label: "Blocked", tone: "blocker", fixable: true })
+    const at = onPage({ kinds: [kind], rows: [] })
+    expect(at.registry.get(at.region.filter)).toBe("needs")
+    const blocker = ReviewRow.make({
+      id: "blocker",
+      line: 2,
+      cells: { name: "Before", unit: "pcs", cost: "1" },
+      problem: Problem.makeOption({ kind: kind.id, column: O.some("name"), tone: O.some("blocker") })
+    })
+    at.registry.set(at.rowSource, [blocker])
+    expect(at.registry.get(at.region.filter)).toBe("cannot")
+    expect(A.map(at.registry.get(at.region.list), (view) => view.row.id)).toEqual(["blocker"])
+    at.regionTable.run(Action.cases.edit.make({ rowId: blocker.id, column: "name", value: "After" }), O.none())
+    expect(at.registry.get(at.region.counts)).toMatchObject({ blocked: 0, ready: 1 })
+    expect(at.registry.get(at.region.filter)).toBe("cannot")
+    const ready = onPage({ kinds: [], rows: [ReviewRow.make({ id: "ready", line: 2, cells: {} })] })
+    expect(ready.registry.get(ready.region.filter)).toBe("all")
+    ready.registry.dispose()
+    passFrames()
+    at.registry.dispose()
+  })
+
+  it.effect("selects the three layouts at the existing breakpoints", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const width = window.innerWidth
+        yield* Effect.addFinalizer(() =>
+          Effect.sync(() => {
+            window.innerWidth = width
+          })
+        )
+        for (const [pixels, layout] of [
+          [1357, "wide"],
+          [1356, "medium"],
+          [1024, "medium"],
+          [1023, "narrow"]
+        ] as const) {
+          window.innerWidth = pixels
+          const registry = yield* Effect.acquireRelease(
+            Effect.sync(() => AtomRegistry.make()),
+            (registry) => Effect.sync(() => registry.dispose())
+          )
+          expect(registry.get(regionLayout)).toBe(layout)
+        }
+      })
+    )
+  )
 
   it("does nothing before its section is on the page either", () => {
     const at = world(startWorld)

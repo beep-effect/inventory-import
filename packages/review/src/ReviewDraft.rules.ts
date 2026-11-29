@@ -27,7 +27,6 @@ import type {
   FixGroup,
   ProblemKind,
   ReviewColumn,
-  ReviewRow,
   ReviewState,
   ReviewWords,
   RowAction,
@@ -46,21 +45,26 @@ import {
   ImportResult,
   Patch,
   ReadyRow,
+  ReviewRow,
+  notImported,
   proposedMark
 } from "./ReviewRegion.schema.ts"
 import { ReviewText } from "./internal/ReviewText.rules.ts"
 import type { Gathered } from "./internal/draft/groups.ts"
 import { fixGroupOf, gathered, waitingGroups } from "./internal/draft/groups.ts"
 import type { Fixable, Recheck } from "./internal/draft/standing.ts"
-import { leaveOut, rowName, viewRows } from "./internal/draft/standing.ts"
+import { leaveOut, viewRows } from "./internal/draft/standing.ts"
 import { columnFor, kindsOf, reasonOf } from "./internal/draft/words.ts"
 import { $ReviewId } from "./internal/identity.ts"
 
 // Handed on under this path from the package's own parts (`internal/draft/` and `internal/schema/`), so every caller
 // reads this one module.
+/** How a sentence names a row after "row". */
+export const rowName = ReviewRow.nameOf
+
 export { TotalCells, totalCells } from "./internal/schema/totalCells.ts"
 export { emptyState, fromDraft, proposing, restored, saved, toDraft } from "./internal/draft/state.ts"
-export { fixableBy, leftOutByPerson, leftOutForKept, rowName, viewRows } from "./internal/draft/standing.ts"
+export { fixableBy, leftOutByPerson, leftOutForKept, viewRows } from "./internal/draft/standing.ts"
 export { kindCount, spellingOf, variantsText, visible, waitingGroups } from "./internal/draft/groups.ts"
 export { decisionsLeft, entries, nextKind, nextProblem, queue, sections, workList } from "./internal/draft/lines.ts"
 export type { WorkItem } from "./internal/draft/lines.ts"
@@ -844,10 +848,10 @@ export const heldLine = dual<
   (counts: Counts, words: ReviewWords) => string
 >(2, (counts, words) => {
   if (counts.total === 0) return ""
-  const held = counts.needs + counts.cannot + counts.out
-  if (held === 0) return counts.stored === 0 ? `All ${counts.total} ${ReviewText.word(words.ready)}` : ""
+  const held = notImported(counts)
+  if (held === counts.stored) return counts.stored === 0 ? `All ${counts.total} ${ReviewText.word(words.ready)}` : ""
   // Every row that is not imported is in the number, the ones already there too: it is the download's count.
-  return `${held + counts.stored} won't be imported: ${tabTally(counts, words)}`
+  return `${held} won't be imported: ${tabTally(counts, words)}`
 })
 
 /** The sentence in the confirm step: what will not be written, and why. 25 words at most. */
@@ -857,7 +861,7 @@ export function confirmLine(input: {
   readonly words: ReviewWords
 }): string {
   const { counts } = input
-  const held = counts.needs + counts.cannot + counts.out + counts.stored
+  const held = notImported(counts)
   return `${plural(held, input.noun[0], input.noun[1])} won't be imported (${tabTally(counts, input.words)}). Your file is not changed.`
 }
 
@@ -872,23 +876,9 @@ export function result(input: {
   const held: Array<HeldRow> = []
   for (const view of input.views) {
     if (view.status === "ready") {
-      const changes: Array<ImportChange> = []
-      for (const [column, mark] of R.toEntries(view.marks)) {
-        if (!CellMark.guards.applied(mark) || mark.from === mark.to) continue
-        const person = mark.by === "you"
-        changes.push(
-          ImportChange.make({
-            column,
-            from: mark.from,
-            to: mark.to,
-            source: mark.by === "you" ? "person" : mark.by,
-            decidedBy: person || mark.accepted ? "person" : "rule",
-            how: person ? "typed or chose a value" : mark.accepted ? "accepted a proposal" : "applied by a rule",
-            basis: O.map(mark.fix, (fix) => fix.why.basis),
-            confidence: O.flatMap(mark.fix, (fix) => fix.confidence)
-          })
-        )
-      }
+      const changes = A.getSomes(
+        A.map(R.toEntries(view.marks), ([column, mark]) => ImportChange.fromMark(column, mark))
+      )
       ready.push(
         ReadyRow.make({
           id: view.row.id,

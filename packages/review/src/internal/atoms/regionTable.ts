@@ -126,24 +126,21 @@ export const makeRegionTable: {
           })
         : entriesOf({ list: get(ordered), groups: get(region.groups), applied: filter === "auto" })
     })
-    const stops = Atom.map(lines, (now): ReadonlyArray<Stop> => {
-      const found: Array<Stop> = []
-      // Every kind of line is named, so a new one cannot be drawn without saying whether "Next problem" stops at it.
-      for (const entry of now) {
-        Entry.match(entry, {
-          row: ({ view }) => {
-            if (view.status === "needs") found.push(Stop.Row({ rowId: view.row.id }))
-          },
-          kind: ({ collapsed, kind, rowIds }) => {
-            if (collapsed)
-              O.map(A.head(rowIds), (rowId) => found.push(Stop.Folded({ rowId, kindId: kind.id, among: rowIds })))
-          },
-          group: () => undefined,
-          rest: () => undefined
-        })
-      }
-      return found
-    })
+    const stops = Atom.map(lines, (now): ReadonlyArray<Stop> =>
+      A.getSomes(
+        A.map(now, (entry): O.Option<Stop> =>
+          Entry.match(entry, {
+            row: ({ view }) => (view.status === "needs" ? O.some(Stop.Row({ rowId: view.row.id })) : O.none()),
+            kind: ({ collapsed, kind, rowIds }) =>
+              collapsed
+                ? O.map(A.head(rowIds), (rowId) => Stop.Folded({ rowId, kindId: kind.id, among: rowIds }))
+                : O.none(),
+            group: () => O.none<Stop>(),
+            rest: () => O.none<Stop>()
+          })
+        )
+      )
+    )
     const flagged = Atom.map(ordered, (rows) =>
       A.map(
         A.filter(rows, (view) => view.status === "needs" || view.status === "cannot"),

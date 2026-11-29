@@ -13,18 +13,10 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 
-import type {
-  Choice,
-  FixGroup,
-  ProblemKind,
-  ReviewColumn,
-  ReviewWords,
-  RowView,
-  Why
-} from "../../ReviewRegion.schema.ts"
+import type { Choice, FixGroup, ProblemKind, ReviewColumn, ReviewWords, RowView } from "../../ReviewRegion.schema.ts"
+import { ReviewRow, Why } from "../../ReviewRegion.schema.ts"
 import { ReviewText } from "../ReviewText.rules.ts"
 import { TotalCells } from "../schema/totalCells.ts"
-import { rowName } from "./standing.ts"
 
 /** What the import will carry, by how each row got ready: the lines of the confirm step. */
 export function importSummary(
@@ -101,7 +93,7 @@ export function heldCsv(input: {
     if (view.status === "ready") continue
     const reason = reasonOf({ view, kinds, words: input.words })
     lines.push([
-      rowName(view.row),
+      ReviewRow.nameOf(view.row),
       reason,
       ...A.map(input.columns, (column) => TotalCells.textOrEmpty(view.original, column.id))
     ])
@@ -151,7 +143,7 @@ export const valueWords = dual<
     value: string
   ) => string
 >(2, (fix, value) => {
-  const at = A.findFirstIndex([fix.to, ...fix.why.alternatives], (candidate) => candidate === value)
+  const at = Why.choicePosition(fix, value)
   return O.match(
     O.flatMap(at, (at) => A.get(fix.why.labels, at)),
     { onNone: () => value, onSome: (label) => label }
@@ -180,7 +172,7 @@ export const columnFor = dual<
     value: string
   ) => string
 >(2, (fix, value) => {
-  const at = A.findFirstIndex([fix.to, ...fix.why.alternatives], (candidate) => candidate === value)
+  const at = Why.choicePosition(fix, value)
   return O.match(
     O.flatMap(at, (at) => A.get(fix.why.targets, at)),
     { onNone: () => fix.column, onSome: (column) => column }

@@ -36,8 +36,9 @@ import { ReviewRow } from "@inventory/review/ReviewTypes"
 import { defaultReviewWords } from "@inventory/review/ReviewWords"
 import { columns, makeRows, problemKinds, recheck } from "@inventory/review/fixtures/fabrication"
 
+import { decided } from "../src/internal/draft/lines.ts"
 import type { SizedColumnInput } from "../src/internal/sizing.ts"
-import { planColumns, priorityOf } from "../src/internal/sizing.ts"
+import { planColumns, priorityOf, sameColumnPlan } from "../src/internal/sizing.ts"
 
 const rows = makeRows({ size: 178 })
 const views = (state: ReviewState) =>
@@ -71,6 +72,49 @@ describe("column sizing", () => {
     const tighter = planColumns({ columns: [name, sku, unit, buy, make], fixed: 240, room: 560 })
     // Both priority-0 columns, then the SKU (2) before the unit (3).
     expect(tighter.folded).toEqual(["sku", "buy", "make"])
+  })
+
+  it("keeps the next candidate when folding one fit column leaves exactly enough room", () => {
+    const plan = planColumns({
+      columns: [name, { ...sku, size: "fill" }, buy, { ...buy, id: "other", keep: true }],
+      fixed: 240,
+      room: 620
+    })
+    expect(plan).toEqual({
+      shown: [
+        { id: "name", width: 200 },
+        { id: "sku", width: 120 },
+        { id: "other", width: 60 }
+      ],
+      folded: ["buy"],
+      minWidth: 620,
+      flex: O.some("name"),
+      scrolls: false
+    })
+  })
+
+  it("folds all occurrences of a selected ID together", () => {
+    const plan = planColumns({ columns: [name, buy, { ...buy, keep: true }, sku], fixed: 240, room: 560 })
+    expect(plan.folded).toEqual(["buy", "buy"])
+    expect(plan.shown).toEqual([
+      { id: "name", width: 200 },
+      { id: "sku", width: 120 }
+    ])
+  })
+
+  it("compares every field of independently built plans", () => {
+    const input = { columns: [name, sku, buy, make], fixed: 240, room: 620 }
+    const plan = planColumns(input)
+    expect(sameColumnPlan(plan, planColumns(input))).toBe(true)
+    const changes = [
+      { shown: A.map(plan.shown, (column) => ({ ...column, width: column.width + 1 })) },
+      { shown: A.reverse(plan.shown) },
+      { flex: O.none() },
+      { folded: [] },
+      { minWidth: plan.minWidth + 1 },
+      { scrolls: !plan.scrolls }
+    ]
+    for (const change of changes) expect(sameColumnPlan(plan, { ...plan, ...change })).toBe(false)
   })
 
   it("never cuts a fit column: what must stay and does not fit scrolls sideways instead", () => {
@@ -113,7 +157,7 @@ describe("column sizing", () => {
         else expect(shown.width).toBeGreaterThanOrEqual(column.need)
       }
       if (!plan.scrolls) expect(plan.minWidth).toBeLessThanOrEqual(room)
-      // A column moves only while the table is short of room: one more shown would not have fitted.
+      // The plan accounts for every input column.
       expect(plan.shown.length + plan.folded.length).toBe(sized.length)
     }
   )
@@ -412,6 +456,13 @@ describe("the table fits at 1440", () => {
     const plan = planColumns({ columns, fixed: 360 + 120, room })
     expect(plan.scrolls).toBe(false)
     expect(plan.minWidth).toBeLessThanOrEqual(room)
-    expect(A.map(plan.shown, (column) => column.id)).toContain("reason")
+    expect(A.map(plan.shown, (column) => column.id)).toEqual(["name", "reason", "description"])
+    expect(plan.folded).toEqual(["supplier", "part", "pack", "price", "lead", "date", "note"])
   })
+})
+
+it("counts phone progress through completion and when the queue grows", () => {
+  expect(decided({ total: 4, left: 3 })).toEqual({ done: 1, all: 4 })
+  expect(decided({ total: 4, left: 0 })).toEqual({ done: 4, all: 4 })
+  expect(decided({ total: 2, left: 4 })).toEqual({ done: 0, all: 4 })
 })

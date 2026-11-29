@@ -28,7 +28,7 @@ import {
   toFlags
 } from "@inventory/review/ReviewDecision"
 import { fixableBy } from "@inventory/review/ReviewDraft"
-import { act } from "@inventory/review/ReviewDraft"
+import { Action, act } from "@inventory/review/ReviewDraft"
 import type { ReviewColumn } from "@inventory/review/ReviewTypes"
 import { ReviewRow } from "@inventory/review/ReviewTypes"
 import { SavedProgress, restoredReview } from "@inventory/review/SavedProgress"
@@ -82,7 +82,7 @@ describe("a draft saved by the build before the move", () => {
         rejects: false,
         rows,
         state,
-        action: { type: "redo" }
+        action: Action.cases.redo.make({})
       }).state
       expect(O.map(R.get(R.fromEntries(after.decisions), "row-191"), (d) => d.place.kind)).toEqual(O.some("leftOut"))
     })

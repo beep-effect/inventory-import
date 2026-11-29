@@ -14,33 +14,19 @@ import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 
-import { ReviewDecision, RowPlace, isKept, isLeftOut, leftOut } from "../../ReviewDecision.schema.ts"
+import { ReviewDecision, isKept, isLeftOut, leftOut, remembersKeep } from "../../ReviewDecision.schema.ts"
 import type {
   CellMark,
   Decided,
   Fix,
   ProblemKind,
   ReviewColumn,
-  ReviewRow,
   ReviewState,
   RowDecision,
   RowView
 } from "../../ReviewRegion.schema.ts"
-import { Problem } from "../../ReviewRegion.schema.ts"
+import { Problem, ReviewRow } from "../../ReviewRegion.schema.ts"
 import { originText, totalCells } from "../schema/totalCells.ts"
-
-/**
- * How a sentence names a row after "row": its label when the caller gave one ("8 · Feb", one of several records on
- * line 8), otherwise its line.
- *
- * @example rowName({ id: "row-8.2", line: 8, label: "8 · Feb", cells: {} }) // "8 · Feb"
- */
-export const rowName = (row: Pick<ReviewRow, "line" | "label">): string =>
-  O.match(row.label, { onNone: () => String(row.line), onSome: (label) => label })
-
-/** Kept over its rivals, now or before it was left out: what today's rows read as the `kept` flag. */
-const keptFlag = (decision: RowDecision): boolean =>
-  isKept(decision.place) || (RowPlace.guards.leftOut(decision.place) && decision.place.wasKept)
 
 /** True when the person left the row out. */
 const leftOutRow = (decision: O.Option<RowDecision>): boolean => O.isSome(decision) && isLeftOut(decision.value.place)
@@ -49,7 +35,7 @@ const leftOutRow = (decision: O.Option<RowDecision>): boolean => O.isSome(decisi
 export const leaveOut = (decision: O.Option<RowDecision>): RowDecision =>
   O.match(decision, {
     onNone: () => ReviewDecision.make({ place: leftOut(false) }),
-    onSome: (decision) => ReviewDecision.make({ ...decision, place: leftOut(keptFlag(decision)) })
+    onSome: (decision) => ReviewDecision.make({ ...decision, place: leftOut(remembersKeep(decision.place)) })
   })
 
 export type Recheck = (input: {
@@ -256,7 +242,7 @@ function build(
       }
       // Once a row is kept, its undecided rivals are left out for it: only a rival kept or decided on purpose still
       // contends, and then both rows wait.
-      const kept = O.isSome(keptRival) || (O.isSome(decision) && keptFlag(decision.value))
+      const kept = O.isSome(keptRival) || (O.isSome(decision) && remembersKeep(decision.value.place))
       // The question names only the rivals that still contend: a rival gone, or left out by this keep, is no longer
       // a row to compare with or to keep over.
       const contending = A.map(
@@ -340,7 +326,7 @@ function build(
   }
   const decided: O.Option<Decided> = typed
     ? O.some("edited")
-    : O.isSome(decision) && keptFlag(decision.value) && rivals.keeps(row.id)
+    : O.isSome(decision) && remembersKeep(decision.value.place) && rivals.keeps(row.id)
       ? O.some("kept")
       : took
         ? O.some("accepted")
@@ -439,7 +425,7 @@ export function viewRows(input: {
     keeperOf: (rowId) => MutableHashMap.get(keptOver, rowId),
     standing,
     keeps: (rowId) => MutableHashSet.has(keeping, rowId),
-    name: (rowId) => O.match(MutableHashMap.get(indexed(), rowId), { onNone: () => rowId, onSome: rowName })
+    name: (rowId) => O.match(MutableHashMap.get(indexed(), rowId), { onNone: () => rowId, onSome: ReviewRow.nameOf })
   }
   return A.map(input.rows, (row) => {
     const decision = none ? noDecision : decisionOf(row.id)

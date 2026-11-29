@@ -11,6 +11,7 @@ import * as Effect from "effect/Effect"
 import { identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaTransformation from "effect/SchemaTransformation"
@@ -208,6 +209,13 @@ export const putBack: (place: RowPlace) => RowPlace = RowPlace.match({
 /** True when the row is left out. */
 export const isLeftOut = RowPlace.isAnyOf(["leftOut"])
 
+/** True when the row is kept now or remembers a keep from before it was left out. */
+export const remembersKeep: (place: RowPlace) => boolean = RowPlace.match({
+  open: () => false,
+  kept: () => true,
+  leftOut: (place) => place.wasKept
+})
+
 /** True when the row is kept over its rivals (and not left out). */
 export const isKept = RowPlace.isAnyOf(["kept"])
 
@@ -326,13 +334,8 @@ export class DecisionFlags extends S.Opaque<DecisionFlags, { readonly brand: uni
   }).pipe($I.annoteSchema("DecisionFlags", { description: "A decision as drafts store it" }))
 ) {
   /** Projects the stored flags while keeping each empty field absent. */
-  static readonly omitEmpty = ({ out, kept, accepted, reverted, edits }: FlagsParts): DecisionFlags.Encoded => ({
-    ...(out ? { out } : {}),
-    ...(kept ? { kept } : {}),
-    ...(A.isReadonlyArrayNonEmpty(accepted) ? { accepted } : {}),
-    ...(A.isReadonlyArrayNonEmpty(reverted) ? { reverted } : {}),
-    ...(hasEdits(edits) ? { edits } : {})
-  })
+  static readonly omitEmpty = (flags: FlagsParts): DecisionFlags.Encoded =>
+    Result.getOrThrowWith(encodeFlags(DecisionFlags.make(flags, { disableChecks: true })), identity)
 }
 
 /**
@@ -350,12 +353,14 @@ export declare namespace DecisionFlags {
   }
 }
 
+const encodeFlags = S.encodeResult(DecisionFlags)
+
 const placeFromFlags = (flags: Pick<DecisionFlags, "out" | "kept">): RowPlace =>
   flags.out === true ? leftOut(flags.kept === true) : flags.kept === true ? kept : open
 
 const flagsFromDecision = ({ place, accepted, reverted, edits }: ReviewDecision.Encoded): FlagsParts => ({
   out: RowPlace.guards.leftOut(place),
-  kept: RowPlace.guards.kept(place) || (RowPlace.guards.leftOut(place) && place.wasKept),
+  kept: remembersKeep(RowPlace.make(place, { disableChecks: true })),
   accepted,
   reverted,
   edits

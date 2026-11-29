@@ -66,6 +66,7 @@ import type {
 import { Entry, proposedMark } from "../ReviewRegion.schema.ts"
 import { defaultReviewWords } from "../ReviewWords.data.ts"
 import type { GroupActions, RowActions } from "./ReviewGrid.tsx"
+import { decided as queueProgress } from "./draft/lines.ts"
 import { $ReviewId } from "./identity.ts"
 import { CellValue, ColumnText, DecisionTag, EditForm, GroupChange, Overlay, Reason, ReasonTag } from "./parts.tsx"
 
@@ -74,7 +75,14 @@ import { CellValue, ColumnText, DecisionTag, EditForm, GroupChange, Overlay, Rea
 const page = 30
 
 /** Where one queue is: the card shown, and how many rows of a plain list are drawn. */
-type Place = { readonly at: number; readonly shown: number }
+class Place extends S.Opaque<Place, { readonly brand: unique symbol }>()(
+  S.Struct({
+    at: S.Int.pipe(S.withConstructorDefault(Effect.succeed(0))),
+    shown: S.Int.pipe(S.withConstructorDefault(Effect.succeed(page)))
+  }).pipe(
+    $ReviewId.create("ReviewQueue").annoteSchema("Place", { description: "The current decision and visible row limit" })
+  )
+) {}
 
 /** The card on screen: what names its decision, and whether it has just taken another card's place. */
 class Card extends S.Opaque<Card, { readonly brand: unique symbol }>()(
@@ -108,7 +116,7 @@ interface Queue {
 }
 
 const makeQueue = (region: Region): Queue => {
-  const place = Atom.make<Place>({ at: 0, shown: page })
+  const place = Atom.make(Place.make({}))
   const split = Atom.map(region.ui, (now) => now.split)
   const decisions = Atom.readable((get) =>
     queue({ views: get(region.views), split: get(split), blocked: get(region.filter) === "cannot" })
@@ -149,22 +157,10 @@ const makeQueue = (region: Region): Queue => {
 /** One queue's atoms, made when it is first drawn from the region it is in. */
 const QueueScope = ScopedAtom.make((region: Region) => Atom.make(makeQueue(region)))
 
-/**
- * How far through the decisions the person is: how many are done and how many there are in all. More can need the
- * person than when the queue opened (rows put back from "Left out", a value typed that brings up another problem):
- * the total grows with them, so nothing runs below empty. `done + left = all`, so the card's "Decision 2 of 60" and
- * the footer's "59 decisions left" agree.
- */
-export const decided = (progress: {
-  readonly total: number
-  readonly left: number
-}): { readonly done: number; readonly all: number } => {
-  const done = Math.max(0, progress.total - progress.left)
-  return { done, all: done + progress.left }
-}
+/** The phone queue’s completed decisions and effective total. */
+export const decided = queueProgress
 
 // Decide how an absent cell is drawn only where the screen needs text.
-
 const cellText = (cells: TotalCells, column: string): string => TotalCells.textOrEmpty(cells, column)
 
 const nameOf = (view: RowView, first: O.Option<ReviewColumn>): string => {
@@ -672,8 +668,8 @@ function QueueBody(props: QueueProps & { readonly region: Region }) {
   const table = useAtomValue(TableScope.use())
   const queueOf = useAtomValue(QueueScope.use())
   const [{ at, shown }, setPlace] = useAtom(queueOf.place)
-  const setAt = (next: number) => setPlace((before) => ({ ...before, at: next }))
-  const setShown = (next: number) => setPlace((before) => ({ ...before, shown: next }))
+  const setAt = (next: number) => setPlace((before) => Place.make({ ...before, at: next }))
+  const setShown = (next: number) => setPlace((before) => Place.make({ ...before, shown: next }))
   const decisions = useAtomValue(queueOf.decisions)
   const labels = useAtomValue(queueOf.labels)
   const list = useAtomValue(region.list)

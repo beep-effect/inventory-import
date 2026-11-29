@@ -31,6 +31,8 @@ import {
 import { Slot } from "radix-ui"
 import * as React from "react"
 
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import { contentBelow, narrowBelow } from "@inventory/ui/ContentWidth"
 import { sourceAndConfidence } from "@inventory/ui/ProposalSource"
 import { ProposedChip, SourceMark } from "@inventory/ui/ProposedValue"
@@ -73,7 +75,12 @@ const isCellMarkProposed = CellMark.guards.proposed
 // Layout: a table when the page has 1101px, a shorter table on a tablet, one decision at a time on a phone
 // ---------------------------------------------------------------------------------------------------------------
 
-export type Layout = "wide" | "medium" | "narrow"
+const Layout = LiteralKit(["wide", "medium", "narrow"]).pipe(
+  $ReviewId.create("parts").annoteSchema("Layout", { description: "The review layout for the available page width" })
+)
+
+/** Which review layout the available width selects. */
+export type Layout = typeof Layout.Type
 
 // Widths of the page's own area (the window less the sidebar), from `@inventory/ui/ContentWidth`.
 const narrowUnder = narrowBelow
@@ -84,7 +91,11 @@ const mediumUnder = 1101
  * so nothing measures layout. Every part of the region reads it here.
  */
 export const regionLayout: Atom.Atom<Layout> = Atom.readable((get) =>
-  get(contentBelow(narrowUnder)) ? "narrow" : get(contentBelow(mediumUnder)) ? "medium" : "wide"
+  get(contentBelow(narrowUnder))
+    ? Layout.Enum.narrow
+    : get(contentBelow(mediumUnder))
+      ? Layout.Enum.medium
+      : Layout.Enum.wide
 )
 
 // ---------------------------------------------------------------------------------------------------------------

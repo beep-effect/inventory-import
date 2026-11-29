@@ -22,8 +22,6 @@ import * as Atom from "effect/reactivity/Atom"
 import type { VirtualItem } from "@tanstack/react-virtual"
 import { Virtualizer, elementScroll, observeElementOffset, observeElementRect } from "@tanstack/react-virtual"
 
-import { stringify } from "@inventory/ui/Json"
-
 import { choicesOf } from "../ReviewDraft.rules.ts"
 import type { Region, RegionTable } from "../ReviewRegion.atoms.ts"
 import { density as keptDensity } from "../ReviewRegion.atoms.ts"
@@ -35,7 +33,7 @@ import { AtomContext } from "./atomContext.adapter.ts"
 import { query } from "./browser.ts"
 import { $ReviewId } from "./identity.ts"
 import { regionLayout } from "./parts.tsx"
-import { planColumns, priorityOf } from "./sizing.ts"
+import { planColumns, priorityOf, sameColumnPlan } from "./sizing.ts"
 import { TanStackVirtual } from "./tanstackVirtual.adapter.ts"
 
 // Each enum's own guard, made once: these run for every row and every cell.
@@ -323,7 +321,7 @@ const makeGrid: {
       )
     }),
     // A plan is ids and widths: two that read the same are the same plan.
-    (before, next) => stringify(before) === stringify(next)
+    sameColumnPlan
   )
   const parts = Atom.withEquality(
     Atom.readable((get): Parts => {

@@ -80,6 +80,14 @@ export const loadFile = Effect.fn("savedProgress.loadFile")(function* (
   return S.decodeUnknownOption(S.File)(found)
 })
 
+/** Reads a saved upload for reselection, warning only when storage refused the read. */
+export const loadFileForResume = (scope: ProgressScope): Effect.Effect<O.Option<File>> =>
+  loadFile(scope).pipe(
+    Effect.catchTag("FileNotKept", () =>
+      Effect.as(Effect.logWarning("The browser would not read the kept file"), O.none<File>())
+    )
+  )
+
 /** Forgets the file kept for one scope. */
 export const dropFile = Effect.fn("savedProgress.dropFile")(function* (
   scope: ProgressScope
@@ -161,7 +169,7 @@ function useProgress(scope: O.Option<ProgressScope>, browserRuntime: ManagedRunt
   const file = (): Promise<O.Option<File>> =>
     O.match(scope, {
       onNone: () => Promise.resolve(O.none<File>()),
-      onSome: (scope) => browserRuntime.runPromise(loadFile(scope).pipe(Effect.orElseSucceed(O.none<File>)))
+      onSome: (scope) => browserRuntime.runPromise(loadFileForResume(scope))
     })
 
   const clear = () => {

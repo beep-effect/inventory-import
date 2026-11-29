@@ -9,6 +9,8 @@
  */
 
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
+import * as MutableHashSet from "effect/MutableHashSet"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
@@ -44,6 +46,12 @@ class ColumnPlan extends S.Opaque<ColumnPlan, { readonly brand: unique symbol }>
   }).pipe($I.annoteSchema("ColumnPlan", { description: "Columns left in the table or moved to row detail" }))
 ) {}
 
+/** Structural equality for published table plans. */
+export const sameColumnPlan: {
+  (that: ColumnPlan): (self: ColumnPlan) => boolean
+  (self: ColumnPlan, that: ColumnPlan): boolean
+} = dual(2, S.toEquivalence(ColumnPlan))
+
 /**
  * Widths for the columns the person is showing, given the room the table has and what it takes beside them
  * (`fixed`: the status and actions columns).
@@ -66,28 +74,29 @@ export function planColumns(input: {
 }): ColumnPlan {
   const { fixed, room } = input
   const columns = A.map(input.columns, (column) => SizedColumn.make(column))
-  const folded: Array<string> = []
-  const isShown = (column: SizedColumn): boolean => !A.contains(folded, column.id)
+  const folded = MutableHashSet.empty<string>()
+  const isShown = (column: SizedColumn): boolean => !MutableHashSet.has(folded, column.id)
   const total = (): number => A.reduce(columns, fixed, (sum, column) => (isShown(column) ? sum + column.need : sum))
 
   // The lowest priority first; between equals, the one furthest right. `fit` columns go before any `fill` one.
-  const next = (size: SizedColumn["size"]) =>
-    A.head(
-      A.sort(
-        A.filter(
-          A.map(columns, (column, index) => ({ column, index })),
-          ({ column, index }) => index > 0 && column.size === size && !column.keep && isShown(column)
-        ),
-        (
-          a: { readonly column: SizedColumn; readonly index: number },
-          b: { readonly column: SizedColumn; readonly index: number }
-        ) => Num.sign(a.column.priority - b.column.priority || b.index - a.index)
-      )
-    )
-  while (total() > room) {
-    const candidate = O.orElse(next("fit"), () => next("fill"))
-    if (O.isNone(candidate)) break
-    folded.push(candidate.value.column.id)
+  const candidates = A.sort(
+    A.filter(
+      A.map(columns, (column, index) => ({ column, index })),
+      ({ column, index }) => index > 0 && !column.keep
+    ),
+    (
+      a: { readonly column: SizedColumn; readonly index: number },
+      b: { readonly column: SizedColumn; readonly index: number }
+    ) =>
+      a.column.size !== b.column.size
+        ? a.column.size === "fit"
+          ? -1
+          : 1
+        : Num.sign(a.column.priority - b.column.priority || b.index - a.index)
+  )
+  for (const { column } of candidates) {
+    if (total() <= room) break
+    MutableHashSet.add(folded, column.id)
   }
 
   const shown = A.filter(columns, isShown)
@@ -113,7 +122,7 @@ export function planColumns(input: {
     })),
     flex,
     folded: A.map(
-      A.filter(columns, (column) => A.contains(folded, column.id)),
+      A.filter(columns, (column) => MutableHashSet.has(folded, column.id)),
       (column) => column.id
     ),
     minWidth: used,

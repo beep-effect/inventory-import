@@ -21,6 +21,7 @@ import {
   appliedGroups,
   choiceText,
   choicesOf,
+  columnFor,
   confirmLine,
   count,
   emptyState,
@@ -39,10 +40,12 @@ import {
   reasonOf,
   restored,
   result,
+  rowName,
   saved,
   sections,
   shownWith,
   toDraft,
+  valueWords,
   viewRows,
   visible,
   waitingGroups,
@@ -544,6 +547,29 @@ describe("a press as the act it hands on", () => {
     expect(A.flatMap(without.parts, (part) => part.rows)).toEqual(taken)
   })
 
+  it("a group choice preserves an unticked row and records only the selected rows", () => {
+    const group = A.findFirst(
+      waitingGroups({ views: views(emptyState), kind: O.none() }),
+      (group) => group.id === "unit:each"
+    )
+    assertTrue(O.isSome(group))
+    const [excluded, ...selected] = group.value.rowIds
+    assertDefined(excluded)
+    const action = Action.cases.chooseGroup.make({ groupId: group.value.id, value: "kg", except: [excluded] })
+    const outcome = run(emptyState, action)
+    const excludedView = viewOf(outcome.state, excluded)
+    expect(HashMap.get(outcome.state.decisions, excluded)).toEqual(O.none())
+    expect(excludedView.cells.unit).toBe(excludedView.original.unit)
+    expect(excludedView.status).toBe("needs")
+    const [made] = actsOf({ action, outcome, step })
+    assertDefined(made)
+    assertTrue(Act.guards.group(made))
+    expect(made.parts).toEqual([{ patch: { kind: "edit", column: "unit", value: "kg" }, rows: selected }])
+    const undo = outcome.state.undo[0]
+    assertDefined(undo)
+    expect(undo.before.pipe(HashMap.keys, A.fromIterable, A.sort(Str.Order))).toEqual(A.sort(selected, Str.Order))
+  })
+
   it("a press on one row is one row act, and on several rows one group act", () => {
     const [first, second] = A.map(
       A.filter(views(emptyState), (view) => view.status === "ready"),
@@ -569,17 +595,31 @@ describe("a press as the act it hands on", () => {
   })
 
   it("a group taken back is one group act even of one row, and its accept again lifts the undone fix", () => {
-    const foundGroup = A.head(appliedGroups(views(emptyState)))
-    assertTrue(O.isSome(foundGroup), "Expected an applied fix group")
-    const group = foundGroup.value
-    const reverted = run(emptyState, Action.cases.revertGroup.make({ groupId: group.id }))
-    const undone = only(emptyState, Action.cases.revertGroup.make({ groupId: group.id }))
-    assertTrue(Act.guards.group(undone))
-    expect(undone.parts).toEqual([{ patch: { kind: "revert", column: group.column }, rows: group.rowIds }])
-    const row = group.rowIds[0]
-    assertDefined(row)
-    const again = run(reverted.state, Action.cases.accept.make({ rowIds: [row] }))
-    expect(A.map(again.written, (one) => one.patch)).toEqual([{ kind: "accept", column: group.column, lift: true }])
+    const groupId = "unit:singleton"
+    const fix = Fix.make({
+      kind: "unit",
+      column: "unit",
+      to: "pcs",
+      group: O.some(groupId),
+      confidence: O.some("high"),
+      why: Why.make({ basis: "The file uses pcs." })
+    })
+    const row = ReviewRow.make({ id: "one", line: 2, cells: { unit: "ea" }, applied: [fix] })
+    const input = { columns, fixable: fixableBy([]), rejects: false, rows: [row], recheck: O.none() }
+    const action = Action.cases.revertGroup.make({ groupId })
+    const reverted = act({ ...input, state: emptyState, action })
+    const made = actsOf({ action, outcome: reverted, step })
+    expect(made).toEqual([
+      {
+        type: "group",
+        count: 1,
+        label: reverted.label,
+        step,
+        parts: [{ patch: { kind: "revert", column: "unit" }, rows: [row.id] }]
+      }
+    ])
+    const again = act({ ...input, state: reverted.state, action: Action.cases.accept.make({ rowIds: [row.id] }) })
+    expect(A.map(again.written, (one) => one.patch)).toEqual([{ kind: "accept", column: "unit", lift: true }])
   })
 
   it("an undo, a redo and a press that changes nothing hand on no act", () => {
@@ -755,6 +795,38 @@ describe("what the table and the phone show", () => {
     expect(entries({ applied: false, list, groups: [] })).toHaveLength(12)
   })
 
+  it("keeps group order and puts an overlapping row under its last group", () => {
+    const all = views(emptyState)
+    const list = visible({ views: all, filter: "needs", kind: O.some("unit") })
+    const [first, second, overlap, unowned] = list
+    const [group] = waitingGroups({ views: all, kind: O.some("unit") })
+    assertDefined(first)
+    assertDefined(second)
+    assertDefined(overlap)
+    assertDefined(unowned)
+    assertDefined(group)
+    const lines = entries({
+      applied: false,
+      list: [unowned, first, overlap, second],
+      groups: [
+        { ...group, id: "first", rowIds: [first.row.id, overlap.row.id] },
+        { ...group, id: "empty", rowIds: [] },
+        { ...group, id: "last", rowIds: [second.row.id, overlap.row.id] }
+      ]
+    })
+    expect(
+      A.map(
+        lines,
+        Entry.match({
+          group: ({ group }) => group.id,
+          row: ({ view }) => view.row.id,
+          kind: () => "kind",
+          rest: () => "rest"
+        })
+      )
+    ).toEqual(["first", first.row.id, "empty", "last", overlap.row.id, second.row.id, unowned.row.id])
+  })
+
   it("a low-confidence guess is a question with choices, and choosing for a group is one undo step", () => {
     const group = A.findFirst(
       waitingGroups({ kind: O.none(), views: views(emptyState) }),
@@ -888,14 +960,11 @@ describe("the first screen and the confirm step", () => {
     expect(viewOf(outcome.state, unticked).status).toBe("needs")
   })
 
-  it("the confirm step counts what the import carries, and the file of held rows has a reason on every line", () => {
+  it("the file of held rows has a reason on every line", () => {
     const state = after(
       Action.cases.acceptGroup.make({ groupId: "unit:each", except: [] }),
       Action.cases.leaveOut.make({ rowIds: [firstOf("cost").id] })
     )
-    const summary = importSummary(views(state))
-    expect(A.reduce(summary, 0, (sum, line) => sum + line.count)).toBe(145)
-    expect(O.isSome(A.findFirst(summary, (line) => line.label === "Fixed by a rule"))).toBe(true)
     const csv = Str.split(heldCsv({ words: defaultReviewWords, views: views(state), columns, problemKinds }), "\n")
     expect(csv).toHaveLength(1 + 33)
     expect(csv[0]).toBe("Row,Reason,Item,SKU,Category,Unit,On hand,Reorder at,Cost,Supplier,Bin,Lead time")
@@ -905,6 +974,49 @@ describe("the first screen and the confirm step", () => {
       expect(reason).not.toBe("")
     }
   })
+})
+
+it("assigns each ready row to its exact confirm-summary bucket and excludes held rows", () => {
+  const decided = views(emptyState)
+  const ready = A.findFirst(decided, (view) => view.status === "ready")
+  const held = A.findFirst(decided, (view) => view.status === "needs")
+  assertTrue(O.isSome(ready))
+  assertTrue(O.isSome(held))
+  const unchanged = { ...ready.value, decided: O.none() }
+  const summary = importSummary([
+    { ...ready.value, decided: O.some("accepted") },
+    ...A.replicate({ ...ready.value, decided: O.some("kept" as const) }, 2),
+    ...A.replicate({ ...ready.value, decided: O.some("edited" as const) }, 3),
+    ...A.replicate({ ...ready.value, decided: O.some("auto" as const) }, 4),
+    ...A.replicate(unchanged, 5),
+    { ...held.value, decided: O.some("accepted") }
+  ])
+  expect(summary).toEqual([
+    { label: "With a fix you accepted", count: 1 },
+    { label: "Kept over a row with the same key", count: 2 },
+    { label: "With a value you typed or chose", count: 3 },
+    { label: "Fixed by a rule", count: 4 },
+    { label: "Unchanged from the file", count: 5 }
+  ])
+})
+
+it("names a row by its supplied label or its decimal line number", () => {
+  expect(rowName({ line: 8, label: O.some("8 · Feb") })).toBe("8 · Feb")
+  expect(rowName({ line: 8, label: O.none() })).toBe("8")
+})
+
+it("uses the first choice position and falls back when its label or target is absent", () => {
+  const fix = {
+    column: "unit",
+    to: "pcs",
+    why: { alternatives: ["kg", "kg", "m"], labels: ["Each", "Kilograms", "Duplicate"], targets: ["unit", "mass"] }
+  }
+  expect(valueWords(fix, "kg")).toBe("Kilograms")
+  expect(columnFor(fix, "kg")).toBe("mass")
+  expect(valueWords(fix, "m")).toBe("m")
+  expect(columnFor(fix, "m")).toBe("unit")
+  expect(valueWords(fix, "unknown")).toBe("unknown")
+  expect(columnFor(fix, "unknown")).toBe("unit")
 })
 
 it("quotes the held reason in one CSV field and uses the original cell", () => {
@@ -1107,6 +1219,25 @@ describe("the approved standards", () => {
       A.flatMap(outcome.ready, (row) => row.changes),
       (change) => change.decidedBy === "rule"
     )
+    const auto = A.findFirst(rows, (row) => A.isReadonlyArrayNonEmpty(row.applied))
+    assertTrue(O.isSome(auto))
+    const [fix] = auto.value.applied
+    assertDefined(fix)
+    expect(changesOf(auto.value.id)).toEqual([
+      {
+        column: fix.column,
+        from: auto.value.cells[fix.column],
+        to: fix.to,
+        source: "rule",
+        decidedBy: "rule",
+        how: "applied by a rule",
+        basis: O.some(fix.why.basis),
+        confidence: fix.confidence
+      }
+    ])
+    const unchanged = A.findFirst(views(state), (view) => view.status === "ready" && O.isNone(view.decided))
+    assertTrue(O.isSome(unchanged))
+    expect(changesOf(unchanged.value.row.id)).toEqual([])
     expect(byRule).toHaveLength(17)
     expect(A.every(byRule, (change) => change.how === "applied by a rule" && O.isSome(change.basis))).toBe(true)
     expect(A.filter(outcome.held, (row) => row.decidedBy === "person")).toHaveLength(1)

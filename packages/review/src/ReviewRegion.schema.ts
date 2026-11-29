@@ -24,12 +24,14 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
 import * as Tuple from "effect/Tuple"
 
 import { CellText, ColumnKey, ReviewDecision, RowKey } from "./ReviewDecision.schema.ts"
@@ -362,7 +364,13 @@ export class Why extends S.Opaque<Why, { readonly brand: unique symbol }>()(
         'Shown when the person asks "Why?". `basis` names the rule or the model; 25 words at most with `detail`.'
     })
   )
-) {}
+) {
+  /** First position of the choice in the fix's primary value and alternatives. */
+  static readonly choicePosition = (
+    fix: { readonly to: string; readonly why: Pick<Why, "alternatives"> },
+    value: string
+  ): O.Option<number> => A.findFirstIndex([fix.to, ...fix.why.alternatives], (candidate) => candidate === value)
+}
 /** `Why` as it is encoded. */
 export declare namespace Why {
   export interface Encoded {
@@ -625,7 +633,11 @@ export class ReviewRow extends S.Opaque<ReviewRow, { readonly brand: unique symb
       S.withConstructorDefault(Effect.succeedNone)
     )
   }).pipe($I.annoteSchema("ReviewRow", { description: "One row of the file as the review shows it" }))
-) {}
+) {
+  /** The supplied row label, or the decimal line number. */
+  static readonly nameOf = (row: Pick<ReviewRow, "line" | "label">): string =>
+    O.match(row.label, { onNone: () => String(row.line), onSome: (label) => label })
+}
 /** `ReviewRow` as it is encoded. */
 export declare namespace ReviewRow {
   export interface Encoded {
@@ -817,14 +829,15 @@ export declare namespace ActPart {
 const actStep = Step.pipe(S.annotateKey({ description: "The press this act is: one step, made once" }))
 const actLabel = S.String.pipe(S.annotateKey({ description: "What the press did, in the words its undo says" }))
 
-/**
- * One press as it is handed to the caller, by `type`. `row`: one row's whole decision after the press (an accept or a
- * leave-out of one row, a keep, a put-back, a typed value, one fix taken out of force).
- * `group`: one act on several rows, split by the exact patch each row got (a group accepted, set to a value or taken
- * back, and an accept or a leave-out that wrote more than one row). Undo and redo hand on no act. Branch with
- * `Act.match`.
- */
-export const Act = ActType.toTaggedUnion("type")({
+const groupActFields = {
+  step: actStep,
+  parts: S.Array(ActPart).pipe(S.annotateKey({ description: "The rows split by the exact patch each got" })),
+  label: actLabel
+}
+const groupRowCount = (parts: ReadonlyArray<ActPart>): number =>
+  A.reduce(parts, 0, (sum, part) => sum + part.rows.length)
+
+const ActShape = ActType.toTaggedUnion("type")({
   row: {
     step: actStep,
     row: RowKey.pipe(S.annotateKey({ description: "The row decided" })),
@@ -832,12 +845,42 @@ export const Act = ActType.toTaggedUnion("type")({
     label: actLabel
   },
   group: {
-    step: actStep,
-    parts: S.Array(ActPart).pipe(S.annotateKey({ description: "The rows split by the exact patch each got" })),
-    count: Count.pipe(S.annotateKey({ description: "How many rows the press wrote" })),
-    label: actLabel
+    ...groupActFields,
+    count: Count.pipe(S.annotateKey({ description: "How many rows the press wrote" }))
   }
-}).pipe($I.annoteSchema("Act", { description: "One press on the review, as it is handed to the caller" }))
+})
+const GroupActData = ActShape.cases.group.check(
+  S.makeFilter(({ count, parts }) => count === groupRowCount(parts), {
+    identifier: "GroupActCount",
+    description: "The count equals the number of rows in the patches"
+  })
+)
+type GroupActData = typeof GroupActData.Type
+
+const GroupAct = GroupActData.pipe(
+  S.decodeTo(
+    S.declare(S.is(GroupActData), {
+      "~sentinels": [{ key: "type", literal: ActType.Enum.group }],
+      toCodecArbitrary: () =>
+        S.link<GroupActData>()(S.Struct({ type: S.tag(ActType.Enum.group), ...groupActFields }), {
+          decode: SchemaGetter.transform((group) => ({ ...group, count: groupRowCount(group.parts) })),
+          encode: SchemaGetter.forbiddenEncoding
+        })
+    })
+  )
+)
+
+/**
+ * One press as it is handed to the caller, by `type`. `row`: one row's whole decision after the press (an accept or a
+ * leave-out of one row, a keep, a put-back, a typed value, one fix taken out of force).
+ * `group`: one act on several rows, split by the exact patch each row got (a group accepted, set to a value or taken
+ * back, and an accept or a leave-out that wrote more than one row). Undo and redo hand on no act. Branch with
+ * `Act.match`.
+ */
+export const Act = S.Union([ActShape.cases.row, GroupAct]).pipe(
+  S.toTaggedUnion("type"),
+  $I.annoteSchema("Act", { description: "One press on the review, as it is handed to the caller" })
+)
 
 /** The decoded value of `Act`. */
 export type Act = typeof Act.Type
@@ -1187,8 +1230,7 @@ export declare namespace QueueEntry {
   export type Encoded = Entry.Group.Encoded | Entry.Row.Encoded
 }
 
-/** How many rows stand where. Needs + cannot + ready + out + stored = total. */
-export const Counts = S.Struct({
+const CountsData = S.Struct({
   total: Count.pipe(S.annotateKey({ description: "The rows in the file" })),
   needs: Count.pipe(S.annotateKey({ description: "Rows that need the person" })),
   cannot: Count.pipe(
@@ -1218,25 +1260,56 @@ export const Counts = S.Struct({
     })
   ),
   applied: Count.pipe(S.annotateKey({ description: "Rule fixes in force." }))
-})
-  .check(
-    S.makeFilter(({ needs, cannot, ready, out, stored, total }) => needs + cannot + ready + out + stored === total, {
-      identifier: "CountsTotal",
-      title: "Review outcome total",
-      description: "The five outcome counts add up to the file's total"
-    }),
-    S.makeFilter(({ blocked, cannot }) => blocked <= cannot, {
-      identifier: "CountsBlocked",
-      title: "Fixable blockers",
-      description: "Rows with a fixable blocker are a subset of rows that cannot import"
-    }),
-    S.makeFilter(({ kinds, needs }) => HashMap.reduce(kinds, 0, (sum, count) => sum + count) === needs, {
-      identifier: "CountsKinds",
-      title: "Review problem-kind subtotal",
-      description: "The kind counts add up to the rows that need a decision"
+}).check(
+  S.makeFilter(({ needs, cannot, ready, out, stored, total }) => needs + cannot + ready + out + stored === total, {
+    identifier: "CountsTotal",
+    title: "Review outcome total",
+    description: "The five outcome counts add up to the file's total"
+  }),
+  S.makeFilter(({ blocked, cannot }) => blocked <= cannot, {
+    identifier: "CountsBlocked",
+    title: "Fixable blockers",
+    description: "Rows with a fixable blocker are a subset of rows that cannot import"
+  }),
+  S.makeFilter(({ kinds, needs }) => HashMap.reduce(kinds, 0, (sum, count) => sum + count) === needs, {
+    identifier: "CountsKinds",
+    title: "Review problem-kind subtotal",
+    description: "The kind counts add up to the rows that need a decision"
+  })
+)
+
+/** How many rows stand where. Needs + cannot + ready + out + stored = total. */
+export const Counts = CountsData.pipe(
+  S.decodeTo(
+    S.declare(S.is(CountsData), {
+      toCodecArbitrary: () =>
+        S.link<Counts.Encoded>()(
+          S.Struct({
+            blocked: CountsData.fields.blocked,
+            ready: CountsData.fields.ready,
+            out: CountsData.fields.out,
+            stored: CountsData.fields.stored,
+            kinds: CountsData.fields.kinds,
+            applied: CountsData.fields.applied,
+            unfixable: Count
+          }),
+          {
+            decode: SchemaGetter.transform(({ unfixable, ...parts }) => {
+              const needs = HashMap.reduce(parts.kinds, 0, (sum, count) => sum + count)
+              const cannot = parts.blocked + unfixable
+              return { ...parts, needs, cannot, total: needs + cannot + parts.ready + parts.out + parts.stored }
+            }),
+            encode: SchemaGetter.forbiddenEncoding
+          }
+        )
     })
-  )
-  .pipe($I.annoteSchema("Counts", { description: "How many rows stand where; the statuses add up to the total" }))
+  ),
+  $I.annoteSchema("Counts", { description: "How many rows stand where; the statuses add up to the total" })
+)
+
+/** Rows from the file that this import will skip, including rows already stored. */
+export const notImported = (counts: Pick<Counts, "needs" | "cannot" | "out" | "stored">): number =>
+  counts.needs + counts.cannot + counts.out + counts.stored
 
 /** The decoded value of `Counts`. */
 export type Counts = typeof Counts.Type
@@ -1283,7 +1356,25 @@ export class ImportChange extends S.Opaque<ImportChange, { readonly brand: uniqu
       description: "One changed value of an imported row, with who is behind it"
     })
   )
-) {}
+) {
+  /** The provenance of an applied mark that actually changed its column. */
+  static readonly fromMark = (column: string, mark: CellMark): O.Option<ImportChange> => {
+    if (!CellMark.guards.applied(mark) || mark.from === mark.to) return O.none()
+    const person = mark.by === "you"
+    return O.some(
+      ImportChange.make({
+        column,
+        from: mark.from,
+        to: mark.to,
+        source: person ? "person" : mark.by,
+        decidedBy: person || mark.accepted ? "person" : "rule",
+        how: person ? "typed or chose a value" : mark.accepted ? "accepted a proposal" : "applied by a rule",
+        basis: O.map(mark.fix, (fix) => fix.why.basis),
+        confidence: O.flatMap(mark.fix, (fix) => fix.confidence)
+      })
+    )
+  }
+}
 /** `ImportChange` as it is encoded. */
 export declare namespace ImportChange {
   export interface Encoded {
@@ -1389,7 +1480,18 @@ export class DraftStep extends S.Opaque<DraftStep, { readonly brand: unique symb
       S.annotateKey({ description: "The row focus returns to when the step is undone or redone." })
     )
   }).pipe($I.annoteSchema("DraftStep", { description: "One step of the history as JSON-safe data" }))
-) {}
+) {
+  /** The JSON-safe form of a step in a live undo or redo stack. */
+  static readonly fromUndo = (step: UndoStep): DraftStep =>
+    DraftStep.make({ label: step.label, before: HashMap.toEntries(step.before), focus: step.focus })
+
+  /** The live step restored from a saved draft. */
+  static readonly toUndo = (step: DraftStep): UndoStep => ({
+    label: step.label,
+    before: HashMap.fromIterable(step.before),
+    focus: step.focus
+  })
+}
 /** `DraftStep` as it is encoded. */
 export declare namespace DraftStep {
   export interface Encoded {

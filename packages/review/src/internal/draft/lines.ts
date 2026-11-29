@@ -42,14 +42,25 @@ export function entries(input: {
   if (A.isReadonlyArrayEmpty(input.groups)) return rows(input.list)
   const owner = MutableHashMap.empty<string, string>()
   for (const group of input.groups) for (const rowId of group.rowIds) MutableHashMap.set(owner, rowId, group.id)
-  const ownerOf = (view: RowView): O.Option<string> => MutableHashMap.get(owner, view.row.id)
-  const out: Array<Entry> = []
-  for (const group of input.groups) {
-    out.push({ type: "group" as const, group, applied: input.applied === true })
-    out.push(...rows(A.filter(input.list, (view) => O.contains(ownerOf(view), group.id))))
+  const byOwner = MutableHashMap.empty<string, Array<RowView>>()
+  const unowned: Array<RowView> = []
+  for (const view of input.list) {
+    O.match(MutableHashMap.get(owner, view.row.id), {
+      onNone: () => unowned.push(view),
+      onSome: (id) => {
+        const bucket = MutableHashMap.get(byOwner, id)
+        if (O.isSome(bucket)) bucket.value.push(view)
+        else MutableHashMap.set(byOwner, id, [view])
+      }
+    })
   }
-  out.push(...rows(A.filter(input.list, (view) => !MutableHashMap.has(owner, view.row.id))))
-  return out
+  return [
+    ...A.flatMap(input.groups, (group): ReadonlyArray<Entry> => [
+      { type: "group", group, applied: input.applied === true },
+      ...O.match(MutableHashMap.get(byOwner, group.id), { onNone: A.empty<Entry>, onSome: rows })
+    ]),
+    ...rows(unowned)
+  ]
 }
 
 /**
@@ -198,3 +209,17 @@ export const decisionsLeft = dual<
   (split: Iterable<string>) => (views: ReadonlyArray<RowView>) => number,
   (views: ReadonlyArray<RowView>, split: Iterable<string>) => number
 >(2, (views, split) => queue({ blocked: false, views, split }).length)
+
+/**
+ * How far through the decisions the person is: how many are done and how many there are in all. More can need the
+ * person than when the queue opened (rows put back from "Left out", a value typed that brings up another problem):
+ * the total grows with them, so nothing runs below empty. `done + left = all`, so the card's "Decision 2 of 60" and
+ * the footer's "59 decisions left" agree.
+ */
+export const decided = (progress: {
+  readonly total: number
+  readonly left: number
+}): { readonly done: number; readonly all: number } => {
+  const done = Math.max(0, progress.total - progress.left)
+  return { done, all: done + progress.left }
+}

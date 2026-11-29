@@ -14,9 +14,13 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as HashMap from "effect/HashMap"
+import * as Layer from "effect/Layer"
+import * as Logger from "effect/Logger"
+import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { vi } from "vitest"
@@ -42,6 +46,7 @@ import {
   FileNotKept,
   dropFile,
   loadFile,
+  loadFileForResume,
   progressOf,
   progressWith,
   saveFile
@@ -80,24 +85,42 @@ const browser = vi.hoisted(() => {
   return state
 })
 
-/** A page: its own registry on the same storage. A refresh is the next page. */
-const tasks: Array<() => void> = []
-const page = () =>
-  AtomRegistry.make({
-    defaultIdleTTL: 400,
-    scheduleTask: (task) => {
-      tasks.push(task)
-      return () => {
-        O.map(
-          A.findFirstIndex(tasks, (queued) => queued === task),
-          (at) => tasks.splice(at, 1)
-        )
-      }
-    }
+/** A test's pages share one scheduler, and a disposed page loses its queued work. */
+const testPages = () => {
+  const tasks = MutableHashSet.empty<() => void>()
+  const page = Effect.acquireRelease(
+    Effect.sync(() => {
+      const pending = MutableHashSet.empty<() => void>()
+      const registry = AtomRegistry.make({
+        defaultIdleTTL: 400,
+        scheduleTask: (task) => {
+          const run = () => {
+            MutableHashSet.remove(pending, run)
+            MutableHashSet.remove(tasks, run)
+            task()
+          }
+          MutableHashSet.add(pending, run)
+          MutableHashSet.add(tasks, run)
+          return () => {
+            MutableHashSet.remove(pending, run)
+            MutableHashSet.remove(tasks, run)
+          }
+        }
+      })
+      return { registry, pending }
+    }),
+    ({ registry, pending }) =>
+      Effect.sync(() => {
+        registry.dispose()
+        for (const task of pending) MutableHashSet.remove(tasks, task)
+        MutableHashSet.clear(pending)
+      })
+  ).pipe(Effect.map(({ registry }) => registry))
+  const settle = Effect.sync(() => {
+    for (const task of tasks) task()
   })
-const settle = Effect.sync(() => {
-  while (A.isReadonlyArrayNonEmpty(tasks)) for (const task of tasks.splice(0)) task()
-})
+  return { page, settle }
+}
 const fresh = Effect.sync(() => {
   browser.items = {}
   browser.refuse = false
@@ -141,25 +164,29 @@ describe("saved progress", () => {
   it.effect(
     "never reads one member's progress for another member or another organization, and a clear leaves nothing",
     () =>
-      Effect.gen(function* () {
-        yield* fresh
-        const dana = { organizationId: "org_prairie", memberId: "mem_dana", screen: "import" }
-        // Written with nobody reading it, as a Confirm or a decision made outside any screen writes it.
-        page().set(progressOf(O.some(dana)), O.some(progress("review")))
-        yield* settle
-        expect(R.keys(browser.items)).toEqual([progressKey(dana)])
-        const next = page()
-        expect(O.map(next.get(progressOf(O.some(dana))), (kept) => kept.step)).toEqual(O.some("review"))
-        expect(next.get(progressOf(O.some({ ...dana, memberId: "mem_marcus" })))).toEqual(O.none())
-        expect(next.get(progressOf(O.some({ ...dana, organizationId: "org_northline" })))).toEqual(O.none())
-        yield* settle
-        // Looking at somebody's progress that is not there writes nothing under their key.
-        expect(R.keys(browser.items)).toEqual([progressKey(dana)])
-        next.set(progressOf(O.some(dana)), O.none())
-        yield* settle
-        expect(R.keys(browser.items)).toEqual([])
-        expect(page().get(progressOf(O.some(dana)))).toEqual(O.none())
-      })
+      Effect.scoped(
+        Effect.gen(function* () {
+          const { page, settle } = testPages()
+          yield* fresh
+          const dana = { organizationId: "org_prairie", memberId: "mem_dana", screen: "import" }
+          // Written with nobody reading it, as a Confirm or a decision made outside any screen writes it.
+          const first = yield* page
+          first.set(progressOf(O.some(dana)), O.some(progress("review")))
+          yield* settle
+          expect(R.keys(browser.items)).toEqual([progressKey(dana)])
+          const next = yield* page
+          expect(O.map(next.get(progressOf(O.some(dana))), (kept) => kept.step)).toEqual(O.some("review"))
+          expect(next.get(progressOf(O.some({ ...dana, memberId: "mem_marcus" })))).toEqual(O.none())
+          expect(next.get(progressOf(O.some({ ...dana, organizationId: "org_northline" })))).toEqual(O.none())
+          yield* settle
+          // Looking at somebody's progress that is not there writes nothing under their key.
+          expect(R.keys(browser.items)).toEqual([progressKey(dana)])
+          next.set(progressOf(O.some(dana)), O.none())
+          yield* settle
+          expect(R.keys(browser.items)).toEqual([])
+          expect((yield* page).get(progressOf(O.some(dana)))).toEqual(O.none())
+        })
+      )
   )
 
   it.prop("escapes separators and literal percent escapes in scope keys", { scope: Scope }, ({ scope }) => {
@@ -170,105 +197,127 @@ describe("saved progress", () => {
   })
 
   it.effect("reads a version-one draft with undo saved before redo existed", () =>
-    Effect.gen(function* () {
-      yield* fresh
-      const scope = { organizationId: "org_prairie", memberId: "mem_dana", screen: "import" }
-      browser.items["progress:v1:org_prairie:mem_dana:import"] =
-        '{"version":1,"step":"review","file":null,"review":{"decisions":{"row-148":{"accepted":["sku"]}},"undo":[{"label":"1 fix accepted","before":[["row-148",null]],"focus":"row-148"}]},"decided":1,"needed":0,"savedAt":"2026-11-19T02:14:56.999Z"}'
-      const here = page()
-      const read = here.get(progressOf(O.some(scope)))
-      yield* settle
-      assertTrue(O.isSome(read), "Expected progress at the literal version-one key")
-      const review = read.value.review
-      assertTrue(O.isSome(review), "Expected a restored draft")
-      const state = restoredReview(review.value)
-      expect(O.map(HashMap.get(state.decisions, "row-148"), (decision) => decision.accepted)).toEqual(O.some(["sku"]))
-      expect(A.map(state.undo, (step) => [step.label, step.focus])).toEqual([["1 fix accepted", O.some("row-148")]])
-      expect(state.redo).toEqual([])
-      here.dispose()
-    })
+    Effect.scoped(
+      Effect.gen(function* () {
+        const { page, settle } = testPages()
+        yield* fresh
+        const scope = { organizationId: "org_prairie", memberId: "mem_dana", screen: "import" }
+        browser.items["progress:v1:org_prairie:mem_dana:import"] =
+          '{"version":1,"step":"review","file":null,"review":{"decisions":{"row-148":{"accepted":["sku"]}},"undo":[{"label":"1 fix accepted","before":[["row-148",null]],"focus":"row-148"}]},"decided":1,"needed":0,"savedAt":"2026-11-19T02:14:56.999Z"}'
+        const here = yield* page
+        const read = here.get(progressOf(O.some(scope)))
+        yield* settle
+        assertTrue(O.isSome(read), "Expected progress at the literal version-one key")
+        const review = read.value.review
+        assertTrue(O.isSome(review), "Expected a restored draft")
+        const state = restoredReview(review.value)
+        expect(O.map(HashMap.get(state.decisions, "row-148"), (decision) => decision.accepted)).toEqual(O.some(["sku"]))
+        expect(A.map(state.undo, (step) => [step.label, step.focus])).toEqual([["1 fix accepted", O.some("row-148")]])
+        expect(state.redo).toEqual([])
+      })
+    )
   )
 
   it.effect("writes nothing until a scope is present", () =>
-    Effect.gen(function* () {
-      yield* fresh
-      const here = page()
-      const unresolved = progressOf(O.none())
-      here.set(unresolved, O.some(progress("review")))
-      yield* settle
-      expect(here.get(unresolved)).toEqual(O.none())
-      yield* settle
-      expect(browser.calls).toBe(0)
-      here.dispose()
-    })
+    Effect.scoped(
+      Effect.gen(function* () {
+        const { page, settle } = testPages()
+        yield* fresh
+        const here = yield* page
+        const unresolved = progressOf(O.none())
+        here.set(unresolved, O.some(progress("review")))
+        yield* settle
+        expect(here.get(unresolved)).toEqual(O.none())
+        yield* settle
+        expect(browser.calls).toBe(0)
+      })
+    )
   )
 
   it.effect("keeps the file and the draft through successive partial saves", () =>
-    Effect.gen(function* () {
-      yield* fresh
-      const here = page()
-      const scope = { organizationId: "org_prairie", memberId: "mem_dana", screen: "import" }
-      const at = progressOf(O.some(scope))
-      const { file, review } = progress("review")
-      here.update(at, (before) => progressWith({ before, change: { file, review, step: "review" } }))
-      here.update(at, (before) => progressWith({ before, change: { decided: 2 } }))
-      here.update(at, (before) => progressWith({ before, change: { needed: 4 } }))
-      yield* settle
-      const text = browser.items[progressKey(scope)]
-      assertDefined(text)
-      const saved = yield* S.decodeEffect(S.fromJsonString(SavedProgress))(text)
-      expect([saved.step, saved.file, saved.review, saved.decided, saved.needed]).toEqual([
-        "review",
-        file,
-        review,
-        2,
-        4
-      ])
-      here.dispose()
-    })
+    Effect.scoped(
+      Effect.gen(function* () {
+        const { page, settle } = testPages()
+        yield* fresh
+        const here = yield* page
+        const scope = { organizationId: "org_prairie", memberId: "mem_dana", screen: "import" }
+        const at = progressOf(O.some(scope))
+        const { file, review } = progress("review")
+        here.update(at, (before) => progressWith({ before, change: { file, review, step: "review" } }))
+        here.update(at, (before) => progressWith({ before, change: { decided: 2 } }))
+        here.update(at, (before) => progressWith({ before, change: { needed: 4 } }))
+        yield* settle
+        const text = browser.items[progressKey(scope)]
+        assertDefined(text)
+        const saved = yield* S.decodeEffect(S.fromJsonString(SavedProgress))(text)
+        expect([saved.step, saved.file, saved.review, saved.decided, saved.needed]).toEqual([
+          "review",
+          file,
+          review,
+          2,
+          4
+        ])
+      })
+    )
   )
 
   it.effect("does not offer a stored draft that no longer decodes, and the next write replaces it", () =>
-    Effect.gen(function* () {
-      yield* fresh
-      const scope = { organizationId: "org_prairie", memberId: "mem_dana", screen: "import" }
-      browser.items[progressKey(scope)] = '{"version":0,"step":"review"}'
-      const first = page()
-      expect(first.get(progressOf(O.some(scope)))).toEqual(O.none())
-      first.set(progressOf(O.some(scope)), O.some(progress("match")))
-      yield* settle
-      expect(O.map(page().get(progressOf(O.some(scope))), (kept) => kept.step)).toEqual(O.some("match"))
-    })
+    Effect.scoped(
+      Effect.gen(function* () {
+        const { page, settle } = testPages()
+        yield* fresh
+        const scope = { organizationId: "org_prairie", memberId: "mem_dana", screen: "import" }
+        browser.items[progressKey(scope)] = '{"version":0,"step":"review"}'
+        const first = yield* page
+        expect(first.get(progressOf(O.some(scope)))).toEqual(O.none())
+        first.set(progressOf(O.some(scope)), O.some(progress("match")))
+        yield* settle
+        expect(O.map((yield* page).get(progressOf(O.some(scope))), (kept) => kept.step)).toEqual(O.some("match"))
+      })
+    )
   )
 
-  it.effect("holds the progress for the visit where the browser keeps nothing, and says nothing", () =>
-    Effect.gen(function* () {
-      yield* fresh
-      browser.refuse = true
-      const scope = { organizationId: "org_prairie", memberId: "mem_dana", screen: "import" }
-      const here = page()
-      const stop = here.mount(progressOf(O.some(scope)))
-      here.set(progressOf(O.some(scope)), O.some(progress("review")))
-      yield* settle
-      expect(O.map(here.get(progressOf(O.some(scope))), (kept) => kept.step)).toEqual(O.some("review"))
-      expect(R.keys(browser.items)).toEqual([])
-      stop()
-    })
+  it.effect("holds progress for the visit and warns without logging the draft or its key", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const { page, settle } = testPages()
+        const log = yield* Effect.acquireRelease(
+          Effect.sync(() => vi.spyOn(console, "log").mockImplementation(() => {})),
+          (log) => Effect.sync(() => log.mockRestore())
+        )
+        yield* fresh
+        browser.refuse = true
+        const scope = { organizationId: "org_prairie", memberId: "mem_dana", screen: "import" }
+        const here = yield* page
+        here.mount(progressOf(O.some(scope)))
+        here.set(progressOf(O.some(scope)), O.some(progress("review")))
+        yield* settle
+        expect(O.map(here.get(progressOf(O.some(scope))), (kept) => kept.step)).toEqual(O.some("review"))
+        expect(R.keys(browser.items)).toEqual([])
+        const warnings = A.filter(log.mock.calls, ([level]) => Str.includes("WARN")(String(level)))
+        expect(warnings.length).toBeGreaterThan(0)
+        for (const warning of warnings)
+          expect(A.drop(warning, 1)).toEqual(["The browser would not save review progress"])
+      })
+    )
   )
 
   it.effect("keeps the row height, and reads the bare word an older page of the app kept", () =>
-    Effect.gen(function* () {
-      yield* fresh
-      browser.items["review-density"] = "comfortable"
-      const first = page()
-      expect(first.get(density)).toBe("comfortable")
-      first.set(density, "compact")
-      yield* settle
-      expect(page().get(density)).toBe("compact")
-      // With nothing kept it is compact, and reading it keeps that.
-      yield* fresh
-      expect(page().get(density)).toBe("compact")
-    })
+    Effect.scoped(
+      Effect.gen(function* () {
+        const { page, settle } = testPages()
+        yield* fresh
+        browser.items["review-density"] = "comfortable"
+        const first = yield* page
+        expect(first.get(density)).toBe("comfortable")
+        first.set(density, "compact")
+        yield* settle
+        expect((yield* page).get(density)).toBe("compact")
+        // With nothing kept it is compact, and reading it keeps that.
+        yield* fresh
+        expect((yield* page).get(density)).toBe("compact")
+      })
+    )
   )
 
   it.effect("normalizes only bare legacy words when reading stored text", () =>
@@ -402,13 +451,20 @@ describe("saved progress", () => {
 })
 
 // A request can finish before the transaction commits. Writes become readable only on commit.
-const indexedFiles = () => {
+const indexedFiles = (refused: boolean) => {
   const records: Record<string, unknown> = {}
   const opening: Array<() => void> = []
   const transactions: Array<{ readonly commit: () => void; readonly abort: () => void }> = []
+  let storeExists = false
   const db = {
+    createObjectStore: (name: string) => {
+      expect(name).toBe("files")
+      storeExists = true
+    },
     close: () => undefined,
-    transaction: () => {
+    transaction: (name: string) => {
+      expect(name).toBe("files")
+      expect(storeExists).toBe(true)
       let write = () => {}
       const tx = {
         oncomplete: () => undefined,
@@ -443,17 +499,26 @@ const indexedFiles = () => {
   }
   const factory = {
     open: () => {
-      const request = { result: db, onsuccess: () => undefined }
+      const request = {
+        result: db,
+        onupgradeneeded: () => undefined,
+        onsuccess: () => undefined,
+        onerror: () => undefined
+      }
       opening.push(() => {
-        request.onsuccess()
+        if (refused) request.onerror()
+        else {
+          if (!storeExists) request.onupgradeneeded()
+          request.onsuccess()
+        }
       })
       return request
     }
   }
-  const transact = Effect.fnUntraced(function* <A>(input: {
-    readonly work: Effect.Effect<A, FileNotKept>
+  const transact = Effect.fnUntraced(function* <A, E>(input: {
+    readonly work: Effect.Effect<A, E>
     readonly end: "commit" | "abort"
-  }): Effect.fn.Return<A, FileNotKept> {
+  }): Effect.fn.Return<A, E> {
     const fiber = yield* Effect.forkChild(input.work, { startImmediately: true })
     const open = opening.shift()
     assertDefined(open)
@@ -464,7 +529,7 @@ const indexedFiles = () => {
     transaction[input.end]()
     return yield* Fiber.join(fiber)
   })
-  return { factory, records, transact }
+  return { factory, records, transact, opening, transactions }
 }
 
 describe("the spreadsheet kept in IndexedDB", () => {
@@ -472,7 +537,7 @@ describe("the spreadsheet kept in IndexedDB", () => {
 
   it.effect("saves, replaces and drops a file in one scope at transaction completion", () =>
     Effect.gen(function* () {
-      const db = indexedFiles()
+      const db = indexedFiles(false)
       vi.stubGlobal("indexedDB", db.factory)
       const first = new File(["first"], "first.csv")
       const updated = new File(["second"], "second.csv")
@@ -497,12 +562,48 @@ describe("the spreadsheet kept in IndexedDB", () => {
     }).pipe(Effect.ensuring(Effect.sync(() => vi.unstubAllGlobals())))
   )
 
+  it.effect("reports an asynchronously refused open without starting a transaction", () =>
+    Effect.gen(function* () {
+      const db = indexedFiles(true)
+      vi.stubGlobal("indexedDB", db.factory)
+      const fiber = yield* Effect.forkChild(loadFile(scope), { startImmediately: true })
+      const open = db.opening.shift()
+      assertDefined(open)
+      open()
+      const failure = yield* fiber.pipe(Fiber.join, Effect.flip)
+      expect(failure).toEqual(FileNotKept.make())
+      expect(db.transactions).toEqual([])
+    }).pipe(Effect.ensuring(Effect.sync(() => vi.unstubAllGlobals())))
+  )
+
+  it.effect("warns when a saved file read is refused and keeps a missing file quiet", () => {
+    const warnings: Array<unknown> = []
+    const logger = Logger.make(({ logLevel, message }) => {
+      if (logLevel === "Warn") warnings.push(message)
+    })
+    return Effect.scoped(
+      Effect.gen(function* () {
+        const loggers = yield* Layer.build(Logger.layer([logger]))
+        yield* Effect.gen(function* () {
+          const db = indexedFiles(false)
+          vi.stubGlobal("indexedDB", db.factory)
+          const missing = yield* db.transact({ work: loadFileForResume(scope), end: "commit" })
+          expect(missing).toEqual(O.none())
+          expect(warnings).toEqual([])
+          const refused = yield* db.transact({ work: loadFileForResume(scope), end: "abort" })
+          expect(refused).toEqual(O.none())
+          expect(warnings).toEqual([["The browser would not read the kept file"]])
+        }).pipe(Effect.provideContext(loggers))
+      }).pipe(Effect.ensuring(Effect.sync(() => vi.unstubAllGlobals())))
+    )
+  })
+
   it.effect("fails with FileNotKept when storage is absent or a transaction aborts", () =>
     Effect.gen(function* () {
       vi.stubGlobal("indexedDB", undefined)
       const absent = yield* Effect.flip(loadFile(scope))
       expect(absent).toEqual(FileNotKept.make())
-      const db = indexedFiles()
+      const db = indexedFiles(false)
       vi.stubGlobal("indexedDB", db.factory)
       const readAborted = yield* Effect.flip(db.transact({ work: loadFile(scope), end: "abort" }))
       expect(readAborted).toEqual(FileNotKept.make())

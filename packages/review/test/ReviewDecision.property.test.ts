@@ -1,11 +1,12 @@
 /**
- * Every schema the package exports generates only values it accepts (SF-7), and every stored form round-trips.
+ * Public review data schemas generate valid values. Stored decision flags and saved progress round-trip.
  *
  * @packageDocumentation
  */
 
 import { describe, expect, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
+import * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
@@ -20,39 +21,65 @@ import {
   ReviewDecision,
   ReviewDecisionFromFlags,
   RowKey,
-  RowPlace
+  RowPlace,
+  RowPlaceKind,
+  toFlags
 } from "@inventory/review/ReviewDecision"
-import { Action } from "@inventory/review/ReviewDraft"
+import { Action, ActionType, RevertHow, TotalCells } from "@inventory/review/ReviewDraft"
 import {
   Act,
   ActPart,
+  ActType,
   Activity,
+  ActivitySource,
   ActivityStep,
   CellMark,
+  CellMarkState,
+  ChangeDecider,
+  ChangeHow,
+  ChangeSource,
   Choice,
   ColumnCandidate,
   ColumnMatch,
+  ColumnMatchSource,
+  ColumnMatchState,
+  ColumnSize,
+  Confidence,
   Counts,
+  Decided,
   DraftStep,
   Entry,
+  EntryType,
   Fact,
+  FilterId,
   Fix,
   FixGroup,
+  FixSource,
   GroupPatches,
   GroupRows,
+  HeldBy,
+  HeldRow,
   ImportChange,
   ImportResult,
+  MarkAuthor,
+  MarkSource,
   Patch,
+  PatchKind,
   Problem,
   ProblemKind,
+  ProblemTone,
   QueueEntry,
+  ReadyRow,
   ReviewDraft,
   ReviewRow,
   ReviewState,
   ReviewWords,
+  RowStatus,
   RowView,
   SavedDecisions,
+  Step,
   UndoStep,
+  Variant,
   Why
 } from "@inventory/review/ReviewTypes"
 import { ProgressStep, SavedProgress, StoredFile, StoredReview, StoredStep } from "@inventory/review/SavedProgress"
@@ -63,14 +90,15 @@ const schemas: Record<string, S.Top> = {
   ColumnKey,
   CellText,
   RowPlace,
+  RowPlaceKind,
   ReviewDecision,
+  ReviewDecisionFromFlags,
   DecisionFlags,
   ProgressStep,
   StoredStep,
   StoredReview,
   StoredFile,
   SavedProgress,
-  // The region's own shapes. `ReviewColumn` is not here: its `display` is a function, which nothing generates.
   ProblemKind,
   ColumnCandidate,
   ColumnMatch,
@@ -81,29 +109,57 @@ const schemas: Record<string, S.Top> = {
   Problem,
   ReviewRow,
   UndoStep,
+  Variant,
   ReviewState,
   CellMark,
   RowView,
   FixGroup,
   Entry,
   QueueEntry,
+  ReadyRow,
   Action,
+  ActionType,
+  RevertHow,
+  TotalCells,
   Act,
   ActPart,
+  ActType,
+  ActivitySource,
+  CellMarkState,
+  ChangeDecider,
+  ChangeHow,
+  ChangeSource,
+  ColumnMatchSource,
+  ColumnMatchState,
+  ColumnSize,
+  Confidence,
+  Decided,
+  EntryType,
+  FilterId,
+  FixSource,
+  HeldBy,
+  MarkAuthor,
+  MarkSource,
+  PatchKind,
+  ProblemTone,
+  RowStatus,
   Fact,
   GroupPatches,
   GroupRows,
+  HeldRow,
   ActivityStep,
   Activity,
   ImportChange,
   ImportResult,
   SavedDecisions,
+  Step,
   DraftStep,
   ReviewDraft,
   ReviewWords
 }
 
-describe("every exported schema generates only valid values", () => {
+describe("public review schemas generate valid values (Counts and group acts checked separately)", () => {
+  // ReviewColumn carries a display function. FileNotKept is a tag-only storage error covered in SavedProgress.test.ts.
   for (const [name, schema] of R.toEntries(schemas)) {
     it.prop(
       name,
@@ -115,6 +171,30 @@ describe("every exported schema generates only valid values", () => {
     )
   }
 })
+
+it.prop(
+  "group acts tally the rows in their parts",
+  [Arbitrary.schema(Act.cases.group)],
+  ([group]) => {
+    expect(group.count).toBe(A.flatMap(group.parts, (part) => part.rows).length)
+  },
+  runs
+)
+
+it.effect("decodes a group act only when the count agrees with the row lists", () =>
+  Effect.gen(function* () {
+    const input = {
+      type: "group",
+      step: "step-1",
+      parts: [{ patch: { kind: "leaveOut" }, rows: ["a", "b"] }],
+      label: "2 rows left out"
+    }
+    const rejected = yield* S.decodeUnknownEffect(Act)({ ...input, count: 1 }).pipe(Effect.flip)
+    const decoded = yield* S.decodeUnknownEffect(Act)({ ...input, count: 2 })
+    expect(rejected).toBeDefined()
+    expect(decoded).toEqual({ ...input, count: 2 })
+  })
+)
 
 it("documents optional review fields on the encoded keys", () => {
   const fields = [
@@ -146,6 +226,24 @@ it("documents optional review fields on the encoded keys", () => {
 })
 
 describe("review counts", () => {
+  for (const seed of [0, 1, 62123]) {
+    it.effect(`completes 50 Counts cases with seed ${seed}`, () =>
+      Effect.gen(function* () {
+        let nonzero = false
+        const checked = yield* Arbitrary.checkEffect(
+          Arbitrary.schema(Counts),
+          (counts) => {
+            nonzero ||= counts.total > 0
+            return S.is(Counts)(counts)
+          },
+          { runs: 50, seed }
+        )
+        expect(checked).toMatchObject({ runs: 50 })
+        expect(Arbitrary.formatCheckFailure(checked)).toBeUndefined()
+        expect(nonzero).toBe(true)
+      })
+    )
+  }
   const n = S.Natural.check(S.isLessThanOrEqualTo(1000))
   it.prop(
     "accepts coherent counts and refuses each contradictory tally",
@@ -181,6 +279,7 @@ describe("stored forms round-trip", () => {
       Effect.gen(function* () {
         const flags = yield* S.encodeEffect(ReviewDecisionFromFlags)(decision)
         expect(S.is(S.toEncoded(DecisionFlags))(flags)).toBe(true)
+        expect(toFlags(decision)).toEqual(flags)
         const back = yield* S.decodeEffect(ReviewDecisionFromFlags)(flags)
         const again = yield* S.encodeEffect(ReviewDecisionFromFlags)(back)
         expect(again).toEqual(flags)

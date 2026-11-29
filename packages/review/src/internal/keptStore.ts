@@ -38,7 +38,7 @@ const browserStore = Layer.sync(KeyValueStore.KeyValueStore)(() => {
     O.match(storage, {
       onNone: () => Effect.fail(refusal({ method, key, cause: "the browser gives no storage" })),
       onSome: (storage) => Effect.try({ try: () => write(storage), catch: (cause) => refusal({ method, key, cause }) })
-    })
+    }).pipe(Effect.tapError(() => Effect.logWarning("The browser would not save review progress")))
   return KeyValueStore.makeStringOnly({
     get: (key) => O.match(storage, { onNone: () => Effect.undefined, onSome: storedJson(key) }),
     set: (key, value) =>

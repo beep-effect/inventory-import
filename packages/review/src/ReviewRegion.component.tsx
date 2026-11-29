@@ -64,7 +64,7 @@ import { Action, Primary, confirmLine, heldLine, importSummary, primary, result 
 import type { Region, RegionInput, RegionTable } from "./ReviewRegion.atoms.ts"
 import { Density, RegionScope, TableScope, density as keptDensity } from "./ReviewRegion.atoms.ts"
 import type { ReviewRegionProps, RowView } from "./ReviewRegion.schema.ts"
-import { ColumnMatch } from "./ReviewRegion.schema.ts"
+import { ColumnMatch, notImported } from "./ReviewRegion.schema.ts"
 import { FilterId } from "./ReviewRegion.schema.ts"
 import { GridScope } from "./internal/ReviewGrid.atoms.ts"
 import { ReviewGrid } from "./internal/ReviewGrid.tsx"
@@ -319,7 +319,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
   ]
   const lastStep = A.last(state.undo)
   const nextRedo = A.last(state.redo)
-  const held = counts.needs + counts.cannot + counts.out + counts.stored
+  const held = notImported(counts)
 
   const showAll = (
     <Button variant="link" size="sm" onClick={() => chooseFilter("all")}>

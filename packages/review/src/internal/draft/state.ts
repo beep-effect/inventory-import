@@ -11,7 +11,7 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 
 import { ReviewDecision } from "../../ReviewDecision.schema.ts"
-import type { ReviewRow, SavedDecisions, UndoStep } from "../../ReviewRegion.schema.ts"
+import type { ReviewRow, SavedDecisions } from "../../ReviewRegion.schema.ts"
 import { DraftStep, ReviewDraft, ReviewState } from "../../ReviewRegion.schema.ts"
 
 export const emptyState: ReviewState = ReviewState.make({ decisions: HashMap.empty() })
@@ -36,19 +36,6 @@ export const saved = (state: ReviewState): SavedDecisions => R.fromEntries(state
 export const restored = (decisions: SavedDecisions): ReviewState =>
   ReviewState.make({ decisions: HashMap.fromIterable(R.toEntries(decisions)) })
 
-const toDraftStep = (step: UndoStep): DraftStep =>
-  DraftStep.make({
-    label: step.label,
-    before: A.map(A.fromIterable(step.before), ([rowId, decision]) => [rowId, decision] as const),
-    focus: step.focus
-  })
-
-const fromDraftStep = (step: DraftStep): UndoStep => ({
-  label: step.label,
-  before: HashMap.fromIterable(A.map(step.before, ([rowId, decision]) => [rowId, decision] as const)),
-  focus: step.focus
-})
-
 /**
  * The decisions with their undo and redo history, as plain data that survives JSON: what a page keeps in the browser
  * so a refresh or a closed tab loses neither a decision nor "Undo last step".
@@ -56,8 +43,8 @@ const fromDraftStep = (step: DraftStep): UndoStep => ({
 export const toDraft = (state: ReviewState): ReviewDraft =>
   ReviewDraft.make({
     decisions: saved(state),
-    undo: A.map(state.undo, toDraftStep),
-    redo: A.map(state.redo, toDraftStep)
+    undo: A.map(state.undo, DraftStep.fromUndo),
+    redo: A.map(state.redo, DraftStep.fromUndo)
   })
 
 /**
@@ -66,6 +53,6 @@ export const toDraft = (state: ReviewState): ReviewDraft =>
  */
 export const fromDraft = (draft: ReviewDraft): ReviewState => ({
   decisions: HashMap.fromIterable(R.toEntries(draft.decisions)),
-  undo: A.map(draft.undo, fromDraftStep),
-  redo: A.map(draft.redo, fromDraftStep)
+  undo: A.map(draft.undo, DraftStep.toUndo),
+  redo: A.map(draft.redo, DraftStep.toUndo)
 })
