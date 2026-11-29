@@ -195,7 +195,12 @@ layer(here)("the model's Worker the guard names", (it) => {
         O.flatMap((found) => O.fromUndefinedOr(found[1]))
       )
       expect(
-        O.map(yielded, Str.includes("Effect.provideService(ModelWorkerCollector, modelCollectorFor(sendsTo))"))
+        O.map(
+          yielded,
+          (text) =>
+            Str.includes("ModelWorkerCollector,")(text) &&
+            Str.includes("O.map(modelCollectorFor(sendsTo), (to) => Collector.make(to, { disableChecks: true }))")(text)
+        )
       ).toEqual(O.some(true))
     })
   )
