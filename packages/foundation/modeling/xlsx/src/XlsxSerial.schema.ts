@@ -110,10 +110,7 @@ export class XlsxCalendar extends S.Opaque<XlsxCalendar, { readonly brand: uniqu
     calendar: Pick<XlsxCalendar, "year" | "month" | "day" | "hour" | "minute" | "second">,
     system: XlsxDateSystem
   ): O.Option<XlsxSerial> =>
-    O.filter(
-      O.fromUndefinedOr(serialOf({ parts: calendar, date1904: system === "1904" })),
-      (serial) => serial <= MAX_SERIAL
-    )
+    O.filter(serialOf({ parts: calendar, date1904: system === "1904" }), (serial) => serial <= MAX_SERIAL)
 
   /**
    * The moment a serial names, read as UTC, when a real calendar has it: none for serial 60 and for serials below 1
