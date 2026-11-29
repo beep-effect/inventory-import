@@ -10,13 +10,17 @@ from: goals/quality
 [SPEC](SPEC.md) holds the objective, acceptance and the decisions of 2026-11-29. Status is one of `todo`, `waiting`,
 `doing`, `done`.
 
-**Current blocker:** Benjamin's merges of pull requests 139 (the idiom sweep) and 133 (atoms batch 4). The loop starts
-from `main` after both, by his answer 1.
+**Current blocker:** none. Pull requests 133 and 139 merged on 2026-11-29 (Benjamin asked for both, with this goal's
+packet, 145); the loop runs from `main` at 4e9f426d.
 
 ## Step 0: where `main` stands
 
 Once 139 and 133 are in `main`: `bun run check:full` on `main`, its commit written here as the step-0 sha, and each
 ledger's count under `packages/tooling/tool/cli/ledgers/` written here, so the acceptance has numbers to compare.
+
+**Step-0 sha:** `4e9f426d` (2026-11-29). `bun run check:full` passes there: 138 tasks, 6 min 50 s. The ledgers there, each the sum of its per-file counts: assertions 204,
+diagnostics 0, dual 0, dual-generators 131, empty-checks 6, fast-refresh 55, fn-return 575, module-headers 0,
+opaque-structs 151, promises 216, readonly 1142, schema-types 306, service-shape 120, unsafe-asserts 0.
 
 ## The packages
 
@@ -26,7 +30,7 @@ depends on. Packages in one wave run at once, at most four at a time. The vendor
 
 | Wave | Package | Pull request | Round | Status |
 | --- | --- | --- | --- | --- |
-| kit | `@beep/types`, `@beep/identity`, `@beep/utils`, `@beep/schema`: review only, a list for beep-effect | none | | todo |
+| kit | `@beep/types`, `@beep/identity`, `@beep/utils`, `@beep/schema`: review only, a list for beep-effect | none | 1 | done: 137 confirmed of 172, in [beep-effect.md](beep-effect.md) |
 | A | `@beep/unsafe-assert`, `@inventory/patches`, `@beep/vocabulary` (one pull request) | | | todo |
 | A | `@beep/better-auth` | | | todo |
 | A | `@beep/d1` | | | todo |
@@ -105,7 +109,8 @@ None yet.
 
 ### For beep-effect (the vendored kit)
 
-None yet. Each becomes an issue or a pull request in beep-effect on his say-so.
+137 findings confirmed in the kit (types 10, identity 39, utils 51, schema 37), each with its file, line and fix in
+[beep-effect.md](beep-effect.md). Each becomes an issue or a pull request in beep-effect on his say-so.
 
 ### Law candidates (seen in three packages or more)
 
