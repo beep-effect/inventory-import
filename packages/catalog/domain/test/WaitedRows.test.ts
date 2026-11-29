@@ -856,34 +856,50 @@ describe("a row of hers past those a match's entry names by row: the known limit
 })
 
 describe("what lands between a save's comparison and its write", () => {
+  /** The endpoints a windowed store serves, and how many saves it was asked for. */
+  type Windowed = { readonly imports: Imports; readonly tries: MutableRef.MutableRef<number> }
   /** The endpoints on a store whose first saves find `between` landed just before them; `tries` counts them. */
-  const windowed = Effect.fn("windowed")(function* (between: Effect.Effect<unknown>, times: number) {
-    const inner = yield* ImportStore
-    const tries = MutableRef.make(0)
-    const store = ImportStore.of({
-      ...inner,
-      decide: dual(
-        5,
-        (
-          self: Parameters<ImportStore["Service"]["decide"]>[0],
-          actor: Parameters<ImportStore["Service"]["decide"]>[1],
-          delta: Parameters<ImportStore["Service"]["decide"]>[2],
-          read: Parameters<ImportStore["Service"]["decide"]>[3],
-          expected: Parameters<ImportStore["Service"]["decide"]>[4]
-        ) => {
-          const perform = Effect.fn("windowed.decide")(function* (
-            ...args: Parameters<ImportStore["Service"]["decide"]>
-          ) {
-            if (MutableRef.updateAndGet(tries, (n) => n + 1) <= times) yield* between
-            return yield* inner.decide(...args)
-          })
-          return perform(self, actor, delta, read, expected)
-        }
-      )
+  const windowed: {
+    (
+      times: number
+    ): (between: Effect.Effect<unknown>) => Effect.Effect<Windowed, never, Effect.Services<typeof importsEndpoints>>
+    (
+      between: Effect.Effect<unknown>,
+      times: number
+    ): Effect.Effect<Windowed, never, Effect.Services<typeof importsEndpoints>>
+  } = dual(
+    2,
+    Effect.fn("windowed")(function* (
+      between: Effect.Effect<unknown>,
+      times: number
+    ): Effect.fn.Return<Windowed, never, Effect.Services<typeof importsEndpoints>> {
+      const inner = yield* ImportStore
+      const tries = MutableRef.make(0)
+      const store = ImportStore.of({
+        ...inner,
+        decide: dual(
+          5,
+          (
+            self: Parameters<ImportStore["Service"]["decide"]>[0],
+            actor: Parameters<ImportStore["Service"]["decide"]>[1],
+            delta: Parameters<ImportStore["Service"]["decide"]>[2],
+            read: Parameters<ImportStore["Service"]["decide"]>[3],
+            expected: Parameters<ImportStore["Service"]["decide"]>[4]
+          ) => {
+            const perform = Effect.fn("windowed.decide")(function* (
+              ...args: Parameters<ImportStore["Service"]["decide"]>
+            ) {
+              if (MutableRef.updateAndGet(tries, (n) => n + 1) <= times) yield* between
+              return yield* inner.decide(...args)
+            })
+            return perform(self, actor, delta, read, expected)
+          }
+        )
+      })
+      const imports = yield* importsEndpoints.pipe(Effect.provideService(ImportStore, store))
+      return { imports, tries }
     })
-    const imports = yield* importsEndpoints.pipe(Effect.provideService(ImportStore, store))
-    return { imports, tries }
-  })
+  )
   const waiting = (on: number): (typeof Save)["~type.make.in"] => ({
     on,
     set: { "row-4": { edits: { name: "Rope" } } },
