@@ -18,6 +18,10 @@ packet, 145); the loop runs from `main` at 4e9f426d.
 Once 139 and 133 are in `main`: `bun run check:full` on `main`, its commit written here as the step-0 sha, and each
 ledger's count under `packages/tooling/tool/cli/ledgers/` written here, so the acceptance has numbers to compare.
 
+**Step-0 sha:** `4e9f426d` (2026-11-29). `bun run check:full` passes there: 138 tasks, 6 min 50 s. The ledgers there, each the sum of its per-file counts: assertions 204,
+diagnostics 0, dual 0, dual-generators 131, empty-checks 6, fast-refresh 55, fn-return 575, module-headers 0,
+opaque-structs 151, promises 216, readonly 1142, schema-types 306, service-shape 120, unsafe-asserts 0.
+
 ## The packages
 
 The waves follow `package.json` dependencies inside the workspace: a package goes in a wave after every package it
@@ -26,15 +30,15 @@ depends on. Packages in one wave run at once, at most four at a time. The vendor
 
 | Wave | Package | Pull request | Round | Status |
 | --- | --- | --- | --- | --- |
-| kit | `@beep/types`, `@beep/identity`, `@beep/utils`, `@beep/schema`: review only, a list for beep-effect | none | | todo |
-| A | `@beep/unsafe-assert`, `@inventory/patches`, `@beep/vocabulary` (one pull request) | | | todo |
-| A | `@beep/better-auth` | | | todo |
-| A | `@beep/d1` | | | todo |
-| A | `@beep/openrouter` | | | todo |
-| A | `@beep/csv` | | | todo |
-| A | `@beep/xlsx` | | | todo |
-| A | `@inventory/ui` (not `src/components/`, answer 14) | | | todo |
-| A | `@beep/repo-cli` (`packages/tooling/tool/cli`) | | | todo |
+| kit | `@beep/types`, `@beep/identity`, `@beep/utils`, `@beep/schema`: review only, a list for beep-effect: 137 confirmed of 172, in [beep-effect.md](beep-effect.md) | none | 1 | done |
+| A | `@beep/unsafe-assert`, `@inventory/patches`, `@beep/vocabulary` (one pull request) | #190 | 2, 4, 4 | done |
+| A | `@beep/better-auth` | #182 | 4 | done |
+| A | `@beep/d1` | #180 | 4 | done |
+| A | `@beep/openrouter` | #170 | 4 | done |
+| A | `@beep/csv` | #186 | 4 | done |
+| A | `@beep/xlsx` | #184 | 4 | done |
+| A | `@inventory/ui` (not `src/components/`, answer 14), walked twice | #202 | 4 | done |
+| A | `@beep/repo-cli` (`packages/tooling/tool/cli`) | | 3 | doing |
 | B | `@inventory/kernel` | | | todo |
 | B | `@inventory/review` | | | todo |
 | C | `@inventory/access-contract` | | | todo |
@@ -97,7 +101,9 @@ Filled as the loop runs. Each holds the package, the file and line, the finding,
 
 ### Questions (would change what a person sees)
 
-None yet.
+86 from wave A, each with its file, line and proposed change in [held.md](held.md): csv 22, ui 20, xlsx 19,
+vocabulary 10, openrouter 8, better-auth 5, d1 2. Each would change what a person sees or what the code does (the
+verifier's call, not checked one by one); none was changed.
 
 ### Rule bodies the lock holds
 
@@ -105,7 +111,8 @@ None yet.
 
 ### For beep-effect (the vendored kit)
 
-None yet. Each becomes an issue or a pull request in beep-effect on his say-so.
+137 findings confirmed in the kit (types 10, identity 39, utils 51, schema 37), each with its file, line and fix in
+[beep-effect.md](beep-effect.md). Each becomes an issue or a pull request in beep-effect on his say-so.
 
 ### Law candidates (seen in three packages or more)
 
@@ -113,4 +120,16 @@ None yet.
 
 ## Choices made along the way
 
-None yet.
+- **Main moves under the loop.** A package's branch merges `main` before its pull request. A conflict, or a new check
+  from `main` failing on lines the loop wrote, gets one Codex lane that keeps `main`'s intent; it was needed for d1,
+  better-auth, csv and ui. d1's `D1Error.at` became `D1Error.during` rather than an exception in `native-arrays:check`.
+- **Tests that time out under load.** With the loop and other sessions at load 150 to 200 on 64 cores, repo-cli's git
+  tests hit their 30 s limit. A failed check is tried once more; a round rolled back for a timeout alone is rerun.
+- **Fallow's warnings on merged loop work** (the orchestrator session's ask) went in one follow-up, #199: the shared
+  fast and slow vitest projects, xlsx's `columnLetters` reused by the catalog, `dateTokens` split (CRAP 224.4 to
+  17.6), and the patch tests' prover fixtures left out of the clone report.
+- **ui's browser fixture dropped.** The rounds added `packages/ui/test/browser/`, which no check ran; Fallow failed on
+  it as dead code, so #202 removed it and kept the vitest tests (ui had no `test` script before).
+- **Screens outside a package's scope.** The ui walks noted things on catalog screens (the result names one "Not
+  imported" part, not the five outcomes; "Clear the search" in the empty Items table drops focus). They are left for
+  wave E (catalog-web).

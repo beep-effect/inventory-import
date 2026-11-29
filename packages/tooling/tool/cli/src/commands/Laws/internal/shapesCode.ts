@@ -6,8 +6,8 @@
  * order of is not read outside service contracts and layer implementations: a function handed to a call, a method or a callback in an object (a call's options, a
  * reducer, an interface's method), a class's method, and a `const` typed by a library (`const f: Reducer = …`). The law covers the clear case and no more: a helper of two
  * values or more (a TypeScript `this` parameter is not one) that names one `cause`, `error`, `self` or `input` is
- * written `dual`, that one first; one written `dual(…)` that names it after another is refused too. Which value a
- * helper with none of those names acts on is not in its words, so such a helper is not read.
+ * written `dual`, that one first; one written `dual(…)` that names it after another is refused too. A helper with
+ * none of those names is left to R3 and its widening below, which read it whatever its values are called.
  *
  * A property is a signature of an object type or an interface, an index signature, a class's field (`abstract` ones
  * included), a constructor's parameter property, or the properties a mapped type makes. An `accessor` field is not
@@ -27,6 +27,10 @@
  * - R3, a named generator of two values or more is dual: `const f = Effect.fn(…)(function* (a, b) …)`, typed or not,
  *   whatever its values are called. A generator handed to a call (`dual(2, Effect.fn(…))`, a callback) is not read
  *   here: `dual` sets its order, and the call sets a callback's.
+ * - R3 widened ("dual, widened", Benjamin, 2026-11-29): a plain function given a name at module scope
+ *   (`function f(a, b)`, `const f = (a, b) => …` with no type of its own on `f`) of two values or more is dual,
+ *   whatever its values are called, but a React hook (`use` and a capital). One declared inside another function's
+ *   body is not read.
  * - R4 and R5, a schema's types under its own name: an exported schema that is not a class has
  *   `export type X = typeof X.Type` and `export declare namespace X { export type Encoded = … }`, its `Encoded`
  *   written out; an exported `S.Opaque`, `S.Class`, `S.TaggedClass` or `S.TaggedError` class has the namespace with
@@ -977,5 +981,40 @@ export const generatorsNotDual = (program: Node): ReadonlyArray<number> => {
     const init = unwrapped(node["init"])
     if (!isNode(init) || init.type !== "CallExpression") return []
     return O.exists(effectFnBody(init), (fn) => valuesOf(fn).length >= 2) ? [node.start] : []
+  })
+}
+
+/** A React hook's name, `use` and a capital: a data-last hook would be called from the function it returns. */
+const isHookName = (name: string): boolean => /^use[A-Z0-9]/.test(name)
+
+/** The declarations a module's own statement makes, through `export` and `export default`. */
+const declaredAt = (statement: Node): ReadonlyArray<Node> => {
+  const declared =
+    statement.type === "ExportNamedDeclaration" || statement.type === "ExportDefaultDeclaration"
+      ? statement["declaration"]
+      : statement
+  if (!isNode(declared)) return []
+  if (declared.type === "FunctionDeclaration") return [declared]
+  return declared.type === "VariableDeclaration" ? nodesIn(declared["declarations"]) : []
+}
+
+/**
+ * Where a plain function given a name at module scope takes two values or more and is not `dual`, whatever its values
+ * are called (Benjamin, 2026-11-29, "dual, widened"): `function f(a, b) {}`, or `const f = (a, b) => …` and
+ * `const f = function (a, b) {…}` with no type of their own on `f`. A function declared inside another function, a
+ * React hook, and what the older reader or R3 counts are not read here.
+ *
+ * @example plainHelpersNotDual(program of "const servedIn = (edge, answer) => 1") // [its offset]
+ */
+export const plainHelpersNotDual = (program: Node): ReadonlyArray<number> => {
+  const counted = [...helpersNotDual(program), ...generatorsNotDual(program)]
+  const declared: ReadonlyArray<Node> = A.flatMap(nodesIn(program["body"]), declaredAt)
+  return A.flatMap(declared, (node: Node): ReadonlyArray<number> => {
+    if (A.contains(counted, node.start)) return []
+    const fn = node.type === "FunctionDeclaration" ? node : unwrapped(node["init"])
+    const name = nameOf(node["id"])
+    if (!isFunction(fn) || O.exists(name, isHookName)) return []
+    if (node.type === "VariableDeclarator" && isNode(node["id"]) && isNode(node["id"]["typeAnnotation"])) return []
+    return valuesOf(fn).length >= 2 ? [node.start] : []
   })
 }

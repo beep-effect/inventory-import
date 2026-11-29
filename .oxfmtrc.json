@@ -53,6 +53,11 @@
       ["side_effect_style", "side_effect"]
     ]
   },
+  "sortTailwindcss": {
+    "stylesheet": "packages/ui/src/theme.css",
+    "functions": ["cn", "cva"]
+  },
+  "overrides": [{ "files": ["packages/ui/src/components/**"], "options": { "sortTailwindcss": false } }],
   "ignorePatterns": [
     "apps/inventory/src/web/components/ui/**",
     "apps/inventory/src/web/shadcn-utilities.css",

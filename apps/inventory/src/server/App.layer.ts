@@ -7,6 +7,7 @@
  */
 
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as ManagedRuntime from "effect/ManagedRuntime"
 import * as Digest from "effect/crypto/Digest"
@@ -193,18 +194,31 @@ const secured = (request: Request) => (response: Response) =>
  * `answer` served in the services of `edge` (the hashing the headers need, and whatever `answer` asks for), each
  * response secured; `dispose` closes the router's layer and `edge`.
  */
-const servedIn = <R, ER>(
-  edge: ManagedRuntime.ManagedRuntime<R | Digest.Digest, ER>,
-  answer: (request: Request) => Effect.Effect<Response, never, R>,
-  dispose: Effect.Effect<void>
-): Served => ({
-  serve: (request) =>
-    edge.contextEffect.pipe(
-      Effect.flatMap((context) => Effect.provideContext(Effect.flatMap(answer(request), secured(request)), context)),
-      Effect.orDie
-    ),
-  dispose: Effect.all([dispose, edge.disposeEffect], { concurrency: "unbounded", discard: true })
-})
+const servedIn: {
+  <R>(
+    answer: (request: Request) => Effect.Effect<Response, never, R>,
+    dispose: Effect.Effect<void>
+  ): <ER>(edge: ManagedRuntime.ManagedRuntime<R | Digest.Digest, ER>) => Served
+  <R, ER>(
+    edge: ManagedRuntime.ManagedRuntime<R | Digest.Digest, ER>,
+    answer: (request: Request) => Effect.Effect<Response, never, R>,
+    dispose: Effect.Effect<void>
+  ): Served
+} = dual(
+  3,
+  <R, ER>(
+    edge: ManagedRuntime.ManagedRuntime<R | Digest.Digest, ER>,
+    answer: (request: Request) => Effect.Effect<Response, never, R>,
+    dispose: Effect.Effect<void>
+  ): Served => ({
+    serve: (request) =>
+      edge.contextEffect.pipe(
+        Effect.flatMap((context) => Effect.provideContext(Effect.flatMap(answer(request), secured(request)), context)),
+        Effect.orDie
+      ),
+    dispose: Effect.all([dispose, edge.disposeEffect], { concurrency: "unbounded", discard: true })
+  })
+)
 
 /**
  * The app served: every response leaves with the API's security headers. The router's web handler is a promise, the

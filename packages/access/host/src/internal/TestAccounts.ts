@@ -1,7 +1,7 @@
 /**
  * LOCAL TEST ACCOUNTS. Five real accounts in the two seeded organizations, all three roles, and one person in both,
  * so nobody who runs the app has to sign up to see it. `bun run dev` writes them into the local database
- * (scripts/migrate-local.mjs applies seeds/accounts.sql, which scripts/dev-accounts.mjs writes from the list
+ * (`bun run db:migrate` applies seeds/accounts.sql, which the app CLI's `db accounts` writes from the list
  * below), and the sign-in page offers them in one click while TEST_ACCOUNTS is on (development; off in a production
  * build). They are ordinary Better Auth accounts with a scrypt password hash: nothing about signing in as one differs
  * from signing in as anyone else.
