@@ -14,7 +14,7 @@ import * as Result from "effect/Result"
 import * as Str from "effect/String"
 import { Xlsx } from "@beep/xlsx/Xlsx"
 import { XlsxLimits, XlsxReadOptions } from "@beep/xlsx/XlsxOptions"
-import { archive, partsOf, sheet, strings, workbook } from "./support/workbooks.ts"
+import { archive, partsOf, sheet, storedArchive, strings, workbook } from "./support/workbooks.ts"
 import type { RecipeInput } from "./support/workbooks.ts"
 
 const big = { maxInputBytes: ByteSize.mebibytes(64) }
@@ -147,6 +147,19 @@ describe("hostile files", () => {
     })
   )
 
+  it.effect("accepts the caller's column cap and refuses the next column", () =>
+    Effect.gen(function* () {
+      const limits = { maxColumns: 2 }
+      const bytes = yield* workbook(one(sheet('<row r="1"><c r="B1"><v>1</v></c></row>')))
+      const found = yield* Xlsx.parse(bytes, XlsxReadOptions.make({ limits: XlsxLimits.make(limits) }))
+      expect(found.workbook.sheets[0].rows).toMatchObject([
+        { cells: [{ column: 1, value: { kind: "Number", value: 1 } }] }
+      ])
+      const beyond = yield* builtFindingOf(one(sheet('<row r="1"><c r="C1"><v>1</v></c></row>')), limits)
+      expect(beyond).toMatchObject({ kind: "LimitExceeded", limit: "columns", path: "xl/worksheets/sheet1.xml" })
+    })
+  )
+
   it.effect("more shared text entries than the cap", () =>
     Effect.gen(function* () {
       const table = `<sst xmlns="x">${Str.repeat(11)("<si><t>a</t></si>")}</sst>`
@@ -184,6 +197,22 @@ describe("hostile files", () => {
         big
       )
       expect(finding).toMatchObject({ kind: "DamagedXml", path: "xl/worksheets/sheet1.xml", line: 2 })
+    })
+  )
+
+  it.effect("reports empty metadata and validates trailing content after a metadata root", () =>
+    Effect.gen(function* () {
+      const base = one(sheet('<row r="1"><c r="A1"><v>1</v></c></row>'))
+      const empty = yield* builtFindingOf({ ...base, styles: "" }, big)
+      expect(empty).toMatchObject({
+        kind: "DamagedXml",
+        path: "xl/styles.xml",
+        line: 1,
+        column: 1,
+        reason: "no root element at line 1, column 1"
+      })
+      const trailing = yield* builtFindingOf({ ...base, styles: "<styleSheet/>\n<" }, big)
+      expect(trailing).toMatchObject({ kind: "DamagedXml", path: "xl/styles.xml" })
     })
   )
 
@@ -246,6 +275,25 @@ describe("hostile files", () => {
           (kind) => kind === "read" || kind === "NotAWorkbook" || kind === "DamagedArchive" || kind === "MissingPart"
         )
       ).toBe(true)
+    })
+  )
+
+  it.effect("checks the checksum even for a complete part the workbook does not use", () =>
+    Effect.gen(function* () {
+      const extra = "checksum-marker"
+      const parts = yield* partsOf({
+        ...one(sheet('<row r="1"><c r="A1"><v>1</v></c></row>')),
+        extra: [["extra.dat", extra]]
+      })
+      const bytes = yield* storedArchive(parts)
+      const intact = yield* Xlsx.parse(bytes, XlsxReadOptions.default)
+      expect(intact.workbook.sheets[0].rows).toMatchObject([{ cells: [{ value: { kind: "Number", value: 1 } }] }])
+
+      const text = new TextDecoder("latin1").decode(bytes)
+      const body = yield* Effect.fromOption(Str.indexOf(extra)(text))
+      bytes.set(new Uint8Array([0]), body)
+      const finding = yield* findingOf(bytes, big)
+      expect(finding).toMatchObject({ kind: "DamagedArchive", damage: "Checksum" })
     })
   )
 

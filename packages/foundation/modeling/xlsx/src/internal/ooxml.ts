@@ -87,20 +87,20 @@ export const rootOf = Effect.fnUntraced(function* (input: {
   readonly bytes: Uint8Array
   readonly cellChars: number
 }): Effect.fn.Return<XmlElement, XlsxFatal> {
-  const roots = yield* Stream.make(input.bytes).pipe(
+  return yield* Stream.make(input.bytes).pipe(
     Stream.pipeThroughChannel(Xml.decode(decodeOptions(input.cellChars))),
     Stream.pipeThroughChannel(Xml.elements(["*"], { maxElementSize: Number.POSITIVE_INFINITY })),
     Stream.mapError(failure(input.path)),
-    Stream.runCollect
-  )
-  const root = roots[0]
-  return root === undefined
-    ? yield* Effect.fail(
+    Stream.runCollect,
+    Effect.flatMap((roots) => Effect.fromOption(A.head(roots))),
+    Effect.catchTag("NoSuchElementError", () =>
+      Effect.fail(
         stop(
           DamagedXml.make({ path: path1024(input.path), line: 0, column: 0, reason: "the part has no root element" })
         )
       )
-    : root
+    )
+  )
 })
 
 const hasLocalName =

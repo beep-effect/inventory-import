@@ -14,8 +14,8 @@ import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
-import { partsOf } from "./serial.ts"
-import type { SerialParts } from "./serial.ts"
+import { $XlsxId } from "./identity.ts"
+import { partsOf, roundedParts } from "./serial.ts"
 
 /** What a format code is, to this package. Branch with `RawFormatKind.match`. */
 export const RawFormatKind = LiteralKit(["General", "Date", "ZeroPadded", "Fixed", "Other"]).toTaggedUnion("kind")({
@@ -221,19 +221,29 @@ export const renderNumber = (input: {
 }
 
 /** How many letters a date token ran to ("yyyy" is 4). */
-const run = { n: S.Finite }
+const run = { n: S.Finite.annotateKey({ description: "Number of consecutive letters in the date token" }) }
 
 /** One piece of a date format: literal text, a field of the date by its letter (`m` month, `M` minute), or AM/PM. */
-const DateToken = LiteralKit(["text", "y", "m", "d", "h", "M", "s", "ampm"]).toTaggedUnion("t")({
-  text: { v: S.String },
-  y: run,
-  m: run,
-  d: run,
-  h: run,
-  M: run,
-  s: run,
-  ampm: { short: S.Boolean, am: S.String, pm: S.String }
-})
+const DateToken = LiteralKit(["text", "y", "m", "d", "h", "M", "s", "ampm"])
+  .toTaggedUnion("t")({
+    text: { v: S.String.annotateKey({ description: "Literal text copied into the display" }) },
+    y: run,
+    m: run,
+    d: run,
+    h: run,
+    M: run,
+    s: run,
+    ampm: {
+      short: S.Boolean.annotateKey({ description: "Whether the token uses one letter for each meridiem" }),
+      am: S.String.annotateKey({ description: "Text shown before noon" }),
+      pm: S.String.annotateKey({ description: "Text shown from noon onward" })
+    }
+  })
+  .pipe(
+    $XlsxId.annoteSchema("DateToken", {
+      description: "Literal text, a calendar field run or a meridiem in a date format"
+    })
+  )
 type DateToken = typeof DateToken.Type
 
 const months = [
@@ -285,13 +295,13 @@ const dateTokens = (section: string): O.Option<ReadonlyArray<DateToken>> => {
     if (c === '"') {
       let j = i + 1
       while (j < section.length && section[j] !== '"') j += 1
-      out.push({ t: "text", v: Str.slice(i + 1, j)(section) })
+      out.push(DateToken.cases.text.make({ v: Str.slice(i + 1, j)(section) }))
       i = j + 1
     } else if (c === "\\") {
-      out.push({ t: "text", v: section[i + 1] ?? "" })
+      out.push(DateToken.cases.text.make({ v: section[i + 1] ?? "" }))
       i += 2
     } else if (c === "_") {
-      out.push({ t: "text", v: " " })
+      out.push(DateToken.cases.text.make({ v: " " }))
       i += 2
     } else if (c === "*") i += 2
     else if (c === "[") {
@@ -301,24 +311,25 @@ const dateTokens = (section: string): O.Option<ReadonlyArray<DateToken>> => {
     } else if (lower === "a") {
       const upper = Str.toUpperCase(Str.slice(i, i + 5)(section))
       if (upper === "AM/PM") {
-        out.push({ t: "ampm", short: false, am: "AM", pm: "PM" })
+        out.push(DateToken.cases.ampm.make({ short: false, am: "AM", pm: "PM" }))
         i += 5
       } else if (Str.startsWith("A/P")(upper)) {
-        out.push({ t: "ampm", short: true, am: c, pm: section[i + 2] ?? "P" })
+        out.push(DateToken.cases.ampm.make({ short: true, am: c, pm: section[i + 2] ?? "P" }))
         i += 3
       } else {
-        out.push({ t: "text", v: c })
+        out.push(DateToken.cases.text.make({ v: c }))
         i += 1
       }
       last = "a"
     } else if (isDateLetter(lower)) {
       let j = i + 1
       while (j < section.length && Str.toLowerCase(section[j] ?? "") === lower) j += 1
-      out.push({ t: lower === "m" && last === "h" ? "M" : lower, n: j - i })
+      const field = lower === "m" && last === "h" ? "M" : lower
+      out.push(DateToken.cases[field].make({ n: j - i }))
       last = lower
       i = j
     } else if (Str.includes(c)(dateLiteral) || Str.includes(c)("cfijklopqrtuvwxzP")) {
-      out.push({ t: "text", v: c })
+      out.push(DateToken.cases.text.make({ v: c }))
       i += 1
     } else return O.none()
   }
@@ -327,7 +338,7 @@ const dateTokens = (section: string): O.Option<ReadonlyArray<DateToken>> => {
   for (let k = out.length - 1; k >= 0; k -= 1) {
     const token = out[k]
     if (token === undefined || token.t === "text" || token.t === "ampm") continue
-    if (token.t === "m" && after === "s") out[k] = { t: "M", n: token.n }
+    if (token.t === "m" && after === "s") out[k] = DateToken.cases.M.make({ n: token.n })
     else after = token.t
   }
   return O.some(out)
@@ -337,23 +348,6 @@ const isDateLetter = (letter: string): letter is "y" | "m" | "d" | "h" | "s" =>
   letter === "y" || letter === "m" || letter === "d" || letter === "h" || letter === "s"
 
 const padded = (value: number, width: number): string => Str.padStart(width, "0")(String(value))
-
-/** The calendar fields rounded to the second and carried, as a format with a time in it shows them. */
-const rounded = (parts: SerialParts, date1904: boolean): SerialParts => {
-  if (parts.fraction < 0.5) return parts
-  let { hour, minute, second } = parts
-  second += 1
-  if (second >= 60) {
-    second = 0
-    minute += 1
-  }
-  if (minute >= 60) {
-    minute = 0
-    hour += 1
-  }
-  if (hour < 24) return { ...parts, hour, minute, second, fraction: 0 }
-  return { ...partsOf({ serial: parts.days + 1, date1904 }), hour: 0, minute, second, fraction: 0 }
-}
 
 /**
  * A serial as a date format shows it, or None for a format this package does not render: elapsed time,
@@ -373,7 +367,7 @@ export const renderDate = (input: {
   const timed = A.some(tokens, (token) => token.t === "h" || token.t === "M" || token.t === "s")
   const twelve = A.some(tokens, (token) => token.t === "ampm")
   const exact = partsOf({ serial, date1904 })
-  const parts = timed ? rounded(exact, date1904) : exact
+  const parts = timed ? roundedParts({ parts: exact, date1904 }) : exact
   // What one token shows, or None for a run this package does not render (three or more of h, m or s).
   const shown = DateToken.match({
     text: ({ v }) => O.some(v),

@@ -6,6 +6,7 @@
  */
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import * as Effect from "effect/Effect"
+import { identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
@@ -173,6 +174,8 @@ export declare namespace XlsxOtherFormat {
   }
 }
 
+const otherFormat = (): XlsxFormatKind => XlsxOtherFormat.make({})
+
 /**
  * What a number format is, as far as displayed text is worked out for it.
  *
@@ -248,12 +251,13 @@ export class XlsxNumberFormat extends S.Opaque<XlsxNumberFormat, { readonly bran
       General: (): XlsxFormatKind => XlsxGeneralFormat.make({}),
       Date: (): XlsxFormatKind => XlsxDateFormat.make({}),
       ZeroPadded: ({ width }): XlsxFormatKind =>
-        width <= 255 ? XlsxZeroPaddedFormat.make({ width }) : XlsxOtherFormat.make({}),
+        O.match(XlsxZeroPaddedFormat.makeOption({ width }), { onNone: otherFormat, onSome: identity }),
       Fixed: ({ decimals, thousands, percent, prefix, suffix }): XlsxFormatKind =>
-        decimals <= 30
-          ? XlsxFixedFormat.make({ decimals, thousands, percent, prefix, suffix })
-          : XlsxOtherFormat.make({}),
-      Other: (): XlsxFormatKind => XlsxOtherFormat.make({})
+        O.match(XlsxFixedFormat.makeOption({ decimals, thousands, percent, prefix, suffix }), {
+          onNone: otherFormat,
+          onSome: identity
+        }),
+      Other: otherFormat
     })
 }
 

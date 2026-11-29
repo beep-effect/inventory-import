@@ -11,6 +11,7 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 import * as SchemaIssue from "effect/SchemaIssue"
 import {
   MAX_COLUMN,
@@ -209,6 +210,10 @@ describe("addresses", () => {
     ])
     expect(columnFromLetters("xfd")).toEqual(O.some(16_383))
     expect(columnFromLetters("XFE")).toEqual(O.none())
+    expect(columnFromLetters("")).toEqual(O.none())
+    expect(columnFromLetters("AAAA")).toEqual(O.none())
+    expect(columnFromLetters("ﬀa")).toEqual(columnFromLetters("FFA"))
+    expect(columnFromLetters("ﬀaa")).toEqual(O.none())
   })
   it.prop("parse after format is the identity", [Arbitrary.schema(XlsxAddress)], ([address]) => {
     expect(XlsxAddress.parse(XlsxAddress.format(address))).toEqual(O.some(address))
@@ -244,6 +249,7 @@ describe("serials", () => {
       "2026-3-4"
     ])
     expect(ymd(0, "1900")).toBe("1900-1-0")
+    expect(XlsxCalendar.toSerial(XlsxCalendar.fromSerial(0, "1900"), "1900")).toEqual(O.some(0))
   })
   it("counts from 1 January 1904 in the 1904 system", () => {
     expect(A.map([0, 1, 59, 60, 61, 44_623], (serial) => ymd(serial, "1904"))).toEqual([
@@ -310,6 +316,20 @@ describe("displayed text", () => {
     expect(O.map(XlsxNumberFormat.builtin(14), (format) => format.code)).toEqual(O.some("m/d/yy"))
     expect(XlsxNumberFormat.builtin(5)).toEqual(O.none())
     expect(XlsxNumberFormat.kind({ code: "00000" })).toMatchObject({ kind: "ZeroPadded", width: 5 })
+  })
+  it("bounds public format kinds while still rendering wider raw formats", () => {
+    const width255 = Str.repeat(255)("0")
+    const width256 = Str.repeat(256)("0")
+    const decimals30 = `0.${Str.repeat(30)("0")}`
+    const decimals31 = `0.${Str.repeat(31)("0")}`
+    expect(XlsxNumberFormat.kind({ code: width255 })).toMatchObject({ kind: "ZeroPadded", width: 255 })
+    expect(XlsxNumberFormat.kind({ code: width256 })).toEqual({ kind: "Other" })
+    expect(XlsxNumberFormat.kind({ code: decimals30 })).toMatchObject({ kind: "Fixed", decimals: 30 })
+    expect(XlsxNumberFormat.kind({ code: decimals31 })).toEqual({ kind: "Other" })
+    expect(
+      XlsxCell.shown({ value: XlsxNumber.make({ value: 1 }), format: { id: 164, code: width256 } }, "1900")
+    ).toEqual(O.some(`${Str.repeat(255)("0")}1`))
+    expect(XlsxCell.shown(number(1, decimals31), "1900")).toEqual(O.none())
   })
   it("puts a cell built by hand in the form a file gives back", () => {
     expect(XlsxCell.canonical(date(5, "0.00")).format).toMatchObject({ id: 14, code: "m/d/yy" })

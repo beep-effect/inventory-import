@@ -94,7 +94,7 @@ export const columnLetters = (column: XlsxColumn): string => {
   return letters
 }
 
-const ColumnLetters = S.NonEmptyString.pipe(
+const ColumnLetters = S.NonEmptyString.check(S.isMaxLength(3)).pipe(
   S.decode(SchemaTransformation.toUpperCase()),
   $I.annoteSchema("ColumnLetters", { description: "Column reference letters in uppercase" })
 )
@@ -113,9 +113,8 @@ const ColumnLetters = S.NonEmptyString.pipe(
  *
  * @category utilities
  */
-export const columnFromLetters = (letters: string): O.Option<XlsxColumn> => {
-  if (letters.length > 3) return O.none()
-  return O.flatMap(S.decodeOption(ColumnLetters)(letters), (uppercase) => {
+export const columnFromLetters = (letters: string): O.Option<XlsxColumn> =>
+  O.flatMap(S.decodeOption(ColumnLetters)(letters), (uppercase) => {
     let n = 0
     for (const letter of uppercase) {
       const place = Str.indexOf(letter)(ALPHABET)
@@ -124,7 +123,6 @@ export const columnFromLetters = (letters: string): O.Option<XlsxColumn> => {
     }
     return O.liftPredicate(n - 1, S.is(XlsxColumn))
   })
-}
 
 const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 const addressPattern = /^\$?([A-Za-z]{1,3})\$?([1-9][0-9]{0,6})$/

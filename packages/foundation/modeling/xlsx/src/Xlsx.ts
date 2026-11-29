@@ -37,7 +37,7 @@ import {
   findSheetByName
 } from "./XlsxWorkbook.schema.ts"
 import type { XlsxSheetName } from "./XlsxWorkbook.schema.ts"
-import { bodiesOf, capsOf, sniffContainer, stop } from "./internal/container.ts"
+import { bodiesOf, sniffContainer, stop } from "./internal/container.ts"
 import { eventsOf } from "./internal/ooxml.ts"
 import { SheetReader, emptyLayout, toRow } from "./internal/sheet.ts"
 import type { ReadRow } from "./internal/sheet.ts"
@@ -80,7 +80,7 @@ const readerOf = (opened: Opened, entry: SheetEntry): SheetReader =>
     styles: opened.styles,
     strings: opened.strings,
     date1904: opened.dateSystem === "1904",
-    caps: opened.caps
+    limits: opened.limits
   })
 
 interface SheetRead {
@@ -111,7 +111,7 @@ const readSheets = Effect.fnUntraced(function* (input: {
       const found = MutableHashMap.get(reads, part.path)
       if (O.isNone(found)) return Effect.void
       const read = found.value
-      return eventsOf({ path: part.path, body: part.body, cellChars: opened.caps.cellChars }).pipe(
+      return eventsOf({ path: part.path, body: part.body, cellChars: opened.limits.maxCellChars }).pipe(
         Stream.runForEachArray((events) =>
           Effect.suspend(() => {
             for (const event of events) {
@@ -154,7 +154,7 @@ const readWorkbook: {
 } = dual(
   2,
   Effect.fnUntraced(function* (bytes: Uint8Array, options: ReadOptions): Effect.fn.Return<XlsxRead, XlsxFatal> {
-    const opened = yield* open({ bytes, caps: capsOf(options.limits) })
+    const opened = yield* open({ bytes, limits: options.limits })
     const reads = yield* readSheets({ opened, wanted: chosen(opened, options), keep: true })
     const warnings: Array<XlsxWarning> = []
     const sheets = A.map(opened.sheets, (entry) => {
@@ -341,7 +341,7 @@ export class Xlsx {
     bytes: Uint8Array,
     options: XlsxReadOptions | ReadOptions
   ): Effect.fn.Return<XlsxOutline, XlsxFatal> {
-    const opened = yield* open({ bytes, caps: capsOf(options.limits) })
+    const opened = yield* open({ bytes, limits: options.limits })
     const reads = yield* readSheets({ opened, wanted: opened.sheets, keep: false })
     return XlsxOutline.make({
       dateSystem: opened.dateSystem,
@@ -381,7 +381,7 @@ export class Xlsx {
     options: XlsxReadOptions | ReadOptions
   ): Stream.Stream<XlsxRow, XlsxParseError> {
     return Stream.unwrap(
-      Effect.map(open({ bytes, caps: capsOf(options.limits) }), (opened) => {
+      Effect.map(open({ bytes, limits: options.limits }), (opened) => {
         const entry = findSheetByName(opened.sheets, sheet, (found) => found.name)
         if (O.isNone(entry)) {
           return Stream.fail(stop(MissingPart.make({ path: Str.slice(0, 1024)(`the sheet ${sheet}`) })))
@@ -389,7 +389,9 @@ export class Xlsx {
         const reader = readerOf(opened, entry.value)
         return bodiesOf({ bytes, wanted: (path) => path === entry.value.path }).pipe(
           Stream.take(1),
-          Stream.flatMap((part) => eventsOf({ path: part.path, body: part.body, cellChars: opened.caps.cellChars })),
+          Stream.flatMap((part) =>
+            eventsOf({ path: part.path, body: part.body, cellChars: opened.limits.maxCellChars })
+          ),
           Stream.takeWhile(() => O.isNone(reader.failed)),
           Stream.mapAccum(
             () => reader,
@@ -410,7 +412,7 @@ export class Xlsx {
     sheet: string,
     options: XlsxReadOptions | ReadOptions
   ): Effect.fn.Return<XlsxWorksheet, XlsxFatal> {
-    const opened = yield* open({ bytes, caps: capsOf(options.limits) })
+    const opened = yield* open({ bytes, limits: options.limits })
     const entry = findSheetByName(opened.sheets, sheet, (found) => found.name)
     if (O.isNone(entry)) {
       return yield* Effect.fail(stop(MissingPart.make({ path: Str.slice(0, 1024)(`the sheet ${sheet}`) })))

@@ -24,22 +24,29 @@ const head = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
 /** One part of an archive: its path and its text. */
 export type Part = readonly [path: string, text: string | Uint8Array]
 
+const archiveWith =
+  (options?: Zip.FileOptions) =>
+  (parts: ReadonlyArray<Part>): Effect.Effect<Uint8Array> =>
+    Stream.fromIterable(A.map(parts, ([path, text]) => Zip.file(path, text, options))).pipe(
+      Stream.pipeThroughChannel(Zip.encode()),
+      Stream.runCollect,
+      Effect.map((chunks) => {
+        const out = new Uint8Array(A.reduce(chunks, 0, (n, chunk) => n + chunk.length))
+        let at = 0
+        for (const chunk of chunks) {
+          out.set(chunk, at)
+          at += chunk.length
+        }
+        return out
+      }),
+      Effect.orDie
+    )
+
 /** Parts as one zip archive, in the order given. */
-export const archive = (parts: ReadonlyArray<Part>): Effect.Effect<Uint8Array> =>
-  Stream.fromIterable(A.map(parts, ([path, text]) => Zip.file(path, text))).pipe(
-    Stream.pipeThroughChannel(Zip.encode()),
-    Stream.runCollect,
-    Effect.map((chunks) => {
-      const out = new Uint8Array(A.reduce(chunks, 0, (n, chunk) => n + chunk.length))
-      let at = 0
-      for (const chunk of chunks) {
-        out.set(chunk, at)
-        at += chunk.length
-      }
-      return out
-    }),
-    Effect.orDie
-  )
+export const archive = archiveWith()
+
+/** Parts stored without compression for fixture tests that inspect the entry bytes. */
+export const storedArchive = archiveWith({ method: "Store" })
 
 const emptyText = Effect.succeed("")
 const defaultNamespace = Effect.succeed(main)
@@ -55,14 +62,15 @@ export class Recipe extends S.Opaque<Recipe, { readonly brand: unique symbol }>(
         xml: S.String.annotateKey({ description: "The worksheet XML part as written" }),
         state: S.Literals(["hidden", "veryHidden"])
           .annotateKey({ description: "Hidden sheet state; left out for a visible sheet" })
-          .pipe(S.OptionFromOptionalKey)
+          .pipe(S.OptionFromOptionalKey, S.withConstructorDefault(Effect.succeedNone))
       }).annotateKey({ description: "One sheet and its worksheet XML" })
     ).annotateKey({ description: "Sheets in archive and workbook order" }),
     sharedStrings: S.String.annotateKey({
       description: "Shared text XML part; left out when the archive has none"
-    }).pipe(S.OptionFromOptionalKey),
+    }).pipe(S.OptionFromOptionalKey, S.withConstructorDefault(Effect.succeedNone)),
     styles: S.String.annotateKey({ description: "Styles XML part; left out when the archive has none" }).pipe(
-      S.OptionFromOptionalKey
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
     ),
     workbookPr: S.String.annotateKey({ description: "Workbook properties XML" }).pipe(
       S.withConstructorDefault(emptyText),
@@ -169,7 +177,8 @@ export const partsOf = (input: RecipeInput): Effect.Effect<ReadonlyArray<Part>, 
 export const workbook = (recipe: RecipeInput): Effect.Effect<Uint8Array, S.SchemaError> =>
   Effect.flatMap(partsOf(recipe), archive)
 
-class SheetWrapper extends S.Opaque<SheetWrapper, { readonly brand: unique symbol }>()(
+/** The XML fragments that surround the rows in a fixture worksheet. */
+export class SheetWrapper extends S.Opaque<SheetWrapper, { readonly brand: unique symbol }>()(
   S.Struct({
     rows: S.String.annotateKey({ description: "Rows as worksheet XML" }),
     before: S.String.annotateKey({ description: "XML before the sheet data" }).pipe(
@@ -186,6 +195,16 @@ class SheetWrapper extends S.Opaque<SheetWrapper, { readonly brand: unique symbo
     )
   }).pipe($I.annoteSchema("SheetWrapper", { description: "Worksheet XML and its surroundings" }))
 ) {}
+
+/** The worksheet wrapper fields as supplied to the fixture. */
+export declare namespace SheetWrapper {
+  export interface Encoded {
+    readonly rows: string
+    readonly before?: string
+    readonly after?: string
+    readonly ns?: string
+  }
+}
 
 /** A worksheet part around its rows. */
 export const sheet = (rows: string): string => sheetWith({ rows })

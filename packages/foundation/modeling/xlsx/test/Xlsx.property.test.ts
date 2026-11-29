@@ -334,6 +334,29 @@ describe("the codecs", () => {
     })
   )
 
+  it.effect("rejects a Boolean quantity in the first record of an otherwise valid Items sheet", () =>
+    Effect.gen(function* () {
+      const input = { sheet: "Items", header: "first" } as const
+      const options = XlsxCodecOptions.default
+      const records = Xlsx.bind(Xlsx.recordsFromBytes(input, options))
+      const items = Xlsx.bind(Xlsx.sheetFromBytes(Item, input, options))
+      const bytes = yield* records.encode([
+        {
+          SKU: XlsxText.make({ text: "BRK-040" }),
+          Quantity: XlsxBoolean.make({ value: false }),
+          Active: XlsxBoolean.make({ value: true }),
+          Counted: XlsxDate.make({ serial: 46_085 })
+        }
+      ])
+      const decoded = yield* records.decode(bytes)
+      expect(decoded).toMatchObject([{ Quantity: { kind: "Boolean", value: false } }])
+      const failure = yield* Effect.flip(items.decode(bytes))
+      expect(SchemaIssue.makeFormatterStandardSchemaV1()(failure.issue).issues).toMatchObject([
+        { path: [0, "Quantity", "kind"] }
+      ])
+    })
+  )
+
   it.effect(
     "reads numeric and whitespace headings and distinguishes invalid, duplicate, empty and missing sheets",
     () =>

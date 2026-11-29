@@ -23,7 +23,19 @@ import { XlsxFirstSheet, XlsxLimits, XlsxNamedSheets, XlsxReadOptions } from "@b
 import type { XlsxRead } from "@beep/xlsx/XlsxRead"
 import { MAX_SERIAL, XlsxCalendar } from "@beep/xlsx/XlsxSerial"
 import { XlsxDroppedPart, XlsxWorkbook, XlsxWorksheet } from "@beep/xlsx/XlsxWorkbook"
-import { archive, partsOf, sheet, sheetWith, strict, strings, styles, workbook, Recipe } from "./support/workbooks.ts"
+import {
+  archive,
+  partsOf,
+  sheet,
+  sheetWith,
+  strict,
+  strings,
+  styles,
+  workbook,
+  Recipe,
+  SheetWrapper
+} from "./support/workbooks.ts"
+import { shifted } from "../src/internal/formula.ts"
 import type { Part, RecipeInput } from "./support/workbooks.ts"
 
 const read = (bytes: Uint8Array, options: XlsxReadOptions) =>
@@ -223,6 +235,24 @@ describe("cells", () => {
     })
   )
 
+  it.effect("moves in-range shared references past an unmoved edge reference", () =>
+    Effect.gen(function* () {
+      const xml = sheet(
+        '<row r="1"><c r="B1"><f t="shared" ref="B1:C1" si="0">XFD1+A1</f><v>1</v></c>' +
+          '<c r="C1"><f t="shared" si="0"/><v>2</v></c></row>'
+      )
+      const found = yield* readOf({ sheets: [{ name: "S", xml }] }, XlsxReadOptions.default)
+      expect(grid(first(found))).toEqual([[1, "1:1 =XFD1+A1", "2:2 =XFD1+B1"]])
+    })
+  )
+
+  it("shifts references to both corners and retains references that would cross either edge", () => {
+    expect(shifted({ formula: "B2+A1", columns: -1, rows: -1 })).toBe("A1+A1")
+    expect(shifted({ formula: "XFC1048575+XFD1048576", columns: 1, rows: 1 })).toBe("XFD1048576+XFD1048576")
+    expect(shifted({ formula: "A2+B1", columns: -1, rows: -1 })).toBe("A2+B1")
+    expect(shifted({ formula: "XFD1048575+XFC1048576", columns: 1, rows: 1 })).toBe("XFD1048575+XFC1048576")
+  })
+
   it.effect("keeps only formula text accepted by the cell schema", () =>
     Effect.gen(function* () {
       const exact = Str.repeat(8192)("X")
@@ -417,6 +447,11 @@ describe("layout", () => {
       const whole = yield* read(bytes, XlsxReadOptions.default)
       const found = first(whole)
       expect(A.map(found.rows, (row) => row.hidden)).toEqual([true, false])
+      const streamed = yield* Stream.runCollect(Xlsx.rows(bytes, "S", XlsxReadOptions.default))
+      expect(A.map(streamed, (row) => [row.number, row.hidden])).toEqual([
+        [1, true],
+        [2, false]
+      ])
       expect(found.hiddenColumns).toEqual([2, 3, 1])
       expect(found.merges).toEqual([{ first: { column: 0, row: 1 }, last: { column: 1, row: 1 } }])
       expect(found.info.declared).toEqual(
@@ -481,21 +516,56 @@ describe("the file's own form", () => {
     })
   )
 
-  it.effect("follows an absolute relationship target outside the conventional worksheet folder", () =>
+  it.effect("follows absolute and relative targets outside the conventional worksheet folder", () =>
     Effect.gen(function* () {
       const parts = yield* partsOf({
         sheets: [{ name: "Items", xml: sheet('<row r="1"><c r="A1"><v>37</v></c></row>') }]
       })
+      const targets: ReadonlyArray<readonly [target: string, path: string]> = [
+        ["/xl/custom/items.xml", "xl/custom/items.xml"],
+        ["../custom/./items.xml", "custom/items.xml"]
+      ]
+      for (const [target, partPath] of targets) {
+        const bytes = yield* archive(
+          A.map(parts, ([path, text]): Part => {
+            if (path === "xl/worksheets/sheet1.xml") return [partPath, text]
+            if (path !== "xl/_rels/workbook.xml.rels") return [path, text]
+            assertTrue(P.isString(text))
+            return [path, Str.replace('Target="worksheets/sheet1.xml"', `Target="${target}"`)(text)]
+          })
+        )
+        const rows = yield* Stream.runCollect(Xlsx.rows(bytes, "items", XlsxReadOptions.default))
+        expect(grid({ rows })).toEqual([[1, "0:37"]])
+      }
+    })
+  )
+
+  it.effect("skips a chart sheet before the first worksheet", () =>
+    Effect.gen(function* () {
+      const parts = yield* partsOf({
+        sheets: [
+          { name: "Chart", xml: "<chartsheet/>" },
+          { name: "Items", xml: sheet('<row r="1"><c r="A1"><v>37</v></c></row>') }
+        ]
+      })
       const bytes = yield* archive(
         A.map(parts, ([path, text]): Part => {
-          if (path === "xl/worksheets/sheet1.xml") return ["xl/custom/items.xml", text]
+          if (path === "xl/worksheets/sheet1.xml") return ["xl/chartsheets/sheet1.xml", text]
           if (path !== "xl/_rels/workbook.xml.rels") return [path, text]
           assertTrue(P.isString(text))
-          return [path, Str.replace('Target="worksheets/sheet1.xml"', 'Target="/xl/custom/items.xml"')(text)]
+          return [
+            path,
+            Str.replace(
+              '/worksheet" Target="worksheets/sheet1.xml"',
+              '/chartsheet" Target="chartsheets/sheet1.xml"'
+            )(text)
+          ]
         })
       )
-      const rows = yield* Stream.runCollect(Xlsx.rows(bytes, "items", XlsxReadOptions.default))
-      expect(grid({ rows })).toEqual([[1, "0:37"]])
+      const outline = yield* Xlsx.outline(bytes, XlsxReadOptions.default)
+      expect(A.map(outline.sheets, (entry) => entry.count.info.name)).toEqual(["Items"])
+      const found = yield* read(bytes, XlsxReadOptions.make({ sheets: XlsxFirstSheet.make({}) }))
+      expect(grid(first(found))).toEqual([[1, "0:37"]])
     })
   )
 
@@ -669,15 +739,19 @@ describe("one sheet at a time", () => {
                 '<row r="2"><c t="inlineStr"><is><t></t></is></c></row>' +
                 '<row r="3"><c><v>unreadable</v></c></row>' +
                 '<row r="4"><c><f>1+1</f></c></row>' +
-                '<row r="5"><c><v>3</v></c></row><row r="6"/>'
+                '<row r="5"><c><v>3</v></c></row><row r="6"/>' +
+                '<row r="7"><c><v>0</v></c></row>' +
+                '<row r="8"><c t="b"><v>0</v></c></row>' +
+                '<row r="9"><c t="inlineStr"><is><t xml:space="preserve"> </t></is></c></row>'
             )
           }
         ]
       })
-      const counts = yield* Xlsx.sheets(bytes, XlsxReadOptions.default)
+      const outline = yield* Xlsx.outline(bytes, XlsxReadOptions.default)
+      const counts = A.map(outline.sheets, (entry) => entry.count)
       expect(A.map(counts, (c) => [c.info.name, c.rows, c.rowsWithValues, c.cellsWithValues, c.lastRow])).toEqual([
         ["Empty", 0, 0, 0, O.none()],
-        ["Data", 6, 2, 3, O.some(5)]
+        ["Data", 9, 5, 6, O.some(9)]
       ])
     })
   )
@@ -792,3 +866,20 @@ describe("what a file is", () => {
 it.prop("Recipe generates only valid values", [Arbitrary.schema(Recipe)], ([value]) => {
   expect(S.is(Recipe)(value)).toBe(true)
 })
+
+it.prop("SheetWrapper generates only valid values", [Arbitrary.schema(SheetWrapper)], ([value]) => {
+  expect(S.is(SheetWrapper)(value)).toBe(true)
+})
+
+it.effect("fixture construction and decoding agree on omitted sheet state and optional XML parts", () =>
+  Effect.gen(function* () {
+    const sheets = [{ name: "S", xml: sheet("") }]
+    const decoded = yield* S.decodeEffect(Recipe)({ sheets })
+    expect(Recipe.makeOption({ sheets })).toEqual(O.some(decoded))
+    expect([decoded.sharedStrings, decoded.styles, A.map(decoded.sheets, (entry) => entry.state)]).toEqual([
+      O.none(),
+      O.none(),
+      [O.none()]
+    ])
+  })
+)

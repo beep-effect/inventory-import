@@ -13,6 +13,7 @@ import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import { read, SSF, utils, write } from "xlsx/dist/xlsx.mini.min.js"
@@ -45,12 +46,32 @@ const formatted = (code: string, value: number, date1904: boolean): O.Option<str
 const Words = S.String.check(S.isPattern(/^[ -~]{0,40}$/))
 const Decimal = S.Int.check(S.isBetween({ minimum: -99_999_999, maximum: 99_999_999 }))
 const Value = S.Union([
-  S.Struct({ kind: S.tag("text"), text: Words }),
-  S.Struct({ kind: S.tag("number"), hundredths: Decimal }),
-  S.Struct({ kind: S.tag("boolean"), value: S.Boolean }),
-  S.Struct({ kind: S.tag("error"), code: XlsxErrorCode }),
-  S.Struct({ kind: S.tag("date"), day: S.Int.check(S.isBetween({ minimum: 1, maximum: 80_000 })) }),
-  S.Struct({ kind: S.tag("formula"), hundredths: Decimal })
+  S.Struct({
+    kind: S.tag("text"),
+    text: Words.annotateKey({ description: "Printable cell text kept by both workbook readers" })
+  }).annotate({ description: "A text cell" }),
+  S.Struct({
+    kind: S.tag("number"),
+    hundredths: Decimal.annotateKey({ description: "The numeric value multiplied by 100" })
+  }).annotate({ description: "A numeric cell" }),
+  S.Struct({
+    kind: S.tag("boolean"),
+    value: S.Boolean.annotateKey({ description: "The logical value in the cell" })
+  }).annotate({ description: "A Boolean cell" }),
+  S.Struct({
+    kind: S.tag("error"),
+    code: XlsxErrorCode.annotateKey({ description: "Excel error literal mapped to the SheetJS error number" })
+  }).annotate({ description: "An Excel error cell" }),
+  S.Struct({
+    kind: S.tag("date"),
+    day: S.Int.check(S.isBetween({ minimum: 1, maximum: 80_000 })).annotateKey({
+      description: "Whole Excel date serial in the generated workbook's date system"
+    })
+  }).annotate({ description: "A date cell with a calendar number format" }),
+  S.Struct({
+    kind: S.tag("formula"),
+    hundredths: Decimal.annotateKey({ description: "Formula numerator and cached result multiplied by 100" })
+  }).annotate({ description: "A formula cell with a cached numeric result" })
 ]).pipe(
   S.toTaggedUnion("kind"),
   $XlsxId.annoteSchema("OracleValue", { description: "A generated cell value shared by both workbook writers" })
@@ -124,17 +145,6 @@ const asSheetJs = (cell: XlsxWorkbook["sheets"][number]["rows"][number]["cells"]
   )
 }
 
-const errorCodes: { readonly [code: number]: string } = {
-  0: "#NULL!",
-  7: "#DIV/0!",
-  15: "#VALUE!",
-  23: "#REF!",
-  29: "#NAME?",
-  36: "#NUM!",
-  42: "#N/A",
-  43: "#GETTING_DATA"
-}
-
 const errorNumbers: { readonly [code in XlsxErrorCode]: number } = {
   "#NULL!": 0,
   "#DIV/0!": 7,
@@ -146,6 +156,15 @@ const errorNumbers: { readonly [code in XlsxErrorCode]: number } = {
   "#GETTING_DATA": 43
 }
 
+const errorCodes = R.mapEntries(errorNumbers, (number, code) => [String(number), code])
+
+it("maps every Excel error to its SheetJS number and back", () => {
+  for (const code of XlsxErrorCode.literals) {
+    expect(errorCodes[String(errorNumbers[code])]).toBe(code)
+  }
+  expect(errorCodes["255"]).toBeUndefined()
+})
+
 /** One SheetJS cell in the same four parts. */
 const fromSheetJs = (input: CellObject | undefined) =>
   O.flatMap(O.fromUndefinedOr(input), (cell) => {
@@ -153,7 +172,7 @@ const fromSheetJs = (input: CellObject | undefined) =>
     const format = O.liftPredicate(cell.z, (value): value is string => P.isString(value) && value !== "General")
     return O.some([
       cell.t,
-      cell.t === "e" ? errorCodes[Number(cell.v)] : cell.v,
+      cell.t === "e" ? errorCodes[String(Number(cell.v))] : cell.v,
       O.fromUndefinedOr(cell.f),
       cell.t === "n" ? format : O.none()
     ])
@@ -287,6 +306,17 @@ describe("the package reads what SheetJS writes", () => {
       const again = read(bytes, { type: "array", dense: true, cellFormula: true, cellNF: true, cellStyles: true })
       for (const sheet of found.workbook.sheets) {
         expect(workbookCells(sheet)).toEqual(sheetJsCells(again.Sheets[sheet.info.name]))
+        A.forEach(book.table, (cells, r) => {
+          A.forEach(cells, (cell, column) => {
+            if (cell.kind !== "date") return
+            const row = A.findFirst(sheet.rows, (row) => row.number === r + 1)
+            const value = O.map(
+              O.flatMap(row, ({ cells }) => A.findFirst(cells, (cell) => cell.column === column)),
+              (cell) => cell.value
+            )
+            expect(value).toEqual(O.some(XlsxDate.make({ serial: cell.day })))
+          })
+        })
       }
     }),
     runs

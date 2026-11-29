@@ -12,6 +12,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Match from "effect/Match"
 import * as MutableHashMap from "effect/MutableHashMap"
+import * as MutableHashSet from "effect/MutableHashSet"
 import * as MutableList from "effect/MutableList"
 import * as MutableRef from "effect/MutableRef"
 import * as Order from "effect/Order"
@@ -53,14 +54,14 @@ import { MAX_SERIAL, XlsxSerial } from "../XlsxSerial.schema.ts"
 import { XlsxSheetOutline } from "../XlsxRead.schema.ts"
 import { XlsxRow, XlsxSheetCount, XlsxSheetInfo } from "../XlsxWorkbook.schema.ts"
 import { stop } from "./container.ts"
-import type { Caps } from "./container.ts"
+import type { XlsxReadOptions } from "../XlsxOptions.schema.ts"
 import { $XlsxId } from "./identity.ts"
 import { shifted } from "./formula.ts"
 import { isTrue, localName, unescaped } from "./ooxml.ts"
 import type { XmlEvent } from "./ooxml.ts"
 import { serialOf } from "./serial.ts"
 import { detached } from "./trusted.ts"
-import { styleOf } from "./workbookPart.ts"
+import { generalStyle, styleOf } from "./workbookPart.ts"
 import type { StyleFormat } from "./workbookPart.ts"
 
 /** A cell as a row holds it. */
@@ -101,7 +102,9 @@ const none: ReadonlyArray<ReadRow> = []
  * What the `t` attribute of a cell says it holds (ECMA-376 part 1, 18.18.11): a shared string, a formula's string,
  * a boolean, an error, an ISO date, inline text, or a number. A cell with no `t`, or one nobody knows, is a number.
  */
-const CellType = LiteralKit(["s", "str", "b", "e", "d", "inlineStr", "n"])
+const CellType = LiteralKit(["s", "str", "b", "e", "d", "inlineStr", "n"]).pipe(
+  $XlsxId.annoteSchema("CellType", { description: "Worksheet XML tokens that identify the kind of cell value" })
+)
 type CellType = typeof CellType.Type
 
 const cellTypeByName: Readonly<Record<string, CellType>> = CellType.Enum
@@ -126,7 +129,6 @@ const XmlBoolean = S.Trim.pipe(
 const decodeNumber = S.decodeOption(XmlNumber)
 const decodeBoolean = S.decodeOption(XmlBoolean)
 const isoDate = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?Z?)?$/
-const general: StyleFormat = { format: XlsxNumberFormat.general, dated: false, notShown: false }
 const shortDate: StyleFormat = styleOf(XlsxNumberFormat.shortDate)
 const blank = XlsxBlank.make({})
 const yes = XlsxBoolean.make({ value: true })
@@ -173,7 +175,7 @@ export class SheetReader {
   private readonly section = MutableRef.make("")
   private readonly declared = MutableRef.make<O.Option<XlsxRange>>(O.none())
   private readonly merges = MutableList.make<XlsxRange>()
-  private readonly hiddenColumns = MutableList.make<number>()
+  private readonly hiddenColumns = MutableHashSet.empty<number>()
   private readonly masters = MutableHashMap.empty<
     string,
     { readonly text: string; readonly column: number; readonly row: number }
@@ -219,7 +221,7 @@ export class SheetReader {
   private readonly styles: ReadonlyArray<StyleFormat>
   private readonly strings: ReadonlyArray<string>
   private readonly date1904: boolean
-  private readonly caps: Caps
+  private readonly limits: XlsxReadOptions["limits"]
 
   /** Findings accumulated so far, in file order. */
   get warnings(): ReadonlyArray<XlsxWarning> {
@@ -237,14 +239,14 @@ export class SheetReader {
     readonly styles: ReadonlyArray<StyleFormat>
     readonly strings: ReadonlyArray<string>
     readonly date1904: boolean
-    readonly caps: Caps
+    readonly limits: XlsxReadOptions["limits"]
   }) {
     this.sheet = input.sheet
     this.path = input.path
     this.styles = input.styles
     this.strings = input.strings
     this.date1904 = input.date1904
-    this.caps = input.caps
+    this.limits = input.limits
   }
 
   /**
@@ -324,7 +326,7 @@ export class SheetReader {
       {
         declared: this.declared.current,
         merges: MutableList.toArray(this.merges),
-        hiddenColumns: A.dedupe(MutableList.toArray(this.hiddenColumns)),
+        hiddenColumns: A.fromIterable(this.hiddenColumns),
         rows: this.rowCount.current,
         rowsWithValues: this.rowsWithValues.current,
         cellsWithValues: this.cellsWithValues.current,
@@ -358,10 +360,10 @@ export class SheetReader {
         if (O.isSome(range)) MutableList.append(this.merges, range.value)
       } else if (this.section.current === "cols" && name === "col" && isTrue(attributes["hidden"])) {
         const first = Number(attributes["min"])
-        const last = Math.min(Number(attributes["max"]), this.caps.columns)
+        const last = Math.min(Number(attributes["max"]), this.limits.maxColumns)
         if (Number.isInteger(first) && Number.isInteger(last)) {
           for (let column = Math.max(first, 1); column <= last; column += 1)
-            MutableList.append(this.hiddenColumns, column - 1)
+            MutableHashSet.add(this.hiddenColumns, column - 1)
         }
       }
       return
@@ -405,7 +407,7 @@ export class SheetReader {
         )
     }
     this.rowCount.current += 1
-    if (number > MAX_ROW || this.rowCount.current > this.caps.rows) {
+    if (number > MAX_ROW || this.rowCount.current > this.limits.maxRows) {
       this.fail("rows")
       return
     }
@@ -457,7 +459,7 @@ export class SheetReader {
       else
         this.warn(BadAddress.make({ sheet: this.sheet, row: this.rowNumber.current, raw: Str.slice(0, 255)(written) }))
     }
-    if (column >= this.caps.columns) {
+    if (column >= this.limits.maxColumns) {
       this.fail("columns")
       return
     }
@@ -477,7 +479,7 @@ export class SheetReader {
   }
 
   private styleFormat(address: () => XlsxAddress): StyleFormat {
-    if (this.cellStyle.current === -1) return this.styles[0] ?? general
+    if (this.cellStyle.current === -1) return this.styles[0] ?? generalStyle
     const style = this.styles[this.cellStyle.current]
     if (style !== undefined) return style
     if (A.isReadonlyArrayNonEmpty(this.styles) || this.cellStyle.current !== 0) {
@@ -489,7 +491,7 @@ export class SheetReader {
         })
       )
     }
-    return general
+    return generalStyle
   }
 
   private endCell(): void {
@@ -523,7 +525,7 @@ export class SheetReader {
     let style = this.styleFormat(address)
     let value: XlsxValue = blank
     const raw = this.hasInline.current ? this.inlineText.current : this.valueText.current
-    if (raw.length > this.caps.cellChars) {
+    if (raw.length > this.limits.maxCellChars) {
       this.fail("cellChars")
       return
     }
@@ -559,24 +561,22 @@ export class SheetReader {
           },
           e: (): XlsxValue => (S.is(XlsxErrorCode)(raw) ? XlsxError.make({ code: raw }) : unreadable("errorCode")),
           d: () => {
-            const found = isoDate.exec(Str.trim(raw))
-            const serial =
-              found === null
-                ? undefined
-                : serialOf({
-                    parts: {
-                      year: Number(found[1]),
-                      month: Number(found[2]),
-                      day: Number(found[3]),
-                      hour: Number(found[4] ?? "0"),
-                      minute: Number(found[5] ?? "0"),
-                      second: Number(found[6] ?? "0")
-                    },
-                    date1904: this.date1904
-                  })
-            if (serial === undefined || serial > MAX_SERIAL) return unreadable("date")
+            const serial = O.flatMap(Str.match(isoDate)(Str.trim(raw)), (found) =>
+              serialOf({
+                parts: {
+                  year: Number(found[1]),
+                  month: Number(found[2]),
+                  day: Number(found[3]),
+                  hour: Number(found[4] ?? "0"),
+                  minute: Number(found[5] ?? "0"),
+                  second: Number(found[6] ?? "0")
+                },
+                date1904: this.date1904
+              })
+            )
+            if (O.isNone(serial) || serial.value > MAX_SERIAL) return unreadable("date")
             if (!style.dated) style = shortDate
-            return XlsxDate.make({ kind: "Date", serial }, { disableChecks: true })
+            return XlsxDate.make({ kind: "Date", serial: serial.value }, { disableChecks: true })
           }
         },
         // A number, which is also what a cell of no type or of a type nobody knows holds.
