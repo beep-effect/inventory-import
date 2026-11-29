@@ -21,7 +21,8 @@ import type * as M12 from "@inventory/catalog-domain/Item/commands/RemoveItem.co
 import type * as M13 from "@inventory/catalog-domain/Item/commands/RestoreItem.command"
 import type * as M14 from "../src/Item/events/ItemEvent.union.ts"
 import type * as M15 from "@inventory/catalog-domain/Review/Review.rules"
-import type * as M16 from "@inventory/catalog-domain/values/ModelAvailability.value"
+import type * as M16 from "@inventory/catalog-domain/values/FlagsText.value"
+import type * as M17 from "@inventory/catalog-domain/values/ModelAvailability.value"
 
 describe("each written-out Encoded", () => {
   it("is its schema's own encoded type", () => {
@@ -66,6 +67,7 @@ describe("each written-out Encoded", () => {
     expectTypeOf<M13.Outcome.Encoded>().toEqualTypeOf<typeof M13.Outcome.Encoded>()
     expectTypeOf<M14.ItemEvent.Encoded>().toEqualTypeOf<typeof M14.ItemEvent.Encoded>()
     expectTypeOf<M15.RivalStanding.Encoded>().toEqualTypeOf<typeof M15.RivalStanding.Encoded>()
-    expectTypeOf<M16.ModelAvailability.Encoded>().toEqualTypeOf<typeof M16.ModelAvailability.Encoded>()
+    expectTypeOf<M16.FlagsText.Encoded>().toEqualTypeOf<typeof M16.FlagsText.Encoded>()
+    expectTypeOf<M17.ModelAvailability.Encoded>().toEqualTypeOf<typeof M17.ModelAvailability.Encoded>()
   })
 })

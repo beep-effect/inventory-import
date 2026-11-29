@@ -3161,26 +3161,92 @@ Answer: I chose each; the agent recommended the same each time.
 
 Reverse: drop the exceptions and the `.guards` clause from `nativeArraysSpec` and `nativeArrayCalls`.
 
-### 2026-11-29 — import organization, round seven: React whole against the atoms rule, and IM-6's reach
+### 2026-11-29 — the push guard: agents push their own branches without asking
 
-Question: pull request 1's `--write` made 111 React imports whole (IM-7), and the atoms rule refused every one:
-`.oxlintrc.atoms.jsonc` (goals/atoms, A1) refuses `import * as React from "react"` in the app, `client`, `review`,
-`ui` and the two web packages, so that `React.useEffect` cannot pass the hook ban. Which rule gives way? And IM-6,
-run as written, also refused 33 paths to files no package owns: 30 of the ontology package reading
-`explorations/erp-ontology` as text (`?raw`), one of catalog-domain reading `docs/verify.md`, and two tooling tests
-importing the root's `vitest.shared.ts`. Does IM-6 refuse those?
-Answer: I chose each; the agent recommended the same each time.
+Question: an agent stopped for Benjamin's approval on every `git push`. The project's `.claude/settings.json` held
+`"ask": ["Bash(git push:*)"]`, which wins over the global `Bash(git *)` allow and over bypassPermissions mode; the
+session transcripts record 342 of 345 approved Bash prompts on a command holding `git push`. CLAUDE.md asks every
+finished branch to be pushed, so the rule asked about every one. It was also the only guard on `main`: the GitHub
+rulesets on `main`, `release/*` and `v*` tags let the Admin role bypass them always, and the agent pushes as
+Benjamin. Answer: I chose a hook and deny rules; the agent recommended the same.
 
-- React is imported whole everywhere, and the hook ban moves from the import to the use: `no-restricted-properties`
-  in `.oxlintrc.atoms.jsonc` refuses `React.useEffect`, `React.useState` and the rest, and a hook taken out of
-  `React` by destructuring; `laws imports` holds the one name, so `React` cannot be renamed past it. The kit's kept
-  `useContext` calls say why on the line above each use, as they did inside the import. Rejected: React by name where
-  the atoms rule reads, which leaves two ways to write one import; IM-7 for react-dom alone.
-- IM-6 refuses a relative path into another workspace; a file no package owns (the root's configuration, `docs/`,
-  `explorations/`) has no name to be imported by and keeps its path. The three paths into a package go: the gallery
-  imports `@inventory/review/fixtures/*`, and catalog-web's test of review's column sizing moves to review's
-  `ReviewLayout.test.ts`. Rejected: moving the ontology's fixtures out of the exploration that owns them; allowing
-  `?raw` alone, which would need a package for the root's vitest configuration.
+- The `ask` rule is gone. `.claude/hooks/gh-pr.sh`, the PreToolUse hook on Bash, refuses what CLAUDE.md keeps for
+  Benjamin (`PushHook.rules.ts`): a force push, a push of every branch or tag, and a push to `main`, a `release/*`
+  branch or a tag, deletions included. A push that names no destination is read as the branch checked out in its
+  folder, which follows `cd` and `git -C`, and git is asked for it; so a bare `git push` from the primary clone on
+  `main` is refused. Every other push runs without a prompt.
+- Deny rules as beep-effect's: `git push --force`, `-f`, `--force-with-lease` and `--mirror`. Not taken from
+  beep-effect's list: `git push --delete` (27 uses in the transcripts, cleaning up merged branches; the hook refuses
+  deleting a kept branch or tag), `git stash drop`/`pop`/`clear`, `git clean`, `git reset --hard`,
+  `git checkout .` and `git worktree remove --force`, which agents here use and a deny would turn into rework.
+- When Benjamin asks for a kept push in his message, he runs it himself; a release's `git push --atomic` is already
+  printed for him to run (`docs/releasing.md`).
 
-Reverse: React, the atoms rule's `importNames` back and IM-7 for react-dom alone. IM-6, refuse every path out of a
-package, after moving what it reaches.
+Rejected: deny patterns alone, which miss `HEAD:main`, `refs/heads/main` and a bare push; setting the rulesets'
+Admin bypass to pull requests only, which would also stop Benjamin's own direct pushes.
+
+Reverse: put `"ask": ["Bash(git push:*)"]` back in `.claude/settings.json`; the hook's push refusals go with
+`PushHook.rules.ts` and the `*git*push*` case in `bash-guard.sh`.
+
+### 2026-11-29 — the push guard, round two: the deny list, an unreadable push, the script's name, beep-effect
+
+Question: four points the first answer left: the deny list as built, a bare push whose branch the hook cannot name,
+the hook script's name now that it guards pushes, and beep-effect's same gap. Answer: I chose each; the agent
+recommended the same each time.
+
+- The deny list stays as built: `git push --force`, `-f`, `--force-with-lease` and `--mirror`. Rejected: adding
+  `git push --delete` back (agents delete their merged branches with it; the hook refuses deleting a kept branch or
+  tag), and beep-effect's whole list (`git stash drop`/`pop`/`clear`, `git clean`, `git reset --hard`,
+  `git checkout .`, `git worktree remove --force`), each used here and each a refusal to work around.
+- A push that names no destination, from a folder the hook cannot read (`cd "$VAR"`, `cd -`) or whose head git
+  cannot name (a detached head, not a checkout), is refused, and the refusal asks for the branch by name
+  (`git push origin <branch>`). Rejected: letting it run, the gh hook's fail-open rule, which left
+  `cd "$W" && git push` from a checkout of `main` through. No Bun, or no program, still lets every command run.
+- `.claude/hooks/gh-pr.sh` is renamed `.claude/hooks/bash-guard.sh`: the one PreToolUse guard on Bash. Rejected:
+  keeping the name, which hides the push guard from a reader looking for it. A worktree on an older branch keeps
+  the old name until it merges `main`; each checkout reads its own settings.
+- **For beep-effect** (a note for its own session; nothing there is changed by this work): it has the same gap, no
+  guard on a push to `main` beside its CLAUDE.md, and its rulesets likely let the Admin role bypass them. The guard
+  to port is `packages/tooling/tool/cli/src/commands/Pr/PushHook.rules.ts` with `CheckedOut.service.ts`, run from
+  its PreToolUse hook on Bash; its deny list already refuses the force pushes.
+
+Reverse: the deny list, in `.claude/settings.json`; the unreadable push, `needsBranch` with no branch in
+`PushHook.rules.ts` back to letting it run; the name, a rename back with its settings entry and tests.
+
+### 2026-11-29 — the push guard, round three: a kept push is refused, the cost stays, #162 merges itself
+
+Question: whether the hook refuses a kept push or answers "ask" so Benjamin approves it in place; whether the hook's
+cost is worth cutting; and whether #162 merges
+once green. Answer: I chose each; the agent recommended the same each time.
+
+- A kept push (`main`, `release/*`, a tag, a force push) is refused, and Benjamin runs it himself when he asked for
+  it, as a release's printed `git push --atomic` already works. Rejected: the hook answering "ask". Claude Code's
+  documentation says a hook's deny and exit 2 block with no mode exception, and that settings `ask` rules prompt in
+  bypassPermissions mode; it does not say that a hook's "ask" prompts there, and most sessions here run in that
+  mode, so a push to `main` could run without a prompt.
+- The cost stays. Measured warm, the hook takes 0.3 to 0.4 s for a bare push and 0.2 to 0.3 s for one that names its
+  branch; git's own answer takes 3 ms, and most of the rest is loading the hook's modules. (The first figures put
+  to Benjamin, 1.8 s and 0.8 s, were first runs after an install on a machine at load average 150; he answered
+  "make it faster" on those, then "leave it" once corrected.) Rejected: the process spawner in place of the Repo
+  service, which saves almost nothing, and a shell fast path, an untested second copy of the rules.
+- #162 merges itself once its required checks pass (`gh pr merge 162 --merge --auto --match-head-commit <sha>`).
+
+Reverse: a kept push asked about, `.claude/hooks/bash-guard.sh` printing the hook's "ask" JSON on standard output
+instead of exiting 2, once it is shown that a hook's "ask" prompts in bypassPermissions mode.
+
+### 2026-11-29 — the push guard, round four: the guard is a command, `beep hook bash`
+
+Question: Benjamin asked for the guard to become a tooling CLI command; which part he meant, the guard or the audit
+of approval prompts that found its cause. Answer: the guard. I chose it; the agent recommended the same.
+
+- `bun run beep hook bash` reads a PreToolUse payload for Bash on standard input and prints the refusal for its
+  command, if any: the gh pull request checks and the push guard. `.claude/hooks/bash-guard.sh` runs it through
+  `bin.main.ts`, as `defaults.sh` and `shapes.sh` run `laws`, and turns a printed refusal into exit 2. The separate
+  Bun entry `PrHook.main.ts` is gone. Measured warm, the whole CLI starts in about 0.23 s, as that entry did.
+- A repository the CLI cannot read now lets every command run, as no Bun does; the entry's fallback that still
+  refused on a command's words alone went with it.
+
+Rejected: the prompt audit as a command (`beep agents prompts`, tallying the transcripts' approval prompts by
+command and rule) for now, and both.
+
+Reverse: give the hook its own Bun entry again (`PrHook.main.ts`, from git history) and point `bash-guard.sh` at it.
