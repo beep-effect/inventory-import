@@ -30,7 +30,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Ref from "effect/Ref"
-import type { Actor } from "@inventory/catalog-domain/Actor/Actor.context"
+import { Actor } from "@inventory/catalog-domain/Actor/Actor.context"
 import { CatalogApi } from "../src/Catalog.api.ts"
 import { Catalog, CatalogHandlers } from "@inventory/catalog-domain/Catalog.model"
 import type { DraftRowsInput } from "../src/Draft/DraftRows.projection.ts"
@@ -54,12 +54,7 @@ import { stagedTableOf } from "./support.ts"
 
 const id = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
 const importStream = `Import/${id}`
-const ana: Actor = {
-  organizationId: "org_prairie",
-  memberId: "ana",
-  role: "editor",
-  agent: O.none()
-}
+const ana: Actor = Actor.make({ organizationId: "org_prairie", memberId: "ana", role: "editor", agent: O.none() })
 
 // The texts as the screen writes them: a decision's flags, a group's patches and the rows that got each.
 const leftOut = '{"out":true}'

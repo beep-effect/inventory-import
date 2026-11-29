@@ -18,6 +18,7 @@ import { draftOf } from "../src/Draft.atoms.ts"
 import { emptyDraft, startAgain } from "../src/Draft.state.ts"
 import type { Draft, Side } from "../src/Draft.state.ts"
 import { importTable, openImports, openWorkbook, removeImport } from "@inventory/catalog-web/Imports"
+import { SheetChoice } from "@inventory/catalog-domain/Reading/values/SheetChoice.value"
 import { importNo, registryWith, viewAt } from "./support/catalog.ts"
 
 // Removing reads the browser's address (it leaves one that names the import: `RemoveImportAddress.test.ts`); here it
@@ -124,13 +125,13 @@ describe("removing an open import", () => {
       const book = O.some({
         file: new File([], "a.xlsx"),
         sheets: [],
-        chosen: {
+        chosen: SheetChoice.make({
           name: "Items",
           position: 1,
           sheetCount: 1,
-          reason: "chosenByPerson" as const,
+          reason: "chosenByPerson",
           explanation: "Chosen sheet"
-        }
+        })
       })
       for (const view of [t.first, t.second]) {
         t.registry.set(draftOf(view.id), waits)

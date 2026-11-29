@@ -48,9 +48,8 @@ import { ColumnsText } from "../Import/values/FieldColumns.value.ts"
 import type { OutOfForce } from "../Import/values/OutOfForce.value.ts"
 import { TakenBack } from "../Import/values/TakenBack.value.ts"
 import { itemsOfRow } from "../Review/Review.rules.ts"
-import { GroupPatches, GroupRows } from "../Review/ReviewFold.rules.ts"
+import { GroupPatches, GroupRows, Part } from "../Review/ReviewFold.rules.ts"
 import { FlagsText } from "../values/FlagsText.value.ts"
-import type { Part } from "../Review/ReviewFold.rules.ts"
 import { RowKey } from "../values/RowKey.id.ts"
 import type { DraftCompared, DraftStanding } from "./DraftStore.port.ts"
 import {
@@ -207,7 +206,7 @@ const knownOf = (facts: ReadonlyArray<DraftFact>): Known => {
             0,
             (latest, one) => Math.max(latest, one.change)
           ),
-          parts: A.zipWith(patches, rows, (patch, named): Part => ({ patch, rows: named }))
+          parts: A.zipWith(patches, rows, (patch, named) => Part.make({ patch, rows: named }, { disableChecks: true }))
         }))
       )
   )

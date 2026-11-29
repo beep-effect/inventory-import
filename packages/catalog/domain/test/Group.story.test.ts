@@ -13,8 +13,7 @@ import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
-import { CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
-import type { Actor } from "@inventory/catalog-domain/Actor/Actor.context"
+import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
 import { Catalog } from "@inventory/catalog-domain/Catalog.model"
 import * as ConfirmImport from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
 import * as MatchColumn from "@inventory/catalog-domain/Import/commands/MatchColumn.command"
@@ -60,9 +59,9 @@ const row3 = Row.ref(`${id}/row-3`)
 const row12 = Row.ref(`${id}/row-12`)
 const row14 = Row.ref(`${id}/row-14`)
 
-const ana: Actor = { organizationId: "org_prairie", memberId: "ana", role: "editor", agent: O.none() }
-const dana: Actor = { organizationId: "org_prairie", memberId: "dana", role: "editor", agent: O.none() }
-const carl: Actor = { organizationId: "org_prairie", memberId: "carl", role: "editor", agent: O.none() }
+const ana: Actor = Actor.make({ organizationId: "org_prairie", memberId: "ana", role: "editor", agent: O.none() })
+const dana: Actor = Actor.make({ organizationId: "org_prairie", memberId: "dana", role: "editor", agent: O.none() })
+const carl: Actor = Actor.make({ organizationId: "org_prairie", memberId: "carl", role: "editor", agent: O.none() })
 const staged = ImportStaged.Event.make({
   organizationId: "org_prairie",
   rows: 50_000,

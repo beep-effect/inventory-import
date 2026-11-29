@@ -20,8 +20,7 @@ import { AgentRun } from "@inventory/kernel/AgentRun"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
-import { CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
-import type { Actor } from "@inventory/catalog-domain/Actor/Actor.context"
+import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
 import { Catalog } from "@inventory/catalog-domain/Catalog.model"
 import * as ConfirmImport from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
 import * as MatchColumn from "@inventory/catalog-domain/Import/commands/MatchColumn.command"
@@ -84,12 +83,12 @@ const row7 = Row.ref(`${id}/row-7`)
 const row12 = Row.ref(`${id}/row-12`)
 const g1 = Group.ref(`${id}/g1`)
 
-const ana: Actor = { organizationId: "org_prairie", memberId: "ana", role: "editor", agent: O.none() }
-const dana: Actor = { organizationId: "org_prairie", memberId: "dana", role: "editor", agent: O.none() }
-const admin: Actor = { organizationId: "org_prairie", memberId: "ada", role: "admin", agent: O.none() }
-const anaViewer: Actor = { ...ana, role: "viewer" }
+const ana: Actor = Actor.make({ organizationId: "org_prairie", memberId: "ana", role: "editor", agent: O.none() })
+const dana: Actor = Actor.make({ organizationId: "org_prairie", memberId: "dana", role: "editor", agent: O.none() })
+const admin: Actor = Actor.make({ organizationId: "org_prairie", memberId: "ada", role: "admin", agent: O.none() })
+const anaViewer: Actor = Actor.make({ ...ana, role: "viewer" })
 // An admin of another organization: a role is no key to an organization's imports.
-const oli: Actor = { organizationId: "org_other", memberId: "oli", role: "admin", agent: O.none() }
+const oli: Actor = Actor.make({ organizationId: "org_other", memberId: "oli", role: "admin", agent: O.none() })
 const staged = ImportStaged.Event.make({
   organizationId: "org_prairie",
   rows: 200,
