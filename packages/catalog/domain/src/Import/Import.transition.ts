@@ -4,8 +4,11 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+
 import { CurrentActor } from "../Actor/Actor.context.ts"
 import * as ImportState from "./Import.state.ts"
 import { ImportCommand } from "./commands/ImportCommand.union.ts"
@@ -310,4 +313,39 @@ export const OnlyItsOwnOrganizationChangesAnImport: Asked = Effect.fn("Import.On
 export const AViewerChangesNothing: Asked = Effect.fn("Import.AViewerChangesNothing")(function* () {
   const actor = yield* CurrentActor
   return actor.role !== "viewer"
+})
+
+/**
+ * An agent asks for a suggestion only as far as its own cap allows: an agent held at viewer records none, whatever
+ * the role of the person it acts for. Only `RecordSuggestion` is sent with an agent today; the cap on the other
+ * commands waits for a tool that sends them (decision 50).
+ *
+ * @category rules
+ * @since 0.0.0
+ */
+export const AnAgentAsksNoHigherThanItsRole: Asked = Effect.fn("Import.AnAgentAsksNoHigherThanItsRole")(function* ({
+  command
+}): Effect.fn.Return<boolean, never, CurrentActor> {
+  const actor = yield* CurrentActor
+  return (
+    !ImportCommand.guards.RecordSuggestion(command) || O.isNone(actor.agent) || actor.agent.value.maxRole !== "viewer"
+  )
+})
+
+/**
+ * A recorded suggestion names the agent that asked for the person, and names none when the person asked alone.
+ *
+ * @category rules
+ * @since 0.0.0
+ */
+export const ASuggestionNamesItsAgent: Asked = Effect.fn("Import.ASuggestionNamesItsAgent")(function* ({
+  events
+}): Effect.fn.Return<boolean, never, CurrentActor> {
+  const actor = yield* CurrentActor
+  return A.every(
+    events,
+    (e) =>
+      !ImportEvent.guards.SuggestionRecorded(e) ||
+      (O.isSome(actor.agent) ? O.isSome(e.agent) && e.agent.value === actor.agent.value.agent : O.isNone(e.agent))
+  )
 })

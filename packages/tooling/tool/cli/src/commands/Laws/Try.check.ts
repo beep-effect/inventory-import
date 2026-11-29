@@ -30,25 +30,21 @@
  *
  * @packageDocumentation
  */
-import { $RepoCliId } from "@beep/identity/packages"
+
 import * as A from "effect/Array"
-import * as Effect from "effect/Effect"
-import * as O from "effect/Option"
 import * as S from "effect/Schema"
-import * as Str from "effect/String"
-import { Repo } from "../../Repo.service.ts"
+
+import { $RepoCliId } from "@beep/identity/packages"
+
 import { scratchpadFolder } from "../../Repo.schema.ts"
-import { err, out } from "../../Report.schema.ts"
 import type { Line } from "../../Report.schema.ts"
-import { unreadSentence } from "./internal/budget.ts"
-import { silencings } from "./internal/directives.ts"
-import { readTry } from "./internal/tryCode.ts"
+import { err, out } from "../../Report.schema.ts"
+import { silencedBy } from "./internal/directives.ts"
+import { notReadOf, statementFindings, statementLawOf } from "./internal/statementLaw.ts"
 import type { TryForm } from "./internal/tryCode.ts"
+import { readTry } from "./internal/tryCode.ts"
 
 const $I = $RepoCliId.create("commands/Laws/Try.rules")
-
-/** A code file, by its name: TypeScript or JavaScript, wherever it is. */
-const isCode = (file: string) => Str.match(/\.[cm]?[jt]sx?$/)(file).pipe(O.isSome)
 
 /**
  * What is not read, each from the root: a folder with its closing slash, a file by its whole path. `.agents/` holds
@@ -64,17 +60,11 @@ export const tryLeftOut: ReadonlyArray<string> = [
   "apps/inventory/public/theme-init.js"
 ]
 
-/** Whether `file`, from the root, is one of what is not read. */
-const isLeftOut = (file: string): boolean =>
-  A.some(tryLeftOut, (path) => (Str.endsWith("/")(path) ? Str.startsWith(path)(file) : file === path))
-
 /** The paths not read, as the output names them each time. */
-const notRead = `${A.join(A.dropRight(tryLeftOut, 1), ", ")} and ${A.join(A.takeRight(tryLeftOut, 1), "")} are not read`
+const notRead = notReadOf(tryLeftOut)
 
 /** Whether a directive turns a rule against `try` off: it names one, under any plugin's spelling, or names none. */
-const silences = (rules: ReadonlyArray<string>) =>
-  A.isReadonlyArrayEmpty(rules) ||
-  A.some(rules, (name) => Str.match(/(?:^|\/)(?:no-restricted-syntax|no-try[\w-]*)$/)(name).pipe(O.isSome))
+const silences = silencedBy(/(?:^|\/)(?:no-restricted-syntax|no-try[\w-]*)$/)
 
 /**
  * What `laws try` finds: nothing, or a refusal and each `try` statement; and what keeps it from being sure.
@@ -82,11 +72,7 @@ const silences = (rules: ReadonlyArray<string>) =>
  * @category schemas
  */
 export const TryFinding = S.TaggedUnion({
-  Clean: {},
-  Refused: {},
-  Unlisted: {
-    why: S.String.pipe(S.annotateKey({ description: "What git said when it could not list the files" }))
-  },
+  ...statementFindings,
   At: {
     place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" })),
     form: S.Literals(["catch", "finally", "both"]).pipe(
@@ -95,14 +81,6 @@ export const TryFinding = S.TaggedUnion({
     inExample: S.Boolean.pipe(
       S.annotateKey({ description: "Whether it is in the code example of a doc comment, not in the code" })
     )
-  },
-  Silenced: {
-    place: S.String.pipe(S.annotateKey({ description: "The file and line of the comment, as file:line" })),
-    directive: S.String.pipe(S.annotateKey({ description: "The comment's directive, as written" }))
-  },
-  Unread: {
-    place: S.String.pipe(S.annotateKey({ description: "The file and line the law stopped at, as file:line" })),
-    why: S.String.pipe(S.annotateKey({ description: "Why the law did not read the file, in words" }))
   }
 }).pipe(
   $I.annoteSchema("TryFinding", {
@@ -116,6 +94,61 @@ export const TryFinding = S.TaggedUnion({
  * @category models
  */
 export type TryFinding = typeof TryFinding.Type
+
+/** The encoded value of `TryFinding`, written out, and each of its cases. */
+export declare namespace TryFinding {
+  export type Clean = Extract<TryFinding, { readonly _tag: "Clean" }>
+  export namespace Clean {
+    export interface Encoded {
+      readonly _tag: "Clean"
+    }
+  }
+  export type Refused = Extract<TryFinding, { readonly _tag: "Refused" }>
+  export namespace Refused {
+    export interface Encoded {
+      readonly _tag: "Refused"
+    }
+  }
+  export type Unlisted = Extract<TryFinding, { readonly _tag: "Unlisted" }>
+  export namespace Unlisted {
+    export interface Encoded {
+      readonly _tag: "Unlisted"
+      readonly why: string
+    }
+  }
+  export type At = Extract<TryFinding, { readonly _tag: "At" }>
+  export namespace At {
+    export interface Encoded {
+      readonly _tag: "At"
+      readonly place: string
+      readonly form: "catch" | "finally" | "both"
+      readonly inExample: boolean
+    }
+  }
+  export type Silenced = Extract<TryFinding, { readonly _tag: "Silenced" }>
+  export namespace Silenced {
+    export interface Encoded {
+      readonly _tag: "Silenced"
+      readonly place: string
+      readonly directive: string
+    }
+  }
+  export type Unread = Extract<TryFinding, { readonly _tag: "Unread" }>
+  export namespace Unread {
+    export interface Encoded {
+      readonly _tag: "Unread"
+      readonly place: string
+      readonly why: string
+    }
+  }
+  export type Encoded =
+    | Clean.Encoded
+    | Refused.Encoded
+    | Unlisted.Encoded
+    | At.Encoded
+    | Silenced.Encoded
+    | Unread.Encoded
+}
 
 const forCatch =
   "Effect.try or Effect.tryPromise with a catch that returns a typed error inside an Effect, Result.try or Option.liftThrowable outside one"
@@ -153,54 +186,18 @@ export const trySentence: (finding: TryFinding) => Line = TryFinding.match({
  *
  * @category rules
  */
-export const tryStatements = Effect.fn("Try.tryStatements")(function* () {
-  const repo = yield* Repo
-  // Every file, each ended by a zero byte: with no `-z` git quotes a name that has a letter outside ASCII, and a
-  // quoted name is no file. Once each, though a merge holds a file at three stages. No pathspec either: a code file in
-  // a folder nobody thought of is still listed. A tracked file gone from the folder is passed over below.
-  const listed = yield* repo.run("git", [
-    "ls-files",
-    "-z",
-    "--cached",
-    "--others",
-    "--exclude-standard",
-    "--deduplicate"
-  ])
-  // A list git could not give is not an empty list: nothing was checked, and the law says so.
-  if (listed.code !== 0) {
-    return A.make<[TryFinding, TryFinding]>(
-      TryFinding.cases.Refused.make({}),
-      TryFinding.cases.Unlisted.make({ why: Str.trim(listed.stderr) })
-    )
+export const tryStatements = statementLawOf<TryFinding, TryForm>({
+  name: "Try.tryStatements",
+  leftOut: tryLeftOut,
+  silences,
+  read: readTry,
+  found: ({ file, statement: { form, inExample, line } }) =>
+    A.of(TryFinding.cases.At.make({ place: `${file}:${line}`, form, inExample })),
+  make: {
+    clean: () => TryFinding.cases.Clean.make({}),
+    refused: () => TryFinding.cases.Refused.make({}),
+    unlisted: (why) => TryFinding.cases.Unlisted.make({ why }),
+    silenced: (input) => TryFinding.cases.Silenced.make(input),
+    unread: (input) => TryFinding.cases.Unread.make(input)
   }
-  const files = yield* Effect.filter(
-    A.filter(Str.split("\0")(listed.stdout), (file) => isCode(file) && !isLeftOut(file)),
-    (file) => repo.exists(repo.join(repo.root, file)),
-    { concurrency: 1 }
-  )
-  const found = yield* Effect.forEach(
-    files,
-    (file) =>
-      Effect.map(repo.text(repo.join(repo.root, file)), (source): ReadonlyArray<TryFinding> => {
-        const comments = A.map(silencings({ text: source, silences }), ({ directive, line }): TryFinding =>
-          TryFinding.cases.Silenced.make({ place: `${file}:${line}`, directive })
-        )
-        const read = readTry({ file, source })
-        // A file the law did not read is refused once, where it stopped, in words that say why.
-        const statements = O.match(read.unread, {
-          onNone: (): ReadonlyArray<TryFinding> =>
-            A.map(read.found, ({ form, inExample, line }) =>
-              TryFinding.cases.At.make({ place: `${file}:${line}`, form, inExample })
-            ),
-          onSome: ({ line, unread }): ReadonlyArray<TryFinding> =>
-            A.of(TryFinding.cases.Unread.make({ place: `${file}:${line}`, why: unreadSentence(unread) }))
-        })
-        return A.appendAll(comments, statements)
-      }),
-    { concurrency: 1 }
-  )
-  const problems = A.flatten(found)
-  return A.isArrayNonEmpty(problems)
-    ? A.prepend<TryFinding, TryFinding>(problems, TryFinding.cases.Refused.make({}))
-    : A.of<TryFinding>(TryFinding.cases.Clean.make({}))
 })

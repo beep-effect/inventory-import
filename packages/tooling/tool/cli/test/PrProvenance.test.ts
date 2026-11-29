@@ -5,6 +5,7 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
 import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
@@ -13,6 +14,8 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import type { StampContext } from "../src/commands/Pr/Provenance.rules.ts"
 import {
   findFooter,
   inlineText,
@@ -25,7 +28,6 @@ import {
   visibleLines,
   withoutFooter
 } from "../src/commands/Pr/Provenance.rules.ts"
-import type { StampContext } from "../src/commands/Pr/Provenance.rules.ts"
 import { Footer, Session, SessionFacts, Title, TitleText } from "../src/commands/Pr/Provenance.schema.ts"
 
 const at = (seconds: number) => DateTime.makeUnsafe(seconds * 1000)

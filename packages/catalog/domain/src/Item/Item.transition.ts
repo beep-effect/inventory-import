@@ -5,8 +5,10 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+
 import { CurrentActor } from "../Actor/Actor.context.ts"
 import * as ItemState from "./Item.state.ts"
 import { ItemCommand } from "./commands/ItemCommand.union.ts"
@@ -102,7 +104,7 @@ export const ARemovalIsOnlyOfAnUnchangedItem: Rule = ({ before, after, command }
  * @since 0.0.0
  */
 export const OnlyACreateRecordsOnAnItemNotStored: Rule = ({ before, command, events }) =>
-  ItemState.guards.Stored(before) || ItemCommand.guards.CreateItem(command) || events.length === 0
+  ItemState.guards.Stored(before) || ItemCommand.guards.CreateItem(command) || A.isReadonlyArrayEmpty(events)
 
 /**
  * A removed item comes back only by a new create: the same file imported again after its take-back.

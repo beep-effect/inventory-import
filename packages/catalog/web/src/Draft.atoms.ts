@@ -12,7 +12,7 @@
  *
  * @packageDocumentation
  */
-import { browserWindow, requestAvailable, storageText } from "@inventory/client/Storage"
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
@@ -24,20 +24,25 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
+
+import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { perKey } from "@inventory/client/Api"
 import { member } from "@inventory/client/MemberAtoms"
+import { browserWindow, requestAvailable, storageText } from "@inventory/client/Storage"
 import { sharedStorage } from "@inventory/client/Storage"
 import { browserLocks, lockOf, takingOf, thisTab } from "@inventory/client/TabAtoms"
-import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import { kept } from "@inventory/review/Kept"
 import { progressKey } from "@inventory/review/SavedProgress"
 import { leavingApp } from "@inventory/ui/Route"
+
 import { call } from "./Catalog.runtime.ts"
-import { decisionsIn, eachOnce, emptyDraft, startAgain, waiting } from "./Draft.state.ts"
 import type { Draft, Named, Waiting } from "./Draft.state.ts"
-import { fileNameOf, StoredWaiting, storedFromText, toStored, toWaiting } from "./internal/storedWaiting.ts"
+import { emptyDraft, startAgain } from "./Draft.state.ts"
 import { leaveRemoved, leaveTakenUp } from "./Notices.atoms.ts"
+import { decisionsIn, eachOnce } from "./internal/draftNaming.ts"
+import { waiting } from "./internal/draftSends.ts"
+import { StoredWaiting, fileNameOf, storedFromText, toStored, toWaiting } from "./internal/storedWaiting.ts"
 
 /**
  * One import's draft: what this tab holds of the server's decisions and what the person changed here that the server

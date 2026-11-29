@@ -5,10 +5,12 @@
  *
  * @packageDocumentation
  */
-import { $RepoCliId } from "@beep/identity/packages"
-import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import * as A from "effect/Array"
 import * as Str from "effect/String"
+
+import { $RepoCliId } from "@beep/identity/packages"
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 const $I = $RepoCliId.create("commands/Scratch/Scratch.templates")
 
@@ -35,6 +37,10 @@ export const modelTemplates: ReadonlyArray<Template> = [TemplateKit.Enum.verify,
  * @category models
  */
 export type Template = typeof Template.Type
+/** `Template` on the wire. */
+export declare namespace Template {
+  export type Encoded = "probe" | "service" | "screen" | "verify" | "served"
+}
 
 /** A file of a new experiment: its name inside the experiment's folder, and its text. */
 export interface TemplateFile {

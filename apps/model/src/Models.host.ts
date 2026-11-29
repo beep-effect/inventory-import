@@ -11,9 +11,12 @@
  *
  * @packageDocumentation
  */
-import type { SessionLookup } from "@inventory/kernel/SessionLookup"
+
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+
+import type { SessionLookup } from "@inventory/kernel/SessionLookup"
+
 import { UsageSession } from "./Session.layer.ts"
 import { UsageHosted, usageWorker } from "./Usage.host.ts"
 
@@ -33,7 +36,7 @@ export const modelsOn = <A, E, R, E2, R2>(host: {
  * `Effect.provide(Layer.merge(modelsOn(host), telemetry))` does, the library's own form
  * (`DomainCloudflare.layerDurableObjects`'s example), written out: the models and the exporter built in a scope of the
  * Worker's start, and its `fetch` given their services. The type-check reserves `Effect.provide` with a Layer for an
- * entry point it cannot tell this is. The exporter is the Worker's (`Telemetry.ts`), or none in a test, which records
+ * entry point it cannot tell this is. The exporter is the Worker's (`Telemetry.layer.ts`), or none in a test, which records
  * its spans with a tracer of its own.
  */
 export const workerOn = <A, E, R, E2, R2, E3, R3>(host: {

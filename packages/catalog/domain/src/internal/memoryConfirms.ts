@@ -5,39 +5,42 @@
  *
  * @packageDocumentation
  */
-import { dual } from "effect/Function"
-import type { ImportListQuery } from "../Import/ImportStore.port.ts"
-import { Change, changeDecidedBy } from "@inventory/catalog-contract/Import/Change.read"
-import type { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
-import {
-  ChangedItem,
-  ChangeRecord,
-  changedItemsShown,
-  ImportEvent,
-  PastImport,
-  TakeBackState
-} from "@inventory/catalog-contract/Import/Import.read"
-import { outcomeOf } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
-import type { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
-import { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKind.value"
-import type { StoredItem } from "@inventory/catalog-contract/Item/Item.read"
-import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
-import type { OrganizationId } from "@inventory/kernel/Ids"
+
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
-import { ImportStore } from "../Import/ImportStore.port.ts"
-import type { Confirmed, ConfirmWrite, TakeBackWrite, TookBack } from "../Import/ImportStore.port.ts"
+
+import { Change, changeDecidedBy } from "@inventory/catalog-contract/Import/Change.read"
+import {
+  ChangeRecord,
+  ChangedItem,
+  ImportEvent,
+  PastImport,
+  TakeBackState,
+  changedItemsShown
+} from "@inventory/catalog-contract/Import/Import.read"
+import { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKind.value"
+import type { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
+import { outcomeOf } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
+import type { StoredItem } from "@inventory/catalog-contract/Item/Item.read"
+import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
+import type { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
+import type { OrganizationId } from "@inventory/kernel/Ids"
+
 import type { CatalogState } from "../Catalog.memory.ts"
+import type { ImportListQuery } from "../Import/ImportStore.port.ts"
+import type { ConfirmWrite, Confirmed, ImportStoreShape, TakeBackWrite, TookBack } from "../Import/ImportStore.port.ts"
+import { takeBackCounts } from "../Import/TakeBackHistory.rules.ts"
 import type { MemConfirm, MemItem, MemOutcome, MemReplaced } from "./memoryRows.ts"
-import { DecisionJson, inForce, sameDraft } from "./memoryState.ts"
 import type { TwinParts } from "./memoryState.ts"
+import { DecisionJson, inForce, sameDraft } from "./memoryState.ts"
 import { commitStep, takeBackStep } from "./memorySteps.ts"
 
 const byMoment = Order.mapInput(DateTime.Order, (confirm: MemConfirm) => confirm.at)
@@ -45,7 +48,7 @@ const byMoment = Order.mapInput(DateTime.Order, (confirm: MemConfirm) => confirm
 export const memoryConfirms = ({
   ref
 }: TwinParts): Pick<
-  ImportStore["Service"],
+  ImportStoreShape,
   | "listPast"
   | "createdRows"
   | "changes"
@@ -107,9 +110,7 @@ export const memoryConfirms = ({
                     batchId: row.id,
                     by: taken.byName,
                     at: taken.at,
-                    removed: A.reduce(sameTakeBack(row), 0, (total, other) => total + other.removed),
-                    restored: A.reduce(sameTakeBack(row), 0, (total, other) => total + other.restored),
-                    kept: A.reduce(sameTakeBack(row), 0, (total, other) => total + other.kept)
+                    ...takeBackCounts(sameTakeBack(row))
                   })
                 ]
               : []

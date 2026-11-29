@@ -9,6 +9,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -16,38 +17,47 @@ import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import { chunkRows } from "@inventory/catalog-contract/Staging/Upload.payload"
 import * as S from "effect/Schema"
-import { StagedRow } from "@inventory/catalog-contract/Staging/Staged.read"
-import { Field } from "@inventory/catalog-contract/values/Field.value"
-import { RowDecision } from "@inventory/catalog-contract/Import/Decision.payload"
-import { ColumnMove, MappingChoice } from "@inventory/catalog-contract/Import/Mapping.read"
-import { OrganizationId, MemberId } from "@inventory/kernel/Ids"
+import * as SecureRandom from "effect/crypto/SecureRandom"
+import * as SqlClient from "effect/sql/SqlClient"
+
+import type { D1Shape } from "@beep/d1/D1"
+import { D1 } from "@beep/d1/D1"
+import { D1Instant } from "@beep/d1/D1Instant"
+
 import { changeFromStored } from "@inventory/catalog-contract/Import/Change.read"
+import { RowDecision } from "@inventory/catalog-contract/Import/Decision.payload"
+import { ChangeRecord, MatchTakeBack } from "@inventory/catalog-contract/Import/Import.read"
+import { ColumnMove, MappingChoice } from "@inventory/catalog-contract/Import/Mapping.read"
 import { ChangeSource } from "@inventory/catalog-contract/Import/values/ChangeSource.value"
 import { Confidence } from "@inventory/catalog-contract/Import/values/Confidence.value"
-import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import type { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
+import type { StoredItem } from "@inventory/catalog-contract/Item/Item.read"
+import { StagedRow } from "@inventory/catalog-contract/Staging/Staged.read"
+import { chunkRows } from "@inventory/catalog-contract/Staging/Upload.payload"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
+import { Field } from "@inventory/catalog-contract/values/Field.value"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
-import { Instant } from "@inventory/kernel/Text"
-import { ChangeRecord, MatchTakeBack } from "@inventory/catalog-contract/Import/Import.read"
+import type { Draft } from "@inventory/catalog-domain/Import/ImportStore.port"
+import type { Upload } from "@inventory/catalog-domain/Import/ImportStore.port"
+import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
-import * as SqlClient from "effect/sql/SqlClient"
-import { D1 } from "@beep/d1/D1"
-import * as SecureRandom from "effect/crypto/SecureRandom"
+import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
-import { storedItem } from "./internal/itemRow.ts"
+import { Instant } from "@inventory/kernel/Text"
+
 import { columnsOf } from "./internal/importColumns.ts"
 import { confirmOf } from "./internal/importConfirm.ts"
 import { listsOf } from "./internal/importLists.ts"
 import { readsOf } from "./internal/importReads.ts"
 import { removingOf } from "./internal/importRemoving.ts"
+import { Acting, ItemInsert, OutcomeInsert, storedOutcome } from "./internal/importRows.ts"
 import { stagedOf } from "./internal/importStaged.ts"
 import { takeBackOf } from "./internal/importTakeBack.ts"
 import { uploadsOf } from "./internal/importUploads.ts"
+import { storedItem } from "./internal/itemRow.ts"
 import { jsonPieces } from "./internal/pieces.ts"
-import { Acting, ItemInsert, OutcomeInsert, storedOutcome } from "./internal/importRows.ts"
-import { D1Instant } from "@beep/d1/D1Instant"
 
 const RowsJson = StagedRow.pipe(S.Array, S.fromJsonString)
 const DecisionJson = S.fromJsonString(RowDecision)
@@ -55,21 +65,29 @@ const ChoicesJson = MappingChoice.pipe(S.Array, S.fromJsonString)
 const MovesJson = ColumnMove.pipe(S.Array, S.fromJsonString)
 const TakenBackJson = MatchTakeBack.pipe(S.Array, S.fromJsonString)
 // One stored item a question to the review read, at its revision.
-const ItemRead = S.Struct({ id: ItemId, revision: S.Int })
+class ItemRead extends S.Opaque<ItemRead, { readonly brand: unique symbol }>()(
+  S.Struct({ id: ItemId, revision: S.Int })
+) {}
 // One of the import's created rows a question to the review read, by row and part.
-const CreatedRead = S.Struct({ rowNumber: S.Int, part: S.Int })
+class CreatedRead extends S.Opaque<CreatedRead, { readonly brand: unique symbol }>()(
+  S.Struct({ rowNumber: S.Int, part: S.Int })
+) {}
 const IdList = S.String.pipe(S.Array, S.fromJsonString).annotate({
   description: "Ids or keys bound as one JSON parameter and read with json_each"
 })
 
-const Scope = S.Struct({ org: OrganizationId, id: S.String }).annotate({
-  description: "One row of one organization, by id"
-})
+class Scope extends S.Opaque<Scope, { readonly brand: unique symbol }>()(
+  S.Struct({ org: OrganizationId, id: S.String }).annotate({
+    description: "One row of one organization, by id"
+  })
+) {}
 const Ids = S.Array(S.Struct({ id: S.String })).annotate({ description: "The ids a write returned" })
 const Count = S.Array(S.Struct({ n: S.Int })).annotate({ description: "One COUNT(*)" })
 
 // One decision as it travels to SQL: the row it is for, and the decision as the JSON `importDecision` stores.
-const DecisionEntry = S.Struct({ rowId: S.String, json: DecisionJson })
+class DecisionEntry extends S.Opaque<DecisionEntry, { readonly brand: unique symbol }>()(
+  S.Struct({ rowId: S.String, json: DecisionJson })
+) {}
 
 // One changed value a confirm items.
 // A change as `importChange`'s columns hold it: the words of `how` are the ones the table has always stored.
@@ -84,14 +102,16 @@ const storedChange = {
   confidence: S.OptionFromNullOr(Confidence)
 }
 
-const ChangeInsert = S.Struct({
-  ...storedChange,
-  rowNumber: S.Int,
-  part: S.Int,
-  sku: S.String,
-  update: S.Boolean,
-  decidedByName: S.OptionFromNullOr(S.String)
-}).annotate({ description: "One value a confirm writes that differs from the file" })
+class ChangeInsert extends S.Opaque<ChangeInsert, { readonly brand: unique symbol }>()(
+  S.Struct({
+    ...storedChange,
+    rowNumber: S.Int,
+    part: S.Int,
+    sku: S.String,
+    update: S.Boolean,
+    decidedByName: S.OptionFromNullOr(S.String)
+  }).annotate({ description: "One value a confirm writes that differs from the file" })
+) {}
 
 // The pieces the long lists travel in (`internal/pieces.ts`): as many values as a statement reads well, and never more
 // bytes than a bound value may have.
@@ -105,67 +125,77 @@ const changePieces = jsonPieces({ of: ChangeInsert, most: chunkRows })
 
 /** Decisions as they travel to SQL, in pieces. */
 const decisionPieces = (set: Readonly<Record<string, RowDecision>>) =>
-  decisionEntryPieces(A.map(R.toEntries(set), ([rowId, json]) => ({ rowId, json })))
+  decisionEntryPieces(
+    A.map(R.toEntries(set), ([rowId, json]) => DecisionEntry.make({ rowId, json }, { disableChecks: true }))
+  )
 
-const ChangeRow = S.Struct({
-  importId: ImportId,
-  fileName: S.String,
-  rowNumber: S.Int,
-  part: S.Int,
-  sku: S.String,
-  ...storedChange,
-  decidedByName: S.NullOr(S.String),
-  createdAt: Instant,
-  takenBack: S.BooleanFromBit
-}).annotate({
-  description:
-    "A changed value as stored, with its part (0 for a row that is one item) and whether its item was taken back as 0 or 1"
-})
+class ChangeRow extends S.Opaque<ChangeRow, { readonly brand: unique symbol }>()(
+  S.Struct({
+    importId: ImportId,
+    fileName: S.String,
+    rowNumber: S.Int,
+    part: S.Int,
+    sku: S.String,
+    ...storedChange,
+    decidedByName: S.NullOr(S.String),
+    createdAt: Instant,
+    takenBack: S.BooleanFromBit
+  }).annotate({
+    description:
+      "A changed value as stored, with its part (0 for a row that is one item) and whether its item was taken back as 0 or 1"
+  })
+) {}
 
 // A confirm as `importBatch` stores it: what it did, and the take-back that reversed it, if one did.
-const BatchRow = S.Struct({
-  id: ConfirmId,
-  confirmedByName: S.String,
-  confirmedAt: Instant,
-  created: S.Int,
-  updated: S.Int,
-  already: S.Int,
-  notImported: S.Int,
-  takenBackByName: S.OptionFromNullOr(S.String),
-  takenBackAt: S.OptionFromNullOr(Instant),
-  takeBackId: S.OptionFromNullOr(S.String),
-  removed: S.Int,
-  restored: S.Int,
-  kept: S.Int
-}).annotate({ description: "One confirm of an import, and its take-back when there was one" })
+class BatchRow extends S.Opaque<BatchRow, { readonly brand: unique symbol }>()(
+  S.Struct({
+    id: ConfirmId,
+    confirmedByName: S.String,
+    confirmedAt: Instant,
+    created: S.Int,
+    updated: S.Int,
+    already: S.Int,
+    notImported: S.Int,
+    takenBackByName: S.OptionFromNullOr(S.String),
+    takenBackAt: S.OptionFromNullOr(Instant),
+    takeBackId: S.OptionFromNullOr(S.String),
+    removed: S.Int,
+    restored: S.Int,
+    kept: S.Int
+  }).annotate({ description: "One confirm of an import, and its take-back when there was one" })
+) {}
 
-const ChangedItemRow = S.Struct({
-  sku: S.String,
-  name: S.String,
-  changedBy: S.OptionFromNullOr(S.String),
-  changedAt: S.OptionFromNullOr(Instant)
-}).annotate({ description: "An item someone changed after the import, with who and when as stored" })
+class ChangedItemRow extends S.Opaque<ChangedItemRow, { readonly brand: unique symbol }>()(
+  S.Struct({
+    sku: S.String,
+    name: S.String,
+    changedBy: S.OptionFromNullOr(S.String),
+    changedAt: S.OptionFromNullOr(Instant)
+  }).annotate({ description: "An item someone changed after the import, with who and when as stored" })
+) {}
 
 const now = DateTime.now
 const acting = (actor: Member) => ({ org: actor.organizationId, actor: actor.id, name: actor.name })
 
-const UploadScope = S.Struct({ org: OrganizationId, actor: MemberId, id: S.String })
+class UploadScope extends S.Opaque<UploadScope, { readonly brand: unique symbol }>()(
+  S.Struct({ org: OrganizationId, actor: MemberId, id: S.String })
+) {}
 
 // What a judgement of the decisions read (a match's, a save's, a confirm's), counted; the keys it looked up, the
 // items it found (each with its revision), the import's created rows and its suggestions are the write's lists.
 // `asked` 0 when the file's review was not asked: nothing was read, nothing is checked, no list is put.
-export const ItemsGuard = S.Struct({
-  write: S.String,
-  asked: S.Int,
-  found: S.Int,
-  createdCount: S.Int,
-  suggestionCount: S.Int
-})
-/** The decoded value of `ItemsGuard`. */
-export type ItemsGuard = typeof ItemsGuard.Type
+export class ItemsGuard extends S.Opaque<ItemsGuard, { readonly brand: unique symbol }>()(
+  S.Struct({
+    write: S.String,
+    asked: S.Int,
+    found: S.Int,
+    createdCount: S.Int,
+    suggestionCount: S.Int
+  })
+) {}
 /** `ItemsGuard` as a statement binds it. */
 export declare namespace ItemsGuard {
-  export type Encoded = {
+  export interface Encoded {
     readonly write: string
     readonly asked: number
     readonly found: number
@@ -175,43 +205,55 @@ export declare namespace ItemsGuard {
 }
 
 // One save: the rows it sets and clears are its lists.
-const SaveWrite = S.Struct({ org: OrganizationId, id: S.String, choices: S.String, ...ItemsGuard.fields })
+class SaveWrite extends S.Opaque<SaveWrite, { readonly brand: unique symbol }>()(
+  S.Struct({ org: OrganizationId, id: S.String, choices: S.String, ...ItemsGuard.fields })
+) {}
 
-const ReopenRequest = S.Struct({
-  ...Acting,
-  id: S.String,
-  activity: S.String,
-  detail: S.String,
-  at: D1Instant
-})
+class ReopenRequest extends S.Opaque<ReopenRequest, { readonly brand: unique symbol }>()(
+  S.Struct({
+    ...Acting,
+    id: S.String,
+    activity: S.String,
+    detail: S.String,
+    at: D1Instant
+  })
+) {}
 
-const RemoveRequest = S.Struct({
-  ...Acting,
-  id: S.String,
-  activity: S.String,
-  detail: S.String,
-  at: D1Instant
-})
+class RemoveRequest extends S.Opaque<RemoveRequest, { readonly brand: unique symbol }>()(
+  S.Struct({
+    ...Acting,
+    id: S.String,
+    activity: S.String,
+    detail: S.String,
+    at: D1Instant
+  })
+) {}
 
-const MatchRequest = S.Struct({
-  ...Acting,
-  id: S.String,
-  revision: S.Int,
-  before: S.String,
-  activity: S.String,
-  detail: S.String,
-  at: D1Instant
-})
+class MatchRequest extends S.Opaque<MatchRequest, { readonly brand: unique symbol }>()(
+  S.Struct({
+    ...Acting,
+    id: S.String,
+    revision: S.Int,
+    before: S.String,
+    activity: S.String,
+    detail: S.String,
+    at: D1Instant
+  })
+) {}
 
-const CommitScope = S.Struct({ ...Acting, id: S.String, batch: S.String, at: D1Instant })
+class CommitScope extends S.Opaque<CommitScope, { readonly brand: unique symbol }>()(
+  S.Struct({ ...Acting, id: S.String, batch: S.String, at: D1Instant })
+) {}
 
-const TakeBackScope = S.Struct({
-  ...Acting,
-  id: S.String,
-  takeBack: S.String,
-  confirms: IdList,
-  at: D1Instant
-})
+class TakeBackScope extends S.Opaque<TakeBackScope, { readonly brand: unique symbol }>()(
+  S.Struct({
+    ...Acting,
+    id: S.String,
+    takeBack: S.String,
+    confirms: IdList,
+    at: D1Instant
+  })
+) {}
 
 // What every part of the store in `internal/` is handed: the schemas above (a named struct stays in this file) and
 // what cuts a list into pieces.
@@ -253,8 +295,8 @@ const shared = {
 /** What a part of the store is handed: the shared schemas and the layer's clients. */
 export type ImportStoreKit = typeof shared & {
   readonly sql: SqlClient.SqlClient
-  readonly batch: D1["Service"]["batch"]
-  readonly run: D1["Service"]["run"]
+  readonly batch: D1Shape["batch"]
+  readonly run: D1Shape["run"]
   readonly random: SecureRandom.SecureRandom["Service"]
 }
 
@@ -269,43 +311,122 @@ export const ImportStoreD1 = Layer.effect(
     const kit = { ...shared, sql, batch, run, random }
     const reads = readsOf(kit)
     const { findDraft, findChanges, findOutcomes, findItems, findUploadRow } = reads
-    const { stillOpen, beginUpload, putChunk, uploadChunks, finishUpload, discardUpload } = uploadsOf({
+    const uploads = uploadsOf({
       ...kit,
       ...reads
     })
-    const { table, decisions } = stagedOf({ ...kit, ...reads })
+    const staged = stagedOf({ ...kit, ...reads })
     const lists = listsOf({ ...kit, ...reads })
-    const { decide, reopen, listOpen, listPast } = lists
-    const { remove } = removingOf({ ...kit, stillOpen })
-    const { choices, moves, takenBack, matchColumn, createdRows, storedAmong, findFixed } = columnsOf({
+    const removing = removingOf({ ...kit, stillOpen: uploads.stillOpen })
+    const columns = columnsOf({
       ...kit,
       ...reads,
       ...lists,
-      decisions
+      decisions: staged.decisions
     })
-    const { commit } = confirmOf({ ...kit, ...lists })
-    const { takeBack, history, takeBackState } = takeBackOf({ ...kit, ...reads })
+    const confirming = confirmOf({ ...kit, ...lists })
+    const takeBacks = takeBackOf({ ...kit, ...reads })
+
+    const beginUpload: ImportStoreShape["beginUpload"] = uploads.beginUpload
+    const findUpload: ImportStoreShape["findUpload"] = dual(
+      2,
+      Effect.fn("Imports.findUpload")(function* (
+        self: string,
+        actor: Member
+      ): Effect.fn.Return<O.Option<Upload>, never> {
+        return yield* findUploadRow({ org: actor.organizationId, actor: actor.id, id: self }).pipe(Effect.orDie)
+      })
+    )
+    const putChunk: ImportStoreShape["putChunk"] = uploads.putChunk
+    const uploadChunks: ImportStoreShape["uploadChunks"] = uploads.uploadChunks
+    const finishUpload: ImportStoreShape["finishUpload"] = uploads.finishUpload
+    const discardUpload: ImportStoreShape["discardUpload"] = uploads.discardUpload
+    const table: ImportStoreShape["table"] = staged.table
+    const storedAmong: ImportStoreShape["storedAmong"] = columns.storedAmong
+    const fixed: ImportStoreShape["fixed"] = dual(
+      2,
+      Effect.fn("Imports.fixed")(function* (
+        self: string,
+        organizationId: OrganizationId
+      ): Effect.fn.Return<{ readonly rows: number; readonly cells: number }, never> {
+        return yield* columns
+          .findFixed(Scope.make({ org: organizationId, id: self }, { disableChecks: true }))
+          .pipe(Effect.orDie)
+      })
+    )
+    const commit: ImportStoreShape["commit"] = confirming.commit
+    const takeBack: ImportStoreShape["takeBack"] = takeBacks.takeBack
+    const history: ImportStoreShape["history"] = takeBacks.history
+    const takeBackState: ImportStoreShape["takeBackState"] = takeBacks.takeBackState
+    const decisions: ImportStoreShape["decisions"] = staged.decisions
+    const decide: ImportStoreShape["decide"] = lists.decide
+    const reopen: ImportStoreShape["reopen"] = lists.reopen
+    const listOpen: ImportStoreShape["listOpen"] = lists.listOpen
+    const listPast: ImportStoreShape["listPast"] = lists.listPast
+    const remove: ImportStoreShape["remove"] = removing.remove
+    const choices: ImportStoreShape["choices"] = columns.choices
+    const moves: ImportStoreShape["moves"] = columns.moves
+    const takenBack: ImportStoreShape["takenBack"] = columns.takenBack
+    const matchColumn: ImportStoreShape["matchColumn"] = columns.matchColumn
+    const createdRows: ImportStoreShape["createdRows"] = columns.createdRows
+    const changes: ImportStoreShape["changes"] = Effect.fn("Imports.changes")(function* (
+      organizationId: OrganizationId
+    ): Effect.fn.Return<ReadonlyArray<ChangeRecord>, never> {
+      const rows = yield* findChanges(organizationId).pipe(Effect.orDie)
+      return A.map(rows, (row): ChangeRecord =>
+        ChangeRecord.make({
+          importId: row.importId,
+          fileName: row.fileName,
+          rowNumber: row.rowNumber,
+          // Stored as 0 for a row that is one item, which the answer leaves out.
+          part: row.part === 0 ? O.none() : O.some(row.part),
+          sku: row.sku,
+          change: changeFromStored(row),
+          decidedByName: O.fromNullOr(row.decidedByName),
+          createdAt: row.createdAt,
+          takenBack: row.takenBack
+        })
+      )
+    })
+    const find: ImportStoreShape["find"] = dual(
+      2,
+      Effect.fn("Imports.find")(function* (
+        self: string,
+        organizationId: OrganizationId
+      ): Effect.fn.Return<O.Option<Draft>, never> {
+        return yield* findDraft(Scope.make({ org: organizationId, id: self }, { disableChecks: true })).pipe(
+          Effect.orDie
+        )
+      })
+    )
+    const outcomes: ImportStoreShape["outcomes"] = dual(
+      2,
+      Effect.fn("Imports.outcomes")(function* (
+        self: string,
+        organizationId: OrganizationId
+      ): Effect.fn.Return<ReadonlyArray<RowOutcome>, never> {
+        const rows = yield* findOutcomes(Scope.make({ org: organizationId, id: self }, { disableChecks: true })).pipe(
+          Effect.orDie
+        )
+        return A.map(rows, storedOutcome)
+      })
+    )
+    const items: ImportStoreShape["items"] = Effect.fn("Imports.items")(function* (
+      organizationId: OrganizationId
+    ): Effect.fn.Return<ReadonlyArray<StoredItem>, never> {
+      return yield* findItems(organizationId).pipe(Effect.map(A.map(storedItem)), Effect.orDie)
+    })
 
     return ImportStore.of({
       beginUpload,
-      findUpload: dual(2, (self: string, actor: Member) => {
-        const perform = Effect.fn("Imports.findUpload")(function* (actor: Member, id: string) {
-          return yield* findUploadRow({ org: actor.organizationId, actor: actor.id, id }).pipe(Effect.orDie)
-        })
-        return perform(actor, self)
-      }),
+      findUpload,
       putChunk,
       uploadChunks,
       finishUpload,
       discardUpload,
       table,
       storedAmong,
-      fixed: dual(2, (self: string, organizationId: OrganizationId) => {
-        const perform = Effect.fn("Imports.fixed")(function* (organizationId: OrganizationId, importId: string) {
-          return yield* findFixed({ org: organizationId, id: importId }).pipe(Effect.orDie)
-        })
-        return perform(organizationId, self)
-      }),
+      fixed,
       commit,
       takeBack,
       history,
@@ -321,39 +442,10 @@ export const ImportStoreD1 = Layer.effect(
       takenBack,
       matchColumn,
       createdRows,
-      changes: Effect.fn("Imports.changes")(function* (organizationId: OrganizationId) {
-        const rows = yield* findChanges(organizationId).pipe(Effect.orDie)
-        return A.map(rows, (row): ChangeRecord =>
-          ChangeRecord.make({
-            importId: row.importId,
-            fileName: row.fileName,
-            rowNumber: row.rowNumber,
-            // Stored as 0 for a row that is one item, which the answer leaves out.
-            part: row.part === 0 ? O.none() : O.some(row.part),
-            sku: row.sku,
-            change: changeFromStored(row),
-            decidedByName: O.fromNullOr(row.decidedByName),
-            createdAt: row.createdAt,
-            takenBack: row.takenBack
-          })
-        )
-      }),
-      find: dual(2, (self: string, organizationId: OrganizationId) => {
-        const perform = Effect.fn("Imports.find")(function* (organizationId: OrganizationId, id: string) {
-          return yield* findDraft({ org: organizationId, id }).pipe(Effect.orDie)
-        })
-        return perform(organizationId, self)
-      }),
-      outcomes: dual(2, (self: string, organizationId: OrganizationId) => {
-        const perform = Effect.fn("Imports.outcomes")(function* (organizationId: OrganizationId, importId: string) {
-          const rows = yield* findOutcomes({ org: organizationId, id: importId }).pipe(Effect.orDie)
-          return A.map(rows, storedOutcome)
-        })
-        return perform(organizationId, self)
-      }),
-      items: Effect.fn("Imports.items")(function* (organizationId: OrganizationId) {
-        return yield* findItems(organizationId).pipe(Effect.map(A.map(storedItem)), Effect.orDie)
-      })
+      changes,
+      find,
+      outcomes,
+      items
     })
   })
 ).pipe(Layer.provide(SecureRandom.layerWebCrypto))

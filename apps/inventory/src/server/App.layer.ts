@@ -5,37 +5,41 @@
  *
  * @packageDocumentation
  */
-import type { D1 } from "@beep/d1/D1"
-import * as Digest from "effect/crypto/Digest"
+
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as ManagedRuntime from "effect/ManagedRuntime"
-import type * as HttpClient from "effect/http/HttpClient"
-import * as HttpRouter from "effect/http/HttpRouter"
-import * as HttpServer from "effect/http/HttpServer"
+import * as Digest from "effect/crypto/Digest"
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder"
 import * as HttpApiMiddleware from "effect/http-api/HttpApiMiddleware"
 import * as HttpApiScalar from "effect/http-api/HttpApiScalar"
+import type * as HttpClient from "effect/http/HttpClient"
+import * as HttpRouter from "effect/http/HttpRouter"
+import * as HttpServer from "effect/http/HttpServer"
+import type * as SqlClient from "effect/sql/SqlClient"
+
+import type { BetterAuth } from "@beep/better-auth/BetterAuth"
+import type { D1 } from "@beep/d1/D1"
+import type { OpenRouter } from "@beep/openrouter/OpenRouter"
+
 import { AccessLive } from "@inventory/access-host/Host"
 import { SignInRoute } from "@inventory/access-host/SignIn"
+import { CatalogLive } from "@inventory/catalog-host/Host"
 import type { Identity } from "@inventory/kernel/Identity"
 import type { SessionLookup } from "@inventory/kernel/SessionLookup"
-import type * as SqlClient from "effect/sql/SqlClient"
+
 import { Api, docsPath, openApiPath } from "../api/v1/Api.contract.ts"
 import { sessionCookieScheme } from "../api/v1/Document.rules.ts"
-import type { OpenRouter } from "@beep/openrouter/OpenRouter"
-import { ModelLive } from "./Model.layer.ts"
-import type { BetterAuth } from "@beep/better-auth/BetterAuth"
+import type { AddressLimit } from "./AddressLimit.service.ts"
+import { LimitedByAddress } from "./AddressLimit.service.ts"
 import { Handlers } from "./App.handlers.ts"
-import { CatalogLive } from "@inventory/catalog-host/Host"
+import { ModelLive } from "./Model.layer.ts"
+import { ModelRoute } from "./Model.route.ts"
+import type { Models } from "./Models.service.ts"
+import { ModelAllowanceOverUsage } from "./Models.service.ts"
 import * as Observability from "./Observability.layer.ts"
 import { RequestTelemetry } from "./RequestTelemetry.service.ts"
-import { LimitedByAddress } from "./AddressLimit.service.ts"
-import type { AddressLimit } from "./AddressLimit.service.ts"
 import { SameOriginLive } from "./SameOrigin.layer.ts"
-import { ModelAllowanceOverUsage } from "./Models.service.ts"
-import type { Models } from "./Models.service.ts"
-import { ModelRoute } from "./Model.route.ts"
 import { unsecuredAnswer, withSecurityHeaders } from "./Security.rules.ts"
 import { HttpTracing, OtlpProxyRoute, RequestMetrics } from "./Telemetry.layer.ts"
 
@@ -230,7 +234,7 @@ export const toTracedServe = <E, TE>(options: {
   const memoMap = Layer.makeMemoMapUnsafe()
   const { dispose, handler } = HttpRouter.toWebHandler(options.app, { memoMap })
   const edge = ManagedRuntime.make(Layer.merge(options.telemetry, Digest.layerWebCrypto), { memoMap })
-  const answer = Effect.fnUntraced(function* (request: Request) {
+  const answer = Effect.fnUntraced(function* (request: Request): Effect.fn.Return<Response, never, RequestTelemetry> {
     const telemetry = yield* RequestTelemetry
     const scope = yield* telemetry.begin
     const response = yield* Effect.promise(() => handler(request, scope.context))

@@ -9,15 +9,18 @@
  *
  * @packageDocumentation
  */
-import * as S from "effect/Schema"
+
 import * as A from "effect/Array"
 import type * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import { ReviewDecisionFromFlags, RowKey } from "@inventory/review/ReviewDecision"
-import { fromDraft, toDraft } from "@inventory/review/ReviewDraft"
-import { DraftStep, ReviewDraft } from "@inventory/review/ReviewTypes"
-import type { ReviewState } from "@inventory/review/ReviewTypes"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+
+import { ReviewDecisionFromFlags, RowKey } from "./ReviewDecision.schema.ts"
+import { fromDraft, toDraft } from "./ReviewDraft.rules.ts"
+import type { ReviewState } from "./ReviewRegion.schema.ts"
+import { DraftStep, ReviewDraft } from "./ReviewRegion.schema.ts"
 import { $ReviewId } from "./internal/identity.ts"
 
 /** Who the progress belongs to, and which screen. Every part comes from the session, never from the page's address. */
@@ -39,7 +42,7 @@ export const progressKey = (scope: ProgressScope): string =>
 
 // Only the separator and the escape character are escaped: injective, and unlike encodeURIComponent it never throws
 // (a lone surrogate in an id made it throw; the property test found it).
-const escapePart = (part: string): string => part.replaceAll("%", "%25").replaceAll(":", "%3A")
+const escapePart = (part: string): string => Str.replaceAll(":", "%3A")(Str.replaceAll("%", "%25")(part))
 
 const $I = $ReviewId.create("SavedProgress")
 

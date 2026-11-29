@@ -5,6 +5,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual, identity } from "effect/Function"
@@ -12,42 +13,79 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
-import { emptyWhenLeftOut } from "@inventory/kernel/Wire"
+
 import { RowDecision } from "@inventory/catalog-contract/Import/Decision.payload"
-import { Named, Side } from "../Draft.state.ts"
+import { emptyWhenLeftOut } from "@inventory/kernel/Wire"
+
 import type { Line, Waiting } from "../Draft.state.ts"
+import { Named, Side } from "../Draft.state.ts"
 
 const StoredDecision = S.OptionFromNullOr(RowDecision)
+type StoredDecisionEncoded = RowDecision.Encoded | null
 
 /** Several decisions of a row, as this browser keeps them. */
 const StoredSeveral = StoredDecision.pipe(S.Array)
+type StoredSeveralEncoded = ReadonlyArray<StoredDecisionEncoded>
 
 /** One decision of one row, as this browser keeps it. */
-const StoredSide = S.Struct({
-  decision: StoredDecision,
-  madeOn: S.Int,
-  dates: emptyWhenLeftOut(S.Record(S.String, S.Int), { empty: {}, isEmpty: R.isEmptyReadonlyRecord }),
-  seen: StoredSeveral,
-  here: S.Boolean,
-  overtaken: S.Boolean,
-  refused: S.OptionFromNullOr(S.String)
-}).annotate({ description: "One decision of a row of the person's the server has not taken, as this browser keeps it" })
+export class StoredSide extends S.Opaque<StoredSide, { readonly brand: unique symbol }>()(
+  S.Struct({
+    decision: StoredDecision,
+    madeOn: S.Int,
+    dates: emptyWhenLeftOut(S.Record(S.String, S.Int), { empty: {}, isEmpty: R.isEmptyReadonlyRecord }),
+    seen: StoredSeveral,
+    here: S.Boolean,
+    overtaken: S.Boolean,
+    refused: S.OptionFromNullOr(S.String)
+  }).annotate({
+    description: "One decision of a row of the person's the server has not taken, as this browser keeps it"
+  })
+) {}
+export declare namespace StoredSide {
+  export interface Encoded {
+    readonly decision: StoredDecisionEncoded
+    readonly madeOn: number
+    readonly dates?: Readonly<Record<string, number>>
+    readonly seen: StoredSeveralEncoded
+    readonly here: boolean
+    readonly overtaken: boolean
+    readonly refused: string | null
+  }
+}
 
 /** One row's line as this browser keeps it: `theirs` left out where nobody decided the row since. */
-const StoredLine = S.Struct({
-  sides: S.Array(StoredSide),
-  theirs: StoredDecision.pipe(S.OptionFromOptionalKey)
-}).annotate({
-  description: "One row's line above the review, as this browser keeps it"
-})
+export class StoredLine extends S.Opaque<StoredLine, { readonly brand: unique symbol }>()(
+  S.Struct({
+    sides: S.Array(StoredSide),
+    theirs: StoredDecision.pipe(S.OptionFromOptionalKey)
+  }).annotate({
+    description: "One row's line above the review, as this browser keeps it"
+  })
+) {}
+export declare namespace StoredLine {
+  export interface Encoded {
+    readonly sides: ReadonlyArray<StoredSide.Encoded>
+    readonly theirs?: StoredDecisionEncoded
+  }
+}
 
 /** A closed tab's decision on a row's line, as an older page kept it. */
-const OlderClosed = S.Struct({
-  decision: StoredDecision,
-  madeOn: S.Int,
-  seen: S.OptionFromNullOr(StoredSeveral),
-  refused: S.OptionFromNullOr(S.String)
-}).annotate({ description: "A closed tab's decision on a row's line, as an older page kept it" })
+export class OlderClosed extends S.Opaque<OlderClosed, { readonly brand: unique symbol }>()(
+  S.Struct({
+    decision: StoredDecision,
+    madeOn: S.Int,
+    seen: S.OptionFromNullOr(StoredSeveral),
+    refused: S.OptionFromNullOr(S.String)
+  }).annotate({ description: "A closed tab's decision on a row's line, as an older page kept it" })
+) {}
+export declare namespace OlderClosed {
+  export interface Encoded {
+    readonly decision: StoredDecisionEncoded
+    readonly madeOn: number
+    readonly seen: StoredSeveralEncoded | null
+    readonly refused: string | null
+  }
+}
 
 /** Why a row was held, as an older page kept it. */
 const OlderHold = S.Union([
@@ -57,59 +95,102 @@ const OlderHold = S.Union([
 ])
   .annotate({ description: "Why one of the person's rows was held, as an older page kept it" })
   .pipe(S.toTaggedUnion("kind"))
+type OlderHoldEncoded =
+  | { readonly kind: "refused"; readonly reason: string }
+  | { readonly kind: "elsewhere"; readonly theirs: StoredDecisionEncoded }
+  | { readonly kind: "othertab"; readonly thisTab?: StoredDecisionEncoded }
 
 /** One row on hold, as an older page kept it. */
-const OlderHeld = S.Struct({
-  mine: StoredDecision,
-  madeOn: S.Int,
-  why: OlderHold,
-  closed: OlderClosed.pipe(S.Array, S.OptionFromOptionalKey)
-}).annotate({ description: "One of the person's rows on hold, as an older page kept it" })
+export class OlderHeld extends S.Opaque<OlderHeld, { readonly brand: unique symbol }>()(
+  S.Struct({
+    mine: StoredDecision,
+    madeOn: S.Int,
+    why: OlderHold,
+    closed: OlderClosed.pipe(S.Array, S.OptionFromOptionalKey)
+  }).annotate({ description: "One of the person's rows on hold, as an older page kept it" })
+) {}
+export declare namespace OlderHeld {
+  export interface Encoded {
+    readonly mine: StoredDecisionEncoded
+    readonly madeOn: number
+    readonly why: OlderHoldEncoded
+    readonly closed?: ReadonlyArray<OlderClosed.Encoded>
+  }
+}
 
 /**
  * One import's waiting rows as this browser keeps them: what waits (`waits`), the lines, and what was left over
  * (`rows`, `beside`, `theirs`). Read too as an older page of the app kept them: what waited in `rows`, with one revision
  * for all of them or one each (`madeOn`), the values seen apart, and the rows on hold (`held`).
  */
-export const StoredWaiting = S.Struct({
-  waits: S.Record(S.String, StoredSide).pipe(S.OptionFromOptionalKey),
-  lines: S.Record(S.String, StoredLine).pipe(S.OptionFromOptionalKey),
-  confirms: S.Int.pipe(S.OptionFromNullOr, S.OptionFromOptionalKey),
-  leftOver: S.Boolean,
-  rows: S.Record(S.String, StoredDecision),
-  beside: S.Record(S.String, StoredSeveral).pipe(S.OptionFromOptionalKey),
-  theirs: S.Record(S.String, StoredDecision).pipe(S.OptionFromOptionalKey),
-  madeOn: S.Union([S.Int, S.Record(S.String, S.Int)]),
-  seen: S.Record(S.String, StoredSeveral).pipe(S.OptionFromOptionalKey),
-  held: S.Record(S.String, OlderHeld).pipe(S.OptionFromOptionalKey),
-  fileName: S.OptionFromOptionalKey(S.String)
+export class WaitingEntry extends S.Opaque<WaitingEntry, { readonly brand: unique symbol }>()(
+  S.Struct({
+    waits: S.Record(S.String, StoredSide).pipe(S.OptionFromOptionalKey),
+    lines: S.Record(S.String, StoredLine).pipe(S.OptionFromOptionalKey),
+    confirms: S.Int.pipe(S.OptionFromNullOr, S.OptionFromOptionalKey),
+    leftOver: S.Boolean,
+    rows: S.Record(S.String, StoredDecision),
+    beside: S.Record(S.String, StoredSeveral).pipe(S.OptionFromOptionalKey),
+    theirs: S.Record(S.String, StoredDecision).pipe(S.OptionFromOptionalKey),
+    madeOn: S.Union([S.Int, S.Record(S.String, S.Int)]),
+    seen: S.Record(S.String, StoredSeveral).pipe(S.OptionFromOptionalKey),
+    held: S.Record(S.String, OlderHeld).pipe(S.OptionFromOptionalKey),
+    fileName: S.OptionFromOptionalKey(S.String)
+  })
+) {}
+export declare namespace WaitingEntry {
+  export interface Encoded {
+    readonly waits?: Readonly<Record<string, StoredSide.Encoded>>
+    readonly lines?: Readonly<Record<string, StoredLine.Encoded>>
+    readonly confirms?: number | null
+    readonly leftOver: boolean
+    readonly rows: Readonly<Record<string, StoredDecisionEncoded>>
+    readonly beside?: Readonly<Record<string, StoredSeveralEncoded>>
+    readonly theirs?: Readonly<Record<string, StoredDecisionEncoded>>
+    readonly madeOn: number | Readonly<Record<string, number>>
+    readonly seen?: Readonly<Record<string, StoredSeveralEncoded>>
+    readonly held?: Readonly<Record<string, OlderHeld.Encoded>>
+    readonly fileName?: string
+  }
+}
+
+export const StoredWaiting = WaitingEntry.pipe(S.OptionFromNullOr).annotate({
+  description: "One import's waiting rows as this browser keeps them; none is no entry"
 })
-  .pipe(S.OptionFromNullOr)
-  .annotate({ description: "One import's waiting rows as this browser keeps them; none is no entry" })
 /** The decoded value of `StoredWaiting`. */
 export type StoredWaiting = typeof StoredWaiting.Type
+export declare namespace StoredWaiting {
+  export type Encoded = WaitingEntry.Encoded | null
+}
 
-const sideFrom = (stored: typeof StoredSide.Type): Side => ({
-  ...stored,
-  // Kept between visits, it waited.
-  live: false
-})
+const sideFrom = (stored: StoredSide): Side =>
+  Side.make({
+    ...stored,
+    // Kept between visits, it waited.
+    live: false
+  })
 
-const sideTo = ({ dates, decision, here, madeOn, overtaken, refused, seen }: Side): typeof StoredSide.Type => ({
-  decision,
-  madeOn,
-  dates,
-  seen,
-  here,
-  overtaken,
-  refused
-})
+const sideTo = ({ dates, decision, here, madeOn, overtaken, refused, seen }: Side): StoredSide =>
+  StoredSide.make(
+    {
+      decision,
+      madeOn,
+      dates,
+      seen,
+      here,
+      overtaken,
+      refused
+    },
+    { disableChecks: true }
+  )
 
 /** A side kept before every row carried a revision: the unchanged legacy revision zero lives here. */
-const LegacySide = S.Struct({
-  ...Side.fields,
-  madeOn: Side.fields.madeOn.pipe(S.withConstructorDefault(Effect.succeed(0)))
-}).annotate({ description: "A legacy side, whose missing row revision was read as zero" })
+class LegacySide extends S.Opaque<LegacySide, { readonly brand: unique symbol }>()(
+  S.Struct({
+    ...Side.fields,
+    madeOn: Side.fields.madeOn.pipe(S.withConstructorDefault(Effect.succeed(0)))
+  }).annotate({ description: "A legacy side, whose missing row revision was read as zero" })
+) {}
 
 /** A decision an older page kept, with its legacy starting values owned by the side's fields. */
 const olderSide = (parts: {
@@ -122,7 +203,7 @@ const olderSide = (parts: {
 }): Side => {
   const { madeOn, seen, ...rest } = parts
   const initial = O.match(madeOn, {
-    onNone: () => LegacySide.make(rest),
+    onNone: () => Side.make(LegacySide.make(rest)),
     onSome: (madeOn) => Side.make({ ...rest, madeOn })
   })
   return O.match(seen, { onNone: () => initial, onSome: (seen) => Side.make({ ...initial, seen }) })
@@ -134,7 +215,7 @@ const olderSide = (parts: {
  * waited, it has no closed tabs' decisions beside it.
  */
 const olderLine = (input: {
-  readonly held: typeof OlderHeld.Type
+  readonly held: OlderHeld
   readonly seen: O.Option<Side["seen"]>
   /** This tab's own decision of the row waited beside it. */
   readonly waits: boolean
@@ -181,7 +262,7 @@ export const toWaiting = (stored: StoredWaiting): O.Option<Waiting> =>
         onNone: () => Named.make({ rows: entry.rows }),
         onSome: (beside) => Named.make({ rows: entry.rows, beside })
       })
-      const all = O.match(entry.theirs, { onNone: () => named, onSome: (theirs) => ({ ...named, theirs }) })
+      const all = O.match(entry.theirs, { onNone: () => named, onSome: (theirs) => Named.make({ ...named, theirs }) })
       return { rows: {}, lines: {}, confirms, leftOver: O.some(all) }
     }
     const made = entry.madeOn
@@ -228,36 +309,46 @@ export const toStored: {
   (fileName: O.Option<string>): (waits: O.Option<Waiting>) => StoredWaiting
   (waits: O.Option<Waiting>, fileName: O.Option<string>): StoredWaiting
 } = dual(2, (waits: O.Option<Waiting>, fileName: O.Option<string>): StoredWaiting =>
-  O.map(waits, (entry) => ({
-    fileName,
-    confirms: O.some(entry.confirms),
-    seen: O.none(),
-    held: O.none(),
-    madeOn: {},
-    ...O.match(entry.leftOver, {
-      onSome: (named) => ({
-        leftOver: true,
-        rows: named.rows,
-        beside: O.some(named.beside),
-        theirs: O.some(named.theirs),
-        waits: O.none(),
-        lines: O.none()
-      }),
-      onNone: () => ({
-        leftOver: false,
-        rows: {},
-        beside: O.none(),
-        theirs: O.none(),
-        waits: O.some(R.map(entry.rows, sideTo)),
-        lines: O.some(
-          R.map(entry.lines, (line) => ({
-            sides: A.map(line.sides, sideTo),
-            theirs: line.theirs
-          }))
-        )
-      })
-    })
-  }))
+  O.map(waits, (entry) =>
+    WaitingEntry.make(
+      {
+        fileName,
+        confirms: O.some(entry.confirms),
+        seen: O.none(),
+        held: O.none(),
+        madeOn: {},
+        ...O.match(entry.leftOver, {
+          onSome: (named) => ({
+            leftOver: true,
+            rows: named.rows,
+            beside: O.some(named.beside),
+            theirs: O.some(named.theirs),
+            waits: O.none(),
+            lines: O.none()
+          }),
+          onNone: () => ({
+            leftOver: false,
+            rows: {},
+            beside: O.none(),
+            theirs: O.none(),
+            waits: O.some(R.map(entry.rows, sideTo)),
+            lines: O.some(
+              R.map(entry.lines, (line) =>
+                StoredLine.make(
+                  {
+                    sides: A.map(line.sides, sideTo),
+                    theirs: line.theirs
+                  },
+                  { disableChecks: true }
+                )
+              )
+            )
+          })
+        })
+      },
+      { disableChecks: true }
+    )
+  )
 )
 
 const asText = S.fromJsonString(StoredWaiting)

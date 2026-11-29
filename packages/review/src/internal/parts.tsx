@@ -4,14 +4,17 @@
  *
  * @packageDocumentation
  */
-import { ReviewText } from "./ReviewText.rules.ts"
-import { refCallback } from "./browser.ts"
+
+import { useAtom, useAtomValue } from "@effect/atom-react"
+import * as ScopedAtom from "@effect/atom-react/ScopedAtom"
+import * as A from "effect/Array"
 import { identity } from "effect/Function"
-import * as Str from "effect/String"
-import { CellMark } from "@inventory/review/ReviewTypes"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
-import { $ReviewId } from "./identity.ts"
+import * as Str from "effect/String"
+import * as Atom from "effect/reactivity/Atom"
+
+import { cn } from "cn"
 import {
   ArrowRightIcon,
   CheckIcon,
@@ -21,21 +24,17 @@ import {
   WandSparklesIcon,
   XIcon
 } from "lucide-react"
-import { useAtom, useAtomValue } from "@effect/atom-react"
-import * as ScopedAtom from "@effect/atom-react/ScopedAtom"
-import * as Atom from "effect/reactivity/Atom"
-import { lazy, Suspense, useId, useRef } from "react"
-import type { ReactNode } from "react"
-import { cn } from "cn"
 import { Slot } from "radix-ui"
-import { ProposedChip, SourceMark } from "@inventory/ui/ProposedValue"
+import * as React from "react"
+
+import { contentBelow, narrowBelow } from "@inventory/ui/ContentWidth"
 import { sourceAndConfidence } from "@inventory/ui/ProposalSource"
+import { ProposedChip, SourceMark } from "@inventory/ui/ProposedValue"
 import { StatusPill } from "@inventory/ui/StatusPill"
 import { Button } from "@inventory/ui/components/button"
 import { Field, FieldLabel } from "@inventory/ui/components/field"
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@inventory/ui/components/hover-card"
 import { Input } from "@inventory/ui/components/input"
-import { contentBelow, narrowBelow } from "@inventory/ui/ContentWidth"
 import {
   Popover,
   PopoverArrow,
@@ -45,7 +44,8 @@ import {
   PopoverTrigger
 } from "@inventory/ui/components/popover"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@inventory/ui/components/tooltip"
-import { choicesOf, pickedChoice, spellingOf, valueWords, variantsText } from "@inventory/review/ReviewDraft"
+
+import { choicesOf, pickedChoice, spellingOf, valueWords, variantsText } from "../ReviewDraft.rules.ts"
 import type {
   Fix,
   FixGroup,
@@ -54,8 +54,12 @@ import type {
   ReviewColumn,
   ReviewWords,
   RowView
-} from "@inventory/review/ReviewTypes"
-import { defaultReviewWords } from "@inventory/review/ReviewWords"
+} from "../ReviewRegion.schema.ts"
+import { CellMark } from "../ReviewRegion.schema.ts"
+import { defaultReviewWords } from "../ReviewWords.data.ts"
+import { ReviewText } from "./ReviewText.rules.ts"
+import { refCallback } from "./browser.ts"
+import { $ReviewId } from "./identity.ts"
 
 // Each enum's own guard, made once: these run for every row and every cell.
 const isCellMarkApplied = CellMark.guards.applied
@@ -85,7 +89,9 @@ export const regionLayout: Atom.Atom<Layout> = Atom.readable((get) =>
 
 // The phone's bottom sheet (vaul) is its own chunk, fetched when one first opens (and ahead of that on a phone by
 // ReviewRegion), never on a desk.
-export const PhoneDrawer = lazy(() => import("./PhoneDrawer.tsx").then((module) => ({ default: module.PhoneDrawer })))
+export const PhoneDrawer = React.lazy(() =>
+  import("./PhoneDrawer.tsx").then((module) => ({ default: module.PhoneDrawer }))
+)
 
 /**
  * What one overlay holds: open when nobody controls it, mounted once opened (so closing slides it away), whether a
@@ -102,12 +108,12 @@ const OverlayScope = ScopedAtom.make(() =>
 )
 
 type OverlayProps = {
-  readonly trigger: ReactNode
+  readonly trigger: React.ReactNode
   readonly title: string
   /** For the bottom sheet's hidden description. */
   readonly about: string
   /** Width only (`w-80`): the popover's look is the design system's. */
-  readonly children: ReactNode | ((close: () => void) => ReactNode)
+  readonly children: React.ReactNode | ((close: () => void) => React.ReactNode)
   readonly align?: "start" | "center" | "end"
   readonly side?: "top" | "bottom" | "left" | "right"
   readonly className?: string
@@ -150,7 +156,7 @@ function OverlayBody(props: OverlayProps) {
   const setByHover = (next: boolean) =>
     setHeld((before) => (before.byHover === next ? before : { ...before, byHover: next }))
   const stopTimer = () => window.clearTimeout(held.timer)
-  const trigger = useRef<HTMLElement>(null)
+  const trigger = React.useRef<HTMLElement>(null)
   if (layout === "narrow") {
     return (
       <>
@@ -166,7 +172,7 @@ function OverlayBody(props: OverlayProps) {
           {props.trigger}
         </Slot.Root>
         {opened || open ? (
-          <Suspense fallback={null}>
+          <React.Suspense fallback={null}>
             <PhoneDrawer
               open={open}
               onOpenChange={setOpen}
@@ -180,7 +186,7 @@ function OverlayBody(props: OverlayProps) {
             >
               <div className="flex flex-col gap-3 overflow-y-auto px-4 pb-6 text-sm">{body}</div>
             </PhoneDrawer>
-          </Suspense>
+          </React.Suspense>
         ) : null}
       </>
     )
@@ -275,7 +281,7 @@ export const codeFace = (column: ReviewColumn | undefined): string | undefined =
  * A value inside a line of text: a code in its face, anything else as plain text with no element of its own, so a
  * truncated line holds nothing that reaches past its edge.
  */
-export function ColumnText(props: { readonly column: ReviewColumn | undefined; readonly children: ReactNode }) {
+export function ColumnText(props: { readonly column: ReviewColumn | undefined; readonly children: React.ReactNode }) {
   return props.column?.code === true ? <span className="font-mono">{props.children}</span> : props.children
 }
 
@@ -358,7 +364,7 @@ export function CellValue(props: {
   /** How the column shows a value (`ReviewColumn.display`): money as the app shows it. */
   readonly display?: ((value: string) => string) | undefined
   readonly accepted?: boolean
-  readonly empty?: ReactNode
+  readonly empty?: React.ReactNode
   /** The row sits under a group heading that already says what its empty cell becomes ("empty → Foot"). */
   readonly stated?: boolean
 }) {
@@ -488,9 +494,9 @@ type CutTextProps = {
   /** The whole text, for the card. */
   readonly text: string
   /** What is drawn, when it is more than the text (a code in its face, hidden words for a screen reader). */
-  readonly children?: ReactNode
+  readonly children?: React.ReactNode
   /** What the card shows, when it is more than the text (an old and a new value). */
-  readonly card?: ReactNode
+  readonly card?: React.ReactNode
   readonly className?: string
 }
 
@@ -578,7 +584,15 @@ export function GroupChange(props: {
             ) : (
               <ProposedChip>{O.match(group.label, { onNone: () => group.to, onSome: (label) => label })}</ProposedChip>
             ),
-          onSome: (present) => <span>{present.map((choice) => valueWords(group, choice)).join(" or ")}?</span>
+          onSome: (present) => (
+            <span>
+              {A.join(
+                A.map(present, (choice) => valueWords(group, choice)),
+                " or "
+              )}
+              ?
+            </span>
+          )
         })
       )}
     </span>
@@ -638,7 +652,7 @@ export function WhyBody(props: {
             Undo this fix
           </Button>
         ) : O.isSome(choices) && props.onPick !== undefined ? (
-          choices.value.map((value) => (
+          A.map(choices.value, (value) => (
             <Button
               key={value}
               variant="secondary"
@@ -718,7 +732,7 @@ export function EditForm(props: EditFormProps) {
 }
 
 function EditBody(props: EditFormProps) {
-  const id = useId()
+  const id = React.useId()
   const [value, setValue] = useAtom(EditScope.use())
   return (
     <form

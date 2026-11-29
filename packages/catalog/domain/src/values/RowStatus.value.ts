@@ -3,6 +3,7 @@
  *
  * @packageDocumentation
  */
+
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 /** Where a row stands. The four counts add up to the rows of the file. `needs` splits into decision and cannot (`RowOutcome`). */
@@ -12,3 +13,7 @@ export const RowStatus = LiteralKit(["ready", "needs", "out", "already"]).annota
 })
 /** The decoded value of `RowStatus`. */
 export type RowStatus = typeof RowStatus.Type
+/** `RowStatus` on the wire. */
+export declare namespace RowStatus {
+  export type Encoded = "ready" | "needs" | "out" | "already"
+}

@@ -7,9 +7,10 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
-import * as A from "effect/Array"
 import * as Arbitrary from "effect/Arbitrary"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
@@ -17,6 +18,7 @@ import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+
 import { describeDocument } from "../../src/api/v1/Document.rules.ts"
 
 /** A part of a document as drawn: a JSON value, or one a generator may leave that JSON cannot hold. */
@@ -27,23 +29,37 @@ type Drawn =
   | { readonly _tag: "Object"; readonly entries: ReadonlyArray<readonly [string, Drawn]> }
 
 const Inner = S.suspend((): S.Codec<Drawn> => Drawn)
-const Leaf = S.TaggedStruct("Leaf", {
-  value: S.Union([S.Null, S.Boolean, S.Int.check(S.isBetween({ minimum: 0, maximum: 3 })), S.Literals(["s", "t"])])
-})
-const Odd = S.TaggedStruct("Odd", { odd: S.Literals(["undefined", "NaN", "Infinity"]) })
-const List = S.TaggedStruct("List", { items: S.Array(Inner).check(S.isMaxLength(3)) })
+class Leaf extends S.Opaque<Leaf, { readonly brand: unique symbol }>()(
+  S.TaggedStruct("Leaf", {
+    value: S.Union([S.Null, S.Boolean, S.Int.check(S.isBetween({ minimum: 0, maximum: 3 })), S.Literals(["s", "t"])])
+  }).annotate({ description: "A primitive drawn for the document comparison." })
+) {}
+class Odd extends S.Opaque<Odd, { readonly brand: unique symbol }>()(
+  S.TaggedStruct("Odd", { odd: S.Literals(["undefined", "NaN", "Infinity"]) }).annotate({
+    description: "A value that JSON cannot hold."
+  })
+) {}
+class List extends S.Opaque<List, { readonly brand: unique symbol }>()(
+  S.TaggedStruct("List", { items: S.Array(Inner).check(S.isMaxLength(3)) }).annotate({
+    description: "A list drawn for the document comparison."
+  })
+) {}
 /** An object as its entries in the order written; one-character keys, so a key is often written twice. */
-const Entries = S.TaggedStruct("Object", {
-  entries: S.Array(S.Tuple([S.String.check(S.isMaxLength(1)), Inner])).check(S.isMaxLength(3))
-})
+class Entries extends S.Opaque<Entries, { readonly brand: unique symbol }>()(
+  S.TaggedStruct("Object", {
+    entries: S.Array(S.Tuple([S.String.check(S.isMaxLength(1)), Inner])).check(S.isMaxLength(3))
+  }).annotate({ description: "An object as entries in the order written." })
+) {}
 const Drawn: S.Codec<Drawn> = S.Union([Leaf, Odd, List, Entries])
 
 /** How the copy is made from the original: drawn on its own, the same with its keys in reverse, lists made objects. */
-const Pair = S.Struct({
-  original: Drawn,
-  other: Drawn,
-  copy: S.Literals(["drawn", "reordered", "listsAsObjects"])
-})
+class Pair extends S.Opaque<Pair, { readonly brand: unique symbol }>()(
+  S.Struct({
+    original: Drawn,
+    other: Drawn,
+    copy: S.Literals(["drawn", "reordered", "listsAsObjects"])
+  }).annotate({ description: "Two drawn values and how the copy is made." })
+) {}
 
 /** An object's entries as JSON keeps them: a key written twice holds its last value. */
 const lastOfEach = (entries: ReadonlyArray<readonly [string, Drawn]>): ReadonlyArray<readonly [string, Drawn]> =>

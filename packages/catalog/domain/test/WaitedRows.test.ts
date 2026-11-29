@@ -1,19 +1,35 @@
-import { dual } from "effect/Function"
-// Rows of a save that waited (Benjamin, 2026-11-20: "Hold it, show both, ask"): such a row is written only while what is
-// stored of it is one of the decisions the sender knows the server may hold, or one of those as a match since left it.
-// Anything else is somebody's decision made since: it stays, the save names it, and the save's other rows are written.
-// The comparison and the write are one thing, whatever lands in between. Over the in-memory twins; the same on D1 is in
-// the app's WaitedRows and MatchAtomic slow tests.
+/**
+ * Rows of a save that waited (Benjamin, 2026-11-20: "Hold it, show both, ask"): such a row is written only while what is
+ * stored of it is one of the decisions the sender knows the server may hold, or one of those as a match since left it.
+ * Anything else is somebody's decision made since: it stays, the save names it, and the save's other rows are written.
+ * The comparison and the write are one thing, whatever lands in between. Over the in-memory twins; the same on D1 is in
+ * the app's WaitedRows and MatchAtomic slow tests.
+ *
+ * @packageDocumentation
+ */
+
 import { describe, expect, layer } from "@effect/vitest"
-import {
-  decisionFromFlags,
-  RowDecisionFlags,
-  ConfirmRequest,
-  SaveRequest,
-  DecisionDelta
-} from "@inventory/catalog-contract/Import/Decision.payload"
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
+import * as Layer from "effect/Layer"
+import * as MutableRef from "effect/MutableRef"
+import * as O from "effect/Option"
+import * as R from "effect/Record"
+import * as Ref from "effect/Ref"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+import * as SecureRandom from "effect/crypto/SecureRandom"
+
 import type { DecidedSince } from "@inventory/catalog-contract/Import/Decision.payload"
-import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import {
+  ConfirmRequest,
+  DecisionDelta,
+  RowDecisionFlags,
+  SaveRequest,
+  decisionFromFlags
+} from "@inventory/catalog-contract/Import/Decision.payload"
+import { MatchTakeBack, takenBackRowsNamed } from "@inventory/catalog-contract/Import/Import.read"
 import {
   AlreadyImported,
   DraftBusy,
@@ -22,26 +38,19 @@ import {
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { Field } from "@inventory/catalog-contract/values/Field.value"
-import { MatchTakeBack, takenBackRowsNamed } from "@inventory/catalog-contract/Import/Import.read"
-import { decisionsMoved, draftTries, ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
-import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
+import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import type { CatalogState } from "@inventory/catalog-domain/Catalog.memory"
+import { CatalogMemoryRef, catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
+import type { Decided } from "@inventory/catalog-domain/Import/ImportStore.port"
+import { ImportStore, decisionsMoved, draftTries } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
+import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
 import { ItemsOfRow } from "@inventory/catalog-domain/Review/ItemsOfRow.reference"
-import { itemsOfRow } from "@inventory/catalog-domain/Review/Review.rules"
 import type { ItemsOfRow as ItemsOfRowShape } from "@inventory/catalog-domain/Review/Review.rules"
-import { catalogMemory, CatalogMemoryRef } from "@inventory/catalog-domain/Catalog.memory"
+import { itemsOfRow } from "@inventory/catalog-domain/Review/Review.rules"
 import { Forbidden } from "@inventory/kernel/AccessError"
 import type { Member } from "@inventory/kernel/Member"
-import * as A from "effect/Array"
-import * as Effect from "effect/Effect"
-import * as Layer from "effect/Layer"
-import * as MutableRef from "effect/MutableRef"
-import * as O from "effect/Option"
-import * as R from "effect/Record"
-import * as Ref from "effect/Ref"
-import * as SecureRandom from "effect/crypto/SecureRandom"
-import * as S from "effect/Schema"
-import * as Str from "effect/String"
+
 import { as, dana, elena, marcus, priya, stage, stagedTableOf } from "./support.ts"
 
 const App = Layer.mergeAll(catalogMemory, SecureRandom.layerWebCrypto)
@@ -88,17 +97,21 @@ const seeded = Effect.gen(function* () {
 
 type Imports = Effect.Success<typeof importsEndpoints>
 
+/** What a save through the endpoints answers. */
+type SaveAnswer = Effect.Success<ReturnType<Imports["decide"]>>
+
 // A save of rows as a screen sends it: what it sets and clears, the revision they were made on, and what they waited
 // over. A part the test leaves out is empty.
 const Written = S.toEncoded(RowDecisionFlags)
-const Save = S.Struct({
-  on: S.Int,
-  set: S.Record(S.String, Written).pipe(S.withConstructorDefault(Effect.succeed({}))),
-  clear: S.Array(S.String).pipe(S.withConstructorDefault(Effect.succeed([]))),
-  over: S.Record(S.String, Written.pipe(S.Option, S.Array)).pipe(S.withConstructorDefault(Effect.succeed({})))
-})
-type Save = (typeof Save)["~type.make.in"]
-const request = (input: Save) => {
+class Save extends S.Opaque<Save, { readonly brand: unique symbol }>()(
+  S.Struct({
+    on: S.Int,
+    set: S.Record(S.String, Written).pipe(S.withConstructorDefault(Effect.succeed({}))),
+    clear: S.Array(S.String).pipe(S.withConstructorDefault(Effect.succeed([]))),
+    over: S.Record(S.String, Written.pipe(S.Option, S.Array)).pipe(S.withConstructorDefault(Effect.succeed({})))
+  })
+) {}
+const request = (input: (typeof Save)["~type.make.in"]) => {
   const save = Save.make(input)
   const set = flags(save.set)
   const { clear } = save
@@ -117,12 +130,15 @@ const people = (imports: Imports, id: ImportId) => {
   return {
     params,
     /** Marcus saves live, on whatever the draft is at: the colleague. */
-    marcusSaves: Effect.fnUntraced(function* (save: Omit<Save, "on">) {
+    marcusSaves: Effect.fnUntraced(function* (
+      save: Omit<(typeof Save)["~type.make.in"], "on">
+    ): Effect.fn.Return<SaveAnswer, AlreadyImported | DraftBusy | Forbidden | ImportNotFound | RevisionAhead> {
       const now = yield* imports.get({ params }).pipe(as(marcus))
       return yield* imports.decide({ params, payload: request({ ...save, on: now.revision }) }).pipe(as(marcus))
     }),
     /** Dana's save, with the rows that waited. */
-    danaSaves: (save: Save) => imports.decide({ params, payload: request(save) }).pipe(as(dana)),
+    danaSaves: (save: (typeof Save)["~type.make.in"]) =>
+      imports.decide({ params, payload: request(save) }).pipe(as(dana)),
     matched: (field: Field, heading: (typeof headings)[number]) =>
       imports.match({ params, payload: { field, column: O.some(column(heading)) } }).pipe(as(marcus)),
     stored: (rows: ReadonlyArray<string>) =>
@@ -226,7 +242,7 @@ describe("a row that waited", () => {
     it.effect("sent twice (the answer was lost): the second changes nothing and names nothing", () =>
       Effect.gen(function* () {
         const { view, danaSaves, stored } = yield* seeded
-        const save: Save = {
+        const save: (typeof Save)["~type.make.in"] = {
           on: view.revision,
           set: { "row-4": { out: true }, "row-2": { stored: "replace" } },
           over: { "row-4": [O.none()], "row-2": [O.none()] }
@@ -246,7 +262,7 @@ describe("a row that waited", () => {
       Effect.gen(function* () {
         const { view, marcusSaves, danaSaves, stored } = yield* seeded
         yield* marcusSaves({ set: { "row-4": { out: true } } })
-        const mine: Save = {
+        const mine: (typeof Save)["~type.make.in"] = {
           on: view.revision,
           set: { "row-4": { edits: { name: "Rope" } } },
           over: { "row-4": [O.none()] }
@@ -601,7 +617,7 @@ describe("a row that waited across a match, and the items since", () => {
       const state = yield* Ref.get(ref)
       const drafts = yield* Effect.forEach(
         state.drafts,
-        Effect.fnUntraced(function* (entry) {
+        Effect.fnUntraced(function* (entry): Effect.fn.Return<CatalogState["drafts"][number], S.SchemaError> {
           if (entry.draft.id !== view.id) return entry
           const entries = yield* S.decodeEffect(Entries)(entry.draft.takenBackJson)
           // As an entry stored before `saved` was kept.
@@ -854,35 +870,51 @@ describe("a row of hers past those a match's entry names by row: the known limit
 })
 
 describe("what lands between a save's comparison and its write", () => {
+  /** The endpoints a windowed store serves, and how many saves it was asked for. */
+  type Windowed = { readonly imports: Imports; readonly tries: MutableRef.MutableRef<number> }
   /** The endpoints on a store whose first saves find `between` landed just before them; `tries` counts them. */
-  const windowed = Effect.fn("windowed")(function* (between: Effect.Effect<unknown>, times: number) {
-    const inner = yield* ImportStore
-    const tries = MutableRef.make(0)
-    const store = ImportStore.of({
-      ...inner,
-      decide: dual(
-        5,
-        (
-          self: Parameters<ImportStore["Service"]["decide"]>[0],
-          actor: Parameters<ImportStore["Service"]["decide"]>[1],
-          delta: Parameters<ImportStore["Service"]["decide"]>[2],
-          read: Parameters<ImportStore["Service"]["decide"]>[3],
-          expected: Parameters<ImportStore["Service"]["decide"]>[4]
-        ) => {
-          const perform = Effect.fn("windowed.decide")(function* (
-            ...args: Parameters<ImportStore["Service"]["decide"]>
-          ) {
-            if (MutableRef.updateAndGet(tries, (n) => n + 1) <= times) yield* between
-            return yield* inner.decide(...args)
-          })
-          return perform(self, actor, delta, read, expected)
-        }
-      )
+  const windowed: {
+    (
+      times: number
+    ): (between: Effect.Effect<unknown>) => Effect.Effect<Windowed, never, Effect.Services<typeof importsEndpoints>>
+    (
+      between: Effect.Effect<unknown>,
+      times: number
+    ): Effect.Effect<Windowed, never, Effect.Services<typeof importsEndpoints>>
+  } = dual(
+    2,
+    Effect.fn("windowed")(function* (
+      between: Effect.Effect<unknown>,
+      times: number
+    ): Effect.fn.Return<Windowed, never, Effect.Services<typeof importsEndpoints>> {
+      const inner = yield* ImportStore
+      const tries = MutableRef.make(0)
+      const store = ImportStore.of({
+        ...inner,
+        decide: dual(
+          5,
+          (
+            self: Parameters<ImportStore["Service"]["decide"]>[0],
+            actor: Parameters<ImportStore["Service"]["decide"]>[1],
+            delta: Parameters<ImportStore["Service"]["decide"]>[2],
+            read: Parameters<ImportStore["Service"]["decide"]>[3],
+            expected: Parameters<ImportStore["Service"]["decide"]>[4]
+          ) => {
+            const perform = Effect.fn("windowed.decide")(function* (
+              ...args: Parameters<ImportStore["Service"]["decide"]>
+            ): Effect.fn.Return<Decided> {
+              if (MutableRef.updateAndGet(tries, (n) => n + 1) <= times) yield* between
+              return yield* inner.decide(...args)
+            })
+            return perform(self, actor, delta, read, expected)
+          }
+        )
+      })
+      const imports = yield* importsEndpoints.pipe(Effect.provideService(ImportStore, store))
+      return { imports, tries }
     })
-    const imports = yield* importsEndpoints.pipe(Effect.provideService(ImportStore, store))
-    return { imports, tries }
-  })
-  const waiting = (on: number): Save => ({
+  )
+  const waiting = (on: number): (typeof Save)["~type.make.in"] => ({
     on,
     set: { "row-4": { edits: { name: "Rope" } } },
     over: { "row-4": [O.none()] }
@@ -1136,7 +1168,9 @@ describe("what a save with rows that waited costs", () => {
           )
         )
         // The save's own Replaces, made before the match, ask the review; what the rows that waited name does not.
-        const reviewsOf = Effect.fnUntraced(function* (named: number) {
+        const reviewsOf = Effect.fnUntraced(function* (
+          named: number
+        ): Effect.fn.Return<number, AlreadyImported | DraftBusy | Forbidden | ImportNotFound | RevisionAhead> {
           MutableRef.set(read, 0)
           yield* people(imports, view.id).danaSaves({
             on: replaced.revision,
@@ -1182,9 +1216,12 @@ describe("a row that waited, and who last saved what is stored", () => {
     yield* stockSack
     const seeded = yield* seededSacks
     const { imports, view, params } = seeded
-    const sends = (who: Member) => (save: Save) => imports.decide({ params, payload: request(save) }).pipe(as(who))
+    const sends = (who: Member) => (save: (typeof Save)["~type.make.in"]) =>
+      imports.decide({ params, payload: request(save) }).pipe(as(who))
     const presses = (who: Member) =>
-      Effect.fnUntraced(function* (save: Omit<Save, "on">) {
+      Effect.fnUntraced(function* (
+        save: Omit<(typeof Save)["~type.make.in"], "on">
+      ): Effect.fn.Return<SaveAnswer, AlreadyImported | DraftBusy | Forbidden | ImportNotFound | RevisionAhead> {
         const now = yield* imports.get({ params }).pipe(as(who))
         return yield* sends(who)({ ...save, on: now.revision })
       })
@@ -1200,7 +1237,7 @@ describe("a row that waited, and who last saved what is stored", () => {
     })
     return { ...seeded, sends, presses, credit }
   })
-  const outOverMine = (on: number): Save => ({
+  const outOverMine = (on: number): (typeof Save)["~type.make.in"] => ({
     on,
     set: { "row-2": { out: true } },
     over: { "row-2": [O.none(), O.some(mine)] }

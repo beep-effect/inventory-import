@@ -4,11 +4,14 @@
  *
  * @packageDocumentation
  */
-import * as O from "effect/Option"
+
 import * as Effect from "effect/Effect"
-import { Named } from "../Draft.state.ts"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
+
 import { RowDecision } from "@inventory/catalog-contract/Import/Decision.payload"
+
+import { Named } from "../Draft.state.ts"
 import { namedWords, rowsWords } from "./leftOver.ts"
 
 /**
@@ -38,6 +41,32 @@ export const Notice = S.TaggedUnion({
 }).annotate({ description: "What a tab says of the person's unsaved decisions, until it is dismissed" })
 /** The decoded value of `Notice`. */
 export type Notice = typeof Notice.Type
+export declare namespace Notice {
+  export type TakenUp = Extract<Notice, { readonly _tag: "TakenUp" }>
+  export namespace TakenUp {
+    export interface Encoded {
+      readonly _tag: "TakenUp"
+      readonly importId: string
+      readonly fileName: string | null
+      readonly rows: ReadonlyArray<string>
+      readonly named?: boolean
+      readonly at: number
+    }
+  }
+  export type Removed = Extract<Notice, { readonly _tag: "Removed" }>
+  export namespace Removed {
+    export interface Encoded {
+      readonly _tag: "Removed"
+      readonly importId: string
+      readonly fileName: string | null
+      readonly rows: Readonly<Record<string, RowDecision.Encoded | null>>
+      readonly beside: Readonly<Record<string, ReadonlyArray<RowDecision.Encoded | null>>>
+      readonly theirs?: Readonly<Record<string, RowDecision.Encoded | null>>
+      readonly at: number
+    }
+  }
+  export type Encoded = TakenUp.Encoded | Removed.Encoded
+}
 
 /** One tab's notices as this browser keeps them; none is no entry. */
 export const NoticesKept = Notice.pipe(S.Array, S.OptionFromNullOr).annotate({
@@ -45,6 +74,9 @@ export const NoticesKept = Notice.pipe(S.Array, S.OptionFromNullOr).annotate({
 })
 /** The decoded value of `NoticesKept`. */
 export type NoticesKept = typeof NoticesKept.Type
+export declare namespace NoticesKept {
+  export type Encoded = ReadonlyArray<Notice.Encoded> | null
+}
 
 const asText = S.fromJsonString(NoticesKept)
 const decodeText = S.decodeUnknownOption(asText)
@@ -58,7 +90,7 @@ export const noticesFromText = (text: O.Option<string>): NoticesKept =>
   O.flatMap(text, (text) => O.flatten(decodeText(text)))
 
 /** A removed import's complete naming, supplying older missing comparisons through the Named maker. */
-export const namedIn = ({ beside, rows, theirs }: Extract<Notice, { readonly _tag: "Removed" }>): Named =>
+export const namedIn = ({ beside, rows, theirs }: Notice.Removed): Named =>
   O.match(theirs, {
     onNone: () => Named.make({ rows, beside }),
     onSome: (theirs) => Named.make({ rows, beside, theirs })

@@ -11,34 +11,38 @@
  *
  * @packageDocumentation
  */
-import { Story } from "@alchemy.run/domain/Story"
+
 import { it } from "@effect/vitest"
+import * as O from "effect/Option"
+
+import { Story } from "@alchemy.run/domain/Story"
+
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { CurrentActor } from "../src/Actor/Actor.context.ts"
-import type { Actor } from "../src/Actor/Actor.context.ts"
-import { Catalog } from "../src/Catalog.model.ts"
-import { NotPermitted } from "../src/Import/Import.rejection.ts"
-import * as CreateItem from "../src/Item/commands/CreateItem.command.ts"
-import * as RemoveItem from "../src/Item/commands/RemoveItem.command.ts"
-import * as ReplaceItem from "../src/Item/commands/ReplaceItem.command.ts"
-import { ChangedSince } from "../src/Item/commands/ReplaceItem.command.ts"
-import * as RestoreItem from "../src/Item/commands/RestoreItem.command.ts"
-import * as ItemCreated from "../src/Item/events/ItemCreated.event.ts"
-import * as ItemRemoved from "../src/Item/events/ItemRemoved.event.ts"
-import * as ItemReplaced from "../src/Item/events/ItemReplaced.event.ts"
-import * as ItemRestored from "../src/Item/events/ItemRestored.event.ts"
-import { Item } from "../src/Item/Item.aggregate.ts"
-import { ItemNotFound } from "../src/Item/Item.rejection.ts"
+import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
+import { Catalog } from "@inventory/catalog-domain/Catalog.model"
+import { NotPermitted } from "@inventory/catalog-domain/Import/Import.rejection"
+import { Item } from "@inventory/catalog-domain/Item/Item.aggregate"
+import { ItemNotFound } from "@inventory/catalog-domain/Item/Item.rejection"
+import * as CreateItem from "@inventory/catalog-domain/Item/commands/CreateItem.command"
+import * as RemoveItem from "@inventory/catalog-domain/Item/commands/RemoveItem.command"
+import * as ReplaceItem from "@inventory/catalog-domain/Item/commands/ReplaceItem.command"
+import { ChangedSince } from "@inventory/catalog-domain/Item/commands/ReplaceItem.command"
+import * as RestoreItem from "@inventory/catalog-domain/Item/commands/RestoreItem.command"
+import * as ItemCreated from "@inventory/catalog-domain/Item/events/ItemCreated.event"
+import * as ItemRemoved from "@inventory/catalog-domain/Item/events/ItemRemoved.event"
+import * as ItemReplaced from "@inventory/catalog-domain/Item/events/ItemReplaced.event"
+import * as ItemRestored from "@inventory/catalog-domain/Item/events/ItemRestored.event"
+
 import { itemKeyOf } from "../src/Item/ItemText.schema.ts"
 import { CatalogHandlersAnyone } from "./session.ts"
 
 const story = Story.make(Catalog, { layer: CatalogHandlersAnyone })
 
-const ana: Actor = { organizationId: "org_prairie", memberId: "ana", role: "editor" }
-const dana: Actor = { organizationId: "org_prairie", memberId: "dana", role: "admin" }
-const priya: Actor = { organizationId: "org_prairie", memberId: "priya", role: "viewer" }
+const ana: Actor = Actor.make({ organizationId: "org_prairie", memberId: "ana", role: "editor", agent: O.none() })
+const dana: Actor = Actor.make({ organizationId: "org_prairie", memberId: "dana", role: "admin", agent: O.none() })
+const priya: Actor = Actor.make({ organizationId: "org_prairie", memberId: "priya", role: "viewer", agent: O.none() })
 // An admin of the second organization: a role is no key to another organization's items.
-const elena: Actor = { organizationId: "org_northline", memberId: "elena", role: "admin" }
+const elena: Actor = Actor.make({ organizationId: "org_northline", memberId: "elena", role: "admin", agent: O.none() })
 
 // Two imports of Prairie: the first creates the bolt, the second replaces it.
 const first = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")

@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+
 import * as S from "effect/Schema"
 
 /**
@@ -15,3 +16,7 @@ export const Columns = S.String.check(S.isMaxLength(10_000)).annotate({
 })
 /** The decoded value of `Columns`. */
 export type Columns = typeof Columns.Type
+/** `Columns` on the wire. */
+export declare namespace Columns {
+  export type Encoded = string
+}

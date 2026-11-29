@@ -1,29 +1,23 @@
 /**
  * A draft's confirm: what is sent with it, and what holds it back until a newer picture is read.
- * Its package's own: the events of `Draft.state.ts` (`draftEvents.ts`) confirm through it.
+ * Its package's own: the events of the draft (`draftEvents.ts`) confirm through it.
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+
 import type { StaleAccept } from "@inventory/catalog-contract/Import/Decision.payload"
-import {
-  DraftEffect,
-  HeldBack,
-  changesBetween,
-  deltaOf,
-  hasDecision,
-  only,
-  sameDecision,
-  shown
-} from "../Draft.state.ts"
+
 import type { Draft, Side, Stepped } from "../Draft.state.ts"
-import { matchWithin, oldestOf } from "./draftParts.ts"
-import { changesOf, heldAt, heldDecisions } from "./draftHolds.ts"
+import { DraftEffect, HeldBack, changesBetween, deltaOf, hasDecision, only, sameDecision } from "../Draft.state.ts"
+import { changesOf, heldAt, heldDecisions, shown } from "./draftHolds.ts"
 import { lined } from "./draftLines.ts"
-import { sending } from "./draftSaves.ts"
+import { matchWithin, oldestOf } from "./draftParts.ts"
+import { sending } from "./draftSends.ts"
 
 /**
  * The confirm is not made: the import changed since the picture it was pressed on. Said on the screen: nothing was
@@ -40,7 +34,10 @@ export const holdingBack: {
     confirm: "idle",
     seenWhileWaiting: O.none(),
     heldUntil: O.isSome(draft.heldBack) ? Math.max(draft.heldUntil, why.until) : why.until,
-    heldBack: O.some({ read: false, apart: before.apart, accepts: [...before.accepts, ...why.accepts] })
+    heldBack: HeldBack.makeOption(
+      { read: false, apart: before.apart, accepts: [...before.accepts, ...why.accepts] },
+      { disableChecks: true }
+    )
   })
 })
 
@@ -60,7 +57,9 @@ export const reached = (draft: Draft): Draft =>
           (_change, rowId) => !A.some(why.accepts, (taken) => taken.rowId === rowId)
         )
       ).length
-      return read === why.read && apart === why.apart ? draft : { ...draft, heldBack: O.some({ ...why, read, apart }) }
+      return read === why.read && apart === why.apart
+        ? draft
+        : { ...draft, heldBack: HeldBack.makeOption({ ...why, read, apart }, { disableChecks: true }) }
     }
   })
 

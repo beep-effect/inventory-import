@@ -7,15 +7,19 @@
  *
  * @packageDocumentation
  */
-import { D1, D1Binding, NoRows } from "@beep/d1/D1"
-import { D1Error } from "@beep/d1/D1Error"
-import { D1Test, D1TestOptions } from "@beep/d1/D1Test"
+
 import { describe, expect, layer } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as S from "effect/Schema"
 import * as SqlClient from "effect/sql/SqlClient"
+import type * as SqlError from "effect/sql/SqlError"
 import * as SqlSchema from "effect/sql/SqlSchema"
+
+import { D1, D1Binding, NoRows } from "@beep/d1/D1"
+import { D1Error } from "@beep/d1/D1Error"
+import { D1Test, D1TestOptions } from "@beep/d1/D1Test"
+
 import { modelD1 } from "../src/Database.layer.ts"
 
 const TestDatabase = D1Test.layer(
@@ -35,7 +39,7 @@ const OnBinding = D1Binding.pipe(
 )
 
 const NoteId = S.String.check(S.isMinLength(1)).pipe(S.brand("NoteId"))
-const Note = S.Struct({ id: NoteId, body: S.String })
+class Note extends S.Opaque<Note, { readonly brand: unique symbol }>()(S.Struct({ id: NoteId, body: S.String })) {}
 
 const statements = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient
@@ -56,10 +60,14 @@ describe("the model Worker's D1 client", () => {
   layer(OnBinding)("on a test database", (it) => {
     it.effect(
       "writes a statement through its Schema and reads it back decoded",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        D1Error | S.SchemaError | SqlError.SqlError,
+        D1 | SqlClient.SqlClient
+      > {
         const d1 = yield* D1
         const { insert, all } = yield* statements
-        yield* d1.run(insert({ id: NoteId.make("one"), body: "First" }))
+        yield* d1.run(insert(Note.make({ id: NoteId.make("one"), body: "First" })))
         const rows = yield* all(undefined)
         expect(rows).toEqual([{ id: "one", body: "First" }])
       }, Effect.scoped)
@@ -67,12 +75,19 @@ describe("the model Worker's D1 client", () => {
 
     it.effect(
       "writes neither row of a batch whose second statement fails",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        S.SchemaError | SqlError.SqlError | readonly [readonly [], readonly []],
+        D1 | SqlClient.SqlClient
+      > {
         const d1 = yield* D1
         const { insert, all } = yield* statements
         const before = yield* all(undefined)
         const failed = yield* d1
-          .batch([insert({ id: NoteId.make("two"), body: "Second" }), insert({ id: NoteId.make("three"), body: "" })])
+          .batch([
+            insert(Note.make({ id: NoteId.make("two"), body: "Second" })),
+            insert(Note.make({ id: NoteId.make("three"), body: "" }))
+          ])
           .pipe(Effect.flip)
         expect(S.is(D1Error)(failed)).toBe(true)
         const after = yield* all(undefined)

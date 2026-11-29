@@ -1,76 +1,85 @@
-import { Row } from "../src/Reading/values/Row.value.ts"
-// A workbook can make the reader write thousands of notes (one for each number format Excel shows another way), and an
-// upload sends at most `maxNotes`: so staging keeps every note when they fit, and past it the warnings first, then
-// every other information note (called layout notes here: rows above the heading, blank rows), then the number-format
-// notes, and says in one more how many it did not keep, as
-// a warning when a warning was among them, so the Review step shows it. What it stages is a table the staged schemas
-// accept and an upload may send.
-//
-// The table is generated from `StagedTable` and given to staging as the reader writes it. Its notes are drawn from the
-// reader's `NoteKind` and a message, each note told apart from every other by its message and its row, in three tiers
-// written in the reverse of the order they are kept: number-format notes, then layout notes, then warnings, the first
-// of which is a total row naming generated rows. The counts are drawn anywhere, at the file's bound with every tier
-// there or with only one, or at the warnings' bound. The oracle is the three lists, compared whole.
+/**
+ * A workbook can make the reader write thousands of notes (one for each number format Excel shows another way), and an
+ * upload sends at most `maxNotes`: so staging keeps every note when they fit, and past it the warnings first, then
+ * every other information note (called layout notes here: rows above the heading, blank rows), then the number-format
+ * notes, and says in one more how many it did not keep, as
+ * a warning when a warning was among them, so the Review step shows it. What it stages is a table the staged schemas
+ * accept and an upload may send.
+ *
+ * The table is generated from `StagedTable` and given to staging as the reader writes it. Its notes are drawn from the
+ * reader's `NoteKind` and a message, each note told apart from every other by its message and its row, in three tiers
+ * written in the reverse of the order they are kept: number-format notes, then layout notes, then warnings, the first
+ * of which is a total row naming generated rows. The counts are drawn anywhere, at the file's bound with every tier
+ * there or with only one, or at the warnings' bound. The oracle is the three lists, compared whole.
+ *
+ * @packageDocumentation
+ */
+
 import { describe, expect, it } from "@effect/vitest"
-import { maxNotes, StagedTable, UploadHead } from "@inventory/catalog-contract/Staging/Staged.read"
-import { maxRowNumber } from "@inventory/catalog-contract/values/RowNumber.value"
-import { StagedNote } from "@inventory/catalog-contract/Staging/values/StagedNote.value"
-import { Note } from "@inventory/catalog-domain/Reading/values/Note.value"
-import { NoteKind } from "@inventory/catalog-domain/Reading/values/NoteKind.value"
-import { SpreadsheetTable } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
-import { stageTable } from "@inventory/catalog-domain/Staging/Staging.rules"
-import * as A from "effect/Array"
 import * as Arbitrary from "effect/Arbitrary"
+import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
+import { StagedTable, UploadHead, maxNotes } from "@inventory/catalog-contract/Staging/Staged.read"
+import { StagedNote } from "@inventory/catalog-contract/Staging/values/StagedNote.value"
+import { maxRowNumber } from "@inventory/catalog-contract/values/RowNumber.value"
+import { Column } from "@inventory/catalog-domain/Reading/values/Column.value"
+import { Note } from "@inventory/catalog-domain/Reading/values/Note.value"
+import { NoteKind } from "@inventory/catalog-domain/Reading/values/NoteKind.value"
+import { Row } from "@inventory/catalog-domain/Reading/values/Row.value"
+import { stageTable } from "@inventory/catalog-domain/Staging/Staging.rules"
+import { SpreadsheetTable } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
+
 const LayoutKind = NoteKind.check(
   S.makeFilter((kind: string) => kind !== "formatNotShown", { expected: "a kind of note other than a number format's" })
 )
+type LayoutKind = typeof LayoutKind.Type
 const LayoutKinds = S.NonEmptyArray(LayoutKind)
 const Message = S.String.check(S.isMinLength(1), S.isMaxLength(200))
 const Tier = S.Literals(["warning", "layout", "format"])
+type Tier = typeof Tier.Type
 const Aim = S.Literals(["anywhere", "atTheFilesBound", "oneTierAtTheFilesBound", "atTheWarningsBound"])
+type Aim = typeof Aim.Type
 const Count = S.Int.check(S.isBetween({ minimum: 0, maximum: 2 * maxNotes }))
 const Shift = S.Int.check(S.isBetween({ minimum: -1, maximum: 1 }))
 
 // How many notes of each tier a file has.
-const Counts = S.Struct({ warning: Count, layout: Count, format: Count })
-type Counts = typeof Counts.Type
+class Counts extends S.Opaque<Counts, { readonly brand: unique symbol }>()(
+  S.Struct({ warning: Count, layout: Count, format: Count })
+) {}
 
 /** How many notes of each tier the file has, from the draw. */
-const countsOf = (aim: typeof Aim.Type, drawn: Counts, shift: number, only: typeof Tier.Type): Counts => {
+const countsOf = (aim: Aim, drawn: Counts, shift: number, only: Tier): Counts => {
   const bound = maxNotes + shift
   if (aim === "atTheFilesBound") {
     const warning = Math.min(drawn.warning, bound)
     const layout = Math.min(drawn.layout, bound - warning)
-    return { warning, layout, format: bound - warning - layout }
+    return Counts.make({ warning, layout, format: bound - warning - layout })
   }
   if (aim === "oneTierAtTheFilesBound") {
-    return {
+    return Counts.make({
       warning: only === "warning" ? bound : 0,
       layout: only === "layout" ? bound : 0,
       format: only === "format" ? bound : 0
-    }
+    })
   }
-  if (aim === "atTheWarningsBound") return { ...drawn, warning: maxNotes - 1 + shift }
+  if (aim === "atTheWarningsBound") return Counts.make({ ...drawn, warning: maxNotes - 1 + shift })
   return drawn
 }
 
 /** `count` notes of one tier, each with a message and a row of its own. */
-const tier = (
-  count: number,
-  make: (n: number) => Omit<Note, "message" | "rows">,
-  message: string
-): ReadonlyArray<Note> =>
+const tier = (count: number, make: (n: number) => Pick<Note, "kind" | "level">, message: string): ReadonlyArray<Note> =>
   count === 0
     ? []
-    : A.makeBy(count, (n) => ({
-        ...make(n),
-        message: `${message} ${make(n).kind} ${n}`,
-        rows: [(n % maxRowNumber) + 1]
-      }))
+    : A.makeBy(count, (n) =>
+        Note.make({
+          ...make(n),
+          message: `${message} ${make(n).kind} ${n}`,
+          rows: [(n % maxRowNumber) + 1]
+        })
+      )
 
 describe("a staged file's notes", () => {
   it.prop(
@@ -88,11 +97,11 @@ describe("a staged file's notes", () => {
     ],
     ([table, staged, kinds, message, totalRows, aim, drawn, shift, only]) => {
       const counts = countsOf(aim, drawn, shift, only)
-      const kindAt = (n: number): typeof LayoutKind.Type => O.getOrThrow(A.get(kinds, n % kinds.length))
+      const kindAt = (n: number): LayoutKind => O.getOrThrow(A.get(kinds, n % kinds.length))
       const warnings: ReadonlyArray<Note> = A.map(
         tier(counts.warning, (n) => ({ kind: kindAt(n), level: "warning" }), message),
         // The first warning is a total row, naming its rows: the review reads them.
-        (note, n) => (n === 0 ? { ...note, kind: "totalRow", rows: totalRows } : note)
+        (note, n) => (n === 0 ? Note.make({ ...note, kind: "totalRow", rows: totalRows }) : note)
       )
       const layouts = tier(counts.layout, (n) => ({ kind: kindAt(n), level: "info" }), message)
       const formats = tier(counts.format, () => ({ kind: "formatNotShown", level: "info" }), message)
@@ -102,7 +111,7 @@ describe("a staged file's notes", () => {
           ...table,
           fileName: staged.fileName,
           headerRowNumber: staged.headerRowNumber,
-          columns: A.map(staged.columns, (column) => ({ ...column, header: column.label })),
+          columns: A.map(staged.columns, (column) => Column.make({ ...column, header: column.label })),
           rows: A.map(staged.rows, (row) =>
             Row.make({
               rowNumber: row.rowNumber,

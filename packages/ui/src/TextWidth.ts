@@ -7,11 +7,20 @@
  * @packageDocumentation
  */
 
+import { dual } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
-import * as Str from "effect/String"
+import * as S from "effect/Schema"
 
-type FontFamilies = { readonly sans: string; readonly mono: string }
+import { fontFamilyWithDefault } from "./internal/FontFamily.codec.ts"
+
+class FontFamilies extends S.Opaque<FontFamilies, { readonly brand: unique symbol }>()(
+  S.Struct({
+    sans: fontFamilyWithDefault("sans-serif").annotateKey({ description: "Computed sans-serif font stack" }),
+    mono: fontFamilyWithDefault("monospace").annotateKey({ description: "Computed monospace font stack" })
+  }).annotate({ description: "Font stacks used when measuring a table cell." })
+) {}
+const readFamilies = S.decodeOption(FontFamilies)
 
 // The outer Option distinguishes not initialized from a browser that has no 2D context.
 let context: O.Option<O.Option<CanvasRenderingContext2D>> = O.none()
@@ -27,22 +36,16 @@ const canvasContext = (): O.Option<CanvasRenderingContext2D> =>
     }
   })
 
-const fontFamilies = (): FontFamilies =>
+const fontFamilies = (): O.Option<FontFamilies> =>
   O.match(families, {
-    onSome: (held) => held,
+    onSome: O.some,
     onNone: () => {
       const style = getComputedStyle(document.documentElement)
-      const read = {
-        sans: O.match(O.liftPredicate(style.getPropertyValue("--font-sans"), Str.isNonEmpty), {
-          onNone: () => "sans-serif",
-          onSome: (value) => value
-        }),
-        mono: O.match(O.liftPredicate(style.getPropertyValue("--font-mono"), Str.isNonEmpty), {
-          onNone: () => "monospace",
-          onSome: (value) => value
-        })
-      }
-      families = O.some(read)
+      const read = readFamilies({
+        sans: style.getPropertyValue("--font-sans"),
+        mono: style.getPropertyValue("--font-mono")
+      })
+      families = read
       return read
     }
   })
@@ -51,11 +54,16 @@ const cache = MutableHashMap.empty<string, number>()
 /** The table's text size (`--text-table` in `index.css`), in pixels. */
 const tableTextSize = 13
 
+type TextWidthOptions = { readonly medium: boolean; readonly mono: boolean }
+
 /**
  * The width of `text` in the table's face: the text face, or the mono face a SKU is set in; `medium` is the weight
  * a proposed value's chip uses. The same text is measured once.
  */
-export const textWidth = (text: string, options: { readonly medium: boolean; readonly mono: boolean }): number => {
+export const textWidth: {
+  (options: TextWidthOptions): (text: string) => number
+  (text: string, options: TextWidthOptions): number
+} = dual(2, (text: string, options: TextWidthOptions): number => {
   const medium = options.medium
   const mono = options.mono
   const key = `${medium ? "m" : "r"}${mono ? "c" : "t"}${text}`
@@ -65,12 +73,17 @@ export const textWidth = (text: string, options: { readonly medium: boolean; rea
       O.match(canvasContext(), {
         onNone: () => text.length * 7.5,
         onSome: (context) => {
-          const families = fontFamilies()
-          context.font = `${medium ? 500 : 400} ${tableTextSize}px ${mono ? families.mono : families.sans}`
-          const width = context.measureText(text).width
-          MutableHashMap.set(cache, key, width)
-          return width
+          const font = O.map(fontFamilies(), (families) => (mono ? families.mono : families.sans))
+          return O.match(font, {
+            onNone: () => text.length * 7.5,
+            onSome: (family) => {
+              context.font = `${medium ? 500 : 400} ${tableTextSize}px ${family}`
+              const width = context.measureText(text).width
+              MutableHashMap.set(cache, key, width)
+              return width
+            }
+          })
         }
       })
   })
-}
+})

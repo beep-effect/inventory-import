@@ -35,7 +35,7 @@ what it found is the library's change to answer in the code, and says which file
 `--no-full-check` leaves step 10 out. Nothing is committed: read the difference, then commit it.
 """
 import base64, datetime, gzip, hashlib, io, json, os, re, select, shutil, socket, subprocess, sys, tarfile, tempfile
-import threading, urllib.request
+import threading, time, urllib.request
 from pathlib import Path
 
 REGISTRY = "https://pkg.alchemy.run"
@@ -83,10 +83,43 @@ class KeepRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
+# A registry answer that is worth asking again: the server's own failure, or a gateway in front of it. Seen on
+# 2026-11-29 (goals/repository-acceptance, step 2): one 500 from pkg.alchemy.run stopped a re-pin at step 1 with
+# "HTTPError: HTTP Error 500", naming neither the package nor the address, and the same addresses answered at once.
+PASSING = (500, 502, 503, 504)
+TRIES = 3
+
+
+def asked(what: str, address: str, call):
+    """`call()`, asked again after a failure that passes (`PASSING`, or no answer at all), up to `TRIES` times.
+
+    A redirect or a 404 is an answer and is handed back as the `HTTPError` urllib raises for it. Any other failure,
+    and one that is still there at the last try, stops the move naming the package, the address and what came back.
+    """
+    for attempt in range(1, TRIES + 1):
+        try:
+            return call()
+        except urllib.error.HTTPError as answer:
+            if 300 <= answer.code < 400 or answer.code == 404:
+                raise
+            if answer.code not in PASSING:
+                raise SystemExit(f"{what}: {address} answered HTTP {answer.code} {answer.reason}")
+            if attempt == TRIES:
+                raise SystemExit(f"{what}: {address} answered HTTP {answer.code} {answer.reason}, {TRIES} times")
+            failure = f"HTTP {answer.code}"
+        except (urllib.error.URLError, TimeoutError, ConnectionError) as error:
+            if attempt == TRIES:
+                raise SystemExit(f"{what}: {address} could not be reached, {attempt} times: {error}")
+            failure = str(error)
+        say(f"  {what}: {address} answered {failure}; asking again ({attempt + 1} of {TRIES})")
+        time.sleep(2 * attempt)
+
+
 def tarball_address(name: str, commit: str) -> str:
     opener = urllib.request.build_opener(KeepRedirect)
+    address = f"{REGISTRY}/{name}/{commit}"
     try:
-        opener.open(f"{REGISTRY}/{name}/{commit}", timeout=60)
+        asked(name, address, lambda: opener.open(address, timeout=60))
     except urllib.error.HTTPError as answer:
         if answer.code in (301, 302, 307, 308):
             return REGISTRY + answer.headers["location"]
@@ -99,9 +132,15 @@ def tarball_address(name: str, commit: str) -> str:
     raise SystemExit(f"{name}: the registry did not redirect to a tarball")
 
 
-def download(address: str) -> bytes:
-    with urllib.request.urlopen(address, timeout=300) as answer:
-        data = answer.read()
+def download(address: str, name: str = "a package") -> bytes:
+    def read() -> bytes:
+        with urllib.request.urlopen(address, timeout=300) as answer:
+            return answer.read()
+
+    try:
+        data = asked(name, address, read)
+    except urllib.error.HTTPError as answer:
+        raise SystemExit(f"{name}: {address} answered HTTP {answer.code} {answer.reason}")
     stated = ADDRESS.match(address)
     if stated is None or hashlib.sha256(data).hexdigest() != stated.group(2):
         raise SystemExit(f"{address}: the bytes are not the ones its address names")
@@ -141,7 +180,7 @@ def fetch(commit: str) -> dict:
                 raise SystemExit(f"{name}: two packages name two builds of it")
             continue
         address = address or tarball_address(name, commit)
-        data = download(address)
+        data = download(address, name)
         files = members(data)
         manifest = json.loads(next(body for m, body in files if m.name == "package/package.json"))
         fetched[name] = {"address": address, "data": data, "files": files, "manifest": manifest}

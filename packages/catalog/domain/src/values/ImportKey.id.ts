@@ -3,6 +3,7 @@
  *
  * @packageDocumentation
  */
+
 import * as S from "effect/Schema"
 
 /**
@@ -16,3 +17,7 @@ export const ImportKey = S.String.check(S.isMinLength(1), S.isMaxLength(64))
   .annotate({ description: "An import's id, as the model's commands take it" })
 /** The decoded value of `ImportKey`: the contract's `ImportId`. */
 export type ImportKey = typeof ImportKey.Type
+/** `ImportKey` on the wire. */
+export declare namespace ImportKey {
+  export type Encoded = string
+}

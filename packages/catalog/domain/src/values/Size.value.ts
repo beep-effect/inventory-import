@@ -3,6 +3,7 @@
  *
  * @packageDocumentation
  */
+
 import * as S from "effect/Schema"
 
 /**
@@ -36,3 +37,7 @@ export const Size = S.Int.check(S.isGreaterThanOrEqualTo(1)).annotate({
  * @since 0.0.0
  */
 export type Size = typeof Size.Type
+/** `Size` on the wire. */
+export declare namespace Size {
+  export type Encoded = number
+}

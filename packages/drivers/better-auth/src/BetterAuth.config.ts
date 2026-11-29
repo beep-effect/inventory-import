@@ -4,11 +4,14 @@
  *
  * @packageDocumentation
  */
+
 import * as Effect from "effect/Effect"
 import type * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
 import { $BetterAuthId } from "./internal/identity.ts"
+import { minimumSecretLength } from "./internal/signingSecret.ts"
 
 const $I = $BetterAuthId.create("BetterAuthConfig")
 
@@ -65,7 +68,9 @@ export declare namespace PublicUrl {
 export class BetterAuthSettings extends S.Opaque<BetterAuthSettings, { readonly brand: unique symbol }>()(
   S.Struct({
     secret: S.Redacted(S.String).pipe(
-      S.annotateKey({ description: "BETTER_AUTH_SECRET: signs the session cookies; at least 32 characters" }),
+      S.annotateKey({
+        description: `BETTER_AUTH_SECRET: signs the session cookies; at least ${minimumSecretLength} characters`
+      }),
       S.OptionFromOptionalKey,
       S.withConstructorDefault(Effect.succeedNone)
     ),

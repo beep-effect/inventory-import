@@ -17,13 +17,16 @@
  *
  * @packageDocumentation
  */
-import { layerOtlp } from "alchemy/Telemetry"
+
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import type * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
+
+import { layerOtlp } from "alchemy/Telemetry"
 
 /**
  * The stage's collector as the stack hands it to this Worker: its base address, to which each signal's OTLP path is
@@ -31,21 +34,28 @@ import * as S from "effect/Schema"
  *
  * @category schemas
  */
-export const Collector = S.Struct({
-  url: S.String.pipe(S.annotateKey({ description: "The collector's base OTLP/HTTP address, https" })),
-  authorization: S.String.pipe(
-    S.Redacted,
-    S.Option,
-    S.annotateKey({ description: "The authorization header the collector asks for, a secret, when it asks for one" })
-  )
-}).annotate({ description: "Where the model's Worker sends its own telemetry" })
+export class Collector extends S.Opaque<Collector, { readonly brand: unique symbol }>()(
+  S.Struct({
+    url: S.String.pipe(S.annotateKey({ description: "The collector's base OTLP/HTTP address, https" })),
+    authorization: S.String.pipe(
+      S.Redacted,
+      S.Option,
+      S.annotateKey({ description: "The authorization header the collector asks for, a secret, when it asks for one" })
+    )
+  }).annotate({ description: "Where the model's Worker sends its own telemetry" })
+) {}
 
 /**
- * The decoded value of `Collector`.
+ * `Collector` as it is written: the same base address, and the header still a secret.
  *
  * @category models
  */
-export type Collector = typeof Collector.Type
+export declare namespace Collector {
+  export interface Encoded {
+    readonly url: string
+    readonly authorization: O.Option<Redacted.Redacted<string>>
+  }
+}
 
 /**
  * The collector the stack gives the model's Worker: none unless the stage's plan names one and its environment sets

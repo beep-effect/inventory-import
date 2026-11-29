@@ -3,49 +3,64 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
-import { diagnosticDirective } from "../Scratch/ScratchTemplates.data.ts"
-import { emit } from "../../Report.schema.ts"
+
 import type { Line } from "../../Report.schema.ts"
+import { emit } from "../../Report.schema.ts"
+import { diagnosticDirective } from "../Scratch/ScratchTemplates.data.ts"
 import { assertions, assertionsLedger, assertionsSentence } from "./Assertions.check.ts"
 import { blockFiles, blockFilesSentence } from "./BlockFiles.check.ts"
 import { boundaries, boundariesSentence } from "./Boundaries.check.ts"
+import { collections, collectionsSentence } from "./Collections.check.ts"
 import { defaults, defaultsSentence, exemptions } from "./Defaults.check.ts"
 import { deprecatedApis, deprecatedApisSentence } from "./DeprecatedApis.check.ts"
 import { diagnostics, diagnosticsSentence } from "./Diagnostics.check.ts"
-import { encodedSentence, encodedTests } from "./Encoded.check.ts"
 import { effectImports } from "./EffectImports.check.ts"
 import { effectImportsSentence } from "./EffectImports.schema.ts"
+import { encodedSentence, encodedTests } from "./Encoded.check.ts"
 import { exactExports, exportsSentence } from "./Exports.check.ts"
-import { emptyChecks, emptyChecksSentence, moduleHeaders, moduleHeadersSentence } from "./IdiomRules.check.ts"
+import { causeString, causeStringSentence, squash, squashSentence } from "./Failures.check.ts"
+import { fallowProjects, fallowProjectsSentence } from "./FallowProjects.check.ts"
 import { fastRefresh, fastRefreshSentence } from "./FastRefresh.check.ts"
+import { formatHookMain } from "./FormatHook.task.ts"
+import {
+  emptyChecks,
+  emptyChecksSentence,
+  moduleHeaders,
+  moduleHeadersSentence,
+  nativeArrays,
+  nativeArraysSentence
+} from "./IdiomRules.check.ts"
 import { keys, keysSentence } from "./Keys.check.ts"
 import { modelInputs, modelInputsSentence } from "./ModelInputs.check.ts"
 import { ontologyTerms, ontologyTermsSentence } from "./OntologyTerms.check.ts"
 import { privatePaths, privatePathsSentence } from "./PrivatePaths.check.ts"
-import { promises, promiseSentence } from "./Promises.check.ts"
+import { promiseSentence, promises } from "./Promises.check.ts"
 import { refCallbacks, refCallbacksSentence } from "./RefCallbacks.check.ts"
 import { screens, screensSentence } from "./Screens.check.ts"
+import { scripts, scriptsExceptions, scriptsHookMain, scriptsSentence } from "./Scripts.check.ts"
 import {
   dualGenerators,
   dualGeneratorsSentence,
-  fnReturns,
   fnReturnSentence,
+  fnReturns,
   opaqueStructs,
   opaqueStructsSentence,
   schemaTypes,
   schemaTypesSentence,
-  serviceShapes,
-  serviceShapeSentence
+  serviceShapeSentence,
+  serviceShapes
 } from "./ShapeRules.check.ts"
-import { sweepFiles, sweepLower, sweepPlaces, sweepSentence } from "./Sweep.check.ts"
 import { dualHelpers, dualSentence, readonlyProperties, readonlySentence } from "./Shapes.check.ts"
+import { sweepFiles, sweepLower, sweepPlaces, sweepSentence } from "./Sweep.check.ts"
 import { tags, tagsSentence } from "./Tags.check.ts"
-import { tryStatements, trySentence } from "./Try.check.ts"
+import { throwSentence, throwStatements } from "./Throw.check.ts"
+import { trySentence, tryStatements } from "./Try.check.ts"
 
 /** `laws exports`: the package in the current folder has exact exports, one per component and hook. */
 export const exportsCommand = Command.make("exports", {}, () =>
@@ -81,6 +96,15 @@ export const deprecatedApisCommand = Command.make("deprecated-apis", {}, () =>
   Effect.flatMap(deprecatedApis(), emit(deprecatedApisSentence))
 ).pipe(Command.withDescription("No deprecated API is used, in any code file git would commit outside .agents"))
 
+/** `laws fallow-projects`: every TypeScript project that compiles files is named for fallow's type-aware pass. */
+export const fallowProjectsCommand = Command.make("fallow-projects", {}, () =>
+  Effect.flatMap(fallowProjects(), emit(fallowProjectsSentence))
+).pipe(
+  Command.withDescription(
+    "Every tsconfig git would commit that compiles files is named in typeAware.projects of .fallowrc.jsonc, and nothing else"
+  )
+)
+
 /** `laws keys`: no key-shaped string in any file git would commit. */
 export const keysCommand = Command.make("keys", {}, () => Effect.flatMap(keys(), emit(keysSentence))).pipe(
   Command.withDescription("No key-shaped string is in any file git would commit")
@@ -100,6 +124,35 @@ export const privatePathsCommand = Command.make("private-paths", {}, () =>
   Effect.flatMap(privatePaths(), emit(privatePathsSentence))
 ).pipe(Command.withDescription("No home path or private folder is named in any file of the scratchpad"))
 
+/** `laws scripts`: every runnable thing is a command, but in the files its ledger names. */
+export const scriptsCommand = Command.make("scripts", {}, () =>
+  Effect.flatMap(scripts(scriptsExceptions), emit(scriptsSentence(scriptsExceptions)))
+).pipe(
+  Command.withDescription(
+    "Every runnable thing is a command on a CLI's bin.main.ts: no script file, interpreter line in a package.json or inline script in a workflow"
+  )
+)
+
+/**
+ * `laws scripts-hook`: Claude Code's `PreToolUse` hook on `Write`. Reads the payload from standard input and refuses,
+ * with exit 2, a file the scripts law would count as a new script file; says nothing otherwise.
+ */
+export const scriptsHookCommand = Command.make("scripts-hook", {}, () => scriptsHookMain(scriptsExceptions)).pipe(
+  Command.withDescription(
+    "The edit hook on Write: reads Claude Code's payload on standard input and refuses a new script file with exit 2"
+  )
+)
+
+/**
+ * `laws format-hook`: Claude Code's `PostToolUse` hook on `Edit`, `Write` and `MultiEdit`. Reads the payload from
+ * standard input and formats the file it names with its checkout's oxfmt (imports.md, IM-1); never refuses.
+ */
+export const formatHookCommand = Command.make("format-hook", {}, () => formatHookMain()).pipe(
+  Command.withDescription(
+    "The edit hook after Edit, Write and MultiEdit: formats the file Claude Code's payload names with its checkout's oxfmt"
+  )
+)
+
 /** `laws ref-callbacks`: every ref is a DOM ref or a callback that stays the same across draws. */
 export const refCallbacksCommand = Command.make("ref-callbacks", {}, () =>
   Effect.flatMap(refCallbacks(), emit(refCallbacksSentence))
@@ -116,6 +169,15 @@ export const tagsCommand = Command.make("tags", {}, () => Effect.flatMap(tags(),
 export const tryCommand = Command.make("try", {}, () => Effect.flatMap(tryStatements(), emit(trySentence))).pipe(
   Command.withDescription(
     "No try statement is written, in any code file git would commit or its doc comments' examples"
+  )
+)
+
+/** `laws throw`: no `throw` statement in any code file git would commit, its doc comments' examples included. */
+export const throwCommand = Command.make("throw", {}, () =>
+  Effect.flatMap(throwStatements(), emit(throwSentence))
+).pipe(
+  Command.withDescription(
+    "No throw statement is written, in any code file git would commit or its doc comments' examples"
   )
 )
 
@@ -145,7 +207,7 @@ export const dualCommand = Command.make("dual", {}, () =>
   )
 ).pipe(
   Command.withDescription(
-    "Every helper takes the value it acts on first and is dual, and so is every named generator of two values or more, but in the files listed"
+    "Every helper takes the value it acts on first and is dual, and so is every named generator of two values or more, but where an exception is named"
   )
 )
 
@@ -174,18 +236,32 @@ const files = Argument.String("file").pipe(
   Argument.variadic()
 )
 
-/** `laws places <path>`: every place under a path that breaks the dual or a shape-rules law, listed files included. */
+/** `laws places <path>`: every place under a path that breaks the dual or a shape-rules law, excepted files included. */
 export const placesCommand = Command.make(
   "places",
   {
     path: Argument.String("path").pipe(Argument.withDescription("A path from the root: a package's folder or a file"))
   },
   (flags) => Effect.flatMap(sweepPlaces(flags.path), emit(sweepSentence))
-).pipe(Command.withDescription("Every place under a path that breaks the dual or a shape-rules law, listed or not"))
+).pipe(Command.withDescription("Every place under a path that breaks the dual or a shape-rules law, excepted or not"))
 
-/** `laws lower`: each shape-rules ledger lowered to what the tree holds, never raised. */
+/** `laws lower`: each swept ledger lowered to what the tree holds, never raised; the sweep deleted them all (goals/shape-rules, step 7). */
 export const lowerCommand = Command.make("lower", {}, () => Effect.flatMap(sweepLower(), emit(sweepSentence))).pipe(
-  Command.withDescription("Lower each dual and shape-rules ledger to what the tree holds; a file that rose is named")
+  Command.withDescription(
+    "Lower any ledger of a dual or shape-rules law to what the tree holds; since the sweep there is none"
+  )
+)
+
+/**
+ * `laws collections [file...]`: every collection is Effect's, never the native Map or Set, as a value or a type. Given
+ * files it reads only those, which is how an edit is answered at once.
+ */
+export const collectionsCommand = Command.make("collections", { files }, (flags) =>
+  Effect.flatMap(collections(flags.files), emit(collectionsSentence))
+).pipe(
+  Command.withDescription(
+    "Every collection is HashMap, HashSet, MutableHashMap or MutableHashSet, never the native Map or Set"
+  )
 )
 
 /**
@@ -209,6 +285,36 @@ export const moduleHeadersCommand = Command.make("module-headers", { files }, (f
 ).pipe(
   Command.withDescription(
     "Every module opens with a JSDoc header closed by @packageDocumentation, and every source module has one"
+  )
+)
+
+/**
+ * `laws squash [file...]`: a cause reaches words whole, never through `Cause.squash` (goals/failures-said). Given
+ * files it reads only those, which is how an edit is answered at once.
+ */
+export const squashCommand = Command.make("squash", { files }, (flags) =>
+  Effect.flatMap(squash(flags.files), emit(squashSentence))
+).pipe(
+  Command.withDescription("No Cause.squash outside a test: a cause is said through failureOf, sayCause or toastCause")
+)
+
+/**
+ * `laws cause-string [file...]`: a cause is made text by `Formatter.format`, never by `String(cause)` or a template
+ * (goals/failures-said). Given files it reads only those.
+ */
+export const causeStringCommand = Command.make("cause-string", { files }, (flags) =>
+  Effect.flatMap(causeString(flags.files), emit(causeStringSentence))
+).pipe(Command.withDescription("No String(cause) or ${cause} outside a test: a cause is made text by Formatter.format"))
+
+/**
+ * `laws native-arrays [file...]`: every array method the type-check's preferEffectArray leaves alone is an
+ * effect/Array call (ID-3). Given files it reads only those, which is how an edit is answered at once.
+ */
+export const nativeArraysCommand = Command.make("native-arrays", { files }, (flags) =>
+  Effect.flatMap(nativeArrays(flags.files), emit(nativeArraysSentence))
+).pipe(
+  Command.withDescription(
+    "Every .includes, .slice, .at, .indexOf, .lastIndexOf, .sort, .reverse, .concat and Array.from is an effect/Array call"
   )
 )
 
@@ -246,9 +352,12 @@ export const fastRefreshCommand = Command.make("fast-refresh", {}, () =>
   Effect.flatMap(fastRefresh(), emit(fastRefreshSentence))
 ).pipe(Command.withDescription("Every file of screens exports components only, so fast refresh keeps its state"))
 
-/** `laws effect-imports [--write] [files]`: every Effect import from its own path under its own name. */
-export const effectImportsCommand = Command.make("effect-imports", { write, check, files }, (flags) =>
-  Effect.flatMap(effectImports(flags.write, flags.files), emit(effectImportsSentence))
+/**
+ * `laws imports [--write] [files]`: every Effect import from its own path under its own name, and every path and React
+ * import as `docs/standards/imports.md` writes it.
+ */
+export const importsCommand = Command.make("imports", { write, check, files }, (flags) =>
+  Effect.flatMap(effectImports(flags.files, flags.write), emit(effectImportsSentence))
 ).pipe(Command.withDescription("Every Effect import comes from its module's own path under its one name"))
 
 /**
@@ -265,15 +374,15 @@ export const defaultsCommand = Command.make(
     ),
     files
   },
-  (flags) => Effect.flatMap(defaults(flags.write, flags.files, exemptions), emit(defaultsSentence))
+  (flags) => Effect.flatMap(defaults(flags.files, { write: flags.write, exempt: exemptions }), emit(defaultsSentence))
 ).pipe(
   Command.withDescription("Absence, starting values and clean-ups are a schema's: no file holds more than its baseline")
 )
 
-/** `laws shapes <file…>`: each file above its number in a dual or shape-rules ledger, as an edit is answered. */
+/** `laws shapes <file…>`: each file above what a dual or shape-rules law's exceptions allow, as an edit is answered. */
 export const shapesCommand = Command.make("shapes", { files }, (flags) =>
   Effect.flatMap(sweepFiles(flags.files), emit(sweepSentence))
-).pipe(Command.withDescription("Each file that now breaks a dual or shape-rules law more often than its ledger allows"))
+).pipe(Command.withDescription("Each file that breaks a dual or shape-rules law more often than its exceptions allow"))
 
 /** The `laws` group. */
 export const lawsCommand = Command.make("laws").pipe(
@@ -282,20 +391,25 @@ export const lawsCommand = Command.make("laws").pipe(
     assertionsCommand,
     blockFilesCommand,
     boundariesCommand,
+    collectionsCommand,
     defaultsCommand,
     deprecatedApisCommand,
     diagnosticsCommand,
     dualCommand,
-    effectImportsCommand,
+    importsCommand,
     emptyChecksCommand,
     encodedCommand,
     exportsCommand,
+    fallowProjectsCommand,
     fastRefreshCommand,
     fnReturnCommand,
     keysCommand,
     lowerCommand,
     modelInputsCommand,
     moduleHeadersCommand,
+    nativeArraysCommand,
+    squashCommand,
+    causeStringCommand,
     ontologyTermsCommand,
     placesCommand,
     shapesCommand,
@@ -306,8 +420,12 @@ export const lawsCommand = Command.make("laws").pipe(
     refCallbacksCommand,
     schemaTypesCommand,
     screensCommand,
+    scriptsCommand,
+    scriptsHookCommand,
+    formatHookCommand,
     serviceShapeCommand,
     tagsCommand,
+    throwCommand,
     tryCommand
   ])
 )

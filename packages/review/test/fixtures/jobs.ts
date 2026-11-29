@@ -1,7 +1,5 @@
-import { cycle } from "./cycle.ts"
-import { identity } from "effect/Function"
-import * as R from "effect/Record"
-import * as S from "effect/Schema"
+import * as A from "effect/Array"
+import { dual, identity, pipe } from "effect/Function"
 /**
  * Made-up jobs for the same fabrication shop, for the gallery's "Records with a parent" state and its tests: each job
  * (the parent record) lists the material it needs, one line each. Development only: nothing in the app imports this.
@@ -10,9 +8,14 @@ import * as S from "effect/Schema"
  * whose rows end in different values), and a SKU that is not on the item list (type one, or leave the job out).
  */
 import * as O from "effect/Option"
-import * as A from "effect/Array"
-import { Choice, Fix, Problem, ProblemKind, ReviewColumn, ReviewRow } from "@inventory/review/ReviewTypes"
+import * as R from "effect/Record"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+
 import type { RowDecision, SavedDecisions } from "@inventory/review/ReviewTypes"
+import { Choice, Fix, Problem, ProblemKind, ReviewColumn, ReviewRow } from "@inventory/review/ReviewTypes"
+
+import { cycle } from "./cycle.ts"
 
 export const lineKinds: ReadonlyArray<ProblemKind> = [
   ProblemKind.make({
@@ -86,7 +89,7 @@ const materials: A.NonEmptyReadonlyArray<Material> = [
 ]
 
 /** Every SKU on the shop's item list: a typed SKU is answered only when it is one of these. */
-export const knownSkus: ReadonlyArray<string> = materials.map((material) => material.sku)
+export const knownSkus: ReadonlyArray<string> = A.map(materials, (material) => material.sku)
 
 const making = [
   "Gate frame, 2 off",
@@ -217,7 +220,7 @@ export function makeJobs(): ReadonlyArray<Job> {
       if (kind === "comma") {
         const [qty, material] = cycle(commas, comma)
         comma += 1
-        const to = qty.replace(",", ".")
+        const to = Str.replace(",", ".")(qty)
         lines[lineAt] = {
           ...target,
           material: material.name,
@@ -259,9 +262,9 @@ export function makeJobs(): ReadonlyArray<Job> {
       job.lines = lines
     })
   }
-  const all = jobs.flatMap((job) => job.lines)
+  const all = A.flatMap(jobs, (job) => job.lines)
   for (const job of jobs) {
-    job.lines = job.lines.map((entry) => ({
+    job.lines = A.map(job.lines, (entry) => ({
       ...entry,
       problem: O.map(entry.problem, (problem) =>
         problem.kind === "unit" ? { ...problem, choices: O.some(unitChoices(entry, all)) } : problem
@@ -273,10 +276,11 @@ export function makeJobs(): ReadonlyArray<Job> {
 
 /** m or pcs, with the unit the file's other lines for this SKU use as the suggestion, and how many say so. */
 const unitChoices = (target: Line, all: ReadonlyArray<Line>): ReadonlyArray<Choice> => {
-  const others = all.filter(
+  const others = A.filter(
+    all,
     (entry) => entry.sku === target.sku && entry.line !== target.line && entry.unit !== "length"
   )
-  const metres = others.filter((entry) => entry.unit === "m").length
+  const metres = A.filter(others, (entry) => entry.unit === "m").length
   const total = others.length
   const suggested = total > 0 && metres * 2 > total
   return [
@@ -293,13 +297,17 @@ const unitChoices = (target: Line, all: ReadonlyArray<Line>): ReadonlyArray<Choi
 }
 
 /** The region's rows: one per line that needs the person, for the jobs that are not left out. */
-export const questionRows = (jobs: ReadonlyArray<Job>, leftOut: ReadonlyArray<string>): ReadonlyArray<ReviewRow> =>
-  jobs
-    .filter((job) => !leftOut.includes(job.code))
-    .flatMap((job) => job.lines)
-    .flatMap((entry) =>
+export const questionRows = dual<
+  (leftOut: ReadonlyArray<string>) => (jobs: ReadonlyArray<Job>) => ReadonlyArray<ReviewRow>,
+  (jobs: ReadonlyArray<Job>, leftOut: ReadonlyArray<string>) => ReadonlyArray<ReviewRow>
+>(2, (jobs, leftOut) =>
+  pipe(
+    jobs,
+    A.filter((job) => !A.contains(leftOut, job.code)),
+    A.flatMap((job) => job.lines),
+    A.flatMap((entry) =>
       O.match(entry.problem, {
-        onNone: A.empty,
+        onNone: A.empty<ReviewRow>,
         onSome: (problem) => [
           ReviewRow.make({
             id: `line-${entry.line}`,
@@ -310,15 +318,17 @@ export const questionRows = (jobs: ReadonlyArray<Job>, leftOut: ReadonlyArray<st
         ]
       })
     )
+  )
+)
 
 /** The page's own check of a line after the person typed or picked a value: the same rule the server would run. */
 export function recheckLine(input: { readonly cells: Readonly<Record<string, string>> }): O.Option<Problem> {
   const { cells } = input
-  if (!O.exists(R.get(cells, "sku"), (sku) => knownSkus.includes(sku)))
+  if (!O.exists(R.get(cells, "sku"), (sku) => A.contains(knownSkus, sku)))
     return Problem.makeOption({ kind: "stock", column: O.some("sku"), ask: O.some("Type a SKU") })
   if (!O.exists(R.get(cells, "qty"), (qty) => /^\d+(\.\d+)?$/.test(qty)))
     return Problem.makeOption({ kind: "comma", column: O.some("qty") })
-  if (!O.exists(R.get(cells, "unit"), (unit) => ["m", "pcs", "kg", "L"].includes(unit)))
+  if (!O.exists(R.get(cells, "unit"), (unit) => A.contains(["m", "pcs", "kg", "L"], unit)))
     return Problem.makeOption({ kind: "unit", column: O.some("unit") })
   return O.none()
 }
@@ -333,7 +343,7 @@ const answerOf = (entry: Line, decision: O.Option<RowDecision>): "open" | "answe
         onSome: (decision) => {
           if (decision.place.kind === "leftOut") return "out"
           const column = O.match(problem.column, { onNone: () => "", onSome: identity })
-          if (decision.accepted.includes(column)) return "answered"
+          if (A.contains(decision.accepted, column)) return "answered"
           return O.match(R.get(decision.edits, column), {
             onNone: () => "open",
             onSome: (typed) => {
@@ -370,8 +380,8 @@ export function reviewJobs(input: {
   readonly decisions: SavedDecisions
   readonly leftOut: ReadonlyArray<string>
 }): ReadonlyArray<JobReview> {
-  return input.jobs.map((job) => {
-    if (input.leftOut.includes(job.code)) {
+  return A.map(input.jobs, (job) => {
+    if (A.contains(input.leftOut, job.code)) {
       return {
         job,
         status: "out",
@@ -380,15 +390,15 @@ export function reviewJobs(input: {
         waiting: 0
       }
     }
-    const answers = job.lines.map((entry) => ({
+    const answers = A.map(job.lines, (entry) => ({
       entry,
       answer: answerOf(entry, R.get(input.decisions, `line-${entry.line}`))
     }))
-    const open = answers.filter((item) => item.answer === "open")
-    const out = answers.filter((item) => item.answer === "out").length
+    const open = A.filter(answers, (item) => item.answer === "open")
+    const out = A.filter(answers, (item) => item.answer === "out").length
     const importing = answers.length - out - open.length
     if (A.isReadonlyArrayNonEmpty(open)) {
-      const what = open.map(({ entry }, index) =>
+      const what = A.map(open, ({ entry }, index) =>
         O.match(entry.problem, {
           onNone: () =>
             `${index === 0 ? "Line" : "line"} ${entry.line} asks for ${entry.sku}, which is not on your item list: type the SKU or leave the job out`,
@@ -416,7 +426,7 @@ export function reviewJobs(input: {
           }
         })
       )
-      const reason = `${what.join("; ")}.`
+      const reason = `${A.join(what, "; ")}.`
       return {
         job,
         status: "waiting",
@@ -425,7 +435,7 @@ export function reviewJobs(input: {
         waiting: open.length
       }
     }
-    const answered = answers.filter((item) => O.isSome(item.entry.problem) && item.answer === "answered").length
+    const answered = A.filter(answers, (item) => O.isSome(item.entry.problem) && item.answer === "answered").length
     const reason =
       answered === 0 && out === 0
         ? `All ${lines(job.lines.length)} match an item on your list, in the unit it is stocked in.`

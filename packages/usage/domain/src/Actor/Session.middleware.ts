@@ -7,8 +7,11 @@
  *
  * @packageDocumentation
  */
-import { NotSignedIn } from "@inventory/kernel/AccessError"
+
 import * as RpcMiddleware from "effect/rpc/RpcMiddleware"
+
+import { NotSignedIn } from "@inventory/kernel/AccessError"
+
 import { CurrentActor } from "./Actor.context.ts"
 
 /**

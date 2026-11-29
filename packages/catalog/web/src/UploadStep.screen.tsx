@@ -4,18 +4,28 @@
  *
  * @packageDocumentation
  */
-import { query, inputInPicker, data, droppedFiles } from "./internal/browser.ts"
+
+import { useAtom, useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
 import * as DateTime from "effect/DateTime"
 import * as O from "effect/Option"
-import { request } from "@inventory/client/Http"
-import { useAtom, useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as Atom from "effect/reactivity/Atom"
-import { useRef } from "react"
+
+import * as React from "react"
+
+import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
+import { fileProblemTitle } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+import { request } from "@inventory/client/Http"
+import { member, ofMember } from "@inventory/client/MemberAtoms"
+import { sayError } from "@inventory/client/SayError"
+import { StoredFile } from "@inventory/review/SavedProgress"
+import { useSavedProgress } from "@inventory/review/SavedProgressHook"
+import { when, whenShort } from "@inventory/ui/Dates"
+import { ListTable } from "@inventory/ui/ListTable"
 import { PageHeader } from "@inventory/ui/PageHeader"
+import { navigate } from "@inventory/ui/Route"
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
-import { leftToDecide } from "./internal/format.tsx"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -28,25 +38,19 @@ import {
   AlertDialogTrigger
 } from "@inventory/ui/components/alert-dialog"
 import { Button } from "@inventory/ui/components/button"
-import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from "@inventory/ui/components/item"
 import { FileUpload, FileUploadDropzone } from "@inventory/ui/components/file-upload"
+import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from "@inventory/ui/components/item"
 import { Progress } from "@inventory/ui/components/progress"
-import { member, ofMember } from "@inventory/client/MemberAtoms"
-import { when, whenShort } from "@inventory/ui/Dates"
-import { giveView, openImports as openImportsRead, pastImports, removeImport } from "./Imports.atoms.ts"
-import { resultOf } from "./internal/result.ts"
-import { ListTable } from "@inventory/ui/ListTable"
-import { pastImportColumnsShortAtom, pastImportRows } from "./PastImports.screen.tsx"
-import { navigate } from "@inventory/ui/Route"
-import { importAddress } from "./internal/route.ts"
-import { StoredFile } from "@inventory/review/SavedProgress"
-import { useSavedProgress } from "@inventory/review/SavedProgressHook"
+
 import { catalogRuntime } from "./Catalog.runtime.ts"
-import { cancelUpload, startUpload, UploadEnd, uploadState } from "./Upload.atoms.ts"
-import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
-import { fileProblemTitle } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
-import { fileNameOf, isBusy, isStoppable, progressOf, UploadState } from "./Upload.state.ts"
-import { sayError } from "@inventory/client/SayError"
+import { giveView, openImports as openImportsRead, pastImports, removeImport } from "./Imports.atoms.ts"
+import { pastImportColumnsShortAtom, pastImportRows } from "./PastImports.screen.tsx"
+import { UploadEnd, cancelUpload, startUpload, uploadState } from "./Upload.atoms.ts"
+import { UploadState, fileNameOf, isBusy, isStoppable, progressOf } from "./Upload.state.ts"
+import { data, droppedFiles, inputInPicker, query } from "./internal/browser.ts"
+import { leftToDecide } from "./internal/format.tsx"
+import { resultOf } from "./internal/result.ts"
+import { importAddress } from "./internal/route.ts"
 
 /**
  * What the picker offers: the spreadsheets the reader takes, and the ones it recognises to say how to convert them
@@ -109,7 +113,8 @@ function UploadProgress(props: { readonly state: UploadState; readonly onCancel:
   )
 }
 
-const carriesFiles = (event: DragEvent): boolean => event.dataTransfer?.types.includes("Files") === true
+const carriesFiles = (event: DragEvent): boolean =>
+  O.exists(O.fromNullishOr(event.dataTransfer), (transfer) => A.contains(transfer.types, "Files"))
 
 /**
  * The Upload step's frame while it is on the page (`data-upload-step`), found at the moment of a drop: the page hands
@@ -330,7 +335,7 @@ export function UploadStep(props: { readonly canImport: boolean; readonly viewOn
     catalogRuntime()
   )
   const [problem, setProblem] = useAtom(uploadProblem)
-  const picker = useRef<HTMLDivElement>(null)
+  const picker = React.useRef<HTMLDivElement>(null)
   // Every file somebody loaded and has not confirmed, each on its own: coming back resumes one or removes it.
   const openRead = useAtomValue(openImportsRead)
   const openImports = resultOf(openRead)
@@ -398,16 +403,17 @@ export function UploadStep(props: { readonly canImport: boolean; readonly viewOn
 
   const takeSample = (sample: (typeof samples)[number]) => {
     setProblem(O.none())
+    // An answer that is not the file, or no answer at all, says the same: the link beside it still works.
+    const unloaded = () => {
+      setProblem(
+        O.some(`The sample ${sample.name} could not be loaded. Download it with the link beside it and choose it.`)
+      )
+    }
     return request(sample.href)
-      .then((response) => {
-        if (!response.ok) throw new Error(String(response.status))
-        return response.blob().then((blob) => send(new File([blob], sample.name)))
-      })
-      .catch(() => {
-        setProblem(
-          O.some(`The sample ${sample.name} could not be loaded. Download it with the link beside it and choose it.`)
-        )
-      })
+      .then((response) =>
+        response.ok ? response.blob().then((blob) => send(new File([blob], sample.name))) : unloaded()
+      )
+      .catch(unloaded)
   }
 
   const fileInput = () => inputInPicker(picker)
@@ -471,7 +477,7 @@ export function UploadStep(props: { readonly canImport: boolean; readonly viewOn
           )}
           {A.isReadonlyArrayEmpty(views) ? null : (
             <ul aria-label="Files not imported yet" className="flex flex-col gap-2">
-              {views.map((view, index) => (
+              {A.map(views, (view, index) => (
                 <li key={view.id}>
                   <OpenImport view={view} lead={index === 0 && !offered} canImport={props.canImport} />
                 </li>
@@ -564,7 +570,7 @@ export function UploadStep(props: { readonly canImport: boolean; readonly viewOn
 
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
             <span className="text-muted-foreground max-sm:w-full">Sample files</span>
-            {samples.map((sample) => (
+            {A.map(samples, (sample) => (
               <span key={sample.name} className="flex items-center gap-2">
                 {props.viewOnly ? null : (
                   <Button

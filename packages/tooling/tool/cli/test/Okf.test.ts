@@ -1,7 +1,10 @@
 import { describe, expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { okf, okfSentence } from "../src/commands/Docs/Okf.check.ts"
+import * as O from "effect/Option"
+
 import { render } from "../src/Report.schema.ts"
+import { okf, okfSentence } from "../src/commands/Docs/Okf.check.ts"
 import { inTree, printed } from "./support/tree.ts"
 
 const validatorPath = ".agents/skills/okf-open-knowledge-format/scripts/validate.sh"
@@ -65,8 +68,8 @@ describe("docs check", () => {
         { [validatorPath]: validator, ...bundle("docs", "Files scanned: 0\nBundle is OKF v0.2 conformant\n") },
         Effect.map(okf(false), render(okfSentence))
       )
-      expect(printed(report).at(-1)).toBe(
-        "err: docs:check FAIL  the validator scanned 0 files of the 1 in docs/, so it did not run properly."
+      expect(A.last(printed(report))).toEqual(
+        O.some("err: docs:check FAIL  the validator scanned 0 files of the 1 in docs/, so it did not run properly.")
       )
     })
   )
@@ -120,16 +123,22 @@ describe("docs check", () => {
           Effect.map(okf(false), render(okfSentence))
         )
         expect(other.failed).toBe(true)
-        expect(printed(other).at(-1)).toBe(
-          "err: docs:check FAIL  goals/y/SPEC.md has the status 'finished', which goals/README.md does not name: it is one of active, done, dropped."
+        expect(A.last(printed(other))).toEqual(
+          O.some(
+            "err: docs:check FAIL  goals/y/SPEC.md has the status 'finished', which goals/README.md does not name: it is one of active, done, dropped."
+          )
         )
         // A README that names no status leaves nothing to hold a status to.
         const unnamed = yield* inTree(
           { ...goals(warned("x/SPEC.md", "done")), "goals/README.md": "# Goals\n" },
           Effect.map(okf(false), render(okfSentence))
         )
-        expect(printed(unnamed).at(-1)).toMatch(
-          /^err: docs:check FAIL {2}goals\/README\.md does not say which statuses a file here may have/
+        expect(A.last(printed(unnamed))).toEqual(
+          O.some(
+            expect.stringMatching(
+              /^err: docs:check FAIL {2}goals\/README\.md does not say which statuses a file here may have/
+            )
+          )
         )
       })
   )

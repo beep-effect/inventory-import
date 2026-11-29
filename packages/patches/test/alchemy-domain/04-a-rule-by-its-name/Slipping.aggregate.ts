@@ -3,8 +3,11 @@
  *
  * @packageDocumentation
  */
-import * as Domain from "@alchemy.run/domain"
+
 import * as S from "effect/Schema"
+
+import * as Domain from "@alchemy.run/domain"
+
 import * as TallyRules from "./Tally.rules.ts"
 import { ACountFallsByOneAtMost as ACountNeverFalls } from "./Tally.rules.ts"
 
@@ -17,12 +20,12 @@ export class SlipOne extends Domain.Command("SlipOne", { input: { tallyId: S.Str
 /** One tally. */
 export class Slipping extends Domain.Aggregate("Slipping", {
   id: S.String,
-  state: S.Struct({ count: S.Int }),
-  initial: { count: 0 },
+  state: TallyRules.TallyState,
+  initial: TallyRules.TallyState.make({}),
   invariants: { ACountIsNeverNegative: TallyRules.ACountIsNeverNegative },
   transitions: { ACountNeverFalls },
   commands: [SlipOne],
   keyOf: (cmd) => cmd.tallyId,
   decide: { SlipOne: (tally) => [Slipped.make({ count: tally.count + 1 })] },
-  evolve: { Slipped: (_tally, event) => ({ count: event.count }) }
+  evolve: { Slipped: (_tally, event) => TallyRules.TallyState.make({ count: event.count }) }
 }) {}

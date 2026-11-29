@@ -4,69 +4,68 @@
  *
  * @packageDocumentation
  */
-import { VendoredTable } from "./internal/dataTable.adapter.ts"
-import { parameter } from "./internal/browser.ts"
+
+import { useAtomRefresh, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
-import * as O from "effect/Option"
-import * as Str from "effect/String"
-import * as R from "effect/Record"
 import * as Num from "effect/Number"
+import * as O from "effect/Option"
 import * as Order from "effect/Order"
-import { createColumnHelper } from "@tanstack/react-table"
+import * as R from "effect/Record"
+import * as Str from "effect/String"
+import * as Atom from "effect/reactivity/Atom"
+
 import type { Column, ReactTable } from "@tanstack/react-table"
+import { createColumnHelper } from "@tanstack/react-table"
 import { ArrowDownUp, ListFilter } from "lucide-react"
-import { lazy, Suspense } from "react"
+import * as React from "react"
+
+import { operatorsFor } from "@inventory/catalog-contract/Assistant/View.read"
+import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
+import type { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values/ColumnCatalog.value"
+import type { StoredItem } from "@inventory/catalog-contract/Item/Item.read"
+import { maxSearch, maxSearchWords } from "@inventory/catalog-contract/Item/values/ItemSearchText.value"
+import { discontinuedOn, isActive } from "@inventory/catalog-contract/Item/values/Stocking.value"
+import { wordsLeftOut } from "@inventory/catalog-domain/Item/ItemSearch.rules"
+import { answerOf, perKey } from "@inventory/client/Api"
+import { member } from "@inventory/client/MemberAtoms"
+import { sayError } from "@inventory/client/SayError"
+import { hasRole } from "@inventory/kernel/Role"
 import { Code } from "@inventory/ui/Code"
-import { PageHeader } from "@inventory/ui/PageHeader"
+import { contentWidth, isNarrow } from "@inventory/ui/ContentWidth"
 import { NotSet } from "@inventory/ui/NotSet"
+import { PageHeader } from "@inventory/ui/PageHeader"
+import { navigate } from "@inventory/ui/Route"
 import { TableSkeleton } from "@inventory/ui/Skeletons"
+import { TableSearch } from "@inventory/ui/TableSearch"
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
 import { Button } from "@inventory/ui/components/button"
 import { DataTable } from "@inventory/ui/components/data-table/data-table"
 import { DataTableCards } from "@inventory/ui/components/data-table/data-table-cards"
 import { DataTableColumnHeader } from "@inventory/ui/components/data-table/data-table-column-header"
 import { DataTableFacetedFilter } from "@inventory/ui/components/data-table/data-table-faceted-filter"
-import { createDataTableConfig } from "@inventory/ui/components/data-table/data-table-config"
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 import { DataTablePagination } from "@inventory/ui/components/data-table/data-table-pagination"
 import { DataTableToolbar } from "@inventory/ui/components/data-table/data-table-toolbar"
 import { useDataTable } from "@inventory/ui/hooks/use-data-table"
-import { member } from "@inventory/client/MemberAtoms"
-import { shown } from "@inventory/client/OptimisticAtoms"
-import { catalogApi } from "./Catalog.runtime.ts"
-import { useAtomRefresh, useAtomValue } from "@effect/atom-react"
-import * as Effect from "effect/Effect"
-import * as Atom from "effect/reactivity/Atom"
-import { contentWidth, isNarrow } from "@inventory/ui/ContentWidth"
-import { location, navigate } from "@inventory/ui/Route"
-import { resultOf } from "./internal/result.ts"
-import { hasRole } from "@inventory/kernel/Role"
-import { answerOf, perKey } from "@inventory/client/Api"
-import type { StoredItem } from "@inventory/catalog-contract/Item/Item.read"
-import { discontinuedOn, isActive } from "@inventory/catalog-contract/Item/values/Stocking.value"
-import { itemPageSizes, ItemFilter, ItemSort } from "@inventory/catalog-contract/Item/ItemQuery.payload"
-import { ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
-import { day, when } from "./internal/format.tsx"
-import { ItemEditor } from "./ItemEditor.screen.tsx"
-import { costOf, dimensionsText, vendorsText } from "./internal/itemText.ts"
-import { sayError } from "@inventory/client/SayError"
-import { keptVisibility, TableAssistant } from "./TableAssistant.screen.tsx"
-import { TableSearch } from "@inventory/ui/TableSearch"
+
 import { catalogKeys } from "./Catalog.data.ts"
-import { maxSearch, maxSearchWords } from "@inventory/catalog-contract/Item/values/ItemSearchText.value"
-import { operatorsFor } from "@inventory/catalog-contract/Assistant/View.read"
-import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
-import type { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values/ColumnCatalog.value"
-import { wordsLeftOut } from "@inventory/catalog-domain/Item/ItemSearch.rules"
+import { catalogApi } from "./Catalog.runtime.ts"
+import { ItemEditor } from "./ItemEditor.screen.tsx"
+import { itemsPage, itemsQuestion, itemsTable } from "./Items.atoms.ts"
+import { TableAssistant, keptVisibility } from "./TableAssistant.screen.tsx"
+import { VendoredTable } from "./internal/dataTable.adapter.ts"
+import { day, when } from "./internal/format.tsx"
+import { costOf, dimensionsText, vendorsText } from "./internal/itemText.ts"
+import { resultOf } from "./internal/result.ts"
 // The sort and filter menus carry a calendar, a date library and drag-and-drop for reordering: more code than the
 // rest of the page. They are fetched after the table is drawn; until then each is its own button, the same size and
 // words, switched off, so nothing moves when it arrives.
-const DataTableSortMenu = lazy(() =>
+const DataTableSortMenu = React.lazy(() =>
   import("@inventory/ui/components/data-table/data-table-sort-menu").then((module) => ({
     default: module.DataTableSortMenu<StoredItem>
   }))
 )
-const DataTableFilterMenu = lazy(() =>
+const DataTableFilterMenu = React.lazy(() =>
   import("@inventory/ui/components/data-table/data-table-filter-menu").then((module) => ({
     default: module.DataTableFilterMenu<StoredItem>
   }))
@@ -76,7 +75,7 @@ const DataTableFilterMenu = lazy(() =>
 function TableMenus(props: { readonly table: ReactTable<DataTableFeatures, StoredItem, unknown> }) {
   return (
     <>
-      <Suspense
+      <React.Suspense
         fallback={
           <Button variant="outline" disabled>
             <ArrowDownUp className="text-muted-foreground" />
@@ -85,8 +84,8 @@ function TableMenus(props: { readonly table: ReactTable<DataTableFeatures, Store
         }
       >
         <DataTableSortMenu table={props.table} align="end" />
-      </Suspense>
-      <Suspense
+      </React.Suspense>
+      <React.Suspense
         fallback={
           <Button variant="outline" disabled>
             <ListFilter className="text-muted-foreground" />
@@ -95,7 +94,7 @@ function TableMenus(props: { readonly table: ReactTable<DataTableFeatures, Store
         }
       >
         <DataTableFilterMenu table={props.table} align="end" />
-      </Suspense>
+      </React.Suspense>
     </>
   )
 }
@@ -143,40 +142,6 @@ const fitting = (room: number): Partial<Record<ColumnId, boolean>> => {
   }
   return shown
 }
-
-/**
- * What the Items table can be sorted and filtered by, and how its state reads in the address
- * (`?page=2&sort=...&category=...`). The ids are the server's (`packages/catalog/contract/src/Item/ItemQuery.payload.ts`): a column listed here with a
- * `variant` can be filtered, and one with `enableSorting: false` gets no sort menu.
- */
-const tableOptions = {
-  columns: {
-    name: { variant: "text" },
-    sku: { variant: "text" },
-    category: { variant: "select" },
-    uom: { variant: "select" },
-    unitCost: { variant: "number" },
-    quantityOnHand: { variant: "number" },
-    reorderPoint: {},
-    isActive: { variant: "select", enableSorting: false },
-    lotTracked: { variant: "select", enableSorting: false },
-    tags: { enableSorting: false },
-    firstReceivedOn: {},
-    discontinuedOn: { enableSorting: false },
-    dimensions: { enableSorting: false },
-    vendors: { enableSorting: false },
-    createdAt: {},
-    edit: { enableSorting: false }
-  },
-  defaultPageSize: 20,
-  pageSizeOptions: itemPageSizes,
-  // The one search box: its words are in the address as `search`, like the filters.
-  enableGlobalFilter: true
-} as const
-// The order the server gives when it is asked for none, said out loud so the SKU heading shows it.
-const itemsTable = createDataTableConfig({ ...tableOptions, defaultSorting: [{ id: "sku", desc: false }] })
-// While searching, no order chosen means best matches first: no heading claims an order the rows do not have.
-const searchedTable = createDataTableConfig({ ...tableOptions, defaultSorting: [] })
 
 // The list filters used all day sit in the toolbar, after the search box (`QuickFilters`). Every column that can be
 // filtered, with every comparison and "all of" or "any of", is in the Filter menu beside it: a search in one column
@@ -291,9 +256,13 @@ const labels: Record<ColumnId, string> = {
   createdAt: "Added"
 }
 
-const skeletonColumns = columnIds
-  .filter((id) => O.isNone(widths[id][1]) || id === "reorderPoint" || id === "isActive" || id === "vendors")
-  .map((id) => ({ id, label: O.some(labels[id]), width: widths[id][0] }))
+const skeletonColumns = A.map(
+  A.filter(
+    columnIds,
+    (id) => O.isNone(widths[id][1]) || id === "reorderPoint" || id === "isActive" || id === "vendors"
+  ),
+  (id) => ({ id, label: O.some(labels[id]), width: widths[id][0] })
+)
 
 const yesNo = (value: boolean) => (value ? "Yes" : "No")
 /** A number of a range filter's ends, from the lowest and highest value there is. */
@@ -356,8 +325,8 @@ const TagsCell = ({ row }: CellProps) =>
   A.isReadonlyArrayEmpty(row.original.tags) ? (
     <NotSet />
   ) : (
-    <span className="block truncate" title={row.original.tags.join(", ")}>
-      {row.original.tags.join(", ")}
+    <span className="block truncate" title={A.join(row.original.tags, ", ")}>
+      {A.join(row.original.tags, ", ")}
     </span>
   )
 const FirstReceivedCell = ({ row }: CellProps) =>
@@ -377,10 +346,16 @@ const DimensionsCell = ({ row }: CellProps) =>
   })
 // How many, and the preferred one by name; every vendor with its cost and lead time is in the editor.
 const VendorsCell = ({ row }: CellProps) => {
-  const vendors = row.original.vendors.map((vendor) => ({ name: vendor.vendorName, preferred: vendor.isPreferred }))
+  const vendors = A.map(row.original.vendors, (vendor) => ({ name: vendor.vendorName, preferred: vendor.isPreferred }))
   if (A.isReadonlyArrayEmpty(vendors)) return <NotSet />
   return (
-    <span className="block truncate" title={vendors.map((vendor) => vendor.name).join(", ")}>
+    <span
+      className="block truncate"
+      title={A.join(
+        A.map(vendors, (vendor) => vendor.name),
+        ", "
+      )}
+    >
       {vendorsText(vendors)}
     </span>
   )
@@ -468,7 +443,7 @@ const buildColumns = (canImport: boolean) => {
       meta: { label: labels.lotTracked },
       size: widths.lotTracked[0]
     }),
-    col.accessor((item) => item.tags.join(", "), {
+    col.accessor((item) => A.join(item.tags, ", "), {
       id: "tags",
       header: labels.tags,
       cell: TagsCell,
@@ -518,80 +493,6 @@ const buildColumns = (canImport: boolean) => {
 /** The columns for an editor and for a viewer, made once: nothing in them comes from an answer. */
 const editorColumns = buildColumns(true)
 const viewerColumns = buildColumns(false)
-
-/**
- * The question the address asks the server: the page, its size, the order, the filters and the search, read the way
- * the table writes them. Away from the Items page it keeps the last one, so a read kept while the person is elsewhere
- * is not asked again at every step of another page.
- */
-const itemsQuestion = Atom.readable((get) => {
-  const { path, params } = get(location)
-  const held = get.self<ItemsQuestion>()
-  if (path !== "/items" && O.isSome(held)) return held.value
-  const searching = O.exists(parameter(itemsTable.urlKeys.search)(params), (search) => /\S/.test(search))
-  const config = searching ? searchedTable : itemsTable
-  return { searching, config, query: config.parse(params.toString()) }
-})
-type ItemsQuestion = {
-  readonly searching: boolean
-  readonly config: typeof itemsTable
-  readonly query: ReturnType<typeof itemsTable.parse>
-}
-
-/**
- * An address somebody typed or kept from before: a page size that is not offered goes back to the usual one, and a
- * page past the last goes to the last, instead of "Page 999 of 8" over an empty table. Said in the address, so the
- * table and the question agree; done where the answer is read, never after a render.
- */
-const correctAddress = (asked: ItemsQuestion["query"], pageCount: O.Option<number>) => {
-  if (window.location.pathname !== "/items") return
-  const next = new URLSearchParams(window.location.search)
-  const before = next.toString()
-  if (!itemPageSizes.some((size) => size === asked.perPage)) next.delete("perPage")
-  O.map(
-    O.filter(pageCount, (pageCount) => asked.page > Math.max(1, pageCount)),
-    (pageCount) => {
-      if (pageCount <= 1) next.delete("page")
-      else next.set("page", `${pageCount}`)
-    }
-  )
-  const after = next.toString()
-  if (after !== before)
-    navigate(`${window.location.pathname}${Str.isEmpty(after) ? "" : `?${after}`}`, { replace: true })
-}
-
-/**
- * The page of items the address asks for. One read whose question comes from the address: when the question changes
- * the rows on screen stay, marked waiting, while the next page or the next filter is fetched, so nothing blinks or
- * jumps. Shown through an item's edit (`ItemEditor`).
- */
-export const itemsPage = shown(
-  catalogApi.query(
-    (api, get) => {
-      const asked = get(itemsQuestion).query
-      return Effect.sync(() => correctAddress(asked, O.none())).pipe(
-        Effect.andThen(
-          api.items.page({
-            // The address as the person left it: its bounds are checked as the request is encoded, as before.
-            query: ItemQueryParams.make(
-              {
-                page: asked.page,
-                perPage: asked.perPage,
-                sort: A.map(asked.sorting, (sort) => ItemSort.make(sort, unchecked)),
-                filters: A.map(asked.filters, (filter) => ItemFilter.make(filter, { disableChecks: true })),
-                joinOperator: asked.joinOperator,
-                search: asked.globalFilter
-              },
-              { disableChecks: true }
-            )
-          })
-        ),
-        Effect.tap((answer) => Effect.sync(() => correctAddress(asked, O.some(answer.pageCount))))
-      )
-    },
-    { keep: "unwatched", reactivityKeys: O.some(catalogKeys.items) }
-  )
-)
 
 /** What the filters offer (each column's values, the range of numbers) and how many items there are in all. */
 export const itemFacets = catalogApi.query((api) => api.items.facets(), {

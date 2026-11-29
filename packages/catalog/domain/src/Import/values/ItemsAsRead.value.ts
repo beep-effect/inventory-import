@@ -4,27 +4,49 @@
  *
  * @packageDocumentation
  */
+
 import * as S from "effect/Schema"
+
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
 
-const ItemAsRead = S.Struct({
-  id: ItemId.annotateKey({ description: "The stored item's id" }),
-  revision: S.Int.annotateKey({ description: "The item's revision when the review read it" })
-}).annotate({
-  identifier: "ItemAsRead",
-  description: "One stored item the review compared with, at the revision it read"
-})
+/** One stored item the review compared with, at the revision it read. */
+export class ItemAsRead extends S.Opaque<ItemAsRead, { readonly brand: unique symbol }>()(
+  S.Struct({
+    id: ItemId.annotateKey({ description: "The stored item's id" }),
+    revision: S.Int.annotateKey({ description: "The item's revision when the review read it" })
+  }).annotate({
+    identifier: "ItemAsRead",
+    description: "One stored item the review compared with, at the revision it read"
+  })
+) {}
+/** `ItemAsRead` on the wire. */
+export declare namespace ItemAsRead {
+  export interface Encoded {
+    readonly id: string
+    readonly revision: number
+  }
+}
 
-const CreatedAsRead = S.Struct({
-  rowNumber: S.Int.annotateKey({
-    description: "The file's row an earlier confirm of this import created an item from"
-  }),
-  part: S.Int.annotateKey({ description: "Which of the row's items it is, 0 when the row is one item" })
-}).annotate({
-  identifier: "CreatedAsRead",
-  description: "One row of the file an earlier confirm of this import created an item from, as the review read it"
-})
+/** One row of the file an earlier confirm of this import created an item from, as the review read it. */
+export class CreatedAsRead extends S.Opaque<CreatedAsRead, { readonly brand: unique symbol }>()(
+  S.Struct({
+    rowNumber: S.Int.annotateKey({
+      description: "The file's row an earlier confirm of this import created an item from"
+    }),
+    part: S.Int.annotateKey({ description: "Which of the row's items it is, 0 when the row is one item" })
+  }).annotate({
+    identifier: "CreatedAsRead",
+    description: "One row of the file an earlier confirm of this import created an item from, as the review read it"
+  })
+) {}
+/** `CreatedAsRead` on the wire. */
+export declare namespace CreatedAsRead {
+  export interface Encoded {
+    readonly rowNumber: number
+    readonly part: number
+  }
+}
 
 /**
  * Everything a question to the file's review was answered from, beyond the draft itself (a match's, a save's or a
@@ -57,6 +79,16 @@ export class ItemsAsRead extends S.Opaque<ItemsAsRead, { readonly brand: unique 
       "The stored items, created rows and suggestions a judgement of the decisions across a re-match was worked out from"
   })
 ) {}
+/** `ItemsAsRead` on the wire. */
+export declare namespace ItemsAsRead {
+  export interface Encoded {
+    readonly asked: boolean
+    readonly keys: ReadonlyArray<string>
+    readonly items: ReadonlyArray<ItemAsRead.Encoded>
+    readonly created: ReadonlyArray<CreatedAsRead.Encoded>
+    readonly suggestions: ReadonlyArray<string>
+  }
+}
 
 /** A judgement that did not ask the file's review: it read nothing, so nothing can overtake it. */
 export const noItemsRead: ItemsAsRead = ItemsAsRead.make({

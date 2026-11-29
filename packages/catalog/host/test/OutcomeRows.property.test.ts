@@ -6,31 +6,33 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
-import { maxReason, outcomeReasonOf, RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
-import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
-import {
-  OutcomeInsert,
-  OutcomeRow,
-  outcomeInsertOf,
-  Part,
-  clipped,
-  StoredReason,
-  RowNumber,
-  storedOutcome
-} from "@inventory/catalog-host/ImportRows"
-import { maxSaid } from "@inventory/catalog-domain/Review/CellReading.rules"
-import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
-import { DisplayName } from "@inventory/kernel/Text"
-import * as A from "effect/Array"
 import * as Arbitrary from "effect/Arbitrary"
+import * as A from "effect/Array"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
-import * as HashSet from "effect/HashSet"
 import { dual } from "effect/Function"
+import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
+import { RowOutcome, maxReason, outcomeReasonOf } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
+import { maxSaid } from "@inventory/catalog-domain/Review/CellReading.rules"
+import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
+import {
+  OutcomeInsert,
+  OutcomeRow,
+  Part,
+  RowNumber,
+  StoredReason,
+  clipped,
+  outcomeInsertOf,
+  storedOutcome
+} from "@inventory/catalog-host/ImportRows"
+import { DisplayName } from "@inventory/kernel/Text"
 
 const runs = { arbitrary: { runs: 300 } }
 
@@ -39,16 +41,18 @@ const runs = { arbitrary: { runs: 300 } }
  * reason of any form the result reads whole (a longer one is the last property's), and who decided and their name in
  * any combination the columns allow, drawn as Options and written as the columns hold them (`NULL` for none).
  */
-const StoredByAnyVersion = S.Struct({
-  rowNumber: RowNumber,
-  part: Part,
-  sku: S.String,
-  name: S.String,
-  outcome: S.Literals(["created", "updated", "already", "notImported", "takenBack"]),
-  reason: S.Union([S.Literal(""), S.Literal("  "), S.String.check(S.isMaxLength(maxReason))]),
-  decidedBy: S.OptionFromNullOr(S.Literals(["person", "nobody"])),
-  decidedByName: S.OptionFromNullOr(S.Union([DisplayName, S.Literal(""), S.Literal(" "), S.String]))
-})
+class StoredByAnyVersion extends S.Opaque<StoredByAnyVersion, { readonly brand: unique symbol }>()(
+  S.Struct({
+    rowNumber: RowNumber,
+    part: Part,
+    sku: S.String,
+    name: S.String,
+    outcome: S.Literals(["created", "updated", "already", "notImported", "takenBack"]),
+    reason: S.Union([S.Literal(""), S.Literal("  "), S.String.check(S.isMaxLength(maxReason))]),
+    decidedBy: S.OptionFromNullOr(S.Literals(["person", "nobody"])),
+    decidedByName: S.OptionFromNullOr(S.Union([DisplayName, S.Literal(""), S.Literal(" "), S.String]))
+  })
+) {}
 
 /**
  * A name a person can read, as the result shows one: some character that is not a space, and at most 200. Written by
@@ -205,10 +209,12 @@ const AnyProblem = S.Union([
 ]).pipe(S.toTaggedUnion("kind"))
 type AnyProblem = typeof AnyProblem.Type
 
-const Unquoted = S.Struct({
-  character: S.Literals(["x", "é", "😀"]),
-  times: S.Int.check(S.isBetween({ minimum: 4001, maximum: 6000 }))
-})
+class Unquoted extends S.Opaque<Unquoted, { readonly brand: unique symbol }>()(
+  S.Struct({
+    character: S.Literals(["x", "é", "😀"]),
+    times: S.Int.check(S.isBetween({ minimum: 4001, maximum: 6000 }))
+  })
+) {}
 
 const readReason = S.decodeEffect(StoredReason)
 const thousands = new Intl.NumberFormat("en-US")

@@ -1,7 +1,7 @@
-import { useRef } from "react"
 import { Combobox as ComboboxPrimitive } from "@base-ui/react"
 import { cn } from "cn"
 import { CheckIcon, ChevronDownIcon, XIcon } from "lucide-react"
+import * as React from "react"
 
 import { Button } from "@inventory/ui/components/button"
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@inventory/ui/components/input-group"
@@ -242,7 +242,7 @@ function ComboboxChipsInput({ className, children: _children, ...props }: Combob
 }
 
 function useComboboxAnchor() {
-  return useRef<HTMLDivElement | null>(null)
+  return React.useRef<HTMLDivElement | null>(null)
 }
 
 export {

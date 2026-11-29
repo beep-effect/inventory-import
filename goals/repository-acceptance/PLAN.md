@@ -11,16 +11,83 @@ from: explorations/repository-acceptance
 
 | Step | Owner | Starts when | Finish and record | Status |
 | --- | --- | --- | --- | --- |
-| 1. Quick start | Repository acceptance implementer | Now | Correct the root path, follow the instructions in a fresh clone and record both sample paths, tool versions and the actual messy review counts. | Ready |
-| 2. Pin rehearsal | Repository acceptance implementer | Now, independent of step 1 | Exercise the documented repin and recovery in isolation. Record the patch retirement signal, original and candidate pin, commands and results. Fix a demonstrated maintenance or documentation gap and rerun the affected step. | Ready |
-| 3. Ship collaborative undo | Existing Alchemy domain uptake Move 3 owner | On that goal's schedule | Link its merged implementation and the revision where the ordinary review uses it. [Owning plan](../alchemy-domain-uptake/PLAN.md) | Dependency |
-| 4. Two reviewers, one draft | Repository acceptance implementer | Fixture and test design can start now. Passing acceptance needs step 3. | Exercise both sessions, assert the changed and unchanged group members, reload, and demonstrate the regression fails without the behavior. Wire the test into relevant PRs and exercise the change selection. Update the comparison test and proof guide where the old exception appears. | Open |
-| 5. Hosted import and take-back | Repository acceptance implementer with authorized staging test access | Staging has deployed the candidate and the dedicated organization is available | Record the revision, baseline, row accounting, independent inventory read and post-take-back comparison specified in the goal. If staging advances during the journey, verify the revision or repeat. | Open |
-| 6. Re-rate | Reviewing agent | Steps 1–5 have evidence | Run the full gate, inspect exact-revision hosted CI, score each metric with evidence and append the closing note. Keep any unmet row open with its owner and reason. | Open |
+| 1. Quick start | Repository acceptance implementer | Now | Correct the root path, follow the instructions in a fresh clone and record both sample paths, tool versions and the actual messy review counts. | done [notes](history/2026-11-29-status-notes.md) |
+| 2. Pin rehearsal | Repository acceptance implementer | Now, independent of step 1 | Exercise the documented repin and recovery in isolation. Record the patch retirement signal, original and candidate pin, commands and results. Fix a demonstrated maintenance or documentation gap and rerun the affected step. | done [notes](history/2026-11-29-status-notes.md) |
+| 3. Ship collaborative undo | Existing Alchemy domain uptake Move 3 owner | On that goal's schedule | Link its merged implementation and the revision where the ordinary review uses it. [Owning plan](../alchemy-domain-uptake/PLAN.md) | todo [notes](history/2026-11-29-status-notes.md) |
+| 4. Two reviewers, one draft | Repository acceptance implementer | Fixture and test design can start now. Passing acceptance needs step 3. | Exercise both sessions, assert the changed and unchanged group members, reload, and demonstrate the regression fails without the behavior. Wire the test into relevant PRs and exercise the change selection. Update the comparison test and proof guide where the old exception appears. | doing [notes](history/2026-11-29-status-notes.md) |
+| 5. Hosted import and take-back | Repository acceptance implementer with authorized staging test access | Staging has deployed the candidate and the dedicated organization is available | Record the revision, baseline, row accounting, independent inventory read and post-take-back comparison specified in the goal. If staging advances during the journey, verify the revision or repeat. | doing [notes](history/2026-11-29-status-notes.md) |
+| 6. Re-rate | Reviewing agent | Steps 1–5 have evidence | Run the full gate, inspect exact-revision hosted CI, score each metric with evidence and append the closing note. Keep any unmet row open with its owner and reason. | todo [notes](history/2026-11-29-status-notes.md) |
 
 ## Current blocker
 
-Steps 1 and 2 are ready. Step 4's passing proof awaits the normal screen's Move 3 cutover. Step 5 requires authorized access to the dedicated staging organization. If access requires a human, Benjamin provides or designates it through the established account process.
+Steps 1 and 2 are done, and so is everything in step 4 that does not need the new behaviour. Three things are left, and none is this goal's to do:
+
+- **Step 3, Move 3's cutover.** At `0e7b6787` [its plan](../alchemy-domain-uptake/PLAN.md) has layer 0 done, layer 1 doing, and layers 2 (D1 behind the ports), 3 (`alchemy dev`) and 4 (the screens, web-23 among them: undo and redo as acts) to do. The review screen still runs today's `act`. Step 4's passing run, step 5's candidate and step 6 all wait for it.
+- **Step 5, the dedicated staging organization.** Benjamin chose a new organization for it ([decision](../../explorations/repository-acceptance/DECISIONS.md), 2026-11-29). It is made by an invited sign-up on staging, Sean's address kept in `SIGN_UP`, the admin's password in its own 1Password item ([decision](../../explorations/repository-acceptance/DECISIONS.md), "How the dedicated organization is made"). The organization exists (below); the run itself waits for Move 3's candidate.
+- **Merges.** Move 3's pull requests are Benjamin's to merge; this goal's (#147 and #149) are merged.
+
+## Evidence
+
+### Step 1, quick start (2026-11-29, `1cf3bb4d`)
+
+- Correction: the root README now names the pins (Bun 1.4.4 from `packageManager` and `.bun-version`, Node 22.23.4 from `.tool-versions`; mise reads both), runs `bun install --frozen-lockfile && bun run dev`, and gives both samples their real path, `apps/inventory/public/samples/items_messy.csv` and `items_clean.csv`.
+- Fresh clone of `kriegcloud/inventory-import` at `1cf3bb4d673b8846a1e60cce9e3a24aba0729a50`. `bun --version` 1.4.4 and `node --version` v22.23.4 through mise. `bun install --frozen-lockfile`: 524 packages in 10.45 s. `bun run dev` served 5173.
+- On screen, signed in as Dana Whitfield of Example Works (test). "Use items_messy.csv": "200 rows read · 20 values fixed for you · "Internal Notes" is not imported (20 rows have a value)", Needs a decision 24, Cannot import 21, Ready 155, All 200, and the button "Import 155, skip 45". These match the README. "Use items_clean.csv": 25 rows read, Needs a decision 0, Ready 25, "Import 25 items".
+- `bun run docs:check` OK.
+
+### Step 2, pin rehearsal (2026-11-29, disposable clone at `1cf3bb4d`)
+
+- Start: tree `47cfff586011c2a1eac1394337523dce45c4952a`, pin `449ba5c` (the head of the library's main). Candidate: `32b476f`, the previous pin, still served by the registry ([compare](https://github.com/alchemy-run/alchemy/compare/449ba5c...32b476f)). `bun install --frozen-lockfile` and `bun run alchemy:check` OK before the move.
+- First `bun run alchemy:repin -- 32b476f`: step 1 stopped on one HTTP 500 from pkg.alchemy.run, printed as a bare `urllib.error.HTTPError: HTTP Error 500`. The same address answered right after. Tracked bytes unchanged. **Gap fixed** (`vendor/alchemy/repin.py`, `vendor/alchemy/README.md`): a 500, 502, 503, 504 or no answer is asked again, three tries in all; a 404 keeps its message; anything else, or a failure that stays, stops with the package, the address and the answer. Shown with a local server that fails on purpose: one 500, then the answer, passes; two 503s, then the bytes, pass; three 500s stop with "answered HTTP 500 Internal Server Error, 3 times"; a 403 stops at once. Main's script crashes on the first case.
+- Second run, 11:49 in all: steps 1 to 9 passed. All five patches carried. `patches:prove` printed "needed" for each (01: 1 test fails without it, 03: 4, 04: 1, 05: 3, 06: 1). Step 8's install with an empty cache refused pkg.alchemy.run and reached only registry.npmjs.org and cdn.sheetjs.com.
+- Step 10, `check:full -- --force`, failed 2 of 138 tasks: `Release.test.ts` (a 30 s test timeout) and `WriteLimits.slow.test.ts:438` and `:465` (the 50,000-row match and confirm). The load average was 100 to 150 from other sessions. Rerun alone on each pin, at a load of 128 to 153: on 449ba5c, `Release.test.ts` 42 of 42 and WriteLimits 12 of 12; on 32b476f, the same, 42 and 12. So the failures were the machine's load, not the library's change.
+- Recovery: the line step 10 prints (`git checkout HEAD -- <files> vendor/alchemy && git clean -f -- vendor/alchemy && bun install`). Afterwards: tracked bytes identical to `1cf3bb4d` (tree `47cfff58…`), no untracked files, 19 files of 449ba5c and none of 32b476f, `rm -rf node_modules && bun install --frozen-lockfile` OK, `alchemy:check` and `patches:check` OK.
+- The fixed script, run again to 32b476f with `--no-full-check`: steps 1 to 9 passed, `patches:prove OK  5 patches`. Recovered the same way, to the same tree, and `alchemy:check` OK.
+- Retirement signal: a probe patch, `07-retirement-probe.patch` (one comment line added to `lib/index.js`), with a test that passes without it (`Verify.render` is a function). `patches:check` accepted 6 patches. `patches:prove` exited 1: "packages/patches/alchemy-domain/07-retirement-probe.patch: its test … passes with this patch left out and the others applied. If the library fixed the defect, drop the patch (docs/patches.md, "Dropping a patch") …" and "patches:prove failed: 1 patch not shown to be needed". The probe dropped, `patches:prove OK  5 patches`, the tree identical to `1cf3bb4d` and a frozen install OK.
+
+### Step 4, two reviewers, one draft
+
+- `bun run two-reviewers` (`apps/inventory/scripts/two-reviewers.mjs`) starts this checkout's dev server on a free port. It runs on an empty database of its own (`INVENTORY_LOCAL_STATE`, read by `vite.config.ts` and `scripts/migrate-local.mjs`), so the developer's database is never touched. The draft is a five-row file made from the clean sample: rows 1 and 2 (Oak Foam Insert, Poly Label Roll) say "Finished Good", and row 1's first received is "04/06/2024". The shipped messy sample has no group whose rows ask a second question a person settles by hand. Dana uploads the file and presses "Use finished-goods for the 2 ticked". Marcus signs in through the account menu in a context of his own, opens the draft and presses "Use 2024-06-04 (day first) for Oak Foam Insert". Dana then presses "Undo: 2 fixes accepted". After both reload, the script reads both rows on both screens.
+- Failing control (2026-11-29, `1cf3bb4d`, and again rebased on `0e7b6787`): `bun run two-reviewers` exits 1 with 6 differences. On both screens the changed row lost Marcus's date and the group's fix, and nothing names Marcus. The untouched row lost the fix, as it should. Counts: 2 / 3 / 5 fresh, 1 / 4 / 5 after the accept, 2 / 3 / 5 on both screens after the undo and reload. Before the undo, Marcus's screen showed his date and the fix. The same journey played by hand in the browser read the same.
+- `--expect former` holds that behaviour and exits 0. CI's job "Two reviewers on one draft" runs it until the cutover drops the flag, so the job holds "Row 14 stays whole". "Check, test and build" waits for the job.
+- Selection: `bun run beep check affects <base> <subjects>` (`CheckAffects.schema.ts`) walks the subjects' dependencies at any depth and adds what every install reads (the lockfile, `vendor/`, `packages/patches/`, the workflow). A subject that names no workspace runs the job and says so. That fired on the rebase: `#130` renamed `*-model` to `*-domain`, and the command printed "runs: no workspace is named @inventory/catalog-model, @inventory/access-model". `test/CheckAffects.test.ts` reads the subjects from `ci.yml` itself. Its cases: the review, the draft's store, a migration and sign-in are selected; `@beep/types`, which no subject depends on directly, is selected; the ontology, `docs/verify.md` and this plan are skipped. 11 cases pass, and they fail with the transitive walk taken out (3) or the install files taken out (1).
+- Waiting for step 3: the passing run, CI without `--expect former`, and the former exception in `packages/catalog/web/test/ReviewModelFold.fold.test.ts` and `docs/verify.md` ("a row's undo under a later group").
+
+### Step 5, the dedicated organization (2026-11-29, staging at `975628d2`)
+
+- `SIGN_UP` (the `staging` environment's secret) set at 15:47:48Z to Sean's address, read from "Sean Inventory Login" and never printed, plus `acceptance@inventory-acceptance.test`. Staging's next deploy, of `975628d2` (Deploy run 46280797468, created 15:52:04Z), succeeded; `/api/v1/identity/session` answers `"signUp":"invited"`.
+- The agents' service account cannot write to BEEP_SECRETS ("You do not have permission to perform this action"). Benjamin ran a one-line `op-human` script that made the Login item "Inventory staging acceptance admin" (`yfexk74hau4zxtxrmudjks563q`): that username, the staging address, a generated 32-character password.
+- A browser script given the password by `op run`, never printed, filled staging's own "Create an account" form: name Acceptance Admin, that email, organization "Acceptance (test)". The session then read `status: ready`, role admin, organization "Acceptance (test)" (`A4eUPVnbbm6ns9RwZFkdl9mdDRPCEdys`) and no other. On screen: the organization switcher reads "Acceptance (test)", Admin; the account menu reads Acceptance Admin; the page is "Import items" at Upload, with both sample files offered.
+
+### Step 5, rehearsal of the run (2026-11-29, staging at `c91cca53`; not the acceptance run)
+
+The run itself waits for Move 3's candidate. This rehearsal checks the journey and the reconciliation on today's staging, so the run on the candidate repeats a known procedure.
+
+- **Runner.** A browser runner in the session's worktree (`.scratch/step5-journey.mjs <site> <out> [email]`; the password comes from `op run` and is never printed), plus `.scratch/step5-reconcile.py`. They are throwaway files kept out of the repository, and every file they write goes to `<out>/`. The runner:
+  - signs in;
+  - records every item (`GET /api/v1/items`);
+  - checks that none of the sample's 192 distinct SKUs is there;
+  - presses "Use items_messy.csv", then "Import 155, skip 45", then "Import 155 items";
+  - reads the Result step;
+  - downloads "45 not imported";
+  - reads the stored items again;
+  - takes the import back;
+  - compares the ids and values with the start.
+
+  The reconciliation reads the source file by its own rows: the file has a blank line at row 123, so the app's row numbers are the file's, not a count of records.
+- **Local, fresh database, Dana in Example Works (test).** First from an empty start. Then from a start of 25 items, imported from `items_clean.csv`, so the take-back had others to leave alone. Both times:
+  - Result: Not imported 45, Imported 155, Already there 0, All 200;
+  - 155 new items, each SKU the source's;
+  - "Take back 155 items";
+  - the end equal to the start, ids and values (missing 0, extra 0, changed 0; 25 items the second time).
+- **Staging, "Acceptance (test)", 2026-11-29T17:24Z, staging at `c91cca53` (Deploy run 46286505568), unchanged through the run:**
+  - Signed in as Acceptance Admin, admin.
+  - Start: 0 items, none of the sample's SKUs.
+  - Result: Not imported 45, Imported 155, Already there 0, All 200. Stored: 155 items.
+  - Reconciled with the source by row: the 45 not imported are 45 distinct rows, each with a reason, each SKU the source's. The 155 stored are exactly the other 155 rows' SKUs, with their names. 155 + 45 = 200.
+  - "Take back 155 items". On screen: "Took back items_messy.csv, Acceptance Admin", the toast "Took back 155 items from items_messy.csv", and the tabs Taken back 155, Not imported 45, Imported 0, Already there 0, All 200.
+  - End: 0 items; missing 0, extra 0, changed 0.
+- **For the run.** The organization now holds one import, taken back, in its history. Its inventory is empty again, and the run compares inventories, not histories.
 
 ## Choices and evidence
 

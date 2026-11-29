@@ -1,21 +1,23 @@
-import { assertDefined } from "@effect/vitest/utils"
-// Reads real files from test/fixtures/spreadsheet (generated outside the repo; invented fabrication-shop stock) and
-// public/samples through the same entry point the browser uses. Each case is listed in docs/patterns.md section 7.
-import { readBytes } from "./support/fixture.ts"
 import { describe, expect, it } from "@effect/vitest"
+import { assertDefined, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+
+import { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+import { CsvFormat } from "@inventory/catalog-domain/Reading/values/CsvFormat.value"
 import type { Note } from "@inventory/catalog-domain/Reading/values/Note.value"
 import type { NoteKind } from "@inventory/catalog-domain/Reading/values/NoteKind.value"
 import type { Row } from "@inventory/catalog-domain/Reading/values/Row.value"
-import type { SpreadsheetTable } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
-import { CsvFormat } from "@inventory/catalog-domain/Reading/values/CsvFormat.value"
 import { WorkbookFormat } from "@inventory/catalog-domain/Reading/values/WorkbookFormat.value"
-import { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
-import { sayError } from "@inventory/client/SayError"
+import type { SpreadsheetTable } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
 import { readSpreadsheet } from "@inventory/catalog-web/Spreadsheet"
+import { sayError } from "@inventory/client/SayError"
+
+// Reads real files from test/fixtures/spreadsheet (generated outside the repo; invented fabrication-shop stock) and
+// public/samples through the same entry point the browser uses. Each case is listed in docs/patterns.md section 7.
+import { readBytes } from "./support/fixture.ts"
 
 const bytesOf = (path: string): Uint8Array<ArrayBuffer> => readBytes(new URL(`./${path}`, import.meta.url))
 const fixture = (name: string, as: string): File => new File([bytesOf(`fixtures/spreadsheet/${name}`)], as)
@@ -218,7 +220,7 @@ describe("Workbook", () => {
         sheet: O.none(),
         file: fixture("sheets.xlsx", "sheets.xlsx")
       })
-      if (!S.is(WorkbookFormat)(table.format)) throw new Error("expected a workbook")
+      assertTrue(S.is(WorkbookFormat)(table.format), "expected a workbook")
       expect(A.map(table.format.sheets, (s) => [s.name, s.visibility, s.rowCount])).toEqual([
         ["Read me", "visible", 2],
         ["Empty", "visible", 0],
@@ -244,7 +246,7 @@ describe("Workbook", () => {
         file: fixture("sheets.xlsx", "sheets.xlsx"),
         sheet: O.some("Lookup")
       })
-      if (!S.is(WorkbookFormat)(table.format)) throw new Error("expected a workbook")
+      assertTrue(S.is(WorkbookFormat)(table.format), "expected a workbook")
       expect(table.format.chosen).toMatchObject({ name: "Lookup", reason: "chosenByPerson" })
       expect(texts(rowAt(table, 2))).toEqual(["Each", "One piece"])
     })

@@ -9,24 +9,28 @@
  *
  * @packageDocumentation
  */
-import { Story } from "@alchemy.run/domain/Story"
+
 import { expect, it } from "@effect/vitest"
-import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { CurrentActor } from "../src/Actor/Actor.context.ts"
-import type { Actor } from "../src/Actor/Actor.context.ts"
-import { Catalog } from "../src/Catalog.model.ts"
-import * as StageImport from "../src/Import/commands/StageImport.command.ts"
-import * as ImportStaged from "../src/Import/events/ImportStaged.event.ts"
-import { Import } from "../src/Import/Import.aggregate.ts"
-import * as ImportState from "../src/Import/Import.state.ts"
+import * as O from "effect/Option"
+
+import { Story } from "@alchemy.run/domain/Story"
+
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
+import { Catalog } from "@inventory/catalog-domain/Catalog.model"
+import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
+import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+import * as StageImport from "@inventory/catalog-domain/Import/commands/StageImport.command"
+import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
+
 import { ImportStatus } from "../src/Import/ImportStatus.view.ts"
 import { columnsByHeading } from "./columnTexts.ts"
 import { CatalogHandlersAnyone } from "./session.ts"
 
 const id = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c57")
-const ana: Actor = { organizationId: "org_prairie", memberId: "ana", role: "editor" }
+const ana: Actor = Actor.make({ organizationId: "org_prairie", memberId: "ana", role: "editor", agent: O.none() })
 
 it.effect("Tutorial part 1: an aggregate with a story: an editor stages a file, and the import records it", () =>
   Effect.gen(function* () {

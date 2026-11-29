@@ -4,10 +4,14 @@
  *
  * @packageDocumentation
  */
+
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+
+import type { ModelAllowanceShape } from "@inventory/catalog-domain/Answer/ModelAllowance.port"
 import { AllowanceAnswer, ModelAllowance, taken, usedUp } from "@inventory/catalog-domain/Answer/ModelAllowance.port"
 import type { CatalogModelPurpose } from "@inventory/catalog-domain/Answer/values/CatalogModelPurpose.value"
+import type { CurrentActor } from "@inventory/kernel/Actor"
 import { ModelAllowanceGateway, usedUpWords } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
 
 /**
@@ -19,7 +23,9 @@ export const ModelAllowanceViaUsage = Layer.effect(
   Effect.gen(function* () {
     const gateway = yield* ModelAllowanceGateway
 
-    const take = Effect.fnUntraced(function* (purpose: CatalogModelPurpose) {
+    const take: ModelAllowanceShape["take"] = Effect.fnUntraced(function* (
+      purpose: CatalogModelPurpose
+    ): Effect.fn.Return<AllowanceAnswer, never, CurrentActor> {
       const call = yield* gateway.take(purpose)
       return AllowanceAnswer.guards.taken(call) ? taken : usedUp(usedUpWords)
     })

@@ -1,14 +1,13 @@
 "use client"
 
-import { useId } from "react"
 import type { ReactTable, RowData } from "@tanstack/react-table"
-
 import { cn } from "cn"
+import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react"
+import * as React from "react"
 
-import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
-
-import { DEFAULT_PAGE_SIZE_OPTIONS, getVisibleSelectedRows } from "@inventory/ui/components/data-table/data-table-utils"
 import { Button } from "@inventory/ui/components/button"
+import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
+import { DEFAULT_PAGE_SIZE_OPTIONS, getVisibleSelectedRows } from "@inventory/ui/components/data-table/data-table-utils"
 import {
   Select,
   SelectContent,
@@ -17,7 +16,6 @@ import {
   SelectTrigger,
   SelectValue
 } from "@inventory/ui/components/select"
-import { ChevronsLeft, ChevronLeft, ChevronRight, ChevronsRight } from "lucide-react"
 
 interface DataTablePaginationProps<TData extends RowData> extends React.ComponentProps<"div"> {
   table: ReactTable<DataTableFeatures, TData, unknown>
@@ -72,7 +70,7 @@ function DataTablePaginationContent<TData extends RowData>({
   className,
   ...props
 }: DataTablePaginationContentProps<TData>) {
-  const pageSizeLabelId = useId()
+  const pageSizeLabelId = React.useId()
   const sizeOptions = pageSizeOptions.includes(pageSize)
     ? pageSizeOptions
     : [...pageSizeOptions, pageSize].sort((a, b) => a - b)

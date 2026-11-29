@@ -3,6 +3,7 @@
  *
  * @packageDocumentation
  */
+
 import * as S from "effect/Schema"
 
 /**
@@ -14,3 +15,7 @@ export const Patch = S.String.check(S.isMaxLength(10_000)).annotate({
 })
 /** The decoded value of `Patch`. */
 export type Patch = typeof Patch.Type
+/** `Patch` on the wire. */
+export declare namespace Patch {
+  export type Encoded = string
+}

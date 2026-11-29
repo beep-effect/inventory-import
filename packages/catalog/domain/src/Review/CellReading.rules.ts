@@ -5,21 +5,23 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
 import * as Data from "effect/Data"
 import { identity } from "effect/Function"
 import * as O from "effect/Option"
-import * as Str from "effect/String"
-import { ItemFields } from "@inventory/catalog-contract/Item/Item.read"
-import { UnitCost, costDigits } from "@inventory/catalog-contract/Item/values/UnitCost.value"
-import { isoDate } from "@inventory/catalog-contract/Item/values/IsoDate.value"
-import { Category } from "@inventory/catalog-contract/values/Category.value"
-import { Uom } from "@inventory/catalog-contract/Item/values/Uom.value"
-import { Dimensions } from "@inventory/catalog-contract/Item/values/Dimensions.value"
-import { Vendor } from "@inventory/catalog-contract/Item/values/Vendor.value"
-import { isActive, discontinuedOn } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
+
+import { ItemFields } from "@inventory/catalog-contract/Item/Item.read"
+import { Dimensions } from "@inventory/catalog-contract/Item/values/Dimensions.value"
+import { isoDate } from "@inventory/catalog-contract/Item/values/IsoDate.value"
+import { discontinuedOn, isActive } from "@inventory/catalog-contract/Item/values/Stocking.value"
+import { UnitCost, costDigits } from "@inventory/catalog-contract/Item/values/UnitCost.value"
+import { Uom } from "@inventory/catalog-contract/Item/values/Uom.value"
+import { Vendor } from "@inventory/catalog-contract/Item/values/Vendor.value"
+import { Category } from "@inventory/catalog-contract/values/Category.value"
 import { Field } from "@inventory/catalog-contract/values/Field.value"
 
 // Built unchecked, as the plain objects these were before their schemas became Opaque classes: a value past a bound
@@ -156,13 +158,15 @@ const encodeDimensions = S.encodeOption(DimensionsCell)
 // quotes ("7.50"): both are read from the digits by `readDecimal`, so a quoted cost is not a cell "cut off". A name or
 // a cost left out is an Option once decoded. A vendor SKU and a lead time keep null apart from a key left out, because
 // `withPreferred` gives the cell back as it was written but for the one flag it changes.
-const VendorCell = S.Struct({
-  vendor_name: S.OptionFromOptionalKey(S.String),
-  vendor_sku: S.String.pipe(S.NullOr, S.OptionFromOptionalKey),
-  unit_cost: S.OptionFromOptionalKey(S.Union([S.Finite, S.String])),
-  lead_time_days: S.Finite.pipe(S.NullOr, S.OptionFromOptionalKey),
-  is_preferred: S.OptionFromOptionalKey(S.Boolean)
-})
+class VendorCell extends S.Opaque<VendorCell, { readonly brand: unique symbol }>()(
+  S.Struct({
+    vendor_name: S.OptionFromOptionalKey(S.String),
+    vendor_sku: S.String.pipe(S.NullOr, S.OptionFromOptionalKey),
+    unit_cost: S.OptionFromOptionalKey(S.Union([S.Finite, S.String])),
+    lead_time_days: S.Finite.pipe(S.NullOr, S.OptionFromOptionalKey),
+    is_preferred: S.OptionFromOptionalKey(S.Boolean)
+  })
+) {}
 const VendorsCell = VendorCell.pipe(S.Array, S.fromJsonString)
 const decodeVendors = S.decodeUnknownOption(VendorsCell)
 const encodeVendors = S.encodeOption(VendorsCell)
@@ -318,7 +322,9 @@ export const readVendors = (text: string): Read<ReadonlyArray<Vendor>> => {
 /** The vendors cell again with only the vendor at `keep` preferred: one reading of a cell that marks several. */
 export const withPreferred = (input: { readonly text: string; readonly keep: number }): O.Option<string> =>
   O.flatMap(decodeVendors(input.text), (cell) =>
-    encodeVendors(A.map(cell, (vendor, index) => ({ ...vendor, is_preferred: O.some(index === input.keep) })))
+    encodeVendors(
+      A.map(cell, (vendor, index) => VendorCell.make({ ...vendor, is_preferred: O.some(index === input.keep) }))
+    )
   )
 
 /**
@@ -355,13 +361,18 @@ export const itemText = (item: ItemFields): Readonly<Record<Field, string>> => (
     ? emptyText
     : asCellText(
         encodeVendors(
-          A.map(item.vendors, (vendor) => ({
-            vendor_name: O.some(vendor.vendorName),
-            vendor_sku: vendor.vendorSku,
-            unit_cost: O.some(Number(costDigits(vendor.unitCost))),
-            lead_time_days: vendor.leadTimeDays,
-            is_preferred: O.some(vendor.isPreferred)
-          }))
+          A.map(item.vendors, (vendor) =>
+            VendorCell.make(
+              {
+                vendor_name: O.some(vendor.vendorName),
+                vendor_sku: vendor.vendorSku,
+                unit_cost: O.some(Number(costDigits(vendor.unitCost))),
+                lead_time_days: vendor.leadTimeDays,
+                is_preferred: O.some(vendor.isPreferred)
+              },
+              { disableChecks: true }
+            )
+          )
         )
       )
 })

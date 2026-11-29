@@ -7,10 +7,12 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
-import * as O from "effect/Option"
 import * as Num from "effect/Number"
-import type { ColumnSize } from "@inventory/review/ReviewTypes"
+import * as O from "effect/Option"
+
+import type { ColumnSize } from "../ReviewRegion.schema.ts"
 
 /** One column as the rule sees it, in the table's order, the record's own column first. */
 export type SizedColumn = {
@@ -61,8 +63,8 @@ export function planColumns(input: {
 }): ColumnPlan {
   const { columns, fixed, room } = input
   const folded: Array<string> = []
-  const isShown = (column: SizedColumn): boolean => !folded.includes(column.id)
-  const total = (): number => columns.reduce((sum, column) => (isShown(column) ? sum + column.need : sum), fixed)
+  const isShown = (column: SizedColumn): boolean => !A.contains(folded, column.id)
+  const total = (): number => A.reduce(columns, fixed, (sum, column) => (isShown(column) ? sum + column.need : sum))
 
   // The lowest priority first; between equals, the one furthest right. `fit` columns go before any `fill` one.
   const next = (size: SizedColumn["size"]) =>
@@ -84,10 +86,10 @@ export function planColumns(input: {
     folded.push(candidate.value.column.id)
   }
 
-  const shown = columns.filter(isShown)
+  const shown = A.filter(columns, isShown)
   const used = total()
   const scrolls = used > room
-  const fills = shown.filter((column) => column.size === "fill")
+  const fills = A.filter(shown, (column) => column.size === "fill")
   // What is left over goes to the `fill` columns in equal parts; with none, the first column takes it.
   const extra = scrolls ? 0 : room - used
   const share = A.isReadonlyArrayEmpty(fills) ? 0 : Math.floor(extra / fills.length)
@@ -96,7 +98,7 @@ export function planColumns(input: {
     (column) => column.id
   )
   return {
-    shown: shown.map((column) => ({
+    shown: A.map(shown, (column) => ({
       id: column.id,
       width:
         column.size === "fill"
@@ -106,7 +108,10 @@ export function planColumns(input: {
             : column.need
     })),
     flex,
-    folded: columns.filter((column) => folded.includes(column.id)).map((column) => column.id),
+    folded: A.map(
+      A.filter(columns, (column) => A.contains(folded, column.id)),
+      (column) => column.id
+    ),
     minWidth: used,
     scrolls
   }

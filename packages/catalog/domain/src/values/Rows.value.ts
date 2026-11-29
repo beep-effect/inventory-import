@@ -3,6 +3,7 @@
  *
  * @packageDocumentation
  */
+
 import * as S from "effect/Schema"
 
 /**
@@ -17,3 +18,7 @@ export const Rows = S.String.check(S.isMinLength(1), S.isMaxLength(1_000_000)).a
 })
 /** The decoded value of `Rows`. */
 export type Rows = typeof Rows.Type
+/** `Rows` on the wire. */
+export declare namespace Rows {
+  export type Encoded = string
+}

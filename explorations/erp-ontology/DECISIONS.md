@@ -6,6 +6,10 @@ description: Open questions on the ERP ontology in the order they block work, an
 
 # Decisions
 
+> Frozen on 2026-11-29: this log takes no further entry. A new decision is its own file in the folder `decisions/` beside
+> this file, named `<date>-<slug>.md`; `bun run beep decisions move` moves an entry a branch added here. The reason is in
+> `explorations/merge-conflicts/decisions/2026-11-29-old-logs-frozen.md`.
+
 ## Open
 
 Forty-five questions are open: 42, 47 to 55, 57 to 86, 88, 91, 92, 116 and 127 (the audit added 116 on 2026-11-23; report 16 added 125 to 127 on 2026-11-26, and 127 is the last row). 56 and 90 left this table on 2026-11-29, answered with the corrections they asked of `CLAUDE.md`. Nineteen left this table on 2026-11-26, when I took the party slice's and the alignment file's: 12, 17 to 19, 27 to 31, 33, 35 to 37, 44, 45, 87, 89, 125 and 126. The goal party-slice entered 129 to 152 the same day, its rows O1 to O19 and five readings its first steps made, and I answered all of them and 153, which the gist file raised; 154 to 175 answer the questions report 18 and step 7 raised. Decision 176 accepts report 18 as the text of the party slice's terms, and 177 to 179 answer what steps 9 to 12 set aside. They are under Answered. They are what is left
@@ -30,6 +34,13 @@ record in front of him (his ruling under Answered). Until then the Recommended c
 nothing is built on it. A report that designs with a recommended answer marks what rests on it "(pending Qn)", and its
 section "Questions for Benjamin" maps each Qn to a number here. The thin thread of decision 8 comes first and waits on
 none of these rows; slice 1, the party slice, follows it.
+
+Two things wait outside this table (2026-11-29). Which slice comes second is deferred under decision 124, which
+leaves to report 17's plan which slice takes which records and does not rule on it: the brief's Map makes slice 2 the
+catalog terms with SHACL, and report 17 section 3 makes it the tenant's lists and values and the items slice 3. Only
+the next goal waits on it, and it is put to Benjamin when that goal is specified. Report 17's P3 to P19 and P21 to P24
+are deferred too: they keep their numbers in its section 6, and each joins this table when the slice that needs it
+is specified (its section 3 names the slice). P1, P2 and P20 are answered (P1, P2 and decision 128).
 
 | # | Question | Options | Recommended | Why | What it changes | From |
 | --- | --- | --- | --- | --- | --- | --- |

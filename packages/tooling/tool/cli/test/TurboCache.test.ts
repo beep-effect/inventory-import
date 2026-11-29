@@ -8,6 +8,7 @@
  *
  * @packageDocumentation
  */
+
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
@@ -18,6 +19,7 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
+
 import { Repo } from "../src/Repo.service.ts"
 import { decodeJsonc } from "../src/Sync.rules.ts"
 import { rootSources } from "./support/rootSources.ts"
@@ -27,18 +29,22 @@ const here = Repo.layer().pipe(Layer.provide(Digest.layerWebCrypto), Layer.provi
 /** A list of globs, or none where the key is not written. */
 const Globs = S.String.pipe(S.Array, S.OptionFromOptionalKey)
 
-const Task = S.Struct({ inputs: Globs, outputs: Globs })
+class Task extends S.Opaque<Task, { readonly brand: unique symbol }>()(S.Struct({ inputs: Globs, outputs: Globs })) {}
 
 /** A turbo.json, as far as these rules read it. */
-const TurboFile = S.Struct({
-  global: S.Struct({ inputs: Globs }).pipe(S.OptionFromOptionalKey),
-  tasks: S.Record(S.String, Task)
-})
+class TurboFile extends S.Opaque<TurboFile, { readonly brand: unique symbol }>()(
+  S.Struct({
+    global: S.Struct({ inputs: Globs }).pipe(S.OptionFromOptionalKey),
+    tasks: S.Record(S.String, Task)
+  })
+) {}
 
-const Manifest = S.Struct({
-  dependencies: S.OptionFromOptionalKey(S.Record(S.String, S.String)),
-  devDependencies: S.OptionFromOptionalKey(S.Record(S.String, S.String))
-})
+class Manifest extends S.Opaque<Manifest, { readonly brand: unique symbol }>()(
+  S.Struct({
+    dependencies: S.OptionFromOptionalKey(S.Record(S.String, S.String)),
+    devDependencies: S.OptionFromOptionalKey(S.Record(S.String, S.String))
+  })
+) {}
 
 /** Every turbo.json: the root's, and each workspace's that has one. */
 const turboFiles = Effect.gen(function* () {

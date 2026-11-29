@@ -4,30 +4,32 @@
  *
  * @packageDocumentation
  */
+
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
-import * as Cause from "effect/Cause"
+import * as A from "effect/Array"
 import * as Exit from "effect/Exit"
 import * as O from "effect/Option"
-import * as A from "effect/Array"
 import * as Str from "effect/String"
-import { PageHeader } from "@inventory/ui/PageHeader"
+
+import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
+import type { ColumnMatch } from "@inventory/catalog-contract/Import/Mapping.read"
+import { matchedColumn } from "@inventory/catalog-contract/Import/Mapping.read"
+import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import type { Field } from "@inventory/catalog-contract/values/Field.value"
+import { fieldLabels, requiredFields } from "@inventory/catalog-contract/values/Field.value"
+import { toastCause } from "@inventory/client/SayError"
 import { NotSet } from "@inventory/ui/NotSet"
-import { RecordsTable } from "@inventory/ui/components/data-table/data-table-records"
-import type { RecordColumn } from "@inventory/ui/components/data-table/data-table-records"
+import { PageHeader } from "@inventory/ui/PageHeader"
+import { navigate } from "@inventory/ui/Route"
 import { StatusPill } from "@inventory/ui/StatusPill"
 import { Button } from "@inventory/ui/components/button"
+import type { RecordColumn } from "@inventory/ui/components/data-table/data-table-records"
+import { RecordsTable } from "@inventory/ui/components/data-table/data-table-records"
 import { NativeSelect, NativeSelectOption } from "@inventory/ui/components/native-select"
+
 import { matchColumn } from "./Imports.atoms.ts"
-import { navigate } from "@inventory/ui/Route"
-import { importAddress } from "./internal/route.ts"
-import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
-import { matchedColumn } from "@inventory/catalog-contract/Import/Mapping.read"
-import type { ColumnMatch } from "@inventory/catalog-contract/Import/Mapping.read"
-import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
-import { fieldLabels, requiredFields } from "@inventory/catalog-contract/values/Field.value"
-import type { Field } from "@inventory/catalog-contract/values/Field.value"
-import { toastError } from "@inventory/client/SayError"
 import { notImportedColumn } from "./internal/format.tsx"
+import { importAddress } from "./internal/route.ts"
 
 const howWords = {
   heading: "By its heading",
@@ -52,10 +54,10 @@ export function MatchStep(props: {
   const matchOne = useAtomSet(matchColumn, { mode: "promiseExit" })
   const match = (input: { readonly field: Field; readonly column: O.Option<number> }) =>
     void matchOne({ id: view.id, field: input.field, column: input.column }).then((exit) => {
-      if (Exit.isFailure(exit)) toastError(exit.cause.pipe(Cause.squash), { lead: O.none() })
+      if (Exit.isFailure(exit)) toastCause(exit.cause, { lead: O.none() })
     })
 
-  const rows: ReadonlyArray<Row> = view.mapping.map((entry) => ({ match: entry }))
+  const rows: ReadonlyArray<Row> = A.map(view.mapping, (entry) => ({ match: entry }))
   const columns: ReadonlyArray<RecordColumn<Row>> = [
     {
       id: "field",
@@ -64,7 +66,7 @@ export function MatchStep(props: {
       cell: ({ match: entry }) => (
         <span className="inline-flex items-center gap-2">
           {fieldLabels[entry.field]}
-          {requiredFields.includes(entry.field) ? <StatusPill tone="outline">Required</StatusPill> : null}
+          {A.contains(requiredFields, entry.field) ? <StatusPill tone="outline">Required</StatusPill> : null}
         </span>
       )
     },
@@ -100,15 +102,16 @@ export function MatchStep(props: {
       label: "Examples",
       cell: ({ match: entry }) => {
         const examples = O.match(matchedColumn(entry), { onNone: () => [], onSome: (column) => column.examples })
-        return A.isReadonlyArrayEmpty(examples) ? <NotSet /> : examples.join(" · ")
+        return A.isReadonlyArrayEmpty(examples) ? <NotSet /> : A.join(examples, " · ")
       }
     }
   ]
 
-  const matched = view.mapping.filter((entry) => O.isSome(matchedColumn(entry))).length
-  const missing = view.mapping
-    .filter((entry) => O.isNone(matchedColumn(entry)) && requiredFields.includes(entry.field))
-    .map((entry) => fieldLabels[entry.field])
+  const matched = A.filter(view.mapping, (entry) => O.isSome(matchedColumn(entry))).length
+  const missing = A.map(
+    A.filter(view.mapping, (entry) => O.isNone(matchedColumn(entry)) && A.contains(requiredFields, entry.field)),
+    (entry) => fieldLabels[entry.field]
+  )
   // Not one column found by its heading or chosen: most likely another kind of file than the one this screen takes.
   const wrongFile = matched === 0 && A.isReadonlyArrayNonEmpty(view.mapping)
   return (
@@ -151,7 +154,7 @@ export function MatchStep(props: {
       })}
       {A.isReadonlyArrayEmpty(view.unusedColumns) ? null : (
         <p className="px-4 pb-2 text-sm text-muted-foreground sm:px-9">
-          {view.unusedColumns.map(notImportedColumn).join(" · ")}
+          {A.join(A.map(view.unusedColumns, notImportedColumn), " · ")}
         </p>
       )}
       <RecordsTable

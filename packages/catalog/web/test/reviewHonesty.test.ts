@@ -1,20 +1,29 @@
-import { identity } from "effect/Function"
-// What the review says must be true and must be enough to act on. Each test is a sentence that was wrong on a screen
-// built from this starter: a rule's suggestion called "a guess by the model", a row with no fix that said nothing
-// about why, rows nothing here can fix counted as decisions, an enabled import button that could do nothing, a table
-// wider than the screen, money shown as "31.4", and the same status word kept in two places.
-import { readBytes } from "./support/fixture.ts"
 import { describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import { firstDecisions, itemsOfRow, noHistory, review } from "@inventory/catalog-domain/Review/Review.rules"
+
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { ItemFields } from "@inventory/catalog-contract/Item/Item.read"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
-import { sourceLead, sourceWordsFor } from "@inventory/ui/ProposalSource"
+import { firstDecisions, itemsOfRow, noHistory, review } from "@inventory/catalog-domain/Review/Review.rules"
+import { stageTable } from "@inventory/catalog-domain/Staging/Staging.rules"
+import { vendorsDraft } from "@inventory/catalog-web/CellDrafts"
 import {
+  reasonShown,
+  regionColumns,
+  regionKinds,
+  toRegionDecisions,
+  toRegionRows
+} from "@inventory/catalog-web/ImportReview"
+import { leftToDecide } from "@inventory/catalog-web/ImportWords"
+import { costText, dimensionsCellText, vendorsCellText } from "@inventory/catalog-web/ItemText"
+import { readSpreadsheet } from "@inventory/catalog-web/Spreadsheet"
+import {
+  Primary,
   act,
   confirmLine,
   count,
@@ -24,30 +33,22 @@ import {
   heldCsv,
   heldLine,
   kindsOf,
-  Primary,
   primary,
   reasonOf,
   restored,
   viewRows,
   visible
 } from "@inventory/review/ReviewDraft"
-import { planColumns } from "../../../review/src/internal/sizing.ts"
-import type { SizedColumn } from "../../../review/src/internal/sizing.ts"
 import { Problem, ProblemKind, ReviewColumn, ReviewRow } from "@inventory/review/ReviewTypes"
 import { defaultReviewWords, reviewWords } from "@inventory/review/ReviewWords"
-import { readSpreadsheet } from "@inventory/catalog-web/Spreadsheet"
-import type { ItemFields } from "@inventory/catalog-contract/Item/Item.read"
-import { leftToDecide } from "@inventory/catalog-web/ImportWords"
-import { costText, dimensionsCellText, vendorsCellText } from "@inventory/catalog-web/ItemText"
-import { vendorsDraft } from "@inventory/catalog-web/CellDrafts"
-import {
-  reasonShown,
-  regionColumns,
-  regionKinds,
-  toRegionDecisions,
-  toRegionRows
-} from "@inventory/catalog-web/ImportReview"
-import { stageTable } from "@inventory/catalog-domain/Staging/Staging.rules"
+import { sourceLead, sourceWordsFor } from "@inventory/ui/ProposalSource"
+
+// What the review says must be true and must be enough to act on. Each test is a sentence that was wrong on a screen
+// built from this starter: a rule's suggestion called "a guess by the model", a row with no fix that said nothing
+// about why, rows nothing here can fix counted as decisions, an enabled import button that could do nothing, money
+// shown as "31.4", and the same status word kept in two places. A table wider than the screen is the review package's
+// own (`packages/review/test/ReviewLayout.test.ts`, "the table fits at 1440").
+import { readBytes } from "./support/fixture.ts"
 
 const sample = (name: string): File =>
   new File([readBytes(new URL(`./fixtures/samples/${name}`, import.meta.url))], name)
@@ -333,44 +334,6 @@ describe("status words", () => {
     const values = R.values(defaultReviewWords)
     expect(A.dedupe(values)).toHaveLength(values.length)
     expect(reviewWords({})).toEqual(defaultReviewWords)
-  })
-})
-
-describe("the table fits at 1440", () => {
-  // At 1440 by 900 with the sidebar open the review's table has about 1,130 px, less the work list on Needs you.
-  const room = 1134
-  const fit = (id: string, need: number, priority: number): SizedColumn => ({
-    id,
-    size: "fit",
-    need,
-    priority,
-    keep: false
-  })
-  const fill = (id: string, need: number, priority: number): SizedColumn => ({
-    id,
-    size: "fill",
-    need,
-    priority,
-    keep: false
-  })
-
-  it("moves columns into the row's detail, a second description included, before it scrolls sideways", () => {
-    const columns = [
-      { ...fill("name", 200, 0), keep: true },
-      { ...fill("reason", 180, 0), keep: true },
-      fill("description", 200, 1),
-      fill("supplier", 200, 1),
-      fit("part", 150, 2),
-      fit("pack", 140, 1),
-      fit("price", 110, 2),
-      fit("lead", 90, 0),
-      fit("date", 110, 0),
-      fill("note", 200, 0)
-    ]
-    const plan = planColumns({ columns, fixed: 360 + 120, room })
-    expect(plan.scrolls).toBe(false)
-    expect(plan.minWidth).toBeLessThanOrEqual(room)
-    expect(A.map(plan.shown, (column) => column.id)).toContain("reason")
   })
 })
 

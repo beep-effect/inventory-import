@@ -4,14 +4,21 @@
  *
  * @packageDocumentation
  */
+
+import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import { StrictMode } from "react"
-import { createRoot } from "react-dom/client"
-import { appRuntime } from "@/lib/Api.runtime"
+
+import * as React from "react"
+import * as ReactDOMClient from "react-dom/client"
+
 import { modelSentences } from "@inventory/catalog-web/AnsweredByWords"
-import { startTelemetry } from "@/lib/Telemetry.layer"
 import { installTroubleSentences } from "@inventory/client/SayError"
+
+import { appRuntime } from "@/lib/Api.runtime"
+import { startTelemetry } from "@/lib/Telemetry.layer"
+
 import { Root } from "./Root.component.tsx"
+
 import "./index.css"
 
 // Development only: hold a key and click any element to copy its component and source location for a coding agent.
@@ -26,15 +33,16 @@ installTroubleSentences(modelSentences)
 // Traces and logs to a collector when the server says telemetry is on (@/lib/telemetry); off, one small request.
 void appRuntime.runPromise(startTelemetry)
 
-// The page, in its one atom registry (`Root`): this file makes none.
+// The page, in its one atom registry (`Root`): this file makes none. With no root there is nowhere to draw it: the
+// fault is logged as fatal, to the console and to the collector when telemetry is on.
 O.match(O.fromNullOr(document.getElementById("root")), {
   onNone: () => {
-    throw new Error("The page's root element is missing.")
+    void appRuntime.runPromise(Effect.logFatal("The page's root element is missing."))
   },
   onSome: (root) =>
-    createRoot(root).render(
-      <StrictMode>
+    ReactDOMClient.createRoot(root).render(
+      <React.StrictMode>
         <Root />
-      </StrictMode>
+      </React.StrictMode>
     )
 })

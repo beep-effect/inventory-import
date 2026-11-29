@@ -4,11 +4,14 @@
  *
  * @packageDocumentation
  */
-import { LiteralKit } from "@beep/schema/LiteralKit"
-import * as Match from "effect/Match"
+
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import { XlsxAddress, XlsxRange, XlsxRowNumber } from "./XlsxAddress.schema.ts"
 import { $XlsxId } from "./internal/identity.ts"
 
@@ -562,34 +565,37 @@ export declare namespace XlsxDiagnostic {
 const at = (finding: { readonly sheet: string; readonly address: Pick<XlsxAddress, "column" | "row"> }): string =>
   `${XlsxAddress.format(finding.address)} on "${finding.sheet}"`
 
+const isFatalFinding = (finding: XlsxWarningFinding | XlsxFatalFinding): finding is XlsxFatalFinding =>
+  R.has<string, S.Top>(XlsxFatalFinding.cases, finding.kind)
+
 /**
  * A finding in one sentence that names the part or the cell. For logs and tests: an app writes its own sentences for
  * the person.
  *
  * @category utilities
  */
-export const describeFinding: (finding: XlsxWarningFinding | XlsxFatalFinding) => string = Match.type<
-  XlsxWarningFinding | XlsxFatalFinding
->().pipe(
-  Match.discriminatorsExhaustive("kind")({
-    NotAWorkbook: (f) => `the file is not an .xlsx workbook (${f.container})`,
-    MissingPart: (f) => `the part ${f.path} is missing`,
-    DuplicatePart: (f) => `the archive holds ${f.path} twice`,
-    DamagedArchive: (f) => `the archive is damaged (${f.damage}): ${f.reason}`,
-    DamagedXml: (f) => `${f.path} is not well-formed at ${f.line}:${f.column}: ${f.reason}`,
-    LimitExceeded: (f) => `the file went past its cap on ${f.limit} in ${f.path}`,
-    NoSheets: () => "the workbook has no sheet",
-    UnreadableCell: (f) => `${at(f)} could not be read as a ${f.reason}`,
-    BadAddress: (f) => `a reference in row ${f.row} of "${f.sheet}" cannot be used: ${f.raw}`,
-    RowOutOfOrder: (f) => `row ${f.row} of "${f.sheet}" was written after a later row`,
-    UnknownStyle: (f) => `${at(f)} names style ${f.style}, which the workbook does not have`,
-    FormatNotShown: (f) => `${f.cells} cells of "${f.sheet}" have the format ${f.code}, which is not rendered`,
-    FormulaWithoutResult: (f) => `the formula in ${at(f)} has no saved result`,
-    FictitiousLeapDay: (f) => `${at(f)} holds 29 February 1900, a day that never was`,
-    DeclaredExtentWrong: (f) =>
-      `"${f.sheet}" declares ${XlsxRange.format(f.declared)} and holds ${O.match(f.found, {
-        onNone: () => "nothing",
-        onSome: XlsxRange.format
-      })}`
-  })
-)
+export const describeFinding: (finding: XlsxWarningFinding | XlsxFatalFinding) => string = (finding) =>
+  isFatalFinding(finding)
+    ? XlsxFatalFinding.match(finding, {
+        NotAWorkbook: (f) => `the file is not an .xlsx workbook (${f.container})`,
+        MissingPart: (f) => `the part ${f.path} is missing`,
+        DuplicatePart: (f) => `the archive holds ${f.path} twice`,
+        DamagedArchive: (f) => `the archive is damaged (${f.damage}): ${f.reason}`,
+        DamagedXml: (f) => `${f.path} is not well-formed at ${f.line}:${f.column}: ${f.reason}`,
+        LimitExceeded: (f) => `the file went past its cap on ${f.limit} in ${f.path}`,
+        NoSheets: () => "the workbook has no sheet"
+      })
+    : XlsxWarningFinding.match(finding, {
+        UnreadableCell: (f) => `${at(f)} could not be read as a ${f.reason}`,
+        BadAddress: (f) => `a reference in row ${f.row} of "${f.sheet}" cannot be used: ${f.raw}`,
+        RowOutOfOrder: (f) => `row ${f.row} of "${f.sheet}" was written after a later row`,
+        UnknownStyle: (f) => `${at(f)} names style ${f.style}, which the workbook does not have`,
+        FormatNotShown: (f) => `${f.cells} cells of "${f.sheet}" have the format ${f.code}, which is not rendered`,
+        FormulaWithoutResult: (f) => `the formula in ${at(f)} has no saved result`,
+        FictitiousLeapDay: (f) => `${at(f)} holds 29 February 1900, a day that never was`,
+        DeclaredExtentWrong: (f) =>
+          `"${f.sheet}" declares ${XlsxRange.format(f.declared)} and holds ${O.match(f.found, {
+            onNone: () => "nothing",
+            onSome: XlsxRange.format
+          })}`
+      })

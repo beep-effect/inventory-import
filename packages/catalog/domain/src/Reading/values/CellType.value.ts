@@ -3,6 +3,7 @@
  *
  * @packageDocumentation
  */
+
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 /**
@@ -14,3 +15,7 @@ export const CellType = LiteralKit(["text", "number", "date", "boolean", "empty"
 })
 /** One of the `CellType` names. */
 export type CellType = typeof CellType.Type
+/** `CellType` on the wire. */
+export declare namespace CellType {
+  export type Encoded = "text" | "number" | "date" | "boolean" | "empty" | "error"
+}

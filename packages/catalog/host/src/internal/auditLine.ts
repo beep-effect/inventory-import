@@ -5,35 +5,44 @@
  *
  * @packageDocumentation
  */
+
 import * as S from "effect/Schema"
-import { OrganizationId, MemberId } from "@inventory/kernel/Ids"
-import { Activity } from "@inventory/kernel/Activity"
 import * as SqlClient from "effect/sql/SqlClient"
+
 import { D1, NoRows } from "@beep/d1/D1"
 import { D1Instant } from "@beep/d1/D1Instant"
 
-const Line = S.Struct({
-  id: S.String,
-  org: OrganizationId,
-  actor: MemberId,
-  name: S.String,
-  action: S.String,
-  detail: S.String,
-  agent: S.OptionFromNullOr(S.String),
-  at: D1Instant
-}).annotate({ description: "One audit line as the activity table holds it" })
+import { Activity } from "@inventory/kernel/Activity"
+import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+
+class Line extends S.Opaque<Line, { readonly brand: unique symbol }>()(
+  S.Struct({
+    id: S.String,
+    org: OrganizationId,
+    actor: MemberId,
+    name: S.String,
+    action: S.String,
+    detail: S.String,
+    agent: S.OptionFromNullOr(S.String),
+    at: D1Instant
+  }).annotate({ description: "One audit line as the activity table holds it" })
+) {}
 
 /** The audit line's columns, from the `Activity` a handler made. */
-export const lineOf = (activity: Activity): typeof Line.Type => ({
-  id: activity.id,
-  org: activity.organizationId,
-  actor: activity.actorId,
-  name: activity.actorName,
-  action: activity.action,
-  detail: activity.detail,
-  agent: activity.agent,
-  at: activity.createdAt
-})
+export const lineOf = (activity: Activity): Line =>
+  Line.make(
+    {
+      id: activity.id,
+      org: activity.organizationId,
+      actor: activity.actorId,
+      name: activity.actorName,
+      action: activity.action,
+      detail: activity.detail,
+      agent: activity.agent,
+      at: activity.createdAt
+    },
+    { disableChecks: true }
+  )
 
 /** The insert of one audit line. */
 export const auditLine = (sql: SqlClient.SqlClient) =>

@@ -1,17 +1,20 @@
 /**
  * The decisions a draft names to the person: those it could not keep, and those somebody decided since.
- * Its package's own: `Draft.state.ts` and the files beside this one name decisions through it.
+ * Its package's own: the draft's atoms and the files beside this one name decisions through it.
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
-import { eachOnce, hasDecision, sameDecision } from "../Draft.state.ts"
-import type { Draft, Named, RowChanges, RowDecision } from "../Draft.state.ts"
-import { noRows } from "./draftHolds.ts"
+
+import type { Draft, RowChanges, RowDecision, Waiting } from "../Draft.state.ts"
+import { Named, hasDecision, sameDecision } from "../Draft.state.ts"
+import { changesOf, noRows } from "./draftHolds.ts"
 
 /** One decision of one row. */
 export type OfRow = readonly [rowId: string, decision: O.Option<RowDecision>]
@@ -29,7 +32,10 @@ export const naming: {
     if (O.isNone(first)) rows[rowId] = decision
     else if (!hasDecision([first.value, ...others], decision)) beside[rowId] = [...others, decision]
   }
-  return { rows, beside, theirs: R.filter(theirs, (_decision, rowId) => R.has(rows, rowId)) }
+  return Named.make(
+    { rows, beside, theirs: R.filter(theirs, (_decision, rowId) => R.has(rows, rowId)) },
+    { disableChecks: true }
+  )
 })
 
 /** The decisions named, one by one: each row's first before what else there was of it. */
@@ -76,3 +82,35 @@ export const leaving: {
   const several = A.getSomes([draft.leftOver, more])
   return A.isReadonlyArrayNonEmpty(several) ? O.some(eachOnce(several)) : O.none()
 })
+
+/**
+ * Several namings as one: each decision of each row once.
+ *
+ * @example eachOnce([decisionsIn(own), decisionsIn(closedTabs)]).rows // { "row-12": some(left out) }
+ */
+export const eachOnce = (several: ReadonlyArray<Named>): Named =>
+  naming(
+    A.flatMap(several, eachNamed),
+    A.reduce(several, noRows, (all, one) => ({ ...all, ...one.theirs }))
+  )
+
+/**
+ * Every decision of the person's in what a browser kept, to be named: waiting, a side of a line with what the server
+ * held beside it, or left over by an import that was closed.
+ *
+ * @example decisionsIn(kept).rows // { "row-12": some(left out) }
+ */
+export const decisionsIn = (kept: Waiting): Named =>
+  O.match(kept.leftOver, {
+    onSome: identity,
+    onNone: () =>
+      naming(
+        [
+          ...R.toEntries(changesOf(kept.rows)),
+          ...A.flatMap(R.toEntries(kept.lines), ([rowId, line]) =>
+            A.map(line.sides, (side): OfRow => [rowId, side.decision])
+          )
+        ],
+        R.getSomes(R.map(kept.lines, (line) => line.theirs))
+      )
+  })

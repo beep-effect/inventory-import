@@ -4,7 +4,9 @@
  *
  * @packageDocumentation
  */
+
 import * as S from "effect/Schema"
+
 import { Change } from "../../values/Change.value.ts"
 
 /**
@@ -23,6 +25,14 @@ export class Undone extends S.Opaque<Undone, { readonly brand: unique symbol }>(
     by: S.String.pipe(S.annotateKey({ description: "The member who pressed it" }))
   }).annotate({ description: "The last undo a row took" })
 ) {}
+/** `Undone` on the wire. */
+export declare namespace Undone {
+  export interface Encoded {
+    readonly change: number
+    readonly step: string
+    readonly by: string
+  }
+}
 
 /**
  * No undo: what a row holds until one is taken. No press can match it: a step is never empty.

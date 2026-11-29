@@ -5,31 +5,35 @@
  *
  * @packageDocumentation
  */
+
 import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
-import { identity } from "effect/Function"
+import { identity, pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
+import * as Str from "effect/String"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
-import * as Str from "effect/String"
-import { useId } from "react"
-import type { SubmitEvent } from "react"
+
+import * as React from "react"
+
+import { betterAuthClient } from "@beep/better-auth/Client"
+import type { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
+import { Credentials, NewAccount, NewOrganization } from "@beep/better-auth/ClientSchema"
+
+import type { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
+import type { TestAccount } from "@inventory/access-contract/Session/values/TestAccount.value"
 import { Button } from "@inventory/ui/components/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@inventory/ui/components/card"
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@inventory/ui/components/field"
 import { Input } from "@inventory/ui/components/input"
 import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from "@inventory/ui/components/item"
 import { Spinner } from "@inventory/ui/components/spinner"
-import type { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
-import type { TestAccount } from "@inventory/access-contract/Session/values/TestAccount.value"
-import { betterAuthClient } from "@beep/better-auth/Client"
-import { Credentials, NewAccount, NewOrganization } from "@beep/better-auth/ClientSchema"
-import type { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
+
 import { authSentence } from "./internal/authWords.ts"
 
 /** Fetches Better Auth's client as soon as the person reaches for the page, so the press itself does not wait. */
@@ -45,10 +49,7 @@ const OrganizationSlugStem = S.String.pipe(
     S.String,
     SchemaTransformation.transform({
       decode: (name) => {
-        const stem = name
-          .replace(/[^a-z0-9]+/g, "-")
-          .replace(/^-|-$/g, "")
-          .slice(0, 40)
+        const stem = pipe(name, Str.replace(/[^a-z0-9]+/g, "-"), Str.replace(/^-|-$/g, ""), Str.slice(0, 40))
         return Str.isEmpty(stem) ? "organization" : stem
       },
       encode: identity
@@ -60,7 +61,7 @@ const OrganizationSlugStem = S.String.pipe(
 const slugFor = (name: string) =>
   S.decodeEffect(OrganizationSlugStem)(name).pipe(
     Effect.orDie,
-    Effect.map((stem) => `${stem}-${SecureRandom.uuidV4Unsafe().slice(0, 6)}`)
+    Effect.map((stem) => `${stem}-${Str.takeLeft(SecureRandom.uuidV4Unsafe(), 6)}`)
   )
 
 const roleWord = { admin: "Admin", editor: "Editor", viewer: "Viewer" } as const
@@ -135,7 +136,7 @@ const refusalOf = (result: AsyncResult.AsyncResult<void, BetterAuthRefused>): O.
 
 /** The first screen when nobody is signed in: the test accounts in one click, sign in, or create an account. */
 export function SignIn(props: { readonly features: O.Option<SignInFeatures>; readonly onSignedIn: () => void }) {
-  const id = useId()
+  const id = React.useId()
   const [current, setMode] = useAtom(mode)
   const [email, setEmail] = useAtom(emailTyped)
   const [password, setPassword] = useAtom(passwordTyped)
@@ -153,7 +154,7 @@ export function SignIn(props: { readonly features: O.Option<SignInFeatures>; rea
     setLast(O.some(attempt))
     submit({ attempt, onSignedIn: props.onSignedIn })
   }
-  const onSubmit = (event: SubmitEvent<HTMLFormElement>) => {
+  const onSubmit = (event: React.SubmitEvent<HTMLFormElement>) => {
     event.preventDefault()
     send(
       current === "sign-in"
@@ -332,7 +333,7 @@ export function SignIn(props: { readonly features: O.Option<SignInFeatures>; rea
 
 /** Signed in, but in no organization yet (an account whose organization was not created): create one. */
 export function CreateOrganization(props: { readonly onCreated: () => void; readonly onSignOut: () => void }) {
-  const id = useId()
+  const id = React.useId()
   const [name, setName] = useAtom(organizationName)
   const result = useAtomValue(createOrganization)
   const create = useAtomSet(createOrganization)

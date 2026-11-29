@@ -7,7 +7,7 @@
  *
  * @packageDocumentation
  */
-import { $RepoCliId } from "@beep/identity/packages"
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
@@ -16,14 +16,13 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import { $RepoCliId } from "@beep/identity/packages"
+
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import { err, out } from "../../Report.schema.ts"
 import type { Line } from "../../Report.schema.ts"
-import { hashedKitFiles } from "./internal/kit.ts"
-import { readLedger } from "./internal/ledger.ts"
-import { exceptedIn, listedFiles, readListed } from "./internal/listed.ts"
-import type { ListedSpec } from "./internal/listed.ts"
+import { err, out } from "../../Report.schema.ts"
 import {
   dualGeneratorsSpec,
   fnReturnSpec,
@@ -32,12 +31,17 @@ import {
   serviceShapeSpec
 } from "./ShapeRules.check.ts"
 import { dualSpec } from "./Shapes.check.ts"
+import { hashedKitFiles } from "./internal/kit.ts"
+import type { Ledger } from "./internal/ledger.ts"
+import { readLedger } from "./internal/ledger.ts"
+import type { ListedSpec } from "./internal/listed.ts"
+import { exceptedIn, listedFiles, readListed } from "./internal/listed.ts"
 
 const $I = $RepoCliId.create("commands/Laws/Sweep.check")
 
 const pretty = S.encodeEffect(S.fromJsonString(S.Unknown, { space: 2 }))
 
-/** The laws the sweep reads, each with its ledger. */
+/** The laws the sweep reads; each ledger it emptied is deleted, and the law then allows only its exceptions. */
 export const sweptSpecs: ReadonlyArray<ListedSpec> = [
   serviceShapeSpec,
   fnReturnSpec,
@@ -170,7 +174,7 @@ const linesOf = Effect.fnUntraced(function* (
 })
 
 /**
- * `laws places <path>`: every place under `path` that breaks one of the swept laws, its own file listed or not.
+ * `laws places <path>`: every place under `path` that breaks one of the swept laws, its own file excepted or not.
  *
  * @category rules
  */
@@ -208,7 +212,9 @@ export const sweepLower = Effect.fn("Sweep.lower")(function* (): Effect.fn.Retur
   const each = yield* Effect.forEach(
     sweptSpecs,
     Effect.fnUntraced(function* (spec: ListedSpec): Effect.fn.Return<ReadonlyArray<SweepFinding>, RepoError, Repo> {
-      const ledger = yield* readLedger(spec.ledger)
+      if (O.isNone(spec.ledger)) return []
+      const path = spec.ledger.value
+      const ledger = yield* readLedger(path)
       if (Result.isFailure(ledger)) return [SweepFinding.cases.Unlisted.make({ why: ledger.failure })]
       const read = yield* linesOf(spec)
       if (Result.isFailure(read)) return [SweepFinding.cases.Unlisted.make({ why: read.failure })]
@@ -217,7 +223,7 @@ export const sweepLower = Effect.fn("Sweep.lower")(function* (): Effect.fn.Retur
       )
       const rose = A.flatMap(R.toEntries(now), ([file, count]) => {
         const held = O.match(R.get(ledger.success, file), { onNone: () => 0, onSome: (n) => n })
-        return count > held ? [SweepFinding.cases.Rose.make({ ledger: spec.ledger, file, held, now: count })] : []
+        return count > held ? [SweepFinding.cases.Rose.make({ ledger: path, file, held, now: count })] : []
       })
       const kept = A.flatMap(R.toEntries(ledger.success), ([file, held]) =>
         O.match(R.get(now, file), {
@@ -230,7 +236,7 @@ export const sweepLower = Effect.fn("Sweep.lower")(function* (): Effect.fn.Retur
           A.findFirst(kept, ([kept]) => kept === file),
           { onNone: () => 0, onSome: ([, n]) => n }
         )
-        return to < held ? [SweepFinding.cases.Lowered.make({ ledger: spec.ledger, file, from: held, to })] : []
+        return to < held ? [SweepFinding.cases.Lowered.make({ ledger: path, file, from: held, to })] : []
       })
       if (A.isReadonlyArrayNonEmpty(lowered)) {
         const sorted = A.sort(
@@ -238,7 +244,7 @@ export const sweepLower = Effect.fn("Sweep.lower")(function* (): Effect.fn.Retur
           Order.mapInput(Order.String, ([file]: [string, number]) => file)
         )
         const text = yield* pretty(R.fromEntries(sorted)).pipe(Effect.orDie)
-        yield* repo.write(repo.join(repo.root, spec.ledger), `${text}\n`)
+        yield* repo.write(repo.join(repo.root, path), `${text}\n`)
       }
       return [...lowered, ...rose]
     }),
@@ -248,7 +254,7 @@ export const sweepLower = Effect.fn("Sweep.lower")(function* (): Effect.fn.Retur
   return [
     ...found,
     SweepFinding.cases.Done.make({
-      said: `${A.length(A.filter(found, SweepFinding.guards.Lowered))} files lowered in ${A.length(sweptSpecs)} ledgers`
+      said: `${A.length(A.filter(found, SweepFinding.guards.Lowered))} files lowered in ${A.length(A.filter(sweptSpecs, (spec) => O.isSome(spec.ledger)))} ledgers`
     })
   ]
 })
@@ -256,7 +262,8 @@ export const sweepLower = Effect.fn("Sweep.lower")(function* (): Effect.fn.Retur
 const isCode = (file: string): boolean => O.isSome(Str.match(/\.[cm]?[jt]sx?$/)(file))
 
 /**
- * `laws shapes <file…>`: each file that now holds more places than its ledger and exceptions allow in a swept law,
+ * `laws shapes <file…>`: each file that now holds more places than its ledger (none once deleted) and exceptions allow
+ * in a swept law,
  * with its lines, so an edit is answered while it is fresh. A file at or under its number says nothing.
  *
  * @category rules
@@ -278,7 +285,8 @@ export const sweepFiles = Effect.fn("Sweep.files")(function* (
   const each = yield* Effect.forEach(
     sweptSpecs,
     Effect.fnUntraced(function* (spec: ListedSpec): Effect.fn.Return<ReadonlyArray<SweepFinding>, RepoError, Repo> {
-      const ledger = yield* readLedger(spec.ledger)
+      // A law whose ledger the sweep deleted allows no place but its exceptions.
+      const ledger = O.isSome(spec.ledger) ? yield* readLedger(spec.ledger.value) : Result.succeed<Ledger>({})
       if (Result.isFailure(ledger)) return [SweepFinding.cases.Unlisted.make({ why: ledger.failure })]
       const readable = A.filter(read, ({ file }) => !A.some(spec.leftOut, (path) => Str.startsWith(path)(file)))
       return A.flatMap(readable, ({ file, source }) => {

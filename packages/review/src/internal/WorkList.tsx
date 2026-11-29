@@ -4,17 +4,22 @@
  *
  * @packageDocumentation
  */
-import { viewport, firstChild } from "./browser.ts"
-import * as O from "effect/Option"
-import * as Str from "effect/String"
-import { CheckIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react"
+
 import { useAtomValue } from "@effect/atom-react"
 import * as ScopedAtom from "@effect/atom-react/ScopedAtom"
+import * as A from "effect/Array"
+import * as O from "effect/Option"
+import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
+
+import { CheckIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react"
+
 import { Button } from "@inventory/ui/components/button"
 import { ScrollArea, ScrollBar } from "@inventory/ui/components/scroll-area"
 import { ToggleGroup, ToggleGroupItem } from "@inventory/ui/components/toggle-group"
-import type { WorkItem } from "@inventory/review/ReviewDraft"
+
+import type { WorkItem } from "../ReviewDraft.rules.ts"
+import { firstChild, viewport } from "./browser.ts"
 
 const whole = new Intl.NumberFormat("en-US")
 
@@ -30,7 +35,7 @@ export function WorkList(props: {
   readonly onPick: (kindId: string) => void
   readonly mode: "rail" | "chips"
 }) {
-  const items = props.items.map((item) => (
+  const items = A.map(props.items, (item) => (
     <ToggleGroupItem
       key={item.kind.id}
       value={item.kind.id}

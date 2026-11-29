@@ -8,10 +8,13 @@
  *
  * @packageDocumentation
  */
-import { APIError } from "better-auth/api"
-import type { BetterAuthOptions } from "better-auth"
+
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
+
+import type { BetterAuthOptions } from "better-auth"
+import { APIError } from "better-auth/api"
+
 import { $BetterAuthId } from "./internal/identity.ts"
 
 const $I = $BetterAuthId.create("BetterAuthHooks")

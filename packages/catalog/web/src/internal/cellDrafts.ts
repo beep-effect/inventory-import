@@ -5,6 +5,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
@@ -22,29 +23,38 @@ const textOf = (value: unknown): string => (typeof value === "number" || typeof 
 
 /** A number as JSON writes it, or the typed text itself when it is no number (the reader then says what is wrong). */
 export const numberOrText = (text: string): number | string => {
-  const trimmed = text.trim()
+  const trimmed = Str.trim(text)
   return Str.isNonEmpty(trimmed) && Number.isFinite(Number(trimmed)) ? Number(trimmed) : trimmed
 }
 
-export const DimensionsDraft = S.Struct({
-  length: S.String.pipe(
-    S.annotateKey({ description: "Length as typed or recovered from the file" }),
-    S.withConstructorDefault(Effect.succeed(""))
-  ),
-  width: S.String.pipe(
-    S.annotateKey({ description: "Width as typed or recovered from the file" }),
-    S.withConstructorDefault(Effect.succeed(""))
-  ),
-  height: S.String.pipe(
-    S.annotateKey({ description: "Height as typed or recovered from the file" }),
-    S.withConstructorDefault(Effect.succeed(""))
-  ),
-  unit: S.String.pipe(
-    S.annotateKey({ description: "The dimensions unit; old cells naming none were read as cm" }),
-    S.withConstructorDefault(Effect.succeed("cm"))
-  )
-}).annotate({ description: "The form fields recovered from a dimensions cell, including a cell cut short" })
-export type DimensionsDraft = typeof DimensionsDraft.Type
+export class DimensionsDraft extends S.Opaque<DimensionsDraft, { readonly brand: unique symbol }>()(
+  S.Struct({
+    length: S.String.pipe(
+      S.annotateKey({ description: "Length as typed or recovered from the file" }),
+      S.withConstructorDefault(Effect.succeed(""))
+    ),
+    width: S.String.pipe(
+      S.annotateKey({ description: "Width as typed or recovered from the file" }),
+      S.withConstructorDefault(Effect.succeed(""))
+    ),
+    height: S.String.pipe(
+      S.annotateKey({ description: "Height as typed or recovered from the file" }),
+      S.withConstructorDefault(Effect.succeed(""))
+    ),
+    unit: S.String.pipe(
+      S.annotateKey({ description: "The dimensions unit; old cells naming none were read as cm" }),
+      S.withConstructorDefault(Effect.succeed("cm"))
+    )
+  }).annotate({ description: "The form fields recovered from a dimensions cell, including a cell cut short" })
+) {}
+export declare namespace DimensionsDraft {
+  export interface Encoded {
+    readonly length: string
+    readonly width: string
+    readonly height: string
+    readonly unit: string
+  }
+}
 
 const capture = (expression: RegExp, text: string): O.Option<string> =>
   O.flatMap(O.fromNullOr(expression.exec(text)), (found) => O.fromUndefinedOr(found[1]))
@@ -58,79 +68,99 @@ const capture = (expression: RegExp, text: string): O.Option<string> =>
 export const dimensionsDraft = (text: string): DimensionsDraft =>
   O.match(O.filter(parsed(text), isObject), {
     onSome: (value) =>
-      DimensionsDraft.make({
-        length: textOf(value["length"]),
-        width: textOf(value["width"]),
-        height: textOf(value["height"]),
-        unit: value["unit"] === "in" ? "in" : "cm"
-      }),
+      DimensionsDraft.make(
+        {
+          length: textOf(value["length"]),
+          width: textOf(value["width"]),
+          height: textOf(value["height"]),
+          unit: value["unit"] === "in" ? "in" : "cm"
+        },
+        { disableChecks: true }
+      ),
     onNone: () => {
       let draft: DimensionsDraft = DimensionsDraft.make({})
       for (const key of Tuple.make("length", "width", "height")) {
         O.map(capture(new RegExp(`"${key}"\\s*:\\s*"?([^",}\\s]+)`), text), (value) => {
-          draft = { ...draft, [key]: value }
+          draft = DimensionsDraft.make({ ...draft, [key]: value }, { disableChecks: true })
         })
       }
       O.map(
         O.filter(capture(/"unit"\s*:\s*"?([^",}\s]+)/, text), (unit) => unit === "in"),
         (unit) => {
-          draft = { ...draft, unit }
+          draft = DimensionsDraft.make({ ...draft, unit }, { disableChecks: true })
         }
       )
       return draft
     }
   })
 
-export const VendorDraft = S.Struct({
-  name: S.String.pipe(
-    S.annotateKey({ description: "Vendor name in the form" }),
-    S.withConstructorDefault(Effect.succeed(""))
-  ),
-  sku: S.String.pipe(
-    S.annotateKey({ description: "Vendor's SKU in the form" }),
-    S.withConstructorDefault(Effect.succeed(""))
-  ),
-  cost: S.String.pipe(
-    S.annotateKey({ description: "Vendor's price in the form" }),
-    S.withConstructorDefault(Effect.succeed(""))
-  ),
-  lead: S.String.pipe(
-    S.annotateKey({ description: "Lead time in the form" }),
-    S.withConstructorDefault(Effect.succeed(""))
-  ),
-  preferred: S.Boolean.pipe(
-    S.annotateKey({ description: "The file marks this vendor preferred" }),
-    S.withConstructorDefault(Effect.succeed(false))
-  )
-}).annotate({ description: "A vendor recovered into its complete form, even when its file cell was cut short" })
-export type VendorDraft = typeof VendorDraft.Type
+export class VendorDraft extends S.Opaque<VendorDraft, { readonly brand: unique symbol }>()(
+  S.Struct({
+    name: S.String.pipe(
+      S.annotateKey({ description: "Vendor name in the form" }),
+      S.withConstructorDefault(Effect.succeed(""))
+    ),
+    sku: S.String.pipe(
+      S.annotateKey({ description: "Vendor's SKU in the form" }),
+      S.withConstructorDefault(Effect.succeed(""))
+    ),
+    cost: S.String.pipe(
+      S.annotateKey({ description: "Vendor's price in the form" }),
+      S.withConstructorDefault(Effect.succeed(""))
+    ),
+    lead: S.String.pipe(
+      S.annotateKey({ description: "Lead time in the form" }),
+      S.withConstructorDefault(Effect.succeed(""))
+    ),
+    preferred: S.Boolean.pipe(
+      S.annotateKey({ description: "The file marks this vendor preferred" }),
+      S.withConstructorDefault(Effect.succeed(false))
+    )
+  }).annotate({ description: "A vendor recovered into its complete form, even when its file cell was cut short" })
+) {}
+export declare namespace VendorDraft {
+  export interface Encoded {
+    readonly name: string
+    readonly sku: string
+    readonly cost: string
+    readonly lead: string
+    readonly preferred: boolean
+  }
+}
+
 export const emptyVendor = VendorDraft.make({})
 
 const vendorDraft = (value: Readonly<Record<string, unknown>>): VendorDraft =>
-  VendorDraft.make({
-    name: textOf(value["vendor_name"]),
-    sku: textOf(value["vendor_sku"]),
-    cost: textOf(value["unit_cost"]),
-    lead: textOf(value["lead_time_days"]),
-    preferred: value["is_preferred"] === true
-  })
+  VendorDraft.make(
+    {
+      name: textOf(value["vendor_name"]),
+      sku: textOf(value["vendor_sku"]),
+      cost: textOf(value["unit_cost"]),
+      lead: textOf(value["lead_time_days"]),
+      preferred: value["is_preferred"] === true
+    },
+    { disableChecks: true }
+  )
 
 /** Fields of one vendor recovered from a cell cut short; missing pieces keep their form's starting values. */
 const vendorFound = (piece: string): VendorDraft => {
-  let draft: VendorDraft = VendorDraft.make({
-    preferred: /"is_preferred"\s*:\s*true/.test(piece)
-  })
+  let draft: VendorDraft = VendorDraft.make(
+    {
+      preferred: /"is_preferred"\s*:\s*true/.test(piece)
+    },
+    { disableChecks: true }
+  )
   O.map(capture(/"vendor_name"\s*:\s*"([^"]*)/, piece), (name) => {
-    draft = { ...draft, name }
+    draft = VendorDraft.make({ ...draft, name }, { disableChecks: true })
   })
   O.map(capture(/"vendor_sku"\s*:\s*"([^"]*)/, piece), (sku) => {
-    draft = { ...draft, sku }
+    draft = VendorDraft.make({ ...draft, sku }, { disableChecks: true })
   })
   O.map(capture(/"unit_cost"\s*:\s*(-?\d+(?:\.\d+)?)/, piece), (cost) => {
-    draft = { ...draft, cost: `${Number(cost)}` }
+    draft = VendorDraft.make({ ...draft, cost: `${Number(cost)}` }, { disableChecks: true })
   })
   O.map(capture(/"lead_time_days"\s*:\s*(-?\d+(?:\.\d+)?)/, piece), (lead) => {
-    draft = { ...draft, lead: `${Number(lead)}` }
+    draft = VendorDraft.make({ ...draft, lead: `${Number(lead)}` }, { disableChecks: true })
   })
   return draft
 }
@@ -148,8 +178,8 @@ export const vendorsDraft = (text: string): ReadonlyArray<VendorDraft> => {
     {
       onSome: (values) => A.map(A.filter(values, isObject), vendorDraft),
       onNone: () =>
-        A.map(A.drop(text.split("{"), 1), (piece) =>
-          O.match(O.filter(parsed(`{${piece.replace(/[\],\s]*$/, "")}`), isObject), {
+        A.map(A.drop(Str.split(text, "{"), 1), (piece) =>
+          O.match(O.filter(parsed(`{${Str.replace(/[\],\s]*$/, "")(piece)}`), isObject), {
             onNone: () => vendorFound(piece),
             onSome: vendorDraft
           })
@@ -160,6 +190,8 @@ export const vendorsDraft = (text: string): ReadonlyArray<VendorDraft> => {
     A.filter(entries, (vendor) => Str.isNonEmpty(vendor.name) || Str.isNonEmpty(vendor.sku)),
     3
   )
-  const preferred = vendors.findIndex((vendor) => vendor.preferred)
-  return vendors.map((vendor, index) => ({ ...vendor, preferred: index === preferred }))
+  const preferred = A.findFirstIndex(vendors, (vendor) => vendor.preferred)
+  return A.map(vendors, (vendor, index) =>
+    VendorDraft.make({ ...vendor, preferred: O.contains(preferred, index) }, { disableChecks: true })
+  )
 }

@@ -21,25 +21,11 @@
  *
  * @packageDocumentation
  */
+
 import * as Domain from "@alchemy.run/domain"
+
 import { ImportKey } from "../values/ImportKey.id.ts"
-import * as ActCounted from "./events/ActCounted.event.ts"
-import * as ColumnMatched from "./events/ColumnMatched.event.ts"
-import * as ConfirmImport from "./commands/ConfirmImport.command.ts"
-import * as GroupCounted from "./events/GroupCounted.event.ts"
 import * as ImportState from "./Import.state.ts"
-import * as ImportConfirmed from "./events/ImportConfirmed.event.ts"
-import * as ImportRemoved from "./events/ImportRemoved.event.ts"
-import * as ImportReopened from "./events/ImportReopened.event.ts"
-import * as ImportStaged from "./events/ImportStaged.event.ts"
-import * as ImportTakenBack from "./events/ImportTakenBack.event.ts"
-import * as MatchColumn from "./commands/MatchColumn.command.ts"
-import * as RecordSuggestion from "./commands/RecordSuggestion.command.ts"
-import * as RemoveImport from "./commands/RemoveImport.command.ts"
-import * as ReopenImport from "./commands/ReopenImport.command.ts"
-import * as StageImport from "./commands/StageImport.command.ts"
-import * as SuggestionRecorded from "./events/SuggestionRecorded.event.ts"
-import * as TakeBackImport from "./commands/TakeBackImport.command.ts"
 import {
   AConfirmLeavesAClosedImportsStatusAsItWas,
   AConfirmNamesEveryChange,
@@ -50,9 +36,11 @@ import {
   APlanDoesWhatWasShown,
   APlanIsOfEveryChange,
   ARemovedImportStaysRemoved,
+  ASuggestionNamesItsAgent,
   ASuggestionWritesNothing,
   ATakeBackIsOfEverythingInForce,
   AViewerChangesNothing,
+  AnAgentAsksNoHigherThanItsRole,
   AnImportIsOpenedAgainOnlyByReopen,
   AnImportNeverChangesOrganization,
   AndOfEverythingReplaced,
@@ -65,6 +53,22 @@ import {
   TheMatchingMovesOnlyOnAnOpenImport,
   TheRestNameEveryChangeToo
 } from "./Import.transition.ts"
+import * as ConfirmImport from "./commands/ConfirmImport.command.ts"
+import * as MatchColumn from "./commands/MatchColumn.command.ts"
+import * as RecordSuggestion from "./commands/RecordSuggestion.command.ts"
+import * as RemoveImport from "./commands/RemoveImport.command.ts"
+import * as ReopenImport from "./commands/ReopenImport.command.ts"
+import * as StageImport from "./commands/StageImport.command.ts"
+import * as TakeBackImport from "./commands/TakeBackImport.command.ts"
+import * as ActCounted from "./events/ActCounted.event.ts"
+import * as ColumnMatched from "./events/ColumnMatched.event.ts"
+import * as GroupCounted from "./events/GroupCounted.event.ts"
+import * as ImportConfirmed from "./events/ImportConfirmed.event.ts"
+import * as ImportRemoved from "./events/ImportRemoved.event.ts"
+import * as ImportReopened from "./events/ImportReopened.event.ts"
+import * as ImportStaged from "./events/ImportStaged.event.ts"
+import * as ImportTakenBack from "./events/ImportTakenBack.event.ts"
+import * as SuggestionRecorded from "./events/SuggestionRecorded.event.ts"
 
 /**
  * **Details**
@@ -112,7 +116,9 @@ export class Import extends Domain.Aggregate(
       OnlyAnImportWithNothingInForceIsRemoved,
       AnImportNeverChangesOrganization,
       OnlyItsOwnOrganizationChangesAnImport,
-      AViewerChangesNothing
+      AViewerChangesNothing,
+      AnAgentAsksNoHigherThanItsRole,
+      ASuggestionNamesItsAgent
     },
     commands: [
       StageImport.Command,

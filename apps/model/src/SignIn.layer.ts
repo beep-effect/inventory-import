@@ -13,21 +13,29 @@
  *
  * @packageDocumentation
  */
-import { BetterAuth as AlchemyBetterAuth } from "@alchemy.run/better-auth/BetterAuth"
-import { Database as AuthDatabase } from "@alchemy.run/better-auth/Database"
-import { BetterAuth } from "@beep/better-auth/BetterAuth"
-import { BetterAuthError } from "@beep/better-auth/BetterAuthError"
-import { AuthSecret, authSessionOf, resolveAuthSecret } from "@beep/better-auth/BetterAuthSession"
-import type { D1Database } from "@cloudflare/workers-types"
-import { authRules } from "@inventory/access-host/AuthOptions"
-import { SessionLookupLive } from "@inventory/access-host/SessionLookup"
-import type { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
-import { RuntimeContext } from "alchemy/RuntimeContext"
+
 import * as Config from "effect/Config"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+
+import { BetterAuth as AlchemyBetterAuth } from "@alchemy.run/better-auth/BetterAuth"
+import type { DatabaseService as AuthDatabaseShape } from "@alchemy.run/better-auth/Database"
+import { Database as AuthDatabase } from "@alchemy.run/better-auth/Database"
+import type { D1Database } from "@cloudflare/workers-types"
+import { RuntimeContext } from "alchemy/RuntimeContext"
+
+import type { BetterAuthShape } from "@beep/better-auth/BetterAuth"
+import { BetterAuth } from "@beep/better-auth/BetterAuth"
+import { BetterAuthError } from "@beep/better-auth/BetterAuthError"
+import type { AuthSession } from "@beep/better-auth/BetterAuthSession"
+import { AuthSecret, authSessionOf, resolveAuthSecret } from "@beep/better-auth/BetterAuthSession"
+
+import type { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
+import { authRules } from "@inventory/access-host/AuthOptions"
+import { SessionLookupLive } from "@inventory/access-host/SessionLookup"
+
 import { secretBinding, secureCookiesBinding } from "./Bindings.rules.ts"
 
 /**
@@ -97,21 +105,24 @@ export const ModelSignIn = (settings: { readonly secureCookies: boolean }) =>
       const runtime = Context.pick(RuntimeContext)(context)
       const failedAt = (operation: "handle" | "session") => (cause: unknown) =>
         BetterAuthError.make({ operation, cause })
-      return BetterAuth.of({
-        publicOrigin: O.none(),
-        handle: Effect.fn("BetterAuth.handle")(function* () {
+      const publicOrigin: BetterAuthShape["publicOrigin"] = O.none()
+      const handle: BetterAuthShape["handle"] = Effect.fn("BetterAuth.handle")(
+        function* (): Effect.fn.Return<Response> {
           return yield* Effect.succeed(new Response(null, { status: 404 }))
-        }),
-        session: Effect.fn("BetterAuth.session")(function* (headers: Headers) {
-          // One Better Auth instance for this lookup: Alchemy's package makes one per execution, on its scope.
-          const answer = yield* auth
-            .getSession(headers)
-            .pipe(Effect.mapError(failedAt("session")), Effect.provideContext(runtime), Effect.scoped)
-          const session = yield* authSessionOf(answer).pipe(Effect.mapError(failedAt("session")))
-          yield* Effect.annotateCurrentSpan("auth.signedIn", O.isSome(session))
-          return session
-        })
+        }
+      )
+      const session: BetterAuthShape["session"] = Effect.fn("BetterAuth.session")(function* (
+        headers: Headers
+      ): Effect.fn.Return<O.Option<AuthSession>, BetterAuthError> {
+        // One Better Auth instance for this lookup: Alchemy's package makes one per execution, on its scope.
+        const answer = yield* auth
+          .getSession(headers)
+          .pipe(Effect.mapError(failedAt("session")), Effect.provideContext(runtime), Effect.scoped)
+        const session = yield* authSessionOf(answer).pipe(Effect.mapError(failedAt("session")))
+        yield* Effect.annotateCurrentSpan("auth.signedIn", O.isSome(session))
+        return session
       })
+      return BetterAuth.of({ publicOrigin, handle, session })
     })
   ).pipe(Layer.provide(RuntimeContext.phantom))
 
@@ -122,7 +133,11 @@ export const ModelSignIn = (settings: { readonly secureCookies: boolean }) =>
  * @category layers
  */
 export const authDatabaseOver = (database: Effect.Effect<D1Database>) =>
-  Layer.succeed(AuthDatabase, { provider: "sqlite", runtime: database })
+  Layer.sync(AuthDatabase, () => {
+    const provider: AuthDatabaseShape["provider"] = "sqlite"
+    const runtime: AuthDatabaseShape["runtime"] = database
+    return AuthDatabase.of({ provider, runtime })
+  })
 
 /**
  * The one session lookup on this Worker, over the two stores it is given: Better Auth on Alchemy's package

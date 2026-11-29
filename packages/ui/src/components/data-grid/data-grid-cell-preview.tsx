@@ -5,17 +5,19 @@
  *
  * @packageDocumentation
  */
-import type { Cell, ColumnPinningPosition, RowData } from "@tanstack/react-table"
-
-import { cn } from "cn"
-import type { ReactNode } from "react"
 
 import * as A from "effect/Array"
 import * as Match from "effect/Match"
+
+import type { Cell, ColumnPinningPosition, RowData } from "@tanstack/react-table"
+import { cn } from "cn"
+import { Check } from "lucide-react"
+import type * as React from "react"
+
+import { badgeVariants } from "@inventory/ui/components/badge"
+import { useCellValue } from "@inventory/ui/components/data-grid/data-grid-cell"
 import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
 import type { RowHeightValue } from "@inventory/ui/components/data-grid/data-grid-types"
-
-import { getBadgeOverflow } from "@inventory/ui/components/data-grid/use-badge-overflow"
 import {
   CELL_TINTS,
   formatDateForDisplay,
@@ -33,9 +35,7 @@ import {
   getUrlHref,
   parseLocalDate
 } from "@inventory/ui/components/data-grid/data-grid-utils"
-import { useCellValue } from "@inventory/ui/components/data-grid/data-grid-cell"
-import { badgeVariants } from "@inventory/ui/components/badge"
-import { Check } from "lucide-react"
+import { getBadgeOverflow } from "@inventory/ui/components/data-grid/use-badge-overflow"
 
 const BADGE_CLASS_NAME = cn(badgeVariants({ variant: "secondary" }), "mt-0.5 mb-px h-4.25 px-1.5 py-0")
 const OVERFLOW_BADGE_CLASS_NAME = cn(
@@ -123,7 +123,7 @@ export function DataGridCellPreview<TData extends RowData>({
 
 type CellPreview = {
   className?: string
-  content: ReactNode
+  content: React.ReactNode
 }
 
 function getPreviewContent<TData extends RowData>({

@@ -4,10 +4,13 @@
  *
  * @packageDocumentation
  */
+
 import * as O from "effect/Option"
-import * as Tuple from "effect/Tuple"
 import * as S from "effect/Schema"
+import * as Tuple from "effect/Tuple"
+
 import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import { DisplayName } from "@inventory/kernel/Text"
 
 /** Who settled a row that was not imported: a person left it out, or nobody had settled it yet. */

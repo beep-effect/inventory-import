@@ -4,10 +4,12 @@
  *
  * @packageDocumentation
  */
+
 import * as S from "effect/Schema"
+
 import { Change } from "../values/Change.value.ts"
 import { ImportKey } from "../values/ImportKey.id.ts"
-import { decision, Level } from "../values/Level.value.ts"
+import { Level, decision } from "../values/Level.value.ts"
 import { Undone } from "./values/Undone.value.ts"
 
 /**
@@ -38,6 +40,13 @@ export class Untouched extends S.Opaque<Untouched, { readonly brand: unique symb
     undone: Undone
   }).annotate({ description: "A row no act has reached" })
 ) {}
+/** `Untouched` on the wire. */
+export declare namespace Untouched {
+  export interface Encoded {
+    readonly status: "Untouched"
+    readonly undone: Undone.Encoded
+  }
+}
 
 /**
  * @category models
@@ -50,6 +59,15 @@ export class Undecided extends S.Opaque<Undecided, { readonly brand: unique symb
     undone: Undone
   }).annotate({ description: "A row whose only decision was taken back" })
 ) {}
+/** `Undecided` on the wire. */
+export declare namespace Undecided {
+  export interface Encoded {
+    readonly status: "Undecided"
+    readonly importId: ImportKey.Encoded
+    readonly organizationId: string
+    readonly undone: Undone.Encoded
+  }
+}
 
 /**
  * **Details**
@@ -71,6 +89,23 @@ export class Decided extends S.Opaque<Decided, { readonly brand: unique symbol }
     undone: Undone
   }).annotate({ description: "A row that holds a decision" })
 ) {}
+/** `Decided` on the wire. */
+export declare namespace Decided {
+  export interface Encoded {
+    readonly status: "Decided"
+    readonly importId: ImportKey.Encoded
+    readonly organizationId: string
+    readonly change: Change.Encoded
+    readonly by: string
+    readonly step: string
+    readonly flags: string
+    readonly madeOn: number
+    readonly label: string
+    readonly under: Level.Encoded
+    readonly below: string
+    readonly undone: Undone.Encoded
+  }
+}
 
 /**
  * **Details**
@@ -92,6 +127,10 @@ export const State = S.Union([Untouched, Undecided, Decided])
  * @since 0.0.0
  */
 export type State = typeof State.Type
+/** `State` on the wire. */
+export declare namespace State {
+  export type Encoded = Untouched.Encoded | Undecided.Encoded | Decided.Encoded
+}
 /**
  * The guards, the cases and `isAnyOf` of `State`: the file read as a namespace reads as the state does.
  *

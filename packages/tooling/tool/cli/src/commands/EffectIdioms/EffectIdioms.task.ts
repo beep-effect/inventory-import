@@ -1,0 +1,188 @@
+/**
+ * `beep effect-idioms` programs: join the installed modules with the curated
+ * tables, generate, write and check the committed module index, and print one
+ * slice of it.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
+import { dual } from "effect/Function"
+import * as O from "effect/Option"
+import * as Path from "effect/Path"
+import * as R from "effect/Record"
+import * as SemVer from "effect/SemVer"
+
+import type { RepoError } from "../../Cli.errors.ts"
+import { mapFileError } from "../IdiomIndex/IdiomIndex.errors.ts"
+import type { IdiomIndexFile } from "../IdiomIndex/IdiomIndex.schema.ts"
+import type { IdiomIndexDrift } from "../IdiomIndex/IdiomIndex.schema.ts"
+import { IdiomIndexDirectory } from "../IdiomIndex/IdiomIndex.schema.ts"
+import { diffIdiomIndexDirectory, writeIdiomIndexDirectory } from "../IdiomIndex/IdiomIndex.task.ts"
+import { EffectIdiomsError } from "./EffectIdioms.errors.ts"
+import { effectModuleTableProblems } from "./EffectIdioms.rules.ts"
+import type {
+  EffectInstalledModule,
+  EffectInstalledModules,
+  EffectModuleTables,
+  EffectNeed
+} from "./EffectIdioms.schema.ts"
+import { EffectModuleEntry, EffectModuleExclusion, EffectModuleIndex } from "./EffectIdioms.schema.ts"
+import {
+  EFFECT_MODULE_INDEX_DIRECTORY,
+  needSliceFile,
+  renderEffectModuleIndexFiles
+} from "./EffectIdiomsRender.rules.ts"
+import { EFFECT_MODULE_TABLES } from "./EffectModuleNeeds.data.ts"
+
+type IndexServices = FileSystem.FileSystem | Path.Path
+type SliceRead = Effect.Effect<string, RepoError, IndexServices>
+type IndexFiles = ReadonlyArray<IdiomIndexFile>
+type IndexDrift = Effect.Effect<ReadonlyArray<IdiomIndexDrift>, RepoError, IndexServices>
+
+const moduleIndexDirectory = (repoRoot: string): IdiomIndexDirectory =>
+  IdiomIndexDirectory.make({ repoRoot, directory: EFFECT_MODULE_INDEX_DIRECTORY })
+
+const TABLES_FILE = "packages/tooling/tool/cli/src/commands/EffectIdioms/EffectModuleNeeds.data.ts"
+
+const entryOf =
+  (tables: EffectModuleTables) =>
+  (module: EffectInstalledModule): O.Option<EffectModuleEntry> =>
+    O.map(R.get(tables.needs, module.specifier), (needs) =>
+      EffectModuleEntry.make({
+        specifier: module.specifier,
+        packageName: module.packageName,
+        version: module.version,
+        summary: module.summary,
+        needs,
+        overlay: R.get(tables.overlay, module.specifier)
+      })
+    )
+
+const exclusionOf =
+  (tables: EffectModuleTables) =>
+  (module: EffectInstalledModule): O.Option<EffectModuleExclusion> =>
+    O.map(R.get(tables.exclusions, module.specifier), (reason) =>
+      EffectModuleExclusion.make({ specifier: module.specifier, reason })
+    )
+
+/**
+ * Join the installed modules with the curated tables into the module index,
+ * or fail naming every module the tables do not place exactly once.
+ *
+ * @param installed - The extracted modules, sorted by specifier.
+ * @param tables - The curated tables, normally {@link EFFECT_MODULE_TABLES}.
+ * @returns The index, keeping the installed order.
+ * @category use-cases
+ */
+export const classifyEffectModules: {
+  (
+    tables: EffectModuleTables
+  ): (installed: EffectInstalledModules) => Effect.Effect<EffectModuleIndex, EffectIdiomsError>
+  (installed: EffectInstalledModules, tables: EffectModuleTables): Effect.Effect<EffectModuleIndex, EffectIdiomsError>
+} = dual(
+  2,
+  (
+    installed: EffectInstalledModules,
+    tables: EffectModuleTables
+  ): Effect.Effect<EffectModuleIndex, EffectIdiomsError> =>
+    A.match(effectModuleTableProblems(installed, tables), {
+      onEmpty: () =>
+        Effect.succeed(
+          EffectModuleIndex.make({
+            effectVersion: installed.effectVersion,
+            modules: A.getSomes(A.map(installed.modules, entryOf(tables))),
+            excluded: A.getSomes(A.map(installed.modules, exclusionOf(tables)))
+          })
+        ),
+      onNonEmpty: (problems) =>
+        Effect.fail(
+          EffectIdiomsError.make({
+            message: A.join(
+              [
+                `the curated module tables do not match the modules installed with effect ${SemVer.format(installed.effectVersion)}; edit ${TABLES_FILE}:`,
+                ...problems
+              ],
+              "\n"
+            )
+          })
+        )
+    })
+)
+
+/**
+ * Extract the installed modules, classify them and render the index files.
+ *
+ * @param repoRoot - Absolute repository root.
+ * @returns The twenty-two need slices and the README.
+ * @category use-cases
+ */
+export const generateEffectModuleIndexFiles = Effect.fn("EffectIdioms.generateEffectModuleIndexFiles")(function* (
+  repoRoot: string
+): Effect.fn.Return<IndexFiles, EffectIdiomsError | RepoError, IndexServices> {
+  const { extractEffectModules } = yield* Effect.promise(() => import("./EffectIdiomsExtract.task.ts"))
+  const installed = yield* extractEffectModules(repoRoot)
+  const index = yield* classifyEffectModules(installed, EFFECT_MODULE_TABLES)
+  return renderEffectModuleIndexFiles(index)
+})
+
+/**
+ * Compare the committed module index directory against generated files.
+ *
+ * @param self - Absolute repository root.
+ * @param files - The files the installed packages generate.
+ * @returns Every drift, sorted by file name; empty when the directory is current.
+ * @category use-cases
+ */
+export const diffEffectModuleIndexFiles: {
+  (files: IndexFiles): (self: string) => IndexDrift
+  (self: string, files: IndexFiles): IndexDrift
+} = dual(2, (self: string, files: IndexFiles): IndexDrift => diffIdiomIndexDirectory(moduleIndexDirectory(self), files))
+
+/**
+ * Write the generated files into the module index directory and delete
+ * committed Markdown files nothing generates.
+ *
+ * @param self - Absolute repository root.
+ * @param files - The files to write.
+ * @returns The drift that was repaired.
+ * @category use-cases
+ */
+export const writeEffectModuleIndexFiles: {
+  (files: IndexFiles): (self: string) => IndexDrift
+  (self: string, files: IndexFiles): IndexDrift
+} = dual(2, (self: string, files: IndexFiles): IndexDrift =>
+  writeIdiomIndexDirectory(moduleIndexDirectory(self), files)
+)
+
+/**
+ * Read the committed slice of one need.
+ *
+ * @param self - Absolute repository root.
+ * @param need - The need whose slice to read.
+ * @returns The slice's Markdown text.
+ * @category use-cases
+ */
+export const readEffectModuleIndexSlice: {
+  (need: EffectNeed): (self: string) => SliceRead
+  (self: string, need: EffectNeed): SliceRead
+} = dual(
+  2,
+  Effect.fn("EffectIdioms.readEffectModuleIndexSlice")(function* (
+    self: string,
+    need: EffectNeed
+  ): Effect.fn.Return<string, RepoError, IndexServices> {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    const file = needSliceFile(need)
+    return yield* fs
+      .readFileString(path.join(self, EFFECT_MODULE_INDEX_DIRECTORY, file))
+      .pipe(
+        mapFileError(
+          `could not read ${EFFECT_MODULE_INDEX_DIRECTORY}/${file}; run bun run beep effect-idioms index --write`
+        )
+      )
+  })
+)

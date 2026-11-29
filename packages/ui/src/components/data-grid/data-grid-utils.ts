@@ -1,3 +1,20 @@
+/**
+ * Local change: its native Map and Set moved to Effect's collections (collections:check, 2026-11-29): the boolean
+ * words are `HashSet`s and the object URLs a table made a `MutableHashSet` for each table; `Option` and `Result` stand
+ * for upstream's `try` statements, as marked below.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as HashSet from "effect/HashSet"
+import * as Match from "effect/Match"
+import * as MutableHashSet from "effect/MutableHashSet"
+// Local change: `Option` and `Result`, for the `try` statements upstream has here (none in this repository).
+import * as O from "effect/Option"
+import * as Result from "effect/Result"
+import * as Str from "effect/String"
+
 import type {
   CellSelectionBounds,
   CellSelectionState,
@@ -6,7 +23,6 @@ import type {
   RowData,
   Table
 } from "@tanstack/react-table"
-
 import {
   BaselineIcon,
   CalendarIcon,
@@ -29,12 +45,7 @@ import {
 } from "lucide-react"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
-import * as A from "effect/Array"
-import * as Match from "effect/Match"
-// Local change: `Option` and `Result`, for the `try` statements upstream has here (none in this repository).
-import * as O from "effect/Option"
-import * as Result from "effect/Result"
-import * as Str from "effect/String"
+
 import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
 import type {
   CellPosition,
@@ -51,8 +62,8 @@ const DOMAIN_REGEX = /^[\w.-]+\.[a-z]{2,}(\/\S*)?$/i
 const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2}.*)?$/
 const UNSAFE_PROTOCOL_REGEX = /^(javascript|data|vbscript|file):/i
 
-const TRUTHY_BOOLEANS = new Set(["true", "1", "yes", "checked"])
-const VALID_BOOLEANS = new Set(["true", "false", "1", "0", "yes", "no", "checked", "unchecked"])
+const TRUTHY_BOOLEANS = HashSet.make("true", "1", "yes", "checked")
+const VALID_BOOLEANS = HashSet.make("true", "false", "1", "0", "yes", "no", "checked", "unchecked")
 
 const CELL_KEY_SEPARATOR = "\u001f"
 const SCROLLBAR_HITBOX_SIZE = 16
@@ -137,7 +148,7 @@ export function formatNumberForDisplay(value: number, options?: Intl.NumberForma
 export function getBooleanCellValue(value: unknown): boolean {
   if (typeof value === "boolean") return value
   if (typeof value === "string") {
-    return TRUTHY_BOOLEANS.has(value.toLowerCase())
+    return HashSet.has(TRUTHY_BOOLEANS, value.toLowerCase())
   }
   return value === 1
 }
@@ -224,7 +235,7 @@ export function parsePastedCellValue(text: string, meta: DataGridColumnMeta | un
     Match.when({ variant: "boolean" }, (): PastedValue => {
       if (!text) return { value: false }
       const lower = text.toLowerCase()
-      return VALID_BOOLEANS.has(lower) ? { value: TRUTHY_BOOLEANS.has(lower) } : null
+      return HashSet.has(VALID_BOOLEANS, lower) ? { value: HashSet.has(TRUTHY_BOOLEANS, lower) } : null
     }),
     Match.when({ variant: "date" }, (): PastedValue => {
       if (!text) return { value: null }
@@ -1017,16 +1028,16 @@ function escapeAttributeValue(value: string) {
 // Local change: upstream's exported `execInsertText(text)` stood here, the call of the deprecated
 // `document.execCommand("insertText", false, text)`. It is removed.
 
-const objectUrlsByStore = new WeakMap<object, Set<string>>()
+const objectUrlsByStore = new WeakMap<object, MutableHashSet.MutableHashSet<string>>()
 
 export function createFileObjectUrl<TData extends RowData>(table: Table<DataGridFeatures, TData>, file: File) {
   const url = URL.createObjectURL(file)
   let urls = objectUrlsByStore.get(table.store)
   if (!urls) {
-    urls = new Set()
+    urls = MutableHashSet.empty()
     objectUrlsByStore.set(table.store, urls)
   }
-  urls.add(url)
+  MutableHashSet.add(urls, url)
   return url
 }
 
@@ -1038,19 +1049,19 @@ export function revokeFileObjectUrls<TData extends RowData>(
   if (!urls) return
   objectUrlsByStore.delete(table.store)
 
-  const keptUrls = new Set<string>()
+  const keptUrls = MutableHashSet.empty<string>()
   for (const row of data) {
     if (typeof row !== "object" || row === null) continue
     for (const value of Object.values(row)) {
       if (!Array.isArray(value)) continue
       for (const file of value) {
         const url = (file as { url?: unknown } | null)?.url
-        if (typeof url === "string" && urls.has(url)) keptUrls.add(url)
+        if (typeof url === "string" && MutableHashSet.has(urls, url)) MutableHashSet.add(keptUrls, url)
       }
     }
   }
   for (const url of urls) {
-    if (!keptUrls.has(url)) URL.revokeObjectURL(url)
+    if (!MutableHashSet.has(keptUrls, url)) URL.revokeObjectURL(url)
   }
 }
 

@@ -3,14 +3,16 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
+
+import { XlsxColumn, XlsxRange } from "./XlsxAddress.schema.ts"
 import { XlsxWarning } from "./XlsxDiagnostic.schema.ts"
-import { XlsxRange, XlsxColumn } from "./XlsxAddress.schema.ts"
 import { XlsxDateSystem } from "./XlsxSerial.schema.ts"
-import { XlsxSheetCount, XlsxWorkbook } from "./XlsxWorkbook.schema.ts"
 import type { XlsxDroppedKind } from "./XlsxWorkbook.schema.ts"
+import { XlsxSheetCount, XlsxWorkbook } from "./XlsxWorkbook.schema.ts"
 import { $XlsxId } from "./internal/identity.ts"
 
 export { XlsxContainer } from "./XlsxDiagnostic.schema.ts"
@@ -24,7 +26,7 @@ const $I = $XlsxId.create("XlsxRead")
  */
 export class XlsxRead extends S.Opaque<XlsxRead, { readonly brand: unique symbol }>()(
   S.Struct({
-    workbook: XlsxWorkbook.pipe(S.annotateKey({ description: "The workbook" })),
+    workbook: S.suspend(() => XlsxWorkbook).annotateKey({ description: "The workbook" }),
     warnings: S.Array(XlsxWarning.annotateKey({ description: "One oddity" })).pipe(
       S.annotateKey({ description: "What the read went past, in the order it was found" }),
       S.withConstructorDefault(Effect.succeed([])),

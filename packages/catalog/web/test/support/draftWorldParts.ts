@@ -1,38 +1,32 @@
 /**
  * The parts of the draft's test world that a command moves: the server and what it stores of a save, the saves and
  * pictures on their way, the draft's own events and effects, and the person's presses and picks.
- * Support code beside `draftWorld.ts`, which alone imports it for the tests.
+ * Support code beside `draftWorld.ts`, imported for the tests through `draftWorldPlay.ts`.
  *
  * @packageDocumentation
  */
+
 import { expect } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Eq from "effect/Equal"
 import * as Formatter from "effect/Formatter"
-import { identity, dual } from "effect/Function"
+import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
-import { DecidedSince, StaleAccept } from "@inventory/catalog-contract/Import/Decision.payload"
+
 import type { DecisionDelta, SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
-import {
-  DraftEffect,
-  DraftEvent,
-  Keep,
-  linesShown,
-  over,
-  Said,
-  sameDecision,
-  shown,
-  step,
-  waiting
-} from "../../src/Draft.state.ts"
+import { DecidedSince, StaleAccept } from "@inventory/catalog-contract/Import/Decision.payload"
+
+import { step } from "../../src/Draft.rules.ts"
 import type { Draft, LinePick, Named, RowChanges, Side } from "../../src/Draft.state.ts"
+import { DraftEffect, DraftEvent, Keep, Said, over, sameDecision } from "../../src/Draft.state.ts"
+import { linesShown, shown } from "../../src/internal/draftHolds.ts"
+import { waiting } from "../../src/internal/draftSends.ts"
 import { lineGroups, lineWords } from "../../src/internal/leftOver.ts"
+import type { Save, Snapshot, Value, World, WorldState, Writer } from "./draftWorld.ts"
 import { updateWorld } from "./draftWorld.ts"
-import type { Save, Snapshot, Value, World, WorldState } from "./draftWorld.ts"
-import type { Writer } from "./draftWorldCommands.ts"
 
 /** A decision without its accept, as a match leaves it. */
 export const withoutAccept = (value: Value): Value => O.map(value, (decision) => ({ ...decision, accepted: [] }))
@@ -56,6 +50,19 @@ export const moves: {
   updateWorld(world, { history: { ...world.current.history, [world.current.server.revision]: world.current.server } })
 })
 
+/** Appends a decision and its writer to the row's history. */
+export const recordWrite: {
+  (row: string, value: Value, by: Writer): (world: World) => void
+  (world: World, row: string, value: Value, by: Writer): void
+} = dual(4, (world: World, row: string, value: Value, by: Writer): void => {
+  updateWorld(world, {
+    writes: R.set(world.current.writes, row, [
+      ...O.match(R.get(world.current.writes, row), { onNone: A.empty, onSome: identity }),
+      { value, by }
+    ])
+  })
+})
+
 /** The server stores one row's decision, written by this tab, another tab of the person's, or somebody else. */
 export const stores: {
   (row: string, value: Value, by: Writer): (world: World) => void
@@ -67,12 +74,7 @@ export const stores: {
   const history = R.get(world.current.everHeld, row)
   assertTrue(O.isSome(history), `history exists for fixture row ${row}`)
   updateWorld(world, { everHeld: R.set(world.current.everHeld, row, [...history.value, value]) })
-  updateWorld(world, {
-    writes: R.set(world.current.writes, row, [
-      ...O.match(R.get(world.current.writes, row), { onNone: A.empty, onSome: identity }),
-      { value, by }
-    ])
-  })
+  recordWrite(world, row, value, by)
   updateWorld(world, { byElse: R.set(world.current.byElse, row, byElse) })
   // What the person picked to stay is moot once somebody else writes the row again.
   if (byElse) updateWorld(world, { promised: R.remove(world.current.promised, row) })

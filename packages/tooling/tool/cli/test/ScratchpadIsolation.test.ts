@@ -6,20 +6,22 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Str from "effect/String"
+
+import { Repo } from "../src/Repo.service.ts"
+import type { Line } from "../src/Report.schema.ts"
+import { render } from "../src/Report.schema.ts"
 import { effectImports } from "../src/commands/Laws/EffectImports.check.ts"
 import { effectImportsSentence } from "../src/commands/Laws/EffectImports.schema.ts"
 import { keys, keysSentence } from "../src/commands/Laws/Keys.check.ts"
 import { refCallbacks, refCallbacksSentence } from "../src/commands/Laws/RefCallbacks.check.ts"
 import { tags, tagsSentence } from "../src/commands/Laws/Tags.check.ts"
-import { Repo } from "../src/Repo.service.ts"
-import { render } from "../src/Report.schema.ts"
-import type { Line } from "../src/Report.schema.ts"
-import { inTree, printed } from "./support/tree.ts"
 import type { Tree } from "./support/tree.ts"
+import { inTree, printed } from "./support/tree.ts"
 
 // git answers "every file git would commit", so the folder is made a repository first.
 const law =
@@ -79,20 +81,20 @@ describe("the scratchpad and the laws", () => {
   it.effect("an import from the barrel is refused in a package and left alone in an experiment, even when named", () =>
     Effect.gen(function* () {
       const inPackage = yield* law(
-        effectImports(false, []),
+        effectImports([], false),
         effectImportsSentence
       )({
         ...installed,
         "packages/web/src/a.ts": fromBarrel
       })
       const inExperiment = yield* law(
-        effectImports(false, []),
+        effectImports([], false),
         effectImportsSentence
       )({
         "scratchpad/experiments/idea/a.ts": fromBarrel
       })
       const named = yield* law(
-        effectImports(true, ["scratchpad/experiments/idea/a.ts"]),
+        effectImports(["scratchpad/experiments/idea/a.ts"], true),
         effectImportsSentence
       )({ ...installed, "scratchpad/experiments/idea/a.ts": fromBarrel })
       expect(inPackage.failed).toBe(true)

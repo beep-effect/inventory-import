@@ -12,30 +12,47 @@
  *
  * @packageDocumentation
  */
-import { Memory } from "@alchemy.run/better-auth/Memory"
-import * as Domain from "@alchemy.run/domain"
+
 import { describe, expect, it } from "@effect/vitest"
-import { accessMemory } from "@inventory/access-domain/Access.memory"
-import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
-import { Member } from "@inventory/kernel/Member"
-import { NotPermitted } from "@inventory/usage-domain/Allowance/commands/TakeCall.command"
-import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
-import { UsageServerApi } from "@inventory/usage-domain/Usage.api"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as HttpClient from "effect/http/HttpClient"
 import * as Layer from "effect/Layer"
 import * as Metric from "effect/Metric"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 import * as Tracer from "effect/Tracer"
-import { workerOn } from "../src/Models.host.ts"
+import * as HttpClient from "effect/http/HttpClient"
+
+import { Memory } from "@alchemy.run/better-auth/Memory"
+import * as Domain from "@alchemy.run/domain"
+
+import { accessMemory } from "@inventory/access-domain/Access.memory"
+import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
+import { Member } from "@inventory/kernel/Member"
+import type { AllowanceToday } from "@inventory/usage-domain/Allowance/AllowanceToday.view"
+import type { DayUsedUp } from "@inventory/usage-domain/Allowance/commands/TakeCall.command"
+import { NotPermitted } from "@inventory/usage-domain/Allowance/commands/TakeCall.command"
+import { UsageServerApi } from "@inventory/usage-domain/Usage.api"
+import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
+
 import { memberPrefix, serverPrefix } from "../src/Model.route.ts"
+import { workerOn } from "../src/Models.host.ts"
 import { sessionsOver } from "../src/SignIn.layer.ts"
 import { usageLayerOptions } from "../src/Usage.host.ts"
-import { throughBinding, saidPerCall } from "./support/binding.ts"
+import { saidPerCall, throughBinding } from "./support/binding.ts"
 import { authStore, signedInMember, siteSecret, withWorkerSettings } from "./support/signIn.ts"
+
+/** A call taken: the receipt `TakeCall` answers with, which the viewer's refused check turns into a failure. */
+type Taken = Effect.Success<ReturnType<Domain.Api.ClientOf<typeof UsageServerApi>["TakeCall"]>>
+
+/** What recording the calls can fail with: a take refused or not answered in time, a read refused, or a check taken. */
+type RecordError =
+  | Domain.ConsistencyTimeout
+  | Domain.Api.ReadError<(typeof AllowanceToday)["definition"]>
+  | DayUsedUp
+  | NotPermitted
+  | Taken
 
 /** The address the binding is reached at: a Worker's binding takes any host, and the path chooses the Api. */
 const at = (path: string) => `http://model${path}`
@@ -102,7 +119,10 @@ const seenOf = (span: Tracer.NativeSpan): Seen => ({
  * recorded; with the library's counts of accepted and refused `TakeCall` before and after.
  */
 const recorded = Effect.fnUntraced(
-  function* () {
+  function* (): Effect.fn.Return<
+    { readonly spans: ReadonlyArray<Seen>; readonly counted: { readonly accepted: number; readonly refused: number } },
+    RecordError
+  > {
     const ended: Array<Tracer.NativeSpan> = []
     const recording = Tracer.make({
       span: (options) => {
@@ -165,7 +185,7 @@ const ids = (member: typeof dana) => ({
 describe("the model Worker's own spans", () => {
   it.effect(
     "a call's trace holds the session's span with the member's ids, and the command sent and decided",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RecordError> {
       const { spans } = yield* recorded()
       const session = named(spans, "Usage.Session")
       const send = named(spans, "Domain.send Allowance.TakeCall")
@@ -188,7 +208,7 @@ describe("the model Worker's own spans", () => {
 
   it.effect(
     "the view's span for the event it applied is in the command's trace: this model's views are traced on purpose",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RecordError> {
       expect(usageLayerOptions.telemetry.views).toBe(true)
       const { spans } = yield* recorded()
       const view = named(spans, "Domain.view AllowanceToday")
@@ -200,7 +220,7 @@ describe("the model Worker's own spans", () => {
 
   it.effect(
     "no attribute of any span holds a member's name or email, or the organization's name",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RecordError> {
       const { spans } = yield* recorded()
       const values = A.flatMap(spans, (span) => R.values(span.attributes))
       expect(A.isReadonlyArrayNonEmpty(values)).toBe(true)
@@ -214,7 +234,7 @@ describe("the model Worker's own spans", () => {
 describe("the model Worker's own metrics", () => {
   it.effect(
     "count each command by its outcome: accepted, or the rejection's tag",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RecordError> {
       const { counted } = yield* recorded()
       expect(counted).toEqual({ accepted: 1, refused: 1 })
     })

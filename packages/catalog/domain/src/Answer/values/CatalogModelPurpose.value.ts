@@ -3,6 +3,7 @@
  *
  * @packageDocumentation
  */
+
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 /** What the catalog takes a model call for: reading a table request, or suggesting for an import. */
@@ -12,3 +13,7 @@ export const CatalogModelPurpose = LiteralKit(["view", "suggest"]).annotate({
 })
 /** The decoded value of `CatalogModelPurpose`. */
 export type CatalogModelPurpose = typeof CatalogModelPurpose.Type
+/** `CatalogModelPurpose` on the wire. */
+export declare namespace CatalogModelPurpose {
+  export type Encoded = "view" | "suggest"
+}

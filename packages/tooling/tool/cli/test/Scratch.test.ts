@@ -6,6 +6,11 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 import * as TestClock from "effect/testing/TestClock"
+
+import type { RepoError } from "../src/Cli.errors.ts"
+import { Repo } from "../src/Repo.service.ts"
+import { render } from "../src/Report.schema.ts"
+import type { Install, Listing } from "../src/commands/Scratch/Scratch.task.ts"
 import {
   commentsOf,
   diagnosticLines,
@@ -14,9 +19,9 @@ import {
   ignoredLines,
   leakingComments,
   leakingLines,
+  logLine,
   noCheck,
   programFiles,
-  logLine,
   readLogLine,
   readNote,
   scratchCheck,
@@ -27,14 +32,11 @@ import {
   scratchTest,
   uncheckedLines
 } from "../src/commands/Scratch/Scratch.task.ts"
-import type { Install, Listing } from "../src/commands/Scratch/Scratch.task.ts"
 import { scratchpadFiles } from "../src/commands/Scratch/ScratchFiles.data.ts"
 import { diagnosticDirective, typeName } from "../src/commands/Scratch/ScratchTemplates.data.ts"
-import { Repo } from "../src/Repo.service.ts"
-import { render } from "../src/Report.schema.ts"
 import { lines } from "./support/sync.ts"
-import { inTree, json, printed } from "./support/tree.ts"
 import type { Tree } from "./support/tree.ts"
+import { inTree, json, printed } from "./support/tree.ts"
 
 // An install and a type-check that only leave a mark: nothing is installed, and no compiler runs.
 const marked = (file: string, code = 0, output = ""): Install =>
@@ -112,11 +114,11 @@ const repository = (extra: Tree = {}, dependencies: ReadonlyArray<string> = []):
 
 const said = <E>(effect: Effect.Effect<ReadonlyArray<Parameters<typeof scratchSentence>[0]>, E, Repo>) =>
   Effect.map(effect, (findings) => printed(render(scratchSentence)(findings)))
-const read = Effect.fnUntraced(function* (file: string) {
+const read = Effect.fnUntraced(function* (file: string): Effect.fn.Return<string, RepoError, Repo> {
   const repo = yield* Repo
   return yield* repo.text(repo.join(repo.root, file))
 })
-const there = Effect.fnUntraced(function* (file: string) {
+const there = Effect.fnUntraced(function* (file: string): Effect.fn.Return<boolean, never, Repo> {
   const repo = yield* Repo
   return yield* repo.exists(repo.join(repo.root, file))
 })

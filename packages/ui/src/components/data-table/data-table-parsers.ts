@@ -1,15 +1,23 @@
-import { createParser, parseAsNativeArrayOf } from "@inventory/ui/components/data-table/data-table-state"
+/**
+ * Local change: its native Map and Set moved to Effect's collections (collections:check, 2026-11-29); no longer as its
+ * registry has it.
+ *
+ * @packageDocumentation
+ */
+
+import * as HashMap from "effect/HashMap"
+import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { createParser, parseAsNativeArrayOf } from "@inventory/ui/components/data-table/data-table-state"
 import type {
   ColumnFilterItem,
   ColumnSortItem,
   FilterOperator,
   FilterVariant
 } from "@inventory/ui/components/data-table/data-table-types"
-
 import {
   FILTER_OPERATORS,
   getFilterOperators,
@@ -20,7 +28,7 @@ import {
   normalizeColumnFilter
 } from "@inventory/ui/components/data-table/data-table-utils"
 
-const OPERATORS_BY_NAME = new Map(
+const OPERATORS_BY_NAME = HashMap.fromIterable(
   getKeys(FILTER_OPERATORS).flatMap((operator): [string, FilterOperator][] => [
     [FILTER_OPERATORS[operator], operator],
     [operator.toLowerCase(), operator]
@@ -29,10 +37,10 @@ const OPERATORS_BY_NAME = new Map(
 
 const MAX_OPERATOR_PART_COUNT = 3
 
-const LIST_OPERATORS = new Set<FilterOperator>(["inArray", "notInArray", "isBetween"])
+const LIST_OPERATORS = HashSet.make<ReadonlyArray<FilterOperator>>("inArray", "notInArray", "isBetween")
 
 export function getSortingStateParser<TColumnId extends string = string>(
-  columnIds?: readonly TColumnId[] | Set<TColumnId>
+  columnIds?: readonly TColumnId[] | HashSet.HashSet<TColumnId>
 ) {
   const validIds = getIdSet(columnIds)
 
@@ -80,7 +88,7 @@ export function parseColumnFilter<TColumnId extends string>(
       operator,
       value: getIsValuelessOperator(operator)
         ? ""
-        : LIST_OPERATORS.has(operator)
+        : HashSet.has(LIST_OPERATORS, operator)
           ? parseListValue(rawValue, operator)
           : rawValue
     },
@@ -123,11 +131,11 @@ export function sortColumnFiltersByIds<TFilter extends ColumnFilterItem>(
   filters: TFilter[],
   columnIds: readonly string[]
 ) {
-  const positions = new Map(columnIds.map((id, index) => [id, index]))
+  const positions = HashMap.fromIterable(columnIds.map((id, index): [string, number] => [id, index]))
+  const positionOf = (id: string) =>
+    O.match(HashMap.get(positions, id), { onNone: () => Number.POSITIVE_INFINITY, onSome: (index) => index })
 
-  return [...filters].sort(
-    (a, b) => (positions.get(a.id) ?? Number.POSITIVE_INFINITY) - (positions.get(b.id) ?? Number.POSITIVE_INFINITY)
-  )
+  return [...filters].sort((a, b) => positionOf(a.id) - positionOf(b.id))
 }
 
 export function getColumnFiltersKey(filters: ColumnFilterItem[]) {
@@ -162,17 +170,17 @@ function parseSorting(value: string): ColumnSortItem[] | null {
   return sorting
 }
 
-function getIdSet<TColumnId extends string>(ids?: readonly TColumnId[] | Set<TColumnId>) {
+function getIdSet<TColumnId extends string>(ids?: readonly TColumnId[] | HashSet.HashSet<TColumnId>) {
   if (!ids) return null
-  return ids instanceof Set ? ids : new Set(ids)
+  return HashSet.isHashSet(ids) ? ids : HashSet.fromIterable(ids)
 }
 
 function getHasKnownIds<TColumnItem extends { id: string }, TColumnId extends string>(
   items: TColumnItem[],
-  ids: ReadonlySet<TColumnId> | null
+  ids: HashSet.HashSet<TColumnId> | null
 ): items is (TColumnItem & { id: TColumnId })[] {
-  const knownIds: ReadonlySet<string> | null = ids
-  return knownIds === null || items.every((item) => knownIds.has(item.id))
+  const knownIds: HashSet.HashSet<string> | null = ids
+  return knownIds === null || items.every((item) => HashSet.has(knownIds, item.id))
 }
 
 function getIsSameSorting(a: ColumnSortItem[], b: ColumnSortItem[]) {
@@ -183,8 +191,9 @@ function splitFilterOperator(param: string, variant: FilterVariant) {
   const parts = param.split(".")
 
   for (let count = Math.min(MAX_OPERATOR_PART_COUNT, parts.length); count > 0; count--) {
-    const operator = OPERATORS_BY_NAME.get(parts.slice(0, count).join(".").toLowerCase())
-    if (!operator || !getIsVariantOperator(variant, operator)) continue
+    const found = HashMap.get(OPERATORS_BY_NAME, parts.slice(0, count).join(".").toLowerCase())
+    if (O.isNone(found) || !getIsVariantOperator(variant, found.value)) continue
+    const operator = found.value
     if (count === parts.length && !getIsValuelessOperator(operator)) continue
 
     return { operator, rawValue: parts.slice(count).join(".") }

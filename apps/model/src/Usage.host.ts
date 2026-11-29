@@ -8,11 +8,14 @@
  *
  * @packageDocumentation
  */
-import { AllowanceTodayLive } from "@inventory/usage-domain/Allowance/AllowanceToday.view"
-import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
-import { Usage } from "@inventory/usage-domain/Usage.model"
-import { UsageServerApi } from "@inventory/usage-domain/Usage.api"
+
 import * as Effect from "effect/Effect"
+
+import { AllowanceTodayLive } from "@inventory/usage-domain/Allowance/AllowanceToday.view"
+import { UsageServerApi } from "@inventory/usage-domain/Usage.api"
+import { Usage } from "@inventory/usage-domain/Usage.model"
+import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
+
 import { routeByPrefix } from "./Model.route.ts"
 
 /**
@@ -39,7 +42,7 @@ export const usageLayerOptions = {
  * The usage model hosted, on the platform provided to it, its view's `validate` reading the member record through the
  * kernel's `SessionLookup` the Worker gives it. Its commands, events and reads are traced and counted by the library
  * itself (`Domain.send`, `Domain.decide`, `domain.commands` and the rest, `@alchemy.run/domain/src/Telemetry.layer.ts`),
- * into whatever exporter the Worker is given (`Telemetry.ts`).
+ * into whatever exporter the Worker is given (`Telemetry.layer.ts`).
  */
 export const UsageHosted = Usage.layer(AllowanceTodayLive, usageLayerOptions)
 

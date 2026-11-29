@@ -3,35 +3,29 @@
  *
  * @packageDocumentation
  */
+
 "use client"
 
 import { useAtomMount, useAtomValue } from "@effect/atom-react"
-import * as Atom from "effect/reactivity/Atom"
 import * as O from "effect/Option"
-import {
-  createContext,
-  // The parts read what the provider was drawn with (its `open` prop and handler), as faceted.tsx and sortable.tsx do;
-  // an atom would need them written during the draw or after it, in an effect.
-  // oxlint-disable-next-line no-restricted-imports
-  useContext,
-  useId
-} from "react"
-import type { RefObject } from "react"
-import { cva } from "class-variance-authority"
+import * as Atom from "effect/reactivity/Atom"
+
 import type { VariantProps } from "class-variance-authority"
+import { cva } from "class-variance-authority"
 import { cn } from "cn"
 import { PanelLeftIcon } from "lucide-react"
 import { Slot } from "radix-ui"
+import * as React from "react"
 
-import { phoneWidth, useIsMobile } from "@inventory/ui/hooks/use-mobile"
-import { keepOne } from "@inventory/ui/components/data-grid/data-grid-state"
-import type { Keep } from "@inventory/ui/components/data-grid/data-grid-state"
 import { Button } from "@inventory/ui/components/button"
+import type { Keep } from "@inventory/ui/components/data-grid/data-grid-state"
+import { keepOne } from "@inventory/ui/components/data-grid/data-grid-state"
 import { Input } from "@inventory/ui/components/input"
 import { Separator } from "@inventory/ui/components/separator"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@inventory/ui/components/sheet"
 import { Skeleton } from "@inventory/ui/components/skeleton"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@inventory/ui/components/tooltip"
+import { phoneWidth, useIsMobile } from "@inventory/ui/hooks/use-mobile"
 
 const SIDEBAR_COOKIE_NAME = "sidebar_state"
 const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7
@@ -50,10 +44,13 @@ type SidebarContextProps = {
   toggleSidebar: () => void
 }
 
-const SidebarContext = createContext<SidebarContextProps | null>(null)
+const SidebarContext = React.createContext<SidebarContextProps | null>(null)
 
 function useSidebar() {
-  const context = useContext(SidebarContext)
+  // The parts read what the provider was drawn with (its `open` prop and handler), as faceted.tsx and sortable.tsx do;
+  // an atom would need them written during the draw or after it, in an effect.
+  // oxlint-disable-next-line no-restricted-properties
+  const context = React.useContext(SidebarContext)
   if (!context) {
     throw new Error("useSidebar must be used within a SidebarProvider.")
   }
@@ -76,7 +73,7 @@ const sidebarOpenMobile = Atom.family((_instance: string) => Atom.make(false))
 
 /** One sidebar on screen: what it was last drawn with, its handlers (made once, so the context keeps its identity), and its kept context value. */
 interface SidebarInstance {
-  readonly drawn: RefObject<SidebarDraw>
+  readonly drawn: React.RefObject<SidebarDraw>
   readonly setOpen: (value: boolean | ((open: boolean) => boolean)) => void
   readonly setOpenMobile: (open: boolean) => void
   readonly toggleSidebar: () => void
@@ -90,7 +87,9 @@ interface SidebarInstance {
 const sidebarInstance = Atom.family((instance: string) =>
   Atom.readable((get): SidebarInstance => {
     const registry = get.registry
-    const drawn: RefObject<SidebarDraw> = { current: { open: undefined, onOpenChange: undefined, defaultOpen: true } }
+    const drawn: React.RefObject<SidebarDraw> = {
+      current: { open: undefined, onOpenChange: undefined, defaultOpen: true }
+    }
     const currentOpen = () =>
       drawn.current.open ?? O.getOrElse(registry.get(sidebarOwnOpen(instance)), () => drawn.current.defaultOpen)
     const setOpen = (value: boolean | ((open: boolean) => boolean)) => {
@@ -145,7 +144,7 @@ function SidebarProvider({
   open?: boolean
   onOpenChange?: (open: boolean) => void
 }) {
-  const id = useId()
+  const id = React.useId()
   const isMobile = useIsMobile()
   const openMobile = useAtomValue(sidebarOpenMobile(id))
   const sidebar = useAtomValue(sidebarInstance(id))
@@ -630,7 +629,7 @@ function SidebarMenuSkeleton({
   showIcon?: boolean
 }) {
   // Random width between 50 to 90%.
-  const width = useAtomValue(skeletonWidth(useId()))
+  const width = useAtomValue(skeletonWidth(React.useId()))
 
   return (
     <div

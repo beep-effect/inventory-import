@@ -1,0 +1,108 @@
+/**
+ * `check replay` (goals/change-classification, step 3): how a job's check on a commit is read from GitHub's answer,
+ * and how the runs the profile would skip are counted beside the red ones.
+ *
+ * @packageDocumentation
+ */
+
+import * as NodeServices from "@effect/platform-node/NodeServices"
+import { describe, expect, it, layer } from "@effect/vitest"
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+import * as Digest from "effect/crypto/Digest"
+
+import { Repo } from "../src/Repo.service.ts"
+import { ProfileJob } from "../src/commands/Check/CheckProfile.schema.ts"
+import {
+  CheckRun,
+  CheckRunsPage,
+  ReplayRow,
+  jobCheckNames,
+  lastConclusion,
+  replayLines,
+  replaySentence
+} from "../src/commands/Check/CheckReplay.schema.ts"
+
+const run = (name: string, conclusion: O.Option<string>, completed_at: O.Option<string>) =>
+  CheckRun.make({ name, conclusion, completed_at })
+const row = (job: ProfileJob, pull: number, skips: boolean, conclusion: O.Option<string>) =>
+  ReplayRow.make({ pull, commit: `${pull}abcdef0123456789`, job, skips, conclusion })
+
+describe("a job's check on a commit", () => {
+  it.effect("is decoded from a page of GitHub's answer, a check still running among them", () =>
+    Effect.gen(function* () {
+      const page = yield* S.decodeEffect(S.fromJsonString(CheckRunsPage))(
+        '{"total_count":2,"check_runs":[{"name":"Preview","conclusion":"failure","completed_at":"2026-11-29T10:00:00Z","id":1},{"name":"Fallow audit","conclusion":null,"completed_at":null}]}'
+      )
+      expect(A.map(page.check_runs, (each) => each.conclusion)).toEqual([O.some("failure"), O.none()])
+    })
+  )
+  it("is the run of its name that ended latest: a run again that passed is a pass", () => {
+    const runs = [
+      run(jobCheckNames.web, O.some("failure"), O.some("2026-11-29T10:00:00Z")),
+      run(jobCheckNames.web, O.some("success"), O.some("2026-11-29T11:00:00Z")),
+      run(jobCheckNames.fold, O.some("failure"), O.some("2026-11-29T12:00:00Z")),
+      run(jobCheckNames.web, O.none(), O.none())
+    ]
+    expect(lastConclusion({ runs, job: "web" })).toEqual(O.some("success"))
+    expect(lastConclusion({ runs, job: "fold" })).toEqual(O.some("failure"))
+    expect(lastConclusion({ runs, job: "prove" })).toEqual(O.none())
+  })
+  it("has a name for every job, no two the same", () => {
+    const names = A.map(ProfileJob.literals, (job) => jobCheckNames[job])
+    expect(A.dedupe(names)).toHaveLength(ProfileJob.literals.length)
+  })
+})
+
+describe("the replay's lines", () => {
+  const rows = [
+    row("web", 1, false, O.some("success")),
+    row("web", 2, true, O.some("success")),
+    row("web", 3, true, O.some("failure")),
+    row("web", 4, false, O.some("failure")),
+    row("web", 5, true, O.some("skipped")),
+    row("web", 6, true, O.some("cancelled")),
+    row("web", 7, true, O.none()),
+    row("fold", 3, true, O.some("timed_out"))
+  ]
+  const line = (job: ProfileJob) => A.findFirst(replayLines(rows), (each) => each.job === job)
+  it("count only a run that passed or failed: skipped, cancelled and never run say nothing", () => {
+    expect(O.map(line("web"), (each) => [each.ended, each.red, each.wouldSkip])).toEqual(O.some([4, 2, 2]))
+  })
+  it("name each commit the profile would skip on which the job was red, a timeout among them", () => {
+    expect(O.map(line("web"), (each) => each.skippedRed)).toEqual(O.some(["#3@3abcdef0"]))
+    expect(O.map(line("fold"), (each) => each.skippedRed)).toEqual(O.some(["#3@3abcdef0"]))
+  })
+  it("give a line for every job, one with no run among them", () => {
+    expect(replayLines(rows)).toHaveLength(ProfileJob.literals.length)
+    expect(O.map(line("prove"), replaySentence)).toEqual(
+      O.some("prove: 0 runs, 0 red; 0 would be skipped, 0 of them red")
+    )
+    expect(O.map(line("web"), replaySentence)).toEqual(
+      O.some("web: 4 runs, 2 red; 2 would be skipped, 1 of them red (#3@3abcdef0)")
+    )
+  })
+})
+
+const here = Repo.layer().pipe(Layer.provide(Digest.layerWebCrypto), Layer.provide(NodeServices.layer))
+
+layer(here)("on this repository", (it) => {
+  it.effect("each job's check name is a job's name in a workflow, so a renamed job is not read as never run", () =>
+    Effect.gen(function* () {
+      const repo = yield* Repo
+      const texts = yield* Effect.forEach(
+        ["ci.yml", "deploy.yml", "fallow.yml"],
+        (file) => repo.text(repo.join(repo.root, ".github/workflows", file)),
+        { concurrency: 1 }
+      )
+      const all = A.join(texts, "\n")
+      for (const job of ProfileJob.literals) {
+        expect(Str.includes(`name: ${jobCheckNames[job]}\n`)(all), job).toBe(true)
+      }
+    })
+  )
+})

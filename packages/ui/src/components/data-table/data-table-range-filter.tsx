@@ -3,20 +3,19 @@
  *
  * @packageDocumentation
  */
+
 "use client"
 
-import * as Str from "effect/String"
 import { useAtom, useAtomValue } from "@effect/atom-react"
-import type { Column, RowData } from "@tanstack/react-table"
+import * as Str from "effect/String"
 
+import type { Column, RowData } from "@tanstack/react-table"
 import { cn } from "cn"
-import { useId } from "react"
-import type { ComponentProps, FocusEvent, KeyboardEvent } from "react"
+import * as React from "react"
 
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 import { boundsDraft, oneTimer } from "@inventory/ui/components/data-table/data-table-state"
 import type { ColumnFilterItem } from "@inventory/ui/components/data-table/data-table-types"
-
 import {
   getColumnNumberOptions,
   getRangeFilterBounds,
@@ -26,7 +25,7 @@ import { Input } from "@inventory/ui/components/input"
 
 const INVALID_RING_DELAY_MS = 500
 
-interface DataTableRangeFilterProps<TData extends RowData> extends ComponentProps<"div"> {
+interface DataTableRangeFilterProps<TData extends RowData> extends React.ComponentProps<"div"> {
   filter: ColumnFilterItem
   column: Column<DataTableFeatures, TData>
   inputId: string
@@ -47,7 +46,7 @@ export function DataTableRangeFilter<TData extends RowData>({
 
   const [startValue, endValue] = getRangeFilterValues(filter.value).map(getInputValue)
   // The boxes' drafts and the ring's delay are atoms of this filter's own; the delay is cleared when it leaves.
-  const instance = useId()
+  const instance = React.useId()
   const [{ drafts, showInvalid }, setBounds] = useAtom(boundsDraft(instance))
   const invalidTimer = useAtomValue(oneTimer(instance))
   const setDrafts = (next: readonly [string | null, string | null]) =>
@@ -92,13 +91,13 @@ export function DataTableRangeFilter<TData extends RowData>({
     onInvalidChange(false)
   }
 
-  function onContainerBlur(event: FocusEvent<HTMLDivElement>) {
+  function onContainerBlur(event: React.FocusEvent<HTMLDivElement>) {
     onBlur?.(event)
     if (event.currentTarget.contains(event.relatedTarget)) return
     onDraftCommit()
   }
 
-  function onInputKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+  function onInputKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
     if (event.key === "Enter") onDraftCommit()
   }
 

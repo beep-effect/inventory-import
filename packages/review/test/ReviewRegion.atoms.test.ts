@@ -1,7 +1,15 @@
-import { unsafeAssert } from "@beep/unsafe-assert"
+import { assertDefined, assertTrue } from "@effect/vitest/utils"
+import * as A from "effect/Array"
+import * as HashMap from "effect/HashMap"
+import * as MutableRef from "effect/MutableRef"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
-import { assertDefined, assertTrue } from "@effect/vitest/utils"
+import * as Str from "effect/String"
+import * as Atom from "effect/reactivity/Atom"
+import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+
+import type { SortingState, Updater } from "@tanstack/react-table"
 // The review region with no screen: its atoms in a registry, a table made and drawn as the screen's hook makes and
 // draws one, the grid's own virtual list in a frame, and the person's actions called as a button, a key or a toast calls
 // them. The rules here are the ones a wrong result breaks without a word: a decision that is not undone or brought
@@ -9,26 +17,22 @@ import { assertDefined, assertTrue } from "@effect/vitest/utils"
 // heading that is not on screen, and a region that has left the page still writing the decisions of the one that took
 // its place.
 import { constructTable, functionalUpdate } from "@tanstack/react-table"
-import type { SortingState, Updater } from "@tanstack/react-table"
 // The table's own store, driven as the table drives it: a devDependency for this test, refused in src by the atoms lint.
 // oxlint-disable-next-line no-restricted-imports
 import { batch, createAtom, shallow } from "@tanstack/store"
 import { createRenderPhaseSource, renderPhaseReactivity } from "@tanstack/table-core/reactivity"
 import { table_publishExternalState, table_setOptions } from "@tanstack/table-core/static-functions"
-import * as A from "effect/Array"
-import * as MutableRef from "effect/MutableRef"
-import * as HashMap from "effect/HashMap"
-import * as O from "effect/Option"
-import * as Str from "effect/String"
-import * as Atom from "effect/reactivity/Atom"
-import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { describe, expect, it, vi } from "vitest"
-import { dataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
+
+import { unsafeAssert } from "@beep/unsafe-assert"
+
 import { choicesOf, proposing, saved, waitingGroups } from "@inventory/review/ReviewDraft"
-import { Act, ActPart, Entry, Step } from "@inventory/review/ReviewTypes"
 import type { ProblemKind, ReviewRow, ReviewState, RowView } from "@inventory/review/ReviewTypes"
+import { Act, ActPart, Entry, Step } from "@inventory/review/ReviewTypes"
+import { dataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
+
+import { Wanted, regionAtom, regionTableAtom } from "../src/ReviewRegion.atoms.ts"
 import { gridAtom, reasonColumn } from "../src/internal/ReviewGrid.tsx"
-import { regionAtom, regionTableAtom, Wanted } from "../src/ReviewRegion.atoms.ts"
 import { columns, makeRows, problemKinds, recheck } from "./fixtures/fabrication.ts"
 
 /** A key as the page hears it. */
@@ -55,8 +59,8 @@ const page = vi.hoisted(() => {
       activeElement: null,
       addEventListener: (_type: string, heard: (event: Key) => void) => keys.push(heard),
       removeEventListener: (_type: string, heard: (event: Key) => void) => {
-        const at = keys.indexOf(heard)
-        if (at !== -1) keys.splice(at, 1)
+        const at = A.findFirstIndex(keys, (key) => key === heard)
+        O.map(at, (at) => keys.splice(at, 1))
       },
       querySelector: () => null,
       getElementById: () => null,
@@ -136,8 +140,8 @@ const world = (given: {
     scheduleTask: (task) => {
       tasks.push(task)
       return () => {
-        const at = tasks.indexOf(task)
-        if (at !== -1) tasks.splice(at, 1)
+        const at = A.findFirstIndex(tasks, (queued) => queued === task)
+        O.map(at, (at) => tasks.splice(at, 1))
       }
     }
   })
@@ -243,7 +247,7 @@ const world = (given: {
     table.setGlobalFilter(text)
     draw()
   }
-  const sort = (sorting: SortingState) => {
+  const setSort = (sorting: SortingState) => {
     table.setSorting(sorting)
     draw()
   }
@@ -264,7 +268,7 @@ const world = (given: {
     rows,
     settle,
     search,
-    sort
+    setSort
   }
 }
 
@@ -400,12 +404,12 @@ describe("the review region's atoms", () => {
     const untouched = A.filter(
       before,
       (view) =>
-        !group.rowIds.includes(view.row.id) &&
+        !A.contains(group.rowIds, view.row.id) &&
         !HashMap.has(decided, view.row.id) &&
         !O.exists(view.row.problem, (problem) => O.isSome(problem.rivals))
     )
     expect(untouched.length).toBeGreaterThan(100)
-    const kept = A.filter(untouched, (view) => after.includes(view))
+    const kept = A.filter(untouched, (view) => A.some(after, (present) => present === view))
     expect(kept).toHaveLength(untouched.length)
   })
 
@@ -516,11 +520,11 @@ describe("the review region's atoms", () => {
     at.search("")
     expect(at.ordered()).toEqual(all)
 
-    at.sort([{ id: "name", desc: false }])
+    at.setSort([{ id: "name", desc: false }])
     const sorted = at.ordered()
     expect(sorted).not.toEqual(all)
-    expect([...sorted].sort()).toEqual([...all].sort())
-    at.sort([{ id: "name", desc: true }])
+    expect(A.sort(sorted, Str.Order)).toEqual(A.sort(all, Str.Order))
+    at.setSort([{ id: "name", desc: true }])
     const backwards = at.ordered()
     expect(backwards).not.toEqual(sorted)
     const firstBackwards = backwards[0]
@@ -528,7 +532,7 @@ describe("the review region's atoms", () => {
     assertDefined(firstBackwards)
     assertDefined(lastSorted)
     expect(nameOf(firstBackwards)).toBe(nameOf(lastSorted))
-    at.sort([])
+    at.setSort([])
     expect(at.ordered()).toEqual(all)
   })
 
@@ -714,7 +718,7 @@ describe("the review grid's atoms", () => {
     const far = at.registry.get(at.grid.seen)
     const inView = O.match(far, {
       onNone: A.empty,
-      onSome: (seen) => lines().slice(seen.startIndex, seen.endIndex + 1)
+      onSome: (seen) => A.take(A.drop(lines(), seen.startIndex), seen.endIndex - seen.startIndex + 1)
     })
     expect(at.registry.get(at.grid.lead)).toEqual(
       O.map(O.filter(A.findFirst(inView, leadable), Entry.guards.group), (line) => line.group.id)
@@ -818,7 +822,8 @@ describe("the review grid's atoms", () => {
     assertTrue(O.isSome(row), "expected a present test value")
     const rowId = row.value.row.id
     at.registry.set(at.region.reveal, O.some({ rowId, n: 1 }))
-    expect(asked).toEqual(O.toArray(at.grid.indexOf(rowId)))
+    const { indexOf: locateRow } = at.grid
+    expect(asked).toEqual(O.toArray(locateRow(rowId)))
     // The same row asked for again is a new ask.
     at.registry.set(at.region.reveal, O.some({ rowId, n: 2 }))
     expect(asked).toHaveLength(2)

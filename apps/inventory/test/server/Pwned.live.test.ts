@@ -1,9 +1,11 @@
-import * as O from "effect/Option"
 import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import * as Str from "effect/String"
+
 import { pwnedPasswordMessage } from "@inventory/access-host/AuthOptions"
+
 import { browser, signInApp, signInStart } from "./support/app.ts"
 
 // The breach check against the real Have I Been Pwned service, through the Worker's own composition with
@@ -16,16 +18,15 @@ layer(signInApp({ ...signInStart, settings: { PWNED_PASSWORD_CHECK: "true" } }),
   (it) => {
     it.effect("refuses a password from known breaches and accepts a strong one", () =>
       Effect.gen(function* () {
-        const refused = yield* browser("10.4.0.1").send(
-          "POST",
-          "/api/auth/sign-up/email",
-          O.some({
+        const refused = yield* browser("10.4.0.1").send("/api/auth/sign-up/email", {
+          method: "POST",
+          body: O.some({
             name: "Breached Password",
             email: "breached@example.test",
             password: "password1234"
           }),
-          {}
-        )
+          extra: {}
+        })
         expect([refused.status, refused.json.message]).toEqual([400, pwnedPasswordMessage])
 
         // Twenty random bytes as hex: a password no breach can have held.
@@ -35,16 +36,15 @@ layer(signInApp({ ...signInStart, settings: { PWNED_PASSWORD_CHECK: "true" } }),
           ),
           ""
         )
-        const accepted = yield* browser("10.4.0.2").send(
-          "POST",
-          "/api/auth/sign-up/email",
-          O.some({
+        const accepted = yield* browser("10.4.0.2").send("/api/auth/sign-up/email", {
+          method: "POST",
+          body: O.some({
             name: "Strong Password",
             email: "strong@example.test",
             password: strong
           }),
-          {}
-        )
+          extra: {}
+        })
         expect(accepted.status).toBe(200)
       })
     )

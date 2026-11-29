@@ -3,6 +3,7 @@
  *
  * @packageDocumentation
  */
+
 import * as S from "effect/Schema"
 
 /**
@@ -15,3 +16,7 @@ export const Flags = S.String.check(S.isMaxLength(600_000)).annotate({
 })
 /** The decoded value of `Flags`. */
 export type Flags = typeof Flags.Type
+/** `Flags` on the wire. */
+export declare namespace Flags {
+  export type Encoded = string
+}

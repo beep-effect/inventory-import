@@ -1,27 +1,30 @@
 import { expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
-import * as MutableRef from "effect/MutableRef"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as Layer from "effect/Layer"
+import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as Scope from "effect/Scope"
 import * as Tracer from "effect/Tracer"
-import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
-import { Member } from "@inventory/kernel/Member"
+
 import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
+
+import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import { Member } from "@inventory/kernel/Member"
+
 import { toTracedServe } from "../../src/server/App.layer.ts"
 import { Collector, RequestTelemetry } from "../../src/server/RequestTelemetry.service.ts"
 import {
   afterAnswerInto,
   inMemoryApp,
+  noNetwork,
   settingsLayer,
   settled,
   testOrigin,
-  testSettings,
-  noNetwork
+  testSettings
 } from "./support/app.ts"
 
 // Tracing that leaves the Worker is built per request (src/server/RequestTelemetry.service.ts): each request gets its own

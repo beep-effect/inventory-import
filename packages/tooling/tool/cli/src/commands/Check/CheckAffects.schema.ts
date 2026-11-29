@@ -1,0 +1,158 @@
+/**
+ * Whether a change can reach a job's subjects: a file of one of the named workspaces, of a workspace they depend on
+ * at any depth, or a path on the always-run list (`CheckProfile.schema.ts`; goals/repository-acceptance, step 4;
+ * Benjamin, 2026-11-29: "On relevant pull requests").
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+
+import { $RepoCliId } from "@beep/identity/packages"
+
+import { AlwaysRunKind, alwaysRunLabel, alwaysRunMatch, ownerOf, reachedFrom } from "./CheckProfile.schema.ts"
+
+const $I = $RepoCliId.create("commands/Check/CheckAffects.schema")
+
+/** One workspace as the selection reads it. */
+export class AffectsPackage extends S.Opaque<AffectsPackage, { readonly brand: unique symbol }>()(
+  S.Struct({
+    name: S.NonEmptyString.pipe(S.annotateKey({ description: "The workspace's package name" })),
+    dir: S.NonEmptyString.pipe(
+      S.annotateKey({ description: "Its folder, from the repository's root, no slash at the end" })
+    ),
+    dependencies: S.Array(S.String).pipe(
+      S.annotateKey({ description: "Runtime, development and peer dependency names" })
+    )
+  }).pipe($I.annoteSchema("AffectsPackage", { description: "A workspace's folder and dependency edges" }))
+) {}
+
+/** The encoded value of `AffectsPackage`, written out. */
+export declare namespace AffectsPackage {
+  export interface Encoded {
+    readonly name: string
+    readonly dir: string
+    readonly dependencies: ReadonlyArray<string>
+  }
+}
+
+/** Everything the selection needs, read from git and the manifests. */
+export class AffectsInput extends S.Opaque<AffectsInput, { readonly brand: unique symbol }>()(
+  S.Struct({
+    base: S.NonEmptyString.pipe(S.annotateKey({ description: "The commit the change is compared with" })),
+    subjects: S.Array(S.NonEmptyString).pipe(S.annotateKey({ description: "The workspaces the job exercises" })),
+    packages: S.Array(AffectsPackage).pipe(S.annotateKey({ description: "Every workspace" })),
+    changedFiles: S.Array(S.String).pipe(
+      S.annotateKey({ description: "Paths changed since the base, from the repository's root" })
+    )
+  }).pipe($I.annoteSchema("AffectsInput", { description: "A change and the job it may select" }))
+) {}
+
+/** The encoded value of `AffectsInput`, written out. */
+export declare namespace AffectsInput {
+  export interface Encoded {
+    readonly base: string
+    readonly subjects: ReadonlyArray<string>
+    readonly packages: ReadonlyArray<AffectsPackage.Encoded>
+    readonly changedFiles: ReadonlyArray<string>
+  }
+}
+
+/** One changed file that selects the job, and why. */
+export class AffectsMatch extends S.Opaque<AffectsMatch, { readonly brand: unique symbol }>()(
+  S.Struct({
+    file: S.String.pipe(S.annotateKey({ description: "The changed path" })),
+    why: S.String.pipe(S.annotateKey({ description: "The subject or shared file it reaches, in words" }))
+  }).pipe($I.annoteSchema("AffectsMatch", { description: "A changed file that reaches the job" }))
+) {}
+
+/** The encoded value of `AffectsMatch`, written out. */
+export declare namespace AffectsMatch {
+  export interface Encoded {
+    readonly file: string
+    readonly why: string
+  }
+}
+
+/** The answer: run or skip, the files that decided it, and the sentence the job prints. */
+export class AffectsVerdict extends S.Opaque<AffectsVerdict, { readonly brand: unique symbol }>()(
+  S.Struct({
+    run: S.Boolean.pipe(S.annotateKey({ description: "True when some changed file reaches the job" })),
+    unknownSubjects: S.Array(S.String).pipe(
+      S.annotateKey({ description: "Subjects no workspace is named: the selection cannot be trusted" })
+    ),
+    reached: S.Array(S.String).pipe(
+      S.annotateKey({ description: "The subjects and every workspace they depend on, at any depth" })
+    ),
+    matches: S.Array(AffectsMatch).pipe(S.annotateKey({ description: "Each changed file that selects the job" })),
+    sentence: S.String.pipe(S.annotateKey({ description: "What the job prints before it runs or skips" }))
+  }).pipe($I.annoteSchema("AffectsVerdict", { description: "Whether a change selects a job" }))
+) {}
+
+/** The encoded value of `AffectsVerdict`, written out. */
+export declare namespace AffectsVerdict {
+  export interface Encoded {
+    readonly run: boolean
+    readonly unknownSubjects: ReadonlyArray<string>
+    readonly reached: ReadonlyArray<string>
+    readonly matches: ReadonlyArray<AffectsMatch.Encoded>
+    readonly sentence: string
+  }
+}
+
+/** "1 file", "2 files". */
+const files = (count: number): string => `${count} changed file${count === 1 ? "" : "s"}`
+
+/** Selects the job when a changed file reaches its subjects; a subject no workspace is named runs it and says so. */
+export const affectsVerdict = (input: AffectsInput): AffectsVerdict => {
+  const names = A.map(input.packages, (pkg) => pkg.name)
+  const unknownSubjects = A.filter(input.subjects, (subject) => !A.contains(names, subject))
+  const reached = reachedFrom(input.packages)(A.filter(input.subjects, (subject) => A.contains(names, subject)))
+  const matches = A.flatMap(input.changedFiles, (file): ReadonlyArray<AffectsMatch> =>
+    O.match(alwaysRunMatch(file), {
+      onSome: (entry) => [
+        AffectsMatch.make({
+          file,
+          why: AlwaysRunKind.is.install(entry.kind)
+            ? `every install reads ${alwaysRunLabel(entry)}`
+            : `a skip is decided by ${alwaysRunLabel(entry)}`
+        })
+      ],
+      onNone: () =>
+        O.match(
+          O.filter(ownerOf(input.packages)(file), (pkg) => A.contains(reached, pkg.name)),
+          {
+            onNone: () => [],
+            onSome: (pkg) => [
+              AffectsMatch.make({
+                file,
+                why: A.contains(input.subjects, pkg.name)
+                  ? `${pkg.name}, a subject`
+                  : `${pkg.name}, which a subject depends on`
+              })
+            ]
+          }
+        )
+    })
+  )
+  const shortBase = Str.slice(0, 8)(input.base)
+  const unknown = A.isReadonlyArrayNonEmpty(unknownSubjects)
+  const sentence = unknown
+    ? `runs: no workspace is named ${A.join(unknownSubjects, ", ")}, so what reaches the job cannot be told; name the subjects again.`
+    : O.match(A.head(matches), {
+        onSome: (first) =>
+          `runs: ${matches.length} of ${files(input.changedFiles.length)} since ${shortBase} reach it, first ${first.file} (${first.why}).`,
+        onNone: () =>
+          `skips: none of ${files(input.changedFiles.length)} since ${shortBase} is in the ${reached.length} workspaces it reaches or on the always-run list.`
+      })
+  return AffectsVerdict.make({
+    run: unknown || A.isReadonlyArrayNonEmpty(matches),
+    unknownSubjects,
+    reached,
+    matches,
+    sentence
+  })
+}

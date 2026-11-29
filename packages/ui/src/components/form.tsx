@@ -1,24 +1,18 @@
 /**
- * Local change: held to the atoms rule (goals/atoms, "The kit on atoms", batch 3), React's values imported by name and
- * the contexts kept; no longer as its registry has it.
+ * Local change: held to the atoms rule (goals/atoms, "The kit on atoms", batch 3), its React hooks refused where they
+ * are used (React imported whole: imports.md, IM-7) and the contexts kept; no longer as its registry has it.
  *
  * @packageDocumentation
  */
+
 "use client"
 
-import {
-  createContext,
-  // The field's parts read the name and id their field was drawn with, as faceted.tsx and sortable.tsx do; an atom
-  // would need them written during the draw or after it, in an effect.
-  // oxlint-disable-next-line no-restricted-imports
-  useContext,
-  useId
-} from "react"
 import { cn } from "cn"
 import type { Label as LabelPrimitive } from "radix-ui"
 import { Slot } from "radix-ui"
-import { Controller, FormProvider, useFormContext, useFormState } from "react-hook-form"
+import * as React from "react"
 import type { ControllerProps, FieldPath, FieldValues } from "react-hook-form"
+import { Controller, FormProvider, useFormContext, useFormState } from "react-hook-form"
 
 import { Label } from "@inventory/ui/components/label"
 
@@ -31,7 +25,7 @@ type FormFieldContextValue<
   name: TName
 }
 
-const FormFieldContext = createContext<FormFieldContextValue>({} as FormFieldContextValue)
+const FormFieldContext = React.createContext<FormFieldContextValue>({} as FormFieldContextValue)
 
 const FormField = <
   TFieldValues extends FieldValues = FieldValues,
@@ -47,8 +41,12 @@ const FormField = <
 }
 
 const useFormField = () => {
-  const fieldContext = useContext(FormFieldContext)
-  const itemContext = useContext(FormItemContext)
+  // The field's parts read the name and id their field was drawn with, as faceted.tsx and sortable.tsx do; an atom
+  // would need them written during the draw or after it, in an effect.
+  // oxlint-disable-next-line no-restricted-properties
+  const fieldContext = React.useContext(FormFieldContext)
+  // oxlint-disable-next-line no-restricted-properties -- the same context, as above
+  const itemContext = React.useContext(FormItemContext)
   const { getFieldState } = useFormContext()
   const formState = useFormState({ name: fieldContext.name })
   const fieldState = getFieldState(fieldContext.name, formState)
@@ -73,10 +71,10 @@ type FormItemContextValue = {
   id: string
 }
 
-const FormItemContext = createContext<FormItemContextValue>({} as FormItemContextValue)
+const FormItemContext = React.createContext<FormItemContextValue>({} as FormItemContextValue)
 
 function FormItem({ className, ...props }: React.ComponentProps<"div">) {
-  const id = useId()
+  const id = React.useId()
 
   return (
     <FormItemContext.Provider value={{ id }}>

@@ -6,6 +6,7 @@
  *
  * @packageDocumentation
  */
+
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { describe, expect, it, layer } from "@effect/vitest"
 import * as A from "effect/Array"
@@ -14,16 +15,17 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
+
+import { Repo } from "../src/Repo.service.ts"
+import { render } from "../src/Report.schema.ts"
 import {
+  PlanFinding,
   databaseResource,
   modelWorkerResource,
   planCheck,
   planFinding,
-  PlanFinding,
   planSentence
 } from "../src/commands/Infra/PlanCheck.check.ts"
-import { Repo } from "../src/Repo.service.ts"
-import { render } from "../src/Report.schema.ts"
 import { modelWorkerSource, stackSource } from "./support/rootSources.ts"
 import { inTree } from "./support/tree.ts"
 
@@ -194,8 +196,13 @@ layer(here)("the model's Worker the guard names", (it) => {
       const yielded = Str.match(/yield\* ModelWorker\.pipe\(([\s\S]*?)\n {2}\)\n/)(stack).pipe(
         O.flatMap((found) => O.fromUndefinedOr(found[1]))
       )
+      // Read with its spaces and line breaks taken out, so the call is matched whole however it is wrapped.
       expect(
-        O.map(yielded, Str.includes("Effect.provideService(ModelWorkerCollector, modelCollectorFor(sendsTo))"))
+        O.map(yielded, (text) =>
+          Str.includes(
+            "Effect.provideService(ModelWorkerCollector,O.map(modelCollectorFor(sendsTo),(to)=>Collector.make(to,{disableChecks:true})))"
+          )(Str.replaceAll(/\s+/g, "")(text))
+        )
       ).toEqual(O.some(true))
     })
   )

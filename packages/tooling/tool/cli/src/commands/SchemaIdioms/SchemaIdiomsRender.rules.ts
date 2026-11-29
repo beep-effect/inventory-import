@@ -13,9 +13,11 @@ import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as SemVer from "effect/SemVer"
 import * as Str from "effect/String"
-import { SchemaIdiomsLookupTopic, SchemaIndexEntry, SchemaIndexFile, SchemaIndexSlice } from "./SchemaIdioms.schema.ts"
+
+import { IdiomIndexFile } from "../IdiomIndex/IdiomIndex.schema.ts"
 import type { SchemaIdiomHint } from "./SchemaIdiomHints.schema.ts"
 import type { SchemaIndex } from "./SchemaIdioms.schema.ts"
+import { SchemaIdiomsLookupTopic, SchemaIndexEntry, SchemaIndexSlice } from "./SchemaIdioms.schema.ts"
 
 /**
  * Directory, relative to the repository root, that holds the generated slices.
@@ -145,8 +147,8 @@ const isRenderedGetter = (getter: SchemaIndex["getters"][number]): boolean =>
 const generatedNotice = (index: SchemaIndex): string =>
   `Generated from effect ${SemVer.format(index.effectVersion)} by \`bun run beep schema-idioms index --write\`. Do not edit by hand.`
 
-const sliceFile = (index: SchemaIndex, slice: SchemaIndexSlice, lines: ReadonlyArray<string>): SchemaIndexFile =>
-  SchemaIndexFile.make({
+const sliceFile = (index: SchemaIndex, slice: SchemaIndexSlice, lines: ReadonlyArray<string>): IdiomIndexFile =>
+  IdiomIndexFile.make({
     file: `${slice}.md`,
     entries: A.length(lines),
     content: A.join(
@@ -155,8 +157,8 @@ const sliceFile = (index: SchemaIndex, slice: SchemaIndexSlice, lines: ReadonlyA
     )
   })
 
-const readmeFile = (index: SchemaIndex, slices: ReadonlyArray<SchemaIndexFile>): SchemaIndexFile =>
-  SchemaIndexFile.make({
+const readmeFile = (index: SchemaIndex, slices: ReadonlyArray<IdiomIndexFile>): IdiomIndexFile =>
+  IdiomIndexFile.make({
     file: "README.md",
     entries: 0,
     content: A.join(
@@ -189,7 +191,7 @@ const readmeFile = (index: SchemaIndex, slices: ReadonlyArray<SchemaIndexFile>):
  * @returns The eight slices, then `README.md`.
  * @category formatting
  */
-export const renderSchemaIndexFiles = (index: SchemaIndex): ReadonlyArray<SchemaIndexFile> => {
+export const renderSchemaIndexFiles = (index: SchemaIndex): ReadonlyArray<IdiomIndexFile> => {
   const sorted = A.sort(index.entries, byKindThenName)
   const slices = A.map(SchemaIndexSlice.literals, (slice) =>
     slice === "getters"

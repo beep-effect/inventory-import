@@ -1,22 +1,29 @@
 /**
  * The catalog screens' way to the API: the client for the imports, items and assistant groups, as a tag the app's
  * runtime provides, and the calls bound to it. A screen here can reach these three groups and nothing else. The app
- * binds them once, at start (`configureCatalog`), because an upload and a prefetch run outside any component.
+ * binds them once, at start (`configureCatalog`), because an upload and a prefetch run outside any component. Until it
+ * does, every call dies with `CatalogUnbound`, each through its own channel (a rejected promise, a fiber that dies, a
+ * runtime whose every run dies): a mistake in the app's start, said where the call is made, never a thrown `Error`.
  *
  * @packageDocumentation
  */
-import type { AssistantApi, ImportsApi, ItemsApi } from "@inventory/catalog-contract/Catalog.contract"
-import type { Api, Call, Fork } from "@inventory/client/ApiRuntime"
-import { makeApiAtoms } from "@inventory/client/Api"
-import type { SameOrigin } from "@inventory/kernel/SameOrigin"
+
 import * as Context from "effect/Context"
-import * as O from "effect/Option"
-import { identity } from "effect/Function"
-import type * as Effect from "effect/Effect"
+import * as Effect from "effect/Effect"
 import type * as Exit from "effect/Exit"
-import type * as ManagedRuntime from "effect/ManagedRuntime"
+import { identity } from "effect/Function"
+import * as Layer from "effect/Layer"
+import * as ManagedRuntime from "effect/ManagedRuntime"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
 import type * as HttpApiClient from "effect/http-api/HttpApiClient"
 import type * as HttpApiMiddleware from "effect/http-api/HttpApiMiddleware"
+
+import type { AssistantApi, ImportsApi, ItemsApi } from "@inventory/catalog-contract/Catalog.contract"
+import { makeApiAtoms } from "@inventory/client/Api"
+import type { Api, Call, Fork } from "@inventory/client/ApiRuntime"
+import { makeApi } from "@inventory/client/ApiRuntime"
+import type { SameOrigin } from "@inventory/kernel/SameOrigin"
 
 /**
  * What the whole API can answer on any endpoint, whatever its group: the errors of the two middlewares the app puts
@@ -32,8 +39,18 @@ export type CatalogApiClient = HttpApiClient.Client<
 /** The name the screens that moved here call the client by. */
 export type Client = CatalogApiClient
 
+/** The groups available to the catalog screens. */
+export interface CatalogClientShape {
+  /** The import history, staging and review endpoints. */
+  readonly imports: CatalogApiClient["imports"]
+  /** The stored catalog and item editor endpoints. */
+  readonly items: CatalogApiClient["items"]
+  /** The endpoint that interprets requests about the table's view. */
+  readonly assistant: CatalogApiClient["assistant"]
+}
+
 /** The catalog client, as the app's runtime provides it (from its one client for the whole API). */
-export class CatalogClient extends Context.Service<CatalogClient, CatalogApiClient>()(
+export class CatalogClient extends Context.Service<CatalogClient, CatalogClientShape>()(
   "@inventory/catalog-web/Catalog.runtime/CatalogClient"
 ) {}
 
@@ -45,6 +62,33 @@ export type CatalogBinding = Api<CatalogApiClient> & {
   readonly apiPrefix: string
 }
 
+/** A catalog call ran before the app bound the screens to its runtime (`configureCatalog`): the app's start is wrong. */
+export class CatalogUnbound extends S.TaggedError<CatalogUnbound, { readonly brand: unique symbol }>()(
+  "CatalogUnbound",
+  { message: S.String }
+) {}
+/** `CatalogUnbound` encoded. */
+export declare namespace CatalogUnbound {
+  export interface Encoded {
+    readonly _tag: "CatalogUnbound"
+    readonly message: string
+  }
+}
+
+/**
+ * What a call meets before the app binds the screens: a runtime whose client dies with `CatalogUnbound`, built on
+ * first use (a `ManagedRuntime` builds its layer then), so every call, fork and run on it dies the same way.
+ */
+const unboundRuntime = CatalogUnbound.make({
+  message: "configureCatalog was not called before a catalog screen ran"
+}).pipe(Effect.die, Layer.effect(CatalogClient), ManagedRuntime.make)
+
+/** The binding before `configureCatalog`: the same three calls and runtime, each dying with `CatalogUnbound`. */
+const unbound: Api<CatalogApiClient> & { readonly runtime: ManagedRuntime.ManagedRuntime<never, never> } = {
+  ...makeApi(unboundRuntime, CatalogClient),
+  runtime: unboundRuntime
+}
+
 let bound: O.Option<CatalogBinding> = O.none()
 
 /** Binds the catalog screens to the app's runtime. The app calls it once, before it mounts a screen. */
@@ -52,13 +96,9 @@ export const configureCatalog = (binding: CatalogBinding): void => {
   bound = O.some(binding)
 }
 
-const binding = (): CatalogBinding =>
-  O.match(bound, {
-    onNone: () => {
-      throw new Error("configureCatalog was not called before a catalog screen ran")
-    },
-    onSome: identity
-  })
+/** The app's binding, or, before `configureCatalog`, the one whose every call dies with `CatalogUnbound`. */
+const binding = (): Api<CatalogApiClient> & { readonly runtime: ManagedRuntime.ManagedRuntime<never, never> } =>
+  O.match(bound, { onNone: () => unbound, onSome: identity })
 
 /**
  * Runs one write as a Promise, for a write that is not an atom's (the review's draft sends its saves itself). A
@@ -86,5 +126,5 @@ export const runExit = <A, E>(effect: Effect.Effect<A, E>): Promise<Exit.Exit<A,
 /** The app's runtime, for work that is not an API call: reading a chosen file, restoring saved progress. */
 export const catalogRuntime = (): ManagedRuntime.ManagedRuntime<never, never> => binding().runtime
 
-/** The path every endpoint is under, as the app bound it. */
-export const apiPrefixOf = (): string => binding().apiPrefix
+/** The path every endpoint is under, as the app bound it; none before it does. */
+export const apiPrefixOf = (): O.Option<string> => O.map(bound, (bound) => bound.apiPrefix)

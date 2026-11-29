@@ -1,5 +1,7 @@
 /**
  * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 2); no longer as its registry has it.
+ * Its native Map and Set moved to Effect's collections (collections:check, 2026-11-29): the rows by index are a
+ * `MutableHashMap`, and the read-only columns, a row's search matches and its presence a `HashSet` and a `HashMap`.
  * A row's ref callback, which files its element by index for the grid, composed with a caller's own ref in place of
  * Radix's internal `useComposedRefs`, is an atom's value for each grid's map, index and caller's ref while a row with
  * them is on screen (`rowRefs`), so React sees the same function across draws and calls it anew only when the row's
@@ -9,13 +11,17 @@
  *
  * @packageDocumentation
  */
+
 "use client"
 
-import * as Str from "effect/String"
 import { useAtomValue } from "@effect/atom-react"
-import type { VirtualItem } from "@tanstack/react-virtual"
+import { identity } from "effect/Function"
+import * as HashMap from "effect/HashMap"
+import * as HashSet from "effect/HashSet"
+import * as MutableHashMap from "effect/MutableHashMap"
+import * as O from "effect/Option"
+import * as Str from "effect/String"
 
-import { flexRender, Subscribe } from "@tanstack/react-table"
 import type {
   Cell,
   CellSelectionBounds,
@@ -26,19 +32,15 @@ import type {
   Table,
   TableState
 } from "@tanstack/react-table"
+import { Subscribe, flexRender } from "@tanstack/react-table"
+import type { VirtualItem } from "@tanstack/react-virtual"
 import { cn } from "cn"
-import {
-  createContext,
-  memo,
-  // oxlint-disable-next-line no-restricted-imports -- the rows read what the grid was drawn with (file header)
-  useContext
-} from "react"
-import type { ComponentProps, Ref, RefCallback } from "react"
+import * as React from "react"
 
+import { DataGridDataCell } from "@inventory/ui/components/data-grid/data-grid-data-cell"
 import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
-import type { CellPresence, ColumnWindow, RowHeightValue } from "@inventory/ui/components/data-grid/data-grid-types"
 import { drawnRefs, refKey } from "@inventory/ui/components/data-grid/data-grid-state"
-
+import type { CellPresence, ColumnWindow, RowHeightValue } from "@inventory/ui/components/data-grid/data-grid-types"
 import {
   CELL_TINTS,
   getCellLayoutStyle,
@@ -49,23 +51,22 @@ import {
   getRowHeightValue,
   getWindowedColumns
 } from "@inventory/ui/components/data-grid/data-grid-utils"
-import { DataGridDataCell } from "@inventory/ui/components/data-grid/data-grid-data-cell"
 
 const EMPTY_CELL_SELECTION_BOUNDS: CellSelectionBounds[] = []
 
 interface DataGridRowContextValue {
   stretchColumns: boolean
   adjustLayout: boolean
-  readOnlyColumnIds: Set<string>
+  readOnlyColumnIds: HashSet.HashSet<string>
   /** The grid's rows by index: a `useRef`, or any object of the grid's own whose `current` is that map. */
   rowMapRef: RowMapRef
 }
 
 interface RowMapRef {
-  readonly current: Map<number, HTMLDivElement>
+  readonly current: MutableHashMap.MutableHashMap<number, HTMLDivElement>
 }
 
-export const DataGridRowContext = createContext<DataGridRowContextValue | null>(null)
+export const DataGridRowContext = React.createContext<DataGridRowContextValue | null>(null)
 
 type RowRef = (node: HTMLDivElement | null) => void
 
@@ -73,9 +74,9 @@ type RowRef = (node: HTMLDivElement | null) => void
 function fileRow(rowMapRef: RowMapRef, index: number): RowRef {
   return (node) => {
     if (node) {
-      rowMapRef.current.set(index, node)
+      MutableHashMap.set(rowMapRef.current, index, node)
     } else {
-      rowMapRef.current.delete(index)
+      MutableHashMap.remove(rowMapRef.current, index)
     }
   }
 }
@@ -89,7 +90,7 @@ const rowRefs = drawnRefs<HTMLDivElement>(0)
 
 type Cleanup = () => void
 
-function setRef(ref: Ref<HTMLDivElement>, value: HTMLDivElement | null): Cleanup | undefined {
+function setRef(ref: React.Ref<HTMLDivElement>, value: HTMLDivElement | null): Cleanup | undefined {
   if (typeof ref === "function") {
     const cleanup = ref(value)
     return typeof cleanup === "function" ? cleanup : undefined
@@ -102,9 +103,9 @@ function setRef(ref: Ref<HTMLDivElement>, value: HTMLDivElement | null): Cleanup
  * The row's own ref and the caller's, as one ref callback, as Radix's `useComposedRefs` gave. A cleanup one of them
  * returns runs when the row goes; a ref that returned none is set to null.
  */
-function composedRefOf(ref: Ref<HTMLDivElement> | undefined, own: RowRef): RefCallback<HTMLDivElement> {
+function composedRefOf(ref: React.Ref<HTMLDivElement> | undefined, own: RowRef): React.RefCallback<HTMLDivElement> {
   if (ref === null || ref === undefined) return own
-  const refs: ReadonlyArray<Ref<HTMLDivElement>> = [ref, own]
+  const refs: ReadonlyArray<React.Ref<HTMLDivElement>> = [ref, own]
   return (node) => {
     const set = refs.map((each) => ({ ref: each, cleanup: setRef(each, node) }))
     if (!set.some(({ cleanup }) => cleanup !== undefined)) return undefined
@@ -117,7 +118,7 @@ function composedRefOf(ref: Ref<HTMLDivElement> | undefined, own: RowRef): RefCa
   }
 }
 
-interface DataGridRowProps<TData extends RowData> extends ComponentProps<"div"> {
+interface DataGridRowProps<TData extends RowData> extends React.ComponentProps<"div"> {
   row: Row<DataGridFeatures, TData>
   leafColumns: Column<DataGridFeatures, TData>[]
   virtualItem: VirtualItem
@@ -125,7 +126,7 @@ interface DataGridRowProps<TData extends RowData> extends ComponentProps<"div"> 
   isScrolling: boolean
 }
 
-export const DataGridRow = memo(
+export const DataGridRow = React.memo(
   DataGridRowImpl,
   (prev, next) =>
     prev.row.id === next.row.id &&
@@ -162,9 +163,9 @@ interface RowState<TData extends RowData> {
   focusedColumnId: string | null
   editingColumnId: string | null
   cellSelectionKey: string
-  searchMatchColumns: Set<string> | null
+  searchMatchColumns: HashSet.HashSet<string> | null
   activeSearchColumnId: string | null
-  presenceColumns: Map<string, CellPresence> | null
+  presenceColumns: HashMap.HashMap<string, CellPresence> | null
   isRowSelected: boolean
 }
 
@@ -194,9 +195,15 @@ function selectRowState<TData extends RowData>(
     editingColumnId: editingCell?.rowId === rowId ? editingCell.columnId : null,
     cellSelectionKey:
       !isRowSelected && getHasKeys(state.rowSelection) ? "" : getRowCellSelectionKey(cellSelectionBounds, rowIndex),
-    searchMatchColumns: table.getSearchMatchesByRowId().get(rowId) ?? null,
+    searchMatchColumns: O.match(MutableHashMap.get(table.getSearchMatchesByRowId(), rowId), {
+      onNone: () => null,
+      onSome: identity
+    }),
     activeSearchColumnId: activeSearchMatch?.rowId === rowId ? activeSearchMatch.columnId : null,
-    presenceColumns: table.getCellPresenceByRowId().get(rowId) ?? null,
+    presenceColumns: O.match(MutableHashMap.get(table.getCellPresenceByRowId(), rowId), {
+      onNone: () => null,
+      onSome: identity
+    }),
     isRowSelected
   }
 }
@@ -267,7 +274,7 @@ function DataGridRowContent<TData extends RowData>({
         const isCellSelected = Str.isNonEmpty(cellSelectionKey) && cell.getIsSelected()
         const isUtilityCell = !getIsDataColumn(cell.column)
 
-        const isSearchMatch = searchMatchColumns?.has(columnId) ?? false
+        const isSearchMatch = searchMatchColumns !== null && HashSet.has(searchMatchColumns, columnId)
         const isActiveSearchMatch = activeSearchColumnId === columnId
 
         const nextCell = visibleCells[columnIndex + 1]
@@ -312,8 +319,12 @@ function DataGridRowContent<TData extends RowData>({
             isSelected={isCellSelected}
             isSearchMatch={isSearchMatch}
             isActiveSearchMatch={isActiveSearchMatch}
-            presence={presenceColumns?.get(columnId) ?? null}
-            readOnly={readOnlyColumnIds.has(columnId)}
+            presence={
+              presenceColumns === null
+                ? null
+                : O.match(HashMap.get(presenceColumns, columnId), { onNone: () => null, onSome: identity })
+            }
+            readOnly={HashSet.has(readOnlyColumnIds, columnId)}
             pinned={pinned}
             pinnedOffset={pinnedOffset}
             grow={stretchColumns}
@@ -328,7 +339,8 @@ function DataGridRowContent<TData extends RowData>({
 }
 
 function useDataGridRowContext() {
-  const context = useContext(DataGridRowContext)
+  // oxlint-disable-next-line no-restricted-properties -- the rows read what the grid was drawn with (file header)
+  const context = React.useContext(DataGridRowContext)
   if (!context) {
     throw new Error("`DataGridRow` must be rendered within `DataGrid`")
   }
@@ -348,7 +360,7 @@ interface DataGridUtilityCellProps<TData extends RowData> {
   showEndBorder: boolean
 }
 
-const DataGridUtilityCell = memo(DataGridUtilityCellImpl) as typeof DataGridUtilityCellImpl
+const DataGridUtilityCell = React.memo(DataGridUtilityCellImpl) as typeof DataGridUtilityCellImpl
 
 function DataGridUtilityCellImpl<TData extends RowData>({
   cell,

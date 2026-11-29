@@ -15,6 +15,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual, identity } from "effect/Function"
@@ -26,32 +27,34 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
-import { RowId } from "@inventory/catalog-contract/values/RowId.id"
-import { MatchTakeBack, takenBackRowsNamed } from "@inventory/catalog-contract/Import/Import.read"
-import { StagedHead, StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
-import { fields } from "@inventory/catalog-contract/values/Field.value"
-import type { Field } from "@inventory/catalog-contract/values/Field.value"
-import { ColumnMove, MappingChoice, matchedColumn } from "@inventory/catalog-contract/Import/Mapping.read"
-import { RowDecision, StaleAccept } from "@inventory/catalog-contract/Import/Decision.payload"
+
 import type { RowDecisionFlags, SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
-import { ImportEvent } from "./events/ImportEvent.union.ts"
-import { applyPatch, Part, Patch as GroupPatch } from "../Review/ReviewFold.rules.ts"
-import { Change } from "../values/Change.value.ts"
-import { MatchingColumns } from "./values/ColumnsAt.value.ts"
-import type { ColumnsAt } from "./values/ColumnsAt.value.ts"
-import { columnRead, ColumnsText } from "./values/FieldColumns.value.ts"
-import { OutOfForce } from "./values/OutOfForce.value.ts"
-import { TakenBack } from "./values/TakenBack.value.ts"
+import { RowDecision, StaleAccept } from "@inventory/catalog-contract/Import/Decision.payload"
+import { MatchTakeBack, takenBackRowsNamed } from "@inventory/catalog-contract/Import/Import.read"
+import { ColumnMove, MappingChoice, matchedColumn } from "@inventory/catalog-contract/Import/Mapping.read"
 import { hasKeep, isLeftOut, placeLeftOut, placeOpen } from "@inventory/catalog-contract/Import/values/RowPlace.value"
 import { StoredChoice, storedUndecided } from "@inventory/catalog-contract/Import/values/StoredChoice.value"
 import { TakenBackKind } from "@inventory/catalog-contract/Import/values/TakenBackKind.value"
 import type { ItemFields } from "@inventory/catalog-contract/Item/Item.read"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
+import { StagedHead, StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { Suggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
+import type { Field } from "@inventory/catalog-contract/values/Field.value"
+import { fields } from "@inventory/catalog-contract/values/Field.value"
+import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+
 import { matchColumns } from "../Review/Mapping.rules.ts"
-import { carryDecisions, readsAsItem, review, ruleFixes } from "../Review/Review.rules.ts"
 import type { ItemsOfRow, StoredDifference } from "../Review/Review.rules.ts"
+import { carryDecisions, readsAsItem, review, ruleFixes } from "../Review/Review.rules.ts"
+import { Patch as GroupPatch, Part, applyPatch } from "../Review/ReviewFold.rules.ts"
+import { Change } from "../values/Change.value.ts"
+import { ImportEvent } from "./events/ImportEvent.union.ts"
+import type { ColumnsAt } from "./values/ColumnsAt.value.ts"
+import { MatchingColumns } from "./values/ColumnsAt.value.ts"
+import { ColumnsText, columnRead } from "./values/FieldColumns.value.ts"
 import { ItemsAsRead, noItemsRead } from "./values/ItemsAsRead.value.ts"
+import { OutOfForce } from "./values/OutOfForce.value.ts"
+import { TakenBack } from "./values/TakenBack.value.ts"
 
 /**
  * The column each field reads under these choices, by a person's choice or else by its heading; none for none. Only
@@ -1006,15 +1009,16 @@ export const answeredAcrossTries = (input: {
 
 // Which columns a try was asked with: what every field reads, and every move that led there. Never the revisions, which
 // a save on any row moves.
-const ColumnsAsked = S.Struct({
-  reads: S.Int.pipe(S.Option, S.Array).annotateKey({
-    description: "The column every field reads, in the fields' order"
-  }),
-  moves: S.Array(ColumnMove.mapFields(Struct.pick(["field", "was", "column"]))).annotateKey({
-    description: "Every move that led there: the field, the column it read before and the one it reads now"
-  })
-}).annotate({ description: "The columns a try was asked with" })
-type ColumnsAsked = typeof ColumnsAsked.Type
+class ColumnsAsked extends S.Opaque<ColumnsAsked, { readonly brand: unique symbol }>()(
+  S.Struct({
+    reads: S.Int.pipe(S.Option, S.Array).annotateKey({
+      description: "The column every field reads, in the fields' order"
+    }),
+    moves: S.Array(ColumnMove.mapFields(Struct.pick(["field", "was", "column"]))).annotateKey({
+      description: "Every move that led there: the field, the column it read before and the one it reads now"
+    })
+  }).annotate({ description: "The columns a try was asked with" })
+) {}
 const sameColumns = S.toEquivalence(ColumnsAsked)
 
 /** A request's earlier tries, held: what they answered, and the columns they were asked with. */
@@ -1040,10 +1044,13 @@ export const heldToTries = (input: {
   readonly questions: ReadonlyArray<ComparisonQuestion>
   readonly changed: ReadonlyArray<ComparisonChanged>
 }): { readonly changed: ReadonlyArray<ComparisonChanged>; readonly held: HeldTries } => {
-  const columns: ColumnsAsked = {
-    reads: A.map(fields, columnsOf({ head: input.head, choices: input.choices })),
-    moves: input.moves
-  }
+  const columns = ColumnsAsked.make(
+    {
+      reads: A.map(fields, columnsOf({ head: input.head, choices: input.choices })),
+      moves: input.moves
+    },
+    { disableChecks: true }
+  )
   const earlier = O.match(
     O.filter(input.earlier, (held) => sameColumns(held.columns, columns)),
     { onNone: A.empty<Answered>, onSome: (held) => held.answered }
@@ -1185,6 +1192,17 @@ export const withTakeBacks = (input: {
   readonly added: ReadonlyArray<MatchTakeBack>
 }): ReadonlyArray<MatchTakeBack> => [...input.kept, ...input.added]
 
+/** What one match writes: its revision, the columns and moves after it, the decisions it rewrites and takes back. */
+type MatchPlan = {
+  readonly at: number
+  readonly choices: ReadonlyArray<MappingChoice>
+  readonly moves: ReadonlyArray<ColumnMove>
+  readonly rewrites: Readonly<Record<string, RowDecision>>
+  readonly notApplied: ReadonlyArray<StaleAccept>
+  readonly reads: (moved: Field) => boolean
+  readonly read: O.Option<ItemsAsRead>
+}
+
 /**
  * One match worked out from a draft as it is stored: the choices it leaves, the moves it adds, and the stored decisions
  * it takes back, each judged as made on the revision before the match: the rows whose decision changes (`rewrites`), and
@@ -1212,7 +1230,7 @@ export const planMatch = Effect.fnUntraced(function* (input: {
   readonly choice: { readonly field: Field; readonly column: O.Option<number> }
   readonly revision: number
   readonly compare: CompareAtMatch
-}) {
+}): Effect.fn.Return<MatchPlan> {
   const { field, column } = input.choice
   const at = input.revision + 1
   const leaving = (stamp: number): ReadonlyArray<MappingChoice> => [

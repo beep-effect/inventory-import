@@ -4,7 +4,9 @@
  *
  * @packageDocumentation
  */
+
 import * as S from "effect/Schema"
+
 import { $InfraId } from "./identity.ts"
 
 const $I = $InfraId.create("Secret")

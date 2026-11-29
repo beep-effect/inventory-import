@@ -6,13 +6,7 @@
  *
  * @packageDocumentation
  */
-import { forgetDraft, removedHere } from "./Draft.atoms.ts"
-import { optimisticChange, optimisticWrite, shown } from "@inventory/client/OptimisticAtoms"
-import { apiRuntime, invalidate, perKey } from "@inventory/client/Api"
-import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
-import { toast } from "sonner"
-import { navigate } from "@inventory/ui/Route"
+
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
@@ -22,12 +16,25 @@ import * as S from "effect/Schema"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
-import type { ImportView, OpenImports } from "@inventory/catalog-contract/Import/Import.read"
+
+import { toast } from "sonner"
+
+import type { ImportView, OpenImports, SuggestOutcome } from "@inventory/catalog-contract/Import/Import.read"
+import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import type { Field } from "@inventory/catalog-contract/values/Field.value"
+import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { SheetChoice } from "@inventory/catalog-domain/Reading/values/SheetChoice.value"
 import type { SheetSummary } from "@inventory/catalog-domain/Reading/values/SheetSummary.value"
-import { catalogApi } from "./Catalog.runtime.ts"
+import { apiRuntime, invalidate, perKey } from "@inventory/client/Api"
+import { optimisticChange, optimisticWrite, shown } from "@inventory/client/OptimisticAtoms"
+import { navigate } from "@inventory/ui/Route"
+
 import { catalogKeys } from "./Catalog.data.ts"
+import type { CatalogClient, Client } from "./Catalog.runtime.ts"
+import { catalogApi } from "./Catalog.runtime.ts"
+import { forgetDraft, removedHere } from "./Draft.atoms.ts"
+
+type ImportEndpointError<K extends keyof Client["imports"]> = Effect.Error<ReturnType<Client["imports"][K]>>
 
 /**
  * One import as the server has it now: status, decisions, what is already stored, the result once confirmed. Asked
@@ -55,8 +62,8 @@ export const followRemoval = perKey((id: ImportId) =>
         importViewShown(id),
         (result) => {
           if (!AsyncResult.isFailure(result) || result.waiting) return
-          const error = result.cause.pipe(Cause.squash)
-          if (S.is(ImportNotFound)(error)) removedHere({ registry, id, error })
+          const gone = result.cause.pipe(Cause.findErrorOption, O.filter(S.is(ImportNotFound)))
+          if (O.isSome(gone)) removedHere({ registry, id, error: gone.value })
         },
         { immediate: true }
       )
@@ -212,7 +219,9 @@ export interface ColumnPick {
  * the import's new view, put in place at once, and its `takenBack` is what the screen names.
  */
 export const matchColumn = apiRuntime.fn<ColumnPick>()(
-  Effect.fnUntraced(function* (pick: ColumnPick) {
+  Effect.fnUntraced(function* (
+    pick: ColumnPick
+  ): Effect.fn.Return<ImportView, ImportEndpointError<"match">, AtomRegistry.AtomRegistry | CatalogClient> {
     const view = yield* catalogApi.ask((api) =>
       api.imports.match({ params: { id: pick.id }, payload: { field: pick.field, column: pick.column } })
     )
@@ -231,7 +240,9 @@ const afterImportChange = [...catalogKeys.openImports, ...catalogKeys.pastImport
  * the lists of open and past imports and the audit trail are asked again.
  */
 export const reopenImport = apiRuntime.fn<ImportId>()(
-  Effect.fnUntraced(function* (id: ImportId) {
+  Effect.fnUntraced(function* (
+    id: ImportId
+  ): Effect.fn.Return<ImportView, ImportEndpointError<"reopen">, AtomRegistry.AtomRegistry | CatalogClient> {
     const opened = yield* catalogApi.ask((api) => api.imports.reopen({ params: { id } }))
     const registry = yield* AtomRegistry.AtomRegistry
     registry.set(importView(id), opened)
@@ -243,7 +254,9 @@ export const reopenImport = apiRuntime.fn<ImportId>()(
 
 /** Takes a confirmed import back: one atomic write on the server; its new view is put in place at once. */
 export const takeBackImport = apiRuntime.fn<ImportView>()(
-  Effect.fnUntraced(function* (view: ImportView) {
+  Effect.fnUntraced(function* (
+    view: ImportView
+  ): Effect.fn.Return<ImportView, ImportEndpointError<"takeBack">, AtomRegistry.AtomRegistry | CatalogClient> {
     const done = yield* catalogApi.ask((api) =>
       api.imports.takeBack({ params: { id: view.id }, payload: { confirms: view.takeBack.confirms } })
     )
@@ -261,7 +274,9 @@ export const takeBackImport = apiRuntime.fn<ImportView>()(
  * saved and a column matched while the model worked stay.
  */
 export const suggestFixes = apiRuntime.fn<ImportId>()(
-  Effect.fnUntraced(function* (id: ImportId) {
+  Effect.fnUntraced(function* (
+    id: ImportId
+  ): Effect.fn.Return<SuggestOutcome, ImportEndpointError<"suggest">, AtomRegistry.AtomRegistry | CatalogClient> {
     const outcome = yield* catalogApi.ask((api) => api.imports.suggest({ params: { id } }))
     const registry = yield* AtomRegistry.AtomRegistry
     changeView({ registry, id, change: viewWith({ suggestions: outcome.suggestions }) })

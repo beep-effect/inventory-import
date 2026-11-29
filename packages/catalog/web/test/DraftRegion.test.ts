@@ -1,26 +1,34 @@
-import type { ReviewColumn } from "@inventory/review/ReviewTypes"
-// The review region's own state beside the draft, wired: the region holds its decisions with their undo history
-// (`reviewState`), and the draft says when it must start again from what is shown now. What is held here is that the
-// region really does: after another person's row arrives, what the region reads is what the screen shows, said once
-// as a change from another screen, and not said for the person's own match; and a return inside the idle time, when
-// the view changed meanwhile, does not find the region as it was.
+/**
+ * The review region's own state beside the draft, wired: the region holds its decisions with their undo history
+ * (`reviewState`), and the draft says when it must start again from what is shown now. What is held here is that the
+ * region really does: after another person's row arrives, what the region reads is what the screen shows, said once
+ * as a change from another screen, and not said for the person's own match; and a return inside the idle time, when
+ * the view changed meanwhile, does not find the region as it was.
+ *
+ * @packageDocumentation
+ */
+
 import { describe, expect, it } from "@effect/vitest"
-import * as Effect from "effect/Effect"
-import * as A from "effect/Array"
 import { assertTrue } from "@effect/vitest/utils"
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as HttpApiError from "effect/http-api/HttpApiError"
+
 import { vi } from "vitest"
-import { act, saved } from "@inventory/review/ReviewDraft"
-import { ReviewRow } from "@inventory/review/ReviewTypes"
+
+import type { SaveRequest, SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
-import type { SavedDecisions, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
-import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { importView, importViewShown } from "@inventory/catalog-web/Imports"
+import { act, saved } from "@inventory/review/ReviewDraft"
+import type { ReviewColumn } from "@inventory/review/ReviewTypes"
+import { ReviewRow } from "@inventory/review/ReviewTypes"
+
 import { draftOf } from "../src/Draft.atoms.ts"
 import { DraftEvent } from "../src/Draft.state.ts"
-import { importView, importViewShown } from "../src/Imports.atoms.ts"
 import {
   draftEvents,
   followDraft,
@@ -30,7 +38,7 @@ import {
   reviewStateAt,
   rowsNotSaved
 } from "../src/ReviewDraft.atoms.ts"
-import { importNo, registryFor, viewAt, registryStart } from "./support/catalog.ts"
+import { importNo, registryFor, registryStart, viewAt } from "./support/catalog.ts"
 
 /** These rule-only cases declare no drawing columns; the same domain is reused between decisions. */
 const reviewColumns: ReadonlyArray<ReviewColumn> = []
@@ -71,12 +79,13 @@ const world = (id: ImportId, network: { readonly down: boolean }, reads: boolean
   const saves: Array<Omit<SaveRequest, "madeOn">> = []
   const revision = { now: 10 }
   const stored: Record<string, SavedDecisions[string]> = {}
-  const at = (parts: Partial<ImportView> & { readonly revision: number }) => viewAt({ id, ...parts })
+  const atRevision = (parts: Partial<ImportView> & { readonly revision: number }) => viewAt({ id, ...parts })
   const registry = registryFor({
     ...registryStart,
     endpoints: {
       imports: {
-        get: () => (reads ? Effect.sync(() => at({ revision: revision.now, decisions: { ...stored } })) : Effect.never),
+        get: () =>
+          reads ? Effect.sync(() => atRevision({ revision: revision.now, decisions: { ...stored } })) : Effect.never,
         decide: (request: { readonly payload: SaveRequest }) =>
           Effect.suspend(() => {
             const { madeOn: _madeOn, ...delta } = request.payload
@@ -92,10 +101,10 @@ const world = (id: ImportId, network: { readonly down: boolean }, reads: boolean
     },
     idleTTL: O.some(120)
   })
-  registry.set(importView(id), at({ revision: 10 }))
+  registry.set(importView(id), atRevision({ revision: 10 }))
   return {
     registry,
-    at,
+    atRevision,
     saves,
     /** The Review step is drawn: what it mounts, and the region of the epoch it is drawn at. */
     open: () => {
@@ -148,7 +157,7 @@ describe("the region beside the draft", () => {
       yield* settle
       expect([t.saves, t.region()]).toEqual([[{ over: {}, set: { "row-2": out }, clear: [] }], [["row-2"], 1]])
       // Somebody else left row 5 out.
-      t.give(t.at({ revision: 12, decisions: { "row-2": out, "row-5": out } }))
+      t.give(t.atRevision({ revision: 12, decisions: { "row-2": out, "row-5": out } }))
       yield* settle
       // The region reads both rows now, with a new history: its own state did not go on saying one.
       expect(t.region()).toEqual([["row-2", "row-5"], 0])
@@ -156,7 +165,7 @@ describe("the region beside the draft", () => {
 
       // The person's own match brings a new view too: the region follows it, and nothing is said of another screen.
       t.happened(DraftEvent.MatchStarted())
-      t.give(t.at({ revision: 13, decisions: { "row-5": out } }))
+      t.give(t.atRevision({ revision: 13, decisions: { "row-5": out } }))
       yield* settle
       t.happened(DraftEvent.MatchEnded())
       expect([t.region()[0], page.said.length]).toEqual([["row-5"], 1])
@@ -178,7 +187,7 @@ describe("the region beside the draft", () => {
       // The step is gone (the draft was let go) before anything changes: what follows is not seen by a step on screen.
       yield* settle
       // Away for less than the idle time: somebody else leaves row 5 out, and the tab's view is told.
-      t.give(t.at({ revision: 12, decisions: { "row-2": out, "row-5": out } }))
+      t.give(t.atRevision({ revision: 12, decisions: { "row-2": out, "row-5": out } }))
       yield* settle
       t.open()
       yield* settle

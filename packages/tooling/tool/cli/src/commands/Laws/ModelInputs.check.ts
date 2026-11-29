@@ -34,20 +34,23 @@
  *
  * @packageDocumentation
  */
-import { $RepoCliId } from "@beep/identity/packages"
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { identity } from "effect/Function"
+import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import { $RepoCliId } from "@beep/identity/packages"
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import { err, out } from "../../Report.schema.ts"
 import type { Line } from "../../Report.schema.ts"
+import { err, out } from "../../Report.schema.ts"
 import { decodeJsonc, literally } from "../../Sync.rules.ts"
-import { LiteralKit } from "@beep/schema/LiteralKit"
 import { MutantsFile, mutantsFile } from "../Mutants/Mutants.schema.ts"
 import { readImports } from "./internal/importsCode.ts"
 
@@ -62,6 +65,11 @@ export const ReachedBy = LiteralKit(["imports", "names"]).pipe(
   $I.annoteSchema("ReachedBy", { description: "Whether a file is imported, or named by a mutants file" })
 )
 export type ReachedBy = typeof ReachedBy.Type
+
+/** The encoded value of `ReachedBy`, written out. */
+export declare namespace ReachedBy {
+  export type Encoded = "imports" | "names"
+}
 
 /**
  * What `laws model-inputs` finds: every file a model reaches in the inputs of each task that reads it, or each one that
@@ -129,6 +137,86 @@ export const ModelInputsFinding = S.TaggedUnion({
  */
 export type ModelInputsFinding = typeof ModelInputsFinding.Type
 
+/** The encoded value of `ModelInputsFinding`, written out, and each of its cases. */
+export declare namespace ModelInputsFinding {
+  export type Held = Extract<ModelInputsFinding, { readonly _tag: "Held" }>
+  export namespace Held {
+    export interface Encoded {
+      readonly _tag: "Held"
+      readonly walked: number
+      readonly files: number
+    }
+  }
+  export type Refused = Extract<ModelInputsFinding, { readonly _tag: "Refused" }>
+  export namespace Refused {
+    export interface Encoded {
+      readonly _tag: "Refused"
+    }
+  }
+  export type Unmatched = Extract<ModelInputsFinding, { readonly _tag: "Unmatched" }>
+  export namespace Unmatched {
+    export interface Encoded {
+      readonly _tag: "Unmatched"
+      readonly task: string
+      readonly file: string
+      readonly from: string
+      readonly by: ReachedBy.Encoded
+      readonly turbo: string
+      readonly glob: string
+    }
+  }
+  export type Outside = Extract<ModelInputsFinding, { readonly _tag: "Outside" }>
+  export namespace Outside {
+    export interface Encoded {
+      readonly _tag: "Outside"
+      readonly task: string
+      readonly file: string
+      readonly from: string
+      readonly by: ReachedBy.Encoded
+      readonly turbo: string
+      readonly dir: string
+      readonly glob: string
+    }
+  }
+  export type TakenOut = Extract<ModelInputsFinding, { readonly _tag: "TakenOut" }>
+  export namespace TakenOut {
+    export interface Encoded {
+      readonly _tag: "TakenOut"
+      readonly task: string
+      readonly file: string
+      readonly from: string
+      readonly by: ReachedBy.Encoded
+      readonly turbo: string
+      readonly glob: string
+    }
+  }
+  export type Unresolved = Extract<ModelInputsFinding, { readonly _tag: "Unresolved" }>
+  export namespace Unresolved {
+    export interface Encoded {
+      readonly _tag: "Unresolved"
+      readonly file: string
+      readonly specifier: string
+    }
+  }
+  export type NotAFile = Extract<ModelInputsFinding, { readonly _tag: "NotAFile" }>
+  export namespace NotAFile {
+    export interface Encoded {
+      readonly _tag: "NotAFile"
+      readonly file: string
+      readonly named: string
+      readonly dir: string
+    }
+  }
+  export type Encoded =
+    | Held.Encoded
+    | Refused.Encoded
+    | Unmatched.Encoded
+    | Outside.Encoded
+    | TakenOut.Encoded
+    | Unresolved.Encoded
+    | NotAFile.Encoded
+}
+
 /** Every file inside the package, as turbo reads it: what a task with no `inputs` reads. */
 const turboDefault = "$TURBO_DEFAULT$"
 
@@ -168,25 +256,31 @@ export const modelInputsSentence: (finding: ModelInputsFinding) => Line = ModelI
 })
 
 /** One task's inputs: the globs, or none written, which reads every file. */
-const TaskInputs = S.Struct({
-  inputs: S.String.pipe(
-    S.Array,
-    S.OptionFromOptionalKey,
-    S.annotateKey({ description: "The globs whose files the task's hash is taken from" })
-  )
-}).annotate({ description: "One task of a domain package's turbo.json" })
+class TaskInputs extends S.Opaque<TaskInputs, { readonly brand: unique symbol }>()(
+  S.Struct({
+    inputs: S.String.pipe(
+      S.Array,
+      S.OptionFromOptionalKey,
+      S.annotateKey({ description: "The globs whose files the task's hash is taken from" })
+    )
+  }).annotate({ description: "One task of a domain package's turbo.json" })
+) {}
 
 /** The part of a domain package's `turbo.json` this reads: the inputs of the four tasks that read the model. */
-const ModelTurbo = S.Struct({
-  tasks: S.Struct({
-    verify: S.OptionFromOptionalKey(TaskInputs).pipe(S.annotateKey({ description: "The search of the whole model" })),
-    prove: S.OptionFromOptionalKey(TaskInputs).pipe(S.annotateKey({ description: "The proofs of the model's rules" })),
-    mutants: S.OptionFromOptionalKey(TaskInputs).pipe(S.annotateKey({ description: "Every mutant of the model" })),
-    "mutants:sample": S.OptionFromOptionalKey(TaskInputs).pipe(
-      S.annotateKey({ description: "A sample of the model's mutants" })
-    )
-  }).pipe(S.annotateKey({ description: "The package's tasks" }))
-}).annotate({ description: "The tasks of a domain package's turbo.json that read the model" })
+class ModelTurbo extends S.Opaque<ModelTurbo, { readonly brand: unique symbol }>()(
+  S.Struct({
+    tasks: S.Struct({
+      verify: S.OptionFromOptionalKey(TaskInputs).pipe(S.annotateKey({ description: "The search of the whole model" })),
+      prove: S.OptionFromOptionalKey(TaskInputs).pipe(
+        S.annotateKey({ description: "The proofs of the model's rules" })
+      ),
+      mutants: S.OptionFromOptionalKey(TaskInputs).pipe(S.annotateKey({ description: "Every mutant of the model" })),
+      "mutants:sample": S.OptionFromOptionalKey(TaskInputs).pipe(
+        S.annotateKey({ description: "A sample of the model's mutants" })
+      )
+    }).pipe(S.annotateKey({ description: "The package's tasks" }))
+  }).annotate({ description: "The tasks of a domain package's turbo.json that read the model" })
+) {}
 
 /** Every glob `{a,b}` stands for, braces inside braces included. */
 const expanded = (glob: string): ReadonlyArray<string> =>
@@ -342,27 +436,37 @@ interface Walk extends Imported {
  *
  * @category rules
  */
-export const modelInputs = Effect.fn("ModelInputs.modelInputs")(function* () {
+export const modelInputs = Effect.fn("ModelInputs.modelInputs")(function* (): Effect.fn.Return<
+  ReadonlyArray<ModelInputsFinding>,
+  RepoError,
+  Repo
+> {
   const repo = yield* Repo
   const all = yield* repo.workspaces
   const models = A.filter(all, (workspace) => workspace.manifest.beep?.layer === "domain")
 
   // Whether a path is a file: it is there, and its folder lists it as no folder.
-  const isFile = Effect.fnUntraced(function* (path: string) {
+  const isFile = Effect.fnUntraced(function* (path: string): Effect.fn.Return<boolean, RepoError> {
     if (!(yield* repo.exists(path))) return false
     const siblings = yield* repo.entries(repo.dirname(path))
     return A.some(siblings, (entry) => entry.path === path && !entry.directory)
   })
   // The file a relative import names, or none.
-  const target = Effect.fnUntraced(function* (from: string, specifier: string) {
-    const base = repo.resolve(repo.dirname(from), pathOf(specifier))
-    for (const candidate of candidatesOf(base)) {
-      if (yield* isFile(candidate)) return O.some(candidate)
-    }
-    return O.none<string>()
-  })
+  const target: {
+    (specifier: string): (self: string) => Effect.Effect<O.Option<string>, RepoError>
+    (self: string, specifier: string): Effect.Effect<O.Option<string>, RepoError>
+  } = dual(
+    2,
+    Effect.fnUntraced(function* (from: string, specifier: string): Effect.fn.Return<O.Option<string>, RepoError> {
+      const base = repo.resolve(repo.dirname(from), pathOf(specifier))
+      for (const candidate of candidatesOf(base)) {
+        if (yield* isFile(candidate)) return O.some(candidate)
+      }
+      return O.none<string>()
+    })
+  )
   // The files one file imports, and the relative imports that name no file.
-  const importsOf = Effect.fnUntraced(function* (file: string) {
+  const importsOf = Effect.fnUntraced(function* (file: string): Effect.fn.Return<Imported, RepoError> {
     const nothing: Imported = { found: [], unresolved: [] }
     if (!isCode(file)) return nothing
     const source = yield* repo.text(file)
@@ -381,7 +485,7 @@ export const modelInputs = Effect.fn("ModelInputs.modelInputs")(function* () {
     return imported
   })
   // Every file one start reaches, itself first, with the imports on the way that name no file.
-  const reached = Effect.fnUntraced(function* (start: string) {
+  const reached = Effect.fnUntraced(function* (start: string): Effect.fn.Return<Omit<Walk, "start">, RepoError> {
     let seen: ReadonlyArray<string> = A.of(start)
     let frontier: ReadonlyArray<string> = A.of(start)
     let unresolved: ReadonlyArray<Unresolved> = []
@@ -411,7 +515,7 @@ export const modelInputs = Effect.fn("ModelInputs.modelInputs")(function* () {
   // Every TypeScript file under a folder, its `node_modules` and dot folders (`.turbo`) left out.
   const codeUnder: (dir: string) => Effect.Effect<ReadonlyArray<string>, RepoError> = Effect.fnUntraced(function* (
     dir: string
-  ) {
+  ): Effect.fn.Return<ReadonlyArray<string>, RepoError> {
     const found = yield* repo.entries(dir)
     const nested = yield* Effect.forEach(
       found,
@@ -428,7 +532,14 @@ export const modelInputs = Effect.fn("ModelInputs.modelInputs")(function* () {
 
   const perPackage = yield* Effect.forEach(
     models,
-    Effect.fnUntraced(function* (workspace) {
+    Effect.fnUntraced(function* (workspace): Effect.fn.Return<
+      {
+        readonly walked: ReadonlyArray<string>
+        readonly files: ReadonlyArray<string>
+        readonly findings: ReadonlyArray<ModelInputsFinding>
+      },
+      RepoError
+    > {
       const turboFile = repo.join(workspace.dir, "turbo.json")
       const none = { walked: A.empty<string>(), files: A.empty<string>(), findings: A.empty<ModelInputsFinding>() }
       if (!(yield* repo.exists(turboFile))) return none

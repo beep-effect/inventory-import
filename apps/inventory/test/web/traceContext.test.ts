@@ -6,6 +6,7 @@ import * as ManagedRuntime from "effect/ManagedRuntime"
 import * as Headers from "effect/http/Headers"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
+
 import { sendTraceContext, traceContextGate } from "../../src/web/lib/TraceContext.layer.ts"
 
 // The page's trace context (src/web/lib/TraceContext.layer.ts). A request sends `traceparent` only once the exporters are
@@ -15,9 +16,10 @@ import { sendTraceContext, traceContextGate } from "../../src/web/lib/TraceConte
 
 const seen: Array<boolean> = []
 
-class Client extends Context.Service<Client, HttpClient.HttpClient>()(
-  "@inventory/app/test/web/traceContext.test/Client"
-) {
+/** The HTTP client used by the stand-in page. */
+export interface ClientShape extends HttpClient.HttpClient {}
+
+class Client extends Context.Service<Client, ClientShape>()("@inventory/app/test/web/traceContext.test/Client") {
   static readonly layer = Layer.succeed(
     Client,
     HttpClient.make((request) =>

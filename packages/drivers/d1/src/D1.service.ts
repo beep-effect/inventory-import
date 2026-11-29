@@ -10,16 +10,18 @@
  *
  * @packageDocumentation
  */
-import type { D1Database } from "@cloudflare/workers-types"
+
 import * as D1Client from "@effect/sql-d1/D1Client"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
-import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as S from "effect/Schema"
 import type * as SqlClient from "effect/sql/SqlClient"
 import type * as Statement from "effect/sql/Statement"
+
+import type { D1Database } from "@cloudflare/workers-types"
+
 import { D1Error } from "./D1.errors.ts"
 import { $D1Id } from "./internal/identity.ts"
 
@@ -95,38 +97,31 @@ export interface D1BindingShape extends D1Database {}
  */
 export class D1Binding extends Context.Service<D1Binding, D1BindingShape>()($I`D1Binding`) {}
 
-const failed = (stage: D1Error["stage"], statement: number) => (cause: unknown) =>
-  D1Error.make({ stage, statement, cause })
+const runBatch = Effect.fn("D1.batch")(function* <E, R>({
+  client,
+  queries
+}: {
+  readonly client: D1Client.D1Client
+  readonly queries: ReadonlyArray<Pending<unknown, E, R>>
+}): Effect.fn.Return<ReadonlyArray<unknown>, E | D1Error, R> {
+  yield* Effect.annotateCurrentSpan("db.batch.size", queries.length)
+  const built = yield* Effect.forEach(
+    queries,
+    (query, index) =>
+      query.pipe(Effect.mapError((error) => (S.is(D1Error)(error) ? D1Error.atStatement(index)(error) : error))),
+    { concurrency: 1 }
+  )
+  const results = yield* client
+    .batch(A.map(built, (query) => query.statement))
+    .pipe(Effect.mapError(D1Error.atExecution))
+  return yield* Effect.forEach(
+    A.zip(built, results),
+    ([query, rows], index) => query.decode(rows).pipe(Effect.mapError(D1Error.during("decode", index))),
+    { concurrency: 1 }
+  )
+})
 
-/** Decodes each statement's rows by that statement's own Result, in order. */
-const decodeEach: {
-  (
-    results: ReadonlyArray<ReadonlyArray<unknown>>
-  ): (self: ReadonlyArray<D1Query<unknown>>) => Effect.Effect<ReadonlyArray<unknown>, D1Error>
-  (
-    self: ReadonlyArray<D1Query<unknown>>,
-    results: ReadonlyArray<ReadonlyArray<unknown>>
-  ): Effect.Effect<ReadonlyArray<unknown>, D1Error>
-} = dual(
-  2,
-  Effect.fnUntraced(function* (
-    self: ReadonlyArray<D1Query<unknown>>,
-    results: ReadonlyArray<ReadonlyArray<unknown>>
-  ): Effect.fn.Return<ReadonlyArray<unknown>, D1Error> {
-    return yield* Effect.forEach(
-      A.zip(self, results),
-      ([query, rows], index) => query.decode(rows).pipe(Effect.mapError(failed("decode", index))),
-      { concurrency: 1 }
-    )
-  })
-)
-
-/**
- * Runs statements as one atomic batch on `client`, then decodes each statement's rows by that statement's own Result,
- * in order. The first signature is the one callers see: one answer per statement, typed by its Result. TypeScript
- * cannot carry the element types of a tuple through a map that runs, so that signature is stated over the second,
- * which is the one checked: answer `i` is always decoded by the Result of statement `i`, and nothing else is returned.
- */
+/** TypeScript cannot carry tuple element types through a runtime map. Each answer uses its own statement's schema. */
 function batchOn<const Queries extends ReadonlyArray<Pending<unknown, unknown, unknown>>>(
   client: D1Client.D1Client,
   queries: Queries
@@ -135,22 +130,7 @@ function batchOn<E, R>(
   client: D1Client.D1Client,
   queries: ReadonlyArray<Pending<unknown, E, R>>
 ): Effect.Effect<ReadonlyArray<unknown>, E | D1Error, R> {
-  return Effect.gen(function* () {
-    const built = yield* Effect.forEach(
-      queries,
-      (query, index) =>
-        query.pipe(
-          Effect.mapError((error) =>
-            S.is(D1Error)(error) ? D1Error.make({ stage: error.stage, statement: index, cause: error.cause }) : error
-          )
-        ),
-      { concurrency: 1 }
-    )
-    const results = yield* client
-      .batch(A.map(built, (query) => query.statement))
-      .pipe(Effect.mapError(failed("execute", 0)))
-    return yield* decodeEach(built, results)
-  }).pipe(Effect.withSpan("D1.batch", { attributes: { "db.batch.size": queries.length } }))
+  return runBatch({ client, queries })
 }
 
 /**
@@ -159,11 +139,16 @@ function batchOn<E, R>(
  * @category services
  */
 export interface D1Shape {
-  /** Runs one statement on its own and decodes its answer. */
+  /**
+   * Runs one statement on its own, then decodes its answer. A decode-stage failure can follow a committed write,
+   * so retrying after that failure can repeat the write.
+   */
   readonly run: <A, E, R>(query: Pending<A, E, R>) => Effect.Effect<A, E | D1Error, R>
   /**
    * Runs statements as one atomic D1 batch: all of them land or none does. A statement that checks a condition
-   * (`WHERE EXISTS (...)`) sees the writes of the statements before it in the same batch.
+   * (`WHERE EXISTS (...)`) sees the writes of the statements before it in the same batch. Result decoding happens
+   * after SQL execution. A decode-stage failure can follow committed writes, so retrying the batch after that
+   * failure can repeat those writes.
    */
   readonly batch: <const Queries extends ReadonlyArray<Pending<unknown, unknown, unknown>>>(
     queries: Queries
@@ -191,22 +176,22 @@ export class D1 extends Context.Service<D1, D1Shape>()($I`D1`) {
    * builds the SQL from the encoded value, so a branded id is bound as text and a list of rows as the JSON of its
    * Schema. `Result` decodes the whole list of rows the statement answers (`S.Array(Row)`, or `NoRows`).
    */
-  static readonly statement =
-    <Req extends S.Constraint, Res extends S.Constraint>(options: {
-      readonly Request: Req
-      readonly Result: Res
-      readonly execute: (request: Req["Encoded"]) => Statement.Statement<unknown>
-    }) =>
-    (request: Req["Type"]): Pending<Res["Type"], D1Error, Req["EncodingServices"] | Res["DecodingServices"]> =>
-      Effect.gen(function* () {
-        const encoded = yield* S.encodeEffect(options.Request)(request).pipe(Effect.mapError(failed("encode", 0)))
-        const services = yield* Effect.context<Res["DecodingServices"]>()
-        const decode = S.decodeUnknownEffect(options.Result)
-        return {
-          statement: options.execute(encoded),
-          decode: (rows: ReadonlyArray<unknown>) => decode(rows).pipe(Effect.provideContext(services))
-        }
-      })
+  static readonly statement = <Req extends S.Constraint, Res extends S.Constraint>(options: {
+    readonly Request: Req
+    readonly Result: Res
+    readonly execute: (request: Req["Encoded"]) => Statement.Statement<unknown>
+  }) =>
+    Effect.fnUntraced(function* (
+      request: Req["Type"]
+    ): Effect.fn.Return<D1Query<Res["Type"]>, D1Error, Req["EncodingServices"] | Res["DecodingServices"]> {
+      const encoded = yield* S.encodeEffect(options.Request)(request).pipe(Effect.mapError(D1Error.during("encode", 0)))
+      const services = yield* Effect.context<Res["DecodingServices"]>()
+      const decode = S.decodeUnknownEffect(options.Result)
+      return {
+        statement: options.execute(encoded),
+        decode: (rows: ReadonlyArray<unknown>) => decode(rows).pipe(Effect.provideContext(services))
+      }
+    })
 
   /** `D1` over an already provided `D1Client`. */
   static readonly layerFromClient: Layer.Layer<D1, never, D1Client.D1Client> = Layer.effect(
@@ -216,8 +201,8 @@ export class D1 extends Context.Service<D1, D1Shape>()($I`D1`) {
       const run: D1Shape["run"] = <A, E, R>(query: Pending<A, E, R>): Effect.Effect<A, E | D1Error, R> =>
         Effect.flatMap(query, (built) =>
           built.statement.pipe(
-            Effect.mapError(failed("execute", 0)),
-            Effect.flatMap((rows) => built.decode(rows).pipe(Effect.mapError(failed("decode", 0))))
+            Effect.mapError(D1Error.atExecution),
+            Effect.flatMap((rows) => built.decode(rows).pipe(Effect.mapError(D1Error.during("decode", 0))))
           )
         ).pipe(Effect.withSpan("D1.run"))
       const batch: D1Shape["batch"] = <const Queries extends ReadonlyArray<Pending<unknown, unknown, unknown>>>(

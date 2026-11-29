@@ -5,6 +5,7 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
 import { assertNone } from "@effect/vitest/utils"
 import * as A from "effect/Array"
@@ -17,9 +18,11 @@ import * as Sink from "effect/Sink"
 import * as Stdio from "effect/Stdio"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
+
+import { Repo } from "../src/Repo.service.ts"
+import { CheckedOut } from "../src/commands/Pr/CheckedOut.service.ts"
 import { refusalFor } from "../src/commands/Pr/PrHook.rules.ts"
 import { prHookMain, prHookOutput } from "../src/commands/Pr/PrHook.task.ts"
-import { Repo } from "../src/Repo.service.ts"
 import { inTree, json } from "./support/tree.ts"
 
 const refused = (command: string) => O.isSome(refusalFor(command))
@@ -134,7 +137,17 @@ describe("the hook program", () => {
             ),
           stderr: () => Sink.drain
         })
-        yield* prHookMain.pipe(Effect.provideService(Stdio.Stdio, stdio))
+        yield* prHookMain.pipe(
+          Effect.provideService(Stdio.Stdio, stdio),
+          Effect.provideService(
+            CheckedOut,
+            CheckedOut.of({
+              branchIn: Effect.fn("test.noBranch")(function* (): Effect.fn.Return<O.Option<string>> {
+                return O.none()
+              })
+            })
+          )
+        )
         const lines = yield* Ref.get(printed)
         return A.join(lines, "")
       })
@@ -149,7 +162,7 @@ describe("the hook program", () => {
   )
 })
 
-const SCRIPT = new URL("../../../../../.claude/hooks/gh-pr.sh", import.meta.url).pathname
+const SCRIPT = new URL("../../../../../.claude/hooks/bash-guard.sh", import.meta.url).pathname
 const SETTINGS = new URL("../../../../../.claude/settings.json", import.meta.url).pathname
 
 /** The part of the project's Claude Code settings that registers hooks before a tool runs. */
@@ -195,7 +208,7 @@ describe("the hook script, as Claude Code starts it", () => {
         const settings = yield* decodeSettings(text)
         const bash = A.filter(settings.hooks.PreToolUse, (entry) => entry.matcher === "Bash")
         expect(A.flatMap(bash, (entry) => A.map(entry.hooks, (hook) => hook.command))).toContain(
-          '"$CLAUDE_PROJECT_DIR"/.claude/hooks/gh-pr.sh'
+          '"$CLAUDE_PROJECT_DIR"/.claude/hooks/bash-guard.sh'
         )
       })
     )

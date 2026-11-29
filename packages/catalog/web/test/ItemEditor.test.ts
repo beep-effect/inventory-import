@@ -1,34 +1,41 @@
-import { emptyFacets } from "./support/catalog.ts"
-import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
-// One item's save, after the row that pressed it has left the screen. A save runs to its end whatever happens to its
-// row, so two things must outlive the row: that a save of the item is out (or the row that comes back offers Edit on
-// the revision the first save is about to move, and the second save is refused as "changed by someone else": their
-// own), and what the person typed (or "Edit again" on a save that failed opens nothing, and their typing is gone).
-// And once a save has answered, the next edit is made on the revision it answered with, even while the table, read
-// again only after it, still shows the saved values on the old one.
+/**
+ * One item's save, after the row that pressed it has left the screen. A save runs to its end whatever happens to its
+ * row, so two things must outlive the row: that a save of the item is out (or the row that comes back offers Edit on
+ * the revision the first save is about to move, and the second save is refused as "changed by someone else": their
+ * own), and what the person typed (or "Edit again" on a save that failed opens nothing, and their typing is gone).
+ * And once a save has answered, the next edit is made on the revision it answered with, even while the table, read
+ * again only after it, still shows the saved values on the old one.
+ *
+ * @packageDocumentation
+ */
+
 import { describe, expect, it } from "@effect/vitest"
 import { assertDefined, assertTrue } from "@effect/vitest/utils"
-import { EditorState } from "../src/ItemEditor.state.ts"
 import * as A from "effect/Array"
+import * as BigDecimal from "effect/BigDecimal"
+import * as DateTime from "effect/DateTime"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import * as BigDecimal from "effect/BigDecimal"
-import * as DateTime from "effect/DateTime"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
+
 import { vi } from "vitest"
+
+import { ItemChanged } from "@inventory/catalog-contract/Catalog.contract"
+import { ItemEdit, StoredItem } from "@inventory/catalog-contract/Item/Item.read"
+import { ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
+import { active } from "@inventory/catalog-contract/Item/values/Stocking.value"
+import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
+import { editItem, itemEditor, saveOut } from "@inventory/catalog-web/ItemEditor"
+import { Forbidden } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
-import { ItemEdit, StoredItem } from "@inventory/catalog-contract/Item/Item.read"
-import { active } from "@inventory/catalog-contract/Item/values/Stocking.value"
-import { ItemChanged } from "@inventory/catalog-contract/Catalog.contract"
-import { ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
-import { Forbidden } from "@inventory/kernel/AccessError"
-import type { ItemForm } from "@inventory/catalog-domain/Item/ItemEdit.rules"
-import { editItem, itemEditor, saveOut } from "../src/ItemEditor.screen.tsx"
-import { itemsPage } from "../src/ItemsPage.screen.tsx"
+
+import { EditorForm, EditorState } from "../src/ItemEditor.state.ts"
+import { itemsPage } from "../src/Items.atoms.ts"
+import { emptyFacets } from "./support/catalog.ts"
 import { registryFor, registryStart } from "./support/catalog.ts"
 
 // A desk-wide page on another screen than Items, with no row of any item drawn unless the test says so; where the
@@ -100,19 +107,22 @@ const item = StoredItem.make({
   revision: 3
 })
 const itemId = item.id
-const typed: ItemForm = {
-  name: "Hex bolt M6 × 16",
-  unitCost: "0.21",
-  category: item.category,
-  uom: item.uom,
-  quantityOnHand: `${item.quantityOnHand}`,
-  isActive: true,
-  lotTracked: item.lotTracked,
-  description: "",
-  reorderPoint: "",
-  firstReceivedOn: "",
-  discontinuedOn: ""
-}
+const typed = EditorForm.make(
+  {
+    name: "Hex bolt M6 × 16",
+    unitCost: "0.21",
+    category: item.category,
+    uom: item.uom,
+    quantityOnHand: `${item.quantityOnHand}`,
+    isActive: true,
+    lotTracked: item.lotTracked,
+    description: "",
+    reorderPoint: "",
+    firstReceivedOn: "",
+    discontinuedOn: ""
+  },
+  { disableChecks: true }
+)
 const edit = ItemEdit.make({ ...item, name: "Hex bolt M6 × 16", revision: 3 })
 const save = { base: item, edit, form: typed }
 

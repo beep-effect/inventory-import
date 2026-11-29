@@ -3,25 +3,33 @@
  *
  * @packageDocumentation
  */
-import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
-import { StagedTable, UploadHead } from "@inventory/catalog-contract/Staging/Staged.read"
-import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
-import { CurrentActor } from "@inventory/kernel/Actor"
-import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
-import { Member } from "@inventory/kernel/Member"
-import type { Role } from "@inventory/kernel/Role"
-import * as A from "effect/Array"
+
 import * as Arbitrary from "effect/Arbitrary"
+import * as A from "effect/Array"
+import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import { emptyText } from "@inventory/catalog-domain/Review/CellReading.rules"
-import { columnLetter } from "@inventory/catalog-domain/Reading/SheetLayout.rules"
+
 import { inject } from "vitest"
+
+import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
+import type { UploadNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
+import { StagedTable, UploadHead } from "@inventory/catalog-contract/Staging/Staged.read"
+import { UploadChunk } from "@inventory/catalog-contract/Staging/Upload.payload"
+import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
-import { UploadChunk } from "@inventory/catalog-contract/Staging/Upload.payload"
+import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
+import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
+import { columnLetter } from "@inventory/catalog-domain/Reading/SheetLayout.rules"
+import { emptyText } from "@inventory/catalog-domain/Review/CellReading.rules"
+import type { Forbidden } from "@inventory/kernel/AccessError"
+import { CurrentActor } from "@inventory/kernel/Actor"
+import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import { Member } from "@inventory/kernel/Member"
+import type { Role } from "@inventory/kernel/Role"
 
 const member = (id: string, name: string, role: Role, organization: string): Member =>
   Member.make({
@@ -118,7 +126,9 @@ const taken = MutableHashSet.empty<UploadKey>()
 
 // An upload key drawn from the contract's schema that no upload of this run has taken: the same draws on every run,
 // seeded by the count of uploads so far.
-const nextUploadKey = Effect.fnUntraced(function* (seed: number) {
+const nextUploadKey = Effect.fnUntraced(function* (
+  seed: number
+): Effect.fn.Return<UploadKey, Cause.NoSuchElementError> {
   const drawn = yield* Arbitrary.sampleEffect(Arbitrary.schema(UploadKey), { count: 64, seed }).pipe(Effect.orDie)
   const key = yield* Effect.fromOption(A.findFirst(drawn, (one) => !MutableHashSet.has(taken, one)))
   MutableHashSet.add(taken, key)
@@ -126,7 +136,13 @@ const nextUploadKey = Effect.fnUntraced(function* (seed: number) {
 })
 
 /** Stages `table` through the upload endpoints, as the screen does, and answers the import it became. */
-export const stage = Effect.fnUntraced(function* (table: StagedTable) {
+export const stage = Effect.fnUntraced(function* (
+  table: StagedTable
+): Effect.fn.Return<
+  ImportView,
+  FileProblem | Forbidden | Cause.NoSuchElementError | UploadNotFound,
+  Effect.Services<typeof importsEndpoints> | CurrentActor
+> {
   const imports = yield* importsEndpoints
   const { rows, ...head } = table
   uploads += 1

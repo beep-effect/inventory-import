@@ -13,9 +13,27 @@
  *
  * @packageDocumentation
  */
+
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import { identity } from "effect/Function"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+import * as SecureRandom from "effect/crypto/SecureRandom"
+import * as HttpClientError from "effect/http/HttpClientError"
+import * as AsyncResult from "effect/reactivity/AsyncResult"
+import * as Atom from "effect/reactivity/Atom"
+import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+
 import { betterAuthClient } from "@beep/better-auth/Client"
-import { Credentials } from "@beep/better-auth/ClientSchema"
 import type { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
+import { Credentials } from "@beep/better-auth/ClientSchema"
+
+import type { SessionState } from "@inventory/access-contract/Session/SessionState.read"
+import { actorOfSession } from "@inventory/access-contract/Session/SessionState.read"
+import type { OrganizationChoice } from "@inventory/access-contract/Session/values/OrganizationChoice.value"
+import type { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
 import { forgetReads } from "@inventory/client/Api"
 import { forgetEarly } from "@inventory/client/Early"
 import { request } from "@inventory/client/Http"
@@ -26,25 +44,11 @@ import {
   memberOfAnswer,
   settledBeforeOwnSwitch
 } from "@inventory/client/MemberAtoms"
-import { leaveApp, navigate } from "@inventory/ui/Route"
+import { failureOf } from "@inventory/client/SayError"
 import { sharedStorage, tabStorage } from "@inventory/client/Storage"
-import { actorOfSession } from "@inventory/access-contract/Session/SessionState.read"
-import type { SessionState } from "@inventory/access-contract/Session/SessionState.read"
-import type { OrganizationChoice } from "@inventory/access-contract/Session/values/OrganizationChoice.value"
-import type { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
 import type { Member } from "@inventory/kernel/Member"
-import * as A from "effect/Array"
-import { identity } from "effect/Function"
-import * as Cause from "effect/Cause"
-import * as SecureRandom from "effect/crypto/SecureRandom"
-import * as Effect from "effect/Effect"
-import * as O from "effect/Option"
-import * as S from "effect/Schema"
-import * as Str from "effect/String"
-import * as HttpClientError from "effect/http/HttpClientError"
-import * as AsyncResult from "effect/reactivity/AsyncResult"
-import * as Atom from "effect/reactivity/Atom"
-import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+import { leaveApp, navigate } from "@inventory/ui/Route"
+
 import { $AccessWebId } from "./internal/identity.ts"
 
 const $I = $AccessWebId.create("Session")
@@ -177,16 +181,28 @@ export declare namespace SessionUnreadable {
 /** Why the session is not known: the network, or an answer that is not a session. */
 export type SessionFailure = HttpClientError.HttpClientError | SessionUnreadable
 
+/** What a rejected step of the session's read means: the network's error as itself, anything else an unreadable answer. */
+const sessionFailure = (cause: unknown): SessionFailure =>
+  HttpClientError.isHttpClientError(cause) ? cause : SessionUnreadable.make({})
+
 /** One GET of the session, decoded; remembers whether someone is signed in. */
 const askSession: Effect.Effect<SessionState, SessionFailure> = Effect.tryPromise({
   // index.html preloads this address, so the answer is usually on its way before this code runs.
-  try: () =>
-    request(setup.sessionPath, { credentials: "same-origin" }).then((response) => {
-      if (!response.ok) throw SessionUnreadable.make({})
-      return response.json().then((body: unknown) => decoder.then(({ decodeSession }) => decodeSession(body)))
-    }),
-  catch: (cause): SessionFailure => (HttpClientError.isHttpClientError(cause) ? cause : SessionUnreadable.make({}))
-}).pipe(Effect.tap((answer) => Effect.sync(() => rememberSignedIn(answer.status !== "signed-out"))))
+  try: () => request(setup.sessionPath, { credentials: "same-origin" }),
+  catch: sessionFailure
+}).pipe(
+  Effect.filterOrFail(
+    (response) => response.ok,
+    () => SessionUnreadable.make({})
+  ),
+  Effect.flatMap((response) =>
+    Effect.tryPromise({
+      try: () => response.json().then((body: unknown) => decoder.then(({ decodeSession }) => decodeSession(body))),
+      catch: sessionFailure
+    })
+  ),
+  Effect.tap((answer) => Effect.sync(() => rememberSignedIn(answer.status !== "signed-out")))
+)
 
 /**
  * The organization the person is switching to in this tab, from their press until the session has answered; none
@@ -308,7 +324,7 @@ export const sessionView: Atom.Atom<SessionView> = Atom.map(session, (result): S
     ),
     features: O.map(shown, (answer) => answer.features),
     probablySignedOut: O.isNone(shown) && !wasSignedIn(),
-    error: AsyncResult.isFailure(result) && !result.waiting ? result.cause.pipe(Cause.squash, O.some) : O.none()
+    error: AsyncResult.isFailure(result) && !result.waiting ? failureOf(result.cause) : O.none()
   }
 })
 

@@ -5,24 +5,32 @@
  *
  * @packageDocumentation
  */
-import * as Str from "effect/String"
+
 import { spawnSync } from "node:child_process"
 import { randomBytes } from "node:crypto"
 import { existsSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 
+import * as Str from "effect/String"
+
 /** A file inside an installed package: the nearest `node_modules` up from this script (the workspace root's, hoisted). */
 const installed = (path) => {
   for (let dir = dirname(fileURLToPath(import.meta.url)); ; dir = dirname(dir)) {
     const candidate = join(dir, "node_modules", path)
     if (existsSync(candidate)) return candidate
-    if (dirname(dir) === dir) throw new Error(`${path} is not installed: run \`bun install\` at the repository root.`)
+    if (dirname(dir) === dir) {
+      console.error(`${path} is not installed: run \`bun install\` at the repository root.`)
+      process.exit(1)
+    }
   }
 }
 
 const wrangler = installed("wrangler/bin/wrangler.js")
-const result = spawnSync(process.execPath, [wrangler, "d1", "migrations", "apply", "DB", "--local"], {
+// `INVENTORY_LOCAL_STATE` names another folder for the local database than `.wrangler/state` (vite.config.ts reads it
+// too): `bun run two-reviewers` gives each run an empty one.
+const persist = process.env.INVENTORY_LOCAL_STATE ? ["--persist-to", process.env.INVENTORY_LOCAL_STATE] : []
+const result = spawnSync(process.execPath, [wrangler, "d1", "migrations", "apply", "DB", "--local", ...persist], {
   stdio: ["ignore", "pipe", "pipe"],
   env: { ...process.env, CI: "true", WRANGLER_SEND_METRICS: "false" },
   encoding: "utf8"
@@ -48,7 +56,7 @@ console.log(applied > 0 ? `Local database: applied ${applied} migration(s).` : "
 // (seeds/; scripts/dev-accounts.mjs writes the second). Local only: a deployed stage gets the seeds its plan names
 // (packages/infra), and production gets none. Both are safe to apply on every start.
 for (const file of ["seeds/organizations.sql", "seeds/accounts.sql"]) {
-  const seed = spawnSync(process.execPath, [wrangler, "d1", "execute", "DB", "--local", "--file", file], {
+  const seed = spawnSync(process.execPath, [wrangler, "d1", "execute", "DB", "--local", ...persist, "--file", file], {
     stdio: ["ignore", "pipe", "pipe"],
     env: { ...process.env, CI: "true", WRANGLER_SEND_METRICS: "false" },
     encoding: "utf8"

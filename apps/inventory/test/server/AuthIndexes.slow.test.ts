@@ -3,12 +3,15 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import * as SqlClient from "effect/sql/SqlClient"
+
 import { TestDatabase } from "./support/app.ts"
 
 // Every lookup Better Auth's performance guide names goes through an index: SQLite's own planner, asked about each
 // query on the real migrations, in D1 itself. A `SCAN` of the table would mean a missing index.
 
-const PlanRow = S.Struct({ detail: S.String })
+class PlanRow extends S.Opaque<PlanRow, { readonly brand: unique symbol }>()(
+  S.Struct({ detail: S.String }).annotate({ description: "One row of the SQLite query plan." })
+) {}
 const decodePlan = S.decodeUnknownEffect(S.Array(PlanRow))
 
 /** The lookups the guide asks to index, as Better Auth sends them. */

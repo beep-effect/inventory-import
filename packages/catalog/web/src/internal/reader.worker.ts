@@ -4,21 +4,24 @@
  *
  * @packageDocumentation
  */
-import * as Match from "effect/Match"
-import { stringify } from "@inventory/ui/Json"
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+
 import { StagedHead, StagedRow } from "@inventory/catalog-contract/Staging/Staged.read"
-import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
-import { maxChunkChars, uploadChunks } from "@inventory/catalog-domain/Staging/Upload.rules"
-import { readSpreadsheet } from "./spreadsheet/read.ts"
-import type { ReadProgress } from "./spreadsheet/read.ts"
-import { ReadMessage, ReadRequest } from "./protocol.ts"
+import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { stageTable, stagingProblem } from "@inventory/catalog-domain/Staging/Staging.rules"
+import { maxChunkChars, uploadChunks } from "@inventory/catalog-domain/Staging/Upload.rules"
+import { stringify } from "@inventory/ui/Json"
+
+import { ReadMessage, ReadRequest } from "./protocol.ts"
+import type { ReadProgress } from "./spreadsheet/read.ts"
+import { readSpreadsheet } from "./spreadsheet/read.ts"
 
 const post = (message: ReadMessage) => self.postMessage(message)
 
@@ -78,7 +81,7 @@ const read = ({ file, sheet }: ReadRequest) =>
       if (stringify(head).length > maxChunkChars) {
         return refuse(fileProblem.tooLong({ fileName: head.fileName, part: "headings" }))
       }
-      if (chunks.some((chunk) => stringify(chunk).length > maxChunkChars)) {
+      if (A.some(chunks, (chunk) => stringify(chunk).length > maxChunkChars)) {
         return refuse(fileProblem.tooLong({ fileName: head.fileName, part: "cells" }))
       }
       post(
@@ -91,12 +94,12 @@ const read = ({ file, sheet }: ReadRequest) =>
           })
         })
       )
-      chunks.forEach((chunk, seq) => post(ReadMessage.Chunk({ seq, rows: chunk })))
+      A.forEach(chunks, (chunk, seq) => post(ReadMessage.Chunk({ seq, rows: chunk })))
       post(ReadMessage.Done())
     })
   )
 
-self.onmessage = (event: MessageEvent<typeof ReadRequest.Encoded>) => {
+self.onmessage = (event: MessageEvent<ReadRequest.Encoded>) => {
   // The reader itself broke (not the file): a sentence about the page, not a problem with the file.
   S.decodeEffect(ReadRequest)(event.data)
     .pipe(Effect.flatMap(read), Effect.runPromise)

@@ -6,11 +6,14 @@
  *
  * @packageDocumentation
  */
-import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import type * as ByteSize from "effect/ByteSize"
 import * as Match from "effect/Match"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import { CsvByteOffset, CsvIndex, CsvRecordEnd, CsvTextSpan } from "./CsvPosition.schema.ts"
 import { CsvCell } from "./CsvTable.schema.ts"
 import { $CsvId } from "./internal/identity.ts"

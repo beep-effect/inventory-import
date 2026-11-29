@@ -13,7 +13,7 @@
  *
  * @packageDocumentation
  */
-import { $RepoCliId } from "@beep/identity/packages"
+
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -24,6 +24,10 @@ import * as Path from "effect/Path"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import { $RepoCliId } from "@beep/identity/packages"
+
+import type { RepoError } from "../../Cli.errors.ts"
 import { CloudflareId } from "./InfraSetup.task.ts"
 import { Workstation } from "./Workstation.service.ts"
 
@@ -39,6 +43,14 @@ export class DumpStopped extends S.TaggedError<DumpStopped, { readonly brand: un
   { message: S.String.pipe(S.annotateKey({ description: "Why the dump stopped and what the owner does next" })) },
   $I.annoteError<DumpStopped>("DumpStopped", { description: "A dump of a stage's database that stopped" })
 ) {}
+
+/** `DumpStopped` as it is written. */
+export declare namespace DumpStopped {
+  export interface Encoded {
+    readonly _tag: "DumpStopped"
+    readonly message: string
+  }
+}
 
 const stop = (message: string) => Effect.fail(DumpStopped.make({ message }))
 
@@ -71,28 +83,78 @@ export const DatabaseRecord = S.fromJsonString(
   })
 ).pipe($I.annoteSchema("DatabaseRecord", { description: "A stage's database as the state store records it" }))
 
-/** One table as SQLite lists it. */
-const ListedTable = S.Struct({
-  name: S.String,
-  sql: S.OptionFromNullOr(S.String)
-})
+/**
+ * The decoded value of `DatabaseRecord`.
+ *
+ * @category models
+ */
+export type DatabaseRecord = typeof DatabaseRecord.Type
+
+/**
+ * `DatabaseRecord` as it is written: the record's JSON text.
+ *
+ * @category models
+ */
+export declare namespace DatabaseRecord {
+  export type Encoded = string
+}
+
+/**
+ * One table as SQLite lists it.
+ *
+ * @category schemas
+ */
+export class ListedTable extends S.Opaque<ListedTable, { readonly brand: unique symbol }>()(
+  S.Struct({
+    name: S.String,
+    sql: S.OptionFromNullOr(S.String)
+  })
+) {}
+
+/** `ListedTable` as it is written. */
+export declare namespace ListedTable {
+  export interface Encoded {
+    readonly name: string
+    readonly sql: string | null
+  }
+}
+
+/** What wrangler prints for the one statement: its rows. */
+class ListedTables extends S.Opaque<ListedTables, { readonly brand: unique symbol }>()(
+  S.Struct({ results: S.Array(ListedTable) })
+) {}
 
 /**
  * What `wrangler d1 execute --json` prints for the one statement that lists the tables.
  *
  * @category schemas
  */
-export const TableListing = S.Struct({ results: S.Array(ListedTable) }).pipe(
+export const TableListing = ListedTables.pipe(
   S.NonEmptyArray,
   S.fromJsonString,
   $I.annoteSchema("TableListing", { description: "The tables of a database as wrangler prints them" })
 )
 
+/**
+ * The decoded value of `TableListing`.
+ *
+ * @category models
+ */
+export type TableListing = typeof TableListing.Type
+
+/**
+ * `TableListing` as it is written: wrangler's JSON text.
+ *
+ * @category models
+ */
+export declare namespace TableListing {
+  export type Encoded = string
+}
+
 /** The statement that lists a database's tables with the statement each was made by. */
 export const tablesQuery = "select name, sql from sqlite_master where type = 'table' order by name"
 
-const madeVirtual = (table: typeof ListedTable.Type) =>
-  O.exists(table.sql, (sql) => Str.startsWith("CREATE VIRTUAL TABLE")(sql))
+const madeVirtual = (table: ListedTable) => O.exists(table.sql, (sql) => Str.startsWith("CREATE VIRTUAL TABLE")(sql))
 
 /**
  * The tables a dump names: every table that holds the app's rows. Left out are a full-text index and the tables
@@ -110,7 +172,7 @@ const madeVirtual = (table: typeof ListedTable.Type) =>
  *
  * @category rules
  */
-export const dumpTables = (listed: ReadonlyArray<typeof ListedTable.Type>): ReadonlyArray<string> => {
+export const dumpTables = (listed: ReadonlyArray<ListedTable>): ReadonlyArray<string> => {
   const virtual = A.map(A.filter(listed, madeVirtual), (table) => table.name)
   const kept = (name: string) =>
     !A.contains(virtual, name) &&
@@ -206,7 +268,9 @@ const failed = (what: string, said: string) =>
  *
  * @category rules
  */
-export const databaseDump = Effect.fn("Infra.databaseDump")(function* (options: DumpOptions) {
+export const databaseDump = Effect.fn("Infra.databaseDump")(function* (
+  options: DumpOptions
+): Effect.fn.Return<void, RepoError | DumpStopped, Workstation | FileSystem.FileSystem | Path.Path> {
   const workstation = yield* Workstation
   if (!S.is(StageName)(options.stage)) {
     return yield* stop(

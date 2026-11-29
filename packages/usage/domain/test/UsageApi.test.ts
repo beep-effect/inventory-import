@@ -7,21 +7,25 @@
  *
  * @packageDocumentation
  */
-import type * as Domain from "@alchemy.run/domain"
+
 import { expect, layer } from "@effect/vitest"
-import { NotSignedIn } from "@inventory/kernel/AccessError"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as O from "effect/Option"
 import * as Queue from "effect/Queue"
-import type { RpcClientError } from "effect/rpc/RpcClientError"
 import * as Stream from "effect/Stream"
-import { AllowanceNotFound } from "../src/Allowance/Allowance.rejection.ts"
-import { DayUsedUp, NotPermitted } from "../src/Allowance/commands/TakeCall.command.ts"
-import { UsageServerApi } from "../src/Usage.api.ts"
-import { UsageMemberApi } from "../src/UsageMember.api.ts"
-import { ana, as, hal, Roster, UsageTest, vic } from "./session.ts"
+import type { RpcClientError } from "effect/rpc/RpcClientError"
+
+import type * as Domain from "@alchemy.run/domain"
+
+import { NotSignedIn } from "@inventory/kernel/AccessError"
+import { AllowanceNotFound } from "@inventory/usage-domain/Allowance/Allowance.rejection"
+import { DayUsedUp, NotPermitted } from "@inventory/usage-domain/Allowance/commands/TakeCall.command"
+import { UsageServerApi } from "@inventory/usage-domain/Usage.api"
+import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
+
+import { Roster, UsageTest, ana, as, hal, vic } from "./session.ts"
 
 /** What a test of the Apis needs: a client of each, in process, and what those clients need. */
 type ApiClients =

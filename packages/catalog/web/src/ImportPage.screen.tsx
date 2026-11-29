@@ -4,19 +4,30 @@
  *
  * @packageDocumentation
  */
-import { Dom } from "./internal/dom.adapter.ts"
-import { parameter } from "./internal/browser.ts"
+
 import { useAtomMount, useAtomSet, useAtomValue } from "@effect/atom-react"
+import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
-import { lazy, Suspense } from "react"
-import { createPortal } from "react-dom"
+
+import * as React from "react"
+import * as ReactDOM from "react-dom"
+
+import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
+import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { perKey } from "@inventory/client/Api"
+import { askedAgainWhenBack } from "@inventory/client/ConnectionAtoms"
+import { member } from "@inventory/client/MemberAtoms"
+import { isTransient, sayError } from "@inventory/client/SayError"
+import { hasRole } from "@inventory/kernel/Role"
+import { isNarrow } from "@inventory/ui/ContentWidth"
+import { location, navigate } from "@inventory/ui/Route"
+import { barSlot as barSlotAtom } from "@inventory/ui/ShellSlots"
+import { ReviewSkeleton, TablePageSkeleton, someColumns } from "@inventory/ui/Skeletons"
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
 import { Button } from "@inventory/ui/components/button"
-import { ReviewSkeleton, someColumns, TablePageSkeleton } from "@inventory/ui/Skeletons"
-import { barSlot as barSlotAtom } from "@inventory/ui/ShellSlots"
 import {
   Stepper,
   StepperContent,
@@ -27,26 +38,24 @@ import {
   StepperTitle,
   StepperTrigger
 } from "@inventory/ui/components/stepper"
-import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
-import { perKey } from "@inventory/client/Api"
-import { askedAgainWhenBack } from "@inventory/client/ConnectionAtoms"
-import { member } from "@inventory/client/MemberAtoms"
+
 import { followRemoval, importTable, importView, importViewShown } from "./Imports.atoms.ts"
-import { isNarrow } from "@inventory/ui/ContentWidth"
-import { location, navigate } from "@inventory/ui/Route"
+import { UploadStep } from "./UploadStep.screen.tsx"
+import { SheetButton } from "./internal/SheetButton.tsx"
+import { parameter } from "./internal/browser.ts"
+import { Dom } from "./internal/dom.adapter.ts"
 import { openedOf } from "./internal/result.ts"
 import { importAddress, importInAddress } from "./internal/route.ts"
-import { hasRole } from "@inventory/kernel/Role"
-import { SheetButton } from "./internal/SheetButton.tsx"
-import { UploadStep } from "./UploadStep.screen.tsx"
-import { isTransient, sayError } from "@inventory/client/SayError"
 
 // The steps after Upload are separate chunks: the first screen does not wait for the review table's code. While one
 // is on its way the person sees a skeleton of that step, in its own boxes.
-const MatchStep = lazy(() => import("./MatchStep.screen.tsx").then((module) => ({ default: module.MatchStep })))
-const ReviewStep = lazy(() => import("./ReviewStep.screen.tsx").then((module) => ({ default: module.ReviewStep })))
-const ResultStep = lazy(() => import("./ResultStep.screen.tsx").then((module) => ({ default: module.ResultStep })))
+const MatchStep = React.lazy(() => import("./MatchStep.screen.tsx").then((module) => ({ default: module.MatchStep })))
+const ReviewStep = React.lazy(() =>
+  import("./ReviewStep.screen.tsx").then((module) => ({ default: module.ReviewStep }))
+)
+const ResultStep = React.lazy(() =>
+  import("./ResultStep.screen.tsx").then((module) => ({ default: module.ResultStep }))
+)
 
 const steps = [
   { value: "upload", title: "Upload" },
@@ -210,7 +219,7 @@ export function ImportPage() {
           <NotReadAgain importId={importId.value} error={behind.value} />
         ) : null}
         <div className="min-h-0 flex-1">
-          <Suspense fallback={skeleton}>{render()}</Suspense>
+          <React.Suspense fallback={skeleton}>{render()}</React.Suspense>
         </div>
       </div>
     )
@@ -219,7 +228,7 @@ export function ImportPage() {
     <>
       <div className="min-w-0 flex-1">
         <StepperList id="import-steps">
-          {steps.map((entry) => (
+          {A.map(steps, (entry) => (
             <StepperItem key={entry.value} value={entry.value} disabled={!reachable(entry.value)}>
               {/* Only the current step shows its name: the others are a number with the name for a screen
                   reader and on hover, because every word here counts against the screen's budget. */}
@@ -237,14 +246,17 @@ export function ImportPage() {
     </>
   )
   // Keyed by which steps can be reached: the stepper renumbers a step whose `disabled` changes after mount.
-  const stepsKey = steps.map((entry) => reachable(entry.value)).join()
+  const stepsKey = A.join(
+    A.map(steps, (entry) => `${reachable(entry.value)}`),
+    ","
+  )
 
   return (
     <Stepper value={step} onValueChange={go} aria-label="Import steps" className="flex h-full flex-col">
       {O.isSome(barSlot) && !narrow ? (
         // On a desk the steps sit in the shell's top bar, beside the breadcrumb: one bar, and the review table
         // gets the band's height.
-        createPortal(stepNav, barSlot.value, stepsKey)
+        ReactDOM.createPortal(stepNav, barSlot.value, stepsKey)
       ) : (
         // On a phone, a band of their own. One height whatever the step puts beside it (the sheet button),
         // so the step below never moves when that button arrives.

@@ -1,0 +1,233 @@
+/**
+ * `DraftStore` in memory: the twin a test runs `DraftRows` on. One state holds what the tables would, and a batch is
+ * one pure step from a state to the next, as one import's batch on D1 is one atomic batch. The one thing not to break:
+ * a write whose place is among the marks writes nothing, as the D1 batch's statements are conditional on its marker
+ * row, and every write that is made leaves its mark.
+ *
+ * It keeps its own rows, not the drafts the other twins share (`Catalog.memory.ts`): those are today's tables, which
+ * the screens read from the save's write until layer 2 moves that read. What a review is compared against is given
+ * by the test (`compared`); an import it was not given is compared against a file with no columns, on which no match
+ * moves a field.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as Context from "effect/Context"
+import * as Effect from "effect/Effect"
+import * as Eq from "effect/Equal"
+import { dual, identity } from "effect/Function"
+import * as HashMap from "effect/HashMap"
+import * as HashSet from "effect/HashSet"
+import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import * as Ref from "effect/Ref"
+
+import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+
+import type { TakenBack } from "../Import/values/TakenBack.value.ts"
+import type { RowKey } from "../values/RowKey.id.ts"
+import type {
+  DecisionRow,
+  DraftCompared,
+  DraftFact,
+  DraftPlace,
+  DraftStoreShape,
+  DraftWrite,
+  HistoryRow,
+  InputPlace
+} from "./DraftStore.port.ts"
+import { DraftStore } from "./DraftStore.port.ts"
+
+/**
+ * What the drafts in memory hold, each by its import: the facts written, each row's decision, the history of acts on
+ * rows in the order written, the parts its matches took back, its place, what its review is compared against, and the
+ * place of every write already made.
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export type DraftRowsState = {
+  readonly organizations: HashMap.HashMap<string, string>
+  readonly facts: HashMap.HashMap<string, ReadonlyArray<DraftFact>>
+  readonly decisions: HashMap.HashMap<string, HashMap.HashMap<RowKey, DecisionRow>>
+  readonly history: HashMap.HashMap<string, ReadonlyArray<HistoryRow>>
+  readonly takenBack: HashMap.HashMap<string, ReadonlyArray<TakenBack>>
+  readonly places: HashMap.HashMap<string, DraftPlace>
+  readonly compared: HashMap.HashMap<string, DraftCompared>
+  readonly marks: HashSet.HashSet<string>
+}
+
+/**
+ * Nothing written, nothing compared against.
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export const emptyDrafts: DraftRowsState = {
+  organizations: HashMap.empty(),
+  facts: HashMap.empty(),
+  decisions: HashMap.empty(),
+  history: HashMap.empty(),
+  takenBack: HashMap.empty(),
+  places: HashMap.empty(),
+  compared: HashMap.empty(),
+  marks: HashSet.empty()
+}
+
+/**
+ * A file with no columns and no rows: what an import the test gave nothing for is compared against. Built as a value,
+ * not decoded, since the staged table's schema asks for one column at least.
+ */
+const noFile: DraftCompared = {
+  table: StagedTable.make(
+    { fileName: "", kind: "csv", sheet: O.none(), headerRowNumber: 1, columns: [], rows: [], notes: [] },
+    { disableChecks: true }
+  ),
+  storedItems: [],
+  createdIds: [],
+  suggestions: []
+}
+
+/** The mark a write leaves: its event's stream and number, as the D1 marker row is keyed. */
+const markOf = (place: InputPlace): string => `${place.stream}:${place.seq}`
+
+/** The same part named twice is one. */
+const samePart = (a: TakenBack, b: TakenBack): boolean =>
+  a.rowId === b.rowId &&
+  a.field === b.field &&
+  a.kind === b.kind &&
+  a.matching === b.matching &&
+  Eq.equals(a.group, b.group)
+
+/** The list kept under `key`, with `more` after it. */
+const appended = <A>(
+  map: HashMap.HashMap<string, ReadonlyArray<A>>,
+  key: string,
+  more: ReadonlyArray<A>
+): HashMap.HashMap<string, ReadonlyArray<A>> =>
+  HashMap.modifyAt(map, key, (was) =>
+    O.some(O.match(was, { onNone: () => more, onSome: (list) => A.appendAll(list, more) }))
+  )
+
+/** One write made on the state, as its statements are on D1. */
+const applied = (state: DraftRowsState, write: DraftWrite): DraftRowsState => {
+  const key = write.importId
+  const rowsWas = O.match(HashMap.get(state.decisions, key), {
+    onNone: HashMap.empty<RowKey, DecisionRow>,
+    onSome: identity
+  })
+  const rows = A.reduce(
+    write.cleared,
+    A.reduce(write.decisions, rowsWas, (rows, decision) => HashMap.set(rows, decision.row, decision)),
+    (rows, row) => HashMap.remove(rows, row)
+  )
+  const namedWas = O.match(HashMap.get(state.takenBack, key), { onNone: A.empty<TakenBack>, onSome: identity })
+  const named = A.reduce(write.takenBack, namedWas, (list, part) =>
+    A.some(list, (one) => samePart(one, part)) ? list : A.append(list, part)
+  )
+  return {
+    ...state,
+    organizations: O.match(write.organizationId, {
+      onNone: () => state.organizations,
+      onSome: (organizationId) => HashMap.set(state.organizations, key, organizationId)
+    }),
+    facts: appended(state.facts, key, write.facts),
+    decisions: HashMap.set(state.decisions, key, rows),
+    history: appended(state.history, key, write.history),
+    takenBack: HashMap.set(state.takenBack, key, named),
+    places: HashMap.set(state.places, key, write.at)
+  }
+}
+
+/**
+ * One write, made once: a write whose place is marked leaves the state as it is, and any other is made and marked.
+ *
+ * @category behavior
+ * @since 0.0.0
+ */
+export const writeOnce: {
+  (write: DraftWrite): (state: DraftRowsState) => DraftRowsState
+  (state: DraftRowsState, write: DraftWrite): DraftRowsState
+} = dual(2, (state: DraftRowsState, write: DraftWrite): DraftRowsState => {
+  const mark = markOf(write.place)
+  return HashSet.has(state.marks, mark) ? state : { ...applied(state, write), marks: HashSet.add(state.marks, mark) }
+})
+
+/**
+ * What `DraftRowsMemory` holds: the state the twin keeps, as one `Ref`.
+ *
+ * @category services
+ * @since 0.0.0
+ */
+export interface DraftRowsMemoryShape {
+  /** The facts, rows, history, take-backs, places and marks, as the last batch left them. */
+  readonly ref: Ref.Ref<DraftRowsState>
+}
+
+/**
+ * The state the twin keeps. A test reads it to see what `DraftRows` stored, and gives it what a review is compared
+ * against.
+ *
+ * @category services
+ * @since 0.0.0
+ */
+export class DraftRowsMemory extends Context.Service<DraftRowsMemory, DraftRowsMemoryShape>()(
+  "@inventory/catalog-domain/Draft/DraftStore.memory/DraftRowsMemory"
+) {
+  /** Nothing written. */
+  static readonly layer: Layer.Layer<DraftRowsMemory> = Layer.effect(
+    DraftRowsMemory,
+    Effect.gen(function* () {
+      const ref: DraftRowsMemoryShape["ref"] = yield* Ref.make(emptyDrafts)
+      return DraftRowsMemory.of({ ref })
+    })
+  )
+}
+
+/**
+ * `DraftStore` in memory: a batch is made in order, all at once.
+ *
+ * @category layers
+ * @since 0.0.0
+ */
+export const DraftStoreMemory: Layer.Layer<DraftStore, never, DraftRowsMemory> = Layer.effect(
+  DraftStore,
+  Effect.gen(function* () {
+    const { ref } = yield* DraftRowsMemory
+    const organizationOf: DraftStoreShape["organizationOf"] = Effect.fn("DraftStore.organizationOf")(function* (
+      importId: string
+    ): Effect.fn.Return<O.Option<string>> {
+      const state = yield* Ref.get(ref)
+      return HashMap.get(state.organizations, importId)
+    })
+    const facts: DraftStoreShape["facts"] = Effect.fn("DraftStore.facts")(function* (
+      importId: string
+    ): Effect.fn.Return<ReadonlyArray<DraftFact>> {
+      const state = yield* Ref.get(ref)
+      return O.match(HashMap.get(state.facts, importId), { onNone: A.empty<DraftFact>, onSome: identity })
+    })
+    const compared: DraftStoreShape["compared"] = Effect.fn("DraftStore.compared")(function* (
+      importId: string
+    ): Effect.fn.Return<DraftCompared> {
+      const state = yield* Ref.get(ref)
+      return O.match(HashMap.get(state.compared, importId), { onNone: () => noFile, onSome: identity })
+    })
+    const write: DraftStoreShape["write"] = Effect.fn("DraftStore.write")(function* (
+      writes: ReadonlyArray<DraftWrite>
+    ): Effect.fn.Return<void> {
+      yield* Ref.update(ref, (state) => A.reduce(writes, state, writeOnce))
+    })
+    return DraftStore.of({ organizationOf, facts, compared, write })
+  })
+)
+
+/**
+ * `DraftStore` in memory with its own empty state, which a test reads through `DraftRowsMemory`.
+ *
+ * @category layers
+ * @since 0.0.0
+ */
+export const draftRowsMemory: Layer.Layer<DraftStore | DraftRowsMemory> = DraftStoreMemory.pipe(
+  Layer.provideMerge(DraftRowsMemory.layer)
+)

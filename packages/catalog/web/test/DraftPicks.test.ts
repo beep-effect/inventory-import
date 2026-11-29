@@ -1,20 +1,30 @@
-import { RowId } from "@inventory/catalog-contract/values/RowId.id"
-import { assertTrue } from "@effect/vitest/utils"
-// What a line offers and what a pick does: nothing a pick could be undone by this tab's own save on its way, and the
-// line then follows what the server holds; a closed tab's refused decision lets the confirm go once the row is decided
-// again and saved; a member who can only view is offered nothing that sends; the confirm sends a waiting row before it
-// rides; a refused confirm's put-back; the take-back line; what an older page kept; and how many lines are drawn.
+/**
+ * What a line offers and what a pick does: nothing a pick could be undone by this tab's own save on its way, and the
+ * line then follows what the server holds; a closed tab's refused decision lets the confirm go once the row is decided
+ * again and saved; a member who can only view is offered nothing that sends; the confirm sends a waiting row before it
+ * rides; a refused confirm's put-back; the take-back line; what an older page kept; and how many lines are drawn.
+ *
+ * @packageDocumentation
+ */
+
 import { describe, expect, it } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Formatter from "effect/Formatter"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import { decisionFromFlags, StaleAccept } from "@inventory/catalog-contract/Import/Decision.payload"
+
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
+import { StaleAccept, decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
 import { MatchTakeBack } from "@inventory/catalog-contract/Import/Import.read"
-import { DraftEffect, DraftEvent, emptyDraft, Keep, linesShown, step } from "../src/Draft.state.ts"
-import type { Draft, LineShown, Side, Stepped, Waiting } from "../src/Draft.state.ts"
-import { lineGroups, linesDrawn, lineWords, takeBackLine } from "../src/internal/leftOver.ts"
+import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+
+import { step } from "../src/Draft.rules.ts"
+import type { Draft, Stepped, Waiting } from "../src/Draft.state.ts"
+import { DraftEffect, DraftEvent, Keep, Side, emptyDraft } from "../src/Draft.state.ts"
+import type { LineShown } from "../src/internal/draftHolds.ts"
+import { linesShown } from "../src/internal/draftHolds.ts"
+import { lineGroups, lineWords, linesDrawn, takeBackLine } from "../src/internal/leftOver.ts"
 import { Notice, noticeWords } from "../src/internal/notices.ts"
 import { waitingFromText } from "../src/internal/storedWaiting.ts"
 
@@ -39,7 +49,8 @@ const decide = (rowId: string, decision: O.Option<Decision>) => DraftEvent.Decid
 const answered = (id: number, revision: number) =>
   DraftEvent.SaveAnswered({ id, revision, changed: true, notApplied: [], decidedSince: [] })
 const sends = (stepped: Stepped) => A.filter(stepped.effects, DraftEffect.$is("Send"))
-const sideStart: Omit<Side, "decision"> = {
+const sideStart = Side.make({
+  decision: O.none(),
   madeOn: 3,
   dates: {},
   seen: [O.none()],
@@ -47,8 +58,8 @@ const sideStart: Omit<Side, "decision"> = {
   here: false,
   overtaken: false,
   refused: O.none()
-}
-const closed = (decision: O.Option<Decision>, parts: Omit<Side, "decision">): Side => ({ decision, ...parts })
+})
+const closed = (decision: O.Option<Decision>, parts: Side): Side => Side.make({ ...parts, decision })
 const lineOfA = (sides: ReadonlyArray<Side>): Waiting => ({
   rows: {},
   lines: { a: { sides, theirs: O.none() } },

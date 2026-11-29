@@ -4,8 +4,10 @@
  *
  * @packageDocumentation
  */
+
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
+
 import { Change } from "../values/Change.value.ts"
 import { Columns } from "./values/Columns.value.ts"
 
@@ -70,6 +72,12 @@ export class Unstaged extends S.Opaque<Unstaged, { readonly brand: unique symbol
     status: S.tag("Unstaged")
   }).annotate({ description: "An import no file was staged for" })
 ) {}
+/** `Unstaged` on the wire. */
+export declare namespace Unstaged {
+  export interface Encoded {
+    readonly status: "Unstaged"
+  }
+}
 
 /**
  * **Details**
@@ -112,6 +120,25 @@ export class Open extends S.Opaque<Open, { readonly brand: unique symbol }>()(
     )
   }).annotate({ description: "An import that is open for review" })
 ) {}
+/** `Open` on the wire. */
+export declare namespace Open {
+  export interface Encoded {
+    readonly status: "Open"
+    readonly organizationId: string
+    readonly rows: number
+    readonly confirms: number
+    readonly matching: number
+    readonly columns: Columns.Encoded
+    readonly changes: Change.Encoded
+    readonly confirmedAt: Change.Encoded
+    readonly inForce: number
+    readonly replaced: number
+    readonly standing: number
+    readonly lastGroup: Change.Encoded
+    readonly topGroup: Change.Encoded
+    readonly suggestions: number
+  }
+}
 
 /**
  * **Gotchas**
@@ -132,6 +159,28 @@ export class Imported extends S.Opaque<Imported, { readonly brand: unique symbol
     notImported: S.Natural.pipe(S.annotateKey({ description: "Rows its confirm did not import" }))
   }).annotate({ description: "An import that was confirmed: what its confirm did with each row" })
 ) {}
+/** `Imported` on the wire. */
+export declare namespace Imported {
+  export interface Encoded {
+    readonly status: "Imported"
+    readonly organizationId: string
+    readonly rows: number
+    readonly confirms: number
+    readonly matching: number
+    readonly columns: Columns.Encoded
+    readonly changes: Change.Encoded
+    readonly confirmedAt: Change.Encoded
+    readonly inForce: number
+    readonly replaced: number
+    readonly standing: number
+    readonly lastGroup: Change.Encoded
+    readonly topGroup: Change.Encoded
+    readonly created: number
+    readonly updated: number
+    readonly already: number
+    readonly notImported: number
+  }
+}
 
 /**
  * **Details**
@@ -155,6 +204,26 @@ export class TakenBack extends S.Opaque<TakenBack, { readonly brand: unique symb
     kept: S.Natural.pipe(S.annotateKey({ description: "Items the take-back kept in force" }))
   }).annotate({ description: "An import that was taken back: what was removed and what was kept" })
 ) {}
+/** `TakenBack` on the wire. */
+export declare namespace TakenBack {
+  export interface Encoded {
+    readonly status: "TakenBack"
+    readonly organizationId: string
+    readonly rows: number
+    readonly confirms: number
+    readonly matching: number
+    readonly columns: Columns.Encoded
+    readonly changes: Change.Encoded
+    readonly confirmedAt: Change.Encoded
+    readonly inForce: number
+    readonly replaced: number
+    readonly standing: number
+    readonly lastGroup: Change.Encoded
+    readonly topGroup: Change.Encoded
+    readonly removed: number
+    readonly kept: number
+  }
+}
 
 /**
  * **Details**
@@ -181,6 +250,13 @@ export class Removed extends S.Opaque<Removed, { readonly brand: unique symbol }
     organizationId: staged.organizationId
   }).annotate({ description: "An import that was removed" })
 ) {}
+/** `Removed` on the wire. */
+export declare namespace Removed {
+  export interface Encoded {
+    readonly status: "Removed"
+    readonly organizationId: string
+  }
+}
 
 /**
  * **Details**
@@ -218,6 +294,10 @@ export const State = S.Union([Unstaged, Open, Imported, TakenBack, Removed])
  * @since 0.0.0
  */
 export type State = typeof State.Type
+/** `State` on the wire. */
+export declare namespace State {
+  export type Encoded = Unstaged.Encoded | Open.Encoded | Imported.Encoded | TakenBack.Encoded | Removed.Encoded
+}
 /**
  * The guards, the cases and `isAnyOf` of `State`, so the file read as a namespace reads as the state does:
  * `ImportState.guards.Open(s)`.
@@ -264,6 +344,10 @@ export const Status = S.Literals(["Unstaged", "Open", "Imported", "TakenBack", "
  * @since 0.0.0
  */
 export type Status = typeof Status.Type
+/** `Status` on the wire. */
+export declare namespace Status {
+  export type Encoded = "Unstaged" | "Open" | "Imported" | "TakenBack" | "Removed"
+}
 
 /**
  * Whether a confirm of the import stands: one was made and not taken back since.

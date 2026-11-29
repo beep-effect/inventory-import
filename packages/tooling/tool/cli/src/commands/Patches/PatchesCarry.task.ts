@@ -13,19 +13,23 @@
  *
  * @packageDocumentation
  */
-import { $RepoCliId } from "@beep/identity/packages"
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import { $RepoCliId } from "@beep/identity/packages"
+
+import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import { err, out } from "../../Report.schema.ts"
 import type { Line } from "../../Report.schema.ts"
+import { err, out } from "../../Report.schema.ts"
 import { PatchedManifest, patchesFolder, withAppliesTo } from "./Patches.schema.ts"
+import type { PatchSet, Refused } from "./PatchesRead.task.ts"
 import { applyEach, builtText, headerOf, inTempFolder, isKeptFile, readPatches, unpack } from "./PatchesRead.task.ts"
-import type { PatchSet } from "./PatchesRead.task.ts"
 
 const $I = $RepoCliId.create("commands/Patches/PatchesCarry.rules")
 
@@ -61,6 +65,44 @@ export const PatchesCarryFinding = S.TaggedUnion({
  */
 export type PatchesCarryFinding = typeof PatchesCarryFinding.Type
 
+/** `PatchesCarryFinding` as it is written, and each of its cases. */
+export declare namespace PatchesCarryFinding {
+  export type Nothing = Extract<PatchesCarryFinding, { readonly _tag: "Nothing" }>
+  export namespace Nothing {
+    export interface Encoded {
+      readonly _tag: "Nothing"
+    }
+  }
+  export type Carried = Extract<PatchesCarryFinding, { readonly _tag: "Carried" }>
+  export namespace Carried {
+    export interface Encoded {
+      readonly _tag: "Carried"
+      readonly folder: string
+      readonly patches: number
+      readonly from: string
+      readonly to: string
+    }
+  }
+  export type Stopped = Extract<PatchesCarryFinding, { readonly _tag: "Stopped" }>
+  export namespace Stopped {
+    export interface Encoded {
+      readonly _tag: "Stopped"
+      readonly patch: string
+      readonly from: string
+      readonly to: string
+      readonly said: string
+    }
+  }
+  export type Unread = Extract<PatchesCarryFinding, { readonly _tag: "Unread" }>
+  export namespace Unread {
+    export interface Encoded {
+      readonly _tag: "Unread"
+      readonly folder: string
+    }
+  }
+  export type Encoded = Nothing.Encoded | Carried.Encoded | Stopped.Encoded | Unread.Encoded
+}
+
 /**
  * The line each finding prints.
  *
@@ -82,13 +124,31 @@ export const patchesCarrySentence: (finding: PatchesCarryFinding) => Line = Patc
 
 const { cases } = PatchesCarryFinding
 
+/** A kept package whose file has changed: its name, the file its patches name and the one it is redirected to. */
+interface Move {
+  readonly name: string
+  readonly from: string
+  readonly to: string
+}
+
+/** What one package's patches came to: what is said of them, and the move to make once every package's apply. */
+interface Judged {
+  readonly set: PatchSet
+  readonly said: ReadonlyArray<PatchesCarryFinding>
+  readonly move: O.Option<Move>
+}
+
 /**
  * Carries the patches of every kept package whose file has changed, or stops on the first patch that does not
  * apply to the new file. Nothing is written unless every package's patches apply.
  *
  * @category rules
  */
-export const patchesCarry = Effect.fn("PatchesCarry.patchesCarry")(function* () {
+export const patchesCarry = Effect.fn("PatchesCarry.patchesCarry")(function* (): Effect.fn.Return<
+  ReadonlyArray<PatchesCarryFinding>,
+  RepoError,
+  Repo
+> {
   const repo = yield* Repo
   const { sets } = yield* readPatches()
   const manifestFile = repo.join(repo.root, "package.json")
@@ -98,7 +158,7 @@ export const patchesCarry = Effect.fn("PatchesCarry.patchesCarry")(function* () 
 
   const judged = yield* Effect.forEach(
     sets,
-    Effect.fnUntraced(function* (set: PatchSet) {
+    Effect.fnUntraced(function* (set: PatchSet): Effect.fn.Return<Judged, RepoError, Repo> {
       const folder = `${patchesFolder}/${set.name}`
       const shared = headerOf(set)
       if (O.isNone(shared))
@@ -110,7 +170,7 @@ export const patchesCarry = Effect.fn("PatchesCarry.patchesCarry")(function* () 
       }
       const moved = { name: header.package, from: header.appliesTo, to: now.value }
       const refused = yield* inTempFolder(
-        Effect.fnUntraced(function* (dir) {
+        Effect.fnUntraced(function* (dir): Effect.fn.Return<O.Option<Refused>, RepoError, Repo> {
           yield* unpack(moved.to, dir)
           return yield* applyEach(set, dir)
         })
@@ -142,7 +202,7 @@ export const patchesCarry = Effect.fn("PatchesCarry.patchesCarry")(function* () 
 
   yield* Effect.forEach(
     moving,
-    Effect.fnUntraced(function* ({ set, move }) {
+    Effect.fnUntraced(function* ({ set, move }): Effect.fn.Return<void, RepoError> {
       const carried = A.map(set.patches, (patch) => ({ ...patch, text: withAppliesTo(move.to)(patch.text) }))
       yield* Effect.forEach(carried, (patch) => repo.write(patch.absolute, patch.text), {
         concurrency: 1,

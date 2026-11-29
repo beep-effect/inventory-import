@@ -7,45 +7,50 @@
  *
  * @packageDocumentation
  */
-import { Story } from "@alchemy.run/domain/Story"
+
 import { it } from "@effect/vitest"
+import * as A from "effect/Array"
+import * as O from "effect/Option"
+
+import { Story } from "@alchemy.run/domain/Story"
+
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
-import * as A from "effect/Array"
-import { CurrentActor } from "../src/Actor/Actor.context.ts"
-import type { Actor } from "../src/Actor/Actor.context.ts"
-import { Catalog } from "../src/Catalog.model.ts"
-import * as ConfirmImport from "../src/Import/commands/ConfirmImport.command.ts"
-import * as MatchColumn from "../src/Import/commands/MatchColumn.command.ts"
-import * as ReopenImport from "../src/Import/commands/ReopenImport.command.ts"
-import * as ActCounted from "../src/Import/events/ActCounted.event.ts"
-import * as ColumnMatched from "../src/Import/events/ColumnMatched.event.ts"
-import * as GroupCounted from "../src/Import/events/GroupCounted.event.ts"
-import * as ImportConfirmed from "../src/Import/events/ImportConfirmed.event.ts"
-import * as ImportReopened from "../src/Import/events/ImportReopened.event.ts"
-import * as ImportStaged from "../src/Import/events/ImportStaged.event.ts"
-import { Import } from "../src/Import/Import.aggregate.ts"
-import { ConfirmedSince, MatchedSince, ReviewMovedOn } from "../src/Import/Import.rejection.ts"
-import * as GroupDecided from "../src/Group/events/GroupDecided.event.ts"
-import * as GroupUndone from "../src/Group/events/GroupUndone.event.ts"
-import * as DecideRow from "../src/Review/commands/DecideRow.command.ts"
-import * as DecideGroup from "../src/Review/commands/DecideGroup.command.ts"
-import * as UndoRowStep from "../src/Review/commands/UndoRowStep.command.ts"
-import * as UndoGroup from "../src/Review/commands/UndoGroup.command.ts"
-import * as RowDecided from "../src/Row/events/RowDecided.event.ts"
-import * as StepUndone from "../src/Row/events/StepUndone.event.ts"
-import { Group } from "../src/Group/Group.aggregate.ts"
-import { StepTaken } from "../src/Review/commands/DecideGroup.command.ts"
-import { DecidedSince, NoLongerThere, PutBackSince } from "../src/Review/commands/DecideRow.command.ts"
+import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
+import { Catalog } from "@inventory/catalog-domain/Catalog.model"
+import { Group } from "@inventory/catalog-domain/Group/Group.aggregate"
+import * as GroupDecided from "@inventory/catalog-domain/Group/events/GroupDecided.event"
+import * as GroupUndone from "@inventory/catalog-domain/Group/events/GroupUndone.event"
+import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
+import { ConfirmedSince, MatchedSince, ReviewMovedOn } from "@inventory/catalog-domain/Import/Import.rejection"
+import * as ConfirmImport from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
+import * as MatchColumn from "@inventory/catalog-domain/Import/commands/MatchColumn.command"
+import * as ReopenImport from "@inventory/catalog-domain/Import/commands/ReopenImport.command"
+import * as ActCounted from "@inventory/catalog-domain/Import/events/ActCounted.event"
+import * as ColumnMatched from "@inventory/catalog-domain/Import/events/ColumnMatched.event"
+import * as GroupCounted from "@inventory/catalog-domain/Import/events/GroupCounted.event"
+import * as ImportConfirmed from "@inventory/catalog-domain/Import/events/ImportConfirmed.event"
+import * as ImportReopened from "@inventory/catalog-domain/Import/events/ImportReopened.event"
+import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
 import {
   DecidedBeforeTheConfirm,
   GroupedAfter,
   GroupedSince,
   NotYourStep,
   UndoneSince
-} from "../src/Review/Review.rejection.ts"
-import { noLevel } from "../src/values/Level.value.ts"
-import { Row } from "../src/Row/Row.aggregate.ts"
+} from "@inventory/catalog-domain/Review/Review.rejection"
+import * as DecideGroup from "@inventory/catalog-domain/Review/commands/DecideGroup.command"
+import { StepTaken } from "@inventory/catalog-domain/Review/commands/DecideGroup.command"
+import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
+import { DecidedSince, NoLongerThere, PutBackSince } from "@inventory/catalog-domain/Review/commands/DecideRow.command"
+import * as UndoGroup from "@inventory/catalog-domain/Review/commands/UndoGroup.command"
+import * as UndoRowStep from "@inventory/catalog-domain/Review/commands/UndoRowStep.command"
+import { Row } from "@inventory/catalog-domain/Row/Row.aggregate"
+import * as RowDecided from "@inventory/catalog-domain/Row/events/RowDecided.event"
+import * as StepUndone from "@inventory/catalog-domain/Row/events/StepUndone.event"
+import { noLevel } from "@inventory/catalog-domain/values/Level.value"
+
+import { ImportActs } from "../src/Draft/ImportActs.stream.ts"
 import { columnsByHeading, uomUnitOfMeasure, uomUoM } from "./columnTexts.ts"
 import { CatalogHandlersAnyone } from "./session.ts"
 
@@ -59,26 +64,28 @@ const row3 = Row.ref(`${id}/row-3`)
 const row12 = Row.ref(`${id}/row-12`)
 const row14 = Row.ref(`${id}/row-14`)
 
-const ana: Actor = { organizationId: "org_prairie", memberId: "ana", role: "editor" }
-const dana: Actor = { organizationId: "org_prairie", memberId: "dana", role: "editor" }
-const carl: Actor = { organizationId: "org_prairie", memberId: "carl", role: "editor" }
+const ana: Actor = Actor.make({ organizationId: "org_prairie", memberId: "ana", role: "editor", agent: O.none() })
+const dana: Actor = Actor.make({ organizationId: "org_prairie", memberId: "dana", role: "editor", agent: O.none() })
+const carl: Actor = Actor.make({ organizationId: "org_prairie", memberId: "carl", role: "editor", agent: O.none() })
 const staged = ImportStaged.Event.make({
   organizationId: "org_prairie",
   rows: 50_000,
   columns: columnsByHeading,
   by: "ana"
 })
-// 6,000 rows named in one text, as the screen encodes them.
-const rows = A.join(
-  A.makeBy(6_000, (n) => `row-${n + 1}`),
+// 6,000 rows named in one text, as the screen encodes them (`GroupRows`).
+const rows = `[[${A.join(
+  A.makeBy(6_000, (n) => `"row-${n + 1}"`),
   ","
-)
+)}]]`
 const label = "6,000 fixes accepted"
 // Dana's group: other rows, another count.
-const danasRows = "row-1,row-2"
+const danasRows = '[["row-1","row-2"]]'
 const danasLabel = "900 fixes accepted"
-const patch = '{"accept":"unit"}'
-const accepted = '{"accepted":["unit"]}'
+// A group's patches as the screen encodes them (`GroupPatches`).
+const patch = '[{"kind":"accept","column":"unitCost","lift":false}]'
+const leaveOut = '[{"kind":"leaveOut"}]'
+const accepted = '{"accepted":["unitCost"]}'
 const leftOut = '{"out":true}'
 const kept = '{"kept":true}'
 const typed = '{"edits":{"name":"Hex bolt M8"}}'
@@ -249,6 +256,28 @@ const counts = { created: 155, updated: 0, already: 0, notImported: 49_845 }
 const confirm = (seen: number) =>
   ConfirmImport.Command.make({ importId: id, shown: "155", plan: "155", seen, planAt: seen, ...counts })
 
+it.effect("ImportActs records a row act and both parts of a group act once before its undo", () => {
+  const rowAct = { change: 1, step: "d1", by: "ana", flags: leftOut }
+  const count = GroupCounted.Event.make({ change: 2, step: "g1", rows: 2, label: danasLabel, by: "ana", top: 2 })
+  const groupAct = groupDecided({ change: 2, rows: danasRows, count: 2, label: danasLabel })
+  const undoCount = GroupCounted.Event.make({ ...count, change: 3, label: "undo", top: 0 })
+  return story(
+    Story.given(life, staged),
+    Story.provide(CurrentActor, ana),
+    Story.when(act({ step: rowAct.step, saw: 0, sawGroup: 0, covered: false, flags: rowAct.flags })),
+    Story.then(row12, decided(rowAct)),
+    Story.then(life, counted(rowAct)),
+    Story.when(group({ seen: 1, rows: danasRows, count: 2, label: danasLabel })),
+    Story.then(g1, groupAct),
+    Story.then(life, count),
+    Story.when(undoGroup({ undo: 2 })),
+    Story.then(life, undoCount),
+    Story.then(g1, GroupUndone.Event.make({ change: 3 })),
+    Story.streamed(ImportActs, life, counted(rowAct), groupAct, count, undoCount),
+    Story.streamed(ImportActs, life)
+  )
+})
+
 it.effect("a group of 6,000 rows is one act and one change, and a confirm has to have received it", () =>
   story(
     Story.given(life, staged),
@@ -381,10 +410,7 @@ it.effect(
       Story.when(
         group({
           seen: 0,
-          rows: A.join(
-            A.makeBy(12, (n) => `row-${n + 3}`),
-            ","
-          ),
+          rows: '[["row-3","row-4","row-5","row-6","row-7","row-8","row-9","row-10","row-11","row-12","row-13","row-14"]]',
           count: 12,
           label: "12 fixes accepted"
         })
@@ -393,7 +419,7 @@ it.effect(
         g1,
         groupDecided({
           change: 1,
-          rows: "row-3,row-4,row-5,row-6,row-7,row-8,row-9,row-10,row-11,row-12,row-13,row-14",
+          rows: '[["row-3","row-4","row-5","row-6","row-7","row-8","row-9","row-10","row-11","row-12","row-13","row-14"]]',
           count: 12,
           label: "12 fixes accepted"
         })
@@ -431,10 +457,7 @@ it.effect(
       Story.when(
         group({
           seen: 0,
-          rows: A.join(
-            A.makeBy(12, (n) => `row-${n + 3}`),
-            ","
-          ),
+          rows: '[["row-3","row-4","row-5","row-6","row-7","row-8","row-9","row-10","row-11","row-12","row-13","row-14"]]',
           count: 12,
           label: "12 fixes accepted"
         })
@@ -443,7 +466,7 @@ it.effect(
         g1,
         groupDecided({
           change: 1,
-          rows: "row-3,row-4,row-5,row-6,row-7,row-8,row-9,row-10,row-11,row-12,row-13,row-14",
+          rows: '[["row-3","row-4","row-5","row-6","row-7","row-8","row-9","row-10","row-11","row-12","row-13","row-14"]]',
           count: 12,
           label: "12 fixes accepted"
         })
@@ -473,8 +496,8 @@ it.effect(
     story(
       Story.given(life, staged),
       Story.provide(CurrentActor, ana),
-      Story.when(group({ seen: 0, rows: "row-3,row-14", count: 2, patch: leftOut })),
-      Story.then(g1, groupDecided({ change: 1, rows: "row-3,row-14", count: 2, patch: leftOut })),
+      Story.when(group({ seen: 0, rows: '[["row-3","row-14"]]', count: 2, patch: leaveOut })),
+      Story.then(g1, groupDecided({ change: 1, rows: '[["row-3","row-14"]]', count: 2, patch: leaveOut })),
       Story.then(life, groupCounted({ change: 1, rows: 2 })),
       // Dana types 8 in Quantity on row 14, which the group covers: a change, recorded as hers.
       Story.provide(CurrentActor, dana),
@@ -498,8 +521,8 @@ it.effect(
     story(
       Story.given(life, staged),
       Story.provide(CurrentActor, ana),
-      Story.when(group({ seen: 0, rows: "row-3,row-14", count: 2, patch: leftOut })),
-      Story.then(g1, groupDecided({ change: 1, rows: "row-3,row-14", count: 2, patch: leftOut })),
+      Story.when(group({ seen: 0, rows: '[["row-3","row-14"]]', count: 2, patch: leaveOut })),
+      Story.then(g1, groupDecided({ change: 1, rows: '[["row-3","row-14"]]', count: 2, patch: leaveOut })),
       Story.then(life, groupCounted({ change: 1, rows: 2 })),
       Story.provide(CurrentActor, dana),
       Story.when(MatchColumn.Command.make({ importId: id, columns: uomUoM, saw: 0, opening: 0 })),
@@ -539,8 +562,8 @@ it.effect(
       Story.then(row14, decided({ change: 1, by: "dana", step: "d1", flags: accepted })),
       Story.then(life, counted({ change: 1, step: "d1", by: "dana", flags: accepted, row: "row-14" })),
       Story.provide(CurrentActor, ana),
-      Story.when(group({ seen: 1, rows: "row-3,row-14", count: 2, patch: leftOut })),
-      Story.then(g1, groupDecided({ change: 2, rows: "row-3,row-14", count: 2, patch: leftOut })),
+      Story.when(group({ seen: 1, rows: '[["row-3","row-14"]]', count: 2, patch: leaveOut })),
+      Story.then(g1, groupDecided({ change: 2, rows: '[["row-3","row-14"]]', count: 2, patch: leaveOut })),
       Story.then(life, groupCounted({ change: 2, rows: 2 })),
       // Dana types 8 on row 14 over the group, then takes it back: the row holds her accept of change 1 again, and
       // Ana's group, made after it, covers the row again.
@@ -579,8 +602,11 @@ it.effect(
       // Ana lays another group over row 14. Dana's screen has it and still not her own undo's answer: to it the 8
       // stands under the new group. Her press there is covered, and refused the same true way.
       Story.provide(CurrentActor, ana),
-      Story.when(group({ step: "g2", seen: 4, rows: "row-14", count: 1, patch: leftOut })),
-      Story.then(g2, groupDecided({ change: 5, step: "g2", rows: "row-14", count: 1, patch: leftOut, under: 2 })),
+      Story.when(group({ step: "g2", seen: 4, rows: '[["row-14"]]', count: 1, patch: leaveOut })),
+      Story.then(
+        g2,
+        groupDecided({ change: 5, step: "g2", rows: '[["row-14"]]', count: 1, patch: leaveOut, under: 2 })
+      ),
       Story.then(life, groupCounted({ change: 5, step: "g2", rows: 1 })),
       Story.provide(CurrentActor, dana),
       Story.when(act({ row: "row-14", step: "d3", saw: 3, sawGroup: 5, covered: true, flags: typed })),
@@ -593,8 +619,8 @@ it.effect(
     story(
       Story.given(life, staged),
       Story.provide(CurrentActor, ana),
-      Story.when(group({ seen: 0, rows: "row-3,row-14", count: 2, patch: leftOut })),
-      Story.then(g1, groupDecided({ change: 1, rows: "row-3,row-14", count: 2, patch: leftOut })),
+      Story.when(group({ seen: 0, rows: '[["row-3","row-14"]]', count: 2, patch: leaveOut })),
+      Story.then(g1, groupDecided({ change: 1, rows: '[["row-3","row-14"]]', count: 2, patch: leaveOut })),
       Story.then(life, groupCounted({ change: 1, rows: 2 })),
       Story.provide(CurrentActor, dana),
       Story.when(act({ row: "row-14", step: "d1", saw: 0, sawGroup: 1, covered: true, flags: typedEight })),
@@ -623,8 +649,8 @@ it.effect(
       Story.then(life, counted({ change: 1, step: "d1", by: "dana", flags: typedEight, row: "row-14" })),
       // Ana's screen has the 8: her group is drawn on rows that read with it.
       Story.provide(CurrentActor, ana),
-      Story.when(group({ seen: 1, rows: "row-3,row-14", count: 2 })),
-      Story.then(g1, groupDecided({ change: 2, rows: "row-3,row-14", count: 2 })),
+      Story.when(group({ seen: 1, rows: '[["row-3","row-14"]]', count: 2 })),
+      Story.then(g1, groupDecided({ change: 2, rows: '[["row-3","row-14"]]', count: 2 })),
       Story.then(life, groupCounted({ change: 2, rows: 2 })),
       // Dana has the group and takes her 8 back. The group would then read over a row its maker never saw: refused
       // with the group's number, as a group's undo under a later group is, and nothing is recorded.
@@ -654,12 +680,15 @@ it.effect(
       Story.then(row14, decided({ change: 1, by: "dana", step: "d1", flags: typedEight })),
       Story.then(life, counted({ change: 1, step: "d1", by: "dana", flags: typedEight, row: "row-14" })),
       Story.provide(CurrentActor, ana),
-      Story.when(group({ seen: 1, rows: "row-3,row-14", count: 2 })),
-      Story.then(g1, groupDecided({ change: 2, rows: "row-3,row-14", count: 2 })),
+      Story.when(group({ seen: 1, rows: '[["row-3","row-14"]]', count: 2 })),
+      Story.then(g1, groupDecided({ change: 2, rows: '[["row-3","row-14"]]', count: 2 })),
       Story.then(life, groupCounted({ change: 2, rows: 2 })),
       Story.provide(CurrentActor, carl),
-      Story.when(group({ step: "g2", seen: 2, rows: "row-20,row-21", count: 2 })),
-      Story.then(g2, groupDecided({ change: 3, step: "g2", by: "carl", rows: "row-20,row-21", count: 2, under: 2 })),
+      Story.when(group({ step: "g2", seen: 2, rows: '[["row-20","row-21"]]', count: 2 })),
+      Story.then(
+        g2,
+        groupDecided({ change: 3, step: "g2", by: "carl", rows: '[["row-20","row-21"]]', count: 2, under: 2 })
+      ),
       Story.then(life, groupCounted({ change: 3, step: "g2", rows: 2, by: "carl" })),
       // The model keeps no reading of a group's rows, so it cannot name Ana's group as the one over row 14. It names
       // the last group in force, Carl's: groups are taken back last first, so that is the one to take back first.
@@ -691,8 +720,8 @@ it.effect(
       Story.then(row14, StepUndone.Event.make({ next: noLevel, below: "", undo: 1, step: "u1", by: "dana" })),
       Story.then(life, undoneToNothing({ change: 2, step: "u1", actor: "dana", row: "row-14" })),
       Story.provide(CurrentActor, ana),
-      Story.when(group({ seen: 2, rows: "row-3,row-20", count: 2 })),
-      Story.then(g1, groupDecided({ change: 3, rows: "row-3,row-20", count: 2 })),
+      Story.when(group({ seen: 2, rows: '[["row-3","row-20"]]', count: 2 })),
+      Story.then(g1, groupDecided({ change: 3, rows: '[["row-3","row-20"]]', count: 2 })),
       Story.then(life, groupCounted({ change: 3, rows: 2 })),
       // The answer to Dana's undo was lost, and the copy cannot have seen Ana's group. The row took that very undo:
       // nothing more is recorded, and her screen is not told to hold a press that is on the row already.
@@ -715,8 +744,8 @@ it.effect(
       Story.then(row14, decided({ change: 1, by: "dana", step: "d1", flags: typedEight })),
       Story.then(life, counted({ change: 1, step: "d1", by: "dana", flags: typedEight, row: "row-14" })),
       Story.provide(CurrentActor, ana),
-      Story.when(group({ seen: 1, rows: "row-3,row-20", count: 2 })),
-      Story.then(g1, groupDecided({ change: 2, rows: "row-3,row-20", count: 2 })),
+      Story.when(group({ seen: 1, rows: '[["row-3","row-20"]]', count: 2 })),
+      Story.then(g1, groupDecided({ change: 2, rows: '[["row-3","row-20"]]', count: 2 })),
       Story.then(life, groupCounted({ change: 2, rows: 2 })),
       // The answer to Dana's 8 was lost, and the copy cannot have seen Ana's group. The row holds that very press:
       // nothing more is recorded, and her screen is not told to hold a press that is on the row already.
@@ -741,8 +770,8 @@ it.effect(
     story(
       Story.given(life, staged),
       Story.provide(CurrentActor, ana),
-      Story.when(group({ seen: 0, rows: "row-3,row-14", count: 2, patch: leftOut })),
-      Story.then(g1, groupDecided({ change: 1, rows: "row-3,row-14", count: 2, patch: leftOut })),
+      Story.when(group({ seen: 0, rows: '[["row-3","row-14"]]', count: 2, patch: leaveOut })),
+      Story.then(g1, groupDecided({ change: 1, rows: '[["row-3","row-14"]]', count: 2, patch: leaveOut })),
       Story.then(life, groupCounted({ change: 1, rows: 2 })),
       Story.provide(CurrentActor, dana),
       Story.when(act({ row: "row-14", step: "d1", saw: 0, sawGroup: 1, covered: true, flags: typedEight })),
@@ -777,8 +806,8 @@ it.effect(
     story(
       Story.given(life, staged),
       Story.provide(CurrentActor, ana),
-      Story.when(group({ seen: 0, rows: "row-3,row-14", count: 2, patch: leftOut })),
-      Story.then(g1, groupDecided({ change: 1, rows: "row-3,row-14", count: 2, patch: leftOut })),
+      Story.when(group({ seen: 0, rows: '[["row-3","row-14"]]', count: 2, patch: leaveOut })),
+      Story.then(g1, groupDecided({ change: 1, rows: '[["row-3","row-14"]]', count: 2, patch: leaveOut })),
       Story.then(life, groupCounted({ change: 1, rows: 2 })),
       Story.provide(CurrentActor, dana),
       Story.when(act({ row: "row-14", step: "d1", saw: 0, sawGroup: 1, covered: true, flags: typedEight })),
@@ -809,8 +838,8 @@ it.effect(
     story(
       Story.given(life, staged),
       Story.provide(CurrentActor, ana),
-      Story.when(group({ seen: 0, rows: "row-3,row-14", count: 2 })),
-      Story.then(g1, groupDecided({ change: 1, rows: "row-3,row-14", count: 2 })),
+      Story.when(group({ seen: 0, rows: '[["row-3","row-14"]]', count: 2 })),
+      Story.then(g1, groupDecided({ change: 1, rows: '[["row-3","row-14"]]', count: 2 })),
       Story.then(life, groupCounted({ change: 1, rows: 2 })),
       Story.provide(CurrentActor, dana),
       Story.when(act({ row: "row-14", step: "d1", saw: 0, sawGroup: 1, covered: true, flags: typedEight })),

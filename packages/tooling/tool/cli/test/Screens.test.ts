@@ -1,7 +1,9 @@
 import { describe, expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { screens, screensSentence } from "../src/commands/Laws/Screens.check.ts"
+
 import { render } from "../src/Report.schema.ts"
+import { screens, screensSentence } from "../src/commands/Laws/Screens.check.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 
 const tree = (css: string, vite: string) => ({
@@ -51,7 +53,7 @@ describe("laws screens", () => {
   it.effect("says so when the build file has no list to read", () =>
     Effect.gen(function* () {
       const report = yield* inTree(tree(css, "export default {}\n"), Effect.map(screens(), render(screensSentence)))
-      expect(printed(report).slice(0, 2)).toEqual([
+      expect(A.take(printed(report), 2)).toEqual([
         "err: check-screens FAIL",
         "err:   apps/inventory/vite.config.ts has no `const screenPackages = { ... }` to read"
       ])

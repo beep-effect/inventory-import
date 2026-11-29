@@ -7,16 +7,22 @@
  *
  * @packageDocumentation
  */
-import { NotSignedIn } from "@inventory/kernel/AccessError"
-import { Member } from "@inventory/kernel/Member"
-import { SessionLookup } from "@inventory/kernel/SessionLookup"
+
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import { CurrentActor } from "../src/Actor/Actor.context.ts"
-import type { Actor } from "../src/Actor/Actor.context.ts"
+import type * as O from "effect/Option"
+
+import type { Actor } from "@inventory/catalog-domain/Actor/Actor.context"
+import { CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
+import { CatalogHandlers } from "@inventory/catalog-domain/Catalog.model"
+import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
+import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+import { NotSignedIn } from "@inventory/kernel/AccessError"
+import { Member } from "@inventory/kernel/Member"
+import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
+import { SessionLookup } from "@inventory/kernel/SessionLookup"
+
 import { Session } from "../src/Actor/Session.middleware.ts"
-import { CatalogHandlers } from "../src/Catalog.model.ts"
-import { itemRowsMemory } from "../src/Item/ItemRowStore.memory.ts"
 
 /**
  * What a session given outright says of itself in its log lines. It is a string the Layer carries when it runs, so
@@ -40,29 +46,35 @@ export const noSession: Layer.Layer<Session> = Layer.succeed(Session, () =>
  * The kernel's `SessionLookup` for a story, for Verify and for an Api test that removes nobody: every member asked
  * about is still in their organization. Its `verdictOf` refuses every call: the test's session names who acts.
  */
-export const EveryoneStillIn = Layer.succeed(
-  SessionLookup,
-  SessionLookup.of({
-    verdictOf: Effect.fn("SessionLookup.verdictOf")(function* () {
+export const EveryoneStillIn = Layer.sync(SessionLookup, () => {
+  const verdictOf: SessionLookupShape["verdictOf"] = Effect.fn("SessionLookup.verdictOf")(
+    function* (): Effect.fn.Return<never, NotSignedIn> {
       return yield* NotSignedIn.make({ reason: "The test reads no session." })
-    }),
-    memberNow: Effect.fn("SessionLookup.memberNow")(function* (asked) {
-      return yield* Effect.succeedSome(
-        Member.make({
-          id: asked.id,
-          name: `Member ${asked.id}`,
-          role: "viewer",
-          organizationId: asked.organizationId,
-          organizationName: `Organization ${asked.organizationId}`
-        })
-      )
-    })
+    }
+  )
+  const memberNow: SessionLookupShape["memberNow"] = Effect.fn("SessionLookup.memberNow")(function* (
+    asked: Pick<Member, "id" | "organizationId">
+  ): Effect.fn.Return<O.Option<Member>> {
+    return yield* Effect.succeedSome(
+      Member.make({
+        id: asked.id,
+        name: `Member ${asked.id}`,
+        role: "viewer",
+        organizationId: asked.organizationId,
+        organizationName: `Organization ${asked.organizationId}`
+      })
+    )
   })
-)
+  return SessionLookup.of({ verdictOf, memberNow })
+})
 
 /**
- * What the model needs to be hosted (`CatalogHandlers`: its guarded read's `validate` and `ItemRows`' handler), on a
- * member record where everyone is still in and the item rows' twin in memory: what a story, Verify and an Api test
- * that removes nobody give `Story.make` or `Catalog.layer`.
+ * What the model needs to be hosted (`CatalogHandlers`: its guarded read's `validate` and its projections' handlers), on
+ * a member record where everyone is still in and the twins of the item rows and the draft rows in memory: what a
+ * story, Verify and an Api test that removes nobody give `Story.make` or `Catalog.layer`.
  */
-export const CatalogHandlersAnyone = CatalogHandlers.pipe(Layer.provide(EveryoneStillIn), Layer.provide(itemRowsMemory))
+export const CatalogHandlersAnyone = CatalogHandlers.pipe(
+  Layer.provide(EveryoneStillIn),
+  Layer.provide(itemRowsMemory),
+  Layer.provide(draftRowsMemory)
+)

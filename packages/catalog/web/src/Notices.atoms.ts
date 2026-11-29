@@ -11,24 +11,27 @@
  *
  * @packageDocumentation
  */
-import { storageKey, storageText } from "@inventory/client/Storage"
+
 import * as A from "effect/Array"
-import { identity } from "effect/Function"
 import * as DateTime from "effect/DateTime"
+import { identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
+
 import { member } from "@inventory/client/MemberAtoms"
+import { storageKey, storageText } from "@inventory/client/Storage"
 import { sharedStorage } from "@inventory/client/Storage"
 import { thisTab } from "@inventory/client/TabAtoms"
 import { kept } from "@inventory/review/Kept"
 import { progressKey } from "@inventory/review/SavedProgress"
-import { eachOnce } from "./Draft.state.ts"
+
 import type { Named } from "./Draft.state.ts"
-import { namedIn, Notice, NoticesKept, noticesFromText, noticesText } from "./internal/notices.ts"
+import { eachOnce } from "./internal/draftNaming.ts"
+import { Notice, NoticesKept, namedIn, noticesFromText, noticesText } from "./internal/notices.ts"
 
 /** The member a record is kept for. */
 interface Member {

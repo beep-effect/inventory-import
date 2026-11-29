@@ -4,10 +4,12 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expectTypeOf, it } from "vitest"
-import type * as M0 from "../src/OpenRouter.config.ts"
-import type * as M1 from "../src/OpenRouter.errors.ts"
-import type * as M2 from "../src/OpenRouter.schema.ts"
+
+import type * as M0 from "@beep/openrouter/OpenRouterConfig"
+import type * as M1 from "@beep/openrouter/OpenRouterError"
+import type * as M2 from "@beep/openrouter/OpenRouterModel"
 
 describe("each written-out Encoded", () => {
   it("is its schema's own encoded type", () => {

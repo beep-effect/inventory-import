@@ -4,7 +4,13 @@
  *
  * @packageDocumentation
  */
+
+import { it } from "@effect/vitest"
+import * as A from "effect/Array"
 import { dual } from "effect/Function"
+import * as O from "effect/Option"
+import * as Str from "effect/String"
+
 // undo. Acts on groups of rows are in `Group.story.test.ts`. No rule of the model holds that a valid act is taken (a
 // `sometimes` rule only finds one sequence that takes it); these stories do (Benjamin, 2026-11-22: "Yes, one per
 // command"). Every command is sent and every rejection named in a story here or in `Group.story.test.ts`, and
@@ -13,36 +19,14 @@ import { dual } from "effect/Function"
 // The one thing not to break: a story fails on a rejection no `rejected` names and on an event no `then` names, so
 // nothing a command does goes unseen. Keep every accepted step followed by a `then` for each instance it touches.
 import { Story } from "@alchemy.run/domain/Story"
-import { it } from "@effect/vitest"
+
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
-import * as A from "effect/Array"
-import * as Str from "effect/String"
-import { CurrentActor } from "../src/Actor/Actor.context.ts"
-import type { Actor } from "../src/Actor/Actor.context.ts"
-import { Catalog } from "../src/Catalog.model.ts"
-import * as ConfirmImport from "../src/Import/commands/ConfirmImport.command.ts"
-import * as MatchColumn from "../src/Import/commands/MatchColumn.command.ts"
-import * as RecordSuggestion from "../src/Import/commands/RecordSuggestion.command.ts"
-import * as RemoveImport from "../src/Import/commands/RemoveImport.command.ts"
-import * as ReopenImport from "../src/Import/commands/ReopenImport.command.ts"
-import * as StageImport from "../src/Import/commands/StageImport.command.ts"
-import * as TakeBackImport from "../src/Import/commands/TakeBackImport.command.ts"
-import { AlreadyStaged } from "../src/Import/commands/StageImport.command.ts"
-import { CountsDoNotAddUp, NotWhatWasShown, PlanBehind } from "../src/Import/commands/ConfirmImport.command.ts"
-import { HasItemsInForce } from "../src/Import/commands/RemoveImport.command.ts"
-import { MoreKeptThanInForce, NotImported } from "../src/Import/commands/TakeBackImport.command.ts"
-import { NotClosed } from "../src/Import/commands/ReopenImport.command.ts"
-import * as ActCounted from "../src/Import/events/ActCounted.event.ts"
-import * as ColumnMatched from "../src/Import/events/ColumnMatched.event.ts"
-import * as GroupCounted from "../src/Import/events/GroupCounted.event.ts"
-import * as ImportConfirmed from "../src/Import/events/ImportConfirmed.event.ts"
-import * as ImportRemoved from "../src/Import/events/ImportRemoved.event.ts"
-import * as ImportReopened from "../src/Import/events/ImportReopened.event.ts"
-import * as ImportStaged from "../src/Import/events/ImportStaged.event.ts"
-import * as ImportTakenBack from "../src/Import/events/ImportTakenBack.event.ts"
-import * as SuggestionRecorded from "../src/Import/events/SuggestionRecorded.event.ts"
-import { Import } from "../src/Import/Import.aggregate.ts"
+import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
+import { Catalog } from "@inventory/catalog-domain/Catalog.model"
+import { Group } from "@inventory/catalog-domain/Group/Group.aggregate"
+import * as GroupDecided from "@inventory/catalog-domain/Group/events/GroupDecided.event"
+import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import {
   ConfirmedSince,
   ImportNotFound,
@@ -51,20 +35,45 @@ import {
   NotOpen,
   NotPermitted,
   ReviewMovedOn
-} from "../src/Import/Import.rejection.ts"
-import * as GroupDecided from "../src/Group/events/GroupDecided.event.ts"
-import * as DecideRow from "../src/Review/commands/DecideRow.command.ts"
-import * as DecideGroup from "../src/Review/commands/DecideGroup.command.ts"
-import * as UndoRowStep from "../src/Review/commands/UndoRowStep.command.ts"
-import * as UndoGroup from "../src/Review/commands/UndoGroup.command.ts"
-import * as RowDecided from "../src/Row/events/RowDecided.event.ts"
-import * as StepUndone from "../src/Row/events/StepUndone.event.ts"
-import { Group } from "../src/Group/Group.aggregate.ts"
-import { DecidedSince, NoLongerThere, PutBackSince } from "../src/Review/commands/DecideRow.command.ts"
-import { DecidedBeforeTheConfirm, NotYourStep, UndoneSince } from "../src/Review/Review.rejection.ts"
-import { HistoryEnds, NotWhatWasUnder } from "../src/Review/commands/UndoRowStep.command.ts"
-import { Level, letGo, noLevel, seal } from "../src/values/Level.value.ts"
-import { Row } from "../src/Row/Row.aggregate.ts"
+} from "@inventory/catalog-domain/Import/Import.rejection"
+import * as ConfirmImport from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
+import {
+  CountsDoNotAddUp,
+  NotWhatWasShown,
+  PlanBehind
+} from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
+import * as MatchColumn from "@inventory/catalog-domain/Import/commands/MatchColumn.command"
+import * as RecordSuggestion from "@inventory/catalog-domain/Import/commands/RecordSuggestion.command"
+import * as RemoveImport from "@inventory/catalog-domain/Import/commands/RemoveImport.command"
+import { HasItemsInForce } from "@inventory/catalog-domain/Import/commands/RemoveImport.command"
+import * as ReopenImport from "@inventory/catalog-domain/Import/commands/ReopenImport.command"
+import { NotClosed } from "@inventory/catalog-domain/Import/commands/ReopenImport.command"
+import * as StageImport from "@inventory/catalog-domain/Import/commands/StageImport.command"
+import { AlreadyStaged } from "@inventory/catalog-domain/Import/commands/StageImport.command"
+import * as TakeBackImport from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
+import { MoreKeptThanInForce, NotImported } from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
+import * as ActCounted from "@inventory/catalog-domain/Import/events/ActCounted.event"
+import * as ColumnMatched from "@inventory/catalog-domain/Import/events/ColumnMatched.event"
+import * as GroupCounted from "@inventory/catalog-domain/Import/events/GroupCounted.event"
+import * as ImportConfirmed from "@inventory/catalog-domain/Import/events/ImportConfirmed.event"
+import * as ImportRemoved from "@inventory/catalog-domain/Import/events/ImportRemoved.event"
+import * as ImportReopened from "@inventory/catalog-domain/Import/events/ImportReopened.event"
+import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
+import * as ImportTakenBack from "@inventory/catalog-domain/Import/events/ImportTakenBack.event"
+import * as SuggestionRecorded from "@inventory/catalog-domain/Import/events/SuggestionRecorded.event"
+import { DecidedBeforeTheConfirm, NotYourStep, UndoneSince } from "@inventory/catalog-domain/Review/Review.rejection"
+import * as DecideGroup from "@inventory/catalog-domain/Review/commands/DecideGroup.command"
+import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
+import { DecidedSince, NoLongerThere, PutBackSince } from "@inventory/catalog-domain/Review/commands/DecideRow.command"
+import * as UndoGroup from "@inventory/catalog-domain/Review/commands/UndoGroup.command"
+import * as UndoRowStep from "@inventory/catalog-domain/Review/commands/UndoRowStep.command"
+import { HistoryEnds, NotWhatWasUnder } from "@inventory/catalog-domain/Review/commands/UndoRowStep.command"
+import { Row } from "@inventory/catalog-domain/Row/Row.aggregate"
+import * as RowDecided from "@inventory/catalog-domain/Row/events/RowDecided.event"
+import * as StepUndone from "@inventory/catalog-domain/Row/events/StepUndone.event"
+import { Level, letGo, noLevel, seal } from "@inventory/catalog-domain/values/Level.value"
+import { AgentRun } from "@inventory/kernel/AgentRun"
+
 import { columnsByHand, columnsByHeading, skuInA, skuInB, tagsNone, unitCostListPrice, uomUnit } from "./columnTexts.ts"
 import { CatalogHandlersAnyone } from "./session.ts"
 
@@ -78,12 +87,12 @@ const row7 = Row.ref(`${id}/row-7`)
 const row12 = Row.ref(`${id}/row-12`)
 const g1 = Group.ref(`${id}/g1`)
 
-const ana: Actor = { organizationId: "org_prairie", memberId: "ana", role: "editor" }
-const dana: Actor = { organizationId: "org_prairie", memberId: "dana", role: "editor" }
-const admin: Actor = { organizationId: "org_prairie", memberId: "ada", role: "admin" }
-const anaViewer: Actor = { ...ana, role: "viewer" }
+const ana: Actor = Actor.make({ organizationId: "org_prairie", memberId: "ana", role: "editor", agent: O.none() })
+const dana: Actor = Actor.make({ organizationId: "org_prairie", memberId: "dana", role: "editor", agent: O.none() })
+const admin: Actor = Actor.make({ organizationId: "org_prairie", memberId: "ada", role: "admin", agent: O.none() })
+const anaViewer: Actor = Actor.make({ ...ana, role: "viewer" })
 // An admin of another organization: a role is no key to an organization's imports.
-const oli: Actor = { organizationId: "org_other", memberId: "oli", role: "admin" }
+const oli: Actor = Actor.make({ organizationId: "org_other", memberId: "oli", role: "admin", agent: O.none() })
 const staged = ImportStaged.Event.make({
   organizationId: "org_prairie",
   rows: 200,
@@ -93,7 +102,9 @@ const staged = ImportStaged.Event.make({
 const leftOut = '{"out":true}'
 const kept = '{"kept":true}'
 const typed = '{"edits":{"name":"Hex bolt M8"}}'
-const patch = '{"accept":"unit"}'
+// A group's texts as the screen writes them (`GroupPatches`, `GroupRows`): `DraftRows` reads them.
+const patch = '[{"kind":"accept","column":"unitCost","lift":false}]'
+const rowsThreeAndTwelve = '[["row-3","row-12"]]'
 
 // What a story's act holds unless it says otherwise: opened at revision 0, nothing seen of a group or an undo, not
 // covered, not as it reads, made on revision 0.
@@ -286,7 +297,7 @@ const group = (input: { readonly step: string; readonly seen: number } & Partial
     seen: input.seen,
     madeOn: 0,
     patch,
-    rows: "row-3,row-12",
+    rows: rowsThreeAndTwelve,
     count: 2,
     label: "2 fixes accepted"
   })
@@ -306,7 +317,7 @@ const groupDecidedIn = (change: number, where: Partial<typeof groupStart>) => {
     by: "ana",
     step: given.step,
     patch,
-    rows: "row-3,row-12",
+    rows: rowsThreeAndTwelve,
     count: 2,
     madeOn: 0,
     label: "2 fixes accepted",
@@ -336,11 +347,34 @@ it.effect("a suggestion is recorded as its asker's and changes no number; a view
     Story.given(life, staged),
     Story.provide(CurrentActor, dana),
     Story.when(RecordSuggestion.Command.make({ importId: id })),
-    Story.then(life, SuggestionRecorded.Event.make({ by: "dana" })),
+    Story.then(life, SuggestionRecorded.Event.make({ by: "dana", agent: O.none() })),
     // The next change is still number 1.
     Story.when(MatchColumn.Command.make({ importId: id, columns: tagsNone, saw: 0, opening: 0 })),
     Story.then(life, ColumnMatched.Event.make({ change: 1, matching: 1, columns: tagsNone, by: "dana" })),
     Story.provide(CurrentActor, anaViewer),
+    Story.when(RecordSuggestion.Command.make({ importId: id })),
+    Story.rejected(NotPermitted.make({ required: "editor" }))
+  )
+)
+// The Suggestions agent as the suggestions' handler runs it (`suggester` in `Suggestion/Suggestions.handler.ts`).
+const suggestions = AgentRun.make({ agent: "Suggestions", maxRole: "editor" })
+// An agent acts for the person: the suggestion is recorded as theirs and names the agent, a person's own ask names
+// none, and an agent held at viewer asks for nothing, whatever the person's role.
+it.effect("a suggestion the Suggestions agent asks for names it beside the person; one asked alone names none", () =>
+  story(
+    Story.given(life, staged),
+    Story.provide(CurrentActor, { ...dana, agent: O.some(suggestions) }),
+    Story.when(RecordSuggestion.Command.make({ importId: id })),
+    Story.then(life, SuggestionRecorded.Event.make({ by: "dana", agent: O.some("Suggestions") })),
+    Story.provide(CurrentActor, dana),
+    Story.when(RecordSuggestion.Command.make({ importId: id })),
+    Story.then(life, SuggestionRecorded.Event.make({ by: "dana", agent: O.none() }))
+  )
+)
+it.effect("an agent held at viewer asks for no suggestion, though the person it acts for is an editor", () =>
+  story(
+    Story.given(life, staged),
+    Story.provide(CurrentActor, { ...dana, agent: O.some(AgentRun.make({ agent: "Suggestions", maxRole: "viewer" })) }),
     Story.when(RecordSuggestion.Command.make({ importId: id })),
     Story.rejected(NotPermitted.make({ required: "editor" }))
   )
@@ -1081,13 +1115,17 @@ it.effect("an undo may not bring a text of its sender's as another person's deci
 )
 it.effect("undos go down every level exactly as it was, and end at none", () =>
   story(
-    Story.given(life, staged, counted({ change: 4, step: "a4", row: "row-12", by: "ana", flags: "4" })),
+    Story.given(
+      life,
+      staged,
+      counted({ change: 4, step: "a4", row: "row-12", by: "ana", flags: '{"edits":{"name":"4"}}' })
+    ),
     Story.given(
       row12,
-      decided({ change: 1, by: "ana", step: "a1", flags: "1" }),
-      decided({ change: 2, by: "ana", step: "a2", flags: "2" }),
-      decided({ change: 3, by: "ana", step: "a3", flags: "3" }),
-      decided({ change: 4, by: "ana", step: "a4", flags: "4" })
+      decided({ change: 1, by: "ana", step: "a1", flags: '{"edits":{"name":"1"}}' }),
+      decided({ change: 2, by: "ana", step: "a2", flags: '{"edits":{"name":"2"}}' }),
+      decided({ change: 3, by: "ana", step: "a3", flags: '{"edits":{"name":"3"}}' }),
+      decided({ change: 4, by: "ana", step: "a4", flags: '{"edits":{"name":"4"}}' })
     ),
     Story.provide(CurrentActor, ana),
     Story.when(
@@ -1095,44 +1133,53 @@ it.effect("undos go down every level exactly as it was, and end at none", () =>
         row: "row-12",
         undo: 4,
         step: "u1",
-        next: level({ change: 2, by: "ana", step: "a2", flags: "2" }),
-        below: seal({ level: level({ change: 1, by: "ana", step: "a1", flags: "1" }), below: "" })
+        next: level({ change: 2, by: "ana", step: "a2", flags: '{"edits":{"name":"2"}}' }),
+        below: seal({ level: level({ change: 1, by: "ana", step: "a1", flags: '{"edits":{"name":"1"}}' }), below: "" })
       })
     ),
     Story.then(
       row12,
       StepUndone.Event.make({
-        next: level({ change: 2, by: "ana", step: "a2", flags: "2" }),
-        below: seal({ level: level({ change: 1, by: "ana", step: "a1", flags: "1" }), below: "" }),
+        next: level({ change: 2, by: "ana", step: "a2", flags: '{"edits":{"name":"2"}}' }),
+        below: seal({ level: level({ change: 1, by: "ana", step: "a1", flags: '{"edits":{"name":"1"}}' }), below: "" }),
         undo: 4,
         step: "u1",
         by: "ana"
       })
     ),
-    Story.then(life, undone({ change: 5, row: "row-12", step: "u1", holds: 3, by: "ana", flags: "3" })),
+    Story.then(
+      life,
+      undone({ change: 5, row: "row-12", step: "u1", holds: 3, by: "ana", flags: '{"edits":{"name":"3"}}' })
+    ),
     Story.when(
       undo({
         row: "row-12",
         undo: 3,
         step: "u2",
         sawUndone: 4,
-        next: level({ change: 1, by: "ana", step: "a1", flags: "1" })
+        next: level({ change: 1, by: "ana", step: "a1", flags: '{"edits":{"name":"1"}}' })
       })
     ),
     Story.then(
       row12,
       StepUndone.Event.make({
-        next: level({ change: 1, by: "ana", step: "a1", flags: "1" }),
+        next: level({ change: 1, by: "ana", step: "a1", flags: '{"edits":{"name":"1"}}' }),
         below: "",
         undo: 3,
         step: "u2",
         by: "ana"
       })
     ),
-    Story.then(life, undone({ change: 6, row: "row-12", step: "u2", holds: 2, by: "ana", flags: "2" })),
+    Story.then(
+      life,
+      undone({ change: 6, row: "row-12", step: "u2", holds: 2, by: "ana", flags: '{"edits":{"name":"2"}}' })
+    ),
     Story.when(undo({ row: "row-12", undo: 2, step: "u3", sawUndone: 3 })),
     Story.then(row12, StepUndone.Event.make({ next: noLevel, below: "", undo: 2, step: "u3", by: "ana" })),
-    Story.then(life, undone({ change: 7, row: "row-12", step: "u3", holds: 1, by: "ana", flags: "1" })),
+    Story.then(
+      life,
+      undone({ change: 7, row: "row-12", step: "u3", holds: 1, by: "ana", flags: '{"edits":{"name":"1"}}' })
+    ),
     Story.when(undo({ row: "row-12", undo: 1, step: "u4", sawUndone: 2 })),
     Story.then(row12, StepUndone.Event.make({ next: noLevel, below: "", undo: 1, step: "u4", by: "ana" })),
     Story.then(life, undone({ change: 8, row: "row-12", step: "u4", holds: 0, by: "", flags: "", madeOn: -1 })),
@@ -1384,38 +1431,49 @@ it.effect(
   "a full history never refuses a decision: the oldest levels are let go, and an undo stops there and says so",
   () =>
     story(
-      Story.given(life, staged, counted({ change: 5, step: "a5", row: "row-12", by: "ana", flags: "5" })),
+      Story.given(
+        life,
+        staged,
+        counted({ change: 5, step: "a5", row: "row-12", by: "ana", flags: '{"edits":{"name":"5"}}' })
+      ),
       Story.given(
         row12,
         ...A.map([1, 2, 3, 4], (n) =>
           decided({ change: n, by: "ana", step: `a${n}`, flags: Str.repeat(400_000 + n)("x") })
         ),
-        decided({ change: 5, by: "ana", step: "a5", flags: "5" })
+        decided({ change: 5, by: "ana", step: "a5", flags: '{"edits":{"name":"5"}}' })
       ),
       Story.provide(CurrentActor, ana),
       // What is kept below is past the most a row keeps: the act is taken all the same, and the rest is let go.
-      Story.when(act({ row: "row-12", step: "a6", saw: 5, flags: "6" })),
-      ...recorded({ change: 6, by: "ana", step: "a6", flags: "6" }, row12, "row-12"),
+      Story.when(act({ row: "row-12", step: "a6", saw: 5, flags: '{"edits":{"name":"6"}}' })),
+      ...recorded({ change: 6, by: "ana", step: "a6", flags: '{"edits":{"name":"6"}}' }, row12, "row-12"),
       Story.when(undo({ row: "row-12", undo: 6, step: "u1" })),
       Story.then(row12, StepUndone.Event.make({ next: letGo, below: "", undo: 6, step: "u1", by: "ana" })),
-      Story.then(life, undone({ change: 7, row: "row-12", step: "u1", holds: 5, by: "ana", flags: "5" })),
+      Story.then(
+        life,
+        undone({ change: 7, row: "row-12", step: "u1", holds: 5, by: "ana", flags: '{"edits":{"name":"5"}}' })
+      ),
       Story.when(undo({ row: "row-12", undo: 5, step: "u2", sawUndone: 6 })),
       Story.rejected(HistoryEnds.make({}))
     )
 )
 it.effect("a row whose older decisions were let go still takes a decision", () =>
   story(
-    Story.given(life, staged, counted({ change: 6, step: "a6", row: "row-12", by: "ana", flags: "6" })),
+    Story.given(
+      life,
+      staged,
+      counted({ change: 6, step: "a6", row: "row-12", by: "ana", flags: '{"edits":{"name":"6"}}' })
+    ),
     Story.given(
       row12,
       ...A.map([1, 2, 3, 4], (n) =>
         decided({ change: n, by: "ana", step: `a${n}`, flags: Str.repeat(400_000 + n)("x") })
       ),
-      decided({ change: 5, by: "ana", step: "a5", flags: "5" }),
-      decided({ change: 6, by: "ana", step: "a6", flags: "6" })
+      decided({ change: 5, by: "ana", step: "a5", flags: '{"edits":{"name":"5"}}' }),
+      decided({ change: 6, by: "ana", step: "a6", flags: '{"edits":{"name":"6"}}' })
     ),
     Story.provide(CurrentActor, ana),
-    Story.when(act({ row: "row-12", step: "a7", saw: 6, flags: "7" })),
-    ...recorded({ change: 7, by: "ana", step: "a7", flags: "7" }, row12, "row-12")
+    Story.when(act({ row: "row-12", step: "a7", saw: 6, flags: '{"edits":{"name":"7"}}' })),
+    ...recorded({ change: 7, by: "ana", step: "a7", flags: '{"edits":{"name":"7"}}' }, row12, "row-12")
   )
 )

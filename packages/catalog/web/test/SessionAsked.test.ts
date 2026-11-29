@@ -1,36 +1,45 @@
-import { StorageTwin } from "@inventory/ui/StorageTwin"
-import type { SaveAnswer } from "./support/catalog.ts"
-import * as MutableRef from "effect/MutableRef"
-import { assertTrue } from "@effect/vitest/utils"
-// The review while who is signed in is asked again, on the page the app has: one session everything derives from. The
-// step stays drawn and goes on being decided; its saves and its confirm wait for the answer, and go as the member who
-// pressed them or not at all. Anybody else: the page is left, their rows stay kept in this browser for them alone, and
-// the page loaded after it has nothing of theirs. And an import not found asks who is signed in once at most, never in a
-// loop, and is never drawn again from what was read before.
+/**
+ * The review while who is signed in is asked again, on the page the app has: one session everything derives from. The
+ * step stays drawn and goes on being decided; its saves and its confirm wait for the answer, and go as the member who
+ * pressed them or not at all. Anybody else: the page is left, their rows stay kept in this browser for them alone, and
+ * the page loaded after it has nothing of theirs. And an import not found asks who is signed in once at most, never in a
+ * loop, and is never drawn again from what was read before.
+ *
+ * @packageDocumentation
+ */
+
 import { afterEach, beforeEach, describe, expect, it } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
+import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as HttpApiError from "effect/http-api/HttpApiError"
+
 import { vi } from "vitest"
+
+import type { SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
+import { decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
+import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
+import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { importView, importViewShown } from "@inventory/catalog-web/Imports"
 import { memberKey } from "@inventory/client/MemberAtoms"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { OrganizationId } from "@inventory/kernel/Ids"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
-import type { SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
-import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
-import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
+import { StorageTwin } from "@inventory/ui/StorageTwin"
+
 import { DraftEvent } from "../src/Draft.state.ts"
-import { importView, importViewShown } from "../src/Imports.atoms.ts"
 import { draftEvents, draftOf, followDraft, reviewLocal, shownDecisions } from "../src/ReviewDraft.atoms.ts"
 import { openedOf } from "../src/internal/result.ts"
-import { importNo, registryFor, viewAt, registryStart } from "./support/catalog.ts"
-import { memberStart, memberOf, sessionStandIn } from "./support/session.ts"
+import type { SaveAnswer } from "./support/catalog.ts"
+import { importNo, registryFor, registryStart, viewAt } from "./support/catalog.ts"
+import { memberOf, memberStart, sessionStandIn } from "./support/session.ts"
 
 // The browser: its storage, which outlives a page, and the tab's own.
 const browser = vi.hoisted(() => {
@@ -231,7 +240,7 @@ const page = (id: ImportId, who: typeof dana) => {
 }
 
 /** A page whose save of row 2 was refused for nobody signed in, so who is signed in is being asked again. */
-const askedAgain = Effect.fnUntraced(function* (id: ImportId) {
+const askedAgain = Effect.fnUntraced(function* (id: ImportId): Effect.fn.Return<ReturnType<typeof page>, never> {
   const t = page(id, dana)
   // The review is drawn once its read has landed; a decision made before that is not the case here.
   yield* until("the review drawn", t.onScreen, 1_000)
@@ -361,14 +370,20 @@ describe("the review while who is signed in is asked again", () => {
 
 describe("an import not found while it is open", () => {
   /** The session answers each question it is asked, as Dana, a while after it was: slower than an unread atom is kept. */
-  const answering = Effect.fnUntraced(function* (t: ReturnType<typeof page>, times: number) {
-    for (const _ of A.range(1, times)) {
-      const before = t.session.times()
-      yield* passes(60)
-      if (t.session.times() > 0 && t.session.times() === before) yield* t.session.answer(dana)
-      yield* passes(40)
-    }
-  })
+  const answering: {
+    (times: number): (t: ReturnType<typeof page>) => Effect.Effect<void>
+    (t: ReturnType<typeof page>, times: number): Effect.Effect<void>
+  } = dual(
+    2,
+    Effect.fnUntraced(function* (t: ReturnType<typeof page>, times: number): Effect.fn.Return<void, never> {
+      for (const _ of A.range(1, times)) {
+        const before = t.session.times()
+        yield* passes(60)
+        if (t.session.times() > 0 && t.session.times() === before) yield* t.session.answer(dana)
+        yield* passes(40)
+      }
+    })
+  )
 
   it.live("removed: says so once, asks nobody who is signed in, and is never drawn again", () =>
     Effect.gen(function* () {

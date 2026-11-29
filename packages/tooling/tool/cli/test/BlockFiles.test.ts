@@ -2,8 +2,9 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as R from "effect/Record"
-import { blockFiles, blockFilesSentence } from "../src/commands/Laws/BlockFiles.check.ts"
+
 import { render } from "../src/Report.schema.ts"
+import { blockFiles, blockFilesSentence } from "../src/commands/Laws/BlockFiles.check.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 
 const domain = 'import * as Domain from "@alchemy.run/domain"\n'
@@ -70,7 +71,7 @@ describe("laws block-files", () => {
         Effect.map(blockFiles(), render(blockFilesSentence))
       )
       expect(report.failed).toBe(true)
-      expect(printed(report).slice(1)).toEqual([
+      expect(A.drop(printed(report), 1)).toEqual([
         "err:   packages/shop/domain/src/Cart.rules.ts:2 declares Cart with Domain.Aggregate: move it to Cart.aggregate.ts, beside this file",
         "err:   packages/shop/domain/src/Refund.handler.ts:2 declares Refund with Domain.Decision: rename the file to Refund.decision.ts",
         "err:   packages/shop/domain/src/Shop.rules.ts:2 declares Shop with Domain.Aggregate: rename the file to Shop.aggregate.ts",
@@ -89,7 +90,7 @@ describe("laws block-files", () => {
         },
         Effect.map(blockFiles(), render(blockFilesSentence))
       )
-      expect(printed(report).slice(1)).toEqual([
+      expect(A.drop(printed(report), 1)).toEqual([
         "err:   packages/shop/domain/src/Basket/commands/Add.command.ts:5 declares Shop with Domain.Model: move it to ../Shop.model.ts",
         "err:   packages/shop/domain/src/Basket/commands/Add.command.ts:6 declares Prices with Context.Service: move it to ../Prices.port.ts"
       ])
@@ -109,7 +110,7 @@ describe("laws block-files", () => {
           },
           Effect.map(blockFiles(), render(blockFilesSentence))
         )
-        expect(printed(report).slice(1)).toEqual([
+        expect(A.drop(printed(report), 1)).toEqual([
           "err:   packages/shop/domain/src/Basket/Links.aggregate.ts:3 declares owns with Domain.Relation: move it into the relations of the model in packages/shop/domain/src/Shop.model.ts",
           "err:   packages/shop/domain/src/Basket/Lost.rules.ts:2 declares Lost with Domain.Event: move it to events/Lost.event.ts",
           "err:   packages/shop/domain/src/Basket/Lost.rules.ts:3 declares Gone with Domain.Rejection: move it to Gone.rejection.ts, beside this file",
@@ -130,7 +131,7 @@ describe("laws block-files", () => {
         },
         Effect.map(blockFiles(), render(blockFilesSentence))
       )
-      expect(printed(report).slice(1)).toEqual([
+      expect(A.drop(printed(report), 1)).toEqual([
         "err:   packages/shop/contract/src/Basket/Add.payload.ts:2 declares Add with Domain.Command: rename the file to Add.command.ts",
         "err:   packages/shop/contract/src/Basket/Edit.payload.ts:4 declares Edit with Domain.Command: move it to commands/Edit.command.ts"
       ])
@@ -147,7 +148,7 @@ describe("laws block-files", () => {
         },
         Effect.map(blockFiles(), render(blockFilesSentence))
       )
-      expect(printed(report).slice(1)).toEqual([
+      expect(A.drop(printed(report), 1)).toEqual([
         "err:   packages/shop/contract/src/Basket/Basket.read.ts:2 declares Basket with Domain.Aggregate: a contract declares no Domain.Aggregate: move it to packages/shop/domain/src/Basket/Basket.aggregate.ts",
         "err:   packages/shop/contract/src/Basket/Basket.read.ts:3 declares Opened with Domain.Event: a contract declares a Domain.Event only beside its command, in .command.ts: move it to the file of the command that records it",
         "err:   packages/shop/contract/src/Watch.view.ts ends .view.ts, a kind a contract does not hold: move it to the domain package of its context, or give it the ending of what it is",
@@ -201,7 +202,7 @@ describe("laws block-files", () => {
         },
         Effect.map(blockFiles(), render(blockFilesSentence))
       )
-      expect(printed(report).slice(1)).toEqual([
+      expect(A.drop(printed(report), 1)).toEqual([
         "err:   packages/shop/domain/src/Pricing.external.ts:2 declares Pricing with Context.Service: rename the file to Pricing.port.ts",
         "err:   packages/shop/domain/src/Shop.model.ts:3 declares ShopApi with Domain.Api: move it to ShopApi.api.ts, beside this file"
       ])
@@ -221,7 +222,7 @@ describe("laws block-files", () => {
         },
         Effect.map(blockFiles(), render(blockFilesSentence))
       )
-      expect(printed(report).slice(1)).toEqual([
+      expect(A.drop(printed(report), 1)).toEqual([
         "err:   packages/shop/domain/src/B.policy.ts:4 declares Prices with Context.Service: move it to Prices.port.ts, beside this file",
         "err:   packages/shop/domain/src/D.view.ts:3 declares Shop with Domain.Model: move it to Shop.model.ts, beside this file",
         "err:   packages/shop/domain/src/D.view.ts:4 declares Cart with Domain.Aggregate: move it to Cart.aggregate.ts, beside this file",
@@ -239,7 +240,7 @@ describe("laws block-files", () => {
         },
         Effect.map(blockFiles(), render(blockFilesSentence))
       )
-      expect(printed(report).slice(1)).toEqual([
+      expect(A.drop(printed(report), 1)).toEqual([
         "err:   packages/shop/domain/src/Ledger.port.ts:4 declares Lines with Domain.View: move it to Lines.view.ts, beside this file"
       ])
     })
@@ -255,7 +256,7 @@ describe("laws block-files", () => {
         },
         Effect.map(blockFiles(), render(blockFilesSentence))
       )
-      expect(printed(report).slice(1)).toEqual([
+      expect(A.drop(printed(report), 1)).toEqual([
         "err:   packages/shop/domain/src/Computed.rules.ts:2 declares V with Domain.View: rename the file to Computed.view.ts",
         "err:   packages/shop/domain/src/Fixture.test-layer.ts ends .test-layer.ts, a kind a domain does not hold: move it to the host package of its context, or give it the ending of what it is",
         "err:   packages/shop/domain/src/Fixture.test-layer.ts:2 declares F with Domain.View: rename the file to Fixture.view.ts"
@@ -274,7 +275,7 @@ describe("laws block-files", () => {
         },
         Effect.map(blockFiles(), render(blockFilesSentence))
       )
-      expect(printed(report).slice(1)).toEqual([
+      expect(A.drop(printed(report), 1)).toEqual([
         "err:   packages/shop/domain/src/Empty.view.tsx ends .view.tsx, which is kept for Domain.View, and declares none: declare its Domain.View here, or give the file the ending of what it holds",
         "err:   packages/shop/domain/src/Shop.model.ts:2 declares Inline with Domain.View: move it to Inline.view.ts, beside this file",
         "err:   packages/shop/domain/src/Thing.view.tsx:2 declares Thing with Domain.Policy: rename the file to Thing.policy.tsx"
@@ -302,7 +303,7 @@ describe("laws block-files", () => {
         },
         Effect.map(blockFiles(), render(blockFilesSentence))
       )
-      expect(printed(report).slice(1)).toEqual([
+      expect(A.drop(printed(report), 1)).toEqual([
         "err:   packages/shop/domain/src/As.rules.ts:2 declares As with Domain.Policy: rename the file to As.policy.ts",
         "err:   packages/shop/domain/src/Assert.rules.ts:2 declares Assert with Domain.Policy: rename the file to Assert.policy.ts",
         "err:   packages/shop/domain/src/Inst.rules.ts:2 declares Inst with Domain.Policy: rename the file to Inst.policy.ts",
@@ -327,7 +328,7 @@ describe("laws block-files", () => {
         },
         Effect.map(blockFiles(), render(blockFilesSentence))
       )
-      expect(printed(report).slice(1)).toEqual([
+      expect(A.drop(printed(report), 1)).toEqual([
         "err:   packages/shop/domain/src/Index.rules.ts:2 declares Index with Domain.View: rename the file to Index.view.ts",
         "err:   packages/shop/domain/src/Module.rules.ts:2 declares Module with Domain.Saga: rename the file to Module.saga.ts",
         "err:   packages/shop/domain/src/Template.rules.ts:2 declares Template with Domain.View: rename the file to Template.view.ts"
@@ -348,7 +349,7 @@ describe("laws block-files", () => {
         },
         Effect.map(blockFiles(), render(blockFilesSentence))
       )
-      expect(printed(report).slice(1)).toEqual([
+      expect(A.drop(printed(report), 1)).toEqual([
         "err:   packages/shop/domain/src/Empty.policy.cts ends .policy.cts, which is kept for Domain.Policy, and declares none: declare its Domain.Policy here, or give the file the ending of what it holds",
         "err:   packages/shop/domain/src/Lines.port.cts:2 declares Lines with Domain.View: move it to Lines.view.cts, beside this file",
         "err:   packages/shop/domain/src/Lines.port.cts:3 declares Totals with Domain.Query: move it to Totals.query.cts, beside this file",
@@ -370,7 +371,7 @@ describe("laws block-files", () => {
         },
         Effect.map(blockFiles(), render(blockFilesSentence))
       )
-      expect(printed(report).slice(1)).toEqual([
+      expect(A.drop(printed(report), 1)).toEqual([
         "err:   packages/shop/domain/src/Basket/Paid.decision.ts:2 declares Paid with Domain.Event: move it to events/Paid.event.ts",
         "err:   packages/shop/domain/src/Basket/Paid.decision.ts:3 declares Late with Domain.Rejection: move it to Late.rejection.ts, beside this file",
         "err:   packages/shop/domain/src/Basket/Pay.aggregate.ts:2 declares Pay with Domain.Command: rename the file to Pay.command.ts",
@@ -391,7 +392,7 @@ describe("laws block-files", () => {
         },
         Effect.map(blockFiles(), render(blockFilesSentence))
       )
-      expect(printed(report).slice(1)).toEqual([
+      expect(A.drop(printed(report), 1)).toEqual([
         "err:   packages/shop/domain/src/Basket/Refund.decision.ts:2 declares Return with Domain.Command: move it to commands/Return.command.ts",
         "err:   packages/shop/domain/src/Basket/Refund.decision.ts:3 declares Returned with Domain.Event: move it to events/Returned.event.ts",
         "err:   packages/shop/domain/src/Basket/Till.aggregate.ts:2 declares Ring with Domain.Command: move it to commands/Ring.command.ts",
@@ -427,7 +428,7 @@ describe("laws block-files", () => {
         },
         Effect.map(blockFiles(), render(blockFilesSentence))
       )
-      expect(printed(report).slice(1)).toEqual([
+      expect(A.drop(printed(report), 1)).toEqual([
         "err:   packages/shop/domain/src/Account/Card.stream.ts:2 declares CardChanged with Domain.Event: rename the file to CardChanged.event.ts",
         "err:   packages/shop/domain/src/Account/Summary.view.ts:2 declares NotOwner with Domain.Rejection: move it to NotOwner.rejection.ts, beside this file"
       ])
@@ -445,7 +446,7 @@ describe("laws block-files", () => {
         },
         Effect.map(blockFiles(), render(blockFilesSentence))
       )
-      expect(printed(report).slice(1)).toEqual([
+      expect(A.drop(printed(report), 1)).toEqual([
         "err:   packages/shop/contract/src/Basket/commands/Remove.command.ts:4 declares Guard with RpcMiddleware.Service: move it to ../Guard.middleware.ts",
         "err:   packages/shop/contract/src/Ext.external.ts:4 declares Client with Context.Service: move it to Client.port.ts, beside this file",
         "err:   packages/shop/contract/src/Only.external.ts:2 declares Only with Context.Service: rename the file to Only.port.ts"
@@ -463,7 +464,7 @@ describe("laws block-files", () => {
         },
         Effect.map(blockFiles(), render(blockFilesSentence))
       )
-      expect(printed(report).slice(1)).toEqual([
+      expect(A.drop(printed(report), 1)).toEqual([
         "err:   packages/shop/contract/src/Basket/Edit.payload.ts:2 declares Edited with Domain.Event: move it to commands/Edit.command.ts, with the command that records it",
         "err:   packages/shop/contract/src/Basket/Edit.payload.ts:3 declares Edit with Domain.Command: move it to commands/Edit.command.ts"
       ])
@@ -483,7 +484,7 @@ describe("laws block-files", () => {
         },
         Effect.map(blockFiles(), render(blockFilesSentence))
       )
-      expect(printed(report).slice(1)).toEqual([
+      expect(A.drop(printed(report), 1)).toEqual([
         "err:   packages/shop/domain/src/Chain.rules.ts:2 declares Chain with Domain.Aggregate: rename the file to Chain.aggregate.ts",
         "err:   packages/shop/domain/src/Required.rules.ts:2 declares Required with Domain.View: rename the file to Required.view.ts"
       ])
@@ -520,7 +521,7 @@ describe("laws block-files", () => {
         Effect.map(blockFiles(), render(blockFilesSentence))
       )
       expect(report.failed).toBe(true)
-      expect(printed(report).slice(1)).toEqual([
+      expect(A.drop(printed(report), 1)).toEqual([
         "err:   packages/shop/contract/src/Rates.gateway.tsx ends .gateway.tsx, which says what .port.tsx says: rename it to Rates.port.tsx",
         "err:   packages/shop/domain/src/Basket/Helpers.ts has no ending, so nothing says what kind of file it is: name it Helpers.<kind>.ts, with a kind the registry holds for a domain (Kinds.schema.ts)",
         "err:   packages/shop/domain/src/Basket/Ledger.store.ts ends .store.ts, which says what .port.ts says: rename it to Ledger.port.ts",
@@ -554,7 +555,7 @@ describe("laws block-files", () => {
         Effect.map(blockFiles(), render(blockFilesSentence))
       )
       expect(refused.failed).toBe(true)
-      expect(printed(refused).slice(1)).toEqual([
+      expect(A.drop(printed(refused), 1)).toEqual([
         "err:   packages/shop/host/src/Basket.rules.ts ends .rules.ts, a kind a host does not hold: move it to the contract, the domain or the web package of its context, or give it the ending of what it is",
         "err:   packages/shop/host/src/Basket.screen.tsx ends .screen.tsx, a kind a host does not hold: move it to the web package of its context, or give it the ending of what it is",
         "err:   packages/shop/web/src/BasketStore.adapter.ts ends .adapter.ts, a kind a web does not hold: move it to the host package of its context, or give it the ending of what it is"
@@ -593,7 +594,7 @@ describe("laws block-files", () => {
         Effect.map(blockFiles(), render(blockFilesSentence))
       )
       expect(refused.failed).toBe(true)
-      expect(printed(refused).slice(1)).toEqual([
+      expect(A.drop(printed(refused), 1)).toEqual([
         'err:   packages/shop/domain/src/Basket/Close.rules.ts:1 imports Event by name from ./events/Opened.event.ts: import the file whole, `import * as Opened from "./events/Opened.event.ts"`, and write Opened.Event',
         'err:   packages/shop/domain/src/Basket/Close.rules.ts:2 imports Command by name from ./commands/Open.command.ts: import the file whole, `import * as Open from "./commands/Open.command.ts"`, and write Open.Command',
         "err:   packages/shop/domain/src/Basket/commands/Empty.command.ts:2 exports no decide: export `decide` beside Command, read as Empty.decide",
@@ -625,7 +626,7 @@ describe("laws block-files", () => {
         Effect.map(blockFiles(), render(blockFilesSentence))
       )
       expect(refused.failed).toBe(true)
-      expect(printed(refused).slice(1)).toEqual([
+      expect(A.drop(printed(refused), 1)).toEqual([
         'err:   packages/shop/domain/test/Basket.story.test.ts:1 imports Event by name from ../src/Basket/events/Opened.event.ts: import the file whole, `import * as Opened from "../src/Basket/events/Opened.event.ts"`, and write Opened.Event',
         'err:   packages/shop/domain/test/Basket.story.test.ts:1 imports evolve by name from ../src/Basket/events/Opened.event.ts: import the file whole, `import * as Opened from "../src/Basket/events/Opened.event.ts"`, and write Opened.evolve',
         'err:   packages/shop/domain/test/support/world.ts:1 imports Command by name from ../../src/Basket/commands/Open.command.ts: import the file whole, `import * as Open from "../../src/Basket/commands/Open.command.ts"`, and write Open.Command',
@@ -658,7 +659,7 @@ describe("laws block-files", () => {
         Effect.map(blockFiles(), render(blockFilesSentence))
       )
       expect(refused.failed).toBe(true)
-      expect(printed(refused).slice(1)).toEqual([
+      expect(A.drop(printed(refused), 1)).toEqual([
         "err:   packages/shop/contract/src/values/Ids.id.ts ends .id.ts and exports no Ids: name the file for the id it declares, one to a file",
         "err:   packages/shop/contract/src/values/Ids.id.ts exports BasketId beside its id: one id to a file: move it to BasketId.id.ts, beside this file",
         "err:   packages/shop/contract/src/values/LineId.id.ts exports CartId beside its id: one id to a file: move it to CartId.id.ts, beside this file",
@@ -694,7 +695,7 @@ describe("laws block-files", () => {
         Effect.map(blockFiles(), render(blockFilesSentence))
       )
       expect(refused.failed).toBe(true)
-      expect(printed(refused).slice(1)).toEqual([
+      expect(A.drop(printed(refused), 1)).toEqual([
         "err:   packages/shop/domain/src/Cart holds 6 command files outside commands/: move them into packages/shop/domain/src/Cart/commands/, with the union that joins them",
         "err:   packages/shop/domain/src/Till holds 1 event file outside events/: move them into packages/shop/domain/src/Till/events/, with the union that joins them"
       ])
@@ -733,7 +734,7 @@ describe("laws block-files", () => {
         },
         Effect.map(blockFiles(), render(blockFilesSentence))
       )
-      expect(printed(refused).slice(1)).toEqual([
+      expect(A.drop(printed(refused), 1)).toEqual([
         "err:   packages/shop/domain/src/Basket/Watch.live.ts ends .live.ts, which is no kind in the registry: give it the ending of a kind a domain holds, or add the kind to the registry (Kinds.schema.ts)",
         "err:   packages/shop/domain/src/Shop.host.ts ends .host.ts, a kind a domain does not hold: move it to the host package of its context, or give it the ending of what it is",
         "err:   packages/shop/web/src/Auth.config.ts ends .config.ts, a kind a web does not hold: move it to the host package of its context, or give it the ending of what it is"
@@ -787,7 +788,7 @@ describe("laws block-files", () => {
         Effect.map(blockFiles(), render(blockFilesSentence))
       )
       expect(report.failed).toBe(true)
-      expect(printed(report).slice(1)).toEqual([
+      expect(A.drop(printed(report), 1)).toEqual([
         "err:   apps/shop/src/server/Orders.aggregate.ts ends .aggregate.ts, a kind an app does not hold: give it the ending of what it is: the registry holds .aggregate.ts for a domain (Kinds.schema.ts)",
         "err:   apps/shop/src/server/Orders.ts has no ending, so nothing says what kind of file it is: name it Orders.<kind>.ts, with a kind the registry holds for an app (Kinds.schema.ts)",
         "err:   packages/drivers/sql/src/Rows.ts has no ending, so nothing says what kind of file it is: name it Rows.<kind>.ts, with a kind the registry holds for a driver (Kinds.schema.ts)",
@@ -813,7 +814,7 @@ describe("laws block-files", () => {
         },
         Effect.map(blockFiles(), render(blockFilesSentence))
       )
-      expect(printed(report).slice(1)).toEqual([
+      expect(A.drop(printed(report), 1)).toEqual([
         "err:   packages/drivers/sql/src/Copied.types.ts ends .types.ts, which is no kind in the registry: give it the ending of a kind a driver holds, or add the kind to the registry (Kinds.schema.ts)"
       ])
     })

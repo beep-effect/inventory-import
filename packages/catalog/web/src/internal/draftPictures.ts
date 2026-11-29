@@ -1,35 +1,34 @@
 /**
  * The pictures of the import a draft follows: one that arrives, one that closes the import, and letting go.
- * Its package's own: the events of `Draft.state.ts` (`draftEvents.ts`) follow a picture through it.
+ * Its package's own: the events of the draft (`draftEvents.ts`) follow a picture through it.
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Data from "effect/Data"
-import { dual, identity } from "effect/Function"
 import * as Eq from "effect/Equal"
+import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+
+import type { Draft, DraftEvent, Named, Picture, Side, Stepped, TakenBackAt } from "../Draft.state.ts"
 import {
   DraftEffect,
   Said,
   changesBetween,
-  decisionsIn,
   eachDecision,
   only,
   sameDecision,
-  shown,
   startAgain,
   thenStep as then,
-  typedSkus,
-  waiting
+  typedSkus
 } from "../Draft.state.ts"
-import type { Draft, DraftEvent, Named, Picture, Side, Stepped, TakenBackAt } from "../Draft.state.ts"
-import { editing, heldAt, holdsNothing, known, latest, noneLiveSince } from "./draftHolds.ts"
-import { lined } from "./draftLines.ts"
-import { againstImport, joined, leaving, saidByImport } from "./draftNaming.ts"
-import { overBound, sending } from "./draftSaves.ts"
 import { holdingBack, reached } from "./draftConfirm.ts"
+import { editing, heldAt, holdsNothing, known, latest, noneLiveSince, overBound, shown } from "./draftHolds.ts"
+import { lined } from "./draftLines.ts"
+import { againstImport, decisionsIn, joined, leaving, saidByImport } from "./draftNaming.ts"
+import { sending, waiting } from "./draftSends.ts"
 
 // -- Pictures --------------------------------------------------------------------------------------------------------
 

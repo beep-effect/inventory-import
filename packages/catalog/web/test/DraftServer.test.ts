@@ -1,34 +1,45 @@
-import { assertTrue } from "@effect/vitest/utils"
-// The review's draft against the server's own handler, over the in-memory twins: a save of hers partly written (a part
-// not applied, or one a match took back since) whose answer was lost goes again over what this tab sent, and the server
-// finds it as hers, in either order and after a reload. Where the server still cannot tell (a decision sent before a
-// match, named by a save made after it), the line says what is saved and never that somebody else decided it.
+/**
+ * The review's draft against the server's own handler, over the in-memory twins: a save of hers partly written (a part
+ * not applied, or one a match took back since) whose answer was lost goes again over what this tab sent, and the server
+ * finds it as hers, in either order and after a reload. Where the server still cannot tell (a decision sent before a
+ * match, named by a save made after it), the line says what is saved and never that somebody else decided it.
+ *
+ * @packageDocumentation
+ */
+
 import { describe, expect, layer } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as SecureRandom from "effect/crypto/SecureRandom"
-import { decisionFromFlags, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
+
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
-import { ImportEvent } from "@inventory/catalog-contract/Import/Import.read"
+import { SaveRequest, decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
-import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
+import { ImportEvent } from "@inventory/catalog-contract/Import/Import.read"
 import { StagedTable, UploadHead } from "@inventory/catalog-contract/Staging/Staged.read"
+import { UploadChunk } from "@inventory/catalog-contract/Staging/Upload.payload"
+import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import type { Field } from "@inventory/catalog-contract/values/Field.value"
-import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
+import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
 import { CurrentActor } from "@inventory/kernel/Actor"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
-import { DraftEffect, DraftEvent, emptyDraft, shown, step, waiting } from "../src/Draft.state.ts"
+
+import { step } from "../src/Draft.rules.ts"
 import type { Draft } from "../src/Draft.state.ts"
+import { DraftEffect, DraftEvent, emptyDraft } from "../src/Draft.state.ts"
+import { shown } from "../src/internal/draftHolds.ts"
+import { waiting } from "../src/internal/draftSends.ts"
 import { keptForm } from "../src/internal/storedWaiting.ts"
-import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
-import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
-import { UploadChunk } from "@inventory/catalog-contract/Staging/Upload.payload"
 
 const App = Layer.mergeAll(catalogMemory, SecureRandom.layerWebCrypto)
 
@@ -117,7 +128,10 @@ const opened = Effect.gen(function* () {
     for (const effect of stepped.effects) if (DraftEffect.$is("Send")(effect)) sends.push(effect)
   }
   /** The last save the draft asked for reaches the server; its answer reaches the draft when `arrives` is run. */
-  const taken = Effect.fnUntraced(function* () {
+  const taken = Effect.fnUntraced(function* (): Effect.fn.Return<
+    { readonly answer: SaveAnswer; readonly arrives: (lost: boolean) => void },
+    SaveRefusal
+  > {
     const expectedSome1 = A.last(sends)
     assertTrue(O.isSome(expectedSome1), "expected A.last(sends)")
     const send = expectedSome1.value
@@ -138,24 +152,37 @@ const opened = Effect.gen(function* () {
     }
   })
   /** The last save the draft asked for reaches the server; `lost`: its answer never comes back. */
-  const save = Effect.fnUntraced(function* (lost: boolean) {
+  const save = Effect.fnUntraced(function* (lost: boolean): Effect.fn.Return<SaveAnswer, SaveRefusal> {
     const { answer, arrives } = yield* taken()
     arrives(lost)
     return answer
   })
+
+  type SaveAnswer = Effect.Success<ReturnType<typeof imports.decide>>
+  type SaveRefusal = Effect.Error<ReturnType<typeof imports.decide>>
+
   /** Marcus decides a row on what the server holds now. */
-  const elsewhere = Effect.fnUntraced(function* (row: string, decision: SavedDecisions[string]) {
-    const now = yield* read
-    return yield* imports
-      .decide({
-        params,
-        payload: SaveRequest.make(
-          { over: {}, madeOn: { [row]: now.revision }, set: { [row]: decision }, clear: [] },
-          { disableChecks: true }
-        )
-      })
-      .pipe(as(marcus))
-  })
+  const elsewhere: {
+    (decision: SavedDecisions[string]): (row: string) => Effect.Effect<SaveAnswer, SaveRefusal>
+    (row: string, decision: SavedDecisions[string]): Effect.Effect<SaveAnswer, SaveRefusal>
+  } = dual(
+    2,
+    Effect.fnUntraced(function* (
+      row: string,
+      decision: SavedDecisions[string]
+    ): Effect.fn.Return<SaveAnswer, SaveRefusal> {
+      const now = yield* read
+      return yield* imports
+        .decide({
+          params,
+          payload: SaveRequest.make(
+            { over: {}, madeOn: { [row]: now.revision }, set: { [row]: decision }, clear: [] },
+            { disableChecks: true }
+          )
+        })
+        .pipe(as(marcus))
+    })
+  )
   const look = Effect.map(read, (view) => happen(arrived(view)))
   const match = (field: Field, heading: (typeof headings)[number]) =>
     imports

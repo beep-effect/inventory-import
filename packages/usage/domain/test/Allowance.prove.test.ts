@@ -7,7 +7,7 @@
  *
  * @packageDocumentation
  */
-import * as Prove from "@alchemy.run/domain/Prove"
+
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
@@ -15,7 +15,10 @@ import * as Effect from "effect/Effect"
 import type * as FileSystem from "effect/FileSystem"
 import * as Match from "effect/Match"
 import type * as Path from "effect/Path"
-import { Allowance } from "../src/Allowance/Allowance.aggregate.ts"
+
+import * as Prove from "@alchemy.run/domain/Prove"
+
+import { Allowance } from "@inventory/usage-domain/Allowance/Allowance.aggregate"
 
 /** How a rule stands after its proof, in the report's own words. Only "proved" is a proof for every state and input. */
 const standingOf = (verdict: Prove.Verdict): string =>

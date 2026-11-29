@@ -1,19 +1,28 @@
+/**
+ * Local change: its native Map and Set moved to Effect's collections (collections:check, 2026-11-29); no longer as its
+ * registry has it.
+ *
+ * @packageDocumentation
+ */
+
 import * as A from "effect/Array"
+import * as MutableHashMap from "effect/MutableHashMap"
+import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Str from "effect/String"
-import { constructFilterFn, constructRow, makeObjectMap, tableMemo } from "@tanstack/react-table"
+
 import type { ColumnFilter, FilterFn, Row, RowData, RowModel, Table, TableFeatures } from "@tanstack/react-table"
+import { constructFilterFn, constructRow, makeObjectMap, tableMemo } from "@tanstack/react-table"
 
 import type {
   ColumnFilterItem,
   DataTableColumnMeta,
   JoinOperator
 } from "@inventory/ui/components/data-table/data-table-types"
-
 import {
-  asFilterItems,
   FilterOperators,
   OrderingOperators,
+  asFilterItems,
   createPlainFilter,
   getActiveFiltersKey,
   getFilterVariant,
@@ -285,17 +294,24 @@ function getFilteredRowModel<TFeatures extends TableFeatures, TData extends RowD
   instance: FilteringInstance<TFeatures, TData>
 ): RowModel<TFeatures, TData> {
   const joinOperator = instance.atoms.joinOperator?.get() ?? "and"
-  const testsByColumn = new Map<string, RowTest<TFeatures, TData>[]>()
+  const testsByColumn = MutableHashMap.empty<string, RowTest<TFeatures, TData>[]>()
 
   for (const filter of asFilterItems(instance.atoms.columnFilters?.get() ?? [])) {
     const column = instance.getColumn(filter.id)
     const test = column ? getFilterTest(column, filter) : null
     if (!test) continue
-    testsByColumn.set(filter.id, [...(testsByColumn.get(filter.id) ?? []), test])
+    MutableHashMap.set(
+      testsByColumn,
+      filter.id,
+      O.match(MutableHashMap.get(testsByColumn, filter.id), {
+        onNone: () => [test],
+        onSome: (tests) => [...tests, test]
+      })
+    )
   }
 
   const globalTests = getGlobalFilterTests(instance)
-  const hasFilters = testsByColumn.size > 0 || A.isReadonlyArrayNonEmpty(globalTests)
+  const hasFilters = MutableHashMap.size(testsByColumn) > 0 || A.isReadonlyArrayNonEmpty(globalTests)
 
   for (const row of rowModel.flatRows) {
     const results = makeObjectMap<boolean>()

@@ -1,15 +1,18 @@
 /**
  * The lines of a draft: the one rule (`lined`) that draws every row's line after anything happens.
- * Its package's own: `step` in `Draft.state.ts` runs it after every event.
+ * Its package's own: `step` in `Draft.rules.ts` runs it after every event.
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import { eachDecision, sameDecision } from "../Draft.state.ts"
+
 import type { Draft, Side } from "../Draft.state.ts"
+import { eachDecision, sameDecision } from "../Draft.state.ts"
+import type { Book } from "./draftHolds.ts"
 import {
   editing,
   flying,
@@ -18,14 +21,13 @@ import {
   isHeld,
   knownOf,
   knows,
+  overBound,
   ownSide,
   putLine,
   putUnsent,
   sidesOf,
   standsOver
 } from "./draftHolds.ts"
-import type { Book } from "./draftHolds.ts"
-import { overBound } from "./draftSaves.ts"
 
 // -- The lines -------------------------------------------------------------------------------------------------------
 
@@ -123,8 +125,9 @@ const linedRow: {
   const goesAsHeld = (side: Side): boolean => isHeld(draft, rowId, side) && !asksBeside(side)
   // This tab's own the server holds leaves the line as one that waits does above: what it was sent as may still be on
   // the server (the picture may be older than a save of it whose answer was lost), so the next decision of the row
-  // stands over that too, and what the server holds of it is never said as somebody else's.
-  const heldHere = A.filter(all, (side) => side.here && isGood(side) && goesAsHeld(side))
+  // stands over that too, and what the server holds of it is never said as somebody else's. A refused one keeps the
+  // same: the refusal says only that its own save wrote nothing, and what it stood over may be an earlier save of hers.
+  const heldHere = A.filter(all, (side) => side.here && goesAsHeld(side))
   if (A.isReadonlyArrayNonEmpty(heldHere)) {
     book.sentBefore[rowId] = A.takeRight(
       eachDecision([

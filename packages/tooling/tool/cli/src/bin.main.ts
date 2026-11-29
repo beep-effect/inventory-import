@@ -7,6 +7,7 @@
  *
  * @packageDocumentation
  */
+
 import * as BunRuntime from "@effect/platform-bun/BunRuntime"
 import * as BunServices from "@effect/platform-bun/BunServices"
 import * as Cause from "effect/Cause"
@@ -14,21 +15,23 @@ import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Stdio from "effect/Stdio"
-import { changedCheckArguments } from "./commands/Check/CheckChanged.schema.ts"
 import * as Command from "effect/cli/Command"
 import * as Digest from "effect/crypto/Digest"
-import { Workstation } from "./commands/Infra/Workstation.service.ts"
-import { Vitest } from "./commands/Mutants/Vitest.service.ts"
-import { GitHubLive } from "./commands/Pr/GitHub.service.ts"
-import { SessionSourcesLive } from "./commands/Pr/SessionSources.service.ts"
+
 import { Repo } from "./Repo.service.ts"
 import { rootCommand } from "./Root.command.ts"
+import { changedCheckArguments } from "./commands/Check/CheckChanged.schema.ts"
+import { Workstation } from "./commands/Infra/Workstation.service.ts"
+import { Vitest } from "./commands/Mutants/Vitest.service.ts"
+import { CheckedOutLive } from "./commands/Pr/CheckedOut.service.ts"
+import { GitHubLive } from "./commands/Pr/GitHub.service.ts"
+import { SessionSourcesLive } from "./commands/Pr/SessionSources.service.ts"
 
 /**
- * What every command runs with: the workstation's tools, vitest, GitHub and a session's sources (`pr`), the
- * repository, Bun's services and a digest.
+ * What every command runs with: the workstation's tools, vitest, GitHub and a session's sources (`pr`), the branch
+ * checked out in a folder (`hook bash`), the repository, Bun's services and a digest.
  */
-const services = Layer.mergeAll(Workstation.layer, Vitest.layer, GitHubLive, SessionSourcesLive).pipe(
+const services = Layer.mergeAll(Workstation.layer, Vitest.layer, GitHubLive, SessionSourcesLive, CheckedOutLive).pipe(
   Layer.provideMerge(Repo.layer()),
   Layer.provideMerge(BunServices.layer),
   Layer.provide(Digest.layerWebCrypto)

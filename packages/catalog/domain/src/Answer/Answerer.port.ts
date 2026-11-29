@@ -5,17 +5,21 @@
  *
  * @packageDocumentation
  */
-import { aiUnavailable } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
-import type { AiUnavailable } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
-import type { AiTrouble } from "@inventory/catalog-contract/Answer/values/AiTrouble.value"
-import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
+
+import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
-import * as Layer from "effect/Layer"
 import { dual } from "effect/Function"
+import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
+
+import type { AiUnavailable } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
+import { aiUnavailable } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
+import type { AiTrouble } from "@inventory/catalog-contract/Answer/values/AiTrouble.value"
+import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
+
 import { ModelAvailability } from "../values/ModelAvailability.value.ts"
 
 /** One question for the model: what it is asked, under what name it is traced, and how long its answer may be. */
@@ -109,7 +113,7 @@ export class Answerer extends Context.Service<Answerer, AnswererShape>()(
             _self: ModelQuestion,
             schema: Sc
           ): Effect.fn.Return<ModelAnswered<Sc["Type"]>, AiUnavailable> {
-            const script = yield* Ref.getAndUpdate(left, (answers) => answers.slice(1))
+            const script = yield* Ref.getAndUpdate(left, (answers) => A.drop(answers, 1))
             const next = O.fromUndefinedOr(script[0])
             if (O.isNone(next)) return yield* aiUnavailable({ kind: "down", retryable: true })
             if (next.value.kind === "trouble") {

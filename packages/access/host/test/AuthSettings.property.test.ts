@@ -5,12 +5,10 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
-import { authSettings } from "@inventory/access-host/Config"
-import { testAccountPassword } from "@inventory/access-host/TestAccounts"
-import { passwordToVerify } from "@inventory/access-domain/Session/StagePassword.rules"
-import * as A from "effect/Array"
 import * as Arbitrary from "effect/Arbitrary"
+import * as A from "effect/Array"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
 import * as Match from "effect/Match"
@@ -19,6 +17,10 @@ import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import { passwordToVerify } from "@inventory/access-domain/Session/StagePassword.rules"
+import { authSettings } from "@inventory/access-host/Config"
+import { testAccountPassword } from "@inventory/access-host/TestAccounts"
 
 const runs = { arbitrary: { runs: 200 } }
 

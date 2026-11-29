@@ -6,14 +6,16 @@
  *
  * @packageDocumentation
  */
-import * as Str from "effect/String"
+
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as Str from "effect/String"
+import * as Headers from "effect/http/Headers"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
 import type * as HttpClientResponse from "effect/http/HttpClientResponse"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
-import * as Headers from "effect/http/Headers"
+
 import { pageMemberHeader } from "@inventory/access-contract/Access.contract"
 import { serverAnswered } from "@inventory/client/ConnectionAtoms"
 import {

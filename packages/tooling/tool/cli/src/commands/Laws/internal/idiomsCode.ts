@@ -12,20 +12,28 @@
  *   (`// @ts-…`, `/// <reference …>`, `// oxlint-…`, `// eslint-…`), before any statement. A `//` or a `/* *\/` there is
  *   a break in any file. In a source module, no comment there is a break, and so is a JSDoc block with no
  *   `@packageDocumentation`. A comment after an opening `"use client"` is read as a header written in the wrong
- *   place.
+ *   place. A header with no blank line after it is a break too (`docs/standards/imports.md`, IM-2): oxfmt keeps a
+ *   comment with the import under it, so the header would move down when its first import does.
+ * - ID-3, a native array method `@effect/tsgo` does not flag: a call of `.includes`, `.slice`, `.at`, `.indexOf`,
+ *   `.lastIndexOf`, `.sort`, `.reverse` or `.concat` on any value, and `Array.from(…)` or `Array.of(…)`. The string
+ *   methods of the same names are refused by the type-check's `preferEffectString` first, so what passes it and still
+ *   calls one is a list, a typed array or a class of its own; the law names the place and the type-check settles which.
+ *   Only TypeScript is read: the plain `.mjs` scripts are outside the type-check and outside the rule.
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
 import * as Str from "effect/String"
+
 import type { ListedSource } from "./listed.ts"
 import { nodesOf } from "./shapesCode.ts"
-import { isNode } from "./tryCode.ts"
 import type { Node } from "./tryCode.ts"
+import { isNode } from "./tryCode.ts"
 
 /** What `.length` is compared with to test for emptiness: every comparison. */
 const comparisons: ReadonlyArray<string> = ["===", "!==", "==", "!=", ">", "<", ">=", "<="]
@@ -36,8 +44,12 @@ const equalities: ReadonlyArray<string> = ["===", "!==", "==", "!="]
 /** The Effect modules whose `length` reads a list's or a text's length, under the names `imports:check` fixes. */
 const lengthModules: ReadonlyArray<string> = ["A", "Str"]
 
-/** What a value is under parentheses, an optional chain, `!`, `as` or `satisfies`. */
-const bare = (node: unknown): unknown =>
+/**
+ * What a value is under parentheses, an optional chain, `!`, `as` or `satisfies`.
+ *
+ * @example bare(parenthesized) // the expression inside
+ */
+export const bare = (node: unknown): unknown =>
   isNode(node) &&
   (node.type === "ParenthesizedExpression" ||
     node.type === "ChainExpression" ||
@@ -47,8 +59,19 @@ const bare = (node: unknown): unknown =>
     ? bare(node["expression"])
     : node
 
-const isNamed = (node: unknown, names: ReadonlyArray<string>): boolean =>
-  isNode(node) && node.type === "Identifier" && P.isString(node["name"]) && A.contains(names, node["name"])
+/**
+ * Whether a node is an identifier with one of `names`.
+ *
+ * @example isNamed(identifierA, ["A", "Str"]) // true
+ */
+export const isNamed: {
+  (names: ReadonlyArray<string>): (node: unknown) => boolean
+  (node: unknown, names: ReadonlyArray<string>): boolean
+} = dual(
+  2,
+  (node: unknown, names: ReadonlyArray<string>): boolean =>
+    isNode(node) && node.type === "Identifier" && P.isString(node["name"]) && A.contains(names, node["name"])
+)
 
 /** Whether a value reads a length: `xs.length`, `xs?.length`, `A.length(xs)` or `Str.length(s)`. */
 const readsLength = (value: unknown): boolean => {
@@ -131,6 +154,85 @@ export const emptinessTests = (program: Node): ReadonlyArray<number> =>
     })
   })
 
+/** The array methods `preferEffectArray` leaves alone, each with its `effect/Array` twin. */
+const nativeArrayMethods: ReadonlyArray<string> = [
+  "includes",
+  "slice",
+  "at",
+  "indexOf",
+  "lastIndexOf",
+  "sort",
+  "reverse",
+  "concat"
+]
+
+/** The constructors of the global `Array` the law refuses: `Array.from` and `Array.of`. */
+const nativeArrayStatics: ReadonlyArray<string> = ["from", "of"]
+
+/** A TypeScript file, the only kind ID-3 reads: the `.mjs` scripts are outside the type-check. */
+const isTypeScript = (file: string): boolean => /\.[cm]?tsx?$/.test(file)
+
+/**
+ * The offsets of every call of a native array method `@effect/tsgo` does not flag (ID-3): `xs.includes(x)`,
+ * `xs.slice(…)`, `xs.at(i)`, `xs.indexOf(x)`, `xs.lastIndexOf(x)`, `xs.sort(…)`, `xs.reverse()`, `xs.concat(ys)`,
+ * `Array.from(…)` and `Array.of(…)`, through an optional chain too. A computed member (`xs["at"]`), a call on a
+ * namespace import (`A.sort(…)`, `Str.slice(…)`) and a tagged union's guard (`X.guards.sort(change)`) are not read.
+ *
+ * @example nativeArrayCalls(program, { file: "a.ts", source, comments }) // [offset of `xs.includes(x)`]
+ */
+export const nativeArrayCalls: {
+  (read: ListedSource): (program: Node) => ReadonlyArray<number>
+  (program: Node, read: ListedSource): ReadonlyArray<number>
+} = dual(2, (program: Node, read: ListedSource): ReadonlyArray<number> => {
+  if (!isTypeScript(read.file)) return []
+  const modules = namespaceImports(program)
+  return A.flatMap(nodesOf(program), (node): ReadonlyArray<number> =>
+    A.some(memberCallees(node), (callee) => isNativeArrayMember(callee, modules)) ? [node.start] : []
+  )
+})
+
+/** A call's callee when it is a plain member (`x.name`, `x?.name`), none for a computed one or any other node. */
+const memberCallees = (node: Node): ReadonlyArray<Node> => {
+  if (node.type !== "CallExpression") return []
+  const callee = bare(node["callee"])
+  return isNode(callee) && callee.type === "MemberExpression" && callee["computed"] !== true ? [callee] : []
+}
+
+/** A member ID-3 refuses: one of the list methods on a value, or `Array.from`/`Array.of`; never a module's function. */
+const isNativeArrayMember = (callee: Node, modules: ReadonlyArray<string>): boolean => {
+  const property = callee["property"]
+  const object = bare(callee["object"])
+  if (isNamed(object, modules) || isGuards(object)) return false
+  return isNamed(property, nativeArrayMethods) || (isNamed(property, nativeArrayStatics) && isNamed(object, ["Array"]))
+}
+
+/** `X.guards`: a tagged union's guards, keyed by its case names, so `X.guards.sort(…)` tests for the `sort` case. */
+const isGuards = (object: unknown): boolean =>
+  isNode(object) &&
+  object.type === "MemberExpression" &&
+  object["computed"] !== true &&
+  isNamed(object["property"], ["guards"])
+
+/** The nodes a field of a node holds, when it holds a list: a program's statements, an import's specifiers. */
+const nodesIn = (node: Node, key: string): ReadonlyArray<Node> => {
+  const value = node[key]
+  return A.isArray(value) ? A.filter(value, isNode) : []
+}
+
+/** The name a namespace specifier binds (`* as X`), or none for any other specifier. */
+const namespaceName = (specifier: Node): ReadonlyArray<string> => {
+  const local = specifier["local"]
+  return specifier.type === "ImportNamespaceSpecifier" && isNode(local) && P.isString(local["name"])
+    ? [local["name"]]
+    : []
+}
+
+/** The names a file's `import * as X from "…"` binds: a call on one is a module's function, never a method. */
+const namespaceImports = (program: Node): ReadonlyArray<string> =>
+  A.flatMap(nodesIn(program, "body"), (statement) =>
+    statement.type === "ImportDeclaration" ? A.flatMap(nodesIn(statement, "specifiers"), namespaceName) : []
+  )
+
 /** One comment, as `oxc-parser` gives it. */
 interface Comment {
   readonly type: string
@@ -157,8 +259,12 @@ const isHeader = (comment: Comment): boolean => isJsDoc(comment) && /@packageDoc
 /** Whether a statement is a directive, such as `"use client"`. */
 const isDirectiveStatement = (statement: Node): boolean => P.isString(statement["directive"])
 
-/** Where a test, by its path from the root, is: a `test/` or `tests/` folder, or a `.test.` or `.spec.` file. */
-const isTest = (file: string): boolean =>
+/**
+ * Where a test, by its path from the root, is: a `test/` or `tests/` folder, or a `.test.` or `.spec.` file.
+ *
+ * @example isTest("packages/client/test/SayError.test.ts") // true
+ */
+export const isTest = (file: string): boolean =>
   /(?:^|\/)(?:test|tests|__tests__)\//.test(file) || /\.(?:test|spec)\.[cm]?[jt]sx?$/.test(file)
 
 /** A tool's configuration file: `vite.config.ts`, `vitest.config.ts`, `oxlint.config.ts` and the like. */
@@ -177,7 +283,8 @@ const isVendoredUi = (file: string): boolean =>
 export const isSourceModule = (file: string): boolean => !isTest(file) && !isConfig(file) && !isVendoredUi(file)
 
 /**
- * The offset of a file's header that breaks I3, or of its first line when a source module has none.
+ * The offset of a file's header that breaks I3, of its first line when a source module has none, or of the header's
+ * end when no blank line follows it (IM-2).
  *
  * @example headersBroken(program, { file: "a.ts", source: "// a\nexport {}", comments }) // [0]
  */
@@ -194,10 +301,18 @@ export const headersBroken: {
   const firstStatement = O.match(A.head(statements), { onNone: () => read.source.length, onSome: (s) => s.start })
   const source = isSourceModule(read.file)
   return O.match(A.head(before(firstStatement)), {
-    onSome: (opening) => (isHeader(opening) || (!source && isJsDoc(opening)) ? [] : [opening.start]),
+    onSome: (opening) =>
+      isHeader(opening) ? blankAfter(read.source, opening) : !source && isJsDoc(opening) ? [] : [opening.start],
     onNone: () => misplacedHeader({ statements, comments: before, firstStatement, source, length: read.source.length })
   })
 })
+
+/** A header's end, when the line after it is not blank and the file goes on (IM-2). */
+const blankAfter = (source: string, header: Comment): ReadonlyArray<number> => {
+  const end = header.start + Str.length(header.value) + 4
+  const rest = Str.slice(end)(source)
+  return Str.isEmpty(Str.trim(rest)) || /^[ \t]*\r?\n[ \t]*\r?\n/.test(rest) ? [] : [end]
+}
 
 /** No comment before the first statement: one that follows an opening "use client" is a header in the wrong place. */
 const misplacedHeader = (file: {

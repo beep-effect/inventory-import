@@ -4,15 +4,20 @@
  *
  * @packageDocumentation
  */
+
+import type * as O from "effect/Option"
+import * as S from "effect/Schema"
+import * as Tuple from "effect/Tuple"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import { Change } from "@inventory/catalog-contract/Import/Change.read"
-import { maxReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
+import { maxReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { ItemFields } from "@inventory/catalog-contract/Item/Item.read"
 import { maxPart } from "@inventory/catalog-contract/Staging/Staged.read"
 import { RowNumber } from "@inventory/catalog-contract/values/RowNumber.value"
-import { LiteralKit } from "@beep/schema/LiteralKit"
-import * as Tuple from "effect/Tuple"
-import * as S from "effect/Schema"
+
 import { Sentence } from "../Confirm/values/Sentence.value.ts"
 
 /** A value of a ready row that differs from its file, and who decided it when a person did. */
@@ -26,6 +31,13 @@ export class PlannedChange extends S.Opaque<PlannedChange, { readonly brand: uni
     )
   }).annotate({ identifier: "PlannedChange", description: "A changed value a confirm will record" })
 ) {}
+/** `PlannedChange` on the wire. */
+export declare namespace PlannedChange {
+  export interface Encoded {
+    readonly change: Change.Encoded
+    readonly decidedByName: O.Option<string>
+  }
+}
 
 /** The four things a confirm does with an item of the file. */
 export const PlannedStatus = LiteralKit(["ready", "update", "already", "notImported"]).annotate({
@@ -34,6 +46,10 @@ export const PlannedStatus = LiteralKit(["ready", "update", "already", "notImpor
 })
 /** The decoded value of `PlannedStatus`. */
 export type PlannedStatus = typeof PlannedStatus.Type
+/** `PlannedStatus` on the wire. */
+export declare namespace PlannedStatus {
+  export type Encoded = "ready" | "update" | "already" | "notImported"
+}
 
 // Where the item is in the file, and what the file calls it. The row and the part are the ones the contract's row id
 // is made of (`rowId`): a row of the file from 1 up, and a part that is 0 for a row of one item.
@@ -67,6 +83,18 @@ export class PlannedReady extends S.Opaque<PlannedReady, { readonly brand: uniqu
     description: "The row becomes a new item"
   })
 ) {}
+/** `PlannedReady` on the wire. */
+export declare namespace PlannedReady {
+  export interface Encoded {
+    readonly status: "ready"
+    readonly rowNumber: RowNumber.Encoded
+    readonly part: number
+    readonly sku: string
+    readonly name: string
+    readonly item: ItemFields.Encoded
+    readonly changes: ReadonlyArray<PlannedChange.Encoded>
+  }
+}
 
 export class PlannedUpdate extends S.Opaque<PlannedUpdate, { readonly brand: unique symbol }>()(
   S.Struct({ status: S.tag("update"), ...written }).annotate({
@@ -74,6 +102,18 @@ export class PlannedUpdate extends S.Opaque<PlannedUpdate, { readonly brand: uni
     description: "The row replaces the stored item with its SKU, as the person chose"
   })
 ) {}
+/** `PlannedUpdate` on the wire. */
+export declare namespace PlannedUpdate {
+  export interface Encoded {
+    readonly status: "update"
+    readonly rowNumber: RowNumber.Encoded
+    readonly part: number
+    readonly sku: string
+    readonly name: string
+    readonly item: ItemFields.Encoded
+    readonly changes: ReadonlyArray<PlannedChange.Encoded>
+  }
+}
 
 export class PlannedAlready extends S.Opaque<PlannedAlready, { readonly brand: unique symbol }>()(
   S.Struct({ status: S.tag("already"), ...place, reason }).annotate({
@@ -81,6 +121,17 @@ export class PlannedAlready extends S.Opaque<PlannedAlready, { readonly brand: u
     description: "The row says what is stored already: nothing is written for it"
   })
 ) {}
+/** `PlannedAlready` on the wire. */
+export declare namespace PlannedAlready {
+  export interface Encoded {
+    readonly status: "already"
+    readonly rowNumber: RowNumber.Encoded
+    readonly part: number
+    readonly sku: string
+    readonly name: string
+    readonly reason: string
+  }
+}
 
 export class PlannedNotImported extends S.Opaque<PlannedNotImported, { readonly brand: unique symbol }>()(
   S.Struct({ status: S.tag("notImported"), ...place, reason, decidedBy: DecidedBy }).annotate({
@@ -88,6 +139,18 @@ export class PlannedNotImported extends S.Opaque<PlannedNotImported, { readonly 
     description: "The row is left out: by the person, or because nobody settled it"
   })
 ) {}
+/** `PlannedNotImported` on the wire. */
+export declare namespace PlannedNotImported {
+  export interface Encoded {
+    readonly status: "notImported"
+    readonly rowNumber: RowNumber.Encoded
+    readonly part: number
+    readonly sku: string
+    readonly name: string
+    readonly reason: string
+    readonly decidedBy: DecidedBy.Encoded
+  }
+}
 
 /** What a confirm does with one item of the file, by `status`. */
 export const PlannedRow = PlannedStatus.mapMembers(() =>
@@ -98,3 +161,11 @@ export const PlannedRow = PlannedStatus.mapMembers(() =>
 )
 /** The decoded value of `PlannedRow`. */
 export type PlannedRow = typeof PlannedRow.Type
+/** `PlannedRow` on the wire. */
+export declare namespace PlannedRow {
+  export type Encoded =
+    | PlannedReady.Encoded
+    | PlannedUpdate.Encoded
+    | PlannedAlready.Encoded
+    | PlannedNotImported.Encoded
+}

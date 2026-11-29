@@ -1,20 +1,21 @@
 /**
- * A draft's saves: what is sent, and what each answer of the server does to the rows that were out.
- * Its package's own: the events of `Draft.state.ts` (`draftEvents.ts`) send and answer through it.
+ * A draft's saves: what each answer of the server does to the rows that were out (what is sent is `draftSends.ts`).
+ * Its package's own: the events of the draft (`draftEvents.ts`) answer through it.
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Data from "effect/Data"
 import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+
+import type { Draft, DraftEvent, RowChanges, RowDecision, Side, Sides, Stepped } from "../Draft.state.ts"
 import {
   DraftEffect,
   Said,
-  deltaOf,
   eachDecision,
-  linesShown,
   none,
   only,
   over,
@@ -22,8 +23,8 @@ import {
   thenStep as then,
   typedSkus
 } from "../Draft.state.ts"
-import type { Draft, DraftEvent, LineShown, RowChanges, RowDecision, Side, Sides, Stepped } from "../Draft.state.ts"
-import { dateOf, firstSent, matchWithin, oldestOf, partsNamed, partsOf, withParts } from "./draftParts.ts"
+import { confirming, holdingBack } from "./draftConfirm.ts"
+import type { LineShown } from "./draftHolds.ts"
 import {
   changeLatest,
   changesOf,
@@ -34,107 +35,20 @@ import {
   known,
   landedRows,
   latest,
+  linesShown,
   noneLive,
   ownSide,
   putLine,
   sidesOf
 } from "./draftHolds.ts"
 import { lined, withSides } from "./draftLines.ts"
-import { againstImport, leaving, naming } from "./draftNaming.ts"
 import type { OfRow } from "./draftNaming.ts"
-import { confirming, holdingBack } from "./draftConfirm.ts"
+import { againstImport, leaving, naming } from "./draftNaming.ts"
+import { dateOf, partsNamed, partsOf, withParts } from "./draftParts.ts"
 import { letGo } from "./draftPictures.ts"
+import { landingUnknown, outWith, sending, withoutStray } from "./draftSends.ts"
 
 // -- Saves -----------------------------------------------------------------------------------------------------------
-
-/** The most decisions a row may name as what it may be written over, as the contract bounds it. */
-export const overBound = 50
-
-/**
- * What a row that waited may be written over: what the server may hold of it from this tab (`Side.seen`), the decision
- * sent before and still of a fate not known among them, so a save of hers partly written (a part not applied, or taken
- * back by a match since) and whose answer was lost is found as hers. The server judges each named decision with what a
- * match, or the save itself, did not apply of it. A decision never sent is never named: a first send names only what
- * the server was known to hold. Named by value, a colleague's decision equal to one of these is written over as hers;
- * the server cannot tell the two apart.
- */
-const overOf = (side: Side): ReadonlyArray<O.Option<RowDecision>> => A.takeRight(eachDecision(side.seen), overBound)
-
-/** Sends what waits when nothing is out: one save carries every row changed since the last one was sent. */
-export const sending = (input: Draft): Stepped => {
-  const draft = lined(input)
-  if (O.isSome(draft.flight) || R.isEmptyReadonlyRecord(draft.unsent)) return only(draft)
-  // With no picture held (the draft was let go, and the step has not read the import since) nothing says whether the
-  // import can still be decided; nor while a picture is awaited after a confirm that was refused or lost.
-  if (O.isNone(draft.held) || draft.waitsForPicture) return { draft, effects: [DraftEffect.Ask()] }
-  const rows = R.map(draft.unsent, (side) => firstSent(draft, side))
-  const id = draft.lastId + 1
-  return {
-    draft: {
-      ...draft,
-      lastId: id,
-      flight: O.some({ id, rows }),
-      unsent: R.filter(draft.unsent, (side) => O.isSome(matchWithin(draft, side)))
-    },
-    effects: [
-      DraftEffect.Send({
-        id,
-        delta: deltaOf(changesOf(rows)),
-        madeOn: R.map(rows, oldestOf),
-        over: R.map(
-          R.filter(rows, (side) => !side.live),
-          overOf
-        )
-      })
-    ]
-  }
-}
-
-/**
- * The rows that were out go back under whatever was decided since, with what the server may now hold of each: none of
- * them is live any more.
- */
-const backToUnsent = (draft: Draft, rows: Sides, mayHold: (sent: Side) => Side["seen"]): Draft =>
-  editing(noneLive({ ...draft, flight: O.none() }), (book) => {
-    for (const [rowId, sent] of R.toEntries(rows)) {
-      if (O.isSome(latest(book, rowId))) {
-        changeLatest(book, rowId, (side) => O.some({ ...side, seen: eachDecision([...side.seen, ...mayHold(sent)]) }))
-      } else {
-        book.unsent[rowId] = { ...sent, live: false, seen: eachDecision([...sent.seen, ...mayHold(sent)]) }
-      }
-    }
-  })
-
-/** Back, with a fate not known: the server may hold each of them. */
-export const landingUnknown: {
-  (draft: Draft, rows: Sides): Draft
-  (rows: Sides): (draft: Draft) => Draft
-} = dual(2, (draft: Draft, rows: Sides): Draft => backToUnsent(draft, rows, (sent) => [sent.decision]))
-
-/** Back, with the server's word that it wrote none of them. */
-export const notLanded: {
-  (draft: Draft, rows: Sides): Draft
-  (rows: Sides): (draft: Draft) => Draft
-} = dual(2, (draft: Draft, rows: Sides): Draft => backToUnsent(draft, rows, () => []))
-
-/** The rows out with this id: none where another save or confirm is out, or none is. */
-export const outWith: {
-  (draft: Draft, id: number): O.Option<Sides>
-  (id: number): (draft: Draft) => O.Option<Sides>
-} = dual(2, (draft: Draft, id: number): O.Option<Sides> =>
-  O.map(
-    O.filter(draft.flight, (flight) => flight.id === id),
-    (flight) => flight.rows
-  )
-)
-
-/** An answer nobody waits for any more has come: nothing is remembered of its save. */
-export const withoutStray: {
-  (draft: Draft, id: number): Draft
-  (id: number): (draft: Draft) => Draft
-} = dual(2, (draft: Draft, id: number): Draft =>
-  R.has(draft.strays, `${id}`) ? { ...draft, strays: R.remove(draft.strays, `${id}`) } : draft
-)
 
 /** The save that was out did not get through: its rows wait, and a confirm that waited for it is not made. */
 export const failing: {

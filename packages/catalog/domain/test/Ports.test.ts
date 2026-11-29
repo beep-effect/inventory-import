@@ -4,24 +4,34 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
-import { expectTypeOf } from "vitest"
-import { handlersOf } from "@inventory/catalog-domain/Catalog.ports"
-import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 
-class Elsewhere extends Context.Service<Elsewhere, { readonly n: number }>()(
+import { expectTypeOf } from "vitest"
+
+import { handlersOf } from "@inventory/catalog-domain/Catalog.ports"
+import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+
+/** What the service outside the ports holds: one number. */
+interface ElsewhereShape {
+  /** A number a handler could read past the ports. */
+  readonly n: number
+}
+
+class Elsewhere extends Context.Service<Elsewhere, ElsewhereShape>()(
   "@inventory/catalog-domain/test/Ports.test/Elsewhere"
 ) {}
 
 describe("handlersOf", () => {
   it("takes a handler on the ports and refuses one that reaches past them", () => {
-    const onPorts = Effect.fnUntraced(function* () {
+    const onPorts = Effect.fnUntraced(function* (): Effect.fn.Return<ImportStoreShape, never, ImportStore> {
       const store = yield* ImportStore
       return store
     })
-    const past = Effect.fnUntraced(function* () {
+    const past = Effect.fnUntraced(function* (): Effect.fn.Return<number, never, Elsewhere> {
       const elsewhere = yield* Elsewhere
       return elsewhere.n
     })

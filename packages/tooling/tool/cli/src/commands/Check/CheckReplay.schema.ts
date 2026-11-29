@@ -1,0 +1,163 @@
+/**
+ * The replay of the profile over every commit of the merged pull requests: for each job, how many of its past runs the profile would
+ * have skipped, and how many of those were red. A skipped red is a miss: a failure the profile would have hidden
+ * (goals/change-classification, step 3; Benjamin, 2026-11-29: "A replay over merged history, then enforce").
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as O from "effect/Option"
+import * as Order from "effect/Order"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+
+import { $RepoCliId } from "@beep/identity/packages"
+
+import { ProfileJob } from "./CheckProfile.schema.ts"
+
+const $I = $RepoCliId.create("commands/Check/CheckReplay.schema")
+
+/** The name each job's check carries on a commit, as its workflow names it. */
+export const jobCheckNames: Readonly<Record<ProfileJob, string>> = {
+  rest: "Check, test and build (all but the two longest)",
+  web: "Check and test the catalog's screens",
+  slow: "Slow tests and the data grid",
+  prove: "The model's proofs",
+  verify: "The search of the model",
+  fold: "The model against the review region, and a sample of its mutants",
+  reason: "The reasoner on the vocabulary",
+  "two-reviewers": "Two reviewers on one draft",
+  preview: "Preview",
+  fallow: "Fallow audit"
+}
+
+/** One check GitHub recorded on a commit. */
+export class CheckRun extends S.Opaque<CheckRun, { readonly brand: unique symbol }>()(
+  S.Struct({
+    name: S.String.pipe(S.annotateKey({ description: "The job's name" })),
+    conclusion: S.String.pipe(
+      S.annotateKey({ description: "How it ended: success, failure, skipped, cancelled; none while it runs" }),
+      S.OptionFromNullOr
+    ),
+    completed_at: S.String.pipe(
+      S.annotateKey({ description: "When it ended, as GitHub writes a time; none while it runs" }),
+      S.OptionFromNullOr
+    )
+  }).pipe($I.annoteSchema("CheckRun", { description: "A check on a commit and how it ended" }))
+) {}
+
+/** The encoded value of `CheckRun`, written out. */
+export declare namespace CheckRun {
+  export interface Encoded {
+    readonly name: string
+    readonly conclusion: string | null
+    readonly completed_at: string | null
+  }
+}
+
+/** One page of a commit's checks, as GitHub's API gives it. */
+export class CheckRunsPage extends S.Opaque<CheckRunsPage, { readonly brand: unique symbol }>()(
+  S.Struct({
+    check_runs: S.Array(CheckRun).pipe(S.annotateKey({ description: "The checks of this page" }))
+  }).pipe($I.annoteSchema("CheckRunsPage", { description: "A page of a commit's checks" }))
+) {}
+
+/** The encoded value of `CheckRunsPage`, written out. */
+export declare namespace CheckRunsPage {
+  export interface Encoded {
+    readonly check_runs: ReadonlyArray<CheckRun.Encoded>
+  }
+}
+
+const byEnd = Order.mapInput(Order.String, (run: CheckRun) => O.getOrElse(run.completed_at, () => ""))
+
+/** How a job's check last ended on a commit: the run of that name that ended latest; none when it never ran. */
+export const lastConclusion = (options: {
+  readonly runs: ReadonlyArray<CheckRun>
+  readonly job: ProfileJob
+}): O.Option<string> =>
+  O.flatMap(
+    A.last(
+      A.sort(
+        A.filter(options.runs, (run) => run.name === jobCheckNames[options.job] && O.isSome(run.completed_at)),
+        byEnd
+      )
+    ),
+    (run) => run.conclusion
+  )
+
+/** One job on one merged pull request: what the profile says today, and how the job ended then. */
+export class ReplayRow extends S.Opaque<ReplayRow, { readonly brand: unique symbol }>()(
+  S.Struct({
+    pull: S.Int.pipe(S.annotateKey({ description: "The pull request's number" })),
+    commit: S.NonEmptyString.pipe(S.annotateKey({ description: "The commit of the pull request the job ran on" })),
+    job: ProfileJob.pipe(S.annotateKey({ description: "The job" })),
+    skips: S.Boolean.pipe(
+      S.annotateKey({ description: "True when the profile would skip the job's work, or rest's package tasks" })
+    ),
+    conclusion: S.String.pipe(
+      S.annotateKey({ description: "How the job last ended on that commit; none when it never ran there" }),
+      S.OptionFromNullOr
+    )
+  }).pipe($I.annoteSchema("ReplayRow", { description: "A job's past result beside today's profile" }))
+) {}
+
+/** The encoded value of `ReplayRow`, written out. */
+export declare namespace ReplayRow {
+  export interface Encoded {
+    readonly pull: number
+    readonly commit: string
+    readonly job: ProfileJob.Encoded
+    readonly skips: boolean
+    readonly conclusion: string | null
+  }
+}
+
+/** One job's line of the replay. */
+export class ReplayLine extends S.Opaque<ReplayLine, { readonly brand: unique symbol }>()(
+  S.Struct({
+    job: ProfileJob.pipe(S.annotateKey({ description: "The job" })),
+    ended: S.Int.pipe(S.annotateKey({ description: "Commits on which the job passed or failed" })),
+    red: S.Int.pipe(S.annotateKey({ description: "Of those, how many it failed on" })),
+    wouldSkip: S.Int.pipe(S.annotateKey({ description: "Of the ended, how many the profile would skip" })),
+    skippedRed: S.Array(S.String).pipe(
+      S.annotateKey({ description: "Each commit the profile would skip on which the job was red, as #pull@commit" })
+    )
+  }).pipe($I.annoteSchema("ReplayLine", { description: "How many runs of a job would be skipped, and the misses" }))
+) {}
+
+/** The encoded value of `ReplayLine`, written out. */
+export declare namespace ReplayLine {
+  export interface Encoded {
+    readonly job: ProfileJob.Encoded
+    readonly ended: number
+    readonly red: number
+    readonly wouldSkip: number
+    readonly skippedRed: ReadonlyArray<string>
+  }
+}
+
+const isRed = (row: ReplayRow): boolean =>
+  O.exists(row.conclusion, (said) => said === "failure" || said === "timed_out")
+const isGreen = (row: ReplayRow): boolean => O.exists(row.conclusion, (said) => said === "success")
+
+/** One line for each job: only a run that passed or failed counts; a skipped or cancelled one says nothing. */
+export const replayLines = (rows: ReadonlyArray<ReplayRow>): ReadonlyArray<ReplayLine> =>
+  A.map(ProfileJob.literals, (job) => {
+    const ended = A.filter(rows, (row) => row.job === job && (isRed(row) || isGreen(row)))
+    const skipped = A.filter(ended, (row) => row.skips)
+    return ReplayLine.make({
+      job,
+      ended: ended.length,
+      red: A.filter(ended, isRed).length,
+      wouldSkip: skipped.length,
+      skippedRed: A.map(A.filter(skipped, isRed), (row) => `#${row.pull}@${Str.slice(0, 8)(row.commit)}`)
+    })
+  })
+
+/** A line as the command prints it. */
+export const replaySentence = (line: ReplayLine): string =>
+  `${line.job}: ${line.ended} runs, ${line.red} red; ${line.wouldSkip} would be skipped, ${line.skippedRed.length} of them red${
+    A.isReadonlyArrayNonEmpty(line.skippedRed) ? ` (${A.join(line.skippedRed, ", ")})` : ""
+  }`

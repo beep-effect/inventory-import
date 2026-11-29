@@ -7,9 +7,7 @@
  *
  * @packageDocumentation
  */
-import { D1Binding } from "@beep/d1/D1"
-import type { D1 } from "@beep/d1/D1"
-import { D1Test, D1TestOptions } from "@beep/d1/D1Test"
+
 import * as A from "effect/Array"
 import * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
@@ -21,34 +19,33 @@ import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import * as Str from "effect/String"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 import * as DevTools from "effect/devtools/DevTools"
-import * as InMemoryPlatform from "@alchemy.run/domain/InMemory"
+import * as HttpApiMiddleware from "effect/http-api/HttpApiMiddleware"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientError from "effect/http/HttpClientError"
 import type * as HttpClientRequest from "effect/http/HttpClientRequest"
 import type * as HttpClientResponse from "effect/http/HttpClientResponse"
 import type * as HttpRouter from "effect/http/HttpRouter"
 import * as HttpServer from "effect/http/HttpServer"
-import * as HttpApiMiddleware from "effect/http-api/HttpApiMiddleware"
-import { actingAs, directoryFollowing, HeaderIdentity, HeaderSessions } from "@inventory/access-host/AccessTest"
+import type * as SqlClient from "effect/sql/SqlClient"
+
+import * as InMemoryPlatform from "@alchemy.run/domain/InMemory"
+
+import { BetterAuthTest } from "@beep/better-auth/BetterAuthTest"
+import type { D1 } from "@beep/d1/D1"
+import { D1Binding } from "@beep/d1/D1"
+import { D1Test, D1TestOptions } from "@beep/d1/D1Test"
+import { OpenRouter } from "@beep/openrouter/OpenRouter"
+import { ModelId } from "@beep/openrouter/OpenRouterModel"
+import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
+
+import { HeaderIdentity, HeaderSessions, actingAs, directoryFollowing } from "@inventory/access-host/AccessTest"
 import { accessServices } from "@inventory/access-host/Host"
 import { SessionIdentityLive } from "@inventory/access-host/SessionIdentity"
 import { SessionLookupLive } from "@inventory/access-host/SessionLookup"
 import { signIn } from "@inventory/access-host/SignIn"
-import { Activity } from "@inventory/kernel/Activity"
-import { ActivityId } from "@inventory/kernel/Ids"
-import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
-import type { Member } from "@inventory/kernel/Member"
-import { OpenRouter } from "@beep/openrouter/OpenRouter"
-import { ModelId } from "@beep/openrouter/OpenRouterModel"
-import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
-import { AddressLimit } from "../../../src/server/AddressLimit.service.ts"
-import { makeApp, makeRoutes, servicesWith, toServe } from "../../../src/server/App.layer.ts"
-import { BetterAuthTest } from "@beep/better-auth/BetterAuthTest"
-import { Handlers } from "../../../src/server/App.handlers.ts"
-import { AnswererOpenRouter } from "@inventory/catalog-host/Model"
 import {
   AssistantLogMemory,
   CatalogMemoryRef,
@@ -56,16 +53,30 @@ import {
   ItemStoreMemory,
   SuggestionStoreMemory
 } from "@inventory/catalog-domain/Catalog.memory"
-import { ModelAllowanceViaUsage } from "@inventory/catalog-host/ModelAllowance"
 import type { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
-import type * as SqlClient from "effect/sql/SqlClient"
+import { AnswererOpenRouter } from "@inventory/catalog-host/Model"
+import { ModelAllowanceViaUsage } from "@inventory/catalog-host/ModelAllowance"
+import { Activity } from "@inventory/kernel/Activity"
+import { ActivityId } from "@inventory/kernel/Ids"
+import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import type { Member } from "@inventory/kernel/Member"
+
+import { AddressLimit } from "../../../src/server/AddressLimit.service.ts"
+import { Handlers } from "../../../src/server/App.handlers.ts"
+import { makeApp, makeRoutes, servicesWith, toServe } from "../../../src/server/App.layer.ts"
 
 /** What a stand-in store may build on: the real store, or the test database itself (a store of its own on it). */
 type StoreNeeds = ImportStore | D1 | SqlClient.SqlClient
+import { dual } from "effect/Function"
+import type * as HttpApiClient from "effect/http-api/HttpApiClient"
+import type * as HttpApiTest from "effect/http-api/HttpApiTest"
+
+import { testAccountPassword } from "@inventory/access-host/TestAccounts"
+
+import type { Api } from "../../../src/api/v1/Api.contract.ts"
+import { ModelAllowanceOverUsage, Models } from "../../../src/server/Models.service.ts"
 import * as Observability from "../../../src/server/Observability.layer.ts"
 import { SameOriginLive } from "../../../src/server/SameOrigin.layer.ts"
-import { ModelAllowanceOverUsage, Models } from "../../../src/server/Models.service.ts"
-import { testAccountPassword } from "@inventory/access-host/TestAccounts"
 
 const migrations = new URL("../../../migrations/", import.meta.url)
 // The two test organizations and their people: a seed, not a migration, so a production database starts empty.
@@ -360,21 +371,27 @@ export const TypedApp = testAppWith(OpenRouterTest.off("noKey", ModelId.make(tes
 export const testAppAround = (around: Layer.Layer<ImportStore, never, StoreNeeds>) =>
   handlersOn(OpenRouterTest.off("noKey", ModelId.make(testSettings.AI_MODEL)), O.some(around))
 
+/** The members provided by `TestFetch`. */
+export interface TestFetchShape {
+  /** Serves a request through the test app. */
+  readonly handle: (request: Request) => Effect.Effect<Response>
+}
+
 /** The app as the Worker serves it: security headers included. `dispose` runs when the test block ends. */
-export class TestFetch extends Context.Service<
-  TestFetch,
-  { readonly handle: (request: Request) => Effect.Effect<Response> }
->()("@inventory/app/test/server/support/app/TestFetch") {
+export class TestFetch extends Context.Service<TestFetch, TestFetchShape>()(
+  "@inventory/app/test/server/support/app/TestFetch"
+) {
   static readonly layer = <E>(app: Layer.Layer<never, E, HttpRouter.HttpRouter>) =>
     Layer.effect(
       TestFetch,
-      Effect.map(
-        Effect.acquireRelease(
+      Effect.gen(function* () {
+        const running = yield* Effect.acquireRelease(
           Effect.sync(() => toServe(app)),
           (running) => running.dispose
-        ),
-        (running) => TestFetch.of({ handle: running.serve })
-      )
+        )
+        const handle: TestFetchShape["handle"] = running.serve
+        return TestFetch.of({ handle })
+      })
     )
 }
 
@@ -409,6 +426,27 @@ export const testOrigin = "http://localhost:5320"
 export const settled = (pending: ReadonlyArray<Fiber.Fiber<void>>): Effect.Effect<void> =>
   Effect.asVoid(Fiber.joinAll(pending))
 
+interface TestResponse {
+  readonly status: number
+  readonly headers: Headers
+  readonly json: Effect.Success<ReturnType<typeof fromJson>>
+  readonly text: string
+}
+
+/** The typed HTTP client obtained from the app's handler fixtures. */
+export type TestClient = HttpApiClient.ForApi<typeof Api>
+
+/** The handler fixture services a test client needs for the selected groups. */
+export type TestApiNeeds<Group extends keyof typeof Api.groups> = Effect.Services<
+  ReturnType<
+    typeof HttpApiTest.groups<
+      (typeof Api)["identifier"],
+      (typeof Api.groups)[keyof typeof Api.groups],
+      ReadonlyArray<Group>
+    >
+  >
+>
+
 /**
  * Sends one request to the app the way a browser or curl would, as the member named by `actingAs` (the demo
  * identity header), and reads back the status, the headers and the JSON body.
@@ -419,7 +457,7 @@ export const send = Effect.fn("test.send")(function* (options: {
   readonly actingAs: O.Option<string>
   readonly body: O.Option<unknown>
   readonly headers: Record<string, string>
-}) {
+}): Effect.fn.Return<TestResponse, never, TestFetch> {
   const { handle } = yield* TestFetch
   const body = yield* O.match(options.body, {
     onNone: () => Effect.succeed(O.none<string>()),
@@ -481,6 +519,18 @@ export const signInApp = (options: {
 const decodeAny = S.decodeUnknownEffect(S.fromJsonString(S.Any))
 const encodeAny = S.encodeUnknownEffect(S.fromJsonString(S.Any))
 
+interface BrowserRequest {
+  readonly method: "GET" | "POST" | "PUT" | "DELETE"
+  readonly body: O.Option<unknown>
+  readonly extra: Record<string, string>
+}
+
+interface BrowserAnswer {
+  readonly status: number
+  readonly json: Effect.Success<ReturnType<typeof decodeAny>>
+  readonly setCookie: O.Option<string>
+}
+
 /**
  * One browser on the app's own page: keeps the session cookie between requests and sends the headers such a page
  * sends (`Origin`, `Sec-Fetch-Site`), from its own address (`cf-connecting-ip`, which rate limits count by). An empty
@@ -488,46 +538,54 @@ const encodeAny = S.encodeUnknownEffect(S.fromJsonString(S.Any))
  */
 export const browser = (address: string) => {
   let cookie = ""
-  const send = Effect.fn("browser.send")(function* (
-    method: "GET" | "POST" | "PUT" | "DELETE",
-    path: string,
-    body: O.Option<unknown>,
-    extra: Record<string, string>
-  ) {
-    const { handle } = yield* TestFetch
-    const headers: Record<string, string> = {
-      origin: testOrigin,
-      "sec-fetch-site": "same-origin",
-      "cf-connecting-ip": address,
-      ...(Str.isEmpty(cookie) ? {} : { cookie }),
-      ...O.match(body, { onNone: () => ({}), onSome: () => ({ "content-type": "application/json" }) }),
-      ...extra
-    }
-    const payload = yield* O.match(body, {
-      onNone: () => Effect.succeed(O.none<string>()),
-      onSome: (value) => encodeAny(value).pipe(Effect.orDie, Effect.asSome)
-    })
-    const response = yield* handle(
-      new Request(`${testOrigin}${path}`, {
-        method,
-        headers: R.filter(headers, Str.isNonEmpty),
-        ...O.match(payload, { onNone: () => ({}), onSome: (body) => ({ body }) })
+  const send: {
+    (options: BrowserRequest): (path: string) => Effect.Effect<BrowserAnswer, never, TestFetch>
+    (path: string, options: BrowserRequest): Effect.Effect<BrowserAnswer, never, TestFetch>
+  } = dual(
+    2,
+    Effect.fn("browser.send")(function* (
+      path: string,
+      { method, body, extra }: BrowserRequest
+    ): Effect.fn.Return<BrowserAnswer, never, TestFetch> {
+      const { handle } = yield* TestFetch
+      const headers: Record<string, string> = {
+        origin: testOrigin,
+        "sec-fetch-site": "same-origin",
+        "cf-connecting-ip": address,
+        ...(Str.isEmpty(cookie) ? {} : { cookie }),
+        ...O.match(body, { onNone: () => ({}), onSome: () => ({ "content-type": "application/json" }) }),
+        ...extra
+      }
+      const payload = yield* O.match(body, {
+        onNone: () => Effect.succeed(O.none<string>()),
+        onSome: (value) => encodeAny(value).pipe(Effect.orDie, Effect.asSome)
       })
-    )
-    const setCookie = A.findFirst(response.headers.getSetCookie(), (line) =>
-      Str.includes("inventory.session_token=")(line)
-    )
-    O.map(setCookie, (value) => {
-      cookie = A.headNonEmpty(Str.split(value, ";"))
+      const response = yield* handle(
+        new Request(`${testOrigin}${path}`, {
+          method,
+          headers: R.filter(headers, Str.isNonEmpty),
+          ...O.match(payload, { onNone: () => ({}), onSome: (body) => ({ body }) })
+        })
+      )
+      const setCookie = A.findFirst(response.headers.getSetCookie(), (line) =>
+        Str.includes("inventory.session_token=")(line)
+      )
+      O.map(setCookie, (value) => {
+        cookie = A.headNonEmpty(Str.split(value, ";"))
+      })
+      const text = yield* textOf(response)
+      const json = Str.isEmpty(text) ? undefined : yield* decodeAny(text).pipe(Effect.orElseSucceed(() => text))
+      return { status: response.status, json, setCookie }
     })
-    const text = yield* textOf(response)
-    const json = Str.isEmpty(text) ? undefined : yield* decodeAny(text).pipe(Effect.orElseSucceed(() => text))
-    return { status: response.status, json, setCookie }
-  })
+  )
   return {
     send,
     cookie: () => cookie,
     signIn: (email: string) =>
-      send("POST", "/api/auth/sign-in/email", O.some({ email, password: testAccountPassword }), {})
+      send("/api/auth/sign-in/email", {
+        method: "POST",
+        body: O.some({ email, password: testAccountPassword }),
+        extra: {}
+      })
   }
 }

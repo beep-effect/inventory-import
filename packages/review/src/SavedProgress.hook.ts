@@ -5,17 +5,19 @@
  *
  * @packageDocumentation
  */
-import { fileDatabase } from "./internal/browser.ts"
+
+import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import type * as ManagedRuntime from "effect/ManagedRuntime"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
-import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as Atom from "effect/reactivity/Atom"
-import { progressKey, SavedProgress } from "@inventory/review/SavedProgress"
-import type { ProgressScope } from "@inventory/review/SavedProgress"
+
+import type { ProgressScope } from "./SavedProgress.schema.ts"
+import { SavedProgress, progressKey } from "./SavedProgress.schema.ts"
+import { fileDatabase } from "./internal/browser.ts"
 import { keptRuntime } from "./internal/keptStore.ts"
 
 // The chosen file, kept as a Blob in IndexedDB: a whole spreadsheet does not fit localStorage, and a Blob is stored
@@ -124,19 +126,7 @@ export const progressWith = (input: {
   })
 }
 
-/**
- * One screen's saved progress for the person signed in. `saved` is what is kept now; `save` merges a change and
- * writes it at once; `keepFile` stores the chosen file; `file` reads it back; `clear` removes all of it (on Confirm,
- * or "Start again"). Where the browser keeps nothing (a private window, a full disk) the progress lasts for the
- * visit and the file is not kept: nothing is said, and the upload goes on. With no
- * scope yet (the actor still loading) nothing is read or written; another person or organization reads their own,
- * never the last one's. `browserRuntime` is the page's one runtime: the file is read and written on it, so a Cancel
- * anywhere interrupts it.
- */
-export function useSavedProgress(
-  scope: O.Option<ProgressScope>,
-  browserRuntime: ManagedRuntime.ManagedRuntime<never, never>
-) {
+function useProgress(scope: O.Option<ProgressScope>, browserRuntime: ManagedRuntime.ManagedRuntime<never, never>) {
   const at = progressOf(scope)
   const kept = useAtomValue(at)
   const saved = kept
@@ -168,3 +158,19 @@ export function useSavedProgress(
 
   return { saved, save, keepFile, file, clear }
 }
+
+/**
+ * One screen's saved progress for the person signed in. `saved` is what is kept now; `save` merges a change and
+ * writes it at once; `keepFile` stores the chosen file; `file` reads it back; `clear` removes all of it (on Confirm,
+ * or "Start again"). Where the browser keeps nothing (a private window, a full disk) the progress lasts for the
+ * visit and the file is not kept: nothing is said, and the upload goes on. With no
+ * scope yet (the actor still loading) nothing is read or written; another person or organization reads their own,
+ * never the last one's. `browserRuntime` is the page's one runtime: the file is read and written on it, so a Cancel
+ * anywhere interrupts it.
+ */
+export const useSavedProgress = dual<
+  (
+    browserRuntime: ManagedRuntime.ManagedRuntime<never, never>
+  ) => (scope: O.Option<ProgressScope>) => ReturnType<typeof useProgress>,
+  typeof useProgress
+>(2, useProgress)

@@ -3,10 +3,24 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import * as Str from "effect/String"
+
+import { render } from "../src/Report.schema.ts"
+import {
+  dualGeneratorsSpec,
+  fnReturnSentence,
+  fnReturnSpec,
+  fnReturns,
+  opaqueStructsSpec,
+  schemaTypesSpec,
+  serviceShapeSpec
+} from "../src/commands/Laws/ShapeRules.check.ts"
+import { sweepFiles, sweepLower, sweepPlaces, sweepSentence, sweptSpecs } from "../src/commands/Laws/Sweep.check.ts"
 import { listedLaw, listedSentence, readListed } from "../src/commands/Laws/internal/listed.ts"
 import {
   generatorsNotDual,
@@ -15,19 +29,7 @@ import {
   schemaTypesBroken,
   servicesUnshaped
 } from "../src/commands/Laws/internal/shapesCode.ts"
-import {
-  fnReturns,
-  fnReturnSentence,
-  fnReturnSpec,
-  opaqueStructsSpec,
-  schemaTypesSpec,
-  serviceShapeSpec,
-  dualGeneratorsSpec
-} from "../src/commands/Laws/ShapeRules.check.ts"
-import { sweepFiles, sweepLower, sweepPlaces, sweepSentence, sweptSpecs } from "../src/commands/Laws/Sweep.check.ts"
-import { Repo } from "../src/Repo.service.ts"
-import { render } from "../src/Report.schema.ts"
-import { inTree, json, onMain, printed } from "./support/tree.ts"
+import { inTree, onMain, printed } from "./support/tree.ts"
 
 const lines = (source: string, offsets: typeof servicesUnshaped) => readListed({ file: "a.ts", source }, offsets).found
 
@@ -166,7 +168,13 @@ export const Nested = S.Array(S.Struct({ a: S.String }))
 })
 
 describe("the shape-rules laws over a repository", () => {
-  it.effect("refuses a file its ledger does not name, and names the line with what to write", () =>
+  it("keeps no ledger: the sweep emptied and deleted each one (goals/shape-rules, step 7)", () => {
+    const shapeSpecs = [serviceShapeSpec, fnReturnSpec, dualGeneratorsSpec, schemaTypesSpec, opaqueStructsSpec]
+    expect(A.filter(sweptSpecs, (spec) => O.isSome(spec.ledger))).toEqual([])
+    expect(A.every(shapeSpecs, (spec) => A.contains(sweptSpecs, spec))).toBe(true)
+  })
+
+  it.effect("refuses a place outside a named exception, with no ledger, and names the line with what to write", () =>
     Effect.gen(function* () {
       const said = yield* inTree(
         {
@@ -174,10 +182,6 @@ describe("the shape-rules laws over a repository", () => {
             'import * as Effect from "effect/Effect"\nexport const f = Effect.fn("f")(function* () { return 1 })\n'
         },
         Effect.gen(function* () {
-          const repo = yield* Repo
-          for (const spec of [fnReturnSpec, serviceShapeSpec, schemaTypesSpec, opaqueStructsSpec, dualGeneratorsSpec]) {
-            yield* repo.write(repo.join(repo.root, spec.ledger), json({}))
-          }
           yield* onMain()
           const found = yield* fnReturns
           return printed(render(fnReturnSentence)(found))
@@ -187,56 +191,41 @@ describe("the shape-rules laws over a repository", () => {
     })
   )
 
-  it.effect("lowers a ledger to what the tree holds, never raises one, and names every place under a path", () =>
+  it.effect("names every place under a path, and finds no ledger to lower once the sweep deleted them", () =>
     Effect.gen(function* () {
       const generators =
         'import * as Effect from "effect/Effect"\nexport const f = Effect.fn("f")(function* () { return 1 })\n'
       const said = yield* inTree(
         { "packages/x/src/a.ts": generators, "packages/x/src/b.ts": generators },
         Effect.gen(function* () {
-          const repo = yield* Repo
-          for (const spec of sweptSpecs) yield* repo.write(repo.join(repo.root, spec.ledger), json({}))
-          yield* repo.write(repo.join(repo.root, fnReturnSpec.ledger), json({ "packages/x/src/a.ts": 3 }))
           yield* onMain()
           const placed = yield* sweepPlaces("packages/x")
           const lowered = yield* sweepLower()
-          const ledger = yield* repo.text(repo.join(repo.root, fnReturnSpec.ledger))
           return {
             placed: printed(render(sweepSentence)(placed)),
-            lowered: printed(render(sweepSentence)(lowered)),
-            ledger
+            lowered: printed(render(sweepSentence)(lowered))
           }
         })
       )
       expect(said.placed).toContain("out: packages/x/src/a.ts:2  fn-return:check")
       expect(said.placed).toContain("out: packages/x/src/b.ts:2  fn-return:check")
-      expect(said.lowered).toContain(`out: lowered ${fnReturnSpec.ledger}  packages/x/src/a.ts  3 -> 1`)
-      expect(said.lowered).toContain(
-        `err: ${fnReturnSpec.ledger}  packages/x/src/b.ts  rose from 0 to 1: the law refuses it; write what its lines say instead`
-      )
-      expect(said.ledger).toBe('{\n  "packages/x/src/a.ts": 1\n}\n')
+      expect(said.lowered).toEqual(["out: 0 files lowered in 0 ledgers"])
     })
   )
 
-  it.effect("names an edited file above its ledger, and says nothing of one at its number", () =>
+  it.effect("names an edited file with a place no exception allows, and says nothing of one with none", () =>
     Effect.gen(function* () {
       const generator = 'export const f = Effect.fn("f")(function* () { return 1 })\n'
       const source = (count: number) => `import * as Effect from "effect/Effect"\n${Str.repeat(count)(generator)}`
       const said = yield* inTree(
-        { "packages/x/src/a.ts": source(2), "packages/x/src/b.ts": source(1) },
+        { "packages/x/src/a.ts": source(2), "packages/x/src/b.ts": "export const b = 1\n" },
         Effect.gen(function* () {
-          const repo = yield* Repo
-          for (const spec of sweptSpecs) yield* repo.write(repo.join(repo.root, spec.ledger), json({}))
-          yield* repo.write(
-            repo.join(repo.root, fnReturnSpec.ledger),
-            json({ "packages/x/src/a.ts": 1, "packages/x/src/b.ts": 1 })
-          )
           const found = yield* sweepFiles(["packages/x/src/a.ts", "packages/x/src/b.ts"])
           return printed(render(sweepSentence)(found))
         })
       )
       expect(said).toContain(
-        `err: packages/x/src/a.ts  fn-return:check: 2 places where 1 are allowed, at lines 2, 3; write ${fnReturnSpec.instead}`
+        `err: packages/x/src/a.ts  fn-return:check: 2 places where 0 are allowed, at lines 2, 3; write ${fnReturnSpec.instead}`
       )
       expect(A.join(said, "\n")).not.toContain("packages/x/src/b.ts")
       expect(said).toContain("out: 1 new breaks in 2 files")
@@ -255,8 +244,6 @@ describe("the shape-rules laws over a repository", () => {
         inTree(
           { "packages/x/src/a.ts": source(count) },
           Effect.gen(function* () {
-            const repo = yield* Repo
-            yield* repo.write(repo.join(repo.root, spec.ledger), json({}))
             yield* onMain()
             const found = yield* listedLaw(spec)
             return printed(render(listedSentence(spec))(found))

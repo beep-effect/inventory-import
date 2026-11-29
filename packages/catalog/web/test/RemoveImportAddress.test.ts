@@ -5,14 +5,18 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+
 import { vi } from "vitest"
-import { openImports, removeImport } from "../src/Imports.atoms.ts"
-import { importAddress } from "../src/internal/route.ts"
-import { importNo, registryWith, viewAt } from "./support/catalog.ts"
+
 import { OpenImports } from "@inventory/catalog-contract/Import/Import.read"
+import { openImports, removeImport } from "@inventory/catalog-web/Imports"
+import { importAddress } from "@inventory/catalog-web/Route"
+
+import { importNo, registryWith, viewAt } from "./support/catalog.ts"
 
 // The browser's address and history, as the app's navigation uses them.
 const browser = vi.hoisted(() => {

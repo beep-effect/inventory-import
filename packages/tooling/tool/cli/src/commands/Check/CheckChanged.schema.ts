@@ -3,10 +3,12 @@
  *
  * @packageDocumentation
  */
-import { $RepoCliId } from "@beep/identity/packages"
+
 import * as A from "effect/Array"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import { $RepoCliId } from "@beep/identity/packages"
 
 const $I = $RepoCliId.create("commands/Check/CheckChanged.schema")
 
@@ -20,6 +22,14 @@ export class CheckPackage extends S.Opaque<CheckPackage, { readonly brand: uniqu
     )
   }).pipe($I.annoteSchema("CheckPackage", { description: "A workspace's check tasks and dependency edges" }))
 ) {}
+/** `CheckPackage` on the wire. */
+export declare namespace CheckPackage {
+  export interface Encoded {
+    readonly name: string
+    readonly scripts: ReadonlyArray<string>
+    readonly dependencies: ReadonlyArray<string>
+  }
+}
 
 /** Selection and manifest facts, independent of git and turbo. */
 export class ChangedCheckInput extends S.Opaque<ChangedCheckInput, { readonly brand: unique symbol }>()(
@@ -31,6 +41,16 @@ export class ChangedCheckInput extends S.Opaque<ChangedCheckInput, { readonly br
     globalChange: S.Boolean.pipe(S.annotateKey({ description: "A shared root configuration or lockfile changed" }))
   }).pipe($I.annoteSchema("ChangedCheckInput", { description: "Everything needed to plan a changed check" }))
 ) {}
+/** `ChangedCheckInput` on the wire. */
+export declare namespace ChangedCheckInput {
+  export interface Encoded {
+    readonly base: string
+    readonly changedPackages: ReadonlyArray<string>
+    readonly packages: ReadonlyArray<CheckPackage.Encoded>
+    readonly rootTasks: ReadonlyArray<string>
+    readonly globalChange: boolean
+  }
+}
 
 /** One turbo invocation, with a sentence saying which tests it runs. */
 export class ChangedCheckPlan extends S.Opaque<ChangedCheckPlan, { readonly brand: unique symbol }>()(
@@ -39,6 +59,13 @@ export class ChangedCheckPlan extends S.Opaque<ChangedCheckPlan, { readonly bran
     sentence: S.String.pipe(S.annotateKey({ description: "The scope printed before turbo starts" }))
   }).pipe($I.annoteSchema("ChangedCheckPlan", { description: "The turbo command and its stated scope" }))
 ) {}
+/** `ChangedCheckPlan` on the wire. */
+export declare namespace ChangedCheckPlan {
+  export interface Encoded {
+    readonly words: ReadonlyArray<string>
+    readonly sentence: string
+  }
+}
 
 /** Plans one invocation; root laws always run whole because most read the whole tree and take seconds. */
 export const changedCheckPlan = (input: ChangedCheckInput): ChangedCheckPlan => {
@@ -94,6 +121,12 @@ export class TurboPackages extends S.Opaque<TurboPackages, { readonly brand: uni
     }).pipe(S.annotateKey({ description: "Turbo's selected package list" }))
   }).pipe($I.annoteSchema("TurboPackages", { description: "The selected package names from turbo ls" }))
 ) {}
+/** `TurboPackages` on the wire. */
+export declare namespace TurboPackages {
+  export interface Encoded {
+    readonly packages: { readonly items: ReadonlyArray<{ readonly name: string }> }
+  }
+}
 
 /** Bun removes `run`'s separator; restore it for this forwarding command while retaining its own help. */
 export const changedCheckArguments = (args: ReadonlyArray<string>): ReadonlyArray<string> => {

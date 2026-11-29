@@ -88,8 +88,10 @@
         "embla-carousel-react",
         "fallow",
         "fallow-similar-code",
+        "fallow-type-aware",
         "input-otp",
         "lucide-react",
+        "oxfmt",
         "oxlint",
         "oxlint-tsgolint",
         "radix-ui",
@@ -120,7 +122,7 @@
     },
     {
       "label": "fallow and its similar-code companion are pinned to one exact version: the companion refuses a fallow of another version, and the pull-request workflow reads the CLI's version from the catalog (goals/fallow)",
-      "dependencies": ["fallow", "fallow-similar-code"],
+      "dependencies": ["fallow", "fallow-similar-code", "fallow-type-aware"],
       "range": ""
     }
   ]

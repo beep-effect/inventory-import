@@ -3,20 +3,15 @@
  *
  * @packageDocumentation
  */
+
 "use client"
 
 import * as A from "effect/Array"
-import {
-  createContext,
-  // The tooltip and legend read the config their chart was drawn with, as faceted.tsx and sortable.tsx do; an atom
-  // would need it written during the draw or after it, in an effect.
-  // oxlint-disable-next-line no-restricted-imports
-  useContext,
-  useId
-} from "react"
+
 import { cn } from "cn"
-import * as RechartsPrimitive from "recharts"
+import * as React from "react"
 import type { TooltipValueType } from "recharts"
+import * as RechartsPrimitive from "recharts"
 
 // Format: { THEME_NAME: CSS_SELECTOR }
 const THEMES = { light: "", dark: ".dark" } as const
@@ -36,10 +31,13 @@ type ChartContextProps = {
   config: ChartConfig
 }
 
-const ChartContext = createContext<ChartContextProps | null>(null)
+const ChartContext = React.createContext<ChartContextProps | null>(null)
 
 function useChart() {
-  const context = useContext(ChartContext)
+  // The tooltip and legend read the config their chart was drawn with, as faceted.tsx and sortable.tsx do; an atom
+  // would need it written during the draw or after it, in an effect.
+  // oxlint-disable-next-line no-restricted-properties
+  const context = React.useContext(ChartContext)
 
   if (!context) {
     throw new Error("useChart must be used within a <ChartContainer />")
@@ -63,7 +61,7 @@ function ChartContainer({
     height: number
   }
 }) {
-  const uniqueId = useId()
+  const uniqueId = React.useId()
   const chartId = `chart-${id ?? uniqueId.replace(/:/g, "")}`
 
   return (

@@ -8,20 +8,24 @@
  *
  * @packageDocumentation
  */
-import { Story } from "@alchemy.run/domain/Story"
+
 import { it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
-import { Actor, CurrentActor } from "../src/Actor/Actor.context.ts"
+
+import { Story } from "@alchemy.run/domain/Story"
+
 import type { ModelCallPurpose } from "@inventory/usage-contract/Allowance/values/ModelCallPurpose.value"
-import { Allowance } from "../src/Allowance/Allowance.aggregate.ts"
-import { AllowanceNotFound } from "../src/Allowance/Allowance.rejection.ts"
-import * as CallTaken from "../src/Allowance/events/CallTaken.event.ts"
-import * as TakeCall from "../src/Allowance/commands/TakeCall.command.ts"
+import { Actor, CurrentActor } from "@inventory/usage-domain/Actor/Actor.context"
+import { Allowance } from "@inventory/usage-domain/Allowance/Allowance.aggregate"
+import { AllowanceNotFound } from "@inventory/usage-domain/Allowance/Allowance.rejection"
+import { AllowanceToday } from "@inventory/usage-domain/Allowance/AllowanceToday.view"
+import * as TakeCall from "@inventory/usage-domain/Allowance/commands/TakeCall.command"
+import * as CallTaken from "@inventory/usage-domain/Allowance/events/CallTaken.event"
+import { Usage } from "@inventory/usage-domain/Usage.model"
+
 import { dayOf } from "../src/Allowance/AllowanceLeft.rules.ts"
-import { AllowanceToday } from "../src/Allowance/AllowanceToday.view.ts"
 import { AllowanceTodayAnyone } from "./session.ts"
-import { Usage } from "../src/Usage.model.ts"
 
 const story = Story.make(Usage, { layer: AllowanceTodayAnyone })
 

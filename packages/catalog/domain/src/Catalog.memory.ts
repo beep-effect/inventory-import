@@ -9,26 +9,13 @@
  *
  * @packageDocumentation
  */
-import { dual } from "effect/Function"
-import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import type { ItemEdit, StoredItem } from "@inventory/catalog-contract/Item/Item.read"
-import { costDigits } from "@inventory/catalog-contract/Item/values/UnitCost.value"
-import { discontinuedOn, isActive, Stocking } from "@inventory/catalog-contract/Item/values/Stocking.value"
-import { FilterOperator } from "@inventory/catalog-contract/Item/values/FilterOperator.value"
-import { ItemFilterColumn } from "@inventory/catalog-contract/Item/values/ItemFilterColumn.value"
-import { ItemSortColumn } from "@inventory/catalog-contract/Item/values/ItemSortColumn.value"
-import { ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
-import type { ItemFacets, ItemFilter, ItemQuery, ItemSort } from "@inventory/catalog-contract/Item/ItemQuery.payload"
-import { Suggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
-import { Activity } from "@inventory/kernel/Activity"
-import type { OrganizationId } from "@inventory/kernel/Ids"
-import type { Member } from "@inventory/kernel/Member"
+
 import * as A from "effect/Array"
-import * as BigDecimal from "effect/BigDecimal"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
-import * as Eq from "effect/Equal"
+import { dual } from "effect/Function"
+import { identity } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -36,18 +23,37 @@ import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as Str from "effect/String"
-import { identity } from "effect/Function"
 import * as SecureRandom from "effect/crypto/SecureRandom"
-import * as S from "effect/Schema"
+
+import type { ItemEdit, StoredItem } from "@inventory/catalog-contract/Item/Item.read"
+import type { ItemFacets, ItemFilter, ItemQuery, ItemSort } from "@inventory/catalog-contract/Item/ItemQuery.payload"
+import { ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
+import { FilterOperator } from "@inventory/catalog-contract/Item/values/FilterOperator.value"
+import { ItemFilterColumn } from "@inventory/catalog-contract/Item/values/ItemFilterColumn.value"
+import { ItemSortColumn } from "@inventory/catalog-contract/Item/values/ItemSortColumn.value"
+import { isActive } from "@inventory/catalog-contract/Item/values/Stocking.value"
+import { costDigits } from "@inventory/catalog-contract/Item/values/UnitCost.value"
+import { Suggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { Activity } from "@inventory/kernel/Activity"
+import type { OrganizationId } from "@inventory/kernel/Ids"
+import type { Member } from "@inventory/kernel/Member"
+
 import { Answerer } from "./Answer/Answerer.port.ts"
 import { ModelAllowance } from "./Answer/ModelAllowance.port.ts"
+import type { AssistantLogShape } from "./Assistant/AssistantLog.port.ts"
 import { AssistantLog } from "./Assistant/AssistantLog.port.ts"
 import type { CatalogPorts } from "./Catalog.ports.ts"
+import type { ImportStoreShape } from "./Import/ImportStore.port.ts"
 import { ImportStore } from "./Import/ImportStore.port.ts"
-import { EditOutcome, ItemStore } from "./Item/ItemStore.port.ts"
-import { SuggestionStore } from "./Suggestion/SuggestionStore.port.ts"
-import type { StoreSuggestions } from "./Suggestion/SuggestionStore.port.ts"
 import { searchWords } from "./Item/ItemSearch.rules.ts"
+import type { ItemStoreShape } from "./Item/ItemStore.port.ts"
+import { EditOutcome, ItemStore } from "./Item/ItemStore.port.ts"
+import { sameAsEdit } from "./Item/StoredItemEdit.rules.ts"
+import type { StoreSuggestions, SuggestionStoreShape } from "./Suggestion/SuggestionStore.port.ts"
+import { SuggestionStore } from "./Suggestion/SuggestionStore.port.ts"
+import { memoryConfirms } from "./internal/memoryConfirms.ts"
+import { memoryDrafts } from "./internal/memoryDrafts.ts"
 import type {
   MemChange,
   MemConfirm,
@@ -59,8 +65,6 @@ import type {
   MemUpload
 } from "./internal/memoryRows.ts"
 import { isOpen, line } from "./internal/memoryState.ts"
-import { memoryConfirms } from "./internal/memoryConfirms.ts"
-import { memoryDrafts } from "./internal/memoryDrafts.ts"
 import { memoryUploads } from "./internal/memoryUploads.ts"
 
 /** Everything the catalog keeps, as the twins hold it. */
@@ -89,16 +93,16 @@ const empty: CatalogState = {
   activity: []
 }
 
+/** The state the catalog's twins share, as one `Ref`. */
+export interface CatalogMemoryRefShape extends Ref.Ref<CatalogState> {}
+
 /** The state the catalog's twins share. A test reads it to see what a handler stored. */
-export class CatalogMemoryRef extends Context.Service<CatalogMemoryRef, Ref.Ref<CatalogState>>()(
+export class CatalogMemoryRef extends Context.Service<CatalogMemoryRef, CatalogMemoryRefShape>()(
   "@inventory/catalog-domain/Catalog.memory/CatalogMemoryRef"
 ) {
   /** An empty catalog. */
   static readonly layer: Layer.Layer<CatalogMemoryRef> = Layer.effect(CatalogMemoryRef, Ref.make(empty))
 }
-
-// Whether two stockings say the same: the same case, and the same day for a discontinued one.
-const sameStocking = S.toEquivalence(Stocking)
 
 // -- Items: the page's questions, answered over a list --------------------------------------------------------
 
@@ -282,25 +286,6 @@ const facetsOf = (items: ReadonlyArray<StoredItem>): ItemFacets => {
   }
 }
 
-const sameAsEdit: {
-  (item: StoredItem, edit: ItemEdit): boolean
-  (edit: ItemEdit): (item: StoredItem) => boolean
-} = dual(
-  2,
-  (item: StoredItem, edit: ItemEdit): boolean =>
-    item.name === edit.name &&
-    Eq.equals(item.description, edit.description) &&
-    item.category === edit.category &&
-    item.uom === edit.uom &&
-    BigDecimal.equals(item.unitCost, edit.unitCost) &&
-    item.quantityOnHand === edit.quantityOnHand &&
-    Eq.equals(item.reorderPoint, edit.reorderPoint) &&
-    sameStocking(item.stocking, edit.stocking) &&
-    Eq.equals(discontinuedOn(item.stocking), discontinuedOn(edit.stocking)) &&
-    item.lotTracked === edit.lotTracked &&
-    Eq.equals(item.firstReceivedOn, edit.firstReceivedOn)
-)
-
 // -- The twins ------------------------------------------------------------------------------------------------------
 
 /** `ImportStore` in memory. */
@@ -309,10 +294,66 @@ export const ImportStoreMemory: Layer.Layer<ImportStore, never, CatalogMemoryRef
   Effect.gen(function* () {
     const ref = yield* CatalogMemoryRef
     const random = yield* SecureRandom.SecureRandom
+    const uploads = memoryUploads({ ref, random })
+    const drafts = memoryDrafts({ ref, random })
+    const confirms = memoryConfirms({ ref, random })
+    const beginUpload: ImportStoreShape["beginUpload"] = uploads.beginUpload
+    const findUpload: ImportStoreShape["findUpload"] = uploads.findUpload
+    const putChunk: ImportStoreShape["putChunk"] = uploads.putChunk
+    const uploadChunks: ImportStoreShape["uploadChunks"] = uploads.uploadChunks
+    const finishUpload: ImportStoreShape["finishUpload"] = uploads.finishUpload
+    const discardUpload: ImportStoreShape["discardUpload"] = uploads.discardUpload
+    const find: ImportStoreShape["find"] = drafts.find
+    const listOpen: ImportStoreShape["listOpen"] = drafts.listOpen
+    const listPast: ImportStoreShape["listPast"] = confirms.listPast
+    const remove: ImportStoreShape["remove"] = drafts.remove
+    const decisions: ImportStoreShape["decisions"] = drafts.decisions
+    const decide: ImportStoreShape["decide"] = drafts.decide
+    const choices: ImportStoreShape["choices"] = drafts.choices
+    const moves: ImportStoreShape["moves"] = drafts.moves
+    const takenBack: ImportStoreShape["takenBack"] = drafts.takenBack
+    const matchColumn: ImportStoreShape["matchColumn"] = drafts.matchColumn
+    const createdRows: ImportStoreShape["createdRows"] = confirms.createdRows
+    const reopen: ImportStoreShape["reopen"] = drafts.reopen
+    const changes: ImportStoreShape["changes"] = confirms.changes
+    const table: ImportStoreShape["table"] = drafts.table
+    const storedAmong: ImportStoreShape["storedAmong"] = confirms.storedAmong
+    const fixed: ImportStoreShape["fixed"] = confirms.fixed
+    const commit: ImportStoreShape["commit"] = confirms.commit
+    const takeBack: ImportStoreShape["takeBack"] = confirms.takeBack
+    const history: ImportStoreShape["history"] = confirms.history
+    const takeBackState: ImportStoreShape["takeBackState"] = confirms.takeBackState
+    const outcomes: ImportStoreShape["outcomes"] = confirms.outcomes
+    const items: ImportStoreShape["items"] = confirms.items
     return ImportStore.of({
-      ...memoryUploads({ ref, random }),
-      ...memoryDrafts({ ref, random }),
-      ...memoryConfirms({ ref, random })
+      beginUpload,
+      findUpload,
+      putChunk,
+      uploadChunks,
+      finishUpload,
+      discardUpload,
+      find,
+      listOpen,
+      listPast,
+      remove,
+      decisions,
+      decide,
+      choices,
+      moves,
+      takenBack,
+      matchColumn,
+      createdRows,
+      reopen,
+      changes,
+      table,
+      storedAmong,
+      fixed,
+      commit,
+      takeBack,
+      history,
+      takeBackState,
+      outcomes,
+      items
     })
   })
 ).pipe(Layer.provide(SecureRandom.layerWebCrypto))
@@ -328,75 +369,78 @@ export const ItemStoreMemory: Layer.Layer<ItemStore, never, CatalogMemoryRef> = 
         A.filter(state.items, (entry) => entry.organizationId === organizationId),
         (entry) => entry.item
       )
-    const edit = Effect.fnUntraced(function* (actor: Member, id: string, change: ItemEdit) {
-      const lineId = yield* random.uuidV4()
-      const at = yield* DateTime.now
-      return yield* Ref.modify(ref, (state): readonly [EditOutcome, CatalogState] => {
-        const org = actor.organizationId
-        const found = A.findFirst(state.items, (entry) => entry.organizationId === org && entry.item.id === id)
-        if (O.isNone(found)) return [EditOutcome.cases.Missing.make({}), state]
-        const stored = found.value.item
-        const same = sameAsEdit(stored, change)
-        // Written only while the item is at the revision the edit was made on and holds something else.
-        if (stored.revision !== change.revision || same) {
-          return [
-            same ? EditOutcome.cases.Same.make({ item: stored }) : EditOutcome.cases.Changed.make({ item: stored }),
-            state
-          ]
-        }
-        const item: StoredItem = {
-          ...stored,
-          name: change.name,
-          description: change.description,
-          category: change.category,
-          uom: change.uom,
-          unitCost: change.unitCost,
-          quantityOnHand: change.quantityOnHand,
-          reorderPoint: change.reorderPoint,
-          stocking: change.stocking,
-          lotTracked: change.lotTracked,
-          firstReceivedOn: change.firstReceivedOn,
-          revision: stored.revision + 1
-        }
-        return [
-          EditOutcome.cases.Edited.make({ item }),
-          {
-            ...state,
-            items: A.map(state.items, (entry) =>
-              entry === found.value
-                ? { ...entry, item, updatedBy: O.some<string>(actor.name), updatedAt: O.some(at) }
-                : entry
-            ),
-            activity: A.append(
-              state.activity,
-              line({
-                id: lineId,
-                organizationId: org,
-                actorId: actor.id,
-                actorName: actor.name,
-                action: "Edited an item",
-                detail: `${stored.sku} ${change.name}`,
-                at
-              })
-            )
-          }
-        ]
-      })
-    })
-    return ItemStore.of({
-      page: dual(2, (self: ItemQuery, organizationId: OrganizationId) => {
-        const perform = Effect.fnUntraced(function* (organizationId: OrganizationId, query: ItemQuery) {
-          const state = yield* Ref.get(ref)
-          return pageOf(of(state, organizationId), query)
-        })
-        return perform(organizationId, self)
-      }),
-      facets: Effect.fnUntraced(function* (organizationId: OrganizationId) {
+    const page: ItemStoreShape["page"] = dual(
+      2,
+      Effect.fnUntraced(function* (self: ItemQuery, organizationId: OrganizationId): Effect.fn.Return<ItemPage> {
         const state = yield* Ref.get(ref)
-        return facetsOf(of(state, organizationId))
-      }),
-      edit: dual(3, (self: string, actor: Member, change: ItemEdit) => edit(actor, self, change))
+        return pageOf(of(state, organizationId), self)
+      })
+    )
+    const facets: ItemStoreShape["facets"] = Effect.fnUntraced(function* (
+      organizationId: OrganizationId
+    ): Effect.fn.Return<ItemFacets> {
+      const state = yield* Ref.get(ref)
+      return facetsOf(of(state, organizationId))
     })
+    const edit: ItemStoreShape["edit"] = dual(
+      3,
+      Effect.fnUntraced(function* (self: string, actor: Member, change: ItemEdit): Effect.fn.Return<EditOutcome> {
+        const lineId = yield* random.uuidV4()
+        const at = yield* DateTime.now
+        return yield* Ref.modify(ref, (state): readonly [EditOutcome, CatalogState] => {
+          const org = actor.organizationId
+          const found = A.findFirst(state.items, (entry) => entry.organizationId === org && entry.item.id === self)
+          if (O.isNone(found)) return [EditOutcome.cases.Missing.make({}), state]
+          const stored = found.value.item
+          const same = sameAsEdit(stored, change)
+          // Written only while the item is at the revision the edit was made on and holds something else.
+          if (stored.revision !== change.revision || same) {
+            return [
+              same ? EditOutcome.cases.Same.make({ item: stored }) : EditOutcome.cases.Changed.make({ item: stored }),
+              state
+            ]
+          }
+          const item: StoredItem = {
+            ...stored,
+            name: change.name,
+            description: change.description,
+            category: change.category,
+            uom: change.uom,
+            unitCost: change.unitCost,
+            quantityOnHand: change.quantityOnHand,
+            reorderPoint: change.reorderPoint,
+            stocking: change.stocking,
+            lotTracked: change.lotTracked,
+            firstReceivedOn: change.firstReceivedOn,
+            revision: stored.revision + 1
+          }
+          return [
+            EditOutcome.cases.Edited.make({ item }),
+            {
+              ...state,
+              items: A.map(state.items, (entry) =>
+                entry === found.value
+                  ? { ...entry, item, updatedBy: O.some<string>(actor.name), updatedAt: O.some(at) }
+                  : entry
+              ),
+              activity: A.append(
+                state.activity,
+                line({
+                  id: lineId,
+                  organizationId: org,
+                  actorId: actor.id,
+                  actorName: actor.name,
+                  action: "Edited an item",
+                  detail: `${stored.sku} ${change.name}`,
+                  at
+                })
+              )
+            }
+          ]
+        })
+      })
+    )
+    return ItemStore.of({ page, facets, edit })
   })
 ).pipe(Layer.provide(SecureRandom.layerWebCrypto))
 
@@ -411,53 +455,52 @@ export const SuggestionStoreMemory: Layer.Layer<SuggestionStore, never, CatalogM
         name: (cell) => `${cell.rowId}:name`,
         category: (cell) => `${cell.rowId}:category`
       })
-    return SuggestionStore.of({
-      list: dual(2, (self: ImportId, organizationId: OrganizationId) => {
-        const perform = Effect.fnUntraced(function* (organizationId: OrganizationId, importId: ImportId) {
-          const state = yield* Ref.get(ref)
-          return A.map(
-            A.filter(
-              state.suggestions,
-              (entry) => entry.organizationId === organizationId && entry.importId === importId
-            ),
-            (entry) => entry.suggestion
-          )
-        })
-        return perform(organizationId, self)
-      }),
-      store: Effect.fnUntraced(function* (write: StoreSuggestions) {
-        return yield* Ref.modify(ref, (state): readonly [ReadonlyArray<Suggestion>, CatalogState] => {
-          const org = write.audit.organizationId
-          // The audit line is written whatever is stored; a suggestion only while the import is open, and only where
-          // the row and field have none yet.
-          const open = isOpen(state, org, write.draft)
-          const made = A.reduce(write.suggestions, A.empty<Suggestion>(), (kept, suggestion) =>
-            open &&
-            !A.some(
-              state.suggestions,
-              (old) =>
-                old.organizationId === org &&
-                old.importId === write.draft &&
-                where(old.suggestion) === where(suggestion)
-            ) &&
-            !A.some(kept, (other) => where(other) === where(suggestion))
-              ? A.append(kept, suggestion)
-              : kept
-          )
-          return [
-            made,
-            {
-              ...state,
-              suggestions: [
-                ...state.suggestions,
-                ...A.map(made, (suggestion) => ({ organizationId: org, importId: write.draft, suggestion }))
-              ],
-              activity: A.append(state.activity, write.audit)
-            }
-          ]
-        })
+    const list: SuggestionStoreShape["list"] = dual(
+      2,
+      Effect.fnUntraced(function* (
+        self: ImportId,
+        organizationId: OrganizationId
+      ): Effect.fn.Return<ReadonlyArray<Suggestion>> {
+        const state = yield* Ref.get(ref)
+        return A.map(
+          A.filter(state.suggestions, (entry) => entry.organizationId === organizationId && entry.importId === self),
+          (entry) => entry.suggestion
+        )
+      })
+    )
+    const store: SuggestionStoreShape["store"] = Effect.fnUntraced(function* (
+      write: StoreSuggestions
+    ): Effect.fn.Return<ReadonlyArray<Suggestion>> {
+      return yield* Ref.modify(ref, (state): readonly [ReadonlyArray<Suggestion>, CatalogState] => {
+        const org = write.audit.organizationId
+        // The audit line is written whatever is stored; a suggestion only while the import is open, and only where
+        // the row and field have none yet.
+        const open = isOpen(state, org, write.draft)
+        const made = A.reduce(write.suggestions, A.empty<Suggestion>(), (kept, suggestion) =>
+          open &&
+          !A.some(
+            state.suggestions,
+            (old) =>
+              old.organizationId === org && old.importId === write.draft && where(old.suggestion) === where(suggestion)
+          ) &&
+          !A.some(kept, (other) => where(other) === where(suggestion))
+            ? A.append(kept, suggestion)
+            : kept
+        )
+        return [
+          made,
+          {
+            ...state,
+            suggestions: [
+              ...state.suggestions,
+              ...A.map(made, (suggestion) => ({ organizationId: org, importId: write.draft, suggestion }))
+            ],
+            activity: A.append(state.activity, write.audit)
+          }
+        ]
       })
     })
+    return SuggestionStore.of({ list, store })
   })
 )
 
@@ -466,11 +509,10 @@ export const AssistantLogMemory: Layer.Layer<AssistantLog, never, CatalogMemoryR
   AssistantLog,
   Effect.gen(function* () {
     const ref = yield* CatalogMemoryRef
-    return AssistantLog.of({
-      record: Effect.fnUntraced(function* (entry: Activity) {
-        yield* Ref.update(ref, (state) => ({ ...state, activity: A.append(state.activity, entry) }))
-      })
+    const record: AssistantLogShape["record"] = Effect.fnUntraced(function* (entry: Activity): Effect.fn.Return<void> {
+      yield* Ref.update(ref, (state) => ({ ...state, activity: A.append(state.activity, entry) }))
     })
+    return AssistantLog.of({ record })
   })
 )
 

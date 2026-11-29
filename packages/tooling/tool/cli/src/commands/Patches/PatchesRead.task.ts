@@ -4,16 +4,20 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Str from "effect/String"
+
 import { RepoError } from "../../Cli.errors.ts"
+import type { ToolAnswer } from "../../Repo.service.ts"
 import { Repo } from "../../Repo.service.ts"
 import { literally } from "../../Sync.rules.ts"
-import { patchesFolder, readPatch } from "./Patches.schema.ts"
 import type { PatchHeader, PatchRead } from "./Patches.schema.ts"
+import { patchesFolder, readPatch } from "./Patches.schema.ts"
 
 /** One patch file: one defect. */
 export interface PatchFile {
@@ -51,7 +55,7 @@ const byName = Order.mapInput(Order.String, (entry: { readonly name: string }) =
  *
  * @category rules
  */
-export const readPatches = Effect.fn("Patches.readPatches")(function* () {
+export const readPatches = Effect.fn("Patches.readPatches")(function* (): Effect.fn.Return<Patches, RepoError, Repo> {
   const repo = yield* Repo
   const home = repo.join(repo.root, patchesFolder)
   const entries = yield* repo.entries(home)
@@ -65,7 +69,7 @@ export const readPatches = Effect.fn("Patches.readPatches")(function* () {
   )
   const sets = yield* Effect.forEach(
     folders,
-    Effect.fnUntraced(function* (folder) {
+    Effect.fnUntraced(function* (folder): Effect.fn.Return<PatchSet, RepoError> {
       const inside = yield* repo.entries(folder.path)
       const files = A.sort(
         A.filter(inside, (entry) => !entry.directory && isPatch(entry.name)),
@@ -73,7 +77,7 @@ export const readPatches = Effect.fn("Patches.readPatches")(function* () {
       )
       const patches = yield* Effect.forEach(
         files,
-        Effect.fnUntraced(function* (entry) {
+        Effect.fnUntraced(function* (entry): Effect.fn.Return<PatchFile, RepoError> {
           const text = yield* repo.text(entry.path)
           return {
             name: entry.name,
@@ -189,13 +193,19 @@ export const inTempFolder = <Value, E, R>(
  *
  * @category rules
  */
-export const unpack = Effect.fn("Patches.unpack")(function* (keptFile: string, into: string) {
-  const repo = yield* Repo
-  const made = yield* repo.run("mkdir", ["-p", into])
-  if (made.code !== 0) return yield* failed(into, "could not be made")(made.stderr)
-  const answer = yield* repo.run("tar", ["-xzf", repo.join(repo.root, keptFile), "-C", into, "--strip-components=1"])
-  if (answer.code !== 0) return yield* failed(keptFile, "could not be unpacked")(answer.stderr)
-})
+export const unpack: {
+  (into: string): (keptFile: string) => Effect.Effect<void, RepoError, Repo>
+  (keptFile: string, into: string): Effect.Effect<void, RepoError, Repo>
+} = dual(
+  2,
+  Effect.fn("Patches.unpack")(function* (keptFile: string, into: string): Effect.fn.Return<void, RepoError, Repo> {
+    const repo = yield* Repo
+    const made = yield* repo.run("mkdir", ["-p", into])
+    if (made.code !== 0) return yield* failed(into, "could not be made")(made.stderr)
+    const answer = yield* repo.run("tar", ["-xzf", repo.join(repo.root, keptFile), "-C", into, "--strip-components=1"])
+    if (answer.code !== 0) return yield* failed(keptFile, "could not be unpacked")(answer.stderr)
+  })
+)
 
 /**
  * `git apply` in a folder that is a package's root. The folder is never read as part of a repository, the one
@@ -203,17 +213,23 @@ export const unpack = Effect.fn("Patches.unpack")(function* (keptFile: string, i
  *
  * @category rules
  */
-export const gitApply = Effect.fn("Patches.gitApply")(function* (
-  dir: string,
-  flags: ReadonlyArray<string>,
-  patch: string
-) {
-  const repo = yield* Repo
-  return yield* repo.run("git", ["apply", ...flags, patch], {
-    cwd: dir,
-    env: { GIT_CEILING_DIRECTORIES: repo.dirname(dir) }
+export const gitApply: {
+  (flags: ReadonlyArray<string>, patch: string): (dir: string) => Effect.Effect<ToolAnswer, RepoError, Repo>
+  (dir: string, flags: ReadonlyArray<string>, patch: string): Effect.Effect<ToolAnswer, RepoError, Repo>
+} = dual(
+  3,
+  Effect.fn("Patches.gitApply")(function* (
+    dir: string,
+    flags: ReadonlyArray<string>,
+    patch: string
+  ): Effect.fn.Return<ToolAnswer, RepoError, Repo> {
+    const repo = yield* Repo
+    return yield* repo.run("git", ["apply", ...flags, patch], {
+      cwd: dir,
+      env: { GIT_CEILING_DIRECTORIES: repo.dirname(dir) }
+    })
   })
-})
+)
 
 /** The first patch of a package that does not apply in a folder, with what git said; none when every one does. */
 export interface Refused {
@@ -227,20 +243,29 @@ export interface Refused {
  *
  * @category rules
  */
-export const applyEach = Effect.fn("Patches.applyEach")(function* (set: PatchSet, dir: string) {
-  return yield* Effect.reduce(
-    set.patches,
-    () => O.none<Refused>(),
-    (refused, patch) =>
-      O.isSome(refused)
-        ? Effect.succeed(refused)
-        : gitApply(dir, [], patch.absolute).pipe(
-            Effect.map((answer) =>
-              answer.code === 0 ? O.none<Refused>() : O.some<Refused>({ patch, said: firstLine(answer.stderr) })
+export const applyEach: {
+  (dir: string): (set: PatchSet) => Effect.Effect<O.Option<Refused>, RepoError, Repo>
+  (set: PatchSet, dir: string): Effect.Effect<O.Option<Refused>, RepoError, Repo>
+} = dual(
+  2,
+  Effect.fn("Patches.applyEach")(function* (
+    set: PatchSet,
+    dir: string
+  ): Effect.fn.Return<O.Option<Refused>, RepoError, Repo> {
+    return yield* Effect.reduce(
+      set.patches,
+      () => O.none<Refused>(),
+      (refused, patch) =>
+        O.isSome(refused)
+          ? Effect.succeed(refused)
+          : gitApply(dir, [], patch.absolute).pipe(
+              Effect.map((answer) =>
+                answer.code === 0 ? O.none<Refused>() : O.some<Refused>({ patch, said: firstLine(answer.stderr) })
+              )
             )
-          )
-  )
-})
+    )
+  })
+)
 
 /** Where a package is installed, from the root. */
 export const installedAt = (name: string): string => `node_modules/${name}`
@@ -251,10 +276,19 @@ export const installedAt = (name: string): string => `node_modules/${name}`
  *
  * @category rules
  */
-export const holdsPatches = Effect.fn("Patches.holdsPatches")(function* (name: string, built: string) {
-  const repo = yield* Repo
-  const installed = repo.join(repo.root, installedAt(name))
-  if (!(yield* repo.exists(installed))) return false
-  const answer = yield* gitApply(installed, ["--check", "--reverse"], repo.join(repo.root, built))
-  return answer.code === 0
-})
+export const holdsPatches: {
+  (built: string): (name: string) => Effect.Effect<boolean, RepoError, Repo>
+  (name: string, built: string): Effect.Effect<boolean, RepoError, Repo>
+} = dual(
+  2,
+  Effect.fn("Patches.holdsPatches")(function* (
+    name: string,
+    built: string
+  ): Effect.fn.Return<boolean, RepoError, Repo> {
+    const repo = yield* Repo
+    const installed = repo.join(repo.root, installedAt(name))
+    if (!(yield* repo.exists(installed))) return false
+    const answer = yield* gitApply(installed, ["--check", "--reverse"], repo.join(repo.root, built))
+    return answer.code === 0
+  })
+)

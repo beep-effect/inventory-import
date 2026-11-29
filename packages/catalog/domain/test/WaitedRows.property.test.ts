@@ -10,32 +10,39 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, layer } from "@effect/vitest"
-import {
-  decisionFromFlags,
-  RowDecision,
-  ConfirmRequest,
-  SaveRequest
-} from "@inventory/catalog-contract/Import/Decision.payload"
-import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/Decision.payload"
-import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
-import type { Field } from "@inventory/catalog-contract/values/Field.value"
-import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
-import { catalogMemory, CatalogMemoryRef } from "@inventory/catalog-domain/Catalog.memory"
-import type { Member } from "@inventory/kernel/Member"
 import * as A from "effect/Array"
+import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
+import { identity } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as Match from "effect/Match"
 import * as MutableRef from "effect/MutableRef"
-import { identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
-import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as S from "effect/Schema"
+import * as SecureRandom from "effect/crypto/SecureRandom"
+
+import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+import {
+  ConfirmRequest,
+  RowDecision,
+  SaveRequest,
+  decisionFromFlags
+} from "@inventory/catalog-contract/Import/Decision.payload"
+import type { ImportNotFound, UploadNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
+import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+import type { Field } from "@inventory/catalog-contract/values/Field.value"
+import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { CatalogMemoryRef, catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
+import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
+import type { Forbidden } from "@inventory/kernel/AccessError"
+import type { Member } from "@inventory/kernel/Member"
+
 import { as, dana, marcus, runsOf, stage, stagedTableOf } from "./support.ts"
 
 const App = Layer.mergeAll(catalogMemory, SecureRandom.layerWebCrypto)
@@ -62,25 +69,26 @@ const picks = {
   both: { stored: "replace", accepted: ["unitCost"] }
 } satisfies Record<string, RowDecisionFlags.Encoded>
 
-const Step = S.Struct({
-  kind: S.Literals([
-    "save",
-    "live",
-    "read",
-    "matchCost",
-    "matchCostBack",
-    "matchSku",
-    "matchSkuBack",
-    "stock",
-    "unstock",
-    "confirm"
-  ]),
-  who: S.Literals(["dana", "marcus"]),
-  row: S.Literals(["row-2", "row-3"]),
-  pick: S.Literals(["replaceSack", "keepSack", "sack", "out", "nothing", "replace", "keep", "both"]),
-  lost: S.Boolean
-})
-type Step = typeof Step.Type
+class Step extends S.Opaque<Step, { readonly brand: unique symbol }>()(
+  S.Struct({
+    kind: S.Literals([
+      "save",
+      "live",
+      "read",
+      "matchCost",
+      "matchCostBack",
+      "matchSku",
+      "matchSkuBack",
+      "stock",
+      "unstock",
+      "confirm"
+    ]),
+    who: S.Literals(["dana", "marcus"]),
+    row: S.Literals(["row-2", "row-3"]),
+    pick: S.Literals(["replaceSack", "keepSack", "sack", "out", "nothing", "replace", "keep", "both"]),
+    lost: S.Boolean
+  })
+) {}
 
 const same = S.toEquivalence(RowDecision)
 const nothingSaid = decisionFromFlags({})
@@ -110,7 +118,13 @@ const rows = ["row-2", "row-3"] as const
 const members: Readonly<Record<Step["who"], Member>> = { dana, marcus }
 
 /** One run: the sacks staged with SKUs of its own, and each step done in turn as its person. */
-const played = Effect.fnUntraced(function* (steps: ReadonlyArray<Step>) {
+const played = Effect.fnUntraced(function* (
+  steps: ReadonlyArray<Step>
+): Effect.fn.Return<
+  void,
+  FileProblem | Forbidden | ImportNotFound | Cause.NoSuchElementError | UploadNotFound,
+  Effect.Services<typeof importsEndpoints> | CatalogMemoryRef
+> {
   const imports = yield* importsEndpoints
   const ref = yield* CatalogMemoryRef
   const run = MutableRef.incrementAndGet(runs)
@@ -131,7 +145,7 @@ const played = Effect.fnUntraced(function* (steps: ReadonlyArray<Step>) {
   const pressed = yield* Ref.make<Readonly<Record<string, Press>>>({})
   const press = (who: Member, row: string) =>
     Effect.flatMap(Ref.get(clock), (at) => Ref.update(pressed, (all) => ({ ...all, [row]: { who: who.id, at } })))
-  const readScreen = Effect.fnUntraced(function* (who: Member) {
+  const readScreen = Effect.fnUntraced(function* (who: Member): Effect.fn.Return<Screen, ImportNotFound> {
     const now = yield* imports.get({ params }).pipe(as(who))
     const readAt = yield* Ref.get(clock)
     const screen: Screen = {
@@ -183,7 +197,7 @@ const played = Effect.fnUntraced(function* (steps: ReadonlyArray<Step>) {
     const kept = yield* Ref.get(stocks)
     yield* O.match(A.last(kept), {
       onNone: () => Effect.void,
-      onSome: Effect.fnUntraced(function* (id: ImportId) {
+      onSome: Effect.fnUntraced(function* (id: ImportId): Effect.fn.Return<void, ImportNotFound> {
         yield* Ref.set(stocks, A.dropRight(kept, 1))
         const done = yield* imports.get({ params: { id } }).pipe(as(marcus))
         yield* Effect.ignore(
@@ -208,7 +222,7 @@ const played = Effect.fnUntraced(function* (steps: ReadonlyArray<Step>) {
     yield* Effect.ignore(imports.reopen({ params }).pipe(as(marcus)))
   })
   // A live press: the last one stands, nothing named over. The screen reads the import again after it.
-  const live = Effect.fnUntraced(function* (step: Step) {
+  const live = Effect.fnUntraced(function* (step: Step): Effect.fn.Return<void, ImportNotFound> {
     const who = members[step.who]
     const now = yield* imports.get({ params }).pipe(as(who))
     const done = yield* Effect.exit(
@@ -231,7 +245,7 @@ const played = Effect.fnUntraced(function* (steps: ReadonlyArray<Step>) {
     const screen = yield* readScreen(who)
     yield* Ref.update(screens, (all) => ({ ...all, [step.who]: screen }))
   })
-  const save = Effect.fnUntraced(function* (step: Step) {
+  const save = Effect.fnUntraced(function* (step: Step): Effect.fn.Return<void, ImportNotFound> {
     const who = members[step.who]
     const screen = (yield* Ref.get(screens))[step.who]
     const decision = decisionFromFlags(picks[step.pick])

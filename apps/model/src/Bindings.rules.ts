@@ -13,13 +13,15 @@
  *
  * @packageDocumentation
  */
-import type * as Cloudflare from "@alchemy.run/cloudflare"
-import type { D1Database } from "@cloudflare/workers-types"
+
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
+
+import type * as Cloudflare from "@alchemy.run/cloudflare"
+import type { D1Database } from "@cloudflare/workers-types"
 
 /** The binding the site's D1 database is under, on this Worker as on the site's. */
 export const databaseBinding = "DB"
@@ -70,7 +72,9 @@ export const ModelWorkerEnv = Context.Reference<Cloudflare.WorkerBindingProps>(
  *
  * @category behaviour
  */
-export const bindingsFromStack = Effect.fnUntraced(function* <Props extends object>(props: Props) {
+export const bindingsFromStack = Effect.fnUntraced(function* <Props extends object>(
+  props: Props
+): Effect.fn.Return<Props & { readonly env: Cloudflare.WorkerBindingProps }> {
   const env = yield* ModelWorkerEnv
   return { ...props, env }
 })

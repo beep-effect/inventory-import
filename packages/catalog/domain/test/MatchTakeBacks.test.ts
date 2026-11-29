@@ -1,45 +1,21 @@
-import { dual } from "effect/Function"
-// What a match took back is named (Benjamin, 2026-11-20, group 3: "the screen names it as taken back"): the match keeps
-// it with the draft by field and kind, its answer and every later view carry it until the import is confirmed, and its
-// audit line counts it. Also, over the twins: a Replace whose row stops reading under the new column is taken back,
-// and a confirm carrying it is refused in words naming the column; a request overtaken on every try is a typed refusal
-// in the match, the save and the confirm, in words saying what kept changing; a `madeOn` key naming no row of the save
-// is not read; and an item stocked or a suggestion stored between a judgement and its write makes it be worked out
-// again, never adding a take-back. The D1 side of the same rules is in the app's Rematch and MatchAtomic slow tests.
+/**
+ * What a match took back is named (Benjamin, 2026-11-20, group 3: "the screen names it as taken back"): the match keeps
+ * it with the draft by field and kind, its answer and every later view carry it until the import is confirmed, and its
+ * audit line counts it. Also, over the twins: a Replace whose row stops reading under the new column is taken back,
+ * and a confirm carrying it is refused in words naming the column; a request overtaken on every try is a typed refusal
+ * in the match, the save and the confirm, in words saying what kept changing; a `madeOn` key naming no row of the save
+ * is not read; and an item stocked or a suggestion stored between a judgement and its write makes it be worked out
+ * again, never adding a take-back. The D1 side of the same rules is in the app's Rematch and MatchAtomic slow tests.
+ *
+ * @packageDocumentation
+ */
+
 import { describe, expect, it, layer } from "@effect/vitest"
-import {
-  decisionFromFlags,
-  ConfirmRequest,
-  SaveRequest,
-  StaleAccept
-} from "@inventory/catalog-contract/Import/Decision.payload"
-import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/Decision.payload"
-import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
-import { RowId } from "@inventory/catalog-contract/values/RowId.id"
-import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
-import { MatchTakeBack } from "@inventory/catalog-contract/Import/Import.read"
-import { AcceptsTakenBack, DraftBusy, RevisionAhead } from "@inventory/catalog-contract/Import/Import.rejection"
-import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
-import { storedSuggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
-import { suggestedByRule } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
-import {
-  confirmItemsChanged,
-  decisionsItemsChanged,
-  decisionsRematched,
-  draftTries,
-  ImportStore
-} from "@inventory/catalog-domain/Import/ImportStore.port"
-import type { ConfirmWrite } from "@inventory/catalog-domain/Import/ImportStore.port"
-import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
-import { catalogMemory, CatalogMemoryRef } from "@inventory/catalog-domain/Catalog.memory"
-import { ItemsAsRead, noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
-import { stillAsRead, takenBackOfMatch, withTakeBacks } from "@inventory/catalog-domain/Import/Rematch.rules"
-import { StoreSuggestions, SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
-import { Activity } from "@inventory/kernel/Activity"
-import { ActivityId } from "@inventory/kernel/Ids"
 import * as A from "effect/Array"
+import type * as Cause from "effect/Cause"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
@@ -47,6 +23,50 @@ import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import * as SecureRandom from "effect/crypto/SecureRandom"
+
+import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+import {
+  ConfirmRequest,
+  SaveRequest,
+  StaleAccept,
+  decisionFromFlags
+} from "@inventory/catalog-contract/Import/Decision.payload"
+import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
+import { MatchTakeBack } from "@inventory/catalog-contract/Import/Import.read"
+import type {
+  AlreadyImported,
+  ColumnNotFound,
+  DraftMoved,
+  ImportNotFound,
+  UploadNotFound
+} from "@inventory/catalog-contract/Import/Import.rejection"
+import { AcceptsTakenBack, DraftBusy, RevisionAhead } from "@inventory/catalog-contract/Import/Import.rejection"
+import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+import { storedSuggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
+import { suggestedByRule } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
+import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
+import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
+import { CatalogMemoryRef, catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
+import type { ConfirmWrite, Confirmed, Decided } from "@inventory/catalog-domain/Import/ImportStore.port"
+import {
+  ImportStore,
+  confirmItemsChanged,
+  decisionsItemsChanged,
+  decisionsRematched,
+  draftTries
+} from "@inventory/catalog-domain/Import/ImportStore.port"
+import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
+import { stillAsRead, takenBackOfMatch, withTakeBacks } from "@inventory/catalog-domain/Import/Rematch.rules"
+import type { ChoicesSaved } from "@inventory/catalog-domain/Import/values/ChoicesSaved.value"
+import { ItemsAsRead, noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
+import { StoreSuggestions, SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
+import type { Forbidden } from "@inventory/kernel/AccessError"
+import { Activity } from "@inventory/kernel/Activity"
+import { ActivityId } from "@inventory/kernel/Ids"
+
 import { as, dana, marcus, stagedTableOf } from "./support.ts"
 import { stage } from "./support.ts"
 
@@ -77,7 +97,24 @@ const reviewed = tableOf("reviewed.csv", [
 const flags = (set: Readonly<Record<string, RowDecisionFlags.Encoded>>) => R.map(set, decisionFromFlags)
 
 /** The two items stocked and confirmed, then `table` staged: the import to decide and match on. */
-const seeded = Effect.fn("seeded")(function* (table: StagedTable) {
+const seeded = Effect.fn("seeded")(function* (table: StagedTable): Effect.fn.Return<
+  {
+    readonly imports: Effect.Success<typeof importsEndpoints>
+    readonly view: ImportView
+    readonly params: { readonly id: ImportId }
+  },
+  | AcceptsTakenBack
+  | AlreadyImported
+  | DraftBusy
+  | DraftMoved
+  | FileProblem
+  | Forbidden
+  | ImportNotFound
+  | Cause.NoSuchElementError
+  | RevisionAhead
+  | UploadNotFound,
+  Effect.Services<typeof importsEndpoints>
+> {
   const imports = yield* importsEndpoints
   const first = yield* stage(stocked).pipe(as(marcus))
   yield* imports
@@ -501,7 +538,7 @@ describe("a draft that keeps changing under a request", () => {
             ) => {
               const perform = Effect.fn("overtaken.matchColumn")(function* (
                 ..._args: Parameters<ImportStore["Service"]["matchColumn"]>
-              ) {
+              ): Effect.fn.Return<ChoicesSaved> {
                 return yield* Effect.succeed("busy" as const)
               })
               return perform(self, actor, choice, detail, compare)
@@ -518,7 +555,7 @@ describe("a draft that keeps changing under a request", () => {
             ) => {
               const perform = Effect.fn("overtaken.decide")(function* (
                 ..._args: Parameters<ImportStore["Service"]["decide"]>
-              ) {
+              ): Effect.fn.Return<Decided> {
                 MutableRef.update(tried, (n) => n + 1)
                 return yield* Effect.succeed(decisionsRematched)
               })
@@ -575,13 +612,13 @@ describe("a draft that keeps changing under a request", () => {
             ) => {
               const perform = Effect.fn("overtaken.decide")(function* (
                 ..._args: Parameters<ImportStore["Service"]["decide"]>
-              ) {
+              ): Effect.fn.Return<Decided> {
                 return yield* Effect.succeed(decisionsItemsChanged)
               })
               return perform(self, actor, delta, read, expected)
             }
           ),
-          commit: Effect.fn("overtaken.commit")(function* () {
+          commit: Effect.fn("overtaken.commit")(function* (): Effect.fn.Return<Confirmed> {
             return yield* Effect.succeed(confirmItemsChanged)
           })
         })
@@ -723,99 +760,128 @@ describe("what changes between a judgement of the decisions and its write", () =
   ])
   const replace = flags({ "row-2": { stored: "replace" } })
 
+  /** What `windowed` hands a test: the endpoints on the windowed store, the import, its match, and the store's tries. */
+  type Windowed = {
+    readonly imports: Effect.Success<typeof importsEndpoints>
+    readonly view: ImportView
+    readonly params: { readonly id: ImportId }
+    readonly matched: ImportView
+    readonly tries: MutableRef.MutableRef<number>
+  }
+  /** How staging, matching and the windowed store can fail. */
+  type WindowedError =
+    | AlreadyImported
+    | ColumnNotFound
+    | DraftBusy
+    | FileProblem
+    | Forbidden
+    | ImportNotFound
+    | Cause.NoSuchElementError
+    | UploadNotFound
+  /** What `windowed` needs: the ports the imports endpoints are built on. */
+  type WindowedNeeds = Effect.Services<typeof importsEndpoints>
   /**
    * The file staged and its cost matched to "Net cost"; once, just before the store's save or confirm (`step`), the
    * stocking import is confirmed (`stock`) or a suggestion is stored for the import (`suggest`). `tries` counts the
    * store's saves or confirms.
    */
-  const windowed = Effect.fn("windowed")(function* (step: "decide" | "commit", between: "stock" | "suggest") {
-    const plain = yield* importsEndpoints
-    const inner = yield* ImportStore
-    const suggestions = yield* SuggestionStore
-    const first = yield* stage(stocked).pipe(as(marcus))
-    const view = yield* stage(lone).pipe(as(marcus))
-    const params = { id: view.id }
-    const matched = yield* plain
-      .match({ params, payload: { field: "unitCost", column: O.some(column("Net cost")) } })
-      .pipe(as(dana))
-    const at = yield* DateTime.now
-    const stock = plain
-      .commit({
-        params: { id: first.id },
-        payload: ConfirmRequest.make(
-          { revision: first.revision, madeOn: {}, set: {}, clear: [] },
-          { disableChecks: true }
-        )
-      })
-      .pipe(as(marcus), Effect.asVoid, Effect.orDie)
-    const suggest = Effect.asVoid(
-      suggestions.store(
-        StoreSuggestions.make({
-          draft: view.id,
-          suggestions: [
-            storedSuggestion({
-              id: SuggestionId.make("00000000-0000-4000-8000-000000000201"),
-              made: {
-                kind: "name",
-                rowId: RowId.make("row-2"),
-                rowNumber: 2,
-                from: "Steel Bolt",
-                to: "Steel Bolt M6",
-                by: suggestedByRule,
-                confidence: "low",
-                basis: "A suggestion stored while the request was worked out"
-              }
-            })
-          ],
-          audit: Activity.make({
-            id: ActivityId.make("00000000-0000-4000-8000-000000000202"),
-            organizationId: marcus.organizationId,
-            actorId: marcus.id,
-            actorName: marcus.name,
-            action: "Asked for suggestions",
-            detail: "",
-            agent: O.none(),
-            createdAt: at
-          })
+  const windowed: {
+    (between: "stock" | "suggest"): (step: "decide" | "commit") => Effect.Effect<Windowed, WindowedError, WindowedNeeds>
+    (step: "decide" | "commit", between: "stock" | "suggest"): Effect.Effect<Windowed, WindowedError, WindowedNeeds>
+  } = dual(
+    2,
+    Effect.fn("windowed")(function* (
+      step: "decide" | "commit",
+      between: "stock" | "suggest"
+    ): Effect.fn.Return<Windowed, WindowedError, WindowedNeeds> {
+      const plain = yield* importsEndpoints
+      const inner = yield* ImportStore
+      const suggestions = yield* SuggestionStore
+      const first = yield* stage(stocked).pipe(as(marcus))
+      const view = yield* stage(lone).pipe(as(marcus))
+      const params = { id: view.id }
+      const matched = yield* plain
+        .match({ params, payload: { field: "unitCost", column: O.some(column("Net cost")) } })
+        .pipe(as(dana))
+      const at = yield* DateTime.now
+      const stock = plain
+        .commit({
+          params: { id: first.id },
+          payload: ConfirmRequest.make(
+            { revision: first.revision, madeOn: {}, set: {}, clear: [] },
+            { disableChecks: true }
+          )
         })
-      )
-    )
-    const waiting = MutableRef.make(true)
-    const tries = MutableRef.make(0)
-    const once = Effect.suspend(() => {
-      MutableRef.update(tries, (n) => n + 1)
-      if (!MutableRef.get(waiting)) return Effect.void
-      MutableRef.set(waiting, false)
-      return between === "stock" ? stock : suggest
-    })
-    const windowedStore = ImportStore.of({
-      ...inner,
-      decide: dual(
-        5,
-        (
-          self: Parameters<ImportStore["Service"]["decide"]>[0],
-          actor: Parameters<ImportStore["Service"]["decide"]>[1],
-          delta: Parameters<ImportStore["Service"]["decide"]>[2],
-          read: Parameters<ImportStore["Service"]["decide"]>[3],
-          expected: Parameters<ImportStore["Service"]["decide"]>[4]
-        ) => {
-          const perform = Effect.fn("windowed.decide")(function* (
-            ...args: Parameters<ImportStore["Service"]["decide"]>
-          ) {
-            if (step === "decide") yield* once
-            return yield* inner.decide(...args)
+        .pipe(as(marcus), Effect.asVoid, Effect.orDie)
+      const suggest = Effect.asVoid(
+        suggestions.store(
+          StoreSuggestions.make({
+            draft: view.id,
+            suggestions: [
+              storedSuggestion({
+                id: SuggestionId.make("00000000-0000-4000-8000-000000000201"),
+                made: {
+                  kind: "name",
+                  rowId: RowId.make("row-2"),
+                  rowNumber: 2,
+                  from: "Steel Bolt",
+                  to: "Steel Bolt M6",
+                  by: suggestedByRule,
+                  confidence: "low",
+                  basis: "A suggestion stored while the request was worked out"
+                }
+              })
+            ],
+            audit: Activity.make({
+              id: ActivityId.make("00000000-0000-4000-8000-000000000202"),
+              organizationId: marcus.organizationId,
+              actorId: marcus.id,
+              actorName: marcus.name,
+              action: "Asked for suggestions",
+              detail: "",
+              agent: O.none(),
+              createdAt: at
+            })
           })
-          return perform(self, actor, delta, read, expected)
-        }
-      ),
-      commit: Effect.fn("windowed.commit")(function* (write: ConfirmWrite) {
-        if (step === "commit") yield* once
-        return yield* inner.commit(write)
+        )
+      )
+      const waiting = MutableRef.make(true)
+      const tries = MutableRef.make(0)
+      const once = Effect.suspend(() => {
+        MutableRef.update(tries, (n) => n + 1)
+        if (!MutableRef.get(waiting)) return Effect.void
+        MutableRef.set(waiting, false)
+        return between === "stock" ? stock : suggest
       })
+      const windowedStore = ImportStore.of({
+        ...inner,
+        decide: dual(
+          5,
+          (
+            self: Parameters<ImportStore["Service"]["decide"]>[0],
+            actor: Parameters<ImportStore["Service"]["decide"]>[1],
+            delta: Parameters<ImportStore["Service"]["decide"]>[2],
+            read: Parameters<ImportStore["Service"]["decide"]>[3],
+            expected: Parameters<ImportStore["Service"]["decide"]>[4]
+          ) => {
+            const perform = Effect.fn("windowed.decide")(function* (
+              ...args: Parameters<ImportStore["Service"]["decide"]>
+            ): Effect.fn.Return<Decided> {
+              if (step === "decide") yield* once
+              return yield* inner.decide(...args)
+            })
+            return perform(self, actor, delta, read, expected)
+          }
+        ),
+        commit: Effect.fn("windowed.commit")(function* (write: ConfirmWrite): Effect.fn.Return<Confirmed> {
+          if (step === "commit") yield* once
+          return yield* inner.commit(write)
+        })
+      })
+      const imports = yield* importsEndpoints.pipe(Effect.provideService(ImportStore, windowedStore))
+      return { imports, view, params, matched, tries }
     })
-    const imports = yield* importsEndpoints.pipe(Effect.provideService(ImportStore, windowedStore))
-    return { imports, view, params, matched, tries }
-  })
+  )
 
   // Each on its own twins: the item one stocks must not be there already when the other is judged.
   layer(App)("an item stocked between a save's judgement and its write", (it) => {

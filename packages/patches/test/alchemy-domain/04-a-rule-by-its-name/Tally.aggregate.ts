@@ -3,8 +3,11 @@
  *
  * @packageDocumentation
  */
-import * as Domain from "@alchemy.run/domain"
+
 import * as S from "effect/Schema"
+
+import * as Domain from "@alchemy.run/domain"
+
 import * as TallyRules from "./Tally.rules.ts"
 import { ACountNeverFalls } from "./Tally.rules.ts"
 
@@ -17,12 +20,12 @@ export class CountOne extends Domain.Command("CountOne", { input: { tallyId: S.S
 /** One tally. */
 export class Tally extends Domain.Aggregate("Tally", {
   id: S.String,
-  state: S.Struct({ count: S.Int }),
-  initial: { count: 0 },
+  state: TallyRules.TallyState,
+  initial: TallyRules.TallyState.make({}),
   invariants: { ACountIsNeverNegative: TallyRules.ACountIsNeverNegative },
   transitions: { ACountNeverFalls: ACountNeverFalls },
   commands: [CountOne],
   keyOf: (cmd) => cmd.tallyId,
   decide: { CountOne: (tally) => [Counted.make({ count: tally.count + 1 })] },
-  evolve: { Counted: (_tally, event) => ({ count: event.count }) }
+  evolve: { Counted: (_tally, event) => TallyRules.TallyState.make({ count: event.count }) }
 }) {}

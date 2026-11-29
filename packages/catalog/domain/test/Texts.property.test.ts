@@ -1,41 +1,46 @@
 /**
- * The texts the review's model carries and never reads inside (`Columns`, `Flags`, `Rows`, `Patch`) each have one
- * encoder, and the same value is the same text: the model's "the same columns again record nothing" and "the same
- * decision again records nothing" compare texts, so they hold only as far as this does.
+ * The rules compare `Columns`, `Flags`, `Rows` and `Patch` as text. The command schemas read those texts through
+ * the codecs that write them. Equal values must produce equal text so a repeated match or decision records nothing.
  *
  * @packageDocumentation
  */
+
 import { expect, it } from "@effect/vitest"
-import { decisionOf, nothingDecided, RowDecision } from "@inventory/catalog-contract/Import/Decision.payload"
-import type { ColumnMatch } from "@inventory/catalog-contract/Import/Mapping.read"
-import { matchedByHeading, matchedByPerson, notMatched } from "@inventory/catalog-contract/Import/Mapping.read"
-import { ColumnPick } from "@inventory/catalog-contract/Import/values/ColumnPick.value"
-import { Field, fields } from "@inventory/catalog-contract/values/Field.value"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
-import { Columns } from "../src/Import/values/Columns.value.ts"
+
+import { RowDecision, decisionOf, nothingDecided } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { ColumnMatch } from "@inventory/catalog-contract/Import/Mapping.read"
+import { matchedByHeading, matchedByPerson, notMatched } from "@inventory/catalog-contract/Import/Mapping.read"
+import { ColumnPick } from "@inventory/catalog-contract/Import/values/ColumnPick.value"
+import { Field, fields } from "@inventory/catalog-contract/values/Field.value"
+import * as MatchColumn from "@inventory/catalog-domain/Import/commands/MatchColumn.command"
+import * as StageImport from "@inventory/catalog-domain/Import/commands/StageImport.command"
+import { Columns } from "@inventory/catalog-domain/Import/values/Columns.value"
 import {
   ColumnAt,
-  columnRead,
   ColumnsText,
   FieldColumn,
   FieldColumns,
-  fieldColumnsOf,
   NoneOnPurpose,
-  NotMatched
-} from "../src/Import/values/FieldColumns.value.ts"
-import { GroupPatches, GroupRows, Patch, rowsOf } from "../src/Review/ReviewFold.rules.ts"
-import { NO_DECISION } from "../src/Row/Row.state.ts"
-import { Flags } from "../src/values/Flags.value.ts"
-import { Patch as PatchText } from "../src/values/Patch.value.ts"
-import { RowKey } from "../src/values/RowKey.id.ts"
-import { Rows } from "../src/values/Rows.value.ts"
+  NotMatched,
+  columnRead,
+  fieldColumnsOf
+} from "@inventory/catalog-domain/Import/values/FieldColumns.value"
+import { GroupPatches, GroupRows, Patch, rowsOf } from "@inventory/catalog-domain/Review/ReviewFold.rules"
+import * as DecideGroup from "@inventory/catalog-domain/Review/commands/DecideGroup.command"
+import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
+import { NO_DECISION } from "@inventory/catalog-domain/Row/Row.state"
+import { Flags } from "@inventory/catalog-domain/values/Flags.value"
+import { FlagsText } from "@inventory/catalog-domain/values/FlagsText.value"
+import { Patch as PatchText } from "@inventory/catalog-domain/values/Patch.value"
+import { Rows } from "@inventory/catalog-domain/values/Rows.value"
 
-const FlagsText = S.fromJsonString(RowDecision)
+import { RowKey } from "../src/values/RowKey.id.ts"
 const sameColumn = S.toEquivalence(FieldColumn)
 const sameDecision = S.toEquivalence(RowDecision)
 
@@ -136,4 +141,34 @@ it.effect.prop(
       expect(none).toBe(NO_DECISION)
     }),
   { arbitrary: { runs: 40 } }
+)
+
+it.effect.prop(
+  "the command fields accept each encoder's text and keep its canonical bytes",
+  {
+    columns: FieldColumns,
+    decision: RowDecision,
+    patches: S.toType(GroupPatches),
+    rows: S.toType(GroupRows)
+  },
+  Effect.fnUntraced(function* ({ columns, decision, patches, rows }): Effect.fn.Return<void, S.SchemaError> {
+    const columnsText = yield* S.encodeEffect(ColumnsText)(columns)
+    const flagsText = yield* S.encodeEffect(FlagsText)(decision)
+    const patchText = yield* S.encodeEffect(GroupPatches)(patches)
+    const rowsText = yield* S.encodeEffect(GroupRows)(rows)
+    const fields = [
+      { field: StageImport.Command.fields.columns, text: columnsText },
+      { field: MatchColumn.Command.fields.columns, text: columnsText },
+      { field: DecideRow.Command.fields.flags, text: flagsText },
+      { field: DecideGroup.Command.fields.patch, text: patchText },
+      { field: DecideGroup.Command.fields.rows, text: rowsText }
+    ]
+    for (const { field, text } of fields) {
+      const canonical = yield* S.decodeEffect(field)(text)
+      const withSpace = yield* S.decodeEffect(field)(` ${text}`)
+      expect(canonical).toBe(text)
+      expect(withSpace).toBe(text)
+      expect(S.decodeOption(field)("{")).toEqual(O.none())
+    }
+  })
 )

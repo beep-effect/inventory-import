@@ -1,6 +1,18 @@
+/**
+ * Local change: its native Set moved to Effect's collections (collections:check, 2026-11-29): the compare functions
+ * that sort alphanumerically are a `HashSet` (a function is hashed by reference), and the changed rows a re-sort moves
+ * a `MutableHashSet`.
+ *
+ * @packageDocumentation
+ */
+
 import * as A from "effect/Array"
+import * as HashSet from "effect/HashSet"
+import * as MutableHashSet from "effect/MutableHashSet"
 import * as P from "effect/Predicate"
 import * as Str from "effect/String"
+
+import type { Row, RowData, RowModel, SortFn, SortFnDef, Table, TableFeatures } from "@tanstack/react-table"
 import {
   constructRow,
   copyInstancePropertiesWithoutMemos,
@@ -11,7 +23,6 @@ import {
   sortFn_alphanumericCaseSensitive,
   tableMemo
 } from "@tanstack/react-table"
-import type { Row, RowData, RowModel, SortFn, SortFnDef, Table, TableFeatures } from "@tanstack/react-table"
 import {
   column_getCanSort,
   column_getSortFn,
@@ -270,7 +281,10 @@ function getCoreRowModel(
   return rowModel
 }
 
-const alphanumericCompares = new Set<unknown>([sortFn_alphanumeric.sort, sortFn_alphanumericCaseSensitive.sort])
+const alphanumericCompares = HashSet.fromIterable<unknown>([
+  sortFn_alphanumeric.sort,
+  sortFn_alphanumericCaseSensitive.sort
+])
 
 function getSortedRowModel(table: Table<TableFeatures, RowData>, cache: SortCaches): RowModel<TableFeatures, RowData> {
   const preSortedRowModel = table.getPreSortedRowModel()
@@ -385,7 +399,7 @@ function getSortedRowModel(table: Table<TableFeatures, RowData>, cache: SortCach
 
     const sortKeys = resolvedSorting.map((sort, sortIndex) => {
       const values = sortValues[sortIndex]
-      return values && alphanumericCompares.has(sort.compareValues) ? getAlphanumericSortKeys(values) : null
+      return values && HashSet.has(alphanumericCompares, sort.compareValues) ? getAlphanumericSortKeys(values) : null
     })
 
     return (a: number, b: number) => {
@@ -533,8 +547,8 @@ function getUpdatedUnfilteredCache(
   const compare = getLazyRowsComparator(rows, cachedSorting, readValues)
   const compareWithTie = (a: number, b: number) => compare(a, b) || (rows[a]?.index ?? 0) - (rows[b]?.index ?? 0)
 
-  const changedSet = new Set(changed)
-  const remaining = cache.order.filter((index) => !changedSet.has(index))
+  const changedSet = MutableHashSet.fromIterable(changed)
+  const remaining = cache.order.filter((index) => !MutableHashSet.has(changedSet, index))
   changed.sort(compareWithTie)
 
   const order: number[] = []

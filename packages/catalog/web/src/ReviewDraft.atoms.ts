@@ -5,46 +5,51 @@
  *
  * @packageDocumentation
  */
+
+import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
+
 import { toast } from "sonner"
-import { perKey } from "@inventory/client/Api"
-import { NotSignedIn } from "@inventory/kernel/AccessError"
-import { hasRole } from "@inventory/kernel/Role"
-import { askWhoIsSignedIn, member, whoIsSignedInAsked } from "@inventory/client/MemberAtoms"
-import { isTransient, sayError, toastError } from "@inventory/client/SayError"
-import { ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
+
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
-import type { TakenBackKind } from "@inventory/catalog-contract/Import/values/TakenBackKind.value"
-import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { ImportEvent } from "@inventory/catalog-contract/Import/Import.read"
+import { ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView, MatchTakeBack, SuggestOutcome } from "@inventory/catalog-contract/Import/Import.read"
-import { restored, saved } from "@inventory/review/ReviewDraft"
-import type { ReviewState } from "@inventory/review/ReviewTypes"
-import { restoredReview, storedReview } from "@inventory/review/SavedProgress"
-import { dropFile, progressOf, progressWith } from "@inventory/review/SavedProgressHook"
-import { navigate } from "@inventory/ui/Route"
+import { ImportEvent } from "@inventory/catalog-contract/Import/Import.read"
 import {
   AcceptsTakenBack,
   DraftBusy,
   DraftMoved,
   ImportNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
+import type { TakenBackKind } from "@inventory/catalog-contract/Import/values/TakenBackKind.value"
 import { fieldLabels } from "@inventory/catalog-contract/values/Field.value"
-import * as A from "effect/Array"
-import * as Str from "effect/String"
-import * as Effect from "effect/Effect"
-import * as S from "effect/Schema"
-import { itemsOfRow } from "@inventory/catalog-domain/Review/Review.rules"
+import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { review } from "@inventory/catalog-domain/Review/Review.rules"
+import { itemsOfRow } from "@inventory/catalog-domain/Review/Review.rules"
+import { perKey } from "@inventory/client/Api"
+import { askWhoIsSignedIn, member, whoIsSignedInAsked } from "@inventory/client/MemberAtoms"
+import { isTransient, sayError, toastError } from "@inventory/client/SayError"
+import { thisTab } from "@inventory/client/TabAtoms"
+import { NotSignedIn } from "@inventory/kernel/AccessError"
+import { hasRole } from "@inventory/kernel/Role"
+import { restored, saved } from "@inventory/review/ReviewDraft"
+import type { ReviewState } from "@inventory/review/ReviewTypes"
+import { restoredReview, storedReview } from "@inventory/review/SavedProgress"
+import { dropFile, progressOf, progressWith } from "@inventory/review/SavedProgressHook"
+import { navigate } from "@inventory/ui/Route"
+
 import { call, callWrite, catalogRuntime } from "./Catalog.runtime.ts"
-import { importAddress } from "./internal/route.ts"
+import type { Owner } from "./Draft.atoms.ts"
 import {
   anotherThan,
   claimDraft,
@@ -53,31 +58,23 @@ import {
   keepWaiting,
   keptWaiting,
   letAnothersDraftGo,
-  removedHere,
   ownedByAnother,
   ownerOf,
+  removedHere,
   signedInAs,
   takeBackDismissals,
   takeUpGoneTabs,
   unreadKept
 } from "./Draft.atoms.ts"
-import type { Owner } from "./Draft.atoms.ts"
-import { thisTab } from "@inventory/client/TabAtoms"
-import { leftOverLines, namedWords, rowsWords, takeBackLine } from "./internal/leftOver.ts"
-import {
-  changesBetween,
-  DraftEffect,
-  DraftEvent,
-  linesShown,
-  notSaved,
-  Said,
-  shown,
-  step,
-  waiting
-} from "./Draft.state.ts"
+import { step } from "./Draft.rules.ts"
 import type { Named, RowChanges, StaleAccept } from "./Draft.state.ts"
+import { DraftEffect, DraftEvent, Said, changesBetween, notSaved } from "./Draft.state.ts"
 import { toRegionDecisions, toServerDecisions } from "./ImportReview.rules.ts"
 import { changeView, importTable, importView, importViewShown, putConfirmed, viewWith } from "./Imports.atoms.ts"
+import { linesShown, shown } from "./internal/draftHolds.ts"
+import { waiting } from "./internal/draftSends.ts"
+import { leftOverLines, namedWords, rowsWords, takeBackLine } from "./internal/leftOver.ts"
+import { importAddress } from "./internal/route.ts"
 
 /**
  * What the Review step holds for one import besides its draft: the region's decisions with their undo history (none
@@ -673,8 +670,9 @@ export const followDraft = perKey((id: ImportId) =>
         // Not found: removed, and its rows are let go and named; or not in the organization the rows belong to (the
         // session's was switched in another tab), where nothing kept is touched and who is signed in is asked again.
         if (AsyncResult.isFailure(result)) {
-          const error = result.cause.pipe(Cause.squash)
-          if (result.waiting || !S.is(ImportNotFound)(error)) return
+          const gone = result.cause.pipe(Cause.findErrorOption, O.filter(S.is(ImportNotFound)))
+          if (result.waiting || O.isNone(gone)) return
+          const error = gone.value
           if (removedHere({ registry, id, error })) return
           // Asked once for the organization it was looked for in: asking takes the workspace away until it has answered,
           // and a step drawn again over the same answer must not ask again, without end.

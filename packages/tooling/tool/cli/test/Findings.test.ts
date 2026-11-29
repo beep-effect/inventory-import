@@ -5,21 +5,24 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+
+import type { Line } from "../src/Report.schema.ts"
 import { OkfFinding, okfSentence } from "../src/commands/Docs/Okf.check.ts"
 import { BoundariesFinding, boundariesSentence } from "../src/commands/Laws/Boundaries.check.ts"
 import { DeprecatedApisFinding, deprecatedApisSentence } from "../src/commands/Laws/DeprecatedApis.check.ts"
 import {
   EffectImportsFinding,
+  ImportFault,
+  RepairLeft,
   effectImportsSentence,
   faultSentence,
-  ImportFault,
-  leftSentence,
-  RepairLeft
+  leftSentence
 } from "../src/commands/Laws/EffectImports.schema.ts"
 import { ExportsFinding, exportsSentence } from "../src/commands/Laws/Exports.check.ts"
 import { KeysFinding, keysSentence } from "../src/commands/Laws/Keys.check.ts"
@@ -28,7 +31,6 @@ import { CeilingsFinding, ceilingsSentence } from "../src/commands/Quality/Ceili
 import { StrictFinding, strictSentence } from "../src/commands/Quality/Strict.check.ts"
 import { VendorCheckFinding, vendorCheckSentence } from "../src/commands/Vendor/VendorCheck.check.ts"
 import { VendorSyncFinding, vendorSyncSentence } from "../src/commands/Vendor/VendorSync.task.ts"
-import type { Line } from "../src/Report.schema.ts"
 
 type Rows<F extends { readonly _tag: string }> = {
   readonly [K in F["_tag"]]: readonly [finding: Extract<F, { readonly _tag: K }>, printed: string]
@@ -184,6 +186,13 @@ members<BoundariesFinding>("laws boundaries", BoundariesFinding, boundariesSente
       specifier: "../../../apps/inventory/src/x"
     }),
     'err:   packages/kernel/src/a.ts imports "../../../apps/inventory/src/x": a package never reaches into apps/'
+  ],
+  OutOfPackage: [
+    BoundariesFinding.cases.OutOfPackage.make({
+      where: "apps/inventory/src/web/pages/Gallery.screen.tsx",
+      specifier: "../../../../../packages/review/test/fixtures/jobs.ts"
+    }),
+    'err:   apps/inventory/src/web/pages/Gallery.screen.tsx imports "../../../../../packages/review/test/fixtures/jobs.ts": a relative path never reaches into another package. Import it by that package\'s name, from what that package exports (imports.md, IM-6)'
   ],
   Undeclared: [
     BoundariesFinding.cases.Undeclared.make({
@@ -385,7 +394,7 @@ members<OkfFinding>("docs check", OkfFinding, okfSentence, {
 const line = (clause: string, source: string) => `import ${clause} from "${source}"`
 const optionLine = line("* as O", "effect/Option")
 
-members<ImportFault>("laws effect-imports, one import", ImportFault, faultSentence, {
+members<ImportFault>("laws imports, one import", ImportFault, faultSentence, {
   UnknownPath: [
     ImportFault.cases.UnknownPath.make({ source: "effect/Strings", package: "effect" }),
     'unknown-path: "effect/Strings" is not a path of the installed effect'
@@ -435,30 +444,55 @@ members<ImportFault>("laws effect-imports, one import", ImportFault, faultSenten
   DynamicImport: [
     ImportFault.cases.DynamicImport.make({ source: "effect/sql" }),
     `import("effect/sql") loads a barrel. Load the module's own path`
+  ],
+  TestRelative: [
+    ImportFault.cases.TestRelative.make({ source: "../src/Kept.atoms.ts", write: "@inventory/review/Kept" }),
+    'test-relative: "../src/Kept.atoms.ts" is a file the package exports. Write: "@inventory/review/Kept" (imports.md, IM-4)'
+  ],
+  OwnName: [
+    ImportFault.cases.OwnName.make({ source: "@inventory/review/Kept", write: "./Kept.atoms.ts" }),
+    `own-name: "@inventory/review/Kept" is this package's own name. Write: "./Kept.atoms.ts" (imports.md, IM-5)`
+  ],
+  ReactNamed: [
+    ImportFault.cases.ReactNamed.make({
+      imported: ["lazy", "Suspense"],
+      source: "react",
+      write: line("* as React", "react"),
+      name: "React"
+    }),
+    `react-named: lazy, Suspense from "react". Write: ${line("* as React", "react")} and React.lazy (imports.md, IM-7)`
+  ],
+  AppPath: [
+    ImportFault.cases.AppPath.make({ source: "../lib/Api.runtime.ts", write: "@/lib/Api.runtime" }),
+    'app-path: "../lib/Api.runtime.ts". Write: "@/lib/Api.runtime": from @/ without its extension when it leaves its folder, ./ with it beside (imports.md, IM-8)'
   ]
 })
 
-members<RepairLeft>("laws effect-imports, what a repair leaves", RepairLeft, leftSentence, {
+members<RepairLeft>("laws imports, what a repair leaves", RepairLeft, leftSentence, {
   SharedName: [RepairLeft.cases.SharedName.make({}), "two modules would share one name: repair this file by hand"],
   Overlap: [RepairLeft.cases.Overlap.make({}), "overlapping edits: repair this file by hand"],
+  Commented: [
+    RepairLeft.cases.Commented.make({}),
+    "a comment inside a React import would be lost: repair this file by hand"
+  ],
   DeclaredAgain: [
     RepairLeft.cases.DeclaredAgain.make({ name: "Option", to: "O" }),
     "Option is declared again inside the file: rename its uses to O by hand"
   ]
 })
 
-members<EffectImportsFinding>("laws effect-imports", EffectImportsFinding, effectImportsSentence, {
+members<EffectImportsFinding>("laws imports", EffectImportsFinding, effectImportsSentence, {
   Wrote: [
     EffectImportsFinding.cases.Wrote.make({ changed: 211, files: 595 }),
-    "out: check-effect-imports wrote 211 of 595 files"
+    "out: check-imports wrote 211 of 595 files"
   ],
   Held: [
     EffectImportsFinding.cases.Held.make({ files: 597 }),
-    "out: check-effect-imports OK  597 files, every Effect import from its own path under its own name"
+    "out: check-imports OK  597 files, every import by the path and the name its standard gives it"
   ],
   Refused: [
     EffectImportsFinding.cases.Refused.make({ problems: 15, files: 599 }),
-    "err: check-effect-imports FAIL  15 in 599 files (docs/standards/effect-imports.md)"
+    "err: check-imports FAIL  15 in 599 files (docs/standards/effect-imports.md, docs/standards/imports.md)"
   ],
   Left: [
     EffectImportsFinding.cases.Left.make({ file: "src/a.ts", left: RepairLeft.cases.Overlap.make({}) }),

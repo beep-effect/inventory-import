@@ -6,7 +6,7 @@
  *
  * @packageDocumentation
  */
-import { $RepoCliId } from "@beep/identity/packages"
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
@@ -15,17 +15,21 @@ import * as Order from "effect/Order"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import { $RepoCliId } from "@beep/identity/packages"
+
 import type { RepoError } from "../../../Cli.errors.ts"
 import { Repo } from "../../../Repo.service.ts"
-import { err, out } from "../../../Report.schema.ts"
 import type { Line } from "../../../Report.schema.ts"
-import { Unread, unreadable, unreadSentence } from "./budget.ts"
+import { err, out } from "../../../Report.schema.ts"
 import type { Stopped } from "./budget.ts"
+import { Unread, unreadSentence, unreadable } from "./budget.ts"
 import { hashedKitFiles } from "./kit.ts"
-import { ledgerAgainst, readLedger, Standing, standingOf, standingWords } from "./ledger.ts"
+import type { Ledger } from "./ledger.ts"
+import { Standing, ledgerAgainst, readLedger, standingOf, standingWords } from "./ledger.ts"
 import { linesOf } from "./lines.ts"
-import { parsedAs } from "./tryCode.ts"
 import type { Node } from "./tryCode.ts"
+import { parsedAs } from "./tryCode.ts"
 
 const $I = $RepoCliId.create("commands/Laws/internal/listed")
 
@@ -64,8 +68,11 @@ export interface ListedSpec {
   readonly rule: string
   /** What a place breaks and what to write instead, as the line for it says. */
   readonly instead: string
-  /** The ledger's file, from the root (`ledger.ts`). */
-  readonly ledger: string
+  /**
+   * The ledger's file, from the root (`ledger.ts`), or none once the sweep emptied and deleted it: then every place
+   * outside an exception is refused, and nothing is compared with main.
+   */
+  readonly ledger: O.Option<string>
   /** The paths not read, from the root, a folder with its closing slash. */
   readonly leftOut: ReadonlyArray<string>
   /** Whether the files beep-effect's kit holds by their hashes are not read either (`kit.ts`). */
@@ -90,12 +97,12 @@ export const exceptedIn =
     )
 
 /**
- * What a law of this shape finds.
+ * The fields of the cases every law with a ledger answers with, whatever it reads: that it refused, that git could
+ * not list the files, and what the ledger says. A law's own finding spreads them beside its own cases.
  *
  * @category schemas
  */
-export const ListedFinding = S.TaggedUnion({
-  Clean: {},
+export const ledgerLawCases = {
   Refused: {
     broken: S.Boolean.pipe(
       S.annotateKey({ description: "Whether a place breaks the rule, or only the ledger or what it reads fails" })
@@ -104,6 +111,30 @@ export const ListedFinding = S.TaggedUnion({
   Unlisted: {
     why: S.String.pipe(S.annotateKey({ description: "What git said when it could not list the files" }))
   },
+  Ledger: {
+    said: S.String.pipe(S.annotateKey({ description: "What the ledger says against the files and against main" }))
+  }
+}
+
+/** The fields that say how a file's standing moved and what to do. */
+export const standingFindingFields = () => ({
+  words: S.String.pipe(S.annotateKey({ description: "How it moved, and what to do" }))
+})
+
+/** The location and reason a law stopped reading a file. */
+export const unreadFindingCase = () => ({
+  place: S.String.pipe(S.annotateKey({ description: "The file and line the law stopped at, as file:line" })),
+  why: S.String.pipe(S.annotateKey({ description: "Why the law did not read the file, in words" }))
+})
+
+/**
+ * What a law of this shape finds.
+ *
+ * @category schemas
+ */
+export const ListedFinding = S.TaggedUnion({
+  Clean: {},
+  ...ledgerLawCases,
   At: {
     place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" }))
   },
@@ -112,15 +143,9 @@ export const ListedFinding = S.TaggedUnion({
     grew: S.Boolean.pipe(
       S.annotateKey({ description: "Whether its number rose above the ledger's, which is code that breaks the rule" })
     ),
-    words: S.String.pipe(S.annotateKey({ description: "How it moved, and what to do" }))
+    ...standingFindingFields()
   },
-  Ledger: {
-    said: S.String.pipe(S.annotateKey({ description: "What the ledger says against the files and against main" }))
-  },
-  Unread: {
-    place: S.String.pipe(S.annotateKey({ description: "The file and line the law stopped at, as file:line" })),
-    why: S.String.pipe(S.annotateKey({ description: "Why the law did not read the file, in words" }))
-  }
+  Unread: unreadFindingCase()
 }).pipe($I.annoteSchema("ListedFinding", { description: "What a law with a list of today's files finds" }))
 
 /**
@@ -129,6 +154,69 @@ export const ListedFinding = S.TaggedUnion({
  * @category models
  */
 export type ListedFinding = typeof ListedFinding.Type
+
+/** The encoded value of `ListedFinding`, written out, and each of its cases. */
+export declare namespace ListedFinding {
+  export type Clean = Extract<ListedFinding, { readonly _tag: "Clean" }>
+  export namespace Clean {
+    export interface Encoded {
+      readonly _tag: "Clean"
+    }
+  }
+  export type Refused = Extract<ListedFinding, { readonly _tag: "Refused" }>
+  export namespace Refused {
+    export interface Encoded {
+      readonly _tag: "Refused"
+      readonly broken: boolean
+    }
+  }
+  export type Unlisted = Extract<ListedFinding, { readonly _tag: "Unlisted" }>
+  export namespace Unlisted {
+    export interface Encoded {
+      readonly _tag: "Unlisted"
+      readonly why: string
+    }
+  }
+  export type At = Extract<ListedFinding, { readonly _tag: "At" }>
+  export namespace At {
+    export interface Encoded {
+      readonly _tag: "At"
+      readonly place: string
+    }
+  }
+  export type Standing = Extract<ListedFinding, { readonly _tag: "Standing" }>
+  export namespace Standing {
+    export interface Encoded {
+      readonly _tag: "Standing"
+      readonly file: string
+      readonly grew: boolean
+      readonly words: string
+    }
+  }
+  export type Ledger = Extract<ListedFinding, { readonly _tag: "Ledger" }>
+  export namespace Ledger {
+    export interface Encoded {
+      readonly _tag: "Ledger"
+      readonly said: string
+    }
+  }
+  export type Unread = Extract<ListedFinding, { readonly _tag: "Unread" }>
+  export namespace Unread {
+    export interface Encoded {
+      readonly _tag: "Unread"
+      readonly place: string
+      readonly why: string
+    }
+  }
+  export type Encoded =
+    | Clean.Encoded
+    | Refused.Encoded
+    | Unlisted.Encoded
+    | At.Encoded
+    | Standing.Encoded
+    | Ledger.Encoded
+    | Unread.Encoded
+}
 
 const isCode = (file: string) => Str.match(/\.[cm]?[jt]sx?$/)(file).pipe(O.isSome)
 
@@ -169,7 +257,7 @@ export const readListed: {
  * @category rendering
  */
 export const listedSentence = (spec: ListedSpec): ((finding: ListedFinding) => Line) => {
-  const notRead = `${A.join(spec.leftOut, ", ")}${spec.leavesHashedKit ? " and the kit's hashed files" : ""} are not read; the files in ${spec.ledger} are listed`
+  const notRead = `${A.join(spec.leftOut, ", ")}${spec.leavesHashedKit ? " and the kit's hashed files" : ""} are not read${O.match(spec.ledger, { onNone: () => "", onSome: (ledger) => `; the files in ${ledger} are listed` })}`
   return ListedFinding.match({
     Clean: () => out(`${spec.check} OK  ${spec.rule} (${notRead})`),
     Refused: ({ broken }) =>
@@ -185,6 +273,106 @@ export const listedSentence = (spec: ListedSpec): ((finding: ListedFinding) => L
 }
 
 /**
+ * The files git would commit that `keep` answers for, from the root, or what git said when it could not list them.
+ * Every file, each ended by a zero byte: with no `-z` git quotes a name that has a letter outside ASCII, and a quoted
+ * name is no file. Once each, though a merge holds a file at three stages. No pathspec either: a file in a folder
+ * nobody thought of is still listed. A tracked file gone from the folder is passed over.
+ *
+ * @category rules
+ */
+export const committedFiles = (
+  keep: (file: string) => boolean
+): Effect.Effect<Result.Result<ReadonlyArray<string>, string>, RepoError, Repo> =>
+  listPresentFiles({ keep, concurrency: 1 })
+
+/** List the paths git would commit, filtering for present files with the caller's concurrency. */
+export const listPresentFiles = Effect.fn("listed.committedFiles")(function* (options: {
+  readonly keep: (file: string) => boolean
+  readonly concurrency: number
+}): Effect.fn.Return<Result.Result<ReadonlyArray<string>, string>, RepoError, Repo> {
+  const repo = yield* Repo
+  const git = yield* repo.run("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--deduplicate"])
+  if (git.code !== 0) return Result.fail(Str.trim(git.stderr))
+  const files = yield* Effect.filter(
+    A.filter(Str.split("\0")(git.stdout), options.keep),
+    (file) => repo.exists(repo.join(repo.root, file)),
+    { concurrency: options.concurrency }
+  )
+  return Result.succeed(files)
+})
+
+/** List a law's code paths and vendor manifests, preserving its chosen Git listing format and working directory. */
+export const listedWithVendor = Effect.fn("listed.listedWithVendor")(function* (options: {
+  readonly code: ReadonlyArray<string>
+  readonly zeroTerminated: boolean
+}): Effect.fn.Return<Result.Result<{ readonly code: string; readonly vendor: string }, string>, RepoError, Repo> {
+  const repo = yield* Repo
+  const git = (pathspec: ReadonlyArray<string>) =>
+    options.zeroTerminated
+      ? repo.run("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard", ...pathspec], {
+          cwd: repo.root
+        })
+      : repo.run("git", ["ls-files", "--cached", "--others", "--exclude-standard", ...pathspec])
+  const code = yield* git(["--", ...options.code])
+  const vendor = yield* git(["--", ":(glob)packages/**/vendor.json"])
+  if (code.code !== 0 || vendor.code !== 0) return Result.fail(Str.trim(code.code !== 0 ? code.stderr : vendor.stderr))
+  return Result.succeed({ code: code.stdout, vendor: vendor.stdout })
+})
+
+/** Keep each listed source path outside vendored packages, omitting declaration files. */
+export const ownListedFiles: {
+  (vendored: ReadonlyArray<string>): (listed: ReadonlyArray<string>) => ReadonlyArray<string>
+  (listed: ReadonlyArray<string>, vendored: ReadonlyArray<string>): ReadonlyArray<string>
+} = dual(2, (listed: ReadonlyArray<string>, vendored: ReadonlyArray<string>): ReadonlyArray<string> => {
+  const kit = A.map(A.filter(vendored, Str.isNonEmpty), (file) =>
+    Str.slice(0, file.length - "vendor.json".length)(file)
+  )
+  return A.dedupe(
+    A.filter(
+      listed,
+      (file) =>
+        Str.isNonEmpty(file) && !Str.endsWith(".d.ts")(file) && !A.some(kit, (folder) => Str.startsWith(folder)(file))
+    )
+  )
+})
+
+/**
+ * The code files git would commit that `keep` answers for, from the root, or what git said when it could not list
+ * them (`committedFiles`, kept to code).
+ *
+ * @category rules
+ */
+export const codeFiles = (
+  keep: (file: string) => boolean
+): Effect.Effect<Result.Result<ReadonlyArray<string>, string>, RepoError, Repo> =>
+  committedFiles((file) => isCode(file) && keep(file))
+
+type LedgerScope = Result.Result<
+  { readonly ledger: Ledger; readonly files: ReadonlyArray<string> },
+  ListedFinding.Ledger | ListedFinding.Unlisted
+>
+
+/** Read a required ledger, then list the code files the law checks against it. */
+export const readLedgerScope: {
+  (keep: (file: string) => boolean): (path: string) => Effect.Effect<LedgerScope, RepoError, Repo>
+  (path: string, keep: (file: string) => boolean): Effect.Effect<LedgerScope, RepoError, Repo>
+} = dual(
+  2,
+  Effect.fn("listed.readLedgerScope")(function* (
+    path: string,
+    keep: (file: string) => boolean
+  ): Effect.fn.Return<LedgerScope, RepoError, Repo> {
+    const ledger = yield* readLedger(path)
+    if (Result.isFailure(ledger)) return Result.fail(ListedFinding.cases.Ledger.make({ said: ledger.failure }))
+    const listed = yield* codeFiles(keep)
+    return Result.mapBoth(listed, {
+      onFailure: (why) => ListedFinding.cases.Unlisted.make({ why }),
+      onSuccess: (files) => ({ ledger: ledger.success, files })
+    })
+  })
+)
+
+/**
  * The code files git would commit that `spec`'s law reads, from the root, or what git said when it could not list them.
  *
  * @category rules
@@ -192,19 +380,10 @@ export const listedSentence = (spec: ListedSpec): ((finding: ListedFinding) => L
 export const listedFiles = Effect.fn("listed.listedFiles")(function* (
   spec: ListedSpec
 ): Effect.fn.Return<Result.Result<ReadonlyArray<string>, string>, RepoError, Repo> {
-  const repo = yield* Repo
-  const git = yield* repo.run("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--deduplicate"])
-  if (git.code !== 0) return Result.fail(Str.trim(git.stderr))
   const hashed = spec.leavesHashedKit ? yield* hashedKitFiles() : []
-  const files = yield* Effect.filter(
-    A.filter(
-      Str.split("\0")(git.stdout),
-      (file) => isCode(file) && !A.some(spec.leftOut, (path) => Str.startsWith(path)(file)) && !A.contains(hashed, file)
-    ),
-    (file) => repo.exists(repo.join(repo.root, file)),
-    { concurrency: 1 }
+  return yield* codeFiles(
+    (file) => !A.some(spec.leftOut, (path) => Str.startsWith(path)(file)) && !A.contains(hashed, file)
   )
-  return Result.succeed(files)
 })
 
 /**
@@ -218,7 +397,7 @@ export const listedFiles = Effect.fn("listed.listedFiles")(function* (
 export const listedLawOf = Effect.fn("listed.listedLawOf")(function* (law: {
   readonly spec: ListedSpec
   readonly only: ReadonlyArray<string>
-}) {
+}): Effect.fn.Return<ReadonlyArray<ListedFinding>, RepoError, Repo> {
   const { spec, only } = law
   const repo = yield* Repo
   const refused = (problems: ReadonlyArray<ListedFinding>) =>
@@ -231,7 +410,7 @@ export const listedLawOf = Effect.fn("listed.listedLawOf")(function* (law: {
         )
       })
     )
-  const ledger = yield* readLedger(spec.ledger)
+  const ledger = O.isSome(spec.ledger) ? yield* readLedger(spec.ledger.value) : Result.succeed<Ledger>({})
   if (Result.isFailure(ledger)) return refused([ListedFinding.cases.Ledger.make({ said: ledger.failure })])
   const listed = yield* listedFiles(spec)
   if (Result.isFailure(listed)) return refused([ListedFinding.cases.Unlisted.make({ why: listed.failure })])
@@ -267,16 +446,23 @@ export const listedLawOf = Effect.fn("listed.listedLawOf")(function* (law: {
           onSome: (standing) =>
             named && !Standing.$is("Grew")(standing)
               ? []
-              : O.match(standingWords(standing, spec.ledger), {
-                  onNone: () => [],
-                  onSome: (words) =>
-                    A.of(ListedFinding.cases.Standing.make({ file, words, grew: Standing.$is("Grew")(standing) }))
-                })
+              : O.match(
+                  standingWords(
+                    standing,
+                    O.getOrElse(spec.ledger, () => spec.check)
+                  ),
+                  {
+                    onNone: () => [],
+                    onSome: (words) =>
+                      A.of(ListedFinding.cases.Standing.make({ file, words, grew: Standing.$is("Grew")(standing) }))
+                  }
+                )
         })
       }),
     { concurrency: 1 }
   )
-  const against = named ? [] : yield* ledgerAgainst({ path: spec.ledger, now: ledger.success, files })
+  const against =
+    named || O.isNone(spec.ledger) ? [] : yield* ledgerAgainst({ path: spec.ledger.value, now: ledger.success, files })
   const problems = A.appendAll(
     A.map(against, (said) => ListedFinding.cases.Ledger.make({ said })),
     A.flatten(found)

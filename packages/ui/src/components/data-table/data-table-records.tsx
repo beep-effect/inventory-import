@@ -1,17 +1,22 @@
 /**
- * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 1); no longer as its registry has it.
+ * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 1), and its native Map to Effect's
+ * collections (collections:check, 2026-11-29); no longer as its registry has it.
  *
  * @packageDocumentation
  */
+
 "use client"
 
 import { useAtomValue } from "@effect/atom-react"
-import { createColumnHelper } from "@tanstack/react-table"
-import type { ColumnDef, RowData } from "@tanstack/react-table"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
-import type { ReactNode } from "react"
+import * as Tuple from "effect/Tuple"
 
+import type { ColumnDef, RowData } from "@tanstack/react-table"
+import { createColumnHelper } from "@tanstack/react-table"
+import type * as React from "react"
+
+import { contentWidth, isNarrow } from "@inventory/ui/ContentWidth"
 import { DataTable } from "@inventory/ui/components/data-table/data-table"
 import { DataTableCards } from "@inventory/ui/components/data-table/data-table-cards"
 import { DataTableColumnHeader } from "@inventory/ui/components/data-table/data-table-column-header"
@@ -20,7 +25,6 @@ import type { DataTableFeatures } from "@inventory/ui/components/data-table/data
 import { DataTablePagination } from "@inventory/ui/components/data-table/data-table-pagination"
 import type { DataTableColumnConfig } from "@inventory/ui/components/data-table/data-table-types"
 import { useDataTable } from "@inventory/ui/hooks/use-data-table"
-import { contentWidth, isNarrow } from "@inventory/ui/ContentWidth"
 
 /*
  * Local addition: a list of records the page already holds, as tablecn's data table. Every column can be sorted
@@ -37,7 +41,7 @@ export type RecordColumn<Row> = {
   /** Pixels. Leave it out on one column to give it the space that is left. */
   width?: number
   align?: "right"
-  cell: (row: Row) => ReactNode
+  cell: (row: Row) => React.ReactNode
   /** Shown on hover. Left out, a cell that is plain text shows its own text: the column may be too narrow for it. */
   title?: (row: Row) => string
   /** True when this row has nothing in this column: a phone card then leaves the line out. */
@@ -130,7 +134,7 @@ export function RecordsTable<Row extends RowData>(props: {
   rows: ReadonlyArray<Row>
   rowKey: (row: Row) => string
   /** Shown in place of rows when there are none. */
-  empty: ReactNode
+  empty: React.ReactNode
 }) {
   const narrow = useAtomValue(isNarrow)
   const room = useAtomValue(contentWidth)
@@ -156,14 +160,14 @@ export function RecordsTable<Row extends RowData>(props: {
   })
 
   if (narrow) {
-    const blanks = new Map(columns.map((column) => [column.id, column.blank]))
+    const blanks = MutableHashMap.fromIterable(columns.map((column) => Tuple.make(column.id, column.blank)))
     return (
       <div className="flex min-h-0 flex-1 flex-col">
         <DataTableCards
           table={table}
           label={props.caption}
           empty={props.empty}
-          blank={(columnId, row) => blanks.get(columnId)?.(row) === true}
+          blank={(columnId, row) => O.exists(MutableHashMap.get(blanks, columnId), (blank) => blank?.(row) === true)}
         />
         {props.rows.length > pageSizes[0] ? (
           <div className="px-4 py-2">

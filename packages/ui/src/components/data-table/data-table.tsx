@@ -1,20 +1,20 @@
 "use client"
 
 import * as A from "effect/Array"
-import { memo } from "react"
-import { FlexRender, Subscribe } from "@tanstack/react-table"
+
 import type { Cell, ColumnPinningPosition, Header, ReactTable, Row, RowData, TableState } from "@tanstack/react-table"
+import { FlexRender, Subscribe } from "@tanstack/react-table"
 import { cn } from "cn"
+import * as React from "react"
 
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
-
+import { DataTablePagination } from "@inventory/ui/components/data-table/data-table-pagination"
 import {
   getAriaSort,
   getColumnPinningStyle,
   getColumnSizingStyle,
   getVisibleSelectedRows
 } from "@inventory/ui/components/data-table/data-table-utils"
-import { DataTablePagination } from "@inventory/ui/components/data-table/data-table-pagination"
 import { useDirection } from "@inventory/ui/components/direction"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@inventory/ui/components/table"
 
@@ -229,7 +229,7 @@ interface DataTableRowProps<TData extends RowData> {
   row: Row<DataTableFeatures, TData>
 }
 
-const DataTableRow = memo(DataTableRowImpl) as typeof DataTableRowImpl
+const DataTableRow = React.memo(DataTableRowImpl) as typeof DataTableRowImpl
 
 function DataTableRowImpl<TData extends RowData>({ row }: DataTableRowProps<TData>) {
   return (
@@ -258,7 +258,7 @@ interface DataTableCellProps<TData extends RowData> {
   pinned: ColumnPinningPosition
 }
 
-const DataTableCell = memo(DataTableCellImpl) as typeof DataTableCellImpl
+const DataTableCell = React.memo(DataTableCellImpl) as typeof DataTableCellImpl
 
 function DataTableCellImpl<TData extends RowData>({ cell, pinned }: DataTableCellProps<TData>) {
   return (

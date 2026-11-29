@@ -4,12 +4,15 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
-import { useId } from "react"
-import { Field, FieldDescription, FieldLabel } from "@inventory/ui/components/field"
-import { NativeSelect, NativeSelectOption } from "@inventory/ui/components/native-select"
+
+import * as React from "react"
+
 import type { SheetChoice } from "@inventory/catalog-domain/Reading/values/SheetChoice.value"
 import type { SheetSummary } from "@inventory/catalog-domain/Reading/values/SheetSummary.value"
+import { Field, FieldDescription, FieldLabel } from "@inventory/ui/components/field"
+import { NativeSelect, NativeSelectOption } from "@inventory/ui/components/native-select"
 
 /**
  * The person sees which sheet of the workbook was read and why, and can read another one. Renders nothing unless
@@ -27,7 +30,7 @@ export function SheetChooser({
   readonly onChoose: (sheetName: string) => void
   readonly disabled?: boolean
 }) {
-  const id = useId()
+  const id = React.useId()
   const readable = A.filter(sheets, (sheet) => sheet.rowCount > 0)
   if (readable.length < 2) return null
   return (

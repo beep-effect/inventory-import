@@ -8,6 +8,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Data from "effect/Data"
 import * as Str from "effect/String"
@@ -200,7 +201,7 @@ export const parseFailure = (
 }
 
 // What the scan tells apart.
-const operators = Array.from("+-*/%&|^!~<>=?:.")
+const operators = A.fromIterable("+-*/%&|^!~<>=?:.")
 const isOperator = (char: string): boolean => A.contains(operators, char)
 const isWordChar = (char: string): boolean =>
   (char >= "0" && char <= "9") ||

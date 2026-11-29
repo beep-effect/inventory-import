@@ -4,34 +4,39 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
-import { decisionFromFlags, rowId } from "@inventory/catalog-contract/Import/Decision.payload"
-import type { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
-import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
-import { maxReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
-import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
-import { ConfirmPlan } from "@inventory/catalog-domain/values/ConfirmPlan.value"
-import { confirmPlan } from "@inventory/catalog-domain/Confirm/Confirm.rules"
-import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
-import { ConfirmWrite } from "@inventory/catalog-domain/Import/ImportStore.port"
-import { review, noHistory } from "@inventory/catalog-domain/Review/Review.rules"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import type { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
+import { decisionFromFlags, rowId } from "@inventory/catalog-contract/Import/Decision.payload"
+import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
+import { maxReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
+import { confirmPlan } from "@inventory/catalog-domain/Confirm/Confirm.rules"
+import { ConfirmWrite } from "@inventory/catalog-domain/Import/ImportStore.port"
+import { noHistory, review } from "@inventory/catalog-domain/Review/Review.rules"
+import { ConfirmPlan } from "@inventory/catalog-domain/values/ConfirmPlan.value"
+import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
+
 import { tableOf } from "./support.ts"
 
-const Line = S.Struct({
-  sku: S.Literals(["AAA-0001", "AAA-0002", "aaa-0003", "AAA-0004", ""]),
-  name: S.Literals(["Oak Crate", "Steel Bolt", ""]),
-  category: S.Literals(["packaging", "components", "Misc"]),
-  uom: S.Literals(["EA", "bx", "KG"]),
-  unit_cost: S.Literals(["12.50", "3", "-2", "about 4"]),
-  quantity_on_hand: S.Literals(["10", "1.5", ""]),
-  out: S.Boolean
-})
+class Line extends S.Opaque<Line, { readonly brand: unique symbol }>()(
+  S.Struct({
+    sku: S.Literals(["AAA-0001", "AAA-0002", "aaa-0003", "AAA-0004", ""]),
+    name: S.Literals(["Oak Crate", "Steel Bolt", ""]),
+    category: S.Literals(["packaging", "components", "Misc"]),
+    uom: S.Literals(["EA", "bx", "KG"]),
+    unit_cost: S.Literals(["12.50", "3", "-2", "about 4"]),
+    quantity_on_hand: S.Literals(["10", "1.5", ""]),
+    out: S.Boolean
+  })
+) {}
 // Every field of a write but its plan and its ids, which the tests below put together themselves.
 const { plan: _plan, itemIds: _itemIds, ...others } = ConfirmWrite.fields
 const draft = ImportId.make("00000000-0000-4000-8000-000000000001")

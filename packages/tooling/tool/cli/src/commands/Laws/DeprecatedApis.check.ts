@@ -22,18 +22,23 @@
  *
  * @packageDocumentation
  */
-import { $RepoCliId } from "@beep/identity/packages"
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import { $RepoCliId } from "@beep/identity/packages"
+
 import { RepoError } from "../../Cli.errors.ts"
-import { Repo } from "../../Repo.service.ts"
 import { scratchpadFolder } from "../../Repo.schema.ts"
-import { err, out } from "../../Report.schema.ts"
+import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
-import { silencings } from "./internal/directives.ts"
+import { err, out } from "../../Report.schema.ts"
+import { silencedBy, silencings } from "./internal/directives.ts"
+import { committedFiles } from "./internal/listed.ts"
 import { oxlintReport } from "./internal/oxlintReport.ts"
 
 const $I = $RepoCliId.create("commands/Laws/DeprecatedApis.rules")
@@ -56,19 +61,21 @@ const isCode = (file: string) => Str.match(/\.[cm]?[jt]sx?$/)(file).pipe(O.isSom
 const leftOut: ReadonlyArray<string> = [".agents/", `${scratchpadFolder}/`]
 
 /** The profile as it must be: the one rule, an error, and nothing that turns it off or leaves a file out. */
-const Profile = S.Struct({
-  $schema: S.optionalKey(S.String).pipe(S.annotateKey({ description: "oxlint's own schema, for an editor" })),
-  plugins: S.Tuple([S.Literal("typescript")]).pipe(S.annotateKey({ description: "The one plugin the rule is in" })),
-  options: S.Struct({
-    typeAware: S.Literal(true).pipe(S.annotateKey({ description: "The rule reads types" }))
-  }).pipe(S.annotateKey({ description: "How oxlint runs" })),
-  categories: S.Record(S.String, S.Literal("off")).pipe(
-    S.annotateKey({ description: "Every category of other rules, off" })
-  ),
-  rules: S.Struct({
-    "typescript/no-deprecated": S.Literal("error").pipe(S.annotateKey({ description: "The rule, as an error" }))
-  }).pipe(S.annotateKey({ description: "The one rule" }))
-}).pipe($I.annoteSchema("Profile", { description: "The deprecated-API profile: one rule, an error, no exception" }))
+class Profile extends S.Opaque<Profile, { readonly brand: unique symbol }>()(
+  S.Struct({
+    $schema: S.optionalKey(S.String).pipe(S.annotateKey({ description: "oxlint's own schema, for an editor" })),
+    plugins: S.Tuple([S.Literal("typescript")]).pipe(S.annotateKey({ description: "The one plugin the rule is in" })),
+    options: S.Struct({
+      typeAware: S.Literal(true).pipe(S.annotateKey({ description: "The rule reads types" }))
+    }).pipe(S.annotateKey({ description: "How oxlint runs" })),
+    categories: S.Record(S.String, S.Literal("off")).pipe(
+      S.annotateKey({ description: "Every category of other rules, off" })
+    ),
+    rules: S.Struct({
+      "typescript/no-deprecated": S.Literal("error").pipe(S.annotateKey({ description: "The rule, as an error" }))
+    }).pipe(S.annotateKey({ description: "The one rule" }))
+  }).pipe($I.annoteSchema("Profile", { description: "The deprecated-API profile: one rule, an error, no exception" }))
+) {}
 
 const readProfile = S.decodeEffect(S.fromJsonString(Profile), { onExcessProperty: "error", errors: "all" })
 
@@ -76,8 +83,7 @@ const readProfile = S.decodeEffect(S.fromJsonString(Profile), { onExcessProperty
  * Whether a directive (`internal/directives.ts`) turns this rule off: it names it, under any plugin's spelling, or
  * names no rule at all.
  */
-const silences = (rules: ReadonlyArray<string>) =>
-  A.isReadonlyArrayEmpty(rules) || A.some(rules, (name) => Str.match(/(?:^|\/)no-deprecated$/)(name).pipe(O.isSome))
+const silences = silencedBy(/(?:^|\/)no-deprecated$/)
 
 /**
  * What `laws deprecated-apis` finds: nothing, or each use; and what keeps it from being sure.
@@ -121,6 +127,76 @@ export const DeprecatedApisFinding = S.TaggedUnion({
  */
 export type DeprecatedApisFinding = typeof DeprecatedApisFinding.Type
 
+/** The encoded value of `DeprecatedApisFinding`, written out, and each of its cases. */
+export declare namespace DeprecatedApisFinding {
+  export type Clean = Extract<DeprecatedApisFinding, { readonly _tag: "Clean" }>
+  export namespace Clean {
+    export interface Encoded {
+      readonly _tag: "Clean"
+    }
+  }
+  export type Refused = Extract<DeprecatedApisFinding, { readonly _tag: "Refused" }>
+  export namespace Refused {
+    export interface Encoded {
+      readonly _tag: "Refused"
+    }
+  }
+  export type At = Extract<DeprecatedApisFinding, { readonly _tag: "At" }>
+  export namespace At {
+    export interface Encoded {
+      readonly _tag: "At"
+      readonly place: string
+      readonly note: string
+    }
+  }
+  export type Unlisted = Extract<DeprecatedApisFinding, { readonly _tag: "Unlisted" }>
+  export namespace Unlisted {
+    export interface Encoded {
+      readonly _tag: "Unlisted"
+      readonly why: string
+    }
+  }
+  export type Unread = Extract<DeprecatedApisFinding, { readonly _tag: "Unread" }>
+  export namespace Unread {
+    export interface Encoded {
+      readonly _tag: "Unread"
+      readonly listed: number
+      readonly read: number
+    }
+  }
+  export type Unowned = Extract<DeprecatedApisFinding, { readonly _tag: "Unowned" }>
+  export namespace Unowned {
+    export interface Encoded {
+      readonly _tag: "Unowned"
+      readonly file: string
+    }
+  }
+  export type Loosened = Extract<DeprecatedApisFinding, { readonly _tag: "Loosened" }>
+  export namespace Loosened {
+    export interface Encoded {
+      readonly _tag: "Loosened"
+      readonly why: string
+    }
+  }
+  export type Silenced = Extract<DeprecatedApisFinding, { readonly _tag: "Silenced" }>
+  export namespace Silenced {
+    export interface Encoded {
+      readonly _tag: "Silenced"
+      readonly place: string
+      readonly directive: string
+    }
+  }
+  export type Encoded =
+    | Clean.Encoded
+    | Refused.Encoded
+    | At.Encoded
+    | Unlisted.Encoded
+    | Unread.Encoded
+    | Unowned.Encoded
+    | Loosened.Encoded
+    | Silenced.Encoded
+}
+
 const fail = (message: string): Line => err(`deprecated:check FAIL  ${message}`)
 
 /**
@@ -148,13 +224,15 @@ export const deprecatedApisSentence: (finding: DeprecatedApisFinding) => Line = 
 })
 
 /** What `tsgolint` is asked: these files, with these rules. With no rule it only finds each file's project. */
-const OwnersRequest = S.Struct({
-  version: S.Literal(2).pipe(S.annotateKey({ description: "The version of its protocol" })),
-  configs: S.Struct({
-    file_paths: S.Array(S.String).pipe(S.annotateKey({ description: "The files, absolute" })),
-    rules: S.Array(S.String).pipe(S.annotateKey({ description: "The rules to run: none" }))
-  }).pipe(S.Array, S.annotateKey({ description: "The files, by the rules to run on them" }))
-}).pipe($I.annoteSchema("OwnersRequest", { description: "A request to tsgolint in its headless mode" }))
+class OwnersRequest extends S.Opaque<OwnersRequest, { readonly brand: unique symbol }>()(
+  S.Struct({
+    version: S.Literal(2).pipe(S.annotateKey({ description: "The version of its protocol" })),
+    configs: S.Struct({
+      file_paths: S.Array(S.String).pipe(S.annotateKey({ description: "The files, absolute" })),
+      rules: S.Array(S.String).pipe(S.annotateKey({ description: "The rules to run: none" }))
+    }).pipe(S.Array, S.annotateKey({ description: "The files, by the rules to run on them" }))
+  }).pipe($I.annoteSchema("OwnersRequest", { description: "A request to tsgolint in its headless mode" }))
+) {}
 
 const asRequest = S.encodeEffect(S.fromJsonString(OwnersRequest))
 
@@ -166,7 +244,11 @@ const oneLine = (note: string) => Str.trim(Str.replace(/\s+/g, " ")(note))
  *
  * @category rules
  */
-export const deprecatedApis = Effect.fn("DeprecatedApis.deprecatedApis")(function* () {
+export const deprecatedApis = Effect.fn("DeprecatedApis.deprecatedApis")(function* (): Effect.fn.Return<
+  ReadonlyArray<DeprecatedApisFinding>,
+  RepoError,
+  Repo
+> {
   const repo = yield* Repo
   // The profile first: one that leaves a file out or turns the rule off answers nothing about the files.
   const written = yield* repo.text(repo.join(repo.root, profile))
@@ -179,35 +261,25 @@ export const deprecatedApis = Effect.fn("DeprecatedApis.deprecatedApis")(functio
   }
   // Every file, each ended by a zero byte: with no `-z` git quotes a name that has a letter outside ASCII, and a
   // quoted name is no file. No pathspec either: a code file in a folder nobody thought of is still listed.
-  const listed = yield* repo.run("git", [
-    "ls-files",
-    "-z",
-    "--cached",
-    "--others",
-    "--exclude-standard",
-    "--deduplicate"
-  ])
-  // A list git could not give is not an empty list: nothing was checked, and the law says so.
-  if (listed.code !== 0) {
-    return A.of<DeprecatedApisFinding>(DeprecatedApisFinding.cases.Unlisted.make({ why: Str.trim(listed.stderr) }))
-  }
-  const files = yield* Effect.filter(
-    A.filter(
-      Str.split("\0")(listed.stdout),
-      (file) => isCode(file) && !A.some(leftOut, (folder) => Str.startsWith(folder)(file))
-    ),
-    (file) => repo.exists(repo.join(repo.root, file)),
-    { concurrency: 1 }
+  const listed = yield* committedFiles(
+    (file) => isCode(file) && !A.some(leftOut, (folder) => Str.startsWith(folder)(file))
   )
+  if (Result.isFailure(listed)) {
+    return A.of<DeprecatedApisFinding>(DeprecatedApisFinding.cases.Unlisted.make({ why: listed.failure }))
+  }
+  const files = listed.success
   const tool = (name: string) => repo.join(repo.root, "node_modules", ".bin", name)
   const owners = tool("tsgolint")
 
   /** The files with no project, by the summary `tsgolint` logs: no summary is not an empty one. */
   const unowned = Effect.gen(function* () {
-    const request = yield* asRequest({
-      version: 2,
-      configs: [{ file_paths: A.map(files, (file) => repo.join(repo.root, file)), rules: [] }]
-    }).pipe(Effect.orDie)
+    // Checked when it encodes, as before.
+    const request = yield* asRequest(
+      OwnersRequest.make(
+        { version: 2, configs: [{ file_paths: A.map(files, (file) => repo.join(repo.root, file)), rules: [] }] },
+        { disableChecks: true }
+      )
+    ).pipe(Effect.orDie)
     const answer = yield* repo.run(owners, ["headless"], { stdin: request, env: { OXC_LOG: "debug" } })
     const summary = Str.match(/Done assigning files to programs\. Total programs: \d+\. Unmatched files: (\d+)/)(
       answer.stderr

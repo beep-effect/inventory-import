@@ -5,12 +5,15 @@
  *
  * @packageDocumentation
  */
-import { $RepoCliId } from "@beep/identity/packages"
-import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import * as A from "effect/Array"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
+
+import { $RepoCliId } from "@beep/identity/packages"
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import { CheckFailed } from "./Cli.errors.ts"
 
 const $I = $RepoCliId.create("Report.schema")
@@ -23,6 +26,14 @@ const $I = $RepoCliId.create("Report.schema")
 export const Stream = LiteralKit(["out", "err"]).pipe(
   $I.annoteSchema("Stream", { description: "Standard output or standard error" })
 )
+
+/** The decoded value of `Stream`. */
+export type Stream = typeof Stream.Type
+
+/** The encoded value of `Stream`, written out. */
+export declare namespace Stream {
+  export type Encoded = "out" | "err"
+}
 
 /**
  * One printed line (it may hold line breaks: it is one call to print).
@@ -37,6 +48,14 @@ export class Line extends S.Class<Line, { readonly brand: unique symbol }>($I`Li
   $I.annote("Line", { description: "One printed line and the stream it goes to" })
 ) {}
 
+/** The encoded value of `Line`, written out. */
+export declare namespace Line {
+  export interface Encoded {
+    readonly to: Stream.Encoded
+    readonly text: string
+  }
+}
+
 /**
  * A rule's findings, rendered: the lines, and whether the rule failed.
  *
@@ -49,6 +68,14 @@ export class Report extends S.Class<Report, { readonly brand: unique symbol }>($
   },
   $I.annote("Report", { description: "The lines a rule prints and whether it failed" })
 ) {}
+
+/** The encoded value of `Report`, written out. */
+export declare namespace Report {
+  export interface Encoded {
+    readonly lines: ReadonlyArray<Line.Encoded>
+    readonly failed: boolean
+  }
+}
 
 /** A line for standard output. */
 export const out = (text: string): Line => Line.make({ to: "out", text })
@@ -76,7 +103,7 @@ export const render =
  */
 export const emit = <Finding>(sentence: (finding: Finding) => Line) => {
   const toReport = render(sentence)
-  return Effect.fn("Report.emit")(function* (findings: ReadonlyArray<Finding>) {
+  return Effect.fn("Report.emit")(function* (findings: ReadonlyArray<Finding>): Effect.fn.Return<number, CheckFailed> {
     const answer = toReport(findings)
     yield* Effect.forEach(
       answer.lines,

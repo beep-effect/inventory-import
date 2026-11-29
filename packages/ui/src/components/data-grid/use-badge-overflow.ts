@@ -1,15 +1,21 @@
 /**
  * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 2); no longer as its registry has it.
+ * Its native Map moved to Effect's collections (collections:check, 2026-11-29): the badge widths are a `MutableHashMap`,
+ * which keeps the order of insertion as upstream's least recently used eviction needs.
  * `useBadgeOverflow` keeps its name and its answer, without the memo: both of its callers hand it a new list and a new
  * `getLabel` in each draw, so the memo never kept anything, and each badge's width is cached below by its label.
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
+import * as MutableHashMap from "effect/MutableHashMap"
+import * as O from "effect/Option"
+
 import { getRootFontScale } from "@inventory/ui/components/data-grid/data-grid-utils"
 
 const MAX_CACHED_BADGE_WIDTHS = 1000
-const badgeWidthCache = new Map<string, number>()
+const badgeWidthCache = MutableHashMap.empty<string, number>()
 
 const DEFAULT_CONTAINER_PADDING = 16 // px-2 on both sides.
 const DEFAULT_BADGE_GAP = 4 // gap-1.
@@ -145,7 +151,7 @@ export function useBadgeOverflow<T>({
 }
 
 export function clearBadgeWidthCache(): void {
-  badgeWidthCache.clear()
+  MutableHashMap.clear(badgeWidthCache)
 }
 
 interface MeasureBadgeWidthProps {
@@ -156,11 +162,11 @@ interface MeasureBadgeWidthProps {
 }
 
 function measureBadgeWidth({ label, cacheKey, iconSize, maxWidth }: MeasureBadgeWidthProps): number {
-  const cached = badgeWidthCache.get(cacheKey)
-  if (cached !== undefined) {
-    badgeWidthCache.delete(cacheKey)
-    badgeWidthCache.set(cacheKey, cached)
-    return cached
+  const cached = MutableHashMap.get(badgeWidthCache, cacheKey)
+  if (O.isSome(cached)) {
+    MutableHashMap.remove(badgeWidthCache, cacheKey)
+    MutableHashMap.set(badgeWidthCache, cacheKey, cached.value)
+    return cached.value
   }
 
   const textWidth = measureTextWidth(label)
@@ -171,11 +177,13 @@ function measureBadgeWidth({ label, cacheKey, iconSize, maxWidth }: MeasureBadge
   )
 
   if (document.fonts?.status !== "loading") {
-    if (badgeWidthCache.size >= MAX_CACHED_BADGE_WIDTHS) {
-      const oldestKey = badgeWidthCache.keys().next().value
-      if (oldestKey !== undefined) badgeWidthCache.delete(oldestKey)
+    if (MutableHashMap.size(badgeWidthCache) >= MAX_CACHED_BADGE_WIDTHS) {
+      for (const oldestKey of MutableHashMap.keys(badgeWidthCache)) {
+        MutableHashMap.remove(badgeWidthCache, oldestKey)
+        break
+      }
     }
-    badgeWidthCache.set(cacheKey, width)
+    MutableHashMap.set(badgeWidthCache, cacheKey, width)
   }
   return width
 }

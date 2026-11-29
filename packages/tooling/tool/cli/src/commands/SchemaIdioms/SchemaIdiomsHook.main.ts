@@ -6,11 +6,13 @@
  * @internal
  * @packageDocumentation
  */
+
 import * as BunFileSystem from "@effect/platform-bun/BunFileSystem"
 import * as BunRuntime from "@effect/platform-bun/BunRuntime"
 import * as BunStdio from "@effect/platform-bun/BunStdio"
-import * as Digest from "effect/crypto/Digest"
 import * as Effect from "effect/Effect"
+import * as Digest from "effect/crypto/Digest"
+
 import { schemaIdiomHookMain } from "./SchemaIdiomsHook.task.ts"
 
 BunRuntime.runMain(

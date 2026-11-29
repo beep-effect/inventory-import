@@ -1,4 +1,5 @@
 import { configDefaults, defineConfig } from "vitest/config"
+
 import { limits, realTime, saidAloud } from "../../../vitest.shared.ts"
 
 // Two projects. "fast" is what `test` runs, in `bun run check`; its tests that wait in real time are tried again

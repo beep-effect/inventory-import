@@ -3,18 +3,20 @@
  *
  * @packageDocumentation
  */
-import * as Domain from "@alchemy.run/domain"
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as S from "effect/Schema"
+
+import * as Domain from "@alchemy.run/domain"
+
 import { CurrentActor } from "../../Actor/Actor.context.ts"
 import { Session } from "../../Actor/Session.middleware.ts"
+import { commandText } from "../../CommandText.rules.ts"
 import { Group } from "../../Group/Group.aggregate.ts"
 import * as GroupState from "../../Group/Group.state.ts"
 import * as GroupDecided from "../../Group/events/GroupDecided.event.ts"
-import { Size } from "../../values/Size.value.ts"
-import * as GroupCounted from "../../Import/events/GroupCounted.event.ts"
 import { Import } from "../../Import/Import.aggregate.ts"
 import {
   ConfirmedSince,
@@ -26,12 +28,15 @@ import {
   ReviewMovedOn
 } from "../../Import/Import.rejection.ts"
 import * as ImportState from "../../Import/Import.state.ts"
+import * as GroupCounted from "../../Import/events/GroupCounted.event.ts"
 import { Change } from "../../values/Change.value.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
 import { Label } from "../../values/Label.value.ts"
 import { Patch } from "../../values/Patch.value.ts"
 import { Rows } from "../../values/Rows.value.ts"
+import { Size } from "../../values/Size.value.ts"
 import { Step } from "../../values/Step.value.ts"
+import { GroupPatches, GroupRows } from "../ReviewFold.rules.ts"
 
 /**
  * **Details**
@@ -67,8 +72,8 @@ export class Command extends Domain.Command(
       opening: S.Int,
       seen: Change,
       madeOn: S.Int,
-      patch: Patch,
-      rows: Rows,
+      patch: Patch.pipe(commandText(GroupPatches)),
+      rows: Rows.pipe(commandText(GroupRows)),
       count: Size,
       label: Label
     },
@@ -103,46 +108,74 @@ type Reads = {
  * @category behavior
  * @since 0.0.0
  */
-export const decide = Effect.fn("DecidingGroup.decide")(function* ({ life, group }: Reads, cmd: Command) {
-  const actor = yield* CurrentActor
-  if (actor.role === "viewer") return yield* NotPermitted.make({ required: "editor" })
-  if (ImportState.guards.Unstaged(life.state) || actor.organizationId !== life.state.organizationId) {
-    return yield* ImportNotFound.make({ reason: NoImportThere })
-  }
-  if (!ImportState.guards.Open(life.state)) return yield* NotOpen.make({})
-  if (!GroupState.guards.Untouched(group.state)) return yield* StepTaken.make({})
-  if (cmd.opening !== life.state.confirms) return yield* ConfirmedSince.make({})
-  if (cmd.seen !== life.state.changes) return yield* ReviewMovedOn.make({ last: life.state.changes })
-  if (cmd.madeOn !== life.state.matching) return yield* MatchedSince.make({ matching: life.state.matching })
-  const change = life.state.changes + 1
-  return [
-    group.record(
-      GroupDecided.Event.make({
-        importId: cmd.importId,
-        organizationId: life.state.organizationId,
-        change,
-        by: actor.memberId,
-        step: cmd.step,
-        patch: cmd.patch,
-        rows: cmd.rows,
-        count: cmd.count,
-        madeOn: cmd.madeOn,
-        label: cmd.label,
-        under: life.state.topGroup
-      })
-    ),
-    life.record(
-      GroupCounted.Event.make({
-        change,
-        step: cmd.step,
-        rows: cmd.count,
-        label: cmd.label,
-        by: actor.memberId,
-        top: change
-      })
-    )
-  ]
-})
+export const decide: {
+  (
+    cmd: Command
+  ): (
+    self: Reads
+  ) => Effect.Effect<
+    ReadonlyArray<Domain.Decision.Recorded<GroupDecided.Event> | Domain.Decision.Recorded<GroupCounted.Event>>,
+    ConfirmedSince | ImportNotFound | MatchedSince | NotOpen | NotPermitted | ReviewMovedOn | StepTaken,
+    CurrentActor
+  >
+  (
+    self: Reads,
+    cmd: Command
+  ): Effect.Effect<
+    ReadonlyArray<Domain.Decision.Recorded<GroupDecided.Event> | Domain.Decision.Recorded<GroupCounted.Event>>,
+    ConfirmedSince | ImportNotFound | MatchedSince | NotOpen | NotPermitted | ReviewMovedOn | StepTaken,
+    CurrentActor
+  >
+} = dual(
+  2,
+  Effect.fn("DecidingGroup.decide")(function* (
+    { life, group }: Reads,
+    cmd: Command
+  ): Effect.fn.Return<
+    ReadonlyArray<Domain.Decision.Recorded<GroupDecided.Event> | Domain.Decision.Recorded<GroupCounted.Event>>,
+    ConfirmedSince | ImportNotFound | MatchedSince | NotOpen | NotPermitted | ReviewMovedOn | StepTaken,
+    CurrentActor
+  > {
+    const actor = yield* CurrentActor
+    if (actor.role === "viewer") return yield* NotPermitted.make({ required: "editor" })
+    if (ImportState.guards.Unstaged(life.state) || actor.organizationId !== life.state.organizationId) {
+      return yield* ImportNotFound.make({ reason: NoImportThere })
+    }
+    if (!ImportState.guards.Open(life.state)) return yield* NotOpen.make({})
+    if (!GroupState.guards.Untouched(group.state)) return yield* StepTaken.make({})
+    if (cmd.opening !== life.state.confirms) return yield* ConfirmedSince.make({})
+    if (cmd.seen !== life.state.changes) return yield* ReviewMovedOn.make({ last: life.state.changes })
+    if (cmd.madeOn !== life.state.matching) return yield* MatchedSince.make({ matching: life.state.matching })
+    const change = life.state.changes + 1
+    return [
+      group.record(
+        GroupDecided.Event.make({
+          importId: cmd.importId,
+          organizationId: life.state.organizationId,
+          change,
+          by: actor.memberId,
+          step: cmd.step,
+          patch: cmd.patch,
+          rows: cmd.rows,
+          count: cmd.count,
+          madeOn: cmd.madeOn,
+          label: cmd.label,
+          under: life.state.topGroup
+        })
+      ),
+      life.record(
+        GroupCounted.Event.make({
+          change,
+          step: cmd.step,
+          rows: cmd.count,
+          label: cmd.label,
+          by: actor.memberId,
+          top: change
+        })
+      )
+    ]
+  })
+)
 
 /**
  * What `DecidingGroup` answers of `DecideGroup`, from what it recorded: the change the import counted, or 0 when it recorded

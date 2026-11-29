@@ -20,7 +20,7 @@
  *
  * @packageDocumentation
  */
-import { $RepoCliId } from "@beep/identity/packages"
+
 import * as A from "effect/Array"
 import * as Clock from "effect/Clock"
 import * as Duration from "effect/Duration"
@@ -35,22 +35,25 @@ import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import { $RepoCliId } from "@beep/identity/packages"
+
 import { RepoError } from "../../Cli.errors.ts"
-import { Repo } from "../../Repo.service.ts"
 import type { Entry } from "../../Repo.service.ts"
-import { err, out } from "../../Report.schema.ts"
+import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
+import { err, out } from "../../Report.schema.ts"
+import type { Mutant, VitestReport } from "./Mutants.schema.ts"
 import {
   FailingVerdict,
   FileStatus,
   MutantsFile,
-  mutantsFile,
   TestStatus,
   Trial,
   TrialClass,
-  Verdict
+  Verdict,
+  mutantsFile
 } from "./Mutants.schema.ts"
-import type { Mutant, VitestReport } from "./Mutants.schema.ts"
 import { Vitest } from "./Vitest.service.ts"
 
 const $I = $RepoCliId.create("commands/Mutants/Mutants.rules")
@@ -69,6 +72,14 @@ export class Count extends S.Class<Count, { readonly brand: unique symbol }>($I`
   { name: TrialClass.pipe(S.annotateKey({ description: "The class, or what held it in its first run" })), count },
   $I.annote("Count", { description: "How many mutants are of one class" })
 ) {}
+
+/** `Count` as it is written. */
+export declare namespace Count {
+  export interface Encoded {
+    readonly name: TrialClass.Encoded
+    readonly count: number
+  }
+}
 
 /**
  * What `mutants` says, each one line.
@@ -149,6 +160,179 @@ export const MutantsFinding = S.TaggedUnion({
  * @category models
  */
 export type MutantsFinding = typeof MutantsFinding.Type
+
+/** `MutantsFinding` as it is written, and each of its cases. */
+export declare namespace MutantsFinding {
+  export type Listed = Extract<MutantsFinding, { readonly _tag: "Listed" }>
+  export namespace Listed {
+    export interface Encoded {
+      readonly _tag: "Listed"
+      readonly key: string
+      readonly target: string
+      readonly kind: string
+      readonly expect: string
+      readonly file: string
+    }
+  }
+  export type LeftOut = Extract<MutantsFinding, { readonly _tag: "LeftOut" }>
+  export namespace LeftOut {
+    export interface Encoded {
+      readonly _tag: "LeftOut"
+      readonly keys: ReadonlyArray<string>
+    }
+  }
+  export type NotRun = Extract<MutantsFinding, { readonly _tag: "NotRun" }>
+  export namespace NotRun {
+    export interface Encoded {
+      readonly _tag: "NotRun"
+      readonly key: string
+      readonly reason: string
+    }
+  }
+  export type Starting = Extract<MutantsFinding, { readonly _tag: "Starting" }>
+  export namespace Starting {
+    export interface Encoded {
+      readonly _tag: "Starting"
+      readonly mutants: number
+      readonly jobs: number
+      readonly load: string
+    }
+  }
+  export type BaselinePasses = Extract<MutantsFinding, { readonly _tag: "BaselinePasses" }>
+  export namespace BaselinePasses {
+    export interface Encoded {
+      readonly _tag: "BaselinePasses"
+      readonly proof: string
+      readonly took: Duration.Duration
+    }
+  }
+  export type BaselineFails = Extract<MutantsFinding, { readonly _tag: "BaselineFails" }>
+  export namespace BaselineFails {
+    export interface Encoded {
+      readonly _tag: "BaselineFails"
+      readonly proof: string
+      readonly took: Duration.Duration
+      readonly said: string
+    }
+  }
+  export type Ran = Extract<MutantsFinding, { readonly _tag: "Ran" }>
+  export namespace Ran {
+    export interface Encoded {
+      readonly _tag: "Ran"
+      readonly key: string
+      readonly found: TrialClass.Encoded
+      readonly took: Duration.Duration
+      readonly verdict: Verdict.Encoded
+      readonly said: string
+    }
+  }
+  export type Counted = Extract<MutantsFinding, { readonly _tag: "Counted" }>
+  export namespace Counted {
+    export interface Encoded {
+      readonly _tag: "Counted"
+      readonly label: string
+      readonly counts: ReadonlyArray<Count.Encoded>
+    }
+  }
+  export type TargetCounted = Extract<MutantsFinding, { readonly _tag: "TargetCounted" }>
+  export namespace TargetCounted {
+    export interface Encoded {
+      readonly _tag: "TargetCounted"
+      readonly target: string
+      readonly mutants: number
+      readonly rule: number
+      readonly proof: number
+      readonly story: number
+      readonly neither: number
+      readonly timeout: number
+      readonly testTime: Duration.Duration
+      readonly longest: Duration.Duration
+    }
+  }
+  export type Wall = Extract<MutantsFinding, { readonly _tag: "Wall" }>
+  export namespace Wall {
+    export interface Encoded {
+      readonly _tag: "Wall"
+      readonly took: Duration.Duration
+      readonly before: string
+      readonly after: string
+    }
+  }
+  export type Improved = Extract<MutantsFinding, { readonly _tag: "Improved" }>
+  export namespace Improved {
+    export interface Encoded {
+      readonly _tag: "Improved"
+      readonly keys: ReadonlyArray<string>
+    }
+  }
+  export type Failed = Extract<MutantsFinding, { readonly _tag: "Failed" }>
+  export namespace Failed {
+    export interface Encoded {
+      readonly _tag: "Failed"
+      readonly key: string
+      readonly what: string
+      readonly file: string
+      readonly old: string
+      readonly new: string
+      readonly proof: string
+      readonly said: string
+    }
+  }
+  export type Unknown = Extract<MutantsFinding, { readonly _tag: "Unknown" }>
+  export namespace Unknown {
+    export interface Encoded {
+      readonly _tag: "Unknown"
+      readonly what: string
+      readonly keys: ReadonlyArray<string>
+    }
+  }
+  export type Duplicated = Extract<MutantsFinding, { readonly _tag: "Duplicated" }>
+  export namespace Duplicated {
+    export interface Encoded {
+      readonly _tag: "Duplicated"
+      readonly keys: ReadonlyArray<string>
+      readonly file: string
+    }
+  }
+  export type NothingLeft = Extract<MutantsFinding, { readonly _tag: "NothingLeft" }>
+  export namespace NothingLeft {
+    export interface Encoded {
+      readonly _tag: "NothingLeft"
+    }
+  }
+  export type NoVitest = Extract<MutantsFinding, { readonly _tag: "NoVitest" }>
+  export namespace NoVitest {
+    export interface Encoded {
+      readonly _tag: "NoVitest"
+      readonly path: string
+    }
+  }
+  export type Usage = Extract<MutantsFinding, { readonly _tag: "Usage" }>
+  export namespace Usage {
+    export interface Encoded {
+      readonly _tag: "Usage"
+      readonly said: string
+    }
+  }
+  export type Encoded =
+    | Listed.Encoded
+    | LeftOut.Encoded
+    | NotRun.Encoded
+    | Starting.Encoded
+    | BaselinePasses.Encoded
+    | BaselineFails.Encoded
+    | Ran.Encoded
+    | Counted.Encoded
+    | TargetCounted.Encoded
+    | Wall.Encoded
+    | Improved.Encoded
+    | Failed.Encoded
+    | Unknown.Encoded
+    | Duplicated.Encoded
+    | NothingLeft.Encoded
+    | NoVitest.Encoded
+    | Usage.Encoded
+}
 
 const { cases } = MutantsFinding
 
@@ -630,7 +814,7 @@ export type Say = (finding: MutantsFinding) => Effect.Effect<void>
 const keysOf = (text: string) => A.filter(A.map(Str.split(",")(text), Str.trim), Str.isNonEmpty)
 
 /** The load average, from Linux's own file; `unknown` where there is none. */
-const loadAverage = Effect.fnUntraced(function* () {
+const loadAverage = Effect.fnUntraced(function* (): Effect.fn.Return<string, never, Repo> {
   const repo = yield* Repo
   return yield* repo.text("/proc/loadavg").pipe(
     Effect.map((text) => A.join(A.take(A.filter(Str.split(/\s+/)(text), Str.isNonEmpty), 3), " ")),
@@ -644,7 +828,9 @@ const loadAverage = Effect.fnUntraced(function* () {
  *
  * @category rules
  */
-export const copiesFolder = Effect.fn("Mutants.copiesFolder")(function* (packageFolder: string) {
+export const copiesFolder = Effect.fn("Mutants.copiesFolder")(function* (
+  packageFolder: string
+): Effect.fn.Return<string, RepoError, Repo> {
   const repo = yield* Repo
   const fromRoot = repo.relative(packageFolder, repo.root)
   const parts = Str.split("/")(fromRoot)
@@ -661,7 +847,9 @@ export const copiesFolder = Effect.fn("Mutants.copiesFolder")(function* (package
 })
 
 /** The package's files a copy holds: what vitest needs to run its tests as the package does. */
-const copiedFiles = Effect.fn("Mutants.copiedFiles")(function* (packageFolder: string) {
+const copiedFiles = Effect.fn("Mutants.copiedFiles")(function* (
+  packageFolder: string
+): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
   const repo = yield* Repo
   const entries = yield* repo.entries(packageFolder)
   const configs = A.filter(
@@ -682,234 +870,9 @@ const copiedFiles = Effect.fn("Mutants.copiedFiles")(function* (packageFolder: s
   )
 })
 
-/**
- * Runs a package's mutants as `flags` say, saying each line as it goes, and gives the summary.
- *
- * @category rules
- */
-export const mutants = Effect.fn("Mutants.mutants")(function* (flags: MutantsFlags, say: Say) {
-  const repo = yield* Repo
-  const vitest = yield* Vitest
-  const packageFolder = repo.resolve(flags.folder)
-  const fileName = repo.relative(repo.join(packageFolder, mutantsFile), repo.root)
-  const file = yield* repo.json(MutantsFile)(repo.join(packageFolder, mutantsFile))
+const dash = (text: string) => (Str.isNonEmpty(text) ? text : "-")
 
-  const picked = A.filter([flags.all, flags.sample, flags.list, O.isSome(flags.only)], (on) => on)
-  if (picked.length !== 1) {
-    return alone(cases.Usage.make({ said: "choose one of --all, --sample, --only <keys> or --list" }))
-  }
-  if (O.isSome(flags.proofLimit) && flags.proofLimit.value >= flags.timeout) {
-    return alone(
-      cases.Usage.make({ said: "--proof-limit must be below --timeout: a run stopped from outside leaves no result" })
-    )
-  }
-  const allKeys = A.map(file.mutants, (m) => m.key)
-  const twice = A.dedupe(A.filter(allKeys, (k, i) => A.contains(A.take(allKeys, i), k)))
-  if (A.isReadonlyArrayNonEmpty(twice)) return alone(cases.Duplicated.make({ keys: twice, file: fileName }))
-  const byKey = HashMap.fromIterable(A.map(file.mutants, (m) => [m.key, m] as const))
-
-  const wanted =
-    flags.all || flags.list
-      ? allKeys
-      : flags.sample
-        ? A.map(file.sample, (s) => s.key)
-        : keysOf(O.getOrElse(flags.only, () => ""))
-  const unknown = A.filter(wanted, (k) => !HashMap.has(byKey, k))
-  if (A.isReadonlyArrayNonEmpty(unknown)) return alone(cases.Unknown.make({ what: "keys", keys: unknown }))
-  const leftOut = keysOf(flags.except)
-  const unknownLeft = A.filter(leftOut, (k) => !HashMap.has(byKey, k))
-  if (A.isReadonlyArrayNonEmpty(unknownLeft))
-    return alone(cases.Unknown.make({ what: "keys to leave out", keys: unknownLeft }))
-  const chosen = A.getSomes(
-    A.map(
-      A.filter(wanted, (k) => !A.contains(leftOut, k)),
-      (k) => HashMap.get(byKey, k)
-    )
-  )
-  if (A.isReadonlyArrayNonEmpty(leftOut)) yield* say(cases.LeftOut.make({ keys: leftOut }))
-  if (A.isReadonlyArrayEmpty(chosen)) return alone(cases.NothingLeft.make({}))
-  if (flags.list) {
-    return A.map(chosen, (m): MutantsFinding =>
-      cases.Listed.make({ key: m.key, target: m.target, kind: m.kind, expect: m.expect, file: m.file })
-    )
-  }
-  const missingVitest = yield* vitest.missing
-  if (O.isSome(missingVitest)) return alone(cases.NoVitest.make({ path: missingVitest.value }))
-
-  // Every chosen mutant must apply to the package's own text before anything runs, and one kept as held by a rule
-  // must record each of its rules as violated: any other standing is the prover giving up, which holds nothing.
-  const checked = yield* Effect.forEach(
-    chosen,
-    Effect.fnUntraced(function* (m) {
-      const source = yield* repo.text(repo.join(packageFolder, m.file))
-      const applied = applyMutant(source, m)
-      if (Result.isFailure(applied)) return O.some({ mutant: m, reason: applied.failure })
-      const gaveUp = A.filter(m.trialRules, (t) => standing.test(t) && !Str.startsWith("violated ")(Str.toLowerCase(t)))
-      return m.expect === "rule" && A.isReadonlyArrayNonEmpty(gaveUp)
-        ? O.some({
-            mutant: m,
-            reason: `kept as held by a rule on a standing that is not a rule violated: ${A.join(gaveUp, "; ")}`
-          })
-        : O.none()
-    }),
-    { concurrency: 1 }
-  )
-  const problems = A.getSomes(checked)
-  yield* Effect.forEach(problems, (p) => say(cases.NotRun.make({ key: p.mutant.key, reason: p.reason })), {
-    concurrency: 1,
-    discard: true
-  })
-  const ready = A.filter(chosen, (m) => !A.some(problems, (p) => p.mutant.key === m.key))
-
-  const home = yield* copiesFolder(packageFolder)
-  const stamp = (yield* Clock.currentTimeMillis).toString(36)
-  const sources = yield* copiedFiles(packageFolder)
-  const jobs = Num.max(1, flags.jobs)
-  const started = yield* Clock.currentTimeMillis
-  const loadBefore = yield* loadAverage()
-  yield* say(cases.Starting.make({ mutants: ready.length, jobs, load: loadBefore }))
-
-  const copyOf = (name: string) => repo.join(home, `${name}.${stamp}`)
-  // The copy goes however its run ends, and the folder of copies with it once it holds nothing: `rmdir` removes only
-  // an empty folder, so a copy another job is making keeps it.
-  const removed = (name: string) =>
-    repo.remove(copyOf(name)).pipe(Effect.andThen(repo.run("rmdir", [home])), Effect.ignore)
-
-  /** Copies the package, makes the change (none for the baseline), runs vitest, and removes the copy. */
-  const runCopy: (name: string, mutant: O.Option<Mutant>, proof: string) => Effect.Effect<Trial, RepoError> =
-    Effect.fnUntraced(
-      function* (name: string, mutant: O.Option<Mutant>, proof: string) {
-        const copy = copyOf(name)
-        const began = yield* Clock.currentTimeMillis
-        const took = Effect.map(Clock.currentTimeMillis, (now) => Duration.millis(now - began))
-        const noResult = (note: string) =>
-          Effect.map(took, (t) => Trial.cases.NoResult.make({ key: name, took: t, notes: [note] }))
-        yield* repo.remove(copy)
-        yield* repo.run("mkdir", ["-p", copy])
-        const copied = yield* repo.run("cp", ["-R", ...sources, copy])
-        if (copied.code !== 0) return yield* noResult(`the package could not be copied: ${short(copied.stderr, 200)}`)
-        if (O.isSome(flags.proofLimit)) {
-          // The proof test's own time limit, made longer in the copy only: the package's file keeps the limit that
-          // the proofs' jobs are sized for. The limit is the number that closes the test, written once.
-          const target = repo.join(copy, proof)
-          const text = yield* repo.text(target)
-          const found = A.fromIterable(Str.matchAll(proofLimit)(text)).length
-          if (found !== 1) {
-            return yield* noResult(`the proof's time limit is found ${found} times in ${proof}, where it must be once`)
-          }
-          yield* repo.write(target, Str.replace(proofLimit, `\n    ${flags.proofLimit.value * 1000}\n  )\n`)(text))
-        }
-        if (O.isSome(mutant)) {
-          const target = repo.join(copy, mutant.value.file)
-          const source = yield* repo.text(target)
-          const changed = applyMutant(source, mutant.value)
-          if (Result.isFailure(changed)) return Trial.cases.NotApplied.make({ key: name, reason: changed.failure })
-          yield* repo.write(target, changed.success)
-        }
-        const answer = yield* vitest.run({
-          copy,
-          files: [proof, ...file.stories],
-          nice: flags.nice,
-          limit: flags.timeout
-        })
-        const notes = answer.stopped ? [`stopped after ${flags.timeout} s`] : []
-        const ran = yield* took
-        const asked = (path: string): Asked => ({ path: repo.normalize(repo.join(copy, path)), name: path })
-        return O.match(answer.report, {
-          onNone: () =>
-            Trial.cases.NoResult.make({
-              key: name,
-              took: ran,
-              notes: [...notes, `no result: ${short(answer.tail, 200)}`]
-            }),
-          onSome: (report) => {
-            const read = readReport(report, asked(proof), A.map(file.stories, asked), repo.normalize)
-            const trial = trialOf(name, ran, read, notes)
-            if (O.isSome(mutant) || !Trial.guards.Neither(trial)) return trial
-            // The unchanged copy passes only when each file it was given passed a test and vitest ended with 0: a file
-            // of skipped tests fails nothing and proves nothing, and an error thrown outside every test is in the code
-            // vitest ends with, not in its report.
-            const unproven = [
-              ...(A.isReadonlyArrayNonEmpty(read.nonePassed)
-                ? [`no test passed in ${A.join(read.nonePassed, ", ")}`]
-                : []),
-              ...(O.contains(answer.exit, 0)
-                ? []
-                : [
-                    O.match(answer.exit, {
-                      onNone: () => "vitest ended with no code",
-                      onSome: (code) => `vitest ended with code ${code}`
-                    })
-                  ])
-            ]
-            return A.isReadonlyArrayEmpty(unproven)
-              ? trial
-              : Trial.cases.NoResult.make({ key: name, took: ran, notes: [...notes, ...unproven] })
-          }
-        })
-      },
-      (run, name) => (flags.keep ? run : run.pipe(Effect.ensuring(removed(name))))
-    )
-
-  if (flags.baseline) {
-    const proofs = A.sort(A.dedupe(A.map(ready, (m) => m.proof)), Order.String)
-    const failedBase = yield* Effect.reduce(
-      proofs,
-      () => O.none<MutantsFinding>(),
-      (stopped, proof) =>
-        O.isSome(stopped)
-          ? Effect.succeed(stopped)
-          : Effect.flatMap(runCopy(`baseline-${Str.replace(".prove", "")(fileOf(proof))}`, O.none(), proof), (base) =>
-              Trial.guards.Neither(base)
-                ? Effect.as(say(cases.BaselinePasses.make({ proof, took: base.took })), O.none<MutantsFinding>())
-                : Effect.succeedSome<MutantsFinding>(
-                    cases.BaselineFails.make({
-                      proof,
-                      took: tookOf(base),
-                      said: A.join(
-                        A.filter([classOf(base), ...whyOf(base), ...storiesOf(base), noteOf(base)], Str.isNonEmpty),
-                        " "
-                      )
-                    })
-                  )
-            )
-    )
-    if (O.isSome(failedBase)) return alone(failedBase.value)
-  }
-
-  const ran = yield* Effect.forEach(
-    ready,
-    (m) =>
-      Effect.tap(runCopy(m.key, O.some(m), m.proof), (trial) => {
-        const verdict = verdictOf(m, trial)
-        const found = classOf(trial)
-        const said =
-          found === "rule" || found === "proof" ? A.join(whyOf(trial), "; ") : A.join(storiesOf(trial), " | ")
-        return say(
-          cases.Ran.make({
-            key: m.key,
-            found,
-            took: tookOf(trial),
-            verdict,
-            said: Str.isNonEmpty(said) ? said : noteOf(trial)
-          })
-        )
-      }),
-    { concurrency: jobs }
-  )
-  const trials = HashMap.fromIterable([
-    ...A.map(ran, (trial) => [trial.key, trial] as const),
-    ...A.map(
-      problems,
-      (p) => [p.mutant.key, Trial.cases.NotApplied.make({ key: p.mutant.key, reason: p.reason })] as const
-    )
-  ])
-  const trialFor = (m: Mutant): Trial =>
-    O.getOrElse(HashMap.get(trials, m.key), () =>
-      Trial.cases.NoResult.make({ key: m.key, took: Duration.zero, notes: ["not run"] })
-    )
-
-  const dash = (text: string) => (Str.isNonEmpty(text) ? text : "-")
+const trialTable = (chosen: ReadonlyArray<Mutant>, trialFor: (mutant: Mutant) => Trial): string => {
   const rows = A.map(chosen, (m) => {
     const trial = trialFor(m)
     return A.join(
@@ -928,78 +891,350 @@ export const mutants = Effect.fn("Mutants.mutants")(function* (flags: MutantsFla
       "\t"
     )
   })
-  yield* repo.write(
-    repo.join(home, "results.tsv"),
-    `${A.join(["key\ttarget\tkind\ttrial\tclass\tverdict\tseconds\tproof said\tstories failed\tnote", ...rows], "\n")}\n`
-  )
+  return `${A.join(["key\ttarget\tkind\ttrial\tclass\tverdict\tseconds\tproof said\tstories failed\tnote", ...rows], "\n")}\n`
+}
 
-  const countOf = (ms: ReadonlyArray<Mutant>, name: TrialClass) =>
-    A.filter(ms, (m) => classOf(trialFor(m)) === name).length
-  const classCounts = A.filter(
-    A.map(TrialClass.literals, (name) => Count.make({ name, count: countOf(chosen, name) })),
-    (c) => c.count > 0
+const mutantUsageProblem = (flags: MutantsFlags): O.Option<MutantsFinding> => {
+  const picked = A.filter([flags.all, flags.sample, flags.list, O.isSome(flags.only)], (on) => on)
+  if (picked.length !== 1) {
+    return O.some(cases.Usage.make({ said: "choose one of --all, --sample, --only <keys> or --list" }))
+  }
+  if (O.isSome(flags.proofLimit) && flags.proofLimit.value >= flags.timeout) {
+    return O.some(
+      cases.Usage.make({ said: "--proof-limit must be below --timeout: a run stopped from outside leaves no result" })
+    )
+  }
+  return O.none()
+}
+
+const pickMutants = ({
+  file,
+  fileName,
+  flags
+}: {
+  readonly file: MutantsFile
+  readonly fileName: string
+  readonly flags: MutantsFlags
+}): Result.Result<
+  { readonly chosen: ReadonlyArray<Mutant>; readonly leftOut: ReadonlyArray<string> },
+  MutantsFinding
+> => {
+  const allKeys = A.map(file.mutants, (m) => m.key)
+  const twice = A.dedupe(A.filter(allKeys, (k, i) => A.contains(A.take(allKeys, i), k)))
+  if (A.isReadonlyArrayNonEmpty(twice)) return Result.fail(cases.Duplicated.make({ keys: twice, file: fileName }))
+  const byKey = HashMap.fromIterable(A.map(file.mutants, (m): readonly [string, Mutant] => [m.key, m]))
+
+  const wanted =
+    flags.all || flags.list
+      ? allKeys
+      : flags.sample
+        ? A.map(file.sample, (s) => s.key)
+        : keysOf(O.getOrElse(flags.only, () => ""))
+  const unknown = A.filter(wanted, (k) => !HashMap.has(byKey, k))
+  if (A.isReadonlyArrayNonEmpty(unknown)) return Result.fail(cases.Unknown.make({ what: "keys", keys: unknown }))
+  const leftOut = keysOf(flags.except)
+  const unknownLeft = A.filter(leftOut, (k) => !HashMap.has(byKey, k))
+  if (A.isReadonlyArrayNonEmpty(unknownLeft))
+    return Result.fail(cases.Unknown.make({ what: "keys to leave out", keys: unknownLeft }))
+  const chosen = A.getSomes(
+    A.map(
+      A.filter(wanted, (k) => !A.contains(leftOut, k)),
+      (k) => HashMap.get(byKey, k)
+    )
   )
-  const trialCounts = A.map(["rule", "story"] as const, (name) =>
-    Count.make({ name, count: A.filter(chosen, (m) => m.expect === name).length })
-  )
-  const targets = A.sort(A.dedupe(A.map(chosen, (m) => m.target)), Order.String)
-  const perTarget = A.map(targets, (target) => {
-    const ms = A.filter(chosen, (m) => m.target === target)
-    const times = A.map(ms, (m) => tookOf(trialFor(m)))
-    return cases.TargetCounted.make({
-      target,
-      mutants: ms.length,
-      rule: countOf(ms, "rule"),
-      proof: countOf(ms, "proof"),
-      story: countOf(ms, "story"),
-      neither: countOf(ms, "neither"),
-      timeout: countOf(ms, "timeout"),
-      testTime: A.reduce(times, Duration.zero, Duration.sum),
-      longest: A.reduce(times, Duration.zero, Duration.max)
+  return Result.succeed({ chosen, leftOut })
+}
+
+/**
+ * Runs a package's mutants as `flags` say, saying each line as it goes, and gives the summary.
+ *
+ * @category rules
+ */
+export const mutants: {
+  (say: Say): (flags: MutantsFlags) => Effect.Effect<ReadonlyArray<MutantsFinding>, RepoError, Repo | Vitest>
+  (flags: MutantsFlags, say: Say): Effect.Effect<ReadonlyArray<MutantsFinding>, RepoError, Repo | Vitest>
+} = dual(
+  2,
+  Effect.fn("Mutants.mutants")(function* (
+    flags: MutantsFlags,
+    say: Say
+  ): Effect.fn.Return<ReadonlyArray<MutantsFinding>, RepoError, Repo | Vitest> {
+    const repo = yield* Repo
+    const vitest = yield* Vitest
+    const packageFolder = repo.resolve(flags.folder)
+    const fileName = repo.relative(repo.join(packageFolder, mutantsFile), repo.root)
+    const file = yield* repo.json(MutantsFile)(repo.join(packageFolder, mutantsFile))
+
+    const usage = mutantUsageProblem(flags)
+    if (O.isSome(usage)) return alone(usage.value)
+    const picked = pickMutants({ file, fileName, flags })
+    if (Result.isFailure(picked)) return alone(picked.failure)
+    const { chosen, leftOut } = picked.success
+    if (A.isReadonlyArrayNonEmpty(leftOut)) yield* say(cases.LeftOut.make({ keys: leftOut }))
+    if (A.isReadonlyArrayEmpty(chosen)) return alone(cases.NothingLeft.make({}))
+    if (flags.list) {
+      return A.map(chosen, (m): MutantsFinding =>
+        cases.Listed.make({ key: m.key, target: m.target, kind: m.kind, expect: m.expect, file: m.file })
+      )
+    }
+    const missingVitest = yield* vitest.missing
+    if (O.isSome(missingVitest)) return alone(cases.NoVitest.make({ path: missingVitest.value }))
+
+    // Every chosen mutant must apply to the package's own text before anything runs, and one kept as held by a rule
+    // must record each of its rules as violated: any other standing is the prover giving up, which holds nothing.
+    const checked = yield* Effect.forEach(
+      chosen,
+      Effect.fnUntraced(function* (
+        m: Mutant
+      ): Effect.fn.Return<O.Option<{ readonly mutant: Mutant; readonly reason: string }>, RepoError> {
+        const source = yield* repo.text(repo.join(packageFolder, m.file))
+        const applied = applyMutant(source, m)
+        if (Result.isFailure(applied)) return O.some({ mutant: m, reason: applied.failure })
+        const gaveUp = A.filter(
+          m.trialRules,
+          (t) => standing.test(t) && !Str.startsWith("violated ")(Str.toLowerCase(t))
+        )
+        return m.expect === "rule" && A.isReadonlyArrayNonEmpty(gaveUp)
+          ? O.some({
+              mutant: m,
+              reason: `kept as held by a rule on a standing that is not a rule violated: ${A.join(gaveUp, "; ")}`
+            })
+          : O.none()
+      }),
+      { concurrency: 1 }
+    )
+    const problems = A.getSomes(checked)
+    yield* Effect.forEach(problems, (p) => say(cases.NotRun.make({ key: p.mutant.key, reason: p.reason })), {
+      concurrency: 1,
+      discard: true
     })
-  })
-  const finished = yield* Clock.currentTimeMillis
-  const loadAfter = yield* loadAverage()
-  const improved = A.map(
-    A.filter(chosen, (m) => verdictOf(m, trialFor(m)) === "improvement"),
-    (m) => m.key
-  )
-  const failing = A.filterMap(chosen, (m) => {
-    const trial = trialFor(m)
-    const verdict = verdictOf(m, trial)
-    return S.is(FailingVerdict)(verdict) ? Result.succeed({ m, trial, verdict }) : Result.failVoid
-  })
-  const failed = A.map(failing, ({ m, trial, verdict }) => {
-    const gone = weakerRules(m, trial)
-    const weaker =
-      m.expect === "story"
-        ? "the trial saw a story fail, and none does now"
-        : classOf(trial) !== "rule"
-          ? `a rule got weaker: no rule is named now, where the trial saw ${dash(A.join(m.trialRules, "; "))}`
-          : `a rule got weaker: no longer named, ${A.join(gone, ", ")}`
-    const what = FailingVerdict.match(verdict, {
-      neither: () => "held by neither",
-      weaker: () => weaker,
-      timeout: () => "only ran out of time: nothing held it",
-      notapplied: () => "does not apply",
-      error: () => "no result"
+    const ready = A.filter(chosen, (m) => !A.some(problems, (p) => p.mutant.key === m.key))
+
+    const home = yield* copiesFolder(packageFolder)
+    const stamp = (yield* Clock.currentTimeMillis).toString(36)
+    const sources = yield* copiedFiles(packageFolder)
+    const jobs = Num.max(1, flags.jobs)
+    const started = yield* Clock.currentTimeMillis
+    const loadBefore = yield* loadAverage()
+    yield* say(cases.Starting.make({ mutants: ready.length, jobs, load: loadBefore }))
+
+    const copyOf = (name: string) => repo.join(home, `${name}.${stamp}`)
+    // The copy goes however its run ends, and the folder of copies with it once it holds nothing: `rmdir` removes only
+    // an empty folder, so a copy another job is making keeps it.
+    const removed = (name: string) =>
+      repo.remove(copyOf(name)).pipe(Effect.andThen(repo.run("rmdir", [home])), Effect.ignore)
+
+    /** Copies the package, makes the change (none for the baseline), runs vitest, and removes the copy. */
+    const runCopy: {
+      (mutant: O.Option<Mutant>, proof: string): (name: string) => Effect.Effect<Trial, RepoError>
+      (name: string, mutant: O.Option<Mutant>, proof: string): Effect.Effect<Trial, RepoError>
+    } = dual(
+      3,
+      Effect.fnUntraced(
+        function* (name: string, mutant: O.Option<Mutant>, proof: string): Effect.fn.Return<Trial, RepoError> {
+          const copy = copyOf(name)
+          const began = yield* Clock.currentTimeMillis
+          const took = Effect.map(Clock.currentTimeMillis, (now) => Duration.millis(now - began))
+          const noResult = (note: string) =>
+            Effect.map(took, (t) => Trial.cases.NoResult.make({ key: name, took: t, notes: [note] }))
+          yield* repo.remove(copy)
+          yield* repo.run("mkdir", ["-p", copy])
+          const copied = yield* repo.run("cp", ["-R", ...sources, copy])
+          if (copied.code !== 0) return yield* noResult(`the package could not be copied: ${short(copied.stderr, 200)}`)
+          if (O.isSome(flags.proofLimit)) {
+            // The proof test's own time limit, made longer in the copy only: the package's file keeps the limit that
+            // the proofs' jobs are sized for. The limit is the number that closes the test, written once.
+            const target = repo.join(copy, proof)
+            const text = yield* repo.text(target)
+            const found = A.fromIterable(Str.matchAll(proofLimit)(text)).length
+            if (found !== 1) {
+              return yield* noResult(
+                `the proof's time limit is found ${found} times in ${proof}, where it must be once`
+              )
+            }
+            yield* repo.write(target, Str.replace(proofLimit, `\n    ${flags.proofLimit.value * 1000}\n  )\n`)(text))
+          }
+          if (O.isSome(mutant)) {
+            const target = repo.join(copy, mutant.value.file)
+            const source = yield* repo.text(target)
+            const changed = applyMutant(source, mutant.value)
+            if (Result.isFailure(changed)) return Trial.cases.NotApplied.make({ key: name, reason: changed.failure })
+            yield* repo.write(target, changed.success)
+          }
+          const answer = yield* vitest.run({
+            copy,
+            files: [proof, ...file.stories],
+            nice: flags.nice,
+            limit: flags.timeout
+          })
+          const notes = answer.stopped ? [`stopped after ${flags.timeout} s`] : []
+          const ran = yield* took
+          const asked = (path: string): Asked => ({ path: repo.normalize(repo.join(copy, path)), name: path })
+          return O.match(answer.report, {
+            onNone: () =>
+              Trial.cases.NoResult.make({
+                key: name,
+                took: ran,
+                notes: [...notes, `no result: ${short(answer.tail, 200)}`]
+              }),
+            onSome: (report) => {
+              const read = readReport(report, asked(proof), A.map(file.stories, asked), repo.normalize)
+              const trial = trialOf(name, ran, read, notes)
+              if (O.isSome(mutant) || !Trial.guards.Neither(trial)) return trial
+              // The unchanged copy passes only when each file it was given passed a test and vitest ended with 0: a file
+              // of skipped tests fails nothing and proves nothing, and an error thrown outside every test is in the code
+              // vitest ends with, not in its report.
+              const unproven = [
+                ...(A.isReadonlyArrayNonEmpty(read.nonePassed)
+                  ? [`no test passed in ${A.join(read.nonePassed, ", ")}`]
+                  : []),
+                ...(O.contains(answer.exit, 0)
+                  ? []
+                  : [
+                      O.match(answer.exit, {
+                        onNone: () => "vitest ended with no code",
+                        onSome: (code) => `vitest ended with code ${code}`
+                      })
+                    ])
+              ]
+              return A.isReadonlyArrayEmpty(unproven)
+                ? trial
+                : Trial.cases.NoResult.make({ key: name, took: ran, notes: [...notes, ...unproven] })
+            }
+          })
+        },
+        (run, name) => (flags.keep ? run : run.pipe(Effect.ensuring(removed(name))))
+      )
+    )
+
+    if (flags.baseline) {
+      const proofs = A.sort(A.dedupe(A.map(ready, (m) => m.proof)), Order.String)
+      const failedBase = yield* Effect.reduce(
+        proofs,
+        () => O.none<MutantsFinding>(),
+        (stopped, proof) =>
+          O.isSome(stopped)
+            ? Effect.succeed(stopped)
+            : Effect.flatMap(runCopy(`baseline-${Str.replace(".prove", "")(fileOf(proof))}`, O.none(), proof), (base) =>
+                Trial.guards.Neither(base)
+                  ? Effect.as(say(cases.BaselinePasses.make({ proof, took: base.took })), O.none<MutantsFinding>())
+                  : Effect.succeedSome<MutantsFinding>(
+                      cases.BaselineFails.make({
+                        proof,
+                        took: tookOf(base),
+                        said: A.join(
+                          A.filter([classOf(base), ...whyOf(base), ...storiesOf(base), noteOf(base)], Str.isNonEmpty),
+                          " "
+                        )
+                      })
+                    )
+              )
+      )
+      if (O.isSome(failedBase)) return alone(failedBase.value)
+    }
+
+    const ran = yield* Effect.forEach(
+      ready,
+      (m) =>
+        Effect.tap(runCopy(m.key, O.some(m), m.proof), (trial) => {
+          const verdict = verdictOf(m, trial)
+          const found = classOf(trial)
+          const said =
+            found === "rule" || found === "proof" ? A.join(whyOf(trial), "; ") : A.join(storiesOf(trial), " | ")
+          return say(
+            cases.Ran.make({
+              key: m.key,
+              found,
+              took: tookOf(trial),
+              verdict,
+              said: Str.isNonEmpty(said) ? said : noteOf(trial)
+            })
+          )
+        }),
+      { concurrency: jobs }
+    )
+    const trials = HashMap.fromIterable([
+      ...A.map(ran, (trial) => [trial.key, trial] as const),
+      ...A.map(
+        problems,
+        (p) => [p.mutant.key, Trial.cases.NotApplied.make({ key: p.mutant.key, reason: p.reason })] as const
+      )
+    ])
+    const trialFor = (m: Mutant): Trial =>
+      O.getOrElse(HashMap.get(trials, m.key), () =>
+        Trial.cases.NoResult.make({ key: m.key, took: Duration.zero, notes: ["not run"] })
+      )
+
+    yield* repo.write(repo.join(home, "results.tsv"), trialTable(chosen, trialFor))
+
+    const countOf = (ms: ReadonlyArray<Mutant>, name: TrialClass) =>
+      A.filter(ms, (m) => classOf(trialFor(m)) === name).length
+    const classCounts = A.filter(
+      A.map(TrialClass.literals, (name) => Count.make({ name, count: countOf(chosen, name) })),
+      (c) => c.count > 0
+    )
+    const trialCounts = A.map(["rule", "story"] as const, (name) =>
+      Count.make({ name, count: A.filter(chosen, (m) => m.expect === name).length })
+    )
+    const targets = A.sort(A.dedupe(A.map(chosen, (m) => m.target)), Order.String)
+    const perTarget = A.map(targets, (target) => {
+      const ms = A.filter(chosen, (m) => m.target === target)
+      const times = A.map(ms, (m) => tookOf(trialFor(m)))
+      return cases.TargetCounted.make({
+        target,
+        mutants: ms.length,
+        rule: countOf(ms, "rule"),
+        proof: countOf(ms, "proof"),
+        story: countOf(ms, "story"),
+        neither: countOf(ms, "neither"),
+        timeout: countOf(ms, "timeout"),
+        testTime: A.reduce(times, Duration.zero, Duration.sum),
+        longest: A.reduce(times, Duration.zero, Duration.max)
+      })
     })
-    return cases.Failed.make({
-      key: m.key,
-      what,
-      file: m.file,
-      old: m.old,
-      new: m.new,
-      proof: m.proof,
-      said: `${A.join(whyOf(trial), "; ")} ${A.join(storiesOf(trial), " | ")} ${noteOf(trial)}`
+    const finished = yield* Clock.currentTimeMillis
+    const loadAfter = yield* loadAverage()
+    const improved = A.map(
+      A.filter(chosen, (m) => verdictOf(m, trialFor(m)) === "improvement"),
+      (m) => m.key
+    )
+    const failing = A.filterMap(chosen, (m) => {
+      const trial = trialFor(m)
+      const verdict = verdictOf(m, trial)
+      return S.is(FailingVerdict)(verdict) ? Result.succeed({ m, trial, verdict }) : Result.failVoid
     })
+    const failed = A.map(failing, ({ m, trial, verdict }) => {
+      const gone = weakerRules(m, trial)
+      const weaker =
+        m.expect === "story"
+          ? "the trial saw a story fail, and none does now"
+          : classOf(trial) !== "rule"
+            ? `a rule got weaker: no rule is named now, where the trial saw ${dash(A.join(m.trialRules, "; "))}`
+            : `a rule got weaker: no longer named, ${A.join(gone, ", ")}`
+      const what = FailingVerdict.match(verdict, {
+        neither: () => "held by neither",
+        weaker: () => weaker,
+        timeout: () => "only ran out of time: nothing held it",
+        notapplied: () => "does not apply",
+        error: () => "no result"
+      })
+      return cases.Failed.make({
+        key: m.key,
+        what,
+        file: m.file,
+        old: m.old,
+        new: m.new,
+        proof: m.proof,
+        said: `${A.join(whyOf(trial), "; ")} ${A.join(storiesOf(trial), " | ")} ${noteOf(trial)}`
+      })
+    })
+    return [
+      cases.Counted.make({ label: "class", counts: classCounts }),
+      cases.Counted.make({ label: "trial", counts: trialCounts }),
+      ...perTarget,
+      cases.Wall.make({ took: Duration.millis(finished - started), before: loadBefore, after: loadAfter }),
+      ...(A.isReadonlyArrayNonEmpty(improved) ? [cases.Improved.make({ keys: improved })] : []),
+      ...failed
+    ] satisfies ReadonlyArray<MutantsFinding>
   })
-  return [
-    cases.Counted.make({ label: "class", counts: classCounts }),
-    cases.Counted.make({ label: "trial", counts: trialCounts }),
-    ...perTarget,
-    cases.Wall.make({ took: Duration.millis(finished - started), before: loadBefore, after: loadAfter }),
-    ...(A.isReadonlyArrayNonEmpty(improved) ? [cases.Improved.make({ keys: improved })] : []),
-    ...failed
-  ] satisfies ReadonlyArray<MutantsFinding>
-})
+)

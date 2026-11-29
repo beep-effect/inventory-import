@@ -1,30 +1,33 @@
-import { emptyTable } from "./support/catalog.ts"
+import { RegistryContext } from "@effect/atom-react"
+import { describe, expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 // What the import page draws of an import its address names, and what it follows while it is drawn. A read that failed
 // with an answer from before keeps the step drawn (the same one, with whatever is typed in it) under a line that says
 // so; only a first read that failed, or an import found gone, takes its place. What could not be read is read again by
 // itself when the connection is back. And an import found removed is followed, whatever step the page draws.
 import * as MutableRef from "effect/MutableRef"
-import { describe, expect, it } from "@effect/vitest"
-import { RegistryContext } from "@effect/atom-react"
-import * as A from "effect/Array"
-import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 import * as HttpApiError from "effect/http-api/HttpApiError"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import type * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
-import { createElement } from "react"
-import { prerender } from "react-dom/static"
+
+import * as React from "react"
+import * as ReactDOMStatic from "react-dom/static"
 import { vi } from "vitest"
-import { serverAnswered } from "@inventory/client/ConnectionAtoms"
-import { OrganizationId } from "@inventory/kernel/Ids"
+
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
-import { ImportPage, readAgainWhenBack } from "../src/ImportPage.screen.tsx"
-import { followRemoval, importTable, importView, importViewShown } from "../src/Imports.atoms.ts"
-import { importNo, registryFor, viewAt, registryStart } from "./support/catalog.ts"
-import { memberStart, memberOf, sessionStandIn } from "./support/session.ts"
+import { ImportPage, readAgainWhenBack } from "@inventory/catalog-web/ImportPage"
+import { followRemoval, importTable, importView, importViewShown } from "@inventory/catalog-web/Imports"
+import { serverAnswered } from "@inventory/client/ConnectionAtoms"
+import { OrganizationId } from "@inventory/kernel/Ids"
+
+import { emptyTable } from "./support/catalog.ts"
+import { importNo, registryFor, registryStart, viewAt } from "./support/catalog.ts"
+import { memberOf, memberStart, sessionStandIn } from "./support/session.ts"
 
 const id = importNo(98)
 
@@ -96,9 +99,9 @@ const world = (first: Effect.Effect<ImportView, Refusal>) => {
 const drawn = (registry: AtomRegistry.AtomRegistry) =>
   Effect.promise(() => {
     browser.mounted.length = 0
-    return prerender(createElement(RegistryContext, { value: registry }, createElement(ImportPage))).then(
-      ({ prelude }) => new Response(prelude).text()
-    )
+    return ReactDOMStatic.prerender(
+      React.createElement(RegistryContext, { value: registry }, React.createElement(ImportPage))
+    ).then(({ prelude }) => new Response(prelude).text())
   })
 
 const down = Effect.fail(HttpApiError.InternalServerErrorProblem.make({}))

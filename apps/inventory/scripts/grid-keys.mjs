@@ -17,13 +17,17 @@
  *
  * @packageDocumentation
  */
-import * as A from "effect/Array"
+
 import { spawn } from "node:child_process"
 import { existsSync } from "node:fs"
 import { createServer } from "node:net"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
+
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Formatter from "effect/Formatter"
+
 import { chromium } from "playwright-core"
 
 const nbsp = " "
@@ -100,7 +104,10 @@ const installed = (path) => {
   for (let dir = dirname(fileURLToPath(import.meta.url)); ; dir = dirname(dir)) {
     const candidate = join(dir, "node_modules", path)
     if (existsSync(candidate)) return candidate
-    if (dirname(dir) === dir) throw new Error(`${path} is not installed: run \`bun install\` at the repository root.`)
+    if (dirname(dir) === dir) {
+      console.error(`${path} is not installed: run \`bun install\` at the repository root.`)
+      process.exit(1)
+    }
   }
 }
 
@@ -111,7 +118,8 @@ const browserPath = () => {
     named === undefined ? ["/usr/bin/chromium", "/usr/bin/google-chrome", "/usr/bin/chromium-browser"] : [named]
   const found = places.find((place) => existsSync(place))
   if (found === undefined) {
-    throw new Error(`no browser at ${places.join(", ")}: set CHROME_PATH to Chromium or Chrome. Nothing was typed.`)
+    console.error(`no browser at ${places.join(", ")}: set CHROME_PATH to Chromium or Chrome. Nothing was typed.`)
+    process.exit(1)
   }
   return found
 }
@@ -216,7 +224,7 @@ const typeAll = async (browser, origin, delay) => {
 }
 
 /** A step that failed, as the error the last line prints: its own when it threw one, else one naming what it threw. */
-const failed = (cause) => (cause instanceof Error ? cause : new Error(String(cause)))
+const failed = (cause) => (cause instanceof Error ? cause : new Error(Formatter.format(cause)))
 
 /** A promise as an Effect, its failure as an Error. */
 const step = (promise) => Effect.tryPromise({ try: promise, catch: failed })

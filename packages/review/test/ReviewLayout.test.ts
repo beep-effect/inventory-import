@@ -1,15 +1,23 @@
-import { assertDefined, assertTrue } from "@effect/vitest/utils"
-import { fixableBy } from "@inventory/review/ReviewDraft"
-// The review table's newer rules, each tested where it would hurt: a column that must not be cut being cut, a redo
-// that brings back something other than what was undone, a work list whose counts do not add up, a button that reads
-// "Type a item #", and a row already in the system offered "Leave out".
+/**
+ * The review table's newer rules, each tested where it would hurt: a column that must not be cut being cut, a redo
+ * that brings back something other than what was undone, a work list whose counts do not add up, a button that reads
+ * "Type a item #", and a row already in the system offered "Leave out".
+ *
+ * @packageDocumentation
+ */
+
 import { describe, expect, it } from "@effect/vitest"
-import { LiteralKit } from "@beep/schema/LiteralKit"
+import { assertDefined, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import type { Action } from "@inventory/review/ReviewDraft"
+import { fixableBy } from "@inventory/review/ReviewDraft"
 import {
   act,
   askFor,
@@ -23,12 +31,12 @@ import {
   visible,
   workList
 } from "@inventory/review/ReviewDraft"
-import type { Action } from "@inventory/review/ReviewDraft"
-import { planColumns, priorityOf } from "../src/internal/sizing.ts"
-import type { SizedColumn } from "../src/internal/sizing.ts"
-import { ReviewRow } from "@inventory/review/ReviewTypes"
 import type { ReviewState } from "@inventory/review/ReviewTypes"
+import { ReviewRow } from "@inventory/review/ReviewTypes"
 import { defaultReviewWords } from "@inventory/review/ReviewWords"
+
+import type { SizedColumn } from "../src/internal/sizing.ts"
+import { planColumns, priorityOf } from "../src/internal/sizing.ts"
 import { columns, makeRows, problemKinds, recheck } from "./fixtures/fabrication.ts"
 
 const rows = makeRows({ size: 178 })
@@ -406,5 +414,43 @@ describe("a row already in the system", () => {
         action: { type: "edit", rowId: stored.id, column: "name", value: "X" }
       }).label
     ).toBe("")
+  })
+})
+
+describe("the table fits at 1440", () => {
+  // At 1440 by 900 with the sidebar open the review's table has about 1,130 px, less the work list on Needs you.
+  const room = 1134
+  const fit = (id: string, need: number, priority: number): SizedColumn => ({
+    id,
+    size: "fit",
+    need,
+    priority,
+    keep: false
+  })
+  const fill = (id: string, need: number, priority: number): SizedColumn => ({
+    id,
+    size: "fill",
+    need,
+    priority,
+    keep: false
+  })
+
+  it("moves columns into the row's detail, a second description included, before it scrolls sideways", () => {
+    const columns = [
+      { ...fill("name", 200, 0), keep: true },
+      { ...fill("reason", 180, 0), keep: true },
+      fill("description", 200, 1),
+      fill("supplier", 200, 1),
+      fit("part", 150, 2),
+      fit("pack", 140, 1),
+      fit("price", 110, 2),
+      fit("lead", 90, 0),
+      fit("date", 110, 0),
+      fill("note", 200, 0)
+    ]
+    const plan = planColumns({ columns, fixed: 360 + 120, room })
+    expect(plan.scrolls).toBe(false)
+    expect(plan.minWidth).toBeLessThanOrEqual(room)
+    expect(A.map(plan.shown, (column) => column.id)).toContain("reason")
   })
 })

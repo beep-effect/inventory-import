@@ -4,13 +4,25 @@
  *
  * @packageDocumentation
  */
+
 import * as Effect from "effect/Effect"
+import { dual, identity } from "effect/Function"
+import * as P from "effect/Predicate"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import type * as SchemaAST from "effect/SchemaAST"
 
 const codec = S.fromJsonString(S.Unknown)
+const encodeJson = S.encodeResult(codec)
+
+/** Encodes JSON text for callers that can recover from an encoding failure. */
+export const stringifyResult = (value: object | null) => encodeJson(value)
 
 /** JSON text for browser state and cells, preserving property order and omitted optional values. */
-export const stringify = (value: object | null): string => Effect.runSync(S.encodeEffect(codec)(value))
+export const stringify = (value: object | null): string => Result.getOrThrowWith(stringifyResult(value), identity)
 
 /** Reads JSON as an Effect for the caller to run at its browser boundary. */
-export const parse = S.decodeEffect(codec)
+export const parse: {
+  (input: string, options?: SchemaAST.ParseOptions): Effect.Effect<unknown, S.SchemaError>
+  (options?: SchemaAST.ParseOptions): (input: string) => Effect.Effect<unknown, S.SchemaError>
+} = dual((args) => args.length > 1 || P.isString(args[0]), S.decodeEffect(codec))
