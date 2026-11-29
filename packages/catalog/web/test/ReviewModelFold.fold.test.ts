@@ -47,6 +47,7 @@ import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memo
 import * as ReviewFold from "@inventory/catalog-domain/Review/ReviewFold.rules"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
+import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import {
   firstDecisions,
   itemsOfRow,
@@ -314,17 +315,15 @@ const life = Import.ref(importId)
  * The fold reads no view. The model's one guarded read still needs its member record to be hosted, so it is given one
  * that holds nobody and answers no session: nothing here asks it.
  */
-const NobodyAsked = Layer.succeed(
-  SessionLookup,
-  SessionLookup.of({
-    verdictOf: Effect.fn("SessionLookup.verdictOf")(function* () {
-      return yield* NotSignedIn.make({ reason: "The fold reads no session." })
-    }),
-    memberNow: Effect.fn("SessionLookup.memberNow")(function* () {
-      return yield* Effect.succeedNone
-    })
+const NobodyAsked = Layer.sync(SessionLookup, () => {
+  const verdictOf: SessionLookupShape["verdictOf"] = Effect.fn("SessionLookup.verdictOf")(function* () {
+    return yield* NotSignedIn.make({ reason: "The fold reads no session." })
   })
-)
+  const memberNow: SessionLookupShape["memberNow"] = Effect.fn("SessionLookup.memberNow")(function* () {
+    return yield* Effect.succeedNone
+  })
+  return SessionLookup.of({ verdictOf, memberNow })
+})
 const story = Story.make(Catalog, {
   layer: CatalogHandlers.pipe(Layer.provide(NobodyAsked), Layer.provide(itemRowsMemory), Layer.provide(draftRowsMemory))
 })
