@@ -11,6 +11,7 @@ import * as S from "effect/Schema"
 import { Repo } from "../../Repo.service.ts"
 import { out } from "../../Report.schema.ts"
 import type { Line } from "../../Report.schema.ts"
+import type { RepoError } from "../../Cli.errors.ts"
 import { builtText, readPatches } from "./PatchesRead.task.ts"
 
 const $I = $RepoCliId.create("commands/Patches/PatchesBuild.rules")
@@ -35,6 +36,26 @@ export const PatchesBuildFinding = S.TaggedUnion({
  */
 export type PatchesBuildFinding = typeof PatchesBuildFinding.Type
 
+/** `PatchesBuildFinding` as it is written, and each of its cases. */
+export declare namespace PatchesBuildFinding {
+  export type Built = Extract<PatchesBuildFinding, { readonly _tag: "Built" }>
+  export namespace Built {
+    export interface Encoded {
+      readonly _tag: "Built"
+      readonly built: string
+      readonly patches: number
+    }
+  }
+  export type Unchanged = Extract<PatchesBuildFinding, { readonly _tag: "Unchanged" }>
+  export namespace Unchanged {
+    export interface Encoded {
+      readonly _tag: "Unchanged"
+      readonly files: number
+    }
+  }
+  export type Encoded = Built.Encoded | Unchanged.Encoded
+}
+
 /**
  * The line each finding prints.
  *
@@ -52,12 +73,16 @@ export const patchesBuildSentence: (finding: PatchesBuildFinding) => Line = Patc
  *
  * @category rules
  */
-export const patchesBuild = Effect.fn("PatchesBuild.patchesBuild")(function* () {
+export const patchesBuild = Effect.fn("PatchesBuild.patchesBuild")(function* (): Effect.fn.Return<
+  ReadonlyArray<PatchesBuildFinding>,
+  RepoError,
+  Repo
+> {
   const repo = yield* Repo
   const { sets } = yield* readPatches()
   const written = yield* Effect.forEach(
     sets,
-    Effect.fnUntraced(function* (set) {
+    Effect.fnUntraced(function* (set): Effect.fn.Return<ReadonlyArray<PatchesBuildFinding>, RepoError> {
       const file = repo.join(repo.root, set.built)
       const expected = builtText(set)
       const now = (yield* repo.exists(file)) ? yield* repo.text(file) : ""
