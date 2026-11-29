@@ -223,7 +223,6 @@ interface TestRunSaid {
 }
 
 import type { Without } from "./Patches.schema.ts"
-export type { Without } from "./Patches.schema.ts"
 
 /**
  * Puts a package into a folder with every patch of it applied, in order, but the ones named: the package as it would

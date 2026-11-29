@@ -59,7 +59,7 @@ import {
   withReference
 } from "../src/commands/Infra/InfraSetup.task.ts"
 import type { Answer, WorkstationShape } from "../src/commands/Infra/Workstation.service.ts"
-import { Workstation, toolAnswer } from "../src/commands/Infra/Workstation.service.ts"
+import { Workstation, workstationAnswer } from "../src/commands/Infra/Workstation.service.ts"
 import { inTree, json } from "./support/tree.ts"
 
 /** `op.env` as the repository has it before the owner fills anything in. */
@@ -172,7 +172,7 @@ const world = (over: Partial<World> = {}): MutableRef.MutableRef<World> =>
     ...over
   })
 
-const answer = (stdout: string, code = 0): Answer => toolAnswer({ stdout, stderr: code === 0 ? "" : "refused", code })
+const answer = (stdout: string, code = 0): Answer => workstationAnswer({ stdout, stderr: code === 0 ? "" : "refused", code })
 
 /** The stand-in workstation: tools that read and change `w`, and a log of everything in order. */
 const standIn = (w: MutableRef.MutableRef<World>): WorkstationShape => {
@@ -1830,7 +1830,7 @@ workstationTests("infra setup: who did not answer", (it) => {
   it.effect("cf answering with an error shows cf's words; an answer it cannot read is said as that", () =>
     Effect.gen(function* () {
       const words = "Authentication error [code: 10001]"
-      const refused = world({ verifyRaw: O.some(toolAnswer({ stdout: "", stderr: words, code: 1 })) })
+      const refused = world({ verifyRaw: O.some(workstationAnswer({ stdout: "", stderr: words, code: 1 })) })
       const first = yield* run(refused, options(), untouched, own)
       expect(O.getOrElse(first.stopped, () => "")).toContain(`\`cf accounts tokens verify\` failed: ${words}`)
       // A verify that failed decides nothing about the token, and says so.
@@ -1838,7 +1838,7 @@ workstationTests("infra setup: who did not answer", (it) => {
       expect(O.getOrElse(first.stopped, () => "")).toContain("That decides nothing about the token")
       expect(O.getOrElse(first.stopped, () => "")).not.toContain("did not verify")
       expect(O.getOrElse(first.stopped, () => "")).not.toContain("1Password did not answer")
-      const garbled = world({ verifyRaw: O.some(toolAnswer({ stdout: "not json", stderr: "", code: 0 })) })
+      const garbled = world({ verifyRaw: O.some(workstationAnswer({ stdout: "not json", stderr: "", code: 0 })) })
       const second = yield* run(garbled, options(), untouched, own)
       expect(O.getOrElse(second.stopped, () => "")).toContain(
         "`cf accounts tokens verify` answered something this command cannot read"

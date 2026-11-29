@@ -43,7 +43,6 @@ import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { classOf, noteOf, passThroughTrial, rulesOf, storiesOf, tookOf, whyOf } from "./Mutants.schema.ts"
-export { classOf } from "./Mutants.schema.ts"
 import type { Mutant, VitestReport } from "./Mutants.schema.ts"
 import {
   FailingVerdict,

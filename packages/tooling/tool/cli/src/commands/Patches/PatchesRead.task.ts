@@ -20,7 +20,7 @@ import type { PatchFile, PatchHeader, PatchSet, Patches, Refused } from "./Patch
 import { patchHeader, patchInventory } from "./Patches.schema.ts"
 import { patchesFolder, readPatch } from "./Patches.schema.ts"
 
-export type { PatchFile, PatchSet, Patches, Refused } from "./Patches.schema.ts"
+export type { PatchFile, PatchSet, Refused } from "./Patches.schema.ts"
 
 const isPatch = Str.endsWith(".patch")
 const byName = Order.mapInput(Order.String, (entry: { readonly name: string }) => entry.name)
