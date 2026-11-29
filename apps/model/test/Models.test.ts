@@ -9,6 +9,7 @@
  * @packageDocumentation
  */
 import * as Domain from "@alchemy.run/domain"
+import type { ModelHost } from "@alchemy.run/domain/Platform"
 import {
   DefinitionError,
   LazyViewNeedsOneSource,
@@ -16,6 +17,7 @@ import {
   WriterKeyMismatch
 } from "@alchemy.run/domain/DefinitionError"
 import { describe, expect, it } from "@effect/vitest"
+import type { SessionLookup } from "@inventory/kernel/SessionLookup"
 import { Allowance } from "@inventory/usage-domain/Allowance/Allowance.aggregate"
 import * as CallTaken from "@inventory/usage-domain/Allowance/events/CallTaken.event"
 import { AllowanceTodayLive } from "@inventory/usage-domain/Allowance/AllowanceToday.view"
@@ -31,6 +33,7 @@ import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
 import { modelsOn } from "../src/Models.host.ts"
 import { UsageHosted, usageLayerOptions } from "../src/Usage.host.ts"
 import { PeopleStillIn, saidPerCall } from "./support/binding.ts"
@@ -76,7 +79,9 @@ class Trial extends Domain.Model(
   { description: "Trial: a model whose projection is keyed otherwise than its stream" }
 ) {}
 
-const TrialWriterLive = TakenWriter.toLayer(Effect.succeed(Effect.fn("TakenWriter.write")(function* () {})))
+const TrialWriterLive = TakenWriter.toLayer(
+  Effect.succeed(Effect.fn("TakenWriter.write")(function* (): Effect.fn.Return<void> {}))
+)
 
 /** A trial view of the allowance's calls keyed by their day, a string: not keyed by the one aggregate it reads. */
 class CallsByDay extends Domain.View(
@@ -126,7 +131,7 @@ class GuardedTrial extends Domain.Model(
 describe("the model's Worker, put together in memory", () => {
   it.effect(
     "builds every model it hosts and serves each of their Apis",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const exit = yield* servedOn(modelsOn({ platform: Domain.InMemory, sessions: PeopleStillIn })).pipe(Effect.exit)
       expect(whyOf(exit)).toBe("built")
     })
@@ -134,7 +139,7 @@ describe("the model's Worker, put together in memory", () => {
 
   it.effect(
     "dies with the reason by name when a projection is keyed otherwise than the stream it writes",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const exit = yield* Trial.layer(TrialWriterLive).pipe(
         Layer.provide(Domain.InMemory),
         Layer.build,
@@ -152,7 +157,7 @@ describe("the model's Worker, put together in memory", () => {
 
   it.effect(
     "dies UnvalidatedRead when a view that declares rejects is hosted without its validating Layer",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       // The types refuse this first: `layer` asks for the view's validator among its handlers, and `Layer.empty`
       // provides none. Only that one argument is loosened, to reach what the build does when the types are got round;
       // the directive also holds the type-check's half, since it fails once the argument is accepted.
@@ -181,7 +186,16 @@ describe("the model's Worker, put together in memory", () => {
  * The consumers `hosted` tells its platform about once every store is built, and those among them it asks the platform
  * to backfill, as a deploy would: on the memory host, with `start` written down.
  */
-const startedWith = Effect.fnUntraced(function* <A, E, R>(hosted: Layer.Layer<A, E, R>) {
+const startedWith = Effect.fnUntraced(function* <A, E, R>(
+  hosted: Layer.Layer<A, E, R>
+): Effect.fn.Return<
+  { readonly consumers: HashSet.HashSet<string>; readonly backfilled: HashSet.HashSet<string> },
+  E,
+  Exclude<
+    Exclude<Exclude<Exclude<R, SessionLookup>, Domain.Platform>, Layer.Success<typeof Domain.InMemory>>,
+    Scope.Scope
+  >
+> {
   const started = yield* Ref.make({ consumers: HashSet.empty<string>(), backfilled: HashSet.empty<string>() })
   const recording = Layer.effect(
     Domain.Platform,
@@ -189,7 +203,7 @@ const startedWith = Effect.fnUntraced(function* <A, E, R>(hosted: Layer.Layer<A,
       const platform = yield* Domain.Platform
       return Domain.Platform.of({
         ...platform,
-        model: Effect.fn("Domain.Platform.model")(function* (model) {
+        model: Effect.fn("Domain.Platform.model")(function* (model): Effect.fn.Return<ModelHost, never, Scope.Scope> {
           const host = yield* platform.model(model)
           return {
             ...host,
@@ -227,7 +241,7 @@ describe("how the Worker hosts the usage model", () => {
 
   it.effect(
     "fills the day's count lazily: a deploy that adds it, or bumps its version, starts no backfill of it",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const asHosted = yield* startedWith(UsageHosted)
       // The view is one of the model's consumers, and the platform is asked to backfill none of them.
       expect(HashSet.size(asHosted.consumers)).toBe(1)
@@ -240,7 +254,7 @@ describe("how the Worker hosts the usage model", () => {
 
   it.effect(
     "could not name a view keyed by a string as lazy: the build dies LazyViewNeedsOneSource",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const exit = yield* LazyTrial.layer(Layer.empty, { lazy: ["CallsByDay"] }).pipe(
         Layer.provide(Domain.InMemory),
         Layer.build,
@@ -265,7 +279,7 @@ describe("how the Worker hosts the usage model", () => {
 
   it.effect(
     "tells its platform so, which then gives no class a former name",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const told = yield* Ref.make(HashSet.empty<string>())
       // The memory host, with every model it is told to host written down as its name and whether it takes over data.
       const recording = Layer.effect(
@@ -274,7 +288,11 @@ describe("how the Worker hosts the usage model", () => {
           const platform = yield* Domain.Platform
           return Domain.Platform.of({
             ...platform,
-            model: Effect.fn("Domain.Platform.model")(function* (model) {
+            model: Effect.fn("Domain.Platform.model")(function* (model): Effect.fn.Return<
+              ModelHost,
+              never,
+              Scope.Scope
+            > {
               yield* Ref.update(told, HashSet.add(`${model.modelName} legacyData=${model.legacyData}`))
               return yield* platform.model(model)
             })
