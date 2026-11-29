@@ -4,6 +4,8 @@
  * @packageDocumentation
  */
 import { Activity } from "@inventory/kernel/Activity"
+import type { ActivityId, MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import type { DisplayName } from "@inventory/kernel/Text"
 import * as S from "effect/Schema"
 import { $AccessContractId } from "../internal/identity.ts"
 
@@ -24,3 +26,16 @@ export const AuditTrail = S.Array(Activity.json)
  * @category models
  */
 export type AuditTrail = typeof AuditTrail.Type
+/** The encoded value of `AuditTrail`, written out: each line as the kernel's `Activity.json` writes it. */
+export declare namespace AuditTrail {
+  export type Encoded = ReadonlyArray<{
+    readonly id: ActivityId.Encoded
+    readonly organizationId: OrganizationId.Encoded
+    readonly actorId: MemberId.Encoded
+    readonly actorName: DisplayName.Encoded
+    readonly action: string
+    readonly detail: string
+    readonly agent?: DisplayName.Encoded | null
+    readonly createdAt: string
+  }>
+}
