@@ -1068,7 +1068,7 @@ follows internal keys. Reverse: a new decision by him.
 | Asked | Options (recommended first) | Answer |
 | --- | --- | --- |
 | How are the sentences for the model's 25 refusals written (Q3)? | Today's sentences where a refusal maps, one table of drafts for the rest that he reads once; the general failure sentence for now; he writes them | "One table, read once" |
-| What do a kept row's rivals say, and what does the toast count (Q4)? | The reason names the kept row, N counts the rivals the rule leaves out; the toast loses its count | "Reason names the kept row" |
+| What do a kept row's rivals say, and what does the toast count (Q4)? | The reason names the kept row, N counts the rivals the rule leaves out; the toast loses its count | "Reason names the kept row" (the first option: N counts the rivals left out) |
 | A hand pick of the column a heading already gave (Q5)? | Nothing recorded; keep the choice and its Activity line | "Nothing recorded" |
 | A match that names a column position the file lacks (Q5)? | Read as "none" wherever the columns' text is read; the match through a server handler | "Read as none" |
 

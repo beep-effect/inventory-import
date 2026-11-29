@@ -134,6 +134,15 @@ describe("one patch on a row's decision", () => {
     expect(S.is(Patch)({ kind: "edit", column: "storedItem", value: "keep" })).toBe(false)
     expect(S.is(Patch)({ kind: "edit", column: "uom", value: "KG" })).toBe(true)
   })
+
+  it("an edit's value is bounded as a decision's typed value is, so a patch that decodes can be laid", () => {
+    const longest = "x".repeat(32767)
+    expect(S.is(Patch)({ kind: "edit", column: "description", value: longest })).toBe(true)
+    expect(S.is(Patch)({ kind: "edit", column: "description", value: `${longest}x` })).toBe(false)
+    expect(
+      applyPatch(O.none(), Patch.cases.edit.make({ kind: "edit", column: "description", value: longest }))
+    ).toEqual(decisionOf({ edits: { description: longest } }))
+  })
 })
 
 // Any instances: six rows, each with or without a decision of its own (made by laying patches on a row that says

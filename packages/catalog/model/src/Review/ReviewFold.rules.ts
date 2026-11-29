@@ -50,7 +50,11 @@ export const Patch = S.Union([
   S.Struct({
     kind: S.tag("edit"),
     column: fieldName.annotateKey({ description: "The field typed in" }),
-    value: S.String.annotateKey({ description: "The value typed, as text" })
+    // A decision holds a typed value of at most 32767 characters (the contract's `RowDecision`), so a patch that
+    // decodes is one `applyPatch` can lay.
+    value: S.String.check(S.isMaxLength(32767)).annotateKey({
+      description: "The value typed, as text, at most a spreadsheet cell's 32767 characters"
+    })
   }),
   S.Struct({ kind: S.tag("leaveOut") }),
   S.Struct({ kind: S.tag("keep") }),
