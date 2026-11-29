@@ -28,12 +28,12 @@ Steps 9 to 11 are the goal's widening of 2026-11-22 ("atoms A1, the kit too": th
 the data table, is done ("Batch 1, the data table", below). On `main` at `5aa253aa`, counting only the state and effect
 hooks (`useState`, `useReducer`, `useMemo`, `useCallback`, the three effect hooks, `useSyncExternalStore`,
 `useImperativeHandle`; no `useRef`, `useId` or `useContext`), the kit still holds 305 calls: batch 2 176, batch 3 19,
-batch 4 110. `packages/ui/.oxlintrc.kit.json` reads batch 1's files only.
+batch 4 110. `packages/foundation/ui-system/ui/.oxlintrc.kit.json` reads batch 1's files only.
 
 ## Current blocker
 
 None: the goal is `done` (2026-11-29). Step 11 is done ("Batch 4", below), the kit lint reads
-`packages/ui/src/components` and `src/hooks` whole, `refs:check` reads them too, and the SPEC's acceptance is ticked
+`packages/foundation/ui-system/ui/src/components` and `src/hooks` whole, `refs:check` reads them too, and the SPEC's acceptance is ticked
 (the last screen pass in `docs/qa/QA.md`, "the atoms goal's last pass").
 
 The branch `claude/atoms-b569e5` holds 17 commits that are not on `main` (its last a draft audit marked "wip … not
@@ -42,7 +42,7 @@ checked yet"); it is draft-machine work, not a step of this table, and is left a
 ## The hook count
 
 Counted with one pattern per hook (a call, with or without `React.`), as the brief's inventory. "ui-own" is
-`packages/ui/src` without `components/` and `hooks/`. The table below is the brief's, whose pattern missed a call
+`packages/foundation/ui-system/ui/src` without `components/` and `hooks/`. The table below is the brief's, whose pattern missed a call
 written with a type argument (`useState<T>(`); the lines after it for steps 6 and 7 count those too
 (`\buseX\s*[<(]`), which is why their starting numbers are a little higher than the table's.
 
@@ -111,7 +111,7 @@ After each package, the same count:
 - **After step 8**: `@tanstack/react-query` is imported in no file, declared by no package and absent from the
   lockfile. `git grep "@tanstack/react-query"` outside `goals/` and `explorations/` finds two lines, both the atoms
   lint's own refusal of it (`.oxlintrc.atoms.jsonc`). The hook count is the one above: step 8 held no hook.
-- **After step 11 (the kit)**: counted by name over `packages/ui/src/components` and `src/hooks` (every hook,
+- **After step 11 (the kit)**: counted by name over `packages/foundation/ui-system/ui/src/components` and `src/hooks` (every hook,
   `useRef`, `useId` and `useContext` included): 418 calls in 44 files on 2026-11-22, 90 in 31 files now: `useId` 53
   (the key of each instance's atoms, and the ids upstream had), `useContext` 21 (each kept by Benjamin: 6 on
   2026-11-26, 11 and 4 on 2026-11-29), `useRef` 16 (each a DOM node), and no state or effect hook. The kit's
@@ -936,7 +936,7 @@ organization's rows.
 
 None is left. The client's lint and the app's extend `.oxlintrc.atoms.jsonc` with no exception: the two files the
 client excepted by name (`QueryClient.runtime.ts` and its test) are deleted, and the app's `main.tsx` no longer
-provides a query cache. The vendored kit (`packages/ui/src/components`, `packages/ui/src/hooks`) was the one
+provides a query cache. The vendored kit (`packages/foundation/ui-system/ui/src/components`, `packages/foundation/ui-system/ui/src/hooks`) was the one
 exception to the atoms rule, by decision A1; that exception ended on 2026-11-22, and "The kit on atoms" below is how
 it goes.
 
@@ -948,7 +948,7 @@ it goes.
 
 ## The kit on atoms (2026-11-22)
 
-Benjamin, on the `React.useEffect` in `packages/ui/src/hooks/use-data-table.ts`: "I still see react hooks did we
+Benjamin, on the `React.useEffect` in `packages/foundation/ui-system/ui/src/hooks/use-data-table.ts`: "I still see react hooks did we
 finish the atom migration?", then "Yeah we will still want to migrate this to atom", and on how far: "Whole kit,
 table first (Recommended)". So A1's exception for the kit is over. The rule is the one our code has: no effect hook,
 and another hook only where no atom can do the job.
@@ -970,9 +970,9 @@ earlier count of 38 files and 353 calls left out refs and ids.
 | 3, the frame and the form pieces | `components/sidebar.tsx`, `hooks/use-mobile.ts`, `sticky-table.tsx`, `form.tsx`, `field.tsx`, `toggle-group.tsx`, `input-otp.tsx`, `chart.tsx`, `carousel.tsx` | 30 | The sidebar open, closed and on a phone's width; the item editor's form |
 | 4, the pieces no screen uses today | `components/tour.tsx`, `stepper.tsx`, `file-upload.tsx`, `action-bar.tsx`, `hooks/use-ref-with-init.ts`, `hooks/use-isomorphic-layout-effect.ts` | 125 | Each drawn once in a throwaway page and used by keyboard; whether an unused one is deleted instead is Benjamin's |
 
-How the lint is turned on. Today `packages/ui/.oxlintrc.json` ignores the two folders whole, because the design
+How the lint is turned on. Today `packages/foundation/ui-system/ui/.oxlintrc.json` ignores the two folders whole, because the design
 lints (no raw `button`, no colour outside the theme) cannot hold for the components that are the design system. So
-the atoms rule gets a profile of its own for the kit, `packages/ui/.oxlintrc.kit.json`, which extends only
+the atoms rule gets a profile of its own for the kit, `packages/foundation/ui-system/ui/.oxlintrc.kit.json`, which extends only
 `.oxlintrc.atoms.jsonc` and names the files it reads; the package's `lint` runs it beside the first. Each batch adds
 its files to that list in the commit that moves them, so the check is green at every commit and a moved file cannot
 take a hook back. After batch 4 the list is the two folders, and `refs:check` reads them too (both done 2026-11-29,
@@ -989,7 +989,7 @@ screen (`localTableState`, the draft of a typed filter, `oneTimer` for the 300 m
 `data-table-state.ts` and `use-data-table.ts`), and each change reads it through the registry as it is now; the
 address is the app's `location` atom, written as before. Popovers' open state, a menu's shortcut (a window listener
 in an atom, cleaned up by its finalizer), the range boxes' drafts and their red ring's delay are per-instance atoms; a
-day's focus in the calendar is a ref that changes when the day becomes the focused one. `packages/ui/.oxlintrc.kit.json`
+day's focus in the calendar is a ref that changes when the day becomes the focused one. `packages/foundation/ui-system/ui/.oxlintrc.kit.json`
 reads the 15 files that changed; `data-table.tsx`, `data-table-pagination.tsx` (one `useId`),
 `data-table-faceted-filter.tsx` and `direction.tsx` had no hook to move and are unchanged, so it does not read them.
 
@@ -1087,11 +1087,11 @@ Three lanes, one owner each: the grid's core (`use-data-grid.ts`, `data-grid.tsx
 (`data-grid-cell.tsx`, `data-grid-data-cell.tsx`, `data-grid-cell-variants.tsx`, `data-grid-cell-preview.tsx`), and
 the chrome (`data-grid-row.tsx`, `data-grid-column-header.tsx`, `data-grid-context-menu.tsx`,
 `data-grid-paste-dialog.tsx`, `data-grid-search.tsx`, `data-grid-select-column.tsx`, `use-badge-overflow.ts`).
-`packages/ui/.oxlintrc.kit.json` gets the files when all three are in.
+`packages/foundation/ui-system/ui/.oxlintrc.kit.json` gets the files when all three are in.
 
 **What it came to.** Over the 13 files, 199 hook calls became 32: `useId` 17 (the key each instance's atoms are
 made for), `useRef` 14 (each a DOM node: the cells' containers and editors, the paste dialog's radio) and
-`useContext` 1, and no state or effect hook. `packages/ui/.oxlintrc.kit.json` reads every grid file (a `useState`
+`useContext` 1, and no state or effect hook. `packages/foundation/ui-system/ui/.oxlintrc.kit.json` reads every grid file (a `useState`
 planted in the row was refused). One new file, `data-grid-state.ts`: `keepOne` (a value kept while its inputs are),
 `afterEachCommit` and `afterCommitOf` (what upstream ran after a commit, off TanStack's own commit signal),
 `onScreenRef` (starts the grid's listeners when React hands it its element, stops them when it takes it back). The
@@ -1131,7 +1131,7 @@ type error.
 ### Batch 3, the frame and the form pieces (2026-11-29)
 
 Counted by name over the nine files, on `main` at `8a925f39` and after: 32 calls before (the table's 30 left out the
-two `useId`s), 16 after, and no state or effect hook among them. `packages/ui/.oxlintrc.kit.json` reads the nine files
+two `useId`s), 16 after, and no state or effect hook among them. `packages/foundation/ui-system/ui/.oxlintrc.kit.json` reads the nine files
 (a `useState` planted in `toggle-group.tsx` was refused at line 87).
 
 | File | Before | After |
@@ -1255,10 +1255,10 @@ on the tour, a tour that opens on load, StrictMode.
 
 ### The kit's close (2026-11-29)
 
-- **The kit lint reads the two folders whole** (`packages/ui/.oxlintrc.kit.json`): the 49 kit files that imported
+- **The kit lint reads the two folders whole** (`packages/foundation/ui-system/ui/.oxlintrc.kit.json`): the 49 kit files that imported
   `* as React` import React's values by name (`memo`, `useRef`, `useId` where used); their types read through React's
   global namespace, as batch 3's do. None of them held a banned hook.
-- **`refs:check` reads the kit** (`RefCallbacks.check.ts` no longer leaves `packages/ui/src/components` and
+- **`refs:check` reads the kit** (`RefCallbacks.check.ts` no longer leaves `packages/foundation/ui-system/ui/src/components` and
   `src/hooks` out; its test of the kit now expects a refusal). It refused 18 refs in 10 files, each a callback kept
   steady by a cache by hand the law cannot see. Each is now a callback an atom holds per instance (in the grid,
   `drawnRefs` and `refKey` in `data-grid-state.ts`), read as a member of `useAtomValue`, with what the draw hands it in

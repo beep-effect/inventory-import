@@ -1,6 +1,6 @@
 {
   "extends": "./tsconfig.base.json",
-  "$schema": "../../node_modules/@effect/tsgo/schema.json",
+  "$schema": "../../../../node_modules/@effect/tsgo/schema.json",
   "compilerOptions": {
     "lib": ["ESNext", "DOM"],
     "module": "esnext",

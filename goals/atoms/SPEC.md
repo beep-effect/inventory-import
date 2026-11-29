@@ -30,7 +30,7 @@ From the brief's No-gos: no change to what a person sees or to any rule, count o
 library beside atoms. TanStack Table, TanStack Virtual and react-hook-form stay (A4).
 
 The brief's no-go "no edit to the vendored kit" ended on 2026-11-22 (decision "atoms A1, the kit too"): the kit
-(`packages/ui/src/components`, `packages/ui/src/hooks`) moves to atoms under the same rule as our code, the data
+(`packages/foundation/ui-system/ui/src/components`, `packages/foundation/ui-system/ui/src/hooks`) moves to atoms under the same rule as our code, the data
 table first. A changed file is no longer as published: it is marked as changed here, and a later update of it from
 its registry is merged by hand. PLAN.md, "The kit on atoms", has the batches.
 
@@ -65,7 +65,7 @@ its registry is merged by hand. PLAN.md, "The kit on atoms", has the batches.
 Checked item by item on 2026-11-29 at `d037dbbe` (the close, PLAN "The kit's close"):
 
 1. The lint: `apps/inventory`, `access-web`, `catalog-web` and `review` extend `.oxlintrc.atoms.jsonc`, and the kit's
-   two folders are read whole by `packages/ui/.oxlintrc.kit.json`; `bun run check` holds both.
+   two folders are read whole by `packages/foundation/ui-system/ui/.oxlintrc.kit.json`; `bun run check` holds both.
 2. `git grep "@tanstack/react-query"` finds only the atoms lint's own refusal of it; no package declares it.
 3. The rebuilds' tests: `Paging.atoms.test.ts` ("keeps the previous page's rows, waiting, until the next page has
    come"), `Optimistic.atoms.test.ts` ("shows both at once and ends with both, read again once"),

@@ -254,7 +254,7 @@ The goal is met, on `idiom-rules/close` (step 8), built on #139 (step 6); steps 
   modules such a block passes, as the first declaration's doc. A comment after an opening `"use client"` is a header
   in the wrong place and a break in any file. Fixed in step 3: a **test** is a file under a `test/`, `tests/` or
   `__tests__/` folder or named `*.test.*` or `*.spec.*`; a **configuration file** is one named `*.config.*`; the
-  **vendored ui components** are `packages/ui/src/components/` and `packages/ui/src/hooks/`. Everything else is a
+  **vendored ui components** are `packages/foundation/ui-system/ui/src/components/` and `packages/foundation/ui-system/ui/src/hooks/`. Everything else is a
   source module, `vitest.shared.ts`, the `.d.ts` files and the scripts among them. The directives that may come
   before a header are `// @ts-…`, `// oxlint-…`, `// eslint-…` and `/// <reference …>`. Benjamin confirmed this scope, and I1 as SF-10
   after SF-5, on 2026-11-29 ("idiom rules, round two" in the decision log).
