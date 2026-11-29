@@ -1,0 +1,219 @@
+// An upload from its begin to the import it becomes, and the guards every write of a batch shares: a part of
+// `ImportStore.adapter.ts`. The one thing not to break: finishing an upload is one batch.
+import * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+import type * as SqlError from "effect/sql/SqlError"
+import { D1, NoRows } from "@beep/d1/D1"
+import type { D1Error } from "@beep/d1/D1Error"
+import { D1Instant } from "@beep/d1/D1Instant"
+import { StagedHeadJson, type StagedHead, type StagedRow } from "@inventory/catalog-contract/Staging/Staged.read"
+import { fileProblem, type FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
+import type { ImportStore, Upload } from "@inventory/catalog-model/Import/ImportStore.port"
+import { abandonedAfterMinutes, maxChunkChars } from "@inventory/catalog-model/Staging/Upload.rules"
+import type { Member } from "@inventory/kernel/Member"
+import { AbandonedBefore, Acting, UploadInsert } from "./importRows.ts"
+import type { ImportStoreKit } from "../ImportStore.adapter.ts"
+import type { ImportReads } from "./importReads.ts"
+
+/** The guards a batch's writes share, and the upload's members. */
+export const uploadsOf = (deps: ImportStoreKit & Pick<ImportReads, "findUploadByKey" | "findUploadChunks">) => {
+  const { sql, batch, run, random, now, acting, RowsJson, Ids, UploadScope, findUploadByKey, findUploadChunks } = deps
+
+  // -- Guards every write of a batch shares ----------------------------------------------------------------
+
+  const stillOpen = (org: string, id: string) => sql`EXISTS (SELECT 1 FROM importDraft
+      WHERE organizationId = ${org} AND id = ${id} AND status = 'open')`
+  const stillUploading = (org: string, actor: string, id: string) => sql`EXISTS (SELECT 1 FROM importUpload
+      WHERE organizationId = ${org} AND id = ${id} AND actorId = ${actor})`
+
+  // -- Uploads ---------------------------------------------------------------------------------------------
+
+  const dropAbandonedChunks = D1.statement({
+    Request: AbandonedBefore,
+    Result: NoRows,
+    execute: (r) => sql`DELETE FROM importUploadChunk WHERE organizationId = ${r.org}
+        AND uploadId IN (SELECT id FROM importUpload WHERE organizationId = ${r.org} AND createdAt < ${r.before})`
+  })
+  const dropAbandonedUploads = D1.statement({
+    Request: AbandonedBefore,
+    Result: NoRows,
+    execute: (r) => sql`DELETE FROM importUpload WHERE organizationId = ${r.org} AND createdAt < ${r.before}`
+  })
+  const insertUpload = D1.statement({
+    Request: UploadInsert,
+    Result: NoRows,
+    execute: (r) => sql`INSERT INTO importUpload (id, organizationId, actorId, actorName, requestKey, fileName,
+          headJson, rowCount, chunkCount, createdAt)
+        VALUES (${r.id}, ${r.org}, ${r.actor}, ${r.name}, ${r.key}, ${r.fileName}, ${r.headJson}, ${r.rowCount},
+          ${r.chunkCount}, ${r.at})
+        ON CONFLICT (organizationId, actorId, requestKey) DO NOTHING`
+  })
+
+  const beginUpload: ImportStore["Service"]["beginUpload"] = dual(
+    4,
+    Effect.fn("Imports.beginUpload")(function* (
+      head: StagedHead,
+      actor: Member,
+      key: string,
+      counts: { readonly rowCount: number; readonly chunkCount: number }
+    ): Effect.fn.Return<Result.Result<ImportId, FileProblem>> {
+      const made = yield* random.uuidV4()
+      const id = ImportId.make(made)
+      const uploadKey = yield* S.decodeEffect(UploadKey)(key).pipe(Effect.orDie)
+      const at = yield* now
+      const before = DateTime.subtract(at, { minutes: abandonedAfterMinutes })
+      const headJson = yield* S.encodeEffect(StagedHeadJson)(head).pipe(Effect.orDie)
+      // D1 refuses a value over 2 MB. Say so in words before it does.
+      if (headJson.length > maxChunkChars) {
+        return Result.fail(fileProblem.tooLong({ fileName: head.fileName, part: "headings" }))
+      }
+      const org = actor.organizationId
+      yield* batch([
+        dropAbandonedChunks({ org, before }),
+        dropAbandonedUploads({ org, before }),
+        insertUpload({ ...acting(actor), id, key: uploadKey, fileName: head.fileName, headJson: head, ...counts, at })
+      ]).pipe(Effect.orDie)
+      // The upload this key started: the one just written, or the one an earlier begin with the same key wrote.
+      const started = yield* findUploadByKey({ org, actor: actor.id, key: uploadKey }).pipe(Effect.orDie)
+      return Result.succeed(started.id)
+    })
+  )
+
+  const insertChunk = D1.statement({
+    Request: S.Struct({
+      ...UploadScope.fields,
+      seq: S.Int,
+      rowCount: S.Int,
+      rows: RowsJson
+    }),
+    Result: NoRows,
+    // The first copy of a piece stays: a retry carries the same rows, and a different second copy would be a
+    // client mistake that must not replace rows already counted.
+    execute: (r) => sql`INSERT INTO importUploadChunk (uploadId, organizationId, seq, rowCount, rowsJson)
+        SELECT ${r.id}, ${r.org}, ${r.seq}, ${r.rowCount}, ${r.rows}
+        WHERE ${stillUploading(r.org, r.actor, r.id)}
+        ON CONFLICT (organizationId, uploadId, seq) DO NOTHING`
+  })
+
+  const putChunk: ImportStore["Service"]["putChunk"] = dual(
+    4,
+    Effect.fn("Imports.putChunk")(function* (
+      upload: Upload,
+      actor: Member,
+      seq: number,
+      rows: ReadonlyArray<StagedRow>
+    ): Effect.fn.Return<Result.Result<void, FileProblem>, S.SchemaError | D1Error> {
+      const json = yield* S.encodeEffect(RowsJson)(rows)
+      if (json.length > maxChunkChars) {
+        return Result.fail(fileProblem.tooLong({ fileName: upload.fileName, part: "cells" }))
+      }
+      yield* run(
+        insertChunk({ org: actor.organizationId, actor: actor.id, id: upload.id, seq, rowCount: rows.length, rows })
+      )
+      return Result.succeed(undefined)
+    }, Effect.orDie)
+  )
+
+  const uploadChunks: ImportStore["Service"]["uploadChunks"] = dual(
+    2,
+    Effect.fn("Imports.uploadChunks")(function* (
+      upload: Upload,
+      actor: Member
+    ): Effect.fn.Return<
+      ReadonlyArray<{ readonly seq: number; readonly rows: ReadonlyArray<StagedRow> }>,
+      S.SchemaError | SqlError.SqlError
+    > {
+      const chunks = yield* findUploadChunks({ org: actor.organizationId, id: upload.id })
+      return yield* Effect.forEach(
+        chunks,
+        (chunk) => Effect.map(S.decodeEffect(RowsJson)(chunk.rowsJson), (rows) => ({ seq: chunk.seq, rows })),
+        { concurrency: 1 }
+      )
+    }, Effect.orDie)
+  )
+
+  const draftFromUpload = D1.statement({
+    Request: S.Struct({ ...UploadScope.fields, at: D1Instant, needsAtStart: S.Int }),
+    Result: NoRows,
+    execute: (r) => sql`INSERT INTO importDraft (id, organizationId, actorId, actorName, fileName, headJson,
+          rowCount, status, createdAt, needsAtStart)
+        SELECT id, organizationId, actorId, actorName, fileName, headJson, rowCount, 'open', ${r.at}, ${r.needsAtStart}
+        FROM importUpload WHERE organizationId = ${r.org} AND id = ${r.id} AND actorId = ${r.actor}`
+  })
+  const chunksFromUpload = D1.statement({
+    Request: UploadScope,
+    Result: NoRows,
+    execute: (r) => sql`INSERT INTO importChunk (importId, organizationId, seq, rowsJson)
+        SELECT uploadId, organizationId, seq, rowsJson FROM importUploadChunk
+        WHERE organizationId = ${r.org} AND uploadId = ${r.id} AND ${stillUploading(r.org, r.actor, r.id)}`
+  })
+  const uploadedLine = D1.statement({
+    Request: S.Struct({
+      ...Acting,
+      upload: S.String,
+      activity: S.String,
+      detail: S.String,
+      at: D1Instant
+    }),
+    Result: NoRows,
+    execute: (r) => sql`INSERT INTO activity (id, organizationId, actorId, actorName, action, detail, createdAt)
+        SELECT ${r.activity}, ${r.org}, ${r.actor}, ${r.name}, 'Uploaded a file', ${r.detail}, ${r.at}
+        WHERE ${stillUploading(r.org, r.actor, r.upload)}`
+  })
+  const dropUploadChunks = D1.statement({
+    Request: UploadScope,
+    Result: NoRows,
+    execute: (r) => sql`DELETE FROM importUploadChunk WHERE organizationId = ${r.org} AND uploadId = ${r.id}
+        AND ${stillUploading(r.org, r.actor, r.id)}`
+  })
+  const dropUpload = D1.statement({
+    Request: UploadScope,
+    Result: Ids,
+    execute: (r) => sql`DELETE FROM importUpload
+        WHERE organizationId = ${r.org} AND id = ${r.id} AND actorId = ${r.actor} RETURNING id`
+  })
+
+  const finishUpload: ImportStore["Service"]["finishUpload"] = dual(
+    3,
+    Effect.fn("Imports.finishUpload")(function* (
+      upload: Upload,
+      actor: Member,
+      needsAtStart: number
+    ): Effect.fn.Return<boolean> {
+      const activity = yield* random.uuidV4()
+      const at = yield* now
+      const scope = { org: actor.organizationId, actor: actor.id, id: upload.id }
+      const [, , , , dropped] = yield* batch([
+        draftFromUpload({ ...scope, at, needsAtStart }),
+        chunksFromUpload(scope),
+        uploadedLine({
+          ...acting(actor),
+          upload: upload.id,
+          activity,
+          detail: `${upload.fileName}: ${upload.rowCount} rows staged, nothing imported yet`,
+          at
+        }),
+        dropUploadChunks(scope),
+        dropUpload(scope)
+      ]).pipe(Effect.orDie)
+      // The last statement returns the upload's id only when this batch was the one that finished it.
+      return dropped.length > 0
+    })
+  )
+
+  const discardUpload: ImportStore["Service"]["discardUpload"] = dual(
+    2,
+    Effect.fn("Imports.discardUpload")(function* (id: string, actor: Member): Effect.fn.Return<boolean> {
+      const scope = { org: actor.organizationId, actor: actor.id, id }
+      const [, dropped] = yield* batch([dropUploadChunks(scope), dropUpload(scope)]).pipe(Effect.orDie)
+      return dropped.length > 0
+    })
+  )
+
+  return { stillOpen, beginUpload, putChunk, uploadChunks, finishUpload, discardUpload }
+}

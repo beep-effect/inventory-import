@@ -73,12 +73,15 @@ the line to write; `bun run imports:fix` repairs code.
   even one that only holds rows back.
 - **Finished work becomes a pull request, without being asked** (Benjamin, 2026-11-26). Work is done on a branch,
   never on `main`. When it is done and `bun run check` passes, push the branch (`git push -u origin <branch>`) and
-  open a pull request into `main` with `gh pr create`: a title in the commit style, and a body that says what
-  changed, what was checked and what was not. A branch that already has a pull request is pushed again, not given a
-  second one. A branch built on another unmerged branch says so in its body. Say the pull request's address in the
-  hand-back. Opening one starts CI and, by the deploy workflow, the pull request's preview (`docs/releasing.md`):
-  that is the workflow's deploy, not the agent's. A sub-agent given a lane of a split commits and hands back; the
-  agent that owns the branch pushes and opens the pull request.
+  open a pull request into `main` with `bun run beep pr open --title <title> --body-file <md>`: a title in the
+  commit style, and a body that says what changed, what was checked and what was not. It ends the body with a
+  provenance footer naming the session that owns the pull request. A branch that already has a pull request is
+  pushed again, not given a second one, and `bun run beep pr open` is run again after the push. A body is replaced
+  with `bun run beep pr body <n> --body-file <md>`, never `gh pr edit --body`. A branch built on another unmerged
+  branch says so in its body. Say the pull request's address in the hand-back. Opening one starts CI and, by the
+  deploy workflow, the pull request's preview (`docs/releasing.md`): that is the workflow's deploy, not the agent's.
+  A sub-agent given a lane of a split commits and hands back; the agent that owns the branch pushes and opens the
+  pull request.
 - **Worktrees go under `.claude/worktrees/<lane>`**, where the Claude app puts them; the global rule that puts
   workstation apps' worktrees under `~/YeeBois/workstation-apps/worktrees/` does not cover this repository. Once a
   worktree's commit is in main and it is clean, remove it (`git worktree remove`, then `git worktree prune`); one

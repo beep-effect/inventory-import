@@ -77,7 +77,7 @@ export const regionLayout: Atom.Atom<Layout> = Atom.readable((get) =>
 
 // The phone's bottom sheet (vaul) is its own chunk, fetched when one first opens (and ahead of that on a phone by
 // ReviewRegion), never on a desk.
-const PhoneDrawer = lazy(() => import("./PhoneDrawer.tsx").then((module) => ({ default: module.PhoneDrawer })))
+export const PhoneDrawer = lazy(() => import("./PhoneDrawer.tsx").then((module) => ({ default: module.PhoneDrawer })))
 
 /**
  * What one overlay holds: open when nobody controls it, mounted once opened (so closing slides it away), whether a

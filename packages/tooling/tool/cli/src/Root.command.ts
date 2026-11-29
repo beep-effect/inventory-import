@@ -1,6 +1,7 @@
 /**
  * The root command, `beep`: one group per kind of rule, the three commands that keep what is derived in step,
- * `patches`, `release`, `mutants`, a model package's mutants, and `infra`, the owner's setup before a first deploy.
+ * `patches`, `pr` (a pull request with its provenance footer), `release`, `mutants`, a model package's mutants, and
+ * `infra`, the owner's setup before a first deploy.
  *
  * @packageDocumentation
  */
@@ -13,6 +14,7 @@ import { infraCommand } from "./commands/Infra/Infra.command.ts"
 import { lawsCommand } from "./commands/Laws/Laws.command.ts"
 import { mutantsCommand } from "./commands/Mutants/Mutants.command.ts"
 import { patchesCommand } from "./commands/Patches/Patches.command.ts"
+import { prCommand } from "./commands/Pr/Pr.command.ts"
 import { qualityCommand } from "./commands/Quality/Quality.command.ts"
 import { releaseCommand } from "./commands/Release/Release.command.ts"
 import { schemaIdiomsCommand } from "./commands/SchemaIdioms/SchemaIdioms.command.ts"
@@ -36,6 +38,7 @@ export const rootCommand = Command.make("beep").pipe(
     lawsCommand,
     mutantsCommand,
     patchesCommand,
+    prCommand,
     qualityCommand,
     releaseCommand,
     schemaIdiomsCommand,

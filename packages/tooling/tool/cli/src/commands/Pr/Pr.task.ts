@@ -1,0 +1,306 @@
+/**
+ * `pr open`, `pr body` and `pr footer`: a pull request opened and stamped with its provenance footer, a body
+ * replaced with the footer kept, and the footer this session would write, printed (DECISIONS, 2026-11-29, "pull
+ * request provenance").
+ *
+ * Must not break: nothing here pushes; `pr open` refuses a branch whose head is not on origin, naming the push to
+ * run; an open pull request's title and body text are never changed by `pr open`; a stamp with nothing new makes no
+ * write; and detection never fails a command.
+ *
+ * @packageDocumentation
+ */
+import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+import { RepoError } from "../../Cli.errors.ts"
+import { Repo } from "../../Repo.service.ts"
+import { GitHub } from "./GitHub.service.ts"
+import { Place, type PrNumber, type Role } from "./Provenance.schema.ts"
+import { merged, packetsOf, renderFooter, stamp, type StampContext, type TwinState } from "./Provenance.rules.ts"
+import type { Packet } from "./Provenance.schema.ts"
+import { detectSession, type Detected } from "./Session.task.ts"
+import { SessionSources } from "./SessionSources.service.ts"
+import type { PullRequest } from "./Sources.schema.ts"
+
+const decodePlace = S.decodeOption(Place)
+
+/** git in the repository; its trimmed output, or a `RepoError` naming the step. */
+const git = Effect.fn("Pr.git")(function* (call: {
+  readonly step: string
+  readonly args: ReadonlyArray<string>
+}): Effect.fn.Return<string, RepoError, Repo> {
+  const repo = yield* Repo
+  const answer = yield* repo.run("git", call.args, { stdin: "" })
+  if (answer.code !== 0) {
+    return yield* RepoError.make({ path: "git", message: `${call.step}: git said ${Str.trim(answer.stderr)}` })
+  }
+  return Str.trim(answer.stdout)
+})
+
+/** The branch checked out; a detached head is refused. */
+const currentBranch = git({ step: "Reading the branch", args: ["symbolic-ref", "--quiet", "--short", "HEAD"] }).pipe(
+  Effect.mapError(() =>
+    RepoError.make({ path: "HEAD", message: "pr: HEAD is detached. Check out the branch the pull request is for." })
+  )
+)
+
+/** The clone's name: the folder its git directory sits in, the same for every worktree of it. */
+const workspaceName: Effect.Effect<Place, RepoError, Repo> = Effect.gen(function* () {
+  const repo = yield* Repo
+  const common = yield* git({
+    step: "Reading the clone",
+    args: ["rev-parse", "--path-format=absolute", "--git-common-dir"]
+  })
+  const name = A.last(A.filter(Str.split("/")(repo.dirname(common)), Str.isNonEmpty))
+  return O.match(O.flatMap(name, decodePlace), { onNone: () => "unknown", onSome: (place) => place })
+})
+
+/** The packets the branch's diff against `origin/<base>` touches; none, said, when the diff cannot be read. */
+const packetsAgainst = Effect.fn("Pr.packetsAgainst")(function* (
+  base: string
+): Effect.fn.Return<
+  { readonly packets: O.Option<ReadonlyArray<Packet>>; readonly notes: ReadonlyArray<string> },
+  never,
+  Repo
+> {
+  const repo = yield* Repo
+  const answer = yield* repo
+    .run("git", ["diff", "--name-only", `origin/${base}...HEAD`], { stdin: "" })
+    .pipe(Effect.option)
+  return O.match(
+    O.filter(answer, (said) => said.code === 0),
+    {
+      onNone: () => ({
+        packets: O.none(),
+        notes: [`provenance: the diff against origin/${base} was not read: the footer keeps the packets it had`]
+      }),
+      onSome: (said) => ({
+        packets: O.some(packetsOf(A.filter(Str.split("\n")(said.stdout), Str.isNonEmpty))),
+        notes: A.empty<string>()
+      })
+    }
+  )
+})
+
+/** What a command did, for the person. */
+export interface PrOutcome {
+  readonly number: PrNumber
+  readonly url: string
+  /** `opened`: created and stamped; `stamped`: the footer written again; `current`: the footer already said it. */
+  readonly did: "opened" | "stamped" | "current" | "replaced"
+  readonly twin: TwinState
+  /** `--title` or `--body-file` given for a pull request already open, and left unused. */
+  readonly ignored: boolean
+  readonly notes: ReadonlyArray<string>
+}
+
+/** The lines a command prints for what it did, the detection's sentences first. */
+export const outcomeLines = (outcome: PrOutcome): ReadonlyArray<string> => [
+  ...outcome.notes,
+  ...(outcome.twin === "unreadable"
+    ? ["provenance: the footer's JSON did not decode: it now names this session alone"]
+    : []),
+  ...(outcome.ignored
+    ? [
+        `pr open: #${outcome.number} is already open; its title and body were left as they are (replace the body with \`bun run beep pr body ${outcome.number} --body-file <file.md>\`)`
+      ]
+    : []),
+  outcome.did === "opened"
+    ? `Opened #${outcome.number} with its provenance footer: ${outcome.url}`
+    : outcome.did === "replaced"
+      ? `Replaced the body of #${outcome.number}, footer kept: ${outcome.url}`
+      : outcome.did === "stamped"
+        ? `Stamped the provenance footer of #${outcome.number}: ${outcome.url}`
+        : `The provenance footer of #${outcome.number} already names this session; nothing written: ${outcome.url}`
+]
+
+/** The context of a stamp: the session, the clone, the packets of the diff against `base`, and now. */
+const contextFor = Effect.fn("Pr.contextFor")(function* (target: {
+  readonly pr: O.Option<PrNumber>
+  readonly branch: string
+  readonly base: string
+  readonly role: Role
+}): Effect.fn.Return<
+  { readonly context: StampContext; readonly notes: ReadonlyArray<string> },
+  RepoError,
+  Repo | SessionSources
+> {
+  const detected: Detected = yield* detectSession
+  const workspace = yield* workspaceName
+  const diff = yield* packetsAgainst(target.base)
+  const now = yield* DateTime.now
+  const branch = O.match(decodePlace(target.branch), { onNone: () => "unknown", onSome: (place) => place })
+  return {
+    context: {
+      pr: target.pr,
+      branch,
+      workspace,
+      packets: diff.packets,
+      facts: detected.facts,
+      role: target.role,
+      titles: detected.titles,
+      now
+    },
+    notes: [...detected.notes, ...diff.notes]
+  }
+})
+
+/** Stamps a pull request as it stands on GitHub, writing only when the body changes. */
+const stampLive = Effect.fn("Pr.stampLive")(function* (target: {
+  readonly pr: PullRequest
+  readonly role: Role
+  readonly replacement: O.Option<string>
+}): Effect.fn.Return<
+  { readonly changed: boolean; readonly twin: TwinState; readonly notes: ReadonlyArray<string> },
+  RepoError,
+  Repo | GitHub | SessionSources
+> {
+  const github = yield* GitHub
+  const { context, notes } = yield* contextFor({
+    pr: O.some(target.pr.number),
+    branch: target.pr.headRefName,
+    base: target.pr.baseRefName,
+    role: target.role
+  })
+  const stamped = yield* stamp({ live: target.pr.body, replacement: target.replacement, context }).pipe(Effect.orDie)
+  if (stamped.changed) yield* github.setBody({ number: target.pr.number, body: stamped.body })
+  return { changed: stamped.changed, twin: stamped.twin, notes }
+})
+
+const pushLine = (branch: string) => `git push -u origin ${branch}`
+
+/** The refusal when the branch is not one a pull request comes from, or its head is not on origin. */
+const pushed = Effect.fn("Pr.pushed")(function* (branch: string): Effect.fn.Return<void, RepoError, Repo> {
+  if (branch === "main" || Str.startsWith("release/")(branch)) {
+    return yield* RepoError.make({
+      path: branch,
+      message: `pr open: a pull request comes from a work branch, never ${branch}. Make one (\`git switch -c <name>\`), then run \`git push -u origin <name>\`.`
+    })
+  }
+  const head = yield* git({ step: "Reading HEAD", args: ["rev-parse", "HEAD"] })
+  const remote = yield* git({
+    step: "Asking origin for the branch",
+    args: ["ls-remote", "origin", `refs/heads/${branch}`]
+  })
+  const there = A.head(A.filter(Str.split(/\s+/)(remote), Str.isNonEmpty))
+  if (O.isNone(there)) {
+    return yield* RepoError.make({
+      path: branch,
+      message: `pr open: origin has no ${branch}. Push it first: \`${pushLine(branch)}\`, then run this again.`
+    })
+  }
+  if (there.value !== head) {
+    return yield* RepoError.make({
+      path: branch,
+      message: `pr open: origin/${branch} is at ${Str.slice(0, 12)(there.value)}, HEAD is at ${Str.slice(0, 12)(head)}. Push first: \`${pushLine(branch)}\`, then run this again.`
+    })
+  }
+})
+
+/** What `pr open` is given. */
+export interface OpenRequest {
+  readonly title: O.Option<string>
+  /** The body's file, as given: relative to the folder the command was started in. */
+  readonly bodyFile: O.Option<string>
+  readonly base: string
+  readonly draft: boolean
+}
+
+/** A body file's text. */
+const bodyText = Effect.fn("Pr.bodyText")(function* (file: string): Effect.fn.Return<string, RepoError, Repo> {
+  const repo = yield* Repo
+  return yield* repo.text(repo.resolve(file))
+})
+
+/**
+ * `pr open`: refuses unless the branch's head is on origin; opens the pull request with the body and stamps it
+ * `opened`, or, when one is open for the branch, leaves its title and body text alone and stamps it again.
+ *
+ * @category commands
+ */
+export const openPr = Effect.fn("Pr.open")(function* (
+  request: OpenRequest
+): Effect.fn.Return<PrOutcome, RepoError, Repo | GitHub | SessionSources> {
+  const github = yield* GitHub
+  const branch = yield* currentBranch
+  yield* pushed(branch)
+  const open = yield* github.openFor(branch)
+  if (O.isSome(open)) {
+    const result = yield* stampLive({ pr: open.value, role: "pushed", replacement: O.none() })
+    return {
+      number: open.value.number,
+      url: open.value.url.href,
+      did: result.changed ? "stamped" : "current",
+      twin: result.twin,
+      ignored: O.isSome(request.title) || O.isSome(request.bodyFile),
+      notes: result.notes
+    }
+  }
+  const asked = O.all({ title: request.title, bodyFile: request.bodyFile })
+  if (O.isNone(asked)) {
+    return yield* RepoError.make({
+      path: branch,
+      message: `pr open: no pull request is open for ${branch}; opening one needs --title and --body-file.`
+    })
+  }
+  const body = yield* bodyText(asked.value.bodyFile)
+  const number = yield* github.create({
+    title: asked.value.title,
+    body,
+    base: request.base,
+    head: branch,
+    draft: request.draft
+  })
+  const created = yield* github.view(number)
+  const result = yield* stampLive({ pr: created, role: "opened", replacement: O.none() })
+  return {
+    number,
+    url: created.url.href,
+    did: "opened",
+    twin: result.twin,
+    ignored: false,
+    notes: result.notes
+  }
+})
+
+/**
+ * `pr body <n>`: the body's text replaced by the file's, the footer kept and stamped for this session.
+ *
+ * @category commands
+ */
+export const replaceBody = Effect.fn("Pr.body")(function* (request: {
+  readonly number: PrNumber
+  readonly bodyFile: string
+}): Effect.fn.Return<PrOutcome, RepoError, Repo | GitHub | SessionSources> {
+  const github = yield* GitHub
+  const text = yield* bodyText(request.bodyFile)
+  const live = yield* github.view(request.number)
+  const result = yield* stampLive({ pr: live, role: "pushed", replacement: O.some(text) })
+  return {
+    number: live.number,
+    url: live.url.href,
+    did: result.changed ? "replaced" : "current",
+    twin: result.twin,
+    ignored: false,
+    notes: result.notes
+  }
+})
+
+/**
+ * `pr footer`: the footer this session would write for the branch checked out, as a pull request with no footer
+ * yet would get it. Reads git and the session's sources; reaches GitHub not at all.
+ *
+ * @category commands
+ */
+export const previewFooter = Effect.fn("Pr.footer")(function* (request: {
+  readonly pr: O.Option<PrNumber>
+  readonly base: string
+}): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo | SessionSources> {
+  const branch = yield* currentBranch
+  const { context, notes } = yield* contextFor({ pr: request.pr, branch, base: request.base, role: "opened" })
+  const footer = yield* renderFooter(merged(O.none(), context)).pipe(Effect.orDie)
+  return [...notes, Str.trimEnd(footer)]
+})
