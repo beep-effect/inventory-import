@@ -28,7 +28,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { pipe } from "effect/Function"
+import { dual, pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -210,7 +210,10 @@ const readColumns = S.decodeOption(ColumnsText)
  * The columns at each matching the place includes, oldest first, as the facts hold them. A matching whose text does
  * not read is left out, as `DraftRows` reads it as not made.
  */
-const columnsUpTo = (facts: ReadonlyArray<DraftFact>, place: DraftPlace): ColumnsAt =>
+const columnsUpTo: {
+  (place: DraftPlace): (facts: ReadonlyArray<DraftFact>) => ColumnsAt
+  (facts: ReadonlyArray<DraftFact>, place: DraftPlace): ColumnsAt
+} = dual(2, (facts: ReadonlyArray<DraftFact>, place: DraftPlace): ColumnsAt =>
   pipe(
     A.filter(facts, DraftFact.guards.Matched),
     A.dedupeWith((a: DraftFact.Matched, b: DraftFact.Matched) => a.matching === b.matching),
@@ -225,6 +228,7 @@ const columnsUpTo = (facts: ReadonlyArray<DraftFact>, place: DraftPlace): Column
     ),
     A.sort(byMatching)
   )
+)
 
 /**
  * The handler of `ImportReview`: it checks the caller against the import, then reads what `DraftRows` wrote. The
