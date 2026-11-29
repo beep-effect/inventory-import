@@ -41,7 +41,7 @@ const following = <A>(node: Node, fallback: A, judge: () => A): A =>
 const tick = (count = 1, at?: number): boolean => reading.current.tick(count, at)
 
 const functions = ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"] as const
-const isFunction = (node: Node): boolean => typeIs(node, ...functions)
+const isFunction = (node: Node): boolean => typeIs(node, [...functions])
 
 /** How a file binds a name. */
 type Binding =
@@ -131,7 +131,7 @@ const ownNodes = (body: Node, keep: (node: Node) => boolean): ReadonlyArray<Node
 
 /** Every declaration a function's body holds, not looking inside the functions written in it. */
 const declarationsIn = (body: Node): ReadonlyArray<Node> =>
-  ownNodes(body, (node) => typeIs(node, "VariableDeclaration", "FunctionDeclaration"))
+  ownNodes(body, (node) => typeIs(node, ["VariableDeclaration", "FunctionDeclaration"]))
 
 const bind = (entries: ReadonlyArray<readonly [string, Binding]>): Scope => R.fromEntries(entries)
 
@@ -352,10 +352,10 @@ const judge = (value: Node, scopes: ReadonlyArray<Scope>, depth = 0): Verdict =>
   following(value, steady, () => judgeNow(value, scopes, depth))
 const judgeNow = (value: Node, scopes: ReadonlyArray<Scope>, depth: number): Verdict => {
   const node = unwrapped(value)
-  if (typeIs(node, "ArrowFunctionExpression", "FunctionExpression")) {
+  if (typeIs(node, ["ArrowFunctionExpression", "FunctionExpression"])) {
     return refused("a function written where it is handed over is a new function on every draw")
   }
-  if (typeIs(node, "ConditionalExpression", "LogicalExpression")) {
+  if (typeIs(node, ["ConditionalExpression", "LogicalExpression"])) {
     return refused("a ref switched on and off by a condition is an effect on that condition under another name")
   }
   if (node.type === "CallExpression") return judgeCall(node, scopes, depth)
@@ -407,14 +407,14 @@ const judgeNow = (value: Node, scopes: ReadonlyArray<Scope>, depth: number): Ver
             : steady
         }
         // Another name for something else (`const actions = props.actions`, `const { attach } = region`).
-        if (typeIs(init, "Identifier", "MemberExpression")) {
+        if (typeIs(init, ["Identifier", "MemberExpression"])) {
           const from = judge(init, where, depth + 1)
           // Taken out of the props: the prop's own name is the one a caller writes.
           return from.kind === "prop" && O.isSome(binding.prop) && init.type === "Identifier"
             ? { kind: "prop", name: binding.prop.value }
             : from
         }
-        if (typeIs(init, "ArrowFunctionExpression", "FunctionExpression")) {
+        if (typeIs(init, ["ArrowFunctionExpression", "FunctionExpression"])) {
           return refused(`${name} is a function made inside the component: a new one on every draw`)
         }
         if (init.type === "ObjectExpression") {
@@ -767,7 +767,7 @@ const writtenInFunctions = (program: Node, top: Scope): Written => {
     const here = isFunction(node) ? A.append(scopes, scopeOf(node)) : scopes
     const atTop = (name: string): boolean => O.exists(lookUpAt(here, name), (bound) => bound.at === 0)
     const deleted = node.type === "UnaryExpression" && node["operator"] === "delete"
-    if (deleted || typeIs(node, "AssignmentExpression", "UpdateExpression")) {
+    if (deleted || typeIs(node, ["AssignmentExpression", "UpdateExpression"])) {
       const target = child(node, node.type === "AssignmentExpression" ? "left" : "argument")
       const member = O.exists(target, (left) => unwrapped(left).type === "MemberExpression")
       if (member) {
