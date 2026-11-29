@@ -21,7 +21,7 @@ import type {
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import type { Suggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
-import type { Decided } from "@inventory/catalog-model/Import/ImportStore.port"
+import type { Decided } from "@inventory/catalog-domain/Import/ImportStore.port"
 import type { Forbidden } from "@inventory/kernel/AccessError"
 import type * as Cause from "effect/Cause"
 import { AcceptsTakenBack } from "@inventory/catalog-contract/Import/Import.rejection"

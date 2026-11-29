@@ -1,10 +1,14 @@
-// `ImportStatus` in process, through the `Session` middleware and the member's Api, on the memory host: a member reads
-// where an import is and how far its review has come, and a watch receives the next change without asking again. Who
-// may read is the view's `validate`: every member of the import's organization, a viewer included, while the member
-// record still holds them, and no one else. Another organization's member, a member removed since, and whoever names
-// an import no file was staged for all read the same "No import with that id in your organization." Said plainly: a
-// test of each read, not a proof. The one thing not to break: a story runs no middleware and Verify reads none, so
-// only this test shows who is let in.
+/**
+ * `ImportStatus` in process, through the `Session` middleware and the member's Api, on the memory host: a member reads
+ * where an import is and how far its review has come, and a watch receives the next change without asking again. Who
+ * may read is the view's `validate`: every member of the import's organization, a viewer included, while the member
+ * record still holds them, and no one else. Another organization's member, a member removed since, and whoever names
+ * an import no file was staged for all read the same "No import with that id in your organization." Said plainly: a
+ * test of each read, not a proof. The one thing not to break: a story runs no middleware and Verify reads none, so
+ * only this test shows who is let in.
+ *
+ * @packageDocumentation
+ */
 import type { ClientOf, Servable } from "@alchemy.run/domain/Api"
 import * as InMemory from "@alchemy.run/domain/InMemory"
 import { describe, expect, it } from "@effect/vitest"

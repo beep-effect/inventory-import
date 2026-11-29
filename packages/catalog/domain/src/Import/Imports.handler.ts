@@ -316,7 +316,7 @@ export const importsEndpoints = Effect.gen(function* () {
       const keys = A.dedupe(
         A.filter(
           [...A.map(blank.rows, (row) => skuKey({ sku: row.file.sku })), ...A.map(typed, (sku) => skuKey({ sku }))],
-          (key) => key !== ""
+          Str.isNonEmpty
         )
       )
       const found = yield* imports.storedAmong(keys, actor.organizationId)

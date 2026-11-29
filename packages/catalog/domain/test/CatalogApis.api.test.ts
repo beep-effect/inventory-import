@@ -1,12 +1,16 @@
-// The catalog's two Apis in process, through the `Session` middleware every command names, on the memory host: what a
-// member's browser may send (`CatalogMemberApi`) and what only the server sends (`CatalogServerApi`). Each command is
-// on exactly one of the two, but the item's four, which neither serves: a saga of the model will send them, with no
-// Api between. A command of the server's is not a call a member's client has; and every command of
-// either, sent by nobody, by a viewer and by a member of another organization, is refused with nothing committed, as
-// `CatalogApi.api.test.ts` shows for the whole model. Said plainly: a test of each served call, not a proof.
-//
-// The one thing not to break: the cases are the Apis' own lists. A command either Api serves with no case here fails
-// by name, and so does a command of the model that neither serves or both do.
+/**
+ * The catalog's two Apis in process, through the `Session` middleware every command names, on the memory host: what a
+ * member's browser may send (`CatalogMemberApi`) and what only the server sends (`CatalogServerApi`). Each command is
+ * on exactly one of the two, but the item's four, which neither serves: a saga of the model will send them, with no
+ * Api between. A command of the server's is not a call a member's client has; and every command of
+ * either, sent by nobody, by a viewer and by a member of another organization, is refused with nothing committed, as
+ * `CatalogApi.api.test.ts` shows for the whole model. Said plainly: a test of each served call, not a proof.
+ *
+ * The one thing not to break: the cases are the Apis' own lists. A command either Api serves with no case here fails
+ * by name, and so does a command of the model that neither serves or both do.
+ *
+ * @packageDocumentation
+ */
 import type * as Api from "@alchemy.run/domain/Api"
 import * as InMemory from "@alchemy.run/domain/InMemory"
 import { describe, expect, it } from "@effect/vitest"
