@@ -36,12 +36,14 @@ common.
 - **The uptake goal's SPEC has one new constraint**, "A file's home is the registry's", and its non-goal "A second
   design" now says what the domain brief governs and what it does not.
 - **The inventory's paths were rewritten by a script** (not kept): every path it names that no longer exists and
-  whose renamed file does. 131 mentions of 15 files: the seven `.store.ts` files that are `.port.ts`, the four
-  contract `.command.ts` files that are `.payload.ts`, both `Host.ts`, access's `Config.ts` and `Adapters.ts`. The
+  whose renamed file does, by its full path and, after a review of the pull request found `View.command.ts`
+  left in a table, by its bare name. 188 mentions of 16 files: the seven `.store.ts` files that are `.port.ts`, the
+  four contract `.command.ts` files that are `.payload.ts`, `ModelAllowance.gateway.ts` (now usage's contract's
+  `ModelAllowance.port.ts`), both `Host.ts`, access's `Config.ts` and `Adapters.ts`. The
   line numbers after a path were not touched and are stale wherever module-kinds' steps 8 and 9 moved the lines.
-- **Sixty-two paths the inventory names still do not exist.** Most are files an item says it will make. Two are old
-  names with nothing to rename to, `ModelAllowance.gateway.ts` (19 mentions) and `AllowanceStore.store.ts` (12):
-  the allowance left access for the usage context. Each is read against the code when its item's move opens.
+- **Sixty-one paths the inventory names still do not exist.** Most are files an item says it will make. One is an old
+  name with nothing to rename to, `AllowanceStore.store.ts` (15 mentions): the allowance left access for the usage
+  context, where it is an aggregate with no store. Each is read against the code when its item's move opens.
 - **The inventory's "Becomes" still says the old shape** wherever it puts an event or a command in its aggregate's
   file. No script can rewrite that; the constraint and the agent's instructions bind the brief written from the
   item.

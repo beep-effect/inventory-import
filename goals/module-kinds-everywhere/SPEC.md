@@ -20,7 +20,8 @@ is read. This packet holds what done means for the rest of the repository and th
 
 ## What is there today
 
-Counted at `e3673012`, code files under `src` (a file under `internal/` is its package's own and is not asked):
+Counted at `e3673012`, code files under `src`. The Files column counts every one; the two columns after it leave
+out a file under `internal/`, which the registry does not ask (Constraints).
 
 | Family | Packages | Files | With no ending | `.rules.ts` |
 | --- | --- | --- | --- | --- |
@@ -38,7 +39,8 @@ anywhere. These are a first count, made with a shell loop; step 3's census repla
 
 ## Objective
 
-Every code file of the workspace is held by the registry of kinds, and `bun run check` refuses one that is not. A
+Every code file of the workspace outside an `internal/` folder is held by the registry of kinds, and
+`bun run check` refuses one that is not. A
 product package's file has an ending the registry knows. A library's file is named for its module, as Effect's own
 are, or carries a kind. Every block of every model sits in a file of its kind, and no `.rules.ts` file holds what
 another kind names. `alchemy-domain-uptake` builds each new block into the home the registry gives it. The code does
@@ -59,6 +61,9 @@ what it did before.
 
 ## Constraints
 
+- **A file under `internal/` is its package's own and is not asked**, as the registry has it today
+  (`Kinds.schema.ts`, "A file under `internal/` is its package's own and is not asked"): no ending is required of
+  it and the laws do not place it. The census still lists each one, so what hides there is counted.
 - **Answered decisions bind**: 1 to 13 as module-kinds built them, 14 to 21 as answered on 2026-11-28. Where an entry
   says the agent placed it, the call is his to overturn.
 - **No model's lock changes.** `packages/catalog/model/test/Catalog.lock.json` and
@@ -80,16 +85,16 @@ what it did before.
 
 - [x] `goals/alchemy-domain-uptake/SPEC.md` and `.claude/agents/domain.md` say a file's home is the registry's, the
       domain brief has its "Homes" note, and the inventory names no path that was renamed
-      (`python3` over its paths, step 1: 131 mentions of 15 files rewritten).
+      (`python3` over its paths and bare file names, step 1: 188 mentions of 16 files rewritten).
 - [ ] `packages/usage/model` has an event, a command, a state and a transition file for `Allowance`,
       `bun run --cwd packages/usage/model verify` passes, and
       `git diff --stat main -- packages/usage/model/test/Usage.lock.json` prints nothing.
 - [ ] `laws block-files` refuses an event or a command declared in an aggregate's or a decision's file, with a test.
 - [ ] The census is a research report in `explorations/module-taxonomy/research/`: every code file of every package
-      with its layer and kind, each of the `.rules.ts` files with what it declares, and each ending the registry does
+      with its layer and kind (a file under `internal/` listed as such), each of the `.rules.ts` files with what it declares, and each ending the registry does
       not know with the kind it is or the row it asks for.
 - [ ] The registry has a layer for every package of the workspace, and `bun run check` fails on a file of any
-      package that it does not hold (a test in `packages/tooling/tool/cli/test` adds one to a driver, one to an app
+      package outside `internal/` that it does not hold (a test in `packages/tooling/tool/cli/test` adds one to a driver, one to an app
       and one to a library, and expects each refusal).
 - [ ] No file outside a library has no ending:
       `bun run beep laws block-files` lists none, and the registry names no file by its path.
