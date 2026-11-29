@@ -46,6 +46,18 @@ not under "Needs the person". You do not edit that file on an inventory.
 Never write a path outside the repository into a file or a hand-back: no home folder, no checkout of the library. A
 library file is cited as `node_modules/@alchemy.run/domain/src/<File>.ts:<line>`.
 
+## The code rules around the blocks
+
+The library's blocks (`Domain.Command`, `Domain.Event`, `Model.Class` and the rest) keep the shapes the library gives
+them. The code around them follows Benjamin's shape rules (`docs/standards/shapes.md`, and SF-9 in
+`docs/standards/schema-first.md`): a service's shape is a named `XShape` and its layers name each member; every
+`Effect.fn` generator states `Effect.fn.Return<A, E, R>`; a named generator of two values or more is `dual`; a named
+`S.Struct` is an `S.Opaque` class built with `X.make`; an exported schema exports `type X` and its written-out
+`Encoded` under `namespace X`. `service-shape:check`, `fn-return:check`, `dual:check`, `schema-types:check` and
+`opaque-structs:check` refuse a new break, and the edit hook names it at once. A file the prover reads as source
+(`docs/verify.md`) or a patch's test may hold an exception listed in `ShapeRules.check.ts`; adding one is
+Benjamin's decision.
+
 ## The whole library on one page
 
 **Where a file lives is the registry's word, not this page's and not the brief's** (his answer of 2026-11-28,

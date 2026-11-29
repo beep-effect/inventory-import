@@ -160,7 +160,7 @@ export const optimisticWrite = <Input, A, E, R>(
   const saved = Atom.make<ReadonlyArray<{ readonly press: number; readonly member: string }>>([]).pipe(Atom.keepAlive)
   const refusals = Atom.make(0).pipe(Atom.keepAlive)
   return apiRuntime.fn<Input>()(
-    Effect.fnUntraced(function* (input: Input) {
+    Effect.fnUntraced(function* (input: Input): Effect.fn.Return<A, E, AtomRegistry.AtomRegistry | R> {
       const registry = yield* AtomRegistry.AtomRegistry
       registry.update(pressCount, (n) => n + 1)
       const press = registry.get(pressCount)

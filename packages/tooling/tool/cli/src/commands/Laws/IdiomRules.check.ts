@@ -29,7 +29,8 @@ export const emptyChecksSpec: ListedSpec = {
   ledger: `${ledgersFolder}/empty-checks.json`,
   leftOut: shapesLeftOut,
   leavesHashedKit: true,
-  offsets: emptinessTests
+  offsets: emptinessTests,
+  exceptions: []
 }
 
 /** What the module-header law is (I3). */
@@ -41,7 +42,8 @@ export const moduleHeadersSpec: ListedSpec = {
   ledger: `${ledgersFolder}/module-headers.json`,
   leftOut: shapesLeftOut,
   leavesHashedKit: true,
-  offsets: headersBroken
+  offsets: headersBroken,
+  exceptions: []
 }
 
 /** `laws empty-checks`. */

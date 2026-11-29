@@ -33,6 +33,15 @@ export class ModelQuestion extends S.Opaque<ModelQuestion, { readonly brand: uni
     )
   }).annotate({ identifier: "ModelQuestion", description: "One question for the model" })
 ) {}
+/** `ModelQuestion` on the wire. */
+export declare namespace ModelQuestion {
+  export interface Encoded {
+    readonly name: string
+    readonly prompt: string
+    readonly system: O.Option<string>
+    readonly maxOutputTokens: O.Option<number>
+  }
+}
 
 /** A schema a model answers with: an object on the wire, decoded with no services. */
 export type AnswerSchema = S.Codec<unknown, Record<string, unknown>, never, never>
@@ -40,7 +49,7 @@ export type AnswerSchema = S.Codec<unknown, Record<string, unknown>, never, neve
 /** A structured answer, and which model gave it (the screen says which one answered). */
 export interface ModelAnswered<A> {
   readonly value: A
-  readonly answeredBy: typeof AnsweredBy.cases.Model.Type
+  readonly answeredBy: AnsweredBy.Model
 }
 
 /** What a twin answers one question with: a value (decoded through the question's schema), or a trouble. */
@@ -48,40 +57,37 @@ export type ScriptedAnswer =
   | { readonly kind: "answer"; readonly value: unknown }
   | { readonly kind: "trouble"; readonly trouble: AiTrouble; readonly retryable: boolean }
 
-/** The model service of the catalog. */
-export class Answerer extends Context.Service<
-  Answerer,
-  {
-    /** Whether a model can be asked now. */
-    readonly status: ModelAvailability
-    /** One structured answer, decoded through `schema`; a model that cannot answer is an `AiUnavailable`. */
-    readonly ask: {
-      <Sc extends AnswerSchema>(
-        schema: Sc
-      ): (self: ModelQuestion) => Effect.Effect<ModelAnswered<Sc["Type"]>, AiUnavailable>
-      <Sc extends AnswerSchema>(
-        self: ModelQuestion,
-        schema: Sc
-      ): Effect.Effect<ModelAnswered<Sc["Type"]>, AiUnavailable>
-    }
+/** What the catalog's model service does: whether a model can be asked, and one structured answer. */
+export interface AnswererShape {
+  /** Whether a model can be asked now. */
+  readonly status: ModelAvailability
+  /** One structured answer, decoded through `schema`; a model that cannot answer is an `AiUnavailable`. */
+  readonly ask: {
+    <Sc extends AnswerSchema>(
+      schema: Sc
+    ): (self: ModelQuestion) => Effect.Effect<ModelAnswered<Sc["Type"]>, AiUnavailable>
+    <Sc extends AnswerSchema>(self: ModelQuestion, schema: Sc): Effect.Effect<ModelAnswered<Sc["Type"]>, AiUnavailable>
   }
->()("@inventory/catalog-domain/Answer/Answerer.port/Answerer") {
+}
+
+/** The model service of the catalog. */
+export class Answerer extends Context.Service<Answerer, AnswererShape>()(
+  "@inventory/catalog-domain/Answer/Answerer.port/Answerer"
+) {
   /** A twin with no model: `status` is off, and asking it anyway is the trouble "no key". */
-  static readonly off: Layer.Layer<Answerer> = Layer.succeed(
-    Answerer,
-    Answerer.of({
-      status: "off",
-      ask: dual<
-        Answerer["Service"]["ask"],
-        (self: ModelQuestion, schema: AnswerSchema) => Effect.Effect<never, AiUnavailable>
-      >(
-        2,
-        Effect.fnUntraced(function* () {
-          return yield* aiUnavailable({ kind: "noKey", retryable: false })
-        })
-      )
-    })
-  )
+  static readonly off: Layer.Layer<Answerer> = Layer.sync(Answerer, () => {
+    const status: AnswererShape["status"] = "off"
+    const ask: AnswererShape["ask"] = dual<
+      AnswererShape["ask"],
+      (self: ModelQuestion, schema: AnswerSchema) => Effect.Effect<never, AiUnavailable>
+    >(
+      2,
+      Effect.fnUntraced(function* (): Effect.fn.Return<never, AiUnavailable> {
+        return yield* aiUnavailable({ kind: "noKey", retryable: false })
+      })
+    )
+    return Answerer.of({ status, ask })
+  })
 
   /**
    * A twin that answers from a script, one entry per question in order, as the model named `model`. An answer that
@@ -96,32 +102,30 @@ export class Answerer extends Context.Service<
       Answerer,
       Effect.gen(function* () {
         const left = yield* Ref.make(input.answers)
-        const scriptedAnswer = Effect.fnUntraced(function* <Sc extends AnswerSchema>(
-          _question: ModelQuestion,
-          schema: Sc
-        ) {
-          const script = yield* Ref.getAndUpdate(left, (answers) => answers.slice(1))
-          const next = O.fromUndefinedOr(script[0])
-          if (O.isNone(next)) return yield* aiUnavailable({ kind: "down", retryable: true })
-          if (next.value.kind === "trouble") {
-            return yield* aiUnavailable({ kind: next.value.trouble, retryable: next.value.retryable })
-          }
-          const value: Sc["Type"] = yield* S.decodeUnknownEffect(schema)(next.value.value).pipe(
-            Effect.mapError(() => aiUnavailable({ kind: "badAnswer", retryable: true }))
-          )
-          const answered: ModelAnswered<Sc["Type"]> = {
-            value,
-            answeredBy: AnsweredBy.cases.Model.make({ provider: "openrouter", model: input.model, fallback: false })
-          }
-          return answered
-        })
-        const ask: Answerer["Service"]["ask"] = dual(2, (self: ModelQuestion, schema: AnswerSchema) =>
-          scriptedAnswer(self, schema)
+        const status: AnswererShape["status"] = "on"
+        const ask: AnswererShape["ask"] = dual(
+          2,
+          Effect.fnUntraced(function* <Sc extends AnswerSchema>(
+            _self: ModelQuestion,
+            schema: Sc
+          ): Effect.fn.Return<ModelAnswered<Sc["Type"]>, AiUnavailable> {
+            const script = yield* Ref.getAndUpdate(left, (answers) => answers.slice(1))
+            const next = O.fromUndefinedOr(script[0])
+            if (O.isNone(next)) return yield* aiUnavailable({ kind: "down", retryable: true })
+            if (next.value.kind === "trouble") {
+              return yield* aiUnavailable({ kind: next.value.trouble, retryable: next.value.retryable })
+            }
+            const value: Sc["Type"] = yield* S.decodeUnknownEffect(schema)(next.value.value).pipe(
+              Effect.mapError(() => aiUnavailable({ kind: "badAnswer", retryable: true }))
+            )
+            const answered: ModelAnswered<Sc["Type"]> = {
+              value,
+              answeredBy: AnsweredBy.cases.Model.make({ provider: "openrouter", model: input.model, fallback: false })
+            }
+            return answered
+          })
         )
-        return Answerer.of({
-          status: "on",
-          ask
-        })
+        return Answerer.of({ status, ask })
       })
     )
 }

@@ -36,6 +36,15 @@ export class XlsxParseError extends S.TaggedError<XlsxParseError, { readonly bra
   }
 }
 
+/** `XlsxParseError` on the wire. */
+export declare namespace XlsxParseError {
+  export interface Encoded {
+    readonly _tag: "XlsxParseError"
+    readonly fatal: XlsxFatal.Encoded
+    readonly warnings?: ReadonlyArray<XlsxWarning.Encoded>
+  }
+}
+
 /**
  * Why a workbook could not be written. The schema admits only workbooks the format can hold, so this is reached
  * only by a value built past it, or when the runtime has no deflate.
@@ -52,5 +61,13 @@ export class XlsxStringifyError extends S.TaggedError<XlsxStringifyError, { read
   /** The reason, in words. */
   override get message(): string {
     return `XLSX stringify failed: ${this.reason}`
+  }
+}
+
+/** `XlsxStringifyError` on the wire. */
+export declare namespace XlsxStringifyError {
+  export interface Encoded {
+    readonly _tag: "XlsxStringifyError"
+    readonly reason: string
   }
 }

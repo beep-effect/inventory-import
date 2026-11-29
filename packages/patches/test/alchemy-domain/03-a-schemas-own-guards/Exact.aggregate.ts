@@ -10,12 +10,30 @@ import * as S from "effect/Schema"
 
 /** A whole number as `Schema.isInt` means it: `Number.isSafeInteger`. */
 export const Whole = S.Finite.check(S.isInt())
+/** A whole number, as code holds it. */
+export type Whole = typeof Whole.Type
+/** `Whole` on the wire. */
+export declare namespace Whole {
+  export type Encoded = number
+}
 
 /** A pair whose second part may be `undefined` and must still be written. */
 export const Pair = S.Struct({ first: S.Int, second: S.UndefinedOr(S.String) })
+/** A pair, as code holds it. */
+export type Pair = typeof Pair.Type
+/** `Pair` on the wire. */
+export declare namespace Pair {
+  export type Encoded = { readonly first: number; readonly second: string | undefined }
+}
 
 /** Anything at all. */
 export const Whatever = S.Void.annotate({ description: "Anything at all" })
+/** Anything at all, as code holds it. */
+export type Whatever = typeof Whatever.Type
+/** `Whatever` on the wire. */
+export declare namespace Whatever {
+  export type Encoded = void
+}
 
 /** A command's guard said yes: which command. */
 export class Marked extends Domain.Event("Marked", { which: S.String }) {}
@@ -31,6 +49,14 @@ export class NotMarked extends Domain.Rejection("NotMarked", {}) {}
 
 /** The events of a mark, told by their `_tag`. */
 export const MarkEvent = S.Union([Marked, Copied]).pipe(S.toTaggedUnion("_tag"))
+/** An event of a mark. */
+export type MarkEvent = typeof MarkEvent.Type
+/** `MarkEvent` on the wire. */
+export declare namespace MarkEvent {
+  export type Encoded =
+    | { readonly _tag: "Marked"; readonly which: string }
+    | { readonly _tag: "Copied"; readonly of: string }
+}
 
 /** Asks the event's guard of a rejection with the event's name. */
 export class AskName extends Domain.Command("AskName", {

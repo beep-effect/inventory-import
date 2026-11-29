@@ -1076,7 +1076,7 @@ export const vocabulary = {
       ratification: partySlice
     }
   }
-} as const satisfies typeof Vocabulary.Encoded
+} as const satisfies Vocabulary.Encoded
 
 type Terms = typeof vocabulary
 

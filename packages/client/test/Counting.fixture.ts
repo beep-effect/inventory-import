@@ -16,9 +16,13 @@ import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as RpcMiddleware from "effect/rpc/RpcMiddleware"
 import * as S from "effect/Schema"
+import type * as Types from "effect/Types"
 
 export const CounterId = S.String.pipe(S.brand("CounterId")).annotate({ description: "The counter one row is about" })
 export type CounterId = typeof CounterId.Type
+export declare namespace CounterId {
+  export type Encoded = string
+}
 
 /** One counter per test, so no test reads another's. */
 export const CounterIds = {
@@ -83,25 +87,27 @@ export class Break extends Domain.Command("Break", {
   events: [Bumped]
 }) {}
 
-const Total = S.Struct({ total: S.Int.annotateKey({ description: "The sum of every bump" }) }).annotate({
-  description: "A counter's total"
-})
+class Total extends S.Opaque<Total, { readonly brand: unique symbol }>()(
+  S.Struct({ total: S.Int.annotateKey({ description: "The sum of every bump" }) }).annotate({
+    description: "A counter's total"
+  })
+) {}
 
 export class Counter extends Domain.Aggregate("Counter", {
   id: CounterId,
   state: Total,
-  initial: { total: 0 },
+  initial: Total.make({ total: 0 }),
   commands: [Bump, Break, Take],
   keyOf: (command) => command.counterId,
   decide: {
     Bump: (counter, command) => [Bumped.make({ total: counter.total + command.by })],
-    Take: Effect.fn("Counter.Take")(function* (counter, command) {
+    Take: Effect.fn("Counter.Take")(function* (counter, command): Effect.fn.Return<ReadonlyArray<Bumped>, BelowZero> {
       if (counter.total - command.by < 0) return yield* BelowZero.make({ total: counter.total })
       return [Bumped.make({ total: counter.total - command.by })]
     }),
     Break: () => Effect.die(new Error("Cannot read properties of undefined (reading 'total') at Counter.ts:12"))
   },
-  evolve: { Bumped: (_, event) => ({ total: event.total }) }
+  evolve: { Bumped: (_, event) => Total.make({ total: event.total }) }
 }) {}
 
 /** The view's refusal: a total over a hundred is not shown to anyone. */
@@ -116,14 +122,14 @@ export class CounterTotal extends Domain.View("CounterTotal", {
   middleware: [Judged],
   rejects: [TooHigh],
   state: Total,
-  initial: { total: 0 },
-  evolve: { Bumped: (_, event) => ({ total: event.total }) }
+  initial: Total.make({ total: 0 }),
+  evolve: { Bumped: (_, event) => Total.make({ total: event.total }) }
 }) {}
 
 /** Who may read a key: anyone, until its total passes a hundred. */
 export const CounterTotalLive = CounterTotal.toLayer(
   Effect.succeed(
-    Effect.fn(function* (_request, counter) {
+    Effect.fn(function* (_request, counter): Effect.fn.Return<void, TooHigh> {
       if (O.exists(O.fromNullishOr(counter), (counter) => counter.total > 100)) return yield* TooHigh.make()
     })
   )
@@ -148,7 +154,7 @@ export const judging = (holds: O.Option<Duration.Duration>) => {
   const judged = MutableRef.make(0)
   const layer = Layer.succeed(
     Judged,
-    Effect.fn(function* (effect) {
+    Effect.fn(function* (effect): Effect.fn.Return<RpcMiddleware.SuccessValue, Types.unhandled> {
       // Judged a moment after it is asked, as a server's session lookup is: a read's first state never comes at once.
       yield* Effect.sleep("5 millis")
       MutableRef.update(judged, (count) => count + 1)

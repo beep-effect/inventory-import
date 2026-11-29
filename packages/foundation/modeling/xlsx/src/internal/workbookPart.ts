@@ -17,6 +17,7 @@ import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 import { MAX_FORMAT_CHARS, XlsxNumberFormat } from "../XlsxCell.schema.ts"
 import { DamagedXml, LimitExceeded, MissingPart, NoSheets, NotAWorkbook } from "../XlsxDiagnostic.schema.ts"
+import type { XlsxFatal } from "../XlsxDiagnostic.schema.ts"
 import type { XlsxDateSystem } from "../XlsxSerial.schema.ts"
 import { XlsxDroppedPart, XlsxSheetName } from "../XlsxWorkbook.schema.ts"
 import type { XlsxDroppedKind, XlsxSheetState } from "../XlsxWorkbook.schema.ts"
@@ -90,7 +91,7 @@ const stylesOf = Effect.fnUntraced(function* (input: {
   readonly path: string
   readonly bytes: Uint8Array
   readonly caps: Caps
-}) {
+}): Effect.fn.Return<{ readonly styles: ReadonlyArray<StyleFormat>; readonly more: boolean }, XlsxFatal> {
   const root = yield* rootOf({ path: input.path, bytes: input.bytes, cellChars: input.caps.cellChars })
   let codes = HashMap.empty<number, string>()
   const numFmts = child({ of: root, name: "numFmts" })
@@ -133,7 +134,7 @@ const stringsOf = Effect.fnUntraced(function* (input: {
   readonly path: string
   readonly bytes: Uint8Array
   readonly caps: Caps
-}) {
+}): Effect.fn.Return<ReadonlyArray<string>, XlsxFatal> {
   const strings: Array<string> = []
   let depth = 0
   let entryAt = -1
@@ -207,7 +208,10 @@ const droppedKindOf = (path: string): XlsxDroppedKind => {
  * Opens a workbook: checks what the file is, counts every part against the caps, and reads the workbook part, the
  * styles and the shared text. The sheets' own XML is left for the pass that reads rows.
  */
-export const open = Effect.fnUntraced(function* (input: { readonly bytes: Uint8Array; readonly caps: Caps }) {
+export const open = Effect.fnUntraced(function* (input: {
+  readonly bytes: Uint8Array
+  readonly caps: Caps
+}): Effect.fn.Return<Opened, XlsxFatal> {
   const { bytes, caps } = input
   if (bytes.length > caps.inputBytes) {
     return yield* Effect.fail(stop(LimitExceeded.make({ limit: "inputBytes", path: "" })))
@@ -227,13 +231,18 @@ export const open = Effect.fnUntraced(function* (input: { readonly bytes: Uint8A
       (Str.endsWith(".xml")(path) && !Str.includes("/worksheets/")(path))
   })
   const present = MutableHashSet.fromIterable(first.paths)
-  const partOf = Effect.fnUntraced(function* (from: { readonly kept: typeof first.kept; readonly path: string }) {
+  const partOf = Effect.fnUntraced(function* (from: {
+    readonly kept: typeof first.kept
+    readonly path: string
+  }): Effect.fn.Return<Uint8Array, XlsxFatal> {
     const found = MutableHashMap.get(from.kept, from.path)
     return O.isSome(found)
       ? found.value
       : yield* Effect.fail(stop(MissingPart.make({ path: Str.slice(0, 1024)(from.path) })))
   })
-  const relationships = Effect.fnUntraced(function* (part: string) {
+  const relationships = Effect.fnUntraced(function* (
+    part: string
+  ): Effect.fn.Return<ReadonlyArray<Relationship>, XlsxFatal> {
     const path = relationshipsPath(part)
     const root = yield* rootOf({ path, bytes: yield* partOf({ kept: first.kept, path }), cellChars: caps.cellChars })
     return relationshipsOf({ root, part })

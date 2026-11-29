@@ -69,16 +69,18 @@ const loanPath = aboutPath([
   { property: "lib:loanStatus" }
 ])
 
-const Book = S.Struct({
-  id: BookId.pipe(S.annotateKey({ description: "The book's id", ...aboutClass("lib:Book") })),
-  title: S.String.pipe(S.annotateKey({ description: "The title on the cover", ...aboutProperty("lib:title") })),
-  status: LoanStatus.pipe(S.annotateKey({ description: "Whether the book is out", ...loanPath })),
-  note: S.optionalKey(S.String).pipe(S.annotateKey({ description: "A remark for the screen", ...noTerm("screen") })),
-  shelf: S.optionalKey(S.String).pipe(
-    S.annotateKey({ description: "Where it stands", ...noTerm("deferred", "party") })
-  ),
-  isbn: S.String
-}).pipe($I.annoteSchema("Book", { description: "A book the library holds", ...aboutClass("lib:Book") }))
+class Book extends S.Opaque<Book, { readonly brand: unique symbol }>()(
+  S.Struct({
+    id: BookId.pipe(S.annotateKey({ description: "The book's id", ...aboutClass("lib:Book") })),
+    title: S.String.pipe(S.annotateKey({ description: "The title on the cover", ...aboutProperty("lib:title") })),
+    status: LoanStatus.pipe(S.annotateKey({ description: "Whether the book is out", ...loanPath })),
+    note: S.optionalKey(S.String).pipe(S.annotateKey({ description: "A remark for the screen", ...noTerm("screen") })),
+    shelf: S.optionalKey(S.String).pipe(
+      S.annotateKey({ description: "Where it stands", ...noTerm("deferred", "party") })
+    ),
+    isbn: S.String
+  }).pipe($I.annoteSchema("Book", { description: "A book the library holds", ...aboutClass("lib:Book") }))
+) {}
 
 const fieldsOf = (marks: SchemaMarks): Record<string, MarkReading> =>
   R.fromEntries(
@@ -256,9 +258,11 @@ describe("reading classes", () => {
   })
 
   it("loses a mark that a wrapper is built around: S.optional over a marked schema reads as none", () => {
-    const Wrapped = S.Struct({
-      title: S.optional(S.String.pipe(S.annotateKey({ description: "The title", ...aboutProperty("lib:title") })))
-    })
+    class Wrapped extends S.Opaque<Wrapped, { readonly brand: unique symbol }>()(
+      S.Struct({
+        title: S.optional(S.String.pipe(S.annotateKey({ description: "The title", ...aboutProperty("lib:title") })))
+      })
+    ) {}
     expect(fieldsOf(readMarks(Wrapped.ast))).toEqual({ title: none })
   })
 })

@@ -33,7 +33,7 @@ export function matchesFilter(
   const isDate = variant === "date"
   const isNumeric = variant === "number"
 
-  const ordered = (ordering: typeof OrderingOperators.Type) => compare(cellValue, value, ordering, isDate)
+  const ordered = (ordering: OrderingOperators) => compare(cellValue, value, ordering, isDate)
 
   return FilterOperators.match(operator, {
     iLike: () => (typeof value === "string" ? getLowercaseText(cellValue).includes(value.toLowerCase()) : true),

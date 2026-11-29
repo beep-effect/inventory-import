@@ -84,25 +84,41 @@ export class SessionVerdict extends S.Opaque<SessionVerdict, { readonly brand: u
 }
 
 /**
+ * `SessionVerdict` on the wire.
+ *
+ * @category schemas
+ */
+export declare namespace SessionVerdict {
+  export interface Encoded {
+    readonly member: Member.Encoded
+    readonly until: DateTime.Utc
+  }
+}
+
+/**
+ * What the session lookup does: who a session acts as, and whether a member is still in their organization.
+ *
+ * @category ports
+ */
+export interface SessionLookupShape {
+  /**
+   * Who the session on these headers acts as, or `NotSignedIn` with what to do: sign in, join an organization, or
+   * load a page opened for somebody else than is signed in now.
+   */
+  readonly verdictOf: (headers: Headers.Headers) => Effect.Effect<SessionVerdict, NotSignedIn>
+  /**
+   * The member as their organization's record holds them now: none once they were removed, or when they were never
+   * in that organization. A guarded read asks it on every push, so that a removed member receives nothing
+   * more (access-04): the usage model's `AllowanceToday` does.
+   */
+  readonly memberNow: (member: Pick<Member, "id" | "organizationId">) => Effect.Effect<O.Option<Member>>
+}
+
+/**
  * The session lookup and the member check, for every model's `Session` middleware and every guarded read. The access
  * context's host implements it; a model's host is to turn its verdict into the model's own `CurrentActor` and, for a
  * live read, the verdict's expiry.
  *
  * @category ports
  */
-export class SessionLookup extends Context.Service<
-  SessionLookup,
-  {
-    /**
-     * Who the session on these headers acts as, or `NotSignedIn` with what to do: sign in, join an organization, or
-     * load a page opened for somebody else than is signed in now.
-     */
-    readonly verdictOf: (headers: Headers.Headers) => Effect.Effect<SessionVerdict, NotSignedIn>
-    /**
-     * The member as their organization's record holds them now: none once they were removed, or when they were never
-     * in that organization. A guarded read asks it on every push, so that a removed member receives nothing
-     * more (access-04): the usage model's `AllowanceToday` does.
-     */
-    readonly memberNow: (member: Pick<Member, "id" | "organizationId">) => Effect.Effect<O.Option<Member>>
-  }
->()($I`SessionLookup`) {}
+export class SessionLookup extends Context.Service<SessionLookup, SessionLookupShape>()($I`SessionLookup`) {}
