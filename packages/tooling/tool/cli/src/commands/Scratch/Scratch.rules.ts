@@ -33,8 +33,8 @@ import { Repo } from "../../Repo.service.ts"
 import { scratchpadFolder } from "../../Repo.schema.ts"
 import { err, type Line, out } from "../../Report.schema.ts"
 import { decodeJsonc, entriesOf, objectOf, renderObject } from "../../Sync.rules.ts"
-import { scratchpadFiles } from "./Scratch.config.ts"
-import { diagnosticDirective, filesOf, Template, templates } from "./Scratch.templates.ts"
+import { scratchpadFiles } from "./ScratchFiles.data.ts"
+import { diagnosticDirective, filesOf, Template, templates } from "./ScratchTemplates.data.ts"
 
 const $I = $RepoCliId.create("commands/Scratch/Scratch.rules")
 
@@ -1006,7 +1006,7 @@ export const scratchCheck = Effect.fn("Scratch.scratchCheck")(function* (types: 
             problem(
               `${scratchpad}/${file.name}`,
               there
-                ? "differs from what the CLI writes (packages/tooling/tool/cli/src/commands/Scratch/Scratch.config.ts): change both together"
+                ? "differs from what the CLI writes (packages/tooling/tool/cli/src/commands/Scratch/ScratchFiles.data.ts): change both together"
                 : "is missing: `bun run scratch:new` writes it"
             )
           ]
@@ -1041,7 +1041,7 @@ export const scratchCheck = Effect.fn("Scratch.scratchCheck")(function* (types: 
               `its \`${script}\` script is ${O.match(found, {
                 onNone: () => "missing",
                 onSome: ([, theirs]) => `\`${theirs}\``
-              })}, not \`${command}\` as the CLI writes it (packages/tooling/tool/cli/src/commands/Scratch/Scratch.config.ts): the scratchpad's checks run through its scripts, so change both together`
+              })}, not \`${command}\` as the CLI writes it (packages/tooling/tool/cli/src/commands/Scratch/ScratchFiles.data.ts): the scratchpad's checks run through its scripts, so change both together`
             )
           ]
     }

@@ -29,8 +29,8 @@ import {
   scratchTest,
   uncheckedLines
 } from "../src/commands/Scratch/Scratch.rules.ts"
-import { scratchpadFiles } from "../src/commands/Scratch/Scratch.config.ts"
-import { diagnosticDirective, typeName } from "../src/commands/Scratch/Scratch.templates.ts"
+import { scratchpadFiles } from "../src/commands/Scratch/ScratchFiles.data.ts"
+import { diagnosticDirective, typeName } from "../src/commands/Scratch/ScratchTemplates.data.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import { lines } from "./support/sync.ts"
@@ -227,7 +227,7 @@ describe("scratch", () => {
         })
       )
       const differs =
-        "differs from what the CLI writes (packages/tooling/tool/cli/src/commands/Scratch/Scratch.config.ts): change both together"
+        "differs from what the CLI writes (packages/tooling/tool/cli/src/commands/Scratch/ScratchFiles.data.ts): change both together"
       expect(result.before.failed).toBe(true)
       expect(A.filter(printed(result.before), Str.includes("scratchpad/"))).toEqual([
         `err:   scratchpad/tsconfig.json: ${differs}`,
@@ -706,7 +706,7 @@ describe("scratch", () => {
         )
         expect(result).toEqual([
           "err: scratch:check FAIL  1 problem",
-          "err:   scratchpad/package.json: its `types` script is `tsrs -p tsconfig.json --noCheck`, not `tsrs -p tsconfig.json` as the CLI writes it (packages/tooling/tool/cli/src/commands/Scratch/Scratch.config.ts): the scratchpad's checks run through its scripts, so change both together",
+          "err:   scratchpad/package.json: its `types` script is `tsrs -p tsconfig.json --noCheck`, not `tsrs -p tsconfig.json` as the CLI writes it (packages/tooling/tool/cli/src/commands/Scratch/ScratchFiles.data.ts): the scratchpad's checks run through its scripts, so change both together",
           "out: scratch:check OK  the scratchpad's configuration and 1 experiment pass the type-checker and the Effect diagnostics"
         ])
       })

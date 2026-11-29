@@ -13,7 +13,7 @@
  * packages/infra/src/GitHub.stack.ts --stage prod`. The model key, the previews' password, the previews' token and
  * account id, the emails that may open a preview and production's sign-up list are asked of 1Password by the stack
  * itself, from the references in `env/op.env` and the owner's own `env/op.env.local`, for that one run
- * (`OpReferences.secrets.ts`). No workflow
+ * (`OpReferences.stack.ts`). No workflow
  * deploys it: a job that could rewrite its own approval rule would have none.
  *
  * Must not break: a preview job holds no model key, no sign-up list and no token for production's account; a staging
@@ -47,9 +47,9 @@ import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import { NonBlankSecret } from "./internal/Secret.ts"
-import { InfraStage } from "./InfraStage.context.ts"
+import { InfraStage } from "./InfraStage.service.ts"
 import { secretNamesOf } from "./OpReferences.rules.ts"
-import { opEnvReferences } from "./OpReferences.secrets.ts"
+import { opEnvReferences } from "./OpReferences.stack.ts"
 import {
   givenPreviewAccess,
   givenPreviewToken,

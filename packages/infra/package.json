@@ -9,9 +9,9 @@
   "exports": {
     "./package.json": "./package.json",
     "./GitHub": "./src/GitHub.stack.ts",
-    "./InfraStage": "./src/InfraStage.context.ts",
+    "./InfraStage": "./src/InfraStage.service.ts",
     "./OpReferences": "./src/OpReferences.rules.ts",
-    "./OpReferencesSecrets": "./src/OpReferences.secrets.ts",
+    "./OpReferencesSecrets": "./src/OpReferences.stack.ts",
     "./Inventory": "./src/Inventory.stack.ts",
     "./InventoryDev": "./src/InventoryDev.stack.ts",
     "./Stage": "./src/Stage.schema.ts",

@@ -11,7 +11,7 @@
  * | Alchemy | `alchemy` in the package.json files; `vendor/alchemy/sources.json` when the packages are kept as files | every `@alchemy.run/*` dependency; with kept files, each dependency's `<version>-<commit>` and each override's file |
  * | the Cloudflare compatibility date | the app's `wrangler.jsonc` | every other `wrangler*.jsonc`; `compatibility: { date }` in a package that declares `alchemy` |
  * | a GitHub action's version | `.github/workflows/ci.yml` | the same action in every other workflow |
- * | the CLI's version | its package.json | `version` in its `src/bin.ts` |
+ * | the CLI's version | its package.json | `version` in its `src/bin.main.ts` |
  * | the Effect language service's schema | the installed `@effect/tsgo` | a `$schema` that names the library's repository instead |
  *
  * The standing documents are `CLAUDE.md`, `AGENTS.md`, `README.md`, `docs/` (its evidence folders `docs/qa` and
@@ -658,7 +658,7 @@ export const versionSyncPlan = Effect.fn("VersionSync.plan")(function* () {
     const own = A.findFirst(workspacePackages, (at) => at.decoded.name === "@beep/repo-cli")
     if (O.isNone(own)) return nothing
     const version = O.fromUndefinedOr(own.value.decoded.version)
-    const entry = yield* readIfThere(repo.join(repo.dirname(own.value.absolute), "src", "bin.ts"))
+    const entry = yield* readIfThere(repo.join(repo.dirname(own.value.absolute), "src", "bin.main.ts"))
     if (O.isNone(version) || O.isNone(entry)) return nothing
     return places({
       at: entry.value,
