@@ -10,20 +10,30 @@ import * as HashMap from "effect/HashMap"
 import * as Match from "effect/Match"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableHashSet from "effect/MutableHashSet"
+import * as P from "effect/Predicate"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 import { MAX_FORMAT_CHARS, XlsxNumberFormat } from "../XlsxCell.schema.ts"
 import { DamagedXml, LimitExceeded, MissingPart, NoSheets, NotAWorkbook } from "../XlsxDiagnostic.schema.ts"
 import type { XlsxFatal } from "../XlsxDiagnostic.schema.ts"
-import type { XlsxDateSystem } from "../XlsxSerial.schema.ts"
-import { XlsxDroppedPart, XlsxSheetName } from "../XlsxWorkbook.schema.ts"
-import type { XlsxDroppedKind, XlsxSheetState } from "../XlsxWorkbook.schema.ts"
-import { census, collect, sniffContainer, stop } from "./container.ts"
-import type { Caps } from "./container.ts"
-import { builtinFormats, classify, isDateFormat, renderDate } from "./numberFormat.ts"
+import { XlsxReadOptions } from "../XlsxOptions.schema.ts"
+import { XlsxDateSystem } from "../XlsxSerial.schema.ts"
+import {
+  XlsxDroppedPart,
+  XlsxSheetInfo,
+  XlsxSheetName,
+  XlsxSheetNameKey,
+  XlsxSheetState,
+  XlsxWorkbook
+} from "../XlsxWorkbook.schema.ts"
+import type { XlsxDroppedKind } from "../XlsxWorkbook.schema.ts"
+import { bytesOf, census, collect, sniffContainer, stop } from "./container.ts"
+import { $XlsxId } from "./identity.ts"
+import { classify, isDateFormat, renderDate } from "./numberFormat.ts"
 import {
   attribute,
   child,
@@ -41,45 +51,74 @@ import { isXmlSafe } from "./text.ts"
 import { detached } from "./trusted.ts"
 
 /** A sheet as the workbook part names it, and where its XML is. */
-export interface SheetEntry {
-  readonly name: XlsxSheetName
-  readonly state: XlsxSheetState
-  readonly path: string
-}
+class SheetEntry extends S.Opaque<SheetEntry, { readonly brand: unique symbol }>()(
+  S.Struct({
+    name: XlsxSheetInfo.fields.name,
+    state: XlsxSheetInfo.fields.state,
+    path: S.String.annotateKey({ description: "Resolved worksheet part path inside the archive" })
+  }).pipe($XlsxId.annoteSchema("SheetEntry", { description: "A worksheet listed in the workbook XML" }))
+) {}
 
-/** A style's number format, with what the sheet reader asks of it worked out once. */
-export interface StyleFormat {
-  readonly format: XlsxNumberFormat
-  /** Whether a number under it is a date. */
-  readonly dated: boolean
-  /** Whether a number or a date under it has no displayed text worked out. */
-  readonly notShown: boolean
-}
+const sheetNameKey = S.decodeUnknownOption(XlsxSheetNameKey)
+const sheetState = S.decodeUnknownOption(XlsxSheetState)
+
+/** A style's number format and its rendering classification. */
+class StyleFormat extends S.Opaque<StyleFormat, { readonly brand: unique symbol }>()(
+  S.Struct({
+    format: XlsxNumberFormat.annotateKey({ description: "The number format assigned to the style" }),
+    dated: S.Boolean.annotateKey({ description: "Whether a number under the style is a date" }),
+    notShown: S.Boolean.annotateKey({ description: "Whether the format has no supported display text" })
+  }).pipe($XlsxId.annoteSchema("StyleFormat", { description: "Cached rendering information for a worksheet style" }))
+) {}
+
+/** The workbook properties used by the reader. */
+class WorkbookProperties extends S.Opaque<WorkbookProperties, { readonly brand: unique symbol }>()(
+  S.Struct({ dateSystem: XlsxWorkbook.fields.dateSystem }).pipe(
+    $XlsxId.annoteSchema("WorkbookProperties", { description: "Date settings carried by the workbook properties" })
+  )
+) {}
+
+const workbookPropertiesFromXml = S.Option(S.String).pipe(
+  S.decodeTo(WorkbookProperties, {
+    decode: SchemaGetter.transform((token) => (O.exists(token, isTrue) ? { dateSystem: "1904" } : {})),
+    encode: SchemaGetter.transform(({ dateSystem }) => (dateSystem === "1904" ? O.some("1") : O.none()))
+  }),
+  $XlsxId.annoteSchema("WorkbookPropertiesFromXml", {
+    description: "Workbook properties decoded from the date1904 attribute"
+  })
+)
 
 /** A workbook opened: everything but its sheets' rows. */
-export interface Opened {
-  readonly bytes: Uint8Array
-  readonly caps: Caps
-  readonly dateSystem: XlsxDateSystem
-  readonly sheets: ReadonlyArray<SheetEntry>
-  readonly styles: ReadonlyArray<StyleFormat>
-  readonly strings: ReadonlyArray<string>
-  readonly dropped: ReadonlyArray<XlsxDroppedPart>
-}
+class Opened extends S.Opaque<Opened, { readonly brand: unique symbol }>()(
+  S.Struct({
+    bytes: S.Uint8Array.annotateKey({ description: "Original workbook archive for subsequent passes" }),
+    limits: XlsxReadOptions.fields.limits.annotateKey({
+      description: "Limits in force for the workbook and worksheet readers"
+    }),
+    dateSystem: XlsxDateSystem.annotateKey({ description: "Date system used for serials in this workbook" }),
+    sheets: S.NonEmptyArray(SheetEntry).annotateKey({ description: "Worksheets in workbook order" }),
+    styles: S.Array(StyleFormat).annotateKey({ description: "Rendering information by cell style index" }),
+    strings: S.Array(S.String).annotateKey({ description: "Shared text by string table index" }),
+    dropped: S.Array(XlsxDroppedPart).annotateKey({ description: "Archive parts outside the workbook model" })
+  }).pipe($XlsxId.annoteSchema("Opened", { description: "Workbook metadata and archive bytes before reading rows" }))
+) {}
 
-const general: StyleFormat = { format: XlsxNumberFormat.general, dated: false, notShown: false }
+export type { Opened, SheetEntry, StyleFormat }
 
 /** What the sheet reader needs to know of a number format. */
 export const styleOf = (format: XlsxNumberFormat): StyleFormat => {
   const dated = isDateFormat(format.code)
-  return {
+  return StyleFormat.make({
     format,
     dated,
     notShown: dated
-      ? renderDate({ code: format.code, serial: 1, date1904: false }) === undefined
+      ? O.isNone(renderDate({ code: format.code, serial: 1, date1904: false }))
       : classify(format.code).kind === "Other"
-  }
+  })
 }
+
+/** The style used when the workbook supplies no applicable format. */
+export const generalStyle = styleOf(XlsxNumberFormat.general)
 
 const malformed = (path: string, reason: string) =>
   stop(DamagedXml.make({ path: Str.slice(0, 1024)(path), line: 0, column: 0, reason }))
@@ -90,13 +129,13 @@ const endsWith = (type: string, kind: string): boolean => Str.endsWith(`/${kind}
 const stylesOf = Effect.fnUntraced(function* (input: {
   readonly path: string
   readonly bytes: Uint8Array
-  readonly caps: Caps
+  readonly limits: XlsxReadOptions["limits"]
 }): Effect.fn.Return<{ readonly styles: ReadonlyArray<StyleFormat>; readonly more: boolean }, XlsxFatal> {
-  const root = yield* rootOf({ path: input.path, bytes: input.bytes, cellChars: input.caps.cellChars })
+  const root = yield* rootOf({ path: input.path, bytes: input.bytes, cellChars: input.limits.maxCellChars })
   let codes = HashMap.empty<number, string>()
   const numFmts = child({ of: root, name: "numFmts" })
-  if (numFmts !== undefined) {
-    for (const numFmt of children({ of: numFmts, name: "numFmt" })) {
+  if (O.isSome(numFmts)) {
+    for (const numFmt of children({ of: numFmts.value, name: "numFmt" })) {
       const id = Number(numFmt.attributes["numFmtId"])
       const code = numFmt.attributes["formatCode"] ?? ""
       if (Number.isInteger(id) && id >= 0 && id <= 65_535 && code.length <= MAX_FORMAT_CHARS && isXmlSafe(code)) {
@@ -108,22 +147,30 @@ const stylesOf = Effect.fnUntraced(function* (input: {
   const formatOf = (id: number): StyleFormat => {
     const known = MutableHashMap.get(formats, id)
     if (O.isSome(known)) return known.value
-    const code = O.orElse(HashMap.get(codes, id), () => R.get(builtinFormats, String(id)))
-    const made = O.match(code, {
-      onNone: () => (id === 0 ? general : styleOf(XlsxNumberFormat.make({ id, code: "General" }))),
-      onSome: (text) => styleOf(XlsxNumberFormat.make({ id, code: text }))
-    })
+    const format = O.orElse(
+      O.map(HashMap.get(codes, id), (code) => XlsxNumberFormat.make({ id, code })),
+      () => XlsxNumberFormat.builtin(id)
+    )
+    const made = O.getOrElse(O.map(format, styleOf), () =>
+      id === 0 ? generalStyle : styleOf(XlsxNumberFormat.make({ id }))
+    )
     MutableHashMap.set(formats, id, made)
     return made
   }
   const cellXfs = child({ of: root, name: "cellXfs" })
-  const styles = A.map(cellXfs === undefined ? [] : children({ of: cellXfs, name: "xf" }), (xf) => {
-    const id = Number(xf.attributes["numFmtId"] ?? "0")
-    return Number.isInteger(id) && id >= 0 && id <= 65_535 ? formatOf(id) : general
-  })
+  const styles = A.map(
+    O.getOrElse(
+      O.map(cellXfs, (of) => children({ of, name: "xf" })),
+      A.empty
+    ),
+    (xf) => {
+      const id = Number(xf.attributes["numFmtId"] ?? "0")
+      return Number.isInteger(id) && id >= 0 && id <= 65_535 ? formatOf(id) : generalStyle
+    }
+  )
   const countOf = (name: string): number => {
     const element = child({ of: root, name })
-    return element === undefined ? 0 : A.length(A.filter(element.children, (c) => typeof c !== "string"))
+    return O.match(element, { onNone: () => 0, onSome: ({ children }) => A.countBy(children, (c) => !P.isString(c)) })
   }
   const more = countOf("fonts") > 1 || countOf("fills") > 2 || countOf("borders") > 1 || countOf("dxfs") > 0
   return { styles, more }
@@ -133,7 +180,7 @@ const stylesOf = Effect.fnUntraced(function* (input: {
 const stringsOf = Effect.fnUntraced(function* (input: {
   readonly path: string
   readonly bytes: Uint8Array
-  readonly caps: Caps
+  readonly limits: XlsxReadOptions["limits"]
 }): Effect.fn.Return<ReadonlyArray<string>, XlsxFatal> {
   const strings: Array<string> = []
   let depth = 0
@@ -162,8 +209,8 @@ const stringsOf = Effect.fnUntraced(function* (input: {
       else if (depth === phoneticAt) phoneticAt = -1
       else if (depth === entryAt) {
         entryAt = -1
-        if (strings.length >= input.caps.sharedStrings) failed = O.some("sharedStrings")
-        else if (text.length > input.caps.cellChars) failed = O.some("cellChars")
+        if (strings.length >= input.limits.maxSharedStrings) failed = O.some("sharedStrings")
+        else if (text.length > input.limits.maxCellChars) failed = O.some("cellChars")
         else strings.push(detached(unescaped(text)))
       }
       depth -= 1
@@ -176,7 +223,7 @@ const stringsOf = Effect.fnUntraced(function* (input: {
     Comment: (): void => undefined,
     ProcessingInstruction: (): void => undefined
   })
-  yield* eventsOf({ path: input.path, body: Stream.make(input.bytes), cellChars: input.caps.cellChars }).pipe(
+  yield* eventsOf({ path: input.path, body: Stream.make(input.bytes), cellChars: input.limits.maxCellChars }).pipe(
     Stream.takeWhile(() => O.isNone(failed)),
     Stream.runForEachArray((events) =>
       Effect.sync(() => {
@@ -210,10 +257,10 @@ const droppedKindOf = (path: string): XlsxDroppedKind => {
  */
 export const open = Effect.fnUntraced(function* (input: {
   readonly bytes: Uint8Array
-  readonly caps: Caps
+  readonly limits: XlsxReadOptions["limits"]
 }): Effect.fn.Return<Opened, XlsxFatal> {
-  const { bytes, caps } = input
-  if (bytes.length > caps.inputBytes) {
+  const { bytes, limits } = input
+  if (bytes.length > bytesOf(limits.maxInputBytes)) {
     return yield* Effect.fail(stop(LimitExceeded.make({ limit: "inputBytes", path: "" })))
   }
   const container = sniffContainer(bytes)
@@ -222,7 +269,7 @@ export const open = Effect.fnUntraced(function* (input: {
   }
   const first = yield* census({
     bytes,
-    caps,
+    limits,
     // Every small XML part is held on this pass, so the workbook part, the styles and the shared text are usually
     // in hand without a second one; a sheet's own XML is not held, wherever the workbook says it is.
     keep: (path) =>
@@ -235,7 +282,7 @@ export const open = Effect.fnUntraced(function* (input: {
     readonly kept: typeof first.kept
     readonly path: string
   }): Effect.fn.Return<Uint8Array, XlsxFatal> {
-    const found = MutableHashMap.get(from.kept, from.path)
+    const found = HashMap.get(from.kept, from.path)
     return O.isSome(found)
       ? found.value
       : yield* Effect.fail(stop(MissingPart.make({ path: Str.slice(0, 1024)(from.path) })))
@@ -244,7 +291,11 @@ export const open = Effect.fnUntraced(function* (input: {
     part: string
   ): Effect.fn.Return<ReadonlyArray<Relationship>, XlsxFatal> {
     const path = relationshipsPath(part)
-    const root = yield* rootOf({ path, bytes: yield* partOf({ kept: first.kept, path }), cellChars: caps.cellChars })
+    const root = yield* rootOf({
+      path,
+      bytes: yield* partOf({ kept: first.kept, path }),
+      cellChars: limits.maxCellChars
+    })
     return relationshipsOf({ root, part })
   })
   const rootRelationships = MutableHashSet.has(present, "_rels/.rels") ? yield* relationships("") : []
@@ -272,29 +323,35 @@ export const open = Effect.fnUntraced(function* (input: {
   const wanted = MutableHashSet.fromIterable(
     A.filter(
       [workbookPath, ...O.toArray(stylesPath), ...O.toArray(stringsPath)],
-      (path) => !MutableHashMap.has(first.kept, path)
+      (path) => !HashMap.has(first.kept, path)
     )
   )
-  const second =
+  const kept =
     MutableHashSet.size(wanted) === 0
       ? first.kept
-      : yield* collect({ bytes, wanted: (path) => MutableHashSet.has(wanted, path) })
-  for (const [path, part] of first.kept) if (!MutableHashMap.has(second, path)) MutableHashMap.set(second, path, part)
+      : yield* collect({ bytes, wanted: (path) => MutableHashSet.has(wanted, path) }).pipe(
+          Effect.map((second) => HashMap.union(first.kept, second))
+        )
   const root = yield* rootOf({
     path: workbookPath,
-    bytes: yield* partOf({ kept: second, path: workbookPath }),
-    cellChars: caps.cellChars
+    bytes: yield* partOf({ kept, path: workbookPath }),
+    cellChars: limits.maxCellChars
   })
   const properties = child({ of: root, name: "workbookPr" })
-  const dateSystem: XlsxDateSystem =
-    properties !== undefined && isTrue(properties.attributes["date1904"]) ? "1904" : "1900"
+  const date1904 = O.flatMap(properties, (element) => R.get(element.attributes, "date1904"))
+  const { dateSystem } = yield* S.decodeEffect(workbookPropertiesFromXml)(date1904).pipe(
+    Effect.mapError((error) => malformed(workbookPath, error.message))
+  )
   const listed = child({ of: root, name: "sheets" })
   const sheets: Array<SheetEntry> = []
-  const names = MutableHashSet.empty<string>()
+  const names = MutableHashSet.empty<O.Option<XlsxSheetNameKey>>()
   const read = MutableHashSet.make(workbookPath, ...O.toArray(stylesPath), ...O.toArray(stringsPath))
-  for (const sheet of listed === undefined ? [] : children({ of: listed, name: "sheet" })) {
+  for (const sheet of O.getOrElse(
+    O.map(listed, (of) => children({ of, name: "sheet" })),
+    A.empty
+  )) {
     const id = attribute({ attributes: sheet.attributes, name: "id" })
-    const link = A.findFirst(links, (r) => r.id === id)
+    const link = O.flatMap(id, (value) => A.findFirst(links, (r) => r.id === value))
     if (O.isNone(link))
       return yield* Effect.fail(malformed(workbookPath, "a sheet names a relationship the workbook lacks"))
     if (!endsWith(link.value.type, "worksheet")) continue
@@ -304,32 +361,38 @@ export const open = Effect.fnUntraced(function* (input: {
     const written = sheet.attributes["name"] ?? ""
     const name = Str.isEmpty(written) ? `Sheet${sheets.length + 1}` : written
     if (!S.is(XlsxSheetName)(name)) return yield* Effect.fail(malformed(workbookPath, "a sheet's name cannot be read"))
-    if (MutableHashSet.has(names, Str.toLowerCase(name))) {
+    const key = sheetNameKey(name)
+    if (MutableHashSet.has(names, key)) {
       return yield* Effect.fail(malformed(workbookPath, "two sheets have one name"))
     }
-    MutableHashSet.add(names, Str.toLowerCase(name))
-    const state = sheet.attributes["state"]
-    sheets.push({
-      name,
-      state: state === "hidden" ? "hidden" : state === "veryHidden" ? "veryHidden" : "visible",
-      path: link.value.path
-    })
+    MutableHashSet.add(names, key)
+    const state = sheetState(sheet.attributes["state"])
+    const path = link.value.path
+    sheets.push(
+      SheetEntry.make(
+        O.match(state, {
+          onNone: () => ({ name, path }),
+          onSome: (state) => ({ name, state, path })
+        })
+      )
+    )
     MutableHashSet.add(read, link.value.path)
-    if (sheets.length > caps.sheets) return yield* Effect.fail(stop(LimitExceeded.make({ limit: "sheets", path: "" })))
+    if (sheets.length > limits.maxSheets)
+      return yield* Effect.fail(stop(LimitExceeded.make({ limit: "sheets", path: "" })))
   }
-  if (A.isReadonlyArrayEmpty(sheets)) return yield* Effect.fail(stop(NoSheets.make({})))
+  if (!A.isArrayNonEmpty(sheets)) return yield* Effect.fail(stop(NoSheets.make({})))
   const styled = O.isSome(stylesPath)
     ? yield* stylesOf({
         path: stylesPath.value,
-        bytes: yield* partOf({ kept: second, path: stylesPath.value }),
-        caps
+        bytes: yield* partOf({ kept, path: stylesPath.value }),
+        limits
       })
     : { styles: [], more: false }
   const strings = O.isSome(stringsPath)
     ? yield* stringsOf({
         path: stringsPath.value,
-        bytes: yield* partOf({ kept: second, path: stringsPath.value }),
-        caps
+        bytes: yield* partOf({ kept, path: stringsPath.value }),
+        limits
       })
     : []
   const dropped: Array<XlsxDroppedPart> = []
@@ -341,6 +404,9 @@ export const open = Effect.fnUntraced(function* (input: {
     }
     dropped.push(XlsxDroppedPart.make({ path, kind: droppedKindOf(path) }))
   }
-  const opened: Opened = { bytes, caps, dateSystem, sheets, styles: styled.styles, strings, dropped }
-  return opened
+  // The parser has already checked the workbook's metadata and limits at their boundaries.
+  return Opened.make(
+    { bytes, limits, dateSystem, sheets, styles: styled.styles, strings, dropped },
+    { disableChecks: true }
+  )
 })

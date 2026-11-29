@@ -1,4 +1,16 @@
-import { defineConfig } from "vitest/config"
-import { limits } from "../../../vitest.shared.ts"
+import { configDefaults, defineConfig } from "vitest/config"
+import { limits, slowLimits } from "../../../vitest.shared.ts"
 
-export default defineConfig({ test: { include: ["test/**/*.test.ts"], ...limits } })
+const slow = ["test/**/*.slow.test.ts"]
+
+export default defineConfig({
+  test: {
+    projects: [
+      {
+        extends: true,
+        test: { name: "fast", include: ["test/**/*.test.ts"], exclude: [...configDefaults.exclude, ...slow], ...limits }
+      },
+      { extends: true, test: { name: "slow", include: slow, ...slowLimits } }
+    ]
+  }
+})

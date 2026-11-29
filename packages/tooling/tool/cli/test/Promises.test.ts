@@ -12,6 +12,7 @@ import * as Str from "effect/String"
 import { vi } from "vitest"
 import { promises, promisesLedger, promisesProfile, promiseSentence } from "../src/commands/Laws/Promises.check.ts"
 import { readPromises } from "../src/commands/Laws/internal/promiseCode.ts"
+import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import { inTree, json, onMain, printed } from "./support/tree.ts"
@@ -22,7 +23,9 @@ const real = (repo: Repo["Service"], path: string) => repo.resolve(import.meta.d
 
 // A repository the typed half can read: the real profile, the installed tools, and one project over every file;
 // its main holds what `inTree` wrote (an empty ledger unless the tree has one), and `after` is the branch's change.
-const inRepositoryAfter = Effect.fn("inRepositoryAfter")(function* (after: Tree) {
+const inRepositoryAfter = Effect.fn("inRepositoryAfter")(function* (
+  after: Tree
+): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
   const repo = yield* Repo
   const here = (path: string) => repo.join(repo.root, path)
   if (!(yield* repo.exists(here(promisesLedger)))) yield* repo.write(here(promisesLedger), json({}))
