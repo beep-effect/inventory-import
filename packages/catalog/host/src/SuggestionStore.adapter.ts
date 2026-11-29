@@ -13,7 +13,10 @@ import { identity } from "effect/Function"
 import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { suggestionFromStored, suggestionToStored } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
+import {
+  suggestionFromStored,
+  suggestionToStored
+} from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import type { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { SuggestionKind } from "@inventory/catalog-contract/Suggestion/values/SuggestionKind.value"
 import { SuggestionByKind } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
