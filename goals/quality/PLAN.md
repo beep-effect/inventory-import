@@ -19,12 +19,12 @@ request of its own.
 | 3 | `CLAUDE.md` under 400 lines; the two agent files name folders that exist | half a day | `CLAUDE.md`: moved to [focus-and-friction](../focus-and-friction/PLAN.md), step 4, at 200 lines (2026-11-26); the agent files: done (2026-11-29) |
 | 4 | The prover reads a case's own `status` (a fourth patch) | a day or two | done (2026-11-29) |
 | 5 | The transitions say their claim, if the prover reads a helper | a day, after an experiment | done as "no" (2026-11-29) |
-| 6 | The five longest files split | several days, one file a pull request | doing: 13 of 14 files on `main` (pull request 115 merged 2026-11-29); `Scratch.task.ts` is in pull request 112; `Terms.vocab.ts` left whole by his answer (2026-11-29) |
+| 6 | The five longest files split | several days, one file a pull request | done: 13 of 14 files split, `Terms.vocab.ts` left whole by his answer (2026-11-29) |
 | 7 | The review a person uses runs on the model | the exploration's moves 2 on: weeks | doing: graduated into [alchemy-domain-uptake](../alchemy-domain-uptake/PLAN.md) on 2026-11-26; closes when that goal is `done` |
 
-**Current blocker:** none of this goal's own. Step 6 waits on pull request 112 (another session's). Step 7 is the
-goal alchemy-domain-uptake, whose move 3 another session is building (pull request 119 on 2026-11-29); this goal
-builds nothing of it.
+**Current blocker:** none of this goal's own. Step 6 is done: its last files were split in pull requests 115 (eight
+files) and 112. Step 7 is the goal alchemy-domain-uptake, whose move 3 another session is building (pull request 119
+on 2026-11-29); this goal builds nothing of it.
 
 ## What was done before this plan
 
@@ -315,7 +315,7 @@ there was the other 21. Nothing was left to fix.
 | `packages/tooling/tool/cli/src/commands/Infra/InfraSetup.task.ts` | 1,958 | done: 845 |
 | `packages/review/src/ReviewDraft.rules.ts` | 1,706 | done: 833 |
 | `packages/review/src/ReviewRegion.schema.ts` | 1,330 | done: 968 |
-| `packages/tooling/tool/cli/src/commands/Scratch/Scratch.task.ts` | 1,165 | in pull request 112 |
+| `packages/tooling/tool/cli/src/commands/Scratch/Scratch.task.ts` | 1,165 | done: 980 |
 | `packages/kernel/src/Terms.vocab.ts` | 1,112 | left whole: his answer, below |
 | `packages/review/src/ReviewRegion.component.tsx` | 1,084 | done: 964 |
 | `packages/tooling/tool/cli/src/commands/Release/Release.task.ts` | 1,079 | done: 935 |
@@ -457,3 +457,23 @@ and `Release.task.ts` were split on `main` by pull requests 109, 111 and 116 mea
   of 135, the slow server tests on D1 and on the twin among them. No test file changed but the generated drift tests
   of `packages/review` and `packages/catalog/host`. **Not seen on screen:** no import was put through Confirm or a
   take-back in a browser.
+
+**`Scratch.task.ts`.**
+
+- **The cut, said before it was made.** The file keeps the scratch commands (`scratchNew`, `scratchList`,
+  `scratchCheck`, `scratchTest`, `scratchEnd`), their shapes and what they print. Two parts leave it, and neither
+  holds a place a shape law counts, so nothing is fixed and no ledger moves: `ScratchDirectives.rules.ts` (where a
+  file turns a check off: the Effect directive, `@ts-nocheck`, `@ts-ignore`, the two leaking comments, and the parsed
+  comments they are read from) and `ScratchTools.task.ts` (the type-check, the list of the files it reads and the
+  install the commands start). `bunTests` stays: it is an `Effect.fn` the `fn-return` ledger counts. The old path
+  keeps exporting every name the tests and the two commands import.
+- **Not cut:** the shapes and the lines they print. They are six of the file's counted places, and moving them would
+  mean writing out their `Encoded`, as `InfraSetup.task.ts` had to; the file is under the line without it.
+- **Made as said.** `Scratch.task.ts` is 980 lines, `ScratchDirectives.rules.ts` 162 and `ScratchTools.task.ts` 64.
+  980 is close to the line, the imports and re-exports of the two new files taking back part of what left. The next
+  cut, if the file grows, is the shapes and their sentences, with their `Encoded` written out.
+- **Moved by line, not retyped.** By the same script and comparison as `InfraSetup.task.ts`. What differs: the
+  imports and re-exports, the two headers, and `ScratchTools.task.ts`'s own `const scratchpad = scratchpadFolder`.
+  No other line changed, and no ledger did: every counted place stayed.
+- **Checked:** `bun run check:changed` (39 of 39) and `env -u TERMINAL_EMULATOR bun run check:full` (see the pull
+  request), no test file changed.
