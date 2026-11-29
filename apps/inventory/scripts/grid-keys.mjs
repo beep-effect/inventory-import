@@ -17,6 +17,7 @@
  *
  * @packageDocumentation
  */
+import * as Formatter from "effect/Formatter"
 import * as A from "effect/Array"
 import { spawn } from "node:child_process"
 import { existsSync } from "node:fs"
@@ -220,7 +221,7 @@ const typeAll = async (browser, origin, delay) => {
 }
 
 /** A step that failed, as the error the last line prints: its own when it threw one, else one naming what it threw. */
-const failed = (cause) => (cause instanceof Error ? cause : new Error(String(cause)))
+const failed = (cause) => (cause instanceof Error ? cause : new Error(Formatter.format(cause)))
 
 /** A promise as an Effect, its failure as an Error. */
 const step = (promise) => Effect.tryPromise({ try: promise, catch: failed })

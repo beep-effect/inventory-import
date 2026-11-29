@@ -8,7 +8,6 @@ import { useAtom, useAtomMount, useAtomSet, useAtomValue } from "@effect/atom-re
 import { followDraft, namingLeftOver, rowsLeftOver } from "./ReviewDraft.atoms.ts"
 import { leftOverLines } from "./internal/leftOver.ts"
 import * as A from "effect/Array"
-import * as Cause from "effect/Cause"
 import * as Exit from "effect/Exit"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
@@ -45,7 +44,7 @@ import { rowPlace } from "@inventory/catalog-domain/Review/Review.rules"
 import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { download, importWords, notImportedColumn, OutcomePill, Text, when } from "./internal/format.tsx"
-import { toastError } from "@inventory/client/SayError"
+import { toastCause } from "@inventory/client/SayError"
 import { catalogKeys } from "./Catalog.data.ts"
 import { notImportedCsv } from "@inventory/catalog-domain/Review/NotImported.rules"
 
@@ -189,14 +188,14 @@ export function ResultStep(props: {
   const reopen = () =>
     void reopenNow(view.id).then((exit) => {
       if (Exit.isSuccess(exit)) navigate(importAddress(exit.value.id, "review"), { replace: false })
-      else toastError(exit.cause.pipe(Cause.squash), { lead: O.none() })
+      else toastCause(exit.cause, { lead: O.none() })
     })
   const takingBack = useAtomValue(takeBackImport).waiting
   const takeBackNow = useAtomSet(takeBackImport, { mode: "promiseExit" })
   const takeBack = () =>
     void takeBackNow(view).then((exit) => {
       if (Exit.isFailure(exit)) {
-        toastError(exit.cause.pipe(Cause.squash), { lead: O.none() })
+        toastCause(exit.cause, { lead: O.none() })
         invalidate(catalogKeys.import(view.id))
         return
       }
