@@ -2755,3 +2755,24 @@ the same each time.
 Reverse: numbering, renumber SF-6 to SF-9 and every reference to them. Scope, add a path to `isSourceModule`'s
 exceptions in `packages/tooling/tool/cli/src/commands/Laws/internal/idiomsCode.ts` and to ID-2 in
 `docs/standards/idioms.md`.
+
+### 2026-11-29 — shape rules, round five: middleware services, the usage lock, `InfraStage`
+
+Question: eight places from the package lanes that cannot follow R1 or R2 without changing what the code does.
+Answer: I chose each; the agent recommended the same each time.
+
+- The four layers that build an HTTP or RPC middleware service, whose value is one function with no members, are R1
+  exceptions: access host's `Identity` (`SessionIdentity.adapter.ts` and its twin in `AccessTest.test-layer.ts`) and
+  usage model's `Session` twins (`test/session.ts`, `test/inProcess.ts`), as `Counting.fixture.ts`'s two are.
+  Rejected: teaching `service-shape:check` to skip every middleware by its class, so a future one passes unread;
+  leaving them in the ledger, which could then never be deleted.
+- The three rules of `packages/usage/model/src/Allowance/Allowance.transition.ts` whose source text
+  `test/Usage.lock.json` stores are R2 exceptions: the proved rules and their lock stay as they are. Rejected:
+  writing their return types and locking them again, which Verify would read as three changed rules; leaving them in
+  the ledger.
+- `InfraStage` (`packages/infra/src/InfraStage.service.ts`), whose value is the stage's plan, a tagged union of five
+  plan classes, is an R1 exception: no interface can extend a union. Rejected: wrapping the plan as
+  `{ readonly plan: StagePlan }`, a change to every stack that nothing would deploy or plan to check.
+
+Reverse: middleware, delete the four entries and teach the law to read the middleware's class. Lock, write the three
+return types and run the lock's write. `InfraStage`, wrap the plan and change each reader.

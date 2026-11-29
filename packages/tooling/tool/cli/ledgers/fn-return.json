@@ -168,6 +168,5 @@
   "packages/tooling/tool/cli/test/ScratchTemplates.slow.test.ts": 1,
   "packages/tooling/tool/cli/test/Shapes.test.ts": 1,
   "packages/tooling/tool/cli/test/Try.test.ts": 1,
-  "packages/tooling/tool/cli/test/support/tree.ts": 1,
-  "packages/usage/model/src/Allowance/Allowance.transition.ts": 3
+  "packages/tooling/tool/cli/test/support/tree.ts": 1
 }
