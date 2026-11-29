@@ -16,8 +16,5 @@
   "apps/inventory/test/server/support/app.ts": 1,
   "apps/inventory/test/stack/Stack.slow.test.ts": 2,
   "apps/inventory/test/web/session.test.ts": 4,
-  "apps/inventory/test/web/traceContext.test.ts": 2,
-  "packages/tooling/tool/cli/src/Repo.service.ts": 2,
-  "packages/tooling/tool/cli/src/commands/Infra/Workstation.service.ts": 2,
-  "packages/tooling/tool/cli/src/commands/Mutants/Vitest.service.ts": 2
+  "apps/inventory/test/web/traceContext.test.ts": 2
 }

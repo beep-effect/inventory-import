@@ -29,6 +29,7 @@
 import { $RepoCliId } from "@beep/identity/packages"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -69,6 +70,16 @@ export class SyncpackFile extends S.Class<SyncpackFile, { readonly brand: unique
   },
   $I.annote("SyncpackFile", { description: "The dependencies .syncpackrc.json holds back, each group with its reason" })
 ) {}
+/** `SyncpackFile` on the wire. */
+export declare namespace SyncpackFile {
+  export interface Encoded {
+    readonly updateGroups?: ReadonlyArray<{
+      readonly label?: string
+      readonly dependencies?: ReadonlyArray<string>
+      readonly isIgnored?: boolean
+    }>
+  }
+}
 
 /** A dependency held back: the pattern its name fits and the reason written beside it. */
 export interface Hold {
@@ -234,6 +245,123 @@ export const DepsFinding = S.TaggedUnion({
  * @category models
  */
 export type DepsFinding = typeof DepsFinding.Type
+/** `DepsFinding` on the wire. */
+export declare namespace DepsFinding {
+  export type Summary = Extract<DepsFinding, { readonly _tag: "Summary" }>
+  export namespace Summary {
+    export interface Encoded {
+      readonly _tag: "Summary"
+      readonly packages: number
+      readonly dependencies: number
+      readonly moving: number
+      readonly held: number
+      readonly skipped: number
+      readonly written: boolean
+    }
+  }
+  export type Held = Extract<DepsFinding, { readonly _tag: "Held" }>
+  export namespace Held {
+    export interface Encoded {
+      readonly _tag: "Held"
+      readonly name: string
+      readonly spec: string
+      readonly latest?: string
+    }
+  }
+  export type HeldBecause = Extract<DepsFinding, { readonly _tag: "HeldBecause" }>
+  export namespace HeldBecause {
+    export interface Encoded {
+      readonly _tag: "HeldBecause"
+      readonly reason: string
+    }
+  }
+  export type HeldMoves = Extract<DepsFinding, { readonly _tag: "HeldMoves" }>
+  export namespace HeldMoves {
+    export interface Encoded {
+      readonly _tag: "HeldMoves"
+      readonly how: string
+    }
+  }
+  export type Skipped = Extract<DepsFinding, { readonly _tag: "Skipped" }>
+  export namespace Skipped {
+    export interface Encoded {
+      readonly _tag: "Skipped"
+      readonly name: string
+      readonly spec: string
+      readonly why: string
+    }
+  }
+  export type Together = Extract<DepsFinding, { readonly _tag: "Together" }>
+  export namespace Together {
+    export interface Encoded {
+      readonly _tag: "Together"
+      readonly family: string
+      readonly versions: ReadonlyArray<string>
+    }
+  }
+  export type Move = Extract<DepsFinding, { readonly _tag: "Move" }>
+  export namespace Move {
+    export interface Encoded {
+      readonly _tag: "Move"
+      readonly name: string
+      readonly from: string
+      readonly to: string
+      readonly files: number
+      readonly written: boolean
+    }
+  }
+  export type Patched = Extract<DepsFinding, { readonly _tag: "Patched" }>
+  export namespace Patched {
+    export interface Encoded {
+      readonly _tag: "Patched"
+      readonly name: string
+      readonly to: string
+      readonly appliesTo: string
+      readonly folder: string
+    }
+  }
+  export type PatchesUnread = Extract<DepsFinding, { readonly _tag: "PatchesUnread" }>
+  export namespace PatchesUnread {
+    export interface Encoded {
+      readonly _tag: "PatchesUnread"
+      readonly folder: string
+    }
+  }
+  export type Installed = Extract<DepsFinding, { readonly _tag: "Installed" }>
+  export namespace Installed {
+    export interface Encoded {
+      readonly _tag: "Installed"
+    }
+  }
+  export type InstallFailed = Extract<DepsFinding, { readonly _tag: "InstallFailed" }>
+  export namespace InstallFailed {
+    export interface Encoded {
+      readonly _tag: "InstallFailed"
+      readonly files: number
+      readonly output: string
+    }
+  }
+  export type Synced = Extract<DepsFinding, { readonly _tag: "Synced" }>
+  export namespace Synced {
+    export interface Encoded {
+      readonly _tag: "Synced"
+      readonly line: { readonly to: "out" | "err"; readonly text: string }
+    }
+  }
+  export type Encoded =
+    | Summary.Encoded
+    | Held.Encoded
+    | HeldBecause.Encoded
+    | HeldMoves.Encoded
+    | Skipped.Encoded
+    | Together.Encoded
+    | Move.Encoded
+    | Patched.Encoded
+    | PatchesUnread.Encoded
+    | Installed.Encoded
+    | InstallFailed.Encoded
+    | Synced.Encoded
+}
 
 /** A dependency the repository patches: the version its patches were made for, and where they are. */
 export interface PatchedDependency {
@@ -550,7 +678,7 @@ export interface PackageManager {
  * @category rules
  */
 export const bun: PackageManager = {
-  newest: Effect.fn("Deps.bun.newest")(function* (name: string) {
+  newest: Effect.fn("Deps.bun.newest")(function* (name: string): Effect.fn.Return<O.Option<string>, RepoError, Repo> {
     const repo = yield* Repo
     const answer = yield* repo.run("bun", ["info", name, "version"])
     const version = Str.trim(answer.stdout)
@@ -569,105 +697,116 @@ export const bun: PackageManager = {
  *
  * @category rules
  */
-export const depsUpdate = Effect.fn("Deps.depsUpdate")(function* (mode: Mode, packages: PackageManager) {
-  const repo = yield* Repo
-  const workspaces = yield* repo.workspaces
-  const files = A.prepend(
-    A.map(workspaces, (workspace) => repo.join(workspace.dir, "package.json")),
-    repo.join(repo.root, "package.json")
-  )
-  const perFile = yield* Effect.forEach(
-    files,
-    Effect.fnUntraced(function* (absolute) {
-      const text = yield* repo.text(absolute)
-      return asksIn(repo.relative(absolute, repo.root))(text)
-    }),
-    { concurrency: 1 }
-  )
-  const asks = A.flatten(perFile)
+export const depsUpdate: {
+  (packages: PackageManager): (mode: Mode) => Effect.Effect<ReadonlyArray<DepsFinding>, RepoError, Repo>
+  (mode: Mode, packages: PackageManager): Effect.Effect<ReadonlyArray<DepsFinding>, RepoError, Repo>
+} = dual(
+  2,
+  Effect.fn("Deps.depsUpdate")(function* (
+    mode: Mode,
+    packages: PackageManager
+  ): Effect.fn.Return<ReadonlyArray<DepsFinding>, RepoError, Repo> {
+    const repo = yield* Repo
+    const workspaces = yield* repo.workspaces
+    const files = A.prepend(
+      A.map(workspaces, (workspace) => repo.join(workspace.dir, "package.json")),
+      repo.join(repo.root, "package.json")
+    )
+    const perFile = yield* Effect.forEach(
+      files,
+      Effect.fnUntraced(function* (absolute): Effect.fn.Return<ReadonlyArray<Ask>, RepoError> {
+        const text = yield* repo.text(absolute)
+        return asksIn(repo.relative(absolute, repo.root))(text)
+      }),
+      { concurrency: 1 }
+    )
+    const asks = A.flatten(perFile)
 
-  const configFile = repo.join(repo.root, ".syncpackrc.json")
-  const hasConfig = yield* repo.exists(configFile)
-  const configText = hasConfig ? yield* repo.text(configFile) : "{}"
-  const config = yield* decodeJsonc(SyncpackFile)(".syncpackrc.json", configText)
-  const holds = A.flatMap(config.updateGroups ?? [], (group, index) =>
-    group.isIgnored === true
-      ? A.map(group.dependencies ?? [], (pattern): Hold => ({
-          pattern,
-          ...heldBecause(group.label ?? "held in .syncpackrc.json, with no reason written"),
-          group: index
-        }))
-      : []
-  )
+    const configFile = repo.join(repo.root, ".syncpackrc.json")
+    const hasConfig = yield* repo.exists(configFile)
+    const configText = hasConfig ? yield* repo.text(configFile) : "{}"
+    const config = yield* decodeJsonc(SyncpackFile)(".syncpackrc.json", configText)
+    const holds = A.flatMap(config.updateGroups ?? [], (group, index) =>
+      group.isIgnored === true
+        ? A.map(group.dependencies ?? [], (pattern): Hold => ({
+            pattern,
+            ...heldBecause(group.label ?? "held in .syncpackrc.json, with no reason written"),
+            group: index
+          }))
+        : []
+    )
 
-  const names = toAsk(asks)
-  const answers = yield* Effect.forEach(
-    names,
-    (name) => Effect.map(packages.newest(name), (newest) => O.map(newest, (version) => [name, version] as const)),
-    { concurrency: 8 }
-  )
-  const known = A.getSomes(answers)
-  if (A.isReadonlyArrayNonEmpty(names) && A.isReadonlyArrayEmpty(known)) {
-    return yield* RepoError.make({
-      path: "bun info",
-      message: `deps:update could not learn the newest version of any of the ${names.length} dependencies it asked about: \`bun info <name> version\` answered for none. Is the registry reachable? Nothing was written`
-    })
-  }
-  const patches = yield* readPatches()
-  const patched = A.flatMap(patches.sets, (set) =>
-    O.match(headerOf(set), {
-      onNone: () => A.empty<PatchedDependency>(),
-      onSome: (header) =>
-        isKeptFile(header.appliesTo)
-          ? []
-          : [{ name: header.package, appliesTo: header.appliesTo, folder: `${patchesFolder}/${set.name}` }]
-    })
-  )
-  const unread = A.flatMap(patches.sets, (set) => (O.isNone(headerOf(set)) ? [`${patchesFolder}/${set.name}`] : []))
-  const plan = depsPlan({ asks, holds, patched, unread, latest: R.fromEntries(known), written: mode === "write" })
-  if (mode !== "write" || A.isReadonlyArrayEmpty(plan.drifts)) return plan.findings
-
-  // Every file is written before the one install, so the lockfile is made from what the files finally say: the
-  // moves, then what version-sync brings along (the scratchpad, the documents, the pins in code). What each held
-  // before is kept, and if the install fails all of it goes back, the lockfile too: a second run then finds the same
-  // moves, not a tree half moved.
-  const kept = MutableHashMap.empty<string, string>()
-  const keep = Effect.fn("Deps.keep")(function* (file: string) {
-    const absolute = repo.join(repo.root, file)
-    if (MutableHashMap.has(kept, absolute) || !(yield* repo.exists(absolute))) return
-    const text = yield* repo.text(absolute)
-    MutableHashMap.set(kept, absolute, text)
-  })
-  yield* keep("bun.lock")
-  yield* Effect.forEach(plan.drifts, (drift) => keep(drift.file), { concurrency: 1, discard: true })
-  yield* settle(
-    { command: "deps:update", repair: "bun run deps:update", mode },
-    Plan.make({ checked: asks.length, drifts: plan.drifts, problems: [] })
-  )
-  const following = yield* versionSyncPlan()
-  yield* Effect.forEach(following.drifts, (drift) => keep(drift.file), { concurrency: 1, discard: true })
-  const synced = yield* settle(
-    { command: "version-sync", repair: "bun run version-sync -- --write", mode: "write" },
-    following
-  )
-  const install = yield* packages.install
-  if (install.code !== 0) {
-    yield* Effect.forEach(A.fromIterable(kept), ([absolute, text]) => repo.write(absolute, text), {
-      concurrency: 1,
-      discard: true
-    })
-    const lines = Str.split("\n")(install.output)
-    return A.append<DepsFinding, DepsFinding>(
-      plan.findings,
-      DepsFinding.cases.InstallFailed.make({
-        files: MutableHashMap.size(kept),
-        output: A.join(A.takeRight(lines, 12), "\n")
+    const names = toAsk(asks)
+    const answers = yield* Effect.forEach(
+      names,
+      (name) => Effect.map(packages.newest(name), (newest) => O.map(newest, (version) => [name, version] as const)),
+      { concurrency: 8 }
+    )
+    const known = A.getSomes(answers)
+    if (A.isReadonlyArrayNonEmpty(names) && A.isReadonlyArrayEmpty(known)) {
+      return yield* RepoError.make({
+        path: "bun info",
+        message: `deps:update could not learn the newest version of any of the ${names.length} dependencies it asked about: \`bun info <name> version\` answered for none. Is the registry reachable? Nothing was written`
+      })
+    }
+    const patches = yield* readPatches()
+    const patched = A.flatMap(patches.sets, (set) =>
+      O.match(headerOf(set), {
+        onNone: () => A.empty<PatchedDependency>(),
+        onSome: (header) =>
+          isKeptFile(header.appliesTo)
+            ? []
+            : [{ name: header.package, appliesTo: header.appliesTo, folder: `${patchesFolder}/${set.name}` }]
       })
     )
-  }
-  return A.flatten<ReadonlyArray<ReadonlyArray<DepsFinding>>>([
-    plan.findings,
-    A.map(synced, (finding: SyncFinding) => DepsFinding.cases.Synced.make({ line: syncSentence(finding) })),
-    [DepsFinding.cases.Installed.make({})]
-  ])
-})
+    const unread = A.flatMap(patches.sets, (set) => (O.isNone(headerOf(set)) ? [`${patchesFolder}/${set.name}`] : []))
+    const plan = depsPlan({ asks, holds, patched, unread, latest: R.fromEntries(known), written: mode === "write" })
+    if (mode !== "write" || A.isReadonlyArrayEmpty(plan.drifts)) return plan.findings
+
+    // Every file is written before the one install, so the lockfile is made from what the files finally say: the
+    // moves, then what version-sync brings along (the scratchpad, the documents, the pins in code). What each held
+    // before is kept, and if the install fails all of it goes back, the lockfile too: a second run then finds the same
+    // moves, not a tree half moved.
+    const kept = MutableHashMap.empty<string, string>()
+    const keep = Effect.fn("Deps.keep")(function* (file: string): Effect.fn.Return<void, RepoError> {
+      const absolute = repo.join(repo.root, file)
+      if (MutableHashMap.has(kept, absolute) || !(yield* repo.exists(absolute))) return
+      const text = yield* repo.text(absolute)
+      MutableHashMap.set(kept, absolute, text)
+    })
+    yield* keep("bun.lock")
+    yield* Effect.forEach(plan.drifts, (drift) => keep(drift.file), { concurrency: 1, discard: true })
+    yield* settle(Plan.make({ checked: asks.length, drifts: plan.drifts, problems: [] }), {
+      command: "deps:update",
+      repair: "bun run deps:update",
+      mode
+    })
+    const following = yield* versionSyncPlan()
+    yield* Effect.forEach(following.drifts, (drift) => keep(drift.file), { concurrency: 1, discard: true })
+    const synced = yield* settle(following, {
+      command: "version-sync",
+      repair: "bun run version-sync -- --write",
+      mode: "write"
+    })
+    const install = yield* packages.install
+    if (install.code !== 0) {
+      yield* Effect.forEach(A.fromIterable(kept), ([absolute, text]) => repo.write(absolute, text), {
+        concurrency: 1,
+        discard: true
+      })
+      const lines = Str.split("\n")(install.output)
+      return A.append<DepsFinding, DepsFinding>(
+        plan.findings,
+        DepsFinding.cases.InstallFailed.make({
+          files: MutableHashMap.size(kept),
+          output: A.join(A.takeRight(lines, 12), "\n")
+        })
+      )
+    }
+    return A.flatten<ReadonlyArray<ReadonlyArray<DepsFinding>>>([
+      plan.findings,
+      A.map(synced, (finding: SyncFinding) => DepsFinding.cases.Synced.make({ line: syncSentence(finding) })),
+      [DepsFinding.cases.Installed.make({})]
+    ])
+  })
+)
