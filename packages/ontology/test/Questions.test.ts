@@ -27,9 +27,9 @@ import membersAndRoles from "../fixtures/cq/CQ-P06.rq?raw"
 import rolesAtScope from "../fixtures/cq/CQ-P11.rq?raw"
 import { overreach, unshown } from "../src/Fixture.rules.ts"
 import { byCodePoint, linesOf, link, literal, ObjectNode, without, type Triple } from "../src/Graph.schema.ts"
-import { lift } from "../src/Lift.ts"
-import { graphOf, threadContext, threadGraph, threadHandWritten, threadRows } from "../src/Thread.ts"
-import { readTurtle } from "../src/Turtle.ts"
+import { lift } from "../src/Lift.rules.ts"
+import { graphOf, threadContext, threadGraph, threadHandWritten, threadRows } from "../src/Thread.rules.ts"
+import { readTurtle } from "../src/Turtle.rules.ts"
 import { ask, askWhether } from "./support/ask.ts"
 import {
   bareType,

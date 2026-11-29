@@ -42,12 +42,12 @@ import {
   type ConstructFinding,
   type FileKind
 } from "../src/Constructs.rules.ts"
-import { generatedFiles } from "../src/Generated.ts"
+import { generatedFiles } from "../src/Generated.data.ts"
 import { byCodePoint, Iri, lineOf, link, literal, objectLine, TextNode, type Triple } from "../src/Graph.schema.ts"
-import { graphProjection, owlProjection, skosProjection, triplesOf, type ProjectContext } from "../src/Project.ts"
-import { threadContext } from "../src/Thread.ts"
-import { parseTurtle, readTurtle } from "../src/Turtle.ts"
-import { writeTurtle } from "../src/Write.ts"
+import { graphProjection, owlProjection, skosProjection, triplesOf, type ProjectContext } from "../src/Project.rules.ts"
+import { threadContext } from "../src/Thread.rules.ts"
+import { parseTurtle, readTurtle } from "../src/Turtle.rules.ts"
+import { writeTurtle } from "../src/Write.rules.ts"
 import { vocabulary as kernelVocabulary } from "@inventory/kernel/Terms"
 import { constructsVocabulary } from "./support/constructs.ts"
 

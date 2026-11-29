@@ -28,9 +28,9 @@ import * as Result from "effect/Result"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import { NonBlankSecret } from "./internal/Secret.ts"
-import { InfraStage } from "./InfraStage.context.ts"
+import { InfraStage } from "./InfraStage.service.ts"
 import { secretNamesOf } from "./OpReferences.rules.ts"
-import { opEnvReferences } from "./OpReferences.secrets.ts"
+import { opEnvReferences } from "./OpReferences.stack.ts"
 import type { StagePlan } from "./Stage.schema.ts"
 import {
   accessEmailsFor,

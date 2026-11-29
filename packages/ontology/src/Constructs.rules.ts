@@ -26,8 +26,8 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import { lineOf, type Iri, type Triple } from "./Graph.schema.ts"
 import { $OntologyId } from "./internal/identity.ts"
-import { ontologyIri, taxonomyIri, term, w3 } from "./Project.ts"
-import { ParsedNode, type ParsedTriple } from "./Turtle.ts"
+import { ontologyIri, taxonomyIri, term, w3 } from "./Project.rules.ts"
+import { ParsedNode, type ParsedTriple } from "./Turtle.rules.ts"
 
 const $I = $OntologyId.create("Constructs")
 

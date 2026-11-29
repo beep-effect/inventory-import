@@ -131,7 +131,7 @@ import the packages, and `scratch:list` shows that it is still there.
 - **`bun run check` reads it for three things only:** an import of it from anywhere else (`boundaries:check`), a key
   (`keys:check`) and a home path or a private folder (`private-paths:check`). No other check, the formatter included,
   reads it, and an edit inside an experiment changes the cache key of those three tasks only.
-- **Its configuration is the CLI's** (`packages/tooling/tool/cli/src/commands/Scratch/Scratch.config.ts`):
+- **Its configuration is the CLI's** (`packages/tooling/tool/cli/src/commands/Scratch/ScratchFiles.data.ts`):
   `scratch:new` writes a file that is missing, `scratch:check` names one that differs, and the CLI's slow test of the
   templates builds its scratchpad from those texts, so CI reads nothing of this folder.
 - Turbo runs no task in it: it has no `check`, `lint`, `test` or `build` script.

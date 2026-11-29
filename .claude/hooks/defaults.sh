@@ -15,6 +15,6 @@ root=$(git -C "$(dirname "$file")" rev-parse --show-toplevel 2>/dev/null) || exi
 [ -f "$root/packages/tooling/tool/cli/src/commands/Laws/Defaults.rules.ts" ] || exit 0
 PATH="$HOME/.local/share/mise/shims:$PATH"
 command -v bun >/dev/null 2>&1 || exit 0
-said=$(cd "$root" && bun packages/tooling/tool/cli/src/bin.ts laws defaults "$file" 2>&1) && exit 0
+said=$(cd "$root" && bun packages/tooling/tool/cli/src/bin.main.ts laws defaults "$file" 2>&1) && exit 0
 printf '%s\n' "$said" >&2
 exit 2

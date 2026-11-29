@@ -1,5 +1,5 @@
 // Gate 5, record pointers on the AST (report 14 section 6.5): the committed `enrolment.json`, decoded strictly, the
-// schemas `src/Enrolled.ts` maps it to and the kernel's vocabulary give no finding of P1 to P15. The gate reads the
+// schemas `src/Enrolled.data.ts` maps it to and the kernel's vocabulary give no finding of P1 to P15. The gate reads the
 // real records, never copies: the marks are read from their ASTs through `@beep/vocabulary/Pointer`'s reader.
 //
 // P13's table states section 3's placements (3.3, 3.5, 3.6) as report 18 section 7 changes and adds to them, twenty-two
@@ -40,7 +40,7 @@ import { vocabulary } from "@inventory/kernel/Terms"
 import { aboutClass, aboutPath, aboutProperty, aboutScheme, noTerm } from "@inventory/kernel/TermsPointer"
 import { DisplayName } from "@inventory/kernel/Text"
 import enrolmentFile from "../enrolment.json" with { type: "json" }
-import { enrolled, variants } from "../src/Enrolled.ts"
+import { enrolled, variants } from "../src/Enrolled.data.ts"
 import { Enrolment, Placement, pointerFindings, type PointerFinding, type PointerInput } from "../src/Pointers.rules.ts"
 import { constructsVocabulary } from "./support/constructs.ts"
 
@@ -147,7 +147,7 @@ const gate = Effect.fn("gate")(function* (overrides: Partial<PointerInput>) {
 const memberWith = (fields: Partial<typeof Member.fields>) =>
   S.Struct({ ...Member.fields, ...fields }).pipe(S.annotate(aboutClass("inv:Member")))
 
-/** A class's six variants as Enrolled.ts maps them. */
+/** A class's six variants as Enrolled.data.ts maps them. */
 const sixOf = <C extends Record<"select" | "insert" | "update" | "json" | "jsonCreate" | "jsonUpdate", S.Top>>(
   model: C
 ) => ({
@@ -189,7 +189,7 @@ describe("gate 5, record pointers", () => {
   )
 
   it.effect(
-    "reads enrolment.json as section 3.7's five entries and report 18's four, its ModelCallPurpose the usage contract's since move 2, and Enrolled.ts maps the nine",
+    "reads enrolment.json as section 3.7's five entries and report 18's four, its ModelCallPurpose the usage contract's since move 2, and Enrolled.data.ts maps the nine",
     () =>
       Effect.gen(function* () {
         const enrolment = yield* decodeEnrolment(enrolmentFile)
@@ -227,7 +227,7 @@ describe("gate 5, record pointers", () => {
 })
 
 describe("gate 5's negatives, one rule each", () => {
-  it.effect("P1: Enrolled.ts leaves out an export enrolment.json lists", () =>
+  it.effect("P1: Enrolled.data.ts leaves out an export enrolment.json lists", () =>
     Effect.gen(function* () {
       // OrganizationChoice, whose terms other records name too: left out, it is missed by P1 alone. Person is the only
       // record that names memberAccount, accountEmail and joinedAt, so leaving it out would draw P11 as well.
@@ -382,7 +382,7 @@ describe("gate 5's negatives, one rule each", () => {
     })
   )
 
-  it.effect("P10: Enrolled.ts's table for Activity drops a variant", () =>
+  it.effect("P10: Enrolled.data.ts's table for Activity drops a variant", () =>
     Effect.gen(function* () {
       const { jsonUpdate: _dropped, ...five } = sixOf(Activity)
       const found = yield* gate({ variants: { ...variants, [activity]: five } })
@@ -390,14 +390,14 @@ describe("gate 5's negatives, one rule each", () => {
     })
   )
 
-  it.effect("P10: Enrolled.ts maps no variants for Activity, which has six", () =>
+  it.effect("P10: Enrolled.data.ts maps no variants for Activity, which has six", () =>
     Effect.gen(function* () {
       const found = yield* gate({ variants: {} })
       expect(found).toEqual([["P10", activity, ""]])
     })
   )
 
-  it.effect("P10: Enrolled.ts's update is another variant of the class, not its own update", () =>
+  it.effect("P10: Enrolled.data.ts's update is another variant of the class, not its own update", () =>
     Effect.gen(function* () {
       const found = yield* gate({
         variants: { ...variants, [activity]: { ...sixOf(Activity), update: Activity.insert } }

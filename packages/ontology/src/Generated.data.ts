@@ -10,10 +10,10 @@
  */
 import * as Effect from "effect/Effect"
 import type { Triple } from "./Graph.schema.ts"
-import { graphProjection, owlProjection, skosProjection, triplesOf, type Projection } from "./Project.ts"
+import { graphProjection, owlProjection, skosProjection, triplesOf, type Projection } from "./Project.rules.ts"
 import type { FileKind } from "./Constructs.rules.ts"
-import { threadContext, threadGraph } from "./Thread.ts"
-import { writeTurtle } from "./Write.ts"
+import { threadContext, threadGraph } from "./Thread.rules.ts"
+import { writeTurtle } from "./Write.rules.ts"
 
 /** The module every term comes from, as the files' first line names it. */
 const vocabularySource = "packages/kernel/src/Terms.vocab.ts"

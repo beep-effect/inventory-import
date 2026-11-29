@@ -23,7 +23,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import { byCodePoint, ObjectNode, objectLine, quoted, type Iri } from "./Graph.schema.ts"
 import { $OntologyId } from "./internal/identity.ts"
-import { term, type Projection } from "./Project.ts"
+import { term, type Projection } from "./Project.rules.ts"
 
 const $I = $OntologyId.create("Write")
 

@@ -21,7 +21,7 @@ were added on 2026-11-29 with decision 25; they keep the numbers after 15 so no 
 | 5 | The registry's layers for every package, a library's layer among them; `block-files` asks every package | `Kinds.schema.ts` (its `Layer`), `BlockFiles.rules.ts` | step 4 for the kinds; the layers can land first with each package's unknown files listed by path | done |
 | 6 | Kernel and the three drivers renamed | `packages/kernel`, `packages/drivers/*` | step 5 | done |
 | 7 | Client and review renamed | `packages/client`, `packages/review` | step 5 | done |
-| 8 | Infra, ontology and the CLI renamed | `packages/infra`, `packages/ontology`, `packages/tooling/tool/cli` | step 5 | todo |
+| 8 | Infra, ontology and the CLI renamed | `packages/infra`, `packages/ontology`, `packages/tooling/tool/cli` | step 5 | done |
 | 9 | The two apps' files given endings | `apps/inventory/src`, `apps/model/src` | step 5; no uptake branch open on the app | todo |
 | 10 | Foundation and `ui`: a file is named for its module or carries a kind; an ending the registry does not know is renamed | `packages/foundation/*`, `packages/ui` | step 5 | todo |
 | 11 | The models' `.rules.ts` files renamed by their group's rule, each model's lock unchanged | 17 of catalog's model, 5 of access's, 1 of usage's, 1 of catalog's contract | step 4 | todo |
@@ -180,6 +180,26 @@ file in common.
   items_messy.csv"; Review read Ready 155, Needs a decision 24, Cannot import 21, All 200; clicked "Import 155, skip
   45", then "Import 155 items" in the dialog; Result read "Imported 155, Not imported 45, Already there 0, All 200";
   the Items page read "155 items".
+
+## Choices made in step 8
+
+- **Fourteen files renamed.** Infra: `InfraStage.context.ts` is `InfraStage.service.ts` (one `Context.Service` and
+  the two errors its Layer fails with) and `OpReferences.secrets.ts` is `OpReferences.stack.ts` (a stack's `secrets`
+  entry). The ontology: `Lift`, `Project`, `Thread`, `Write` and `Turtle` are `.rules.ts`, `Reason` is
+  `Reason.service.ts`, `Enrolled` and `Generated` are `.data.ts`. The CLI: `bin.ts` is `bin.main.ts`,
+  `Check/CheckRunner.ts` is `CheckRunner.task.ts` (decision 31), `Scratch/Scratch.config.ts` is `ScratchFiles.data.ts`
+  and `Scratch/Scratch.templates.ts` is `ScratchTemplates.data.ts`.
+- **`bin.main.ts` is named in 42 scripts of the root `package.json`**, the CLI's own `bin`, `bun.lock`, the
+  defaults hook, `vendor/alchemy/repin.py`, two rules that read the root scripts, and their tests. A shell alias or
+  an editor's run configuration outside the repository that names `src/bin.ts` has to be changed by hand;
+  `bun run beep` is unchanged.
+- **`Turtle.rules.ts` holds the parser's schemas and one tagged error beside its functions**, which decision 32
+  allows. Step 14's rule for a value (a second file reads it) is the models'; the ontology's are left.
+- **`ScratchTemplates.data.ts` is not only constants**: it holds the four templates and `filesOf`, which picks one.
+  The nearest row; the other way is `.rules.ts`.
+- **Export keys are unchanged**, the ontology's and infra's among them.
+- **The uptake inventory, `docs/scratchpad.md` and `docs/sync-commands.md`** name the new paths.
+- **Not looked at on screen**: no file of `packages/catalog`, `packages/client` or an app was renamed.
 
 ## Benjamin's
 

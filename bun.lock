@@ -590,7 +590,7 @@
       "name": "@beep/repo-cli",
       "version": "0.0.0",
       "bin": {
-        "beep-cli": "./src/bin.ts",
+        "beep-cli": "./src/bin.main.ts",
       },
       "dependencies": {
         "@beep/identity": "workspace:*",
