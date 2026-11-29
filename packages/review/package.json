@@ -24,6 +24,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@beep/csv": "workspace:*",
     "@beep/identity": "workspace:*",
     "@beep/schema": "workspace:*",
     "@beep/unsafe-assert": "workspace:*",
