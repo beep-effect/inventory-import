@@ -16,16 +16,15 @@ import * as Headers from "effect/http/Headers"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
-import { CurrentActor } from "../src/Actor/Actor.context.ts"
-import type { Actor } from "../src/Actor/Actor.context.ts"
+import { Actor, CurrentActor } from "../src/Actor/Actor.context.ts"
 import { Session, SessionSaidPerCall } from "../src/Actor/Session.middleware.ts"
 import { AllowanceTodayLive } from "../src/Allowance/AllowanceToday.view.ts"
 import { Usage } from "../src/Usage.model.ts"
 
 /** Three people: an editor and a viewer of one organization, and an admin of another. */
-export const ana: Actor = { organizationId: "org_prairie", memberId: "ana", role: "editor" }
-export const vic: Actor = { organizationId: "org_prairie", memberId: "vic", role: "viewer" }
-export const hal: Actor = { organizationId: "org_harbor", memberId: "hal", role: "admin" }
+export const ana: Actor = Actor.make({ organizationId: "org_prairie", memberId: "ana", role: "editor" })
+export const vic: Actor = Actor.make({ organizationId: "org_prairie", memberId: "vic", role: "viewer" })
+export const hal: Actor = Actor.make({ organizationId: "org_harbor", memberId: "hal", role: "admin" })
 
 const people = HashMap.make(["ana", ana], ["vic", vic], ["hal", hal])
 
