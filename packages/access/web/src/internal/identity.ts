@@ -1,4 +1,8 @@
-// The access screens' identity composer: identifiers read `@beep/inventory/access/web/...`.
+/**
+ * The access screens' identity composer: identifiers read `@beep/inventory/access/web/...`.
+ *
+ * @packageDocumentation
+ */
 import * as Id from "@beep/identity/Id"
 
 /** Identity composer for `@inventory/access-web`. */

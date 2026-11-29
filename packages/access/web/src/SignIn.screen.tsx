@@ -1,3 +1,10 @@
+/**
+ * The sign-in page, drawn with the first paint (the app's sign-in gate says why). Better Auth's client is loaded
+ * only when a person reaches for the page or presses, so the first page of the app does not carry it
+ * (`betterAuthClient`, which fetches it when first run).
+ *
+ * @packageDocumentation
+ */
 import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as Data from "effect/Data"
@@ -9,6 +16,7 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
+import * as Str from "effect/String"
 import { useId } from "react"
 import type { SubmitEvent } from "react"
 import { Button } from "@inventory/ui/components/button"
@@ -23,10 +31,6 @@ import { betterAuthClient } from "@beep/better-auth/Client"
 import { Credentials, NewAccount, NewOrganization } from "@beep/better-auth/ClientSchema"
 import type { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
 import { authSentence } from "./internal/authWords.ts"
-
-// The sign-in page, drawn with the first paint (the app's sign-in gate says why). Better Auth's client is loaded
-// only when a person reaches for the page or presses, so the first page of the app does not carry it
-// (`betterAuthClient`, which fetches it when first run).
 
 /** Fetches Better Auth's client as soon as the person reaches for the page, so the press itself does not wait. */
 const preloadAuth = Atom.fn((_: void) => betterAuthClient.preload)
@@ -45,7 +49,7 @@ const OrganizationSlugStem = S.String.pipe(
           .replace(/[^a-z0-9]+/g, "-")
           .replace(/^-|-$/g, "")
           .slice(0, 40)
-        return stem === "" ? "organization" : stem
+        return Str.isEmpty(stem) ? "organization" : stem
       },
       encode: identity
     })
@@ -286,7 +290,7 @@ export function SignIn(props: { readonly features: O.Option<SignInFeatures>; rea
               </CardDescription>
             </CardHeader>
             <CardContent>
-              {testAccounts.accounts.length === 0 ? (
+              {A.isReadonlyArrayEmpty(testAccounts.accounts) ? (
                 <p className="text-sm text-muted-foreground">
                   This database has none. <code className="font-mono">bun run dev</code> writes them into the local
                   database.

@@ -1,4 +1,8 @@
-// Better Auth's optional configuration stays compatible at its boundary, including the callback hooks.
+/**
+ * Better Auth's optional configuration stays compatible at its boundary, including the callback hooks.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import { assertDefined } from "@effect/vitest/utils"
 import { authOptions } from "@inventory/access-host/AuthOptions"
