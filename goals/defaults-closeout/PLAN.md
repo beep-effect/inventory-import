@@ -18,7 +18,7 @@ pull request is merged, not when it is opened.
 | 4, 5 | `packages/review` src and tests: 110 places to 64 | 21 | done: merged 2026-11-26 |
 | 6, 7 | Outside the review package: 48 places to 36 | 20 | done: merged 2026-11-26 |
 | 7b | What was left, 104 places in 30 files, by Benjamin's rulings of 2026-11-26 (below): the baseline names no file | 22 | done: merged 2026-11-26, seen on screen (below) |
-| 8 | Close: both goals' closing notes and `status: done`; `bun run check:full` on main; the merged worktrees and branches removed | 25 | done: `bun run check:full` passes on `main` at `e71f2b5d` and on this pull request's branch, which also carries pull request 22's review fix (closing note, below). Six merged worktrees and their local branches removed on Benjamin's word, 2026-11-26; `defaults-last`, where this pull request was made, after it merges |
+| 8 | Close: both goals' closing notes and `status: done`; `bun run check:full` on main; the merged worktrees and branches removed | 25 | done: `bun run check:full` passes on `main` at `e71f2b5d` and on this pull request's branch, which also carries pull request 22's review fix (closing note, below). Six merged worktrees and their local branches removed on Benjamin's word, 2026-11-26; `defaults-last`, where this pull request was made, after it merged |
 
 ## The failing property (step 2)
 

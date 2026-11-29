@@ -55,7 +55,7 @@ use here" with a reason that still holds.
   exploration's `DECISIONS.md`. The nine items that go against one wait for a new decision of his.
 - **The brief is signed** (2026-11-26, "I've approved"): a Build brief names this goal, as
   `.claude/agents/domain.md`, "What binds you", asks.
-- **Open decisions are asked when their move opens** (42 to 56, 60 to 62, 21a), through `AskUserQuestion`, and
+- **Open decisions are asked when their move opens** (42 to 55, 60 to 62, 21a; 56 was answered when move 3 opened), through `AskUserQuestion`, and
   written down at once.
 - **One item to a brief**, built by the `domain` agent, schema first, then the contract, then the code. An item
   marked _not verified_ is read against the code before its brief is written.

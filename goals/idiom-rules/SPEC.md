@@ -2,7 +2,7 @@
 type: Goal
 title: Idiom rules
 description: "Three rules Benjamin set on 2026-11-29 for how code says a list or a text is empty and how a module documents itself: an emptiness constraint on data is a schema's check at its boundary, every other emptiness test is an effect/Array or effect/String predicate, and a module opens with a JSDoc header in beep-effect's form, never a // comment. Each rule is held by a law whose ledger only falls and is met by every package, with no change to what the code does."
-status: active
+status: done
 from: explorations/ideal-architecture
 ---
 
