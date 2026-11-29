@@ -1,6 +1,7 @@
 // The catalog's model, as far as it is built: the review of one import, with an act on a group of rows decided as one
 // unit. The import's lifecycle, one instance per decided row, one per act on a group, the four decisions that record
-// an act on the import and on a row or a group, and the rules that hold across them. Nothing is hosted and nothing is
+// an act on the import and on a row or a group, and the rules that hold across them; and one instance per item, which
+// no command of the review reaches yet (a saga sends its commands, at its own item). Nothing is hosted and nothing is
 // stored: the screens and the server run on D1 as before, and this model runs in memory under its stories and under
 // Verify. The one thing not to break: a rule over every instance at once (a model invariant) is searched over short
 // sequences and never proved, and a `sometimes` rule says only that one sequence gets there, so nothing here may be
@@ -15,6 +16,8 @@ import { Import } from "./Import/Import.aggregate.ts"
 import { ImportEvent } from "./Import/events/ImportEvent.union.ts"
 import * as ImportState from "./Import/Import.state.ts"
 import { ImportStatus, ImportStatusLive } from "./Import/ImportStatus.view.ts"
+import { Item } from "./Item/Item.aggregate.ts"
+import { ItemEvent } from "./Item/events/ItemEvent.union.ts"
 import { Deciding } from "./Review/Deciding.decision.ts"
 import { DecidingGroup } from "./Review/DecidingGroup.decision.ts"
 import { Undoing } from "./Review/Undoing.decision.ts"
@@ -134,7 +137,8 @@ type ReachedRow = Exclude<RowState.State, RowState.Untouched>
  * **Details**
  *
  * Today the model is the review of an import: three aggregates (`Import`, `Row`, `Group`) and the four decisions that
- * record an act on the import and on a row or a group. Its two relations are proved. Its invariants are searched over
+ * record an act on the import and on a row or a group. `Item` is beside them: each item decides its own create,
+ * replace, restore and removal, and no rule of the model ties an item to an import yet. Its two relations are proved. Its invariants are searched over
  * short sequences and never proved, and each `sometimes` rule says only that one sequence records that command's
  * event.
  *
@@ -144,7 +148,7 @@ type ReachedRow = Exclude<RowState.State, RowState.Untouched>
 export class Catalog extends Domain.Model(
   "Catalog",
   {
-    aggregates: [Import, Row, Group],
+    aggregates: [Import, Row, Group, Item],
     decisions: [Deciding, Undoing, DecidingGroup, UndoingGroup],
     views: [ImportStatus],
     relations: {
@@ -231,7 +235,11 @@ export class Catalog extends Domain.Model(
       ARowCanBeDecided: (all) => A.some(all.Row, (row) => A.some(row.events, RowEvent.guards.RowDecided)),
       ARowsDecisionCanBeUndone: (all) => A.some(all.Row, (row) => A.some(row.events, RowEvent.guards.StepUndone)),
       AGroupCanBeDecided: (all) => A.some(all.Group, (group) => A.some(group.events, GroupEvent.guards.GroupDecided)),
-      AGroupCanBeUndone: (all) => A.some(all.Group, (group) => A.some(group.events, GroupEvent.guards.GroupUndone))
+      AGroupCanBeUndone: (all) => A.some(all.Group, (group) => A.some(group.events, GroupEvent.guards.GroupUndone)),
+      AnItemCanBeCreated: (all) => A.some(all.Item, (item) => A.some(item.events, ItemEvent.guards.ItemCreated)),
+      AnItemCanBeReplaced: (all) => A.some(all.Item, (item) => A.some(item.events, ItemEvent.guards.ItemReplaced)),
+      AnItemCanBeRestored: (all) => A.some(all.Item, (item) => A.some(item.events, ItemEvent.guards.ItemRestored)),
+      AnItemCanBeRemoved: (all) => A.some(all.Item, (item) => A.some(item.events, ItemEvent.guards.ItemRemoved))
     }
   },
   { description: "The catalog: the review of an import, its rows, the acts on groups of them, and the acts on each" }

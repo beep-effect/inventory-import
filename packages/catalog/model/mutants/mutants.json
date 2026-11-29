@@ -1,5 +1,10 @@
 {
-  "stories": ["test/Review.story.test.ts", "test/Group.story.test.ts", "test/CatalogApi.api.test.ts"],
+  "stories": [
+    "test/Review.story.test.ts",
+    "test/Group.story.test.ts",
+    "test/Item.story.test.ts",
+    "test/CatalogApi.api.test.ts"
+  ],
   "sample": [
     {
       "key": "confirm-sum",
@@ -3969,6 +3974,794 @@
         "Group: only the last group still in force is taken back, so undo walks back: Dana takes hers back, then Ana hers"
       ],
       "until": "})"
+    },
+    {
+      "key": "item-create-viewer",
+      "target": "item",
+      "kind": "check",
+      "file": "src/Item/commands/CreateItem.command.ts",
+      "anchors": ["Effect.fn(\"Item.CreateItem\")"],
+      "old": "    if (actor.role === \"viewer\") return yield* NotPermitted.make({ required: \"editor\" })\n",
+      "new": "",
+      "proof": "test/Item.prove.test.ts",
+      "expect": "rule",
+      "trialRules": ["AViewerChangesNothing"],
+      "trialStories": [
+        "CatalogApi.api: a viewer is refused every command NotPermitted, naming the editor role, and nothing is committed",
+        "Item: a viewer creates, replaces, restores and removes nothing"
+      ]
+    },
+    {
+      "key": "item-create-organization",
+      "target": "item",
+      "kind": "check",
+      "file": "src/Item/commands/CreateItem.command.ts",
+      "anchors": ["Effect.fn(\"Item.CreateItem\")"],
+      "old": "    if (actor.organizationId !== cmd.organizationId) return yield* ItemNotFound.make({})\n",
+      "new": "",
+      "proof": "test/Item.prove.test.ts",
+      "expect": "rule",
+      "trialRules": ["AnItemIsOfTheOrganizationItsKeyNames"],
+      "trialStories": [
+        "CatalogApi.api: a member of another organization is answered every command as for an import that does not exist, and nothing is committed",
+        "Item: a member of another organization is answered as for an item that is not there, whatever they send"
+      ]
+    },
+    {
+      "key": "item-create-owner",
+      "target": "item",
+      "kind": "check",
+      "file": "src/Item/commands/CreateItem.command.ts",
+      "anchors": ["Effect.fn(\"Item.CreateItem\")"],
+      "old": "    if (!ItemState.guards.Absent(s) && actor.organizationId !== s.organizationId) return yield* ItemNotFound.make({})\n",
+      "new": "",
+      "proof": "test/Item.prove.test.ts",
+      "expect": "rule",
+      "trialRules": ["AnItemNeverChangesOrganization", "OnlyItsOwnOrganizationChangesIt"],
+      "trialStories": []
+    },
+    {
+      "key": "item-create-stored",
+      "target": "item",
+      "kind": "check",
+      "file": "src/Item/commands/CreateItem.command.ts",
+      "anchors": ["Effect.fn(\"Item.CreateItem\")"],
+      "old": "    if (ItemState.guards.Stored(s)) return []\n",
+      "new": "",
+      "proof": "test/Item.prove.test.ts",
+      "expect": "rule",
+      "trialRules": ["ASecondCreateChangesNothing", "AnItemKeepsWhoCreatedIt"],
+      "trialStories": [
+        "Item: a second create of a stored SKU records nothing and answers AlreadyThere, the same import's or another's"
+      ]
+    },
+    {
+      "key": "item-create-itemcreated-organizationid",
+      "target": "item",
+      "kind": "field",
+      "file": "src/Item/commands/CreateItem.command.ts",
+      "anchors": ["Effect.fn(\"Item.CreateItem\")", "ItemCreated.Event.make({"],
+      "until": "})",
+      "old": "organizationId: actor.organizationId,",
+      "new": "organizationId: actor.memberId,",
+      "proof": "test/Item.prove.test.ts",
+      "expect": "rule",
+      "trialRules": ["AnItemIsOfTheOrganizationItsKeyNames", "AnItemNeverChangesOrganization"],
+      "trialStories": [
+        "CatalogApi.api: an editor of Prairie is answered every case by the import's state, never as the sender",
+        "Item: a confirm's row creates its item: the record, its version, whose it is and where it came from",
+        "Item: a second create of a stored SKU records nothing and answers AlreadyThere, the same import's or another's",
+        "Item: the same SKU in another organization is another item",
+        "Item: a viewer creates, replaces, restores and removes nothing",
+        "Item: a member of another organization is answered as for an item that is not there, whatever they send",
+        "Item: a later import replaces the item on the version its plan saw, and the event keeps what it put aside",
+        "Item: a replace whose plan saw another version is refused ChangedSince, naming the version there now",
+        "Item: created, replaced by a second import, the second taken back: the item is the first import's again, and the first can still remove it",
+        "Item: a restore of an item changed since its replace records nothing and answers Kept",
+        "Item: two replaces are taken back in turn, the latest first, each putting back the record and version before it",
+        "Item: a removed item comes back only by a new create, and a late removal naming the old version keeps the new one"
+      ]
+    },
+    {
+      "key": "item-create-itemcreated-createdby",
+      "target": "item",
+      "kind": "field",
+      "file": "src/Item/commands/CreateItem.command.ts",
+      "anchors": ["Effect.fn(\"Item.CreateItem\")", "ItemCreated.Event.make({"],
+      "until": "})",
+      "old": "createdBy: actor.memberId,",
+      "new": "createdBy: actor.organizationId,",
+      "proof": "test/Item.prove.test.ts",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "Item: a confirm's row creates its item: the record, its version, whose it is and where it came from",
+        "Item: a second create of a stored SKU records nothing and answers AlreadyThere, the same import's or another's",
+        "Item: the same SKU in another organization is another item",
+        "Item: a viewer creates, replaces, restores and removes nothing",
+        "Item: a member of another organization is answered as for an item that is not there, whatever they send",
+        "Item: a later import replaces the item on the version its plan saw, and the event keeps what it put aside",
+        "Item: a replace whose plan saw another version is refused ChangedSince, naming the version there now",
+        "Item: created, replaced by a second import, the second taken back: the item is the first import's again, and the first can still remove it",
+        "Item: a restore of an item changed since its replace records nothing and answers Kept",
+        "Item: two replaces are taken back in turn, the latest first, each putting back the record and version before it",
+        "Item: a removed item comes back only by a new create, and a late removal naming the old version keeps the new one"
+      ]
+    },
+    {
+      "key": "item-create-itemcreated-importid",
+      "target": "item",
+      "kind": "field",
+      "file": "src/Item/commands/CreateItem.command.ts",
+      "anchors": ["Effect.fn(\"Item.CreateItem\")", "ItemCreated.Event.make({"],
+      "until": "})",
+      "old": "importId: cmd.importId,",
+      "new": "importId: ImportKey.make(cmd.confirm),",
+      "proof": "test/Item.prove.test.ts",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "Item: a confirm's row creates its item: the record, its version, whose it is and where it came from",
+        "Item: a second create of a stored SKU records nothing and answers AlreadyThere, the same import's or another's",
+        "Item: the same SKU in another organization is another item",
+        "Item: a viewer creates, replaces, restores and removes nothing",
+        "Item: a member of another organization is answered as for an item that is not there, whatever they send",
+        "Item: a later import replaces the item on the version its plan saw, and the event keeps what it put aside",
+        "Item: a replace whose plan saw another version is refused ChangedSince, naming the version there now",
+        "Item: created, replaced by a second import, the second taken back: the item is the first import's again, and the first can still remove it",
+        "Item: a restore of an item changed since its replace records nothing and answers Kept",
+        "Item: two replaces are taken back in turn, the latest first, each putting back the record and version before it",
+        "Item: a removed item comes back only by a new create, and a late removal naming the old version keeps the new one"
+      ]
+    },
+    {
+      "key": "item-create-itemcreated-confirm",
+      "target": "item",
+      "kind": "field",
+      "file": "src/Item/commands/CreateItem.command.ts",
+      "anchors": ["Effect.fn(\"Item.CreateItem\")", "ItemCreated.Event.make({"],
+      "until": "})",
+      "old": "confirm: cmd.confirm,",
+      "new": "confirm: cmd.version,",
+      "proof": "test/Item.prove.test.ts",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "Item: a confirm's row creates its item: the record, its version, whose it is and where it came from",
+        "Item: a second create of a stored SKU records nothing and answers AlreadyThere, the same import's or another's",
+        "Item: the same SKU in another organization is another item",
+        "Item: a viewer creates, replaces, restores and removes nothing",
+        "Item: a member of another organization is answered as for an item that is not there, whatever they send",
+        "Item: a later import replaces the item on the version its plan saw, and the event keeps what it put aside",
+        "Item: a replace whose plan saw another version is refused ChangedSince, naming the version there now",
+        "Item: created, replaced by a second import, the second taken back: the item is the first import's again, and the first can still remove it",
+        "Item: a restore of an item changed since its replace records nothing and answers Kept",
+        "Item: two replaces are taken back in turn, the latest first, each putting back the record and version before it",
+        "Item: a removed item comes back only by a new create, and a late removal naming the old version keeps the new one"
+      ]
+    },
+    {
+      "key": "item-create-itemcreated-row",
+      "target": "item",
+      "kind": "field",
+      "file": "src/Item/commands/CreateItem.command.ts",
+      "anchors": ["Effect.fn(\"Item.CreateItem\")", "ItemCreated.Event.make({"],
+      "until": "})",
+      "old": "row: cmd.row,",
+      "new": "row: cmd.row + 1,",
+      "proof": "test/Item.prove.test.ts",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "Item: a confirm's row creates its item: the record, its version, whose it is and where it came from",
+        "Item: a second create of a stored SKU records nothing and answers AlreadyThere, the same import's or another's",
+        "Item: the same SKU in another organization is another item",
+        "Item: a viewer creates, replaces, restores and removes nothing",
+        "Item: a member of another organization is answered as for an item that is not there, whatever they send",
+        "Item: a later import replaces the item on the version its plan saw, and the event keeps what it put aside",
+        "Item: a replace whose plan saw another version is refused ChangedSince, naming the version there now",
+        "Item: created, replaced by a second import, the second taken back: the item is the first import's again, and the first can still remove it",
+        "Item: a restore of an item changed since its replace records nothing and answers Kept",
+        "Item: two replaces are taken back in turn, the latest first, each putting back the record and version before it",
+        "Item: a removed item comes back only by a new create, and a late removal naming the old version keeps the new one"
+      ]
+    },
+    {
+      "key": "item-create-itemcreated-part",
+      "target": "item",
+      "kind": "field",
+      "file": "src/Item/commands/CreateItem.command.ts",
+      "anchors": ["Effect.fn(\"Item.CreateItem\")", "ItemCreated.Event.make({"],
+      "until": "})",
+      "old": "part: cmd.part,",
+      "new": "part: cmd.part + 1,",
+      "proof": "test/Item.prove.test.ts",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "Item: a confirm's row creates its item: the record, its version, whose it is and where it came from",
+        "Item: a second create of a stored SKU records nothing and answers AlreadyThere, the same import's or another's",
+        "Item: the same SKU in another organization is another item",
+        "Item: a viewer creates, replaces, restores and removes nothing",
+        "Item: a member of another organization is answered as for an item that is not there, whatever they send",
+        "Item: a later import replaces the item on the version its plan saw, and the event keeps what it put aside",
+        "Item: a replace whose plan saw another version is refused ChangedSince, naming the version there now",
+        "Item: created, replaced by a second import, the second taken back: the item is the first import's again, and the first can still remove it",
+        "Item: a restore of an item changed since its replace records nothing and answers Kept",
+        "Item: two replaces are taken back in turn, the latest first, each putting back the record and version before it",
+        "Item: a removed item comes back only by a new create, and a late removal naming the old version keeps the new one"
+      ]
+    },
+    {
+      "key": "item-create-itemcreated-fields",
+      "target": "item",
+      "kind": "field",
+      "file": "src/Item/commands/CreateItem.command.ts",
+      "anchors": ["Effect.fn(\"Item.CreateItem\")", "ItemCreated.Event.make({"],
+      "until": "})",
+      "old": "fields: cmd.fields,",
+      "new": "fields: cmd.version,",
+      "proof": "test/Item.prove.test.ts",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "Item: a confirm's row creates its item: the record, its version, whose it is and where it came from",
+        "Item: a second create of a stored SKU records nothing and answers AlreadyThere, the same import's or another's",
+        "Item: the same SKU in another organization is another item",
+        "Item: a viewer creates, replaces, restores and removes nothing",
+        "Item: a member of another organization is answered as for an item that is not there, whatever they send",
+        "Item: a later import replaces the item on the version its plan saw, and the event keeps what it put aside",
+        "Item: a replace whose plan saw another version is refused ChangedSince, naming the version there now",
+        "Item: created, replaced by a second import, the second taken back: the item is the first import's again, and the first can still remove it",
+        "Item: a restore of an item changed since its replace records nothing and answers Kept",
+        "Item: two replaces are taken back in turn, the latest first, each putting back the record and version before it",
+        "Item: a removed item comes back only by a new create, and a late removal naming the old version keeps the new one"
+      ]
+    },
+    {
+      "key": "item-create-itemcreated-version",
+      "target": "item",
+      "kind": "field",
+      "file": "src/Item/commands/CreateItem.command.ts",
+      "anchors": ["Effect.fn(\"Item.CreateItem\")", "ItemCreated.Event.make({"],
+      "until": "})",
+      "old": "version: cmd.version\n",
+      "new": "version: cmd.confirm\n",
+      "proof": "test/Item.prove.test.ts",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "CatalogApi.api: an editor of Prairie is answered every case by the import's state, never as the sender",
+        "Item: a confirm's row creates its item: the record, its version, whose it is and where it came from",
+        "Item: a second create of a stored SKU records nothing and answers AlreadyThere, the same import's or another's",
+        "Item: the same SKU in another organization is another item",
+        "Item: a viewer creates, replaces, restores and removes nothing",
+        "Item: a member of another organization is answered as for an item that is not there, whatever they send",
+        "Item: a later import replaces the item on the version its plan saw, and the event keeps what it put aside",
+        "Item: a replace whose plan saw another version is refused ChangedSince, naming the version there now",
+        "Item: created, replaced by a second import, the second taken back: the item is the first import's again, and the first can still remove it",
+        "Item: a restore of an item changed since its replace records nothing and answers Kept",
+        "Item: two replaces are taken back in turn, the latest first, each putting back the record and version before it",
+        "Item: a removed item comes back only by a new create, and a late removal naming the old version keeps the new one"
+      ]
+    },
+    {
+      "key": "item-create-nothing",
+      "target": "item",
+      "kind": "nothing",
+      "file": "src/Item/commands/CreateItem.command.ts",
+      "anchors": ["Effect.fn(\"Item.CreateItem\")"],
+      "old": "    return [\n      ItemCreated.Event.make({",
+      "new": "    return []\n    return [\n      ItemCreated.Event.make({",
+      "proof": "test/Item.prove.test.ts",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "CatalogApi.api: an editor of Prairie is answered every case by the import's state, never as the sender",
+        "Item: a confirm's row creates its item: the record, its version, whose it is and where it came from",
+        "Item: a second create of a stored SKU records nothing and answers AlreadyThere, the same import's or another's",
+        "Item: the same SKU in another organization is another item",
+        "Item: a viewer creates, replaces, restores and removes nothing",
+        "Item: a member of another organization is answered as for an item that is not there, whatever they send",
+        "Item: a later import replaces the item on the version its plan saw, and the event keeps what it put aside",
+        "Item: a replace whose plan saw another version is refused ChangedSince, naming the version there now",
+        "Item: created, replaced by a second import, the second taken back: the item is the first import's again, and the first can still remove it",
+        "Item: a restore of an item changed since its replace records nothing and answers Kept",
+        "Item: two replaces are taken back in turn, the latest first, each putting back the record and version before it",
+        "Item: a removed item comes back only by a new create, and a late removal naming the old version keeps the new one"
+      ]
+    },
+    {
+      "key": "item-replace-viewer",
+      "target": "item",
+      "kind": "check",
+      "file": "src/Item/commands/ReplaceItem.command.ts",
+      "anchors": ["Effect.fn(\"Item.ReplaceItem\")"],
+      "old": "    if (actor.role === \"viewer\") return yield* NotPermitted.make({ required: \"editor\" })\n",
+      "new": "",
+      "proof": "test/Item.prove.test.ts",
+      "expect": "rule",
+      "trialRules": ["AViewerChangesNothing"],
+      "trialStories": [
+        "CatalogApi.api: a viewer is refused every command NotPermitted, naming the editor role, and nothing is committed",
+        "Item: a viewer creates, replaces, restores and removes nothing"
+      ]
+    },
+    {
+      "key": "item-replace-organization",
+      "target": "item",
+      "kind": "check",
+      "file": "src/Item/commands/ReplaceItem.command.ts",
+      "anchors": ["Effect.fn(\"Item.ReplaceItem\")"],
+      "old": "    if (actor.organizationId !== cmd.organizationId) return yield* ItemNotFound.make({})\n",
+      "new": "",
+      "proof": "test/Item.prove.test.ts",
+      "expect": "rule",
+      "trialRules": ["AnItemIsOfTheOrganizationItsKeyNames"],
+      "trialStories": []
+    },
+    {
+      "key": "item-replace-stored",
+      "target": "item",
+      "kind": "check",
+      "file": "src/Item/commands/ReplaceItem.command.ts",
+      "anchors": ["Effect.fn(\"Item.ReplaceItem\")"],
+      "old": "    if (!ItemState.guards.Stored(s)) return yield* ItemNotFound.make({})\n",
+      "new": "",
+      "proof": "test/Item.prove.test.ts",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "Item: a removed item comes back only by a new create, and a late removal naming the old version keeps the new one"
+      ]
+    },
+    {
+      "key": "item-replace-owner",
+      "target": "item",
+      "kind": "check",
+      "file": "src/Item/commands/ReplaceItem.command.ts",
+      "anchors": ["Effect.fn(\"Item.ReplaceItem\")"],
+      "old": "    if (actor.organizationId !== s.organizationId) return yield* ItemNotFound.make({})\n",
+      "new": "",
+      "proof": "test/Item.prove.test.ts",
+      "expect": "rule",
+      "trialRules": ["AnItemIsOfTheOrganizationItsKeyNames", "OnlyItsOwnOrganizationChangesIt"],
+      "trialStories": []
+    },
+    {
+      "key": "item-replace-version",
+      "target": "item",
+      "kind": "check",
+      "file": "src/Item/commands/ReplaceItem.command.ts",
+      "anchors": ["Effect.fn(\"Item.ReplaceItem\")"],
+      "old": "    if (s.version !== cmd.expect) return yield* ChangedSince.make({ version: s.version })\n",
+      "new": "",
+      "proof": "test/Item.prove.test.ts",
+      "expect": "rule",
+      "trialRules": ["AReplaceIsOnlyOfAStoredItemOnTheVersionItNames"],
+      "trialStories": [
+        "Item: a replace whose plan saw another version is refused ChangedSince, naming the version there now"
+      ]
+    },
+    {
+      "key": "item-replace-changedsince-version",
+      "target": "item",
+      "kind": "field",
+      "file": "src/Item/commands/ReplaceItem.command.ts",
+      "anchors": ["Effect.fn(\"Item.ReplaceItem\")", "if (s.version !== cmd.expect)"],
+      "until": "\n",
+      "old": "ChangedSince.make({ version: s.version })",
+      "new": "ChangedSince.make({ version: cmd.expect })",
+      "proof": "test/Item.prove.test.ts",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "Item: a replace whose plan saw another version is refused ChangedSince, naming the version there now"
+      ]
+    },
+    {
+      "key": "item-replace-itemreplaced-importid",
+      "target": "item",
+      "kind": "field",
+      "file": "src/Item/commands/ReplaceItem.command.ts",
+      "anchors": ["Effect.fn(\"Item.ReplaceItem\")", "ItemReplaced.Event.make({"],
+      "until": "})",
+      "old": "importId: cmd.importId,",
+      "new": "importId: ImportKey.make(cmd.confirm),",
+      "proof": "test/Item.prove.test.ts",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "Item: a later import replaces the item on the version its plan saw, and the event keeps what it put aside",
+        "Item: a replace whose plan saw another version is refused ChangedSince, naming the version there now",
+        "Item: created, replaced by a second import, the second taken back: the item is the first import's again, and the first can still remove it",
+        "Item: a restore of an item changed since its replace records nothing and answers Kept",
+        "Item: two replaces are taken back in turn, the latest first, each putting back the record and version before it"
+      ]
+    },
+    {
+      "key": "item-replace-itemreplaced-confirm",
+      "target": "item",
+      "kind": "field",
+      "file": "src/Item/commands/ReplaceItem.command.ts",
+      "anchors": ["Effect.fn(\"Item.ReplaceItem\")", "ItemReplaced.Event.make({"],
+      "until": "})",
+      "old": "confirm: cmd.confirm,",
+      "new": "confirm: cmd.version,",
+      "proof": "test/Item.prove.test.ts",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "Item: a later import replaces the item on the version its plan saw, and the event keeps what it put aside",
+        "Item: a replace whose plan saw another version is refused ChangedSince, naming the version there now",
+        "Item: created, replaced by a second import, the second taken back: the item is the first import's again, and the first can still remove it",
+        "Item: a restore of an item changed since its replace records nothing and answers Kept",
+        "Item: two replaces are taken back in turn, the latest first, each putting back the record and version before it"
+      ]
+    },
+    {
+      "key": "item-replace-itemreplaced-fields",
+      "target": "item",
+      "kind": "field",
+      "file": "src/Item/commands/ReplaceItem.command.ts",
+      "anchors": ["Effect.fn(\"Item.ReplaceItem\")", "ItemReplaced.Event.make({"],
+      "until": "})",
+      "old": "fields: cmd.fields,",
+      "new": "fields: cmd.version,",
+      "proof": "test/Item.prove.test.ts",
+      "expect": "rule",
+      "trialRules": ["AReplaceIsOnlyOfAStoredItemOnTheVersionItNames"],
+      "trialStories": [
+        "Item: a later import replaces the item on the version its plan saw, and the event keeps what it put aside",
+        "Item: a replace whose plan saw another version is refused ChangedSince, naming the version there now",
+        "Item: created, replaced by a second import, the second taken back: the item is the first import's again, and the first can still remove it",
+        "Item: a restore of an item changed since its replace records nothing and answers Kept",
+        "Item: two replaces are taken back in turn, the latest first, each putting back the record and version before it"
+      ]
+    },
+    {
+      "key": "item-replace-itemreplaced-version",
+      "target": "item",
+      "kind": "field",
+      "file": "src/Item/commands/ReplaceItem.command.ts",
+      "anchors": ["Effect.fn(\"Item.ReplaceItem\")", "ItemReplaced.Event.make({"],
+      "until": "})",
+      "old": "version: cmd.version,",
+      "new": "version: cmd.confirm,",
+      "proof": "test/Item.prove.test.ts",
+      "expect": "rule",
+      "trialRules": ["AReplaceIsOnlyOfAStoredItemOnTheVersionItNames"],
+      "trialStories": [
+        "Item: a later import replaces the item on the version its plan saw, and the event keeps what it put aside",
+        "Item: a replace whose plan saw another version is refused ChangedSince, naming the version there now",
+        "Item: created, replaced by a second import, the second taken back: the item is the first import's again, and the first can still remove it",
+        "Item: a restore of an item changed since its replace records nothing and answers Kept",
+        "Item: two replaces are taken back in turn, the latest first, each putting back the record and version before it"
+      ]
+    },
+    {
+      "key": "item-replace-itemreplaced-was",
+      "target": "item",
+      "kind": "field",
+      "file": "src/Item/commands/ReplaceItem.command.ts",
+      "anchors": ["Effect.fn(\"Item.ReplaceItem\")", "ItemReplaced.Event.make({"],
+      "until": "})",
+      "old": "was: s.fields,",
+      "new": "was: cmd.fields,",
+      "proof": "test/Item.prove.test.ts",
+      "expect": "rule",
+      "trialRules": ["AReplaceKeepsWhatItPutAside"],
+      "trialStories": [
+        "Item: a later import replaces the item on the version its plan saw, and the event keeps what it put aside",
+        "Item: a replace whose plan saw another version is refused ChangedSince, naming the version there now",
+        "Item: created, replaced by a second import, the second taken back: the item is the first import's again, and the first can still remove it",
+        "Item: a restore of an item changed since its replace records nothing and answers Kept",
+        "Item: two replaces are taken back in turn, the latest first, each putting back the record and version before it"
+      ]
+    },
+    {
+      "key": "item-replace-itemreplaced-wasversion",
+      "target": "item",
+      "kind": "field",
+      "file": "src/Item/commands/ReplaceItem.command.ts",
+      "anchors": ["Effect.fn(\"Item.ReplaceItem\")", "ItemReplaced.Event.make({"],
+      "until": "})",
+      "old": "wasVersion: s.version,",
+      "new": "wasVersion: cmd.version,",
+      "proof": "test/Item.prove.test.ts",
+      "expect": "rule",
+      "trialRules": ["AReplaceKeepsWhatItPutAside"],
+      "trialStories": [
+        "Item: a later import replaces the item on the version its plan saw, and the event keeps what it put aside",
+        "Item: a replace whose plan saw another version is refused ChangedSince, naming the version there now",
+        "Item: created, replaced by a second import, the second taken back: the item is the first import's again, and the first can still remove it",
+        "Item: a restore of an item changed since its replace records nothing and answers Kept",
+        "Item: two replaces are taken back in turn, the latest first, each putting back the record and version before it"
+      ]
+    },
+    {
+      "key": "item-replace-itemreplaced-by",
+      "target": "item",
+      "kind": "field",
+      "file": "src/Item/commands/ReplaceItem.command.ts",
+      "anchors": ["Effect.fn(\"Item.ReplaceItem\")", "ItemReplaced.Event.make({"],
+      "until": "})",
+      "old": "by: actor.memberId\n",
+      "new": "by: actor.organizationId\n",
+      "proof": "test/Item.prove.test.ts",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "Item: a later import replaces the item on the version its plan saw, and the event keeps what it put aside",
+        "Item: a replace whose plan saw another version is refused ChangedSince, naming the version there now",
+        "Item: created, replaced by a second import, the second taken back: the item is the first import's again, and the first can still remove it",
+        "Item: a restore of an item changed since its replace records nothing and answers Kept",
+        "Item: two replaces are taken back in turn, the latest first, each putting back the record and version before it"
+      ]
+    },
+    {
+      "key": "item-replace-nothing",
+      "target": "item",
+      "kind": "nothing",
+      "file": "src/Item/commands/ReplaceItem.command.ts",
+      "anchors": ["Effect.fn(\"Item.ReplaceItem\")"],
+      "old": "    return [\n      ItemReplaced.Event.make({",
+      "new": "    return []\n    return [\n      ItemReplaced.Event.make({",
+      "proof": "test/Item.prove.test.ts",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "Item: a later import replaces the item on the version its plan saw, and the event keeps what it put aside",
+        "Item: a replace whose plan saw another version is refused ChangedSince, naming the version there now",
+        "Item: created, replaced by a second import, the second taken back: the item is the first import's again, and the first can still remove it",
+        "Item: a restore of an item changed since its replace records nothing and answers Kept",
+        "Item: two replaces are taken back in turn, the latest first, each putting back the record and version before it"
+      ]
+    },
+    {
+      "key": "item-restore-viewer",
+      "target": "item",
+      "kind": "check",
+      "file": "src/Item/commands/RestoreItem.command.ts",
+      "anchors": ["Effect.fn(\"Item.RestoreItem\")"],
+      "old": "    if (actor.role === \"viewer\") return yield* NotPermitted.make({ required: \"editor\" })\n",
+      "new": "",
+      "proof": "test/Item.prove.test.ts",
+      "expect": "rule",
+      "trialRules": ["AViewerChangesNothing"],
+      "trialStories": [
+        "CatalogApi.api: a viewer is refused every command NotPermitted, naming the editor role, and nothing is committed",
+        "Item: a viewer creates, replaces, restores and removes nothing"
+      ]
+    },
+    {
+      "key": "item-restore-organization",
+      "target": "item",
+      "kind": "check",
+      "file": "src/Item/commands/RestoreItem.command.ts",
+      "anchors": ["Effect.fn(\"Item.RestoreItem\")"],
+      "old": "    if (actor.organizationId !== cmd.organizationId) return yield* ItemNotFound.make({})\n",
+      "new": "",
+      "proof": "test/Item.prove.test.ts",
+      "expect": "rule",
+      "trialRules": ["AnItemIsOfTheOrganizationItsKeyNames"],
+      "trialStories": []
+    },
+    {
+      "key": "item-restore-stored",
+      "target": "item",
+      "kind": "check",
+      "file": "src/Item/commands/RestoreItem.command.ts",
+      "anchors": ["Effect.fn(\"Item.RestoreItem\")"],
+      "old": "    if (!ItemState.guards.Stored(s)) return []\n",
+      "new": "    if (!ItemState.guards.Stored(s)) return [ItemRestored.Event.make({ importId: cmd.importId, fields: cmd.fields, version: cmd.version })]\n",
+      "proof": "test/Item.prove.test.ts",
+      "expect": "rule",
+      "trialRules": ["OnlyACreateRecordsOnAnItemNotStored"],
+      "trialStories": [
+        "Item: a removed item comes back only by a new create, and a late removal naming the old version keeps the new one",
+        "Item: an item that was never created is not replaced, and its restore and its removal answer Kept"
+      ]
+    },
+    {
+      "key": "item-restore-owner",
+      "target": "item",
+      "kind": "check",
+      "file": "src/Item/commands/RestoreItem.command.ts",
+      "anchors": ["Effect.fn(\"Item.RestoreItem\")"],
+      "old": "    if (!ItemState.guards.Absent(s) && actor.organizationId !== s.organizationId) return yield* ItemNotFound.make({})\n",
+      "new": "",
+      "proof": "test/Item.prove.test.ts",
+      "expect": "rule",
+      "trialRules": ["AnItemIsOfTheOrganizationItsKeyNames", "OnlyItsOwnOrganizationChangesIt"],
+      "trialStories": []
+    },
+    {
+      "key": "item-restore-version",
+      "target": "item",
+      "kind": "check",
+      "file": "src/Item/commands/RestoreItem.command.ts",
+      "anchors": ["Effect.fn(\"Item.RestoreItem\")"],
+      "old": "    if (s.version !== cmd.after) return []\n",
+      "new": "",
+      "proof": "test/Item.prove.test.ts",
+      "expect": "rule",
+      "trialRules": ["ARestoreIsOnlyOfAnUnchangedItemAndExact"],
+      "trialStories": ["Item: a restore of an item changed since its replace records nothing and answers Kept"]
+    },
+    {
+      "key": "item-restore-itemrestored-importid",
+      "target": "item",
+      "kind": "field",
+      "file": "src/Item/commands/RestoreItem.command.ts",
+      "anchors": ["Effect.fn(\"Item.RestoreItem\")", "ItemRestored.Event.make({"],
+      "until": "\n",
+      "old": "importId: cmd.importId,",
+      "new": "importId: ImportKey.make(cmd.after),",
+      "proof": "test/Item.prove.test.ts",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "Item: created, replaced by a second import, the second taken back: the item is the first import's again, and the first can still remove it",
+        "Item: two replaces are taken back in turn, the latest first, each putting back the record and version before it"
+      ]
+    },
+    {
+      "key": "item-restore-itemrestored-fields",
+      "target": "item",
+      "kind": "field",
+      "file": "src/Item/commands/RestoreItem.command.ts",
+      "anchors": ["Effect.fn(\"Item.RestoreItem\")", "ItemRestored.Event.make({"],
+      "until": "\n",
+      "old": "fields: cmd.fields,",
+      "new": "fields: cmd.after,",
+      "proof": "test/Item.prove.test.ts",
+      "expect": "rule",
+      "trialRules": ["ARestoreIsOnlyOfAnUnchangedItemAndExact"],
+      "trialStories": [
+        "Item: created, replaced by a second import, the second taken back: the item is the first import's again, and the first can still remove it",
+        "Item: two replaces are taken back in turn, the latest first, each putting back the record and version before it"
+      ]
+    },
+    {
+      "key": "item-restore-itemrestored-version",
+      "target": "item",
+      "kind": "field",
+      "file": "src/Item/commands/RestoreItem.command.ts",
+      "anchors": ["Effect.fn(\"Item.RestoreItem\")", "ItemRestored.Event.make({"],
+      "until": "\n",
+      "old": "version: cmd.version }",
+      "new": "version: cmd.after }",
+      "proof": "test/Item.prove.test.ts",
+      "expect": "rule",
+      "trialRules": ["ARestoreIsOnlyOfAnUnchangedItemAndExact"],
+      "trialStories": [
+        "Item: created, replaced by a second import, the second taken back: the item is the first import's again, and the first can still remove it",
+        "Item: two replaces are taken back in turn, the latest first, each putting back the record and version before it"
+      ]
+    },
+    {
+      "key": "item-restore-nothing",
+      "target": "item",
+      "kind": "nothing",
+      "file": "src/Item/commands/RestoreItem.command.ts",
+      "anchors": ["Effect.fn(\"Item.RestoreItem\")"],
+      "old": "    return [ItemRestored.Event.make({",
+      "new": "    return []\n    return [ItemRestored.Event.make({",
+      "proof": "test/Item.prove.test.ts",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "Item: created, replaced by a second import, the second taken back: the item is the first import's again, and the first can still remove it",
+        "Item: two replaces are taken back in turn, the latest first, each putting back the record and version before it"
+      ]
+    },
+    {
+      "key": "item-remove-viewer",
+      "target": "item",
+      "kind": "check",
+      "file": "src/Item/commands/RemoveItem.command.ts",
+      "anchors": ["Effect.fn(\"Item.RemoveItem\")"],
+      "old": "    if (actor.role === \"viewer\") return yield* NotPermitted.make({ required: \"editor\" })\n",
+      "new": "",
+      "proof": "test/Item.prove.test.ts",
+      "expect": "rule",
+      "trialRules": ["AViewerChangesNothing"],
+      "trialStories": [
+        "CatalogApi.api: a viewer is refused every command NotPermitted, naming the editor role, and nothing is committed",
+        "Item: a viewer creates, replaces, restores and removes nothing"
+      ]
+    },
+    {
+      "key": "item-remove-organization",
+      "target": "item",
+      "kind": "check",
+      "file": "src/Item/commands/RemoveItem.command.ts",
+      "anchors": ["Effect.fn(\"Item.RemoveItem\")"],
+      "old": "    if (actor.organizationId !== cmd.organizationId) return yield* ItemNotFound.make({})\n",
+      "new": "",
+      "proof": "test/Item.prove.test.ts",
+      "expect": "rule",
+      "trialRules": ["AnItemIsOfTheOrganizationItsKeyNames"],
+      "trialStories": []
+    },
+    {
+      "key": "item-remove-stored",
+      "target": "item",
+      "kind": "check",
+      "file": "src/Item/commands/RemoveItem.command.ts",
+      "anchors": ["Effect.fn(\"Item.RemoveItem\")"],
+      "old": "    if (!ItemState.guards.Stored(s)) return []\n",
+      "new": "    if (!ItemState.guards.Stored(s)) return [ItemRemoved.Event.make({ importId: cmd.importId })]\n",
+      "proof": "test/Item.prove.test.ts",
+      "expect": "rule",
+      "trialRules": ["OnlyACreateRecordsOnAnItemNotStored"],
+      "trialStories": [
+        "Item: a removed item comes back only by a new create, and a late removal naming the old version keeps the new one",
+        "Item: an item that was never created is not replaced, and its restore and its removal answer Kept"
+      ]
+    },
+    {
+      "key": "item-remove-owner",
+      "target": "item",
+      "kind": "check",
+      "file": "src/Item/commands/RemoveItem.command.ts",
+      "anchors": ["Effect.fn(\"Item.RemoveItem\")"],
+      "old": "    if (!ItemState.guards.Absent(s) && actor.organizationId !== s.organizationId) return yield* ItemNotFound.make({})\n",
+      "new": "",
+      "proof": "test/Item.prove.test.ts",
+      "expect": "rule",
+      "trialRules": ["AnItemIsOfTheOrganizationItsKeyNames", "OnlyItsOwnOrganizationChangesIt"],
+      "trialStories": []
+    },
+    {
+      "key": "item-remove-version",
+      "target": "item",
+      "kind": "check",
+      "file": "src/Item/commands/RemoveItem.command.ts",
+      "anchors": ["Effect.fn(\"Item.RemoveItem\")"],
+      "old": "    if (s.version !== cmd.after) return []\n",
+      "new": "",
+      "proof": "test/Item.prove.test.ts",
+      "expect": "rule",
+      "trialRules": ["ARemovalIsOnlyOfAnUnchangedItem"],
+      "trialStories": [
+        "Item: created, replaced by a second import, the second taken back: the item is the first import's again, and the first can still remove it",
+        "Item: a removed item comes back only by a new create, and a late removal naming the old version keeps the new one"
+      ]
+    },
+    {
+      "key": "item-remove-itemremoved-importid",
+      "target": "item",
+      "kind": "field",
+      "file": "src/Item/commands/RemoveItem.command.ts",
+      "anchors": ["Effect.fn(\"Item.RemoveItem\")", "ItemRemoved.Event.make({"],
+      "until": "\n",
+      "old": "importId: cmd.importId }",
+      "new": "importId: ImportKey.make(cmd.after) }",
+      "proof": "test/Item.prove.test.ts",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "Item: created, replaced by a second import, the second taken back: the item is the first import's again, and the first can still remove it",
+        "Item: a removed item comes back only by a new create, and a late removal naming the old version keeps the new one"
+      ]
+    },
+    {
+      "key": "item-remove-nothing",
+      "target": "item",
+      "kind": "nothing",
+      "file": "src/Item/commands/RemoveItem.command.ts",
+      "anchors": ["Effect.fn(\"Item.RemoveItem\")"],
+      "old": "    return [ItemRemoved.Event.make({",
+      "new": "    return []\n    return [ItemRemoved.Event.make({",
+      "proof": "test/Item.prove.test.ts",
+      "expect": "story",
+      "trialRules": [],
+      "trialStories": [
+        "Item: created, replaced by a second import, the second taken back: the item is the first import's again, and the first can still remove it",
+        "Item: a removed item comes back only by a new create, and a late removal naming the old version keeps the new one"
+      ]
     }
   ]
 }

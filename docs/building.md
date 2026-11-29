@@ -69,7 +69,7 @@ this repo, check it in `node_modules/effect/src/` or the guides in `node_modules
 
 The review is also a model of `@alchemy.run/domain` (`packages/catalog/model`: the `Import/` module, one block to a file of its kind
 (`Import.aggregate.ts`, `Import.state.ts`, `Import.transition.ts`, `Import.rejection.ts`, `commands/`, `events/`),
-the `Row/` and `Group/` modules in the same shape, the four `Review/*.decision.ts` each with its command's file
+the `Row/`, `Group/` and `Item/` modules in the same shape, the four `Review/*.decision.ts` each with its command's file
 (`Review/commands/DecideRow.command.ts`) and its rules (`Review/Deciding.transition.ts`), `Catalog.model.ts` and its Api,
 `Catalog.api.ts`). Verify proves its rules from the code of `decide` and `evolve`, so that code is written for two
 readers. Before changing one of those files, read [docs/verify.md](verify.md).

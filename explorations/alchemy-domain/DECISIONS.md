@@ -1091,3 +1091,16 @@ draft of `ItemsStillBeingWritten` in [research 11](research/11-the-refusals-word
 two things; a toast that calls a different row a copy; a reason found only under All; a take-back that happens before
 the person has seen the result. Reverse: a new decision by him.
 
+### 2026-11-29 — Move 3, fifth round: the `Item` aggregate's two answers
+
+| Asked | Options (recommended first) | Answer |
+| --- | --- | --- |
+| A take-back asks to restore or remove an item that is not stored. What does the model answer? | Accepted, nothing written, reply `Kept`, as a changed item gets; refused `ItemNotFound` | "Accept, reply Kept" |
+| Are "not stored" and "another organization's item" one refusal or two? | One, `ItemNotFound`; two rejections | "One, ItemNotFound" |
+
+I chose; the agent recommended the same, both. The first changes what catalog-14 was built on (a refusal, the
+trial's choice): `RestoreItem` and `RemoveItem` of an item that is not stored are accepted, write nothing and reply
+`Kept`, so a take-back's saga (catalog-18) never fails on one. `ItemNotFound` stays for `ReplaceItem` and for a key
+of another organization. Rejected: a saga that has to read a refusal as "nothing to do"; an answer that tells a
+caller a SKU exists in another organization. Reverse: a new decision by him.
+
