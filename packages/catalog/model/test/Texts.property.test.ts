@@ -3,12 +3,8 @@
 // decision again records nothing" compare texts, so they hold only as far as this does.
 import { expect, it } from "@effect/vitest"
 import { decisionOf, nothingDecided, RowDecision } from "@inventory/catalog-contract/Import/Decision.payload"
-import {
-  type ColumnMatch,
-  matchedByHeading,
-  matchedByPerson,
-  notMatched
-} from "@inventory/catalog-contract/Import/Mapping.read"
+import type { ColumnMatch } from "@inventory/catalog-contract/Import/Mapping.read"
+import { matchedByHeading, matchedByPerson, notMatched } from "@inventory/catalog-contract/Import/Mapping.read"
 import { ColumnPick } from "@inventory/catalog-contract/Import/values/ColumnPick.value"
 import { Field, fields } from "@inventory/catalog-contract/values/Field.value"
 import * as A from "effect/Array"

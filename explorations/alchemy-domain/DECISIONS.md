@@ -1113,3 +1113,14 @@ caller a SKU exists in another organization. Reverse: a new decision by him.
 I chose; the agent recommended the same. catalog-02 adds new files only and lands on pull request 119; step 23, which
 waits on shape-rules' step 4, then rewrites its import paths with the rest. Reverse: a new decision by him.
 
+
+### 2026-11-29 — Move 3: layer 1 before module-kinds' step 23, a pull request per item
+
+| Asked | Options (recommended first) | Answer |
+| --- | --- | --- |
+| Layer 1 of move 3 adds blocks to `packages/catalog/model` and edits its ports, where module-kinds' step 23 (48 values into `values/` files) is still open. Which goes first? | Layer 1, a pull request per item; layer 1 on one branch; step 23 first | "Layer 1, a PR per item" |
+
+I chose; the agent recommended the same. Each item of layer 1 is built on its own branch and merged when it is done,
+so step 23, which waits on shape-rules' step 4, can start in any gap between items and then rewrites the new files'
+import paths with the rest. Rejected: one long branch that step 23 would wait behind; holding the uptake until
+step 23 is in main. Reverse: a new decision by him.
