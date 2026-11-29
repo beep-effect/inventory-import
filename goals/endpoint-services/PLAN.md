@@ -19,9 +19,14 @@ from: explorations/ideal-architecture
 | 3 | App: `systemEndpoints`, handed to `handleAll` as the others are | agent | done |
 | 4 | Helpers name their members: the three `ImportStoreMemory` helpers (their actor-first inner helpers renamed `…By`, `…In`), `offService`, and the `InfraSetup` and `Mutants` stand-ins | agent | done |
 | 5 | `service-shape:check` reads member-building helpers and endpoint groups, with tests | agent | done |
-| 6 | `bun run check`, seen on screen, the pull request | agent | doing |
+| 6 | `bun run check`, seen on screen, the pull request | agent | done |
 
 Not a step, and Benjamin's: merging the pull request.
+
+## Closing note
+
+Every endpoint group and member-building helper names its members, and `service-shape:check` holds it with no
+ledger and no new exception. The acceptance in SPEC.md says what was checked and seen.
 
 ## Current blocker
 

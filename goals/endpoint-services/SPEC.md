@@ -2,7 +2,7 @@
 type: Goal
 title: Endpoint services
 description: "Rounds eight and nine of the shape rules, carried out: every API endpoint group names each endpoint as a const and returns them in shorthand, the system group joins them, a helper that builds a service's members names them as SH-1's layers do, and service-shape:check reads both, with no change to what the API does."
-status: active
+status: done
 from: explorations/ideal-architecture
 ---
 
@@ -52,8 +52,11 @@ On 2026-11-29, after round eight, Benjamin chose each of these, and the agent re
 - [x] Each endpoint group and the system group name each endpoint, and `App.handlers.ts` hands each to `handleAll`.
 - [x] The helpers name their members. What each builds is unchanged.
 - [x] `service-shape:check` refuses an inline member of a helper or an endpoint group, and a test proves it.
-- [ ] `bun run check` passes.
-- [ ] Seen on screen: signed in, People lists the organization, and the messy sample imports to the Result step.
+- [x] `bun run check` passes (135 of 135 tasks, 2026-11-29).
+- [x] Seen on screen (dev server on :5174, fresh local database): signed in as Dana Whitfield, Admin; People reads
+  "Example Works (test) · 3 people"; "Use items_messy.csv" opened Review with Needs a decision 24, Cannot import 21,
+  Ready 155 (All 200); "Import 155 items" reached Result with Imported 155, Not imported 45, Already there 0, All 200,
+  each left-out row naming its column and value; Items reads "155 items", page 1 of 8.
 
 ## Decisions
 
