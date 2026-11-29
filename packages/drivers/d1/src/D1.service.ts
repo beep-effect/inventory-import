@@ -15,7 +15,6 @@ import * as D1Client from "@effect/sql-d1/D1Client"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
-import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as S from "effect/Schema"
 import type * as SqlClient from "effect/sql/SqlClient"
@@ -95,37 +94,29 @@ export interface D1BindingShape extends D1Database {}
  */
 export class D1Binding extends Context.Service<D1Binding, D1BindingShape>()($I`D1Binding`) {}
 
-const runBatch: {
-  <E, R>(
-    queries: ReadonlyArray<Pending<unknown, E, R>>
-  ): (client: D1Client.D1Client) => Effect.Effect<ReadonlyArray<unknown>, E | D1Error, R>
-  <E, R>(
-    client: D1Client.D1Client,
-    queries: ReadonlyArray<Pending<unknown, E, R>>
-  ): Effect.Effect<ReadonlyArray<unknown>, E | D1Error, R>
-} = dual(
-  2,
-  Effect.fn("D1.batch")(function* <E, R>(
-    client: D1Client.D1Client,
-    queries: ReadonlyArray<Pending<unknown, E, R>>
-  ): Effect.fn.Return<ReadonlyArray<unknown>, E | D1Error, R> {
-    yield* Effect.annotateCurrentSpan("db.batch.size", queries.length)
-    const built = yield* Effect.forEach(
-      queries,
-      (query, index) =>
-        query.pipe(Effect.mapError((error) => (S.is(D1Error)(error) ? D1Error.atStatement(index)(error) : error))),
-      { concurrency: 1 }
-    )
-    const results = yield* client
-      .batch(A.map(built, (query) => query.statement))
-      .pipe(Effect.mapError(D1Error.at("execute", 0)))
-    return yield* Effect.forEach(
-      A.zip(built, results),
-      ([query, rows], index) => query.decode(rows).pipe(Effect.mapError(D1Error.at("decode", index))),
-      { concurrency: 1 }
-    )
-  })
-)
+const runBatch = Effect.fn("D1.batch")(function* <E, R>({
+  client,
+  queries
+}: {
+  readonly client: D1Client.D1Client
+  readonly queries: ReadonlyArray<Pending<unknown, E, R>>
+}): Effect.fn.Return<ReadonlyArray<unknown>, E | D1Error, R> {
+  yield* Effect.annotateCurrentSpan("db.batch.size", queries.length)
+  const built = yield* Effect.forEach(
+    queries,
+    (query, index) =>
+      query.pipe(Effect.mapError((error) => (S.is(D1Error)(error) ? D1Error.atStatement(index)(error) : error))),
+    { concurrency: 1 }
+  )
+  const results = yield* client
+    .batch(A.map(built, (query) => query.statement))
+    .pipe(Effect.mapError(D1Error.atExecution))
+  return yield* Effect.forEach(
+    A.zip(built, results),
+    ([query, rows], index) => query.decode(rows).pipe(Effect.mapError(D1Error.at("decode", index))),
+    { concurrency: 1 }
+  )
+})
 
 /** TypeScript cannot carry tuple element types through a runtime map. Each answer uses its own statement's schema. */
 function batchOn<const Queries extends ReadonlyArray<Pending<unknown, unknown, unknown>>>(
@@ -136,7 +127,7 @@ function batchOn<E, R>(
   client: D1Client.D1Client,
   queries: ReadonlyArray<Pending<unknown, E, R>>
 ): Effect.Effect<ReadonlyArray<unknown>, E | D1Error, R> {
-  return runBatch(client, queries)
+  return runBatch({ client, queries })
 }
 
 /**
@@ -145,11 +136,16 @@ function batchOn<E, R>(
  * @category services
  */
 export interface D1Shape {
-  /** Runs one statement on its own and decodes its answer. */
+  /**
+   * Runs one statement on its own, then decodes its answer. A decode-stage failure can follow a committed write,
+   * so retrying after that failure can repeat the write.
+   */
   readonly run: <A, E, R>(query: Pending<A, E, R>) => Effect.Effect<A, E | D1Error, R>
   /**
    * Runs statements as one atomic D1 batch: all of them land or none does. A statement that checks a condition
-   * (`WHERE EXISTS (...)`) sees the writes of the statements before it in the same batch.
+   * (`WHERE EXISTS (...)`) sees the writes of the statements before it in the same batch. Result decoding happens
+   * after SQL execution. A decode-stage failure can follow committed writes, so retrying the batch after that
+   * failure can repeat those writes.
    */
   readonly batch: <const Queries extends ReadonlyArray<Pending<unknown, unknown, unknown>>>(
     queries: Queries
@@ -202,7 +198,7 @@ export class D1 extends Context.Service<D1, D1Shape>()($I`D1`) {
       const run: D1Shape["run"] = <A, E, R>(query: Pending<A, E, R>): Effect.Effect<A, E | D1Error, R> =>
         Effect.flatMap(query, (built) =>
           built.statement.pipe(
-            Effect.mapError(D1Error.at("execute", 0)),
+            Effect.mapError(D1Error.atExecution),
             Effect.flatMap((rows) => built.decode(rows).pipe(Effect.mapError(D1Error.at("decode", 0))))
           )
         ).pipe(Effect.withSpan("D1.run"))

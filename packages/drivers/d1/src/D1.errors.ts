@@ -62,6 +62,9 @@ export class D1Error extends S.TaggedError<D1Error, { readonly brand: unique sym
     (cause: unknown): D1Error =>
       D1Error.make({ stage, statement, cause })
 
+  /** Maps an SQL execution failure for which the adapter reports no statement index. */
+  static readonly atExecution = D1Error.at(D1Stage.Enum.execute, 0)
+
   /** Assigns a batch position while preserving the stage and underlying error. */
   static readonly atStatement =
     (statement: number) =>

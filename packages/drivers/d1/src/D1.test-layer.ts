@@ -70,21 +70,19 @@ const runSqlFile = Effect.fnUntraced(function* ({
 }): Effect.fn.Return<void, D1Error, FileSystem.FileSystem | Path.Path> {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
-  const filename = P.isString(file)
-    ? file
-    : yield* path.fromFileUrl(file).pipe(Effect.mapError(D1Error.at("execute", 0)))
-  const text = yield* fs.readFileString(filename).pipe(Effect.mapError(D1Error.at("execute", 0)))
+  const filename = P.isString(file) ? file : yield* path.fromFileUrl(file).pipe(Effect.mapError(D1Error.atExecution))
+  const text = yield* fs.readFileString(filename).pipe(Effect.mapError(D1Error.atExecution))
   const statements = yield* Effect.try({
     try: () => {
       const queries = Str.isEmpty(text) ? [] : unstable_splitSqlQuery(text)
       return A.map(queries, (sql) => db.prepare(sql))
     },
-    catch: D1Error.at("execute", 0)
+    catch: D1Error.atExecution
   })
   if (A.isReadonlyArrayNonEmpty(statements)) {
     yield* Effect.tryPromise({
       try: () => db.batch(statements),
-      catch: D1Error.at("execute", 0)
+      catch: D1Error.atExecution
     })
   }
 })
@@ -115,11 +113,11 @@ export class D1Test {
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem
         const path = yield* Path.Path
-        const configPath = yield* path.fromFileUrl(wranglerConfig).pipe(Effect.mapError(D1Error.at("execute", 0)))
+        const configPath = yield* path.fromFileUrl(wranglerConfig).pipe(Effect.mapError(D1Error.atExecution))
         const proxy = yield* Effect.acquireRelease(
           Effect.tryPromise({
             try: () => getPlatformProxy<{ readonly DB: D1Database }>({ configPath, persist: false }),
-            catch: D1Error.at("execute", 0)
+            catch: D1Error.atExecution
           }),
           (open) =>
             Effect.tryPromise({
@@ -128,8 +126,8 @@ export class D1Test {
             }).pipe(Effect.orDie)
         )
         const db = proxy.env.DB
-        const directory = yield* path.fromFileUrl(options.migrations).pipe(Effect.mapError(D1Error.at("execute", 0)))
-        const names = yield* fs.readDirectory(directory).pipe(Effect.mapError(D1Error.at("execute", 0)))
+        const directory = yield* path.fromFileUrl(options.migrations).pipe(Effect.mapError(D1Error.atExecution))
+        const names = yield* fs.readDirectory(directory).pipe(Effect.mapError(D1Error.atExecution))
         const migrations = A.map(A.sort(A.filter(names, Str.endsWith(".sql")), Order.String), (name) =>
           path.join(directory, name)
         )
