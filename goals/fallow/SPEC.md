@@ -36,25 +36,27 @@ exports and types are removed on touch, not swept.
 
 Pull request 1:
 
-- [ ] `bun run check` passes with `fallow@3.51.0` pinned in the root catalog and a root `.fallowrc.jsonc`. No ignore
+- [x] `bun run check` passes with `fallow@3.51.0` pinned in the root catalog and a root `.fallowrc.jsonc`. No ignore
       takes a whole package out; the re-measured counts are written in PLAN.md.
-- [ ] `fallow doctor` resolves `.fallowrc.jsonc` and reports `Status: ready`, with no warning.
-- [ ] `.agents/skills/fallow` and `.agents/skills/fallow-setup` exist with `.claude/skills` links. The `fallow` MCP
+- [x] `fallow doctor` resolves `.fallowrc.jsonc` and reports `Status: ready`, with no warning.
+- [x] `.agents/skills/fallow` and `.agents/skills/fallow-setup` exist with `.claude/skills` links. The `fallow` MCP
       server is listed in `.mcp.json` and answers `tools/list` with `fix_apply` and `submit_feedback` denied.
-- [ ] `.github/workflows/fallow.yml` posts its comment and check run on pull request 1 itself, and does not fail it.
-- [ ] The nightly mutation and similar-code jobs have each run once by `workflow_dispatch`, with their runtime written
+- [x] `.github/workflows/fallow.yml` posts its comment and check run on pull request 1 itself, and does not fail it.
+- [x] The nightly mutation and similar-code jobs have each run once by `workflow_dispatch`, with their runtime written
       in PLAN.md.
-- [ ] The badge job has written the SVG to the `badges` branch, and the README shows it.
+- [x] The badge job has written the SVG to the `badges` branch, and the README shows it.
 
 Pull request 2:
 
-- [ ] `fallow dead-code` reports no unused files and no unused, unlisted or misplaced dependencies, and every
+- [x] `fallow dead-code` reports no unused files and no unused, unlisted or misplaced dependencies, and every
       deletion was checked by hand.
-- [ ] `fallow architecture --cycles` reports no cycles except the allowed `Otlp` ↔ `Telemetry` one, with its reason.
+- [x] `fallow architecture --cycles` reports no cycles except the allowed `Otlp` ↔ `Telemetry` one, with its reason.
 - [ ] `fallow dead-code --type-aware` checks all 26 projects fully, and the Action runs with `type-aware-require`.
+      Held on decision 14: no blocking diagnostic in any of the 64 projects, but fallow's own abstentions leave the
+      run partial (PLAN, "Type-aware coverage").
 - [ ] `fallow.yml` fails a pull request that adds an unused export, an unused dependency or a cycle. A throwaway
       pull request shows it.
 
 ## Decisions
 
-All in [the exploration's DECISIONS.md](../../explorations/fallow/DECISIONS.md), 1 to 13.
+All in [the exploration's DECISIONS.md](../../explorations/fallow/DECISIONS.md), 1 to 13 answered; 14 open.

@@ -8,7 +8,24 @@ description: Fallow adoption decisions. The open questions first, then the answe
 
 ## Open
 
-None.
+### 14. What type-aware analysis does in CI, since decision 9 cannot be met as written (2026-11-29)
+
+Decision 9 turns on `type-aware-require` once every project is fully checked. Every project now has no blocking
+diagnostic (the Cloudflare patch, and the 64 tsconfig files named, held by `bun run fallow-projects:check`), but
+56 are complete and 8 unavailable: fallow's checker abstains on single candidates by its own rules (a comment in
+front of a declaration, a file reached through a workspace package, a destructured export), and any abstention
+leaves the run partial. With the requirement on, a pull request that only touches `xlsx/src/internal/sheet.ts` would
+fail with nothing wrong in it. The gate's probe fails a new unused export, dependency and cycle the same with and
+without `--type-aware` (goals/fallow, PLAN, "The gate").
+
+- **Leave it out of CI until fallow counts its abstentions apart (recommended).** The gate works without it; the
+  projects list stays current by the law, so turning it on later is one input. Locally `--type-aware` stays opt-in.
+  The 4 inherited false positives it would remove (`SheetReader`'s three members, `TestApp`) stay in the report.
+- `type-aware: true` without the requirement: those 4 go, and a project can no longer fall out unseen, which was
+  decision 9's reason against it alone; it adds the sidecar to every audit.
+- `type-aware-require` anyway: fails pull requests that change nothing wrong.
+
+Reverse: add `type-aware: true` (and `type-aware-require: true`) to the audit step.
 
 ## Answered
 

@@ -8,26 +8,68 @@ from: explorations/fallow
 # Plan
 
 [SPEC](SPEC.md) holds the objective and acceptance; the [brief](../../explorations/fallow/BRIEF.md) holds the sketch.
-Status is `todo`, `doing` or `done`. Pull request 1 is built on the branch `explore/fallow`.
+Status is `todo`, `doing` or `done`. Pull request 1 (#138, merged) was built on the branch `explore/fallow`; pull
+request 2 is the branch `fallow/gate`, which merges the lanes `fallow/sweep`, `fallow/cycles-catalog`,
+`fallow/cycles-review` and `fallow/type-aware` onto main at `975628d2`.
 
 | # | Step | PR | Waits on | Status |
 | --- | --- | --- | --- | --- |
 | 1 | Pin `fallow` and `fallow-similar-code` 3.51.0 in the root catalog | 1 | nothing | done |
 | 2 | `.fallowrc.jsonc` from research 01 §9, without its two package ignores; re-measure | 1 | 1 | done ("Measured" below) |
 | 3 | Skills in `.agents/skills` with links; MCP server in `.mcp.json` and `.codex/config.toml`; a row in `docs/agents.md` | 1 | 1 | done |
-| 4 | `fallow.yml` on pull requests, advisory: the audit in fallow's comment and check run; the security candidates in a sticky comment the workflow writes, since the Action posts none for `security` | 1 | 2 | built; seen on CI waits on the push |
-| 5 | Nightly mutation and similar-code jobs (in `fallow.yml`, not `proofs-nightly.yml`, which opens an issue on a failure); time one run of each | 1 | 2 | built; the workstation's mutation timing is below; CI's waits on the merge |
-| 6 | Badge job and `badges` branch; README link | 1 | 2 | built; the branch is written by the first push to main after the merge |
-| 7 | Delete the confirmed-unused files and dependencies | 2 | PR 1 merged | done on `fallow/sweep`: `dead-code` reports 0 unused files and dependencies, 0 unlisted dependencies and binaries (51 issues left, from 61) |
-| 8 | Break the value cycles; allow `Otlp` ↔ `Telemetry` with its reason | 2 | PR 1 merged | todo |
-| 9 | Type-aware coverage: all 26 projects; `type-aware-require` in the Action | 2 | PR 1 merged | doing: no blocking diagnostic in any of the 64 projects; 56 complete, 8 unavailable from fallow's abstentions; `type-aware-require` is not added, since those abstentions leave the run partial ("Type-aware coverage" below) |
-| 10 | Gate on new dead code, dependency and cycle findings | 2 | 7 to 9 | todo |
+| 4 | `fallow.yml` on pull requests, advisory: the audit in fallow's comment and check run; the security candidates in a sticky comment the workflow writes, since the Action posts none for `security` | 1 | 2 | done: on #138 the audit's comment and check run and the security comment posted, and the run passed (49 s) |
+| 5 | Nightly mutation and similar-code jobs (in `fallow.yml`, not `proofs-nightly.yml`, which opens an issue on a failure); time one run of each | 1 | 2 | done: the `workflow_dispatch` run 46274820352 is timed below ("Nightly, on CI") |
+| 6 | Badge job and `badges` branch; README link | 1 | 2 | done: the `badges` branch holds `health.svg`, and the README shows it |
+| 7 | Delete the confirmed-unused files and dependencies | 2 | PR 1 merged | done (`fallow/sweep`): `dead-code` reports 0 unused files and dependencies, 0 unlisted dependencies and binaries |
+| 8 | Break the value cycles; allow `Otlp` ↔ `Telemetry` with its reason | 2 | PR 1 merged | done (`fallow/cycles-catalog`, `fallow/cycles-review`): `architecture --cycles` reports 0; the 24 of catalog web and the 5 of review were broken by moving code down, none hidden behind `import()` or a type-only import |
+| 9 | Type-aware coverage: all 26 projects; `type-aware-require` in the Action | 2 | PR 1 merged | held on decision 14: no blocking diagnostic in any of the 64 projects; 56 complete, 8 unavailable from fallow's abstentions; `type-aware-require` is not added, since those abstentions leave the run partial ("Type-aware coverage" below) |
+| 10 | Gate on new dead code, dependency and cycle findings | 2 | 7 and 8 | done: `fail-on-issues: true`; complexity and clones at `warn` ("The gate" below) |
 
-Benjamin's: running `fallow similar-code setup --local` once on DankStation (decision 6). The `workflow_dispatch`
-runs of step 5 and the first run of step 6 need the workflows on `main` or a push of the branch, so they happen after
-PR 1 is pushed.
+Benjamin's: running `fallow similar-code setup --local` once on DankStation (decision 6), and decision 14.
 
 ## Measured
+
+### Pull request 2, on `fallow/gate`
+
+fallow 3.51.0 with `.fallowrc.jsonc` as committed, on the lanes merged onto main at `975628d2` (2026-11-29):
+
+| Analysis | Pull request 1 | Pull request 2 |
+| --- | --- | --- |
+| `dead-code` issues | 61 | 22: 11 unused exports, 3 unused types, 3 unused class members, 1 unused namespace member, 1 unused component prop, 3 duplicate exports; no unused file, dependency, unlisted dependency or binary, and no cycle |
+| `architecture --cycles` | 29 | 0 (`Otlp` ↔ `Telemetry` allowed) |
+| `dupes` | 1.58 %, 129 clone groups | 1.62 %, 137 clone groups (main's own growth since) |
+| `health --score` | 74.2 (B) | 87.6 (A); what is left is unit size (10) and coupling (2.4) |
+| `doctor` | `ready` | `ready` |
+
+The 22 left are exports, types and members, removed on touch (decision 11). main renamed `packages/*/model` to
+`packages/*/domain` while the lanes ran; the type-aware list follows it, and the new law caught the six stale paths.
+
+### The gate
+
+`fallow audit --base origin/main`, `gate: new-only`. On this branch: verdict `warn`, exit 0 (one inherited dead-code
+finding, 14 complexity findings, all inherited, one clone group introduced, which is a warning). 3 min 10 s on the
+workstation with `--type-aware`, most of it building the base. With the gate's rules, a probe that adds an
+export nothing imports (`usage/contract/src/internal/identity.ts`), an unused workspace dependency (`@beep/csv` in
+`usage/contract`) and an import cycle (identity ↔ `ModelCall.payload.ts`) gives verdict `fail`, exit 1, three
+findings introduced, the same with and without `--type-aware`. So the gate does not need type-aware analysis to catch
+a new unused export. Complexity and clones introduced fail by default; the five rules
+(`complexity-cyclomatic`, `-cognitive`, `-crap`, `-file-lines`, `introduced-clone-group`) at `warn` keep them
+reports (decision 10). The security step runs when the audit fails.
+
+### Nightly, on CI
+
+The `workflow_dispatch` run 46274820352 (2026-11-29, on main before the rename):
+
+| Job | Time | Result |
+| --- | --- | --- |
+| Mutation, `packages/catalog/model` | 50 min 23 s | 9,737 mutants; 6,702 answered before the 55-minute budget, 3,035 left for the next night: 2,507 killed, 1,153 survived, 2,988 with no test reaching them, 28 runtime errors; score 68.6 %, coverage 69.3 %. 5 baseline failures, as on the workstation |
+| Mutation, `packages/usage/model` | 1 min 58 s | finished: all 209 mutants in 96 s (61 killed, 53 survived, 79 with no test, 15 pruned); score 53.9 % |
+| Similar code | 12 min 25 s | 265 candidate pairs, the model downloaded and cached |
+
+usage's run was short because the package is small, not because it failed: its report says complete, with no
+baseline failure.
+
+### Pull request 1
 
 On the branch rebased onto main at `565dcaeb`, with `.fallowrc.jsonc` as committed (fallow 3.51.0, 2026-11-29):
 
