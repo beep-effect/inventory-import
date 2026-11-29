@@ -1,0 +1,181 @@
+/**
+ * The decisions' pure rules: which files are logs and which are decisions, what a decision's frontmatter says, and
+ * how the entries a branch added to a frozen log are cut into files, word for word.
+ *
+ * @packageDocumentation
+ */
+import * as A from "effect/Array"
+import { pipe } from "effect/Function"
+import * as O from "effect/Option"
+import * as Str from "effect/String"
+
+/** The file names of a log: a packet's decisions, and a goal's field verdicts. */
+export const logNames: ReadonlyArray<string> = ["DECISIONS.md", "VERDICTS.md"]
+
+/** The last segment of a path. */
+export const baseName = (file: string): string =>
+  pipe(
+    Str.split("/")(file),
+    A.last,
+    O.getOrElse(() => file)
+  )
+
+/** The folder of a path; "" for a file at the root. */
+export const folderOf = (file: string): string => pipe(Str.split("/")(file), A.dropRight(1), A.join("/"))
+
+/** Whether the path is a log. */
+export const isLog = (file: string): boolean => A.contains(logNames, baseName(file))
+
+/** Whether the path is a file of a `decisions/` folder. */
+export const isDecisionFile = (file: string): boolean => /(^|\/)decisions\/[^/]+\.md$/.test(file)
+
+/** Whether a decision file is named `<date>-<slug>.md`. */
+export const isNamed = (file: string): boolean => /^\d{4}-\d{2}-\d{2}-[a-z0-9]+(-[a-z0-9]+)*\.md$/.test(baseName(file))
+
+/** The folder a log's entries go to: `decisions` beside `DECISIONS.md`, `verdicts` beside `VERDICTS.md`. */
+export const folderFor = (log: string): string => {
+  const folder = folderOf(log)
+  const name = baseName(log) === "VERDICTS.md" ? "verdicts" : "decisions"
+  return Str.isEmpty(folder) ? name : `${folder}/${name}`
+}
+
+/** A frontmatter value without the quotes it may be written in. */
+const unquoted = (value: string): string => {
+  const trimmed = Str.trim(value)
+  return /^".*"$/.test(trimmed)
+    ? pipe(trimmed, Str.slice(1, -1), Str.replaceAll('\\"', '"'), Str.replaceAll("\\\\", "\\"))
+    : trimmed
+}
+
+/** The value of one field of a file's frontmatter; none when the file has no frontmatter or no such field. */
+export const field: (name: string) => (text: string) => O.Option<string> = (name) => (text) => {
+  const lines = Str.split("\n")(text)
+  if (
+    !pipe(
+      A.head(lines),
+      O.exists((line) => Str.trim(line) === "---")
+    )
+  )
+    return O.none()
+  const block = A.takeWhile(A.drop(lines, 1), (line) => Str.trim(line) !== "---")
+  return pipe(
+    A.findFirst(block, Str.startsWith(`${name}:`)),
+    O.map((line) => unquoted(Str.slice(Str.length(name) + 1)(line))),
+    O.filter(Str.isNonEmpty)
+  )
+}
+
+/** A title as a file's slug: lower case, a hyphen for each run of anything else, sixty characters at most. */
+export const slugOf = (title: string): string => {
+  const whole = pipe(Str.toLowerCase(title), Str.replace(/[^a-z0-9]+/g, "-"), Str.replace(/^-+|-+$/g, ""))
+  const words = Str.split("-")(whole)
+  const fitting = A.filter(
+    A.map(words, (_, index) => A.join(A.take(words, index + 1), "-")),
+    (start) => Str.length(start) <= 60
+  )
+  return pipe(
+    A.last(fitting),
+    O.filter(Str.isNonEmpty),
+    O.getOrElse(() => "entry")
+  )
+}
+
+/** An entry a branch added to a log: its heading's words, its day when the heading names one, and its lines. */
+export interface Entry {
+  readonly title: string
+  readonly date: O.Option<string>
+  readonly body: ReadonlyArray<string>
+}
+
+/** What was added to a log: whole entries, and the first added line that belongs to none, when there is one. */
+export interface Added {
+  readonly entries: ReadonlyArray<Entry>
+  readonly stray: O.Option<string>
+}
+
+/** How deep a heading is; 0 for a line that is not one. */
+const depth = (line: string): number => Str.length(/^#{1,6}(?= )/.exec(line)?.[0] ?? "")
+
+/** A heading's words: without its marks, a number it starts with, and the day it names. */
+const titleOf = (heading: string): string =>
+  pipe(
+    heading,
+    Str.replace(/^#+ +/, ""),
+    Str.replace(/^\d+[a-z]?\. +/, ""),
+    Str.replace(/^\d{4}-\d{2}-\d{2}\s*[—–:-]\s*/, ""),
+    Str.replace(/[ ,]*\(?\d{4}-\d{2}-\d{2}\)?(?=[^0-9]*$)/, ""),
+    Str.trim
+  )
+
+/** The lines without the blank ones they start and end with. */
+const trimmedLines = (lines: ReadonlyArray<string>): ReadonlyArray<string> =>
+  pipe(
+    A.dropWhile(lines, (line) => Str.isEmpty(Str.trim(line))),
+    A.reverse,
+    A.dropWhile((line) => Str.isEmpty(Str.trim(line))),
+    A.reverse
+  )
+
+/**
+ * Cuts the lines a branch added to a log into entries: an entry starts at a heading as deep as the first added
+ * heading, or shallower, and runs to the next. A line that is not blank before the first heading belongs to no entry.
+ */
+export const entriesOf = (added: ReadonlyArray<string>): Added => {
+  const level = pipe(
+    A.findFirst(added, (line) => depth(line) > 0),
+    O.map(depth),
+    O.getOrElse(() => 0)
+  )
+  const starts = (line: string): boolean => depth(line) > 0 && depth(line) <= level
+  const before = A.takeWhile(added, (line) => !starts(line))
+  const groups = A.reduce(A.drop(added, A.length(before)), A.empty<ReadonlyArray<string>>(), (sofar, line) =>
+    starts(line)
+      ? A.append(sofar, A.of(line))
+      : pipe(
+          A.last(sofar),
+          O.match({
+            onNone: () => sofar,
+            onSome: (group) => A.append(A.dropRight(sofar, 1), A.append(group, line))
+          })
+        )
+  )
+  return {
+    stray: A.findFirst(before, (line) => Str.isNonEmpty(Str.trim(line))),
+    entries: A.flatMap(groups, (group) =>
+      pipe(
+        A.head(group),
+        O.map((heading): Entry => ({
+          title: titleOf(heading),
+          date: O.fromNullishOr(/\d{4}-\d{2}-\d{2}/.exec(heading)?.[0]),
+          body: trimmedLines(A.drop(group, 1))
+        })),
+        O.toArray
+      )
+    )
+  }
+}
+
+/** The lines a unified diff with no context adds, and the first line it takes away, when it takes one. */
+export const diffLines = (
+  diff: string
+): { readonly added: ReadonlyArray<string>; readonly removed: O.Option<string> } => {
+  const lines = A.dropWhile(Str.split("\n")(diff), (line) => !Str.startsWith("@@")(line))
+  return {
+    added: A.flatMap(lines, (line) =>
+      Str.startsWith("+")(line) ? A.of(Str.slice(1)(line)) : Str.startsWith("@@")(line) ? A.of("") : A.empty<string>()
+    ),
+    removed: pipe(A.findFirst(lines, Str.startsWith("-")), O.map(Str.slice(1)))
+  }
+}
+
+/** A decision or verdict file's text: its frontmatter, then the entry's own lines, word for word. */
+export const fileText = (file: { readonly entry: Entry; readonly date: string; readonly type: string }): string => {
+  const title = pipe(file.entry.title, Str.replaceAll("\\", "\\\\"), Str.replaceAll('"', '\\"'))
+  return `${A.join(
+    A.appendAll(
+      ["---", `type: ${file.type}`, `title: "${title}"`, `date: ${file.date}`, "state: answered", "---", ""],
+      file.entry.body
+    ),
+    "\n"
+  )}\n`
+}

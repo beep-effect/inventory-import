@@ -1,5 +1,9 @@
 # Decisions
 
+> Frozen on 2026-11-29: this log takes no further entry. A new decision is its own file in the folder `decisions/` beside
+> this file, named `<date>-<slug>.md`; `bun run beep decisions move` moves an entry a branch added here. The reason is in
+> `explorations/merge-conflicts/decisions/2026-11-29-old-logs-frozen.md`.
+
 ## What I was asked to build
 
 An operations admin at a warehouse loads inventory items in bulk from a file and must "trust what got in and what

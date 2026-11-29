@@ -16,8 +16,9 @@ Treat this repo's architecture docs as target doctrine. If current code disagree
 This skill is where an `/explore` session goes when an exploration packet
 needs the operator (align questions, direction calls, shape reviews,
 definition-of-ready gaps); the explore session never stops there (ruling
-2026-10-14). In that mode the packet's own `DECISIONS.md` is the decision
-surface: log each settled round there (Question / Answer / Rationale) and sync
+2026-10-14). In that mode the packet's own `decisions/` folder is the decision
+surface: write each settled answer there as its own file, `<date>-<slug>.md`
+(Question / Answer / Rationale; a `DECISIONS.md` is frozen), and sync
 manifest `openQuestions`. Touch the architecture docs below only when a round
 changes architecture-wide doctrine. Keep running rounds and advancing the
 packet stages until it is graduated, parked, or killed; the guided closeout

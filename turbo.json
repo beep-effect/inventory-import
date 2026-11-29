@@ -761,6 +761,9 @@
     "//#docs:check": {
       "dependsOn": ["@beep/repo-cli#transit"],
       "inputs": [
+        "DECISIONS.md",
+        "VERDICTS.md",
+        "decisions/**",
         "docs/**",
         "explorations/**",
         "goals/**",
