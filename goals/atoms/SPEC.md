@@ -62,6 +62,25 @@ its registry is merged by hand. PLAN.md, "The kit on atoms", has the batches.
   `Option` for absence, no `except?:` arrays, `revert.how` a named literal domain (A6).
 - [x] The hook count of the brief's inventory, before and after, in PLAN.
 
+Checked item by item on 2026-11-29 at `d037dbbe` (the close, PLAN "The kit's close"):
+
+1. The lint: `apps/inventory`, `access-web`, `catalog-web` and `review` extend `.oxlintrc.atoms.jsonc`, and the kit's
+   two folders are read whole by `packages/ui/.oxlintrc.kit.json`; `bun run check` holds both.
+2. `git grep "@tanstack/react-query"` finds only the atoms lint's own refusal of it; no package declares it.
+3. The rebuilds' tests: `Paging.atoms.test.ts` ("keeps the previous page's rows, waiting, until the next page has
+   come"), `Optimistic.atoms.test.ts` ("shows both at once and ends with both, read again once"),
+   `ReviewRegion.atoms.test.ts` ("undoes and brings back a decision on the caller's atom ...").
+4. The tests drive atoms through a registry (38 test files), none names `QueryClient`, `react-query` or `renderHook`,
+   and `bun run check:full` passes, 138 of 138.
+5. Each step's `check:full` and screen pass are in PLAN, "Proof", and the kit's batches in their entries.
+6. The end pass: `docs/qa/QA.md`, "the atoms goal's last pass" (200 rows, 155 imported, 155 stored, and the rest of
+   the list). The two findings there that come from `main` are left for Benjamin.
+7. `Action` is a tagged union read with one exhaustive `Action.match` in `act`. It is the schema's form
+   (`ActionType.toTaggedUnion("type")`), not `Data.taggedEnum`: "no `switch`" (2026-11-20) allows either, and the
+   schema form came with the dependency update of that day (`476d1794`). `Outcome.focus`, `UndoStep.before` and
+   `UndoStep.focus` are `Option`s; no `except?:` is left; `revert.how` is the literal domain `"undo" | "reject"`.
+8. The hook count: PLAN, "The hook count", the last line "After step 11 (the kit)".
+
 ## Decisions
 
 [DECISIONS.md](../../explorations/ideal-architecture/DECISIONS.md): "client state, reversed", "atoms A1" to "atoms A5",
