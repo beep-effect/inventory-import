@@ -1,0 +1,180 @@
+// What a release reads and writes, as functions that ask for no service: a version, the branch of a version and
+// the line of a branch, the notes, the version file and the lockfile, and `git cherry`'s answer.
+import * as A from "effect/Array"
+import { dual } from "effect/Function"
+import * as O from "effect/Option"
+import * as Result from "effect/Result"
+import * as Str from "effect/String"
+
+/** The file that holds the app's version. */
+export const versionFile = "apps/inventory/package.json"
+
+/**
+ * The file the release notes are written to, newest first. It lives on release branches only (a release commit is
+ * never on main): a new line's file starts from the file of the highest release there is, so it holds that release's
+ * history. A patch made on an older line after the highest line was cut is in that older line's file only.
+ */
+export const notesFile = "CHANGELOG.md"
+
+/** The lockfile, which repeats the app's version: a release commit moves both, so an install leaves the tree clean. */
+export const lockFile = "bun.lock"
+
+/**
+ * A version, `<major>.<minor>.<patch>`.
+ *
+ * @category models
+ */
+export interface Version {
+  readonly major: number
+  readonly minor: number
+  readonly patch: number
+}
+
+/**
+ * A version from its text, with or without the tag's `v`.
+ *
+ * @example versionOf("v0.7.1") // O.some({ major: 0, minor: 7, patch: 1 })
+ * @example versionOf("0.7") // O.none()
+ */
+export const versionOf = (text: string): O.Option<Version> =>
+  O.map(Str.match(/^v?(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})$/)(Str.trim(text)), (found) => ({
+    major: Number(found[1]),
+    minor: Number(found[2]),
+    patch: Number(found[3])
+  }))
+
+/** A version as it is written, without the `v`. */
+export const written = (version: Version) => `${version.major}.${version.minor}.${version.patch}`
+
+/** The branch a version is released from. */
+export const branchOf = (version: Version) => `release/${version.major}.${version.minor}`
+
+/**
+ * The major and minor a release branch is for, when the branch is one.
+ *
+ * @example releaseLineOf("release/0.7") // O.some({ major: 0, minor: 7 })
+ * @example releaseLineOf("main") // O.none()
+ */
+export const releaseLineOf = (branch: string): O.Option<{ readonly major: number; readonly minor: number }> =>
+  O.map(Str.match(/^release\/(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})$/)(branch), (found) => ({
+    major: Number(found[1]),
+    minor: Number(found[2])
+  }))
+
+/**
+ * The heading over the commits a patch carries that differ from main's (Benjamin's decision of 2026-11-22, "Accept,
+ * and name it"): in the notes, the tag's message and what the command and the deploy guard print.
+ */
+export const pickedTitle = "Picked with changes"
+
+/** The commit kinds the notes name, in the order they are listed. */
+const sections: ReadonlyArray<readonly [string, string]> = [
+  ["feat", "Added"],
+  ["fix", "Fixed"],
+  ["perf", "Faster"],
+  ["refactor", "Changed underneath"],
+  ["docs", "Documents"],
+  ["test", "Tests"],
+  ["chore", "Upkeep"]
+]
+
+/**
+ * The release notes from the subjects of the commits since the last release, grouped by their conventional type. A
+ * subject that has none is listed under "Other"; a merge's subject is left out (its commits are listed).
+ *
+ * @example notesOf({ tag: "v0.7.0", date: "2026-11-22", subjects: ["feat: a staging stage", "fix(ui): the key"] })
+ * // "## v0.7.0 — 2026-11-22\n\nAdded\n\n- a staging stage\n\nFixed\n\n- the key\n"
+ */
+export const notesOf = (input: {
+  readonly tag: string
+  readonly date: string
+  readonly subjects: ReadonlyArray<string>
+  /** Each commit that was picked from main with changes, as the release names it. */
+  readonly changed?: ReadonlyArray<string>
+}): string => {
+  const kept = A.filter(input.subjects, (subject) => !Str.startsWith("Merge ")(subject))
+  const typed = A.map(kept, (subject) =>
+    O.match(Str.match(/^([a-z]+)(?:\([^)]*\))?!?: (.+)$/)(subject), {
+      onNone: () => ({ type: "other", text: subject }),
+      onSome: (found) => ({ type: `${found[1]}`, text: `${found[2]}` })
+    })
+  )
+  const known = A.map(sections, ([type]) => type)
+  const groups = A.append(
+    A.map(sections, ([type, title]) => [title, A.filter(typed, (one) => one.type === type)] as const),
+    ["Other", A.filter(typed, (one) => !A.contains(known, one.type))] as const
+  )
+  const listed = A.filter(groups, ([, commits]) => A.isReadonlyArrayNonEmpty(commits))
+  const body = A.isReadonlyArrayNonEmpty(listed)
+    ? A.join(
+        A.map(
+          listed,
+          ([title, commits]) =>
+            `${title}\n\n${A.join(
+              A.map(commits, (one) => `- ${one.text}`),
+              "\n"
+            )}\n`
+        ),
+        "\n"
+      )
+    : "Nothing but the version.\n"
+  const changed = input.changed ?? []
+  const picked = A.isReadonlyArrayNonEmpty(changed)
+    ? `\n${pickedTitle}\n\n${A.join(
+        A.map(changed, (one) => `- ${one}`),
+        "\n"
+      )}\n`
+    : ""
+  return `## ${input.tag} — ${input.date}\n\n${body}${picked}`
+}
+
+/** The lines of git's answer, none for an empty one. */
+export const linesOf = (text: string) => A.filter(Str.split("\n")(text), Str.isNonEmpty)
+
+/** The app's version file with another version, every other byte as it was. */
+export const withVersion: {
+  (version: Version): (text: string) => string
+  (text: string, version: Version): string
+} = dual(2, (text: string, version: Version) =>
+  Str.replace(/("version"\s*:\s*")[^"]*(")/, `$1${written(version)}$2`)(text)
+)
+
+/** The version the app's file says, if it says one. */
+export const versionInFile = (text: string): O.Option<Version> =>
+  O.flatMap(Str.match(/"version"\s*:\s*"([^"]*)"/)(text), (found) => versionOf(`${found[1]}`))
+
+/** The lockfile with the app's version moved, every other byte as it was. */
+export const lockWithVersion: {
+  (version: Version): (text: string) => string
+  (text: string, version: Version): string
+} = dual(2, (text: string, version: Version) =>
+  Str.replace(/("apps\/inventory":\s*\{[^{}]*?"version":\s*")[^"]*(")/, `$1${written(version)}$2`)(text)
+)
+
+/** One commit as `git cherry` lists it: its hash, and whether the upstream holds a commit with the same change. */
+export interface Compared {
+  readonly sha: string
+  readonly held: boolean
+}
+
+/**
+ * `git cherry`'s answer, read whole, or the first line that names no commit. Without `-v` a line is a sign and a full
+ * hash and nothing a commit's author wrote, so no message (an empty one least of all) can change how a line reads.
+ * A line that is anything else is never skipped: a commit dropped here would be a commit nobody compared with main.
+ *
+ * @example comparedOf("+ 4b825dc642cb6eb9a060e54bf8d69288fbee4904") // Result.succeed([{ sha: "4b82…", held: false }])
+ * @example comparedOf("+ 4b825dc fix: a subject") // Result.fail("+ 4b825dc fix: a subject")
+ */
+export const comparedOf = (cherry: string): Result.Result<ReadonlyArray<Compared>, string> =>
+  Result.all(
+    A.map(linesOf(cherry), (one) =>
+      O.match(Str.match(/^([+-]) ([0-9a-f]{40,64})$/)(one), {
+        onNone: () => Result.fail(one),
+        onSome: (found): Result.Result<Compared, string> =>
+          Result.succeed({ sha: `${found[2]}`, held: found[1] === "-" })
+      })
+    )
+  )
+
+/** A commit's hash as it is printed: its first seven characters. */
+export const short = (sha: string) => Str.slice(0, 7)(sha)

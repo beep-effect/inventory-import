@@ -1,0 +1,116 @@
+// A draft's confirm: what is sent with it, and what holds it back until a newer picture is read.
+// Its package's own: the events of `Draft.state.ts` (`draftEvents.ts`) confirm through it.
+import * as A from "effect/Array"
+import { dual, identity } from "effect/Function"
+import * as O from "effect/Option"
+import * as R from "effect/Record"
+import type { StaleAccept } from "@inventory/catalog-contract/Import/Decision.payload"
+import {
+  type Draft,
+  DraftEffect,
+  HeldBack,
+  type Side,
+  type Stepped,
+  changesBetween,
+  deltaOf,
+  hasDecision,
+  only,
+  sameDecision,
+  shown
+} from "../Draft.state.ts"
+import { matchWithin, oldestOf } from "./draftParts.ts"
+import { changesOf, heldAt, heldDecisions } from "./draftHolds.ts"
+import { lined } from "./draftLines.ts"
+import { sending } from "./draftSaves.ts"
+
+/**
+ * The confirm is not made: the import changed since the picture it was pressed on. Said on the screen: nothing was
+ * imported, and the newer picture is asked for (`read` false) or has been read, with the rows `counted` as decided
+ * otherwise so far and any accepts taken back. The person's rows are saved as any decision is.
+ */
+export const holdingBack: {
+  (draft: Draft, why: { readonly until: number; readonly accepts: ReadonlyArray<StaleAccept> }): Draft
+  (why: { readonly until: number; readonly accepts: ReadonlyArray<StaleAccept> }): (draft: Draft) => Draft
+} = dual(2, (draft: Draft, why: { readonly until: number; readonly accepts: ReadonlyArray<StaleAccept> }): Draft => {
+  const before = O.match(draft.heldBack, { onNone: () => HeldBack.make({}), onSome: identity })
+  return reached({
+    ...draft,
+    confirm: "idle",
+    seenWhileWaiting: O.none(),
+    heldUntil: O.isSome(draft.heldBack) ? Math.max(draft.heldUntil, why.until) : why.until,
+    heldBack: O.some({ read: false, apart: before.apart, accepts: [...before.accepts, ...why.accepts] })
+  })
+})
+
+/**
+ * A held-back confirm, as the screen holds it now: read once the picture held has reached the revision it waits for
+ * (and read from then on), with the rows the server decides otherwise than when the person pressed.
+ */
+export const reached = (draft: Draft): Draft =>
+  O.match(draft.heldBack, {
+    onNone: () => draft,
+    onSome: (why) => {
+      const read = why.read || (O.isSome(draft.held) && heldAt(draft) >= draft.heldUntil)
+      // Rows whose decisions were taken back are named apart, not counted again here.
+      const apart = R.keys(
+        R.filter(
+          changesBetween({ before: draft.pressedOn, after: shown(draft) }),
+          (_change, rowId) => !A.some(why.accepts, (taken) => taken.rowId === rowId)
+        )
+      ).length
+      return read === why.read && apart === why.apart ? draft : { ...draft, heldBack: O.some({ ...why, read, apart }) }
+    }
+  })
+
+/**
+ * True when a row can ride with a confirm on the picture held: the server does not judge a confirm's rows one by one,
+ * it makes it only while it is at that picture, so what a row that waited stands over is compared with that very
+ * picture. A row with parts from before and after a match, or over what a match may have left, is the server's to judge
+ * first.
+ */
+const rides = (draft: Draft, side: Side, rowId: string): boolean => {
+  const theirs = R.get(heldDecisions(draft), rowId)
+  return (
+    O.isNone(matchWithin(draft, side)) &&
+    (side.live || sameDecision(side.decision, theirs) || hasDecision(side.seen, theirs))
+  )
+}
+
+/**
+ * Sends the confirm, when the screen holds a picture with nothing of the person's on its way over it: it names that
+ * picture's revision and carries the rows not sent yet, which are what the screen shows over it. The rows ride in
+ * `flight`, so no save goes out beside the confirm. Nothing is confirmed while a line asks (Benjamin, 2026-11-21: "Wait
+ * until she picks"), whether pressed now or waiting on a save.
+ */
+export const confirming = (input: Draft): Stepped => {
+  const draft = lined(input)
+  if (!R.isEmptyReadonlyRecord(draft.lines)) {
+    return only({ ...draft, confirm: "idle", seenWhileWaiting: O.none(), stopped: draft.stopped + 1 })
+  }
+  if (O.isNone(draft.held)) return only({ ...draft, confirm: "idle" })
+  if (!R.every(draft.unsent, (side, rowId) => rides(draft, side, rowId))) {
+    const saved = sending({ ...draft, confirm: "waiting" })
+    return O.isSome(saved.draft.flight) ? saved : { ...saved, draft: { ...saved.draft, confirm: "idle" } }
+  }
+  const id = draft.lastId + 1
+  const { revision } = draft.held.value
+  return {
+    draft: {
+      ...draft,
+      lastId: id,
+      flight: O.some({ id, rows: draft.unsent }),
+      unsent: {},
+      confirm: "out",
+      seenWhileWaiting: O.none(),
+      confirmOn: revision
+    },
+    effects: [
+      DraftEffect.Confirm({
+        id,
+        revision,
+        madeOn: R.map(draft.unsent, oldestOf),
+        delta: deltaOf(changesOf(draft.unsent))
+      })
+    ]
+  }
+}

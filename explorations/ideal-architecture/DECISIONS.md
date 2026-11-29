@@ -2622,3 +2622,95 @@ This repository is public.
 Reverse: delete `packages/tooling/tool/cli/src/commands/Pr` and its tests, take the `gh` hook out of
 `.claude/settings.json` and `.claude/hooks/`, and put `gh pr create` back in `CLAUDE.md`'s pull request rule. A
 footer already on a pull request is text between two markers and can be deleted by hand.
+
+**Choices made while building** (for review; none changes an answer above):
+
+- **Two lines a session.** The title in bold ends with a backslash, Markdown's hard break, so what ran it sits on the
+  line under it inside the same item.
+- **What a title may not do in the list.** HTML characters and Markdown punctuation are entities; `@` and `#` are
+  followed by an empty comment, so a title mentions nobody and links no issue. Inside the twin `<`, `>` and `&` are
+  unicode escapes, so no title closes the comment. A published title is exactly what sanitising leaves (one plain
+  space between words), so the twin reads back the title written; the property test found the case where it did not.
+- **When a line is newest.** `stampedAt` is when the line last changed, not when it was last stamped: a stamp that
+  changes nothing keeps the line's place and time, which is what makes a second run write nothing. A line that
+  changes moves to the front.
+- **What a stamp keeps.** A title or model already on a line stays when this lookup found none, so a failed lookup
+  never blanks a line. `opened` is never turned into `pushed`. `pr body` stamps `pushed`. A diff that cannot be read
+  keeps the twin's packets.
+- **Titles off.** `git config beep.provenance.titles off` strips every title from every line of the footer, old ones
+  too, and no title lookup is made; the T3 walk still runs, for the root thread's id.
+- **The budget.** Each lookup has 3 seconds, and the T3 walk and the harness's lookups run at once, not 2 seconds in
+  all: one `t3` start took about a second on this workstation, and a two-step walk would not fit. A lookup that runs
+  out is a sentence and an untitled line, never a failure.
+- **Codex.** The model is the `threads.model` column, how it was started is its `source` (`codex-tui`, `codex-exec`,
+  `codex-app`, and `t3-code` under T3), and the database is read with the `sqlite3` program, read-only, selecting
+  `id`, `name`, `model` and `source` alone: `bun:sqlite` is not there when the tests run on Node. The model of a
+  session under T3 that its harness does not give is the T3 thread's.
+- **GitHub.** A body goes to `gh` on standard input, never in an argument, and is written with `gh api -X PATCH
+  …/pulls/<n> --input -` from a JSON document, so nothing in it is read as a flag or converted.
+- **The dry run.** `pr footer` prints the footer for the branch with no GitHub, as a pull request with no footer
+  would get it; `pr` is optional in the twin for that reason.
+- **Reading a body.** The footer read is the last start marker on a line of its own with the first end marker after
+  it, and a body's line endings are made `\n` before it is compared, as GitHub hands back a body edited in the
+  browser with `\r\n`.
+- **The hook.** `gh pr create` is refused in any form, `gh pr edit` only with a body flag, and `-R`/`--repo` is read
+  past. What it cannot see is listed in `PrHook.rules.ts`: `bash -c`, `eval`, `ssh`, backticks, aliases, functions,
+  scripts, `xargs`, variables and `gh api`. It fails open: no Bun or no program, and the command runs.
+- **Not done.** `.agents/skills/quality-review-fix-loop`, which answer 15 said would be corrected, is a copy of
+  beep-effect's "as it stands" (`.agents/skills/README.md`), so it is left as it is and still says no pull request
+  unless asked; `CLAUDE.md` wins where they differ. Correcting a copied skill is Benjamin's to decide.
+
+**For beep-effect** (a note for its own session; nothing there is changed by this work):
+
+- **The title.** A session's title is the T3 thread's, read with `t3 thread show <id> --json --messages 0` (the path
+  in `T3CODE_CLI_PATH`), then the harness's own name: Claude Code's index at `~/.claude/sessions/<pid>.json` when its
+  `sessionId` is the session's, else `custom-title.json` in the session's folder; a Codex thread's `name`, never its
+  `title`, else `~/.codex/session_index.jsonl`.
+- **The root thread.** A sub-agent inherits its parent's variables, and a T3 thread made by a tool names its parent:
+  the walk follows `parentThreadId` up to eight steps and names the root, so no sub-agent's task description is
+  published. Codex's spawn chain is walked the same way in `thread_spawn_edges`.
+- **What it reverses there.** Two of beep-effect's rulings: that a generated name is withheld from a pull request
+  (answer 3 here), and that no session id is written to GitHub (its `explorations/session-addressing/DECISIONS.md`,
+  D5; answer 6 here). It also reads the session list back from the footer's own twin, which beep-effect refuses
+  because a body can be edited (answer 5). Porting it is beep-effect's own session, with those rulings asked again.
+
+### 2026-11-29 — idiom rules: emptiness tests and module headers
+
+Question: how does code here test a list or a text for emptiness, and how does a module document itself? Answer:
+Benjamin set three rules, pointing at `packages/access/host/src/PeopleStore.adapter.ts:149`,
+`packages/ui/src/components/data-table/data-table-state.ts:104` and the opening lines of
+`packages/catalog/model/src/Import/Imports.handler.ts`. The goal [idiom-rules](../../goals/idiom-rules/SPEC.md) states
+them as I1 to I3. His words:
+
+- "For many of these cases when they are enforcing some constraint I would prefer the checks be handled at
+  boundaries in the schemas them selves with appropriate effect/Schema .check constraints or primitives like
+  S.NonEmptyArray" (I1).
+- "When it doesn't make sense to use a schema or the schema version isn't relevant I want `effect/Array` predicates
+  like `A.isReadonlyArrayNonEmpty`, `A.isReadonlyArrayEmpty`", and "similarly … for string length checks I want to use
+  effect/String predicates `Str.isNonEmpty`, `Str.isEmpty`" (I2).
+- "Instead of defining module level documentation in `//` comments … I want them to follow the beep-effect pattern
+  using JSDoc comments instead" (I3).
+- He asked for checks that enforce the rules repo-wide and for every violation to be migrated.
+
+Rationale: the agent recommended the same. It proposed a law for I2 and one for I3, and none for I1, because whether
+a test guards a rule on the data takes a reader to judge. Rejected: nothing was put to him as an alternative.
+Reverse: delete a law and its ledger, and take its rule out of the standards. Code already written to a rule stays
+valid.
+
+### 2026-11-29 — idiom rules, round one: which modules need a header, `@since`, comparisons with `""`
+
+Question: three questions the idiom-rules packet raised. Answer: I chose each; the agent recommended the same each
+time.
+
+- Every source module we wrote has a JSDoc header. The 618 `//` headers become JSDoc, and the 101 of our own source
+  modules with none get one written. The 78 vendored ui components, 31 config files and 130 tests with none may stay
+  without one, but if one of them has a header, it is JSDoc. Rejected: converting the existing headers only; a header
+  on every module, tests, configs and vendored components included.
+- A module header carries no `@since`. It is a lead paragraph and `@packageDocumentation`, as the 204 existing JSDoc
+  headers are, so decision 18 of `explorations/module-taxonomy` stands. Rejected: beep-effect's `@since 0.0.0` on
+  every header.
+- A comparison with `""` is an emptiness test under I2 (`Str.isEmpty`, `Str.isNonEmpty`), read by the same law: 219
+  places in 112 files. Rejected: `.length` comparisons only.
+
+Reverse: headers, have `module-headers:check` stop requiring a header where there is none. `@since`, add it to the
+law's form and to every header with a script. `""`, take the literal out of `empty-checks:check`.

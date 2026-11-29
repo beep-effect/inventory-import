@@ -19,10 +19,10 @@ request of its own.
 | 3 | `CLAUDE.md` under 400 lines; the two agent files name folders that exist | half a day | `CLAUDE.md`: moved to [focus-and-friction](../focus-and-friction/PLAN.md), step 4, at 200 lines (2026-11-26); the agent files: done (2026-11-29) |
 | 4 | The prover reads a case's own `status` (a fourth patch) | a day or two | done (2026-11-29) |
 | 5 | The transitions say their claim, if the prover reads a helper | a day, after an experiment | done as "no" (2026-11-29) |
-| 6 | The five longest files split | several days, one file a pull request | doing: 3 of 14 files (2026-11-29) |
+| 6 | The five longest files split | several days, one file a pull request | doing: 13 of 14 files; `Scratch.task.ts` is in pull request 112; `Terms.vocab.ts` left whole by his answer (2026-11-29) |
 | 7 | The review a person uses runs on the model | the exploration's moves 2 on: weeks | todo |
 
-**Current blocker:** none. Next in step 6 is `packages/catalog/host/src/ImportStore.adapter.ts`, the plan's second.
+**Current blocker:** none. Step 6's last files are split in pull requests 115 (eight files) and 112; step 7 is next.
 
 ## What was done before this plan
 
@@ -45,7 +45,7 @@ before anything else, with `/diagnosing-bugs` if it survives one fix.
 **Found.** With `TERMINAL_EMULATOR` set (WebStorm's terminal sets `JetBrains-JediTerm`), oxlint writes each finding's
 `filename` as `file:///<the whole path>` in its JSON report; without it, as a path from the root. Found by taking one
 variable at a time out of the environment and running
-`node_modules/.bin/oxlint -c .oxlintrc.fast-refresh.json -f json apps/inventory/src/web/Root.tsx`: only that variable
+`node_modules/.bin/oxlint -c .oxlintrc.fast-refresh.jsonc -f json apps/inventory/src/web/Root.tsx`: only that variable
 changes the answer (oxlint 1.93.0).
 
 `fast-refresh:check` then matches no finding against its ledger and says of every listed file that it "breaks the
@@ -189,6 +189,14 @@ openings as written; the agent recommended the same.
 file is left; the agent recommended the same. And of `packages/catalog/web/test/support/draftWorld.ts`, which is
 under `test/` and is no test: "Counts, split it last"; the agent recommended the same.
 
+Of `packages/kernel/src/Terms.vocab.ts`, 1,112 lines and one `as const` literal of the vocabulary's terms: "Leave it
+whole"; the agent recommended the same. It is the one exception to the 1,000 lines: a list of accepted text, which
+the generated Turtle and the ontology-terms law name by this one path.
+
+Of a file that one function keeps past 1,000 lines (`ImportStore.adapter.ts` is one layer of 1,584 lines): "Cut it
+into parts"; the agent recommended the same. The function becomes a short one that calls a factory per section, each
+in `internal/`, bodies moved by line.
+
 ## Choices made along the way
 
 ### Step 0 (2026-11-29)
@@ -290,19 +298,19 @@ there was the other 21. Nothing was left to fix.
 | File | Lines | Status |
 | --- | --- | --- |
 | `packages/catalog/model/src/Review/Review.rules.ts` | 1,540 | done: 860 |
-| `packages/catalog/host/src/ImportStore.adapter.ts` | 1,781 | todo |
-| `packages/catalog/model/src/Catalog.memory.ts` | 1,950 | todo |
-| `packages/catalog/web/src/Draft.state.ts` | 2,257 | todo |
+| `packages/catalog/host/src/ImportStore.adapter.ts` | 1,781 | done: 353 |
+| `packages/catalog/model/src/Catalog.memory.ts` | 1,950 | done: 500 |
+| `packages/catalog/web/src/Draft.state.ts` | 2,257 | done: 849 |
 | `packages/review/src/internal/ReviewGrid.tsx` | 2,167 | done: 319 |
 | `packages/tooling/tool/cli/src/commands/Infra/InfraSetup.task.ts` | 1,958 | done: 845 |
-| `packages/review/src/ReviewDraft.rules.ts` | 1,706 | todo |
-| `packages/review/src/ReviewRegion.schema.ts` | 1,330 | todo |
-| `packages/tooling/tool/cli/src/commands/Scratch/Scratch.task.ts` | 1,165 | todo |
-| `packages/kernel/src/Terms.vocab.ts` | 1,112 | todo: new since the plan, and a list of terms, so its cut is asked first |
-| `packages/review/src/ReviewRegion.component.tsx` | 1,084 | todo |
-| `packages/tooling/tool/cli/src/commands/Release/Release.task.ts` | 1,079 | todo |
-| `packages/review/src/ReviewRegion.atoms.ts` | 1,069 | todo: new since the plan |
-| `packages/catalog/web/test/support/draftWorld.ts` | 1,880 | todo, last |
+| `packages/review/src/ReviewDraft.rules.ts` | 1,706 | done: 833 |
+| `packages/review/src/ReviewRegion.schema.ts` | 1,330 | done: 968 |
+| `packages/tooling/tool/cli/src/commands/Scratch/Scratch.task.ts` | 1,165 | in pull request 112 |
+| `packages/kernel/src/Terms.vocab.ts` | 1,112 | left whole: his answer, below |
+| `packages/review/src/ReviewRegion.component.tsx` | 1,084 | done: 964 |
+| `packages/tooling/tool/cli/src/commands/Release/Release.task.ts` | 1,079 | done: 935 |
+| `packages/review/src/ReviewRegion.atoms.ts` | 1,069 | done: 602 |
+| `packages/catalog/web/test/support/draftWorld.ts` | 1,880 | done: 654 |
 
 **`Review.rules.ts`.**
 
@@ -373,7 +381,7 @@ there was the other 21. Nothing was left to fix.
   `InfraSetup.rules.ts` (the file names and variables, and the reading of the two references files and of the tools'
   words), `InfraSetupSteps.rules.ts` (the steps as data and what a run and a dry run say of them) and
   `InfraSetupProfile.task.ts` (the two steps of an Alchemy profile and its state store). The old path keeps
-  exporting every name the test imports; `Infra.command.ts` and `DatabaseDump.task.ts` import from the new files.
+  exporting every name the test imports, and the two other commands that import from it.
 - **Why the shape laws shape the cut.** A ledger refuses a file main does not list ("a ledger only loses files. Fix
   the file instead"), so a counted place cannot move with its number: what moves is fixed, and the old file's number
   falls. Everything counted that does not have to move stays: the answers' schemas (R6), the three `typeof X.Type`
@@ -392,3 +400,50 @@ there was the other 21. Nothing was left to fix.
   the two generators inside one, and the four of three values are `dual(3, …)`. Nine helpers now exported with two or
   three values are `dual` too. Each is still called as before. The ledgers fall: `fn-return` 14 to 8,
   `dual-generators` 9 to 5, `schema-types` 14 to 4; `opaque-structs` stays at 7.
+
+**`Release.task.ts`.**
+
+- **The cut, said before it was made.** The file keeps `release` and `release verify`: their findings, what they
+  print, and every Effect that asks git. One part leaves it: `ReleaseVersion.rules.ts`, functions that ask for no
+  service, covering a version read and written, the branch of a version and the line of a branch, the notes, the
+  version file and the lockfile, and `git cherry`'s lines read whole. Nothing of it is counted by a shape law, so no
+  ledger moves. `next` stays because it reads `ReleaseKind`, a schema `schema-types` counts here; moving it would mean
+  moving that schema with its `Encoded` written out. The old path keeps exporting every name the test and the
+  command import.
+- **Made as said, but for the order.** `Release.task.ts` is 935 lines and `ReleaseVersion.rules.ts` 180. The order
+  of versions (`byVersion`) stays, and `highest` with it: an exported `Order` is a function of two values, which the
+  type-check refuses without a pipeable form, and wrapping an `Order` is a change to what it is.
+- **Moved by line, not retyped**, by the same script and comparison. What differs: the imports and the re-exports of
+  `comparedOf`, `notesOf` and `versionOf`, the new file's header, `export` on the five names the task file now
+  imports, and `withVersion` and `lockWithVersion`, of two values each, wrapped in `dual(2, …)`, their bodies
+  unchanged. No ledger moved.
+- **Checked:** `bun run check:changed` and `env -u TERMINAL_EMULATOR bun run check:full` (see the pull request), no
+  test file changed.
+
+**Eight more files** (pull request 115, lanes each in its own worktree). `ReviewGrid.tsx` and `InfraSetup.task.ts`
+and `Release.task.ts` were split on `main` by pull requests 109, 111 and 116 meanwhile, and `Scratch.task.ts` is in
+112: those splits stand, and this one's lanes for them were dropped.
+
+- **A file is never added to a ledger**, so code that moved into a new file passes every law there with no ledger
+  line. That made this more than a move: a moved generator states its `Effect.fn.Return`, one of two values or more
+  is wrapped in `dual` with both signatures, and a moved schema writes out its types. Each old file's ledger numbers
+  were lowered as the laws printed. Named structs stayed in their original files, so none became an `S.Opaque` class.
+- **Re-exports.** Where the names other files import are themselves past 1,000 lines (`ReviewDraft.rules.ts`,
+  `ReviewRegion.schema.ts`), whole groups moved and are re-exported by name from the original
+  path, as `packages/access/model/src/Access.memory.ts` does. No importer and no test changed in any of the eight.
+- **Two functions cut**, by his answer: `ImportStoreD1` (eight factories in `packages/catalog/host/src/internal/`)
+  and its twin `ImportStoreMemory` (three in `packages/catalog/model/src/internal/`). In the D1 store the sixteen
+  moved generators of two values or more take their subject first: parameters reordered, not renamed, one call in
+  `matchColumn` changed to match, and fifteen wrappers in `ImportStore.of` that only swapped the order are gone. The
+  SQL text is unchanged. `ItemsGuard` is exported with its types written out, and the host package has its first
+  generated `test/Encoded.types.test.ts`.
+- **The region's lazy phone drawer** is the one `internal/parts.tsx` already had, now exported: the component's
+  split had moved its own lazy import into a new file, where the promises law counts its `.then`.
+- **Left whole, under 1,000 without a cut:** `RegionBody` (784 lines) in `ReviewRegion.component.tsx` and `runIn`
+  (about 500) in the draft world's commands.
+- **Close to the line:** `ReviewRegion.schema.ts` 968 and `ReviewRegion.component.tsx` 964 will pass 1,000 again
+  with little growth.
+- **Checked:** `env -u TERMINAL_EMULATOR bun run check:full` on the branch with `main` at `ad5c0559` merged in, 135
+  of 135, the slow server tests on D1 and on the twin among them. No test file changed but the generated drift tests
+  of `packages/review` and `packages/catalog/host`. **Not seen on screen:** no import was put through Confirm or a
+  take-back in a browser.

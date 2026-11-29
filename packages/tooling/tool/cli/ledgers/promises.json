@@ -41,7 +41,6 @@
   "packages/client/src/Tab.atoms.ts": 4,
   "packages/client/test/Connection.atoms.test.ts": 1,
   "packages/review/src/ReviewRegion.atoms.ts": 1,
-  "packages/review/src/ReviewRegion.component.tsx": 1,
   "packages/review/src/SavedProgress.hook.ts": 3,
   "packages/review/src/internal/parts.tsx": 1,
   "packages/ui/src/components/data-grid/data-grid-cell-variants.tsx": 5,

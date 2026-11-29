@@ -110,7 +110,7 @@ After each package, the same count:
   the sum 598.
 - **After step 8**: `@tanstack/react-query` is imported in no file, declared by no package and absent from the
   lockfile. `git grep "@tanstack/react-query"` outside `goals/` and `explorations/` finds two lines, both the atoms
-  lint's own refusal of it (`.oxlintrc.atoms.json`). The hook count is the one above: step 8 held no hook.
+  lint's own refusal of it (`.oxlintrc.atoms.jsonc`). The hook count is the one above: step 8 held no hook.
 
 ## Proof
 
@@ -929,7 +929,7 @@ organization's rows.
 
 ## Legacy in the client
 
-None is left. The client's lint and the app's extend `.oxlintrc.atoms.json` with no exception: the two files the
+None is left. The client's lint and the app's extend `.oxlintrc.atoms.jsonc` with no exception: the two files the
 client excepted by name (`QueryClient.runtime.ts` and its test) are deleted, and the app's `main.tsx` no longer
 provides a query cache. The vendored kit (`packages/ui/src/components`, `packages/ui/src/hooks`) was the one
 exception to the atoms rule, by decision A1; that exception ended on 2026-11-22, and "The kit on atoms" below is how
@@ -968,7 +968,7 @@ earlier count of 38 files and 353 calls left out refs and ids.
 How the lint is turned on. Today `packages/ui/.oxlintrc.json` ignores the two folders whole, because the design
 lints (no raw `button`, no colour outside the theme) cannot hold for the components that are the design system. So
 the atoms rule gets a profile of its own for the kit, `packages/ui/.oxlintrc.kit.json`, which extends only
-`.oxlintrc.atoms.json` and names the files it reads; the package's `lint` runs it beside the first. Each batch adds
+`.oxlintrc.atoms.jsonc` and names the files it reads; the package's `lint` runs it beside the first. Each batch adds
 its files to that list in the commit that moves them, so the check is green at every commit and a moved file cannot
 take a hook back. After batch 4 the list is the two folders, and `refs:check` reads them too.
 
