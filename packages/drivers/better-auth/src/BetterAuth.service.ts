@@ -161,9 +161,14 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
             })
           })
         )
-        const { basePath } = yield* S.decodeEffect(AuthDriverOptions)(auth.options).pipe(Effect.orDie)
-
-        const skipTrailingSlashes = auth.options.advanced?.skipTrailingSlashes === true
+        const { basePath, skipTrailingSlashes } = yield* S.decodeEffect(AuthDriverOptions)(auth.options).pipe(
+          Effect.orDie
+        )
+        const tracePrefix = parseUrl(auth.options.baseURL).pipe(
+          O.map(({ pathname }) => Str.replace(/\/+$/, "")(pathname)),
+          O.filter(Str.isNonEmpty),
+          O.match({ onNone: () => basePath, onSome: identity })
+        )
         const routes = A.flatMap(R.values(auth.api), (endpoint): ReadonlyArray<TraceRoute> => {
           if (!P.hasProperty(endpoint, "path") || !S.is(AuthEndpoint)(endpoint.path)) return []
           const { options: routing } = endpoint
@@ -190,7 +195,7 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
           request: Request
         ): Effect.fn.Return<Response, BetterAuthError> {
           yield* Effect.annotateCurrentSpan({
-            "auth.endpoint": endpointTemplate(routes, basePath, skipTrailingSlashes, request),
+            "auth.endpoint": endpointTemplate(routes, tracePrefix, skipTrailingSlashes, request),
             "http.method": request.method
           })
           const response = yield* Effect.tryPromise({ try: () => auth.handler(request), catch: failedAt("handle") })

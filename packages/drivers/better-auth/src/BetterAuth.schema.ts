@@ -12,6 +12,7 @@ import type * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 import * as Tuple from "effect/Tuple"
 import type { BetterAuthSettings } from "./BetterAuth.config.ts"
@@ -318,24 +319,49 @@ export const resolveAuthSecret = (
 }
 
 const defaultBasePath = Effect.succeed("/api/auth")
+const defaultSkipTrailingSlashes = Effect.succeed(false)
 
-/** The library's resolved options, with the base path decoded as a prefix for route tracing.
+const AuthBasePath = S.String.check(S.isPattern(/^(?:\/[\s\S]*[^/])?$/u)).pipe(
+  $I.annoteSchema("AuthBasePath", { description: "An empty root or a slash-prefixed path without trailing slashes" })
+)
+
+const AuthBasePathFromOptions = S.NullishOr(S.String).pipe(
+  S.annotateKey({ description: "The path under which Better Auth serves its endpoints" }),
+  S.optionalKey,
+  S.decodeTo(AuthBasePath, {
+    decode: SchemaGetter.transformOptional<string, string | null | undefined>(
+      flow(O.flatMap(O.fromNullishOr), O.map(flow(Str.replace(/\/+$/, ""), Str.replace(/^(?=[^/])/, "/"))))
+    ).pipe(SchemaGetter.compose(SchemaGetter.withDefault(defaultBasePath))),
+    encode: SchemaGetter.passthrough()
+  })
+)
+
+/** The library's resolved options for route tracing.
  * @category schemas
  */
 export class AuthDriverOptions extends S.Opaque<AuthDriverOptions, { readonly brand: unique symbol }>()(
   S.Struct({
-    basePath: S.NullishOr(S.String).pipe(
-      S.annotateKey({ description: "The path under which Better Auth serves its endpoints" }),
-      S.optionalKey,
-      S.decodeTo(S.String, {
-        decode: SchemaGetter.transformOptional<string, string | null | undefined>(
-          flow(O.flatMap(O.fromNullishOr), O.map(flow(Str.replace(/\/+$/, ""), Str.replace(/^(?=[^/])/, "/"))))
-        ).pipe(SchemaGetter.compose(SchemaGetter.withDefault(defaultBasePath))),
-        encode: SchemaGetter.passthrough()
+    basePath: AuthBasePathFromOptions,
+    advanced: S.Struct({
+      skipTrailingSlashes: S.Boolean.pipe(
+        S.annotateKey({ description: "Whether the SDK allows either trailing-slash form" }),
+        S.optional
+      )
+    }).pipe(S.annotateKey({ description: "The SDK's advanced routing options" }), S.optional)
+  }).pipe(
+    S.decodeTo(
+      S.Struct({
+        basePath: AuthBasePath.pipe(S.withConstructorDefault(defaultBasePath)),
+        skipTrailingSlashes: S.Boolean.pipe(S.withConstructorDefault(defaultSkipTrailingSlashes))
       }),
-      S.withConstructorDefault(defaultBasePath)
-    )
-  }).pipe($I.annoteSchema("AuthDriverOptions", { description: "Better Auth options read by the driver" }))
+      SchemaTransformation.transform({
+        decode: ({ basePath, advanced }) => ({ basePath, skipTrailingSlashes: advanced?.skipTrailingSlashes === true }),
+        encode: ({ basePath, skipTrailingSlashes }) =>
+          skipTrailingSlashes ? { basePath, advanced: { skipTrailingSlashes } } : { basePath }
+      })
+    ),
+    $I.annoteSchema("AuthDriverOptions", { description: "Better Auth options read by the driver" })
+  )
 ) {}
 
 /**
@@ -346,5 +372,6 @@ export class AuthDriverOptions extends S.Opaque<AuthDriverOptions, { readonly br
 export declare namespace AuthDriverOptions {
   export interface Encoded {
     readonly basePath?: string | null | undefined
+    readonly advanced?: { readonly skipTrailingSlashes?: boolean | undefined } | undefined
   }
 }

@@ -8,9 +8,10 @@ import { describe, expect, it } from "@effect/vitest"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as SchemaIssue from "effect/SchemaIssue"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import {
   AuthDriverOptions,
   AuthEmail,
@@ -40,94 +41,149 @@ describe("driver options", () => {
       Effect.gen(function* () {
         const options = yield* decode(input)
         const encoded = yield* encode(options)
-        expect(options).toEqual({ basePath })
+        expect(options).toEqual({ basePath, skipTrailingSlashes: false })
         expect(encoded).toEqual({ basePath })
       })
   )
 
   it.effect("defaults at construction and refuses a non-string base path", () =>
     Effect.gen(function* () {
-      expect(AuthDriverOptions.make({})).toEqual({ basePath: "/api/auth" })
+      expect(AuthDriverOptions.make({})).toEqual({ basePath: "/api/auth", skipTrailingSlashes: false })
       const refused = yield* Effect.flip(S.decodeUnknownEffect(AuthDriverOptions)({ basePath: 42 }))
       expect(refused.message).toContain('["basePath"]')
     })
+  )
+
+  it.each(["relative", "/trailing/"])("refuses %j at construction", (basePath) => {
+    expect(() => AuthDriverOptions.make({ basePath })).toThrow()
+  })
+
+  it.effect.each([
+    [{}, false],
+    [{ advanced: {} }, false],
+    [{ advanced: { skipTrailingSlashes: false } }, false],
+    [{ advanced: { skipTrailingSlashes: true } }, true]
+  ] satisfies ReadonlyArray<readonly [AuthDriverOptions.Encoded, boolean]>)(
+    "decodes %j with skipTrailingSlashes set to %j",
+    ([input, skipTrailingSlashes]) =>
+      Effect.gen(function* () {
+        const options = yield* decode(input)
+        expect(options.skipTrailingSlashes).toBe(skipTrailingSlashes)
+        const encoded = yield* encode(options)
+        const decoded = yield* decode(encoded)
+        expect(decoded).toEqual(options)
+      })
   )
 })
 
 describe("the session answer", () => {
   const decode = S.decodeUnknownEffect(AuthSessionAnswer)
-  /** The end Better Auth gives a session, as a `Date`, and the same moment as the driver reads it. */
-  const endsAt = DateTime.makeUnsafe("2026-12-04T09:30:00.000Z")
-  const ends = endsAt.pipe(DateTime.toDateUtc)
-  const session = (fields: Record<string, unknown>) => ({
-    session: { userId: "u1", expiresAt: ends, ...fields },
-    user: { email: "dana@example-works.test" }
+  const session = AuthSession.make({
+    userId: AuthUserId.make("u1"),
+    email: AuthEmail.make("dana@example-works.test"),
+    activeOrganizationId: O.none(),
+    expiresAt: DateTime.makeUnsafe("2026-12-04T09:30:00.000Z")
   })
+  const answer = {
+    session: {
+      userId: session.userId,
+      activeOrganizationId: session.activeOrganizationId,
+      expiresAt: session.expiresAt
+    },
+    user: { email: session.email }
+  }
+  const wire = S.encodeEffect(AuthSessionAnswer)(O.some(answer)).pipe(
+    Effect.map((encoded) => {
+      const present = O.fromNullishOr(encoded)
+      assertTrue(O.isSome(present), "A signed-in session encodes to an answer")
+      return present.value
+    })
+  )
+  const formatIssue = SchemaIssue.makeFormatterStandardSchemaV1({ leafHook: SchemaIssue.defaultLeafHook })
+  const emailAtLimit = `${Str.repeat(241)("x")}@example.test`
 
-  it.effect.each([
-    { field: '["user"]["email"]', input: { ...session({}), user: { email: "missing-at-sign.test" } } },
-    { field: '["session"]["userId"]', input: session({ userId: "user.with.dot" }) },
-    { field: '["session"]["activeOrganizationId"]', input: session({ activeOrganizationId: Str.repeat(65)("x") }) }
-  ])("refuses an invalid value at $field", ({ field, input }) =>
+  const invalidAnswers: ReadonlyArray<{
+    readonly path: ReadonlyArray<string>
+    readonly input: (baseline: NonNullable<AuthSessionAnswer.Encoded>) => AuthSessionAnswer.Encoded
+  }> = [
+    { path: ["user", "email"], input: (baseline) => ({ ...baseline, user: { email: "missing-at-sign.test" } }) },
+    {
+      path: ["session", "userId"],
+      input: (baseline) => ({ ...baseline, session: { ...baseline.session, userId: "user.with.dot" } })
+    },
+    {
+      path: ["session", "activeOrganizationId"],
+      input: (baseline) => ({
+        ...baseline,
+        session: { ...baseline.session, activeOrganizationId: Str.repeat(65)("x") }
+      })
+    }
+  ]
+  it.effect.each(invalidAnswers)("refuses an invalid value at $path", ({ path, input }) =>
     Effect.gen(function* () {
-      const decoded = yield* decode(input).pipe(Effect.result)
-      assertTrue(Result.isFailure(decoded), `Expected the session codec to reject ${field}`)
-      expect(decoded.failure.message).toContain(field)
+      const baseline = yield* wire
+      const refused = yield* Effect.flip(decode(input(baseline)))
+      expect(formatIssue(refused.issue).issues).toMatchObject([{ path }])
+    })
+  )
+
+  it.effect("accepts a 254-character email unchanged", () =>
+    Effect.gen(function* () {
+      expect(emailAtLimit).toHaveLength(254)
+      const baseline = yield* wire
+      const decoded = yield* decode({ ...baseline, user: { email: emailAtLimit } })
+      assertSome(decoded, { ...answer, user: { email: emailAtLimit } })
+    })
+  )
+
+  it.effect("refuses a 255-character email at user.email", () =>
+    Effect.gen(function* () {
+      const email = `x${emailAtLimit}`
+      expect(email).toHaveLength(255)
+      const baseline = yield* wire
+      const refused = yield* Effect.flip(decode({ ...baseline, user: { email } }))
+      expect(formatIssue(refused.issue).issues).toMatchObject([{ path: ["user", "email"] }])
     })
   )
 
   it.effect("accepts an ID at the 64-character limit", () =>
     Effect.gen(function* () {
       const userId = Str.repeat(64)("x")
-      const answer = yield* decode(session({ userId }))
-      assertSome(answer, {
-        session: { userId: AuthUserId.make(userId), activeOrganizationId: O.none(), expiresAt: endsAt },
-        user: { email: "dana@example-works.test" }
-      })
+      const baseline = yield* wire
+      const decoded = yield* decode({ ...baseline, session: { ...baseline.session, userId } })
+      assertSome(decoded, { ...answer, session: { ...answer.session, userId: AuthUserId.make(userId) } })
     })
   )
   it.effect("reads nobody, an account in no organization, and one with an organization", () =>
     Effect.gen(function* () {
       const nobody = yield* decode(null)
       assertNone(nobody)
-      const none = yield* decode(session({}))
-      assertSome(none, {
-        session: { userId: AuthUserId.make("u1"), activeOrganizationId: O.none(), expiresAt: endsAt },
-        user: { email: "dana@example-works.test" }
-      })
-      const cleared = yield* decode(session({ activeOrganizationId: null }))
-      assertSome(cleared, {
-        session: { userId: AuthUserId.make("u1"), activeOrganizationId: O.none(), expiresAt: endsAt },
-        user: { email: "dana@example-works.test" }
-      })
-      const explicitUndefined = yield* decode(session({ activeOrganizationId: undefined }))
-      assertSome(explicitUndefined, none.value)
-      const organization = AuthOrganizationId.makeOption("org_prairie")
-      assertSome(organization, AuthOrganizationId.make("org_prairie"))
-      const chosen = yield* decode(session({ activeOrganizationId: "org_prairie" }))
+      const baseline = yield* wire
+      const decoded = yield* decode(baseline)
+      assertSome(decoded, answer)
+      for (const activeOrganizationId of [null, undefined]) {
+        const decoded = yield* decode({ ...baseline, session: { ...baseline.session, activeOrganizationId } })
+        assertSome(decoded, answer)
+      }
+      const activeOrganizationId = "org_prairie"
+      const chosen = yield* decode({ ...baseline, session: { ...baseline.session, activeOrganizationId } })
       assertSome(chosen, {
-        session: {
-          userId: AuthUserId.make("u1"),
-          activeOrganizationId: organization,
-          expiresAt: endsAt
-        },
-        user: { email: "dana@example-works.test" }
+        ...answer,
+        session: { ...answer.session, activeOrganizationId: AuthOrganizationId.makeOption(activeOrganizationId) }
       })
     })
   )
 
   it.effect("hands its host the session with when it ends, and nobody as none", () =>
     Effect.gen(function* () {
-      const organization = AuthOrganizationId.makeOption("org_prairie")
-      assertSome(organization, AuthOrganizationId.make("org_prairie"))
-      const signedIn = yield* authSessionOf(session({ activeOrganizationId: "org_prairie" }))
+      const baseline = yield* wire
+      const activeOrganizationId = "org_prairie"
+      const signedIn = yield* authSessionOf({ ...baseline, session: { ...baseline.session, activeOrganizationId } })
       assertSome(
         signedIn,
         AuthSession.make({
-          userId: AuthUserId.make("u1"),
-          email: AuthEmail.make("dana@example-works.test"),
-          activeOrganizationId: organization,
-          expiresAt: endsAt
+          ...session,
+          activeOrganizationId: AuthOrganizationId.makeOption(activeOrganizationId)
         })
       )
       const nobody = yield* authSessionOf(null)
@@ -137,15 +193,21 @@ describe("the session answer", () => {
 
   it.effect("refuses an invalid organization ID at the nested field", () =>
     Effect.gen(function* () {
-      const refused = yield* Effect.flip(decode(session({ activeOrganizationId: "" })))
+      const baseline = yield* wire
+      const refused = yield* Effect.flip(
+        decode({ ...baseline, session: { ...baseline.session, activeOrganizationId: "" } })
+      )
       expect(refused.message).toContain('["session"]["activeOrganizationId"]')
     })
   )
 
   it.effect("refuses an answer whose session has no end", () =>
     Effect.gen(function* () {
-      const refused = yield* Effect.flip(authSessionOf({ session: { userId: "u1" }, user: { email: "a@b.test" } }))
-      expect(refused).toBeInstanceOf(S.SchemaError)
+      const baseline = yield* wire
+      const refused = yield* Effect.flip(
+        authSessionOf({ ...baseline, session: Struct.omit(baseline.session, ["expiresAt"]) })
+      )
+      expect(formatIssue(refused.issue).issues).toMatchObject([{ path: ["session", "expiresAt"] }])
     })
   )
 })

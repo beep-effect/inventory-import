@@ -63,9 +63,14 @@ const developmentOptions = () => {
     plugins: [
       ...options.plugins,
       {
-        id: "oversized-route",
+        id: "trace-routes",
         endpoints: {
-          longRoute: createAuthEndpoint(oversizedTemplate, { method: "GET" }, ({ json }) => json({ ok: true }))
+          longRoute: createAuthEndpoint(oversizedTemplate, { method: "GET" }, ({ json }) => json({ ok: true })),
+          serverOnly: createAuthEndpoint(
+            "/synthetic-server-only",
+            { method: "GET", metadata: { SERVER_ONLY: true } },
+            ({ json }) => json({ ok: true })
+          )
         }
       }
     ]
@@ -184,7 +189,7 @@ layer(development.pipe(Layer.provideMerge(Layer.merge(recording(spans), warningL
         })
       }
 
-      for (const path of ["/sign-in/email", "/ok/"]) {
+      for (const path of ["/sign-in/email", "/ok/", "/synthetic-server-only"]) {
         const status = yield* assertRequestTrace({
           auth,
           direct,
@@ -270,6 +275,33 @@ layer(production.pipe(Layer.provideMerge(recording(productionSpans))))(
     )
   }
 )
+
+const customPrefixSpans: Array<Tracer.NativeSpan> = []
+const customPrefixOptions = () => ({ ...authServerOptions(), baseURL: `${origin}/custom`, basePath: "/api/auth" })
+const customPrefix = BetterAuth.layer(settings, ({ secret }) => ({ ...customPrefixOptions(), secret }))
+
+layer(customPrefix.pipe(Layer.provideMerge(recording(customPrefixSpans))))("auth with a static URL path", (it) => {
+  it.effect("traces the endpoint only under the SDK's static URL path", () =>
+    Effect.gen(function* () {
+      const auth = yield* BetterAuth
+      const direct = betterAuth(customPrefixOptions())
+      for (const { path, endpoint, expectedStatus } of [
+        { path: "/custom/ok", endpoint: "/ok", expectedStatus: 200 },
+        { path: "/api/auth/ok", endpoint: "unknown", expectedStatus: 404 }
+      ]) {
+        const status = yield* assertRequestTrace({
+          auth,
+          direct,
+          recorded: customPrefixSpans,
+          endpoint,
+          request: new Request(`${origin}${path}`),
+          markers: []
+        })
+        expect(status).toBe(expectedStatus)
+      }
+    })
+  )
+})
 
 it.effect("rejects a short production key before asking the host for options", () =>
   Effect.gen(function* () {
@@ -370,12 +402,19 @@ layer(sessionLookup.pipe(Layer.provideMerge(recording(sessionSpans))))("session 
     Effect.gen(function* () {
       const auth = yield* BetterAuth
       const before = A.length(namedSpans(sessionSpans, "BetterAuth.session"))
-      const signedIn = yield* auth.session(new Headers({ "x-test-valid-session": "true" }))
-      const nobody = yield* auth.session(new Headers({ "x-test-no-session": "true" }))
+      const cookieMarker = "synthetic-session-cookie-marker"
+      const cookie = `probe=${cookieMarker}`
+      const signedIn = yield* auth.session(new Headers({ "x-test-valid-session": "true", cookie }))
+      const nobody = yield* auth.session(new Headers({ "x-test-no-session": "true", cookie }))
       assertSome(signedIn, expectedSession)
       assertNone(nobody)
       const traces = A.drop(namedSpans(sessionSpans, "BetterAuth.session"), before)
       expect(A.map(traces, (span) => span.attributes.get("auth.signedIn"))).toEqual([true, false])
+      for (const span of traces) {
+        const attributes = Formatter.format([...span.attributes])
+        expect(attributes).not.toContain(cookieMarker)
+        expect(attributes).not.toContain(expectedSession.email)
+      }
     })
   )
 

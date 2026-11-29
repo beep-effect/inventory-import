@@ -13,9 +13,27 @@ import {
   AuthSessionAnswer,
   AuthSecret
 } from "@beep/better-auth/BetterAuthSession"
+import { expect, it } from "@effect/vitest"
+import * as Arbitrary from "effect/Arbitrary"
+import * as Effect from "effect/Effect"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
 import { generatesOnlyValid } from "./support/generatesOnlyValid.ts"
 
-generatesOnlyValid(AuthDriverOptions)("AuthDriverOptions")
+it.effect.prop(
+  "generated driver options have canonical prefixes that round trip",
+  [Arbitrary.schema(AuthDriverOptions)],
+  ([options]) =>
+    Effect.gen(function* () {
+      expect(S.is(AuthDriverOptions)(options)).toBe(true)
+      const { basePath } = options
+      expect(Str.isEmpty(basePath) || (Str.startsWith("/")(basePath) && !Str.endsWith("/")(basePath))).toBe(true)
+      const encoded = yield* S.encodeEffect(AuthDriverOptions)(options)
+      expect(encoded.basePath).toBe(basePath)
+      const decoded = yield* S.decodeEffect(AuthDriverOptions)(encoded)
+      expect(decoded).toEqual(options)
+    })
+)
 generatesOnlyValid(AuthUserId)("AuthUserId")
 generatesOnlyValid(AuthOrganizationId)("AuthOrganizationId")
 generatesOnlyValid(AuthEmail)("AuthEmail")
