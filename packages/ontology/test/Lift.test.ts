@@ -42,9 +42,9 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import { IriNode, linesOf, link, literal, without, type Triple } from "../src/Graph.schema.ts"
-import { lift, type LiftContext } from "../src/Lift.ts"
-import { graphOf, threadContext, threadGraph, threadHandWritten, threadRows } from "../src/Thread.ts"
-import { readTurtle } from "../src/Turtle.ts"
+import { lift, type LiftContext } from "../src/Lift.rules.ts"
+import { graphOf, threadContext, threadGraph, threadHandWritten, threadRows } from "../src/Thread.rules.ts"
+import { readTurtle } from "../src/Turtle.rules.ts"
 import { constructsVocabulary } from "./support/constructs.ts"
 
 const type = `${RdfVocab.rdf.iri}type`

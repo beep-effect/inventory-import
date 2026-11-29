@@ -7,7 +7,7 @@
  *
  * What is refused: the diagnostic directive, optionally with its next-line suffix, followed by a rule and a setting
  * (`strictEffectProvide:off`), in every code file git would commit. The text is matched, not parsed, because the
- * checker reads the directive in a string too: a test that needs one puts it together (`Scratch.templates.ts`,
+ * checker reads the directive in a string too: a test that needs one puts it together (`ScratchTemplates.data.ts`,
  * `diagnosticDirective`), so its file holds none.
  *
  * Not read, each by name: `.agents/`, `vendor/` and `docs/`, as Benjamin's rule has it; and `scratchpad/`, whose own
@@ -26,7 +26,7 @@ import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
-import { diagnosticDirective } from "../Scratch/Scratch.templates.ts"
+import { diagnosticDirective } from "../Scratch/ScratchTemplates.data.ts"
 import { Repo } from "../../Repo.service.ts"
 import { scratchpadFolder } from "../../Repo.schema.ts"
 import { err, type Line, out } from "../../Report.schema.ts"

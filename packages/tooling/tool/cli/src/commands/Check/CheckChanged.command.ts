@@ -10,7 +10,7 @@ import { RepoError } from "../../Cli.errors.ts"
 import { Manifest } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 import { ChangedCheckInput, CheckPackage, TurboPackages, changedCheckPlan } from "./CheckChanged.schema.ts"
-import { checkRun } from "./CheckRunner.ts"
+import { checkRun } from "./CheckRunner.task.ts"
 
 /** Resolves changed packages against origin/main, including dirty and untracked files, before running turbo. */
 export const checkChanged = Effect.fn("Check.changed")(function* (args: ReadonlyArray<string>) {

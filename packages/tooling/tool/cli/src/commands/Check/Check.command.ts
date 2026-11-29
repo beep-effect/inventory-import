@@ -5,9 +5,9 @@ import * as Command from "effect/cli/Command"
 import { emit } from "../../Report.schema.ts"
 import { checkSentence, checkSummary } from "./CheckSummary.rules.ts"
 import { checkChanged } from "./CheckChanged.command.ts"
-import { checkRun } from "./CheckRunner.ts"
+import { checkRun } from "./CheckRunner.task.ts"
 
-export { checkRun } from "./CheckRunner.ts"
+export { checkRun } from "./CheckRunner.task.ts"
 
 /** Shows the latest turbo record without starting another check. */
 export const checkSummaryCommand = Command.make("summary", {}, () =>

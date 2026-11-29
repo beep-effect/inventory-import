@@ -79,7 +79,7 @@ const thread: Tree = {
   "packages/ontology/enrolment.json": enrolment([
     { file: "packages/kernel/src/Member.schema.ts", export: "Member", as: "record" }
   ]),
-  "packages/ontology/src/Thread.ts": `import { vocabulary } from "@inventory/kernel/Terms"\nexport const base = vocabulary.base\n`
+  "packages/ontology/src/Thread.rules.ts": `import { vocabulary } from "@inventory/kernel/Terms"\nexport const base = vocabulary.base\n`
 }
 
 describe("laws ontology-terms", () => {
@@ -708,7 +708,7 @@ describe("rule 7, only the ontology package loads the vocabulary", () => {
             "./TermsPointer": "./src/Terms.rules.ts"
           }
         }),
-        "packages/ontology/src/Thread.ts": `import { vocabulary } from "../../kernel/src/Terms.vocab.ts"\nexport const base = vocabulary.base\n`
+        "packages/ontology/src/Thread.rules.ts": `import { vocabulary } from "../../kernel/src/Terms.vocab.ts"\nexport const base = vocabulary.base\n`
       })
       expect(found).toStrictEqual([])
     })

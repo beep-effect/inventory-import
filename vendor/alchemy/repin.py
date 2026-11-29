@@ -62,7 +62,7 @@ SOURCES = HERE / "sources.json"
 README = HERE / "README.md"
 LOCK = ROOT / "bun.lock"
 PATCHES = ROOT / "packages" / "patches"
-CLI = "packages/tooling/tool/cli/src/bin.ts"
+CLI = "packages/tooling/tool/cli/src/bin.main.ts"
 SECTION = re.compile(r"(<!-- pin:start[^\n]*-->\n).*?(<!-- pin:end -->)", re.DOTALL)
 DEPENDENCY_KEYS = ("dependencies", "devDependencies", "peerDependencies", "optionalDependencies")
 

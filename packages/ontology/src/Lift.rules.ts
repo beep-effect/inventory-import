@@ -34,7 +34,7 @@ import * as Str from "effect/String"
 import { link, literal, type Iri, type Triple } from "./Graph.schema.ts"
 import { $OntologyId } from "./internal/identity.ts"
 import { classOf, localOf, propertyOf, schemaTermOf, schemeOf, storesNoId, type Property } from "./internal/terms.ts"
-import { misread } from "./Write.ts"
+import { misread } from "./Write.rules.ts"
 
 const $I = $OntologyId.create("Lift")
 

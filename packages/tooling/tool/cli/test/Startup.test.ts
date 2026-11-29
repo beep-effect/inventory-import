@@ -10,7 +10,7 @@ import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 // Decision T7: one entry that loads the whole CLI, and a budget. Every package's check starts the CLI, so a command
-// that does nothing must start fast. If this fails for real, give `src/bin.ts` a fast path that loads only the
+// that does nothing must start fast. If this fails for real, give `src/bin.main.ts` a fast path that loads only the
 // command asked for, as beep-effect's does.
 //
 // What is held to the budget is the processor time the start used (user and system, as bash's `time` reports them for
@@ -28,7 +28,7 @@ const budgetCpuMs = 700
 // Nothing here stops a start by the clock: a start that is given no processor for a long time is slow on the clock
 // and still right, and stopping it would make the clock a way to fail. A start that truly hangs is ended by the
 // test's own limit, which says so.
-const script = 'LC_ALL=C; TIMEFORMAT="cpu %3U %3S"; time bun src/bin.ts --version >/dev/null 2>&1; echo "exit $?"'
+const script = 'LC_ALL=C; TIMEFORMAT="cpu %3U %3S"; time bun src/bin.main.ts --version >/dev/null 2>&1; echo "exit $?"'
 
 const milliseconds = (seconds: string) => Math.round(Number(seconds) * 1000)
 

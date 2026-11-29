@@ -357,7 +357,7 @@ const stageOf = (options: SetupOptions, target: Target) =>
 /**
  * The call that plans or deploys one target. A deploy carries `--yes` because the owner has just read this plan
  * and said yes to this command's question about it. The stacks ask 1Password for their secrets themselves
- * (`packages/infra/src/OpReferences.secrets.ts`), so no call is wrapped in `op run`.
+ * (`packages/infra/src/OpReferences.stack.ts`), so no call is wrapped in `op run`.
  */
 const deployCall = (options: SetupOptions, target: Target, verb: "plan" | "deploy"): Call => {
   const yes = verb === "deploy" ? ["--yes"] : []

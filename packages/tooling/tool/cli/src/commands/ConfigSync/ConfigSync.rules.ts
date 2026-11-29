@@ -611,7 +611,7 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* () {
         runners,
         (runner) =>
           Str.startsWith("turbo run ")(runner.found.value) ||
-          Str.startsWith("bun packages/tooling/tool/cli/src/bin.ts check run -- turbo run ")(runner.found.value)
+          Str.startsWith("bun packages/tooling/tool/cli/src/bin.main.ts check run -- turbo run ")(runner.found.value)
       ),
       ({ script, found }) => {
         const words = A.filter(Str.split(" ")(found.value), (word) => word !== "")
