@@ -19,6 +19,7 @@ import * as ExecutionPlan from "effect/ExecutionPlan"
 import { identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
 import { ModelPolicy } from "../OpenRouter.config.ts"
 import { ModelUnavailable } from "../OpenRouter.errors.ts"
@@ -34,6 +35,39 @@ import type { ModelPrompt } from "../OpenRouter.schema.ts"
 import { $OpenrouterId } from "./identity.ts"
 
 const $I = $OpenrouterId.create("internal/plan")
+
+const ProviderCostUsd = S.Finite.check(S.isGreaterThanOrEqualTo(0), S.isLessThan(1_000_000)).pipe(
+  S.decodeTo(S.Natural, {
+    decode: SchemaGetter.transform((dollars) => Math.round(dollars * 1_000_000)),
+    encode: SchemaGetter.forbiddenEncoding
+  }),
+  $I.annoteSchema("ProviderCostUsd", { description: "Reported cost in dollars, decoded to millionths" })
+)
+
+class ProviderErrorBody extends S.Opaque<ProviderErrorBody, { readonly brand: unique symbol }>()(
+  S.fromJsonString(
+    S.Struct({
+      error: S.Struct({
+        message: S.String.check(S.isPattern(/\S/)).pipe(S.annotateKey({ description: "The provider's error message" }))
+      }).pipe(S.annotateKey({ description: "The error reported by OpenRouter" }))
+    })
+  ).pipe($I.annoteSchema("ProviderErrorBody", { description: "An OpenRouter error response with a usable message" }))
+) {}
+
+const warningDetail = (reason: AiError.AiError["reason"]): string => {
+  if ("http" in reason) {
+    const { _tag: tag, http } = reason
+    return O.match(S.decodeUnknownOption(ProviderErrorBody)(http?.body), {
+      onSome: ({ error }) => `${tag}: ${error.message}`,
+      onNone: () =>
+        O.match(O.fromNullishOr(http?.response), {
+          onSome: ({ status }) => `${tag}: HTTP ${status}`,
+          onNone: () => tag
+        })
+    })
+  }
+  return `${reason._tag}: ${reason.message}`
+}
 
 /** A schema a model can answer with: an object on the wire, decoded with no services. */
 export type AnswerSchema = S.Codec<unknown, Record<string, unknown>, never, never>
@@ -88,7 +122,7 @@ export const ask = Effect.fnUntraced(function* <Sc extends AnswerSchema>(options
           Effect.annotateLogs({
             "ai.model": options.model,
             "ai.detail": Str.takeLeft(300)(
-              options.sanitizeDetail(AiError.isAiError(error) ? `${error.reason._tag}: ${error.message}` : "timed out")
+              options.sanitizeDetail(AiError.isAiError(error) ? warningDetail(error.reason) : "timed out")
             )
           })
         )
@@ -114,7 +148,7 @@ export const ask = Effect.fnUntraced(function* <Sc extends AnswerSchema>(options
     O.match({ onNone: () => options.model, onSome: identity })
   )
   const costMicroUsd = A.findFirst(response.content, (part) => part.type === "finish").pipe(
-    O.flatMap((part) => ModelUsage.providerCostMicroUsd(part.metadata.openrouter?.usage?.cost))
+    O.flatMap((part) => S.decodeUnknownOption(ProviderCostUsd)(part.metadata.openrouter?.usage?.cost))
   )
   const { inputTokens, outputTokens } = yield* S.decodeEffect(ReportedTokenTotals)({
     inputTokens: response.usage.inputTokens.total,

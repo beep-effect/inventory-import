@@ -98,21 +98,27 @@ const AccessKind = LiteralKit(["on", "off"]).pipe(
   $I.annoteSchema("AccessKind", { description: "Whether the driver can call a model" })
 )
 
+const onModelFields = {
+  model: ModelId.pipe(S.annotateKey({ description: "The model asked first" })),
+  fallbackModels: S.Array(ModelId).pipe(S.annotateKey({ description: "OpenRouter's in-call fallback list" }))
+}
+
+const offFields = {
+  kind: S.tag("off"),
+  why: OffReason.pipe(S.annotateKey({ description: "Why AI is off" })),
+  model: ModelId.pipe(S.annotateKey({ description: "The model that would be asked" }))
+}
+
 class AccessOn extends S.Opaque<AccessOn, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("on"),
     apiKey: S.Redacted(S.String).pipe(S.annotateKey({ description: "The OpenRouter key" })),
-    model: ModelId.pipe(S.annotateKey({ description: "The model asked first" })),
-    fallbackModels: S.Array(ModelId).pipe(S.annotateKey({ description: "OpenRouter's in-call fallback list" }))
+    ...onModelFields
   }).pipe($I.annoteSchema("AccessOn", { description: "AI is on: the key, the model and its fallbacks" }))
 ) {}
 
 class AccessOff extends S.Opaque<AccessOff, { readonly brand: unique symbol }>()(
-  S.Struct({
-    kind: S.tag("off"),
-    why: OffReason.pipe(S.annotateKey({ description: "Why AI is off" })),
-    model: ModelId.pipe(S.annotateKey({ description: "The model that would be asked" }))
-  }).pipe($I.annoteSchema("AccessOff", { description: "AI is off, and why" }))
+  S.Struct(offFields).pipe($I.annoteSchema("AccessOff", { description: "AI is off, and why" }))
 ) {}
 
 /**
@@ -177,17 +183,12 @@ export const modelAccessOf = (settings: OpenRouterSettings): ModelAccess => {
 class StatusOn extends S.Opaque<StatusOn, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("on"),
-    model: ModelId.pipe(S.annotateKey({ description: "The model asked first" })),
-    fallbackModels: S.Array(ModelId).pipe(S.annotateKey({ description: "OpenRouter's in-call fallback list" }))
+    ...onModelFields
   }).pipe($I.annoteSchema("StatusOn", { description: "AI is on: the model and its fallbacks" }))
 ) {}
 
 class StatusOff extends S.Opaque<StatusOff, { readonly brand: unique symbol }>()(
-  S.Struct({
-    kind: S.tag("off"),
-    why: OffReason.pipe(S.annotateKey({ description: "Why AI is off" })),
-    model: ModelId.pipe(S.annotateKey({ description: "The model that would be asked" }))
-  }).pipe($I.annoteSchema("StatusOff", { description: "AI is off, and why" }))
+  S.Struct(offFields).pipe($I.annoteSchema("StatusOff", { description: "AI is off, and why" }))
 ) {}
 
 /**
@@ -407,10 +408,6 @@ export declare namespace ReportedTokenTotals {
   }
 }
 
-const ProviderCostUsd = S.Finite.check(S.isGreaterThanOrEqualTo(0), S.isLessThan(1_000_000)).pipe(
-  $I.annoteSchema("ProviderCostUsd", { description: "Reported cost in dollars, before rounding to millionths" })
-)
-
 /**
  * What a call used: tokens in and out, and what it cost in millionths of a dollar when the provider said.
  *
@@ -425,11 +422,7 @@ export class ModelUsage extends S.Opaque<ModelUsage, { readonly brand: unique sy
       S.OptionFromOptionalKey
     )
   }).pipe($I.annoteSchema("ModelUsage", { description: "What a model call used" }))
-) {
-  /** Rounds a usable provider cost in dollars to millionths of a dollar. */
-  static readonly providerCostMicroUsd = (cost: unknown): O.Option<number> =>
-    S.decodeUnknownOption(ProviderCostUsd)(cost).pipe(O.map((dollars) => Math.round(dollars * 1_000_000)))
-}
+) {}
 
 /**
  * `ModelUsage` on the wire.

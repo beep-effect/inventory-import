@@ -19,18 +19,20 @@ import * as Layer from "effect/Layer"
 import * as Logger from "effect/Logger"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
+import * as Random from "effect/Random"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 import * as TestClock from "effect/testing/TestClock"
+import * as Headers from "effect/http/Headers"
 import * as HttpBody from "effect/http/HttpBody"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
 import { OpenRouter } from "@beep/openrouter/OpenRouter"
 import { ModelUnavailable } from "@beep/openrouter/OpenRouterError"
 import { ModelPolicy, OpenRouterSettings } from "@beep/openrouter/OpenRouterConfig"
-import { ModelId, ModelPrompt } from "@beep/openrouter/OpenRouterModel"
+import { ModelId, ModelPrompt, OffReason } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 import type { ScriptedReply } from "@beep/openrouter/OpenRouterTest"
 
@@ -70,13 +72,8 @@ const networkError = (reason: AiError.NetworkError["reason"]) =>
   AiError.NetworkError.make({ reason, method: "POST", url: "https://example.invalid" })
 const attemptError = (reason: AiError.AiError["reason"]) =>
   AiError.make({ module: "test", method: "generateText", reason })
-const busy = () => AiError.make({ module: "test", method: "generateText", reason: AiError.RateLimitError.make({}) })
-const refused = () =>
-  AiError.make({
-    module: "test",
-    method: "generateText",
-    reason: AiError.AuthenticationError.make({ kind: "InvalidKey" })
-  })
+const busy = () => attemptError(AiError.RateLimitError.make({}))
+const refused = () => attemptError(AiError.AuthenticationError.make({ kind: "InvalidKey" }))
 
 const greet = OpenRouter.pipe(Effect.flatMap((openRouter) => pipe(prompt, openRouter.generateObject(Greeting))))
 const failure = greet.pipe(Effect.flip)
@@ -269,45 +266,29 @@ describe("a scripted model", () => {
   }
 
   {
-    const run = OpenRouterTest.scripted([{ hang: true }, hello], {
+    const run = OpenRouterTest.scripted([busy(), busy(), hello], {
       model,
       fallbackModels: [],
-      policy: ModelPolicy.default
+      policy: ModelPolicy.make({ backoff: Duration.millis(500) })
     })
-    const calls = run.calls
-    layer(run.layer)("a model that never answers", (it) => {
-      it.effect("is cut off by the attempt's timeout and not tried again", () =>
+    const random = Layer.succeed(Random.Random, {
+      nextDoubleUnsafe: () => 0.25,
+      nextIntUnsafe: () => 0
+    })
+    layer(Layer.merge(run.layer, random))("positive retry backoff", (it) => {
+      it.effect("doubles the jittered delay between attempts", () =>
         Effect.gen(function* () {
-          const done = yield* Deferred.make<void>()
-          const fiber = yield* failure.pipe(Effect.ensuring(Deferred.succeed(done, undefined)), Effect.forkChild)
-          yield* TestClock.adjust(Duration.millis(14_999))
-          const completedEarly = yield* Deferred.isDone(done)
-          expect(completedEarly).toBe(false)
-          expect(calls()).toBe(1)
+          const fiber = yield* Effect.forkChild(greet)
+          yield* TestClock.adjust(Duration.millis(449))
+          expect(run.calls()).toBe(1)
           yield* TestClock.adjust(Duration.millis(1))
-          const completedOnTime = yield* Deferred.isDone(done)
-          expect(completedOnTime).toBe(true)
-          const error = yield* Fiber.join(fiber)
-          expect(error).toMatchObject({ trouble: "down", retryable: true })
-          expect(calls()).toBe(1)
-        })
-      )
-    })
-  }
-
-  {
-    const run = OpenRouterTest.scripted([{ hang: true }], {
-      model,
-      fallbackModels: [],
-      policy: ModelPolicy.make({ attemptTimeout: Duration.minutes(5) })
-    })
-    layer(run.layer)("a call longer than the deadline", (it) => {
-      it.effect("is cut off by the deadline", () =>
-        Effect.gen(function* () {
-          const fiber = yield* Effect.forkChild(failure)
-          yield* TestClock.adjust(Duration.seconds(41))
-          const error = yield* Fiber.join(fiber)
-          expect(error).toMatchObject({ trouble: "down", retryable: true })
+          expect(run.calls()).toBe(2)
+          yield* TestClock.adjust(Duration.millis(899))
+          expect(run.calls()).toBe(2)
+          yield* TestClock.adjust(Duration.millis(1))
+          expect(run.calls()).toBe(3)
+          const answer = yield* Fiber.join(fiber)
+          expect(answer.value.greeting).toBe("Hello")
         })
       )
     })
@@ -347,7 +328,7 @@ const counted = () => {
 }
 
 describe("AI off", () => {
-  for (const why of ["noKey", "disabled"] as const) {
+  for (const why of OffReason.literals) {
     layer(OpenRouterTest.off(why, model))(`scripted off: ${why}`, (it) => {
       it.effect("reports its status and fails with noKey in both call forms", () =>
         Effect.gen(function* () {
@@ -418,7 +399,7 @@ describe("over OpenRouter's real client", () => {
       },
       json
     )
-  const bodies = MutableRef.make<ReadonlyArray<string>>([])
+  const requests = MutableRef.make<ReadonlyArray<{ readonly headers: Headers.Headers; readonly body: string }>>([])
 
   layer(
     OpenRouterTest.overHttp(
@@ -426,7 +407,7 @@ describe("over OpenRouter's real client", () => {
       (request) => {
         if (request.body instanceof HttpBody.Uint8Array) {
           const text = new TextDecoder().decode(request.body.body)
-          MutableRef.update(bodies, (all) => [...all, text])
+          MutableRef.update(requests, (all) => [...all, { headers: request.headers, body: text }])
         }
         return answer({ cost: 0.000042 })
       },
@@ -445,13 +426,20 @@ describe("over OpenRouter's real client", () => {
           }),
           Greeting
         )
+        expect(openRouter.status).toEqual({
+          kind: "on",
+          model: "anthropic/claude-haiku-5.5",
+          fallbackModels: ["google/gemini-3.8-flash"]
+        })
         expect(got.value.greeting).toBe("Hello")
         expect(got.answered.usage.inputTokens).toBe(12)
+        expect(got.answered.usage.outputTokens).toBe(5)
         assertSome(got.answered.usage.costMicroUsd, 42)
         expect(got.answered).toMatchObject({ model: reportedModel, fallback: true })
-        const [first] = MutableRef.get(bodies)
+        const [first] = MutableRef.get(requests)
         assertDefined(first)
-        const body = yield* S.decodeEffect(S.fromJsonString(S.Unknown))(first)
+        assertSome(Headers.get(first.headers, "authorization"), `Bearer ${syntheticKey}`)
+        const body = yield* S.decodeEffect(S.fromJsonString(S.Unknown))(first.body)
         expect(body).toMatchObject({
           model: "anthropic/claude-haiku-5.5",
           models: ["anthropic/claude-haiku-5.5", "google/gemini-3.8-flash"],
@@ -460,7 +448,14 @@ describe("over OpenRouter's real client", () => {
             { role: "user", content: "Say hello." }
           ],
           max_tokens: 50,
-          response_format: { type: "json_schema", json_schema: { name: "greeting", strict: true } }
+          response_format: {
+            type: "json_schema",
+            json_schema: {
+              name: "greeting",
+              strict: true,
+              schema: { required: ["greeting"], properties: { greeting: { type: "string" } } }
+            }
+          }
         })
       })
     )
@@ -472,6 +467,7 @@ describe("over OpenRouter's real client", () => {
     ["zero", { cost: 0 }, O.some(0)],
     ["fractional", { cost: 0.0000016 }, O.some(2)],
     ["negative", { cost: -0.001 }, O.none()],
+    ["just below the upper boundary", { cost: 999_999.9999999999 }, O.some(1_000_000_000_000)],
     ["at the exclusive upper boundary", { cost: 1_000_000 }, O.none()]
   ] as const) {
     layer(OpenRouterTest.overHttp(settings, () => answer(fields), fast))(`provider cost: ${name}`, (it) => {
@@ -488,49 +484,81 @@ describe("over OpenRouter's real client", () => {
     })
   }
 
-  const refusedCalls = MutableRef.make(0)
-  const warnings = MutableRef.make<ReadonlyArray<ReturnType<typeof Logger.formatStructured.log>>>([])
-  const logger = Logger.layer([
-    Logger.make((entry) => {
-      if (entry.logLevel === "Warn") {
-        MutableRef.update(warnings, (all) => [...all, Logger.formatStructured.log(entry)])
-      }
-    })
-  ])
-  layer(
-    OpenRouterTest.overHttp(
-      settings,
-      () => {
-        MutableRef.increment(refusedCalls)
-        const message = `Rejected ${syntheticKey}. Repeated: ${syntheticKey}.`
-        return Response.json(
-          { error: { code: 401, message } },
-          {
-            status: 401,
-            headers: json.headers
-          }
-        )
-      },
-      fast
-    ).pipe(Layer.merge(logger))
-  )("HTTP 401", (it) => {
-    it.effect("refuses once and redacts the echoed key in the structured warning", () =>
-      Effect.gen(function* () {
-        const error = yield* failure
-        expect(error).toMatchObject({ trouble: "refused", retryable: false })
-        expect(MutableRef.get(refusedCalls)).toBe(1)
-        const entries = MutableRef.get(warnings)
-        expect(entries).toHaveLength(1)
-        expect(entries[0]).toMatchObject({
-          message: "Model call failed",
-          annotations: { "ai.detail": expect.stringContaining("AuthenticationError") }
-        })
-        const serialized = yield* S.encodeEffect(S.fromJsonString(S.Unknown))(entries)
-        expect(serialized).toContain("[REDACTED]")
-        expect(serialized).not.toContain(syntheticKey)
+  for (const [name, key, message, forbiddenText] of [
+    ["a direct message", syntheticKey, `Rejected ${syntheticKey}. Repeated: ${syntheticKey}.`, syntheticKey],
+    ["metadata with a quote", 'synthetic-"quoted-key', "", 'synthetic-\\"quoted-key'],
+    ["metadata with a long key", `synthetic-long-key-${Str.repeat(500)("x")}`, "", "synthetic-long-key-"]
+  ] as const) {
+    const refusedCalls = MutableRef.make(0)
+    const warnings = MutableRef.make<ReadonlyArray<ReturnType<typeof Logger.formatStructured.log>>>([])
+    const logger = Logger.layer([
+      Logger.make((entry) => {
+        if (entry.logLevel === "Warn") {
+          MutableRef.update(warnings, (all) => [...all, Logger.formatStructured.log(entry)])
+        }
       })
-    )
-  })
+    ])
+    layer(
+      OpenRouterTest.overHttp(
+        OpenRouterSettings.make({ ...settings, apiKey: O.some(Redacted.make(key)) }),
+        () => {
+          MutableRef.increment(refusedCalls)
+          return Response.json(
+            { error: { code: 401, message, metadata: { key } } },
+            {
+              status: 401,
+              headers: json.headers
+            }
+          )
+        },
+        fast
+      ).pipe(Layer.merge(logger))
+    )(`HTTP 401 with ${name}`, (it) => {
+      it.effect("refuses once and keeps the echoed key out of the structured warning", () =>
+        Effect.gen(function* () {
+          const error = yield* failure
+          expect(error).toMatchObject({ trouble: "refused", retryable: false })
+          expect(MutableRef.get(refusedCalls)).toBe(1)
+          const entries = MutableRef.get(warnings)
+          expect(entries).toHaveLength(1)
+          const [entry] = entries
+          assertDefined(entry)
+          expect(entry.annotations["ai.detail"]).not.toContain(forbiddenText)
+          const serialized = yield* S.encodeEffect(S.fromJsonString(S.Unknown))(entries)
+          expect(serialized).not.toContain(forbiddenText)
+          const detail = Str.isNonEmpty(message)
+            ? "AuthenticationError: Rejected [REDACTED]. Repeated: [REDACTED]."
+            : "AuthenticationError: HTTP 401"
+          expect(entry).toMatchObject({
+            message: "Model call failed",
+            annotations: { "ai.detail": detail }
+          })
+        })
+      )
+    })
+  }
+
+  {
+    const malformedRequests = MutableRef.make(0)
+    layer(
+      OpenRouterTest.overHttp(
+        settings,
+        () => {
+          MutableRef.increment(malformedRequests)
+          return Response.json({ choices: [] }, json)
+        },
+        fast
+      )
+    )("a malformed HTTP 200 completion", (it) => {
+      it.effect("reports a nonretryable bad answer after one request", () =>
+        Effect.gen(function* () {
+          const error = yield* failure
+          expect(error).toMatchObject({ trouble: "badAnswer", retryable: false })
+          expect(MutableRef.get(malformedRequests)).toBe(1)
+        })
+      )
+    })
+  }
 
   for (const [status, trouble, retryable, attempts] of [
     [402, "refused", false, 1],
@@ -589,31 +617,65 @@ describe("over OpenRouter's real client", () => {
     }
   )
 
-  const started = Deferred.makeUnsafe<void>()
-  const interrupted = Deferred.makeUnsafe<void>()
-  const requests = MutableRef.make(0)
-  const hungTransport = Layer.succeed(
-    HttpClient.HttpClient,
-    HttpClient.make(() =>
-      Effect.sync(() => MutableRef.increment(requests)).pipe(
-        Effect.andThen(Deferred.succeed(started, undefined)),
-        Effect.andThen(Effect.never),
-        Effect.onInterrupt(() => Deferred.succeed(interrupted, undefined))
+  const hungHttp = (policy: ModelPolicy) => {
+    const started = Deferred.makeUnsafe<void>()
+    const interrupted = Deferred.makeUnsafe<void>()
+    const calls = MutableRef.make(0)
+    const transport = Layer.succeed(
+      HttpClient.HttpClient,
+      HttpClient.make(() =>
+        Effect.sync(() => MutableRef.increment(calls)).pipe(
+          Effect.andThen(Deferred.succeed(started, undefined)),
+          Effect.andThen(Effect.never),
+          Effect.onInterrupt(() => Deferred.succeed(interrupted, undefined))
+        )
       )
     )
-  )
-  layer(OpenRouter.layer(settings, fast).pipe(Layer.provide(hungTransport)))("an in-flight HTTP request", (it) => {
+    return { started, interrupted, calls, layer: OpenRouter.layer(settings, policy).pipe(Layer.provide(transport)) }
+  }
+
+  const cancelled = hungHttp(fast)
+  layer(cancelled.layer)("an in-flight HTTP request", (it) => {
     it.effect("is interrupted when the caller is cancelled", () =>
       Effect.gen(function* () {
         const fiber = yield* Effect.forkChild(greet)
-        yield* Deferred.await(started)
+        yield* Deferred.await(cancelled.started)
         yield* Fiber.interrupt(fiber)
-        const transportCancelled = yield* Deferred.isDone(interrupted)
+        const transportCancelled = yield* Deferred.isDone(cancelled.interrupted)
         expect(transportCancelled).toBe(true)
-        expect(MutableRef.get(requests)).toBe(1)
+        expect(MutableRef.get(cancelled.calls)).toBe(1)
       })
     )
   })
+
+  for (const [name, attemptTimeout, deadline] of [
+    ["attempt timeout", Duration.seconds(1), Duration.seconds(2)],
+    ["whole-call deadline", Duration.seconds(2), Duration.seconds(1)]
+  ] as const) {
+    const hung = hungHttp(ModelPolicy.make({ attemptTimeout, deadline, backoff: Duration.zero }))
+    layer(hung.layer)(name, (it) => {
+      it.effect("interrupts the in-flight transport and reports a retryable down failure", () =>
+        Effect.gen(function* () {
+          const done = yield* Deferred.make<void>()
+          const fiber = yield* failure.pipe(Effect.ensuring(Deferred.succeed(done, undefined)), Effect.forkChild)
+          yield* Deferred.await(hung.started)
+          yield* TestClock.adjust(Duration.millis(999))
+          const completedEarly = yield* Deferred.isDone(done)
+          const interruptedEarly = yield* Deferred.isDone(hung.interrupted)
+          expect(completedEarly).toBe(false)
+          expect(interruptedEarly).toBe(false)
+          yield* TestClock.adjust(Duration.millis(1))
+          const completedOnTime = yield* Deferred.isDone(done)
+          expect(completedOnTime).toBe(true)
+          const error = yield* Fiber.join(fiber)
+          expect(error).toMatchObject({ trouble: "down", retryable: true })
+          expect(MutableRef.get(hung.calls)).toBe(1)
+          const transportCancelled = yield* Deferred.isDone(hung.interrupted)
+          expect(transportCancelled).toBe(true)
+        })
+      )
+    })
+  }
 })
 
 it("ModelPolicy's defaults are today's policy", () => {
