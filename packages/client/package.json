@@ -32,12 +32,12 @@
     "sonner": "catalog:"
   },
   "devDependencies": {
-    "@alchemy.run/domain": "2.0.0-beta.87-32b476f",
+    "@alchemy.run/domain": "2.0.0-beta.87-449ba5c",
     "@effect/platform-node": "catalog:",
     "@effect/vitest": "catalog:",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
-    "alchemy": "2.0.0-beta.87-32b476f",
+    "alchemy": "2.0.0-beta.87-449ba5c",
     "vitest": "catalog:"
   },
   "peerDependencies": {
