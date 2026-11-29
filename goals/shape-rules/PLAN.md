@@ -25,7 +25,8 @@ moved the catalog's and access's values into files of their own.
 | 5 | Lanes, a package each: catalog contract and web; access; usage; drivers; kernel; foundation outside the hashed kit; ontology; review; client; infra; patches; `apps/model`; `apps/inventory`; tooling last, since it holds the laws | volume pool, then agent | doing |
 | 6 | Agents and hooks: `backend.md`, `effect-code-writer`, `domain` told the rules; the edit hook names a new break | agent | done |
 | 7 | Close: ledgers empty and deleted, `bun run check:full`, the messy sample seen on screen, the closing note | agent | todo |
-| — | Merging each pull request | Benjamin | — |
+
+Not steps, and Benjamin's throughout: merging each pull request.
 
 Step 3 goes before any sweep, so a count cannot rise while the sweep runs. In step 5, R4 and R5's `typeof X.Type` to
 `X` rewrite is a script a package. R6 goes before R4 and R5 in each package, since a struct that becomes a class

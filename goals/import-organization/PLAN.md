@@ -19,7 +19,8 @@ from: explorations/ideal-architecture
 | 3 | Pull request 1, the rewrites, once #130 is on `main` (round six), in the same commits as their checks: tests by name, own-name imports, React and react-dom whole, the app's `@/`, `@inventory/review`'s `"./fixtures/*"` export and the gallery's imports | agent | todo |
 | 4 | Pull request 2, once #130 and #139 are merged: the 55 `//` lead comments made JSDoc headers, the blank line after every header and IM-2's rule in `laws module-headers`, oxfmt pinned exactly in the catalog, `sortImports` in `.oxfmtrc.json` (`vendor/**` ignored), `bun run format`, the names sorted with `--fix`, oxfmt in the Edit/Write hook | agent | todo |
 | 5 | Close: `bun run check:full`, `/gallery/review` and the messy sample seen on screen, the standard's status `accepted`, the closing note | agent | todo |
-| — | Merging each pull request | Benjamin | — |
+
+Not steps, and Benjamin's throughout: merging each pull request.
 
 Step 2 comes before step 3 so that no count can rise while the rewrites run. Step 4 comes last so that the rewrites'
 import lines are sorted once, and a branch it conflicts with is repaired by `bun run format` alone.
