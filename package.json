@@ -15,10 +15,10 @@
   ],
   "type": "module",
   "scripts": {
-    "check": "bun packages/tooling/tool/cli/src/bin.main.ts check run -- turbo run check lint test prove //#format:check //#docs:check //#keys:check //#vendor:check //#ceilings:check //#boundaries:check //#screens:check //#refs:check //#tags:check //#imports:check //#deprecated:check //#try:check //#throw:check //#configs:check //#version-sync //#config-sync:check //#lockfile:check //#private-paths:check //#patches:check //#patches:prove //#patches:installed //#alchemy:check //#promises:check //#diagnostics:check //#assertions:check //#dual:check //#readonly:check //#fast-refresh:check //#type-imports:check //#defaults:check //#ontology-terms:check //#block-files:check //#model-inputs:check //#fn-return:check //#opaque-structs:check //#schema-types:check //#service-shape:check //#encoded:check //#empty-checks:check //#module-headers:check //#collections:check //#native-arrays:check //#scripts:check",
+    "check": "bun packages/tooling/tool/cli/src/bin.main.ts check run -- turbo run check lint test prove //#format:check //#docs:check //#keys:check //#fallow-projects:check //#vendor:check //#ceilings:check //#boundaries:check //#screens:check //#refs:check //#tags:check //#imports:check //#deprecated:check //#try:check //#throw:check //#configs:check //#version-sync //#config-sync:check //#lockfile:check //#private-paths:check //#patches:check //#patches:prove //#patches:installed //#alchemy:check //#promises:check //#diagnostics:check //#assertions:check //#dual:check //#readonly:check //#fast-refresh:check //#type-imports:check //#defaults:check //#ontology-terms:check //#block-files:check //#model-inputs:check //#fn-return:check //#opaque-structs:check //#schema-types:check //#service-shape:check //#encoded:check //#empty-checks:check //#module-headers:check //#collections:check //#native-arrays:check //#scripts:check",
     "check:changed": "bun packages/tooling/tool/cli/src/bin.main.ts check changed",
-    "check:full": "bun packages/tooling/tool/cli/src/bin.main.ts check run -- turbo run check lint test prove verify fold mutants:sample test:slow test:live reason build //#format:check //#docs:check //#keys:check //#vendor:check //#ceilings:check //#boundaries:check //#screens:check //#refs:check //#tags:check //#imports:check //#deprecated:check //#try:check //#throw:check //#configs:check //#version-sync //#config-sync:check //#lockfile:check //#private-paths:check //#patches:check //#patches:prove //#patches:installed //#alchemy:check //#promises:check //#diagnostics:check //#assertions:check //#dual:check //#readonly:check //#fast-refresh:check //#type-imports:check //#defaults:check //#ontology-terms:check //#block-files:check //#model-inputs:check //#fn-return:check //#opaque-structs:check //#schema-types:check //#service-shape:check //#encoded:check //#empty-checks:check //#module-headers:check //#collections:check //#native-arrays:check //#scripts:check",
-    "check:ci": "bun packages/tooling/tool/cli/src/bin.main.ts check run -- turbo run check lint test build //#format:check //#docs:check //#keys:check //#vendor:check //#ceilings:check //#boundaries:check //#screens:check //#refs:check //#tags:check //#imports:check //#deprecated:check //#try:check //#throw:check //#configs:check //#version-sync //#config-sync:check //#lockfile:check //#private-paths:check //#patches:check //#patches:prove //#patches:installed //#alchemy:check //#promises:check //#diagnostics:check //#assertions:check //#dual:check //#readonly:check //#fast-refresh:check //#type-imports:check //#defaults:check //#ontology-terms:check //#block-files:check //#model-inputs:check //#fn-return:check //#opaque-structs:check //#schema-types:check //#service-shape:check //#encoded:check //#empty-checks:check //#module-headers:check //#collections:check //#native-arrays:check //#scripts:check",
+    "check:full": "bun packages/tooling/tool/cli/src/bin.main.ts check run -- turbo run check lint test prove verify fold mutants:sample test:slow test:live reason build //#format:check //#docs:check //#keys:check //#fallow-projects:check //#vendor:check //#ceilings:check //#boundaries:check //#screens:check //#refs:check //#tags:check //#imports:check //#deprecated:check //#try:check //#throw:check //#configs:check //#version-sync //#config-sync:check //#lockfile:check //#private-paths:check //#patches:check //#patches:prove //#patches:installed //#alchemy:check //#promises:check //#diagnostics:check //#assertions:check //#dual:check //#readonly:check //#fast-refresh:check //#type-imports:check //#defaults:check //#ontology-terms:check //#block-files:check //#model-inputs:check //#fn-return:check //#opaque-structs:check //#schema-types:check //#service-shape:check //#encoded:check //#empty-checks:check //#module-headers:check //#collections:check //#native-arrays:check //#scripts:check",
+    "check:ci": "bun packages/tooling/tool/cli/src/bin.main.ts check run -- turbo run check lint test build //#format:check //#docs:check //#keys:check //#fallow-projects:check //#vendor:check //#ceilings:check //#boundaries:check //#screens:check //#refs:check //#tags:check //#imports:check //#deprecated:check //#try:check //#throw:check //#configs:check //#version-sync //#config-sync:check //#lockfile:check //#private-paths:check //#patches:check //#patches:prove //#patches:installed //#alchemy:check //#promises:check //#diagnostics:check //#assertions:check //#dual:check //#readonly:check //#fast-refresh:check //#type-imports:check //#defaults:check //#ontology-terms:check //#block-files:check //#model-inputs:check //#fn-return:check //#opaque-structs:check //#schema-types:check //#service-shape:check //#encoded:check //#empty-checks:check //#module-headers:check //#collections:check //#native-arrays:check //#scripts:check",
     "beep": "bun run packages/tooling/tool/cli/src/bin.main.ts --",
     "ontology:write": "bun packages/ontology/scripts/write.ts",
     "dev": "bun run --cwd apps/inventory dev",
@@ -60,6 +60,7 @@
     "alchemy:check": "python3 vendor/alchemy/repin.py --check",
     "prepare": "effect-tsgo patch --typescript --oxlint --tsrs",
     "keys:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws keys",
+    "fallow-projects:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws fallow-projects",
     "vendor:check": "bun packages/tooling/tool/cli/src/bin.main.ts vendor check",
     "ceilings:check": "bun packages/tooling/tool/cli/src/bin.main.ts quality ceilings",
     "boundaries:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws boundaries",
@@ -97,8 +98,10 @@
   },
   "devDependencies": {
     "@effect/tsgo": "catalog:",
+    "effect": "catalog:",
     "fallow": "catalog:",
     "fallow-similar-code": "catalog:",
+    "fallow-type-aware": "catalog:",
     "oxfmt": "^0.80.0",
     "oxlint": "catalog:",
     "oxlint-tsgolint": "catalog:",
@@ -162,6 +165,7 @@
     "embla-carousel-react": "^8.6.0",
     "fallow": "3.51.0",
     "fallow-similar-code": "3.51.0",
+    "fallow-type-aware": "3.51.0",
     "input-otp": "^1.5.0",
     "lucide-react": "^1.84.0",
     "oxlint": "1.95.0",
@@ -184,7 +188,8 @@
     "wrangler": "^4.169.1"
   },
   "patchedDependencies": {
-    "@alchemy.run/domain@vendor/alchemy/alchemy.run-domain-449ba5c.tgz": "packages/patches/alchemy-domain.patch"
+    "@alchemy.run/domain@vendor/alchemy/alchemy.run-domain-449ba5c.tgz": "packages/patches/alchemy-domain.patch",
+    "cloudflare@5.2.0": "packages/patches/cloudflare.patch"
   },
   "trustedDependencies": [
     "esbuild",
