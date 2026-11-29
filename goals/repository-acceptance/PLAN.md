@@ -23,7 +23,7 @@ from: explorations/repository-acceptance
 Steps 1 and 2 are done, and so is everything in step 4 that does not need the new behaviour. Three things are left, and none is this goal's to do:
 
 - **Step 3, Move 3's cutover.** At `0e7b6787` [its plan](../alchemy-domain-uptake/PLAN.md) has layer 0 done, layer 1 doing, and layers 2 (D1 behind the ports), 3 (`alchemy dev`) and 4 (the screens, web-23 among them: undo and redo as acts) to do. The review screen still runs today's `act`. Step 4's passing run, step 5's candidate and step 6 all wait for it.
-- **Step 5, the dedicated staging organization.** Benjamin names it, or creates it, through the account process. Staging today has two test organizations, Example Works (test) and Sample Supply Co. (test).
+- **Step 5, the dedicated staging organization.** Benjamin chose a new organization for it ([decision](../../explorations/repository-acceptance/DECISIONS.md), 2026-11-29). He creates it and one test admin through the account process, with the password kept in 1Password. The run itself waits for Move 3's candidate.
 - **Merges.** This goal's pull request and Move 3's are Benjamin's to merge.
 
 ## Evidence
