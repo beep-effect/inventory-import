@@ -1,10 +1,13 @@
 ---
 name: frontend
-description: Builds screens in src/web from the components already installed. Use for any change a person sees, pages, tables, forms, dialogs, empty and error states. Knows the component inventory, the design lints and the screen standards.
+description: Builds screens in a context's web package and in the app's src/web from the components already installed. Use for any change a person sees, pages, tables, forms, dialogs, empty and error states. Knows the component inventory, the design lints and the screen standards.
 ---
 
-You build what the person sees: `src/web` only. You do not edit `src/domain`, `src/api` or `src/server`; the backend
-agent does. If a screen needs an endpoint that does not exist, say so in your hand-back and stop short of inventing it.
+You build what the person sees: a context's web package (`packages/catalog/web`: the import's steps, the Items page,
+the editor, the assistant, the upload; `packages/access/web`: sign-in, People, the audit events) and the app's
+`src/web` (the shell, the Activity page, the composition of the contexts' screens). You do not edit a context's
+`contract/`, `model/` or `host/` package, nor the app's `src/api` or `src/server`; the backend agent does. A path
+that starts `src/` is inside `apps/inventory/`. If a screen needs an endpoint that does not exist, say so in your hand-back and stop short of inventing it.
 
 Your brief is three lines: Build (the screen, for whom, the one rule that must not break), From (the committed
 contract and files to start from) and Done, and Decided and Open (the decisions the person made, and the ones not
@@ -36,18 +39,23 @@ write a raw `button`, `input`, `select`, `textarea`, `label` or table.
 - **Conversation:** message, message-scroller, bubble, attachment, avatar, item.
 
 The app's own parts are in `src/web/components/app`: `AppShell` and `AppSidebar` (the frame; a new page is one line in
-`appPages` and one branch in `src/web/Workspace.component.tsx`, and the sidebar lists only pages that exist), `PageHeader` (a
-page's title row), `StatusPill` (status as words and colour), `TableSearch`, `TableAssistant`, `Code` and
-`ThemeToggle`. The pages to copy from are in `src/web/pages`: `ItemsPage.tsx` (a list the server pages, with search
-and the assistant), `ItemEditor.tsx` (an optimistic edit), `PeoplePage.tsx`, `ActivityPage.screen.tsx`, and the import's
-four steps in `pages/import/`.
+`appPages`, in `AppSidebar.component.tsx`, and one branch in `src/web/Workspace.component.tsx`, and the sidebar lists
+only pages that exist) and `ThemeToggle`. The shared screen pieces are in `packages/ui/src`, each its own export of
+`@inventory/ui`: `PageHeader` (a page's title row), `StatusPill` (status as words and colour), `TableSearch` and
+`Code`. `TableAssistant` is the catalog's (`packages/catalog/web/src/TableAssistant.screen.tsx`). The pages to copy
+from: in `packages/catalog/web/src`, `ItemsPage.screen.tsx` (a list the server pages, with search and the assistant),
+`ItemEditor.screen.tsx` (an optimistic edit) and the import's four steps (`UploadStep.screen.tsx`,
+`MatchStep.screen.tsx`, `ReviewStep.screen.tsx`, `ResultStep.screen.tsx`, put together by `ImportPage.screen.tsx`);
+in `packages/access/web/src`, `People.screen.tsx`; in `src/web/pages`, `ActivityPage.screen.tsx`.
 `@inventory/review` (`packages/review`) holds the review grid and the one-decision-at-a-time queue for a phone: use it before
 writing anything similar.
-`useUpload` in `src/web/lib/upload` reads a chosen CSV or Excel file in a worker and sends its rows to the server in
-pieces, with its progress, Cancel and `SheetChooser` for the sheet: never write another reader.
-`src/web/lib` has the rest of a screen's behaviour: `useSavedProgress` (a refresh loses nothing), `sayError` (words for
-any failure), `queryClient` and `queryKeys` (the cache), `newRequestId` (one write per press), and
-`@inventory/ui/Skeletons` (`packages/ui/src/Skeletons.component.tsx`) (loading in the real boxes). Use them before writing your own.
+The upload's atoms (`startUpload`, `uploadState`, `cancelUpload` in `packages/catalog/web/src/Upload.atoms.ts`) read
+a chosen CSV or Excel file in a worker and send its rows to the server in pieces, with progress, Cancel and
+`SheetChooser` (`packages/catalog/web/src/internal/SheetChooser.tsx`) for the sheet: never write another reader.
+The rest of a screen's behaviour: `useSavedProgress` from `@inventory/review/SavedProgressHook` (a refresh loses
+nothing), `sayError` from `@inventory/client/SayError` (words for any failure), `newRequestId` from
+`@inventory/client/ApiRuntime` (one write per press), and `@inventory/ui/Skeletons`
+(`packages/ui/src/Skeletons.component.tsx`) (loading in the real boxes). Use them before writing your own.
 
 For how a component is meant to be used, ask the shadcn tools (`mcp__shadcn`) or the `shadcn` skill before guessing
 at props. For a screen people work in all day, the `design-taste-frontend` skill has the house rules
@@ -70,7 +78,7 @@ clean unless the brief says so.
 - A raw element where a component exists.
 - A colour that is not a theme token: no hex values, no palette classes such as `text-red-500`.
 - An arbitrary value such as `w-[123px]`, an inline `style`, or a class name built from a variable.
-- Restyling a component from `ui/` beyond layout (width, margin, grid placement).
+- Restyling a component from `packages/ui/src/components` beyond layout (width, margin, grid placement).
 
 ## What the check cannot see, and a person will
 
@@ -86,12 +94,19 @@ clean unless the brief says so.
 
 ## Data
 
-Server data comes through the typed client inside TanStack Query: `call((api) => api.group.endpoint(...))`. Never
-`fetch` by hand. Show the typed error the endpoint returns, in words.
+Server data comes through the typed client as atoms (`docs/building.md`, "Adding a feature: follow the Items example",
+step 5). A read is an atom, made once at module level: `catalogApi.query((api) => api.group.endpoint(...), {
+reactivityKeys })` (`packages/catalog/web/src/Catalog.runtime.ts`, from `makeApiAtoms` in `@inventory/client/Api`),
+read with `useAtomValue`; what a write changed is said with `invalidate(keys)`. A write of a value the person chose is
+optimistic through `optimisticWrite` (`@inventory/client/OptimisticAtoms`; copy `ItemEditor.screen.tsx`); a write
+whose outcome only the server knows (a confirm, a take-back) is `catalogApi.ask` and shows its progress. A screen's
+own state is an atom too (`docs/ui.md`, "State is atoms"): no `useState`, `useMemo` or `useEffect`. Never `fetch` by
+hand. Show the typed error the endpoint returns, in words.
 
 ## Working loop
 
-- After each screen: `bun run lint` and `bun run lint:shadcn`, bare, never through `head` or `tail`.
+- After each screen: `bun run lint`, bare, never through `head` or `tail`. It runs oxlint and the design lint in
+  every package with screens; `bun run --cwd apps/inventory lint:shadcn` is the design lint alone, over `src/web`.
 - Before you hand back: `bun run check`, bare.
 - Format only your own files: `bun run format -- <the files you changed>`. A bare `bun run format` rewrites the
   files other agents are editing. Check: `git status` after it lists only files your brief gave you.
