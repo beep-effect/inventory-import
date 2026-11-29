@@ -1,0 +1,175 @@
+{
+  "$schema": "../../../node_modules/turbo/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    // The fast tests read one file outside the package: the table of rules in docs/verify.md, which a test holds
+    // against the lock (`test/Proving.test.ts`). Named here, or an edit to the page replays an old pass.
+    "test": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/vitest.shared.ts",
+        "$TURBO_ROOT$/vitest.retries.ts",
+        "$TURBO_ROOT$/docs/verify.md"
+      ]
+    },
+    // The proofs of the review's model. A proof reads the model's own blocks (the aggregates, the decisions, who is
+    // asking, the middleware that provides it, and the schemas they share), named by their endings: every file ending
+    // `.context.ts`, `.middleware.ts`, `.schema.ts`, `.value.ts` or `.id.ts` is read, and every file a block is split into (`.command.ts`,
+    // `.event.ts`, `.state.ts`, `.transition.ts`, `.union.ts`, `.rejection.ts`). `bun run beep laws model-inputs` walks the relative
+    // imports of every aggregate and decision, and of every code file of the package these inputs read (the proofs,
+    // `test/proving.ts`, `vitest.config.ts`), and fails on a file no input here reads. A proof also reads the kernel
+    // those blocks import from, how the code is compiled, and the pinned library; turbo adds the versions the lockfile
+    // resolves for this package (Effect, the solver, the parser). The vendored kit the kernel is built on comes with
+    // the kernel's `transit`, which folds the source of every package the kernel depends on into this task's hash:
+    // nothing else brings it, and without that edge an edit to `@beep/schema` would replay an old proof. It is
+    // replayed until one of them changes, or the limits and retries its vitest config takes from the root: an edit to
+    // a handler, a store or a rule (`.rules.ts`) of this package does not run the proofs again. That holds because no
+    // file with one of those endings imports a rule: a handler's own default is a `.reference.ts`
+    // (`Review/ItemsOfRow.reference.ts`), never a `.context.ts` (Benjamin, 2026-11-26, and again on 2026-11-27).
+    "prove": {
+      "dependsOn": ["//#patches:installed", "@inventory/kernel#transit"],
+      "inputs": [
+        "package.json",
+        "turbo.json",
+        "tsconfig.json",
+        "vitest.config.ts",
+        "src/**/*.aggregate.ts",
+        "src/**/*.decision.ts",
+        "src/**/*.{command,event,state,transition,union,rejection}.ts",
+        "src/**/*.context.ts",
+        "src/**/*.middleware.ts",
+        "src/**/*.schema.ts",
+        "src/**/*.value.ts",
+        "src/**/*.id.ts",
+        "src/Actor/**",
+        "test/**/*.prove.test.ts",
+        "test/proving.ts",
+        "$TURBO_ROOT$/packages/kernel/package.json",
+        "$TURBO_ROOT$/packages/kernel/src/**",
+        "$TURBO_ROOT$/tsconfig.base.json",
+        "$TURBO_ROOT$/vendor/alchemy/*.tgz",
+        "$TURBO_ROOT$/vitest.shared.ts",
+        "$TURBO_ROOT$/vitest.retries.ts"
+      ],
+      "outputs": []
+    },
+    // The search of the whole model: the same blocks and the model that joins them, every other block it can come to
+    // import, named by its ending (views, queries, projections, streams, policies, sagas, external systems, Apis,
+    // middleware, request contexts, rewrites, compactions and the schemas they share), the port a projection's Layer
+    // writes through and its in-memory twin (`Item/ItemRowStore`), its own test, and the lock file
+    // that keeps the rules as written. `bun run beep laws model-inputs` walks the relative imports of the model and
+    // its Api, and of every code file of the package these inputs read (its own test), and fails on a file no input
+    // here reads, so this list cannot fall behind the model.
+    "verify": {
+      // Verify reads these two: under CI it writes no lock and refuses a rule the lock does not list, and with
+      // UPDATE_VERIFY_LOCK=1 it locks every rule as written and passes. Both are in the hash, so a run under one is
+      // never replayed as a run under another.
+      "env": ["CI", "UPDATE_VERIFY_LOCK"],
+      "dependsOn": ["//#patches:installed", "@inventory/kernel#transit"],
+      "inputs": [
+        "package.json",
+        "turbo.json",
+        "tsconfig.json",
+        "vitest.config.ts",
+        "src/**/*.aggregate.ts",
+        "src/**/*.decision.ts",
+        "src/**/*.{command,event,state,transition,union,rejection}.ts",
+        "src/**/*.model.ts",
+        "src/**/*.{view,query,projection,stream,policy,saga,external,api,middleware,context,rewrite,compaction,schema,value,id}.ts",
+        "src/Item/ItemRowStore.{port,memory}.ts",
+        "src/Actor/**",
+        "test/**/*.verify.test.ts",
+        "test/session.ts",
+        "test/**/*.lock.json",
+        "$TURBO_ROOT$/packages/kernel/package.json",
+        "$TURBO_ROOT$/packages/kernel/src/**",
+        "$TURBO_ROOT$/tsconfig.base.json",
+        "$TURBO_ROOT$/vendor/alchemy/*.tgz",
+        "$TURBO_ROOT$/vitest.shared.ts",
+        "$TURBO_ROOT$/vitest.retries.ts"
+      ],
+      "outputs": []
+    },
+    // The mutants of the model (mutants/README.md): each one change to a `decide`, run against its proof and the
+    // story files `mutants/mutants.json` names (the stories and the Api's test), which must notice it. The sample is
+    // fast and in `bun run check:full`; all of them run every night. Both read what the proofs read, every block
+    // ending Verify reads, those test files and what they import, and the mutants themselves, and are replayed until
+    // one changes. `bun run beep laws model-inputs` holds each list as it holds Verify's. The runner is the
+    // repository's own command (`beep-cli mutants`): the CLI's `transit` brings its source, as a package's `check`
+    // has it. The contract's `transit` brings what the contract is built on, as the kernel's does for the kit.
+    "mutants:sample": {
+      "dependsOn": [
+        "//#patches:installed",
+        "@inventory/kernel#transit",
+        "@inventory/catalog-contract#transit",
+        "@beep/repo-cli#transit"
+      ],
+      "inputs": [
+        "package.json",
+        "turbo.json",
+        "tsconfig.json",
+        "vitest.config.ts",
+        "src/**/*.aggregate.ts",
+        "src/**/*.decision.ts",
+        "src/**/*.{command,event,state,transition,union,rejection}.ts",
+        "src/**/*.{view,query,projection,stream,policy,saga,external,api,middleware,context,rewrite,compaction,schema,value,id}.ts",
+        "src/Item/ItemRowStore.{port,memory}.ts",
+        "src/Actor/**",
+        "test/proving.ts",
+        "$TURBO_ROOT$/packages/kernel/package.json",
+        "$TURBO_ROOT$/packages/kernel/src/**",
+        "$TURBO_ROOT$/tsconfig.base.json",
+        "$TURBO_ROOT$/vendor/alchemy/*.tgz",
+        "test/**/*.story.test.ts",
+        "test/**/*.prove.test.ts",
+        "test/**/*.api.test.ts",
+        "test/session.ts",
+        "test/columnTexts.ts",
+        "mutants/**",
+        "src/**/*.model.ts",
+        "$TURBO_ROOT$/packages/catalog/contract/package.json",
+        "$TURBO_ROOT$/packages/catalog/contract/src/**",
+        "$TURBO_ROOT$/vitest.shared.ts",
+        "$TURBO_ROOT$/vitest.retries.ts"
+      ],
+      "outputs": []
+    },
+    "mutants": {
+      "dependsOn": [
+        "//#patches:installed",
+        "@inventory/kernel#transit",
+        "@inventory/catalog-contract#transit",
+        "@beep/repo-cli#transit"
+      ],
+      "inputs": [
+        "package.json",
+        "turbo.json",
+        "tsconfig.json",
+        "vitest.config.ts",
+        "src/**/*.aggregate.ts",
+        "src/**/*.decision.ts",
+        "src/**/*.{command,event,state,transition,union,rejection}.ts",
+        "src/**/*.{view,query,projection,stream,policy,saga,external,api,middleware,context,rewrite,compaction,schema,value,id}.ts",
+        "src/Item/ItemRowStore.{port,memory}.ts",
+        "src/Actor/**",
+        "test/proving.ts",
+        "$TURBO_ROOT$/packages/kernel/package.json",
+        "$TURBO_ROOT$/packages/kernel/src/**",
+        "$TURBO_ROOT$/tsconfig.base.json",
+        "$TURBO_ROOT$/vendor/alchemy/*.tgz",
+        "test/**/*.story.test.ts",
+        "test/**/*.prove.test.ts",
+        "test/**/*.api.test.ts",
+        "test/session.ts",
+        "test/columnTexts.ts",
+        "mutants/**",
+        "src/**/*.model.ts",
+        "$TURBO_ROOT$/packages/catalog/contract/package.json",
+        "$TURBO_ROOT$/packages/catalog/contract/src/**",
+        "$TURBO_ROOT$/vitest.shared.ts",
+        "$TURBO_ROOT$/vitest.retries.ts"
+      ],
+      "outputs": []
+    }
+  }
+}

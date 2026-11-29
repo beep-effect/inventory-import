@@ -1,0 +1,55 @@
+{
+  "name": "@inventory/catalog-domain",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The catalog's rules with no SQL and no HTTP in them: reading a sheet's layout, staging and its pieces, the review of a file of items, suggestions and the table assistant's checks",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": [],
+  "exports": {
+    "./package.json": "./package.json",
+    "./*.aggregate": "./src/*.aggregate.ts",
+    "./*.command": "./src/*.command.ts",
+    "./*.context": "./src/*.context.ts",
+    "./*.event": "./src/*.event.ts",
+    "./*.handler": "./src/*.handler.ts",
+    "./*.memory": "./src/*.memory.ts",
+    "./*.model": "./src/*.model.ts",
+    "./*.port": "./src/*.port.ts",
+    "./*.ports": "./src/*.ports.ts",
+    "./*.reference": "./src/*.reference.ts",
+    "./*.rejection": "./src/*.rejection.ts",
+    "./*.rules": "./src/*.rules.ts",
+    "./*.state": "./src/*.state.ts",
+    "./*.value": "./src/*.value.ts"
+  },
+  "scripts": {
+    "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",
+    "lint": "oxlint --quiet src test",
+    "test": "vitest run --project fast",
+    "prove": "vitest run --project prove",
+    "verify": "vitest run --project verify",
+    "explore": "vitest run --project explore",
+    "mutants": "beep-cli mutants . --all",
+    "mutants:sample": "beep-cli mutants . --sample"
+  },
+  "dependencies": {
+    "@alchemy.run/domain": "2.0.0-beta.87-449ba5c",
+    "@beep/schema": "workspace:*",
+    "@inventory/catalog-contract": "workspace:*",
+    "@inventory/kernel": "workspace:*",
+    "alchemy": "2.0.0-beta.87-449ba5c",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@effect/platform-node": "catalog:",
+    "@effect/vitest": "catalog:",
+    "@types/node": "catalog:",
+    "vitest": "catalog:"
+  },
+  "beep": {
+    "family": "context",
+    "context": "catalog",
+    "layer": "domain"
+  }
+}

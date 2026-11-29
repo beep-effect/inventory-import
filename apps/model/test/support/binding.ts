@@ -11,9 +11,8 @@ import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
-import { CurrentActor } from "@inventory/usage-model/Actor/Actor.context"
-import type { Actor } from "@inventory/usage-model/Actor/Actor.context"
-import { Session, SessionSaidPerCall } from "@inventory/usage-model/Actor/Session.middleware"
+import { Actor, CurrentActor } from "@inventory/usage-domain/Actor/Actor.context"
+import { Session, SessionSaidPerCall } from "@inventory/usage-domain/Actor/Session.middleware"
 import type { HttpEffect } from "alchemy/Http"
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
@@ -26,8 +25,8 @@ import * as O from "effect/Option"
 import * as Scope from "effect/Scope"
 
 /** An editor of one organization, and an admin of another. */
-export const ana: Actor = { organizationId: "org_prairie", memberId: "ana", role: "editor" }
-export const hal: Actor = { organizationId: "org_harbor", memberId: "hal", role: "admin" }
+export const ana: Actor = Actor.make({ organizationId: "org_prairie", memberId: "ana", role: "editor" })
+export const hal: Actor = Actor.make({ organizationId: "org_harbor", memberId: "hal", role: "admin" })
 
 const people = HashMap.make(["ana", ana], ["hal", hal])
 

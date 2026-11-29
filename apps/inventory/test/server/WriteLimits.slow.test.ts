@@ -19,7 +19,12 @@ import * as Str from "effect/String"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import * as SqlClient from "effect/sql/SqlClient"
 import * as SqlSchema from "effect/sql/SqlSchema"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+import {
+  decisionFromFlags,
+  ConfirmRequest,
+  DecisionDelta,
+  SaveRequest
+} from "@inventory/catalog-contract/Import/Decision.payload"
 import type { RowDecision } from "@inventory/catalog-contract/Import/Decision.payload"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -27,10 +32,10 @@ import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import { ColumnMove, MappingChoice } from "@inventory/catalog-contract/Import/Mapping.read"
 import { maxStagedRows, StagedHead, StagedHeadJson } from "@inventory/catalog-contract/Staging/Staged.read"
 import { ImportStoreD1 } from "@inventory/catalog-host/ImportStoreD1"
-import { ConfirmPlan } from "@inventory/catalog-model/values/ConfirmPlan.value"
-import { ConfirmWrite, ImportStore } from "@inventory/catalog-model/Import/ImportStore.port"
-import { ItemsAsRead, noItemsRead } from "@inventory/catalog-model/Import/values/ItemsAsRead.value"
-import { noComparison } from "@inventory/catalog-model/Import/Rematch.rules"
+import { ConfirmPlan } from "@inventory/catalog-domain/values/ConfirmPlan.value"
+import { ConfirmWrite, ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+import { ItemsAsRead, noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
+import { noComparison } from "@inventory/catalog-domain/Import/Rematch.rules"
 import { Activity } from "@inventory/kernel/Activity"
 import { ActivityId, MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
@@ -93,17 +98,19 @@ const labels = ["sku", "name", "category", "uom", "unit_cost", "quantity_on_hand
 const letters = ["A", "B", "C", "D", "E", "F", "G"]
 const unitCost = 4
 const listCost = 6
-const head: StagedHead = {
+const head = StagedHead.make({
   fileName: "large.csv",
   kind: "csv",
   sheet: O.none(),
   headerRowNumber: 1,
   columns: A.map(A.zip(labels, letters), ([label, letter], index) => StagedColumn.make({ index, letter, label })),
   notes: []
-}
-const choices: ReadonlyArray<MappingChoice> = [{ field: "unitCost", column: O.some(listCost), by: "person", at: 1 }]
+})
+const choices: ReadonlyArray<MappingChoice> = [
+  MappingChoice.make({ field: "unitCost", column: O.some(listCost), by: "person", at: 1 })
+]
 const moves: ReadonlyArray<ColumnMove> = [
-  { field: "unitCost", at: 1, was: O.some(unitCost), column: O.some(listCost), knownFrom: O.none() }
+  ColumnMove.make({ field: "unitCost", at: 1, was: O.some(unitCost), column: O.some(listCost), knownFrom: O.none() })
 ]
 const Stored = S.Struct({
   head: StagedHeadJson,
@@ -202,7 +209,13 @@ layer(App)("a save of every row of a file of 50,000", (it) => {
           counted(maxStagedRows, (n) => [`row-${n + 2}`, n === 0 ? replace : out] as const)
         )
         const saved = yield* client.imports
-          .decide({ params: { id }, payload: { over: {}, madeOn: R.map(set, () => 0), set, clear: [] } })
+          .decide({
+            params: { id },
+            payload: SaveRequest.make(
+              { over: {}, madeOn: R.map(set, () => 0), set, clear: [] },
+              { disableChecks: true }
+            )
+          })
           .pipe(as("mem_marcus"))
         expect([saved.notApplied, saved.changed, saved.revision]).toEqual([[], true, 2])
         const held = yield* savedFor(id)
@@ -225,7 +238,13 @@ layer(App)("the most rows one save may name", (it) => {
         counted(maxStagedRows, (n) => [`row-${n + 2}`, out] as const)
       )
       const clear = counted(maxStagedRows, (n) => `row-${n + 2 + maxStagedRows}`)
-      const saved = yield* store.decide(draft, marcus, { set, clear }, noItemsRead, O.none())
+      const saved = yield* store.decide(
+        draft,
+        marcus,
+        DecisionDelta.make({ set, clear }, { disableChecks: true }),
+        noItemsRead,
+        O.none()
+      )
       const held = yield* savedFor(id)
       expect([saved, held]).toEqual([{ kind: "saved", revision: 2, changed: true }, [[maxStagedRows, 0]]])
     })
@@ -246,7 +265,13 @@ layer(App)("a save of long typed values", (it) => {
       const foundDraftOption = found
       assertTrue(O.isSome(foundDraftOption), "expected foundDraft to be present")
       const foundDraft = foundDraftOption.value
-      const saved = yield* store.decide(foundDraft, marcus, { set, clear: [] }, noItemsRead, O.none())
+      const saved = yield* store.decide(
+        foundDraft,
+        marcus,
+        DecisionDelta.make({ set, clear: [] }, { disableChecks: true }),
+        noItemsRead,
+        O.none()
+      )
       const held = yield* savedFor(id)
       expect([saved.kind, held]).toEqual(["saved", [[2000, 0]]])
     })
@@ -283,7 +308,13 @@ layer(App)("a save, a match and a confirm of long typed values whose bytes are m
           const set = (by: string): Readonly<Record<string, RowDecision>> =>
             R.fromEntries(counted(2000, (n) => [`row-${n + 2}`, typed(by)] as const))
           const first = yield* draftNow
-          const saved = yield* store.decide(first, marcus, { set: set("saved"), clear: [] }, noItemsRead, O.none())
+          const saved = yield* store.decide(
+            first,
+            marcus,
+            DecisionDelta.make({ set: set("saved"), clear: [] }, { disableChecks: true }),
+            noItemsRead,
+            O.none()
+          )
           const second = yield* draftNow
           const matched = yield* store.matchColumn(
             second,
@@ -333,12 +364,26 @@ layer(App)("a save of 50,000 rows that waited", (it) => {
       )
       const theirs = decisionFromFlags({ edits: { name: "Pine Crate" } })
       yield* client.imports
-        .decide({ params: { id }, payload: { over: {}, madeOn: { "row-9": 1 }, set: { "row-9": theirs }, clear: [] } })
+        .decide({
+          params: { id },
+          payload: SaveRequest.make(
+            { over: {}, madeOn: { "row-9": 1 }, set: { "row-9": theirs }, clear: [] },
+            { disableChecks: true }
+          )
+        })
         .pipe(as("mem_dana"))
       const saved = yield* client.imports
         .decide({
           params: { id },
-          payload: { madeOn: R.map(set, () => 0), set, clear: [], over: R.map(set, () => [O.none(), O.some(replace)]) }
+          payload: SaveRequest.make(
+            {
+              madeOn: R.map(set, () => 0),
+              set,
+              clear: [],
+              over: R.map(set, () => [O.none(), O.some(replace)])
+            },
+            { disableChecks: true }
+          )
         })
         .pipe(as("mem_marcus"))
       expect([saved.decidedSince, saved.changed, saved.revision]).toEqual([
@@ -366,12 +411,15 @@ layer(App)("a save of 50,000 Replaces that waited across a match of their cost",
       const saved = yield* client.imports
         .decide({
           params: { id },
-          payload: {
-            madeOn: R.map(set, () => 0),
-            set,
-            clear: [],
-            over: R.map(set, () => [O.none(), O.some(replace), O.some(keep)])
-          }
+          payload: SaveRequest.make(
+            {
+              madeOn: R.map(set, () => 0),
+              set,
+              clear: [],
+              over: R.map(set, () => [O.none(), O.some(replace), O.some(keep)])
+            },
+            { disableChecks: true }
+          )
         })
         .pipe(as("mem_marcus"))
       expect([saved.decidedSince, saved.notApplied, saved.changed]).toEqual([[], [], true])
@@ -404,7 +452,13 @@ layer(App)("a confirm that writes every row of a file of 50,000", (it) => {
           )
         )
         const confirmed = yield* client.imports
-          .commit({ params: { id }, payload: { revision: 1, madeOn: R.map(set, () => 0), set, clear: [] } })
+          .commit({
+            params: { id },
+            payload: ConfirmRequest.make(
+              { revision: 1, madeOn: R.map(set, () => 0), set, clear: [] },
+              { disableChecks: true }
+            )
+          })
           .pipe(as("mem_marcus"))
         const resultOption = confirmed.result
         assertTrue(O.isSome(resultOption), "expected result to be present")
@@ -445,7 +499,13 @@ layer(App)("a match and a confirm of a file of 50,000 rows", (it) => {
       const draftOption = found
       assertTrue(O.isSome(draftOption), "expected draft to be present")
       const draft = draftOption.value
-      yield* store.decide(draft, marcus, { set: { "row-2": replace }, clear: [] }, noItemsRead, O.none())
+      yield* store.decide(
+        draft,
+        marcus,
+        DecisionDelta.make({ set: { "row-2": replace }, clear: [] }, { disableChecks: true }),
+        noItemsRead,
+        O.none()
+      )
       const answer = yield* store.matchColumn(
         draft,
         marcus,

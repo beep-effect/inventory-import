@@ -167,6 +167,12 @@ export class SessionUnreadable extends S.TaggedError<SessionUnreadable, { readon
   {},
   $I.annote("SessionUnreadable", { description: "The session answer could not be read." })
 ) {}
+/** `SessionUnreadable` encoded. */
+export declare namespace SessionUnreadable {
+  export interface Encoded {
+    readonly _tag: "SessionUnreadable"
+  }
+}
 
 /** Why the session is not known: the network, or an answer that is not a session. */
 export type SessionFailure = HttpClientError.HttpClientError | SessionUnreadable
@@ -356,6 +362,13 @@ export class SwitchRefused extends S.TaggedError<SwitchRefused, { readonly brand
   { message: S.String },
   $I.annote("SwitchRefused", { description: "Better Auth refused a switch of organization." })
 ) {}
+/** `SwitchRefused` encoded. */
+export declare namespace SwitchRefused {
+  export interface Encoded {
+    readonly _tag: "SwitchRefused"
+    readonly message: string
+  }
+}
 
 /**
  * Switches the session to another organization the person belongs to: the server checks the membership, then the

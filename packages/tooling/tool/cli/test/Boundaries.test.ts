@@ -334,7 +334,7 @@ describe("laws boundaries", () => {
     })
   )
 
-  // goals/module-kinds, step 4: the row lets a screen import its context's model; the registry of kinds says which
+  // goals/module-kinds, step 4: the row lets a screen import its context's domain; the registry of kinds says which
   // files of it. Each import is resolved through the package's exports to a file, and the file's ending is its kind.
   it.effect("refuses a screen that loads a port of its model, by the kind of the file the entry names", () =>
     Effect.gen(function* () {
@@ -344,13 +344,13 @@ describe("laws boundaries", () => {
         exports: Record<string, string> = {}
       ) =>
         json({ name: `@x/shop-${layer}`, beep: { family: "context", context: "shop", layer }, dependencies, exports })
-      const model = { "@x/shop-model": "workspace:*" }
+      const model = { "@x/shop-domain": "workspace:*" }
       const report = yield* inTree(
         {
           ...base,
           "package.json": json({ name: "root", workspaces: ["packages/*", "packages/*/*", "apps/*"] }),
-          "packages/shop/model/package.json": context(
-            "model",
+          "packages/shop/domain/package.json": context(
+            "domain",
             {},
             {
               "./ItemStore": "./src/ItemStore.port.ts",
@@ -363,33 +363,33 @@ describe("laws boundaries", () => {
           "packages/shop/web/package.json": context("web", model),
           // A port and a policy are closed to a screen, a port under its older ending too; rules and a view are open.
           "packages/shop/web/src/Items.screen.tsx":
-            'import { ItemStore } from "@x/shop-model/ItemStore"\nimport { rules } from "@x/shop-model/ItemRules"\n' +
-            'import { Restock } from "@x/shop-model/Restock"\nimport { StockView } from "@x/shop-model/StockView"\n' +
-            'export const late = () => import("@x/shop-model/Old")\nexport { ItemStore, rules, Restock, StockView }\n',
+            'import { ItemStore } from "@x/shop-domain/ItemStore"\nimport { rules } from "@x/shop-domain/ItemRules"\n' +
+            'import { Restock } from "@x/shop-domain/Restock"\nimport { StockView } from "@x/shop-domain/StockView"\n' +
+            'export const late = () => import("@x/shop-domain/Old")\nexport { ItemStore, rules, Restock, StockView }\n',
           // Its types load nothing, and a test may stand a port up.
           "packages/shop/web/src/Items.atoms.ts":
-            'import type { ItemStore } from "@x/shop-model/ItemStore"\nexport type Store = ItemStore\n',
-          "packages/shop/web/test/Items.test.ts": 'import "@x/shop-model/ItemStore"\n',
+            'import type { ItemStore } from "@x/shop-domain/ItemStore"\nexport type Store = ItemStore\n',
+          "packages/shop/web/test/Items.test.ts": 'import "@x/shop-domain/ItemStore"\n',
           // The host and the app are who a port is for.
           "packages/shop/host/package.json": context("host", model),
-          "packages/shop/host/src/Shop.host.ts": 'import "@x/shop-model/ItemStore"\nimport "@x/shop-model/Restock"\n',
+          "packages/shop/host/src/Shop.host.ts": 'import "@x/shop-domain/ItemStore"\nimport "@x/shop-domain/Restock"\n',
           "apps/till/package.json": pkg("@x/till", {}, model),
-          "apps/till/src/main.ts": 'import "@x/shop-model/ItemStore"\n'
+          "apps/till/src/main.ts": 'import "@x/shop-domain/ItemStore"\n'
         },
         Effect.map(boundaries(), render(boundariesSentence))
       )
-      const may = "(model, host, app may; Kinds.schema.ts). Write `import type` if only its types are read"
+      const may = "(domain, host, app may; Kinds.schema.ts). Write `import type` if only its types are read"
       expect(printed(report)).toEqual([
         "err: check-boundaries FAIL",
         // A key that names one file is still read, and is refused where it is written (decision 25b).
         ...A.map(
           ["./ItemStore", "./ItemRules", "./Restock", "./StockView", "./Old"],
           (key) =>
-            `err:   packages/shop/model/package.json exports ${key}, a key that names one file: a model exports one pattern key for each kind it opens, as "./*.port": "./src/*.port.ts" (decision 25b)`
+            `err:   packages/shop/domain/package.json exports ${key}, a key that names one file: a domain exports one pattern key for each kind it opens, as "./*.port": "./src/*.port.ts" (decision 25b)`
         ),
-        `err:   packages/shop/web/src/Items.screen.tsx imports @x/shop-model/ItemStore, a .port.ts file: a web package never loads one ${may}`,
-        `err:   packages/shop/web/src/Items.screen.tsx imports @x/shop-model/Restock, a .policy.ts file: a web package never loads one ${may}`,
-        `err:   packages/shop/web/src/Items.screen.tsx imports @x/shop-model/Old, a .store.ts file: a web package never loads one ${may}`
+        `err:   packages/shop/web/src/Items.screen.tsx imports @x/shop-domain/ItemStore, a .port.ts file: a web package never loads one ${may}`,
+        `err:   packages/shop/web/src/Items.screen.tsx imports @x/shop-domain/Restock, a .policy.ts file: a web package never loads one ${may}`,
+        `err:   packages/shop/web/src/Items.screen.tsx imports @x/shop-domain/Old, a .store.ts file: a web package never loads one ${may}`
       ])
     })
   )
@@ -404,13 +404,13 @@ describe("laws boundaries", () => {
         exports: Record<string, string> = {}
       ) =>
         json({ name: `@x/shop-${layer}`, beep: { family: "context", context: "shop", layer }, dependencies, exports })
-      const model = { "@x/shop-model": "workspace:*" }
+      const model = { "@x/shop-domain": "workspace:*" }
       const report = yield* inTree(
         {
           ...base,
           "package.json": json({ name: "root", workspaces: ["packages/*", "packages/*/*", "apps/*"] }),
-          "packages/shop/model/package.json": context(
-            "model",
+          "packages/shop/domain/package.json": context(
+            "domain",
             {},
             {
               "./package.json": "./package.json",
@@ -423,35 +423,35 @@ describe("laws boundaries", () => {
           ),
           "packages/shop/web/package.json": context("web", model),
           "packages/shop/web/src/Items.screen.tsx":
-            'import { ItemStore } from "@x/shop-model/Item/ItemStore.port"\n' +
-            'import { rules } from "@x/shop-model/Item/Item.rules"\n' +
-            'import { Lines } from "@x/shop-model/Lines.view"\n' +
-            'import { Restock } from "@x/shop-model/Stock/Restock.view"\n' +
+            'import { ItemStore } from "@x/shop-domain/Item/ItemStore.port"\n' +
+            'import { rules } from "@x/shop-domain/Item/Item.rules"\n' +
+            'import { Lines } from "@x/shop-domain/Lines.view"\n' +
+            'import { Restock } from "@x/shop-domain/Stock/Restock.view"\n' +
             "export { ItemStore, rules, Lines, Restock }\n",
           // Its types load nothing, and a test may stand a port up.
           "packages/shop/web/src/Items.atoms.ts":
-            'import type { ItemStore } from "@x/shop-model/Item/ItemStore.port"\nexport type Store = ItemStore\n',
-          "packages/shop/web/test/Items.test.ts": 'import "@x/shop-model/Item/ItemStore.port"\n',
+            'import type { ItemStore } from "@x/shop-domain/Item/ItemStore.port"\nexport type Store = ItemStore\n',
+          "packages/shop/web/test/Items.test.ts": 'import "@x/shop-domain/Item/ItemStore.port"\n',
           "packages/shop/host/package.json": context("host", model),
-          "packages/shop/host/src/Shop.host.ts": 'import "@x/shop-model/Item/ItemStore.port"\n'
+          "packages/shop/host/src/Shop.host.ts": 'import "@x/shop-domain/Item/ItemStore.port"\n'
         },
         Effect.map(boundaries(), render(boundariesSentence))
       )
-      const may = "(model, host, app may; Kinds.schema.ts). Write `import type` if only its types are read"
+      const may = "(domain, host, app may; Kinds.schema.ts). Write `import type` if only its types are read"
       expect(printed(report)).toEqual([
         "err: check-boundaries FAIL",
         // A pattern that is not a kind's own is refused where it is written, and still read.
-        `err:   packages/shop/model/package.json exports ./Stock/*.view: a model's pattern key is "./*.<kind>": "./src/*.<kind>.ts", for a kind whose exportedBy names a model (Kinds.schema.ts)`,
-        `err:   packages/shop/web/src/Items.screen.tsx imports @x/shop-model/Item/ItemStore.port, a .port.ts file: a web package never loads one ${may}`,
-        `err:   packages/shop/web/src/Items.screen.tsx imports @x/shop-model/Stock/Restock.view, a .policy.ts file: a web package never loads one ${may}`
+        `err:   packages/shop/domain/package.json exports ./Stock/*.view: a domain's pattern key is "./*.<kind>": "./src/*.<kind>.ts", for a kind whose exportedBy names a domain (Kinds.schema.ts)`,
+        `err:   packages/shop/web/src/Items.screen.tsx imports @x/shop-domain/Item/ItemStore.port, a .port.ts file: a web package never loads one ${may}`,
+        `err:   packages/shop/web/src/Items.screen.tsx imports @x/shop-domain/Stock/Restock.view, a .policy.ts file: a web package never loads one ${may}`
       ])
     })
   )
 
-  // goals/module-kinds-everywhere, step 18 (decision 25b): a model and a contract export by one pattern key for each
+  // goals/module-kinds-everywhere, step 18 (decision 25b): a domain and a contract export by one pattern key for each
   // kind they open, so a key that names one file is refused there. Any other package keeps its own keys, and a
   // design-system package's are `laws exports`' (exact, no wildcard).
-  it.effect("refuses, in a model and a contract, a key that names one file or a pattern of a kind not opened", () =>
+  it.effect("refuses, in a domain and a contract, a key that names one file or a pattern of a kind not opened", () =>
     Effect.gen(function* () {
       const context = (layer: string, exports: Record<string, unknown>) =>
         json({ name: `@x/shop-${layer}`, beep: { family: "context", context: "shop", layer }, exports })
@@ -459,13 +459,13 @@ describe("laws boundaries", () => {
         {
           ...base,
           "package.json": json({ name: "root", workspaces: ["packages/*", "packages/*/*", "apps/*"] }),
-          "packages/shop/model/package.json": context("model", {
+          "packages/shop/domain/package.json": context("domain", {
             "./package.json": "./package.json",
             "./*.port": "./src/*.port.ts",
             "./*.rules": "./src/*.rules.ts",
             // One file by its key, the old way.
             "./ItemStore": "./src/Item/ItemStore.port.ts",
-            // A kind the registry opens to no model.
+            // A kind the registry opens to no domain.
             "./*.decision": "./src/*.decision.ts",
             // A kind opened, with a target that is not its own.
             "./*.event": "./src/events/*.ts",
@@ -476,7 +476,7 @@ describe("laws boundaries", () => {
             "./package.json": "./package.json",
             "./*.read": "./src/*.read.ts",
             "./Described": "./src/internal/Described.ts",
-            // A model's kind, not a contract's.
+            // A domain's kind, not a contract's.
             "./*.memory": "./src/*.memory.ts"
           }),
           // A host is not asked, nor a package outside a context.
@@ -492,10 +492,10 @@ describe("laws boundaries", () => {
         "err: check-boundaries FAIL",
         one("packages/shop/contract/package.json", "./Described", "contract"),
         not("packages/shop/contract/package.json", "./*.memory", "contract"),
-        one("packages/shop/model/package.json", "./ItemStore", "model"),
-        not("packages/shop/model/package.json", "./*.decision", "model"),
-        not("packages/shop/model/package.json", "./*.event", "model"),
-        not("packages/shop/model/package.json", "./Item/*", "model")
+        one("packages/shop/domain/package.json", "./ItemStore", "domain"),
+        not("packages/shop/domain/package.json", "./*.decision", "domain"),
+        not("packages/shop/domain/package.json", "./*.event", "domain"),
+        not("packages/shop/domain/package.json", "./Item/*", "domain")
       ])
     })
   )
@@ -511,7 +511,7 @@ describe("laws boundaries", () => {
         ...base,
         "packages/schema/package.json": pkg("@x/schema", { family: "foundation" }),
         "packages/access/contract/package.json": contextPkg("@x/access-contract", "contract"),
-        "packages/access/model/package.json": contextPkg("@x/access-model", "model")
+        "packages/access/domain/package.json": contextPkg("@x/access-domain", "domain")
       }
       const passing = yield* inTree(
         {
@@ -530,85 +530,87 @@ describe("laws boundaries", () => {
       const refused = yield* inTree(
         {
           ...tree,
-          "packages/ontology/package.json": ontology({ "@x/access-model": "workspace:*", "@x/ui": "workspace:*" }),
-          "packages/ontology/test/a.test.ts": 'import "@x/access-model/People"\nimport "@x/ui/button"\n'
+          "packages/ontology/package.json": ontology({ "@x/access-domain": "workspace:*", "@x/ui": "workspace:*" }),
+          "packages/ontology/test/a.test.ts": 'import "@x/access-domain/People"\nimport "@x/ui/button"\n'
         },
         Effect.map(boundaries(), render(boundariesSentence))
       )
       expect(printed(refused)).toEqual([
         "err: check-boundaries FAIL",
-        "err:   @x/ontology declares @x/access-model, which its layer may not use",
+        "err:   @x/ontology declares @x/access-domain, which its layer may not use",
         "err:   @x/ontology declares @x/ui, which its layer may not use",
-        "err:   packages/ontology/test/a.test.ts imports @x/access-model, which its layer may not use",
+        "err:   packages/ontology/test/a.test.ts imports @x/access-domain, which its layer may not use",
         "err:   packages/ontology/test/a.test.ts imports @x/ui, which its layer may not use"
       ])
     })
   )
 
   // host-09, the library's "Several models" (`@alchemy.run/domain/skills/alchemy-domain/references/layout.md`): one
-  // model asks another only through its Api, never by importing its aggregates. A context's model may read only its
+  // model asks another only through its Api, never by importing its aggregates. A context's domain may read only its
   // own contract and the kernel, and its host also any context's contract, so neither may import another context's
-  // model, where that model's Api lives; the Layer that joins two models (the catalog's allowance on `Usage`'s server
+  // domain, where that model's Api lives; the Layer that joins two models (the catalog's allowance on `Usage`'s server
   // Api, at move 3) lives in the model's Worker, an app, which may import both.
-  it.effect("refuses a context's model or host another context's model, and lets the model's Worker import both", () =>
-    Effect.gen(function* () {
-      const contextPkg = (name: string, context: string, layer: string, dependencies: Record<string, string> = {}) =>
-        pkg(name, { family: "context", context, layer }, dependencies)
-      const tree = {
-        ...base,
-        "packages/usage/contract/package.json": contextPkg("@x/usage-contract", "usage", "contract"),
-        "packages/usage/model/package.json": contextPkg("@x/usage-model", "usage", "model", {
-          "@x/usage-contract": "workspace:*"
-        }),
-        "packages/catalog/contract/package.json": contextPkg("@x/catalog-contract", "catalog", "contract")
-      }
-      const passing = yield* inTree(
-        {
-          ...tree,
-          "packages/catalog/model/package.json": contextPkg("@x/catalog-model", "catalog", "model", {
-            "@x/catalog-contract": "workspace:*",
-            "@x/kernel": "workspace:*"
-          }),
-          "packages/catalog/model/src/a.ts": 'import "@x/catalog-contract/Import"\nimport "@x/kernel/Ids"\n',
-          "packages/catalog/host/package.json": contextPkg("@x/catalog-host", "catalog", "host", {
-            "@x/catalog-model": "workspace:*",
+  it.effect(
+    "refuses a context's domain or host another context's domain, and lets the model's Worker import both",
+    () =>
+      Effect.gen(function* () {
+        const contextPkg = (name: string, context: string, layer: string, dependencies: Record<string, string> = {}) =>
+          pkg(name, { family: "context", context, layer }, dependencies)
+        const tree = {
+          ...base,
+          "packages/usage/contract/package.json": contextPkg("@x/usage-contract", "usage", "contract"),
+          "packages/usage/domain/package.json": contextPkg("@x/usage-domain", "usage", "domain", {
             "@x/usage-contract": "workspace:*"
           }),
-          "packages/catalog/host/src/a.ts":
-            'import "@x/catalog-model/Model"\nimport "@x/usage-contract/ModelAllowance"\n',
-          "apps/model/package.json": pkg(
-            "@x/model-app",
-            {},
-            { "@x/usage-model": "workspace:*", "@x/catalog-host": "workspace:*", "@x/catalog-model": "workspace:*" }
-          ),
-          "apps/model/src/CallAllowance.ts":
-            'import "@x/usage-model/ServerApi"\nimport "@x/catalog-model/CallAllowance"\nimport "@x/catalog-host/Host"\n'
-        },
-        Effect.map(boundaries(), render(boundariesSentence))
-      )
-      expect(printed(passing)).toEqual(["out: check-boundaries OK  9 workspaces"])
-      const refused = yield* inTree(
-        {
-          ...tree,
-          "packages/catalog/model/package.json": contextPkg("@x/catalog-model", "catalog", "model", {
-            "@x/usage-model": "workspace:*"
-          }),
-          "packages/catalog/model/src/a.ts": 'import "@x/usage-model/Allowance"\n',
-          "packages/catalog/host/package.json": contextPkg("@x/catalog-host", "catalog", "host", {
-            "@x/usage-model": "workspace:*"
-          }),
-          "packages/catalog/host/src/a.ts": 'import "@x/usage-model/ServerApi"\n'
-        },
-        Effect.map(boundaries(), render(boundariesSentence))
-      )
-      expect(printed(refused)).toEqual([
-        "err: check-boundaries FAIL",
-        "err:   @x/catalog-host declares @x/usage-model, which its layer may not use",
-        "err:   packages/catalog/host/src/a.ts imports @x/usage-model, which its layer may not use",
-        "err:   @x/catalog-model declares @x/usage-model, which its layer may not use",
-        "err:   packages/catalog/model/src/a.ts imports @x/usage-model, which its layer may not use"
-      ])
-    })
+          "packages/catalog/contract/package.json": contextPkg("@x/catalog-contract", "catalog", "contract")
+        }
+        const passing = yield* inTree(
+          {
+            ...tree,
+            "packages/catalog/domain/package.json": contextPkg("@x/catalog-domain", "catalog", "domain", {
+              "@x/catalog-contract": "workspace:*",
+              "@x/kernel": "workspace:*"
+            }),
+            "packages/catalog/domain/src/a.ts": 'import "@x/catalog-contract/Import"\nimport "@x/kernel/Ids"\n',
+            "packages/catalog/host/package.json": contextPkg("@x/catalog-host", "catalog", "host", {
+              "@x/catalog-domain": "workspace:*",
+              "@x/usage-contract": "workspace:*"
+            }),
+            "packages/catalog/host/src/a.ts":
+              'import "@x/catalog-domain/Model"\nimport "@x/usage-contract/ModelAllowance"\n',
+            "apps/model/package.json": pkg(
+              "@x/model-app",
+              {},
+              { "@x/usage-domain": "workspace:*", "@x/catalog-host": "workspace:*", "@x/catalog-domain": "workspace:*" }
+            ),
+            "apps/model/src/CallAllowance.ts":
+              'import "@x/usage-domain/ServerApi"\nimport "@x/catalog-domain/CallAllowance"\nimport "@x/catalog-host/Host"\n'
+          },
+          Effect.map(boundaries(), render(boundariesSentence))
+        )
+        expect(printed(passing)).toEqual(["out: check-boundaries OK  9 workspaces"])
+        const refused = yield* inTree(
+          {
+            ...tree,
+            "packages/catalog/domain/package.json": contextPkg("@x/catalog-domain", "catalog", "domain", {
+              "@x/usage-domain": "workspace:*"
+            }),
+            "packages/catalog/domain/src/a.ts": 'import "@x/usage-domain/Allowance"\n',
+            "packages/catalog/host/package.json": contextPkg("@x/catalog-host", "catalog", "host", {
+              "@x/usage-domain": "workspace:*"
+            }),
+            "packages/catalog/host/src/a.ts": 'import "@x/usage-domain/ServerApi"\n'
+          },
+          Effect.map(boundaries(), render(boundariesSentence))
+        )
+        expect(printed(refused)).toEqual([
+          "err: check-boundaries FAIL",
+          "err:   @x/catalog-domain declares @x/usage-domain, which its layer may not use",
+          "err:   packages/catalog/domain/src/a.ts imports @x/usage-domain, which its layer may not use",
+          "err:   @x/catalog-host declares @x/usage-domain, which its layer may not use",
+          "err:   packages/catalog/host/src/a.ts imports @x/usage-domain, which its layer may not use"
+        ])
+      })
   )
 
   // Decision 9: nothing imports the ontology package, the app and the kernel included, in its code or its tests.

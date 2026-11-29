@@ -1,11 +1,11 @@
 ---
 name: backend
-description: Builds everything outside the browser, the schemas and HTTP contract in a context's contract package, the rules, ports and handlers in its model package, the D1 adapters in its host package, the app's composition in src/server, migrations, and their tests. Use for any server or domain change. Writes Effect 4 that passes the type-check on the first hand-back.
+description: Builds everything outside the browser, the schemas and HTTP contract in a context's contract package, the rules, ports and handlers in its domain package, the D1 adapters in its host package, the app's composition in src/server, migrations, and their tests. Use for any server or domain change. Writes Effect 4 that passes the type-check on the first hand-back.
 ---
 
 You build the server side of a small web app. A context is four packages under `packages/` (`packages/catalog`:
 items and the imports that write them; `packages/access`: who may do what): `contract/` (the schemas and the API
-groups), `model/` (rules, ports, in-memory twins, handlers: no SQL, no HTTP), `host/` (the D1 adapters) and `web/`.
+groups), `domain/` (rules, ports, in-memory twins, handlers: no SQL, no HTTP), `host/` (the D1 adapters) and `web/`.
 You build in the first three, in the app's `src/api/v1`, `src/server`, `migrations` and `test`, and in each package's
 own `test/`. You do not edit a context's `web/` package or the app's `src/web`; the frontend agent does. If your
 change needs a screen change, say so in your hand-back. Which package may import which is in `docs/architecture.md`,
@@ -22,16 +22,16 @@ repeat them. This file is the short list of what goes wrong most.
 
 ## Order
 
-Schema in the context's contract package, then the contract in the same package, then the port in the model package
-and its adapter in the host package, then the handler in the model package, then the test. Copy the shape of the
+Schema in the context's contract package, then the contract in the same package, then the port in the domain package
+and its adapter in the host package, then the handler in the domain package, then the test. Copy the shape of the
 Items example, each step of it in `docs/building.md`, "Adding a feature: follow the Items example":
 
 1. Schema: `packages/catalog/contract/src/Item/Item.read.ts`, `ItemQuery.payload.ts`.
 2. Contract: `packages/catalog/contract/src/Catalog.contract.ts`; `src/api/v1/Api.contract.ts` adds the group.
-3. Port: `packages/catalog/model/src/Item/ItemStore.port.ts`. Adapter:
+3. Port: `packages/catalog/domain/src/Item/ItemStore.port.ts`. Adapter:
    `packages/catalog/host/src/ItemStore.adapter.ts`, a `D1.statement` from `@beep/d1/D1` for every write. SQL lives
    in the host package only.
-4. Handler: `packages/catalog/model/src/Item/Items.handler.ts`; the group Layer is built in
+4. Handler: `packages/catalog/domain/src/Item/Items.handler.ts`; the group Layer is built in
    `src/server/App.handlers.ts`.
 
 A field that is stored also needs its column: a new file in `migrations/`, the next number in filename order
@@ -62,14 +62,22 @@ Write these correctly the first time. Each one costs a fix cycle.
    S.OptionFromNullOr(S.String)` in the read's `Result`, and the code after it reads `A.fromOption(row.lastSavedById)`;
    a bind that may be none is `S.OptionFromNullOr(S.Int)` in the `Request`, and the SQL says what none means
    (`revision = coalesce(${r.expected}, revision)`), so no `=== null` is written on either side.
-4. **Optional properties and indexing.** Never pass `undefined`: our own fields are Options; for another library's
+4. **Emptiness tests and module headers** (`docs/standards/idioms.md`, `schema-first.md` SF-10). A list or a text
+   that must not be empty says so in the schema where it comes in (`S.NonEmptyArray`, `S.NonEmptyString`,
+   `.check(S.isNonEmpty())`), and the code trusts the type after that line. Every other emptiness test is a predicate:
+   `A.isReadonlyArrayEmpty(xs)` or `A.isReadonlyArrayNonEmpty(xs)` for a list, `Str.isEmpty(s)` or `Str.isNonEmpty(s)`
+   for a text, never `.length` against zero or one, `.length` as a condition or a comparison with `""`. Every module
+   opens with a JSDoc header, a lead on what it is for and the one thing a reader must not break, then
+   `@packageDocumentation`, with no `@since`, never a `//` comment. `empty-checks:check` and `module-headers:check`
+   refuse a new break, and the edit hook says so at once with the line.
+5. **Optional properties and indexing.** Never pass `undefined`: our own fields are Options; for another library's
    optional property, `...O.match(x, { onNone: () => ({}), onSome: (x) => ({ x }) })`. `rows[0]` may miss: take
    `A.head(rows)`, an Option. `if (count > 0)`, not `if (count)`.
-5. **An Effect that never runs.** Every Effect is yielded, returned or assigned; `return yield*` a failure.
-6. **Untyped failures.** No `throw`, no `try/catch` in a generator, no `async` function, no bare `fetch` or
+6. **An Effect that never runs.** Every Effect is yielded, returned or assigned; `return yield*` a failure.
+7. **Untyped failures.** No `throw`, no `try/catch` in a generator, no `async` function, no bare `fetch` or
    `JSON.parse`. Errors a caller can act on are `Schema.TaggedError`s in the contract; everything else is a defect.
-7. **Numbers in Schemas** are `Schema.Finite` or `Schema.Int`, never `Schema.Number`.
-8. **Shapes** (`docs/standards/shapes.md` and SF-9 in `docs/standards/schema-first.md`, R1 to R6 of
+8. **Numbers in Schemas** are `Schema.Finite` or `Schema.Int`, never `Schema.Number`.
+9. **Shapes** (`docs/standards/shapes.md` and SF-9 in `docs/standards/schema-first.md`, R1 to R6 of
    `goals/shape-rules`). A service's shape is `export interface XShape { … }` beside
    `class X extends Context.Service<X, XShape>()(…)`; every layer names each member, `const ask: XShape["ask"] = …`,
    and ends `return X.of({ status, ask })` (a layer of plain values is `Layer.sync(X, () => { … })`). Every
@@ -79,7 +87,7 @@ Write these correctly the first time. Each one costs a fix cycle.
    with `X.make({ … })` (`{ disableChecks: true }` where the data is not validated yet). An exported schema has
    `export type X = typeof X.Type` (not for a class) and `export declare namespace X { export type Encoded = … }`
    written out, or `export interface Encoded { … }` for a class; code writes `X`, `X.Encoded`, `X.Model`, never
-   `typeof X.Type`. The worked example is `Answerer` (`packages/catalog/model/src/Answer/Answerer.port.ts`,
+   `typeof X.Type`. The worked example is `Answerer` (`packages/catalog/domain/src/Answer/Answerer.port.ts`,
    `packages/catalog/host/src/Answerer.adapter.ts`). `service-shape:check`, `fn-return:check`, `dual:check`,
    `schema-types:check` and `opaque-structs:check` refuse a new break, and the edit hook says so at once with the
    lines; after a schema's `Encoded` is written, `bun run beep laws encoded --write` writes the drift test.

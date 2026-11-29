@@ -53,6 +53,13 @@ export const Stocking = StockingKind.mapMembers(() => Tuple.make(Active, Inactiv
 )
 /** The decoded value of `Stocking`. */
 export type Stocking = typeof Stocking.Type
+/** `Stocking` on the wire. */
+export declare namespace Stocking {
+  export type Encoded =
+    | { readonly kind: "active" }
+    | { readonly kind: "inactive" }
+    | { readonly kind: "discontinued"; readonly on: string }
+}
 
 /** In use. */
 export const active: Stocking = Active.make({})

@@ -22,7 +22,7 @@ bun run scratch:new stock-count --template service --question "Can a count be ke
 bun run scratch:test stock-count      # its test passes as written; change it and run again
 bun run scratch:check                 # the type-checker and the Effect diagnostics, over every experiment
 bun run scratch:list                  # what is open, how old, how large
-bun run scratch:graduate stock-count --to packages/catalog/model/src/StockCount.rules.ts --learned "One count per shelf needs the shelf in the key."
+bun run scratch:graduate stock-count --to packages/catalog/domain/src/StockCount.rules.ts --learned "One count per shelf needs the shelf in the key."
 bun run scratch:drop stock-count --learned "The table library already does this."
 ```
 

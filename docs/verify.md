@@ -8,7 +8,7 @@ tags: [verify, model, review, effect]
 # Break a rule and watch Verify catch it
 
 The review of an import is written twice. The screens and the server run it on D1, as before. It is also a model of
-`@alchemy.run/domain` that runs in memory (`packages/catalog/model`):
+`@alchemy.run/domain` that runs in memory (`packages/catalog/domain`):
 
 - `Import`, the import's lifecycle, which numbers every change;
 - `Row`, one instance for each decided row;
@@ -151,7 +151,7 @@ that code cannot break it.
 ## Run them
 
 ```bash
-bun run --cwd packages/catalog/model prove
+bun run --cwd packages/catalog/domain prove
 ```
 
 Seven files: the import over its own commands, the group under the two decisions that record on it, the row's
@@ -161,7 +161,7 @@ not proved under its two decisions in its own file, as the group is: that report
 no rule the decisions' own files do not.
 
 ```bash
-bun run --cwd packages/catalog/model verify
+bun run --cwd packages/catalog/domain verify
 ```
 
 The whole model: every proof again, then the search. About two minutes. `bun run check:full` runs it as the `verify`
@@ -172,7 +172,7 @@ import, the pinned library, a patch to it (`packages/patches`), or the version o
 One file alone:
 
 ```bash
-bun run --cwd packages/catalog/model prove test/Import.prove.test.ts
+bun run --cwd packages/catalog/domain prove test/Import.prove.test.ts
 ```
 
 Two more tasks hold the model, both in `bun run check:full`:
@@ -192,14 +192,14 @@ Two more tasks hold the model, both in `bun run check:full`:
   group's undo from such a screen is refused `ReviewMovedOn`, and taken once the screen has every change. Its
   tallies say how often the seed reached each case, a covered row's "no change" (`asItReads`) and a group taken
   back behind a later row act on its rows included.
-- `bun run --cwd packages/catalog/model mutants:sample`: a few of the model's mutants. A mutant is one change to a
+- `bun run --cwd packages/catalog/domain mutants:sample`: a few of the model's mutants. A mutant is one change to a
   `decide` (a check removed, an event's field given a wrong value, an act made to record nothing), which a proof or a
-  story must notice; `packages/catalog/model/mutants/README.md` has them all, what each class means and what they
+  story must notice; `packages/catalog/domain/mutants/README.md` has them all, what each class means and what they
   cost. All of them run every night: all but the slowest in one job, and that one (`row-open`) alone in a job of its
   own, where its proof is given 100 minutes.
-- `bun run --cwd packages/usage/model mutants:sample`: six of the usage model's 39 mutants (the allowance's `decide`
+- `bun run --cwd packages/usage/domain mutants:sample`: six of the usage model's 39 mutants (the allowance's `decide`
   and `evolve`, the view `AllowanceToday`'s fold and `validate`, `leftOn` and `dayOf`), by the same runner;
-  `packages/usage/model/mutants/README.md` has them all. `mutants` there runs every one, in seconds, and the nightly
+  `packages/usage/domain/mutants/README.md` has them all. `mutants` there runs every one, in seconds, and the nightly
   runs them in a job of their own (`usage-mutants`). `turbo run mutants:sample` with no filter, as CI's `model` job and
   `bun run proofs` call it, runs both packages' samples.
 
@@ -207,7 +207,7 @@ In CI these four have a job of their own (`proofs` in `.github/workflows/ci.yml`
 `bun run proofs` through turbo itself), which restores turbo's results from the last run on `main` and so runs
 nothing unless one of those changed. They run again every night with nothing replayed and every mutant
 (`.github/workflows/proofs-nightly.yml`, which also calls turbo itself), and a fifth task with them: `explore`
-(`test/Catalog.explore.test.ts`, `bun run --cwd packages/catalog/model explore`), which searches the rules over every
+(`test/Catalog.explore.test.ts`, `bun run --cwd packages/catalog/domain explore`), which searches the rules over every
 import, row and group at once again at three commands deep and then on 5,000 walks, from a seed taken from the day
 and printed, so a failing night is run again with `EXPLORE_SEED=<that number>`. A rule a walk breaks fails it with the
 sequence as a story's steps, to paste into a story file as the regression (its `new X(...)` written `X.make(...)`).
@@ -219,7 +219,7 @@ tasks at once on the one machine, so the first mutants share it with the proofs,
 walks; the nightly runs the first three in one job, and the walks and the mutants on runners of their own. And by hand every mutant runs in the
 one task, two at a time, and `row-open` keeps the proof's own 50 minutes beside another mutant, where the nightly
 runs it alone with 100. It took 1,544 s on the workstation; on a slower machine run it as the nightly does
-(`packages/catalog/model/mutants/README.md`). `bun run check:ci` is `check:full` without them and
+(`packages/catalog/domain/mutants/README.md`). `bun run check:ci` is `check:full` without them and
 without the slow tests, for CI's check. In `ci.yml` the four run as three jobs that start at once (the proofs, the
 search, and the fold beside the sample), and the job named "Proofs and search of the model" waits for them. The
 rule on `main` names that job and the check's as required (`packages/infra/src/GitHub.stack.ts`); it holds once
@@ -229,12 +229,12 @@ merge.
 ## Three rules to break
 
 Each is one line. Make the edit, run the command, read what it prints, and put the file back with
-`git checkout packages/catalog/model/src`.
+`git checkout packages/catalog/domain/src`.
 
 ### 1. Nothing is confirmed that was not on screen
 
 A confirm names the last change its sender's screen received, and is refused when the import has moved on
-(`AConfirmNamesEveryChange`). In `packages/catalog/model/src/Import/commands/ConfirmImport.command.ts`, in its
+(`AConfirmNamesEveryChange`). In `packages/catalog/domain/src/Import/commands/ConfirmImport.command.ts`, in its
 `decide`, delete this line:
 
 ```ts
@@ -242,7 +242,7 @@ if (cmd.seen !== s.changes) return yield* ReviewMovedOn.make({ last: s.changes }
 ```
 
 ```bash
-bun run --cwd packages/catalog/model prove test/Import.prove.test.ts
+bun run --cwd packages/catalog/domain prove test/Import.prove.test.ts
 ```
 
 In about three seconds:
@@ -283,7 +283,7 @@ if (cmd.created + cmd.updated + cmd.already + cmd.notImported !== s.rows) {
 ```
 
 ```bash
-bun run --cwd packages/catalog/model prove test/Import.prove.test.ts
+bun run --cwd packages/catalog/domain prove test/Import.prove.test.ts
 ```
 
 ```text
@@ -315,14 +315,14 @@ smallest import whose result would not add up.
 
 An act on a group names the rows it fits, so it is taken only from a screen that has received every change of the
 import (`AGroupIsMadeOnEveryChange`). This one is a decision across two instances, the import and the group. In
-`packages/catalog/model/src/Review/commands/DecideGroup.command.ts`, delete this line:
+`packages/catalog/domain/src/Review/commands/DecideGroup.command.ts`, delete this line:
 
 ```ts
 if (cmd.seen !== life.state.changes) return yield* ReviewMovedOn.make({ last: life.state.changes })
 ```
 
 ```bash
-bun run --cwd packages/catalog/model prove test/DecidingGroup.prove.test.ts
+bun run --cwd packages/catalog/domain prove test/DecidingGroup.prove.test.ts
 ```
 
 In about two seconds:
@@ -370,7 +370,7 @@ The screen had seen up to change -1, the import was at 0, and the group was reco
 
 ## The lock file
 
-`packages/catalog/model/test/Catalog.lock.json` is written by Verify, not by hand. It keeps every rule's text. A rule
+`packages/catalog/domain/test/Catalog.lock.json` is written by Verify, not by hand. It keeps every rule's text. A rule
 that is taken out or renamed fails `verify` by name, and so does one whose text changed, with one exception: an
 aggregate's invariant is compared for what it says, so one made to allow more fails with the state that now passes,
 and one that still says at least as much is locked again as written. It keeps the text of the rule only, not of a function the

@@ -52,7 +52,8 @@ the published packages when they exist.
 Question: how is the app's code cut and named? Answer: two contexts, `access` and `catalog`, each as contract, model,
 host and web; `@beep/*` for product-neutral foundation, drivers and infra; `@inventory/*` for kernel, contexts, ui and
 the app. Rationale: items and imports share one atomic write; `@beep/ui` would collide with beep-effect's. Rejected
-were one scope and a package per feature. Reverse: a context can be split when it gains its own invariant.
+were one scope and a package per feature. Reverse: a context can be split when it gains its own invariant. The `model`
+package was renamed `domain` on 2026-11-29 ("slice layers: `model` becomes `domain`", below).
 
 ### 2026-11-18 — file naming
 
@@ -2755,3 +2756,33 @@ the same each time.
 Reverse: numbering, renumber SF-6 to SF-9 and every reference to them. Scope, add a path to `isSourceModule`'s
 exceptions in `packages/tooling/tool/cli/src/commands/Laws/internal/idiomsCode.ts` and to ID-2 in
 `docs/standards/idioms.md`.
+
+### 2026-11-29 — shape rules, round five: middleware services, the usage lock, `InfraStage`
+
+Question: eight places from the package lanes that cannot follow R1 or R2 without changing what the code does.
+Answer: I chose each; the agent recommended the same each time.
+
+- The four layers that build an HTTP or RPC middleware service, whose value is one function with no members, are R1
+  exceptions: access host's `Identity` (`SessionIdentity.adapter.ts` and its twin in `AccessTest.test-layer.ts`) and
+  usage model's `Session` twins (`test/session.ts`, `test/inProcess.ts`), as `Counting.fixture.ts`'s two are.
+  Rejected: teaching `service-shape:check` to skip every middleware by its class, so a future one passes unread;
+  leaving them in the ledger, which could then never be deleted.
+- The three rules of `packages/usage/model/src/Allowance/Allowance.transition.ts` whose source text
+  `test/Usage.lock.json` stores are R2 exceptions: the proved rules and their lock stay as they are. Rejected:
+  writing their return types and locking them again, which Verify would read as three changed rules; leaving them in
+  the ledger.
+- `InfraStage` (`packages/infra/src/InfraStage.service.ts`), whose value is the stage's plan, a tagged union of five
+  plan classes, is an R1 exception: no interface can extend a union. Rejected: wrapping the plan as
+  `{ readonly plan: StagePlan }`, a change to every stack that nothing would deploy or plan to check.
+
+Reverse: middleware, delete the four entries and teach the law to read the middleware's class. Lock, write the three
+return types and run the lock's write. `InfraStage`, wrap the plan and change each reader.
+
+### 2026-11-29 — the type-check profile's mirror of beep-effect
+
+Question: how is the root `tsconfig.base.json` kept equal to beep-effect's after an `@effect/tsgo` bump? Answer: by
+hand, and the file's header names the beep-effect commit it was last compared with (main 719e6432f36, where every
+option and severity agrees). I chose; the agent recommended the same. Rationale: CI has no beep-effect checkout, so a
+check could only run on one workstation, and the comparison is needed once per tsgo bump, which `deps:update` already
+holds back with a reminder to name new diagnostics. Rejected were a local-only `beep` command that diffs the two files
+and a line in `deps:update`'s tsgo hint. Reverse: add the command and call it from `check:full`.

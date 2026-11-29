@@ -11,8 +11,8 @@ import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as P from "effect/Predicate"
 import { PublicUrl } from "@beep/better-auth/BetterAuthConfig"
-import { SignUpSetting } from "@inventory/access-model/Session/values/SignUpSetting.value"
-import { SignUpInvited, SignUpOpen } from "@inventory/access-model/Session/values/SignUpRule.value"
+import { SignUpSetting } from "@inventory/access-domain/Session/values/SignUpSetting.value"
+import { SignUpInvited, SignUpOpen } from "@inventory/access-domain/Session/values/SignUpRule.value"
 import { testAccountPassword } from "./internal/TestAccounts.ts"
 
 /** An address setting: unset or blank is none, anything else must be an http(s) origin (`PublicUrl`). */
@@ -37,6 +37,12 @@ export const StagePassword = S.String.check(
     expected: "a password other than the one written in the repository"
   })
 ).annotate({ description: "A deployed stage's own password for its test accounts" })
+/** The decoded value of `StagePassword`. */
+export type StagePassword = typeof StagePassword.Type
+/** The encoded value of `StagePassword`, written out: the password as the setting holds it. */
+export declare namespace StagePassword {
+  export type Encoded = string
+}
 
 const NonBlankSecret = S.String.check(S.isPattern(/\S/))
 

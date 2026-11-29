@@ -4,9 +4,9 @@ import { globFits, modelInputs, modelInputsSentence } from "../src/commands/Laws
 import { render } from "../src/Report.schema.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 
-// A model package whose model reaches an aggregate, a view through it, and a rule through the view (no extension).
+// A domain package whose model reaches an aggregate, a view through it, and a rule through the view (no extension).
 const tree = (inputs: string) => ({
-  "packages/shop/package.json": json({ name: "@x/shop", beep: { layer: "model" } }),
+  "packages/shop/package.json": json({ name: "@x/shop", beep: { layer: "domain" } }),
   "packages/shop/turbo.json": `{
   // The search of the whole model, with a comment as turbo allows.
   "tasks": {
@@ -73,7 +73,7 @@ describe("laws model-inputs", () => {
       Effect.gen(function* () {
         const report = yield* inTree(
           {
-            "packages/shop/package.json": json({ name: "@x/shop", beep: { layer: "model" } }),
+            "packages/shop/package.json": json({ name: "@x/shop", beep: { layer: "domain" } }),
             "packages/shop/turbo.json": json({ tasks: { verify: { inputs: ["src/**/*.model.ts"] } } }),
             "packages/shop/src/Shop.model.ts":
               'import { a } from "./A.js"\nimport { b } from "../lib/B.ts"\nexport type D = typeof import("./D.ts")\nimport { m } from "./Missing.ts"\n',
@@ -97,7 +97,7 @@ describe("laws model-inputs", () => {
       const narrow = ["src/**/*.{model,api,decision}.ts"]
       const report = yield* inTree(
         {
-          "packages/shop/package.json": json({ name: "@x/shop", beep: { layer: "model" } }),
+          "packages/shop/package.json": json({ name: "@x/shop", beep: { layer: "domain" } }),
           "packages/shop/turbo.json": json({
             tasks: {
               verify: { inputs: ["src/**/*.{model,api,decision,rules}.ts", "src/Api/**"] },
@@ -131,7 +131,7 @@ describe("laws model-inputs", () => {
     Effect.gen(function* () {
       const report = yield* inTree(
         {
-          "packages/shop/package.json": json({ name: "@x/shop", beep: { layer: "model" } }),
+          "packages/shop/package.json": json({ name: "@x/shop", beep: { layer: "domain" } }),
           "packages/shop/turbo.json": json({ tasks: { verify: { inputs: ["$TURBO_DEFAULT$"] } } }),
           "packages/shop/src/Shop.model.ts": 'import { a } from "./A.ts"\nimport { b } from "../../lib/B.ts"\n',
           "packages/shop/src/A.ts": "export const a = 1\n",
@@ -155,7 +155,7 @@ describe("laws model-inputs", () => {
         {
           "packages/shop/package.json": json({
             name: "@x/shop",
-            beep: { layer: "model" },
+            beep: { layer: "domain" },
             dependencies: { "@x/lib": "workspace:*" }
           }),
           "packages/shop/turbo.json": json({ tasks: { verify: { outputs: [] }, mutants: {} } }),
@@ -186,7 +186,7 @@ describe("laws model-inputs", () => {
     Effect.gen(function* () {
       const report = yield* inTree(
         {
-          "packages/shop/package.json": json({ name: "@x/shop", beep: { layer: "model" } }),
+          "packages/shop/package.json": json({ name: "@x/shop", beep: { layer: "domain" } }),
           "packages/shop/turbo.json": json({
             tasks: {
               prove: { inputs: ["src/**/*.decision.ts", "test/**/*.prove.test.ts", "test/proving.ts", "mutants/**"] }
@@ -221,7 +221,7 @@ describe("laws model-inputs", () => {
       const inputs = ["src/**/*.decision.ts", "test/**/*.prove.test.ts", "mutants/**"]
       const report = yield* inTree(
         {
-          "packages/shop/package.json": json({ name: "@x/shop", beep: { layer: "model" } }),
+          "packages/shop/package.json": json({ name: "@x/shop", beep: { layer: "domain" } }),
           "packages/shop/turbo.json": json({ tasks: { mutants: { inputs }, "mutants:sample": { inputs } } }),
           "packages/shop/src/Pay.decision.ts": "export const pay = 1\n",
           "packages/shop/test/Pay.prove.test.ts": "export const proved = 1\n",
@@ -263,7 +263,7 @@ describe("laws model-inputs", () => {
     Effect.gen(function* () {
       const report = yield* inTree(
         {
-          "packages/shop/package.json": json({ name: "@x/shop", beep: { layer: "model" } }),
+          "packages/shop/package.json": json({ name: "@x/shop", beep: { layer: "domain" } }),
           "packages/shop/turbo.json": json({ tasks: { verify: { inputs: ["src/**/*.model.ts", "public/a.csv"] } } }),
           "packages/shop/src/Shop.model.ts":
             'import a from "../public/a.csv?raw"\nimport b from "../public/b.csv#top"\nimport { m } from "./Missing.ts?raw"\n',
@@ -283,7 +283,7 @@ describe("laws model-inputs", () => {
     Effect.gen(function* () {
       const report = yield* inTree(
         {
-          "packages/shop/package.json": json({ name: "@x/shop", beep: { layer: "model" } }),
+          "packages/shop/package.json": json({ name: "@x/shop", beep: { layer: "domain" } }),
           "packages/shop/turbo.json": json({ tasks: { verify: { inputs: ["src/**/*.model.ts"] } } }),
           "packages/shop/src/Shop.model.ts":
             'export const lazy = () => import(`./Lazy.ts`)\nimport { c } from "./C.cjs"\n',

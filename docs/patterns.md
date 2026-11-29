@@ -188,7 +188,7 @@ The reader exists; do not write another. A file the person chooses is read by se
 (`@inventory/catalog-web/Upload`, [the kit](kit.md) "Steps and upload"): a module worker runs the reader, so the page never freezes, and
 the screen shows its progress and Cancel. Inside the worker and in tests, `readSpreadsheet({ file, sheet?,
 onProgress? })` from `@inventory/catalog-web/Spreadsheet` returns an `Effect<SpreadsheetTable, FileProblem>` (shapes in
-`packages/catalog/model/src/Reading/Spreadsheet.rules.ts` and `packages/catalog/contract/src/Staging/values/FileProblem.value.ts`): `columns` (header as found, a
+`packages/catalog/domain/src/Reading/Spreadsheet.rules.ts` and `packages/catalog/contract/src/Staging/values/FileProblem.value.ts`): `columns` (header as found, a
 unique `label`, the file's column `letter`), `rows` (each with `rowNumber` as Excel shows it, and one `Cell` per column:
 `type` text, number, date, boolean, empty or error, and `text` with nothing coerced), `headerRowNumber`, `format`
 (CSV delimiter and encoding, or every sheet and which one was chosen and why) and `notes`: what was skipped or needs a
@@ -279,7 +279,7 @@ the row, never a 400 or a 500. The import shows the whole shape.
   review instead of failing the request.
 - **A file that cannot be staged is a `FileProblem`** (`packages/catalog/contract/src/Staging/values/FileProblem.value.ts`), answered with 200 inside a
   `StagingOutcome` by each upload step, so the screen titles it by kind wherever it was found.
-- **A pure review states the rules** (`review` in `packages/catalog/model/src/Review/Review.rules.ts`): for every row its status, its
+- **A pure review states the rules** (`review` in `packages/catalog/domain/src/Review/Review.rules.ts`): for every row its status, its
   problems in order, each a sentence naming the column and the value, and what the rules propose. The browser's
   review screen and the server's confirm run the same function, so a crafted request cannot write a row the screen
   refused (`test/server/Imports.slow.test.ts`, "writes only what the review says is ready").
@@ -348,7 +348,7 @@ and its foreign keys, so a new table joins it without editing a list. The actor 
 - **SQL**: on a real D1 database with the real migrations, `TestApp` or `TestDatabase` from
   `test/server/support/app.ts`. These start workerd, so the file is `*.slow.test.ts`.
 - **A pure rule with many inputs**: a property test, `it.prop(name, [Schema, ...], ([a, ...]) => ...)`, inputs generated
-  from the Schema itself (`packages/catalog/model/test/ItemSearch.test.ts`, `TableView.test.ts`). Raise `size` until the generator
+  from the Schema itself (`packages/catalog/domain/test/ItemSearch.test.ts`, `TableView.test.ts`). Raise `size` until the generator
   reaches the rule's limits.
 - **Anything timed** (retries, timeouts, polling): the `TestClock`, never real waiting. Fork the work, then move the
   clock (`packages/drivers/openrouter/test/OpenRouter.test.ts`: a call that never answers is forked, the clock moved past
@@ -398,7 +398,7 @@ step (`packages/catalog/web/src/ResultStep.screen.tsx`) says what it will do and
   rows whose decision is new or taken back, and `madeOn`, for each row of `set`, the draft's revision the screen held
   when that row was last decided (a key that names no row of `set` is not read). Each column choice records the first
   revision that has it (`MappingChoice.at`) and each match the fields it moved (`ColumnMove`); every row is judged on
-  its own revision by `withoutStaleDecisions` (`packages/catalog/model/src/Import/Rematch.rules.ts`), and a part of
+  its own revision by `withoutStaleDecisions` (`packages/catalog/domain/src/Import/Rematch.rules.ts`), and a part of
   its decision that rests on a column matched again since is not applied, of four kinds: an accept or an undone fix
   of that field (`accept`, `undo`), a Replace, Keep-stored or keep-one-of-two after the SKU's column (`stored`,
   `twin`), a Replace or Keep-stored after another column where the row now compares otherwise with its stored item
@@ -443,15 +443,15 @@ step (`packages/catalog/web/src/ResultStep.screen.tsx`) says what it will do and
 
 A file with a row per item and a quantity column per month, or a row that lists two lots, holds several records in
 one row. The import does this end to end: one function says how a row becomes records, and the review, the screen,
-the confirm, the result and the take-back key each record on its own id. Files: `packages/catalog/model/src/Review/Review.rules.ts`
-(`ItemsOfRow`, `recordsOfRow`, `rowId`, `rowPlace`), `packages/catalog/model/src/Review/ItemsOfRow.reference.ts`, `packages/catalog/host/src/ImportStore.adapter.ts`,
+the confirm, the result and the take-back key each record on its own id. Files: `packages/catalog/domain/src/Review/Review.rules.ts`
+(`ItemsOfRow`, `recordsOfRow`, `rowId`, `rowPlace`), `packages/catalog/domain/src/Review/ItemsOfRow.reference.ts`, `packages/catalog/host/src/ImportStore.adapter.ts`,
 `migrations/0001_init.sql` (`part`, `sourcePart`) and `packages/catalog/web/src/ImportReview.rules.ts`. The gallery's "One line, several records"
 (`/gallery/review?state=months`) shows the region with it.
 
-- **Say it once, in the domain.** `itemsOfRow` in `packages/catalog/model/src/Review/Review.rules.ts` says how a row becomes items; the review screen
-  uses it, and the server reviews with `ItemsOfRow` (`packages/catalog/model/src/Review/ItemsOfRow.reference.ts`), which defaults to it. Never give the server another in the app: the
+- **Say it once, in the domain.** `itemsOfRow` in `packages/catalog/domain/src/Review/Review.rules.ts` says how a row becomes items; the review screen
+  uses it, and the server reviews with `ItemsOfRow` (`packages/catalog/domain/src/Review/ItemsOfRow.reference.ts`), which defaults to it. Never give the server another in the app: the
   confirm would then write records the screen never showed. A test provides its own (`Effect.provideService(ItemsOfRow,
-  counting)` in `packages/catalog/model/test/WaitedRows.test.ts`).
+  counting)` in `packages/catalog/domain/test/WaitedRows.test.ts`).
 - **A record has its own id; its row keeps its number.** Each record of a row has a `part` (1, 2, ...) and the
   file's word for it (`label`, "Feb"). Its id is `rowId({ rowNumber, part })`, `row-8.2`; decisions, rivals,
   rechecks (`recheckRow` takes the id), what an earlier confirm created (`createdIds`) and the stored outcomes are
@@ -474,7 +474,7 @@ the confirm, the result and the take-back key each record on its own id. Files: 
 - **One record per code still holds.** Records of one row that share a code are rivals like any two rows: when a
   record is one per code and month, the month is a field of the record and part of its key.
 
-In `packages/catalog/model/src/Review/Review.rules.ts`, for a file of items by month, in place of its `itemsOfRow` (the file
+In `packages/catalog/domain/src/Review/Review.rules.ts`, for a file of items by month, in place of its `itemsOfRow` (the file
 already imports `A` and `Str`; checked: this type-checks there):
 
 ```ts
@@ -487,7 +487,7 @@ const months = [
 
 /**
  * Each month with a quantity is its own record of its row. A row with none is kept as one entry by the review. The
- * cell is read by `filledAt` (`@inventory/catalog-model/Review/CellRules.rules`): what it shows without the spaces round it, none
+ * cell is read by `filledAt` (`@inventory/catalog-domain/Review/CellRules.rules`): what it shows without the spaces round it, none
  * for an empty cell or one the row ends before. A cell's clean-up is its reader's, never a `?? ""` and a trim here.
  */
 export const byMonth: ItemsOfRow = ({ row, file }) =>

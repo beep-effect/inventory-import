@@ -1,0 +1,250 @@
+/**
+ * `ItemRows` on the item rows' twin in memory, two ways. Through the handler its Layer builds, with each event handed
+ * twice, as a host that delivers at least once may hand it: a create writes one row, a replace keeps one copy of
+ * what was there, and a restore and a removal leave the rows as the first delivery left them. And on the memory host,
+ * with the item's own commands sent through `CatalogApi`: what the item's events say is what its rows hold once the
+ * projection has caught up with each command. Said plainly: tests of what is written, not a proof; the projection
+ * has no rule the prover reads.
+ *
+ * The one thing not to break: the store is read only through `ItemRowsMemory`, the state the twin keeps, so a
+ * check here is of what was stored and never of what the handler meant to store.
+ *
+ * @packageDocumentation
+ */
+import * as InMemory from "@alchemy.run/domain/InMemory"
+import type { ConsistencyTimeout } from "@alchemy.run/domain/View"
+import { describe, expect, it } from "@effect/vitest"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { RuntimeContext } from "alchemy/RuntimeContext"
+import * as Context from "effect/Context"
+import * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
+import * as HashMap from "effect/HashMap"
+import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import * as Ref from "effect/Ref"
+import { CatalogApi } from "../src/Catalog.api.ts"
+import { Catalog, CatalogHandlers } from "../src/Catalog.model.ts"
+import * as ItemCreated from "../src/Item/events/ItemCreated.event.ts"
+import * as ItemRemoved from "../src/Item/events/ItemRemoved.event.ts"
+import * as ItemReplaced from "../src/Item/events/ItemReplaced.event.ts"
+import * as ItemRestored from "../src/Item/events/ItemRestored.event.ts"
+import { Item } from "../src/Item/Item.aggregate.ts"
+import type { ItemRowsState } from "../src/Item/ItemRowStore.memory.ts"
+import { itemRowsMemory, ItemRowsMemory } from "../src/Item/ItemRowStore.memory.ts"
+import { ItemRow, ReplacedCopy } from "../src/Item/ItemRowStore.port.ts"
+import type { ItemRowsInput } from "../src/Item/ItemRows.projection.ts"
+import { ItemRows, ItemRowsLive } from "../src/Item/ItemRows.projection.ts"
+import { itemKeyOf } from "../src/Item/ItemText.schema.ts"
+import type { Actor } from "../src/Actor/Actor.context.ts"
+import { EveryoneStillIn, sessionAs } from "./session.ts"
+
+const ana: Actor = { organizationId: "org_prairie", memberId: "ana", role: "editor" }
+const first = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
+const second = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c56")
+const prairie = { organizationId: "org_prairie", sku: "BLT-0042" }
+const bolt = itemKeyOf(prairie)
+const stream = `Item/${bolt}`
+
+// The record as each import's file has it. Nothing here reads inside the text.
+const asFirst = '{"sku":"BLT-0042","name":"Steel Bolt","unitCost":"3"}'
+const asSecond = '{"sku":"BLT-0042","name":"Steel Bolt M8","unitCost":"3.25"}'
+
+const created = ItemCreated.Event.make({
+  organizationId: "org_prairie",
+  createdBy: "ana",
+  importId: first,
+  confirm: "confirm-1",
+  row: 7,
+  part: 0,
+  fields: asFirst,
+  version: "v1"
+})
+const replaced = ItemReplaced.Event.make({
+  importId: second,
+  confirm: "confirm-2",
+  fields: asSecond,
+  version: "v2",
+  was: asFirst,
+  wasVersion: "v1",
+  by: "ana"
+})
+const restored = ItemRestored.Event.make({ importId: second, fields: asFirst, version: "v1" })
+const removed = ItemRemoved.Event.make({ importId: first })
+
+/** The bolt's row as the first import's create wrote it. */
+const rowAsFirst = ItemRow.make({
+  item: bolt,
+  organizationId: "org_prairie",
+  createdBy: "ana",
+  importId: first,
+  confirm: "confirm-1",
+  row: 7,
+  part: 0,
+  fields: asFirst,
+  version: "v1"
+})
+/** The copy the second import's replace kept of the bolt as it was. */
+const copyOfFirst = ReplacedCopy.make({
+  item: bolt,
+  importId: second,
+  confirm: "confirm-2",
+  by: "ana",
+  fields: asFirst,
+  version: "v1",
+  replacedBy: "v2",
+  restored: false
+})
+
+/** The input the host hands the handler for the bolt's event at `seq`, its `seq`th. */
+const input = (event: ItemRowsInput["event"], seq: number): ItemRowsInput => ({
+  key: Item.ref(bolt),
+  route: undefined,
+  source: Item.ref(bolt),
+  event,
+  envelope: {
+    id: bolt,
+    stream,
+    seq,
+    at: DateTime.makeUnsafe(Date.UTC(2026, 10, 29)),
+    commandId: `command-${seq}`,
+    correlationId: `command-${seq}`
+  },
+  state: undefined,
+  position: seq
+})
+
+/**
+ * Hands each batch to the handler `ItemRowsLive` builds over the twin, in order, and answers what the twin holds. The
+ * handler asks for the runtime it runs in and reads nothing of it, so the library's empty one is given.
+ */
+const handed = (...batches: ReadonlyArray<ReadonlyArray<ItemRowsInput>>): Effect.Effect<ItemRowsState> =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const built = yield* Layer.build(ItemRowsLive.pipe(Layer.provideMerge(itemRowsMemory)))
+      const runtime = yield* Layer.build(RuntimeContext.phantom)
+      const projection = Context.get(built, ItemRows)
+      for (const batch of batches) yield* projection.handle(batch).pipe(Effect.provideContext(runtime))
+      return yield* Ref.get(Context.get(built, ItemRowsMemory).ref)
+    })
+  )
+
+describe("ItemRows, each event handed twice to its handler", () => {
+  it.effect(
+    "one ItemCreated handed twice writes one row, and the second hand writes nothing over a later replace",
+    () =>
+      Effect.gen(function* () {
+        const create = input(created, 1)
+        const once = yield* handed([create], [create])
+        expect(HashMap.size(once.rows)).toBe(1)
+        expect(HashMap.get(once.rows, bolt)).toEqual(O.some(rowAsFirst))
+        // Handed again after the replace was written, as a batch tried again from its start is.
+        const late = yield* handed([create], [input(replaced, 2)], [create])
+        expect(HashMap.size(late.rows)).toBe(1)
+        expect(HashMap.get(late.rows, bolt)).toEqual(
+          O.some(ItemRow.make({ ...rowAsFirst, fields: asSecond, version: "v2" }))
+        )
+      })
+  )
+
+  it.effect("one ItemReplaced handed twice keeps one copy, holding what was there", () =>
+    Effect.gen(function* () {
+      const replace = input(replaced, 2)
+      const state = yield* handed([input(created, 1), replace], [input(created, 1), replace])
+      expect(state.copies).toEqual([copyOfFirst])
+      expect(HashMap.get(state.rows, bolt)).toEqual(
+        O.some(ItemRow.make({ ...rowAsFirst, fields: asSecond, version: "v2" }))
+      )
+    })
+  )
+
+  it.effect("an ItemReplaced then an ItemRestored leaves the row and its version as before the replace", () =>
+    Effect.gen(function* () {
+      const restore = input(restored, 3)
+      const state = yield* handed([input(created, 1), input(replaced, 2), restore], [restore])
+      expect(HashMap.get(state.rows, bolt)).toEqual(O.some(rowAsFirst))
+      expect(state.copies).toEqual([ReplacedCopy.make({ ...copyOfFirst, restored: true })])
+    })
+  )
+
+  it.effect("an ItemRemoved deletes the row, and handed again after a later create deletes nothing more", () =>
+    Effect.gen(function* () {
+      const remove = input(removed, 2)
+      const state = yield* handed([input(created, 1), remove], [input(created, 3)], [remove])
+      // The create at 3 brought the bolt back; the removal at 2, handed again, is already written.
+      expect(HashMap.get(state.rows, bolt)).toEqual(O.some(rowAsFirst))
+      const gone = yield* handed([input(created, 1), remove])
+      expect(HashMap.size(gone.rows)).toBe(0)
+    })
+  )
+})
+
+/**
+ * The model on a memory host of its own, its projection writing to a twin the test reads, and a client of
+ * `CatalogApi` whose every call acts as `ana`. `sent` sends a command and waits until `ItemRows` has handled its
+ * events, then answers what the twin holds.
+ */
+const hosted = Effect.gen(function* () {
+  const rows = yield* Layer.build(itemRowsMemory)
+  const model = yield* Layer.build(
+    Catalog.layer(CatalogHandlers).pipe(
+      Layer.provide(InMemory.make().layer),
+      Layer.provide(EveryoneStillIn),
+      Layer.provide(Layer.succeedContext(rows))
+    )
+  )
+  const over = Layer.merge(sessionAs(ana), Layer.succeedContext(model))
+  const clients = yield* Layer.build(CatalogApi.layerClientInProcess.pipe(Layer.provide(over)))
+  const client = Context.get(clients, CatalogApi.Client)
+  const sent = Effect.fn("sent")(function* <E>(
+    send: Effect.Effect<{ readonly stream: string; readonly version: number }, E>
+  ): Effect.fn.Return<ItemRowsState, E | ConsistencyTimeout> {
+    const receipt = yield* send
+    yield* ItemRows.caughtUp(receipt).pipe(Effect.provideContext(model))
+    return yield* Ref.get(Context.get(rows, ItemRowsMemory).ref)
+  })
+  return { client, sent }
+})
+
+describe("ItemRows on the memory host, from the item's own commands", () => {
+  it.effect("a create, a replace, its take-back and the first import's take-back leave the rows their events say", () =>
+    Effect.gen(function* () {
+      const { client, sent } = yield* hosted
+      const afterCreate = yield* sent(
+        client.CreateItem({
+          ...prairie,
+          fields: asFirst,
+          version: "v1",
+          importId: first,
+          confirm: "confirm-1",
+          row: 7,
+          part: 0
+        })
+      )
+      expect(HashMap.get(afterCreate.rows, bolt)).toEqual(O.some(rowAsFirst))
+
+      const afterReplace = yield* sent(
+        client.ReplaceItem({
+          ...prairie,
+          expect: "v1",
+          fields: asSecond,
+          version: "v2",
+          importId: second,
+          confirm: "confirm-2"
+        })
+      )
+      expect(HashMap.get(afterReplace.rows, bolt)).toEqual(
+        O.some(ItemRow.make({ ...rowAsFirst, fields: asSecond, version: "v2" }))
+      )
+      expect(afterReplace.copies).toEqual([copyOfFirst])
+
+      const afterRestore = yield* sent(
+        client.RestoreItem({ ...prairie, after: "v2", fields: asFirst, version: "v1", importId: second })
+      )
+      expect(HashMap.get(afterRestore.rows, bolt)).toEqual(O.some(rowAsFirst))
+
+      const afterRemove = yield* sent(client.RemoveItem({ ...prairie, after: "v1", importId: first }))
+      expect(HashMap.size(afterRemove.rows)).toBe(0)
+    }).pipe(Effect.scoped)
+  )
+})

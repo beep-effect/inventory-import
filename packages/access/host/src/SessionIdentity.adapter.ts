@@ -12,8 +12,9 @@ import { BetterAuth } from "@beep/better-auth/BetterAuth"
 import type { SessionState } from "@inventory/access-contract/Session/SessionState.read"
 import { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
 import { TestAccountsOffer } from "@inventory/access-contract/Session/values/TestAccountsOffer.value"
-import { accessHandlers } from "@inventory/access-model/Access.handlers"
-import { MemberDirectory } from "@inventory/access-model/Session/MemberDirectory.port"
+import { accessHandlers } from "@inventory/access-domain/Access.handlers"
+import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
+import type { NotSignedIn } from "@inventory/kernel/AccessError"
 import { CurrentActor } from "@inventory/kernel/Actor"
 import { Identity } from "@inventory/kernel/Identity"
 import { UserId } from "@inventory/kernel/Ids"
@@ -24,7 +25,9 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
-import { signUpOfferOf } from "@inventory/access-model/Session/SignUp.rules"
+import type * as HttpServerResponse from "effect/http/HttpServerResponse"
+import type * as Types from "effect/Types"
+import { signUpOfferOf } from "@inventory/access-domain/Session/SignUp.rules"
 import { authSettings } from "./Auth.config.ts"
 import { $AccessHostId } from "./internal/identity.ts"
 import { signedIn } from "./internal/signedIn.ts"
@@ -43,7 +46,11 @@ export const SessionIdentityLive: Layer.Layer<Identity, never, BetterAuth | Memb
   Effect.gen(function* () {
     const sessions = yield* SessionLookup
     return Identity.of(
-      Effect.fn("Identity")(function* (httpEffect) {
+      Effect.fn("Identity")(function* (httpEffect): Effect.fn.Return<
+        HttpServerResponse.HttpServerResponse,
+        NotSignedIn | Types.unhandled,
+        HttpServerRequest.HttpServerRequest
+      > {
         const request = yield* HttpServerRequest.HttpServerRequest
         // A request is judged on every call, so the verdict's expiry, which is to end a live read, is not read here.
         const verdict = yield* sessions.verdictOf(request.headers)
@@ -61,16 +68,23 @@ export const SessionIdentityLive: Layer.Layer<Identity, never, BetterAuth | Memb
 ).pipe(Layer.provide(SessionLookupLive))
 
 /**
+ * What the session service does: the session answer for one request.
+ *
+ * @category services
+ */
+export interface SessionsShape {
+  /** The session answer for the request with these headers: who is signed in, where, and the sign-in features. */
+  readonly state: (headers: Headers) => Effect.Effect<SessionState>
+}
+
+/**
  * The session as the browser needs it, in one answer (`GET /api/v1/identity/session`): the Better Auth session, the
  * same membership rule as `SessionIdentityLive`, and the sign-in features the settings turned on. The test accounts
  * are read from the database, so an unseeded one offers none.
  *
  * @category services
  */
-export class Sessions extends Context.Service<
-  Sessions,
-  { readonly state: (headers: Headers) => Effect.Effect<SessionState> }
->()($I`Sessions`) {
+export class Sessions extends Context.Service<Sessions, SessionsShape>()($I`Sessions`) {
   /** `Sessions` for a build: `production` picks the sign-in defaults. */
   static readonly layer = (build: { readonly production: boolean }) =>
     Layer.effect(
@@ -80,26 +94,27 @@ export class Sessions extends Context.Service<
         const directory = yield* MemberDirectory
         const settings = yield* authSettings(build)
         const userIds = A.map(seededAccounts, (account) => UserId.make(account.userId))
-        return Sessions.of({
-          state: Effect.fn("Sessions.state")(function* (headers: Headers) {
-            // A stage with its own password for the test accounts never offers them in one click: the page would
-            // have to hand that password to whoever opens it.
-            const offered = settings.testAccounts && O.isNone(settings.testAccountPassword)
-            const found = offered ? yield* directory.testAccounts(userIds) : []
-            const accounts = offered ? O.some(found) : O.none()
-            const features = SignInFeatures.make({
-              testAccounts: O.map(accounts, (offered) =>
-                TestAccountsOffer.make({ password: testAccountPassword, accounts: offered })
-              ),
-              pwnedPasswordCheck: settings.pwnedPasswordCheck,
-              signUp: signUpOfferOf(settings.signUp)
-            })
-            const session = yield* auth.session(headers).pipe(Effect.orDie)
-            return yield* accessHandlers
-              .sessionState({ user: O.map(session, signedIn), features })
-              .pipe(Effect.provideService(MemberDirectory, directory))
+        const state: SessionsShape["state"] = Effect.fn("Sessions.state")(function* (
+          headers: Headers
+        ): Effect.fn.Return<SessionState> {
+          // A stage with its own password for the test accounts never offers them in one click: the page would
+          // have to hand that password to whoever opens it.
+          const offered = settings.testAccounts && O.isNone(settings.testAccountPassword)
+          const found = offered ? yield* directory.testAccounts(userIds) : []
+          const accounts = offered ? O.some(found) : O.none()
+          const features = SignInFeatures.make({
+            testAccounts: O.map(accounts, (offered) =>
+              TestAccountsOffer.make({ password: testAccountPassword, accounts: offered })
+            ),
+            pwnedPasswordCheck: settings.pwnedPasswordCheck,
+            signUp: signUpOfferOf(settings.signUp)
           })
+          const session = yield* auth.session(headers).pipe(Effect.orDie)
+          return yield* accessHandlers
+            .sessionState({ user: O.map(session, signedIn), features })
+            .pipe(Effect.provideService(MemberDirectory, directory))
         })
+        return Sessions.of({ state })
       })
     )
 }

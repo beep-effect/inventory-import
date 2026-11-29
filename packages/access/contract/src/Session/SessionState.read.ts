@@ -34,6 +34,10 @@ export const SessionStatus = LiteralKit(["signed-out", "no-organization", "ready
  * @category models
  */
 export type SessionStatus = typeof SessionStatus.Type
+/** The encoded value of `SessionStatus`, written out. */
+export declare namespace SessionStatus {
+  export type Encoded = "signed-out" | "no-organization" | "ready"
+}
 
 const organizations = S.Array(OrganizationChoice).pipe(
   S.annotateKey({ description: "The organizations the person can switch between" })
@@ -50,6 +54,13 @@ export class SignedOut extends S.Opaque<SignedOut, { readonly brand: unique symb
     $I.annoteSchema("SignedOut", { description: "Nobody is signed in." })
   )
 ) {}
+/** The encoded value of `SignedOut`, written out. */
+export declare namespace SignedOut {
+  export interface Encoded {
+    readonly status: "signed-out"
+    readonly features: SignInFeatures.Encoded
+  }
+}
 
 /**
  * Someone is signed in and acts as nobody: in no organization yet, or no longer in the one they chose.
@@ -63,6 +74,15 @@ export class NoOrganization extends S.Opaque<NoOrganization, { readonly brand: u
     })
   )
 ) {}
+/** The encoded value of `NoOrganization`, written out. */
+export declare namespace NoOrganization {
+  export interface Encoded {
+    readonly status: "no-organization"
+    readonly email: AccountEmail.Encoded
+    readonly organizations: ReadonlyArray<OrganizationChoice.Encoded>
+    readonly features: SignInFeatures.Encoded
+  }
+}
 
 /**
  * A member is ready to act.
@@ -79,6 +99,16 @@ export class Ready extends S.Opaque<Ready, { readonly brand: unique symbol }>()(
     features: SignInFeatures
   }).pipe($I.annoteSchema("Ready", { description: "A member is signed in and ready to act." }))
 ) {}
+/** The encoded value of `Ready`, written out; `actor` is the kernel's `Member` as it is written. */
+export declare namespace Ready {
+  export interface Encoded {
+    readonly status: "ready"
+    readonly email: AccountEmail.Encoded
+    readonly actor: Member.Encoded
+    readonly organizations: ReadonlyArray<OrganizationChoice.Encoded>
+    readonly features: SignInFeatures.Encoded
+  }
+}
 
 /**
  * Everything the browser needs to know about who is signed in, in one answer: nobody, someone in no organization yet,
@@ -101,6 +131,10 @@ export const SessionState = SessionStatus.mapMembers(() => Tuple.make(SignedOut,
  * @category models
  */
 export type SessionState = typeof SessionState.Type
+/** The encoded value of `SessionState`, written out: one of its three states. */
+export declare namespace SessionState {
+  export type Encoded = SignedOut.Encoded | NoOrganization.Encoded | Ready.Encoded
+}
 
 /**
  * The member a session acts as: only a ready session has one.
