@@ -232,6 +232,17 @@ const isBlankOrComment = (line: string): boolean => {
   return Str.isEmpty(trimmed) || Str.startsWith("#")(trimmed)
 }
 
+// A key holds lines that are blank or indented deeper than the key.
+const workflowKeyEnd = (lines: ReadonlyArray<string>, start: number, keyIndent: number): number => {
+  let end = start
+  while (end < lines.length) {
+    const below = O.getOrElse(A.get(lines, end), () => "")
+    if (Str.isNonEmpty(Str.trim(below)) && indentOf(below) <= keyIndent) break
+    end += 1
+  }
+  return end
+}
+
 /**
  * Each step of a workflow that holds inline script: a step that uses `actions/github-script`, a `run:` with inline
  * code for `node`, `bun` or `python`, and a `run:` block of more than {@link runLinesAllowed} lines. A `run:` that is
@@ -253,13 +264,7 @@ export const workflowPlaces = (text: string): ReadonlyArray<WorkflowPlace> => {
     const keyIndent = (key[1] ?? "").length + (key[2] ?? "").length
     const name = key[3] ?? ""
     const value = key[4] ?? ""
-    // What the key holds below its own line: every line that is blank or indented deeper than the key.
-    let end = at + 1
-    while (end < lines.length) {
-      const below = O.getOrElse(A.get(lines, end), () => "")
-      if (Str.isNonEmpty(Str.trim(below)) && indentOf(below) <= keyIndent) break
-      end += 1
-    }
+    const end = workflowKeyEnd(lines, at + 1, keyIndent)
     const body = A.filter(A.take(A.drop(lines, at + 1), end - at - 1), (below) => !isBlankOrComment(below))
     const block = blockHeader.test(Str.trim(value))
     if (name === "run") {

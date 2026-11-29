@@ -444,11 +444,14 @@ export const assertions = Effect.fn("Assertions.assertions")(function* (
   const listed = A.flatten(A.take(lists, 2))
   // Each listed file at its number of assertions, which only falls; a file in one of the two and not the other is
   // refused, since then nothing holds it.
+  const countFile = Effect.fnUntraced(function* (file: string): Effect.fn.Return<number, RepoError> {
+    const path = repo.join(repo.root, file)
+    return (yield* repo.exists(path)) ? countAssertions({ file, source: yield* repo.text(path) }) : 0
+  })
   const standings = yield* Effect.forEach(
     listed,
     Effect.fnUntraced(function* (file): Effect.fn.Return<ReadonlyArray<AssertionsFinding>, RepoError> {
-      const path = repo.join(repo.root, file)
-      const now = (yield* repo.exists(path)) ? countAssertions({ file, source: yield* repo.text(path) }) : 0
+      const now = yield* countFile(file)
       return O.match(standingOf(ledger.success, { file, now }), {
         onNone: () => A.of<AssertionsFinding>(AssertionsFinding.cases.Uncounted.make({ file })),
         onSome: (standing) =>
@@ -463,8 +466,7 @@ export const assertions = Effect.fn("Assertions.assertions")(function* (
   const counted = yield* Effect.forEach(
     A.filter(R.keys(ledger.success), (file) => !A.contains(listed, file)),
     Effect.fnUntraced(function* (file): Effect.fn.Return<ReadonlyArray<AssertionsFinding>, RepoError> {
-      const path = repo.join(repo.root, file)
-      const now = (yield* repo.exists(path)) ? countAssertions({ file, source: yield* repo.text(path) }) : 0
+      const now = yield* countFile(file)
       return now === 0 ? [] : [AssertionsFinding.cases.Uncounted.make({ file })]
     }),
     { concurrency: 1 }

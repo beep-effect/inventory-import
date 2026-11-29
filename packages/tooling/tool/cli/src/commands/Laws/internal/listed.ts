@@ -93,12 +93,8 @@ export const exceptedIn =
       { onNone: () => 0, onSome: (exception) => exception.places }
     )
 
-/**
- * What a law of this shape finds.
- *
- * @category schemas
- */
-export const ListedFinding = S.TaggedUnion({
+/** Refusal and listing cases shared by laws that keep a ledger. */
+export const listedFindingCases = () => ({
   Clean: {},
   Refused: {
     broken: S.Boolean.pipe(
@@ -107,7 +103,32 @@ export const ListedFinding = S.TaggedUnion({
   },
   Unlisted: {
     why: S.String.pipe(S.annotateKey({ description: "What git said when it could not list the files" }))
-  },
+  }
+})
+
+/** The fields that say how a file's standing moved and what to do. */
+export const standingFindingFields = () => ({
+  words: S.String.pipe(S.annotateKey({ description: "How it moved, and what to do" }))
+})
+
+/** The case carrying what a ledger says against the files and against main. */
+export const ledgerFindingCase = () => ({
+  said: S.String.pipe(S.annotateKey({ description: "What the ledger says against the files and against main" }))
+})
+
+/** The location and reason a law stopped reading a file. */
+export const unreadFindingCase = () => ({
+  place: S.String.pipe(S.annotateKey({ description: "The file and line the law stopped at, as file:line" })),
+  why: S.String.pipe(S.annotateKey({ description: "Why the law did not read the file, in words" }))
+})
+
+/**
+ * What a law of this shape finds.
+ *
+ * @category schemas
+ */
+export const ListedFinding = S.TaggedUnion({
+  ...listedFindingCases(),
   At: {
     place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" }))
   },
@@ -116,15 +137,10 @@ export const ListedFinding = S.TaggedUnion({
     grew: S.Boolean.pipe(
       S.annotateKey({ description: "Whether its number rose above the ledger's, which is code that breaks the rule" })
     ),
-    words: S.String.pipe(S.annotateKey({ description: "How it moved, and what to do" }))
+    ...standingFindingFields()
   },
-  Ledger: {
-    said: S.String.pipe(S.annotateKey({ description: "What the ledger says against the files and against main" }))
-  },
-  Unread: {
-    place: S.String.pipe(S.annotateKey({ description: "The file and line the law stopped at, as file:line" })),
-    why: S.String.pipe(S.annotateKey({ description: "Why the law did not read the file, in words" }))
-  }
+  Ledger: ledgerFindingCase(),
+  Unread: unreadFindingCase()
 }).pipe($I.annoteSchema("ListedFinding", { description: "What a law with a list of today's files finds" }))
 
 /**
@@ -259,18 +275,43 @@ export const listedSentence = (spec: ListedSpec): ((finding: ListedFinding) => L
  *
  * @category rules
  */
-export const committedFiles = Effect.fn("listed.committedFiles")(function* (
+export const committedFiles = (
   keep: (file: string) => boolean
-): Effect.fn.Return<Result.Result<ReadonlyArray<string>, string>, RepoError, Repo> {
+): Effect.Effect<Result.Result<ReadonlyArray<string>, string>, RepoError, Repo> =>
+  listPresentFiles({ keep, concurrency: 1 })
+
+/** List the paths git would commit, filtering for present files with the caller's concurrency. */
+export const listPresentFiles = Effect.fn("listed.committedFiles")(function* (options: {
+  readonly keep: (file: string) => boolean
+  readonly concurrency: number
+}): Effect.fn.Return<Result.Result<ReadonlyArray<string>, string>, RepoError, Repo> {
   const repo = yield* Repo
   const git = yield* repo.run("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--deduplicate"])
   if (git.code !== 0) return Result.fail(Str.trim(git.stderr))
   const files = yield* Effect.filter(
-    A.filter(Str.split("\0")(git.stdout), keep),
+    A.filter(Str.split("\0")(git.stdout), options.keep),
     (file) => repo.exists(repo.join(repo.root, file)),
-    { concurrency: 1 }
+    { concurrency: options.concurrency }
   )
   return Result.succeed(files)
+})
+
+/** List a law's code paths and vendor manifests, preserving its chosen Git listing format and working directory. */
+export const listedWithVendor = Effect.fn("listed.listedWithVendor")(function* (options: {
+  readonly code: ReadonlyArray<string>
+  readonly zeroTerminated: boolean
+}): Effect.fn.Return<Result.Result<{ readonly code: string; readonly vendor: string }, string>, RepoError, Repo> {
+  const repo = yield* Repo
+  const git = (pathspec: ReadonlyArray<string>) =>
+    options.zeroTerminated
+      ? repo.run("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard", ...pathspec], {
+          cwd: repo.root
+        })
+      : repo.run("git", ["ls-files", "--cached", "--others", "--exclude-standard", ...pathspec])
+  const code = yield* git(["--", ...options.code])
+  const vendor = yield* git(["--", ":(glob)packages/**/vendor.json"])
+  if (code.code !== 0 || vendor.code !== 0) return Result.fail(Str.trim(code.code !== 0 ? code.stderr : vendor.stderr))
+  return Result.succeed({ code: code.stdout, vendor: vendor.stdout })
 })
 
 /**
