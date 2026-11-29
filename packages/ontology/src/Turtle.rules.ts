@@ -10,6 +10,7 @@
  * @packageDocumentation
  */
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import * as Formatter from "effect/Formatter"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
@@ -126,7 +127,7 @@ export const parseTurtle: {
   ): Effect.fn.Return<ReadonlyArray<ParsedTriple>, TurtleRefused> {
     const quads = yield* Effect.try({
       try: () => new N3.Parser({ baseIRI: `${base}/`, format: "text/turtle" }).parse(text),
-      catch: (cause) => TurtleRefused.make({ reason: `the text does not parse: ${String(cause)}` })
+      catch: (cause) => TurtleRefused.make({ reason: `the text does not parse: ${Formatter.format(cause)}` })
     })
     const parsed: Array<ParsedTriple> = []
     for (const quad of quads) {
@@ -137,7 +138,8 @@ export const parseTurtle: {
       }
       const triple = yield* Effect.mapError(
         decodeParsed({ subject: subject.value, predicate: quad.predicate.value, object: object.value }),
-        (cause) => TurtleRefused.make({ reason: `the text states something no graph here holds: ${String(cause)}` })
+        (cause) =>
+          TurtleRefused.make({ reason: `the text states something no graph here holds: ${Formatter.format(cause)}` })
       )
       parsed.push(triple)
     }

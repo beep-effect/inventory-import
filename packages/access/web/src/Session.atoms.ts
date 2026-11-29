@@ -35,7 +35,6 @@ import type { SignInFeatures } from "@inventory/access-contract/Session/values/S
 import type { Member } from "@inventory/kernel/Member"
 import * as A from "effect/Array"
 import { identity } from "effect/Function"
-import * as Cause from "effect/Cause"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
@@ -46,6 +45,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { $AccessWebId } from "./internal/identity.ts"
+import { failureOf } from "@inventory/client/SayError"
 
 const $I = $AccessWebId.create("Session")
 
@@ -320,7 +320,7 @@ export const sessionView: Atom.Atom<SessionView> = Atom.map(session, (result): S
     ),
     features: O.map(shown, (answer) => answer.features),
     probablySignedOut: O.isNone(shown) && !wasSignedIn(),
-    error: AsyncResult.isFailure(result) && !result.waiting ? result.cause.pipe(Cause.squash, O.some) : O.none()
+    error: AsyncResult.isFailure(result) && !result.waiting ? failureOf(result.cause) : O.none()
   }
 })
 

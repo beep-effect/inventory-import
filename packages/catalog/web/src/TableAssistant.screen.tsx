@@ -8,7 +8,6 @@ import { dual } from "effect/Function"
 import { stringify } from "@inventory/ui/Json"
 import { ArrowUp, ChevronRight, MessageSquarePlus, Sparkles, Undo2, X } from "lucide-react"
 import { useAtom, useAtomMount, useAtomSet, useAtomSubscribe } from "@effect/atom-react"
-import * as Cause from "effect/Cause"
 import * as Exit from "effect/Exit"
 import * as O from "effect/Option"
 import * as Eq from "effect/Equal"
@@ -29,7 +28,7 @@ import { member, memberKey, ofMember } from "@inventory/client/MemberAtoms"
 import { apiRuntime, perKey } from "@inventory/client/Api"
 import { useAtomValue } from "@effect/atom-react"
 import { catalogApi } from "./Catalog.runtime.ts"
-import { sayError } from "@inventory/client/SayError"
+import { sayCause } from "@inventory/client/SayError"
 import {
   answererName,
   conversationKey,
@@ -376,7 +375,9 @@ export function TableAssistant(props: {
             return
           }
           if (Exit.isFailure(exit)) {
-            const error = exit.cause.pipe(Cause.squash)
+            const words = sayCause(exit.cause, { fields: {} })
+            // An ask that was interrupted is not a failure: nothing is said of it.
+            if (O.isNone(words)) return
             record(
               Entry.make(
                 {
@@ -385,7 +386,7 @@ export function TableAssistant(props: {
                   outcome: "failed",
                   answeredBy: O.none(),
                   note: O.none(),
-                  reason: O.some(sayError(error, { fields: {} }).sentence),
+                  reason: O.some(words.value.sentence),
                   applied: [],
                   undone: false
                 },

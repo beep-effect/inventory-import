@@ -5,7 +5,6 @@
  * @packageDocumentation
  */
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
-import * as Cause from "effect/Cause"
 import * as Exit from "effect/Exit"
 import * as O from "effect/Option"
 import * as A from "effect/Array"
@@ -26,7 +25,7 @@ import type { ColumnMatch } from "@inventory/catalog-contract/Import/Mapping.rea
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { fieldLabels, requiredFields } from "@inventory/catalog-contract/values/Field.value"
 import type { Field } from "@inventory/catalog-contract/values/Field.value"
-import { toastError } from "@inventory/client/SayError"
+import { toastCause } from "@inventory/client/SayError"
 import { notImportedColumn } from "./internal/format.tsx"
 
 const howWords = {
@@ -52,7 +51,7 @@ export function MatchStep(props: {
   const matchOne = useAtomSet(matchColumn, { mode: "promiseExit" })
   const match = (input: { readonly field: Field; readonly column: O.Option<number> }) =>
     void matchOne({ id: view.id, field: input.field, column: input.column }).then((exit) => {
-      if (Exit.isFailure(exit)) toastError(exit.cause.pipe(Cause.squash), { lead: O.none() })
+      if (Exit.isFailure(exit)) toastCause(exit.cause, { lead: O.none() })
     })
 
   const rows: ReadonlyArray<Row> = A.map(view.mapping, (entry) => ({ match: entry }))
