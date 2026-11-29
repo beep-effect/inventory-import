@@ -1077,3 +1077,17 @@ to me before any sentence of it reaches a screen. Rejected: a person held by a r
 failed; a toast with no number; "by hand" in the columns' stored text; a pick that waits on a D1 read. Reverse: a new
 decision by him.
 
+### 2026-11-29 — Move 3, fourth round: after a keep's rivals were seen on screen, and a held take-back
+
+| Asked | Options (recommended first) | Answer |
+| --- | --- | --- |
+| What does a row left out by a keep of its rival offer? | "see row N" and "Type another SKU", no "Put back"; "Put back" as well; the expander only | "Type another SKU, see row N" |
+| Is "copy" the toast's word, when every same-SKU pair of the sample differs in other values? | "Row kept, 1 other row left out"; keep "copy"; "copy" only when identical | "1 other row left out" |
+| Does the Left out view show each row's reason? | Yes, as All does; leave as is | "Show the reason" |
+| Is a take-back held while a confirm's items are written sent by itself afterwards? | The person presses again; sent by itself | "The person presses again" |
+
+I chose; the agent recommended the same, all four. Each is in the root `DECISIONS.md` too. The fourth settles the
+draft of `ItemsStillBeingWritten` in [research 11](research/11-the-refusals-words.md). Rejected: "Put back" meaning
+two things; a toast that calls a different row a copy; a reason found only under All; a take-back that happens before
+the person has seen the result. Reverse: a new decision by him.
+
