@@ -6,6 +6,16 @@ description: Adopting fallow in two pull requests, first as advisory reports, ag
 
 # Brief
 
+Status, 2026-11-29: pull request 1 merged as #138. Three passages no longer hold as written:
+
+- Pull request 1, step 2 was edited after signing (`3464b458`, `466f281f`). Its last sentence, "`laws boundaries`
+  owns those", means fallow's boundary rules (`.fallowrc.jsonc:34-36`), not the security candidates.
+- Pull request 1, step 3 and the Map's "MCP server" row: `.mcp.json` names no fallow version, as it does
+  `shadcn@4.23.0`. It runs `node_modules/.bin/fallow-mcp`, the catalog's 3.51.0 (`.mcp.json:23-30`,
+  `package.json:159`).
+- Pull request 2, step 3: `type-aware-require` cannot be met as written; the work for pull request 2 puts the
+  question to Benjamin as a new decision, not yet on `main`.
+
 ## Problem
 
 Nothing in `bun run check` finds unused files, exports or dependencies, import cycles, duplication or complexity.

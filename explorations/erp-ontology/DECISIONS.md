@@ -31,6 +31,13 @@ nothing is built on it. A report that designs with a recommended answer marks wh
 section "Questions for Benjamin" maps each Qn to a number here. The thin thread of decision 8 comes first and waits on
 none of these rows; slice 1, the party slice, follows it.
 
+Two things wait outside this table (2026-11-29). Which slice comes second is deferred under decision 124, which
+leaves to report 17's plan which slice takes which records and does not rule on it: the brief's Map makes slice 2 the
+catalog terms with SHACL, and report 17 section 3 makes it the tenant's lists and values and the items slice 3. Only
+the next goal waits on it, and it is put to Benjamin when that goal is specified. Report 17's P3 to P19 and P21 to P24
+are deferred too: they keep their numbers in its section 6, and each joins this table when the slice that needs it
+is specified (its section 3 names the slice). P1, P2 and P20 are answered (P1, P2 and decision 128).
+
 | # | Question | Options | Recommended | Why | What it changes | From |
 | --- | --- | --- | --- | --- | --- | --- |
 | 42 | Does a grant at a location cover the locations beneath it? | (a) Yes: a site grant covers its warehouses and bins, never the other way; (b) a grant names each location | (a) | Sutton's location permissions (public, details not published) and the site hierarchy; (b) needs a grant per bin | CQ-P08; `Grant` with 08's `atLocation` | 04 Q8 |

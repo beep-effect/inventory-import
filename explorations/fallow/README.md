@@ -20,8 +20,8 @@ Benjamin's request is in [CAPTURE.md](CAPTURE.md). The survey and the read-only 
   issues, 6.95 % duplication, health 63.6 C, 30 cycles; 21 findings checked by hand, 7 real, 5 intentional, 9 false
   positives). A first reading that the draft config's two package ignores hid real code was re-measured and withdrawn.
 - 2026-11-29: decisions 1 to 13 answered in three rounds; the brief signed and graduated to the goal `fallow`.
-- 2026-11-29: pull request 1 (#138) merged: fallow advisory, the agent kit, the nightly jobs and the badge, each seen
-  running on CI.
+- 2026-11-29: pull request 1 merged as #138 (`7076e995`). `fallow.yml` has run on pull requests since, and a push to
+  `main` wrote `health.svg` to the orphan `badges` branch (`cbbea70d`, for `80f5e05`).
 - 2026-11-29: pull request 2 built on `fallow/gate`: the unused files and dependencies swept, the 29 cycles broken,
   every tsconfig named for type-aware analysis, and the audit's gate on. Decision 9 could not be met as written
   (fallow's own abstentions leave any run partial), so decision 14 is open.
