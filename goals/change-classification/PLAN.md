@@ -16,8 +16,8 @@ and passing `bun run check`, and not yet seen on a run of CI. Benjamin said to b
 | 2 | The pure classifier and `beep check profile <job> <base>`, each job's subjects in one table, the inputs a task reads outside its workspace counted as its own, with the tests in SPEC | the command every later step asks | step 1 | done [notes](history/2026-11-29-status-notes.md) |
 | 3 | `beep check replay`: every merged pull request classified and compared with its run's job results; the table written below | the evidence; no skip is enforced before it reads 0 | step 2 | done [notes](history/2026-11-29-status-notes.md) |
 | 4 | Documents only in `ci.yml`: `rest` runs the root laws alone, every other job skips its work | about 9 of 11 minutes on 14 of the last 60 pull requests | step 3 | done [notes](history/2026-11-29-status-notes.md) |
-| 5 | Per-job relevance in `ci.yml`: `web`, `slow`, `prove`, `verify`, `fold`, `reason`; `two-reviewers` moves from `check affects` to `check profile` | the jobs a tooling-only or one-package change cannot reach | step 4 seen on CI | doing [notes](history/2026-11-29-status-notes.md) |
-| 6 | `deploy.yml`'s preview and `fallow.yml`'s audit ask the profile and say why they skipped | a deploy and an audit on documents-only pull requests | step 4 seen on CI | doing [notes](history/2026-11-29-status-notes.md) |
+| 5 | Per-job relevance in `ci.yml`: `web`, `slow`, `prove`, `verify`, `fold`, `reason`; `two-reviewers` moves from `check affects` to `check profile` | the jobs a tooling-only or one-package change cannot reach | step 4 seen on CI | done [notes](history/2026-11-29-status-notes.md) |
+| 6 | `deploy.yml`'s preview and `fallow.yml`'s audit ask the profile and say why they skipped | a deploy and an audit on documents-only pull requests | step 4 seen on CI | done [notes](history/2026-11-29-status-notes.md) |
 | 7 | The acceptance runs (a `goals/` change, a `@inventory/ui` change, a tooling change, a change to the table, a red part), the documents, and ci-speed's pointer | the goal's closing note | steps 5 and 6 | doing [notes](history/2026-11-29-status-notes.md) |
 
 ## Blocker
@@ -187,6 +187,21 @@ how much of `rest`'s time is checkout and install and how much the root laws.
 
 On main since 2026-11-29, as pull request #197, merged after step 4's skip was seen (the table above). The pull
 request that added this sentence changes this file only, so its own run is the first to show these two steps.
+
+**Seen on CI, 2026-11-29**, on that pull request, #204 (runs
+[46305908929](https://github.com/kriegcloud/inventory-import/actions/runs/46305908929) of CI,
+[46305908865](https://github.com/kriegcloud/inventory-import/actions/runs/46305908865) of Deploy and
+[46305909801](https://github.com/kriegcloud/inventory-import/actions/runs/46305909801) of Fallow), every job green:
+
+| Job | What ran | Time |
+| --- | --- | --- |
+| Two reviewers on one draft | "What the change is"; "Two reviewers, one draft" skipped | 21 s |
+| Preview | "What the change is"; the plan, its guard and the deploy skipped | 25 s |
+| Fallow audit | "What the change is"; the audit and the security candidates skipped | 24 s |
+| `rest` | the root laws alone, as on #198 | 2 min 12 s |
+
+Seen for a documents-only change. Not seen yet: a code change that reaches some jobs and not others (SPEC's
+`@inventory/ui` and tooling runs), and a red part with a `goals/` change. Those are step 7.
 
 - **`web`, `slow`, the proofs' three parts and `reason`** skip their work on `run != 'false'`, where step 4 had
   `documents != 'true'`. `run=false` covers both: documents only, and a code change that reaches nothing the job
