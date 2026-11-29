@@ -86,12 +86,12 @@ Every module in those files and in `packages/access` opens with a JSDoc header: 
 the same words (three of them moved up from below the imports, where they had been written), and four written by
 hand (`AuditEvents.screen.tsx`, `People.screen.tsx`, `internal/Session.decode.ts`, `internal/authWords.ts`). The
 `encoded` law writes its drift tests' header, so its generator (`Encoded.check.ts`) now writes JSDoc and the five
-drift tests were written again.
+drift tests were written again (seven, after main brought those of `catalog/host` and `review`).
 
 | Law | Before | After step 4 |
 | --- | --- | --- |
-| `empty-checks:check` | 635 places in 199 files | 617 in 190 |
-| `module-headers:check` | 763 files | 720 |
+| `empty-checks:check` | 635 places in 210 files | 617 in 201 |
+| `module-headers:check` | 810 files | 765 |
 
 Checked: `bun run check:changed` passed (126 of 126 tasks), with the type-check confirming each predicate's pick.
 Not checked on screen: nothing a person sees was meant to change, and step 8 looks at the messy sample.
