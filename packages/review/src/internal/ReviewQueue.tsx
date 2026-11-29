@@ -693,7 +693,7 @@ function QueueBody(props: QueueProps & { readonly region: Region }) {
                 <ItemContent className="min-w-0">
                   <ItemTitle>{nameOf(view, A.head(columns))}</ItemTitle>
                   <ItemDescription>
-                    {view.status === "needs" || view.status === "cannot"
+                    {view.status === "needs" || view.status === "cannot" || O.isSome(view.leftOut)
                       ? reasonOf({ view, kinds: kinds, words: words })
                       : contextOf(view, columns, undefined)}
                   </ItemDescription>
@@ -707,7 +707,11 @@ function QueueBody(props: QueueProps & { readonly region: Region }) {
                 ) : (
                   <DecisionTag view={view} words={words} />
                 )}
-                {readOnly || view.status === "needs" || view.status === "stored" || view.status === "cannot" ? null : (
+                {readOnly ||
+                view.status === "needs" ||
+                view.status === "stored" ||
+                view.status === "cannot" ||
+                O.isSome(view.leftOut) ? null : (
                   <Button
                     variant="quiet"
                     size="touch"

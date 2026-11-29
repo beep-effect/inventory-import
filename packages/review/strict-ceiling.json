@@ -3,5 +3,5 @@
   "own": ["src/", "test/fixtures/"],
   "vendored": [],
   "rules": ["preferEffectArray", "preferEffectString", "preferEffectRecord", "missingPipeableSignature"],
-  "ceiling": 199
+  "ceiling": 198
 }

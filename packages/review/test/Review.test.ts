@@ -1,7 +1,7 @@
 import { totalCells } from "@inventory/review/ReviewDraft"
 import { identity } from "effect/Function"
 import { defaultReviewWords } from "@inventory/review/ReviewWords"
-import { fixableBy } from "@inventory/review/ReviewDraft"
+import { fixableBy, leftOutForKept } from "@inventory/review/ReviewDraft"
 import { assertDefined, assertTrue } from "@effect/vitest/utils"
 import { it as fx } from "@effect/vitest"
 import * as A from "effect/Array"
@@ -35,6 +35,7 @@ import {
   Primary,
   primary,
   proposing,
+  reasonOf,
   restored,
   queue,
   sections,
@@ -49,8 +50,9 @@ import {
   weakGuess,
   whyWords
 } from "@inventory/review/ReviewDraft"
-import { Choice, SavedDecisions } from "@inventory/review/ReviewTypes"
-import type { ReviewRow, ReviewState } from "@inventory/review/ReviewTypes"
+import { kept as keptPlace, ReviewDecision } from "@inventory/review/ReviewDecision"
+import { Choice, Problem, ReviewRow, SavedDecisions } from "@inventory/review/ReviewTypes"
+import type { ReviewState } from "@inventory/review/ReviewTypes"
 import { columns, columnsUnmatched, makeRows, problemKinds, recheck } from "./fixtures/fabrication.ts"
 import { lineColumns, lineKinds, makeJobs, questionRows, recheckLine, reviewJobs } from "./fixtures/jobs.ts"
 
@@ -173,9 +175,42 @@ describe("a proposal never overwrites the person's decision", () => {
     const hasRival = O.isSome(rival)
     assertTrue(hasRival)
     const twin = rival.value
-    const kept = after({ type: "keep" as const, rowId: copy.id })
+    const pressed = run(emptyState, { type: "keep" as const, rowId: copy.id })
+    const kept = pressed.state
     expect(viewOf(kept, copy.id).status).toBe("ready")
+    // The keep is the kept row's decision alone: nothing is written on the twin, which the rule leaves out.
+    expect(pressed.changed).toEqual([copy.id])
+    expect(A.map(pressed.written, (one) => [one.row, one.patch])).toEqual([[copy.id, { kind: "keep" }]])
+    expect([...HashMap.keys(kept.decisions)]).toEqual([copy.id])
     expect(viewOf(kept, twin).status).toBe("out")
+    // Its reason names the kept row, and the toast counts the rows shown left out for it.
+    const reason = `Row ${copy.line} was kept, so this row is left out.`
+    expect(viewOf(kept, twin).leftOut).toEqual(O.some(reason))
+    expect(reasonOf({ view: viewOf(kept, twin), kinds: HashMap.empty(), words: defaultReviewWords })).toBe(reason)
+    const leftOutFor = A.filter(views(kept), (view) => O.isSome(view.leftOut))
+    expect(pressed.label).toBe("Row kept, 1 other row left out")
+    expect(leftOutFor.length).toBe(1)
+    expect(count(views(kept)).out).toBe(1)
+    // There is nothing to put back on a row nobody decided.
+    expect(run(kept, { type: "putBack" as const, rowId: twin }).label).toBe("")
+    // It still offers what the same question offered while it asked: the kept row side by side, and a new value
+    // for the column the two share, in the question's own words. It is not asked: the row holds no problem.
+    const offer = viewOf(kept, twin).rival
+    expect(viewOf(kept, twin).problem).toEqual(O.none())
+    expect(O.map(offer, (offer) => [offer.rivals, offer.column, offer.ask])).toEqual(
+      O.map(copy.problem, (problem) => [O.some([copy.id]), problem.column, problem.ask])
+    )
+    expect(A.filter(views(kept), (view) => O.isSome(view.rival)).length).toBe(1)
+    // A new value typed there makes it its own row again: both rows go in, and undo leaves it out as before.
+    const typed = run(kept, { type: "edit" as const, rowId: twin, column: "sku", value: "NEW-2" })
+    expect(typed.label).toBe("Value changed")
+    expect(typed.changed).toEqual([twin])
+    expect([viewOf(typed.state, copy.id).status, viewOf(typed.state, twin).status]).toEqual(["ready", "ready"])
+    expect([viewOf(typed.state, twin).leftOut, viewOf(typed.state, twin).rival]).toEqual([O.none(), O.none()])
+    expect(viewOf(typed.state, twin).cells.sku).toBe("NEW-2")
+    expect(count(views(typed.state)).out).toBe(0)
+    const untyped = run(typed.state, { type: "undo" as const }).state
+    expect([viewOf(untyped, twin).status, viewOf(untyped, twin).leftOut]).toEqual(["out", O.some(reason)])
 
     const renamed = after(
       { type: "edit" as const, rowId: twin, column: "sku", value: "NEW-1" },
@@ -183,6 +218,172 @@ describe("a proposal never overwrites the person's decision", () => {
     )
     expect(viewOf(renamed, twin).status).toBe("ready")
     expect(viewOf(renamed, twin).cells.sku).toBe("NEW-1")
+  })
+
+  it("a twin the person decided on purpose keeps its decision, and both rows wait", () => {
+    const copy = firstOf("copy")
+    const twin = O.getOrThrow(
+      O.flatMap(
+        O.flatMap(copy.problem, (problem) => problem.rivals),
+        A.head
+      )
+    )
+    // Typed a value on the twin (not the SKU they share), before the keep or after it: it is not left out.
+    const edit = { type: "edit" as const, rowId: twin, column: "name", value: "Another name" }
+    const keep = { type: "keep" as const, rowId: copy.id }
+    for (const order of [
+      [edit, keep],
+      [keep, edit]
+    ]) {
+      const state = after(...order)
+      expect([viewOf(state, copy.id).status, viewOf(state, twin).status]).toEqual(["needs", "needs"])
+      expect(count(views(state)).out).toBe(0)
+    }
+    expect(run(after(edit), keep).label).toBe("Row kept")
+    // Two keeps of one key are a clash on both rows: neither is ready and neither is left out.
+    const both = HashMap.fromIterable([
+      [copy.id, ReviewDecision.make({ place: keptPlace })],
+      [twin, ReviewDecision.make({ place: keptPlace })]
+    ])
+    const clash = { ...emptyState, decisions: both }
+    expect([viewOf(clash, copy.id).status, viewOf(clash, twin).status]).toEqual(["needs", "needs"])
+    // An accepted fix is no decision on the row, whenever it was accepted: the twin stays out.
+    const accepted = {
+      ...emptyState,
+      decisions: HashMap.fromIterable([
+        [copy.id, ReviewDecision.make({ place: keptPlace })],
+        [twin, ReviewDecision.make({ accepted: ["unit"] })]
+      ])
+    }
+    expect([viewOf(accepted, copy.id).status, viewOf(accepted, twin).status]).toEqual(["ready", "out"])
+  })
+
+  it("a row the caller's rule leaves out counts as left out, says the caller's sentence and holds no decision", () => {
+    const ready = O.getOrThrow(A.findFirst(rows, (row) => O.isNone(row.problem)))
+    const sentence = "This row is a copy of row 4, which was kept. It is left out."
+    const told = A.map(rows, (row) => (row.id === ready.id ? { ...row, leftOut: O.some(sentence) } : row))
+    const view = O.getOrThrow(
+      A.findFirst(
+        viewRows({
+          columns,
+          fixable: fixableBy([]),
+          rejects: false,
+          rows: told,
+          state: emptyState,
+          recheck: O.some(recheck)
+        }),
+        (candidate) => candidate.row.id === ready.id
+      )
+    )
+    expect([view.status, view.leftOut]).toEqual(["out", O.some(sentence)])
+    // With no rival named, it has nothing to offer but its sentence.
+    expect(view.rival).toEqual(O.none())
+  })
+
+  it("a row the caller's rule leaves out offers the kept row the caller names and a new value, and asks nothing", () => {
+    const ready = O.getOrThrow(A.findFirst(rows, (row) => O.isNone(row.problem)))
+    const keptRow = O.getOrThrow(A.findFirst(rows, (row) => O.isNone(row.problem) && row.id !== ready.id))
+    const sentence = `SKU A-1 is also on row ${keptRow.line} with different values. Row ${keptRow.line} was kept, so this row is left out.`
+    const offer = Problem.make({
+      kind: "copy",
+      column: O.some("sku"),
+      ask: O.some("Type another SKU"),
+      rivals: O.some([keptRow.id])
+    })
+    const told = A.map(rows, (row) =>
+      row.id === ready.id ? ReviewRow.make({ ...row, leftOut: O.some(sentence), problem: O.some(offer) }) : row
+    )
+    const seen = (state: ReviewState) =>
+      O.getOrThrow(
+        A.findFirst(
+          viewRows({ columns, fixable: fixableBy([]), rejects: false, rows: told, state, recheck: O.none() }),
+          (candidate) => candidate.row.id === ready.id
+        )
+      )
+    const view = seen(emptyState)
+    expect([view.status, view.leftOut, view.problem]).toEqual(["out", O.some(sentence), O.none()])
+    expect(O.map(view.rival, (rival) => [rival.rivals, rival.column, rival.ask])).toEqual(
+      O.some([O.some([keptRow.id]), O.some("sku"), O.some("Type another SKU")])
+    )
+    // The typed value is the row's own decision; whether it is still left out is the caller's to say next.
+    const typed = act({
+      columns,
+      fixable: fixableBy([]),
+      rejects: false,
+      rows: told,
+      state: emptyState,
+      action: { type: "edit" as const, rowId: ready.id, column: "sku", value: "NEW-3" },
+      recheck: O.none()
+    })
+    expect([typed.label, typed.changed]).toEqual(["Value changed", [ready.id]])
+  })
+
+  it("a keep leaves out a rival whose own problem names nobody, and the toast counts the rows left out", () => {
+    const [keptRow, other] = A.filter(rows, (row) => O.isNone(row.problem))
+    assertDefined(keptRow)
+    assertDefined(other)
+    const told = A.map(rows, (row) =>
+      row.id === keptRow.id
+        ? ReviewRow.make({
+            ...row,
+            problem: O.some(Problem.make({ kind: "copy", column: O.some("sku"), rivals: O.some([other.id]) }))
+          })
+        : row.id === other.id
+          ? ReviewRow.make({
+              ...row,
+              problem: O.some(Problem.make({ kind: "copy", reason: O.some("Name is empty.") }))
+            })
+          : row
+    )
+    const pressed = act({
+      columns,
+      fixable: fixableBy([]),
+      rejects: false,
+      rows: told,
+      state: emptyState,
+      action: { type: "keep" as const, rowId: keptRow.id },
+      recheck: O.none()
+    })
+    expect(pressed.label).toBe("Row kept, 1 other row left out")
+    const seen = viewRows({
+      columns,
+      fixable: fixableBy([]),
+      rejects: false,
+      rows: told,
+      state: pressed.state,
+      recheck: O.none()
+    })
+    const rival = O.getOrThrow(A.findFirst(seen, (view) => view.row.id === other.id))
+    expect([rival.status, rival.leftOut]).toEqual(["out", O.some(leftOutForKept(String(keptRow.line)))])
+    expect(O.getOrThrow(A.findFirst(seen, (view) => view.row.id === keptRow.id)).status).toBe("ready")
+  })
+
+  it("a kept row still waiting names only the rival that still contends", () => {
+    const [keptRow, undecided, decided] = A.filter(rows, (row) => O.isNone(row.problem))
+    assertDefined(keptRow)
+    assertDefined(undecided)
+    assertDefined(decided)
+    const clash = (rivals: ReadonlyArray<string>) =>
+      O.some(Problem.make({ kind: "copy", column: O.some("sku"), rivals: O.some(rivals) }))
+    const told = A.map(rows, (row) =>
+      row.id === keptRow.id
+        ? ReviewRow.make({ ...row, problem: clash([undecided.id, decided.id]) })
+        : row.id === undecided.id
+          ? ReviewRow.make({ ...row, problem: clash([keptRow.id, decided.id]) })
+          : row.id === decided.id
+            ? ReviewRow.make({ ...row, problem: clash([keptRow.id, undecided.id]) })
+            : row
+    )
+    const state = {
+      ...emptyState,
+      decisions: HashMap.make(
+        [keptRow.id, ReviewDecision.make({ place: keptPlace })],
+        [decided.id, ReviewDecision.make({ place: keptPlace })]
+      )
+    }
+    const seen = viewRows({ columns, fixable: fixableBy([]), rejects: false, rows: told, state, recheck: O.none() })
+    const view = O.getOrThrow(A.findFirst(seen, (candidate) => candidate.row.id === keptRow.id))
+    expect([view.status, O.flatMap(view.problem, (problem) => problem.rivals)]).toEqual(["needs", O.some([decided.id])])
   })
 
   it("leaving one copy out settles the other without asking again", () => {
@@ -224,7 +425,18 @@ describe("one undo step per accept", () => {
 
   it("undo after keep puts the twin back as well", () => {
     const copy = firstOf("copy")
-    const state = after({ type: "keep" as const, rowId: copy.id }, { type: "undo" as const })
+    const twin = O.getOrThrow(
+      O.flatMap(
+        O.flatMap(copy.problem, (problem) => problem.rivals),
+        A.head
+      )
+    )
+    const undone = run(after({ type: "keep" as const, rowId: copy.id }), { type: "undo" as const })
+    const state = undone.state
+    // The keep was one row's decision, so taking it back changes that row alone: the twin reads from its own again.
+    expect(undone.changed).toEqual([copy.id])
+    expect(HashMap.size(state.decisions)).toBe(0)
+    expect([viewOf(state, twin).status, viewOf(state, twin).leftOut]).toEqual(["needs", O.none()])
     expect(count(views(state)).needs).toBe(42)
     expect(count(views(state)).out).toBe(0)
   })
@@ -260,18 +472,14 @@ describe("a press as the act it hands on", () => {
       expect(HashMap.get(outcome.state.decisions, one.row)).toEqual(O.some(one.decision))
   })
 
-  it("a keep with a copy to leave out is one group act: the row kept, and its copies left out", () => {
+  it("a keep is one row act, the kept row's, whatever copies the rule then leaves out", () => {
     const copy = firstOf("copy")
-    const rivals = O.getOrThrow(O.flatMap(copy.problem, (problem) => problem.rivals))
     const act = only(emptyState, { type: "keep" as const, rowId: copy.id })
-    assertTrue(Act.guards.group(act))
+    assertTrue(Act.guards.row(act))
     expect(act.step).toBe(step)
-    expect(act.count).toBe(1 + rivals.length)
-    expect(act.label).toBe(run(emptyState, { type: "keep" as const, rowId: copy.id }).label)
-    expect(act.parts).toEqual([
-      { patch: { kind: "keep" }, rows: [copy.id] },
-      { patch: { kind: "leaveOut" }, rows: rivals }
-    ])
+    expect(act.row).toBe(copy.id)
+    expect(act.decision).toEqual(ReviewDecision.make({ place: keptPlace }))
+    expect(act.label).toBe("Row kept, 1 other row left out")
   })
 
   it("a group set to a value is split by what each row got: accepted where it was the proposal, typed elsewhere", () => {
@@ -335,12 +543,17 @@ describe("a press as the act it hands on", () => {
 
   fx.effect("a group's two texts read back as its patches and the rows that got each", () =>
     Effect.gen(function* () {
-      const copy = firstOf("copy")
-      const act = only(emptyState, { type: "keep" as const, rowId: copy.id })
+      const group = O.getOrThrow(
+        A.findFirst(
+          waitingGroups({ views: views(emptyState), kind: O.none() }),
+          (candidate) => candidate.id === "unit:each"
+        )
+      )
+      const act = only(emptyState, { type: "chooseGroup" as const, groupId: group.id, value: "kg", except: [] })
       assertTrue(Act.guards.group(act))
       const patch = yield* S.encodeEffect(GroupPatches)(A.map(act.parts, (part) => part.patch))
       const named = yield* S.encodeEffect(GroupRows)(A.map(act.parts, (part) => part.rows))
-      expect(patch).toBe('[{"kind":"keep"},{"kind":"leaveOut"}]')
+      expect(patch).toBe('[{"kind":"edit","column":"unit","value":"kg"}]')
       const patches = yield* S.decodeEffect(GroupPatches)(patch)
       const rowsOfEach = yield* S.decodeEffect(GroupRows)(named)
       expect(patches).toEqual(A.map(act.parts, (part) => part.patch))
