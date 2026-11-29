@@ -1,5 +1,7 @@
 /**
  * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 2); no longer as its registry has it.
+ * Its native Map and Set moved to Effect's collections (collections:check, 2026-11-29): the rows by index are a
+ * `MutableHashMap`, and the read-only columns, a row's search matches and its presence a `HashSet` and a `HashMap`.
  * A row's ref callback, which files its element by index for the grid, composed with a caller's own ref in place of
  * Radix's internal `useComposedRefs`, is an atom's value for each grid's map, index and caller's ref while a row with
  * them is on screen (`rowRefs`), so React sees the same function across draws and calls it anew only when the row's
@@ -11,6 +13,11 @@
  */
 "use client"
 
+import { identity } from "effect/Function"
+import * as HashMap from "effect/HashMap"
+import * as HashSet from "effect/HashSet"
+import * as MutableHashMap from "effect/MutableHashMap"
+import * as O from "effect/Option"
 import * as Str from "effect/String"
 import { useAtomValue } from "@effect/atom-react"
 import type { VirtualItem } from "@tanstack/react-virtual"
@@ -50,13 +57,13 @@ const EMPTY_CELL_SELECTION_BOUNDS: CellSelectionBounds[] = []
 interface DataGridRowContextValue {
   stretchColumns: boolean
   adjustLayout: boolean
-  readOnlyColumnIds: Set<string>
+  readOnlyColumnIds: HashSet.HashSet<string>
   /** The grid's rows by index: a `useRef`, or any object of the grid's own whose `current` is that map. */
   rowMapRef: RowMapRef
 }
 
 interface RowMapRef {
-  readonly current: Map<number, HTMLDivElement>
+  readonly current: MutableHashMap.MutableHashMap<number, HTMLDivElement>
 }
 
 export const DataGridRowContext = React.createContext<DataGridRowContextValue | null>(null)
@@ -67,9 +74,9 @@ type RowRef = (node: HTMLDivElement | null) => void
 function fileRow(rowMapRef: RowMapRef, index: number): RowRef {
   return (node) => {
     if (node) {
-      rowMapRef.current.set(index, node)
+      MutableHashMap.set(rowMapRef.current, index, node)
     } else {
-      rowMapRef.current.delete(index)
+      MutableHashMap.remove(rowMapRef.current, index)
     }
   }
 }
@@ -156,9 +163,9 @@ interface RowState<TData extends RowData> {
   focusedColumnId: string | null
   editingColumnId: string | null
   cellSelectionKey: string
-  searchMatchColumns: Set<string> | null
+  searchMatchColumns: HashSet.HashSet<string> | null
   activeSearchColumnId: string | null
-  presenceColumns: Map<string, CellPresence> | null
+  presenceColumns: HashMap.HashMap<string, CellPresence> | null
   isRowSelected: boolean
 }
 
@@ -188,9 +195,15 @@ function selectRowState<TData extends RowData>(
     editingColumnId: editingCell?.rowId === rowId ? editingCell.columnId : null,
     cellSelectionKey:
       !isRowSelected && getHasKeys(state.rowSelection) ? "" : getRowCellSelectionKey(cellSelectionBounds, rowIndex),
-    searchMatchColumns: table.getSearchMatchesByRowId().get(rowId) ?? null,
+    searchMatchColumns: O.match(MutableHashMap.get(table.getSearchMatchesByRowId(), rowId), {
+      onNone: () => null,
+      onSome: identity
+    }),
     activeSearchColumnId: activeSearchMatch?.rowId === rowId ? activeSearchMatch.columnId : null,
-    presenceColumns: table.getCellPresenceByRowId().get(rowId) ?? null,
+    presenceColumns: O.match(MutableHashMap.get(table.getCellPresenceByRowId(), rowId), {
+      onNone: () => null,
+      onSome: identity
+    }),
     isRowSelected
   }
 }
@@ -261,7 +274,7 @@ function DataGridRowContent<TData extends RowData>({
         const isCellSelected = Str.isNonEmpty(cellSelectionKey) && cell.getIsSelected()
         const isUtilityCell = !getIsDataColumn(cell.column)
 
-        const isSearchMatch = searchMatchColumns?.has(columnId) ?? false
+        const isSearchMatch = searchMatchColumns !== null && HashSet.has(searchMatchColumns, columnId)
         const isActiveSearchMatch = activeSearchColumnId === columnId
 
         const nextCell = visibleCells[columnIndex + 1]
@@ -306,8 +319,12 @@ function DataGridRowContent<TData extends RowData>({
             isSelected={isCellSelected}
             isSearchMatch={isSearchMatch}
             isActiveSearchMatch={isActiveSearchMatch}
-            presence={presenceColumns?.get(columnId) ?? null}
-            readOnly={readOnlyColumnIds.has(columnId)}
+            presence={
+              presenceColumns === null
+                ? null
+                : O.match(HashMap.get(presenceColumns, columnId), { onNone: () => null, onSome: identity })
+            }
+            readOnly={HashSet.has(readOnlyColumnIds, columnId)}
             pinned={pinned}
             pinnedOffset={pinnedOffset}
             grow={stretchColumns}

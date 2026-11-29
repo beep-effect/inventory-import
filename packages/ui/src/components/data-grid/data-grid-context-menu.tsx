@@ -1,5 +1,7 @@
 /**
  * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 2); no longer as its registry has it.
+ * Its native Set moved to Effect's collections (collections:check, 2026-11-29): the rows Delete removes are a list
+ * without repeats (`A.dedupe`).
  * The menu's handlers were `useCallback`s that nothing compares by identity (they go to Radix's menu items), so they
  * are plain functions; the trigger's style was a memo, and is a plain object.
  *
@@ -101,12 +103,12 @@ function ContextMenuImpl<TData extends RowData>({ table, dataGridRef, contextMen
   }
 
   function onDelete() {
-    const rowIds = new Set(table.getSelectedCells().map((cell) => cell.rowId))
-    if (rowIds.size === 0) return
+    const rowIds = A.dedupe(table.getSelectedCells().map((cell) => cell.rowId))
+    if (A.isReadonlyArrayEmpty(rowIds)) return
 
-    table.deleteRows(Array.from(rowIds))
+    table.deleteRows(rowIds)
 
-    toast.success(`${rowIds.size} row${rowIds.size !== 1 ? "s" : ""} deleted`)
+    toast.success(`${rowIds.length} row${rowIds.length !== 1 ? "s" : ""} deleted`)
   }
 
   return (

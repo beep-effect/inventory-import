@@ -1,5 +1,6 @@
 /**
  * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 2); no longer as its registry has it.
+ * Its native Set moved to Effect's collections (collections:check, 2026-11-29): the read-only columns are a `HashSet`.
  * The viewport of one grid on screen is one instance, made for its `useId` (`viewportOf`): the insets it measures are
  * its atom, written by a ResizeObserver it starts from its own ref callbacks; where the last scroll left the rows is
  * recorded when the row virtualizer reports a change (after the commit a scroll makes); the virtualizers are handed to
@@ -21,6 +22,7 @@ import { defaultRangeExtractor, useVirtualizer } from "@tanstack/react-virtual"
 import type { Range, Virtualizer } from "@tanstack/react-virtual"
 import { cn } from "cn"
 import * as A from "effect/Array"
+import * as HashSet from "effect/HashSet"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import * as React from "react"
@@ -170,7 +172,7 @@ interface Viewport<TData extends RowData> {
     readonly getRowKey: Keep<(index: number) => string>
     readonly columnRangeExtractor: Keep<(range: Range) => number[]>
     readonly columnWindow: Keep<ColumnWindow | null>
-    readonly readOnlyColumnIds: Keep<Set<string>>
+    readonly readOnlyColumnIds: Keep<HashSet.HashSet<string>>
     readonly rowContext: Keep<React.ComponentProps<typeof DataGridRowContext>["value"]>
   }
 }
@@ -499,9 +501,8 @@ function DataGridViewport<TData extends RowData>({
   const columnWindow = viewport.keep.columnWindow([columnWindowKey], () => parseColumnWindowKey(columnWindowKey))
 
   // `getCanEdit` reads these table options, so they make the set anew.
-  const readOnlyColumnIds = viewport.keep.readOnlyColumnIds(
-    [leafColumns, readOnly, enableCellEditing],
-    () => new Set(leafColumns.filter((column) => !column.getCanEdit()).map((column) => column.id))
+  const readOnlyColumnIds = viewport.keep.readOnlyColumnIds([leafColumns, readOnly, enableCellEditing], () =>
+    HashSet.fromIterable(leafColumns.filter((column) => !column.getCanEdit()).map((column) => column.id))
   )
 
   const rowContext = viewport.keep.rowContext([stretchColumns, adjustLayout, readOnlyColumnIds, rowMapRef], () => ({

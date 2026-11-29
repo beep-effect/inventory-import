@@ -1,5 +1,6 @@
 /**
- * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 1); no longer as its registry has it.
+ * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 1), and its native Map to Effect's
+ * collections (collections:check, 2026-11-29); no longer as its registry has it.
  * Whether the list is open and the value chosen, when the caller does not hold them, are atoms of each `Faceted` on
  * screen. Upstream kept a store that a layout effect filled from the props after each draw; here the parts read what
  * `Faceted` was drawn with from a React context, the one hook left in this file (goals/atoms PLAN, "The kit on atoms").
@@ -12,7 +13,9 @@ import { useAtom, useAtomValue } from "@effect/atom-react"
 import { Command as CommandPrimitive } from "cmdk"
 import { cn } from "cn"
 import * as A from "effect/Array"
+import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
+import * as Tuple from "effect/Tuple"
 import * as Atom from "effect/reactivity/Atom"
 import { Slot } from "radix-ui"
 import * as React from "react"
@@ -58,12 +61,12 @@ function getIsValueSelected(value: string | string[] | undefined, multiple: bool
   return value === itemValue
 }
 
-const labelsCache = new WeakMap<FacetedOption[], Map<string, string>>()
+const labelsCache = new WeakMap<FacetedOption[], HashMap.HashMap<string, string>>()
 
 function getLabels(items: FacetedOption[]) {
   let labels = labelsCache.get(items)
   if (!labels) {
-    labels = new Map(items.map((item) => [item.value, item.label]))
+    labels = HashMap.fromIterable(items.map((item) => Tuple.make(item.value, item.label)))
     labelsCache.set(items, labels)
   }
   return labels
@@ -78,7 +81,7 @@ function getSelectedItems(values: string[], items: FacetedOption[]): FacetedOpti
   const labels = getLabels(items)
 
   return values.map((value) => ({
-    label: labels.get(value) ?? value,
+    label: O.match(HashMap.get(labels, value), { onNone: () => value, onSome: (label) => label }),
     value
   }))
 }

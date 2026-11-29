@@ -1,5 +1,6 @@
 /**
- * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 1); no longer as its registry has it.
+ * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 1), and its native Map and Set
+ * to Effect's collections (collections:check, 2026-11-29); no longer as its registry has it.
  *
  * @packageDocumentation
  */
@@ -10,6 +11,10 @@ import { Subscribe } from "@tanstack/react-table"
 import type { ColumnSort, ReactTable, RowData, SortDirection, SortingState } from "@tanstack/react-table"
 import { cn } from "cn"
 import * as A from "effect/Array"
+import * as HashMap from "effect/HashMap"
+import * as HashSet from "effect/HashSet"
+import * as O from "effect/Option"
+import * as Tuple from "effect/Tuple"
 import * as Atom from "effect/reactivity/Atom"
 import * as React from "react"
 
@@ -129,20 +134,21 @@ function DataTableSortMenuContent<TData extends RowData>({
   const onSortingChange = table.setSorting
 
   // Worked out in each draw: `sorting` and the table handed in are new in each draw that changes them.
-  const columnLabels = new Map<string, string>()
-  const sortingIds = new Set(sorting.map((s) => s.id))
+  const labels: [string, string][] = []
+  const sortingIds = HashSet.fromIterable(sorting.map((s) => s.id))
   const columns: { id: string; label: string }[] = []
 
   for (const column of table.getAllLeafColumns()) {
     if (!column.getCanSort()) continue
 
     const label = column.columnDef.meta?.label ?? column.id
-    columnLabels.set(column.id, label)
+    labels.push(Tuple.make(column.id, label))
 
-    if (!sortingIds.has(column.id)) {
+    if (!HashSet.has(sortingIds, column.id)) {
       columns.push({ id: column.id, label })
     }
   }
+  const columnLabels = HashMap.fromIterable(labels)
 
   function onSortAdd() {
     const firstColumn = columns[0]
@@ -252,7 +258,7 @@ interface DataTableSortItemProps {
   sort: ColumnSort
   sortItemId: string
   columns: { id: string; label: string }[]
-  columnLabels: Map<string, string>
+  columnLabels: HashMap.HashMap<string, string>
   onSortUpdate: (sortId: string, updates: Partial<ColumnSort>) => void
   onSortRemove: (sortId: string) => void
 }
@@ -269,7 +275,7 @@ function DataTableSortItem({
   const fieldListboxId = `${sortItemId}-field-listbox`
   const fieldTriggerId = `${sortItemId}-field-trigger`
   const directionListboxId = `${sortItemId}-direction-listbox`
-  const label = columnLabels.get(sort.id) ?? sort.id
+  const label = O.match(HashMap.get(columnLabels, sort.id), { onNone: () => sort.id, onSome: (found) => found })
 
   const [{ field: showFieldSelector, direction: showDirectionSelector }, setSelectors] = useAtom(
     itemSelectors(React.useId())

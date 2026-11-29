@@ -1,5 +1,7 @@
 /**
  * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 2); no longer as its registry has it.
+ * Its native Map moved to Effect's collections (collections:check, 2026-11-29): an option's label by its value is a
+ * `MutableHashMap`.
  * The header's and the resizer's handlers were `useCallback`s that go to Radix's trigger and to a plain element, where
  * nothing compares them by identity, so they are plain functions. The resizer is still drawn again only when its memo's
  * compare says so, so its handlers close over the same header and table as upstream's did.
@@ -8,6 +10,9 @@
  */
 "use client"
 
+import { identity } from "effect/Function"
+import * as MutableHashMap from "effect/MutableHashMap"
+import * as O from "effect/Option"
 import { Subscribe } from "@tanstack/react-table"
 import type { Column, Header, ReactTable, RowData, SortDirection, Table } from "@tanstack/react-table"
 import { cn } from "cn"
@@ -348,8 +353,8 @@ function getBadgeColumnContentSize<TData extends RowData, TValue>(
     return 0
   }
 
-  const labelByValue = new Map(
-    meta.variant === "multi-select" ? meta.options.map((option) => [option.value, option.label]) : []
+  const labelByValue = MutableHashMap.fromIterable(
+    meta.variant === "multi-select" ? meta.options.map((option) => [option.value, option.label] as const) : []
   )
 
   let contentSize = 0
@@ -362,7 +367,7 @@ function getBadgeColumnContentSize<TData extends RowData, TValue>(
         ? getBadgeListWidth({
             items: value
               .filter((item): item is string => typeof item === "string")
-              .map((item) => labelByValue.get(item) ?? item)
+              .map((item) => O.match(MutableHashMap.get(labelByValue, item), { onNone: () => item, onSome: identity }))
               .filter(Boolean),
             getLabel: (label) => label
           })

@@ -3034,6 +3034,37 @@ a syntactic law cannot tell apart: `CellReading.rules.ts:260` (an item's measure
 Reverse: lock, write the four comparisons back and the lock again. Exceptions, remove them from `emptyChecksSpec` in
 `packages/tooling/tool/cli/src/commands/Laws/IdiomRules.check.ts` and give the two files back to a ledger.
 
+### 2026-11-29 — Effect's collections, round one: one law over every file, the kit included, types too
+
+Question: the ban on the native `Map` and `Set` lived in five nested oxlint configs (`.oxlintrc.web.jsonc`, csv,
+xlsx, infra, the cli) as `no-restricted-globals`. Every domain, contract, host, driver, the kernel, `apps/model`, the
+ontology, patches and every `scripts/` folder was unguarded, no rule saw a type (`ReadonlyMap<K, V>`), and the vendored
+kit (`packages/ui/src/components`, ten files, about thirty places) and two `.mjs` scripts still used them. Answer: I
+chose each; the agent recommended the same each time.
+
+- One law, `collections:check` (`bun run beep laws collections [file…]`), on the listed-law frame of the idiom laws:
+  it reads every code file git would commit, scripts and `.mjs` included, with no ledger and only named exceptions,
+  each mine to add. The five oxlint blocks are removed, so the rule has one home. Rejected: keeping oxlint beside it
+  (two places to keep in step); one root oxlint config over the tree (it cannot see a type).
+- It refuses values and types: `new Map` and `new Set`, `Map(…)` and `Set(…)`, `Map.groupBy`, `globalThis.Map`, and
+  the types `Map`, `Set`, `ReadonlyMap` and `ReadonlySet` anywhere. `WeakMap` and `WeakSet` stay: Effect has no weak
+  collection. Rejected: values only.
+- The vendored kit is held and migrated, as it was for atoms; each changed file says so on its first line. Rejected:
+  leaving the kit exempt.
+
+Reverse: give the kit back to `leftOut` in `CollectionsSpec`, or delete the law and restore the five oxlint blocks
+from this commit's parent.
+
+### 2026-11-29 — Effect's collections, round two: Oxigraph's solutions
+
+Question: `packages/ontology/test/support/ask.ts:33` guards a query result from Oxigraph, which returns each SPARQL
+solution as a native `Map`; the guard names `ReadonlyMap<string, { value: string }>`. It is the one place a library
+hands us a native collection. Answer: I chose a named exception in `collectionsSpec`, one place with its reason; the
+agent recommended the same. Rejected: a structural type in the guard and a copy into a `HashMap`, which meets the law
+without saying what Oxigraph returns (as round three of the idiom rules rejected dodging the syntax).
+
+Reverse: remove the exception from `collectionsSpec` in `packages/tooling/tool/cli/src/commands/Laws/Collections.check.ts`
+and convert the solution at the edge.
 ### 2026-11-29 — no `throw` statement, repository wide
 
 "I thought we had configured @effect/tsgo correctly but it appears we have not as I found
