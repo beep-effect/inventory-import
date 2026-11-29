@@ -69,31 +69,47 @@ const failedAt = (operation: BetterAuthOperation) => (cause: unknown) => BetterA
 
 const parseUrl = S.decodeUnknownOption(S.URLFromString)
 
+interface TraceRoute {
+  readonly template: AuthEndpoint
+  readonly methods: ReadonlyArray<string>
+  readonly trailingSlash: boolean
+  readonly path: string
+  readonly segments: ReadonlyArray<string>
+}
+
 /** Match only SDK-supplied templates. The request suffix is used for matching and never emitted. */
-const endpointTemplate = (templates: ReadonlyArray<string>, basePath: string, url: string): AuthEndpoint => {
-  const prefix = Str.replace(/^(?=[^/])/, "/")(Str.replace(/\/+$/, "")(basePath))
-  return parseUrl(url).pipe(
-    O.filter(({ pathname }) => Str.startsWith(`${prefix}/`)(pathname)),
-    O.map(({ pathname }) => Str.slice(Str.length(prefix))(pathname)),
-    O.flatMap((path) => {
+const endpointTemplate = (
+  routes: ReadonlyArray<TraceRoute>,
+  basePath: string,
+  skipTrailingSlashes: boolean,
+  request: Request
+): AuthEndpoint =>
+  parseUrl(request.url).pipe(
+    O.filter(({ pathname }) => Str.startsWith(`${basePath}/`)(pathname)),
+    O.map(({ pathname }) => Str.slice(Str.length(basePath))(pathname)),
+    O.filter((suffix) => !Str.includes("//")(suffix)),
+    O.flatMap((suffix) => {
+      const trailingSlash = Str.endsWith("/")(suffix)
+      const path = Str.replace(/\/$/, "")(suffix)
       const segments = Str.split("/")(path)
-      return A.findFirst(templates, (template) => template === path).pipe(
+      const candidates = A.filter(routes, ({ methods }) => A.contains(methods, request.method))
+      return A.findFirst(candidates, (route) => route.path === path).pipe(
         O.orElse(() =>
-          A.findFirst(templates, (template) => {
-            const parts = Str.split("/")(template)
-            return (
+          A.findFirst(
+            candidates,
+            ({ segments: parts }) =>
               A.length(parts) === A.length(segments) &&
               A.every(A.zip(parts, segments), ([part, segment]) =>
                 Str.startsWith(":")(part) ? Str.isNonEmpty(segment) : part === segment
               )
-            )
-          })
-        )
+          )
+        ),
+        O.filter((route) => skipTrailingSlashes || route.trailingSlash === trailingSlash),
+        O.map((route) => route.template)
       )
     }),
     O.match({ onNone: () => "unknown", onSome: identity })
   )
-}
 
 /**
  * What Better Auth does for one isolate: its HTTP handler, a session lookup, and the public origin.
@@ -147,15 +163,34 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
         )
         const { basePath } = yield* S.decodeEffect(AuthDriverOptions)(auth.options).pipe(Effect.orDie)
 
-        const templates = A.flatMap(R.values(auth.api), (endpoint) =>
-          P.hasProperty(endpoint, "path") && S.is(AuthEndpoint)(endpoint.path) ? [endpoint.path] : []
-        )
+        const skipTrailingSlashes = auth.options.advanced?.skipTrailingSlashes === true
+        const routes = A.flatMap(R.values(auth.api), (endpoint): ReadonlyArray<TraceRoute> => {
+          if (!P.hasProperty(endpoint, "path") || !S.is(AuthEndpoint)(endpoint.path)) return []
+          const { options: routing } = endpoint
+          if (
+            P.hasProperty(routing, "metadata") &&
+            P.hasProperty(routing.metadata, "SERVER_ONLY") &&
+            routing.metadata.SERVER_ONLY === true
+          )
+            return []
+          const { method } = routing
+          const path = Str.replace(/\/+$/, "")(endpoint.path)
+          return [
+            {
+              template: endpoint.path,
+              methods: A.isArray(method) ? method : [method],
+              trailingSlash: Str.endsWith("/")(endpoint.path),
+              path,
+              segments: Str.split("/")(path)
+            }
+          ]
+        })
 
         const handle: BetterAuthShape["handle"] = Effect.fn("BetterAuth.handle")(function* (
           request: Request
         ): Effect.fn.Return<Response, BetterAuthError> {
           yield* Effect.annotateCurrentSpan({
-            "auth.endpoint": endpointTemplate(templates, basePath, request.url),
+            "auth.endpoint": endpointTemplate(routes, basePath, skipTrailingSlashes, request),
             "http.method": request.method
           })
           const response = yield* Effect.tryPromise({ try: () => auth.handler(request), catch: failedAt("handle") })

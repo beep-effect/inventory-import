@@ -3,12 +3,14 @@
  *
  * @packageDocumentation
  */
-import { assertSome, assertNone } from "@effect/vitest/utils"
+import { assertSome, assertNone, assertTrue } from "@effect/vitest/utils"
 import { describe, expect, it } from "@effect/vitest"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 import {
   AuthDriverOptions,
   AuthEmail,
@@ -20,19 +22,34 @@ import {
 } from "@beep/better-auth/BetterAuthSession"
 
 describe("driver options", () => {
-  it.effect("reads the usual base path only when absent, and preserves a custom path", () =>
+  const decode = S.decodeEffect(AuthDriverOptions)
+  const encode = S.encodeEffect(AuthDriverOptions)
+
+  it.effect.each([
+    [{}, "/api/auth"],
+    [{ basePath: null }, "/api/auth"],
+    [{ basePath: undefined }, "/api/auth"],
+    [{ basePath: "/accounts" }, "/accounts"],
+    [{ basePath: "accounts" }, "/accounts"],
+    [{ basePath: "/accounts///" }, "/accounts"],
+    [{ basePath: "/" }, ""],
+    [{ basePath: "" }, ""]
+  ] satisfies ReadonlyArray<readonly [AuthDriverOptions.Encoded, string]>)(
+    "decodes %j to prefix %j and encodes it",
+    ([input, basePath]) =>
+      Effect.gen(function* () {
+        const options = yield* decode(input)
+        const encoded = yield* encode(options)
+        expect(options).toEqual({ basePath })
+        expect(encoded).toEqual({ basePath })
+      })
+  )
+
+  it.effect("defaults at construction and refuses a non-string base path", () =>
     Effect.gen(function* () {
-      const usual = yield* S.decodeEffect(AuthDriverOptions)({})
-      const custom = yield* S.decodeEffect(AuthDriverOptions)({ basePath: "/accounts" })
-      const nullPath = yield* S.decodeEffect(AuthDriverOptions)({ basePath: null })
-      const undefinedPath = yield* S.decodeEffect(AuthDriverOptions)({ basePath: undefined })
-      const emptyPath = yield* S.decodeEffect(AuthDriverOptions)({ basePath: "" })
-      expect(usual).toEqual({ basePath: "/api/auth" })
-      expect(custom).toEqual({ basePath: "/accounts" })
-      expect(nullPath).toEqual(usual)
-      expect(undefinedPath).toEqual(usual)
-      expect(AuthDriverOptions.make({})).toEqual(usual)
-      expect(emptyPath).toEqual({ basePath: "" })
+      expect(AuthDriverOptions.make({})).toEqual({ basePath: "/api/auth" })
+      const refused = yield* Effect.flip(S.decodeUnknownEffect(AuthDriverOptions)({ basePath: 42 }))
+      expect(refused.message).toContain('["basePath"]')
     })
   )
 })
@@ -46,6 +63,29 @@ describe("the session answer", () => {
     session: { userId: "u1", expiresAt: ends, ...fields },
     user: { email: "dana@example-works.test" }
   })
+
+  it.effect.each([
+    { field: '["user"]["email"]', input: { ...session({}), user: { email: "missing-at-sign.test" } } },
+    { field: '["session"]["userId"]', input: session({ userId: "user.with.dot" }) },
+    { field: '["session"]["activeOrganizationId"]', input: session({ activeOrganizationId: Str.repeat(65)("x") }) }
+  ])("refuses an invalid value at $field", ({ field, input }) =>
+    Effect.gen(function* () {
+      const decoded = yield* decode(input).pipe(Effect.result)
+      assertTrue(Result.isFailure(decoded), `Expected the session codec to reject ${field}`)
+      expect(decoded.failure.message).toContain(field)
+    })
+  )
+
+  it.effect("accepts an ID at the 64-character limit", () =>
+    Effect.gen(function* () {
+      const userId = Str.repeat(64)("x")
+      const answer = yield* decode(session({ userId }))
+      assertSome(answer, {
+        session: { userId: AuthUserId.make(userId), activeOrganizationId: O.none(), expiresAt: endsAt },
+        user: { email: "dana@example-works.test" }
+      })
+    })
+  )
   it.effect("reads nobody, an account in no organization, and one with an organization", () =>
     Effect.gen(function* () {
       const nobody = yield* decode(null)

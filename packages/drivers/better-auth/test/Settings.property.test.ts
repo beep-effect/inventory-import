@@ -7,7 +7,7 @@ import { BetterAuthSettings } from "@beep/better-auth/BetterAuthConfig"
 import { BetterAuthConfigError } from "@beep/better-auth/BetterAuthError"
 import { AuthSecret, resolveAuthSecret } from "@beep/better-auth/BetterAuthSession"
 import { describe, expect, it } from "@effect/vitest"
-import { assertFailure, assertSuccess } from "@effect/vitest/utils"
+import { assertFailure, assertSuccess, assertTrue } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
@@ -27,7 +27,8 @@ describe("the sign-in settings", () => {
       Result.match(chosen, {
         onSuccess: AuthSecret.match({
           configured: ({ secret }) => {
-            expect(sameSecret(O.getOrThrow(settings.secret), secret)).toBe(true)
+            assertTrue(O.isSome(settings.secret), "A configured signing secret requires a secret in the settings")
+            expect(sameSecret(settings.secret.value, secret)).toBe(true)
             expect(secret.pipe(Redacted.value, Str.length)).toBeGreaterThanOrEqual(32)
           },
           ephemeral: () => {
@@ -80,8 +81,8 @@ describe("the sign-in settings", () => {
     for (const production of [true, false]) {
       const chosen = resolveAuthSecret(BetterAuthSettings.make({ secret: O.some(secret), production }))
       assertSuccess(chosen, expected)
-      const configured = O.liftPredicate(AuthSecret.guards.configured)(chosen.success).pipe(O.getOrThrow)
-      expect(sameSecret(configured.secret, secret)).toBe(true)
+      assertTrue(AuthSecret.guards.configured(chosen.success), "A secret at or above the minimum should be configured")
+      expect(sameSecret(chosen.success.secret, secret)).toBe(true)
     }
   })
 })

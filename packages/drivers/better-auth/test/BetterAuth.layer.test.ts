@@ -7,23 +7,32 @@ import { createAuthEndpoint } from "better-auth/api"
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
 import type { BetterAuthShape } from "@beep/better-auth/BetterAuth"
 import { BetterAuthSettings, PublicUrl } from "@beep/better-auth/BetterAuthConfig"
-import { BetterAuthError } from "@beep/better-auth/BetterAuthError"
-import { authSessionOf } from "@beep/better-auth/BetterAuthSession"
+import { BetterAuthConfigError, BetterAuthError } from "@beep/better-auth/BetterAuthError"
+import {
+  AuthOrganizationId,
+  AuthSession,
+  AuthSessionAnswer,
+  AuthUserId,
+  authSessionOf
+} from "@beep/better-auth/BetterAuthSession"
+import { Credentials } from "@beep/better-auth/ClientSchema"
 import { betterAuth } from "better-auth"
 import { describe, expect, it, layer } from "@effect/vitest"
-import { assertSome, assertTrue } from "@effect/vitest/utils"
+import { assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Formatter from "effect/Formatter"
 import * as Layer from "effect/Layer"
 import * as Logger from "effect/Logger"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Tracer from "effect/Tracer"
 import * as HttpRouter from "effect/http/HttpRouter"
-import { authServer, authServerOptions, origin } from "./support/browser.ts"
+import { authServerOptions, origin } from "./support/browser.ts"
 
 const spans: Array<Tracer.NativeSpan> = []
 const recording = (target: Array<Tracer.NativeSpan>) =>
@@ -46,9 +55,25 @@ const warningLog = Logger.layer([
 ])
 
 const generatedKeys: Array<Redacted.Redacted<string>> = []
+const oversizedTemplate = `/synthetic-${Str.repeat(191)("x")}`
+const developmentOptions = () => {
+  const options = authServerOptions()
+  return {
+    ...options,
+    plugins: [
+      ...options.plugins,
+      {
+        id: "oversized-route",
+        endpoints: {
+          longRoute: createAuthEndpoint(oversizedTemplate, { method: "GET" }, ({ json }) => json({ ok: true }))
+        }
+      }
+    ]
+  }
+}
 const development = BetterAuth.layer(BetterAuthSettings.make({ production: false }), ({ secret }) => {
   generatedKeys.push(Redacted.make(secret))
-  return { ...authServerOptions(), secret }
+  return { ...developmentOptions(), secret }
 })
 
 const namedSpans = (recorded: ReadonlyArray<Tracer.NativeSpan>, name: string) =>
@@ -63,12 +88,12 @@ const assertRequestTrace = Effect.fnUntraced(function* ({
   markers
 }: {
   readonly auth: BetterAuthShape
-  readonly direct: Pick<ReturnType<typeof authServer>, "handler">
+  readonly direct: Pick<ReturnType<typeof betterAuth>, "handler">
   readonly recorded: ReadonlyArray<Tracer.NativeSpan>
   readonly endpoint: string
   readonly request: Request
   readonly markers: ReadonlyArray<string>
-}): Effect.fn.Return<void, BetterAuthError> {
+}): Effect.fn.Return<number, BetterAuthError> {
   const count = A.length(namedSpans(recorded, "BetterAuth.handle"))
   const baseline = yield* Effect.tryPromise({
     try: () => direct.handler(request.clone()),
@@ -93,6 +118,7 @@ const assertRequestTrace = Effect.fnUntraced(function* ({
   expect(span.value.attributes.get("http.status")).toBe(response.status)
   const attributes = Formatter.format([...span.value.attributes])
   for (const marker of markers) expect(attributes).not.toContain(marker)
+  return response.status
 })
 
 layer(development.pipe(Layer.provideMerge(Layer.merge(recording(spans), warningLog))))("development auth", (it) => {
@@ -120,17 +146,17 @@ layer(development.pipe(Layer.provideMerge(Layer.merge(recording(spans), warningL
   it.effect("records only known route templates without changing the handler responses", () =>
     Effect.gen(function* () {
       const auth = yield* BetterAuth
-      const direct = authServer()
+      const direct = betterAuth(developmentOptions())
       const queryMarker = "synthetic-query-marker"
       const cookieMarker = "synthetic-cookie-marker"
       const bodyMarker = "synthetic-body-marker"
       const tokenMarker = "synthetic-reset-token"
       const unknownMarker = "synthetic-unmatched-path"
-      const oversizedMarker = Str.repeat(20)(unknownMarker)
-      const body = yield* S.encodeEffect(S.fromJsonString(S.Json))({
+      const credentials = Credentials.make({
         email: `${bodyMarker}@example.test`,
         password: "synthetic-password"
       })
+      const body = yield* S.encodeEffect(S.fromJsonString(Credentials))(credentials)
       const samples = [
         {
           endpoint: "/sign-in/email",
@@ -145,8 +171,7 @@ layer(development.pipe(Layer.provideMerge(Layer.merge(recording(spans), warningL
           request: new Request(`${origin}/api/auth/reset-password/${tokenMarker}?callbackURL=${origin}/reset`)
         },
         { endpoint: "unknown", request: new Request(`${origin}/api/auth/${unknownMarker}`) },
-        { endpoint: "unknown", request: new Request(`${origin}/api/auth`) },
-        { endpoint: "unknown", request: new Request(`${origin}/api/auth/${oversizedMarker}`) }
+        { endpoint: "unknown", request: new Request(`${origin}/api/auth`) }
       ]
       for (const { endpoint, request } of samples) {
         yield* assertRequestTrace({
@@ -158,6 +183,28 @@ layer(development.pipe(Layer.provideMerge(Layer.merge(recording(spans), warningL
           markers: [queryMarker, cookieMarker, bodyMarker, tokenMarker, unknownMarker, "synthetic-password"]
         })
       }
+
+      for (const path of ["/sign-in/email", "/ok/"]) {
+        const status = yield* assertRequestTrace({
+          auth,
+          direct,
+          recorded: spans,
+          endpoint: "unknown",
+          request: new Request(`${origin}/api/auth${path}`),
+          markers: []
+        })
+        expect(status).toBe(404)
+      }
+
+      const status = yield* assertRequestTrace({
+        auth,
+        direct,
+        recorded: spans,
+        endpoint: "unknown",
+        request: new Request(`${origin}/api/auth${oversizedTemplate}`),
+        markers: [oversizedTemplate]
+      })
+      expect(status).toBe(200)
     })
   )
 })
@@ -170,6 +217,7 @@ const settings = BetterAuthSettings.make({
 })
 const productionSpans: Array<Tracer.NativeSpan> = []
 const relativeBasePath = "accounts"
+const trailingSlashes = { skipTrailingSlashes: true }
 const production = BetterAuth.layer(settings, ({ baseURL, secureCookies, secret }) => {
   assertSome(baseURL, origin)
   expect(secureCookies).toBe(false)
@@ -179,7 +227,7 @@ const production = BetterAuth.layer(settings, ({ baseURL, secureCookies, secret 
     baseURL: baseURL.value,
     basePath: relativeBasePath,
     secret,
-    advanced: { useSecureCookies: secureCookies }
+    advanced: { ...trailingSlashes, useSecureCookies: secureCookies }
   }
 })
 
@@ -197,10 +245,10 @@ layer(production.pipe(Layer.provideMerge(recording(productionSpans))))(
     it.effect("traces the SDK endpoint under a relative base path", () =>
       Effect.gen(function* () {
         const auth = yield* BetterAuth
-        const direct = betterAuth({ ...authServerOptions(), basePath: relativeBasePath })
+        const direct = betterAuth({ ...authServerOptions(), basePath: relativeBasePath, advanced: trailingSlashes })
         const marker = "synthetic-relative-query"
         const request = new Request(`${origin}/accounts/ok?probe=${marker}`)
-        yield* assertRequestTrace({
+        const status = yield* assertRequestTrace({
           auth,
           direct,
           recorded: productionSpans,
@@ -208,9 +256,37 @@ layer(production.pipe(Layer.provideMerge(recording(productionSpans))))(
           request,
           markers: [marker]
         })
+        expect(status).toBe(200)
+        const trailingStatus = yield* assertRequestTrace({
+          auth,
+          direct,
+          recorded: productionSpans,
+          endpoint: "/ok",
+          request: new Request(`${origin}/accounts/ok/`),
+          markers: []
+        })
+        expect(trailingStatus).toBe(200)
       })
     )
   }
+)
+
+it.effect("rejects a short production key before asking the host for options", () =>
+  Effect.gen(function* () {
+    let askedForOptions = false
+    const shortSecret = BetterAuth.layer(
+      BetterAuthSettings.make({ production: true, secret: O.some(Redacted.make(Str.repeat(31)("x"))) }),
+      () => {
+        askedForOptions = true
+        return authServerOptions()
+      }
+    )
+    const built = yield* Layer.build(shortSecret).pipe(Effect.scoped, Effect.result)
+    assertTrue(!askedForOptions, "A short production secret must stop startup before the host options callback")
+    assertTrue(Result.isFailure(built), "The layer must refuse a short production secret")
+    expect(built.failure).toBeInstanceOf(BetterAuthConfigError)
+    expect(built.failure.problem).toBe("shortSecret")
+  })
 )
 
 const syntheticFailure = new Error("synthetic-auth-diagnostic")
@@ -245,8 +321,25 @@ layer(failingAuth)("auth failures", (it) => {
 })
 
 const malformedSession = { session: { userId: "u1" }, user: { email: "a@b.test" } }
+const expectedSession = AuthSession.make({
+  userId: AuthUserId.make("u1"),
+  email: "dana@example-works.test",
+  activeOrganizationId: AuthOrganizationId.makeOption("org_prairie"),
+  expiresAt: DateTime.makeUnsafe("2026-12-04T09:30:00.000Z")
+})
 const sessionLookup = BetterAuth.layer(settings, ({ secret }) => {
   const options = authServerOptions()
+  const validSession = S.encodeResult(AuthSessionAnswer)(
+    O.some({
+      session: {
+        userId: expectedSession.userId,
+        activeOrganizationId: expectedSession.activeOrganizationId,
+        expiresAt: expectedSession.expiresAt
+      },
+      user: { email: expectedSession.email }
+    })
+  )
+  assertTrue(Result.isSuccess(validSession), "The controlled session should encode")
   return {
     ...options,
     secret,
@@ -260,6 +353,8 @@ const sessionLookup = BetterAuth.layer(settings, ({ secret }) => {
             { method: "GET", requireHeaders: true },
             ({ headers, json }) => {
               if (headers.has("x-test-reject-session")) throw syntheticFailure
+              if (headers.has("x-test-valid-session")) return json(validSession.success)
+              if (headers.has("x-test-no-session")) return json(null)
               return json(malformedSession)
             }
           )
@@ -269,7 +364,21 @@ const sessionLookup = BetterAuth.layer(settings, ({ secret }) => {
   }
 })
 
-layer(sessionLookup)("session lookup failures", (it) => {
+const sessionSpans: Array<Tracer.NativeSpan> = []
+layer(sessionLookup.pipe(Layer.provideMerge(recording(sessionSpans))))("session lookup", (it) => {
+  it.effect("projects a valid session and marks only that lookup as signed in", () =>
+    Effect.gen(function* () {
+      const auth = yield* BetterAuth
+      const before = A.length(namedSpans(sessionSpans, "BetterAuth.session"))
+      const signedIn = yield* auth.session(new Headers({ "x-test-valid-session": "true" }))
+      const nobody = yield* auth.session(new Headers({ "x-test-no-session": "true" }))
+      assertSome(signedIn, expectedSession)
+      assertNone(nobody)
+      const traces = A.drop(namedSpans(sessionSpans, "BetterAuth.session"), before)
+      expect(A.map(traces, (span) => span.attributes.get("auth.signedIn"))).toEqual([true, false])
+    })
+  )
+
   it.effect("keeps the SDK rejection as the session failure's cause", () =>
     Effect.gen(function* () {
       const auth = yield* BetterAuth

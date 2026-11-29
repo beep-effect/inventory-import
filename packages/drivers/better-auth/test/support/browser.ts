@@ -4,6 +4,7 @@
  * @packageDocumentation
  */
 import { makeBetterAuthClient } from "@beep/better-auth/Client"
+import { BetterAuthError } from "@beep/better-auth/BetterAuthError"
 import { betterAuth } from "better-auth"
 import { memoryAdapter } from "better-auth/adapters/memory"
 import { organization } from "better-auth/plugins/organization"
@@ -44,5 +45,11 @@ export const browser = (server: ReturnType<typeof authServer>) => {
       }
     }
   })
-  return { client: makeBetterAuthClient(Effect.succeed(sdk)), headers, getSession: sdk.getSession }
+  const getSession = Effect.fn("TestBrowser.getSession")(() =>
+    Effect.tryPromise({
+      try: () => sdk.getSession(),
+      catch: (cause) => BetterAuthError.make({ operation: "session", cause })
+    })
+  )
+  return { client: makeBetterAuthClient(Effect.succeed(sdk)), headers, getSession }
 }

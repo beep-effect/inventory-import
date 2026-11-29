@@ -1,12 +1,15 @@
 /**
- * Browser adapter refusals from unauthenticated requests and synthetic upstream answers.
+ * Browser adapter requests and refusals through the SDK's fetch boundary.
  *
  * @packageDocumentation
  */
 import { makeBetterAuthClient } from "@beep/better-auth/Client"
-import { ClientAnswer, NewOrganization } from "@beep/better-auth/ClientSchema"
+import type { BetterAuthClient } from "@beep/better-auth/Client"
+import { BetterAuthError } from "@beep/better-auth/BetterAuthError"
+import { ClientAnswer, Credentials, NewAccount, NewOrganization } from "@beep/better-auth/ClientSchema"
 import { describe, expect, it } from "@effect/vitest"
-import { assertNone, assertSome } from "@effect/vitest/utils"
+import { assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
@@ -18,6 +21,43 @@ const clientWithFetch = (customFetchImpl: typeof fetch) =>
   makeBetterAuthClient(Effect.sync(() => makeBrowserClient({ baseURL: origin, fetchOptions: { customFetchImpl } })))
 
 const clientWithResponse = (response: Response) => clientWithFetch(vi.fn<typeof fetch>().mockResolvedValue(response))
+
+describe("Better Auth's browser client requests", () => {
+  const credentials = Credentials.make({ email: "dana@example-works.test", password: "  a-long-password  " })
+  const account = NewAccount.make({ ...credentials, name: "Dana" })
+
+  it.effect.each([
+    {
+      operation: "sign-in",
+      path: "/sign-in/email",
+      send: (client: BetterAuthClient) => client.signIn(credentials),
+      decode: S.decodeEffect(S.fromJsonString(Credentials))
+    },
+    {
+      operation: "sign-up",
+      path: "/sign-up/email",
+      send: (client: BetterAuthClient) => client.signUp(account),
+      decode: S.decodeEffect(S.fromJsonString(NewAccount))
+    }
+  ])("sends the $operation password exactly as typed", ({ path, send, decode }) =>
+    Effect.gen(function* () {
+      const requestFetch = vi.fn<typeof fetch>().mockResolvedValue(Response.json({}))
+      yield* send(clientWithFetch(requestFetch))
+      expect(requestFetch).toHaveBeenCalledTimes(1)
+      const call = A.head(requestFetch.mock.calls)
+      assertTrue(O.isSome(call), "The SDK should send the credentials through fetch")
+      const request = new Request(...call.value)
+      expect(request.method).toBe("POST")
+      expect(new URL(request.url).pathname).toBe(`/api/auth${path}`)
+      const body = yield* Effect.tryPromise({
+        try: () => request.text(),
+        catch: (cause) => BetterAuthError.make({ operation: "handle", cause })
+      })
+      const sent = yield* decode(body)
+      expect(sent.password).toBe(credentials.password)
+    })
+  )
+})
 
 describe("Better Auth's browser client refusals", () => {
   it.effect("fails what needs a session when the browser sends none", () =>

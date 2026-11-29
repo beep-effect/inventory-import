@@ -6,11 +6,13 @@
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import type * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import { flow } from "effect/Function"
 import * as O from "effect/Option"
 import type * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
+import * as Str from "effect/String"
 import * as Tuple from "effect/Tuple"
 import type { BetterAuthSettings } from "./BetterAuth.config.ts"
 import { BetterAuthConfigError } from "./BetterAuth.errors.ts"
@@ -317,20 +319,20 @@ export const resolveAuthSecret = (
 
 const defaultBasePath = Effect.succeed("/api/auth")
 
-/** The library's resolved options read by this driver.
+/** The library's resolved options, with the base path decoded as a prefix for route tracing.
  * @category schemas
  */
 export class AuthDriverOptions extends S.Opaque<AuthDriverOptions, { readonly brand: unique symbol }>()(
   S.Struct({
     basePath: S.NullishOr(S.String).pipe(
       S.annotateKey({ description: "The path under which Better Auth serves its endpoints" }),
+      S.optionalKey,
       S.decodeTo(S.String, {
-        decode: SchemaGetter.transformOptional<string, string | null | undefined>(O.flatMap(O.fromNullishOr)).pipe(
-          SchemaGetter.compose(SchemaGetter.withDefault(defaultBasePath))
-        ),
+        decode: SchemaGetter.transformOptional<string, string | null | undefined>(
+          flow(O.flatMap(O.fromNullishOr), O.map(flow(Str.replace(/\/+$/, ""), Str.replace(/^(?=[^/])/, "/"))))
+        ).pipe(SchemaGetter.compose(SchemaGetter.withDefault(defaultBasePath))),
         encode: SchemaGetter.passthrough()
       }),
-      S.withDecodingDefaultTypeKey(defaultBasePath),
       S.withConstructorDefault(defaultBasePath)
     )
   }).pipe($I.annoteSchema("AuthDriverOptions", { description: "Better Auth options read by the driver" }))
