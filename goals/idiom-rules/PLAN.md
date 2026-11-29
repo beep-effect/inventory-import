@@ -38,7 +38,7 @@ writing a missing header does not also convert one: after step 5, every header t
 
 ## Current blocker
 
-None. Every step is done. What is left is Benjamin's: merging #139 (step 6) and step 8's pull request.
+None. Every step is done. What is left is Benjamin's: merging #139 (step 6) and #142 (step 8).
 
 ## Where steps 2 and 3 stand
 
@@ -234,7 +234,7 @@ The goal is met, on `idiom-rules/close` (step 8), built on #139 (step 6); steps 
   - The edit hook firing from a live Claude Code edit. It was run by hand in step 7.
   - A person reading every hand-written header. Each lane wrote its headers from the module, and the agent read
     the diffs, not every lead.
-- **Benjamin's.** Merging #139 and step 8's pull request.
+- **Benjamin's.** Merging #139 and #142.
 
 ## What the laws read
 
