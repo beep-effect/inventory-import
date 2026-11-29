@@ -70,7 +70,7 @@ export class SessionVerdict extends S.Opaque<SessionVerdict, { readonly brand: u
     const atMost = DateTime.addDuration(made.at, trustedFor)
     return SessionVerdict.make({
       member: made.member,
-      until: O.reduceCompact([made.sessionEnds], atMost, (limit, end) => DateTime.min(end, limit))
+      until: O.match(made.sessionEnds, { onNone: () => atMost, onSome: (end) => DateTime.min(end, atMost) })
     })
   }
 
@@ -78,11 +78,7 @@ export class SessionVerdict extends S.Opaque<SessionVerdict, { readonly brand: u
    * What every span and log line inside the request carries about who acts: ids and the role, never a name or an
    * email.
    */
-  static readonly annotations = (verdict: SessionVerdict) => ({
-    "actor.id": verdict.member.id,
-    "actor.role": verdict.member.role,
-    "organization.id": verdict.member.organizationId
-  })
+  static readonly annotations = (verdict: SessionVerdict) => Member.annotations(verdict.member)
 }
 
 /**

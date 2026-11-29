@@ -11,6 +11,7 @@ import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaIssue from "effect/SchemaIssue"
@@ -38,6 +39,17 @@ class Flags extends S.Opaque<Flags, { readonly brand: unique symbol }>()(
       isEmpty: (out) => !out
     })
   }).annotate({ description: "Draft decisions with empty fields left out of storage" })
+) {}
+
+class Notes extends S.Opaque<Notes, { readonly brand: unique symbol }>()(
+  S.Struct({
+    notes: emptyWhenLeftOut(
+      S.Array(S.OptionFromNullOr(S.String).annotateKey({ description: "One nullable note" })).annotateKey({
+        description: "Notes left out of storage when empty"
+      }),
+      { empty: [], isEmpty: A.isReadonlyArrayEmpty }
+    )
+  }).annotate({ description: "Stored notes with nullable entries" })
 ) {}
 
 const nullable = { description: "When the event occurred, or null", ...aboutProperty("inv:eventTime") }
@@ -121,6 +133,28 @@ describe("a key left out while empty", () => {
     Effect.gen(function* () {
       const flags = yield* S.decodeEffect(Flags)({})
       expect(flags).toEqual({ accepted: [], edits: {}, out: false })
+    })
+  )
+
+  it.effect("reads explicitly stored empty fields and omits them on re-encode", () =>
+    Effect.gen(function* () {
+      const empty = { accepted: [], edits: {}, out: false }
+      const flags = yield* S.decodeEffect(Flags)(empty)
+      expect(flags).toStrictEqual(empty)
+      const encoded = yield* S.encodeEffect(Flags)(flags)
+      expect(encoded).toStrictEqual({})
+    })
+  )
+
+  it.effect("preserves the supplied field codec when decoding and encoding a present key", () =>
+    Effect.gen(function* () {
+      const absent = yield* S.decodeEffect(Notes)({})
+      expect(absent.notes).toStrictEqual([])
+      const wire = { notes: [null, "keep"] }
+      const present = yield* S.decodeEffect(Notes)(wire)
+      expect(present.notes).toStrictEqual([O.none(), O.some("keep")])
+      const encoded = yield* S.encodeEffect(Notes)(present)
+      expect(encoded).toStrictEqual(wire)
     })
   )
 

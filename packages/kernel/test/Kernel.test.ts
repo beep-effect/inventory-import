@@ -7,6 +7,7 @@
 
 import { describe, expect, expectTypeOf, it, layer } from "@effect/vitest"
 import { assertNone, assertSome } from "@effect/vitest/utils"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Logger from "effect/Logger"
 import * as O from "effect/Option"
@@ -154,58 +155,68 @@ describe("RequestSource codec", () => {
       expect(SchemaIssue.makeFormatterStandardSchemaV1()(refused.issue).issues).toMatchObject([{ path: [header] }])
     })
   )
+
+  it.effect.each([1, 16])("accepts a method of length %i", (length) =>
+    Effect.gen(function* () {
+      const method = Str.repeat(length)("x")
+      const decoded = yield* S.decodeEffect(RequestSource)({ ...request, method })
+      expect(decoded.method).toBe(method)
+    })
+  )
+
+  it.effect.each([0, 17])("refuses a method of length %i", (length) =>
+    Effect.gen(function* () {
+      const refused = yield* S.decodeEffect(RequestSource)({ ...request, method: Str.repeat(length)("x") }).pipe(
+        Effect.flip
+      )
+      expect(SchemaIssue.makeFormatterStandardSchemaV1()(refused.issue).issues).toMatchObject([{ path: ["method"] }])
+    })
+  )
 })
 
 // Which requests may write. The claim that would hurt most if wrong: a write that a page on another site made the
 // browser send is refused, whichever of the two headers says so, and the app's own pages are never refused.
 describe("RequestSource.allows", () => {
-  const own = ["https://inventory.example"]
-  const from = (method: string, fetchSite: string | undefined, origin: string | undefined) =>
-    RequestSource.allows(
-      RequestSource.make({ method, fetchSite: O.fromUndefinedOr(fetchSite), origin: O.fromUndefinedOr(origin), own })
-    )
+  const app = "https://inventory.example"
+  const elsewhere = "https://elsewhere.example"
+  const own = [app]
+  const allowed: ReadonlyArray<RequestSource.Encoded> = [
+    { method: "POST", fetchSite: "same-origin", origin: app, own },
+    { method: "POST", fetchSite: "none", own },
+    { method: "PUT", origin: app, own },
+    { method: "DELETE", origin: "HTTPS://inventory.EXAMPLE", own },
+    { method: "POST", origin: app, own: ["HTTPS://Inventory.Example"] },
+    { method: "POST", fetchSite: "same-origin", origin: elsewhere, own },
+    { method: "GET", fetchSite: "cross-site", origin: elsewhere, own },
+    { method: "gEt", fetchSite: "cross-site", origin: elsewhere, own },
+    { method: "HEAD", fetchSite: "cross-site", own },
+    { method: "hEaD", fetchSite: "cross-site", own },
+    { method: "oPtIoNs", fetchSite: "cross-site", origin: elsewhere, own },
+    { method: "POST", own }
+  ]
+  const refused: ReadonlyArray<RequestSource.Encoded> = [
+    { method: "POST", fetchSite: "cross-site", origin: elsewhere, own },
+    { method: "POST", fetchSite: "same-site", origin: "https://other.inventory.example", own },
+    { method: "DELETE", origin: elsewhere, own },
+    { method: "PUT", origin: "null", own },
+    { method: "POST", fetchSite: "cross-site", origin: app, own },
+    { method: "post", fetchSite: "cross-site", own },
+    { method: "POST", fetchSite: "SAME-ORIGIN", origin: app, own }
+  ]
 
-  it("takes a write from the app's own pages", () => {
-    expect(from("POST", "same-origin", "https://inventory.example")).toBe(true)
-    expect(from("POST", "none", undefined)).toBe(true)
-    expect(from("PUT", undefined, "https://inventory.example")).toBe(true)
-    expect(from("DELETE", undefined, "HTTPS://inventory.EXAMPLE")).toBe(true)
-  })
+  it.effect.each(allowed)("allows %j", (source) =>
+    Effect.gen(function* () {
+      const decoded = yield* S.decodeEffect(RequestSource)(source)
+      expect(RequestSource.allows(decoded)).toBe(true)
+    })
+  )
 
-  it("compares configured origins without case", () => {
-    expect(
-      RequestSource.allows(
-        RequestSource.make({
-          method: "POST",
-          origin: O.some("https://inventory.example"),
-          own: ["HTTPS://Inventory.Example"]
-        })
-      )
-    ).toBe(true)
-  })
-
-  it("takes a write with same-origin fetch site even when Origin differs", () => {
-    expect(from("POST", "same-origin", "https://elsewhere.example")).toBe(true)
-  })
-
-  it("refuses a write another site asked for", () => {
-    expect(from("POST", "cross-site", "https://elsewhere.example")).toBe(false)
-    expect(from("POST", "same-site", "https://other.inventory.example")).toBe(false)
-    expect(from("DELETE", undefined, "https://elsewhere.example")).toBe(false)
-    expect(from("PUT", undefined, "null")).toBe(false)
-    expect(from("POST", "cross-site", "https://inventory.example")).toBe(false)
-    expect(from("post", "cross-site", undefined)).toBe(false)
-    expect(from("POST", "SAME-ORIGIN", "https://inventory.example")).toBe(false)
-  })
-
-  it("leaves reading alone, and a request no browser page made", () => {
-    expect(from("GET", "cross-site", "https://elsewhere.example")).toBe(true)
-    expect(from("gEt", "cross-site", "https://elsewhere.example")).toBe(true)
-    expect(from("HEAD", "cross-site", undefined)).toBe(true)
-    expect(from("hEaD", "cross-site", undefined)).toBe(true)
-    expect(from("oPtIoNs", "cross-site", "https://elsewhere.example")).toBe(true)
-    expect(from("POST", undefined, undefined)).toBe(true)
-  })
+  it.effect.each(refused)("refuses %j", (source) =>
+    Effect.gen(function* () {
+      const decoded = yield* S.decodeEffect(RequestSource)(source)
+      expect(RequestSource.allows(decoded)).toBe(false)
+    })
+  )
 })
 
 describe("Activity", () => {
@@ -240,12 +251,22 @@ describe("Activity", () => {
     Effect.gen(function* () {
       const none = yield* S.decodeEffect(Activity.json)(row)
       assertNone(none.agent)
+      expect(DateTime.toEpochMillis(none.createdAt)).toBe(Date.UTC(2026, 10, 18, 9, 30))
       const some = yield* S.decodeEffect(Activity.json)({ ...row, agent: "Assistant" })
       assertSome(some.agent, "Assistant")
       const encodedNone = yield* S.encodeEffect(Activity.json)(none)
       const encodedSome = yield* S.encodeEffect(Activity.json)(some)
       expect(encodedNone).toStrictEqual(row)
       expect(encodedSome).toStrictEqual({ ...row, agent: "Assistant" })
+    })
+  )
+
+  it.effect("reads a JSON null agent as None and omits it when encoding", () =>
+    Effect.gen(function* () {
+      const decoded = yield* S.decodeEffect(Activity.json)({ ...row, agent: null })
+      assertNone(decoded.agent)
+      const encoded = yield* S.encodeEffect(Activity.json)(decoded)
+      expect(encoded).toStrictEqual(row)
     })
   )
 

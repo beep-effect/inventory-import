@@ -30,11 +30,11 @@ const OwnFetchSite = LiteralKit(["same-origin", "none"]).pipe(
   $I.annoteSchema("OwnFetchSite", { description: "Sec-Fetch-Site values that allow a write" })
 )
 const Method = S.String.pipe(
-  S.decodeTo(S.String, SchemaTransformation.toUpperCase()),
+  S.decodeTo(S.String.check(S.isUppercased()), SchemaTransformation.toUpperCase()),
   $I.annoteSchema("Method", { description: "The request method compared without case" })
 )
 const Origin = S.String.pipe(
-  S.decodeTo(S.String, SchemaTransformation.toLowerCase()),
+  S.decodeTo(S.String.check(S.isLowercased()), SchemaTransformation.toLowerCase()),
   $I.annoteSchema("Origin", { description: "An origin compared without case, as before" })
 )
 class ComparedSource extends S.Opaque<ComparedSource, { readonly brand: unique symbol }>()(

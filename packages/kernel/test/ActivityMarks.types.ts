@@ -9,6 +9,7 @@
  */
 
 import type * as S from "effect/Schema"
+import type * as Types from "effect/Types"
 import * as Model from "effect/schema/Model"
 
 import { Activity } from "@inventory/kernel/Activity"
@@ -19,16 +20,14 @@ const id = Model.UuidV4Insert(ActivityId)
 const agent = Model.FieldOption(DisplayName)
 const createdAt = Model.DateTimeInsert
 
-type Same<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false
-
 /** Every side of two schemas agrees, compared in both directions. */
 type Agree<Marked extends S.Top, Unmarked extends S.Top> = [
-  Same<Marked["Type"], Unmarked["Type"]>,
-  Same<Unmarked["Type"], Marked["Type"]>,
-  Same<Marked["Encoded"], Unmarked["Encoded"]>,
-  Same<Unmarked["Encoded"], Marked["Encoded"]>,
-  Same<Marked["~type.make.in"], Unmarked["~type.make.in"]>,
-  Same<Unmarked["~type.make.in"], Marked["~type.make.in"]>
+  Types.Equals<Marked["Type"], Unmarked["Type"]>,
+  Types.Equals<Unmarked["Type"], Marked["Type"]>,
+  Types.Equals<Marked["Encoded"], Unmarked["Encoded"]>,
+  Types.Equals<Unmarked["Encoded"], Marked["Encoded"]>,
+  Types.Equals<Marked["~type.make.in"], Unmarked["~type.make.in"]>,
+  Types.Equals<Unmarked["~type.make.in"], Marked["~type.make.in"]>
 ] extends [true, true, true, true, true, true]
   ? true
   : false
@@ -65,5 +64,5 @@ export type ClassId = Holds<Agree<(typeof Activity.fields)["id"], typeof id.sche
 
 /** `Activity.insert.make` takes a value with no `id`: the key is optional in its input. */
 export type InsertTakesNoId = Holds<
-  Same<{} extends Pick<(typeof Activity.insert)["~type.make.in"], "id"> ? true : false, true>
+  Types.Equals<{} extends Pick<(typeof Activity.insert)["~type.make.in"], "id"> ? true : false, true>
 >

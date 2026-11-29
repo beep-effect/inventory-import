@@ -67,13 +67,12 @@ describe("every schema generates only valid values", () => {
 })
 
 describe("hasRole", () => {
-  const order = ["viewer", "editor", "admin"] as const
   it.prop(
     "agrees with the order of Role's list",
     [Arbitrary.schema(Role), Arbitrary.schema(Role)],
     ([a, b]) => {
-      const rankA = A.findFirstIndex(order, (r) => r === a)
-      const rankB = A.findFirstIndex(order, (r) => r === b)
+      const rankA = A.findFirstIndex(Role.literals, (r) => r === a)
+      const rankB = A.findFirstIndex(Role.literals, (r) => r === b)
       assertSome(
         O.zipWith(rankA, rankB, (actual, minimum) => actual >= minimum),
         hasRole(a, b)
@@ -82,6 +81,7 @@ describe("hasRole", () => {
     runs
   )
   it("lets a role do what lower roles can, and refuses one below the minimum", () => {
+    const order = ["viewer", "editor", "admin"] as const
     expect(A.map(order, (role) => A.map(order, (minimum) => hasRole(role, minimum)))).toEqual([
       [true, false, false],
       [true, true, false],
