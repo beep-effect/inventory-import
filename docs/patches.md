@@ -22,6 +22,13 @@ known. It is not for:
 Report the defect upstream as well. A patch here does not replace the report, and its header says where the report
 is.
 
+For `@alchemy.run/domain` the fix also goes to Benjamin's fork of the library, `beep-effect/alchemy`, as one branch
+for each patch, cut from the library's `main` (Benjamin, 2026-11-28: "Fork for PRs, patches here"). A branch is the
+source of the pull request to the library, with the patch's test written the way the library writes its own
+(`examples/cloudflare-domain/packages/domain/test`). The repository still installs the library's own build with the
+patch: the fork's builds are not installed. When a fix is in the pinned build, `bun run beep patches prove` names the
+patch as no longer needed, and the patch and its branch go.
+
 One patch is of another kind, by Benjamin's decision (2026-11-22: "Teach the prover"): `03-a-schemas-own-guards`
 began as a patch that fixed no wrong answer. On the first pin the prover of `@alchemy.run/domain` read a case told with
 `effect/Match` and nothing a schema gives for the same question, so the review's model told every case twice; and it
@@ -55,7 +62,7 @@ packages/patches/
   another, in the order of their names. The two digits in a name are that order: a later patch is a diff of the
   package with the earlier ones applied. `bun run beep patches build` writes the file.
 - **The root's `package.json`** names the file under `patchedDependencies`, by the package and its resolution:
-  `"@alchemy.run/domain@vendor/alchemy/alchemy.run-domain-e1c3e6d.tgz": "packages/patches/alchemy-domain.patch"`.
+  `"@alchemy.run/domain@vendor/alchemy/alchemy.run-domain-32b476f.tgz": "packages/patches/alchemy-domain.patch"`.
 - **The workspace depends on each patched package**, so the tests run in `bun run check` like any package's.
 
 ## The header
@@ -66,7 +73,7 @@ field above it.
 | Field | What it says |
 | --- | --- |
 | `Package` | The dependency's name |
-| `Applies-to` | Its resolution, as `bun.lock` writes it after the `@`: an exact version for a package from a registry (`4.1.5`), the kept file for a package kept as a file (`vendor/alchemy/alchemy.run-domain-e1c3e6d.tgz`, whose name carries the commit) |
+| `Applies-to` | Its resolution, as `bun.lock` writes it after the `@`: an exact version for a package from a registry (`4.1.5`), the kept file for a package kept as a file (`vendor/alchemy/alchemy.run-domain-32b476f.tgz`, whose name carries the commit) |
 | `Upstream` | The address of the issue or pull request, whole (`https://`, a host and a path), or `not yet reported` |
 | `Why` | What goes wrong without it, for us |
 | `Remove-when` | What has to be true for the patch to be dropped |

@@ -4,19 +4,19 @@
     "Catalog": {
       "Import.OutcomesAddUpToTheRows": {
         "kind": "invariant",
-        "source": "(s) => !ImportState.guards.Imported(s) || s.created + s.updated + s.already + s.notImported === s.rows"
+        "source": "(s: State): boolean =>\n  !State.guards.Imported(s) || s.created + s.updated + s.already + s.notImported === s.rows"
       },
       "Import.NoMoreInForceThanRows": {
         "kind": "invariant",
-        "source": "(s) => ImportState.guards.Unstaged(s) || ImportState.guards.Removed(s) || s.inForce <= s.rows"
+        "source": "(s: State): boolean =>\n  State.guards.Unstaged(s) || State.guards.Removed(s) || s.inForce <= s.rows"
       },
       "Import.NothingStandsThatWasTakenBack": {
         "kind": "invariant",
-        "source": "(s) => !ImportState.guards.TakenBack(s) || s.standing === 0"
+        "source": "(s: State): boolean => !State.guards.TakenBack(s) || s.standing === 0"
       },
       "Import.WhatIsInForceThenIsWhatWasKept": {
         "kind": "invariant",
-        "source": "(s) => !ImportState.guards.TakenBack(s) || s.inForce === s.kept"
+        "source": "(s: State): boolean => !State.guards.TakenBack(s) || s.inForce === s.kept"
       },
       "Import.NothingIsWrittenBeforeConfirm": {
         "kind": "transition",
@@ -104,19 +104,19 @@
       },
       "Row.TheSizeOfByIsTrue": {
         "kind": "invariant",
-        "source": "(s) => !RowState.guards.Decided(s) || s.under.bySize === s.under.by.length"
+        "source": "(s: State): boolean => !State.guards.Decided(s) || s.under.bySize === s.under.by.length"
       },
       "Row.TheSizeOfStepIsTrue": {
         "kind": "invariant",
-        "source": "(s) => !RowState.guards.Decided(s) || s.under.stepSize === s.under.step.length"
+        "source": "(s: State): boolean =>\n  !State.guards.Decided(s) || s.under.stepSize === s.under.step.length"
       },
       "Row.TheSizeOfFlagsIsTrue": {
         "kind": "invariant",
-        "source": "(s) => !RowState.guards.Decided(s) || s.under.flagsSize === s.under.flags.length"
+        "source": "(s: State): boolean =>\n  !State.guards.Decided(s) || s.under.flagsSize === s.under.flags.length"
       },
       "Row.TheSizeOfLabelIsTrue": {
         "kind": "invariant",
-        "source": "(s) => !RowState.guards.Decided(s) || s.under.labelSize === s.under.label.length"
+        "source": "(s: State): boolean =>\n  !State.guards.Decided(s) || s.under.labelSize === s.under.label.length"
       },
       "Row.ARowIsUndecidedOnlyWhenNothingWasUnder": {
         "kind": "transition",

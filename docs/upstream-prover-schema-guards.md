@@ -7,9 +7,9 @@ tags: [tooling, dependencies, patches, verify]
 
 # For the authors of `@alchemy.run/domain`: let the prover read a schema's own guards
 
-Benjamin sends this. It goes with `packages/patches/alchemy-domain/03-a-schemas-own-guards.patch`, a diff against
-commit `e1c3e6d` of the library (`lib/Prove/internal/{Library,Symbolic}.js`, `lib/Prove/internal/Symbolic.d.ts` and
-the same two files under `src/`). Its header's `Upstream` line takes the address of the report once it is sent.
+Benjamin sent this on 2026-11-28 as https://github.com/alchemy-run/alchemy/issues/3862, shortened. It goes with
+`packages/patches/alchemy-domain/03-a-schemas-own-guards.patch`, a diff against commit `32b476f` of the library
+(`lib/Prove/internal/{Library,Symbolic}.js`, `lib/Prove/internal/Symbolic.d.ts` and the same two files under `src/`). Its header's `Upstream` line holds that address.
 
 ## What happens today
 

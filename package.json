@@ -93,25 +93,25 @@
     "typescript": "catalog:"
   },
   "overrides": {
-    "@alchemy.run/1password": "file:vendor/alchemy/alchemy.run-1password-e1c3e6d.tgz",
-    "@alchemy.run/acme": "file:vendor/alchemy/alchemy.run-acme-e1c3e6d.tgz",
-    "@alchemy.run/better-auth": "file:vendor/alchemy/alchemy.run-better-auth-e1c3e6d.tgz",
-    "@alchemy.run/cloudflare": "file:vendor/alchemy/alchemy.run-cloudflare-e1c3e6d.tgz",
-    "@alchemy.run/cloudflare-runtime": "file:vendor/alchemy/alchemy.run-cloudflare-runtime-e1c3e6d.tgz",
-    "@alchemy.run/docker": "file:vendor/alchemy/alchemy.run-docker-e1c3e6d.tgz",
-    "@alchemy.run/domain": "file:vendor/alchemy/alchemy.run-domain-e1c3e6d.tgz",
-    "@alchemy.run/github": "file:vendor/alchemy/alchemy.run-github-e1c3e6d.tgz",
-    "@alchemy.run/node-utils": "file:vendor/alchemy/alchemy.run-node-utils-e1c3e6d.tgz",
-    "@alchemy.run/sql": "file:vendor/alchemy/alchemy.run-sql-e1c3e6d.tgz",
-    "@distilled.cloud/acme": "file:vendor/alchemy/distilled.cloud-acme-e1c3e6d.tgz",
-    "@distilled.cloud/aws": "file:vendor/alchemy/distilled.cloud-aws-e1c3e6d.tgz",
-    "@distilled.cloud/aws4signer": "file:vendor/alchemy/distilled.cloud-aws4signer-e1c3e6d.tgz",
-    "@distilled.cloud/cloudflare": "file:vendor/alchemy/distilled.cloud-cloudflare-e1c3e6d.tgz",
-    "@distilled.cloud/core": "file:vendor/alchemy/distilled.cloud-core-e1c3e6d.tgz",
-    "@distilled.cloud/github": "file:vendor/alchemy/distilled.cloud-github-e1c3e6d.tgz",
-    "@distilled.cloud/iceberg": "file:vendor/alchemy/distilled.cloud-iceberg-e1c3e6d.tgz",
-    "@distilled.cloud/s3": "file:vendor/alchemy/distilled.cloud-s3-e1c3e6d.tgz",
-    "alchemy": "file:vendor/alchemy/alchemy-e1c3e6d.tgz"
+    "@alchemy.run/1password": "file:vendor/alchemy/alchemy.run-1password-32b476f.tgz",
+    "@alchemy.run/acme": "file:vendor/alchemy/alchemy.run-acme-32b476f.tgz",
+    "@alchemy.run/better-auth": "file:vendor/alchemy/alchemy.run-better-auth-32b476f.tgz",
+    "@alchemy.run/cloudflare": "file:vendor/alchemy/alchemy.run-cloudflare-32b476f.tgz",
+    "@alchemy.run/cloudflare-runtime": "file:vendor/alchemy/alchemy.run-cloudflare-runtime-32b476f.tgz",
+    "@alchemy.run/docker": "file:vendor/alchemy/alchemy.run-docker-32b476f.tgz",
+    "@alchemy.run/domain": "file:vendor/alchemy/alchemy.run-domain-32b476f.tgz",
+    "@alchemy.run/github": "file:vendor/alchemy/alchemy.run-github-32b476f.tgz",
+    "@alchemy.run/node-utils": "file:vendor/alchemy/alchemy.run-node-utils-32b476f.tgz",
+    "@alchemy.run/sql": "file:vendor/alchemy/alchemy.run-sql-32b476f.tgz",
+    "@distilled.cloud/acme": "file:vendor/alchemy/distilled.cloud-acme-32b476f.tgz",
+    "@distilled.cloud/aws": "file:vendor/alchemy/distilled.cloud-aws-32b476f.tgz",
+    "@distilled.cloud/aws4signer": "file:vendor/alchemy/distilled.cloud-aws4signer-32b476f.tgz",
+    "@distilled.cloud/cloudflare": "file:vendor/alchemy/distilled.cloud-cloudflare-32b476f.tgz",
+    "@distilled.cloud/core": "file:vendor/alchemy/distilled.cloud-core-32b476f.tgz",
+    "@distilled.cloud/github": "file:vendor/alchemy/distilled.cloud-github-32b476f.tgz",
+    "@distilled.cloud/iceberg": "file:vendor/alchemy/distilled.cloud-iceberg-32b476f.tgz",
+    "@distilled.cloud/s3": "file:vendor/alchemy/distilled.cloud-s3-32b476f.tgz",
+    "alchemy": "file:vendor/alchemy/alchemy-32b476f.tgz"
   },
   "engines": {
     "node": ">=22"
@@ -167,7 +167,7 @@
     "wrangler": "^4.168.0"
   },
   "patchedDependencies": {
-    "@alchemy.run/domain@vendor/alchemy/alchemy.run-domain-e1c3e6d.tgz": "packages/patches/alchemy-domain.patch"
+    "@alchemy.run/domain@vendor/alchemy/alchemy.run-domain-32b476f.tgz": "packages/patches/alchemy-domain.patch"
   },
   "trustedDependencies": [
     "esbuild",
