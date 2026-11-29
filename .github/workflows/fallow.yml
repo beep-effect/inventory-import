@@ -53,9 +53,22 @@ jobs:
         with:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
+      # What the change is, for this job (goals/change-classification), as in ci.yml: `run=false`, the last line, when the
+      # pull request changes documents only or reaches nothing this job reads. Its work below is then skipped, the job
+      # still passes, and the run's summary says why. A change that cannot be read runs it; a command that fails is red.
+      - name: What the change is
+        id: profile
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          bun run --silent beep check profile fallow "$BASE" > "$RUNNER_TEMP/profile.txt"
+          cat "$RUNNER_TEMP/profile.txt"
+          head -n -2 "$RUNNER_TEMP/profile.txt" >> "$GITHUB_STEP_SUMMARY"
+          tail -n 2 "$RUNNER_TEMP/profile.txt" >> "$GITHUB_OUTPUT"
       # What the pull request adds in dead code, dependencies, cycles, complexity and clones, against its base. The
       # verdict fails the job on an error finding the pull request introduced; a warning finding never does.
       - uses: fallow-rs/fallow@5b990f232d59e88033221c8e50e077970d9f03fd # v3.51.0
+        if: ${{ steps.profile.outputs.run != 'false' }}
         with:
           command: audit
           config: .fallowrc.jsonc
@@ -67,7 +80,7 @@ jobs:
       # comment of their own and never in the Security tab (decision 8). The Action posts no comment for `security`
       # (its comment steps skip that command), so this step writes it. It runs when the audit failed too.
       - name: Security candidates
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.profile.outputs.run != 'false' }}
         env:
           GH_TOKEN: ${{ github.token }}
           BASE: ${{ github.event.pull_request.base.sha }}

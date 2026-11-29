@@ -22,6 +22,9 @@ import * as Stream from "effect/Stream"
 import * as Tracer from "effect/Tracer"
 import { vi } from "vitest"
 import { openPage, pageStart } from "./support/page.ts"
+import type * as RpcClientError from "effect/rpc/RpcClientError"
+import type { SessionVerdict } from "@inventory/kernel/SessionLookup"
+import type { Member } from "@inventory/kernel/Member"
 
 vi.mock("sonner", () => ({
   toast: Object.assign(() => 0, { dismiss: () => undefined, error: () => 0, loading: () => 0, success: () => 0 })
@@ -66,7 +69,10 @@ const receiving = <E, R>(protocol: Layer.Layer<RpcClient.Protocol, E, R>, receiv
     Effect.map(RpcClient.Protocol, (inner) =>
       RpcClient.Protocol.of({
         ...inner,
-        send: Effect.fnUntraced(function* (clientId, message, transferables) {
+        send: Effect.fnUntraced(function* (clientId, message, transferables): Effect.fn.Return<
+          void,
+          RpcClientError.RpcClientError
+        > {
           Match.value(message).pipe(
             Match.tag("Request", (request) => {
               received.push({ tag: request.tag, caller: O.fromUndefinedOr(request.spanId) })
@@ -105,11 +111,11 @@ it.live("a model's call and live read carry the page's trace only once its expor
     })
     // The model Worker's session: every call is Dana's.
     const lookup = lookups.SessionLookup.of({
-      verdictOf: Effect.fn("SessionLookup.verdictOf")(function* () {
+      verdictOf: Effect.fn("SessionLookup.verdictOf")(function* (): Effect.fn.Return<SessionVerdict, never> {
         const at = yield* DateTime.now
         return lookups.SessionVerdict.judged({ member: dana, at, sessionEnds: O.none() })
       }),
-      memberNow: Effect.fn("SessionLookup.memberNow")(function* () {
+      memberNow: Effect.fn("SessionLookup.memberNow")(function* (): Effect.fn.Return<O.Option<Member>, never> {
         return yield* Effect.succeedSome(dana)
       })
     })

@@ -17,20 +17,41 @@ import { askModel, modelIsOn } from "@inventory/catalog-host/Model"
 import { assistantEndpoints, importsEndpoints, itemsEndpoints } from "@inventory/catalog-host/Http"
 import { aiStatusOf } from "./Model.layer.ts"
 import { requireRole } from "@inventory/kernel/Actor"
+import type * as HttpApiGroup from "effect/http-api/HttpApiGroup"
+import type * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint"
+import type { AuditTrailStore } from "@inventory/access-domain/Activity/AuditTrailStore.port"
+import type { AiUnavailable } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
+import type { Forbidden } from "@inventory/kernel/AccessError"
+import type { CurrentActor } from "@inventory/kernel/Actor"
+
+/** All endpoints of a group registered with the middleware declared by their contract. */
+type Implemented<Group extends HttpApiGroup.Constraint> = HttpApiBuilder.Handlers<
+  HttpApiEndpoint.Middleware<HttpApiGroup.Endpoints<Group>>,
+  Group["endpoints"],
+  keyof Group["endpoints"]
+>
 
 const SystemHandlers = HttpApiBuilder.group(
   Api,
   "system",
-  Effect.fn(function* (handlers) {
+  Effect.fn(function* (handlers): Effect.fn.Return<
+    Implemented<(typeof Api.groups)["system"]>,
+    never,
+    AuditTrailStore | OpenRouter | ModelAllowanceGateway
+  > {
     const openRouter = yield* OpenRouter
     const allowance = yield* ModelAllowanceGateway
     const countActivity = yield* activityCount
     return handlers.handleAll({
-      status: Effect.fn("system.status")(function* () {
+      status: Effect.fn("system.status")(function* (): Effect.fn.Return<SystemStatus, never, CurrentActor> {
         const count = yield* countActivity()
         return SystemStatus.make({ database: { ok: true, activityCount: count }, ai: aiStatusOf(openRouter.status) })
       }),
-      checkAi: Effect.fn("system.checkAi")(function* () {
+      checkAi: Effect.fn("system.checkAi")(function* (): Effect.fn.Return<
+        AiCheck,
+        AiUnavailable | Forbidden | ModelCallsUsedUp,
+        CurrentActor
+      > {
         // It spends the key: an editor or above, like any write, and one of the day's model calls.
         yield* requireRole("editor")
         if (modelIsOn(openRouter.status)) {
@@ -59,7 +80,11 @@ const SystemHandlers = HttpApiBuilder.group(
 const ActivityHandlers = HttpApiBuilder.group(
   Api,
   "activity",
-  Effect.fn(function* (handlers) {
+  Effect.fn(function* (handlers): Effect.fn.Return<
+    Implemented<(typeof Api.groups)["activity"]>,
+    never,
+    Effect.Services<typeof activityEndpoints>
+  > {
     const endpoints = yield* activityEndpoints
     return handlers.handleAll(endpoints)
   })
@@ -67,7 +92,11 @@ const ActivityHandlers = HttpApiBuilder.group(
 const IdentityHandlers = HttpApiBuilder.group(
   Api,
   "identity",
-  Effect.fn(function* (handlers) {
+  Effect.fn(function* (handlers): Effect.fn.Return<
+    Implemented<(typeof Api.groups)["identity"]>,
+    never,
+    Effect.Services<typeof identityEndpoints>
+  > {
     const endpoints = yield* identityEndpoints
     return handlers.handleAll(endpoints)
   })
@@ -75,7 +104,11 @@ const IdentityHandlers = HttpApiBuilder.group(
 const PeopleHandlers = HttpApiBuilder.group(
   Api,
   "people",
-  Effect.fn(function* (handlers) {
+  Effect.fn(function* (handlers): Effect.fn.Return<
+    Implemented<(typeof Api.groups)["people"]>,
+    never,
+    Effect.Services<typeof peopleEndpoints>
+  > {
     const endpoints = yield* peopleEndpoints
     return handlers.handleAll(endpoints)
   })
@@ -86,7 +119,11 @@ const PeopleHandlers = HttpApiBuilder.group(
 const ImportHandlers = HttpApiBuilder.group(
   Api,
   "imports",
-  Effect.fn(function* (handlers) {
+  Effect.fn(function* (handlers): Effect.fn.Return<
+    Implemented<(typeof Api.groups)["imports"]>,
+    never,
+    Effect.Services<typeof importsEndpoints>
+  > {
     const endpoints = yield* importsEndpoints
     return handlers.handleAll(endpoints)
   })
@@ -94,7 +131,11 @@ const ImportHandlers = HttpApiBuilder.group(
 const ItemHandlers = HttpApiBuilder.group(
   Api,
   "items",
-  Effect.fn(function* (handlers) {
+  Effect.fn(function* (handlers): Effect.fn.Return<
+    Implemented<(typeof Api.groups)["items"]>,
+    never,
+    Effect.Services<typeof itemsEndpoints>
+  > {
     const endpoints = yield* itemsEndpoints
     return handlers.handleAll(endpoints)
   })
@@ -102,7 +143,11 @@ const ItemHandlers = HttpApiBuilder.group(
 const AssistantHandlers = HttpApiBuilder.group(
   Api,
   "assistant",
-  Effect.fn(function* (handlers) {
+  Effect.fn(function* (handlers): Effect.fn.Return<
+    Implemented<(typeof Api.groups)["assistant"]>,
+    never,
+    Effect.Services<typeof assistantEndpoints>
+  > {
     const endpoints = yield* assistantEndpoints
     return handlers.handleAll(endpoints)
   })
