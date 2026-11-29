@@ -23,17 +23,16 @@ import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
-import { exporterFor, ModelTelemetry, ModelWorkerCollector } from "../src/Telemetry.layer.ts"
-import type { Collector } from "../src/Telemetry.layer.ts"
+import { Collector, exporterFor, ModelTelemetry, ModelWorkerCollector } from "../src/Telemetry.layer.ts"
 
 /** A collector as the stack hands it for staging: its base address and its header. */
-const staging: Collector = {
+const staging: Collector = Collector.make({
   url: "https://otel.example.test/otlp",
   authorization: O.some(Redacted.make("Basic abc"))
-}
+})
 
 /** One that asks for no header. */
-const open: Collector = { url: "https://otel.example.test/otlp", authorization: O.none() }
+const open: Collector = Collector.make({ url: "https://otel.example.test/otlp", authorization: O.none() })
 
 /** A binding as a deploy stores it: its text, and whether it is a secret or plain text a dashboard shows. */
 interface Bound {
@@ -77,11 +76,13 @@ const boundBy = Effect.fnUntraced(
 )
 
 /** Alchemy's list of OTLP destinations, as the Worker reads it back. */
-const Destinations = S.Struct({
-  traces: S.Struct({ url: S.String, headers: S.Record(S.String, S.String) }),
-  logs: S.Struct({ url: S.String, headers: S.Record(S.String, S.String) }),
-  metrics: S.Struct({ url: S.String, headers: S.Record(S.String, S.String) })
-}).pipe(S.Array, S.fromJsonString)
+const Destinations = S.Array(
+  S.Struct({
+    traces: S.Struct({ url: S.String, headers: S.Record(S.String, S.String) }),
+    logs: S.Struct({ url: S.String, headers: S.Record(S.String, S.String) }),
+    metrics: S.Struct({ url: S.String, headers: S.Record(S.String, S.String) })
+  })
+).pipe(S.fromJsonString)
 
 /** Each signal under the collector's base address, with `headers` on each. */
 const toCollector = (headers: Record<string, string>) => [
