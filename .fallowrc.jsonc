@@ -101,7 +101,7 @@
       "packages/review/tsconfig.test.json",
       "packages/tooling/tool/cli/tsconfig.json",
       "packages/tooling/tool/cli/tsconfig.test.json",
-      "packages/ui/tsconfig.json",
+      "packages/foundation/ui-system/ui/tsconfig.json",
       "packages/usage/contract/tsconfig.json",
       "packages/usage/contract/tsconfig.test.json",
       "packages/usage/domain/tsconfig.json",
@@ -127,6 +127,6 @@
   },
   // The patch tests' prover fixtures repeat on purpose: each aggregate under packages/patches/test/ stands alone as
   // one case the patch must be shown to handle (docs/patches.md), so two cases alike in part are not a clone to share.
-  "duplicates": { "ignore": ["packages/ui/src/components/**", "packages/patches/test/**"] },
-  "health": { "ignore": ["packages/ui/src/components/**"] }
+  "duplicates": { "ignore": ["packages/foundation/ui-system/ui/src/components/**", "packages/patches/test/**"] },
+  "health": { "ignore": ["packages/foundation/ui-system/ui/src/components/**"] }
 }

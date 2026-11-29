@@ -36,7 +36,7 @@ part and where it stands are in [PLAN.md](PLAN.md).
 - A file cell the person reviews keeps its reader (decided 2026-11-23): its trim or change of case is a proposal shown
   as before and after, never a decode. Those readers live in the files `exemptions` names.
 - Out of scope: `packages/tooling`, scripts, the scratchpad, and everything vendored (`vendor/`, the kit under
-  `packages/foundation`, `packages/ui/src/components`, `packages/ui/src/hooks`). The vendored kit's tests stay as
+  `packages/foundation`, `packages/foundation/ui-system/ui/src/components`, `packages/foundation/ui-system/ui/src/hooks`). The vendored kit's tests stay as
   copied.
 - No push, pull request or deploy until Benjamin asks.
 

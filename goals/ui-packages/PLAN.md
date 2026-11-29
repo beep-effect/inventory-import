@@ -35,7 +35,7 @@ None.
   absent; `data-sticky` (`table.tsx`) is present.
 - **One lint config per kind, at the root.** `.oxlintrc.web.jsonc` (the app's rules, extended by the app's and the ui
   package's `.oxlintrc.json`, the latter ignoring the vendored files) and `.oxlintrc.shadcn.jsonc` (`ui` is
-  `@inventory/ui/components`; the vendored relaxations match `packages/ui/src/components/**`). Proved by planting
+  `@inventory/ui/components`; the vendored relaxations match `packages/foundation/ui-system/ui/src/components/**`). Proved by planting
   `text-red-500` in `Code.component.tsx` and in `SignIn.tsx` (both refused) and a raw `<button>` in a screen (refused).
 - **`scripts/check-strict.mjs` moved to the root** and reads the package's `strict-ceiling.json` (`project`, `own`,
   `vendored`, `rules`, `ceiling`); `scripts/check-ceilings.mjs` (`//#ceilings:check`) keeps the sum at most 678.
@@ -69,9 +69,9 @@ None.
   accepted" and "Redo: 2 rows left out"; Redo, then a hard refresh: "Undo: 2 rows left out", "Left out 2"; Undo, and
   at 375 px the queue shows "Undo: 2 fixes accepted" and "Redo: 2 rows left out". Not re-checked here: Confirm
   clearing a draft (the import holding this draft has no ready rows left).
-- **The shadcn CLI in the package** needs `paths` in `packages/ui/tsconfig.json` (`"@inventory/ui/*": ["./src/*"]`)
-  to resolve its aliases; with it, `bunx shadcn@latest add badge --dry-run` in `packages/ui` names
-  `src/components/badge.tsx`. `docs/kit.md` says to add with `--cwd packages/ui`.
+- **The shadcn CLI in the package** needs `paths` in `packages/foundation/ui-system/ui/tsconfig.json` (`"@inventory/ui/*": ["./src/*"]`)
+  to resolve its aliases; with it, `bunx shadcn@latest add badge --dry-run` in `packages/foundation/ui-system/ui` names
+  `src/components/badge.tsx`. `docs/kit.md` says to add with `--cwd packages/foundation/ui-system/ui`.
 - **Proof after move 3 on a fresh database**: 200 rows read, "Import 155, skip 45", "Import 155 items?", result
   "Not imported 45 · Imported 155 · Already there 0 · All 200", Items "155 items", D1 `item` 155.
 - **Documents the moves made false**, changed: `CLAUDE.md` (the review region's path, stage C and D, the layout, the
