@@ -369,7 +369,10 @@ The screen had seen up to change -1, the import was at 0, and the group was reco
 `packages/catalog/model/test/Catalog.lock.json` is written by Verify, not by hand. It keeps every rule's text. A rule
 that is taken out or renamed fails `verify` by name, and so does one whose text changed, with one exception: an
 aggregate's invariant is compared for what it says, so one made to allow more fails with the state that now passes,
-and one that still says at least as much is locked again as written. It does not keep how a rule
+and one that still says at least as much is locked again as written. It keeps the text of the rule only, not of a function the
+rule calls: with a rule's opening moved into a helper of its file and that helper then made to answer nothing, `verify`
+passed and the lock was silent (tried in the scratchpad, 2026-11-29; `scratchpad/LOG.md`, `transition-helper`). So a
+transition states its whole claim where it is declared. It does not keep how a rule
 stands. Shown on this model: with the line of `UndoingGroup` that refuses an undo while a later group is in force
 deleted, `OnlyTheLastGroupInForceIsTakenBack` is only `checked`, nothing is left undone, the report is verified,
 and the lock, whose text of the rule has not changed, is silent. So the test also gives Verify the library's list of

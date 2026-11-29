@@ -18,11 +18,12 @@ request of its own.
 | 2 | Loose ends: the push rule, `docs:check`'s warnings, the explorations' README | an hour | done (2026-11-29) |
 | 3 | `CLAUDE.md` under 400 lines; the two agent files name folders that exist | half a day | `CLAUDE.md`: moved to [focus-and-friction](../focus-and-friction/PLAN.md), step 4, at 200 lines (2026-11-26); the agent files: done (2026-11-29) |
 | 4 | The prover reads a case's own `status` (a fourth patch) | a day or two | done (2026-11-29) |
-| 5 | The transitions say their claim, if the prover reads a helper | a day, after an experiment | todo |
+| 5 | The transitions say their claim, if the prover reads a helper | a day, after an experiment | done as "no" (2026-11-29) |
 | 6 | The five longest files split | several days, one file a pull request | todo |
 | 7 | The review a person uses runs on the model | the exploration's moves 2 on: weeks | todo |
 
-**Current blocker:** none. Next is step 5, which opens with an experiment.
+**Current blocker:** none. Next is step 6, which opens with its question (is 1,000 lines the line, and does a test
+file count).
 
 ## What was done before this plan
 
@@ -177,8 +178,11 @@ Each is asked through `AskUserQuestion` when its step opens, and its answer writ
 **Answered, step 2 (2026-11-29).** "Keep all": nothing is deleted, and each README's status is made right; the
 agent recommended the same. Asked beside it, whether `alchemy-domain` is `graduated`: "Set to graduated", as
 recommended.
+**Answered, step 5 (2026-11-29).** "Leave them inline": the transitions of `Group`, `Row` and `Import` keep their
+openings as written; the agent recommended the same.
 | 3 | May the long tables leave `CLAUDE.md` for `docs/standards/`? | Yes. It is his standing file, so no line moves before he says so |
 | 4 | If the patch is larger than the third, is it still wanted? | Ask then, with the hour's finding |
+| 5 | The prover reads a helper and the lock does not: do the transitions move into helpers? (asked when found) | Leave them inline: one helper outside the lock would hold part of seven rules |
 | 6 | Is 1,000 lines the line, and does a test file count? | 1,000, tests not counted: a story file is long because the stories are many |
 | 7 | Is the brief signed, and is the atoms goal closed? | His alone |
 
@@ -252,3 +256,25 @@ there was the other 21. Nothing was left to fix.
   "Fresh" })`) keeps its status. It is what the state must equal, not a `make`.
 - **Checked:** `env -u TERMINAL_EMULATOR bun run check:full` on this tree, 130 of 130 tasks, 113 of them from turbo's
   cache of a run made minutes before on the same tree.
+
+### Step 5 (2026-11-29)
+
+- **The experiment** (`transition-helper`, dropped; its line is in `scratchpad/LOG.md`). One aggregate with a tagged
+  union for its state, and one claim written five ways: its opening inline, as `Group`'s transitions have it, and
+  through four helpers of the same file (a truth of the step, a type guard on the step, a function that makes the
+  rule, a function given a function). Beside each a false claim through the same helper, so that a helper skipped
+  and answered yes would show as a false rule proved.
+- **The prover reads all four**: each true rule proved, each false one violated with the state the solver found.
+- **The lock does not.** It keeps a rule's text where it is declared (`(step) => !bothRead(step) || ...`), not the
+  text of what the rule calls. With the lock written and the guard helper given a condition that is never true, so
+  that its rule said nothing, Verify run as CI runs it said every rule proved, nothing relocked and nothing undone.
+  The same change to an opening written inline fails by the rule's name. A helper's branches are paths too: that run
+  read 3 paths through the commands where it had read 2.
+- **Answered: "Leave them inline"**, as the agent recommended. Asked with three other ways: helpers with a proof of
+  a false claim through each, helpers with no guard, and teaching the lock to follow a call first. `Group`, `Row`
+  and `Import` are unchanged, the lock was not written again, and this step is done as "no". The reason is not the
+  one the plan foresaw: the prover does read a helper.
+- **Not tried:** a rule of a decision's own `transitions`; a helper imported from another file.
+- **Already so on `main`:** the model's invariants call `inForce` and the five helpers of `Catalog.model.ts`, and the
+  lock keeps those calls by name in the same way. Nothing was changed there.
+
