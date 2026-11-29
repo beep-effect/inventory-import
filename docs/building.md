@@ -76,9 +76,11 @@ readers. Before changing one of those files, read [docs/verify.md](verify.md).
 - **A case is told by its schema's own guard** (`ImportState.guards.Open`, `ImportCommand.isAnyOf([...])`,
   `ImportEvent.guards.ActCounted`), never by a copy written beside it: the prover reads a tagged union's `guards`,
   `isAnyOf`, `match` and `matchOrElse`, and `Schema.is`, through the repository's third patch to it
-  (`docs/patches.md`), from a union the file exports. **A state is built by its case's own `make`, with the status written
-  out** (`ImportState.cases.Open.make({ status: "Open", ... })`): the prover sees only what `make` is given. A state's
-  union is keyed by `status`.
+  (`docs/patches.md`), from a union the file exports. **A state is built by its case's own `make`, and the status is
+  not written** (`ImportState.Open.make({ ... })`): `make` gives the case's tag and every field left out that
+  has a constructor default, and the prover reads both through the repository's fifth patch to it (`docs/patches.md`):
+  a default that is a number, a text, a truth or `null` already there (`Effect.succeed(0)`); of any other it says the
+  code is not read. A state's union is keyed by `status`.
 - **A rule is one comparison.** The prover takes both sides of every `&&`, `||` and `?:` it cannot settle, in the code
   and in every rule a decision reads; past 4,096 paths it proves nothing. The proof tests state each decision's paths.
   A relation of the model is proved across each decision too, with paths of its own that no proof test states: a

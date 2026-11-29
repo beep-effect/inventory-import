@@ -44,13 +44,11 @@ export const evolve: {
 } = dual(2, (s: AllowanceState.State, e: Event): AllowanceState.State =>
   AllowanceState.guards.Counting(s) && s.day === e.day
     ? AllowanceState.Counting.make({
-        status: "Counting",
         organizationId: s.organizationId,
         day: s.day,
         taken: s.taken + 1
       })
     : AllowanceState.Counting.make({
-        status: "Counting",
         organizationId: AllowanceState.guards.Counting(s) ? s.organizationId : e.organizationId,
         day: e.day,
         taken: 1
