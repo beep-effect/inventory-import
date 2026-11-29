@@ -4,8 +4,10 @@ import * as O from "effect/Option"
 import * as Tuple from "effect/Tuple"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
-import { LiteralKit } from "@beep/schema/LiteralKit"
-import { Field, StagedColumn } from "../Staging/Staged.read.ts"
+import { Field } from "../values/Field.value.ts"
+import { StagedColumn } from "../values/StagedColumn.value.ts"
+import { ColumnPick } from "./values/ColumnPick.value.ts"
+import { MatchHow } from "./values/MatchHow.value.ts"
 import { absentAsNone, nullAsNone } from "@inventory/kernel/Wire"
 
 /** A column the person chose for a field. `column` none (null on the wire) means none, on purpose. */
@@ -58,25 +60,6 @@ export const ColumnMove = S.Struct({
 })
 /** The decoded value of `ColumnMove`. */
 export type ColumnMove = typeof ColumnMove.Type
-
-/** A file column that fills a field: where it is, what it is headed, and a few of its values. */
-export const ColumnPick = S.Struct({
-  index: S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(
-    S.annotateKey({ description: "The file column's position, from 0" })
-  ),
-  header: S.String.pipe(S.annotateKey({ description: "That column's heading" })),
-  examples: S.Array(S.String)
-    .check(S.isMaxLength(5))
-    .pipe(S.annotateKey({ description: "A few values from that column, to check the match by eye" }))
-}).annotate({ identifier: "ColumnPick", description: "A file column that fills a field" })
-/** The decoded value of `ColumnPick`. */
-export type ColumnPick = typeof ColumnPick.Type
-
-/** The three ways a field's column was settled. */
-export const MatchHow = LiteralKit(["heading", "person", "none"]).annotate({
-  identifier: "MatchHow",
-  description: "Matched by its heading, chosen by a person, or not matched"
-})
 
 class MatchedByHeading extends S.Opaque<MatchedByHeading, { readonly brand: unique symbol }>()(
   S.Struct({ how: S.tag("heading"), field: Field, column: ColumnPick }).annotate({

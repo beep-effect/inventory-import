@@ -27,7 +27,7 @@ import {
   type SavedDecisions,
   type SaveRequest
 } from "@inventory/catalog-contract/Import/Decision.payload"
-import { ImportId } from "@inventory/catalog-contract/Catalog.id"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import * as Order from "effect/Order"

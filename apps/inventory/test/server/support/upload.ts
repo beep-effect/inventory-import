@@ -10,7 +10,8 @@ import type * as HttpApiClient from "effect/http-api/HttpApiClient"
 import type { Api } from "../../../src/api/v1/Api.contract.ts"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { uploadChunks } from "@inventory/catalog-model/Staging/Upload.rules"
-import { type ImportId, UploadKey } from "@inventory/catalog-contract/Catalog.id"
+import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 type Client = HttpApiClient.ForApi<typeof Api>
 
 // Each upload a test starts gets its own key, a fresh version 4 UUID, as each file the browser starts to send does.

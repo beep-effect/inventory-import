@@ -7,20 +7,16 @@ import * as Data from "effect/Data"
 import { identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
-import {
-  UnitCost,
-  isoDate,
-  Category,
-  Uom,
-  Dimensions,
-  Vendor,
-  ItemFields,
-  costDigits,
-  isActive,
-  discontinuedOn
-} from "@inventory/catalog-contract/Item/Item.read"
+import { ItemFields } from "@inventory/catalog-contract/Item/Item.read"
+import { UnitCost, costDigits } from "@inventory/catalog-contract/Item/values/UnitCost.value"
+import { isoDate } from "@inventory/catalog-contract/Item/values/IsoDate.value"
+import { Category } from "@inventory/catalog-contract/values/Category.value"
+import { Uom } from "@inventory/catalog-contract/Item/values/Uom.value"
+import { Dimensions } from "@inventory/catalog-contract/Item/values/Dimensions.value"
+import { Vendor } from "@inventory/catalog-contract/Item/values/Vendor.value"
+import { isActive, discontinuedOn } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import * as S from "effect/Schema"
-import { Field } from "@inventory/catalog-contract/Staging/Staged.read"
+import { Field } from "@inventory/catalog-contract/values/Field.value"
 
 /**
  * The text of an empty cell, and of a cell its row ends before: a row of a CSV may stop short of the last column, and

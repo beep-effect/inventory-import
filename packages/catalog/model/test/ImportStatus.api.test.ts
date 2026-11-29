@@ -8,7 +8,7 @@
 import type { Servable } from "@alchemy.run/domain/Api"
 import * as InMemory from "@alchemy.run/domain/InMemory"
 import { describe, expect, it } from "@effect/vitest"
-import { ImportId } from "@inventory/catalog-contract/Catalog.id"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { Member } from "@inventory/kernel/Member"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"

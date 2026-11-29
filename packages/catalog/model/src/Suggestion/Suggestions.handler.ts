@@ -13,19 +13,19 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import {
   type NewSuggestion,
-  suggestedByRule,
-  suggestedByModel,
   Suggestion,
   storedSuggestion
 } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
-import { AnsweredBy } from "@inventory/catalog-contract/Answer/AnsweredBy.read"
+import { suggestedByRule, suggestedByModel } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
+import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { type SuggestSource, digest, questions, guard, answerByRules, suggestLines } from "./Suggest.rules.ts"
 import { SuggestAnswer } from "./values/SuggestAnswer.value.ts"
 import { AllowanceAnswer, taken, ModelAllowance } from "../Answer/ModelAllowance.port.ts"
 import { Answerer, ModelQuestion, answeredByRules } from "../Answer/Answerer.port.ts"
 import { ModelAvailability } from "../values/ModelAvailability.value.ts"
 import { asAgent } from "@inventory/kernel/Agent"
-import { ImportId, SuggestionId } from "@inventory/catalog-contract/Catalog.id"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
 import { CurrentActor } from "@inventory/kernel/Actor"
 import { SuggestionStore, StoreSuggestions } from "./SuggestionStore.port.ts"
 import * as SecureRandom from "effect/crypto/SecureRandom"

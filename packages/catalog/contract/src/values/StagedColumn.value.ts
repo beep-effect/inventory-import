@@ -1,0 +1,27 @@
+// A column of a staged file: its position, Excel's letter and the heading as shown.
+import * as S from "effect/Schema"
+import { MAX_COLUMN } from "@beep/xlsx/XlsxAddress"
+
+/** Excel's last column, XFD, from 0: a column's place in a file is never past it. The workbook reader's own bound. */
+export const lastColumnIndex = MAX_COLUMN
+
+/** A column of the file: its position, Excel's letter and the heading as shown. */
+export const StagedColumn = S.Struct({
+  index: S.Int.check(S.isBetween({ minimum: 0, maximum: lastColumnIndex })).annotateKey({
+    description: "The column's position in the file, from 0; never past Excel's last column, XFD",
+    examples: [3]
+  }),
+  letter: S.String.check(S.isPattern(/^[A-Z]{1,3}$/)).annotateKey({
+    description: "The column's letter in Excel: A, B, AA, one to three capitals",
+    examples: ["D"]
+  }),
+  label: S.String.check(S.isMaxLength(32767)).annotateKey({
+    description: "The heading as the file shows it",
+    examples: ["Unit"]
+  })
+}).annotate({
+  identifier: "StagedColumn",
+  description: "A column of the file: its position, Excel's letter and the heading as shown"
+})
+/** The decoded value of `StagedColumn`: a column of the file. */
+export type StagedColumn = typeof StagedColumn.Type

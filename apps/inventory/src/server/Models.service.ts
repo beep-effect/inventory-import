@@ -25,7 +25,7 @@ import {
   usedUp,
   usedUpSentence
 } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
-import type { ModelCallPurpose } from "@inventory/usage-contract/Allowance/ModelCall.payload"
+import type { ModelCallPurpose } from "@inventory/usage-contract/Allowance/values/ModelCallPurpose.value"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"

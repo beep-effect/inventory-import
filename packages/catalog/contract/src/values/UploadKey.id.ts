@@ -1,0 +1,14 @@
+// The key a browser gives an upload. Branded, so no other id can stand in for it, and bounded, so a request cannot
+// send a key no row could have.
+import * as S from "effect/Schema"
+
+/** The key a browser chooses for one file, so a begin sent twice is one upload. */
+export const UploadKey = S.String.check(S.isMinLength(1), S.isMaxLength(64)).pipe(
+  S.brand("UploadKey"),
+  S.annotate({
+    identifier: "UploadKey",
+    description: "Chosen by the browser for one file: a begin sent again with the same key is the same upload"
+  })
+)
+/** The decoded value of `UploadKey`. */
+export type UploadKey = typeof UploadKey.Type

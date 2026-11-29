@@ -13,22 +13,15 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
-import { RowId } from "@inventory/catalog-contract/Catalog.id"
+import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { type MatchTakeBack, takenBackRowsNamed } from "@inventory/catalog-contract/Import/Import.read"
-import { type Field, fields, type StagedHead, type StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import { type StagedHead, type StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import { type Field, fields } from "@inventory/catalog-contract/values/Field.value"
 import { ColumnMove, MappingChoice, matchedColumn } from "@inventory/catalog-contract/Import/Mapping.read"
-import {
-  hasKeep,
-  isLeftOut,
-  placeLeftOut,
-  placeOpen,
-  RowDecision,
-  type SavedDecisions,
-  type StaleAccept,
-  StoredChoice,
-  storedUndecided,
-  TakenBackKind
-} from "@inventory/catalog-contract/Import/Decision.payload"
+import { RowDecision, type SavedDecisions, type StaleAccept } from "@inventory/catalog-contract/Import/Decision.payload"
+import { hasKeep, isLeftOut, placeLeftOut, placeOpen } from "@inventory/catalog-contract/Import/values/RowPlace.value"
+import { StoredChoice, storedUndecided } from "@inventory/catalog-contract/Import/values/StoredChoice.value"
+import { TakenBackKind } from "@inventory/catalog-contract/Import/values/TakenBackKind.value"
 import { type ItemFields } from "@inventory/catalog-contract/Item/Item.read"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import type { Suggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"

@@ -32,7 +32,7 @@ were added on 2026-11-29 with decision 25; they keep the numbers after 15 so no 
 | 16 | A kind's folder whatever the count (decision 25a): `block-files`' count replaced by the folder; `Review/`'s four commands, `Row/`'s and `Group/`'s events with their unions and usage's `Allowance` moved, each model's lock unchanged | `BlockFiles.check.ts` (`foldered`); module-kinds' step 5 | step 2 for `Allowance` | done |
 | 17 | The experiment: a pattern export key per kind on a copy of the catalog's model and contract, read by the type-check, Vite, the Worker's build, Verify, the docs check and the app's two `.mjs` scripts; a NET-NEW report in `explorations/module-taxonomy/research/` | `scratchpad/experiments/kind-registry` (its resolving of an import through `exports`) | nothing | done |
 | 18 | The three models and the three contracts export by a pattern for each kind; every import of them rewritten; a law refuses a key that names one file; `laws boundaries` reads a pattern key, with a test | 113 keys (58, 21, 15, 7, 9, 3) and their imports; `Kinds.schema.ts` (which kinds a layer opens) | step 17, and **Benjamin's** word if a tool did not resolve the key; steps 11, 14 and 16, so each import is rewritten once | done |
-| 19 | The contracts' values and ids in files of their kind, as step 14 did the models' | the 87 values of the three contracts in research 01 | steps 13 and 18 | todo |
+| 19 | The contracts' values and ids in files of their kind, as step 14 did the models' | the 87 values of the three contracts in research 01 | steps 13 and 18 | done |
 | 20 | `laws block-files` reads a model's tests: a block is read as a namespace there too (decision 25f) | `BlockFiles.check.ts`; the census' count | step 3 | done |
 | 21 | An upstream note for patch `04` and one for patch `05`, listed in `docs/index.md`. Sending either is **Benjamin's** | `docs/upstream-prover-schema-guards.md`, the third patch's note; `packages/patches/alchemy-domain` | nothing | done |
 | 22 | The web layer's `machine`, `controller` and `keys` files renamed and the three rows taken out (decision 34); the client's `SayError.controller.ts` goes with step 7 | 3 `.machine.ts`, 2 `.controller.ts` and 1 `.keys.ts` of `packages/catalog/web`, 1 `.keys.ts` of `packages/access/web`, with their tests | step 5 | done |
@@ -463,6 +463,47 @@ All six tools resolve a pattern key, and no package's `exports` was changed.
   155, All 200; "Import 155, skip 45", then "Import 155 items"; the Result step read Not imported 45, Imported 155,
   Already there 0, All 200; Items read "155 items".
 
+## Choices made in step 19
+
+- **49 files in the three contracts**: 43 `.value.ts` and 6 `.id.ts`, each in `values/`.
+- **`Catalog.id.ts` is gone**: `values/{ImportId,ItemId,ConfirmId,SuggestionId,UploadKey,RowId}.id.ts`, `RowId`
+  with `rowIdPattern` beside it, and `values/Uuid.value.ts`, which four of them read. The registry's `waiting`
+  table is empty; step 15 takes it out.
+- **Which folder**: a value one module of its contract reads sits in that module's `values/`; one two modules read
+  sits in `src/values/` (`AnsweredBy`, `Category`, `Field`, `RowNumber`, `StagedColumn`). Readers in other packages
+  and the contract's root files do not count. The ids sit in `src/values/`, `Catalog.id.ts` having been at the
+  root. Placed by the agent, his to overturn.
+- **The catalog's contract**: `Answer/values/` (`AiTrouble`, `AiProvider`; `AnsweredBy.read.ts` is gone),
+  `Assistant/values/` (`ColumnId`, `ColumnType`, `ViewOperator`, `CatalogColumn`, `ColumnCatalog`),
+  `Import/values/` (`Confidence`, `ChangeSource`, `ColumnPick`, `MatchHow`, `RowPlace`, `StoredChoice`,
+  `TakenBackKind`, `DecidedBy`, `OutcomeKind`), `Item/values/` (`Uom`, `UnitCost`, `Count`, `IsoDate`,
+  `Dimensions`, `Vendor`, `Stocking`, `ItemSortColumn`, `ItemFilterColumn`, `FilterOperator`, `FilterVariant`,
+  `ItemFilterVariant`, `TypedNumberText`, and `ItemSearchText`, which is `ItemSearch.read.ts` renamed),
+  `Staging/values/` (`StagedCell`, `StagedNote`), `Suggestion/values/` (`SuggestionBy`, `SuggestionKind`). A value
+  keeps its constants, constructors and readers beside it (`Uom` with `uoms`, `Stocking` with `stockingOf`).
+- **Moved though one file read them before**: `Count`, `IsoDate`, `ColumnId`, `ColumnType` and `FilterVariant`. A
+  value that moved made a second file read each. Placed by the agent, his to overturn.
+- **Access and usage**: `values/AccountEmail.value.ts`, `People/values/EmailToFind.value.ts`,
+  `Allowance/values/ModelCallPurpose.value.ts`. Each keeps its old identity subject, so no identifier changed; the
+  catalog's identifiers are literal strings.
+- **Left where they are (decision 23)**: the values one file reads (`ChangeHow`, `ColumnIndex`, `RowCount`,
+  `FilterText`, `FileProblemKind`, `UploadDiscardKind`, `SignUpOffer`, `SessionStatus`, `AddPersonProblemKind`,
+  `AllowanceAnswerKind`), the records of fields (`changed`, `outcomeRow`, `resultFields`, `headFields`,
+  `rowSuggestion`) and the tables that join values (`operatorsFor`, `itemFilterVariants`, `modelSentences`).
+- **Keys**: `"./*.value": "./src/*.value.ts"` in the three contracts; the registry opens `value` to a contract.
+  408 named imports rewritten. The ontology's `enrolment.json`, `Enrolled.data.ts` and `Pointers.test.ts` name
+  `ModelCallPurpose.value.ts`.
+- **Not among research 01's 87, so not moved**: the catalog's `RowOutcome`, `FileProblem`, `UploadDiscard`, and
+  access's `Membership`, `TestAccount`, `TestAccountsOffer`, `SignInFeatures`, `OrganizationChoice`, which its
+  checker said the reader missed. Whether they move is Benjamin's; `OrganizationChoice` and `Membership` would
+  change the ontology's enrolment paths. `internal/Described.ts` stays under `internal/`, where the law does not
+  look.
+- **No lock changed.** The generated OpenAPI document was not compared before and after; the contracts' and the
+  app's tests pass with only their import lines changed. Verify, the mutants and the slow tests were not run.
+- **Seen on screen**, on a fresh database: "Use items_messy.csv" read Needs a decision 24, Cannot import 21, Ready
+  155, All 200; "Import 155, skip 45", then "Import 155 items"; the Result step read Not imported 45, Imported 155,
+  Already there 0, All 200; Items read "155 items".
+
 ## Benjamin's
 
 - Step 4 was answered on 2026-11-29: decisions 26 to 33, and 34 for the three kinds decision 25e found
@@ -474,6 +515,7 @@ All six tools resolve a pattern key, and no package's `exports` was changed.
   ([DECISIONS](../../explorations/module-taxonomy/DECISIONS.md), "decision 25b after its experiment").
 - Sending the upstream notes of step 21 to the library's authors.
 - Decision 25d after step 14 was answered on 2026-11-29: "Values only".
+- Whether the eight values research 01's reader missed in the contracts move to `values/` (step 19 left them).
 - Which goal moves first on a package where the uptake goal has a branch open, when a step meets one.
 
 ## What research 01 found for steps 13 and 14

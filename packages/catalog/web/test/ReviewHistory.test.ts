@@ -26,7 +26,7 @@ import {
   type SavedDecisions,
   type SaveRequest
 } from "@inventory/catalog-contract/Import/Decision.payload"
-import type { ImportId } from "@inventory/catalog-contract/Catalog.id"
+import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { importView, importViewShown } from "../src/Imports.atoms.ts"
 import { followDraft, reviewLocal, reviewState } from "../src/ReviewDraft.atoms.ts"

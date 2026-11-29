@@ -8,13 +8,9 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import { maxNameLength, skuPattern } from "@inventory/catalog-contract/Item/Item.read"
-import {
-  Field,
-  fields,
-  shownText,
-  type StagedCell,
-  type StagedRow
-} from "@inventory/catalog-contract/Staging/Staged.read"
+import { type StagedRow } from "@inventory/catalog-contract/Staging/Staged.read"
+import { Field, fields } from "@inventory/catalog-contract/values/Field.value"
+import { shownText, type StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import {
   booleanWord,
   canonicalTags,

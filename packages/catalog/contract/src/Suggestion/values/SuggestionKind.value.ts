@@ -1,0 +1,10 @@
+// The three things a suggestion can be for: the tags of a suggestion.
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+/** The three things a suggestion can be for. */
+export const SuggestionKind = LiteralKit(["name", "category", "column"]).annotate({
+  identifier: "SuggestionKind",
+  description: "A name for a row with none, a category for a row whose category is not listed, or a column for a field"
+})
+/** The decoded value of `SuggestionKind`. */
+export type SuggestionKind = typeof SuggestionKind.Type

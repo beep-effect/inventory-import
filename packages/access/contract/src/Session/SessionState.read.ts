@@ -16,25 +16,9 @@ import * as Tuple from "effect/Tuple"
 import * as S from "effect/Schema"
 import { nullAsNone } from "@inventory/kernel/Wire"
 import { $AccessContractId } from "../internal/identity.ts"
+import { AccountEmail } from "../values/AccountEmail.value.ts"
 
 const $I = $AccessContractId.create("Session/SessionState")
-
-/**
- * The email an account signs in with: at most 254 characters, one `@`, no spaces. Compared whatever its case.
- *
- * @category schemas
- */
-export const AccountEmail = S.String.check(S.isMaxLength(254), S.isPattern(/^[^\s@]+@[^\s@]+$/)).pipe(
-  S.brand("AccountEmail"),
-  $I.annoteSchema("AccountEmail", { description: "The email an account signs in with" })
-)
-
-/**
- * The decoded value of `AccountEmail`.
- *
- * @category models
- */
-export type AccountEmail = typeof AccountEmail.Type
 
 /**
  * An organization a test account belongs to, and its role there.

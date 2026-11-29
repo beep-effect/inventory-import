@@ -1,0 +1,73 @@
+// Whether an item is in use: active, not active, or discontinued on a day. A union and its cases are one value, with
+// its constructors and readers.
+import * as O from "effect/Option"
+import * as Tuple from "effect/Tuple"
+import * as S from "effect/Schema"
+import { LiteralKit } from "@beep/schema/LiteralKit"
+import { IsoDate } from "./IsoDate.value.ts"
+
+/** The three ways an item stands in the stock list. */
+export const StockingKind = LiteralKit(["active", "inactive", "discontinued"]).annotate({
+  identifier: "StockingKind",
+  description: "In use, not in use, or no longer stocked since a day"
+})
+
+class Active extends S.Opaque<Active, { readonly brand: unique symbol }>()(
+  S.Struct({ kind: S.tag("active") }).annotate({ identifier: "Active", description: "The item is in use" })
+) {}
+
+class Inactive extends S.Opaque<Inactive, { readonly brand: unique symbol }>()(
+  S.Struct({ kind: S.tag("inactive") }).annotate({
+    identifier: "Inactive",
+    description: "The item is not in use, and nobody said it was discontinued"
+  })
+) {}
+
+class Discontinued extends S.Opaque<Discontinued, { readonly brand: unique symbol }>()(
+  S.Struct({
+    kind: S.tag("discontinued"),
+    on: IsoDate.annotate({ description: "ISO date discontinued", examples: ["2024-06-19"] }).pipe(
+      S.annotateKey({ description: "The day the item stopped being stocked, as year-month-day" })
+    )
+  }).annotate({ identifier: "Discontinued", description: "The item stopped being stocked on a day; it is not in use" })
+) {}
+
+/**
+ * Whether an item is in use: active, not active, or discontinued on a day. One value where there were two (an
+ * active flag beside a discontinued date), so "discontinued and active" cannot be said: an item with a
+ * discontinued date is not active. Stored as the two columns it replaces; `stockingOf` reads them.
+ */
+export const Stocking = StockingKind.mapMembers(() => Tuple.make(Active, Inactive, Discontinued)).pipe(
+  S.annotate({ identifier: "Stocking", description: "Whether the item is in use, and since when it is not stocked" }),
+  S.toTaggedUnion("kind")
+)
+/** The decoded value of `Stocking`. */
+export type Stocking = typeof Stocking.Type
+
+/** In use. */
+export const active: Stocking = Active.make({})
+/** Not in use, with no discontinued date. */
+export const inactive: Stocking = Inactive.make({})
+/** No longer stocked since `on` (year-month-day). */
+export const discontinued = (on: string): Stocking => Discontinued.make({ on })
+
+/**
+ * The stocking the two stored values say: discontinued when there is a date, else active or not as the flag says.
+ *
+ * @example stockingOf({ isActive: false, discontinuedOn: O.some("2024-06-19") }).kind // "discontinued"
+ */
+export const stockingOf = (stored: {
+  readonly isActive: boolean
+  readonly discontinuedOn: O.Option<string>
+}): Stocking =>
+  O.match(stored.discontinuedOn, {
+    onNone: () => (stored.isActive ? active : inactive),
+    onSome: discontinued
+  })
+
+/** True when the item is in use. */
+export const isActive = (stocking: Stocking): boolean => Stocking.guards.active(stocking)
+
+/** The day the item stopped being stocked, when it did. */
+export const discontinuedOn = (stocking: Stocking): O.Option<string> =>
+  Stocking.guards.discontinued(stocking) ? O.some(stocking.on) : O.none()

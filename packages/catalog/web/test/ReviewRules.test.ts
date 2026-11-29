@@ -9,14 +9,9 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 import * as S from "effect/Schema"
-import {
-  discontinued,
-  inactive,
-  ItemEdit,
-  type ItemFields,
-  stockingOf,
-  UnitCost
-} from "@inventory/catalog-contract/Item/Item.read"
+import { ItemEdit, type ItemFields } from "@inventory/catalog-contract/Item/Item.read"
+import { discontinued, inactive, stockingOf } from "@inventory/catalog-contract/Item/values/Stocking.value"
+import { UnitCost } from "@inventory/catalog-contract/Item/values/UnitCost.value"
 import { noHistory, type Review, review } from "@inventory/catalog-model/Review/Review.rules"
 import { stage, textFile } from "./support/files.ts"
 

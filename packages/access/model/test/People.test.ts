@@ -9,7 +9,7 @@ import { addPerson, changeRole, listPeople, removePerson } from "@inventory/acce
 import { recentActivity } from "@inventory/access-model/Activity/Activity.handler"
 import { actorOf } from "@inventory/access-model/Session/Session.handler"
 import { SignedInUser } from "@inventory/access-model/Session/MemberDirectory.port"
-import { AccountEmail } from "@inventory/access-contract/Session/SessionState.read"
+import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { OrganizationId, UserId } from "@inventory/kernel/Ids"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"

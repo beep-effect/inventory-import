@@ -16,15 +16,15 @@ import * as R from "effect/Record"
 import {
   type DecidedSince,
   nothingDecided,
-  hasKeep,
   RowDecision,
-  type SavedDecisions,
-  StoredChoice,
-  TakenBackKind
+  type SavedDecisions
 } from "@inventory/catalog-contract/Import/Decision.payload"
+import { hasKeep } from "@inventory/catalog-contract/Import/values/RowPlace.value"
+import { StoredChoice } from "@inventory/catalog-contract/Import/values/StoredChoice.value"
+import { TakenBackKind } from "@inventory/catalog-contract/Import/values/TakenBackKind.value"
 import type { MatchTakeBack } from "@inventory/catalog-contract/Import/Import.read"
 import type { ColumnMove, MappingChoice } from "@inventory/catalog-contract/Import/Mapping.read"
-import { type Field, fields } from "@inventory/catalog-contract/Staging/Staged.read"
+import { type Field, fields } from "@inventory/catalog-contract/values/Field.value"
 import { madeOnOf, matchedAfter, sameDecision, withoutStaleDecisions } from "./Rematch.rules.ts"
 
 /** For each row that waited, the decisions the server may hold of it; none for no decision. */
