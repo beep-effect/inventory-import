@@ -85,10 +85,7 @@ export const c = \`\${count} rows\`
   })
 })
 
-const swallowed: {
-  (source: string): (file: string) => ReadonlyArray<number>
-  (file: string, source: string): ReadonlyArray<number>
-} = dual(2, (file: string, source: string): ReadonlyArray<number> => readListed({ file, source }, swallows).found)
+const swallowed = (file: string, source: string) => readListed({ file, source }, swallows).found
 
 describe("laws swallow", () => {
   it("refuses a bare Effect.ignore and ignoreCause, called or piped, and a .catch that does nothing", () => {
