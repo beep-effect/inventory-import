@@ -25,6 +25,11 @@ export const LogFormat = S.Literals(["pretty", "json", "logfmt", "structured"]).
 /** One of the `LogFormat` names. */
 export type LogFormat = typeof LogFormat.Type
 
+/** The setting as it is written in the environment. */
+export declare namespace LogFormat {
+  export type Encoded = "pretty" | "json" | "logfmt" | "structured"
+}
+
 /**
  * The logging settings.
  *

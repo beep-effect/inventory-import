@@ -17,6 +17,8 @@ import * as Headers from "effect/http/Headers"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import { CrossSiteRequest } from "@inventory/kernel/AccessError"
 import { RequestSource, SameOrigin } from "@inventory/kernel/SameOrigin"
+import type * as HttpServerResponse from "effect/http/HttpServerResponse"
+import type * as Types from "effect/Types"
 
 /** What a refused cross-site write is told: the one sentence, here and on the forwarding route (Model.route.ts). */
 export const crossSiteReason =
@@ -61,7 +63,11 @@ export const logRefused = (source: RequestSource) =>
 export const SameOriginLive = Layer.succeed(
   SameOrigin,
   SameOrigin.of(
-    Effect.fn("SameOrigin")(function* (httpEffect) {
+    Effect.fn("SameOrigin")(function* (httpEffect): Effect.fn.Return<
+      HttpServerResponse.HttpServerResponse,
+      CrossSiteRequest | Types.unhandled,
+      HttpServerRequest.HttpServerRequest
+    > {
       const request = yield* HttpServerRequest.HttpServerRequest
       const source = requestSourceOf({ request, asWrite: false })
       if (!RequestSource.allows(source)) {

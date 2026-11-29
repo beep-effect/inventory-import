@@ -116,7 +116,7 @@ const switchSaid = Atom.fn(
   Effect.fnUntraced(function* (
     target: { readonly id: string; readonly name: string; readonly from: string },
     get: Atom.FnContext
-  ) {
+  ): Effect.fn.Return<void, never> {
     const switching = toast.loading(`Switching to ${target.name}`)
     const exit = yield* Effect.exit(get.setResult(switchOrganization, target.id))
     toast.dismiss(switching)
