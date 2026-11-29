@@ -113,6 +113,12 @@ profile, its copied tests included, with no override.
   These idiom rules refuse. The idiom hints (`.claude/hooks/schema-idiom.sh`) and the idiom indexes (`bun run beep
   schema-idioms`, `bun run beep effect-idioms`) are not laws: they advise, and only `index --check`, which compares a
   committed index with what it would generate, exits non-zero, when that index is stale.
+- **Failures** (Benjamin, 2026-11-29; `docs/standards/errors.md`, goals/failures-said): a cause reaches words whole,
+  through `failureOf`, `sayCause` or `toastCause` of `@inventory/client/SayError`, never through `Cause.squash`, which
+  turns an interrupt into an error and drops a defect beside a failure (`squash:check`); and a cause is made text by
+  `Formatter.format` of `effect/Formatter`, never by `String(cause)` or `${cause}` (`cause-string:check`). Neither has a
+  ledger or an exception, and neither reads a test. Given files (`bun run beep laws squash <file>…`), each reads only
+  those, and in a Claude Code session both read each file as it is edited (`.claude/hooks/idioms.sh`).
 - **Nothing that differs or throws on Workers**: no bare `fetch`, `JSON.parse`/`JSON.stringify`, `process.env`,
   `setTimeout`, and no Node built-in import. Use `Effect.tryPromise` at the edge of a Promise API.
 - **Numbers** in Schemas are `Schema.Finite` or `Schema.Int`, never `Schema.Number`. Decode inside an Effect with
