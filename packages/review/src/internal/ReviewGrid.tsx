@@ -70,6 +70,7 @@ import {
 import { textWidth } from "@inventory/ui/TextWidth"
 import {
   askFor,
+  leftOutByPerson,
   choicesOf,
   columnFor,
   shownWith,
@@ -100,7 +101,15 @@ import {
   WhyBody
 } from "./parts.tsx"
 import { ReviewColumn } from "@inventory/review/ReviewTypes"
-import type { Fix, FixGroup, ProblemKind, ReviewRegionProps, ReviewWords, RowView } from "@inventory/review/ReviewTypes"
+import type {
+  Fix,
+  FixGroup,
+  Problem,
+  ProblemKind,
+  ReviewRegionProps,
+  ReviewWords,
+  RowView
+} from "@inventory/review/ReviewTypes"
 
 // Each enum's own guard, made once: these run for every row and every cell.
 const isCellMarkApplied = CellMark.guards.applied
@@ -383,7 +392,9 @@ export const actionsFit = (input: {
   readonly rowAction: O.Option<RowActionFor>
 }): number => {
   if (input.readOnly) return actionsQuiet
-  if (!input.entries.some((entry) => !isEntryRow(entry) || entry.view.status === "needs")) return actionsQuiet
+  // A row left out for a kept row offers that row and a new value: two answers, in the least width.
+  if (!input.entries.some((entry) => !isEntryRow(entry) || entry.view.status === "needs" || O.isSome(entry.view.rival)))
+    return actionsQuiet
   let widest = 0
   for (const entry of input.entries) {
     if (!isEntryRow(entry) || entry.view.status !== "needs") continue
@@ -512,9 +523,14 @@ const Row = memo(function Row(props: {
       ),
       "blocker"
     ) && !subjectEmpty
+  // A row left out for a kept row still offers that row side by side, and a new value for what the two share.
+  const offered = props.readOnly ? O.none() : view.rival
   const rival = O.flatMap(
     O.flatMap(
-      O.flatMap(problem, (problem) => problem.rivals),
+      O.flatMap(
+        O.orElse(problem, () => offered),
+        (problem) => problem.rivals
+      ),
       A.head
     ),
     actions.peek
@@ -631,10 +647,11 @@ const Row = memo(function Row(props: {
   const value = (column: ReviewColumn): ReactNode => {
     if (column.id === reasonColumn.id) {
       const reason = reasonOf({ view, kinds: props.kinds, words: props.words })
-      // The whole reason, on as many lines as it takes: it is the sentence the person acts on. A row the person left
-      // out says so by its tag alone; one left out because another row was kept says which row.
-      return reason === "" || (view.status === "out" && O.isNone(view.leftOut)) || view.status === "stored" ? null : (
-        <span className="block py-1.5 leading-snug whitespace-normal">{reason}</span>
+      // The whole reason, on as many lines as it takes: it is the sentence the person acts on. A row left out
+      // because another row was kept says which row; one the person left out says that they did.
+      const said = view.status === "out" && O.isNone(view.leftOut) ? leftOutByPerson : reason
+      return said === "" || view.status === "stored" ? null : (
+        <span className="block py-1.5 leading-snug whitespace-normal">{said}</span>
       )
     }
     const isSubject = O.contains(subject, column.id)
@@ -689,7 +706,8 @@ const Row = memo(function Row(props: {
         className="w-96"
         trigger={
           <Button variant="hint" size="xs">
-            {props.showStatus ? "row" : "see row"} {rowName(present.row)}
+            {/* Beside a problem's tag the two words are enough; beside "Left out" they would name the wrong row. */}
+            {props.showStatus && !out ? "row" : "see row"} {rowName(present.row)}
             <span className="sr-only">: compare with {name}</span>
           </Button>
         }
@@ -700,8 +718,9 @@ const Row = memo(function Row(props: {
             other={present}
             columns={props.allColumns}
             // A viewer compares and cannot keep: the server would refuse, after the screen had already moved on.
+            // Nor does a row left out for a kept row: the keep is made, and this row holds no question to keep over.
             onKeep={
-              props.readOnly
+              props.readOnly || out
                 ? undefined
                 : (rowId) => {
                     close()
@@ -716,8 +735,8 @@ const Row = memo(function Row(props: {
 
   // The person types the value: the panel that asks for it. A weak guess (`weakGuess`) is offered inside it, as one
   // outline button with its evidence, never as the row's own answer.
-  const typeIt = (subject: string, guess: O.Option<Fix>): ReactNode => {
-    if (O.isNone(problem)) return null
+  const typeIt = (asked: O.Option<Problem>, subject: string, guess: O.Option<Fix>): ReactNode => {
+    if (O.isNone(asked)) return null
     const label = O.match(HashMap.get(props.labels, subject), { onNone: () => subject, onSome: (label) => label })
     const own = O.flatMap(props.cellEditor, (editor) =>
       editor({ row: view.row, column: subject, value: cellText(view.cells, subject) })
@@ -732,7 +751,7 @@ const Row = memo(function Row(props: {
           <Button variant="secondary" size="xs" className="min-w-32 shrink" {...firstAction}>
             <span className="truncate">
               {O.match(own, {
-                onNone: () => O.match(problem.value.ask, { onNone: () => askFor(label), onSome: (ask) => ask }),
+                onNone: () => O.match(asked.value.ask, { onNone: () => askFor(label), onSome: (ask) => ask }),
                 onSome: (own) => own.label
               })}
             </span>
@@ -863,7 +882,7 @@ const Row = memo(function Row(props: {
         })
       )
     } else if (O.isSome(subject) && O.isSome(fix) && weakGuess(fix.value)) {
-      main = O.fromNullOr(typeIt(subject.value, fix))
+      main = O.fromNullOr(typeIt(problem, subject.value, fix))
     } else if (O.isSome(fix) && O.isSome(choices)) {
       main = O.some(
         <ButtonGroup aria-label={`Choose for ${name}`} className="min-w-32 shrink">
@@ -909,7 +928,7 @@ const Row = memo(function Row(props: {
         </Tooltip>
       )
     } else if (O.isSome(subject)) {
-      main = O.fromNullOr(typeIt(subject.value, O.none()))
+      main = O.fromNullOr(typeIt(problem, subject.value, O.none()))
     }
   }
 
@@ -1011,8 +1030,17 @@ const Row = memo(function Row(props: {
         </StickyTableCell>
       ))}
       <StickyTableCell pin="end">
-        {/* A row left out because another was kept holds no decision of its own: there is nothing to put back. */}
-        {props.readOnly || view.status === "stored" || view.status === "cannot" || O.isSome(view.leftOut) ? null : (
+        {/* A row left out because another was kept holds no decision of its own: there is nothing to put back. It
+          offers the kept row side by side, and a new value for what the two share, which makes it its own row. */}
+        {props.readOnly || view.status === "stored" || view.status === "cannot" ? null : O.isSome(view.leftOut) ? (
+          <span className="flex items-center justify-end gap-1">
+            {compare}
+            {O.match(
+              O.flatMap(offered, (problem) => problem.column),
+              { onNone: () => null, onSome: (column) => typeIt(offered, column, O.none()) }
+            )}
+          </span>
+        ) : (
           <span className="flex items-center justify-end gap-1">
             {out ? (
               <Button variant="ghost" size="xs" {...firstAction} onClick={() => actions.putBack(view.row.id)}>
@@ -1627,8 +1655,9 @@ const makeGrid: {
     Eq.equals
   )
   // Every row that needs the person or cannot be fixed here says why, in its own column after the name and status.
+  // So does every row left out: the Left out view says why as All does.
   const reasons = Atom.readable((get) =>
-    A.some(get(region.list), (view) => view.status === "needs" || view.status === "cannot")
+    A.some(get(region.list), (view) => view.status === "needs" || view.status === "cannot" || view.status === "out")
   )
   const shownColumns = Atom.readable((get): ReadonlyArray<ReviewColumn> => {
     const visibility = get(table.visibility)

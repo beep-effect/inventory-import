@@ -543,7 +543,9 @@ export class ReviewRow extends S.Opaque<ReviewRow, { readonly brand: unique symb
         description:
           "The caller's own word that its rule leaves this row out, as the sentence that says why (a copy of a row " +
           "the person kept, naming that row). Nobody decided this row: it counts under `words.out`, shows the " +
-          'sentence and offers no "Put back". Left out, the region reads the row from its rivals and its decision.'
+          'sentence and offers no "Put back". Give it a `problem` whose `rivals` is the kept row and it offers that ' +
+          "row side by side and a new value for the problem's `column`; the problem is not asked and not counted. " +
+          "Left out, the region reads the row from its rivals and its decision."
       }),
       S.OptionFromOptionalKey,
       S.withConstructorDefault(Effect.succeedNone)
@@ -783,6 +785,14 @@ export const RowView = S.Struct({
         "Why the row is left out when nobody left it out themselves: another row with its key was kept, and the " +
         "sentence names that row. Nothing is written on such a row, so there is nothing to put back. None for a " +
         "row the person left out, and for every row whose `status` is not `out`."
+    })
+  ),
+  rival: S.Option(Problem).pipe(
+    S.annotateKey({
+      description:
+        "What a row left out for a kept row still offers: the problem it shared with that row, with the kept row " +
+        "as its one rival (see the two side by side) and its `column` and `ask` (type another value, which makes " +
+        "it its own row again). It is not asked and not counted. None wherever `leftOut` is none."
     })
   )
 }).pipe($I.annoteSchema("RowView", { description: "A row as it stands after the person's decisions" }))

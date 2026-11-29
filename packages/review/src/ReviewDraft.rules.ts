@@ -291,10 +291,15 @@ type Standing = "gone" | "kept" | "decided" | "undecided"
 type Rivals = {
   readonly standing: (rowId: string, column: O.Option<string>) => Standing
   readonly name: (rowId: string) => string
+  /**
+   * The kept row that names this row among its rivals, for a row whose own displayed problem names no rival (it
+   * shows another problem first): the keep leaves it out all the same.
+   */
+  readonly keeperOf: (rowId: string) => O.Option<string>
 }
 
 /** No rival has a decision: every one is undecided, and none is ever named. */
-const undecidedRivals: Rivals = { standing: () => "undecided", name: identity }
+const undecidedRivals: Rivals = { standing: () => "undecided", name: identity, keeperOf: () => O.none() }
 
 /**
  * Why a row is left out when another row with its key was kept (Benjamin, 2026-11-29: "Reason names the kept row").
@@ -303,6 +308,9 @@ const undecidedRivals: Rivals = { standing: () => "undecided", name: identity }
  * @example leftOutForKept("4") // "Row 4 was kept, so this row is left out."
  */
 export const leftOutForKept = (kept: string): string => `Row ${kept} was kept, so this row is left out.`
+
+/** Why a row is left out when the person left it out themselves, as the Reason column says it. */
+export const leftOutByPerson = "You left this row out."
 
 function build(
   row: ReviewRow,
@@ -325,7 +333,8 @@ function build(
       problem: O.none(),
       blocked: false,
       decided: O.none(),
-      leftOut: O.none()
+      leftOut: O.none(),
+      rival: O.none()
     }
   const marks: Record<string, CellMark> = {}
   const reverted = O.isSome(decision) ? decision.value.reverted : noColumns
@@ -372,6 +381,8 @@ function build(
   // The kept rival whose keep leaves this row out: a keep is one decision, on the kept row, and nothing is written
   // here. A row the person kept, or typed a value on, is never left out this way: it stays a question.
   let keeper: O.Option<string> = O.none()
+  // What such a row still offers: the problem it shared with the kept row, that row its one rival.
+  let rival: O.Option<Problem> = O.none()
   const own = decidedByPerson(decision)
   for (const candidate of open) {
     const column = candidate.column
@@ -391,19 +402,38 @@ function build(
       continue
     }
     if (O.isSome(candidate.rivals)) {
-      const standings = A.map(candidate.rivals.value, (rival) => [rival, rivals.standing(rival, column)] as const)
+      const named = candidate.rivals.value
+      const standings = A.map(named, (rival) => [rival, rivals.standing(rival, column)] as const)
       const keptRival = A.findFirst(standings, ([, standing]) => standing === "kept")
-      if (!own && O.isSome(keptRival)) {
-        keeper = O.orElse(keeper, () => O.some(keptRival.value[0]))
+      // The caller's rule already left the row out: the rival it names is the kept row, whatever is known of it here.
+      const keptFor = O.orElse(
+        O.map(keptRival, ([id]) => id),
+        () => O.flatMap(row.leftOut, () => A.head(named))
+      )
+      if (!own && O.isSome(keptFor)) {
+        const id = keptFor.value
+        keeper = O.orElse(keeper, () => O.some(id))
+        rival = O.orElse(rival, () => O.some({ ...withoutFix(candidate), rivals: O.some([id]) }))
         continue
       }
       // Once a row is kept, its undecided rivals are left out for it: only a rival kept or decided on purpose still
       // contends, and then both rows wait.
       const kept = O.isSome(keptRival) || (O.isSome(decision) && keptFlag(decision.value))
-      if (A.every(standings, ([, standing]) => standing === "gone" || (kept && standing === "undecided"))) continue
+      // The question names only the rivals that still contend: a rival gone, or left out by this keep, is no longer
+      // a row to compare with or to keep over.
+      const contending = A.map(
+        A.filter(standings, ([, standing]) => !(standing === "gone" || (kept && standing === "undecided"))),
+        ([id]) => id
+      )
+      if (contending.length === 0) continue
+      if (O.isNone(problem))
+        problem = O.some(contending.length === named.length ? candidate : { ...candidate, rivals: O.some(contending) })
+      continue
     }
     if (O.isNone(problem)) problem = O.some(candidate)
   }
+  // A kept row names this one as its rival though the problem shown here is another: its keep leaves this row out too.
+  if (!own && O.isNone(keeper)) keeper = rivals.keeperOf(row.id)
 
   let typed = false
   for (const [column, value] of R.toEntries(edits)) {
@@ -444,6 +474,7 @@ function build(
     ? O.none()
     : O.orElse(row.leftOut, () => O.map(keeper, (kept) => leftOutForKept(rivals.name(kept))))
   // A problem nothing here can settle is counted apart from the ones the person can decide.
+  const offered = O.flatMap(ruled, () => rival)
   const status =
     leftOutRow(decision) || O.isSome(ruled)
       ? "out"
@@ -465,7 +496,8 @@ function build(
       problem,
       blocked,
       decided: O.none(),
-      leftOut: ruled
+      leftOut: ruled,
+      rival: offered
     }
   }
   const decided: O.Option<Decided> = typed
@@ -487,7 +519,8 @@ function build(
     problem: O.none(),
     blocked: false,
     decided: status === "ready" ? decided : O.none(),
-    leftOut: ruled
+    leftOut: ruled,
+    rival: offered
   }
 }
 
@@ -521,7 +554,28 @@ export function viewRows(input: {
   // A copy is gone once it is left out, or once the person typed a new value into the cell they shared. Named only
   // when a row is left out for it, so the rows are indexed by id the first time one is.
   let byId: O.Option<MutableHashMap.MutableHashMap<string, ReviewRow>> = O.none()
+  const indexed = (): MutableHashMap.MutableHashMap<string, ReviewRow> => {
+    const index = O.match(byId, {
+      onNone: () => MutableHashMap.fromIterable(A.map(input.rows, (row) => [row.id, row] as const)),
+      onSome: (index) => index
+    })
+    byId = O.some(index)
+    return index
+  }
+  // Each rival a kept row names, with the row kept over it: read from the kept rows' own problems, so a rival whose
+  // displayed problem names nobody is still found. Empty, and no row indexed, while nothing is kept.
+  const keptOver = MutableHashMap.empty<string, string>()
+  if (!none)
+    for (const [rowId, decision] of decisions) {
+      if (!isKept(decision.place)) continue
+      const problem = O.flatMap(MutableHashMap.get(indexed(), rowId), (row) => row.problem)
+      if (O.isNone(problem) || O.isNone(problem.value.rivals)) continue
+      if (O.exists(problem.value.column, (column) => R.has(decision.edits, column))) continue
+      for (const rival of problem.value.rivals.value)
+        if (!MutableHashMap.has(keptOver, rival)) MutableHashMap.set(keptOver, rival, rowId)
+    }
   const rivals: Rivals = {
+    keeperOf: (rowId) => MutableHashMap.get(keptOver, rowId),
     standing: (rowId, column) => {
       const decision = decisionOf(rowId)
       if (O.isNone(decision)) return "undecided"
@@ -529,18 +583,14 @@ export function viewRows(input: {
       if (O.exists(column, (column) => Object.hasOwn(decision.value.edits, column))) return "gone"
       return isKept(decision.value.place) ? "kept" : decidedByPerson(decision) ? "decided" : "undecided"
     },
-    name: (rowId) => {
-      const index = O.match(byId, {
-        onNone: () => MutableHashMap.fromIterable(A.map(input.rows, (row) => [row.id, row] as const)),
-        onSome: (index) => index
-      })
-      byId = O.some(index)
-      return O.match(MutableHashMap.get(index, rowId), { onNone: () => rowId, onSome: rowName })
-    }
+    name: (rowId) => O.match(MutableHashMap.get(indexed(), rowId), { onNone: () => rowId, onSome: rowName })
   }
   return input.rows.map((row) => {
     const decision = none ? noDecision : decisionOf(row.id)
-    if (O.isNone(decision) && (!O.exists(row.problem, (problem) => O.isSome(problem.rivals)) || none)) {
+    if (
+      O.isNone(decision) &&
+      (none || (!O.exists(row.problem, (problem) => O.isSome(problem.rivals)) && !MutableHashMap.has(keptOver, row.id)))
+    ) {
       return viewUntouched(row, fixable, input.columns)
     }
     return build(row, decision, rivals, input.recheck, fixable, input.rejects === true, input.columns)
@@ -1049,7 +1099,7 @@ export function act(input: ActInput): Outcome {
         )
         // Nothing is written on a rival: the rule leaves out each one nobody decided, and the count says how many.
         const left = rivalsLeftOut(rivals.value, d)
-        return left === 0 ? "Row kept" : `Row kept, ${plural(left, "copy", "copies")} left out`
+        return left === 0 ? "Row kept" : `Row kept, ${plural(left, "other row", "other rows")} left out`
       }),
     chooseGroup: ({ groupId, value, except }) =>
       decide(input, O.none(), (d) => {

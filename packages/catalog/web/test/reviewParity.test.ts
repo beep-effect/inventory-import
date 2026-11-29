@@ -198,7 +198,9 @@ describe("the screen and the server apply decisions the same way", () => {
             const leftOut = A.filter(after.current.rows, (row) => O.contains(row.leftOutFor, rivals.row.id))
             expect(leftOut.length).toBeGreaterThan(0)
             // The toast counts the rows the screen then shows left out for the kept row.
-            expect(kept.label).toBe(`Row kept, ${leftOut.length} ${leftOut.length === 1 ? "copy" : "copies"} left out`)
+            expect(kept.label).toBe(
+              `Row kept, ${leftOut.length} ${leftOut.length === 1 ? "other row" : "other rows"} left out`
+            )
             // Each says the review's own sentence, which names the kept row, on the screen as on the server.
             for (const row of leftOut) {
               expect(O.exists(row.reason, Str.includes(`row ${rivals.row.line}`))).toBe(true)
@@ -209,6 +211,49 @@ describe("the screen and the server apply decisions the same way", () => {
                 )
               ).toEqual(row.reason)
             }
+            // Each still offers the kept row side by side and another SKU, in the words the kept row's own
+            // question had ("Type another SKU"), and holds no question of its own.
+            for (const row of leftOut) {
+              const view = A.findFirst(after.views, (view) => view.row.id === row.id)
+              expect(O.map(view, (view) => [view.status, view.problem])).toEqual(O.some(["out", O.none()]))
+              const offer = O.flatMap(view, (view) => view.rival)
+              expect(O.map(offer, (offer) => [offer.rivals, offer.column])).toEqual(
+                O.some([O.some([rivals.row.id]), O.some("sku")])
+              )
+              expect(O.flatMap(offer, (offer) => offer.ask)).toEqual(
+                O.flatMap(rivals.problem, (problem) => problem.ask)
+              )
+            }
+            // Another SKU typed on one of them makes it its own row again, here and on the server; the kept row
+            // stays kept and nothing is dropped. Undo leaves it out again.
+            O.map(A.head(leftOut), (row) => {
+              const typed = s.press({ type: "edit" as const, rowId: row.id, column: "sku", value: "PARITY-NEW-1" })
+              expect(typed.changed).toEqual([row.id])
+              const own = s.agree()
+              const standing = (id: string) =>
+                O.map(
+                  A.findFirst(own.views, (view) => view.row.id === id),
+                  (view) => [view.status === "out", view.leftOut, view.rival]
+                )
+              // Its own row: whatever else it still asks, it is no longer left out, and the kept row is not either.
+              expect(standing(row.id)).toEqual(O.some([false, O.none(), O.none()]))
+              expect(standing(rivals.row.id)).toEqual(O.some([false, O.none(), O.none()]))
+              expect(
+                A.map(
+                  A.filter(own.current.rows, (other) => other.id === rivals.row.id),
+                  (other) => [other.status, other.kept]
+                )
+              ).toEqual([["ready", true]])
+              expect(own.current.rows.length).toBe(after.current.rows.length)
+              s.press({ type: "undo" as const })
+              const back = s.agree()
+              expect(
+                O.map(
+                  A.findFirst(back.views, (view) => view.row.id === row.id),
+                  (view) => view.status
+                )
+              ).toEqual(O.some("out"))
+            })
             // Two keeps of one SKU are a clash on both rows: neither is ready, here or on the server.
             O.map(
               O.flatMap(
