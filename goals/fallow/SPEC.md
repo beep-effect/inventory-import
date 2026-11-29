@@ -54,8 +54,8 @@ Pull request 2:
 - [ ] `fallow dead-code --type-aware` checks all 26 projects fully, and the Action runs with `type-aware-require`.
       Held on decision 14: no blocking diagnostic in any of the 64 projects, but fallow's own abstentions leave the
       run partial (PLAN, "Type-aware coverage").
-- [ ] `fallow.yml` fails a pull request that adds an unused export, an unused dependency or a cycle. A throwaway
-      pull request shows it.
+- [x] `fallow.yml` fails a pull request that adds an unused export, an unused dependency or a cycle. A throwaway
+      pull request shows it (#155, PLAN "The gate").
 
 ## Decisions
 

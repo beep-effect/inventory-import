@@ -56,6 +56,11 @@ a new unused export. Complexity and clones introduced fail by default; the five 
 (`complexity-cyclomatic`, `-cognitive`, `-crap`, `-file-lines`, `introduced-clone-group`) at `warn` keep them
 reports (decision 10). The security step runs when the audit fails.
 
+On GitHub, the throwaway draft pull request #155 (the same probe, based on `fallow/gate`) failed the `Fallow audit`
+check in 52 s: "Quality gate failed", 3 errors (`unused-export` `probeUnused`, `unused-dependency` `@beep/csv`,
+`circular-dependency` `ModelCall.payload.ts` → `identity.ts`), and its security comment still posted. It was closed
+unmerged and its branch deleted. On #151 itself the gated audit passed in 50 s.
+
 ### Nightly, on CI
 
 The `workflow_dispatch` run 46274820352 (2026-11-29, on main before the rename):
