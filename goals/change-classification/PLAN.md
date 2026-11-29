@@ -16,14 +16,15 @@ and passing `bun run check`, and not yet seen on a run of CI. Benjamin said to b
 | 2 | The pure classifier and `beep check profile <job> <base>`, each job's subjects in one table, the inputs a task reads outside its workspace counted as its own, with the tests in SPEC | the command every later step asks | step 1 | done ("Step 2" below) |
 | 3 | `beep check replay`: every merged pull request classified and compared with its run's job results; the table written below | the evidence; no skip is enforced before it reads 0 | step 2 | done ("Step 3" below) |
 | 4 | Documents only in `ci.yml`: `rest` runs the root laws alone, every other job skips its work | about 9 of 11 minutes on 14 of the last 60 pull requests | step 3 | built ("Step 4" below) |
-| 5 | Per-job relevance in `ci.yml`: `web`, `slow`, `prove`, `verify`, `fold`, `reason`; `two-reviewers` moves from `check affects` to `check profile` | the jobs a tooling-only or one-package change cannot reach | step 4 seen on CI | todo |
-| 6 | `deploy.yml`'s preview and `fallow.yml`'s audit ask the profile and say why they skipped | a deploy and an audit on documents-only pull requests | step 4 seen on CI | todo |
-| 7 | The acceptance runs (a `goals/` change, a `@inventory/ui` change, a tooling change, a change to the table, a red part), the documents, and ci-speed's pointer | the goal's closing note | steps 5 and 6 | todo |
+| 5 | Per-job relevance in `ci.yml`: `web`, `slow`, `prove`, `verify`, `fold`, `reason`; `two-reviewers` moves from `check affects` to `check profile` | the jobs a tooling-only or one-package change cannot reach | step 4 seen on CI | built ("Steps 5 and 6" below) |
+| 6 | `deploy.yml`'s preview and `fallow.yml`'s audit ask the profile and say why they skipped | a deploy and an audit on documents-only pull requests | step 4 seen on CI | built ("Steps 5 and 6" below) |
+| 7 | The acceptance runs (a `goals/` change, a `@inventory/ui` change, a tooling change, a change to the table, a red part), the documents, and ci-speed's pointer | the goal's closing note | steps 5 and 6 | the documents are written; the runs wait on the merges |
 
 ## Blocker
 
-None. Step 4 on waits on pull request #160 (`goal/commands-only`) merging or on being rebased over it: it edits
-`ci.yml` and refuses a `run:` block over five lines.
+The acceptance runs of step 7 need steps 4 to 6 on main: a pull request that changes a workflow runs everything, so
+none of the four pull requests shows a skip in its own run. Merging is Benjamin's. After the merge, the first
+documents-only pull request is the first run to read; SPEC's acceptance list says what to read from it.
 
 ## Choices made along the way
 
@@ -167,6 +168,32 @@ against main shows no duplication, after the three check commands were given one
 workspaces (`CheckChange.task.ts`). Not seen on CI:
 this pull request changes `ci.yml`, which is on the always-run list, so its own run runs everything. The first
 documents-only pull request after it merges is where the skip is seen.
+
+## Steps 5 and 6
+
+Built on the branch `goal/change-classification-skip`, on top of step 4 (#194). The plan put both after step 4 was
+seen on CI; they were built before, because step 4 cannot be seen until it is on main, and nothing here is merged
+by the agent. Merge them after the first documents-only pull request has shown step 4's skip.
+
+- **`web`, `slow`, the proofs' three parts and `reason`** skip their work on `run != 'false'`, where step 4 had
+  `documents != 'true'`. `run=false` covers both: documents only, and a code change that reaches nothing the job
+  runs. `rest` is unchanged: it runs on every code change.
+- **`two-reviewers` asks `check profile two-reviewers`** on a pull request, and no workflow asks `check affects`
+  any more; the command stays. Three things change with it. Its condition was `run == 'true'`, which skipped on a
+  missing answer; it is now `run != 'false'`, which runs. A push no longer compares with the commit before it: it
+  always runs, as every job does on main. And a document a reached workspace's task reads now runs it:
+  `docs/verify.md` is an input of `@inventory/catalog-domain`'s tasks, so a change to it runs the journey, where
+  `check affects` skipped it (a test holds both).
+- **The preview** (`deploy.yml`) asks `check profile preview` and skips the plan, the plan's guard and the deploy on
+  `run=false`. **The fallow audit** (`fallow.yml`) asks `check profile fallow` and skips the audit and the security
+  candidates; its rule is every code change, so it skips on documents only. Both write the profile's sentence to
+  the run's summary. The preview's job now fetches the whole history.
+- **Removing a preview is unchanged**: it runs when the pull request closes, for a stage that was never deployed
+  too. That already happens today for each pull request whose preview failed; not looked at further.
+
+Checked: the tests of `CheckProfile` and `CheckAffects` on this repository's own graph (the two reviewers run on the
+review, the import store, a migration, sign-in and `@beep/types`, not on the ontology; each workflow asks for its
+job and no step runs on `== 'true'`), and `bun run check`. Not seen on CI, for the reason in "Blocker".
 
 ## What the design left unchecked
 

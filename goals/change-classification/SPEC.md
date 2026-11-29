@@ -78,14 +78,14 @@ folder is code, a pull request cannot loosen its own rules, and main runs everyt
 
 ## Acceptance
 
-- [ ] `bun run beep check profile <job> <base>` prints the profile and ends with `run=true` or `run=false`, for each
+- [x] `bun run beep check profile <job> <base>` prints the profile and ends with `run=true` or `run=false`, for each
       of `rest`, `web`, `slow`, `prove`, `verify`, `fold`, `reason`, `two-reviewers`, `preview` and `fallow`; its
       tests hold: an unknown path is code, a code-shaped file under `goals/` is code, a document a task reads is
       code, an unreadable diff is "everything", every job in the workflows is one the command knows.
-- [ ] A document a package task names as an input is code: the command reads every `turbo.json` when it is asked,
+- [x] A document a package task names as an input is code: the command reads every `turbo.json` when it is asked,
       and a test holds that `explorations/erp-ontology/DECISIONS.md` runs `reason` (PLAN, "Step 2", says why this
       replaced a regenerated list).
-- [ ] `check changed`, `check affects` and `check profile` import one always-run list and one documents table: `rg`
+- [x] `check changed`, `check affects` and `check profile` import one always-run list and one documents table: `rg`
       finds each defined once. A change to only `.bun-version` plans every package in `check changed` (a test).
 - [x] `bun run beep check replay` classifies every commit of every merged pull request and prints, for each job,
       how many runs it would have skipped and which of those were red; each one named is explained in PLAN ("Step
@@ -99,13 +99,13 @@ folder is code, a pull request cannot loosen its own rules, and main runs everyt
 - [ ] A push to main runs everything: the run after a documents-only merge shows every job's work.
 - [ ] A red part still blocks a merge: a test branch with a failing package test and a `goals/` change is red on
       "Check, test and build".
-- [ ] `docs/commands.md` and `docs/standards/engineering.md` say what a pull request now runs, and ci-speed's SPEC
+- [x] `docs/commands.md` and `docs/standards/engineering.md` say what a pull request now runs, and ci-speed's SPEC
       points here from its non-goal.
 
 ## Decisions
 
-Answered on 2026-11-29, in [DECISIONS.md](../../explorations/ideal-architecture/DECISIONS.md), four entries titled
-"change classification". In short:
+Answered on 2026-11-29, in [the architecture's decisions](../../explorations/ideal-architecture/decisions/), four
+files named `2026-11-29-change-classification-round-…`. In short:
 
 1. ci-speed's non-goal is reversed: a pull request is classified and what it cannot fail is skipped.
 2. The profile only, not beep-effect's atom route.
