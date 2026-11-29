@@ -3,6 +3,7 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -37,7 +38,7 @@ const sampleFiles = [
   "packages/ui/src/components/data-table/data-table-state.ts"
 ]
 
-const header = "/**\n * What the module is for.\n *\n * @packageDocumentation\n */\n"
+const header = "/**\n * What the module is for.\n *\n * @packageDocumentation\n */\n\n"
 
 const empties = (source: string) => readListed({ file: "packages/x/src/a.ts", source }, emptinessTests).found
 
@@ -55,7 +56,7 @@ export const d = xs.length >= 1
 export const e = 1 > xs.length
 export const f = xs?.length == 0
 `
-    expect(empties(source)).toEqual([7, 8, 9, 10, 11, 12])
+    expect(empties(source)).toEqual([8, 9, 10, 11, 12, 13])
   })
 
   it("refuses a .length negated and one used as a condition", () => {
@@ -67,7 +68,7 @@ while (xs.length) {}
 export const c = xs.length && 1
 export const d = Boolean(xs.length)
 `
-    expect(empties(source)).toEqual([7, 8, 9, 10, 11, 12])
+    expect(empties(source)).toEqual([8, 9, 10, 11, 12, 13])
   })
 
   it('refuses A.length and Str.length against zero, and any equality with ""', () => {
@@ -80,7 +81,7 @@ export const b = Str.length(s) > 0
 export const c = s === ""
 export const d = "" != s
 `
-    expect(empties(source)).toEqual([10, 11, 12, 13])
+    expect(empties(source)).toEqual([11, 12, 13, 14])
   })
 
   it("passes the predicates, and counts other than zero and one", () => {
@@ -127,6 +128,14 @@ describe("laws module-headers (I3)", () => {
     expect(headers("packages/ui/src/components/a.tsx", `"use client"\n// A grid.\nexport {}\n`)).toEqual([2])
   })
 
+  it("refuses a header with no blank line after it, in any file, and passes one that ends the file (IM-2)", () => {
+    const tight = "/**\n * What the module is for.\n *\n * @packageDocumentation\n */\n"
+    expect(headers("packages/x/src/a.ts", `${tight}import * as A from "effect/Array"\n`)).toEqual([5])
+    expect(headers("packages/x/test/a.test.ts", `${tight}export {}\n`)).toEqual([5])
+    expect(headers("packages/x/src/b.tsx", `${tight}"use client"\n`)).toEqual([5])
+    expect(headers("packages/x/src/c.ts", tight)).toEqual([])
+  })
+
   it("lets a test, a config and a vendored component go without a header", () => {
     expect(headers("packages/x/test/a.test.ts", "export {}\n")).toEqual([])
     expect(headers("packages/x/vitest.config.ts", "/** The first export's doc. */\nexport default {}\n")).toEqual([])
@@ -150,7 +159,7 @@ export const h = Array.from(xs)
 export const i = Array.of(1)
 export const j = ys?.includes(1)
 `
-    expect(natives("packages/x/src/a.ts", source)).toEqual([8, 9, 10, 11, 11, 12, 13, 14, 15, 16, 17])
+    expect(natives("packages/x/src/a.ts", source)).toEqual([9, 10, 11, 12, 12, 13, 14, 15, 16, 17, 18])
   })
 
   it("passes a namespace import's functions, a tagged union's guards, a computed member and a plain script", () => {
@@ -193,7 +202,7 @@ describe("the idiom-rules laws over a repository", () => {
       )
       expect(said.empty).toContain(`err: packages/x/src/a.ts:2  ${emptyChecksSpec.instead}`)
       expect(said.headed).toContain(`err: packages/x/src/a.ts:1  ${moduleHeadersSpec.instead}`)
-      expect(said.native).toContain(`err: packages/x/src/b.ts:6  ${nativeArraysSpec.instead}`)
+      expect(said.native).toContain(`err: packages/x/src/b.ts:7  ${nativeArraysSpec.instead}`)
       expect(A.join(said.native, "\n")).not.toContain("packages/ui/src/components/c.tsx")
     })
   )
@@ -243,7 +252,7 @@ describe("the idiom-rules laws over a repository", () => {
             }
           })
         )
-        expect(said.named).toContain(`err: packages/x/src/a.ts:6  ${emptyChecksSpec.instead}`)
+        expect(said.named).toContain(`err: packages/x/src/a.ts:7  ${emptyChecksSpec.instead}`)
         expect(said.named).not.toContain("packages/x/src/b.ts")
         expect(said.named).not.toContain("packages/x/src/c.ts")
         expect(said.fell).toContain("empty-checks:check OK")

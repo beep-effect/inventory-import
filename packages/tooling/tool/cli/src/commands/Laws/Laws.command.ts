@@ -22,6 +22,7 @@ import { effectImports } from "./EffectImports.check.ts"
 import { effectImportsSentence } from "./EffectImports.schema.ts"
 import { exactExports, exportsSentence } from "./Exports.check.ts"
 import { fallowProjects, fallowProjectsSentence } from "./FallowProjects.check.ts"
+import { formatHookMain } from "./FormatHook.task.ts"
 import { collections, collectionsSentence } from "./Collections.check.ts"
 import {
   emptyChecks,
@@ -136,6 +137,16 @@ export const scriptsCommand = Command.make("scripts", {}, () =>
 export const scriptsHookCommand = Command.make("scripts-hook", {}, () => scriptsHookMain(scriptsExceptions)).pipe(
   Command.withDescription(
     "The edit hook on Write: reads Claude Code's payload on standard input and refuses a new script file with exit 2"
+  )
+)
+
+/**
+ * `laws format-hook`: Claude Code's `PostToolUse` hook on `Edit`, `Write` and `MultiEdit`. Reads the payload from
+ * standard input and formats the file it names with its checkout's oxfmt (imports.md, IM-1); never refuses.
+ */
+export const formatHookCommand = Command.make("format-hook", {}, () => formatHookMain()).pipe(
+  Command.withDescription(
+    "The edit hook after Edit, Write and MultiEdit: formats the file Claude Code's payload names with its checkout's oxfmt"
   )
 )
 
@@ -386,6 +397,7 @@ export const lawsCommand = Command.make("laws").pipe(
     screensCommand,
     scriptsCommand,
     scriptsHookCommand,
+    formatHookCommand,
     serviceShapeCommand,
     tagsCommand,
     throwCommand,
