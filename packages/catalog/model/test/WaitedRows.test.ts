@@ -5,17 +5,26 @@ import { dual } from "effect/Function"
 // The comparison and the write are one thing, whatever lands in between. Over the in-memory twins; the same on D1 is in
 // the app's WaitedRows and MatchAtomic slow tests.
 import { describe, expect, layer } from "@effect/vitest"
-import { type DecidedSince, decisionFromFlags, RowDecisionFlags } from "@inventory/catalog-contract/Decision"
-import type { ImportId } from "@inventory/catalog-contract/Ids"
-import { AlreadyImported, DraftBusy, ImportNotFound, RevisionAhead } from "@inventory/catalog-contract/ImportRejection"
-import type { Field, StagedTable } from "@inventory/catalog-contract/Staged"
-import { MatchTakeBack, takenBackRowsNamed } from "@inventory/catalog-contract/Import"
-import { decisionsMoved, draftTries, ImportStore } from "@inventory/catalog-model/ImportStore"
-import { noItemsRead } from "@inventory/catalog-model/ItemsAsRead"
-import { importsEndpoints } from "@inventory/catalog-model/ImportsHandler"
-import { ItemsOfRow } from "@inventory/catalog-model/ItemsOfRow"
-import { type ItemsOfRow as ItemsOfRowShape, itemsOfRow } from "@inventory/catalog-model/Review"
-import { catalogMemory, CatalogMemoryRef } from "@inventory/catalog-model/Memory"
+import {
+  type DecidedSince,
+  decisionFromFlags,
+  RowDecisionFlags
+} from "@inventory/catalog-contract/Import/Decision.payload"
+import type { ImportId } from "@inventory/catalog-contract/Catalog.id"
+import {
+  AlreadyImported,
+  DraftBusy,
+  ImportNotFound,
+  RevisionAhead
+} from "@inventory/catalog-contract/Import/Import.rejection"
+import type { Field, StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import { MatchTakeBack, takenBackRowsNamed } from "@inventory/catalog-contract/Import/Import.read"
+import { decisionsMoved, draftTries, ImportStore } from "@inventory/catalog-model/Import/ImportStore.port"
+import { noItemsRead } from "@inventory/catalog-model/Import/values/ItemsAsRead.value"
+import { importsEndpoints } from "@inventory/catalog-model/Import/Imports.handler"
+import { ItemsOfRow } from "@inventory/catalog-model/Review/ItemsOfRow.reference"
+import { type ItemsOfRow as ItemsOfRowShape, itemsOfRow } from "@inventory/catalog-model/Review/Review.rules"
+import { catalogMemory, CatalogMemoryRef } from "@inventory/catalog-model/Catalog.memory"
 import { Forbidden } from "@inventory/kernel/AccessError"
 import type { Member } from "@inventory/kernel/Member"
 import * as A from "effect/Array"

@@ -9,12 +9,12 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
-import { StagedHead, StagedRow } from "@inventory/catalog-contract/Staged"
-import { type FileProblem, fileProblem } from "@inventory/catalog-contract/FileProblem"
-import { maxChunkChars, uploadChunks } from "@inventory/catalog-model/Upload"
+import { StagedHead, StagedRow } from "@inventory/catalog-contract/Staging/Staged.read"
+import { type FileProblem, fileProblem } from "@inventory/catalog-contract/Staging/FileProblem.read"
+import { maxChunkChars, uploadChunks } from "@inventory/catalog-model/Staging/Upload.rules"
 import { readSpreadsheet, type ReadProgress } from "./spreadsheet/read.ts"
 import { ReadMessage, ReadRequest } from "./protocol.ts"
-import { stageTable, stagingProblem } from "@inventory/catalog-model/Staging"
+import { stageTable, stagingProblem } from "@inventory/catalog-model/Staging/Staging.rules"
 
 const post = (message: ReadMessage) => self.postMessage(message)
 

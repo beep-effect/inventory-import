@@ -21,7 +21,7 @@ import { AuthSecret, authSessionOf, resolveAuthSecret } from "@beep/better-auth/
 import type { D1Database } from "@cloudflare/workers-types"
 import { authRules } from "@inventory/access-host/AuthOptions"
 import { SessionLookupLive } from "@inventory/access-host/SessionLookup"
-import type { MemberDirectory } from "@inventory/access-model/MemberDirectory"
+import type { MemberDirectory } from "@inventory/access-model/Session/MemberDirectory.port"
 import { RuntimeContext } from "alchemy/RuntimeContext"
 import * as Config from "effect/Config"
 import * as Context from "effect/Context"

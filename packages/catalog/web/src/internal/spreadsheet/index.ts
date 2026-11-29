@@ -2,8 +2,8 @@
 // and @beep/xlsx are separate chunks fetched when a file is chosen. Import types from the domain, values from here.
 // The upload screen calls it inside a worker (packages/catalog/web/src/Upload.atoms.ts), so the read never holds up the page.
 import * as Effect from "effect/Effect"
-import type { FileProblem } from "@inventory/catalog-contract/FileProblem"
-import type { SpreadsheetTable } from "@inventory/catalog-model/SpreadsheetTable"
+import type { FileProblem } from "@inventory/catalog-contract/Staging/FileProblem.read"
+import type { SpreadsheetTable } from "@inventory/catalog-model/values/SpreadsheetTable.value"
 import type { ReadSpreadsheetInput } from "./read.ts"
 
 export type { ReadProgress, ReadSpreadsheetInput } from "./read.ts"

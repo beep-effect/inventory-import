@@ -2,23 +2,28 @@
 // wire side must keep its bytes do: a cost is written back as its shortest digits, a row's decision travels as its
 // flags, and a stored suggestion's columns read back as the suggestion that was stored.
 import { describe, expect, it } from "@effect/vitest"
-import { AnsweredBy } from "@inventory/catalog-contract/Answer"
-import { Change, changeFromStored, changeToStored } from "@inventory/catalog-contract/Change"
-import { decisionFromFlags, RowDecision, RowDecisionFlags, SavedDecisions } from "@inventory/catalog-contract/Decision"
-import { ConfirmId, ImportId, ItemId, RowId, SuggestionId, UploadKey } from "@inventory/catalog-contract/Ids"
-import { DecidedBy, RowOutcome, TakeBackState } from "@inventory/catalog-contract/Import"
-import { Category, Dimensions, Stocking, UnitCost, Uom } from "@inventory/catalog-contract/Item"
-import { ColumnMatch, MappingChoice, UnusedColumn } from "@inventory/catalog-contract/Mapping"
-import { Field, fieldLabels, fields, StagedCell, StagedColumn } from "@inventory/catalog-contract/Staged"
+import { AnsweredBy } from "@inventory/catalog-contract/Answer/AnsweredBy.read"
+import { Change, changeFromStored, changeToStored } from "@inventory/catalog-contract/Import/Change.read"
+import {
+  decisionFromFlags,
+  RowDecision,
+  RowDecisionFlags,
+  SavedDecisions
+} from "@inventory/catalog-contract/Import/Decision.payload"
+import { ConfirmId, ImportId, ItemId, RowId, SuggestionId, UploadKey } from "@inventory/catalog-contract/Catalog.id"
+import { DecidedBy, RowOutcome, TakeBackState } from "@inventory/catalog-contract/Import/Import.read"
+import { Category, Dimensions, Stocking, UnitCost, Uom } from "@inventory/catalog-contract/Item/Item.read"
+import { ColumnMatch, MappingChoice, UnusedColumn } from "@inventory/catalog-contract/Import/Mapping.read"
+import { Field, fieldLabels, fields, StagedCell, StagedColumn } from "@inventory/catalog-contract/Staging/Staged.read"
 import {
   Suggestion,
   suggestedByModel,
   suggestionFromStored,
   suggestionToStored,
   storedSuggestion
-} from "@inventory/catalog-contract/Suggestion"
-import { ViewChange } from "@inventory/catalog-contract/TableView"
-import { UploadDiscard } from "@inventory/catalog-contract/Upload"
+} from "@inventory/catalog-contract/Suggestion/Suggestion.read"
+import { ViewChange } from "@inventory/catalog-contract/Assistant/View.read"
+import { UploadDiscard } from "@inventory/catalog-contract/Staging/Upload.payload"
 import * as Effect from "effect/Effect"
 import * as Arbitrary from "effect/Arbitrary"
 import * as O from "effect/Option"

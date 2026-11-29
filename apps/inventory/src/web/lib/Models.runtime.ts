@@ -9,14 +9,14 @@
 // as not sent. A live read carries no header: its
 // address names the member instead (`makeModelAtoms`'s `liveClient`), and the site's Worker checks that.
 import * as Domain from "@alchemy.run/domain"
-import { pageMemberHeader } from "@inventory/access-contract/Access"
+import { pageMemberHeader } from "@inventory/access-contract/Access.contract"
 import { serverAnswered } from "@inventory/client/ConnectionAtoms"
 import { modelHttpClient } from "@inventory/client/Http"
 import { asPressed, memberKey } from "@inventory/client/MemberAtoms"
 import { makeModelAtoms } from "@inventory/client/Model"
 import type { Member } from "@inventory/kernel/Member"
-import { UsageMemberApi } from "@inventory/usage-model/MemberApi"
-import { Session } from "@inventory/usage-model/Session"
+import { UsageMemberApi } from "@inventory/usage-model/UsageMember.api"
+import { Session } from "@inventory/usage-model/Actor/Session.middleware"
 import * as Effect from "effect/Effect"
 import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"

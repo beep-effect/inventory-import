@@ -7,14 +7,14 @@ import { dual } from "effect/Function"
 // match itself (a stored decision dropped in its write), over the in-memory twins. The same scenarios run on D1 in the
 // app's Rematch slow test.
 import { describe, expect, it, layer } from "@effect/vitest"
-import { ColumnMove, type MappingChoice } from "@inventory/catalog-contract/Mapping"
-import { decisionFromFlags, type RowDecisionFlags } from "@inventory/catalog-contract/Decision"
-import { AcceptsTakenBack } from "@inventory/catalog-contract/ImportRejection"
-import type { StagedTable } from "@inventory/catalog-contract/Staged"
-import type { ImportView } from "@inventory/catalog-contract/Import"
-import { importsEndpoints } from "@inventory/catalog-model/ImportsHandler"
-import { itemsOfRow, review } from "@inventory/catalog-model/Review"
-import { catalogMemory, CatalogMemoryRef } from "@inventory/catalog-model/Memory"
+import { ColumnMove, type MappingChoice } from "@inventory/catalog-contract/Import/Mapping.read"
+import { decisionFromFlags, type RowDecisionFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+import { AcceptsTakenBack } from "@inventory/catalog-contract/Import/Import.rejection"
+import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
+import { importsEndpoints } from "@inventory/catalog-model/Import/Imports.handler"
+import { itemsOfRow, review } from "@inventory/catalog-model/Review/Review.rules"
+import { catalogMemory, CatalogMemoryRef } from "@inventory/catalog-model/Catalog.memory"
 import {
   columnAt,
   columnsOf,
@@ -23,9 +23,9 @@ import {
   heldToTries,
   movesOfMatch,
   withoutStaleDecisions
-} from "@inventory/catalog-model/Rematch"
-import { decisionsItemsChanged, ImportStore } from "@inventory/catalog-model/ImportStore"
-import { SuggestionStore } from "@inventory/catalog-model/SuggestionStore"
+} from "@inventory/catalog-model/Import/Rematch.rules"
+import { decisionsItemsChanged, ImportStore } from "@inventory/catalog-model/Import/ImportStore.port"
+import { SuggestionStore } from "@inventory/catalog-model/Suggestion/SuggestionStore.port"
 import * as A from "effect/Array"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"

@@ -23,7 +23,7 @@ import {
   type VendorDraft,
   vendorsDraft
 } from "./cellDrafts.ts"
-import { readDimensions, readVendors } from "@inventory/catalog-model/CellReading"
+import { readDimensions, readVendors } from "@inventory/catalog-model/Review/CellReading.rules"
 
 /** The dimensions as the brief's JSON text. */
 const dimensionsCell = (draft: DimensionsDraft): string =>

@@ -51,7 +51,7 @@ import { scratchpadFolder } from "../../Repo.schema.ts"
 import { err, type Line, out } from "../../Report.schema.ts"
 import { objectOf, stringsIn } from "../../Sync.rules.ts"
 import { readImports, readWrittenImports } from "./internal/importsCode.ts"
-import { endingOf, Importer, kinds, renamed } from "./Kinds.schema.ts"
+import { endingOf, Importer, kinds, Layer, patternKey, renamed } from "./Kinds.schema.ts"
 
 const $I = $RepoCliId.create("commands/Laws/Boundaries.rules")
 
@@ -98,6 +98,16 @@ export const BoundariesFinding = S.TaggedUnion({
     from: Importer.pipe(S.annotateKey({ description: "Who imports it: a layer of a context, or the app" })),
     importedBy: S.Array(Importer).pipe(S.annotateKey({ description: "Who the registry lets import the kind" }))
   },
+  OneFileKey: {
+    where: S.String.pipe(S.annotateKey({ description: "The package.json of a model or a contract, from the root" })),
+    key: S.String.pipe(S.annotateKey({ description: "The export key that names one file" })),
+    layer: Layer.pipe(S.annotateKey({ description: "The package's layer" }))
+  },
+  NotAKindPattern: {
+    where: S.String.pipe(S.annotateKey({ description: "The package.json of a model or a contract, from the root" })),
+    key: S.String.pipe(S.annotateKey({ description: "The pattern key that is not one of a kind its layer opens" })),
+    layer: Layer.pipe(S.annotateKey({ description: "The package's layer" }))
+  },
   DeclaresScratchpad: {
     name: S.String.pipe(S.annotateKey({ description: "The workspace that declares the scratchpad" })),
     dependency: S.String.pipe(S.annotateKey({ description: "The scratchpad's package name" }))
@@ -140,6 +150,14 @@ export const boundariesSentence: (finding: BoundariesFinding) => Line = Boundari
   ClosedKind: ({ where, specifier, ending, from, importedBy }) =>
     err(
       `  ${where} imports ${specifier}, a .${ending}.ts file: ${importerName(from)} never loads one (${A.join(importedBy, ", ")} may; Kinds.schema.ts). Write \`import type\` if only its types are read`
+    ),
+  OneFileKey: ({ where, key, layer }) =>
+    err(
+      `  ${where} exports ${key}, a key that names one file: a ${layer} exports one pattern key for each kind it opens, as "./*.port": "./src/*.port.ts" (decision 25b)`
+    ),
+  NotAKindPattern: ({ where, key, layer }) =>
+    err(
+      `  ${where} exports ${key}: a ${layer}'s pattern key is "./*.<kind>": "./src/*.<kind>.ts", for a kind whose exportedBy names a ${layer} (Kinds.schema.ts)`
     ),
   DeclaresScratchpad: ({ name, dependency }) =>
     err(`  ${name} declares ${dependency}: nothing depends on the scratchpad. Move what it needs into a package`),
@@ -329,6 +347,41 @@ export const resolveExport = ({
       )
     ).pipe(O.map(({ target }) => target))
   )
+
+/** The layers whose `exports` are a pattern key for each kind they open, and nothing else (decision 25b). */
+const patterned: ReadonlyArray<Layer> = ["model", "contract"]
+
+/**
+ * What a model's or a contract's `exports` holds that decision 25b does not: a key that names one file, or a pattern
+ * that is not the registry's for a kind the layer opens (`patternKey`, `exportedBy`). `./package.json` is the one key
+ * a pattern cannot say. A design-system package's keys are its own law's (`laws exports`).
+ *
+ * @category rules
+ */
+export const keysAgainstKinds = ({
+  where,
+  layer,
+  exports
+}: {
+  readonly where: string
+  readonly layer: Layer
+  readonly exports: Readonly<Record<string, unknown>>
+}): ReadonlyArray<BoundariesFinding> =>
+  A.contains(patterned, layer)
+    ? A.flatMap(R.toEntries(exports), ([key, target]) => {
+        if (key === "./package.json" && target === "./package.json") return A.empty<BoundariesFinding>()
+        if (!Str.includes("*")(key)) return A.of(BoundariesFinding.cases.OneFileKey.make({ where, key, layer }))
+        const opened = O.exists(
+          O.flatMap(Str.match(/^\.\/\*\.([a-z-]+)$/)(key), (found) => A.get(found, 1)),
+          (kind) =>
+            target === patternKey(kind)[1] &&
+            O.exists(R.get(kinds, kind), (registered) => A.contains(registered.exportedBy, layer))
+        )
+        return opened
+          ? A.empty<BoundariesFinding>()
+          : A.of(BoundariesFinding.cases.NotAKindPattern.make({ where, key, layer }))
+      })
+    : A.empty<BoundariesFinding>()
 
 const Declared = S.optionalKey(S.Record(S.String, S.String))
 /** The part of the root manifest this rule reads: what it declares for every workspace. */
@@ -544,6 +597,18 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* () {
       const manifestFile = repo.join(workspace.dir, "package.json")
       const manifestText = yield* repo.text(manifestFile)
       const fromImportsMap = mappedInto(manifestFile, manifestText)
+      const fromExports =
+        kind.family === "context"
+          ? O.match(S.decodeUnknownOption(Layer)(kind.layer), {
+              onNone: () => A.empty<BoundariesFinding>(),
+              onSome: (layer) =>
+                keysAgainstKinds({
+                  where: repo.relative(manifestFile, repo.root),
+                  layer,
+                  exports: { ...workspace.manifest.exports }
+                })
+            })
+          : A.empty<BoundariesFinding>()
       const fromFiles = yield* Effect.forEach(
         A.appendAll(
           A.map(inSrc, (file) => ({ file, code: true })),
@@ -604,7 +669,7 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* () {
           ),
         { concurrency: 1 }
       )
-      return A.flatten([fromManifest, A.flatten(fromFiles), A.flatten(fromBeside), fromImportsMap])
+      return A.flatten([fromManifest, fromExports, A.flatten(fromFiles), A.flatten(fromBeside), fromImportsMap])
     }),
     { concurrency: 1 }
   )

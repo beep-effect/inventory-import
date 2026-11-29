@@ -8,7 +8,7 @@
 // the Durable Objects host and the service binding itself (the harness test beside the stack test).
 import * as Domain from "@alchemy.run/domain"
 import { describe, expect, it } from "@effect/vitest"
-import { pageMemberHeader } from "@inventory/access-contract/Access"
+import { pageMemberHeader } from "@inventory/access-contract/Access.contract"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { CurrentActor } from "@inventory/kernel/Actor"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
@@ -16,7 +16,12 @@ import { Member } from "@inventory/kernel/Member"
 import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
 import { modelsOn } from "@inventory/model-app/Models"
 import { usageWorker } from "@inventory/model-app/UsageHost"
-import { ModelAllowanceGateway, taken, usedUp, usedUpSentence } from "@inventory/usage-contract/ModelAllowance"
+import {
+  ModelAllowanceGateway,
+  taken,
+  usedUp,
+  usedUpSentence
+} from "@inventory/usage-contract/Allowance/ModelAllowance.port"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"

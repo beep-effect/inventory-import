@@ -10,7 +10,7 @@ import {
   ItemFields,
   UnitCost,
   Vendor
-} from "@inventory/catalog-contract/Item"
+} from "@inventory/catalog-contract/Item/Item.read"
 import * as A from "effect/Array"
 import * as Arbitrary from "effect/Arbitrary"
 import * as BigDecimal from "effect/BigDecimal"

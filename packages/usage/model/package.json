@@ -8,17 +8,15 @@
   "sideEffects": [],
   "exports": {
     "./package.json": "./package.json",
-    "./Actor": "./src/Actor/Actor.context.ts",
-    "./Session": "./src/Actor/Session.middleware.ts",
-    "./Allowance": "./src/Allowance/Allowance.aggregate.ts",
-    "./AllowanceRejection": "./src/Allowance/Allowance.rejection.ts",
-    "./CallTaken": "./src/Allowance/events/CallTaken.event.ts",
-    "./TakeCall": "./src/Allowance/commands/TakeCall.command.ts",
-    "./AllowanceToday": "./src/Allowance/AllowanceToday.view.ts",
-    "./AllowanceLeft": "./src/Allowance/AllowanceLeft.rules.ts",
-    "./Model": "./src/Usage.model.ts",
-    "./ServerApi": "./src/Usage.api.ts",
-    "./MemberApi": "./src/UsageMember.api.ts"
+    "./*.aggregate": "./src/*.aggregate.ts",
+    "./*.api": "./src/*.api.ts",
+    "./*.command": "./src/*.command.ts",
+    "./*.context": "./src/*.context.ts",
+    "./*.event": "./src/*.event.ts",
+    "./*.middleware": "./src/*.middleware.ts",
+    "./*.model": "./src/*.model.ts",
+    "./*.rejection": "./src/*.rejection.ts",
+    "./*.view": "./src/*.view.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",

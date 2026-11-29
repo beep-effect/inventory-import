@@ -1,9 +1,9 @@
 // Who a request acts as, and what the browser is told, over the in-memory directory.
 import { expect, layer } from "@effect/vitest"
-import { AccountEmail, SignInFeatures } from "@inventory/access-contract/SessionState"
-import { SignedInUser } from "@inventory/access-model/MemberDirectory"
-import { accessMemory } from "@inventory/access-model/Memory"
-import { actorOf, membersOfActor, sessionState } from "@inventory/access-model/SessionHandler"
+import { AccountEmail, SignInFeatures } from "@inventory/access-contract/Session/SessionState.read"
+import { SignedInUser } from "@inventory/access-model/Session/MemberDirectory.port"
+import { accessMemory } from "@inventory/access-model/Access.memory"
+import { actorOf, membersOfActor, sessionState } from "@inventory/access-model/Session/Session.handler"
 import { OrganizationId, UserId } from "@inventory/kernel/Ids"
 import * as Effect from "effect/Effect"
 import * as A from "effect/Array"

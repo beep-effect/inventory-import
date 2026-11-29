@@ -12,9 +12,14 @@ import { NativeSelect, NativeSelectOption } from "@inventory/ui/components/nativ
 import { matchColumn } from "./Imports.atoms.ts"
 import { navigate } from "@inventory/ui/Route"
 import { importAddress } from "./internal/route.ts"
-import type { ImportView } from "@inventory/catalog-contract/Import"
-import { type ColumnMatch, matchedColumn } from "@inventory/catalog-contract/Mapping"
-import { type Field, fieldLabels, requiredFields, type StagedTable } from "@inventory/catalog-contract/Staged"
+import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
+import { type ColumnMatch, matchedColumn } from "@inventory/catalog-contract/Import/Mapping.read"
+import {
+  type Field,
+  fieldLabels,
+  requiredFields,
+  type StagedTable
+} from "@inventory/catalog-contract/Staging/Staged.read"
 import { toastError } from "@inventory/client/SayError"
 import { notImportedColumn } from "./internal/format.tsx"
 

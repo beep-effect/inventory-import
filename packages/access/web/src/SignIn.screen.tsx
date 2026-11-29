@@ -16,7 +16,7 @@ import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@in
 import { Input } from "@inventory/ui/components/input"
 import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from "@inventory/ui/components/item"
 import { Spinner } from "@inventory/ui/components/spinner"
-import type { SignInFeatures, TestAccount } from "@inventory/access-contract/SessionState"
+import type { SignInFeatures, TestAccount } from "@inventory/access-contract/Session/SessionState.read"
 import { betterAuthClient } from "@beep/better-auth/Client"
 import { type BetterAuthRefused, Credentials, NewAccount, NewOrganization } from "@beep/better-auth/ClientSchema"
 import { authSentence } from "./internal/authWords.ts"

@@ -1,7 +1,7 @@
 // The access screens' way to the API: the client for the identity, people and activity groups, as a tag the app's
 // runtime provides, and the read and write atoms made against it. A screen here can reach these three groups and
 // nothing else.
-import type { ActivityApi, IdentityApi, PeopleApi } from "@inventory/access-contract/Access"
+import type { ActivityApi, IdentityApi, PeopleApi } from "@inventory/access-contract/Access.contract"
 import { makeApiAtoms } from "@inventory/client/Api"
 import type { SameOrigin } from "@inventory/kernel/SameOrigin"
 import * as Context from "effect/Context"

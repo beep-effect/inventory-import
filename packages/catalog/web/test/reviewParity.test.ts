@@ -14,10 +14,10 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as S from "effect/Schema"
-import { firstDecisions, itemsOfRow, noHistory, recheckRow, review } from "@inventory/catalog-model/Review"
-import { changeToStored } from "@inventory/catalog-contract/Change"
-import { decisionFromFlags, type SavedDecisions } from "@inventory/catalog-contract/Decision"
-import { type StagedTable } from "@inventory/catalog-contract/Staged"
+import { firstDecisions, itemsOfRow, noHistory, recheckRow, review } from "@inventory/catalog-model/Review/Review.rules"
+import { changeToStored } from "@inventory/catalog-contract/Import/Change.read"
+import { decisionFromFlags, type SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
+import { type StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { readSpreadsheet } from "@inventory/catalog-web/Spreadsheet"
 import {
   act,
@@ -31,7 +31,7 @@ import {
   waitingGroups
 } from "@inventory/review/ReviewDraft"
 import type { ReviewRow, ReviewState } from "@inventory/review/ReviewTypes"
-import { active, type ItemFields } from "@inventory/catalog-contract/Item"
+import { active, type ItemFields } from "@inventory/catalog-contract/Item/Item.read"
 import {
   regionKinds,
   storedChoice,
@@ -40,7 +40,7 @@ import {
   toRegionRows,
   toServerDecisions
 } from "@inventory/catalog-web/ImportReview"
-import { stageTable } from "@inventory/catalog-model/Staging"
+import { stageTable } from "@inventory/catalog-model/Staging/Staging.rules"
 
 /** These rule-only cases declare no drawing columns; the same domain is reused between decisions. */
 const reviewColumns: ReadonlyArray<ReviewColumn> = []

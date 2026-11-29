@@ -1,6 +1,6 @@
 // The one in-memory state the twins of the three ports share, so a person added through the people store can sign in
 // through the directory and their audit line reads back from the audit trail, as on D1.
-import { AccountEmail } from "@inventory/access-contract/SessionState"
+import { AccountEmail } from "@inventory/access-contract/Session/SessionState.read"
 import { Activity } from "@inventory/kernel/Activity"
 import { UserId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
@@ -10,7 +10,7 @@ import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import * as Layer from "effect/Layer"
 import * as Ref from "effect/Ref"
-import { EmailToFind } from "@inventory/access-contract/PeoplePayload"
+import { EmailToFind } from "@inventory/access-contract/People/People.payload"
 import { $AccessModelId } from "./identity.ts"
 
 const $I = $AccessModelId.create("internal/memory")

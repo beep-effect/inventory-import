@@ -4,8 +4,8 @@
 // the purposes went with the old count at move 2's hosted half (Benjamin, 2026-11-27: the compare test's access half
 // goes when the access copy does).
 import { describe, expect, it } from "@effect/vitest"
-import { offline } from "@inventory/catalog-model/Memory"
-import * as Usage from "@inventory/usage-contract/ModelCall"
+import { offline } from "@inventory/catalog-model/Catalog.memory"
+import * as Usage from "@inventory/usage-contract/Allowance/ModelCall.payload"
 
 describe("the copies of the day's model calls", () => {
   it("the catalog's in-memory limit is the usage contract's", () => {

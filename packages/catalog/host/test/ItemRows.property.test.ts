@@ -4,7 +4,7 @@
 // by the bytes its JSON really has, never past what D1 takes in one value.
 import { describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
-import { skuKey } from "@inventory/catalog-contract/SkuKey"
+import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import { ItemInsert, ItemsPiece } from "@inventory/catalog-host/ImportRows"
 import { jsonPieces, pieceBytes } from "@inventory/catalog-host/Pieces"
 import * as A from "effect/Array"

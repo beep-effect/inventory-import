@@ -7,11 +7,11 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import type { ReaderProgress } from "../protocol.ts"
-import { type FileProblem, fileProblem } from "@inventory/catalog-contract/FileProblem"
+import { type FileProblem, fileProblem } from "@inventory/catalog-contract/Staging/FileProblem.read"
 import { XlsxContainer } from "@beep/xlsx/XlsxDiagnostic"
-import { maxFileBytes } from "@inventory/catalog-model/Spreadsheet"
-import { type Note } from "@inventory/catalog-model/Note"
-import { type SpreadsheetTable } from "@inventory/catalog-model/SpreadsheetTable"
+import { maxFileBytes } from "@inventory/catalog-model/Reading/Spreadsheet.rules"
+import { type Note } from "@inventory/catalog-model/Reading/values/Note.value"
+import { type SpreadsheetTable } from "@inventory/catalog-model/values/SpreadsheetTable.value"
 
 /**
  * How far a read has got: rows of the file read so far, and how many it has (`exact` once counted; an estimate from

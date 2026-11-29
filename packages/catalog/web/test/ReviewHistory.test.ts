@@ -21,9 +21,13 @@ import { DisplayName } from "@inventory/kernel/Text"
 import { Action, act, saved } from "@inventory/review/ReviewDraft"
 import { ReviewRow } from "@inventory/review/ReviewTypes"
 import type { ReviewState } from "@inventory/review/ReviewTypes"
-import { decisionFromFlags, type SavedDecisions, type SaveRequest } from "@inventory/catalog-contract/Decision"
-import type { ImportId } from "@inventory/catalog-contract/Ids"
-import type { ImportView } from "@inventory/catalog-contract/Import"
+import {
+  decisionFromFlags,
+  type SavedDecisions,
+  type SaveRequest
+} from "@inventory/catalog-contract/Import/Decision.payload"
+import type { ImportId } from "@inventory/catalog-contract/Catalog.id"
+import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { importView, importViewShown } from "../src/Imports.atoms.ts"
 import { followDraft, reviewLocal, reviewState } from "../src/ReviewDraft.atoms.ts"
 import { importNo, registryFor, viewAt, registryStart } from "./support/catalog.ts"

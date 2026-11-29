@@ -9,7 +9,7 @@ import * as HttpClientRequest from "effect/http/HttpClientRequest"
 import type * as HttpClientResponse from "effect/http/HttpClientResponse"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import * as Headers from "effect/http/Headers"
-import { pageMemberHeader } from "@inventory/access-contract/Access"
+import { pageMemberHeader } from "@inventory/access-contract/Access.contract"
 import { serverAnswered } from "@inventory/client/ConnectionAtoms"
 import {
   asPressed,

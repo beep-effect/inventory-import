@@ -10,7 +10,7 @@ import { dual } from "effect/Function"
 // nothing a command does goes unseen. Keep every accepted step followed by a `then` for each instance it touches.
 import { Story } from "@alchemy.run/domain/Story"
 import { it } from "@effect/vitest"
-import { ImportId, RowId } from "@inventory/catalog-contract/Ids"
+import { ImportId, RowId } from "@inventory/catalog-contract/Catalog.id"
 import * as A from "effect/Array"
 import * as Str from "effect/String"
 import { type Actor, CurrentActor } from "../src/Actor/Actor.context.ts"

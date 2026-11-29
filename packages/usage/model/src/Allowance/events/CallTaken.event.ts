@@ -1,6 +1,6 @@
 // The one event of an allowance, and what it makes of an allowance.
 import * as Domain from "@alchemy.run/domain"
-import { ModelCallPurpose } from "@inventory/usage-contract/ModelCall"
+import { ModelCallPurpose } from "@inventory/usage-contract/Allowance/ModelCall.payload"
 import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 import { IdText } from "../../values/IdText.value.ts"

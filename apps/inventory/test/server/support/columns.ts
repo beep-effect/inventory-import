@@ -1,5 +1,5 @@
 // The Items table's columns as a request for a view carries them: the catalog every answer is checked against.
-import type { CatalogColumn, ColumnCatalog } from "@inventory/catalog-contract/TableView"
+import type { CatalogColumn, ColumnCatalog } from "@inventory/catalog-contract/Assistant/View.read"
 
 const column = (input: Partial<CatalogColumn> & Pick<CatalogColumn, "id" | "label" | "type">): CatalogColumn => ({
   sortable: true,

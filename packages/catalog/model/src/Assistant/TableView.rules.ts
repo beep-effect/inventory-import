@@ -8,7 +8,7 @@ import {
   maxSearchText,
   operatorsFor,
   CatalogColumn
-} from "@inventory/catalog-contract/TableView"
+} from "@inventory/catalog-contract/Assistant/View.read"
 import { dual } from "effect/Function"
 // WHAT THE TABLE ASSISTANT MAY ASK OF A TABLE, AND NOTHING MORE. A person types what they want to see; a model (or the
 // fixed rules) answers with a `ViewCommand`: sort, filter, search, show or hide a column, clear. The command changes

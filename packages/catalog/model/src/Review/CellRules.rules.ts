@@ -7,8 +7,14 @@ import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
-import { maxNameLength, skuPattern } from "@inventory/catalog-contract/Item"
-import { Field, fields, shownText, type StagedCell, type StagedRow } from "@inventory/catalog-contract/Staged"
+import { maxNameLength, skuPattern } from "@inventory/catalog-contract/Item/Item.read"
+import {
+  Field,
+  fields,
+  shownText,
+  type StagedCell,
+  type StagedRow
+} from "@inventory/catalog-contract/Staging/Staged.read"
 import {
   booleanWord,
   canonicalTags,

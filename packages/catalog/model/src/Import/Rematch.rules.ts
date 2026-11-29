@@ -13,10 +13,10 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
-import { RowId } from "@inventory/catalog-contract/Ids"
-import { type MatchTakeBack, takenBackRowsNamed } from "@inventory/catalog-contract/Import"
-import { type Field, fields, type StagedHead, type StagedTable } from "@inventory/catalog-contract/Staged"
-import { ColumnMove, MappingChoice, matchedColumn } from "@inventory/catalog-contract/Mapping"
+import { RowId } from "@inventory/catalog-contract/Catalog.id"
+import { type MatchTakeBack, takenBackRowsNamed } from "@inventory/catalog-contract/Import/Import.read"
+import { type Field, fields, type StagedHead, type StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import { ColumnMove, MappingChoice, matchedColumn } from "@inventory/catalog-contract/Import/Mapping.read"
 import {
   hasKeep,
   isLeftOut,
@@ -28,10 +28,10 @@ import {
   StoredChoice,
   storedUndecided,
   TakenBackKind
-} from "@inventory/catalog-contract/Decision"
-import { type ItemFields } from "@inventory/catalog-contract/Item"
-import { skuKey } from "@inventory/catalog-contract/SkuKey"
-import type { Suggestion } from "@inventory/catalog-contract/Suggestion"
+} from "@inventory/catalog-contract/Import/Decision.payload"
+import { type ItemFields } from "@inventory/catalog-contract/Item/Item.read"
+import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
+import type { Suggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
 import { matchColumns } from "../Review/Mapping.rules.ts"
 import {
   carryDecisions,

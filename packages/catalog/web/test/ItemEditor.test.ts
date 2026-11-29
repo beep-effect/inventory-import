@@ -1,5 +1,5 @@
 import { emptyFacets } from "./support/catalog.ts"
-import { ItemId } from "@inventory/catalog-contract/Ids"
+import { ItemId } from "@inventory/catalog-contract/Catalog.id"
 // One item's save, after the row that pressed it has left the screen. A save runs to its end whatever happens to its
 // row, so two things must outlive the row: that a save of the item is out (or the row that comes back offers Edit on
 // the revision the first save is about to move, and the second save is refused as "changed by someone else": their
@@ -21,10 +21,10 @@ import { vi } from "vitest"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
-import { ItemEdit, StoredItem, active } from "@inventory/catalog-contract/Item"
-import { ItemChanged } from "@inventory/catalog-contract/Catalog"
+import { ItemEdit, StoredItem, active } from "@inventory/catalog-contract/Item/Item.read"
+import { ItemChanged } from "@inventory/catalog-contract/Catalog.contract"
 import { Forbidden } from "@inventory/kernel/AccessError"
-import type { ItemForm } from "@inventory/catalog-model/ItemEdit"
+import type { ItemForm } from "@inventory/catalog-model/Item/ItemEdit.rules"
 import { editItem, itemEditor, saveOut } from "../src/ItemEditor.screen.tsx"
 import { itemsPage } from "../src/ItemsPage.screen.tsx"
 import { registryFor, registryStart } from "./support/catalog.ts"
