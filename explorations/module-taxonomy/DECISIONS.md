@@ -13,7 +13,8 @@ agent's, made from his answers beside it, and his to overturn.
 
 ## Open
 
-None. Decisions 6 and 7 and the home of a model's merged Live were answered on 2026-11-27, after the review loop.
+None. Decisions 6 and 7 and the home of a model's merged Live were answered on 2026-11-27, after the review loop,
+and decisions 14 to 21 on 2026-11-28.
 
 Decisions 1, 3, 4 and 5 were answered on 2026-11-27 and are under "Answered"; he replaced his answer to 1 the same
 day and then answered 2. He raised 8 to 11 (kind folders, the blocks to come, hosts and surfaces, sealed values) and
@@ -23,6 +24,98 @@ answered 6 for `Host.ts`. He answered the rest of 6, 7 and decision 13 (the merg
 review loop closed.
 
 ## Answered
+
+### 2026-11-28: decisions 14 to 21, the structure in every package
+
+He asked whether a goal migrates every existing package and module to the structure of the two experiments. The
+goal `module-kinds` does not: it names every package outside a context a non-goal. Asked by dialog in three rounds,
+each with its options, the recommended one first. Counts are of code files under `src` at `e3673012`.
+
+**14. Where the repository-wide migration lives.**
+
+- Question: a new goal from this packet, `module-kinds` widened, or a new exploration first?
+- Answer: "New goal, same exploration". [module-kinds-everywhere](../../goals/module-kinds-everywhere/SPEC.md);
+  `module-kinds` closes on its own step 4, and new decisions about kinds are logged here.
+- Rationale: a goal at eight steps of nine stays closable, and the wide work has its own definition of done.
+  Rejected: "Widen module-kinds" and "New exploration first" (a research stage before any file moves; the census is
+  the goal's step 3 instead).
+- Reverse: set the new goal to `dropped`; its step 1 stands on its own.
+
+**15. How far the registry reaches.** Replaces decision 3's "Every context layer".
+
+- Question: about 300 files outside the contexts have no kind ending (110 under `packages/ui/src/components`, 54 in
+  the two apps, 48 in foundation). Does every package come under the registry, and does every file take an ending?
+- Answer: "Registry everywhere, libraries by module name". Every package gets a layer and the laws read it. Kernel,
+  drivers, client, review, infra, ontology, the CLI and the apps take kind endings. A library's file is named for
+  its module (`Array.ts`, as Effect's own are) or carries a kind, stated as the layer's rule.
+- Placed by the agent, his to overturn: the libraries are the eight packages of `packages/foundation` and
+  `packages/ui`; a library's file that has an ending must have one the registry knows.
+- Rationale: one rule everywhere without renaming what is already read as a module. Rejected: "Every file takes an
+  ending" (about 300 renames and every import of them) and "Product packages only" (foundation, `ui`, ontology and
+  the CLI left uncounted).
+- Reverse: drop the layers added for packages outside a context; no file is renamed back by that alone.
+
+**16. The `.rules.ts` files.** Replaces the non-goal of `module-kinds`.
+
+- Question: 74 files end `.rules.ts` (41 in the CLI, 17 in catalog's model, 5 in access's, 11 elsewhere), the one
+  ending that does not say what its file is. Classified, kept as one kind, or the models' only?
+- Answer: "Classify, then rename what is another kind". The census reads each and says what it declares; a file that
+  is a transition, a schema or a fold takes that ending, and what is left keeps `.rules.ts` with a stated meaning.
+  Each group's rule comes back to him, with its count and one example, before a rename.
+- Rejected: "Keep as one kind" and "Models only".
+- Reverse: rename the files back; the registry's `rules` row loses its meaning.
+
+**17. An ending used once or twice.**
+
+- Question: about twenty endings outside the contexts are held by one or two files (`.pointer`, `.mark`,
+  `.measure`, `.format`, `.words`, `.hook`, `.keys`, `.data`, `.templates`, `.d1`). What is the standing rule?
+- Answer: "Rename by default, a new kind by your word". The census proposes for each the kind it already is, or a
+  new row with its count and one example. A rename to an existing kind goes ahead; new kinds reach him in one batch
+  for each family of packages.
+- Rejected: "Every ending in use becomes a kind" (about seventy kinds, many held by one file) and "Ask me each one".
+- Reverse: add a row for each ending renamed away and rename the files back.
+
+**18. `@category` and `@since`.**
+
+- Question: `packages/catalog/model/src` carries 534 of these tags in 50 files, written with the experiment's shape,
+  and `docs/building.md` said never to write them. Which governs?
+- Answer: "Tags on every block file of a model". `docs/building.md` is amended; no other package's files carry
+  them, and nothing is stripped.
+- Rejected: "Tags on every export, everywhere" and "building.md stands, strip them".
+- Reverse: put the sentence of `docs/building.md` back and take the tags out of the three models.
+
+**19. This structure and the alchemy-domain-uptake goal.**
+
+- Question: asked who splits the models still unsplit, he said: "I'm afraid alchemy-domain was created before I
+  locked in the structure & its usage so I'm afraid that goal wont result in the shape I want. we can edit the
+  domain uptake goal & start from it once it has been aligned with the desired structure." Its inventory, written
+  on 2026-11-26, named `.store.ts` 109 times, `.gateway.ts` 24 and `.handler.ts` 244, and `.event.ts`,
+  `.transition.ts`, `.union.ts` and `.host.ts` never. How do the goals divide, how is the inventory brought across,
+  and which brief governs?
+- Answer, three of his: "New goal moves, uptake builds"; "Rule now, renames now, re-read per move"; "Taxonomy for
+  where, domain brief for what". The new goal's first step aligns the uptake goal and no uptake brief is written
+  before it lands. After that the new goal renames and splits files that exist; the uptake goal builds new blocks
+  into the registry's homes. This packet decides a file's ending, home, exports and how it is imported;
+  alchemy-domain decides which blocks exist, their rules and the order of moves.
+- Rejected: the uptake goal carrying every move inside a context; pausing it until the migration is done; a fresh
+  sweep of every open item now (the first ran the model's quota out); the rule alone; rewriting the domain brief's
+  sketches; asking each time.
+- Reverse: take the constraint out of the uptake goal's SPEC, the paragraph out of `.claude/agents/domain.md` and
+  the "Homes" note out of the domain brief. The inventory's rewritten paths are true either way.
+
+**20. Usage's `Allowance`.** Answers the open item of the `module-kinds` plan.
+
+- Question: `packages/usage/model/src/Allowance/Allowance.aggregate.ts` declares its event and its command in the
+  aggregate's file, the last file that keeps the allowance in `block-files`. Who splits it?
+- Answer: "The new goal, early, as a pure move". The recipe of catalog's steps 8 and 9, the usage model's lock byte
+  for byte unchanged; then the allowance comes out of `block-files`.
+- Rejected: the uptake goal at its move 7, which leaves the law accepting an inline event or command until then.
+- Reverse: move the blocks back into the aggregate's file and put the allowance back.
+
+**21. What the pull request that opens the goal holds.**
+
+- Answer: "The packet and the uptake alignment": the goal's SPEC and PLAN, these decisions, and the goal's step 1.
+  Rejected: "The packet only".
 
 ### 2026-11-27: graduation
 

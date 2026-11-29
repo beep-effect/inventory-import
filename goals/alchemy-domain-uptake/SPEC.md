@@ -31,14 +31,26 @@ use here" with a reason that still holds.
 ## Non-goals
 
 - **Foldkit.** His answer of 2026-11-26. The admin page that watches the allowance is a React screen on atoms.
-- **A second design.** [The brief](../../explorations/alchemy-domain/BRIEF.md) is the design and its order of moves
-  is this goal's order. An item that disagrees with the brief is a question for him, never a quiet change to it.
+- **A second design.** [The brief](../../explorations/alchemy-domain/BRIEF.md) is the design of what is built
+  (which blocks, their rules, the order of moves) and its order of moves is this goal's order. An item that
+  disagrees with it on any of those is a question for him, never a quiet change to it. Where a file lives is not the
+  brief's to say (the constraint below).
 - **Hosting by an agent.** Every deploy of the model's Worker, its Durable Objects and the cluster is his
   ([infra](../infra/PLAN.md), "What Benjamin does by hand").
 - **Carrying stored rows over.** Decision 37: each move starts empty, with `bun run db:reset` locally.
 
 ## Constraints
 
+- **A file's home is the registry's.** The brief and the inventory were written on 2026-11-26, a day before the
+  module kinds were decided. Where either names a file's ending, its folder, its exports or how it is imported, the
+  [module-taxonomy](../../explorations/module-taxonomy/BRIEF.md) brief and its decisions 1 to 21 govern, as
+  `laws block-files` holds them: one event to `<Tag>.event.ts` with its `evolve`, one command to `<Tag>.command.ts`
+  with its `decide`, a state, a transition and a union each in a file of its kind, a port in `.port.ts`, and the
+  rest as the registry (`packages/tooling/tool/cli/src/commands/Laws/Kinds.schema.ts`) places them. His answer of
+  2026-11-28, "Taxonomy for where, domain brief for what". [module-kinds-everywhere](../module-kinds-everywhere/SPEC.md)
+  moves and renames the files that exist; this goal builds new blocks into those homes.
+- **An item is read against the code before its brief is written**, every item and not only the forty marked _not
+  verified_: its "Where" names lines that have moved, and its "Becomes" may put a block where the registry does not.
 - **Answered decisions bind.** Decisions 1 to 40 (all but 21a) and the Foldkit answer are binding as written in the
   exploration's `DECISIONS.md`. The nine items that go against one wait for a new decision of his.
 - **The brief is signed** (2026-11-26, "I've approved"): a Build brief names this goal, as
@@ -68,4 +80,6 @@ use here" with a reason that still holds.
 
 - 2026-11-26: Foldkit is not used ("No need for foldkit").
 - 2026-11-26: the brief is signed ("I've approved").
+- 2026-11-28: a file's home is the registry's ("Taxonomy for where, domain brief for what"); the inventory's renamed
+  paths were rewritten the same day ([module-kinds-everywhere](../module-kinds-everywhere/PLAN.md), step 1).
 - The rest are the exploration's [DECISIONS](../../explorations/alchemy-domain/DECISIONS.md).

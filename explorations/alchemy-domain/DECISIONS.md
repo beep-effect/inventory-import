@@ -68,6 +68,19 @@ point above. Not decided.
 
 ## Answered
 
+### 2026-11-28: where a file lives
+
+Question: the brief and the uptake goal's inventory were written before the module kinds were decided
+(`explorations/module-taxonomy`); where they and that exploration's brief disagree, which governs? Answer: "Taxonomy
+for where, domain brief for what". module-taxonomy decides a file's ending, home, exports and how it is imported;
+this brief decides which blocks exist, their rules and the order of moves. Rationale: recommended; the inventory
+named `.store.ts` 109 times and `.event.ts` never, and no file of this packet named module-kinds. Rejected: "Rewrite
+the domain brief's sketches" (the largest edit, and a second signature) and "Ask each time" (a question on most of
+move 3's 72 items). With it he chose how the inventory is brought across ("Rule now, renames now, re-read per
+move") and how the two goals divide ("New goal moves, uptake builds"); both are decision 19 of
+[module-taxonomy](../module-taxonomy/DECISIONS.md). Reverse: take the "Homes" note out of the brief and the
+constraint out of the goal's SPEC; no code changes by that alone.
+
 ### 2026-11-19 — the packet
 
 Question: where does the material on `@alchemy.run/domain` live, and what is it for? Answer: its own exploration

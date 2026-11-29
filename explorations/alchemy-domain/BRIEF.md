@@ -184,6 +184,12 @@ which is not checked from main.
 
 ## Sketch
 
+**Homes.** This brief was signed on 2026-11-26, before the module kinds were decided. Every sketch below says what
+is built: which blocks, their rules, their names. Where one shows a file's ending, its folder, or an event or a
+command written in its aggregate's file, [module-taxonomy](../module-taxonomy/BRIEF.md) governs instead (his answer
+of 2026-11-28, "Taxonomy for where, domain brief for what", under "Answered" in [DECISIONS](DECISIONS.md)). The
+sketches are not redrawn.
+
 ### The review, in the shape Verify proves
 
 Three aggregates, four decisions and eleven commands: the import's seven (`StageImport`, `MatchColumn`,

@@ -1,0 +1,60 @@
+---
+type: Plan
+title: "Module kinds, everywhere, plan"
+description: "The steps of the goal that takes the module kinds to every package, each with what it is built on, what gates it and its status, the steps that are Benjamin's, and the choices made in each step built."
+from: explorations/module-taxonomy
+---
+
+# Plan
+
+[SPEC](SPEC.md) holds the objective and acceptance. Status is one of `todo`, `doing`, `done`, `closed` (tried, did
+not hold up, with the reason). The packet was written on 2026-11-28 and step 1 built the same day.
+
+| # | Step | Built on | Needs first | Status |
+| --- | --- | --- | --- | --- |
+| 1 | The uptake goal aligned: its SPEC's constraint, the domain agent's instructions, the domain brief's "Homes" note, the renamed paths rewritten across the inventory | `goals/alchemy-domain-uptake`, `.claude/agents/domain.md`, `explorations/alchemy-domain/BRIEF.md` | nothing | done |
+| 2 | `Allowance` of the usage model in files of its kind; `block-files`' allowance for an inline event or command taken out | `packages/usage/model/src/Allowance/Allowance.aggregate.ts`; module-kinds' steps 8 and 9; `BlockFiles.rules.ts` | nothing | todo |
+| 3 | The census: every code file of every package by layer and kind, the `.rules.ts` files read one by one, each unknown ending with its proposal | `scratchpad/experiments/kind-registry/KindRegistry.test.ts`, widened; NET-NEW report in `explorations/module-taxonomy/research/` | nothing | todo |
+| 4 | **Benjamin's**: the new kinds the census asks for, one batch for each family; one rule for each group of `.rules.ts` files | the census | step 3 | todo |
+| 5 | The registry's layers for every package, a library's layer among them; `block-files` asks every package | `Kinds.schema.ts` (its `Layer`), `BlockFiles.rules.ts` | step 4 for the kinds; the layers can land first with each package's unknown files listed by path | todo |
+| 6 | Kernel and the three drivers renamed | `packages/kernel`, `packages/drivers/*` | step 5 | todo |
+| 7 | Client and review renamed | `packages/client`, `packages/review` | step 5 | todo |
+| 8 | Infra, ontology and the CLI renamed | `packages/infra`, `packages/ontology`, `packages/tooling/tool/cli` | step 5 | todo |
+| 9 | The two apps' files given endings | `apps/inventory/src`, `apps/model/src` | step 5; no uptake branch open on the app | todo |
+| 10 | Foundation and `ui`: a file is named for its module or carries a kind; an ending the registry does not know is renamed | `packages/foundation/*`, `packages/ui` | step 5 | todo |
+| 11 | The models' `.rules.ts` files renamed by their group's rule, each model's lock unchanged | 17 of catalog's model, 5 of access's, 1 of usage's, 1 of catalog's contract | step 4 | todo |
+| 12 | The other `.rules.ts` files renamed by their group's rule | 41 of the CLI, 9 elsewhere | step 4; step 8 for the CLI | todo |
+| 13 | The registry names no file by its path; `docs/architecture.md`, `docs/laws.md` and `docs/kit.md` say the layout as it is | the docs' "Layout" and "What the type-check enforces" | steps 6 to 12 | todo |
+
+Steps 2 and 3 need nothing and can run side by side. Steps 6 to 10 are one pull request each and touch no file in
+common.
+
+## Choices made in step 1
+
+- **The uptake goal's SPEC has one new constraint**, "A file's home is the registry's", and its non-goal "A second
+  design" now says what the domain brief governs and what it does not.
+- **The inventory's paths were rewritten by a script** (not kept): every path it names that no longer exists and
+  whose renamed file does. 131 mentions of 15 files: the seven `.store.ts` files that are `.port.ts`, the four
+  contract `.command.ts` files that are `.payload.ts`, both `Host.ts`, access's `Config.ts` and `Adapters.ts`. The
+  line numbers after a path were not touched and are stale wherever module-kinds' steps 8 and 9 moved the lines.
+- **Sixty-two paths the inventory names still do not exist.** Most are files an item says it will make. Two are old
+  names with nothing to rename to, `ModelAllowance.gateway.ts` (19 mentions) and `AllowanceStore.store.ts` (12):
+  the allowance left access for the usage context. Each is read against the code when its item's move opens.
+- **The inventory's "Becomes" still says the old shape** wherever it puts an event or a command in its aggregate's
+  file. No script can rewrite that; the constraint and the agent's instructions bind the brief written from the
+  item.
+- **The domain agent's table of blocks** now gives an event, a rejection and a command the homes of decisions 1 and
+  2, and says the registry wins where the page and the registry differ.
+- **`docs/building.md`** allows `@category` and `@since` on a model's block files and nowhere else (decision 18).
+
+## Benjamin's
+
+- Step 4, when the census is in.
+- Which goal moves first on a package where the uptake goal has a branch open, when a step meets one.
+
+## What the first count left unchecked
+
+- The table in the SPEC was counted by file name alone. It does not say whether a file with an ending declares what
+  the ending says; the census does.
+- Whether usage's mutants name lines of `Allowance.aggregate.ts` was not read.
+- `packages/patches` and the tests of every package were not counted; the laws do not read tests today.
