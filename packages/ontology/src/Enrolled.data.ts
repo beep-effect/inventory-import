@@ -10,7 +10,8 @@
  */
 import { AuditTrail } from "@inventory/access-contract/Activity/AuditTrail.read"
 import { Person } from "@inventory/access-contract/People/Person.read"
-import { Membership, OrganizationChoice } from "@inventory/access-contract/Session/SessionState.read"
+import { Membership } from "@inventory/access-contract/Session/values/Membership.value"
+import { OrganizationChoice } from "@inventory/access-contract/Session/values/OrganizationChoice.value"
 import { Activity } from "@inventory/kernel/Activity"
 import { AgentRun } from "@inventory/kernel/AgentRun"
 import { Member } from "@inventory/kernel/Member"
@@ -24,9 +25,9 @@ const activity = "packages/kernel/src/Activity.schema.ts#Activity"
 const person = "packages/access/contract/src/People/Person.read.ts#Person"
 const auditTrail = "packages/access/contract/src/Activity/AuditTrail.read.ts#AuditTrail"
 const agentRun = "packages/kernel/src/AgentRun.schema.ts#AgentRun"
-const organizationChoice = "packages/access/contract/src/Session/SessionState.read.ts#OrganizationChoice"
+const organizationChoice = "packages/access/contract/src/Session/values/OrganizationChoice.value.ts#OrganizationChoice"
 const modelCallPurpose = "packages/usage/contract/src/Allowance/values/ModelCallPurpose.value.ts#ModelCallPurpose"
-const membership = "packages/access/contract/src/Session/SessionState.read.ts#Membership"
+const membership = "packages/access/contract/src/Session/values/Membership.value.ts#Membership"
 
 /**
  * Each enrolled export by its `file#export`, the key `enrolment.json` gives it: the schema gate 5 reads the marks of.

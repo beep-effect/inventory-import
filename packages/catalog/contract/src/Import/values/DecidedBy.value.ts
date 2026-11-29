@@ -13,7 +13,7 @@ export const DecidedByKind = LiteralKit(["person", "nobody"]).annotate({
 })
 /** The decoded value of `DecidedByKind`. */
 export type DecidedByKind = typeof DecidedByKind.Type
-/** `DecidedByKind` as it is written and sent. */
+/** The encoded value of `DecidedByKind`, written out. */
 export declare namespace DecidedByKind {
   export type Encoded = "person" | "nobody"
 }

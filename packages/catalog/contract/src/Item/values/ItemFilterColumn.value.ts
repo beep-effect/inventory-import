@@ -17,7 +17,7 @@ export const ItemFilterColumn = LiteralKit([
 })
 /** The decoded value of `ItemFilterColumn`: a column the Items table can be filtered by. */
 export type ItemFilterColumn = typeof ItemFilterColumn.Type
-/** `ItemFilterColumn` as it is written and sent. */
+/** The encoded value of `ItemFilterColumn`, written out. */
 export declare namespace ItemFilterColumn {
   export type Encoded =
     | "name"

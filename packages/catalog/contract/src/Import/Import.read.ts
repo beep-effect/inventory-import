@@ -2,19 +2,14 @@
 // a take-back would do, the open and the past imports, and the changed values the activity view lists. Every number
 // here is read back from what is stored.
 import * as A from "effect/Array"
-import * as O from "effect/Option"
-import * as Tuple from "effect/Tuple"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import { AnsweredBy } from "../values/AnsweredBy.value.ts"
-import { DecidedBy } from "./values/DecidedBy.value.ts"
-import { OutcomeKind } from "./values/OutcomeKind.value.ts"
+import { RowOutcome } from "./values/RowOutcome.value.ts"
 import { Change } from "./Change.read.ts"
 import { SavedDecisions } from "./Decision.payload.ts"
 import { TakenBackKind } from "./values/TakenBackKind.value.ts"
-import { maxPart } from "../Staging/Staged.read.ts"
 import { Field } from "../values/Field.value.ts"
-import { RowNumber } from "../values/RowNumber.value.ts"
 import { personName } from "../internal/Described.ts"
 import { ConfirmId } from "../values/ConfirmId.id.ts"
 import { ImportId } from "../values/ImportId.id.ts"
@@ -24,110 +19,6 @@ import { ColumnMatch, MappingChoice, UnusedColumn } from "./Mapping.read.ts"
 import { Suggestion } from "../Suggestion/Suggestion.read.ts"
 import { Instant } from "@inventory/kernel/Text"
 import { absentAsNone, nullAsNone } from "@inventory/kernel/Wire"
-
-// What every outcome says of its row: where it is in the file and what it is called.
-const outcomeRow = {
-  rowNumber: RowNumber.pipe(S.annotateKey({ description: "The row as Excel numbers it", examples: [7] })),
-  part: S.Int.check(S.isBetween({ minimum: 1, maximum: maxPart })).pipe(
-    absentAsNone({
-      description:
-        "Which of its row's items this is (1, 2, ...), when the row holds several; left out for a row that is one item"
-    })
-  ),
-  sku: S.String.pipe(S.annotateKey({ description: "The item's SKU as the row gives it", examples: ["RJS-3545"] })),
-  name: S.String.pipe(
-    S.annotateKey({ description: "The row's name, as the result lists it", examples: ["Nylon Coil"] })
-  )
-}
-/**
- * The most characters a reason may have, counted in UTF-16 units as a store and Excel count them: what a confirm
- * plans, what the outcome rows store and what the result reads. One number for all three, so a reason written today
- * always reads back as written, and only one a past version wrote, quoting whole cells, is ever read shortened.
- */
-export const maxReason = 4000
-
-// Text as stored: a reason written before a rule on its form existed must still read, so only its length is held.
-const outcomeReason = S.String.check(S.isMaxLength(maxReason)).pipe(
-  S.annotateKey({
-    description: "Why the row was not imported or was already there, one sentence per problem",
-    examples: ["Name is empty."]
-  })
-)
-
-class RowCreated extends S.Opaque<RowCreated, { readonly brand: unique symbol }>()(
-  S.Struct({ outcome: S.tag("created"), ...outcomeRow }).annotate({
-    identifier: "RowCreated",
-    description: "The row created an item, which the organization still has"
-  })
-) {}
-
-class RowUpdated extends S.Opaque<RowUpdated, { readonly brand: unique symbol }>()(
-  S.Struct({ outcome: S.tag("updated"), ...outcomeRow }).annotate({
-    identifier: "RowUpdated",
-    description: "The row replaced a stored item with the same SKU, as the person chose"
-  })
-) {}
-
-class RowAlready extends S.Opaque<RowAlready, { readonly brand: unique symbol }>()(
-  S.Struct({ outcome: S.tag("already"), ...outcomeRow, reason: outcomeReason }).annotate({
-    identifier: "RowAlready",
-    description: "The row's SKU was already there: nothing was written for it"
-  })
-) {}
-
-class RowNotImported extends S.Opaque<RowNotImported, { readonly brand: unique symbol }>()(
-  S.Struct({ outcome: S.tag("notImported"), ...outcomeRow, reason: outcomeReason, decidedBy: DecidedBy }).annotate({
-    identifier: "RowNotImported",
-    description: "The row was not imported: a person left it out, or nobody had settled it"
-  })
-) {}
-
-class RowTakenBack extends S.Opaque<RowTakenBack, { readonly brand: unique symbol }>()(
-  S.Struct({ outcome: S.tag("takenBack"), ...outcomeRow }).annotate({
-    identifier: "RowTakenBack",
-    description: "A take-back removed the item the row created, or put back as it was the stored item the row replaced"
-  })
-) {}
-
-/**
- * What the confirms did with one row of the file, by `outcome`. Only a row that was already there or not imported
- * has a reason, and only one that was not imported says who decided. Branch with `RowOutcome.match`.
- */
-export const RowOutcome = OutcomeKind.mapMembers(() =>
-  Tuple.make(RowCreated, RowUpdated, RowAlready, RowNotImported, RowTakenBack)
-).pipe(
-  S.annotate({ identifier: "RowOutcome", description: "What the confirms did with one row of the file" }),
-  S.toTaggedUnion("outcome")
-)
-/** The decoded value of `RowOutcome`: what the confirms did with one row of the file. */
-export type RowOutcome = typeof RowOutcome.Type
-
-/** The row's reason, for the two outcomes that have one. */
-export const outcomeReasonOf = (row: RowOutcome): O.Option<string> =>
-  RowOutcome.guards.already(row) || RowOutcome.guards.notImported(row) ? O.some(row.reason) : O.none()
-
-/**
- * The outcome a stored row says, from the columns `importOutcome` keeps: every outcome has every column there, so
- * the reason and who decided are read only for the outcomes that have them.
- */
-export const outcomeOf = (stored: {
-  readonly rowNumber: number
-  readonly part: O.Option<number>
-  readonly sku: string
-  readonly name: string
-  readonly outcome: OutcomeKind
-  readonly reason: string
-  readonly decidedBy: DecidedBy
-}): RowOutcome => {
-  const row = { rowNumber: stored.rowNumber, part: stored.part, sku: stored.sku, name: stored.name }
-  return OutcomeKind.match(stored.outcome, {
-    created: (): RowOutcome => RowCreated.make(row),
-    updated: (): RowOutcome => RowUpdated.make(row),
-    takenBack: (): RowOutcome => RowTakenBack.make(row),
-    already: (): RowOutcome => RowAlready.make({ ...row, reason: stored.reason }),
-    notImported: (): RowOutcome => RowNotImported.make({ ...row, reason: stored.reason, decidedBy: stored.decidedBy })
-  })
-}
 
 // A count of rows: never negative.
 const RowCount = S.Natural

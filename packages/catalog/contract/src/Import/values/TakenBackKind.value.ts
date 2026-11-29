@@ -12,7 +12,7 @@ export const TakenBackKind = LiteralKit(["accept", "stored", "twin", "undo"]).an
 })
 /** The decoded value of `TakenBackKind`. */
 export type TakenBackKind = typeof TakenBackKind.Type
-/** `TakenBackKind` as it is written and sent. */
+/** The encoded value of `TakenBackKind`, written out. */
 export declare namespace TakenBackKind {
   export type Encoded = "accept" | "stored" | "twin" | "undo"
 }

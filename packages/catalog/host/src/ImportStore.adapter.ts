@@ -68,7 +68,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 import { Member } from "@inventory/kernel/Member"
 import { ItemRow, itemColumns, storedItem } from "./internal/itemRow.ts"
 import { abandonedAfterMinutes, maxChunkChars } from "@inventory/catalog-model/Staging/Upload.rules"
-import { fileProblem } from "@inventory/catalog-contract/Staging/FileProblem.read"
+import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { lineOf } from "./internal/auditLine.ts"
 import { jsonPieces, piece } from "./internal/pieces.ts"
 import {

@@ -9,7 +9,7 @@ export const OutcomeKind = LiteralKit(["created", "updated", "already", "notImpo
 })
 /** The decoded value of `OutcomeKind`. */
 export type OutcomeKind = typeof OutcomeKind.Type
-/** `OutcomeKind` as it is written and sent. */
+/** The encoded value of `OutcomeKind`, written out. */
 export declare namespace OutcomeKind {
   export type Encoded = "created" | "updated" | "already" | "notImported" | "takenBack"
 }

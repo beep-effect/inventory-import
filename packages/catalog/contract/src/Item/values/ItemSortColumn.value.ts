@@ -19,7 +19,16 @@ export const ItemSortColumn = LiteralKit(itemSortColumns).annotate({
 })
 /** The decoded value of `ItemSortColumn`: a column the Items table can be sorted by. */
 export type ItemSortColumn = typeof ItemSortColumn.Type
-/** `ItemSortColumn` as it is written and sent. */
+/** The encoded value of `ItemSortColumn`, written out. */
 export declare namespace ItemSortColumn {
-  export type Encoded = (typeof itemSortColumns)[number]
+  export type Encoded =
+    | "name"
+    | "sku"
+    | "category"
+    | "uom"
+    | "unitCost"
+    | "quantityOnHand"
+    | "reorderPoint"
+    | "firstReceivedOn"
+    | "createdAt"
 }

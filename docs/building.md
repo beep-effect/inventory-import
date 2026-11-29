@@ -15,7 +15,9 @@ What the type-check and the laws refuse is in [laws](laws.md).
 Design in this order. Do not start from the UI.
 
 1. **Schema** in the context's contract package (`packages/catalog/contract/src/Item/Item.read.ts`,
-   `ItemQuery.payload.ts`): the data and its rules, as Effect Schemas. Parse,
+   `ItemQuery.payload.ts`): the data and its rules, as Effect Schemas. A value a second file reads takes a file of its
+   own in `values/`, named for it (`Item/values/Uom.value.ts`), and an id one to a file (`values/ItemId.id.ts`); the
+   kinds of file and their folders are in [architecture](architecture.md), "Layout". Parse,
    don't validate: payloads, database rows and model output are decoded through a Schema. File cells are read by
    small functions that return a value or a reason naming the column and value: a Schema error is not a sentence
    for the person.
@@ -26,6 +28,8 @@ Design in this order. Do not start from the UI.
 3. **Port and adapter**: the port (a `Context.Service` with no Layer) in the model package
    (`Item/ItemStore.port.ts`), its Layer on D1 in the host package (`ItemStore.adapter.ts`). SQL lives in the host only, every
    statement through a Schema (`SqlSchema` for a read, `D1.statement` run with `run` or `batch` of `@beep/d1/D1` for a write).
+   Another package imports a model's or a contract's file by its path and kind, through the package's pattern key:
+   `@inventory/catalog-model/Item/ItemStore.port`.
 4. **Handler** in the model package (`Item/Items.handler.ts`: what each endpoint does, the ports resolved once);
    the group Layer is built in `src/server/App.handlers.ts`, and the adapter added to `servicesWith` in
    `src/server/App.layer.ts`.
@@ -155,7 +159,7 @@ The API runs in workerd, locally and deployed. Measured in this repo:
   reads a chosen .csv or .xlsx in a worker into one table with typed cells and Notes, then sends its rows to the
   server in pieces (`POST /api/v1/imports/uploads`, then the chunks, then finish), with its progress and Cancel;
   `SheetChooser` picks the sheet. Pattern 7 in `docs/patterns.md` has the shape, the limits and the samples.
-  A file that cannot be read or staged is a `FileProblem` (`packages/catalog/contract/src/Staging/FileProblem.read.ts`), data the screen shows; a
+  A file that cannot be read or staged is a `FileProblem` (`packages/catalog/contract/src/Staging/values/FileProblem.value.ts`), data the screen shows; a
   server step that stages a file answers 200 with `StagingOutcome`, what it made or that problem.
 - **PDFs**: `unpdf` reads text from a PDF in the browser and in the Worker. Nothing for PDFs is installed.
 - **Secrets** and settings come from `wrangler.jsonc` `vars` and `.dev.vars` locally, and from the stack deployed

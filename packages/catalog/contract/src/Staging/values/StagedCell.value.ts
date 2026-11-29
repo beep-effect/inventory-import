@@ -20,7 +20,8 @@ export class StagedCell extends S.Opaque<StagedCell, { readonly brand: unique sy
       "One cell as the reader found it: `text` with nothing coerced, and `shown` when Excel displays it differently"
   })
 ) {}
-/** `StagedCell` as it is written and sent. */
+
+/** The encoded value of `StagedCell`, written out. */
 export declare namespace StagedCell {
   export interface Encoded {
     readonly text: string
@@ -32,7 +33,7 @@ export declare namespace StagedCell {
  * What a cell shows the person: what Excel displays when that differs from its value, else its value. A CSV cell has
  * no display of its own, so it shows its text.
  *
- * @example shownText({ text: "45306", shown: O.some("2024-01-15") }) // "2024-01-15"
+ * @example shownText(StagedCell.make({ text: "45306", shown: O.some("2024-01-15") })) // "2024-01-15"
  */
 export const shownText = (cell: StagedCell): string =>
   O.match(cell.shown, { onNone: () => cell.text, onSome: identity })

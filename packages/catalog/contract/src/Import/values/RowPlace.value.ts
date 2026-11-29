@@ -11,7 +11,7 @@ export const RowPlaceKind = LiteralKit(["open", "kept", "leftOut"]).annotate({
 })
 /** The decoded value of `RowPlaceKind`. */
 export type RowPlaceKind = typeof RowPlaceKind.Type
-/** `RowPlaceKind` as it is written and sent. */
+/** The encoded value of `RowPlaceKind`, written out. */
 export declare namespace RowPlaceKind {
   export type Encoded = "open" | "kept" | "leftOut"
 }

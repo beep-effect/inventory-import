@@ -7,17 +7,17 @@
 import { SpreadsheetTable } from "../values/SpreadsheetTable.value.ts"
 import { shownOf } from "../Reading/Spreadsheet.rules.ts"
 import { StagedTable, maxColumns, maxNotes, maxStagedRows } from "@inventory/catalog-contract/Staging/Staged.read"
-import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
-import { StagedNote } from "@inventory/catalog-contract/Staging/values/StagedNote.value"
-import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 import * as A from "effect/Array"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
-import { FileProblem, fileProblem } from "@inventory/catalog-contract/Staging/FileProblem.read"
-// A staged value is built from what the reader already read, a cell at a time for up to 50,000 rows, so its checks are
-// not run again here: the table is checked whole where it is stored and sent.
-const unchecked = { disableChecks: true } as const
+import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
+import { StagedNote } from "@inventory/catalog-contract/Staging/values/StagedNote.value"
+import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+import { FileProblem, fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 
+// Built unchecked, as the plain objects these were before their schemas became Opaque classes: a value past a bound
+// is not thrown here, and reaches the checks it reached before.
+const unchecked = { disableChecks: true } as const
 export const stageTable = (input: { readonly table: SpreadsheetTable }): StagedTable => {
   const { table } = input
   return {
@@ -35,7 +35,13 @@ export const stageTable = (input: { readonly table: SpreadsheetTable }): StagedT
       rowNumber: row.rowNumber,
       // What Excel shows is kept only where it differs from the value.
       cells: A.map(row.cells, (cell) =>
-        StagedCell.make({ text: cell.text, shown: O.filter(shownOf(cell), (shown) => shown !== cell.text) }, unchecked)
+        StagedCell.make(
+          {
+            text: cell.text,
+            shown: O.filter(shownOf(cell), (shown) => shown !== cell.text)
+          },
+          unchecked
+        )
       )
     })),
     notes: keptNotes(table.notes)
@@ -54,7 +60,15 @@ export const stageTable = (input: { readonly table: SpreadsheetTable }): StagedT
  */
 const keptNotes = (notes: SpreadsheetTable["notes"]): StagedTable["notes"] => {
   const staged = A.map(notes, (note) =>
-    StagedNote.make({ kind: note.kind, level: note.level, message: note.message, rows: note.rows }, unchecked)
+    StagedNote.make(
+      {
+        kind: note.kind,
+        level: note.level,
+        message: note.message,
+        rows: note.rows
+      },
+      unchecked
+    )
   )
   if (staged.length <= maxNotes) return staged
   const warnings = A.filter(staged, isWarning)
@@ -72,18 +86,24 @@ const keptNotes = (notes: SpreadsheetTable["notes"]): StagedTable["notes"] => {
   return A.append(
     kept,
     warningsLeft > 0
-      ? StagedNote.make({
-          kind: "notesNotKept",
-          level: "warning",
-          message: `${left} more notes about how the file was read were not kept, ${warningsLeft} of them warnings: look the file over in Excel before importing it.`,
-          rows: []
-        })
-      : StagedNote.make({
-          kind: "notesNotKept",
-          level: "info",
-          message: `${left} more notes about how the file was read were not kept.`,
-          rows: []
-        })
+      ? StagedNote.make(
+          {
+            kind: "notesNotKept",
+            level: "warning",
+            message: `${left} more notes about how the file was read were not kept, ${warningsLeft} of them warnings: look the file over in Excel before importing it.`,
+            rows: []
+          },
+          unchecked
+        )
+      : StagedNote.make(
+          {
+            kind: "notesNotKept",
+            level: "info",
+            message: `${left} more notes about how the file was read were not kept.`,
+            rows: []
+          },
+          unchecked
+        )
   )
 }
 

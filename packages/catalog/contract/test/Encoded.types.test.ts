@@ -31,18 +31,19 @@ import type * as M26 from "../src/Item/values/TypedNumberText.value.ts"
 import type * as M27 from "../src/Item/values/UnitCost.value.ts"
 import type * as M28 from "../src/Item/values/Uom.value.ts"
 import type * as M29 from "../src/Item/values/Vendor.value.ts"
-import type * as M30 from "../src/Staging/values/StagedCell.value.ts"
-import type * as M31 from "../src/Staging/values/StagedNote.value.ts"
-import type * as M32 from "../src/Suggestion/values/SuggestionBy.value.ts"
-import type * as M33 from "../src/Suggestion/values/SuggestionKind.value.ts"
-import type * as M34 from "../src/values/AnsweredBy.value.ts"
-import type * as M35 from "../src/values/Category.value.ts"
-import type * as M36 from "../src/values/Field.value.ts"
-import type * as M37 from "../src/values/RowId.id.ts"
-import type * as M38 from "../src/values/RowNumber.value.ts"
-import type * as M39 from "../src/values/StagedColumn.value.ts"
-import type * as M40 from "../src/values/UploadKey.id.ts"
-import type * as M41 from "../src/values/Uuid.value.ts"
+import type * as M30 from "../src/Staging/values/FileProblem.value.ts"
+import type * as M31 from "../src/Staging/values/StagedCell.value.ts"
+import type * as M32 from "../src/Staging/values/StagedNote.value.ts"
+import type * as M33 from "../src/Suggestion/values/SuggestionBy.value.ts"
+import type * as M34 from "../src/Suggestion/values/SuggestionKind.value.ts"
+import type * as M35 from "../src/values/AnsweredBy.value.ts"
+import type * as M36 from "../src/values/Category.value.ts"
+import type * as M37 from "../src/values/Field.value.ts"
+import type * as M38 from "../src/values/RowId.id.ts"
+import type * as M39 from "../src/values/RowNumber.value.ts"
+import type * as M40 from "../src/values/StagedColumn.value.ts"
+import type * as M41 from "../src/values/UploadKey.id.ts"
+import type * as M42 from "../src/values/Uuid.value.ts"
 
 describe("each written-out Encoded", () => {
   it("is its schema's own encoded type", () => {
@@ -76,17 +77,19 @@ describe("each written-out Encoded", () => {
     expectTypeOf<M27.UnitCost.Encoded>().toEqualTypeOf<typeof M27.UnitCost.Encoded>()
     expectTypeOf<M28.Uom.Encoded>().toEqualTypeOf<typeof M28.Uom.Encoded>()
     expectTypeOf<M29.Vendor.Encoded>().toEqualTypeOf<typeof M29.Vendor.Encoded>()
-    expectTypeOf<M30.StagedCell.Encoded>().toEqualTypeOf<typeof M30.StagedCell.Encoded>()
-    expectTypeOf<M31.StagedNote.Encoded>().toEqualTypeOf<typeof M31.StagedNote.Encoded>()
-    expectTypeOf<M32.SuggestionByKind.Encoded>().toEqualTypeOf<typeof M32.SuggestionByKind.Encoded>()
-    expectTypeOf<M33.SuggestionKind.Encoded>().toEqualTypeOf<typeof M33.SuggestionKind.Encoded>()
-    expectTypeOf<M34.AnsweredBy.Encoded>().toEqualTypeOf<typeof M34.AnsweredBy.Encoded>()
-    expectTypeOf<M35.Category.Encoded>().toEqualTypeOf<typeof M35.Category.Encoded>()
-    expectTypeOf<M36.Field.Encoded>().toEqualTypeOf<typeof M36.Field.Encoded>()
-    expectTypeOf<M37.RowId.Encoded>().toEqualTypeOf<typeof M37.RowId.Encoded>()
-    expectTypeOf<M38.RowNumber.Encoded>().toEqualTypeOf<typeof M38.RowNumber.Encoded>()
-    expectTypeOf<M39.StagedColumn.Encoded>().toEqualTypeOf<typeof M39.StagedColumn.Encoded>()
-    expectTypeOf<M40.UploadKey.Encoded>().toEqualTypeOf<typeof M40.UploadKey.Encoded>()
-    expectTypeOf<M41.Uuid.Encoded>().toEqualTypeOf<typeof M41.Uuid.Encoded>()
+    expectTypeOf<M30.FileProblem.Encoded>().toEqualTypeOf<typeof M30.FileProblem.Encoded>()
+    expectTypeOf<M30.FileProblemKind.Encoded>().toEqualTypeOf<typeof M30.FileProblemKind.Encoded>()
+    expectTypeOf<M31.StagedCell.Encoded>().toEqualTypeOf<typeof M31.StagedCell.Encoded>()
+    expectTypeOf<M32.StagedNote.Encoded>().toEqualTypeOf<typeof M32.StagedNote.Encoded>()
+    expectTypeOf<M33.SuggestionByKind.Encoded>().toEqualTypeOf<typeof M33.SuggestionByKind.Encoded>()
+    expectTypeOf<M34.SuggestionKind.Encoded>().toEqualTypeOf<typeof M34.SuggestionKind.Encoded>()
+    expectTypeOf<M35.AnsweredBy.Encoded>().toEqualTypeOf<typeof M35.AnsweredBy.Encoded>()
+    expectTypeOf<M36.Category.Encoded>().toEqualTypeOf<typeof M36.Category.Encoded>()
+    expectTypeOf<M37.Field.Encoded>().toEqualTypeOf<typeof M37.Field.Encoded>()
+    expectTypeOf<M38.RowId.Encoded>().toEqualTypeOf<typeof M38.RowId.Encoded>()
+    expectTypeOf<M39.RowNumber.Encoded>().toEqualTypeOf<typeof M39.RowNumber.Encoded>()
+    expectTypeOf<M40.StagedColumn.Encoded>().toEqualTypeOf<typeof M40.StagedColumn.Encoded>()
+    expectTypeOf<M41.UploadKey.Encoded>().toEqualTypeOf<typeof M41.UploadKey.Encoded>()
+    expectTypeOf<M42.Uuid.Encoded>().toEqualTypeOf<typeof M42.Uuid.Encoded>()
   })
 })

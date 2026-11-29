@@ -1,4 +1,3 @@
-import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 import { assertTrue } from "@effect/vitest/utils"
 // D1 binds at most 100 values to a statement, and a file may have 50,000 rows (`maxStagedRows`). A save, a match and a
 // confirm check, inside their own batch, everything the judgement of a Replace across a re-match read: every SKU of the
@@ -35,6 +34,7 @@ import { ActivityId, MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { Api } from "../../src/api/v1/Api.contract.ts"
 import { as, testAppAround } from "./support/app.ts"
+import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 
 /** The most values a statement of a save, a match or a confirm binds (the store's own arithmetic, beside its lists). */
 const mostBound = 31

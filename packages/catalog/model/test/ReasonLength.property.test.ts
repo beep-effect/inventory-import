@@ -1,12 +1,11 @@
 // A reason says a value back without carrying it: however long a cell is, the reasons of its row, joined, are what a
 // store can write. Cells are drawn from the staged cell's own schema, in every band of length up to its bound.
-import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 import { describe, expect, it } from "@effect/vitest"
 import { type StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { maxSaid, said } from "@inventory/catalog-model/Review/CellReading.rules"
-import { maxReason } from "@inventory/catalog-contract/Import/Import.read"
+import { maxReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { ConfirmPlan } from "@inventory/catalog-model/values/ConfirmPlan.value"
 import { confirmPlan, fitted, maxSentence } from "@inventory/catalog-model/Confirm/Confirm.rules"
 import { maxRowsNamed, review, noHistory } from "@inventory/catalog-model/Review/Review.rules"
@@ -14,6 +13,7 @@ import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 
 // The sample file's own headings, one for each field of an item.
 const headings = [
@@ -43,7 +43,7 @@ const tableOf = (lines: ReadonlyArray<ReadonlyArray<string>>): StagedTable => ({
   notes: [],
   rows: A.map(lines, (line, index) => ({
     rowNumber: index + 2,
-    // Built unchecked: a case below fills a cell one character past what a staged cell may hold.
+    // Unchecked, as the literal it replaced was: a cell past the bound by one (`${at}${full}` for two-digit `at`) stays one.
     cells: A.map(line, (text) => StagedCell.make({ text, shown: O.none() }, { disableChecks: true }))
   }))
 })
