@@ -21,6 +21,7 @@ import { encodedSentence, encodedTests } from "./Encoded.check.ts"
 import { effectImports } from "./EffectImports.check.ts"
 import { effectImportsSentence } from "./EffectImports.schema.ts"
 import { exactExports, exportsSentence } from "./Exports.check.ts"
+import { collections, collectionsSentence } from "./Collections.check.ts"
 import { emptyChecks, emptyChecksSentence, moduleHeaders, moduleHeadersSentence } from "./IdiomRules.check.ts"
 import { fastRefresh, fastRefreshSentence } from "./FastRefresh.check.ts"
 import { keys, keysSentence } from "./Keys.check.ts"
@@ -45,6 +46,7 @@ import {
 import { sweepFiles, sweepLower, sweepPlaces, sweepSentence } from "./Sweep.check.ts"
 import { dualHelpers, dualSentence, readonlyProperties, readonlySentence } from "./Shapes.check.ts"
 import { tags, tagsSentence } from "./Tags.check.ts"
+import { throwStatements, throwSentence } from "./Throw.check.ts"
 import { tryStatements, trySentence } from "./Try.check.ts"
 
 /** `laws exports`: the package in the current folder has exact exports, one per component and hook. */
@@ -119,6 +121,15 @@ export const tryCommand = Command.make("try", {}, () => Effect.flatMap(tryStatem
   )
 )
 
+/** `laws throw`: no `throw` statement in any code file git would commit, its doc comments' examples included. */
+export const throwCommand = Command.make("throw", {}, () =>
+  Effect.flatMap(throwStatements(), emit(throwSentence))
+).pipe(
+  Command.withDescription(
+    "No throw statement is written, in any code file git would commit or its doc comments' examples"
+  )
+)
+
 /** `laws assertions`: the type-assertion ban's lists only shrink, and no comment turns its rule off. */
 export const assertionsCommand = Command.make("assertions", {}, () =>
   Effect.flatMap(assertions(assertionsLedger), emit(assertionsSentence))
@@ -186,6 +197,18 @@ export const placesCommand = Command.make(
 /** `laws lower`: each shape-rules ledger lowered to what the tree holds, never raised. */
 export const lowerCommand = Command.make("lower", {}, () => Effect.flatMap(sweepLower(), emit(sweepSentence))).pipe(
   Command.withDescription("Lower each dual and shape-rules ledger to what the tree holds; a file that rose is named")
+)
+
+/**
+ * `laws collections [file...]`: every collection is Effect's, never the native Map or Set, as a value or a type. Given
+ * files it reads only those, which is how an edit is answered at once.
+ */
+export const collectionsCommand = Command.make("collections", { files }, (flags) =>
+  Effect.flatMap(collections(flags.files), emit(collectionsSentence))
+).pipe(
+  Command.withDescription(
+    "Every collection is HashMap, HashSet, MutableHashMap or MutableHashSet, never the native Map or Set"
+  )
 )
 
 /**
@@ -282,6 +305,7 @@ export const lawsCommand = Command.make("laws").pipe(
     assertionsCommand,
     blockFilesCommand,
     boundariesCommand,
+    collectionsCommand,
     defaultsCommand,
     deprecatedApisCommand,
     diagnosticsCommand,
@@ -308,6 +332,7 @@ export const lawsCommand = Command.make("laws").pipe(
     screensCommand,
     serviceShapeCommand,
     tagsCommand,
+    throwCommand,
     tryCommand
   ])
 )

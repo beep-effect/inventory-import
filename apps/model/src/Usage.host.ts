@@ -39,7 +39,7 @@ export const usageLayerOptions = {
  * The usage model hosted, on the platform provided to it, its view's `validate` reading the member record through the
  * kernel's `SessionLookup` the Worker gives it. Its commands, events and reads are traced and counted by the library
  * itself (`Domain.send`, `Domain.decide`, `domain.commands` and the rest, `@alchemy.run/domain/src/Telemetry.layer.ts`),
- * into whatever exporter the Worker is given (`Telemetry.ts`).
+ * into whatever exporter the Worker is given (`Telemetry.layer.ts`).
  */
 export const UsageHosted = Usage.layer(AllowanceTodayLive, usageLayerOptions)
 
