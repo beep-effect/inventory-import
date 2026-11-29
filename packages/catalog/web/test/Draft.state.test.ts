@@ -10,8 +10,11 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import { DecisionDelta, decisionFromFlags, StaleAccept } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
-import { DraftEffect, DraftEvent, emptyDraft, Keep, notSaved, Said, shown, step, waiting } from "../src/Draft.state.ts"
+import { DraftEffect, DraftEvent, emptyDraft, Keep, notSaved, Said } from "../src/Draft.state.ts"
 import type { Draft, Side, Waiting } from "../src/Draft.state.ts"
+import { step } from "../src/Draft.rules.ts"
+import { shown } from "../src/internal/draftHolds.ts"
+import { waiting } from "../src/internal/draftSends.ts"
 import {
   accepted,
   broken,

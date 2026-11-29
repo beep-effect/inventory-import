@@ -16,19 +16,11 @@ import * as R from "effect/Record"
 import * as Str from "effect/String"
 import { DecidedSince, StaleAccept } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { DecisionDelta, SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
-import {
-  DraftEffect,
-  DraftEvent,
-  Keep,
-  linesShown,
-  over,
-  Said,
-  sameDecision,
-  shown,
-  step,
-  waiting
-} from "../../src/Draft.state.ts"
+import { DraftEffect, DraftEvent, Keep, over, Said, sameDecision } from "../../src/Draft.state.ts"
 import type { Draft, LinePick, Named, RowChanges, Side } from "../../src/Draft.state.ts"
+import { step } from "../../src/Draft.rules.ts"
+import { linesShown, shown } from "../../src/internal/draftHolds.ts"
+import { waiting } from "../../src/internal/draftSends.ts"
 import { lineGroups, lineWords } from "../../src/internal/leftOver.ts"
 import { updateWorld } from "./draftWorld.ts"
 import type { Save, Snapshot, Value, World, WorldState } from "./draftWorld.ts"
