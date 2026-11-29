@@ -78,7 +78,9 @@ profile, its copied tests included, with no override.
   `packages/tooling/tool/cli/ledgers/unsafe-asserts.json`, counted by file and exact reason. `assertions:check` refuses
   unlisted calls, stale entries, indirect helper values and counts or reasons added against the branch's base, even when source and ledger
   change together. The first ledger is a proposal for Benjamin's approval; later approvals only decrease. Fewer than
-  15 calls are allowed. The old `assertions.json` stays as a migration receipt; an own file removed from the old
+  15 calls are allowed. `cast` of `effect/Function` is the same claim made as a call (its target type inferred, no
+  reason given), which the lint rule does not see: `assertions:check` refuses any import, re-export or namespace use
+  of it outside the hashed kit. The old `assertions.json` stays as a migration receipt; an own file removed from the old
   override must hold zero assertions. The vendored kit and registry lists retain their existing accounting.
 - **Failures stay typed**: errors a caller can act on are `Schema.TaggedError`s (no class extending `Error`); no
   `try/catch` in a generator, no `async` function, no `new Promise`; `Effect.try` and `Effect.tryPromise` always have
