@@ -14,7 +14,7 @@ import type { Counts, FilterId, Fix, FixGroup, RowView } from "../../ReviewRegio
 import * as A from "effect/Array"
 import * as Order from "effect/Order"
 import { dual, identity, pipe } from "effect/Function"
-import { originText } from "./totalCells.ts"
+import { originText } from "../schema/totalCells.ts"
 
 /** Undecided rows of one problem kind: none when the kind has no row waiting. */
 export const kindCount = dual<(kind: string) => (counts: Counts) => number, (counts: Counts, kind: string) => number>(

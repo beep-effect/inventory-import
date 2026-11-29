@@ -55,8 +55,8 @@ const Report = S.Struct({
 type Report = typeof Report.Type
 
 const here = new URL("../../../../../", import.meta.url).pathname
-// The Verify template needs the prover, which is installed at the root only once a package asks for it. Until then
-// this test says plainly that it did not run it, and the template is checked by hand.
+// The Verify template needs the prover, which this package lists among its devDependencies. On a checkout whose
+// install does not have it, this test says plainly that it did not run that template, and it is checked by hand.
 // Resolved as an import is: the resolver answers where it is, or refuses when nothing is installed.
 const proverInstalled = Result.isSuccess(Result.try(() => import.meta.resolve("@alchemy.run/domain/package.json")))
 const templates = proverInstalled

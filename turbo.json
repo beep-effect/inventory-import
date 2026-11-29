@@ -157,6 +157,12 @@
       ],
       "outputs": []
     },
+    // Every tsconfig that compiles files is named for fallow's type-aware pass, and nothing else is (goals/fallow).
+    "//#fallow-projects:check": {
+      "dependsOn": ["@beep/repo-cli#transit"],
+      "inputs": [".fallowrc.jsonc", "**/tsconfig.json", "**/tsconfig.*.json", "packages/tooling/tool/cli/src/**"],
+      "outputs": []
+    },
     // Every package with screens is in both lists Tailwind reads class names from (`beep laws screens`).
     "//#screens:check": {
       "dependsOn": ["@beep/repo-cli#transit"],

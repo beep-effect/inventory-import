@@ -21,6 +21,7 @@ import { encodedSentence, encodedTests } from "./Encoded.check.ts"
 import { imports } from "./EffectImports.check.ts"
 import { effectImportsSentence } from "./EffectImports.schema.ts"
 import { exactExports, exportsSentence } from "./Exports.check.ts"
+import { fallowProjects, fallowProjectsSentence } from "./FallowProjects.check.ts"
 import { collections, collectionsSentence } from "./Collections.check.ts"
 import {
   emptyChecks,
@@ -89,6 +90,15 @@ export const screensCommand = Command.make("screens", {}, () => Effect.flatMap(s
 export const deprecatedApisCommand = Command.make("deprecated-apis", {}, () =>
   Effect.flatMap(deprecatedApis(), emit(deprecatedApisSentence))
 ).pipe(Command.withDescription("No deprecated API is used, in any code file git would commit outside .agents"))
+
+/** `laws fallow-projects`: every TypeScript project that compiles files is named for fallow's type-aware pass. */
+export const fallowProjectsCommand = Command.make("fallow-projects", {}, () =>
+  Effect.flatMap(fallowProjects(), emit(fallowProjectsSentence))
+).pipe(
+  Command.withDescription(
+    "Every tsconfig git would commit that compiles files is named in typeAware.projects of .fallowrc.jsonc, and nothing else"
+  )
+)
 
 /** `laws keys`: no key-shaped string in any file git would commit. */
 export const keysCommand = Command.make("keys", {}, () => Effect.flatMap(keys(), emit(keysSentence))).pipe(
@@ -336,6 +346,7 @@ export const lawsCommand = Command.make("laws").pipe(
     emptyChecksCommand,
     encodedCommand,
     exportsCommand,
+    fallowProjectsCommand,
     fastRefreshCommand,
     fnReturnCommand,
     keysCommand,
