@@ -8,10 +8,9 @@
 import { $RepoCliId } from "@beep/identity/packages"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
-import * as Order from "effect/Order"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
-import { AlwaysRunKind, alwaysRunLabel, alwaysRunMatch } from "./CheckProfile.schema.ts"
+import { AlwaysRunKind, alwaysRunLabel, alwaysRunMatch, ownerOf, reachedFrom } from "./CheckProfile.schema.ts"
 
 const $I = $RepoCliId.create("commands/Check/CheckAffects.schema")
 
@@ -101,35 +100,6 @@ export declare namespace AffectsVerdict {
   }
 }
 
-/** The longest folder first, so a path's workspace is the innermost one that holds it. */
-const deepestFirst = Order.mapInput(Order.Number, (pkg: AffectsPackage) => -pkg.dir.length)
-
-/** The workspace a path is in: the one whose folder is the longest that holds it. */
-const owner = (packages: ReadonlyArray<AffectsPackage>, file: string) =>
-  A.head(
-    A.sort(
-      A.filter(packages, (pkg) => Str.startsWith(`${pkg.dir}/`)(file)),
-      deepestFirst
-    )
-  )
-
-/** The subjects and every workspace they depend on, at any depth, in the order they are reached. */
-const reachedFrom = (
-  packages: ReadonlyArray<AffectsPackage>,
-  names: ReadonlyArray<string>,
-  from: ReadonlyArray<string>
-): ReadonlyArray<string> => {
-  const next = A.dedupe([
-    ...from,
-    ...A.flatMap(
-      A.filter(packages, (pkg) => A.contains(from, pkg.name)),
-      (pkg: AffectsPackage): ReadonlyArray<string> =>
-        A.filter(pkg.dependencies, (dependency) => A.contains(names, dependency))
-    )
-  ])
-  return next.length === from.length ? from : reachedFrom(packages, names, next)
-}
-
 /** "1 file", "2 files". */
 const files = (count: number): string => `${count} changed file${count === 1 ? "" : "s"}`
 
@@ -137,11 +107,7 @@ const files = (count: number): string => `${count} changed file${count === 1 ? "
 export const affectsVerdict = (input: AffectsInput): AffectsVerdict => {
   const names = A.map(input.packages, (pkg) => pkg.name)
   const unknownSubjects = A.filter(input.subjects, (subject) => !A.contains(names, subject))
-  const reached = reachedFrom(
-    input.packages,
-    names,
-    A.filter(input.subjects, (subject) => A.contains(names, subject))
-  )
+  const reached = reachedFrom(input.packages)(A.filter(input.subjects, (subject) => A.contains(names, subject)))
   const matches = A.flatMap(input.changedFiles, (file): ReadonlyArray<AffectsMatch> =>
     O.match(alwaysRunMatch(file), {
       onSome: (entry) => [
@@ -154,7 +120,7 @@ export const affectsVerdict = (input: AffectsInput): AffectsVerdict => {
       ],
       onNone: () =>
         O.match(
-          O.filter(owner(input.packages, file), (pkg) => A.contains(reached, pkg.name)),
+          O.filter(ownerOf(input.packages)(file), (pkg) => A.contains(reached, pkg.name)),
           {
             onNone: () => [],
             onSome: (pkg) => [

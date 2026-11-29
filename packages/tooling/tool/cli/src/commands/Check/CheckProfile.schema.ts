@@ -495,34 +495,39 @@ export declare namespace ProfileInput {
   }
 }
 
-/** The longest folder first, so a path's workspace is the innermost one that holds it. */
-const deepestFirst = Order.mapInput(Order.Number, (pkg: ProfilePackage) => -pkg.dir.length)
+/** What placing a path and walking the graph need of a workspace. */
+interface Placeable {
+  readonly name: string
+  readonly dir: string
+  readonly dependencies: ReadonlyArray<string>
+}
 
-/** The workspace a path is in: the one whose folder is the longest that holds it. */
-const owner = (packages: ReadonlyArray<ProfilePackage>, path: string): O.Option<ProfilePackage> =>
-  A.head(
-    A.sort(
-      A.filter(packages, (pkg) => Str.startsWith(`${pkg.dir}/`)(path)),
-      deepestFirst
+/** The workspace a path is in: the one whose folder is the longest that holds it, so a nested one is not its parent. */
+export const ownerOf =
+  <P extends Placeable>(packages: ReadonlyArray<P>) =>
+  (path: string): O.Option<P> =>
+    A.head(
+      A.sort(
+        A.filter(packages, (pkg) => Str.startsWith(`${pkg.dir}/`)(path)),
+        Order.mapInput(Order.Number, (pkg: P) => -pkg.dir.length)
+      )
     )
-  )
 
 /** The named workspaces and every workspace they depend on, at any depth, in the order they are reached. */
-const reachedFrom = (
-  packages: ReadonlyArray<ProfilePackage>,
-  names: ReadonlyArray<string>,
-  from: ReadonlyArray<string>
-): ReadonlyArray<string> => {
-  const next = A.dedupe([
-    ...from,
-    ...A.flatMap(
-      A.filter(packages, (pkg) => A.contains(from, pkg.name)),
-      (pkg: ProfilePackage): ReadonlyArray<string> =>
-        A.filter(pkg.dependencies, (dependency) => A.contains(names, dependency))
-    )
-  ])
-  return next.length === from.length ? from : reachedFrom(packages, names, next)
-}
+export const reachedFrom =
+  (packages: ReadonlyArray<Placeable>) =>
+  (from: ReadonlyArray<string>): ReadonlyArray<string> => {
+    const names = A.map(packages, (pkg: Placeable) => pkg.name)
+    const next = A.dedupe([
+      ...from,
+      ...A.flatMap(
+        A.filter(packages, (pkg: Placeable) => A.contains(from, pkg.name)),
+        (pkg: Placeable): ReadonlyArray<string> =>
+          A.filter(pkg.dependencies, (dependency) => A.contains(names, dependency))
+      )
+    ])
+    return next.length === from.length ? from : reachedFrom(packages)(next)
+  }
 
 /** What one changed path is: a document, an unknown path, or code with the workspaces a change to it changes. */
 interface Placed {
@@ -539,7 +544,7 @@ const place =
     const reads = A.filter(input.taskReads, (read) => globFits(read.glob)(path))
     const readers = A.map(A.filter(reads, TaskRead.guards.One), (read) => read.reader)
     const everyone = A.some(reads, TaskRead.guards.Every)
-    const owned = A.map(O.toArray(owner(input.packages, path)), (pkg) => pkg.name)
+    const owned = A.map(O.toArray(ownerOf(input.packages)(path)), (pkg) => pkg.name)
     const touches = A.dedupe([...owned, ...readers])
     const read = everyone || A.isReadonlyArrayNonEmpty(touches)
     const document = !read && isDocument(path)
@@ -615,7 +620,7 @@ export const changeProfile = (input: ProfileInput): ChangeProfile => {
       (pkg) => pkg.name
     )
   ])
-  const reached = reachedFrom(input.packages, names, subjects)
+  const reached = reachedFrom(input.packages)(subjects)
   const reaching = A.filter(placed, (one) => one.everyone || A.some(one.touches, (name) => A.contains(reached, name)))
   return O.match(A.head(reaching), {
     onNone: () =>

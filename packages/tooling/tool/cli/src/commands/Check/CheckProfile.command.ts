@@ -17,6 +17,7 @@ import * as Str from "effect/String"
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { decodeJsonc } from "../../Sync.rules.ts"
+import { changedSince, workspacePackages } from "./CheckChange.task.ts"
 import type { ChangeProfile, ProfileJob } from "./CheckProfile.schema.ts"
 import {
   ProfileInput,
@@ -98,22 +99,8 @@ export const profileFacts = Effect.fn("Check.profile.facts")(function* (): Effec
   RepoError,
   Repo
 > {
-  const repo = yield* Repo
-  const workspaces = yield* repo.workspaces
+  const packages = yield* workspacePackages()
   const taskReads = yield* taskReadsOf()
-  const packages = A.flatMap(workspaces, ({ dir, manifest }) =>
-    A.map(O.toArray(O.fromUndefinedOr(manifest.name)), (name) =>
-      ProfilePackage.make({
-        name,
-        dir: repo.relative(dir, repo.root),
-        scripts: R.keys(manifest.scripts),
-        dependencies: A.flatMap(
-          [manifest.dependencies, manifest.devDependencies, manifest.peerDependencies],
-          (dependencies) => A.flatMap(O.toArray(O.fromUndefinedOr(dependencies)), R.keys)
-        )
-      })
-    )
-  )
   return { packages, taskReads }
 })
 
@@ -136,11 +123,9 @@ const profileOf = Effect.fn("Check.profile.read")(function* (options: {
   const merge = yield* git(["merge-base", "HEAD", base])
   const from = O.filter(O.map(merge, Str.trim), Str.isNonEmpty)
   if (O.isNone(from)) return unreadableProfile({ job, why: `HEAD has no merge base with ${base}` })
-  const diff = yield* git(["diff", "--name-only", "-z", from.value, "--"])
-  const untracked = yield* git(["ls-files", "--others", "--exclude-standard", "-z"])
-  if (O.isNone(diff) || O.isNone(untracked))
-    return unreadableProfile({ job, why: "git could not list the changed files" })
-  const changedFiles = A.filter(Str.split("\0")(`${diff.value}${untracked.value}`), Str.isNonEmpty)
+  const changed = yield* changedSince(from.value).pipe(Effect.option)
+  if (O.isNone(changed)) return unreadableProfile({ job, why: "git could not list the changed files" })
+  const changedFiles = changed.value
   const facts = yield* profileFacts().pipe(Effect.result)
   if (Result.isFailure(facts))
     return unreadableProfile({
