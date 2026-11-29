@@ -42,13 +42,13 @@ import {
   noBrowser,
   resultLine,
   stoppedWords,
-  threwLine,
   thrownWords,
   typedAt,
   wrongLine
 } from "./GridKeys.rules.ts"
 import type { ServerLate, ServerStopped } from "./Journey.errors.ts"
 import { StepThrew } from "./Journey.errors.ts"
+import { threwLine } from "./Journey.rules.ts"
 import { Journey } from "./Journey.service.ts"
 
 /** What a step threw, kept whole. */

@@ -11,6 +11,7 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
+import type * as PlatformError from "effect/PlatformError"
 import type * as Scope from "effect/Scope"
 import * as Stdio from "effect/Stdio"
 import * as Stream from "effect/Stream"
@@ -141,15 +142,12 @@ const make = Effect.fnUntraced(function* (
     return yield* Effect.scoped(
       Effect.gen(function* () {
         const handle = yield* spawned({ tool, streams: { stdin: "ignore" } })
-        const [stdout, stderr, code] = yield* Effect.all(
-          [
-            handle.stdout.pipe(Stream.decodeText, Stream.mkString),
-            handle.stderr.pipe(Stream.decodeText, Stream.mkString),
-            handle.exitCode
-          ],
+        const text = (stream: Stream.Stream<Uint8Array, PlatformError.PlatformError>) =>
+          stream.pipe(Stream.decodeText, Stream.mkString)
+        return yield* Effect.all(
+          { stdout: text(handle.stdout), stderr: text(handle.stderr), code: handle.exitCode },
           { concurrency: "unbounded" }
         )
-        return { stdout, stderr, code }
       })
     ).pipe(Effect.mapError(unstarted(tool)))
   })

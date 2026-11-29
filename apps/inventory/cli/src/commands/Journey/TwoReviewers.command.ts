@@ -40,6 +40,7 @@ import type { ToolUnstarted } from "../../Cli.errors.ts"
 import { CommandFailed } from "../../Cli.errors.ts"
 import type { ServerLate, ServerStopped } from "./Journey.errors.ts"
 import { JourneyFailed, StepThrew } from "./Journey.errors.ts"
+import { threwLine } from "./Journey.rules.ts"
 import { Journey } from "./Journey.service.ts"
 import type { Expectation, GroupRow, Judged, Reloaded, Seen, SignedIn } from "./TwoReviewers.rules.ts"
 import {
@@ -56,7 +57,6 @@ import {
   passedLine,
   seenText,
   stoppedWords,
-  threwLine,
   untouched
 } from "./TwoReviewers.rules.ts"
 

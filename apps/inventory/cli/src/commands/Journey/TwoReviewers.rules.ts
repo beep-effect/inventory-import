@@ -217,13 +217,6 @@ export const differences = (input: { readonly seen: Seen; readonly expect: Expec
 export const seenText = (seen: Seen): string => Formatter.formatJson(seen, { space: 2 })
 
 /**
- * The failure kept for what a page threw.
- *
- * @category rules
- */
-export const threwLine = (thrown: unknown): string => `the page threw: ${Formatter.format(thrown)}`
-
-/**
  * The first line: the browser, its version, the server's port and the expectation.
  *
  * @category rules

@@ -1,10 +1,11 @@
 /**
  * What both browser journeys read the same way: where a browser may be, the development server's words without their
- * colour, and when those words say the server serves its port.
+ * colour, when those words say the server serves its port, and what a page threw.
  *
  * @packageDocumentation
  */
 
+import * as Formatter from "effect/Formatter"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
@@ -49,3 +50,10 @@ export const servesOn = (input: { readonly said: string; readonly port: number }
  * @category constants
  */
 export const serverLimit = "180 seconds"
+
+/**
+ * The failure kept for what a page threw, written as `Formatter.format` writes it (`Error: ...`).
+ *
+ * @category rules
+ */
+export const threwLine = (thrown: unknown): string => `the page threw: ${Formatter.format(thrown)}`

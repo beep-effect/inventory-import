@@ -216,13 +216,6 @@ export const loggedLine = (input: { readonly type: string; readonly text: string
     : O.none()
 
 /**
- * The failure kept for what the page threw.
- *
- * @category rules
- */
-export const threwLine = (thrown: unknown): string => `the page threw: ${Formatter.format(thrown)}`
-
-/**
  * The first line: the browser, its version and the server's port.
  *
  * @category rules
