@@ -276,7 +276,7 @@ const screen = (slug: string): ReadonlyArray<TemplateFile> => {
         "/* The design system's theme, and the files Tailwind reads class names from: this folder and the components. */",
         '@import "@inventory/ui/theme.css";',
         '@source "./";',
-        '@source "../../../packages/ui/src";'
+        '@source "../../../packages/foundation/ui-system/ui/src";'
       ])
     },
     {

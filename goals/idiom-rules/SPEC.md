@@ -9,7 +9,7 @@ from: explorations/ideal-architecture
 # Idiom rules
 
 On 2026-11-29 Benjamin set three rules, pointing at
-`packages/access/host/src/PeopleStore.adapter.ts:149`, `packages/ui/src/components/data-table/data-table-state.ts:104`
+`packages/access/host/src/PeopleStore.adapter.ts:149`, `packages/foundation/ui-system/ui/src/components/data-table/data-table-state.ts:104`
 and `packages/catalog/model/src/Import/Imports.handler.ts:1-3` as examples. His words and his answers are in the
 decision log (see Decisions below). [PLAN.md](PLAN.md) has the order of the work, who does each part and where it
 stands.
@@ -78,17 +78,17 @@ under those roots. These counts are the reader's, not the laws'. The laws count 
 
 | Rule | Today |
 | --- | --- |
-| I2, `.length` | 407 places in 122 files: 386 compared with zero, 10 negated, 10 used as a condition, 1 compared with one. Of them, 371 are in `src` and 36 in tests; 109 are in the vendored `packages/ui/src/components` and `hooks` |
+| I2, `.length` | 407 places in 122 files: 386 compared with zero, 10 negated, 10 used as a condition, 1 compared with one. Of them, 371 are in `src` and 36 in tests; 109 are in the vendored `packages/foundation/ui-system/ui/src/components` and `hooks` |
 | I2, `""` | 219 comparisons in 112 files, found with `rg` (which did not leave out the hashed kit); 33 are in the vendored ui components |
 | I3, a `//` header | 618 files (382 `src`, 236 tests); 38 are vendored ui components |
 | I3, no header | 340 files: 101 of our own source modules must gain one; 78 vendored components, 31 config files and 130 tests may stay without |
 | I3, a first JSDoc block with no `@packageDocumentation` | 17 files. It is a header missing its tag or the doc of the first declaration; step 3's law tells them apart |
 | I3, already in form | 204 files, none with `@since` |
 
-Most places are in a few packages. Length tests: `packages/ui` (115), `packages/tooling/tool` (94),
+Most places are in a few packages. Length tests: `packages/foundation/ui-system/ui` (115), `packages/tooling/tool` (94),
 `packages/catalog/web` (55), `packages/catalog/model` (52), `packages/review` (40), `packages/foundation/modeling` (17).
 `//` headers: `packages/catalog/model` (175), `packages/catalog/contract` (70), `packages/tooling/tool` (47),
-`packages/ui` (44), `packages/catalog/web` (40), `packages/foundation/modeling` (34). Every other package has
+`packages/foundation/ui-system/ui` (44), `packages/catalog/web` (40), `packages/foundation/modeling` (34). Every other package has
 between 1 and 27.
 
 The vendored components keep Stage D, the type-check exception that turns every Effect language-service rule off

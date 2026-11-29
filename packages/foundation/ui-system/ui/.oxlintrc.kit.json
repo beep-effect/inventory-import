@@ -1,0 +1,10 @@
+{
+  // The atoms rule on the vendored kit (goals/atoms, "The kit on atoms"): no effect hook, and no state hook where an
+  // atom can do the job, read only in the kit files that have moved to atoms. The design lints of `.oxlintrc.json`
+  // cannot hold here (these components are the design system), so this profile extends the atoms rule alone. It reads
+  // the two folders whole since batch 4 (2026-11-29): every file of the kit is held, and a new one from a registry is
+  // moved to atoms before it passes. A file listed here and changed from its registry says so on its first line.
+  "$schema": "../../../../node_modules/@effect/tsgo/oxlint-schema.json",
+  "extends": ["../../../../.oxlintrc.atoms.jsonc"],
+  "ignorePatterns": ["**/*", "!src/", "!src/components/", "!src/components/**", "!src/hooks/", "!src/hooks/**"]
+}

@@ -45,7 +45,7 @@
  * Two lists, each by name. `promiseEntryPoints`: where a platform calls in and takes a Promise, which may run an
  * Effect as one and name the type. `ledgers/promises.json`: the files that use Promises today, each with how many places,
  * which only falls (`internal/ledger.ts`): a listed file that gains a use is refused, one that loses one is refused
- * until its number is lowered, one with none comes off. The components and hooks under `packages/ui/` came from
+ * until its number is lowered, one with none comes off. The components and hooks under `packages/foundation/ui-system/ui/` came from
  * registries, but every one has been changed here since it was first committed and nothing holds it to its registry,
  * so they are read and listed like any other file.
  *

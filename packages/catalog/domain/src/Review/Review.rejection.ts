@@ -5,11 +5,31 @@
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 
+import type { ConfirmedSince, MatchedSince, OpenImportRefusal } from "../Import/Import.rejection.ts"
+import { ImportNotFound, NoImportThere } from "../Import/Import.rejection.ts"
+import * as RowState from "../Row/Row.state.ts"
 import { Change } from "../values/Change.value.ts"
+import type { ImportKey } from "../values/ImportKey.id.ts"
+
+/** Refuse a row already owned by a different import or organization. */
+export const requireRowOfImport = Effect.fn("Review.requireRowOfImport")(function* ({
+  row,
+  importId,
+  organizationId
+}: {
+  readonly row: RowState.State
+  readonly importId: ImportKey
+  readonly organizationId: string
+}): Effect.fn.Return<void, ImportNotFound> {
+  if (!RowState.guards.Untouched(row) && (row.importId !== importId || row.organizationId !== organizationId)) {
+    return yield* ImportNotFound.make({ reason: NoImportThere })
+  }
+})
 
 /**
  * Whose a decision or an undo on a row is, and the change that recorded it: what a refusal that names one hands back.
@@ -98,3 +118,9 @@ export class DecidedBeforeTheConfirm extends Domain.Rejection(
   {},
   { description: "The decision was made before a confirm that stands, so it is not undone here" }
 ) {}
+
+/** An open import is required, and its confirmation count must match what the reviewer saw. */
+export type ReviewRefusal = OpenImportRefusal | ConfirmedSince
+
+/** A row action also checks the group, the matching and the last undo the reviewer saw. */
+export type RowReviewRefusal = ReviewRefusal | GroupedSince | MatchedSince | UndoneSince
