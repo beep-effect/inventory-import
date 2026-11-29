@@ -5,13 +5,12 @@ import {
   flip,
   hide,
   limitShift,
-  type Middleware,
   offset,
   arrow as onArrow,
-  type Placement,
   shift,
   useFloating
 } from "@floating-ui/react-dom"
+import type { Middleware, Placement } from "@floating-ui/react-dom"
 import { cn } from "cn"
 import { Direction as DirectionPrimitive, Slot as SlotPrimitive } from "radix-ui"
 import { useComposedRefs, useLayoutEffect } from "radix-ui/internal"

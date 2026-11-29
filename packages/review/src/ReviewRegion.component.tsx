@@ -20,7 +20,8 @@ import * as A from "effect/Array"
 import * as O from "effect/Option"
 import { useAtomMount, useAtomSet, useAtomSubscribe, useAtomValue } from "@effect/atom-react"
 import * as Atom from "effect/reactivity/Atom"
-import { type ReactNode, Suspense, useId, useRef } from "react"
+import { Suspense, useId, useRef } from "react"
+import type { ReactNode } from "react"
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
 import {
   AlertDialog,
@@ -58,17 +59,10 @@ import { ReviewGrid } from "./internal/ReviewGrid.tsx"
 import { GridScope } from "./internal/ReviewGrid.atoms.ts"
 import { ReviewQueue } from "./internal/ReviewQueue.tsx"
 import { WorkList } from "./internal/WorkList.tsx"
-import {
-  Density,
-  density as keptDensity,
-  type Region,
-  type RegionInput,
-  type RegionTable,
-  RegionScope,
-  type RegionUi,
-  TableScope
-} from "./ReviewRegion.atoms.ts"
-import { FilterId, type ReviewRegionProps, type RowView } from "@inventory/review/ReviewTypes"
+import { Density, density as keptDensity, RegionScope, TableScope } from "./ReviewRegion.atoms.ts"
+import type { Region, RegionInput, RegionTable, RegionUi } from "./ReviewRegion.atoms.ts"
+import { FilterId } from "@inventory/review/ReviewTypes"
+import type { ReviewRegionProps, RowView } from "@inventory/review/ReviewTypes"
 import { ActivityPanel } from "./internal/region/ActivityPanel.tsx"
 import { ToolButton } from "./internal/region/ToolButton.tsx"
 

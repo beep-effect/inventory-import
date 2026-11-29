@@ -32,7 +32,8 @@ import { Repo } from "../../Repo.service.ts"
 import { scratchpadFolder } from "../../Repo.schema.ts"
 import { EffectImportsFinding } from "./EffectImports.schema.ts"
 import { judgeCode, repairCode } from "./internal/effectImportsCode.ts"
-import { type Installed, judgeText, lineOf } from "./internal/effectImportsJudge.ts"
+import { judgeText, lineOf } from "./internal/effectImportsJudge.ts"
+import type { Installed } from "./internal/effectImportsJudge.ts"
 
 /** The standard shows wrong imports on purpose. */
 const standard = "docs/standards/effect-imports.md"

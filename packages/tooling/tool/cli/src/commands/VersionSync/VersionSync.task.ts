@@ -32,19 +32,12 @@ import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
-import { Repo, type Workspace } from "../../Repo.service.ts"
-import {
-  blankComments,
-  decodeJsonc,
-  type Found,
-  type FoundBlock,
-  lineAt,
-  literally,
-  entriesOf,
-  objectOf,
-  stringValues
-} from "../../Sync.rules.ts"
-import { Drift, mergePlans, type Mode, Plan, Problem, settle } from "../../Sync.schema.ts"
+import { Repo } from "../../Repo.service.ts"
+import type { Workspace } from "../../Repo.service.ts"
+import { blankComments, decodeJsonc, lineAt, literally, entriesOf, objectOf, stringValues } from "../../Sync.rules.ts"
+import type { Found, FoundBlock } from "../../Sync.rules.ts"
+import { Drift, mergePlans, Plan, Problem, settle } from "../../Sync.schema.ts"
+import type { Mode } from "../../Sync.schema.ts"
 
 const $I = $RepoCliId.create("commands/VersionSync/VersionSync.rules")
 

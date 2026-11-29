@@ -5,11 +5,8 @@ import { dual } from "effect/Function"
 // The comparison and the write are one thing, whatever lands in between. Over the in-memory twins; the same on D1 is in
 // the app's WaitedRows and MatchAtomic slow tests.
 import { describe, expect, layer } from "@effect/vitest"
-import {
-  type DecidedSince,
-  decisionFromFlags,
-  RowDecisionFlags
-} from "@inventory/catalog-contract/Import/Decision.payload"
+import { decisionFromFlags, RowDecisionFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { DecidedSince } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import {
   AlreadyImported,
@@ -24,7 +21,8 @@ import { decisionsMoved, draftTries, ImportStore } from "@inventory/catalog-mode
 import { noItemsRead } from "@inventory/catalog-model/Import/values/ItemsAsRead.value"
 import { importsEndpoints } from "@inventory/catalog-model/Import/Imports.handler"
 import { ItemsOfRow } from "@inventory/catalog-model/Review/ItemsOfRow.reference"
-import { type ItemsOfRow as ItemsOfRowShape, itemsOfRow } from "@inventory/catalog-model/Review/Review.rules"
+import { itemsOfRow } from "@inventory/catalog-model/Review/Review.rules"
+import type { ItemsOfRow as ItemsOfRowShape } from "@inventory/catalog-model/Review/Review.rules"
 import { catalogMemory, CatalogMemoryRef } from "@inventory/catalog-model/Catalog.memory"
 import { Forbidden } from "@inventory/kernel/AccessError"
 import type { Member } from "@inventory/kernel/Member"

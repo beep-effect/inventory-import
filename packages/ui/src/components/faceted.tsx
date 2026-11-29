@@ -11,17 +11,14 @@ import * as O from "effect/Option"
 import * as Atom from "effect/reactivity/Atom"
 import { Slot } from "radix-ui"
 import {
-  type ComponentProps,
   createContext,
-  type ReactNode,
-  type Ref,
-  type RefCallback,
   // The parts of a `Faceted` read what it was drawn with (its value, items and handlers) in the same draw; an atom
   // would need them written during the draw or after it, in an effect.
   // oxlint-disable-next-line no-restricted-imports
   useContext,
   useId
 } from "react"
+import type { ComponentProps, ReactNode, Ref, RefCallback } from "react"
 
 import {
   Command,

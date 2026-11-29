@@ -30,16 +30,8 @@ import { kept } from "@inventory/review/Kept"
 import { progressKey } from "@inventory/review/SavedProgress"
 import { leavingApp } from "@inventory/ui/Route"
 import { call } from "./Catalog.runtime.ts"
-import {
-  decisionsIn,
-  type Draft,
-  eachOnce,
-  emptyDraft,
-  type Named,
-  startAgain,
-  type Waiting,
-  waiting
-} from "./Draft.state.ts"
+import { decisionsIn, eachOnce, emptyDraft, startAgain, waiting } from "./Draft.state.ts"
+import type { Draft, Named, Waiting } from "./Draft.state.ts"
 import { fileNameOf, StoredWaiting, storedFromText, toStored, toWaiting } from "./internal/storedWaiting.ts"
 import { leaveRemoved, leaveTakenUp } from "./Notices.atoms.ts"
 

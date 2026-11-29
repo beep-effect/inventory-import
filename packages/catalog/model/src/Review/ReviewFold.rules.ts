@@ -5,12 +5,8 @@
 // the list of row ids that got each one, in the same order. The fold judges no row: `review` stays the one function
 // that does, and is run on what the fold gives. The one thing not to break: every reader of a group (a screen, the
 // projection that writes a group's rows) lays the same patch, this one.
-import {
-  decisionOf,
-  nothingDecided,
-  RowDecision,
-  type SavedDecisions
-} from "@inventory/catalog-contract/Import/Decision.payload"
+import { decisionOf, nothingDecided, RowDecision } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
 import {
   hasKeep,
   placeKept,

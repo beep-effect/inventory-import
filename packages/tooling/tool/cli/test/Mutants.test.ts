@@ -12,13 +12,8 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import { RepoError } from "../src/Cli.errors.ts"
-import {
-  applyMutant,
-  copiesFolder,
-  mutants,
-  type MutantsFlags,
-  mutantsSentence
-} from "../src/commands/Mutants/Mutants.task.ts"
+import { applyMutant, copiesFolder, mutants, mutantsSentence } from "../src/commands/Mutants/Mutants.task.ts"
+import type { MutantsFlags } from "../src/commands/Mutants/Mutants.task.ts"
 import {
   Mutant,
   MutantKey,
@@ -27,7 +22,8 @@ import {
   TestFile,
   VitestReport
 } from "../src/commands/Mutants/Mutants.schema.ts"
-import { Vitest, type VitestAnswer } from "../src/commands/Mutants/Vitest.service.ts"
+import { Vitest } from "../src/commands/Mutants/Vitest.service.ts"
+import type { VitestAnswer } from "../src/commands/Mutants/Vitest.service.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import { inTree, json, printed } from "./support/tree.ts"

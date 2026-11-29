@@ -4,7 +4,8 @@
 // same; the actor a call is run as is the verdict's member, role included; its spans and log lines carry ids and the
 // role only; and a refused call runs nothing. What it does not hold: the socket a live read is pushed over (the
 // Durable Objects host closes it at that expiry), which runs only on a deploy or under `alchemy dev`.
-import { CurrentExpiry, type Expiry } from "@alchemy.run/domain/RequestContext"
+import { CurrentExpiry } from "@alchemy.run/domain/RequestContext"
+import type { Expiry } from "@alchemy.run/domain/RequestContext"
 import { describe, expect, it } from "@effect/vitest"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"

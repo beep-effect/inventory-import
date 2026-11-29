@@ -7,7 +7,8 @@ import * as O from "effect/Option"
 import * as Eq from "effect/Equal"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
-import { type SubmitEvent, useRef } from "react"
+import { useRef } from "react"
+import type { SubmitEvent } from "react"
 import * as DateTime from "effect/DateTime"
 import * as A from "effect/Array"
 import * as R from "effect/Record"
@@ -25,15 +26,15 @@ import { catalogApi } from "./Catalog.runtime.ts"
 import { sayError } from "@inventory/client/SayError"
 import {
   answererName,
-  type Conversation,
   conversationKey,
   emptyConversation,
-  type Entry,
   lastAnsweredByRules,
   readConversation,
   writeConversation
 } from "./Conversation.state.ts"
-import { applyAll, describe, overtaken, takeBack, ViewFilter, type ViewState } from "./internal/view.ts"
+import type { Conversation, Entry } from "./Conversation.state.ts"
+import { applyAll, describe, overtaken, takeBack, ViewFilter } from "./internal/view.ts"
+import type { ViewState } from "./internal/view.ts"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { rulesRead } from "@inventory/catalog-model/Assistant/TableView.rules"
 import { maxPrompt } from "@inventory/catalog-contract/Assistant/View.read"

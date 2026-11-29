@@ -22,23 +22,21 @@ import {
   AlertDialogTrigger
 } from "@inventory/ui/components/alert-dialog"
 import { Button } from "@inventory/ui/components/button"
-import { type RecordColumn, RecordsTable } from "@inventory/ui/components/data-table/data-table-records"
+import { RecordsTable } from "@inventory/ui/components/data-table/data-table-records"
+import type { RecordColumn } from "@inventory/ui/components/data-table/data-table-records"
 import { whenShort } from "@inventory/ui/Dates"
 import { importView, reopenImport, takeBackImport } from "./Imports.atoms.ts"
 import { answerOf, invalidate, perKey } from "@inventory/client/Api"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { navigate } from "@inventory/ui/Route"
 import { importAddress } from "./internal/route.ts"
-import {
-  type ChangedItem,
-  ImportEvent,
-  type ImportResult,
-  type ImportView
-} from "@inventory/catalog-contract/Import/Import.read"
-import { outcomeReasonOf, type RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
+import { ImportEvent } from "@inventory/catalog-contract/Import/Import.read"
+import type { ChangedItem, ImportResult, ImportView } from "@inventory/catalog-contract/Import/Import.read"
+import { outcomeReasonOf } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
+import type { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { rowPlace } from "@inventory/catalog-model/Review/Review.rules"
 import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
-import { type StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { download, importWords, notImportedColumn, OutcomePill, Text, when } from "./internal/format.tsx"
 import { toastError } from "@inventory/client/SayError"
 import { catalogKeys } from "./Catalog.data.ts"

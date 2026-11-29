@@ -24,17 +24,14 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { act, saved } from "@inventory/review/ReviewDraft"
 import { ReviewRow } from "@inventory/review/ReviewTypes"
-import {
-  type DecisionDelta,
-  type SaveRequest,
-  decisionFromFlags,
-  type SavedDecisions
-} from "@inventory/catalog-contract/Import/Decision.payload"
+import { decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { DecisionDelta, SaveRequest, SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { AlreadyImported } from "@inventory/catalog-contract/Import/Import.rejection"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
-import { DraftEvent, type RowChanges, settled } from "../src/Draft.state.ts"
+import { DraftEvent, settled } from "../src/Draft.state.ts"
+import type { RowChanges } from "../src/Draft.state.ts"
 import { giveView, importTable, importView, importViewShown } from "../src/Imports.atoms.ts"
 import {
   draftEvents,
