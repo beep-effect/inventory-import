@@ -23,7 +23,7 @@ import {
   type Stepped,
   step,
   type Waiting
-} from "../src/Draft.machine.ts"
+} from "../src/Draft.state.ts"
 import { lineGroups, linesDrawn, lineWords, takeBackLine } from "../src/internal/leftOver.ts"
 import { Notice, noticeWords } from "../src/internal/notices.ts"
 import { waitingFromText } from "../src/internal/storedWaiting.ts"

@@ -43,7 +43,7 @@ import { categories, Category, Uom, type ItemEdit, type StoredItem, uoms } from 
 import type { ItemPage } from "@inventory/catalog-contract/ItemQuery"
 import { ItemChanged } from "@inventory/catalog-contract/Catalog"
 import { sayError } from "@inventory/client/SayError"
-import { catalogKeys } from "./Catalog.keys.ts"
+import { catalogKeys } from "./Catalog.data.ts"
 import { costOf, dimensionsText } from "./internal/itemText.ts"
 import { type ItemForm, type ItemFormProblems, readItemForm } from "@inventory/catalog-model/ItemEdit"
 

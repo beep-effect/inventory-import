@@ -38,7 +38,7 @@ import {
   whileCurrent
 } from "./ReviewDraft.atoms.ts"
 import { acceptsWords } from "./ReviewDraft.atoms.ts"
-import { DraftEvent, type HeldBack, type LinePick } from "./Draft.machine.ts"
+import { DraftEvent, type HeldBack, type LinePick } from "./Draft.state.ts"
 import { type LineGroup, lineGroups, linesAsk, linesAtOnce, linesDrawn, linesTitle } from "./internal/leftOver.ts"
 import { matchColumn, suggestFixes } from "./Imports.atoms.ts"
 import { navigate } from "@inventory/ui/Route"
@@ -55,7 +55,7 @@ import { WhyFlagged } from "./internal/WhyFlagged.tsx"
 import { DimensionsForm, VendorsForm } from "./internal/CellForms.tsx"
 import { heldBackSentence, notImportedColumn, reviewStepWords } from "./internal/format.tsx"
 import { totalText } from "./internal/itemText.ts"
-import { regionColumns, regionKinds, storedChoice, toRegionProblem, toRegionRows } from "./ImportReview.controller.ts"
+import { regionColumns, regionKinds, storedChoice, toRegionProblem, toRegionRows } from "./ImportReview.rules.ts"
 import { toastError } from "@inventory/client/SayError"
 import { offersSuggestions } from "@inventory/catalog-model/Suggest"
 

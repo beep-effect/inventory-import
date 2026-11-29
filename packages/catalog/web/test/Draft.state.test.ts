@@ -22,7 +22,7 @@ import {
   step,
   type Waiting,
   waiting
-} from "../src/Draft.machine.ts"
+} from "../src/Draft.state.ts"
 import {
   accepted,
   broken,

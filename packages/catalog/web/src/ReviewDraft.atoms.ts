@@ -69,8 +69,8 @@ import {
   type StaleAccept,
   step,
   waiting
-} from "./Draft.machine.ts"
-import { toRegionDecisions, toServerDecisions } from "./ImportReview.controller.ts"
+} from "./Draft.state.ts"
+import { toRegionDecisions, toServerDecisions } from "./ImportReview.rules.ts"
 import { changeView, importTable, importView, importViewShown, putConfirmed, viewWith } from "./Imports.atoms.ts"
 
 /**

@@ -22,7 +22,7 @@ import type { ImportView, OpenImports } from "@inventory/catalog-contract/Import
 import type { Field } from "@inventory/catalog-contract/Staged"
 import type { SheetChoice, SheetSummary } from "@inventory/catalog-model/Spreadsheet"
 import { catalogApi } from "./Catalog.runtime.ts"
-import { catalogKeys } from "./Catalog.keys.ts"
+import { catalogKeys } from "./Catalog.data.ts"
 
 /**
  * One import as the server has it now: status, decisions, what is already stored, the result once confirmed. Asked

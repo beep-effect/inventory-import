@@ -421,7 +421,7 @@ step (`packages/catalog/web/src/ResultStep.screen.tsx`) says what it will do and
   statement writes the confirm's row only while the import is open at that revision, and everything after it,
   the unsaved decisions included, checks for that row: on a draft somebody has changed since, nothing is written and
   the answer is `DraftMoved` (409) with the revision the draft is at. The screen then reads the import again, says
-  what changed above the review, and the person confirms again (`Draft.machine.ts`, `ConfirmPressed`).
+  what changed above the review, and the person confirms again (`Draft.state.ts`, `ConfirmPressed`).
 - **A change to a record moves its revision** (`Records.edit`, made on the revision the person saw; the same edit
   again writes nothing). Changed is "saved since", even if the person changed it back: the revision says a person
   touched it.
@@ -444,7 +444,7 @@ A file with a row per item and a quantity column per month, or a row that lists 
 one row. The import does this end to end: one function says how a row becomes records, and the review, the screen,
 the confirm, the result and the take-back key each record on its own id. Files: `packages/catalog/model/src/Review/Review.rules.ts`
 (`ItemsOfRow`, `recordsOfRow`, `rowId`, `rowPlace`), `packages/catalog/model/src/Review/ItemsOfRow.reference.ts`, `packages/catalog/host/src/ImportStore.adapter.ts`,
-`migrations/0001_init.sql` (`part`, `sourcePart`), `packages/catalog/web/src/ImportReview.controller.ts`,
+`migrations/0001_init.sql` (`part`, `sourcePart`), `packages/catalog/web/src/ImportReview.rules.ts`,
 `test/domain/RowParts.test.ts` and `test/server/RowParts.slow.test.ts`. The gallery's "One line, several records"
 (`/gallery/review?state=months`) shows the region with it.
 

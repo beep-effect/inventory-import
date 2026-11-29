@@ -5,7 +5,7 @@ import { ItemFields, active } from "@inventory/catalog-contract/Item"
 import * as BigDecimal from "effect/BigDecimal"
 import type { ReviewColumn } from "@inventory/review/ReviewTypes"
 import { assertTrue } from "@effect/vitest/utils"
-// The review's draft while its screen is open, without the screen: the machine (`Draft.machine.ts`, tested on its own
+// The review's draft while its screen is open, without the screen: the machine (`Draft.state.ts`, tested on its own
 // against every ordering) wired to the import's read and to the server. What is held here is the wiring: that a save
 // sends the rows the person changed and nothing else, that its answer goes into the view held, that the server is
 // asked again when it must be and the ask is not lost, and that leaving and coming back loses nothing.
@@ -31,7 +31,7 @@ import { ImportId } from "@inventory/catalog-contract/Ids"
 import type { ImportView } from "@inventory/catalog-contract/Import"
 import { AlreadyImported } from "@inventory/catalog-contract/ImportRejection"
 import { StagedTable } from "@inventory/catalog-contract/Staged"
-import { DraftEvent, type RowChanges, settled } from "../src/Draft.machine.ts"
+import { DraftEvent, type RowChanges, settled } from "../src/Draft.state.ts"
 import { giveView, importTable, importView, importViewShown } from "../src/Imports.atoms.ts"
 import {
   draftEvents,

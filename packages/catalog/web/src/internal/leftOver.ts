@@ -25,7 +25,7 @@ import {
   type RowDecision,
   sameDecision,
   type Side
-} from "../Draft.machine.ts"
+} from "../Draft.state.ts"
 
 const label = (field: string): string =>
   O.match(R.get<string, string>(fieldLabels, field), { onNone: () => field, onSome: identity })

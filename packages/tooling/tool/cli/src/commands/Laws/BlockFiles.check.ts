@@ -314,8 +314,13 @@ const renameTo = (
       !O.exists(ending, (word) => has(blocks, word))
   )
 
-/** The package of a context that holds a kind, as a refusal names it: "the model", "the contract or the model". */
-const holders = (heldBy: ReadonlyArray<Layer>): string => `the ${A.join(heldBy, " or the ")}`
+/** The package of a context that holds a kind, as a refusal names it: "the model", "the contract, the model or the web". */
+const holders = (heldBy: ReadonlyArray<Layer>): string =>
+  A.matchRight(heldBy, {
+    onEmpty: () => "",
+    onNonEmpty: (init, last) =>
+      A.isReadonlyArrayEmpty(init) ? `the ${last}` : `the ${A.join(init, ", the ")} or the ${last}`
+  })
 
 /** The four layers of a context, whose refusal names the package of the context a file moves to. */
 const inContext: ReadonlyArray<Layer> = ["contract", "model", "host", "web"]

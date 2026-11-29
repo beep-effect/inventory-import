@@ -555,7 +555,7 @@ describe("laws block-files", () => {
       )
       expect(refused.failed).toBe(true)
       expect(printed(refused).slice(1)).toEqual([
-        "err:   packages/shop/host/src/Basket.rules.ts ends .rules.ts, a kind a host does not hold: move it to the contract or the model package of its context, or give it the ending of what it is",
+        "err:   packages/shop/host/src/Basket.rules.ts ends .rules.ts, a kind a host does not hold: move it to the contract, the model or the web package of its context, or give it the ending of what it is",
         "err:   packages/shop/host/src/Basket.screen.tsx ends .screen.tsx, a kind a host does not hold: move it to the web package of its context, or give it the ending of what it is",
         "err:   packages/shop/web/src/BasketStore.adapter.ts ends .adapter.ts, a kind a web does not hold: move it to the host package of its context, or give it the ending of what it is"
       ])

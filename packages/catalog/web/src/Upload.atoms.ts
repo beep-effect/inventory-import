@@ -41,16 +41,16 @@ import { Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
 import { matchedColumn } from "@inventory/catalog-contract/Mapping"
 import { requiredFields, StagedHead, StagedRow, type StagedTable } from "@inventory/catalog-contract/Staged"
 import { savedRows } from "@inventory/catalog-model/Upload"
-import { rowsOf, UploadState } from "./Upload.machine.ts"
+import { rowsOf, UploadState } from "./Upload.state.ts"
 import { type Client, fork, runExit, apiPrefixOf } from "./Catalog.runtime.ts"
 import { importTable, importView, openWorkbook } from "./Imports.atoms.ts"
 import { navigate } from "@inventory/ui/Route"
 import { importAddress } from "./internal/route.ts"
 import { ReadMessage, ReadRequest, ReaderWorkbook, ReaderProgress } from "./internal/protocol.ts"
 import { sayError } from "@inventory/client/SayError"
-import { catalogKeys } from "./Catalog.keys.ts"
+import { catalogKeys } from "./Catalog.data.ts"
 
-export type { UploadState } from "./Upload.machine.ts"
+export type { UploadState } from "./Upload.state.ts"
 
 /** The reader itself failed (not the file): `message` says so, for the person. */
 class ReadFailed extends S.TaggedError<ReadFailed, { readonly brand: unique symbol }>()("ReadFailed", {

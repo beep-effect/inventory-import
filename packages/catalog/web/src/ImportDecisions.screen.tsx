@@ -19,7 +19,7 @@ import {
 } from "@inventory/catalog-contract/Change"
 import { fieldLabels } from "@inventory/catalog-contract/Staged"
 import { catalogApi } from "./Catalog.runtime.ts"
-import { catalogKeys } from "./Catalog.keys.ts"
+import { catalogKeys } from "./Catalog.data.ts"
 import { importAddress } from "./internal/route.ts"
 import { importWords, when } from "./internal/format.tsx"
 
