@@ -35,6 +35,7 @@ import { CatalogApi } from "../src/Catalog.api.ts"
 import { Catalog, CatalogHandlers } from "../src/Catalog.model.ts"
 import type { DraftRowsInput } from "../src/Draft/DraftRows.projection.ts"
 import { DraftRows, DraftRowsLive } from "../src/Draft/DraftRows.projection.ts"
+import { ImportActs } from "../src/Draft/ImportActs.stream.ts"
 import type { DraftRowsState } from "../src/Draft/DraftStore.memory.ts"
 import { draftRowsMemory, DraftRowsMemory } from "../src/Draft/DraftStore.memory.ts"
 import { DecisionRow, DraftPlace, HistoryRow } from "../src/Draft/DraftStore.port.ts"
@@ -175,7 +176,12 @@ const handedOver =
   (...batches: ReadonlyArray<ReadonlyArray<DraftRowsInput>>): Effect.Effect<DraftRowsState> =>
     Effect.scoped(
       Effect.gen(function* () {
-        const built = yield* Layer.build(DraftRowsLive.pipe(Layer.provideMerge(draftRowsMemory)))
+        const built = yield* Layer.build(
+          DraftRowsLive.pipe(
+            Layer.provide(Layer.mock(ImportActs, { append: () => Effect.void })),
+            Layer.provideMerge(draftRowsMemory)
+          )
+        )
         const runtime = yield* Layer.build(RuntimeContext.phantom)
         const { ref } = Context.get(built, DraftRowsMemory)
         yield* Ref.update(ref, seeded)
