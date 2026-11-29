@@ -16,12 +16,8 @@ import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import * as Effect from "effect/Effect"
 import * as ManagedRuntime from "effect/ManagedRuntime"
-import {
-  type CatalogApiClient,
-  type CatalogBinding,
-  CatalogClient,
-  configureCatalog
-} from "../../src/Catalog.runtime.ts"
+import { CatalogClient, configureCatalog } from "../../src/Catalog.runtime.ts"
+import type { CatalogApiClient, CatalogBinding } from "../../src/Catalog.runtime.ts"
 
 declare const typedClient: CatalogApiClient
 export type SaveAnswer = Effect.Success<ReturnType<typeof typedClient.imports.decide<"decoded-only">>>

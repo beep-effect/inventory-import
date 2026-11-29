@@ -2,7 +2,6 @@ import {
   assignPrototypeAPIs,
   assignTableAPIs,
   columnFacetingFeature,
-  type ColumnFilter,
   columnFilteringFeature,
   columnOrderingFeature,
   columnPinningFeature,
@@ -16,8 +15,6 @@ import {
   globalFilteringFeature,
   makeStateUpdater,
   metaHelper,
-  type OnChangeFn,
-  type RowData,
   rowPaginationFeature,
   rowSelectionFeature,
   rowSortingFeature,
@@ -25,11 +22,16 @@ import {
   sortFn_alphanumeric,
   sortFn_datetime,
   sortFn_text,
-  type Table,
-  type TableFeature,
-  type TableFeatures,
-  tableFeatures,
-  type Updater
+  tableFeatures
+} from "@tanstack/react-table"
+import type {
+  ColumnFilter,
+  OnChangeFn,
+  RowData,
+  Table,
+  TableFeature,
+  TableFeatures,
+  Updater
 } from "@tanstack/react-table"
 
 import type {

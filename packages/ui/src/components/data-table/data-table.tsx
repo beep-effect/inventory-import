@@ -1,16 +1,7 @@
 "use client"
 
-import {
-  type Cell,
-  type ColumnPinningPosition,
-  FlexRender,
-  type Header,
-  type ReactTable,
-  type Row,
-  type RowData,
-  Subscribe,
-  type TableState
-} from "@tanstack/react-table"
+import { FlexRender, Subscribe } from "@tanstack/react-table"
+import type { Cell, ColumnPinningPosition, Header, ReactTable, Row, RowData, TableState } from "@tanstack/react-table"
 import { cn } from "cn"
 import * as React from "react"
 

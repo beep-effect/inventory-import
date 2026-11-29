@@ -23,9 +23,11 @@ import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import type * as HttpClient from "effect/http/HttpClient"
 import type { ModelPolicy, OpenRouterSettings } from "./OpenRouter.config.ts"
 import { ModelUnavailable } from "./OpenRouter.errors.ts"
-import { ModelAccess, modelAccessOf, type ModelPrompt, type ModelStatus, modelStatusOf } from "./OpenRouter.schema.ts"
+import { ModelAccess, modelAccessOf, modelStatusOf } from "./OpenRouter.schema.ts"
+import type { ModelPrompt, ModelStatus } from "./OpenRouter.schema.ts"
 import { $OpenrouterId } from "./internal/identity.ts"
-import { type AnswerSchema, ask, type ModelAnswer } from "./internal/plan.ts"
+import { ask } from "./internal/plan.ts"
+import type { AnswerSchema, ModelAnswer } from "./internal/plan.ts"
 
 export type { AnswerSchema, ModelAnswer } from "./internal/plan.ts"
 

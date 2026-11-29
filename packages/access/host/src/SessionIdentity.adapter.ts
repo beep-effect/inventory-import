@@ -9,7 +9,7 @@
  * @packageDocumentation
  */
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
-import { type SessionState } from "@inventory/access-contract/Session/SessionState.read"
+import type { SessionState } from "@inventory/access-contract/Session/SessionState.read"
 import { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
 import { TestAccountsOffer } from "@inventory/access-contract/Session/values/TestAccountsOffer.value"
 import { accessHandlers } from "@inventory/access-model/Access.handlers"

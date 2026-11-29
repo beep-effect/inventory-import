@@ -38,7 +38,8 @@ import {
 import { keepSome } from "../Mapping.rules.ts"
 import { plural } from "../../Words.rules.ts"
 import type { ProblemKindId, Proposal } from "../Review.rules.ts"
-import { preferredOf, type FileRow, type Context } from "./context.ts"
+import { preferredOf } from "./context.ts"
+import type { FileRow, Context } from "./context.ts"
 import { dual } from "effect/Function"
 
 const quoted = (text: string): string => (text === "" ? "An empty cell" : said(text))

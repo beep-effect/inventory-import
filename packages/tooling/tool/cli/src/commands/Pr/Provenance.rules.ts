@@ -18,16 +18,8 @@ import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
-import {
-  Footer,
-  type Harness,
-  Packet,
-  type PrNumber,
-  type Role,
-  Session,
-  type SessionFacts,
-  type Place
-} from "./Provenance.schema.ts"
+import { Footer, Packet, Session } from "./Provenance.schema.ts"
+import type { Harness, PrNumber, Role, SessionFacts, Place } from "./Provenance.schema.ts"
 
 /** The line that opens the footer. */
 export const START_MARKER = "<!-- pr-provenance:start -->"

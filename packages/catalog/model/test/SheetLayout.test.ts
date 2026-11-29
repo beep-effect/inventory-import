@@ -9,11 +9,10 @@ import {
   describeRows,
   describeWorkbook,
   emptyCell,
-  numberText,
-  type GridRow,
-  type SheetGrid
+  numberText
 } from "../src/Reading/SheetLayout.rules.ts"
-import { type Cell } from "../src/Reading/values/Cell.value.ts"
+import type { GridRow, SheetGrid } from "../src/Reading/SheetLayout.rules.ts"
+import type { Cell } from "../src/Reading/values/Cell.value.ts"
 import { WorkbookFormat } from "../src/Reading/values/WorkbookFormat.value.ts"
 
 const t = (text: string): Cell => (text === "" ? emptyCell : { type: "text", text })

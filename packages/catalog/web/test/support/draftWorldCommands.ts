@@ -10,18 +10,11 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
-import {
-  type Draft,
-  DraftEvent,
-  decisionsIn,
-  emptyDraft,
-  over,
-  sameDecision,
-  type Side,
-  type Waiting
-} from "../../src/Draft.state.ts"
+import { DraftEvent, decisionsIn, emptyDraft, over, sameDecision } from "../../src/Draft.state.ts"
+import type { Draft, Side, Waiting } from "../../src/Draft.state.ts"
 import { keptForm } from "../../src/internal/storedWaiting.ts"
-import { Command, type Value, type World, change, regionShows, updateWorld, valueOf } from "./draftWorld.ts"
+import { Command, change, regionShows, updateWorld, valueOf } from "./draftWorld.ts"
+import type { Value, World } from "./draftWorld.ts"
 import {
   allWaited,
   arrive,

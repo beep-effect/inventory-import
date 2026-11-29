@@ -16,7 +16,8 @@
  */
 import { emptinessTests, headersBroken } from "./internal/idiomsCode.ts"
 import { ledgersFolder } from "./internal/ledger.ts"
-import { type ListedSpec, listedLaw, listedSentence } from "./internal/listed.ts"
+import { listedLaw, listedSentence } from "./internal/listed.ts"
+import type { ListedSpec } from "./internal/listed.ts"
 import { shapesLeftOut } from "./Shapes.check.ts"
 
 /** What the emptiness-test law is (I2). */

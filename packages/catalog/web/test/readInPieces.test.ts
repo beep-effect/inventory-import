@@ -6,7 +6,8 @@ import * as O from "effect/Option"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { describe, expect, it } from "vitest"
-import { readSpreadsheet, type ReadProgress } from "@inventory/catalog-web/Spreadsheet"
+import { readSpreadsheet } from "@inventory/catalog-web/Spreadsheet"
+import type { ReadProgress } from "@inventory/catalog-web/Spreadsheet"
 import { progressOf, rowsOf, UploadState } from "@inventory/catalog-web/UploadMachine"
 
 describe("reading CSV text in pieces", () => {

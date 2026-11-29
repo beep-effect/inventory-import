@@ -358,6 +358,21 @@ describe("a proposal never overwrites the person's decision", () => {
     expect(O.getOrThrow(A.findFirst(seen, (view) => view.row.id === keptRow.id)).status).toBe("ready")
   })
 
+  it("a kept row reads Kept only while a row is left out for it", () => {
+    const copy = firstOf("copy")
+    const twin = O.getOrThrow(
+      O.flatMap(
+        O.flatMap(copy.problem, (problem) => problem.rivals),
+        A.head
+      )
+    )
+    const kept = run(emptyState, { type: "keep" as const, rowId: copy.id }).state
+    expect([viewOf(kept, copy.id).status, viewOf(kept, copy.id).decided]).toEqual(["ready", O.some("kept")])
+    const typed = run(kept, { type: "edit" as const, rowId: twin, column: "sku", value: "NEW-77" }).state
+    expect(viewOf(typed, twin).status).not.toBe("out")
+    expect([viewOf(typed, copy.id).status, viewOf(typed, copy.id).decided]).toEqual(["ready", O.none()])
+  })
+
   it("a kept row still waiting names only the rival that still contends", () => {
     const [keptRow, undecided, decided] = A.filter(rows, (row) => O.isNone(row.problem))
     assertDefined(keptRow)

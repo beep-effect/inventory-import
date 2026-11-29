@@ -10,7 +10,8 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as oxigraph from "oxigraph"
-import { lineOf, type Triple } from "../../src/Graph.schema.ts"
+import { lineOf } from "../../src/Graph.schema.ts"
+import type { Triple } from "../../src/Graph.schema.ts"
 
 /** A query Oxigraph does not run, or a result that is not the kind the runner answers with. */
 export class NotAsked extends S.TaggedError<NotAsked, { readonly brand: unique symbol }>(

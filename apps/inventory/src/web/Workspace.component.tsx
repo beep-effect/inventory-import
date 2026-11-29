@@ -1,6 +1,7 @@
 import { lazy, Suspense } from "react"
 import { AppShell } from "@/components/app/AppShell.component"
-import { type AppPage, appPages, AppSidebar } from "@/components/app/AppSidebar.component"
+import { appPages, AppSidebar } from "@/components/app/AppSidebar.component"
+import type { AppPage } from "@/components/app/AppSidebar.component"
 import {
   Breadcrumb,
   BreadcrumbItem,

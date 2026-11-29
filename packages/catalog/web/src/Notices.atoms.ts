@@ -22,7 +22,8 @@ import { sharedStorage } from "@inventory/client/Storage"
 import { thisTab } from "@inventory/client/TabAtoms"
 import { kept } from "@inventory/review/Kept"
 import { progressKey } from "@inventory/review/SavedProgress"
-import { eachOnce, type Named } from "./Draft.state.ts"
+import { eachOnce } from "./Draft.state.ts"
+import type { Named } from "./Draft.state.ts"
 import { namedIn, Notice, NoticesKept, noticesFromText, noticesText } from "./internal/notices.ts"
 
 /** The member a record is kept for. */

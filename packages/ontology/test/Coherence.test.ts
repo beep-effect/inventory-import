@@ -9,7 +9,8 @@
 // list that adds `Party`'s entry, read beside the real log, and that copy with one mistake planted per new rule.
 import { describe, expect, it } from "@effect/vitest"
 import { Vocabulary } from "@beep/vocabulary/Model"
-import { coherenceFindings, decisionHeadings, ExceptionList, type Finding } from "@beep/vocabulary/Rules"
+import { coherenceFindings, decisionHeadings, ExceptionList } from "@beep/vocabulary/Rules"
+import type { Finding } from "@beep/vocabulary/Rules"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"

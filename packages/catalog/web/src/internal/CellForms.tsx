@@ -15,14 +15,8 @@ import { Input } from "@inventory/ui/components/input"
 import { Label } from "@inventory/ui/components/label"
 import { NativeSelect, NativeSelectOption } from "@inventory/ui/components/native-select"
 import { RadioGroup, RadioGroupItem } from "@inventory/ui/components/radio-group"
-import {
-  type DimensionsDraft,
-  dimensionsDraft,
-  emptyVendor,
-  numberOrText,
-  type VendorDraft,
-  vendorsDraft
-} from "./cellDrafts.ts"
+import { dimensionsDraft, emptyVendor, numberOrText, vendorsDraft } from "./cellDrafts.ts"
+import type { DimensionsDraft, VendorDraft } from "./cellDrafts.ts"
 import { readDimensions, readVendors } from "@inventory/catalog-model/Review/CellReading.rules"
 
 /** The dimensions as the brief's JSON text. */

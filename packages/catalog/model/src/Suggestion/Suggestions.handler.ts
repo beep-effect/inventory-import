@@ -11,14 +11,12 @@ import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import {
-  type NewSuggestion,
-  Suggestion,
-  storedSuggestion
-} from "@inventory/catalog-contract/Suggestion/Suggestion.read"
+import { Suggestion, storedSuggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
+import type { NewSuggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
 import { suggestedByRule, suggestedByModel } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
-import { type SuggestSource, digest, questions, guard, answerByRules, suggestLines } from "./Suggest.rules.ts"
+import { digest, questions, guard, answerByRules, suggestLines } from "./Suggest.rules.ts"
+import type { SuggestSource } from "./Suggest.rules.ts"
 import { SuggestAnswer } from "./values/SuggestAnswer.value.ts"
 import { AllowanceAnswer, taken, ModelAllowance } from "../Answer/ModelAllowance.port.ts"
 import { Answerer, ModelQuestion, answeredByRules } from "../Answer/Answerer.port.ts"
