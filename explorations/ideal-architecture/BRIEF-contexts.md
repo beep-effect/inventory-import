@@ -6,6 +6,9 @@ description: The goal contexts, step 7 of the order of work. The app's product c
 
 # Brief: `contexts`
 
+Status, 2026-11-29: signed; the goal [contexts](../../goals/contexts/SPEC.md) is done, and the packet graduated
+([DECISIONS.md](DECISIONS.md), "graduation"; "the briefs signed as written"). The text below is as signed.
+
 Step 7 of the order of work in [README.md](README.md), after [BRIEF-ui-packages.md](BRIEF-ui-packages.md). It rests on
 the answered decisions "core", "packages", "file naming", "strictness", "schema form", "client state", "rules reach",
 "CurrentActor", "kernel identity" and "model status types" in [DECISIONS.md](DECISIONS.md); on sections 1, 2, 4 and

@@ -1,0 +1,461 @@
+/**
+ * Each act of an import's review written where its rows are stored: every row's decision as it reads now, the history
+ * of every act on a row, what each match took back, and the import's place. Keyed by the import, so the handler is
+ * given one import's inputs at a time; each import is one batch of the store, never across imports. Delivery is at
+ * least once, so every write carries its event's place and the store writes each place once (decision 18).
+ *
+ * An act on a group is two events on two streams, the import's `GroupCounted` and the group's `GroupDecided`, and the
+ * library orders a key's inputs only as they arrive, so either may come first, and other changes of the import between
+ * them. So nothing here is written in the order it came: every input adds facts, each keyed by what it is of, and the
+ * rows are read again from all of them each time. A row a group names is written when the group's rows arrive, from
+ * every fact the store holds by then, and an undo of a group that has not arrived is kept until it does. The place is
+ * what waits: it passes an act on a group only once both its events are in, and a match is read for what it took back
+ * when the place passes it, from the facts made before it, so neither depends on which event came first.
+ *
+ * What a match took back is read by `outOfForce` (catalog-08), never by a second review: the rows read through it, and
+ * the parts it names are its own. A projection never sends a command, so running it again over the history (a new
+ * `version`) acts on nothing but the store.
+ *
+ * @packageDocumentation
+ */
+import * as Domain from "@alchemy.run/domain"
+import type * as Projection from "@alchemy.run/domain/Projection"
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
+import * as HashSet from "effect/HashSet"
+import * as O from "effect/Option"
+import * as Order from "effect/Order"
+import * as R from "effect/Record"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+import * as GroupDecided from "../Group/events/GroupDecided.event.ts"
+import { Group } from "../Group/Group.aggregate.ts"
+import * as ActCounted from "../Import/events/ActCounted.event.ts"
+import * as ColumnMatched from "../Import/events/ColumnMatched.event.ts"
+import * as GroupCounted from "../Import/events/GroupCounted.event.ts"
+import * as ImportConfirmed from "../Import/events/ImportConfirmed.event.ts"
+import * as ImportRemoved from "../Import/events/ImportRemoved.event.ts"
+import * as ImportReopened from "../Import/events/ImportReopened.event.ts"
+import * as ImportStaged from "../Import/events/ImportStaged.event.ts"
+import * as ImportTakenBack from "../Import/events/ImportTakenBack.event.ts"
+import { Import } from "../Import/Import.aggregate.ts"
+import { DecisionsMade, outOfForce } from "../Import/Rematch.rules.ts"
+import type { GroupMade, OwnMade } from "../Import/Rematch.rules.ts"
+import { MatchingColumns } from "../Import/values/ColumnsAt.value.ts"
+import type { ColumnsAt } from "../Import/values/ColumnsAt.value.ts"
+import { ColumnsText } from "../Import/values/FieldColumns.value.ts"
+import type { OutOfForce } from "../Import/values/OutOfForce.value.ts"
+import { TakenBack } from "../Import/values/TakenBack.value.ts"
+import { itemsOfRow } from "../Review/Review.rules.ts"
+import { GroupPatches, GroupRows } from "../Review/ReviewFold.rules.ts"
+import { FlagsText } from "../values/FlagsText.value.ts"
+import type { Part } from "../Review/ReviewFold.rules.ts"
+import { RowKey } from "../values/RowKey.id.ts"
+import type { DraftCompared, DraftStanding } from "./DraftStore.port.ts"
+import {
+  DecisionRow,
+  DraftFact,
+  DraftPlace,
+  DraftStore,
+  DraftWrite,
+  HistoryRow,
+  InputPlace
+} from "./DraftStore.port.ts"
+
+/**
+ * **Details**
+ *
+ * Every row's decision of an import, its history and what its matches took back, from the import's events and the
+ * group acts' rows, one import at a time.
+ *
+ * @category projections
+ * @since 0.0.0
+ */
+export class DraftRows extends Domain.Projection(
+  "DraftRows",
+  {
+    from: [Import, Group],
+    key: Import,
+    // The group's rows go to the import they belong to. The import's own events need no route: they are its key.
+    keyOf: { GroupDecided: ({ event }) => Import.ref(event.importId) },
+    on: [
+      ImportStaged.Event,
+      ColumnMatched.Event,
+      ActCounted.Event,
+      GroupCounted.Event,
+      GroupDecided.Event,
+      ImportConfirmed.Event,
+      ImportTakenBack.Event,
+      ImportReopened.Event,
+      ImportRemoved.Event
+    ]
+  },
+  {
+    description:
+      "Each row's decision of an import as it reads now, the history of its acts, what its matches took back and its place"
+  }
+) {}
+
+/**
+ * One input of `DraftRows`: an import's event or a group's rows, the import it is of, and its place.
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export type DraftRowsInput = Projection.InputOf<typeof DraftRows>
+
+/** A row's own decision as the facts hold it, and whose it is. */
+type OwnKnown = { readonly made: OwnMade; readonly by: string }
+/** An act on a group as the facts hold it: what the reader is given, with its step and whose it is. */
+type GroupKnown = GroupMade & { readonly step: string; readonly by: string }
+/** The facts of one import, read: the columns at each matching, each row's own decision, every act on a group. */
+type Known = {
+  readonly columnsAt: ColumnsAt
+  readonly own: Readonly<Record<string, OwnKnown>>
+  readonly groups: ReadonlyArray<GroupKnown>
+}
+
+const matchedOf = (facts: ReadonlyArray<DraftFact>) => A.filter(facts, DraftFact.guards.Matched)
+const ownOf = (facts: ReadonlyArray<DraftFact>) => A.filter(facts, DraftFact.guards.Own)
+const groupOf = (facts: ReadonlyArray<DraftFact>) => A.filter(facts, DraftFact.guards.Group)
+const undoneOf = (facts: ReadonlyArray<DraftFact>) => A.filter(facts, DraftFact.guards.Undone)
+const countedOf = (facts: ReadonlyArray<DraftFact>) => A.filter(facts, DraftFact.guards.Counted)
+const stoodOf = (facts: ReadonlyArray<DraftFact>) => A.filter(facts, DraftFact.guards.Stood)
+
+// Each event `DraftRows` is given, told apart by its own class.
+const isStaged = S.is(ImportStaged.Event)
+const isMatched = S.is(ColumnMatched.Event)
+const isActCounted = S.is(ActCounted.Event)
+const isGroupCounted = S.is(GroupCounted.Event)
+const isGroupDecided = S.is(GroupDecided.Event)
+const isConfirmed = S.is(ImportConfirmed.Event)
+const isTakenBack = S.is(ImportTakenBack.Event)
+const isReopened = S.is(ImportReopened.Event)
+
+const byMatching = Order.mapInput(Order.Number, (fact: DraftFact.Matched) => fact.matching)
+const byChange = Order.mapInput(Order.Number, (group: GroupKnown) => group.change)
+
+/** One fact of each key: a row's latest act, a group's one record, a matching's one set of columns. */
+const latestOwn = (facts: ReadonlyArray<DraftFact>): Readonly<Record<string, DraftFact.Own>> =>
+  A.reduce(ownOf(facts), R.empty<string, DraftFact.Own>(), (latest, fact) =>
+    O.exists(R.get(latest, fact.row), (was) => was.act >= fact.act) ? latest : R.set(latest, fact.row, fact)
+  )
+
+/** The facts as they stood before change `bound`: what a match that `bound` recorded was read against. */
+const asOf = (facts: ReadonlyArray<DraftFact>, bound: number): ReadonlyArray<DraftFact> =>
+  A.filter(facts, (fact) =>
+    DraftFact.match(fact, {
+      Matched: (one) => one.change <= bound,
+      Own: (one) => one.act < bound,
+      Group: (one) => one.change < bound,
+      Undone: (one) => one.change < bound,
+      Counted: (one) => one.change < bound,
+      Stood: (one) => one.change < bound
+    })
+  )
+
+const readColumns = S.decodeOption(ColumnsText)
+const readFlags = S.decodeOption(FlagsText)
+const readPatches = S.decodeOption(GroupPatches)
+const readRows = S.decodeOption(GroupRows)
+
+/** A value read, or left out. */
+const kept = <A>(read: O.Option<A>): Result.Result<A, void> =>
+  O.match(read, { onNone: () => Result.failVoid, onSome: Result.succeed })
+
+/**
+ * The facts of one import, read: each text by its one schema. A fact whose text does not read is left out of the
+ * reading and stays among the facts as it came, so a handed-again batch reads it the same way and never stops on it.
+ */
+const knownOf = (facts: ReadonlyArray<DraftFact>): Known => {
+  const matched = A.sort(
+    A.dedupeWith(matchedOf(facts), (a, b) => a.matching === b.matching),
+    byMatching
+  )
+  const columnsAt = A.filterMap(matched, (fact) =>
+    kept(
+      O.map(readColumns(fact.columns), (columns) =>
+        MatchingColumns.make({ matching: fact.matching, change: fact.change, columns })
+      )
+    )
+  )
+  const own = A.filterMap(
+    A.filter(R.values(latestOwn(facts)), (fact) => fact.holds !== 0),
+    (fact) =>
+      kept(
+        O.map(
+          readFlags(fact.flags),
+          (decision) =>
+            [fact.row, { made: { change: fact.holds, madeOn: fact.madeOn, decision }, by: fact.by }] as const
+        )
+      )
+  )
+  const undone = undoneOf(facts)
+  const groups = A.filterMap(
+    A.dedupeWith(groupOf(facts), (a, b) => a.step === b.step),
+    (fact) =>
+      kept(
+        O.zipWith(readPatches(fact.patch), readRows(fact.rows), (patches, rows): GroupKnown => ({
+          step: fact.step,
+          by: fact.by,
+          change: fact.change,
+          madeOn: fact.madeOn,
+          // 0 while it is in force, as the group's own state holds it.
+          undoneAt: A.reduce(
+            A.filter(undone, (one) => one.step === fact.step),
+            0,
+            (latest, one) => Math.max(latest, one.change)
+          ),
+          parts: A.zipWith(patches, rows, (patch, named): Part => ({ patch, rows: named }))
+        }))
+      )
+  )
+  return { columnsAt, own: R.fromEntries(own), groups }
+}
+
+/** What the matches of the import put out of force, and what each row then reads as, by `outOfForce`. */
+const foundOf = (known: Known, compared: DraftCompared): OutOfForce =>
+  outOfForce({
+    ...compared,
+    itemsOf: itemsOfRow,
+    columnsAt: known.columnsAt,
+    made: DecisionsMade.make({
+      own: R.map(known.own, (own) => own.made),
+      groups: A.map(known.groups, (group) => ({
+        change: group.change,
+        undoneAt: group.undoneAt,
+        madeOn: group.madeOn,
+        parts: group.parts
+      }))
+    })
+  })
+
+/**
+ * The import's place: the last change it counted, unless an act on a group it counted has not brought its rows yet;
+ * then the change before the first such one.
+ */
+const placeOf = (facts: ReadonlyArray<DraftFact>): number => {
+  const counted = countedOf(facts)
+  const brought = HashSet.fromIterable(A.map(groupOf(facts), (group) => group.change))
+  const waiting = A.filterMap(counted, (fact) =>
+    fact.group && !HashSet.has(brought, fact.change) ? Result.succeed(fact.change) : Result.failVoid
+  )
+  const last = A.reduce(counted, 0, (max, fact) => Math.max(max, fact.change))
+  return A.isReadonlyArrayNonEmpty(waiting) ? Math.min(...waiting) - 1 : last
+}
+
+// Where every import stands before anything is said of it.
+const opened: { readonly change: number; readonly standing: DraftStanding } = { change: -1, standing: "open" }
+
+/** Where the import stood at change `at`: the latest standing said by then; open, as staged, before any. */
+const standingAt = (facts: ReadonlyArray<DraftFact>, at: number): DraftStanding =>
+  A.reduce(
+    A.filter(stoodOf(facts), (fact) => fact.change <= at),
+    opened,
+    (latest, fact) => (fact.change > latest.change ? { change: fact.change, standing: fact.standing } : latest)
+  ).standing
+
+/** The facts one input adds, read from its event; `before` is what the import held before it. */
+const factsOf: {
+  (before: ReadonlyArray<DraftFact>): (input: DraftRowsInput) => ReadonlyArray<DraftFact>
+  (input: DraftRowsInput, before: ReadonlyArray<DraftFact>): ReadonlyArray<DraftFact>
+} = dual(2, (input: DraftRowsInput, before: ReadonlyArray<DraftFact>): ReadonlyArray<DraftFact> => {
+  const event = input.event
+  const counted = (change: number, group: boolean) => DraftFact.cases.Counted.make({ change, group })
+  const stood = (change: number, standing: DraftStanding) => DraftFact.cases.Stood.make({ change, standing })
+  if (isStaged(event)) {
+    return [DraftFact.cases.Matched.make({ matching: 0, change: 0, columns: event.columns }), stood(0, "open")]
+  }
+  if (isMatched(event)) {
+    return [
+      DraftFact.cases.Matched.make({ matching: event.matching, change: event.change, columns: event.columns }),
+      counted(event.change, false)
+    ]
+  }
+  if (isActCounted(event)) {
+    return [
+      DraftFact.cases.Own.make({
+        row: event.row,
+        act: event.change,
+        holds: event.holds,
+        by: event.by,
+        madeOn: event.madeOn,
+        flags: event.flags
+      }),
+      counted(event.change, false)
+    ]
+  }
+  if (isGroupCounted(event)) {
+    // An act on a group names itself the last in force; its undo names the one under it.
+    return event.top === event.change
+      ? [counted(event.change, true)]
+      : [DraftFact.cases.Undone.make({ step: event.step, change: event.change }), counted(event.change, false)]
+  }
+  if (isGroupDecided(event)) {
+    return [
+      DraftFact.cases.Group.make({
+        step: event.step,
+        change: event.change,
+        by: event.by,
+        madeOn: event.madeOn,
+        patch: event.patch,
+        rows: event.rows
+      })
+    ]
+  }
+  if (isConfirmed(event)) return [counted(event.change, false), stood(event.change, "imported")]
+  if (isTakenBack(event)) {
+    // A take-back of a reopened import leaves it open.
+    return [
+      counted(event.change, false),
+      stood(event.change, standingAt(before, event.change - 1) === "imported" ? "takenBack" : "open")
+    ]
+  }
+  if (isReopened(event)) return [counted(event.change, false), stood(event.change, "open")]
+  // The one event left is the import's removal.
+  return [counted(event.change, false), stood(event.change, "removed")]
+})
+
+/** Every row a group names. */
+const rowsOfGroup = (group: GroupKnown): ReadonlyArray<string> => A.flatMap(group.parts, (part) => part.rows)
+
+/** The rows whose decision an input may change. */
+const touchedBy: {
+  (known: Known): (input: DraftRowsInput) => ReadonlyArray<string>
+  (input: DraftRowsInput, known: Known): ReadonlyArray<string>
+} = dual(2, (input: DraftRowsInput, known: Known): ReadonlyArray<string> => {
+  const event = input.event
+  const ofStep = (step: string) =>
+    A.flatMap(
+      A.filter(known.groups, (group) => group.step === step),
+      rowsOfGroup
+    )
+  if (isActCounted(event)) return [event.row]
+  if (isGroupDecided(event)) return ofStep(event.step)
+  if (isGroupCounted(event)) return event.top === event.change ? [] : ofStep(event.step)
+  if (isMatched(event)) return A.dedupe([...R.keys(known.own), ...A.flatMap(known.groups, rowsOfGroup)])
+  return []
+})
+
+/**
+ * The act that last shaped a row: the latest group in force laid over it after its own decision, else that decision.
+ */
+const shapedBy = (known: Known, row: string): O.Option<{ readonly holds: number; readonly by: string }> => {
+  const own = R.get(known.own, row)
+  const over = A.filter(
+    known.groups,
+    (group) =>
+      group.undoneAt === 0 &&
+      !O.exists(own, (mine) => group.change <= mine.made.change) &&
+      A.some(group.parts, (part) => A.contains(part.rows, row))
+  )
+  return O.orElse(
+    O.map(A.last(A.sort(over, byChange)), (group) => ({ holds: group.change, by: group.by })),
+    () => O.map(own, (mine) => ({ holds: mine.made.change, by: mine.by }))
+  )
+}
+
+/** What a match recorded at `change`, of matching `matching`, took back: read from the facts made before it. */
+const namedAt = (input: {
+  readonly facts: ReadonlyArray<DraftFact>
+  readonly compared: DraftCompared
+  readonly match: DraftFact.Matched
+}): ReadonlyArray<TakenBack> =>
+  A.filterMap(foundOf(knownOf(asOf(input.facts, input.match.change)), input.compared).takenBack, (part) =>
+    part.matching === input.match.matching ? Result.succeed(TakenBack.make(part)) : Result.failVoid
+  )
+
+/**
+ * What one import's batch writes: for each input in order, the facts it adds, the touched rows as they read from every
+ * fact so far, its act on a row, what the matches whose place it passed took back, and the place after it.
+ *
+ * @category behavior
+ * @since 0.0.0
+ */
+export const writesOf = (input: {
+  readonly stored: ReadonlyArray<DraftFact>
+  readonly compared: DraftCompared
+  readonly batch: ReadonlyArray<DraftRowsInput>
+}): ReadonlyArray<DraftWrite> => {
+  let facts = input.stored
+  const writes: Array<DraftWrite> = []
+  for (const one of input.batch) {
+    const before = placeOf(facts)
+    const added = factsOf(one, facts)
+    facts = [...facts, ...added]
+    const after = placeOf(facts)
+    const known = knownOf(facts)
+    const found = foundOf(known, input.compared)
+    const rows = A.map(touchedBy(one, known), (row) => ({
+      row,
+      written: O.zipWith(R.get(found.reads, row), shapedBy(known, row), (decision, shaped) =>
+        DecisionRow.make({ row: RowKey.make(row), decision, holds: shaped.holds, by: shaped.by })
+      )
+    }))
+    const passed = A.filter(
+      matchedOf(facts),
+      (match) => match.matching >= 1 && match.change > before && match.change <= after
+    )
+    const named = A.map(passed, (match) => namedAt({ facts, compared: input.compared, match }))
+    const event = one.event
+    writes.push(
+      DraftWrite.make({
+        importId: one.key.id,
+        place: InputPlace.make({ stream: one.envelope.stream, seq: one.envelope.seq }),
+        facts: added,
+        decisions: A.getSomes(A.map(rows, ({ written }) => written)),
+        cleared: A.filterMap(rows, ({ row, written }) =>
+          O.isNone(written) ? Result.succeed(RowKey.make(row)) : Result.failVoid
+        ),
+        history: isActCounted(event)
+          ? [
+              HistoryRow.make({
+                change: event.change,
+                step: event.step,
+                row: event.row,
+                label: event.label,
+                holds: event.holds,
+                by: event.by,
+                actor: event.actor,
+                flags: event.flags,
+                madeOn: event.madeOn
+              })
+            ]
+          : [],
+        takenBack: A.flatten(named),
+        at: DraftPlace.make({ change: after, standing: standingAt(facts, after) })
+      })
+    )
+  }
+  return writes
+}
+
+/**
+ * `DraftRows` on the store `DraftStore` gives: each batch, one import's inputs in order, is read against the facts the
+ * store holds for it and handed to the store as one write. Version 1, the first; raise it when what a row holds
+ * changes, after the store is emptied or migrated.
+ *
+ * **Gotchas**
+ *
+ * Events stored before command decoding can carry unreadable flags, patches, rows or columns. Their facts are kept
+ * and left out of the reading, so the row reads as if the act had not been made. Failing the projection would
+ * retry the same batch indefinitely.
+ *
+ * @category layers
+ * @since 0.0.0
+ */
+export const DraftRowsLive = DraftRows.toLayer(
+  Effect.gen(function* () {
+    const store = yield* DraftStore
+    return Effect.fn("DraftRows.write")(function* (batch: ReadonlyArray<DraftRowsInput>): Effect.fn.Return<void> {
+      const first = A.head(batch)
+      if (O.isNone(first)) return
+      const importId = first.value.key.id
+      const stored = yield* store.facts(importId)
+      const compared = yield* store.compared(importId)
+      yield* store.write(writesOf({ stored, compared, batch }))
+    })
+  }),
+  { version: 1 }
+)

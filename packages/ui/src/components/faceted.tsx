@@ -1,5 +1,6 @@
 /**
- * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 1); no longer as its registry has it.
+ * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 1), and its native Map to Effect's
+ * collections (collections:check, 2026-11-29); no longer as its registry has it.
  * Whether the list is open and the value chosen, when the caller does not hold them, are atoms of each `Faceted` on
  * screen. Upstream kept a store that a layout effect filled from the props after each draw; here the parts read what
  * `Faceted` was drawn with from a React context, the one hook left in this file (goals/atoms PLAN, "The kit on atoms").
@@ -12,7 +13,9 @@ import { useAtom, useAtomValue } from "@effect/atom-react"
 import { Command as CommandPrimitive } from "cmdk"
 import { cn } from "cn"
 import * as A from "effect/Array"
+import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
+import * as Tuple from "effect/Tuple"
 import * as Atom from "effect/reactivity/Atom"
 import { Slot } from "radix-ui"
 import {
@@ -23,7 +26,7 @@ import {
   useContext,
   useId
 } from "react"
-import type { ComponentProps, ReactNode, Ref, RefCallback, RefObject } from "react"
+import type { ComponentProps, ReactNode, Ref, RefCallback } from "react"
 
 import {
   Command,
@@ -33,6 +36,7 @@ import {
   CommandList,
   CommandSeparator
 } from "@inventory/ui/components/command"
+import { drawnRefs, refKey } from "@inventory/ui/components/data-grid/data-grid-state"
 import { Popover, PopoverContent, PopoverTrigger } from "@inventory/ui/components/popover"
 import { ChevronDown, SearchIcon, Check } from "lucide-react"
 
@@ -65,12 +69,12 @@ function getIsValueSelected(value: string | string[] | undefined, multiple: bool
   return value === itemValue
 }
 
-const labelsCache = new WeakMap<FacetedOption[], Map<string, string>>()
+const labelsCache = new WeakMap<FacetedOption[], HashMap.HashMap<string, string>>()
 
 function getLabels(items: FacetedOption[]) {
   let labels = labelsCache.get(items)
   if (!labels) {
-    labels = new Map(items.map((item) => [item.value, item.label]))
+    labels = HashMap.fromIterable(items.map((item) => Tuple.make(item.value, item.label)))
     labelsCache.set(items, labels)
   }
   return labels
@@ -85,7 +89,7 @@ function getSelectedItems(values: string[], items: FacetedOption[]): FacetedOpti
   const labels = getLabels(items)
 
   return values.map((value) => ({
-    label: labels.get(value) ?? value,
+    label: O.match(HashMap.get(labels, value), { onNone: () => value, onSome: (label) => label }),
     value
   }))
 }
@@ -354,33 +358,16 @@ function followActiveItem(input: HTMLInputElement | null) {
 }
 
 /**
- * One input on screen: the box each draw writes the caller's ref into, and its one ref callback, the same in every
- * draw, which hands the node to the caller's ref as it was when React attached it, and follows the active item.
+ * One input's ref callback, held by an atom for the input (its `useId`) and the caller's ref (`refKey`): the same
+ * function while the caller hands the same ref, a new one when it hands another, as React's own composition did. It
+ * hands the node to that ref and follows the active item.
  */
-interface InputKept {
-  readonly theirs: RefObject<Ref<HTMLInputElement> | undefined>
-  readonly ref: RefCallback<HTMLInputElement>
-}
-
-/** An input's `InputKept`, made for each instance (its `useId`) and let go when the input goes. */
-const facetedInput = Atom.family((_instance: string) =>
-  Atom.readable((): InputKept => {
-    const theirs: RefObject<Ref<HTMLInputElement> | undefined> = { current: undefined }
-    return {
-      theirs,
-      ref: (node) => {
-        const ref = theirs.current
-        if (ref === undefined) return followActiveItem(node)
-        return composeRefs(ref, followActiveItem)(node)
-      }
-    }
-  }).pipe(Atom.setIdleTTL(0))
-)
+const inputRefs = drawnRefs<HTMLInputElement>(0)
 
 function FacetedInput({ variant = "default", className, ref, ...props }: FacetedInputProps) {
   const instance = useId()
-  const input = useAtomValue(facetedInput(instance))
-  input.theirs.current = ref
+  const input = useAtomValue(inputRefs(refKey([instance, ref])))
+  input.draw(ref === undefined ? followActiveItem : composeRefs(ref, followActiveItem))
 
   if (variant === "line") {
     return (

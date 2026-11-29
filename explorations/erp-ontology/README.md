@@ -4,7 +4,7 @@ title: ERP ontology
 description: A taxonomy and ontology for an operations ERP and WMS such as Sutton, built from published ontologies and what is public about Sutton, and tied to this repository's domain model.
 status: graduated
 stage: graduated
-next: Specify the slice after the party slice; goals/party-slice is done and merged into main.
+next: Specify the next slice; which slice comes second is open under decision 124, Benjamin's.
 goals: [erp-vocabulary, party-slice]
 ---
 
@@ -21,9 +21,12 @@ owed from Benjamin for the thread now. Benjamin said the brief matches (119), an
 121), and the thread's gate 8 runs CQ-P11 beside CQ-P06 (120). A commit that changes an
 expected-rows file says so, and the release notes name the question with its old and new answer (118). The
 thread is built and merged to `main` as pull request 8: the goal's
-[PLAN](../../goals/erp-vocabulary/PLAN.md) says what was built and checked. Slice 1 is built too, on branch
-`goal/party-slice`, its commits not pushed: its [PLAN](../../goals/party-slice/PLAN.md) says what was built and
-checked. No slice after it is.
+[PLAN](../../goals/erp-vocabulary/PLAN.md) says what was built and checked. Slice 1 is built too and merged to
+`main` as pull request 23 on 2026-11-26: its [PLAN](../../goals/party-slice/PLAN.md) says what was built and
+checked. No slice after it is specified, and which slice comes second is open under decision 124.
+
+The goal `party-slice` has no brief of its own: decision 147 opened it, one goal per slice, and its SPEC cites that
+decision and this packet's brief.
 
 ROBOT v1.9.11 was approved and tried outside the repository (112). Its jar is 82,708,624 bytes, sha256
 `53cd275c8e4c0dad1fc2c1c34174876795cd7d6b6926e1444adcbb0cb3c7ab26`. Under Java 17.0.2 the DL profile check
@@ -34,8 +37,9 @@ the jar restored from a cache keyed by its sha256, fetched only on a miss and ha
 Slice 1, the party slice, follows the thread and is specified as [goals/party-slice](../../goals/party-slice/SPEC.md),
 whose nineteen questions (O1 to O19) Benjamin answered on 2026-11-26 as decisions 129 to 147, with 148 to 153; 154 to 175
 answer report 18's questions, 176 accepts it as the text of the slice's terms, and 177 to 179 answer what the steps
-that built them set aside. Benjamin will take each of the 47 open decisions with a concrete record
-when the slice that needs it is specified; slice 1's were answered on 2026-11-26. Decision 116 asks how a grant names the location or field it covers;
+that built them set aside. Benjamin will take each of the 45 open decisions with a concrete record
+when the slice that needs it is specified; slice 1's were answered on 2026-11-26, and 56 and 90 on 2026-11-29
+(pull request 134). Decision 116 asks how a grant names the location or field it covers;
 organization scope remains enough for the thread (115). Gate 10 is not built (decision 27, answered (a)).
 
 | Report | Headline |
@@ -128,3 +132,10 @@ first class list, a decision log and a product model read from public sources).
   on `test_` fixtures, gate 9 on each fixture, and gate 4 reading report 18's coverage table against the module;
   decisions 177 to 179 answered what steps 9 to 12 set aside. Step 15 corrected the documents the build made false.
 - 2026-11-26: `goals/party-slice` is done: its closing review found no required finding. The branch is not pushed.
+- 2026-11-26: `goal/party-slice` pushed and merged to `main` as pull request 23 (merge commit `64885a89`).
+- 2026-11-29: Benjamin answered 56 (the review outcome scheme has five concepts) and 90 (the SKU match key keeps
+  punctuation), merged as pull request 134. Forty-five are open. Which slice comes second is logged as deferred
+  under decision 124: the brief's Map and report 17 section 3 disagree, and only the next goal waits on it. Report
+  17's P3 to P19 and P21 to P24 are pointed to from the Open section, each deferred to the slice that needs it.
+- 2026-11-29: the brief's dated status note lists the counts, decision numbers and paths it gave that are no longer
+  so.

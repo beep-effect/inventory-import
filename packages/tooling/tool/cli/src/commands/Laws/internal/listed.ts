@@ -23,6 +23,7 @@ import { Unread, unreadable, unreadSentence } from "./budget.ts"
 import type { Stopped } from "./budget.ts"
 import { hashedKitFiles } from "./kit.ts"
 import { ledgerAgainst, readLedger, Standing, standingOf, standingWords } from "./ledger.ts"
+import type { Ledger } from "./ledger.ts"
 import { linesOf } from "./lines.ts"
 import { parsedAs } from "./tryCode.ts"
 import type { Node } from "./tryCode.ts"
@@ -64,8 +65,11 @@ export interface ListedSpec {
   readonly rule: string
   /** What a place breaks and what to write instead, as the line for it says. */
   readonly instead: string
-  /** The ledger's file, from the root (`ledger.ts`). */
-  readonly ledger: string
+  /**
+   * The ledger's file, from the root (`ledger.ts`), or none once the sweep emptied and deleted it: then every place
+   * outside an exception is refused, and nothing is compared with main.
+   */
+  readonly ledger: O.Option<string>
   /** The paths not read, from the root, a folder with its closing slash. */
   readonly leftOut: ReadonlyArray<string>
   /** Whether the files beep-effect's kit holds by their hashes are not read either (`kit.ts`). */
@@ -169,7 +173,7 @@ export const readListed: {
  * @category rendering
  */
 export const listedSentence = (spec: ListedSpec): ((finding: ListedFinding) => Line) => {
-  const notRead = `${A.join(spec.leftOut, ", ")}${spec.leavesHashedKit ? " and the kit's hashed files" : ""} are not read; the files in ${spec.ledger} are listed`
+  const notRead = `${A.join(spec.leftOut, ", ")}${spec.leavesHashedKit ? " and the kit's hashed files" : ""} are not read${O.match(spec.ledger, { onNone: () => "", onSome: (ledger) => `; the files in ${ledger} are listed` })}`
   return ListedFinding.match({
     Clean: () => out(`${spec.check} OK  ${spec.rule} (${notRead})`),
     Refused: ({ broken }) =>
@@ -185,6 +189,28 @@ export const listedSentence = (spec: ListedSpec): ((finding: ListedFinding) => L
 }
 
 /**
+ * The code files git would commit that `keep` answers for, from the root, or what git said when it could not list
+ * them. Every file, each ended by a zero byte: with no `-z` git quotes a name that has a letter outside ASCII, and a
+ * quoted name is no file. Once each, though a merge holds a file at three stages. No pathspec either: a code file in a
+ * folder nobody thought of is still listed. A tracked file gone from the folder is passed over.
+ *
+ * @category rules
+ */
+export const codeFiles = Effect.fn("listed.codeFiles")(function* (
+  keep: (file: string) => boolean
+): Effect.fn.Return<Result.Result<ReadonlyArray<string>, string>, RepoError, Repo> {
+  const repo = yield* Repo
+  const git = yield* repo.run("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--deduplicate"])
+  if (git.code !== 0) return Result.fail(Str.trim(git.stderr))
+  const files = yield* Effect.filter(
+    A.filter(Str.split("\0")(git.stdout), (file) => isCode(file) && keep(file)),
+    (file) => repo.exists(repo.join(repo.root, file)),
+    { concurrency: 1 }
+  )
+  return Result.succeed(files)
+})
+
+/**
  * The code files git would commit that `spec`'s law reads, from the root, or what git said when it could not list them.
  *
  * @category rules
@@ -192,19 +218,10 @@ export const listedSentence = (spec: ListedSpec): ((finding: ListedFinding) => L
 export const listedFiles = Effect.fn("listed.listedFiles")(function* (
   spec: ListedSpec
 ): Effect.fn.Return<Result.Result<ReadonlyArray<string>, string>, RepoError, Repo> {
-  const repo = yield* Repo
-  const git = yield* repo.run("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--deduplicate"])
-  if (git.code !== 0) return Result.fail(Str.trim(git.stderr))
   const hashed = spec.leavesHashedKit ? yield* hashedKitFiles() : []
-  const files = yield* Effect.filter(
-    A.filter(
-      Str.split("\0")(git.stdout),
-      (file) => isCode(file) && !A.some(spec.leftOut, (path) => Str.startsWith(path)(file)) && !A.contains(hashed, file)
-    ),
-    (file) => repo.exists(repo.join(repo.root, file)),
-    { concurrency: 1 }
+  return yield* codeFiles(
+    (file) => !A.some(spec.leftOut, (path) => Str.startsWith(path)(file)) && !A.contains(hashed, file)
   )
-  return Result.succeed(files)
 })
 
 /**
@@ -231,7 +248,7 @@ export const listedLawOf = Effect.fn("listed.listedLawOf")(function* (law: {
         )
       })
     )
-  const ledger = yield* readLedger(spec.ledger)
+  const ledger = O.isSome(spec.ledger) ? yield* readLedger(spec.ledger.value) : Result.succeed<Ledger>({})
   if (Result.isFailure(ledger)) return refused([ListedFinding.cases.Ledger.make({ said: ledger.failure })])
   const listed = yield* listedFiles(spec)
   if (Result.isFailure(listed)) return refused([ListedFinding.cases.Unlisted.make({ why: listed.failure })])
@@ -267,16 +284,23 @@ export const listedLawOf = Effect.fn("listed.listedLawOf")(function* (law: {
           onSome: (standing) =>
             named && !Standing.$is("Grew")(standing)
               ? []
-              : O.match(standingWords(standing, spec.ledger), {
-                  onNone: () => [],
-                  onSome: (words) =>
-                    A.of(ListedFinding.cases.Standing.make({ file, words, grew: Standing.$is("Grew")(standing) }))
-                })
+              : O.match(
+                  standingWords(
+                    standing,
+                    O.getOrElse(spec.ledger, () => spec.check)
+                  ),
+                  {
+                    onNone: () => [],
+                    onSome: (words) =>
+                      A.of(ListedFinding.cases.Standing.make({ file, words, grew: Standing.$is("Grew")(standing) }))
+                  }
+                )
         })
       }),
     { concurrency: 1 }
   )
-  const against = named ? [] : yield* ledgerAgainst({ path: spec.ledger, now: ledger.success, files })
+  const against =
+    named || O.isNone(spec.ledger) ? [] : yield* ledgerAgainst({ path: spec.ledger.value, now: ledger.success, files })
   const problems = A.appendAll(
     A.map(against, (said) => ListedFinding.cases.Ledger.make({ said })),
     A.flatten(found)
