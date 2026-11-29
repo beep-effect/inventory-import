@@ -300,7 +300,7 @@ there was the other 21. Nothing was left to fix.
 | `packages/tooling/tool/cli/src/commands/Scratch/Scratch.task.ts` | 1,165 | todo |
 | `packages/kernel/src/Terms.vocab.ts` | 1,112 | todo: new since the plan, and a list of terms, so its cut is asked first |
 | `packages/review/src/ReviewRegion.component.tsx` | 1,084 | todo |
-| `packages/tooling/tool/cli/src/commands/Release/Release.task.ts` | 1,079 | todo |
+| `packages/tooling/tool/cli/src/commands/Release/Release.task.ts` | 1,079 | done: 935 |
 | `packages/review/src/ReviewRegion.atoms.ts` | 1,069 | todo: new since the plan |
 | `packages/catalog/web/test/support/draftWorld.ts` | 1,880 | todo, last |
 
@@ -364,3 +364,22 @@ there was the other 21. Nothing was left to fix.
   (`magick compare`, 0 pixels differ in the table's area).
 - **Seen, and already so on `main`:** at 1440 px a Guess heading's answers cover the end of its question ("…or
   2024-06-04 (d"), and a row's two picks are cut with an ellipsis. Not touched here: a split changes no drawing.
+
+**`Release.task.ts`.**
+
+- **The cut, said before it was made.** The file keeps `release` and `release verify`: their findings, what they
+  print, and every Effect that asks git. One part leaves it: `ReleaseVersion.rules.ts`, functions that ask for no
+  service, covering a version read and written, the branch of a version and the line of a branch, the notes, the
+  version file and the lockfile, and `git cherry`'s lines read whole. Nothing of it is counted by a shape law, so no
+  ledger moves. `next` stays because it reads `ReleaseKind`, a schema `schema-types` counts here; moving it would mean
+  moving that schema with its `Encoded` written out. The old path keeps exporting every name the test and the
+  command import.
+- **Made as said, but for the order.** `Release.task.ts` is 935 lines and `ReleaseVersion.rules.ts` 180. The order
+  of versions (`byVersion`) stays, and `highest` with it: an exported `Order` is a function of two values, which the
+  type-check refuses without a pipeable form, and wrapping an `Order` is a change to what it is.
+- **Moved by line, not retyped**, by the same script and comparison. What differs: the imports and the re-exports of
+  `comparedOf`, `notesOf` and `versionOf`, the new file's header, `export` on the five names the task file now
+  imports, and `withVersion` and `lockWithVersion`, of two values each, wrapped in `dual(2, …)`, their bodies
+  unchanged. No ledger moved.
+- **Checked:** `bun run check:changed` and `env -u TERMINAL_EMULATOR bun run check:full` (see the pull request), no
+  test file changed.
