@@ -9,8 +9,8 @@ import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
-import { hasDecision, sameDecision } from "../Draft.state.ts"
-import type { Draft, Named, RowChanges, RowDecision, Waiting } from "../Draft.state.ts"
+import { hasDecision, Named, sameDecision } from "../Draft.state.ts"
+import type { Draft, RowChanges, RowDecision, Waiting } from "../Draft.state.ts"
 import { changesOf, noRows } from "./draftHolds.ts"
 
 /** One decision of one row. */
@@ -29,7 +29,10 @@ export const naming: {
     if (O.isNone(first)) rows[rowId] = decision
     else if (!hasDecision([first.value, ...others], decision)) beside[rowId] = [...others, decision]
   }
-  return { rows, beside, theirs: R.filter(theirs, (_decision, rowId) => R.has(rows, rowId)) }
+  return Named.make(
+    { rows, beside, theirs: R.filter(theirs, (_decision, rowId) => R.has(rows, rowId)) },
+    { disableChecks: true }
+  )
 })
 
 /** The decisions named, one by one: each row's first before what else there was of it. */

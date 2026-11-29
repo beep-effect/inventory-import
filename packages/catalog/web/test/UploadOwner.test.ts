@@ -27,7 +27,7 @@ import { ReadMessage } from "../src/internal/protocol.ts"
 import type { PlainHead } from "../src/internal/protocol.ts"
 import { UploadState } from "@inventory/catalog-web/UploadMachine"
 import { startUpload, UploadEnd, uploadState } from "@inventory/catalog-web/Upload"
-import { catalogClientWith, importId, registryFor, viewAt, registryStart } from "./support/catalog.ts"
+import { catalogClientWith, catalogLayer, importId, registryFor, viewAt, registryStart } from "./support/catalog.ts"
 import { memberStart, memberOf, sessionStandIn } from "./support/session.ts"
 
 // The browser: its window, the reader's worker (the test says what it has read), and what is asked of the server as the
@@ -119,7 +119,7 @@ const world = () => {
     asked: O.some(session.asked)
   })
   configureCatalog({
-    ...makeApi(ManagedRuntime.make(Layer.succeed(CatalogClient, client)), CatalogClient),
+    ...makeApi(ManagedRuntime.make(catalogLayer(client)), CatalogClient),
     runtime: ManagedRuntime.make(Layer.empty),
     apiPrefix: "/api/v1"
   })

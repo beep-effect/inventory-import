@@ -8,7 +8,7 @@ import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 // again only after it, still shows the saved values on the old one.
 import { describe, expect, it } from "@effect/vitest"
 import { assertDefined, assertTrue } from "@effect/vitest/utils"
-import { EditorState } from "../src/ItemEditor.state.ts"
+import { EditorForm, EditorState } from "../src/ItemEditor.state.ts"
 import * as A from "effect/Array"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
@@ -26,7 +26,6 @@ import { active } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import { ItemChanged } from "@inventory/catalog-contract/Catalog.contract"
 import { ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import { Forbidden } from "@inventory/kernel/AccessError"
-import type { ItemForm } from "@inventory/catalog-domain/Item/ItemEdit.rules"
 import { editItem, itemEditor, saveOut } from "@inventory/catalog-web/ItemEditor"
 import { itemsPage } from "../src/Items.atoms.ts"
 import { registryFor, registryStart } from "./support/catalog.ts"
@@ -100,19 +99,22 @@ const item = StoredItem.make({
   revision: 3
 })
 const itemId = item.id
-const typed: ItemForm = {
-  name: "Hex bolt M6 × 16",
-  unitCost: "0.21",
-  category: item.category,
-  uom: item.uom,
-  quantityOnHand: `${item.quantityOnHand}`,
-  isActive: true,
-  lotTracked: item.lotTracked,
-  description: "",
-  reorderPoint: "",
-  firstReceivedOn: "",
-  discontinuedOn: ""
-}
+const typed = EditorForm.make(
+  {
+    name: "Hex bolt M6 × 16",
+    unitCost: "0.21",
+    category: item.category,
+    uom: item.uom,
+    quantityOnHand: `${item.quantityOnHand}`,
+    isActive: true,
+    lotTracked: item.lotTracked,
+    description: "",
+    reorderPoint: "",
+    firstReceivedOn: "",
+    discontinuedOn: ""
+  },
+  { disableChecks: true }
+)
 const edit = ItemEdit.make({ ...item, name: "Hex bolt M6 × 16", revision: 3 })
 const save = { base: item, edit, form: typed }
 

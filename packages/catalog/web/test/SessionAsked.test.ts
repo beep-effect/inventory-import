@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
@@ -231,7 +232,7 @@ const page = (id: ImportId, who: typeof dana) => {
 }
 
 /** A page whose save of row 2 was refused for nobody signed in, so who is signed in is being asked again. */
-const askedAgain = Effect.fnUntraced(function* (id: ImportId) {
+const askedAgain = Effect.fnUntraced(function* (id: ImportId): Effect.fn.Return<ReturnType<typeof page>, never> {
   const t = page(id, dana)
   // The review is drawn once its read has landed; a decision made before that is not the case here.
   yield* until("the review drawn", t.onScreen, 1_000)
@@ -361,14 +362,20 @@ describe("the review while who is signed in is asked again", () => {
 
 describe("an import not found while it is open", () => {
   /** The session answers each question it is asked, as Dana, a while after it was: slower than an unread atom is kept. */
-  const answering = Effect.fnUntraced(function* (t: ReturnType<typeof page>, times: number) {
-    for (const _ of A.range(1, times)) {
-      const before = t.session.times()
-      yield* passes(60)
-      if (t.session.times() > 0 && t.session.times() === before) yield* t.session.answer(dana)
-      yield* passes(40)
-    }
-  })
+  const answering: {
+    (times: number): (t: ReturnType<typeof page>) => Effect.Effect<void>
+    (t: ReturnType<typeof page>, times: number): Effect.Effect<void>
+  } = dual(
+    2,
+    Effect.fnUntraced(function* (t: ReturnType<typeof page>, times: number): Effect.fn.Return<void, never> {
+      for (const _ of A.range(1, times)) {
+        const before = t.session.times()
+        yield* passes(60)
+        if (t.session.times() > 0 && t.session.times() === before) yield* t.session.answer(dana)
+        yield* passes(40)
+      }
+    })
+  )
 
   it.live("removed: says so once, asks nobody who is signed in, and is never drawn again", () =>
     Effect.gen(function* () {
