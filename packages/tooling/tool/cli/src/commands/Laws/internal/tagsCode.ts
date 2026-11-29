@@ -28,20 +28,8 @@ import { parseSync } from "oxc-parser"
 import type { Budget, Stopped } from "./budget.ts"
 import { Unread, budgetOf, maxDepth, maxNesting, parseFailure, tagsStepsPerCharacter, unreadable } from "./budget.ts"
 import { linesOf } from "./lines.ts"
-
-/** A node of the syntax tree. */
-type Node = Readonly<Record<string, unknown>> & { readonly type: string; readonly start: number; readonly end: number }
-
-const isNode = (value: unknown): value is Node =>
-  P.isObject(value) && P.isString(value["type"]) && P.isNumber(value["start"]) && P.isNumber(value["end"])
-const nodes = (value: unknown): ReadonlyArray<Node> => (A.isArray(value) ? A.filter(value, isNode) : [])
-const child = (node: Node, key: string): O.Option<Node> => O.liftPredicate(node[key], isNode)
-const nameOf = (node: Node): string => O.getOrElse(O.liftPredicate(node["name"], P.isString), () => "")
-const typeIs = (node: Node, ...types: ReadonlyArray<string>): boolean => A.contains(types, node.type)
-const children = (node: Node): ReadonlyArray<Node> =>
-  A.flatMap(R.toEntries(node), ([key, value]) =>
-    key === "parent" ? [] : A.isArray(value) ? A.filter(value, isNode) : isNode(value) ? [value] : []
-  )
+import type { Node } from "./tryCode.ts"
+import { child, children, isNode, nameOf, nodes, typeIs } from "./tryCode.ts"
 
 /** The budget of the file being read: one file at a time, read from start to end without a pause. */
 const reading = MutableRef.make(budgetOf({ length: 0, perCharacter: tagsStepsPerCharacter }))
@@ -51,7 +39,7 @@ const counted = <A>(node: Node, fallback: A, read: () => A): A => reading.curren
 const tick = (count = 1, at?: number): boolean => reading.current.tick(count, at)
 
 const functions = ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"] as const
-const isFunction = (node: Node): boolean => typeIs(node, ...functions)
+const isFunction = (node: Node): boolean => typeIs(node, [...functions])
 
 /** The comparisons that tell one case from another. */
 const comparisons = ["===", "!==", "==", "!="]
@@ -293,7 +281,7 @@ const nextLink = (node: Node): Node | undefined => {
       ? "object"
       : node.type === "CallExpression"
         ? "callee"
-        : typeIs(node, "BinaryExpression", "LogicalExpression")
+        : typeIs(node, ["BinaryExpression", "LogicalExpression"])
           ? "left"
           : node.type === "ConditionalExpression"
             ? "alternate"
@@ -364,7 +352,7 @@ const carriesNow = (node: Node, env: Env): boolean => {
   }
   // `${x._tag}` alone is the tag; with words around it, it is a sentence that names it (a message, a key).
   if (node.type === "TemplateLiteral") return isBareTemplate(node) && templateHoldsTag(node, env)
-  if (typeIs(node, "AwaitExpression", "YieldExpression")) return carriesIn(node, "argument", env)
+  if (typeIs(node, ["AwaitExpression", "YieldExpression"])) return carriesIn(node, "argument", env)
   if (node.type === "SequenceExpression") {
     return O.exists(A.last(nodes(node["expressions"])), (inner) => carriesTag(inner, env))
   }
@@ -395,7 +383,7 @@ const calledAs = (callee: Node): string =>
 
 /** True for a call that joins a list into words: `A.join(list, ", ")`, `list.join(", ")`. */
 const isJoin = (node: Node): boolean =>
-  typeIs(node, "CallExpression", "NewExpression") &&
+  typeIs(node, ["CallExpression", "NewExpression"]) &&
   O.exists(O.map(child(node, "callee"), unwrapped), (callee) => calledAs(callee) === "join")
 
 /** The list a join joins: what the method is called on (`list.join(…)`), or the first argument (`A.join(list, …)`). */
@@ -450,7 +438,7 @@ const readsTagOut = (value: Node, env: Env): boolean => {
   const node = unwrapped(value)
   if (node.type === "Identifier") return heldBy(env, nameOf(node)) === "reader"
   if (node.type === "MemberExpression") return memberHeld(node, env) === "reader"
-  return typeIs(node, "ArrowFunctionExpression", "FunctionExpression") && returnsTag(node, env)
+  return typeIs(node, ["ArrowFunctionExpression", "FunctionExpression"]) && returnsTag(node, env)
 }
 
 /** What one place of a list or a record holds, as written: `x._tag`, a function that hands one back, a sentence. */
@@ -590,7 +578,7 @@ const assigned = (assignment: Node, env: Env): ReadonlyArray<readonly [string, H
   O.match(O.map(child(assignment, "left"), unwrapped), {
     onNone: () => [],
     onSome: (left) => {
-      if (!typeIs(left, "Identifier", "ArrayPattern", "ObjectPattern")) return []
+      if (!typeIs(left, ["Identifier", "ArrayPattern", "ObjectPattern"])) return []
       const held = O.match(child(assignment, "right"), {
         onNone: (): Held => "neither",
         onSome: (right) => heldOf(right, env)
@@ -646,7 +634,7 @@ const namesOf = (holder: Node, pass: Pass, outer: Env | undefined): Env => {
     onSome: (inside) =>
       ownNodes(inside, (node) => {
         tick()
-        return typeIs(node, "VariableDeclaration", "FunctionDeclaration", "AssignmentExpression", "ForOfStatement")
+        return typeIs(node, ["VariableDeclaration", "FunctionDeclaration", "AssignmentExpression", "ForOfStatement"])
       })
   })
   // A loop's own declaration (`const t` in `for (const t of tags)`) is bound by the loop, from the list it walks.
@@ -801,7 +789,7 @@ const placesIn = (program: Node, pass: Pass, lineAt: (offset: number) => number)
     if (node.type === "SwitchStatement" && O.exists(child(node, "discriminant"), tells)) {
       found.push({ line: lineAt(node.start), how: "switch" })
     }
-    if (typeIs(node, "CallExpression", "NewExpression")) {
+    if (typeIs(node, ["CallExpression", "NewExpression"])) {
       // A tag handed over: alone, joined (`A.contains(["Idle"], A.join([x._tag], ""))`, and the join itself), in a
       // list or a record handed over whole (`expect([status, x._tag]).toEqual(…)`, `expect({ k: x._tag })`), or
       // spread into the call. An expectation compares what it is handed, so a sentence that names a tag handed to

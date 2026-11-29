@@ -29,23 +29,10 @@ import {
   shapeOf
 } from "./effectImportsJudge.ts"
 import type { Node } from "./tryCode.ts"
-import { isNode } from "./tryCode.ts"
+import { child, children, isNode, nameOf, nodes, typeIs } from "./tryCode.ts"
 
-/** The nodes of a list in the tree. */
-export const nodes = (value: unknown): ReadonlyArray<Node> => (A.isArray(value) ? A.filter(value, isNode) : [])
-/** The node under one key. */
-const child = (node: Node, key: string): O.Option<Node> => O.liftPredicate(node[key], isNode)
 /** The string under one key. */
 const text = (node: Node, key: string): O.Option<string> => O.liftPredicate(node[key], P.isString)
-/** The name of an identifier. */
-export const nameOf = (node: Node): string => O.getOrElse(text(node, "name"), () => "")
-/** Whether a node is one of these types. */
-export const typeIs = (node: Node, ...types: ReadonlyArray<string>): boolean => A.contains(types, node.type)
-
-const children = (node: Node): ReadonlyArray<Node> =>
-  A.flatMap(R.toEntries(node), ([key, value]) =>
-    key === "parent" ? [] : A.isArray(value) ? A.filter(value, isNode) : isNode(value) ? [value] : []
-  )
 /** Every node under one, each with its parent, the node first. */
 const walk = (node: Node, parent: O.Option<Node>, visit: (node: Node, parent: O.Option<Node>) => void): void => {
   visit(node, parent)
@@ -95,7 +82,8 @@ const boundNames = (program: Node): ReadonlyArray<string> => {
     if (node.type === "ImportDeclaration") {
       return O.exists(sourceOf(node), isEffect) ? [] : A.map(nodes(node["specifiers"]), localOf)
     }
-    if (typeIs(node, "ExportNamedDeclaration", "ExportDefaultDeclaration")) return declared(child(node, "declaration"))
+    if (typeIs(node, ["ExportNamedDeclaration", "ExportDefaultDeclaration"]))
+      return declared(child(node, "declaration"))
     return declared(O.some(node))
   })
 }
@@ -174,8 +162,7 @@ const isName = (node: Node, parent: Node): boolean =>
   (parent.type === "TSQualifiedName" && is(parent, "right", node)) ||
   (parent.type === "JSXMemberExpression" && is(parent, "property", node)) ||
   (parent.type === "JSXAttribute" && is(parent, "name", node)) ||
-  (typeIs(
-    parent,
+  (typeIs(parent, [
     "Property",
     "MethodDefinition",
     "PropertyDefinition",
@@ -183,19 +170,18 @@ const isName = (node: Node, parent: Node): boolean =>
     "TSPropertySignature",
     "TSMethodSignature",
     "TSEnumMember"
-  ) &&
+  ]) &&
     is(parent, "key", node) &&
     parent["computed"] !== true &&
     parent["shorthand"] !== true) ||
-  (typeIs(parent, "LabeledStatement", "BreakStatement", "ContinueStatement") && is(parent, "label", node)) ||
-  typeIs(parent, "ImportSpecifier", "ImportNamespaceSpecifier", "ImportDefaultSpecifier") ||
+  (typeIs(parent, ["LabeledStatement", "BreakStatement", "ContinueStatement"]) && is(parent, "label", node)) ||
+  typeIs(parent, ["ImportSpecifier", "ImportNamespaceSpecifier", "ImportDefaultSpecifier"]) ||
   (parent.type === "TSModuleDeclaration" && is(parent, "id", node))
 
 /** Positions where an identifier declares a new binding, which would shadow an import of the same name. */
 const declares = (node: Node, parent: Node): boolean =>
   (parent.type === "VariableDeclarator" && is(parent, "id", node)) ||
-  (typeIs(
-    parent,
+  (typeIs(parent, [
     "FunctionDeclaration",
     "FunctionExpression",
     "ClassDeclaration",
@@ -203,10 +189,10 @@ const declares = (node: Node, parent: Node): boolean =>
     "TSTypeAliasDeclaration",
     "TSInterfaceDeclaration",
     "TSEnumDeclaration"
-  ) &&
+  ]) &&
     is(parent, "id", node)) ||
   (parent.type === "TSTypeParameter" && is(parent, "name", node)) ||
-  (typeIs(parent, "FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression") &&
+  (typeIs(parent, ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"]) &&
     A.contains(nodes(parent["params"]), node)) ||
   (parent.type === "CatchClause" && is(parent, "param", node)) ||
   parent.type === "ArrayPattern" ||
@@ -351,9 +337,9 @@ export const repairCode =
     if (A.isReadonlyArrayNonEmpty(renamed)) {
       walk(program, O.none(), (node, parent) => {
         const above = O.getOrUndefined(parent)
-        if (above !== undefined && typeIs(above, "ImportDeclaration", "ImportSpecifier")) return
-        if (!typeIs(node, "Identifier", "JSXIdentifier") || !A.contains(renamed, nameOf(node))) return
-        if (above !== undefined && typeIs(above, "ImportNamespaceSpecifier", "ImportDefaultSpecifier")) return
+        if (above !== undefined && typeIs(above, ["ImportDeclaration", "ImportSpecifier"])) return
+        if (!typeIs(node, ["Identifier", "JSXIdentifier"]) || !A.contains(renamed, nameOf(node))) return
+        if (above !== undefined && typeIs(above, ["ImportNamespaceSpecifier", "ImportDefaultSpecifier"])) return
         if (above !== undefined && isName(node, above)) return
         if (above !== undefined && (declares(node, above) || above.type === "ExportSpecifier")) {
           shadowed = A.append(shadowed, nameOf(node))
