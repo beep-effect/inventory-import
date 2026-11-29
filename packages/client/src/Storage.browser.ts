@@ -68,14 +68,6 @@ export const browserWindow = (): O.Option<Window> => O.fromUndefinedOr(globalThi
 export const browserLocks = (): O.Option<LockManager> =>
   O.flatMap(O.fromUndefinedOr(globalThis.navigator), (navigator) => O.fromUndefinedOr(navigator.locks))
 
-/** A nullable platform lock is converted at its callback entry; the caller handles both complete cases. */
-export const requestAvailable = <A>(input: {
-  readonly locks: LockManager
-  readonly name: string
-  readonly options: LockOptions
-  readonly use: (lock: O.Option<Lock>) => A
-}) => input.locks.request(input.name, input.options, (lock) => input.use(O.fromNullOr(lock)))
-
 /** Reads an entry without catching a refusal: the owning storage transaction decides its error policy. */
 export const storageText =
   (key: string) =>

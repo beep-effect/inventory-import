@@ -613,6 +613,7 @@
         "effect": "catalog:",
         "oxc-parser": "0.160.0",
         "ts-morph": "28.0.0",
+        "typescript": "catalog:",
       },
       "devDependencies": {
         "@alchemy.run/domain": "2.0.0-beta.87-449ba5c",
@@ -658,6 +659,7 @@
         "vaul": "catalog:",
       },
       "devDependencies": {
+        "@effect/vitest": "catalog:",
         "@types/react": "catalog:",
         "@types/react-dom": "catalog:",
         "oxlint": "catalog:",

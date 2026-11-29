@@ -12,11 +12,11 @@
  *
  * @packageDocumentation
  */
-import { browserWindow, requestAvailable, storageText } from "@inventory/client/Storage"
+import { browserWindow, storageText } from "@inventory/client/Storage"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
-import { dual, identity, pipe } from "effect/Function"
+import { dual, pipe } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -24,9 +24,12 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
+import type * as Scope from "effect/Scope"
 import { perKey } from "@inventory/client/Api"
 import { member } from "@inventory/client/MemberAtoms"
 import { sharedStorage } from "@inventory/client/Storage"
+import { heldLocks, holdLock } from "@inventory/client/Locks"
+import type { LockRefused } from "@inventory/client/Locks"
 import { browserLocks, lockOf, takingOf, thisTab } from "@inventory/client/TabAtoms"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
@@ -264,6 +267,35 @@ export const takeUpGoneTabs = (input: {
  */
 const claimKept = "500 millis"
 
+/** The entry's own claim, and where its tab is gone, `then` done under it and the claim kept `claimKept` longer. */
+const claimOne = Effect.fn("Draft.claimOne")(function* (input: {
+  readonly locks: LockManager
+  readonly entry: Entry
+  readonly then: () => void
+}): Effect.fn.Return<void, LockRefused, Scope.Scope> {
+  if (!(yield* holdLock({ locks: input.locks, name: claimOf(input.entry), options: { ifAvailable: true } }))) return
+  const held = yield* heldLocks(input.locks)
+  if (O.exists(input.entry.tab, (tab) => A.contains(held, lockOf(tab)))) return
+  yield* Effect.sync(input.then)
+  yield* Effect.sleep(claimKept)
+}, Effect.scoped)
+
+/** `claimOne` while holding the entry's tab's take-up lock (shared), from before it looks until the claim ends. */
+const claimTaking = Effect.fn("Draft.claimTaking")(function* (input: {
+  readonly locks: LockManager
+  readonly entry: Entry
+  readonly then: () => void
+  readonly tab: string
+}): Effect.fn.Return<void, LockRefused, Scope.Scope> {
+  const taking = holdLock({
+    locks: input.locks,
+    name: takingOf(input.tab),
+    options: { mode: "shared", ifAvailable: true }
+  })
+  if (!(yield* taking)) return
+  yield* claimOne(input)
+}, Effect.scoped)
+
 /**
  * Claims one entry of another tab and, where that tab is gone, does `then` with it. The claim is a lock of the entry's
  * own, so of two tabs that find the same tab gone at once only one gets it; it is not the gone tab's own lock (a tab
@@ -279,38 +311,12 @@ const claimKept = "500 millis"
  * later (a reload, then a close) is taken up again, by this page or another.
  */
 const claiming = (locks: LockManager, entry: Entry, then: () => void): void => {
-  const nothing = () => Effect.runPromise(Effect.void)
-  const claim = () =>
-    requestAvailable({
-      locks,
-      name: claimOf(entry),
-      options: { ifAvailable: true },
-      use: (lock) =>
-        O.isNone(lock)
-          ? nothing()
-          : locks
-              .query()
-              .then((snapshot) =>
-                O.exists(entry.tab, (tab) =>
-                  A.some(
-                    O.match(O.fromUndefinedOr(snapshot.held), { onNone: A.empty, onSome: identity }),
-                    (held) => held.name === lockOf(tab)
-                  )
-                )
-                  ? nothing()
-                  : Effect.runPromise(Effect.sync(then).pipe(Effect.andThen(Effect.sleep(claimKept))))
-              )
-    })
-  O.match(entry.tab, {
-    onNone: () => void claim(),
-    onSome: (tab) =>
-      void requestAvailable({
-        locks,
-        name: takingOf(tab),
-        options: { mode: "shared", ifAvailable: true },
-        use: (lock) => (O.isNone(lock) ? nothing() : claim())
-      })
+  const claim = O.match(entry.tab, {
+    onNone: () => claimOne({ locks, entry, then }),
+    onSome: (tab) => claimTaking({ locks, entry, then, tab })
   })
+  // A lock the browser refuses to ask for: nothing is taken up, as if another tab had claimed it.
+  Effect.runFork(claim.pipe(Effect.ignore))
 }
 
 /**

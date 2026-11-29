@@ -373,7 +373,7 @@ const main = Effect.gen(function* () {
   const file = yield* draftFile(folder)
   yield* serve(port, state)
   const browser = yield* Effect.acquireRelease(
-    tried(() => chromium.launch({ executablePath, args: ["--no-sandbox"] })),
+    Effect.tryPromise({ try: () => chromium.launch({ executablePath, args: ["--no-sandbox"] }), catch: failed }),
     (opened) => Effect.promise(() => opened.close())
   )
   yield* Effect.sync(() =>

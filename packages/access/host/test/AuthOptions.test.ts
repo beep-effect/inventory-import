@@ -10,6 +10,7 @@ import { betterAuth } from "better-auth"
 import { memoryAdapter } from "better-auth/adapters/memory"
 import { hashPassword } from "better-auth/crypto"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
 import * as Effect from "effect/Effect"
 import * as DateTime from "effect/DateTime"
 
@@ -85,11 +86,13 @@ describe("Better Auth configuration boundary", () => {
         mayCreateAccount: O.some((email) => email === user.email)
       })
       yield* Effect.promise(() => invited.databaseHooks.user.create.before(user))
-      yield* Effect.promise(() =>
-        expect(
-          invited.databaseHooks.user.create.before({ ...user, email: "other@example.test" })
-        ).rejects.toMatchObject({ status: "FORBIDDEN" })
+      const refused = yield* Effect.flip(
+        Effect.tryPromise({
+          try: () => invited.databaseHooks.user.create.before({ ...user, email: "other@example.test" }),
+          catch: S.decodeUnknownOption(S.Struct({ status: S.String }))
+        })
       )
+      expect(refused).toEqual(O.some({ status: "FORBIDDEN" }))
     })
   )
 

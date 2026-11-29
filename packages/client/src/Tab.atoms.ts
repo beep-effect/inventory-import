@@ -10,9 +10,13 @@
  */
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as Effect from "effect/Effect"
+import { identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as Atom from "effect/reactivity/Atom"
-import { tabStorage, browserLocks, requestAvailable } from "./Storage.browser.ts"
+import type * as Scope from "effect/Scope"
+import { holdLock, waitForLock } from "./Locks.browser.ts"
+import type { LockRefused } from "./Locks.browser.ts"
+import { tabStorage, browserLocks } from "./Storage.browser.ts"
 
 /** Where a tab keeps its id: in the tab's own storage, which a reload of the tab keeps and a new tab does not. */
 const tabSlot = "inventory:tab"
@@ -48,34 +52,42 @@ export const takingOf = (tab: string): string => `inventory-taking:${tab}`
 export { browserLocks } from "./Storage.browser.ts"
 
 /**
+ * The id this tab holds its lock under, starting from `first`: an id whose lock another open tab holds (this tab is a
+ * copy of it) is given up for a new one. Once the lock is held, the taking-up lock is waited for (`takingOf`), so what
+ * another tab began to take up under this id is over first. The lock is held until the scope closes.
+ */
+const ownId = Effect.fn("Tab.ownId")(function* (input: {
+  readonly locks: LockManager
+  readonly first: string
+}): Effect.fn.Return<string, LockRefused, Scope.Scope> {
+  const { locks } = input
+  let tab = input.first
+  while (!(yield* holdLock({ locks, name: lockOf(tab), options: { ifAvailable: true } }))) tab = newId()
+  yield* waitForLock({ locks, name: takingOf(tab), options: { mode: "exclusive" } })
+  return tab
+})
+
+/**
  * This tab's id, once it is the tab's own: none until the tab holds its lock. A tab opened as a copy of another (its
  * storage copied, the id with it) finds the lock held and takes a new id, so two open tabs never share one, and nothing
  * is kept or counted under the copied id. A tab that loads while another is taking up what it kept (it counted as
- * gone: the browser had discarded it) waits for that to be over first (`takingOf`). Where the browser has no locks, the
- * kept id (or a new one) at once.
+ * gone: the browser had discarded it) waits for that to be over first (`takingOf`). Where the browser has no locks, or
+ * refuses to ask for one, the kept id (or a new one) at once: as a browser without locks, a reload of the tab is
+ * then the only other tab told apart.
  */
 export const thisTab: Atom.Atom<O.Option<string>> = Atom.readable((get): O.Option<string> => {
-  const first = O.match(keptId(), { onSome: (id) => id, onNone: newId })
+  const first = O.match(keptId(), { onSome: identity, onNone: newId })
   const available = browserLocks()
   if (O.isNone(available)) return O.some(first)
-  const locks = available.value
-  const hold = (tab: string): void =>
-    void requestAvailable({
-      locks,
-      name: lockOf(tab),
-      options: { ifAvailable: true },
-      use: (lock) =>
-        O.isNone(lock)
-          ? Effect.runPromise(Effect.succeed("taken" as const))
-          : // Held for the page's life; the id is the tab's own from now on. Said after this read has returned.
-            Effect.runPromise(
-              Effect.promise(() =>
-                locks.request(takingOf(tab), { mode: "exclusive" }, () => Effect.runPromise(Effect.void))
-              ).pipe(Effect.andThen(Effect.sync(() => get.setSelf(O.some(tab)))), Effect.andThen(Effect.never))
-            )
-    }).then((answer) => {
-      if (answer === "taken") hold(newId())
-    })
-  hold(first)
+  // Held for the page's life: the scope stays open until the atom is let go, which the app never does.
+  const held = Effect.runFork(
+    ownId({ locks: available.value, first }).pipe(
+      Effect.catchTag("LockRefused", () => Effect.succeed(first)),
+      Effect.andThen((tab) => Effect.sync(() => get.setSelf(O.some(tab)))),
+      Effect.andThen(Effect.never),
+      Effect.scoped
+    )
+  )
+  get.addFinalizer(() => held.interruptUnsafe())
   return O.none()
 }).pipe(Atom.keepAlive)
