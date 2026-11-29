@@ -45,15 +45,15 @@ written after SF-5 and numbered last so SF-6 to SF-9 keep their numbers; I2 and 
 where it said a file opens with its decision, and points at `PeopleStore.adapter.ts`, since the file it named
 (`AccessTest.test-layer.ts`) has no header today. `docs/laws.md` and `docs/commands.md` name each law.
 
-The ledgers, as the laws first counted them on `0845825a` (in `packages/tooling/tool/cli/ledgers/`), over 1,210
-files:
+The ledgers, as the laws first counted them on `0845825a` with `main` at `3c16d138` merged in (in
+`packages/tooling/tool/cli/ledgers/`), over 1,271 files:
 
 | Law | Rule | Places | Files |
 | --- | --- | --- | --- |
-| `empty-checks:check` | I2 | 635 | 199 |
-| `module-headers:check` | I3 | 763 | 763 |
+| `empty-checks:check` | I2 | 635 | 210 |
+| `module-headers:check` | I3 | 810 | 810 |
 
-Of the 763 header files, 642 open with a `//` comment, 104 source modules have none, 15 open with a JSDoc block that
+Of the 810 header files, 691 open with a `//` comment, 102 source modules have none, 15 open with a JSDoc block that
 has no `@packageDocumentation`, 1 with a `/* */` block, and 1 vendored component has its `//` header after
 `"use client"` (`data-grid.tsx`). These agree with SPEC's counts on `62379396` within what main gained since.
 
