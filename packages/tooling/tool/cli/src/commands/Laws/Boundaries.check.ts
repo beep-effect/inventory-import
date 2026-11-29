@@ -203,8 +203,8 @@ export declare namespace BoundariesFinding {
       readonly where: string
       readonly specifier: string
       readonly ending: string
-      readonly from: "contract" | "model" | "host" | "web" | "app"
-      readonly importedBy: ReadonlyArray<"contract" | "model" | "host" | "web" | "app">
+      readonly from: Importer.Encoded
+      readonly importedBy: ReadonlyArray<Importer.Encoded>
     }
   }
   export type OneFileKey = Extract<BoundariesFinding, { readonly _tag: "OneFileKey" }>
@@ -213,20 +213,7 @@ export declare namespace BoundariesFinding {
       readonly _tag: "OneFileKey"
       readonly where: string
       readonly key: string
-      readonly layer:
-        | "contract"
-        | "model"
-        | "host"
-        | "web"
-        | "app"
-        | "infra"
-        | "ontology"
-        | "client"
-        | "review"
-        | "kernel"
-        | "driver"
-        | "tool"
-        | "library"
+      readonly layer: Layer.Encoded
     }
   }
   export type NotAKindPattern = Extract<BoundariesFinding, { readonly _tag: "NotAKindPattern" }>
@@ -235,20 +222,7 @@ export declare namespace BoundariesFinding {
       readonly _tag: "NotAKindPattern"
       readonly where: string
       readonly key: string
-      readonly layer:
-        | "contract"
-        | "model"
-        | "host"
-        | "web"
-        | "app"
-        | "infra"
-        | "ontology"
-        | "client"
-        | "review"
-        | "kernel"
-        | "driver"
-        | "tool"
-        | "library"
+      readonly layer: Layer.Encoded
     }
   }
   export type DeclaresScratchpad = Extract<BoundariesFinding, { readonly _tag: "DeclaresScratchpad" }>
