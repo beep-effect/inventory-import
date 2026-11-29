@@ -8,7 +8,6 @@
 import { useAtom, useAtomMount, useAtomSet, useAtomSubscribe } from "@effect/atom-react"
 import { useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
-import * as Cause from "effect/Cause"
 import * as DateTime from "effect/DateTime"
 import * as Eq from "effect/Equal"
 import * as Exit from "effect/Exit"
@@ -30,7 +29,7 @@ import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { rulesRead } from "@inventory/catalog-domain/Assistant/TableView.rules"
 import { apiRuntime, perKey } from "@inventory/client/Api"
 import { member, memberKey, ofMember } from "@inventory/client/MemberAtoms"
-import { sayError } from "@inventory/client/SayError"
+import { sayCause } from "@inventory/client/SayError"
 import { stringify } from "@inventory/ui/Json"
 import { Button } from "@inventory/ui/components/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@inventory/ui/components/collapsible"
@@ -380,7 +379,9 @@ export function TableAssistant(props: {
             return
           }
           if (Exit.isFailure(exit)) {
-            const error = exit.cause.pipe(Cause.squash)
+            const words = sayCause(exit.cause, { fields: {} })
+            // An ask that was interrupted is not a failure: nothing is said of it.
+            if (O.isNone(words)) return
             record(
               Entry.make(
                 {
@@ -389,7 +390,7 @@ export function TableAssistant(props: {
                   outcome: "failed",
                   answeredBy: O.none(),
                   note: O.none(),
-                  reason: O.some(sayError(error, { fields: {} }).sentence),
+                  reason: O.some(words.value.sentence),
                   applied: [],
                   undone: false
                 },

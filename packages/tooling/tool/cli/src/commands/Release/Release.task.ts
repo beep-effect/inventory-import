@@ -20,6 +20,7 @@
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as Formatter from "effect/Formatter"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -392,7 +393,9 @@ export const checkFull: ReleaseCheck<Repo | ChildProcessSpawner.ChildProcessSpaw
     return yield* handle.exitCode
   }).pipe(
     Effect.scoped,
-    Effect.mapError((cause) => RepoError.make({ path: "bun", message: `bun could not be run: ${String(cause)}` }))
+    Effect.mapError((cause) =>
+      RepoError.make({ path: "bun", message: `bun could not be run: ${Formatter.format(cause)}` })
+    )
   )
 }
 

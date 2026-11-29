@@ -7,6 +7,7 @@
 import * as A from "effect/Array"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
+import * as Formatter from "effect/Formatter"
 import * as O from "effect/Option"
 import type * as PlatformError from "effect/PlatformError"
 import type * as Scope from "effect/Scope"
@@ -71,7 +72,9 @@ export const checkRun = Effect.fn("Check.run")(function* (
       )
     )
     .pipe(
-      Effect.mapError((cause) => RepoError.make({ path: "turbo", message: `turbo could not be run: ${String(cause)}` }))
+      Effect.mapError((cause) =>
+        RepoError.make({ path: "turbo", message: `turbo could not be run: ${Formatter.format(cause)}` })
+      )
     )
   const code = yield* handle.exitCode
   const after = yield* checkRuns.pipe(

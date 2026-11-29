@@ -15,7 +15,6 @@
  */
 
 import * as A from "effect/Array"
-import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import { identity } from "effect/Function"
 import * as O from "effect/Option"
@@ -45,6 +44,7 @@ import {
   memberOfAnswer,
   settledBeforeOwnSwitch
 } from "@inventory/client/MemberAtoms"
+import { failureOf } from "@inventory/client/SayError"
 import { sharedStorage, tabStorage } from "@inventory/client/Storage"
 import type { Member } from "@inventory/kernel/Member"
 import { leaveApp, navigate } from "@inventory/ui/Route"
@@ -324,7 +324,7 @@ export const sessionView: Atom.Atom<SessionView> = Atom.map(session, (result): S
     ),
     features: O.map(shown, (answer) => answer.features),
     probablySignedOut: O.isNone(shown) && !wasSignedIn(),
-    error: AsyncResult.isFailure(result) && !result.waiting ? result.cause.pipe(Cause.squash, O.some) : O.none()
+    error: AsyncResult.isFailure(result) && !result.waiting ? failureOf(result.cause) : O.none()
   }
 })
 

@@ -7,7 +7,6 @@
 
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
-import * as Cause from "effect/Cause"
 import * as Exit from "effect/Exit"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
@@ -18,7 +17,7 @@ import { matchedColumn } from "@inventory/catalog-contract/Import/Mapping.read"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { Field } from "@inventory/catalog-contract/values/Field.value"
 import { fieldLabels, requiredFields } from "@inventory/catalog-contract/values/Field.value"
-import { toastError } from "@inventory/client/SayError"
+import { toastCause } from "@inventory/client/SayError"
 import { NotSet } from "@inventory/ui/NotSet"
 import { PageHeader } from "@inventory/ui/PageHeader"
 import { navigate } from "@inventory/ui/Route"
@@ -55,7 +54,7 @@ export function MatchStep(props: {
   const matchOne = useAtomSet(matchColumn, { mode: "promiseExit" })
   const match = (input: { readonly field: Field; readonly column: O.Option<number> }) =>
     void matchOne({ id: view.id, field: input.field, column: input.column }).then((exit) => {
-      if (Exit.isFailure(exit)) toastError(exit.cause.pipe(Cause.squash), { lead: O.none() })
+      if (Exit.isFailure(exit)) toastCause(exit.cause, { lead: O.none() })
     })
 
   const rows: ReadonlyArray<Row> = A.map(view.mapping, (entry) => ({ match: entry }))

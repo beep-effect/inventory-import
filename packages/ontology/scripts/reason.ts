@@ -17,6 +17,7 @@ import * as Console from "effect/Console"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as Formatter from "effect/Formatter"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
@@ -130,7 +131,7 @@ const machine = Effect.gen(function* () {
   const fetch: MachineShape["fetch"] = Effect.fn("reason.fetch")(function* (
     url: string
   ): Effect.fn.Return<void, JarNotFetched> {
-    const refused = (cause: unknown) => JarNotFetched.make({ url, reason: String(cause) })
+    const refused = (cause: unknown) => JarNotFetched.make({ url, reason: Formatter.format(cause) })
     const response = yield* Effect.mapError(Effect.flatMap(client.get(url), HttpClientResponse.filterStatusOk), refused)
     const bytes = yield* Effect.mapError(response.arrayBuffer, refused)
     // Written beside its place and moved there whole, so a fetch that stops halfway leaves no jar.

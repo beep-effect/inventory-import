@@ -7,7 +7,6 @@
 
 import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
-import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
 import * as Match from "effect/Match"
@@ -33,7 +32,7 @@ import { readItemForm } from "@inventory/catalog-domain/Item/ItemEdit.rules"
 import { invalidate } from "@inventory/client/Api"
 import { keptOfMember, memberKey } from "@inventory/client/MemberAtoms"
 import { optimisticChange, optimisticWrite } from "@inventory/client/OptimisticAtoms"
-import { sayError } from "@inventory/client/SayError"
+import { failureOf, sayError } from "@inventory/client/SayError"
 import { Code } from "@inventory/ui/Code"
 import { NotSet } from "@inventory/ui/NotSet"
 import { navigate } from "@inventory/ui/Route"
@@ -335,8 +334,7 @@ export function ItemEditor(props: {
   const saveResult = useAtomValue(editItem(itemId))
   // Read from what outlives the row: a save pressed before the row left and came back is still out.
   const saving = useAtomValue(saveOut(itemId))
-  const saveError =
-    AsyncResult.isFailure(saveResult) && !saving ? O.some(saveResult.cause.pipe(Cause.squash)) : O.none()
+  const saveError = AsyncResult.isFailure(saveResult) && !saving ? failureOf(saveResult.cause) : O.none()
   const save = useAtomSet(editItem(itemId))
 
   const draw = (editor: OpenEditor) => {

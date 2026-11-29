@@ -26,6 +26,7 @@ import { fileURLToPath } from "node:url"
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Formatter from "effect/Formatter"
 
 import { chromium } from "playwright-core"
 
@@ -223,7 +224,7 @@ const typeAll = async (browser, origin, delay) => {
 }
 
 /** A step that failed, as the error the last line prints: its own when it threw one, else one naming what it threw. */
-const failed = (cause) => (cause instanceof Error ? cause : new Error(String(cause)))
+const failed = (cause) => (cause instanceof Error ? cause : new Error(Formatter.format(cause)))
 
 /** A promise as an Effect, its failure as an Error. */
 const step = (promise) => Effect.tryPromise({ try: promise, catch: failed })

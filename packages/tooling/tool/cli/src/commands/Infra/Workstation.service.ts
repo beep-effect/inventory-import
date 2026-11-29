@@ -17,6 +17,7 @@ import * as Console from "effect/Console"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import type * as FileSystem from "effect/FileSystem"
+import * as Formatter from "effect/Formatter"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import type * as Path from "effect/Path"
@@ -51,7 +52,7 @@ export interface Choice {
 export type Given = Readonly<Record<string, string>>
 
 const notStarted = (command: string) => (cause: unknown) =>
-  RepoError.make({ path: command, message: `${command} could not be run: ${String(cause)}` })
+  RepoError.make({ path: command, message: `${command} could not be run: ${Formatter.format(cause)}` })
 
 /** What the owner's terminal and tools do for `infra setup`. */
 export interface WorkstationShape {

@@ -9,7 +9,6 @@
 
 import { useAtom, useAtomMount, useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
-import * as Cause from "effect/Cause"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
@@ -30,7 +29,7 @@ import { AddPerson as AddPersonCommand, ChangeRole } from "@inventory/access-con
 import { Person } from "@inventory/access-contract/People/Person.read"
 import { ofMember } from "@inventory/client/MemberAtoms"
 import { optimisticChange, optimisticWrite, shown } from "@inventory/client/OptimisticAtoms"
-import { sayError } from "@inventory/client/SayError"
+import { failureOf, sayError } from "@inventory/client/SayError"
 import type { MemberId } from "@inventory/kernel/Ids"
 import { Role, hasRole } from "@inventory/kernel/Role"
 import { when } from "@inventory/ui/Dates"
@@ -172,7 +171,7 @@ function AddPerson() {
     O.filter(AsyncResult.value(result), () => !pending),
     Result.getFailure
   )
-  const failed = !pending && AsyncResult.isFailure(result) ? result.cause.pipe(Cause.squash, O.some) : O.none()
+  const failed = !pending && AsyncResult.isFailure(result) ? failureOf(result.cause) : O.none()
   return (
     <Dialog
       open={open}
@@ -406,7 +405,7 @@ export function PeoplePage() {
   useAtomMount(remove)
   const columns = useAtomValue(peopleColumns)
   const data = AsyncResult.value(list)
-  const error = AsyncResult.isFailure(list) && !list.waiting ? list.cause.pipe(Cause.squash, O.some) : O.none()
+  const error = AsyncResult.isFailure(list) && !list.waiting ? failureOf(list.cause) : O.none()
   return (
     <div className="flex h-full flex-col">
       <PageHeader

@@ -259,8 +259,12 @@ const isHeader = (comment: Comment): boolean => isJsDoc(comment) && /@packageDoc
 /** Whether a statement is a directive, such as `"use client"`. */
 const isDirectiveStatement = (statement: Node): boolean => P.isString(statement["directive"])
 
-/** Where a test, by its path from the root, is: a `test/` or `tests/` folder, or a `.test.` or `.spec.` file. */
-const isTest = (file: string): boolean =>
+/**
+ * Where a test, by its path from the root, is: a `test/` or `tests/` folder, or a `.test.` or `.spec.` file.
+ *
+ * @example isTest("packages/client/test/SayError.test.ts") // true
+ */
+export const isTest = (file: string): boolean =>
   /(?:^|\/)(?:test|tests|__tests__)\//.test(file) || /\.(?:test|spec)\.[cm]?[jt]sx?$/.test(file)
 
 /** A tool's configuration file: `vite.config.ts`, `vitest.config.ts`, `oxlint.config.ts` and the like. */

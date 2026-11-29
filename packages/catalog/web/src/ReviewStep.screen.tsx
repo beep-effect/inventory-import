@@ -7,7 +7,6 @@
 
 import { useAtom, useAtomMount, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
-import * as Cause from "effect/Cause"
 import * as Exit from "effect/Exit"
 import * as O from "effect/Option"
 import * as Atom from "effect/reactivity/Atom"
@@ -29,7 +28,7 @@ import { readerWarnings } from "@inventory/catalog-domain/Staging/Staging.rules"
 import { offersSuggestions } from "@inventory/catalog-domain/Suggestion/Suggest.rules"
 import { perKey } from "@inventory/client/Api"
 import { member } from "@inventory/client/MemberAtoms"
-import { toastError } from "@inventory/client/SayError"
+import { toastCause } from "@inventory/client/SayError"
 import { hasRole } from "@inventory/kernel/Role"
 import { rowName } from "@inventory/review/ReviewDraft"
 import { ReviewRegion } from "@inventory/review/ReviewRegion"
@@ -194,7 +193,7 @@ function ReviewBody(props: { readonly view: ImportView; readonly table: StagedTa
     void matchOne({ id: view.id, field: pick.field, column: O.some(pick.column) }).then((exit) => {
       happened(DraftEvent.MatchEnded())
       done()
-      if (Exit.isFailure(exit)) toastError(exit.cause.pipe(Cause.squash), { lead: O.none() })
+      if (Exit.isFailure(exit)) toastCause(exit.cause, { lead: O.none() })
     })
   }
   // Asks for suggestions where the rules have none. Nothing it returns changes a row: each waits for the person.
@@ -203,7 +202,7 @@ function ReviewBody(props: { readonly view: ImportView; readonly table: StagedTa
   const suggest = () =>
     void suggestNow(view.id).then((exit) => {
       if (Exit.isSuccess(exit)) setLocal((now) => ({ ...now, suggested: O.some(exit.value) }))
-      else toastError(exit.cause.pipe(Cause.squash), { lead: O.some("No suggestions were made.") })
+      else toastCause(exit.cause, { lead: O.some("No suggestions were made.") })
     })
   const suggested = local.suggested
 

@@ -7,7 +7,6 @@
 
 import { useAtom, useAtomMount, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
-import * as Cause from "effect/Cause"
 import * as Exit from "effect/Exit"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
@@ -25,7 +24,7 @@ import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { notImportedCsv } from "@inventory/catalog-domain/Review/NotImported.rules"
 import { rowPlace } from "@inventory/catalog-domain/Review/Review.rules"
 import { answerOf, invalidate, perKey } from "@inventory/client/Api"
-import { toastError } from "@inventory/client/SayError"
+import { toastCause } from "@inventory/client/SayError"
 import { Code } from "@inventory/ui/Code"
 import { whenShort } from "@inventory/ui/Dates"
 import { PageHeader, Views } from "@inventory/ui/PageHeader"
@@ -193,14 +192,14 @@ export function ResultStep(props: {
   const reopen = () =>
     void reopenNow(view.id).then((exit) => {
       if (Exit.isSuccess(exit)) navigate(importAddress(exit.value.id, "review"), { replace: false })
-      else toastError(exit.cause.pipe(Cause.squash), { lead: O.none() })
+      else toastCause(exit.cause, { lead: O.none() })
     })
   const takingBack = useAtomValue(takeBackImport).waiting
   const takeBackNow = useAtomSet(takeBackImport, { mode: "promiseExit" })
   const takeBack = () =>
     void takeBackNow(view).then((exit) => {
       if (Exit.isFailure(exit)) {
-        toastError(exit.cause.pipe(Cause.squash), { lead: O.none() })
+        toastCause(exit.cause, { lead: O.none() })
         invalidate(catalogKeys.import(view.id))
         return
       }

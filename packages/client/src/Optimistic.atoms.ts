@@ -31,7 +31,7 @@ import type * as Reactivity from "effect/reactivity/Reactivity"
 
 import { apiRuntime, invalidate } from "./Api.atoms.ts"
 import { memberKey } from "./Member.atoms.ts"
-import { toastError } from "./SayError.rules.ts"
+import { toastCause } from "./SayError.rules.ts"
 
 /** One change on its way to the server, as it shows on a read: which press made it, and what it does to the value. */
 interface Pending<S> {
@@ -181,7 +181,7 @@ export const optimisticWrite = <Input, A, E, R>(
         for (const change of spec.changes) change.takeOff(registry, [press])
         if (Exit.isFailure(exit)) {
           // Still said: the change was theirs, and it was not saved.
-          toastError(Cause.squash(exit.cause), { lead: O.some(spec.failed(input)) })
+          toastCause(exit.cause, { lead: O.some(spec.failed(input)) })
         }
       } else if (Exit.isSuccess(exit)) {
         registry.update(saved, A.append({ press, member: pressedAs }))
@@ -193,7 +193,7 @@ export const optimisticWrite = <Input, A, E, R>(
         const error = Cause.findErrorOption(exit.cause)
         if (!(O.isSome(error) && spec.onRefused?.(error.value, input, registry) === true)) {
           const retry = spec.retry?.(input, registry)
-          toastError(Cause.squash(exit.cause), {
+          toastCause(exit.cause, {
             lead: O.some(spec.failed(input)),
             ...R.getSomes({ action: O.fromUndefinedOr(retry) })
           })

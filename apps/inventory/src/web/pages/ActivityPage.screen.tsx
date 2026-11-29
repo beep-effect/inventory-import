@@ -7,7 +7,6 @@
 
 import { useAtom, useAtomRefresh, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
-import * as Cause from "effect/Cause"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
@@ -22,7 +21,7 @@ import {
 import { pastImports } from "@inventory/catalog-web/Imports"
 import { PastImportsList, pastImportColumns, pastImportsCaption } from "@inventory/catalog-web/PastImports"
 import { ofMember } from "@inventory/client/MemberAtoms"
-import { sayError } from "@inventory/client/SayError"
+import { failureOf, sayError } from "@inventory/client/SayError"
 import { PageHeader, Views } from "@inventory/ui/PageHeader"
 import { TableSkeleton } from "@inventory/ui/Skeletons"
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
@@ -46,7 +45,7 @@ export function ActivityPage() {
   // Each list in the same shape, for the one error and skeleton below.
   const shapeOf = <A,>(read: AsyncResult.AsyncResult<A, unknown>, refetch: () => void) => ({
     data: AsyncResult.value(read),
-    error: AsyncResult.isFailure(read) && !read.waiting ? read.cause.pipe(Cause.squash, O.fromNullOr) : O.none(),
+    error: AsyncResult.isFailure(read) && !read.waiting ? failureOf(read.cause) : O.none(),
     updating: read.waiting,
     refetch
   })

@@ -7,7 +7,6 @@
  * @packageDocumentation
  */
 
-import * as Cause from "effect/Cause"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
@@ -16,6 +15,7 @@ import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { apiRuntime } from "./Api.atoms.ts"
+import { failureOf } from "./SayError.rules.ts"
 import { browserWindow } from "./Storage.browser.ts"
 
 /** The event the page sends itself when the server has answered a request. */
@@ -50,7 +50,7 @@ export const askedAgainWhenBack = <A, E>(input: {
   const mayPass = input.mayPass
   /** Whether the read stands failed, with a failure that may pass, and nothing is asking it now. */
   const standsFailed = (now: AsyncResult.AsyncResult<A, E>): boolean =>
-    AsyncResult.isFailure(now) && !now.waiting && mayPass(now.cause.pipe(Cause.squash))
+    AsyncResult.isFailure(now) && !now.waiting && O.exists(failureOf(now.cause), mayPass)
   // Started again each time the read changes: a new failure waits the whole time again, and an answer stops it.
   const timer = apiRuntime.atom((get) =>
     standsFailed(get(input.read))

@@ -48,7 +48,7 @@ import {
   memberKey,
   onceSignedInKnown
 } from "@inventory/client/MemberAtoms"
-import { sayError } from "@inventory/client/SayError"
+import { failureOf, sayError } from "@inventory/client/SayError"
 import { Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
 import { leavingApp } from "@inventory/ui/Route"
 import { navigate } from "@inventory/ui/Route"
@@ -533,7 +533,10 @@ const start = (input: {
       Deferred.doneUnsafe(ended, Exit.void)
       return
     }
-    const error = Cause.squash(exit.cause)
+    // An interrupt left above (Cancel handles its own ending), so the cause holds a failure or a defect to say.
+    const failed = failureOf(exit.cause)
+    if (O.isNone(failed)) return
+    const error = failed.value
     // Nothing half-sent stays behind, as its member (a switch waits for this); the server would also delete it within
     // the hour.
     const discarded = discard({ registry, startedAs, uploadId })

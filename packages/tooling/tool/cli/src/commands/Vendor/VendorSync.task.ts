@@ -17,6 +17,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Formatter from "effect/Formatter"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -159,7 +160,8 @@ const upstreamManifests = Effect.fnUntraced(function* ({
       show(`${pkg.dir}/package.json`).pipe(
         Effect.flatMap((bytes) => fromJson(decoder.decode(bytes))),
         Effect.mapBoth({
-          onFailure: (cause) => stop(`${pkg.dir}/package.json at ${commit} could not be read: ${String(cause)}`),
+          onFailure: (cause) =>
+            stop(`${pkg.dir}/package.json at ${commit} could not be read: ${Formatter.format(cause)}`),
           onSuccess: (manifest): readonly [string, unknown] => [pkg.name, manifest]
         })
       ),
