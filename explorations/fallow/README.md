@@ -4,7 +4,7 @@ title: Fallow
 description: How fallow (dead code, dependencies, duplication, health, cycles, changed-code audit, and its agent skill, MCP server and GitHub Action) is adopted here without duplicating the repository's own gates.
 status: graduated
 stage: graduated
-next: decision 14 (type-aware analysis in CI) is Benjamin's; the goal's pull request 2 switches the gate on
+next: nothing; the goal `fallow` is done once its pull request 2 (#151) merges
 goals: [fallow]
 ---
 
@@ -25,3 +25,4 @@ Benjamin's request is in [CAPTURE.md](CAPTURE.md). The survey and the read-only 
 - 2026-11-29: pull request 2 built on `fallow/gate`: the unused files and dependencies swept, the 29 cycles broken,
   every tsconfig named for type-aware analysis, and the audit's gate on. Decision 9 could not be met as written
   (fallow's own abstentions leave any run partial), so decision 14 is open.
+- 2026-11-29: decision 14 answered: type-aware analysis stays out of CI until fallow counts its abstentions apart.

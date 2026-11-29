@@ -22,10 +22,10 @@ request 2 is the branch `fallow/gate`, which merges the lanes `fallow/sweep`, `f
 | 6 | Badge job and `badges` branch; README link | 1 | 2 | done: the `badges` branch holds `health.svg`, and the README shows it |
 | 7 | Delete the confirmed-unused files and dependencies | 2 | PR 1 merged | done (`fallow/sweep`): `dead-code` reports 0 unused files and dependencies, 0 unlisted dependencies and binaries |
 | 8 | Break the value cycles; allow `Otlp` ↔ `Telemetry` with its reason | 2 | PR 1 merged | done (`fallow/cycles-catalog`, `fallow/cycles-review`): `architecture --cycles` reports 0; the 24 of catalog web and the 5 of review were broken by moving code down, none hidden behind `import()` or a type-only import |
-| 9 | Type-aware coverage: all 26 projects; `type-aware-require` in the Action | 2 | PR 1 merged | held on decision 14: no blocking diagnostic in any of the 64 projects; 56 complete, 8 unavailable from fallow's abstentions; `type-aware-require` is not added, since those abstentions leave the run partial ("Type-aware coverage" below) |
+| 9 | Type-aware coverage: all 26 projects; `type-aware-require` in the Action | 2 | PR 1 merged | done as decision 14 answers it: no blocking diagnostic in any of the 64 projects; 56 complete, 8 unavailable from fallow's abstentions; type-aware analysis stays out of CI, since those abstentions leave the run partial ("Type-aware coverage" below) |
 | 10 | Gate on new dead code, dependency and cycle findings | 2 | 7 and 8 | done: `fail-on-issues: true`; complexity and clones at `warn` ("The gate" below) |
 
-Benjamin's: running `fallow similar-code setup --local` once on DankStation (decision 6), and decision 14.
+Benjamin's: running `fallow similar-code setup --local` once on DankStation (decision 6).
 
 ## Measured
 
