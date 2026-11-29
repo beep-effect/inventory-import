@@ -90,7 +90,7 @@ describe("the text a sync command reads and repairs", () => {
 
   it("fits a path to a workspace pattern and a name to a held pattern", () => {
     expect(fits("packages/*")("packages/kernel")).toBe(true)
-    expect(fits("packages/*")("packages/catalog/model")).toBe(false)
+    expect(fits("packages/*")("packages/catalog/domain")).toBe(false)
     expect(fits("packages/foundation/*/*")("packages/foundation/modeling/csv")).toBe(true)
     expect(fits("@alchemy.run/**")("@alchemy.run/cloudflare")).toBe(true)
     expect(fits("@alchemy.run/**")("alchemy")).toBe(false)

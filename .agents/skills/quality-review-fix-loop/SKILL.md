@@ -28,11 +28,15 @@ Fill or infer before starting:
 - `zero_gate`: zero required blocker findings from the reviewer panel
 - `loop_budget`: 3 reviewer/fixer rounds before escalating
 - `commit_policy`: green baseline commit before loops; local follow-up commits
-  for fixes; no push/PR unless explicitly asked
+  for fixes
 - `waiver_policy`: a required blocker may remain only with an explicit waiver
   record (see `references/templates.md`)
-- `publish_policy`: local commits only unless the user explicitly asks to
-  push, open a PR, or touch GitHub review threads
+- `publish_policy` (inventory-import, Benjamin 2026-11-29): once the zero gate
+  holds and `bun run check` passes, push the branch and open its pull request
+  with `bun run beep pr open --title <title> --body-file <md>`, as `CLAUDE.md`
+  says; a branch that has one is pushed again and `bun run beep pr open` run
+  again. A sub-agent given a lane commits and hands back. Never merge, and
+  touch GitHub review threads only when asked
 
 ## beep-effect Defaults
 

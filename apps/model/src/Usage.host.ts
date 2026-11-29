@@ -8,10 +8,10 @@
  *
  * @packageDocumentation
  */
-import { AllowanceTodayLive } from "@inventory/usage-model/Allowance/AllowanceToday.view"
-import { UsageMemberApi } from "@inventory/usage-model/UsageMember.api"
-import { Usage } from "@inventory/usage-model/Usage.model"
-import { UsageServerApi } from "@inventory/usage-model/Usage.api"
+import { AllowanceTodayLive } from "@inventory/usage-domain/Allowance/AllowanceToday.view"
+import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
+import { Usage } from "@inventory/usage-domain/Usage.model"
+import { UsageServerApi } from "@inventory/usage-domain/Usage.api"
 import * as Effect from "effect/Effect"
 import { routeByPrefix } from "./Model.route.ts"
 

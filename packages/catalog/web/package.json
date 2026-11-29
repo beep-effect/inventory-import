@@ -48,7 +48,7 @@
     "@beep/xlsx": "workspace:*",
     "@effect/atom-react": "catalog:",
     "@inventory/catalog-contract": "workspace:*",
-    "@inventory/catalog-model": "workspace:*",
+    "@inventory/catalog-domain": "workspace:*",
     "@inventory/client": "workspace:*",
     "@inventory/kernel": "workspace:*",
     "@inventory/review": "workspace:*",

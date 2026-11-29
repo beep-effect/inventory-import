@@ -1,0 +1,49 @@
+{
+  "name": "@inventory/usage-domain",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The day's model calls as a model of its own: one allowance per organization, forty calls a day, back at midnight UTC",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": [],
+  "exports": {
+    "./package.json": "./package.json",
+    "./*.aggregate": "./src/*.aggregate.ts",
+    "./*.api": "./src/*.api.ts",
+    "./*.command": "./src/*.command.ts",
+    "./*.context": "./src/*.context.ts",
+    "./*.event": "./src/*.event.ts",
+    "./*.middleware": "./src/*.middleware.ts",
+    "./*.model": "./src/*.model.ts",
+    "./*.rejection": "./src/*.rejection.ts",
+    "./*.view": "./src/*.view.ts"
+  },
+  "scripts": {
+    "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",
+    "lint": "oxlint --quiet src test",
+    "test": "vitest run --project fast",
+    "prove": "vitest run --project prove",
+    "verify": "vitest run --project verify",
+    "mutants": "beep-cli mutants . --all",
+    "mutants:sample": "beep-cli mutants . --sample"
+  },
+  "dependencies": {
+    "@alchemy.run/domain": "2.0.0-beta.87-449ba5c",
+    "@beep/schema": "workspace:*",
+    "@inventory/kernel": "workspace:*",
+    "@inventory/usage-contract": "workspace:*",
+    "alchemy": "2.0.0-beta.87-449ba5c",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@effect/platform-node": "catalog:",
+    "@effect/vitest": "catalog:",
+    "@types/node": "catalog:",
+    "vitest": "catalog:"
+  },
+  "beep": {
+    "family": "context",
+    "context": "usage",
+    "layer": "domain"
+  }
+}

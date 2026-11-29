@@ -81,8 +81,8 @@ are in `.dev.vars.example`.
 | `BETTER_AUTH_URL` | unset: each request's origin | The deployed address. When set: the one trusted origin, the cross-site check's own origin behind a proxy, and Secure cookies exactly when it is `https:` |
 | `PWNED_PASSWORD_CHECK` | on in production, off in development | Refuses a new password found in known breaches (Have I Been Pwned). Fails closed: a sign-up is refused while the service cannot be reached |
 | `TEST_ACCOUNTS` | on in development, off in production | Offers the seeded test accounts in one click; only accounts the database holds are offered |
-| `TEST_ACCOUNT_PASSWORD` | unset | Secret. A deployed test or preview stage's own password for its test accounts, minted by its stack. Set, it opens them, the password written in the repository is refused for every account, and no test account is offered in one click (`packages/access/model/src/Session/StagePassword.rules.ts`) |
-| `SIGN_UP` | closed in production, open in development | Who may make an account: `open`, `closed`, or the emails that may, separated by commas. Closed, the sign-in page offers no sign-up and `POST /api/auth/sign-up/email` answers 403 for anyone not named. The person named signs up and is the admin of the organization they create (decision "infra I8"; `packages/access/model/src/Session/SignUp.rules.ts`) |
+| `TEST_ACCOUNT_PASSWORD` | unset | Secret. A deployed test or preview stage's own password for its test accounts, minted by its stack. Set, it opens them, the password written in the repository is refused for every account, and no test account is offered in one click (`packages/access/domain/src/Session/StagePassword.rules.ts`) |
+| `SIGN_UP` | closed in production, open in development | Who may make an account: `open`, `closed`, or the emails that may, separated by commas. Closed, the sign-in page offers no sign-up and `POST /api/auth/sign-up/email` answers 403 for anyone not named. The person named signs up and is the admin of the organization they create (decision "infra I8"; `packages/access/domain/src/Session/SignUp.rules.ts`) |
 
 ## Security settings
 
@@ -130,7 +130,7 @@ An agent (a model's tool loop, or rules) runs on the server inside `asAgent(Agen
 - It is named: every activity line written inside a run carries `agent` beside the person (`activity.agent` in
   `migrations/0001_init.sql`); the Activity page shows the agent beside the person's name.
 
-The table assistant is the example (`packages/catalog/model/src/Assistant/Assistant.handler.ts`): it runs as "Table assistant", at most a viewer,
+The table assistant is the example (`packages/catalog/domain/src/Assistant/Assistant.handler.ts`): it runs as "Table assistant", at most a viewer,
 because it changes only the person's view; a model's answer writes one audit line, "Asked for a view", naming the
 agent beside the person, and an answer from the rules writes nothing. Tests: `packages/kernel/test/Kernel.test.ts` (both caps)
 and `test/server/Assistant.slow.test.ts`. An agent outside this Worker (a separate process calling the API with its own

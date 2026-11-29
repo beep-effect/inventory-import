@@ -401,7 +401,7 @@ const verify = (slug: string): ReadonlyArray<TemplateFile> => {
         "//",
         "// When the experiment graduates into a package, its model test also keeps a lock beside it",
         `// (\`lock: "./${name}.lock.json"\`, written by a first run with UPDATE_VERIFY_LOCK=1 and committed), and passes`,
-        "// `require: { proved }` with the names read from that lock, as packages/catalog/model/test/Catalog.verify.test.ts",
+        "// `require: { proved }` with the names read from that lock, as packages/catalog/domain/test/Catalog.verify.test.ts",
         "// does. The template writes no lock, so its first run has nothing to commit.",
         'import { Story } from "@alchemy.run/domain/Story"',
         'import * as Verify from "@alchemy.run/domain/Verify"',

@@ -1,5 +1,5 @@
 /**
- * A model package's mutants, as `beep mutants` reads them: the package's own `mutants/mutants.json`, which names its
+ * A domain package's mutants, as `beep mutants` reads them: the package's own `mutants/mutants.json`, which names its
  * story files, its sample and every mutant, each one text replaced in one file of its `src`; vitest's JSON report of
  * one run; and what one run of a mutant found.
  *
@@ -124,7 +124,7 @@ export class MutantsFile extends S.Class<MutantsFile, { readonly brand: unique s
     sample: S.Array(SampleEntry).pipe(S.annotateKey({ description: "The fast mutants `--sample` runs" })),
     mutants: S.Array(Mutant).pipe(S.annotateKey({ description: "Every mutant of the package" }))
   },
-  $I.annote("MutantsFile", { description: "A model package's mutants, its story files and its sample" })
+  $I.annote("MutantsFile", { description: "A domain package's mutants, its story files and its sample" })
 ) {}
 
 const text = (description: string) =>

@@ -6,9 +6,9 @@
  * What is counted, each by how it is written and by nothing else (`internal/defaultsCode.ts`): a fallback (`??`, `??=`,
  * `||` and `||=` before a value written out, `getOrElse`, and outside a `.tsx` file a default given to a parameter or
  * a destructured name, an `onNone` arrow returning a number, empty string/array/object, null or undefined in
- * contract/model/host, and direct or piped `Result.getOrThrow`/`Effect.runSync` calls in src outside tests), a comparison
+ * contract/domain/host, and direct or piped `Result.getOrThrow`/`Effect.runSync` calls in src outside tests), a comparison
  * with `null` or `undefined`,
- * a test if/ternary guarded by Option/Result/Exit, an unwrapped `S.optionalKey` in contract/model/host, an Option turned
+ * a test if/ternary guarded by Option/Result/Exit, an unwrapped `S.optionalKey` in contract/domain/host, an Option turned
  * back into a missing value (`getOrUndefined`, `getOrNull`), and a trim or a change of case that is not
  * `SchemaGetter`'s or `SchemaTransformation`'s. The law does not judge whether a place is "really" a default: a law
  * that judges is argued with, and one that reads types costs the whole program on every run.
@@ -188,17 +188,17 @@ export const exemptions: ReadonlyArray<DefaultsExemption> = [
     why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
   },
   {
-    file: "packages/catalog/model/src/Reading/values/Cell.value.ts",
+    file: "packages/catalog/domain/src/Reading/values/Cell.value.ts",
     kinds: ["absence"],
     why: "Cell.shown and Cell.formula stay keys left out because the table crosses the worker by postMessage, where an Option loses its prototype; shownOf and formulaOf read them as Options (Benjamin, 2026-11-25)"
   },
   {
-    file: "packages/catalog/model/src/Review/CellReading.rules.ts",
+    file: "packages/catalog/domain/src/Review/CellReading.rules.ts",
     kinds: ["normalise"],
     why: "a file cell's reader: its clean-up is a proposal the person sees as before and after"
   },
   {
-    file: "packages/catalog/model/src/Review/CellRules.rules.ts",
+    file: "packages/catalog/domain/src/Review/CellRules.rules.ts",
     kinds: ["normalise"],
     why: "the text a file cell gives the review: its trim is a proposal the person sees as before and after (Benjamin, 2026-11-23)"
   },
@@ -238,27 +238,27 @@ export const exemptions: ReadonlyArray<DefaultsExemption> = [
     why: "the key two rows are compared by, never shown as a fix; pure callers need it at once, and a schema decode would need S.decodeSync (Benjamin, 2026-11-23)"
   },
   {
-    file: "packages/catalog/model/src/Assistant/TableView.rules.ts",
+    file: "packages/catalog/domain/src/Assistant/TableView.rules.ts",
     kinds: ["normalise"],
     why: "the table assistant's words: compares words or headings the person typed or the file holds, never storing the cleaned text; a decode would leave an Option with no meaning to fall back from (Benjamin, 2026-11-23)"
   },
   {
-    file: "packages/catalog/model/src/Item/ItemSearch.rules.ts",
+    file: "packages/catalog/domain/src/Item/ItemSearch.rules.ts",
     kinds: ["normalise"],
     why: "the search's words: compares words or headings the person typed or the file holds, never storing the cleaned text; a decode would leave an Option with no meaning to fall back from (Benjamin, 2026-11-23)"
   },
   {
-    file: "packages/catalog/model/src/Catalog.memory.ts",
+    file: "packages/catalog/domain/src/Catalog.memory.ts",
     kinds: ["normalise"],
     why: "the in-memory twin's search and filters, as the D1 adapter reads them: compares words or headings the person typed or the file holds, never storing the cleaned text; a decode would leave an Option with no meaning to fall back from (Benjamin, 2026-11-23)"
   },
   {
-    file: "packages/catalog/model/src/Reading/SheetLayout.rules.ts",
+    file: "packages/catalog/domain/src/Reading/SheetLayout.rules.ts",
     kinds: ["normalise"],
     why: "a sheet's header cells, read to find the header row: compares words or headings the person typed or the file holds, never storing the cleaned text; a decode would leave an Option with no meaning to fall back from (Benjamin, 2026-11-23)"
   },
   {
-    file: "packages/catalog/model/src/Review/Mapping.rules.ts",
+    file: "packages/catalog/domain/src/Review/Mapping.rules.ts",
     kinds: ["normalise"],
     why: "a heading's key, matched to a field ignoring case, spaces and punctuation: compares words or headings the person typed or the file holds, never storing the cleaned text; a decode would leave an Option with no meaning to fall back from (Benjamin, 2026-11-23)"
   }
@@ -380,9 +380,9 @@ export type DefaultsFinding = typeof DefaultsFinding.Type
 /** What to write instead, for each kind: the line an agent reads the moment it wrote the place. */
 const remedy: Readonly<Record<DefaultsKind, string>> = {
   fallback:
-    "a `??`, a `||` before a value, a getOrElse, a zero-argument synchronous onNone expression arrow returning a number, empty string/array/object, null or undefined in contract/model/host, a Result.getOrThrow or Effect.runSync call in src outside tests, or a default on a parameter or a destructured name supplies a value the type should already hold. Put the starting value on the schema (S.withConstructorDefault, S.withDecodingDefaultTypeKey), or decode the absence to an Option where the value enters and O.match it where it is drawn, both cases said (SF-5)",
+    "a `??`, a `||` before a value, a getOrElse, a zero-argument synchronous onNone expression arrow returning a number, empty string/array/object, null or undefined in contract/domain/host, a Result.getOrThrow or Effect.runSync call in src outside tests, or a default on a parameter or a destructured name supplies a value the type should already hold. Put the starting value on the schema (S.withConstructorDefault, S.withDecodingDefaultTypeKey), or decode the absence to an Option where the value enters and O.match it where it is drawn, both cases said (SF-5)",
   absence:
-    "a comparison with null or undefined, or an unwrapped S.optionalKey in contract/model/host. Give the optional key an OptionFrom*, a decoding default, absentAsNone or emptyWhenLeftOut wrapper. Decode the value where it enters (S.OptionFromOptionalKey, S.OptionFromNullOr, S.OptionFromNullishOr), then O.match, O.map or O.isSome; if it tells two cases apart, the type is a tagged union (SF-4, SF-6)",
+    "a comparison with null or undefined, or an unwrapped S.optionalKey in contract/domain/host. Give the optional key an OptionFrom*, a decoding default, absentAsNone or emptyWhenLeftOut wrapper. Decode the value where it enters (S.OptionFromOptionalKey, S.OptionFromNullOr, S.OptionFromNullishOr), then O.match, O.map or O.isSome; if it tells two cases apart, the type is a tagged union (SF-4, SF-6)",
   unwrap:
     "O.getOrUndefined or O.getOrNull turns an Option back into a missing value. Keep the Option and O.match it where it is used",
   normalise:

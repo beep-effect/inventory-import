@@ -32,7 +32,7 @@
     "@beep/identity": "workspace:*",
     "@cloudflare/workers-types": "catalog:",
     "@inventory/access-contract": "workspace:*",
-    "@inventory/access-model": "workspace:*",
+    "@inventory/access-domain": "workspace:*",
     "@inventory/kernel": "workspace:*",
     "better-auth": "catalog:",
     "effect": "catalog:"

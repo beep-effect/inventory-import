@@ -18,18 +18,18 @@ import type { ColumnMove, MappingChoice } from "@inventory/catalog-contract/Impo
 import type { StoredItem } from "@inventory/catalog-contract/Item/Item.read"
 import { StagedHeadJson } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { Field } from "@inventory/catalog-contract/values/Field.value"
-import { draftTries } from "@inventory/catalog-model/Import/ImportStore.port"
-import type { Draft, ImportStore } from "@inventory/catalog-model/Import/ImportStore.port"
+import { draftTries } from "@inventory/catalog-domain/Import/ImportStore.port"
+import type { Draft, ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import {
   planMatch,
   sameColumn,
   takenBackOfMatch,
   takenBackWords,
   withTakeBacks
-} from "@inventory/catalog-model/Import/Rematch.rules"
-import type { CompareAtMatch } from "@inventory/catalog-model/Import/Rematch.rules"
-import type { ChoicesSaved } from "@inventory/catalog-model/Import/values/ChoicesSaved.value"
-import { noItemsRead } from "@inventory/catalog-model/Import/values/ItemsAsRead.value"
+} from "@inventory/catalog-domain/Import/Rematch.rules"
+import type { CompareAtMatch } from "@inventory/catalog-domain/Import/Rematch.rules"
+import type { ChoicesSaved } from "@inventory/catalog-domain/Import/values/ChoicesSaved.value"
+import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
 import { storedItem } from "./itemRow.ts"

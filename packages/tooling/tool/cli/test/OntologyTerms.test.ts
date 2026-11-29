@@ -215,17 +215,17 @@ export const Words = S.Struct({ organizationName: S.String, role: S.String })${a
     Effect.gen(function* () {
       const found = yield* refusals({
         ...thread,
-        "packages/access/model/src/log.ts": "export const noTerm = (reason: string) => reason\n",
-        "packages/access/model/src/Member.ts":
+        "packages/access/domain/src/log.ts": "export const noTerm = (reason: string) => reason\n",
+        "packages/access/domain/src/Member.ts":
           'import * as Log from "./log.ts"\nimport { noTerm } from "./log.ts"\nimport * as S from "effect/Schema"\nexport const Member = S.Struct({ id: S.String.pipe(S.annotateKey({ description: Log.noTerm("screen") + noTerm("x") })) })\n',
-        "packages/access/model/src/Read.ts":
+        "packages/access/domain/src/Read.ts":
           'import * as Log from "./log.ts"\nexport const reason = Log["noTerm"]("screen")\nexport const read = (row: { noTerm: string; pathFor: string }) => {\n  const { noTerm, pathFor } = row\n  return noTerm + pathFor\n}\n',
         "packages/ontology/enrolment.json": enrolment([
           { file: "packages/kernel/src/Member.schema.ts", export: "Member", as: "record" },
-          { file: "packages/access/model/src/Member.ts", export: "Member", as: "record" }
+          { file: "packages/access/domain/src/Member.ts", export: "Member", as: "record" }
         ])
       })
-      expect(found).toStrictEqual(["packages/access/model/src/Member.ts:4 rule 1"])
+      expect(found).toStrictEqual(["packages/access/domain/src/Member.ts:4 rule 1"])
     })
   )
 })
@@ -347,9 +347,9 @@ export const Member = S.Struct({ id: S.String.pipe(S.annotateKey(aboutClass("inv
       const found = yield* refusals({
         ...thread,
         "packages/kernel/src/Terms.rules.ts": maker,
-        "packages/access/model/src/Mine.ts": maker
+        "packages/access/domain/src/Mine.ts": maker
       })
-      expect(found).toStrictEqual(["packages/access/model/src/Mine.ts:2 rule 3"])
+      expect(found).toStrictEqual(["packages/access/domain/src/Mine.ts:2 rule 3"])
     })
   )
 
@@ -533,9 +533,9 @@ export const Member = S.Struct({ id: S.String.pipe(S.annotateKey(aboutClass("inv
       const found = yield* refusals({
         ...thread,
         "packages/vendor.json": "{}",
-        "packages/access/model/src/Hand.ts": byHand('export const a = S.String.annotate({ term: "inv:Member" })')
+        "packages/access/domain/src/Hand.ts": byHand('export const a = S.String.annotate({ term: "inv:Member" })')
       })
-      expect(found).toStrictEqual(["packages/access/model/src/Hand.ts:2 rule 6"])
+      expect(found).toStrictEqual(["packages/access/domain/src/Hand.ts:2 rule 6"])
     })
   )
 
@@ -544,7 +544,7 @@ export const Member = S.Struct({ id: S.String.pipe(S.annotateKey(aboutClass("inv
       const lines = yield* inTree(
         {
           ...thread,
-          "packages/access/model/src/Decode.ts":
+          "packages/access/domain/src/Decode.ts":
             'const decode = (schema: string) => (value: { readonly term: string; readonly path: ReadonlyArray<string> }) => value\nexport const parsed = decode("schema")({ term: "spring", path: ["a", "b"] })\n'
         },
         inRepository

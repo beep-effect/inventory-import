@@ -113,7 +113,7 @@ const kinds: ReadonlyArray<ProblemKind> = [
   ProblemKind.make({ id: "qty", label: "Below zero", tone: "blocker" })
 ]
 const kindsAtom = Atom.make(kinds) // what the region works from is an atom of the caller's
-const spellings: Record<string, string> = { ea: "pcs", each: "pcs" } // your rule table; Record.get in the model package
+const spellings: Record<string, string> = { ea: "pcs", each: "pcs" } // your rule table; Record.get in the domain package
 
 // The same pure function the server runs. One problem per row: the first rule that fails.
 const check = (cells: Readonly<Record<string, string>>): Problem | undefined => {
@@ -311,8 +311,8 @@ const decisionsOf = perKey((fileId: string) => {
 ## Wired to the example Record
 
 The app's own Review step is the worked example: `packages/catalog/web/src/ReviewStep.screen.tsx` draws the region, and
-`packages/catalog/web/src/ImportReview.rules.ts` turns the pure review (`review` in `packages/catalog/model/src/Review/Review.rules.ts`) into its rows,
+`packages/catalog/web/src/ImportReview.rules.ts` turns the pure review (`review` in `packages/catalog/domain/src/Review/Review.rules.ts`) into its rows,
 columns and problem kinds and the region's decisions back into the saved draft. The region holds no record words and
-the adapter holds no rules: a different kind of record changes `itemsOfRow` (`packages/catalog/model/src/Review/Review.rules.ts`) and the adapter's columns, never the
+the adapter holds no rules: a different kind of record changes `itemsOfRow` (`packages/catalog/domain/src/Review/Review.rules.ts`) and the adapter's columns, never the
 region. `packages/catalog/web/test/reviewParity.test.ts` drives the region's logic and `review` side by side on `items_messy.csv` and
 requires the same statuses after every step.

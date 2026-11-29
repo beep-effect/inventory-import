@@ -34,7 +34,7 @@ export interface AnswererShape {
   }
 }
 
-export class Answerer extends Context.Service<Answerer, AnswererShape>()("@inventory/catalog-model/Answer/Answerer") {}
+export class Answerer extends Context.Service<Answerer, AnswererShape>()("@inventory/catalog-domain/Answer/Answerer") {}
 
 export const AnswererOpenRouter = Layer.effect(
   Answerer,

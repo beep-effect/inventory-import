@@ -26,7 +26,7 @@
  * imports every package; if a package could import it back, an experiment would be part of the app.
  *
  * And a file of a context's package is loaded only by who its kind is for (goals/module-kinds, step 4;
- * explorations/module-taxonomy, decisions 3 and 5). The row above says a screen may import its context's model; the
+ * explorations/module-taxonomy, decisions 3 and 5). The row above says a screen may import its context's domain; the
  * registry of kinds (`Kinds.schema.ts`) says which files of it. Each import of a context's package from the `src` of
  * another context package or of an app is resolved through that package's `exports` to a file, by the key as written
  * or by a pattern key as node reads one (`resolveExport`), and the file's ending names its kind: a port, a handler, an in-memory twin, a policy or a saga is never loaded by a screen. `import type`
@@ -101,12 +101,12 @@ export const BoundariesFinding = S.TaggedUnion({
     importedBy: S.Array(Importer).pipe(S.annotateKey({ description: "Who the registry lets import the kind" }))
   },
   OneFileKey: {
-    where: S.String.pipe(S.annotateKey({ description: "The package.json of a model or a contract, from the root" })),
+    where: S.String.pipe(S.annotateKey({ description: "The package.json of a domain or a contract, from the root" })),
     key: S.String.pipe(S.annotateKey({ description: "The export key that names one file" })),
     layer: Layer.pipe(S.annotateKey({ description: "The package's layer" }))
   },
   NotAKindPattern: {
-    where: S.String.pipe(S.annotateKey({ description: "The package.json of a model or a contract, from the root" })),
+    where: S.String.pipe(S.annotateKey({ description: "The package.json of a domain or a contract, from the root" })),
     key: S.String.pipe(S.annotateKey({ description: "The pattern key that is not one of a kind its layer opens" })),
     layer: Layer.pipe(S.annotateKey({ description: "The package's layer" }))
   },
@@ -186,7 +186,7 @@ const kindOf = (workspace: Workspace): Kind =>
       }
 
 /**
- * A context package's row. Neither a model nor a host reads another context's model, where that model's aggregates and
+ * A context package's row. Neither a domain nor a host reads another context's domain, where that domain's aggregates and
  * Api live: one model asks another only through its Api (the library's "Several models",
  * `@alchemy.run/domain/skills/alchemy-domain/references/layout.md`), and the Layer that joins two models lives in the
  * model's Worker, an app, which may import both (host-09).
@@ -195,13 +195,13 @@ const contextMay = (a: Kind, b: Kind): boolean => {
   const own = a.context === b.context
   if (b.family === "kernel") return true
   if (a.layer === "contract") return false
-  if (a.layer === "model") return own && b.layer === "contract"
+  if (a.layer === "domain") return own && b.layer === "contract"
   if (a.layer === "host") {
-    return (own && (b.layer === "model" || b.layer === "contract")) || b.layer === "contract" || b.family === "drivers"
+    return (own && (b.layer === "domain" || b.layer === "contract")) || b.layer === "contract" || b.family === "drivers"
   }
   if (a.layer === "web") {
     return (
-      (own && (b.layer === "contract" || b.layer === "model")) ||
+      (own && (b.layer === "contract" || b.layer === "domain")) ||
       b.family === "ui-system" ||
       b.family === "web-kit" ||
       // A driver's browser half (Better Auth's client as Effects, `@beep/better-auth/Client`): Benjamin, 2026-11-26.
@@ -351,10 +351,10 @@ export const resolveExport = ({
   )
 
 /** The layers whose `exports` are a pattern key for each kind they open, and nothing else (decision 25b). */
-const patterned: ReadonlyArray<Layer> = ["model", "contract"]
+const patterned: ReadonlyArray<Layer> = ["domain", "contract"]
 
 /**
- * What a model's or a contract's `exports` holds that decision 25b does not: a key that names one file, or a pattern
+ * What a domain's or a contract's `exports` holds that decision 25b does not: a key that names one file, or a pattern
  * that is not the registry's for a kind the layer opens (`patternKey`, `exportedBy`). `./package.json` is the one key
  * a pattern cannot say. A design-system package's keys are its own law's (`laws exports`).
  *
