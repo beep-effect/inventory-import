@@ -2413,6 +2413,17 @@ atoms lint by one `oxlint-disable-next-line` on its import with the reason. Reje
 changes every caller of those components to hand atoms instead of values. Reverse: make the callers hand atoms, and
 drop the six disable comments.
 
+### 2026-11-29 — atoms, the kit's batch 3: its eleven useContext calls stay
+
+Question: after batch 3 (the frame and the form pieces) eleven `useContext` calls are left in the vendored kit: ten
+carry what a component was drawn with down to the parts drawn in it (`sidebar.tsx` 1, `sticky-table.tsx` 4,
+`form.tsx` 2, `toggle-group.tsx` 1, `chart.tsx` 1, `carousel.tsx` 1), and one, `input-otp.tsx`, reads the input-otp
+library's own context. The same case as the six kept on 2026-11-26. May they stay? Answer: "Yes, keep them
+(Recommended)". I chose; the agent recommended the same. Each stays, read past the atoms lint by one
+`oxlint-disable-next-line` on its import with the reason. Rejected: moving them to atoms, which changes every caller
+to hand atoms instead of values; keeping all but the sidebar's. Reverse: make the callers hand atoms, and drop the
+disable comments.
+
 ### 2026-11-29 — shape rules: services, generators, dual and schema types
 
 Question: how are services, `Effect.fn` generators and schemas written across the repository? Answer: Benjamin set

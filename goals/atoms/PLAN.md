@@ -21,7 +21,7 @@ from: explorations/ideal-architecture
 | 7 | `@inventory/review`: the region's state with undo, saved progress, the grid, the queue; the A6 remodel | done |
 | 8 | TanStack Query removed (A2); the lint everywhere; the documents the move made false | done |
 | 9 | The kit, batch 2: the data grid ("The kit on atoms") | done |
-| 10 | The kit, batch 3: the frame and the form pieces | doing |
+| 10 | The kit, batch 3: the frame and the form pieces | done |
 | 11 | The kit, batch 4: the pieces no screen uses today | todo |
 
 Steps 9 to 11 are the goal's widening of 2026-11-22 ("atoms A1, the kit too": the whole kit, the table first). Batch 1,
@@ -32,7 +32,7 @@ batch 4 110. `packages/ui/.oxlintrc.kit.json` reads batch 1's files only.
 
 ## Current blocker
 
-None for batches 2 and 3. Batch 4 asks Benjamin first whether a piece no screen uses is moved or deleted
+None: batches 2 and 3 are done. Batch 4 asks Benjamin first whether a piece no screen uses is moved or deleted
 ("The kit on atoms"). The goal is `done` when step 11 is, the kit lint reads the two folders whole and the SPEC's
 acceptance is ticked.
 
@@ -1167,8 +1167,9 @@ How each moved:
 The hooks left, each with its reason:
 
 - `useId` (5): the key each per-instance atom is made for, and `form.tsx`'s and `chart.tsx`'s own ids, as upstream.
-- **`useContext` (11), a question for Benjamin.** Each is read past the lint by one `oxlint-disable-next-line` on its
-  import with the reason, the way his ruling of 2026-11-26 kept the six in batches 1 and 2. Ten carry what a
+- **`useContext` (11), kept by Benjamin on 2026-11-29** ("Yes, keep them (Recommended)", the exploration's DECISIONS).
+  Each is read past the lint by one `oxlint-disable-next-line` on its import with the reason, as his ruling of
+  2026-11-26 kept the six in batches 1 and 2. Ten carry what a
   component was drawn with down to the parts drawn in it, the same case: `sidebar.tsx` 1 (the provider's state and
   handlers), `sticky-table.tsx` 4 (`framed` on the frame, read by each cell for its gutter), `form.tsx` 2 (the field's
   name and the item's id), `toggle-group.tsx` 1 (variant, size, spacing), `chart.tsx` 1 (the config), `carousel.tsx`
