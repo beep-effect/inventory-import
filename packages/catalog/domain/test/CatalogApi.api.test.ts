@@ -273,7 +273,7 @@ const named = (said: unknown): string =>
  * not refused: `ImportStatus.api.test.ts` and `ImportReview.api.test.ts`. A read served later with no test of its own
  * still fails here by name.
  */
-const readsHeldElsewhere = ["ImportStatus", "ImportActs", "ImportReview"]
+const readsHeldElsewhere = ["ImportStatus", "ImportActs", "ImportReview", "MySteps", "MyStepUnder"]
 
 describe("CatalogApi, served in process through Session", () => {
   it("has a case for every entry it serves, and no case for one it does not", () => {
