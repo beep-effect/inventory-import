@@ -3,6 +3,7 @@ import { assertTrue } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+
 import { NonBlankSecret } from "../src/internal/Secret.ts"
 
 describe("secret presence without changing its bytes", () => {

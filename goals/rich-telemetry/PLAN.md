@@ -1,0 +1,43 @@
+---
+type: Plan
+title: "rich-telemetry, plan"
+description: The seven steps of the rich-telemetry goal, a pull request each, and their status.
+from: explorations/observability
+---
+
+# Plan
+
+[SPEC](SPEC.md) holds the objective; the [brief](../../explorations/observability/BRIEF.md) holds the sketch. Status
+is `todo`, `doing` or `done`, and nothing else is written in that cell.
+
+| # | Step | Waits on | Status |
+| --- | --- | --- | --- |
+| 1 | `packages/foundation/observability`: the key registry, the metric label subset, `Span.before`, `Span.after`, `Span.outcome`, and the logging and reporter layer both Workers install (trace and span ids on every line, `tracerLogger` kept) | the goal `failures-said` | todo |
+| 2 | The fifteen spans of research 05 carry ids, counts by the five outcome words, sizes and `app.outcome`; outlier and duplicated names fixed; search and filter parameters redacted; a law holds keys to the registry | 1 | todo |
+| 3 | Confirm, take-back, sign-in and model calls each log their outcome once, by ids; `ai.detail` in development only | 1 | todo |
+| 4 | The `.metrics.ts` kind; instruments for model use, row outcomes, uploads and refusals | 1 | todo |
+| 5 | The site Worker exports under the model Worker's rule, with the authorization header, flushed under `waitUntil` with a timeout; one rate setting per stage, shared with Cloudflare's sampling | 1; turning it on is Benjamin's (a collector URL) | todo |
+| 6 | The per-request scope guarded on every exit, with a law for scopes opened by hand; reads stop when the client leaves and writes finish; one browser runtime under hot reload | a measurement of what a Worker is told when a connection drops | todo |
+| 7 | `config-and-logs.md` promoted from draft; the reference's telemetry half; the list of general fixes for create-beep-app and beep-effect | 1 to 6 | todo |
+
+## Acceptance
+
+- [ ] A Confirm of the sample file, seen in DevTools or the test tracer, has a span with the organization id, the
+      import id, the five row counts adding up to the rows in the file, and `app.outcome`.
+- [ ] A search for a word leaves that word in no span attribute and no log line (a test reads the exported spans).
+- [ ] Every log line of a request carries its trace id and span id, in both Workers (a test for each).
+- [ ] The model Worker honours `LOG_LEVEL` and `LOG_FORMAT` and reports a defect through the shared layer.
+- [ ] `bun run check` fails on an attribute key outside the registry, on a metric label outside its subset, and on
+      a metric declared outside a `.metrics.ts` file.
+- [ ] A model answer records tokens, cost and whether it was a fallback; a Confirm records its row outcomes (tests
+      over a fresh `Metric.MetricRegistry`).
+- [ ] With a collector URL set in a test stage, the site Worker's spans, logs and metrics arrive, and a request
+      whose flush exceeds the timeout still answers. Not verified against a real collector until Benjamin names one.
+- [ ] A request that fails or is interrupted closes its telemetry scope (a test); a search whose client leaves ends
+      its span as interrupted, and a Confirm whose client leaves still writes and records its result.
+- [ ] `config-and-logs.md` is no longer a draft, the reference's telemetry half exists, and the brief's upstream
+      list is written.
+
+## Decisions
+
+All in [the packet's decisions](../../explorations/observability/decisions/), one file each.

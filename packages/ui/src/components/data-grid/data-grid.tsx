@@ -15,47 +15,47 @@
  *
  * @packageDocumentation
  */
+
 import { useAtomValue } from "@effect/atom-react"
-import { flexRender } from "@tanstack/react-table"
-import type { Column, HeaderGroup, RowData, TableState } from "@tanstack/react-table"
-import { defaultRangeExtractor, useVirtualizer } from "@tanstack/react-virtual"
-import type { Range, Virtualizer } from "@tanstack/react-virtual"
-import { cn } from "cn"
 import * as A from "effect/Array"
 import * as HashSet from "effect/HashSet"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
-import { memo, useDeferredValue, useId } from "react"
-import type { ComponentProps, KeyboardEvent, MouseEvent, ReactNode, RefObject } from "react"
 
+import type { Column, HeaderGroup, RowData, TableState } from "@tanstack/react-table"
+import { flexRender } from "@tanstack/react-table"
+import type { Range, Virtualizer } from "@tanstack/react-virtual"
+import { defaultRangeExtractor, useVirtualizer } from "@tanstack/react-virtual"
+import { cn } from "cn"
+import { Plus } from "lucide-react"
+import * as React from "react"
+
+import { DataGridColumnHeader } from "@inventory/ui/components/data-grid/data-grid-column-header"
+import { DataGridContextMenu } from "@inventory/ui/components/data-grid/data-grid-context-menu"
 import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
-import type { ColumnWindow } from "@inventory/ui/components/data-grid/data-grid-types"
-import type { useDataGrid } from "@inventory/ui/components/data-grid/use-data-grid"
-
-import { drawnRefs, keepOne, refKey } from "@inventory/ui/components/data-grid/data-grid-state"
+import { DataGridPasteDialog } from "@inventory/ui/components/data-grid/data-grid-paste-dialog"
+import { DataGridRow, DataGridRowContext } from "@inventory/ui/components/data-grid/data-grid-row"
+import { DataGridSearch } from "@inventory/ui/components/data-grid/data-grid-search"
 import type { Keep } from "@inventory/ui/components/data-grid/data-grid-state"
+import { drawnRefs, keepOne, refKey } from "@inventory/ui/components/data-grid/data-grid-state"
+import type { ColumnWindow } from "@inventory/ui/components/data-grid/data-grid-types"
 import {
   getColumnBorderVisibility,
   getColumnPinningStyle,
   getHeaderSizeVar,
   getWindowedColumns
 } from "@inventory/ui/components/data-grid/data-grid-utils"
-import { DataGridColumnHeader } from "@inventory/ui/components/data-grid/data-grid-column-header"
-import { DataGridContextMenu } from "@inventory/ui/components/data-grid/data-grid-context-menu"
-import { DataGridPasteDialog } from "@inventory/ui/components/data-grid/data-grid-paste-dialog"
-import { DataGridRow, DataGridRowContext } from "@inventory/ui/components/data-grid/data-grid-row"
-import { DataGridSearch } from "@inventory/ui/components/data-grid/data-grid-search"
-import { Plus } from "lucide-react"
+import type { useDataGrid } from "@inventory/ui/components/data-grid/use-data-grid"
 
 const VIEWPORT_OFFSET = 1
 const COLUMN_OVERSCAN = 2
 const SCROLL_JUMP_EXIT_ROWS_PER_COMMIT = 2
 
 interface DataGridProps<TData extends RowData>
-  extends ReturnType<typeof useDataGrid<TData>>, Omit<ComponentProps<"div">, "dir"> {
+  extends ReturnType<typeof useDataGrid<TData>>, Omit<React.ComponentProps<"div">, "dir"> {
   height?: number
   stretchColumns?: boolean
-  actionBar?: ReactNode
+  actionBar?: React.ReactNode
 }
 
 export function DataGrid<TData extends RowData>({
@@ -156,25 +156,25 @@ interface CommittedScroll {
 
 /** One viewport on screen: its boxes, its insets, its ref callbacks and handlers (made once) and what it keeps. */
 interface Viewport<TData extends RowData> {
-  readonly latest: RefObject<ViewportDraw<TData> | null>
-  readonly virtualizers: RefObject<{
+  readonly latest: React.RefObject<ViewportDraw<TData> | null>
+  readonly virtualizers: React.RefObject<{
     readonly row: Virtualizer<HTMLDivElement, Element>
     readonly column: Virtualizer<HTMLDivElement, Element>
   } | null>
-  readonly scroll: RefObject<CommittedScroll>
+  readonly scroll: React.RefObject<CommittedScroll>
   readonly insets: Atom.Writable<ViewportInsets>
   readonly gridRefFor: (owner: GridAttachment<TData>) => ElementRef
   readonly footerRefFor: (footerRef: DataGridProps<TData>["footerRef"]) => ElementRef
   readonly onRowVirtualizerChange: (virtualizer: Virtualizer<HTMLDivElement, Element>) => void
-  readonly onRowAdd: (event: MouseEvent<HTMLDivElement>) => void
-  readonly onFooterCellKeyDown: (event: KeyboardEvent<HTMLDivElement>) => void
+  readonly onRowAdd: (event: React.MouseEvent<HTMLDivElement>) => void
+  readonly onFooterCellKeyDown: (event: React.KeyboardEvent<HTMLDivElement>) => void
   readonly keep: {
     readonly rowRangeExtractor: Keep<(range: Range) => number[]>
     readonly getRowKey: Keep<(index: number) => string>
     readonly columnRangeExtractor: Keep<(range: Range) => number[]>
     readonly columnWindow: Keep<ColumnWindow | null>
     readonly readOnlyColumnIds: Keep<HashSet.HashSet<string>>
-    readonly rowContext: Keep<ComponentProps<typeof DataGridRowContext>["value"]>
+    readonly rowContext: Keep<React.ComponentProps<typeof DataGridRowContext>["value"]>
   }
 }
 
@@ -206,9 +206,9 @@ function getIsScrollJumping(input: {
 }
 
 function makeViewport<TData extends RowData>(registry: AtomRegistry.AtomRegistry): Viewport<TData> {
-  const latest: RefObject<ViewportDraw<TData> | null> = { current: null }
+  const latest: React.RefObject<ViewportDraw<TData> | null> = { current: null }
   const insets = Atom.make(EMPTY_VIEWPORT_INSETS).pipe(Atom.setIdleTTL("1 second"))
-  const scroll: RefObject<CommittedScroll> = { current: { offset: 0, isJumping: false } }
+  const scroll: React.RefObject<CommittedScroll> = { current: { offset: 0, isJumping: false } }
   let observer: ResizeObserver | null = null
 
   // What the header and the footer take of the grid's height, as upstream's layout effect measured it.
@@ -372,7 +372,7 @@ function DataGridViewport<TData extends RowData>({
   stretchColumns,
   onRowAdd: onRowAddProp
 }: DataGridViewportProps<TData>) {
-  const instance = useId()
+  const instance = React.useId()
   const viewport: Viewport<TData> = useAtomValue(viewportOf(instance))
   const insets = useAtomValue(viewport.insets)
   const rows = table.getRowModel().rows
@@ -487,7 +487,7 @@ function DataGridViewport<TData extends RowData>({
     rowSize,
     overscan: rowVirtualizer.options.overscan
   })
-  const deferredIsScrolling = useDeferredValue(isScrolling)
+  const deferredIsScrolling = React.useDeferredValue(isScrolling)
 
   const columnWindowKey = isColumnVirtualizationEnabled
     ? getColumnWindowKey({
@@ -658,7 +658,7 @@ function parseColumnWindowKey(key: string): ColumnWindow | null {
 }
 
 interface DataGridActionBarProps<TData extends RowData> extends Pick<DataGridProps<TData>, "table"> {
-  actionBar: ReactNode
+  actionBar: React.ReactNode
 }
 
 function DataGridActionBar<TData extends RowData>({ table, actionBar }: DataGridActionBarProps<TData>) {
@@ -675,7 +675,7 @@ interface DataGridHeaderProps<TData extends RowData>
   columnWindow: ColumnWindow | null
 }
 
-const DataGridHeader = memo(
+const DataGridHeader = React.memo(
   DataGridHeaderImpl,
   (prev, next) =>
     prev.table.atoms === next.table.atoms &&
@@ -788,11 +788,11 @@ function selectHeaderState(state: TableState<DataGridFeatures>) {
   }
 }
 
-function onDataGridContextMenu(event: MouseEvent<HTMLDivElement>) {
+function onDataGridContextMenu(event: React.MouseEvent<HTMLDivElement>) {
   event.preventDefault()
 }
 
-function onHeaderCellMouseDown(event: MouseEvent<HTMLDivElement>) {
+function onHeaderCellMouseDown(event: React.MouseEvent<HTMLDivElement>) {
   if (!event.currentTarget.querySelector("button, input, a[href]")) {
     event.preventDefault()
   }

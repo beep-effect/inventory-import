@@ -8,13 +8,17 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import type * as Types from "effect/Types"
 import * as Headers from "effect/http/Headers"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
+import type * as HttpServerResponse from "effect/http/HttpServerResponse"
+
 import { CrossSiteRequest } from "@inventory/kernel/AccessError"
 import { RequestSource, SameOrigin } from "@inventory/kernel/SameOrigin"
 
@@ -61,7 +65,11 @@ export const logRefused = (source: RequestSource) =>
 export const SameOriginLive = Layer.succeed(
   SameOrigin,
   SameOrigin.of(
-    Effect.fn("SameOrigin")(function* (httpEffect) {
+    Effect.fn("SameOrigin")(function* (httpEffect): Effect.fn.Return<
+      HttpServerResponse.HttpServerResponse,
+      CrossSiteRequest | Types.unhandled,
+      HttpServerRequest.HttpServerRequest
+    > {
       const request = yield* HttpServerRequest.HttpServerRequest
       const source = requestSourceOf({ request, asWrite: false })
       if (!RequestSource.allows(source)) {

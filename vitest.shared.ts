@@ -15,9 +15,14 @@
  *
  * @packageDocumentation
  */
+
 import * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
+
+import type { TestProjectInlineConfiguration } from "vitest/config"
+import { configDefaults } from "vitest/config"
+
 import { neverTriedAgain, retriedReporters } from "./vitest.retries.ts"
 
 /**
@@ -84,3 +89,25 @@ export const realTime = {
  * each at its line (`includeTaskLocation`, which vitest leaves off by default).
  */
 export const saidAloud = { reporters: retriedReporters, includeTaskLocation: true }
+
+/** The files a package's slow project runs: a real database, sign-in, workerd or 50,000 rows. */
+export const slowTests = ["test/**/*.slow.test.ts"] as const
+
+/**
+ * The two projects of a package with slow tests: "fast", which `test` runs (`vitest run --project fast`), and "slow",
+ * the `*.slow.test.ts` files, which `test:slow` runs. Each has its own limits and module cache (above). A package
+ * whose fast tests also need `realTime`, or that has a third project, writes its projects itself
+ * (apps/inventory/vitest.config.ts).
+ */
+export const fastAndSlow: ReadonlyArray<TestProjectInlineConfiguration> = [
+  {
+    extends: true,
+    test: {
+      name: "fast",
+      include: ["test/**/*.test.ts"],
+      exclude: [...configDefaults.exclude, ...slowTests],
+      ...limits
+    }
+  },
+  { extends: true, test: { name: "slow", include: [...slowTests], ...slowLimits } }
+]

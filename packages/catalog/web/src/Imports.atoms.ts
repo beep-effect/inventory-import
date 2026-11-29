@@ -6,13 +6,7 @@
  *
  * @packageDocumentation
  */
-import { forgetDraft, removedHere } from "./Draft.atoms.ts"
-import { optimisticChange, optimisticWrite, shown } from "@inventory/client/OptimisticAtoms"
-import { apiRuntime, invalidate, perKey } from "@inventory/client/Api"
-import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
-import { toast } from "sonner"
-import { navigate } from "@inventory/ui/Route"
+
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
@@ -22,13 +16,23 @@ import * as S from "effect/Schema"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+
+import { toast } from "sonner"
+
 import type { ImportView, OpenImports, SuggestOutcome } from "@inventory/catalog-contract/Import/Import.read"
+import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import type { Field } from "@inventory/catalog-contract/values/Field.value"
+import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { SheetChoice } from "@inventory/catalog-domain/Reading/values/SheetChoice.value"
 import type { SheetSummary } from "@inventory/catalog-domain/Reading/values/SheetSummary.value"
-import { catalogApi } from "./Catalog.runtime.ts"
-import type { CatalogClient, Client } from "./Catalog.runtime.ts"
+import { apiRuntime, invalidate, perKey } from "@inventory/client/Api"
+import { optimisticChange, optimisticWrite, shown } from "@inventory/client/OptimisticAtoms"
+import { navigate } from "@inventory/ui/Route"
+
 import { catalogKeys } from "./Catalog.data.ts"
+import type { CatalogClient, Client } from "./Catalog.runtime.ts"
+import { catalogApi } from "./Catalog.runtime.ts"
+import { forgetDraft, removedHere } from "./Draft.atoms.ts"
 
 type ImportEndpointError<K extends keyof Client["imports"]> = Effect.Error<ReturnType<Client["imports"][K]>>
 
@@ -58,8 +62,8 @@ export const followRemoval = perKey((id: ImportId) =>
         importViewShown(id),
         (result) => {
           if (!AsyncResult.isFailure(result) || result.waiting) return
-          const error = result.cause.pipe(Cause.squash)
-          if (S.is(ImportNotFound)(error)) removedHere({ registry, id, error })
+          const gone = result.cause.pipe(Cause.findErrorOption, O.filter(S.is(ImportNotFound)))
+          if (O.isSome(gone)) removedHere({ registry, id, error: gone.value })
         },
         { immediate: true }
       )

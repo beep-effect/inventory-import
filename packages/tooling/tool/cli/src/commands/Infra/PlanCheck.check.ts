@@ -13,17 +13,21 @@
  *
  * @packageDocumentation
  */
-import { $RepoCliId } from "@beep/identity/packages"
-import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
-import { err, out } from "../../Report.schema.ts"
-import type { Line } from "../../Report.schema.ts"
+
+import { $RepoCliId } from "@beep/identity/packages"
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
+import type { Line } from "../../Report.schema.ts"
+import { err, out } from "../../Report.schema.ts"
 
 const $I = $RepoCliId.create("commands/Infra/PlanCheck.rules")
 
@@ -53,6 +57,18 @@ export const modelWorkerResource = "ModelWorker"
 export const PlanAction = LiteralKit(["create", "update", "adopted", "replace", "delete", "orphaned", "noop"]).pipe(
   $I.annoteSchema("PlanAction", { description: "What a plan does to one resource, in Alchemy's words" })
 )
+
+/**
+ * The decoded value of `PlanAction`.
+ *
+ * @category models
+ */
+export type PlanAction = typeof PlanAction.Type
+
+/** `PlanAction` as it is written. */
+export declare namespace PlanAction {
+  export type Encoded = "create" | "update" | "adopted" | "replace" | "delete" | "orphaned" | "noop"
+}
 
 /**
  * The three that end with the Worker on a database that holds nothing: `delete` removes it, `replace` makes a new
@@ -92,6 +108,39 @@ export const PlanFinding = S.TaggedUnion({
  * @category models
  */
 export type PlanFinding = typeof PlanFinding.Type
+
+/** `PlanFinding` as it is written, and each of its cases. */
+export declare namespace PlanFinding {
+  export type Keeps = Extract<PlanFinding, { readonly _tag: "Keeps" }>
+  export namespace Keeps {
+    export interface Encoded {
+      readonly _tag: "Keeps"
+      readonly resources: number
+    }
+  }
+  export type LosesDatabase = Extract<PlanFinding, { readonly _tag: "LosesDatabase" }>
+  export namespace LosesDatabase {
+    export interface Encoded {
+      readonly _tag: "LosesDatabase"
+      readonly action: PlanAction.Encoded
+    }
+  }
+  export type LosesModels = Extract<PlanFinding, { readonly _tag: "LosesModels" }>
+  export namespace LosesModels {
+    export interface Encoded {
+      readonly _tag: "LosesModels"
+      readonly action: PlanAction.Encoded
+    }
+  }
+  export type Unreadable = Extract<PlanFinding, { readonly _tag: "Unreadable" }>
+  export namespace Unreadable {
+    export interface Encoded {
+      readonly _tag: "Unreadable"
+      readonly why: string
+    }
+  }
+  export type Encoded = Keeps.Encoded | LosesDatabase.Encoded | LosesModels.Encoded | Unreadable.Encoded
+}
 
 /** A terminal's colour codes, which a log may carry. */
 // oxlint-disable-next-line no-control-regex
@@ -171,7 +220,9 @@ export const planSentence: (finding: PlanFinding) => Line = PlanFinding.match({
  *
  * @category rules
  */
-export const planCheck = Effect.fn("Infra.planCheck")(function* (file: string) {
+export const planCheck = Effect.fn("Infra.planCheck")(function* (
+  file: string
+): Effect.fn.Return<A.NonEmptyReadonlyArray<PlanFinding>, RepoError, Repo> {
   const repo = yield* Repo
   const printed = yield* repo.text(repo.resolve(file))
   return A.of(planFinding(printed))

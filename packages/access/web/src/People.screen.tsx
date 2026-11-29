@@ -6,29 +6,38 @@
  *
  * @packageDocumentation
  */
+
 import { useAtom, useAtomMount, useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
-import { identity } from "effect/Function"
-import * as R from "effect/Record"
-import * as Cause from "effect/Cause"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
+import { identity } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
-import { useId } from "react"
-import type { ReactNode } from "react"
+
+import * as React from "react"
 import { toast } from "sonner"
+
+import { AddPerson as AddPersonCommand, ChangeRole } from "@inventory/access-contract/People/People.payload"
+import { Person } from "@inventory/access-contract/People/Person.read"
+import { ofMember } from "@inventory/client/MemberAtoms"
+import { optimisticChange, optimisticWrite, shown } from "@inventory/client/OptimisticAtoms"
+import { failureOf, sayError } from "@inventory/client/SayError"
+import type { MemberId } from "@inventory/kernel/Ids"
+import { Role, hasRole } from "@inventory/kernel/Role"
+import { when } from "@inventory/ui/Dates"
+import type { ListColumn } from "@inventory/ui/ListTable"
+import { ListTable } from "@inventory/ui/ListTable"
+import { NotSet } from "@inventory/ui/NotSet"
 import { PageHeader } from "@inventory/ui/PageHeader"
 import { TableSkeleton } from "@inventory/ui/Skeletons"
-import { NotSet } from "@inventory/ui/NotSet"
-import { ListTable } from "@inventory/ui/ListTable"
-import type { ListColumn } from "@inventory/ui/ListTable"
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
 import {
   AlertDialog,
@@ -54,16 +63,9 @@ import {
 import { Field, FieldGroup, FieldLabel } from "@inventory/ui/components/field"
 import { Input } from "@inventory/ui/components/input"
 import { NativeSelect, NativeSelectOption } from "@inventory/ui/components/native-select"
-import { ofMember } from "@inventory/client/MemberAtoms"
-import { optimisticChange, optimisticWrite, shown } from "@inventory/client/OptimisticAtoms"
-import { AddPerson as AddPersonCommand, ChangeRole } from "@inventory/access-contract/People/People.payload"
-import { Person } from "@inventory/access-contract/People/Person.read"
-import type { MemberId } from "@inventory/kernel/Ids"
-import { hasRole, Role } from "@inventory/kernel/Role"
-import { when } from "@inventory/ui/Dates"
-import { sayError } from "@inventory/client/SayError"
-import { accessApi, accessKeys } from "./Access.runtime.ts"
+
 import type { AccessApiClient, AccessClient } from "./Access.runtime.ts"
+import { accessApi, accessKeys } from "./Access.runtime.ts"
 import { actor as signedIn } from "./Session.atoms.ts"
 
 /** A person as the table shows them: with whether their role is being saved. */
@@ -156,8 +158,8 @@ const addPerson = accessApi.write<{ readonly email: string; readonly role: Role 
  * beside the email so it can be corrected in place.
  */
 function AddPerson() {
-  const emailId = useId()
-  const roleId = useId()
+  const emailId = React.useId()
+  const roleId = React.useId()
   const [open, setOpen] = useAtom(addOpen)
   const [email, setEmail] = useAtom(addEmail)
   const [role, setRole] = useAtom(addRole)
@@ -169,7 +171,7 @@ function AddPerson() {
     O.filter(AsyncResult.value(result), () => !pending),
     Result.getFailure
   )
-  const failed = !pending && AsyncResult.isFailure(result) ? result.cause.pipe(Cause.squash, O.some) : O.none()
+  const failed = !pending && AsyncResult.isFailure(result) ? failureOf(result.cause) : O.none()
   return (
     <Dialog
       open={open}
@@ -306,7 +308,7 @@ const peopleColumns = Atom.readable((get): ReadonlyArray<ListColumn<PersonRow>> 
       label: "Email",
       value: O.some((person) => O.match(person.email, { onNone: () => "", onSome: identity })),
       cell: O.some((person) =>
-        O.match(person.email, { onNone: (): ReactNode => <NotSet />, onSome: (email) => email })
+        O.match(person.email, { onNone: (): React.ReactNode => <NotSet />, onSome: (email) => email })
       ),
       title: O.some((person) => O.match(person.email, { onNone: () => "Not set", onSome: identity })),
       blank: (person) => O.isNone(person.email)
@@ -350,7 +352,7 @@ const peopleColumns = Atom.readable((get): ReadonlyArray<ListColumn<PersonRow>> 
       // Sorted by the moment itself, as ISO text.
       value: O.some((person) => O.match(person.joinedAt, { onNone: () => "", onSome: DateTime.formatIso })),
       searchable: false,
-      cell: O.some((person) => O.match(person.joinedAt, { onNone: (): ReactNode => <NotSet />, onSome: when })),
+      cell: O.some((person) => O.match(person.joinedAt, { onNone: (): React.ReactNode => <NotSet />, onSome: when })),
       title: O.some((person) => O.match(person.joinedAt, { onNone: () => "Not set", onSome: when })),
       blank: (person) => O.isNone(person.joinedAt)
     },
@@ -403,7 +405,7 @@ export function PeoplePage() {
   useAtomMount(remove)
   const columns = useAtomValue(peopleColumns)
   const data = AsyncResult.value(list)
-  const error = AsyncResult.isFailure(list) && !list.waiting ? list.cause.pipe(Cause.squash, O.some) : O.none()
+  const error = AsyncResult.isFailure(list) && !list.waiting ? failureOf(list.cause) : O.none()
   return (
     <div className="flex h-full flex-col">
       <PageHeader

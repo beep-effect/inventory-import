@@ -4,16 +4,19 @@
  *
  * @packageDocumentation
  */
+
 "use client"
 
 import { useAtomValue } from "@effect/atom-react"
-import { createColumnHelper } from "@tanstack/react-table"
-import type { ColumnDef, RowData } from "@tanstack/react-table"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as Tuple from "effect/Tuple"
-import type { ReactNode } from "react"
 
+import type { ColumnDef, RowData } from "@tanstack/react-table"
+import { createColumnHelper } from "@tanstack/react-table"
+import type * as React from "react"
+
+import { contentWidth, isNarrow } from "@inventory/ui/ContentWidth"
 import { DataTable } from "@inventory/ui/components/data-table/data-table"
 import { DataTableCards } from "@inventory/ui/components/data-table/data-table-cards"
 import { DataTableColumnHeader } from "@inventory/ui/components/data-table/data-table-column-header"
@@ -22,7 +25,6 @@ import type { DataTableFeatures } from "@inventory/ui/components/data-table/data
 import { DataTablePagination } from "@inventory/ui/components/data-table/data-table-pagination"
 import type { DataTableColumnConfig } from "@inventory/ui/components/data-table/data-table-types"
 import { useDataTable } from "@inventory/ui/hooks/use-data-table"
-import { contentWidth, isNarrow } from "@inventory/ui/ContentWidth"
 
 /*
  * Local addition: a list of records the page already holds, as tablecn's data table. Every column can be sorted
@@ -39,7 +41,7 @@ export type RecordColumn<Row> = {
   /** Pixels. Leave it out on one column to give it the space that is left. */
   width?: number
   align?: "right"
-  cell: (row: Row) => ReactNode
+  cell: (row: Row) => React.ReactNode
   /** Shown on hover. Left out, a cell that is plain text shows its own text: the column may be too narrow for it. */
   title?: (row: Row) => string
   /** True when this row has nothing in this column: a phone card then leaves the line out. */
@@ -132,7 +134,7 @@ export function RecordsTable<Row extends RowData>(props: {
   rows: ReadonlyArray<Row>
   rowKey: (row: Row) => string
   /** Shown in place of rows when there are none. */
-  empty: ReactNode
+  empty: React.ReactNode
 }) {
   const narrow = useAtomValue(isNarrow)
   const room = useAtomValue(contentWidth)

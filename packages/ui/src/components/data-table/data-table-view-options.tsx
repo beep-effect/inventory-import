@@ -3,16 +3,17 @@
  *
  * @packageDocumentation
  */
+
 "use client"
 
-import { Subscribe } from "@tanstack/react-table"
 import type { ReactTable, RowData } from "@tanstack/react-table"
+import { Subscribe } from "@tanstack/react-table"
 import { cn } from "cn"
-import type { ComponentProps } from "react"
-
-import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
+import { Settings2 } from "lucide-react"
+import type * as React from "react"
 
 import { Button } from "@inventory/ui/components/button"
+import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 import { useDirection } from "@inventory/ui/components/direction"
 import {
   Faceted,
@@ -25,9 +26,8 @@ import {
   FacetedList,
   FacetedTrigger
 } from "@inventory/ui/components/faceted"
-import { Settings2 } from "lucide-react"
 
-interface DataTableViewOptionsProps<TData extends RowData> extends ComponentProps<typeof FacetedContent> {
+interface DataTableViewOptionsProps<TData extends RowData> extends React.ComponentProps<typeof FacetedContent> {
   table: ReactTable<DataTableFeatures, TData, unknown>
   disabled?: boolean
 }

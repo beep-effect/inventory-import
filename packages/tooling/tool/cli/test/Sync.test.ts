@@ -1,10 +1,11 @@
 import { describe, expect, it } from "@effect/vitest"
-import * as A from "effect/Array"
 import * as Arbitrary from "effect/Arbitrary"
+import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
 import {
   anchorless,
   arrayOf,
@@ -14,10 +15,10 @@ import {
   lineAt,
   objectOf,
   renderArray,
-  stringsIn,
-  stringValues
+  stringValues,
+  stringsIn
 } from "../src/Sync.rules.ts"
-import { Drift, modeOf, Plan, repaired } from "../src/Sync.schema.ts"
+import { Drift, Plan, modeOf, repaired } from "../src/Sync.schema.ts"
 
 /** Where a path from the repository's root ends up: its segments, `..` and `.` resolved; none when it leaves the root. */
 const resolved = (file: string): O.Option<ReadonlyArray<string>> =>
@@ -131,16 +132,18 @@ const keepsOnce = (own: ReadonlyArray<Drift>): boolean => {
  * Repairs drawn the way a plan's meet: two files and a dozen offsets, so two repairs of one file often touch the same
  * characters. Each is decoded through `Drift` and the whole through `Plan`, which decide what a plan may hold.
  */
-const Candidate = S.Struct({
-  file: S.Literals(["a.ts", "b/c.ts"]),
-  line: S.Int.check(S.isBetween({ minimum: 1, maximum: 3 })),
-  what: S.Literal("a place"),
-  found: S.Literal("x"),
-  expected: S.Literal("y"),
-  start: S.Int.check(S.isBetween({ minimum: 0, maximum: 12 })),
-  end: S.Int.check(S.isBetween({ minimum: 0, maximum: 12 })),
-  text: S.String.check(S.isMaxLength(3))
-})
+class Candidate extends S.Opaque<Candidate, { readonly brand: unique symbol }>()(
+  S.Struct({
+    file: S.Literals(["a.ts", "b/c.ts"]),
+    line: S.Int.check(S.isBetween({ minimum: 1, maximum: 3 })),
+    what: S.Literal("a place"),
+    found: S.Literal("x"),
+    expected: S.Literal("y"),
+    start: S.Int.check(S.isBetween({ minimum: 0, maximum: 12 })),
+    end: S.Int.check(S.isBetween({ minimum: 0, maximum: 12 })),
+    text: S.String.check(S.isMaxLength(3))
+  })
+) {}
 
 describe("a plan's repairs, generated from the schema", () => {
   // Every plan the schema allows writes each file inside the repository, and keeps every character of it that no

@@ -4,39 +4,39 @@
  *
  * @packageDocumentation
  */
-import { CellMark } from "@inventory/review/ReviewTypes"
-import { OtherAnswer } from "@inventory/review/ReviewDraft"
-import { ChevronDownIcon, ChevronRightIcon } from "lucide-react"
-import { Fragment, memo } from "react"
-import type { ReactNode } from "react"
-import type { GroupActions, RowActionFor, RowActions } from "../ReviewRegion.atoms.ts"
-import { cn } from "cn"
-import * as HashMap from "effect/HashMap"
-import * as Str from "effect/String"
+
 import * as A from "effect/Array"
+import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as Str from "effect/String"
+
+import { cn } from "cn"
+import { ChevronDownIcon, ChevronRightIcon } from "lucide-react"
+import * as React from "react"
+
 import { Button } from "@inventory/ui/components/button"
-import { Checkbox } from "@inventory/ui/components/checkbox"
 import { ButtonGroup } from "@inventory/ui/components/button-group"
+import { Checkbox } from "@inventory/ui/components/checkbox"
 import { ScrollArea } from "@inventory/ui/components/scroll-area"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@inventory/ui/components/tooltip"
 import { StickyTableCell, StickyTableRow, StickyTableRowHeader } from "@inventory/ui/components/sticky-table"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@inventory/ui/components/tooltip"
+
+import { OtherAnswer } from "../ReviewDraft.rules.ts"
 import {
   askFor,
-  leftOutByPerson,
+  choiceText,
   choicesOf,
   columnFor,
-  shownWith,
-  weakGuess,
-  choiceText,
+  leftOutByPerson,
   otherAnswers,
   reasonOf,
   rowName,
-  valueWords
-} from "@inventory/review/ReviewDraft"
-import { CellValue, codeFace, CutText, DecisionTag, EditForm, Overlay, ReasonTag, WhyBody } from "./parts.tsx"
-import { ReviewColumn } from "@inventory/review/ReviewTypes"
+  shownWith,
+  valueWords,
+  weakGuess
+} from "../ReviewDraft.rules.ts"
+import type { GroupActions, RowActionFor, RowActions } from "../ReviewRegion.atoms.ts"
 import type {
   Fix,
   FixGroup,
@@ -45,10 +45,13 @@ import type {
   ReviewRegionProps,
   ReviewWords,
   RowView
-} from "@inventory/review/ReviewTypes"
+} from "../ReviewRegion.schema.ts"
+import { CellMark } from "../ReviewRegion.schema.ts"
+import { ReviewColumn } from "../ReviewRegion.schema.ts"
+import { DefaultValue } from "./GridBands.tsx"
 import { cellText } from "./GridWidths.rules.ts"
 import { reasonColumn } from "./ReviewGrid.atoms.ts"
-import { DefaultValue } from "./GridBands.tsx"
+import { CellValue, CutText, DecisionTag, EditForm, Overlay, ReasonTag, WhyBody, codeFace } from "./parts.tsx"
 
 // Each enum's own guard, made once: these run for every row and every cell.
 const isCellMarkApplied = CellMark.guards.applied
@@ -79,11 +82,11 @@ function Compare(props: {
         <span className="text-muted-foreground">Row {rowName(view.row)}</span>
         <span className="text-muted-foreground">Row {rowName(other.row)}</span>
         {A.map(A.take(differing, 6), (column) => (
-          <Fragment key={column.id}>
+          <React.Fragment key={column.id}>
             <span className="text-muted-foreground">{column.label}</span>
             <CutText text={cellText(view.cells, column.id)} className={cn("font-medium", codeFace(column))} />
             <CutText text={cellText(other.cells, column.id)} className={cn("font-medium", codeFace(column))} />
-          </Fragment>
+          </React.Fragment>
         ))}
       </div>
       {props.onKeep === undefined ? null : (
@@ -100,7 +103,7 @@ function Compare(props: {
   )
 }
 
-export const Row = memo(function Row(props: {
+export const Row = React.memo(function Row(props: {
   readonly view: RowView
   readonly index: number
   /** Measures the drawn row: a reason in full can take more than one line. */
@@ -190,7 +193,7 @@ export const Row = memo(function Row(props: {
     onSome: () => O.flatMap(problem, (problem) => problem.choices)
   })
   // The reason behind a proposal, one click away, in the proposed cell.
-  const why: ReactNode =
+  const why: React.ReactNode =
     O.isSome(fix) && !props.readOnly && !props.banded ? (
       <Overlay
         title={O.match(choices, {
@@ -253,7 +256,7 @@ export const Row = memo(function Row(props: {
     ) : null
 
   // A fix already in force on a cell says why too, and can be taken out again from there.
-  const whyApplied = (column: ReviewColumn): ReactNode => {
+  const whyApplied = (column: ReviewColumn): React.ReactNode => {
     const foundMark = O.fromUndefinedOr(view.marks[column.id])
     if (props.readOnly || out || O.isNone(foundMark)) return null
     const mark = foundMark.value
@@ -291,7 +294,7 @@ export const Row = memo(function Row(props: {
     )
   }
 
-  const value = (column: ReviewColumn): ReactNode => {
+  const value = (column: ReviewColumn): React.ReactNode => {
     if (column.id === reasonColumn.id) {
       const reason = reasonOf({ view, kinds: props.kinds, words: props.words })
       // The whole reason, on as many lines as it takes: it is the sentence the person acts on. A row left out
@@ -344,7 +347,7 @@ export const Row = memo(function Row(props: {
   }
 
   // The other row with the same key, one click away: side by side, where they differ.
-  const compare: ReactNode = O.match(rival, {
+  const compare: React.ReactNode = O.match(rival, {
     onNone: () => null,
     onSome: (present) => (
       <Overlay
@@ -382,7 +385,7 @@ export const Row = memo(function Row(props: {
 
   // The person types the value: the panel that asks for it. A weak guess (`weakGuess`) is offered inside it, as one
   // outline button with its evidence, never as the row's own answer.
-  const typeIt = (asked: O.Option<Problem>, subject: string, guess: O.Option<Fix>): ReactNode => {
+  const typeIt = (asked: O.Option<Problem>, subject: string, guess: O.Option<Fix>): React.ReactNode => {
     if (O.isNone(asked)) return null
     const label = O.match(HashMap.get(props.labels, subject), { onNone: () => subject, onSome: (label) => label })
     const own = O.flatMap(props.cellEditor, (editor) =>
@@ -461,7 +464,7 @@ export const Row = memo(function Row(props: {
 
   // A row's own answer takes at least 128 px and what its words need beyond that, as the actions column was sized
   // for (`actionsFit`). Short of room it cuts its words, never running under the button after it.
-  let main: O.Option<ReactNode> = O.none()
+  let main: O.Option<React.ReactNode> = O.none()
   if (O.isSome(problem) && !props.readOnly && !props.banded) {
     if (O.isSome(picks) && O.isSome(subject)) {
       // A pick with no default: every choice is the same outline button, in the caller's order; a suggestion says so

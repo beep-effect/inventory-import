@@ -4,25 +4,29 @@
  *
  * @packageDocumentation
  */
-import { Field, fieldLabels, fieldWords, requiredFields } from "@inventory/catalog-contract/values/Field.value"
-import { skuPattern, maxNameLength } from "@inventory/catalog-contract/Item/Item.read"
-import { categories } from "@inventory/catalog-contract/values/Category.value"
-import { uoms } from "@inventory/catalog-contract/Item/values/Uom.value"
-import { matchedColumn } from "@inventory/catalog-contract/Import/Mapping.read"
-import * as Str from "effect/String"
+
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as Str from "effect/String"
+
+import { matchedColumn } from "@inventory/catalog-contract/Import/Mapping.read"
+import { maxNameLength, skuPattern } from "@inventory/catalog-contract/Item/Item.read"
+import { uoms } from "@inventory/catalog-contract/Item/values/Uom.value"
+import { categories } from "@inventory/catalog-contract/values/Category.value"
+import { Field, fieldLabels, fieldWords, requiredFields } from "@inventory/catalog-contract/values/Field.value"
+
 import {
   canonicalTags,
-  readDate,
-  readDecimal,
-  readVendors,
-  said,
+  isCategory,
+  isUom,
   named,
   readCount,
+  readDate,
+  readDecimal,
   readDimensions,
-  isUom,
-  isCategory,
+  readVendors,
+  said,
   twoDigitYear,
   wasRead
 } from "../CellReading.rules.ts"
@@ -36,9 +40,8 @@ import {
   isDateField
 } from "../CellRules.rules.ts"
 import type { ProblemKindId } from "../Review.rules.ts"
-import { preferredOf } from "./context.ts"
 import type { Context } from "./context.ts"
-import { dual } from "effect/Function"
+import { preferredOf } from "./context.ts"
 
 export type Wrong = {
   readonly kind: ProblemKindId

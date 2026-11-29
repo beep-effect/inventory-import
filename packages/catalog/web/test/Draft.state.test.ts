@@ -1,22 +1,29 @@
-import { identity } from "effect/Function"
-// The review's draft against a server and a network that answer in any order (`support/draftWorld.ts`): the person
-// decides, somebody else saves or matches a column, a save is taken by the server and answered late or out of order,
-// fails or is refused, reads and other answers arrive out of turn, the person leaves the Review step and comes back,
-// reloads, settles lines, takes up a closed tab's rows. Each rule here is one where a wrong result loses a decision
-// without a word, or writes over one somebody else made unasked.
+/**
+ * The review's draft against a server and a network that answer in any order (`support/draftWorld.ts`): the person
+ * decides, somebody else saves or matches a column, a save is taken by the server and answered late or out of order,
+ * fails or is refused, reads and other answers arrive out of turn, the person leaves the Review step and comes back,
+ * reloads, settles lines, takes up a closed tab's rows. Each rule here is one where a wrong result loses a decision
+ * without a word, or writes over one somebody else made unasked.
+ *
+ * @packageDocumentation
+ */
+
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import { identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import { DecisionDelta, decisionFromFlags, StaleAccept } from "@inventory/catalog-contract/Import/Decision.payload"
+
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
-import { DraftEffect, DraftEvent, Keep, Named, Said, Side, emptyDraft, notSaved } from "../src/Draft.state.ts"
-import type { Draft, Waiting } from "../src/Draft.state.ts"
+import { DecisionDelta, StaleAccept, decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+
 import { step } from "../src/Draft.rules.ts"
+import type { Draft, Waiting } from "../src/Draft.state.ts"
+import { DraftEffect, DraftEvent, Keep, Named, Said, Side, emptyDraft, notSaved } from "../src/Draft.state.ts"
 import { shown } from "../src/internal/draftHolds.ts"
 import { waiting } from "../src/internal/draftSends.ts"
-import { accepted, Choices, Command, kept, out, regionShows } from "./support/draftWorld.ts"
 import type { World } from "./support/draftWorld.ts"
+import { Choices, Command, accepted, kept, out, regionShows } from "./support/draftWorld.ts"
 import { broken, dispatch, holds, opened, play, quiet, run } from "./support/draftWorldPlay.ts"
 
 const sentRows = (delta: DecisionDelta): ReadonlyArray<string> => [...R.keys(delta.set), ...delta.clear]
@@ -1453,6 +1460,28 @@ describe("orderings the properties met, pinned", () => {
         Command.cases.TakeUp.make({ row: "a", to: "kept", beside: "no", as: "refused" }),
         Command.cases.SaveAnswers.make({ which: "last" }),
         Command.cases.Decide.make({ row: "a", to: "empty" })
+      ])
+    ).toEqual(O.none())
+  })
+
+  it("her save whose answer was lost, kept only on a refused decision of the row that leaves its line as held, is never said as somebody else's", () => {
+    // Found on CI of #161: she clears row a and the server writes it, but the answer is lost; her next decision of the
+    // row, sent with another, is refused, and an older picture that holds the same as the refused one takes it off the
+    // line. What she cleared went with it, so when she decided the row again the line said "decided since by someone
+    // else or another tab: no decision", which was her own.
+    expect(
+      broken([
+        Command.cases.SomeoneElse.make({ row: "a", to: "out" }),
+        Command.cases.OtherAnswerSent.make({}),
+        Command.cases.Decide.make({ row: "a", to: "empty" }),
+        Command.cases.ServerTakesSave.make({ which: "last" }),
+        Command.cases.Decide.make({ row: "a", to: "out" }),
+        Command.cases.SaveFails.make({ which: "last" }),
+        Command.cases.Decide.make({ row: "c", to: "empty" }),
+        Command.cases.SaveRefused.make({ which: "last" }),
+        Command.cases.Decide.make({ row: "b", to: "accepted" }),
+        Command.cases.OtherAnswerArrives.make({}),
+        Command.cases.Decide.make({ row: "a", to: "kept" })
       ])
     ).toEqual(O.none())
   })

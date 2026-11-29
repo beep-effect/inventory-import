@@ -4,7 +4,9 @@
  *
  * @packageDocumentation
  */
+
 import * as S from "effect/Schema"
+
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
 

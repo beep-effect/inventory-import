@@ -1,20 +1,24 @@
-import { SCHEMA_INDEX_DIRECTORY } from "../src/commands/SchemaIdioms/SchemaIdiomsRender.rules.ts"
-import { schemaIdiomsCommand } from "../src/commands/SchemaIdioms/SchemaIdioms.command.ts"
-import { Repo } from "../src/Repo.service.ts"
+import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
+import { assertFailure } from "@effect/vitest/utils"
 import * as A from "effect/Array"
-import * as Command from "effect/cli/Command"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
 import * as Str from "effect/String"
-import * as TestConsole from "effect/testing/TestConsole"
-import * as NodeServices from "@effect/platform-node/NodeServices"
+import type * as CliError from "effect/cli/CliError"
+import * as Command from "effect/cli/Command"
 import * as Digest from "effect/crypto/Digest"
-import { assertFailure } from "@effect/vitest/utils"
+import * as TestConsole from "effect/testing/TestConsole"
+
+import type { RepoError } from "../src/Cli.errors.ts"
 import { CheckFailed } from "../src/Cli.errors.ts"
+import { Repo } from "../src/Repo.service.ts"
+import { schemaIdiomsCommand } from "../src/commands/SchemaIdioms/SchemaIdioms.command.ts"
+import { SCHEMA_INDEX_DIRECTORY } from "../src/commands/SchemaIdioms/SchemaIdiomsRender.rules.ts"
 import { json } from "./support/tree.ts"
 
 const TestLayer = Layer.merge(TestConsole.layer, NodeServices.layer).pipe(Layer.provideMerge(Digest.layerWebCrypto))
@@ -32,24 +36,49 @@ const consoleMark = Effect.all(
   { concurrency: 1 }
 )
 
-const printedSince = Effect.fn(function* ([logMark, errorMark]: readonly [number, number]) {
+const printedSince = Effect.fn(function* ([logMark, errorMark]: readonly [number, number]): Effect.fn.Return<string> {
   const logs = yield* TestConsole.logLines
   const errors = yield* TestConsole.errorLines
   return A.join(A.map(A.appendAll(A.drop(logs, logMark), A.drop(errors, errorMark)), String), "\n")
 })
 
-const run = Effect.fn(function* (root: string, args: ReadonlyArray<string>) {
-  const mark = yield* consoleMark
-  yield* runIn(root, args)
-  return yield* printedSince(mark)
-})
+const run: {
+  (
+    args: ReadonlyArray<string>
+  ): (
+    root: string
+  ) => Effect.Effect<string, RepoError | CliError.CliError | CheckFailed, Digest.Digest | Command.Environment>
+  (
+    root: string,
+    args: ReadonlyArray<string>
+  ): Effect.Effect<string, RepoError | CliError.CliError | CheckFailed, Digest.Digest | Command.Environment>
+} = dual(
+  2,
+  Effect.fn(function* (
+    root: string,
+    args: ReadonlyArray<string>
+  ): Effect.fn.Return<string, RepoError | CliError.CliError | CheckFailed, Digest.Digest | Command.Environment> {
+    const mark = yield* consoleMark
+    yield* runIn(root, args)
+    return yield* printedSince(mark)
+  })
+)
 
-const runFailing = Effect.fn(function* (root: string, args: ReadonlyArray<string>) {
-  const mark = yield* consoleMark
-  const result = yield* Effect.result(runIn(root, args))
-  assertFailure(result, CheckFailed.make({}))
-  return yield* printedSince(mark)
-})
+const runFailing: {
+  (args: ReadonlyArray<string>): (root: string) => Effect.Effect<string, never, Digest.Digest | Command.Environment>
+  (root: string, args: ReadonlyArray<string>): Effect.Effect<string, never, Digest.Digest | Command.Environment>
+} = dual(
+  2,
+  Effect.fn(function* (
+    root: string,
+    args: ReadonlyArray<string>
+  ): Effect.fn.Return<string, never, Digest.Digest | Command.Environment> {
+    const mark = yield* consoleMark
+    const result = yield* Effect.result(runIn(root, args))
+    assertFailure(result, CheckFailed.make({}))
+    return yield* printedSince(mark)
+  })
+)
 
 const fixtureRepository = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem

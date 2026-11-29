@@ -4,7 +4,9 @@
  *
  * @packageDocumentation
  */
-import type { ReactNode } from "react"
+
+import type * as React from "react"
+
 import {
   Drawer,
   DrawerContent,
@@ -22,12 +24,12 @@ export function PhoneDrawer(props: {
   readonly open: boolean
   readonly onOpenChange: (open: boolean) => void
   readonly onCloseAutoFocus: (event: Event) => void
-  readonly title: ReactNode
-  readonly description: ReactNode
+  readonly title: React.ReactNode
+  readonly description: React.ReactNode
   /** The description is for a screen reader only. */
   readonly quietDescription?: boolean
-  readonly footer?: ReactNode
-  readonly children: ReactNode
+  readonly footer?: React.ReactNode
+  readonly children: React.ReactNode
 }) {
   return (
     <Drawer open={props.open} onOpenChange={props.onOpenChange} autoFocus>

@@ -30,16 +30,19 @@
  *
  * @packageDocumentation
  */
-import { $RepoCliId } from "@beep/identity/packages"
+
 import * as A from "effect/Array"
 import * as S from "effect/Schema"
+
+import { $RepoCliId } from "@beep/identity/packages"
+
 import { scratchpadFolder } from "../../Repo.schema.ts"
-import { err, out } from "../../Report.schema.ts"
 import type { Line } from "../../Report.schema.ts"
+import { err, out } from "../../Report.schema.ts"
 import { silencedBy } from "./internal/directives.ts"
 import { notReadOf, statementFindings, statementLawOf } from "./internal/statementLaw.ts"
-import { readTry } from "./internal/tryCode.ts"
 import type { TryForm } from "./internal/tryCode.ts"
+import { readTry } from "./internal/tryCode.ts"
 
 const $I = $RepoCliId.create("commands/Laws/Try.rules")
 
@@ -91,6 +94,61 @@ export const TryFinding = S.TaggedUnion({
  * @category models
  */
 export type TryFinding = typeof TryFinding.Type
+
+/** The encoded value of `TryFinding`, written out, and each of its cases. */
+export declare namespace TryFinding {
+  export type Clean = Extract<TryFinding, { readonly _tag: "Clean" }>
+  export namespace Clean {
+    export interface Encoded {
+      readonly _tag: "Clean"
+    }
+  }
+  export type Refused = Extract<TryFinding, { readonly _tag: "Refused" }>
+  export namespace Refused {
+    export interface Encoded {
+      readonly _tag: "Refused"
+    }
+  }
+  export type Unlisted = Extract<TryFinding, { readonly _tag: "Unlisted" }>
+  export namespace Unlisted {
+    export interface Encoded {
+      readonly _tag: "Unlisted"
+      readonly why: string
+    }
+  }
+  export type At = Extract<TryFinding, { readonly _tag: "At" }>
+  export namespace At {
+    export interface Encoded {
+      readonly _tag: "At"
+      readonly place: string
+      readonly form: "catch" | "finally" | "both"
+      readonly inExample: boolean
+    }
+  }
+  export type Silenced = Extract<TryFinding, { readonly _tag: "Silenced" }>
+  export namespace Silenced {
+    export interface Encoded {
+      readonly _tag: "Silenced"
+      readonly place: string
+      readonly directive: string
+    }
+  }
+  export type Unread = Extract<TryFinding, { readonly _tag: "Unread" }>
+  export namespace Unread {
+    export interface Encoded {
+      readonly _tag: "Unread"
+      readonly place: string
+      readonly why: string
+    }
+  }
+  export type Encoded =
+    | Clean.Encoded
+    | Refused.Encoded
+    | Unlisted.Encoded
+    | At.Encoded
+    | Silenced.Encoded
+    | Unread.Encoded
+}
 
 const forCatch =
   "Effect.try or Effect.tryPromise with a catch that returns a typed error inside an Effect, Result.try or Option.liftThrowable outside one"

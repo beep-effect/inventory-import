@@ -4,29 +4,40 @@
  *
  * @packageDocumentation
  */
-import * as HttpClientError from "effect/http/HttpClientError"
-import * as HttpClientRequest from "effect/http/HttpClientRequest"
-import * as HttpClientResponse from "effect/http/HttpClientResponse"
-import * as HttpApiError from "effect/http-api/HttpApiError"
-import * as A from "effect/Array"
-import * as S from "effect/Schema"
-import { describe, expect, it, vi } from "vitest"
-import { installRejectionSentences, installTroubleSentences, isTransient, sayError } from "@inventory/client/SayError"
-import { BelowZero, CounterIds, CountingApi, CountingHost, judging, signing, TooHigh } from "./Counting.fixture"
-import { ConsistencyTimeout } from "@alchemy.run/domain/View"
+
+import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer"
 import { it as effectIt } from "@effect/vitest"
+import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
-import * as RpcClientError from "effect/rpc/RpcClientError"
-import * as Socket from "effect/socket/Socket"
-import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer"
+import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
+import * as HttpApiError from "effect/http-api/HttpApiError"
+import * as HttpClientError from "effect/http/HttpClientError"
+import * as HttpClientRequest from "effect/http/HttpClientRequest"
+import * as HttpClientResponse from "effect/http/HttpClientResponse"
 import * as HttpServer from "effect/http/HttpServer"
 import type * as HttpServerError from "effect/http/HttpServerError"
-import type * as Scope from "effect/Scope"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
+import * as RpcClientError from "effect/rpc/RpcClientError"
+import * as Socket from "effect/socket/Socket"
+
+import { ConsistencyTimeout } from "@alchemy.run/domain/View"
+import { describe, expect, it, vi } from "vitest"
+
 import { modelHttpClient } from "@inventory/client/Http"
+import {
+  failureOf,
+  installRejectionSentences,
+  installTroubleSentences,
+  isTransient,
+  sayCause,
+  sayError
+} from "@inventory/client/SayError"
+
+import { BelowZero, CounterIds, CountingApi, CountingHost, TooHigh, judging, signing } from "./Counting.fixture"
 
 // The catalog's model failure, as this package meets it: an error of another package, read by its tag alone. A stand-in
 // with its own constructor, since this package holds no contract.
@@ -111,6 +122,47 @@ describe("saying a failure", () => {
         modelSentences[kind]
       )
     }
+  })
+})
+
+describe("saying a cause", () => {
+  const ourSide = "It may not have gone through. Reload the page to see what is stored before trying again."
+
+  it("says nothing for an interrupt: the person cancelled or left", () => {
+    expect(failureOf(Cause.interrupt())).toEqual(O.none())
+    expect(sayCause(Cause.interrupt(), { fields: {} })).toEqual(O.none())
+  })
+
+  it("says a typed failure in its own words, and keeps it itself", () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined)
+    const busy = DraftBusy.make({ reason: "Try again in a moment." })
+    expect(failureOf(Cause.fail(busy))).toEqual(O.some(busy))
+    expect(O.map(sayCause(Cause.fail(busy), { fields: {} }), (said) => said.title)).toEqual(
+      O.some("Nothing was written")
+    )
+  })
+
+  it("says a defect as a server error is said, never 'try again', and never its own text", () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined)
+    const crash = new TypeError("Cannot read properties of undefined (reading 'rows') at ReviewGrid.tsx:12")
+    const said = sayCause(Cause.die(crash), { fields: {} })
+    expect(O.map(said, (said) => said.title)).toEqual(O.some("Something went wrong on our side"))
+    expect(O.map(said, (said) => said.sentence)).toEqual(O.some(ourSide))
+    expect(O.exists(failureOf(Cause.die(crash)), isTransient)).toBe(false)
+  })
+
+  it("keeps a defect that has words of its own: a sentence travelling as a defect is still said", () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined)
+    const sentence = { reason: "It was not sent. Switch back and try again." }
+    expect(O.map(sayCause(Cause.die(sentence), { fields: {} }), (said) => said.sentence)).toEqual(
+      O.some(sentence.reason)
+    )
+  })
+
+  it("says the failure of a cause that holds a failure beside a defect", () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined)
+    const both = Cause.combine(Cause.die(new TypeError("boom")), Cause.fail(DraftBusy.make({ reason: "Try again." })))
+    expect(O.map(sayCause(both, { fields: {} }), (said) => said.sentence)).toEqual(O.some("Try again."))
   })
 })
 

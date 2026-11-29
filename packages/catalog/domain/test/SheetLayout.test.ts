@@ -5,6 +5,8 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import type { GridRow, SheetGrid } from "@inventory/catalog-domain/Reading/SheetLayout.rules"
 import {
   columnLetter,
   dateText,
@@ -12,10 +14,9 @@ import {
   describeWorkbook,
   emptyCell,
   numberText
-} from "../src/Reading/SheetLayout.rules.ts"
-import type { GridRow, SheetGrid } from "../src/Reading/SheetLayout.rules.ts"
-import { Cell } from "../src/Reading/values/Cell.value.ts"
-import { WorkbookFormat } from "../src/Reading/values/WorkbookFormat.value.ts"
+} from "@inventory/catalog-domain/Reading/SheetLayout.rules"
+import { Cell } from "@inventory/catalog-domain/Reading/values/Cell.value"
+import { WorkbookFormat } from "@inventory/catalog-domain/Reading/values/WorkbookFormat.value"
 
 const t = (text: string): Cell => (Str.isEmpty(text) ? emptyCell : Cell.make({ type: "text", text }))
 const n = (value: number): Cell => Cell.make({ type: "number", text: numberText(value) })

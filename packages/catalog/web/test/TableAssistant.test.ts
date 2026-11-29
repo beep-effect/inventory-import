@@ -1,26 +1,33 @@
-import { StorageTwin } from "@inventory/ui/StorageTwin"
-// When an assistant's answer may still change the table. The request outlives the screen that asked, and the table
-// it would be applied through writes into the address of whatever the person is on by then: so an answer is applied
-// only on the very drawing of the assistant that asked, for the same person in the same organization. The address
-// cannot say that: back on the table by the sidebar, or switched to another organization, the path is the same.
+/**
+ * When an assistant's answer may still change the table. The request outlives the screen that asked, and the table
+ * it would be applied through writes into the address of whatever the person is on by then: so an answer is applied
+ * only on the very drawing of the assistant that asked, for the same person in the same organization. The address
+ * cannot say that: back on the table by the sidebar, or switched to another organization, the path is the same.
+ *
+ * @packageDocumentation
+ */
+
 import { describe, expect, it } from "@effect/vitest"
 import * as O from "effect/Option"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+
 import { vi } from "vitest"
-import { provideMember } from "@inventory/client/MemberAtoms"
-import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
-import { Member } from "@inventory/kernel/Member"
-import { DisplayName } from "@inventory/kernel/Text"
-import { conversationKey, emptyConversation, writeConversation } from "../src/Conversation.state.ts"
-import { keptColumns } from "../src/ItemsPage.screen.tsx"
+
+import { conversationKey, emptyConversation, writeConversation } from "@inventory/catalog-web/Conversation"
+import { keptColumns } from "@inventory/catalog-web/ItemsPage"
 import {
   askingFrom,
   assistantPresent,
   assistantScreen,
   stillAsked,
   useTableView
-} from "../src/TableAssistant.screen.tsx"
+} from "@inventory/catalog-web/TableAssistant"
+import { provideMember } from "@inventory/client/MemberAtoms"
+import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import { Member } from "@inventory/kernel/Member"
+import { DisplayName } from "@inventory/kernel/Text"
+import { StorageTwin } from "@inventory/ui/StorageTwin"
 
 // The page's module asks how wide the window is when it is first read: a desk-wide page with no sidebar cookie.
 vi.hoisted(() => {

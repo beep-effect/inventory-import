@@ -9,6 +9,30 @@
  *
  * @packageDocumentation
  */
+
+// Local change: `Result`, for the same.
+import * as A from "effect/Array"
+import * as Eq from "effect/Equal"
+import { identity } from "effect/Function"
+import * as HashMap from "effect/HashMap"
+import * as HashSet from "effect/HashSet"
+import * as MutableHashMap from "effect/MutableHashMap"
+import * as MutableHashSet from "effect/MutableHashSet"
+import * as O from "effect/Option"
+import * as P from "effect/Predicate"
+import * as Result from "effect/Result"
+
+import type {
+  Cell,
+  CellData,
+  Column,
+  OnChangeFn,
+  RowData,
+  Table,
+  TableFeature,
+  TableFeatures,
+  Updater
+} from "@tanstack/react-table"
 import {
   assignPrototypeAPIs,
   assignTableAPIs,
@@ -30,18 +54,14 @@ import {
   sortFn_text,
   tableFeatures
 } from "@tanstack/react-table"
-import type {
-  Cell,
-  CellData,
-  Column,
-  OnChangeFn,
-  RowData,
-  Table,
-  TableFeature,
-  TableFeatures,
-  Updater
-} from "@tanstack/react-table"
 
+import {
+  createDataGridCoreRowModel,
+  createDataGridFilteredRowModel,
+  createDataGridSortedRowModel,
+  patchedRows,
+  rowChangeHints
+} from "@inventory/ui/components/data-grid/data-grid-row-models"
 import type {
   AddRowsOptions,
   CellChange,
@@ -67,15 +87,8 @@ import type {
   UndoRedoState,
   UpdateCellsOptions
 } from "@inventory/ui/components/data-grid/data-grid-types"
-
 import {
-  createDataGridCoreRowModel,
-  createDataGridFilteredRowModel,
-  createDataGridSortedRowModel,
-  patchedRows,
-  rowChangeHints
-} from "@inventory/ui/components/data-grid/data-grid-row-models"
-import {
+  NavigationDirections,
   getCellKey,
   getColumnValueReader,
   getEmptyCellValue,
@@ -87,7 +100,6 @@ import {
   getRowDisplayIndex,
   getRowHeightValue,
   getTabTargetCell,
-  NavigationDirections,
   parsePastedCellValue,
   parseTsv,
   serializeCellValue,
@@ -96,17 +108,6 @@ import {
   stringifyUnknown,
   swapItems
 } from "@inventory/ui/components/data-grid/data-grid-utils"
-// Local change: `Result`, for the same.
-import * as A from "effect/Array"
-import * as Eq from "effect/Equal"
-import { identity } from "effect/Function"
-import * as HashMap from "effect/HashMap"
-import * as HashSet from "effect/HashSet"
-import * as MutableHashMap from "effect/MutableHashMap"
-import * as MutableHashSet from "effect/MutableHashSet"
-import * as O from "effect/Option"
-import * as P from "effect/Predicate"
-import * as Result from "effect/Result"
 
 type DataGridInstance = Table<DataGridFeatures, RowData>
 type DataGridColumnInstance = Column<DataGridFeatures, RowData>

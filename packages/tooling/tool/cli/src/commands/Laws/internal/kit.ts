@@ -7,11 +7,14 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import type { RepoError } from "../../../Cli.errors.ts"
 import { Repo } from "../../../Repo.service.ts"
 
 /** The part of a `vendor.json` this reads: each hashed file's path, from the package's folder. */
@@ -22,7 +25,11 @@ const Manifest = S.fromJsonString(S.Struct({ files: S.Array(S.Struct({ path: S.S
  *
  * @category rules
  */
-export const hashedKitFiles = Effect.fn("kit.hashedKitFiles")(function* () {
+export const hashedKitFiles = Effect.fn("kit.hashedKitFiles")(function* (): Effect.fn.Return<
+  ReadonlyArray<string>,
+  RepoError,
+  Repo
+> {
   const repo = yield* Repo
   const listed = yield* repo.run("git", ["ls-files", "-z", "--", "packages/foundation"])
   const manifests = A.filter(Str.split("\0")(listed.stdout), Str.endsWith("/vendor.json"))

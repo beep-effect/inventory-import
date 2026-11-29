@@ -1,13 +1,12 @@
 /**
- * Benjamin's shape rules of 2026-11-29 (goals/shape-rules, R1 to R6), each held by a law with a list of today's files
- * that may only shrink (`internal/listed.ts`), as the dual and readonly laws are (`Shapes.check.ts`):
+ * Benjamin's shape rules of 2026-11-29 (goals/shape-rules, R1 to R6), each held by a law (`internal/listed.ts`). The
+ * sweep emptied and deleted their ledgers (step 7), so each refuses every place outside a named exception:
  *
  * - `service-shape:check` (R1): a service's shape is a named `XShape` interface, and its layer names each member,
  *   `const member: XShape["member"] = …`, ending `return X.of({ member, … })`.
  * - `fn-return:check` (R2): every `Effect.fn` and `Effect.fnUntraced` generator states `Effect.fn.Return<A, E, R>`.
- * - `dual:check` (R3, a second ledger of its own): a generator given a name, of two values or more, is `dual`,
- *   whatever its values are called. Main's `dual.json` holds what the older reader counts, so the wider count comes in
- *   whole in `dual-generators.json` rather than as files added to that one.
+ * - `dual:check` (R3, beside the older reader in `Shapes.check.ts`): a generator given a name, of two values or more,
+ *   is `dual`, whatever its values are called.
  * - `schema-types:check` (R4, R5): an exported schema exports its types under its own name, and no code writes
  *   `typeof X.Type` or `typeof X.Encoded` but R4's own line.
  * - `opaque-structs:check` (R6): no named struct schema; each is an `S.Opaque` class.
@@ -16,10 +15,12 @@
  *
  * @packageDocumentation
  */
+
 import * as O from "effect/Option"
-import { ledgersFolder } from "./internal/ledger.ts"
-import { listedLaw, listedSentence } from "./internal/listed.ts"
+
+import { shapesLeftOut } from "./Shapes.check.ts"
 import type { ListedException, ListedSpec } from "./internal/listed.ts"
+import { listedLaw, listedSentence } from "./internal/listed.ts"
 import {
   generatorsNotDual,
   generatorsUntyped,
@@ -27,11 +28,10 @@ import {
   schemaTypesBroken,
   servicesUnshaped
 } from "./internal/shapesCode.ts"
-import { shapesLeftOut } from "./Shapes.check.ts"
 
 /**
  * R1's exceptions: a layer whose service is a value it does not make, so `X.of({ member, … })` has nothing to name.
- * Adding one is Benjamin's decision ("shape rules, round four", "round five" and "round six").
+ * Adding one is Benjamin's decision ("shape rules", rounds four to seven).
  */
 export const serviceShapeExceptions: ReadonlyArray<ListedException> = [
   {
@@ -83,6 +83,27 @@ export const serviceShapeExceptions: ReadonlyArray<ListedException> = [
     file: "apps/model/test/support/binding.ts",
     places: 1,
     reason: "the twin builds the Session RpcMiddleware, whose value is a function with no members"
+  },
+  {
+    file: "apps/inventory/src/server/SameOrigin.layer.ts",
+    places: 1,
+    reason: "the layer builds the SameOrigin HTTP middleware, whose value is a function with no members"
+  },
+  {
+    file: "apps/inventory/src/server/Telemetry.layer.ts",
+    places: 1,
+    reason: "the layer provides Collector, a Context.Reference whose value is an Option of an exporter function"
+  },
+  {
+    file: "apps/inventory/test/server/RequestTelemetry.test.ts",
+    places: 1,
+    reason: "the twin provides Collector, a Context.Reference whose value is an Option of an exporter function"
+  },
+  {
+    file: "apps/inventory/test/web/traceContext.test.ts",
+    places: 1,
+    reason:
+      "the test client is HttpClient.make's value; rebuilding it with X.of would drop the prototype methods get() uses"
   },
   {
     file: "packages/infra/src/InfraStage.service.ts",
@@ -160,7 +181,7 @@ export const serviceShapeSpec: ListedSpec = {
   rule: "every service's shape is a named XShape interface and its layers name each member",
   instead:
     'a service whose shape is not a named interface, or a layer that does not name its members: declare export interface XShape { … } beside the service and write Context.Service<X, XShape>(); in the layer write each member as const member: XShape["member"] = …, then return X.of({ member, … }) with shorthand only (Layer.sync(X, () => { … }) for a layer of plain values)',
-  ledger: O.some(`${ledgersFolder}/service-shape.json`),
+  ledger: O.none(),
   leftOut: shapesLeftOut,
   leavesHashedKit: true,
   offsets: servicesUnshaped,
@@ -173,7 +194,7 @@ export const fnReturnSpec: ListedSpec = {
   rule: "every Effect.fn and Effect.fnUntraced generator states Effect.fn.Return<A, E, R>",
   instead:
     "a generator with no stated return type: write function* (…): Effect.fn.Return<A, E, R> { … }, with what it returns, its failure and what it needs",
-  ledger: O.some(`${ledgersFolder}/fn-return.json`),
+  ledger: O.none(),
   leftOut: shapesLeftOut,
   leavesHashedKit: true,
   offsets: generatorsUntyped,
@@ -186,7 +207,7 @@ export const dualGeneratorsSpec: ListedSpec = {
   rule: "every named Effect.fn and Effect.fnUntraced of two values or more is dual, its subject first",
   instead:
     'a named generator of two values or more that is not dual: put the value it acts on first, write its two signatures on the const, and wrap it: const f: { (b: B): (self: A) => Effect<…>; (self: A, b: B): Effect<…> } = dual(2, Effect.fn("f")(function* (self: A, b: B): Effect.fn.Return<…> { … })); an optional or rest value becomes one options value',
-  ledger: O.some(`${ledgersFolder}/dual-generators.json`),
+  ledger: O.none(),
   leftOut: shapesLeftOut,
   leavesHashedKit: true,
   offsets: generatorsNotDual,
@@ -199,7 +220,7 @@ export const schemaTypesSpec: ListedSpec = {
   rule: "every exported schema exports its types under its own name, and no code writes typeof X.Type or typeof X.Encoded",
   instead:
     "a schema without its types, or a typeof X.Type or typeof X.Encoded: beside a non-class schema write export type X = typeof X.Type and export declare namespace X { export type Encoded = <written out> }; beside a class write export declare namespace X { export interface Encoded { … } }; where code names a schema's type write X, X.Encoded or a case's X.Case",
-  ledger: O.some(`${ledgersFolder}/schema-types.json`),
+  ledger: O.none(),
   leftOut: shapesLeftOut,
   leavesHashedKit: true,
   offsets: schemaTypesBroken,
@@ -212,7 +233,7 @@ export const opaqueStructsSpec: ListedSpec = {
   rule: "every named struct schema is an S.Opaque class",
   instead:
     'a named S.Struct or S.TaggedStruct: write class X extends S.Opaque<X, { readonly brand: unique symbol }>()(S.Struct({ … }).pipe($I.annoteSchema("X", { description }))) {} with export declare namespace X { export interface Encoded { … } }, and build it with X.make({ … })',
-  ledger: O.some(`${ledgersFolder}/opaque-structs.json`),
+  ledger: O.none(),
   leftOut: shapesLeftOut,
   leavesHashedKit: true,
   offsets: namedStructs,

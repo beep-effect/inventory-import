@@ -9,16 +9,20 @@
  *
  * @packageDocumentation
  */
-import { LiteralKit } from "@beep/schema/LiteralKit"
-import { RowDecision } from "@inventory/catalog-contract/Import/Decision.payload"
-import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/Decision.payload"
-import type { ItemFields } from "@inventory/catalog-contract/Item/Item.read"
-import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
-import type { Suggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
+
 import * as Context from "effect/Context"
 import type * as Effect from "effect/Effect"
 import type * as O from "effect/Option"
 import * as S from "effect/Schema"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+import { RowDecision } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { ItemFields } from "@inventory/catalog-contract/Item/Item.read"
+import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import type { Suggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
+
 import { Columns } from "../Import/values/Columns.value.ts"
 import { TakenBack } from "../Import/values/TakenBack.value.ts"
 import { Change } from "../values/Change.value.ts"

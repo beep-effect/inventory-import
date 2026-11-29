@@ -18,8 +18,7 @@
  *
  * @packageDocumentation
  */
-import * as Domain from "@alchemy.run/domain"
-import type * as Projection from "@alchemy.run/domain/Projection"
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
@@ -29,8 +28,15 @@ import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
-import * as GroupDecided from "../Group/events/GroupDecided.event.ts"
+
+import * as Domain from "@alchemy.run/domain"
+import type * as Projection from "@alchemy.run/domain/Projection"
+
 import { Group } from "../Group/Group.aggregate.ts"
+import * as GroupDecided from "../Group/events/GroupDecided.event.ts"
+import { Import } from "../Import/Import.aggregate.ts"
+import type { GroupMade, OwnMade } from "../Import/Rematch.rules.ts"
+import { DecisionsMade, outOfForce } from "../Import/Rematch.rules.ts"
 import * as ActCounted from "../Import/events/ActCounted.event.ts"
 import * as ColumnMatched from "../Import/events/ColumnMatched.event.ts"
 import * as GroupCounted from "../Import/events/GroupCounted.event.ts"
@@ -39,11 +45,8 @@ import * as ImportRemoved from "../Import/events/ImportRemoved.event.ts"
 import * as ImportReopened from "../Import/events/ImportReopened.event.ts"
 import * as ImportStaged from "../Import/events/ImportStaged.event.ts"
 import * as ImportTakenBack from "../Import/events/ImportTakenBack.event.ts"
-import { Import } from "../Import/Import.aggregate.ts"
-import { DecisionsMade, outOfForce } from "../Import/Rematch.rules.ts"
-import type { GroupMade, OwnMade } from "../Import/Rematch.rules.ts"
-import { MatchingColumns } from "../Import/values/ColumnsAt.value.ts"
 import type { ColumnsAt } from "../Import/values/ColumnsAt.value.ts"
+import { MatchingColumns } from "../Import/values/ColumnsAt.value.ts"
 import { ColumnsText } from "../Import/values/FieldColumns.value.ts"
 import type { OutOfForce } from "../Import/values/OutOfForce.value.ts"
 import { TakenBack } from "../Import/values/TakenBack.value.ts"
@@ -62,6 +65,7 @@ import {
   HistoryRow,
   InputPlace
 } from "./DraftStore.port.ts"
+import { ImportActs } from "./ImportActs.stream.ts"
 
 /**
  * **Details**
@@ -89,7 +93,8 @@ export class DraftRows extends Domain.Projection(
       ImportTakenBack.Event,
       ImportReopened.Event,
       ImportRemoved.Event
-    ]
+    ],
+    writes: [ImportActs]
   },
   {
     description:
@@ -450,8 +455,8 @@ export const writesOf = (input: {
 
 /**
  * `DraftRows` on the store `DraftStore` gives: each batch, one import's inputs in order, is read against the facts the
- * store holds for it and handed to the store as one write. Version 1, the first; raise it when what a row holds
- * changes, after the store is emptied or migrated.
+ * store holds for it and handed to the store as one write. Once the rows are written, each act is appended with its
+ * original projection input so the stream can recognize a redelivery. Version 1, for the empty memory host.
  *
  * **Gotchas**
  *
@@ -465,6 +470,7 @@ export const writesOf = (input: {
 export const DraftRowsLive = DraftRows.toLayer(
   Effect.gen(function* () {
     const store = yield* DraftStore
+    const acts = yield* ImportActs
     return Effect.fn("DraftRows.write")(function* (batch: ReadonlyArray<DraftRowsInput>): Effect.fn.Return<void> {
       const first = A.head(batch)
       if (O.isNone(first)) return
@@ -473,6 +479,9 @@ export const DraftRowsLive = DraftRows.toLayer(
       const compared = yield* store.compared(importId)
       const organizationId = yield* store.organizationOf(importId)
       yield* store.write(writesOf({ stored, compared, batch, organizationId }))
+      for (const input of batch) {
+        if (!isStaged(input.event)) yield* acts.append(input, input.event)
+      }
     })
   }),
   { version: 1 }

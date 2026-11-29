@@ -4,8 +4,10 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expectTypeOf, it } from "vitest"
-import type * as M0 from "../src/Session.atoms.ts"
+
+import type * as M0 from "@inventory/access-web/Session"
 
 describe("each written-out Encoded", () => {
   it("is its schema's own encoded type", () => {

@@ -8,14 +8,16 @@
  *
  * @packageDocumentation
  */
+
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import type * as Scope from "effect/Scope"
+import * as Str from "effect/String"
 import type * as HttpBody from "effect/http/HttpBody"
 import type * as HttpServerError from "effect/http/HttpServerError"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
-import * as O from "effect/Option"
-import type * as Scope from "effect/Scope"
-import * as Str from "effect/String"
+
 import type { ApiServer } from "@alchemy.run/domain/Api"
 
 /**

@@ -3,7 +3,9 @@
  *
  * @packageDocumentation
  */
+
 import * as S from "effect/Schema"
+
 import { ColumnId } from "./ColumnId.value.ts"
 import { ColumnType } from "./ColumnType.value.ts"
 import { ViewOperator } from "./ViewOperator.value.ts"

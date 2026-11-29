@@ -11,6 +11,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
@@ -22,6 +23,9 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Ref from "effect/Ref"
+
+import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+
 import type { TakenBack } from "../Import/values/TakenBack.value.ts"
 import type { RowKey } from "../values/RowKey.id.ts"
 import type {
@@ -36,10 +40,9 @@ import type {
 } from "./DraftStore.port.ts"
 import { DraftStore } from "./DraftStore.port.ts"
 import type { DecisionHistory } from "./values/DecisionHistory.value.ts"
-import { latestChange } from "./values/DecisionStep.value.ts"
 import type { DecisionStep } from "./values/DecisionStep.value.ts"
+import { latestChange } from "./values/DecisionStep.value.ts"
 import type { UndoLevel } from "./values/UndoLevel.value.ts"
-import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 
 /**
  * What the drafts in memory hold, each by its import: the facts written, each row's decision, the history of acts on
@@ -200,6 +203,12 @@ export const DraftStoreMemory: Layer.Layer<DraftStore, never, DraftRowsMemory> =
   DraftStore,
   Effect.gen(function* () {
     const { ref } = yield* DraftRowsMemory
+    const organizationOf: DraftStoreShape["organizationOf"] = Effect.fn("DraftStore.organizationOf")(function* (
+      importId: string
+    ): Effect.fn.Return<O.Option<string>> {
+      const state = yield* Ref.get(ref)
+      return HashMap.get(state.organizations, importId)
+    })
     const facts: DraftStoreShape["facts"] = Effect.fn("DraftStore.facts")(function* (
       importId: string
     ): Effect.fn.Return<ReadonlyArray<DraftFact>> {
@@ -217,12 +226,6 @@ export const DraftStoreMemory: Layer.Layer<DraftStore, never, DraftRowsMemory> =
     ): Effect.fn.Return<void> {
       yield* Ref.update(ref, (state) => A.reduce(writes, state, writeOnce))
     })
-    const organizationOf: DraftStoreShape["organizationOf"] = Effect.fn("DraftStore.organizationOf")(
-      function* (importId): Effect.fn.Return<O.Option<string>> {
-        const state = yield* Ref.get(ref)
-        return HashMap.get(state.organizations, importId)
-      }
-    )
     const mySteps: DraftStoreShape["mySteps"] = dual(
       4,
       Effect.fn("DraftStore.mySteps")(function* (

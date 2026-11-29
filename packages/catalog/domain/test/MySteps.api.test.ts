@@ -3,21 +3,25 @@
  *
  * @packageDocumentation
  */
-import type { ConsistencyTimeout } from "@alchemy.run/domain"
-import type { ClientOf } from "@alchemy.run/domain/Api"
-import * as InMemory from "@alchemy.run/domain/InMemory"
+
 import { describe, expect, it } from "@effect/vitest"
 import { assertNone, assertTrue } from "@effect/vitest/utils"
-import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
-import type * as Scope from "effect/Scope"
 import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+
+import type { ConsistencyTimeout } from "@alchemy.run/domain"
+import type { ClientOf } from "@alchemy.run/domain/Api"
+import * as InMemory from "@alchemy.run/domain/InMemory"
+
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+
 import { Actor } from "../src/Actor/Actor.context.ts"
 import { Catalog, CatalogHandlers } from "../src/Catalog.model.ts"
 import { CatalogMemberApi } from "../src/CatalogMember.api.ts"

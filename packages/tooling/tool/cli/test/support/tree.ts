@@ -5,19 +5,21 @@
  *
  * @packageDocumentation
  */
+
 import * as NodeServices from "@effect/platform-node/NodeServices"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
-import * as A from "effect/Array"
-import { dual } from "effect/Function"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Digest from "effect/crypto/Digest"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
+
 import type { RepoError } from "../../src/Cli.errors.ts"
 import { Repo } from "../../src/Repo.service.ts"
 
@@ -80,7 +82,7 @@ export const printed = (report: { readonly lines: ReadonlyArray<{ readonly to: s
  * Makes the repository a git repository whose `main` holds everything written so far, and moves to a branch of its
  * own, as a ban's ledger is compared with where the branch left main: what a test writes after this is its change.
  */
-export const onMain = Effect.fn("onMain")(function* () {
+export const onMain = Effect.fn("onMain")(function* (): Effect.fn.Return<void, RepoError, Repo> {
   const repo = yield* Repo
   yield* repo.run("git", ["init", "-q", "-b", "main"])
   yield* repo.run("git", ["add", "--all"])

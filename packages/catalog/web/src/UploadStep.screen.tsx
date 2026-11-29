@@ -4,18 +4,28 @@
  *
  * @packageDocumentation
  */
-import { query, inputInPicker, data, droppedFiles } from "./internal/browser.ts"
+
+import { useAtom, useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
 import * as DateTime from "effect/DateTime"
 import * as O from "effect/Option"
-import { request } from "@inventory/client/Http"
-import { useAtom, useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as Atom from "effect/reactivity/Atom"
-import { useRef } from "react"
+
+import * as React from "react"
+
+import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
+import { fileProblemTitle } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+import { request } from "@inventory/client/Http"
+import { member, ofMember } from "@inventory/client/MemberAtoms"
+import { sayError } from "@inventory/client/SayError"
+import { StoredFile } from "@inventory/review/SavedProgress"
+import { useSavedProgress } from "@inventory/review/SavedProgressHook"
+import { when, whenShort } from "@inventory/ui/Dates"
+import { ListTable } from "@inventory/ui/ListTable"
 import { PageHeader } from "@inventory/ui/PageHeader"
+import { navigate } from "@inventory/ui/Route"
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
-import { leftToDecide } from "./internal/format.tsx"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -28,25 +38,19 @@ import {
   AlertDialogTrigger
 } from "@inventory/ui/components/alert-dialog"
 import { Button } from "@inventory/ui/components/button"
-import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from "@inventory/ui/components/item"
 import { FileUpload, FileUploadDropzone } from "@inventory/ui/components/file-upload"
+import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from "@inventory/ui/components/item"
 import { Progress } from "@inventory/ui/components/progress"
-import { member, ofMember } from "@inventory/client/MemberAtoms"
-import { when, whenShort } from "@inventory/ui/Dates"
-import { giveView, openImports as openImportsRead, pastImports, removeImport } from "./Imports.atoms.ts"
-import { resultOf } from "./internal/result.ts"
-import { ListTable } from "@inventory/ui/ListTable"
-import { pastImportColumnsShortAtom, pastImportRows } from "./PastImports.screen.tsx"
-import { navigate } from "@inventory/ui/Route"
-import { importAddress } from "./internal/route.ts"
-import { StoredFile } from "@inventory/review/SavedProgress"
-import { useSavedProgress } from "@inventory/review/SavedProgressHook"
+
 import { catalogRuntime } from "./Catalog.runtime.ts"
-import { cancelUpload, startUpload, UploadEnd, uploadState } from "./Upload.atoms.ts"
-import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
-import { fileProblemTitle } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
-import { fileNameOf, isBusy, isStoppable, progressOf, UploadState } from "./Upload.state.ts"
-import { sayError } from "@inventory/client/SayError"
+import { giveView, openImports as openImportsRead, pastImports, removeImport } from "./Imports.atoms.ts"
+import { pastImportColumnsShortAtom, pastImportRows } from "./PastImports.screen.tsx"
+import { UploadEnd, cancelUpload, startUpload, uploadState } from "./Upload.atoms.ts"
+import { UploadState, fileNameOf, isBusy, isStoppable, progressOf } from "./Upload.state.ts"
+import { data, droppedFiles, inputInPicker, query } from "./internal/browser.ts"
+import { leftToDecide } from "./internal/format.tsx"
+import { resultOf } from "./internal/result.ts"
+import { importAddress } from "./internal/route.ts"
 
 /**
  * What the picker offers: the spreadsheets the reader takes, and the ones it recognises to say how to convert them
@@ -331,7 +335,7 @@ export function UploadStep(props: { readonly canImport: boolean; readonly viewOn
     catalogRuntime()
   )
   const [problem, setProblem] = useAtom(uploadProblem)
-  const picker = useRef<HTMLDivElement>(null)
+  const picker = React.useRef<HTMLDivElement>(null)
   // Every file somebody loaded and has not confirmed, each on its own: coming back resumes one or removes it.
   const openRead = useAtomValue(openImportsRead)
   const openImports = resultOf(openRead)

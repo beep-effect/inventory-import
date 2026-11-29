@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
@@ -14,7 +15,8 @@ import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
-import { serverAnswered } from "@inventory/client/ConnectionAtoms"
+
+import { serverAnswered } from "./Connection.atoms.ts"
 
 const runtime = ManagedRuntime.make(FetchHttpClient.layer)
 

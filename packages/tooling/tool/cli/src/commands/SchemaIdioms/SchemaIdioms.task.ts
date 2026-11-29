@@ -5,29 +5,30 @@
  * @packageDocumentation
  */
 
-import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
-import { pipe } from "effect/Function"
-import * as HashSet from "effect/HashSet"
+import { dual, pipe } from "effect/Function"
 import * as O from "effect/Option"
-import * as Order from "effect/Order"
 import * as Path from "effect/Path"
-import * as Str from "effect/String"
+
+import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import { SchemaIdiomHintInput } from "./SchemaIdiomHints.schema.ts"
+import { mapFileError } from "../IdiomIndex/IdiomIndex.errors.ts"
+import type { IdiomIndexDrift, IdiomIndexFile } from "../IdiomIndex/IdiomIndex.schema.ts"
+import { IdiomIndexDirectory } from "../IdiomIndex/IdiomIndex.schema.ts"
+import { diffIdiomIndexDirectory, writeIdiomIndexDirectory } from "../IdiomIndex/IdiomIndex.task.ts"
 import { schemaIdiomHints } from "./SchemaIdiomHints.rules.ts"
-import { mapFileError } from "./SchemaIdioms.errors.ts"
-import { SchemaIndexDrift } from "./SchemaIdioms.schema.ts"
+import { SchemaIdiomHintInput } from "./SchemaIdiomHints.schema.ts"
+import type { SchemaIdiomsLookupTopic } from "./SchemaIdioms.schema.ts"
 import {
+  SCHEMA_INDEX_DIRECTORY,
   lookupSliceFile,
   renderSchemaIdiomHints,
-  renderSchemaIndexFiles,
-  SCHEMA_INDEX_DIRECTORY
+  renderSchemaIndexFiles
 } from "./SchemaIdiomsRender.rules.ts"
-import type { SchemaIdiomsLookupTopic, SchemaIndexFile } from "./SchemaIdioms.schema.ts"
 
-const byFile: Order.Order<SchemaIndexDrift> = Order.mapInput(Order.String, (drift: SchemaIndexDrift) => drift.file)
+const schemaIndexDirectory = (repoRoot: string): IdiomIndexDirectory =>
+  IdiomIndexDirectory.make({ repoRoot, directory: SCHEMA_INDEX_DIRECTORY })
 
 /**
  * Extract the index from the installed effect and render its files.
@@ -38,25 +39,17 @@ const byFile: Order.Order<SchemaIndexDrift> = Order.mapInput(Order.String, (drif
  */
 export const generateSchemaIndexFiles = Effect.fn("SchemaIdioms.generateSchemaIndexFiles")(function* (
   repoRoot: string
-) {
+): Effect.fn.Return<ReadonlyArray<IdiomIndexFile>, RepoError, FileSystem.FileSystem | Path.Path> {
   const { extractSchemaIndex } = yield* Effect.promise(() => import("./SchemaIndexExtract.task.ts"))
   const index = yield* extractSchemaIndex(repoRoot)
   return renderSchemaIndexFiles(index)
 })
 
-const indexDirectory = Effect.fn("SchemaIdioms.indexDirectory")(function* (repoRoot: string) {
+const indexDirectory = Effect.fn("SchemaIdioms.indexDirectory")(function* (
+  repoRoot: string
+): Effect.fn.Return<string, never, Path.Path> {
   const path = yield* Path.Path
   return path.join(repoRoot, SCHEMA_INDEX_DIRECTORY)
-})
-
-const committedMarkdown = Effect.fn("SchemaIdioms.committedMarkdown")(function* (directory: string) {
-  const fs = yield* FileSystem.FileSystem
-  const exists = yield* fs.exists(directory).pipe(mapFileError(`could not stat ${SCHEMA_INDEX_DIRECTORY}`))
-  if (!exists) {
-    return A.empty<string>()
-  }
-  const names = yield* fs.readDirectory(directory).pipe(mapFileError(`could not list ${SCHEMA_INDEX_DIRECTORY}`))
-  return A.filter(names, Str.endsWith(".md"))
 })
 
 /**
@@ -67,36 +60,22 @@ const committedMarkdown = Effect.fn("SchemaIdioms.committedMarkdown")(function* 
  * @returns Every drift, sorted by file name; empty when the directory is current.
  * @category use-cases
  */
-export const diffSchemaIndexFiles = Effect.fn("SchemaIdioms.diffSchemaIndexFiles")(function* (
-  repoRoot: string,
-  files: ReadonlyArray<SchemaIndexFile>
-) {
-  const fs = yield* FileSystem.FileSystem
-  const path = yield* Path.Path
-  const directory = yield* indexDirectory(repoRoot)
-  const committed = yield* committedMarkdown(directory)
-  const generatedNames = HashSet.fromIterable(A.map(files, (file) => file.file))
-  const generatedDrift = yield* Effect.forEach(
-    files,
-    Effect.fnUntraced(function* (file) {
-      if (!A.contains(committed, file.file)) {
-        return SchemaIndexDrift.makeOption({ file: file.file, change: "missing" })
-      }
-      const text = yield* fs
-        .readFileString(path.join(directory, file.file))
-        .pipe(mapFileError(`could not read ${file.file}`))
-      return text === file.content
-        ? O.none<SchemaIndexDrift>()
-        : SchemaIndexDrift.makeOption({ file: file.file, change: "changed" })
-    }),
-    { concurrency: 1 }
-  )
-  const extra = A.map(
-    A.filter(committed, (name) => !HashSet.has(generatedNames, name)),
-    (name) => SchemaIndexDrift.make({ file: name, change: "extra" })
-  )
-  return A.sort(A.appendAll(A.getSomes(generatedDrift), extra), byFile)
-})
+export const diffSchemaIndexFiles: {
+  (
+    files: ReadonlyArray<IdiomIndexFile>
+  ): (repoRoot: string) => Effect.Effect<ReadonlyArray<IdiomIndexDrift>, RepoError, FileSystem.FileSystem | Path.Path>
+  (
+    repoRoot: string,
+    files: ReadonlyArray<IdiomIndexFile>
+  ): Effect.Effect<ReadonlyArray<IdiomIndexDrift>, RepoError, FileSystem.FileSystem | Path.Path>
+} = dual(
+  2,
+  (
+    repoRoot: string,
+    files: ReadonlyArray<IdiomIndexFile>
+  ): Effect.Effect<ReadonlyArray<IdiomIndexDrift>, RepoError, FileSystem.FileSystem | Path.Path> =>
+    diffIdiomIndexDirectory(schemaIndexDirectory(repoRoot), files)
+)
 
 /**
  * Write the generated files into the index directory and delete committed
@@ -107,39 +86,22 @@ export const diffSchemaIndexFiles = Effect.fn("SchemaIdioms.diffSchemaIndexFiles
  * @returns The drift that was repaired.
  * @category use-cases
  */
-export const writeSchemaIndexFiles = Effect.fn("SchemaIdioms.writeSchemaIndexFiles")(function* (
-  repoRoot: string,
-  files: ReadonlyArray<SchemaIndexFile>
-) {
-  const fs = yield* FileSystem.FileSystem
-  const path = yield* Path.Path
-  const directory = yield* indexDirectory(repoRoot)
-  const drift = yield* diffSchemaIndexFiles(repoRoot, files)
-  yield* fs
-    .makeDirectory(directory, { recursive: true })
-    .pipe(mapFileError(`could not create ${SCHEMA_INDEX_DIRECTORY}`))
-  const extra = A.filter(drift, (entry) => entry.change === "extra")
-  const staleNames = HashSet.fromIterable(
-    A.map(
-      A.filter(drift, (entry) => entry.change !== "extra"),
-      (entry) => entry.file
-    )
-  )
-  yield* Effect.forEach(
-    A.filter(files, (file) => HashSet.has(staleNames, file.file)),
-    (file) =>
-      fs
-        .writeFileString(path.join(directory, file.file), file.content)
-        .pipe(mapFileError(`could not write ${file.file}`)),
-    { concurrency: 1, discard: true }
-  )
-  yield* Effect.forEach(
-    extra,
-    (entry) => fs.remove(path.join(directory, entry.file)).pipe(mapFileError(`could not remove ${entry.file}`)),
-    { concurrency: 1, discard: true }
-  )
-  return drift
-})
+export const writeSchemaIndexFiles: {
+  (
+    files: ReadonlyArray<IdiomIndexFile>
+  ): (repoRoot: string) => Effect.Effect<ReadonlyArray<IdiomIndexDrift>, RepoError, FileSystem.FileSystem | Path.Path>
+  (
+    repoRoot: string,
+    files: ReadonlyArray<IdiomIndexFile>
+  ): Effect.Effect<ReadonlyArray<IdiomIndexDrift>, RepoError, FileSystem.FileSystem | Path.Path>
+} = dual(
+  2,
+  (
+    repoRoot: string,
+    files: ReadonlyArray<IdiomIndexFile>
+  ): Effect.Effect<ReadonlyArray<IdiomIndexDrift>, RepoError, FileSystem.FileSystem | Path.Path> =>
+    writeIdiomIndexDirectory(schemaIndexDirectory(repoRoot), files)
+)
 
 /**
  * Read the committed slice a lookup topic names.
@@ -149,20 +111,31 @@ export const writeSchemaIndexFiles = Effect.fn("SchemaIdioms.writeSchemaIndexFil
  * @returns The slice's Markdown text.
  * @category use-cases
  */
-export const readSchemaIndexSlice = Effect.fn("SchemaIdioms.readSchemaIndexSlice")(function* (
-  repoRoot: string,
-  topic: SchemaIdiomsLookupTopic
-) {
-  const fs = yield* FileSystem.FileSystem
-  const path = yield* Path.Path
-  const file = lookupSliceFile(topic)
-  const directory = yield* indexDirectory(repoRoot)
-  return yield* fs
-    .readFileString(path.join(directory, file))
-    .pipe(
-      mapFileError(`could not read ${SCHEMA_INDEX_DIRECTORY}/${file}; run bun run beep schema-idioms index --write`)
-    )
-})
+export const readSchemaIndexSlice: {
+  (
+    topic: SchemaIdiomsLookupTopic
+  ): (repoRoot: string) => Effect.Effect<string, RepoError, FileSystem.FileSystem | Path.Path>
+  (
+    repoRoot: string,
+    topic: SchemaIdiomsLookupTopic
+  ): Effect.Effect<string, RepoError, FileSystem.FileSystem | Path.Path>
+} = dual(
+  2,
+  Effect.fn("SchemaIdioms.readSchemaIndexSlice")(function* (
+    repoRoot: string,
+    topic: SchemaIdiomsLookupTopic
+  ): Effect.fn.Return<string, RepoError, FileSystem.FileSystem | Path.Path> {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    const file = lookupSliceFile(topic)
+    const directory = yield* indexDirectory(repoRoot)
+    return yield* fs
+      .readFileString(path.join(directory, file))
+      .pipe(
+        mapFileError(`could not read ${SCHEMA_INDEX_DIRECTORY}/${file}; run bun run beep schema-idioms index --write`)
+      )
+  })
+)
 
 /**
  * Read one file and render its name-tell hints as the advisory message.
@@ -171,7 +144,9 @@ export const readSchemaIndexSlice = Effect.fn("SchemaIdioms.readSchemaIndexSlice
  * @returns The message, or none when the file has no hints.
  * @category use-cases
  */
-export const hintSchemaIdiomsFile = Effect.fn("SchemaIdioms.hintSchemaIdiomsFile")(function* (file: string) {
+export const hintSchemaIdiomsFile = Effect.fn("SchemaIdioms.hintSchemaIdiomsFile")(function* (
+  file: string
+): Effect.fn.Return<O.Option<string>, RepoError, Repo> {
   const repo = yield* Repo
   const text = yield* repo.text(repo.resolve(file)).pipe(mapFileError(`could not read ${file}`))
   return pipe(SchemaIdiomHintInput.make({ file, text, written: O.none() }), schemaIdiomHints, renderSchemaIdiomHints)

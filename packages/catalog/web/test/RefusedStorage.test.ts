@@ -1,18 +1,27 @@
-import { assertTrue } from "@effect/vitest/utils"
-// A browser that refuses its storage (a private window refuses even to hand it over; a full disk or blocked site data
-// refuses every call) costs the catalog's screens only what was to be kept, never the page. The rule that would hurt
-// if wrong: a refusal that reached the screen as a throw would break the import's review and the table assistant for
-// that person. Each reader answers as it does with nothing kept, and each writer keeps nothing, without a word.
+/**
+ * A browser that refuses its storage (a private window refuses even to hand it over; a full disk or blocked site data
+ * refuses every call) costs the catalog's screens only what was to be kept, never the page. The rule that would hurt
+ * if wrong: a refusal that reached the screen as a throw would break the import's review and the table assistant for
+ * that person. Each reader answers as it does with nothing kept, and each writer keeps nothing, without a word.
+ *
+ * @packageDocumentation
+ */
+
 import { describe, expect, it } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as O from "effect/Option"
 import * as Atom from "effect/reactivity/Atom"
+
 import { vi } from "vitest"
+
+import { throwInTest } from "@beep/test-throw"
+
+import { emptyConversation, readConversation, writeConversation } from "@inventory/catalog-web/Conversation"
+
 import { askBeforeLeaving, takeUpGoneTabs } from "../src/Draft.atoms.ts"
-import { emptyConversation, readConversation, writeConversation } from "../src/Conversation.state.ts"
 import { leaveTakenUp, notices } from "../src/Notices.atoms.ts"
 import { importId, registryFor, registryStart } from "./support/catalog.ts"
-import { memberStart, memberOf } from "./support/session.ts"
-import { throwInTest } from "@beep/test-throw"
+import { memberOf, memberStart } from "./support/session.ts"
 
 const refused = (): never => throwInTest(new DOMException("The operation is insecure.", "SecurityError"))
 

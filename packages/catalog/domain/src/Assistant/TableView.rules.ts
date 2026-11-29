@@ -7,24 +7,26 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
+
 import {
-  ViewChange,
-  maxSearchText,
-  operatorsFor,
   ClearChange,
   FilterChange,
   HideChange,
   SearchChange,
   ShowChange,
-  SortChange
+  SortChange,
+  ViewChange,
+  maxSearchText,
+  operatorsFor
 } from "@inventory/catalog-contract/Assistant/View.read"
-import { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values/ColumnCatalog.value"
 import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
-import { dual } from "effect/Function"
+import { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values/ColumnCatalog.value"
 const nothing = "so nothing was changed."
 const quoted = (text: string) => `“${text}”`
 

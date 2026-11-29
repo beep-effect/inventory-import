@@ -9,14 +9,18 @@
  *
  * @packageDocumentation
  */
-import * as Prove from "@alchemy.run/domain/Prove"
+
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Path from "effect/Path"
-import { Item } from "../src/Item/Item.aggregate.ts"
+
+import * as Prove from "@alchemy.run/domain/Prove"
+
+import { Item } from "@inventory/catalog-domain/Item/Item.aggregate"
+
 import { aggregateFailures, whatBroke } from "./proving.ts"
 
 layer(NodeServices.layer)("Item", (it) => {

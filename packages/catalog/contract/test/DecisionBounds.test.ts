@@ -6,14 +6,16 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
-import { ConfirmRequest, rowId, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
-import { RowId, rowIdPattern } from "@inventory/catalog-contract/values/RowId.id"
-import * as A from "effect/Array"
 import * as Arbitrary from "effect/Arbitrary"
+import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+
+import { ConfirmRequest, SaveRequest, rowId } from "@inventory/catalog-contract/Import/Decision.payload"
+import { RowId, rowIdPattern } from "@inventory/catalog-contract/values/RowId.id"
 
 const runs = { arbitrary: { runs: 100 } }
 

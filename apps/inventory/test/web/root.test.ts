@@ -4,14 +4,17 @@
  *
  * @packageDocumentation
  */
-import * as A from "effect/Array"
+
 import { describe, expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Str from "effect/String"
-import { isValidElement } from "react"
+
+import * as React from "react"
 import { vi } from "vitest"
+
 import mainSource from "../../src/web/web.main.tsx?raw"
-import { openPage, signedInAs, pageStart } from "./support/page.ts"
+import { openPage, pageStart, signedInAs } from "./support/page.ts"
 
 vi.mock("sonner", () => ({
   Toaster: () => null,
@@ -39,7 +42,7 @@ describe("the page's registry", () => {
       const drawn = root.Root()
       // Made by `rootRegistry`: its member is the session's, and this tab's lock was taken as it was made.
       expect([
-        isValidElement<{ readonly value?: unknown }>(drawn) && drawn.props.value === root.pageRegistry,
+        React.isValidElement<{ readonly value?: unknown }>(drawn) && drawn.props.value === root.pageRegistry,
         root.pageRegistry.get(member.memberKey),
         A.isReadonlyArrayNonEmpty(page.locks)
       ]).toEqual([true, "mem_dana/org_prairie", true])

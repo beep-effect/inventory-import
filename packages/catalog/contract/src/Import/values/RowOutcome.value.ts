@@ -4,12 +4,15 @@
  *
  * @packageDocumentation
  */
+
 import * as O from "effect/Option"
-import * as Tuple from "effect/Tuple"
 import * as S from "effect/Schema"
+import * as Tuple from "effect/Tuple"
+
+import { absentAsNone } from "@inventory/kernel/Wire"
+
 import { maxPart } from "../../Staging/Staged.read.ts"
 import { RowNumber } from "../../values/RowNumber.value.ts"
-import { absentAsNone } from "@inventory/kernel/Wire"
 import { DecidedBy } from "./DecidedBy.value.ts"
 import { OutcomeKind } from "./OutcomeKind.value.ts"
 

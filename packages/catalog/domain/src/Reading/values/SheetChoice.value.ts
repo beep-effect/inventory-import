@@ -3,7 +3,9 @@
  *
  * @packageDocumentation
  */
+
 import * as S from "effect/Schema"
+
 import { SheetChoiceReason } from "./SheetChoiceReason.value.ts"
 
 /** Which sheet the table came from and why, stated so the choice is never silent. */

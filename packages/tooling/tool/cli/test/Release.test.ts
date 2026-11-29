@@ -6,35 +6,41 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
+
+import type { RepoError } from "../src/Cli.errors.ts"
+import { Repo } from "../src/Repo.service.ts"
+import { render } from "../src/Report.schema.ts"
+import type { ReleaseCheck, ReleaseKind } from "../src/commands/Release/Release.task.ts"
 import {
   checkFull,
   comparedOf,
-  notesOf,
+  deployable,
   next,
+  notesOf,
   release,
   releaseSentence,
-  deployable,
   tagSentence,
   verifyHead,
   verifyTag,
   versionOf
 } from "../src/commands/Release/Release.task.ts"
-import type { ReleaseCheck, ReleaseKind } from "../src/commands/Release/Release.task.ts"
-import { Repo } from "../src/Repo.service.ts"
-import { render } from "../src/Report.schema.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 
 const green: ReleaseCheck = { run: Effect.succeed(0) }
 const red: ReleaseCheck = { run: Effect.succeed(1) }
 
 /** git, in the repository the test made; a step that fails fails the test with what git said. */
-const git = Effect.fn("test.git")(function* (...args: ReadonlyArray<string>) {
+const git = Effect.fn("test.git")(function* (
+  ...args: ReadonlyArray<string>
+): Effect.fn.Return<string, RepoError, Repo> {
   const repo = yield* Repo
   const answer = yield* repo.run("git", args)
   expect(answer.code, `git ${A.join(args, " ")}: ${answer.stderr}`).toBe(0)
@@ -42,19 +48,31 @@ const git = Effect.fn("test.git")(function* (...args: ReadonlyArray<string>) {
 })
 
 /** A commit of one file with this subject. */
-const commit = Effect.fn("test.commit")(function* (file: string, subject: string) {
-  const repo = yield* Repo
-  yield* repo.write(repo.join(repo.root, file), `${subject}\n`)
-  yield* git("add", file)
-  yield* git("commit", "-q", "-m", subject)
-})
+const commit: {
+  (subject: string): (file: string) => Effect.Effect<void, RepoError, Repo>
+  (file: string, subject: string): Effect.Effect<void, RepoError, Repo>
+} = dual(
+  2,
+  Effect.fn("test.commit")(function* (file: string, subject: string): Effect.fn.Return<void, RepoError, Repo> {
+    const repo = yield* Repo
+    yield* repo.write(repo.join(repo.root, file), `${subject}\n`)
+    yield* git("add", file)
+    yield* git("commit", "-q", "-m", subject)
+  })
+)
 
 /** A commit on main, pushed: what "landed on main" means to a guard. Its hash. */
-const landed = Effect.fn("test.landed")(function* (file: string, subject: string) {
-  yield* commit(file, subject)
-  yield* git("push", "-q", "origin", "main")
-  return yield* git("rev-parse", "HEAD")
-})
+const landed: {
+  (subject: string): (file: string) => Effect.Effect<string, RepoError, Repo>
+  (file: string, subject: string): Effect.Effect<string, RepoError, Repo>
+} = dual(
+  2,
+  Effect.fn("test.landed")(function* (file: string, subject: string): Effect.fn.Return<string, RepoError, Repo> {
+    yield* commit(file, subject)
+    yield* git("push", "-q", "origin", "main")
+    return yield* git("rev-parse", "HEAD")
+  })
+)
 
 /**
  * A fix on main that does not apply to release/0.7 as it is, picked there with `-x` and its conflict resolved by
@@ -103,15 +121,32 @@ const files = {
   "apps/inventory/package.json": appFile("0.6.1")
 }
 
+/** What `releasing` reads after a release: what it printed, the branch it is on, the tags and the branches. */
+interface Released {
+  readonly lines: ReadonlyArray<string>
+  readonly branch: string
+  readonly tags: ReadonlyArray<string>
+  readonly branches: ReadonlyArray<string>
+}
+
 /** What `release` prints, and the state git is left in. */
-const releasing = Effect.fn("test.releasing")(function* <R = never>(kind: ReleaseKind, check: ReleaseCheck<R> = green) {
-  const found = yield* release(kind, check)
-  const lines = printed(render(releaseSentence)(found))
-  const branch = yield* git("rev-parse", "--abbrev-ref", "HEAD")
-  const tags = yield* git("tag", "--list")
-  const branches = yield* git("branch", "--format=%(refname:short)")
-  return { lines, branch, tags: A.filter(Str.split("\n")(tags), Str.isNonEmpty), branches: Str.split("\n")(branches) }
-})
+const releasing: {
+  <R>(check: ReleaseCheck<R>): (kind: ReleaseKind) => Effect.Effect<Released, RepoError, Repo | R>
+  <R>(kind: ReleaseKind, check: ReleaseCheck<R>): Effect.Effect<Released, RepoError, Repo | R>
+} = dual(
+  2,
+  Effect.fn("test.releasing")(function* <R>(
+    kind: ReleaseKind,
+    check: ReleaseCheck<R>
+  ): Effect.fn.Return<Released, RepoError, Repo | R> {
+    const found = yield* release(kind, check)
+    const lines = printed(render(releaseSentence)(found))
+    const branch = yield* git("rev-parse", "--abbrev-ref", "HEAD")
+    const tags = yield* git("tag", "--list")
+    const branches = yield* git("branch", "--format=%(refname:short)")
+    return { lines, branch, tags: A.filter(Str.split("\n")(tags), Str.isNonEmpty), branches: Str.split("\n")(branches) }
+  })
+)
 
 const appVersion = Effect.gen(function* () {
   const repo = yield* Repo
@@ -124,7 +159,7 @@ const appVersion = Effect.gen(function* () {
  * `release patch` judges that release as the deploy guard will.
  */
 const cutAndPushed = Effect.gen(function* () {
-  const result = yield* releasing("minor")
+  const result = yield* releasing("minor", green)
   yield* git("push", "-q", "origin", "HEAD", "--tags")
   return result
 })
@@ -137,7 +172,7 @@ describe("release", () => {
         files,
         Effect.gen(function* () {
           yield* started
-          const result = yield* releasing("minor")
+          const result = yield* releasing("minor", green)
           expect(result.lines).toEqual([
             A.join(
               [
@@ -176,7 +211,7 @@ describe("release", () => {
         yield* started
         const repo = yield* Repo
         yield* repo.write(repo.join(repo.root, "a.txt"), "changed\n")
-        const result = yield* releasing("minor")
+        const result = yield* releasing("minor", green)
         expect(result.lines).toEqual([
           "err: release FAIL  the tree has changes not committed, so nothing was made: commit them or set them aside first\n  a.txt"
         ])
@@ -224,7 +259,7 @@ describe("release", () => {
       Effect.gen(function* () {
         yield* started
         yield* git("switch", "-q", "-c", "work")
-        const result = yield* releasing("major")
+        const result = yield* releasing("major", green)
         expect(Str.startsWith("err: release FAIL  a major release is cut from main")(`${result.lines[0]}`)).toBe(true)
         expect([result.tags, result.branches]).toEqual([[], ["main", "work"]])
       })
@@ -236,12 +271,12 @@ describe("release", () => {
       files,
       Effect.gen(function* () {
         yield* started
-        const onMain = yield* releasing("patch")
+        const onMain = yield* releasing("patch", green)
         expect(onMain.lines).toEqual([
           "err: release FAIL  a patch is tagged on its release branch (release/<major>.<minor>), and this is main: switch to it"
         ])
         yield* git("switch", "-q", "-c", "release-0.7")
-        const elsewhere = yield* releasing("patch")
+        const elsewhere = yield* releasing("patch", green)
         expect(Str.includes("and this is release-0.7: switch to it")(`${elsewhere.lines[0]}`)).toBe(true)
         expect(elsewhere.tags).toEqual([])
       })
@@ -258,7 +293,7 @@ describe("release", () => {
         const fix = yield* landed("c.txt", "fix: a waited row is never written over")
         yield* git("switch", "-q", "release/0.7")
         yield* git("cherry-pick", "-x", fix)
-        const result = yield* releasing("patch")
+        const result = yield* releasing("patch", green)
         expect(
           Str.startsWith("out: release OK  v0.7.1 is tagged on release/0.7. Nothing was pushed.")(`${result.lines[0]}`)
         ).toBe(true)
@@ -280,7 +315,7 @@ describe("release", () => {
         yield* started
         yield* cutAndPushed
         yield* commit("d.txt", "fix: only on the release branch")
-        const result = yield* releasing("patch")
+        const result = yield* releasing("patch", green)
         expect(Str.replace(/[0-9a-f]{7,40} /, "<hash> ")(`${result.lines[0]}`)).toBe(
           "err: release FAIL  a patch carries only fixes already on origin/main, and these are not (land each on main, then `git cherry-pick -x` it here):\n  <hash> fix: only on the release branch"
         )
@@ -297,13 +332,13 @@ describe("release", () => {
       Effect.gen(function* () {
         yield* started
         yield* cutAndPushed
-        const nothing = yield* releasing("patch")
+        const nothing = yield* releasing("patch", green)
         expect(nothing.lines).toEqual([
           "err: release FAIL  nothing has landed on this branch since v0.7.0: cherry-pick a fix from main first"
         ])
         yield* git("switch", "-q", "main")
         yield* git("switch", "-q", "-c", "release/0.9")
-        const untagged = yield* releasing("patch")
+        const untagged = yield* releasing("patch", green)
         expect(untagged.lines).toEqual([
           "err: release FAIL  release/0.9 has no release tag yet, so there is nothing to patch: its first release is a minor or major one"
         ])
@@ -318,9 +353,9 @@ describe("release", () => {
         files,
         Effect.gen(function* () {
           yield* started
-          yield* releasing("minor")
+          yield* releasing("minor", green)
           yield* git("switch", "-q", "main")
-          const second = yield* releasing("minor")
+          const second = yield* releasing("minor", green)
           expect(Str.startsWith("out: release OK  v0.8.0 is tagged on release/0.8")(`${second.lines[0]}`)).toBe(true)
           // The app's file says 0.9.4 on main, above every tag: the next minor goes above it.
           yield* git("switch", "-q", "main")
@@ -328,7 +363,7 @@ describe("release", () => {
           yield* repo.write(repo.join(repo.root, "apps/inventory/package.json"), appFile("0.9.4"))
           yield* git("commit", "-q", "-am", "chore: a version by hand")
           yield* git("push", "-q", "origin", "main")
-          const third = yield* releasing("minor")
+          const third = yield* releasing("minor", green)
           expect(Str.startsWith("out: release OK  v0.10.0 is tagged on release/0.10")(`${third.lines[0]}`)).toBe(true)
           expect(third.tags).toEqual(["v0.10.0", "v0.7.0", "v0.8.0"])
         })
@@ -341,7 +376,7 @@ describe("release", () => {
       Effect.gen(function* () {
         yield* started
         yield* git("branch", "release/0.7")
-        const takenUp = yield* releasing("minor")
+        const takenUp = yield* releasing("minor", green)
         expect(
           Str.startsWith("out: release OK  v0.7.0 is tagged on release/0.7. Nothing was pushed.")(`${takenUp.lines[0]}`)
         ).toBe(true)
@@ -355,7 +390,7 @@ describe("release", () => {
             yield* git("switch", "-q", "-c", "release/0.7")
             yield* commit("f.txt", "fix: on the branch")
             yield* git("switch", "-q", "main")
-            const moved = yield* releasing("minor")
+            const moved = yield* releasing("minor", green)
             expect(Str.includes("release/0.7 is not where main is")(`${moved.lines[0]}`)).toBe(true)
             expect(moved.tags).toEqual([])
           })
@@ -370,12 +405,12 @@ describe("release", () => {
       Effect.gen(function* () {
         yield* started
         yield* commit("u.txt", "feat: never pushed")
-        const ahead = yield* releasing("minor")
+        const ahead = yield* releasing("minor", green)
         expect(Str.replace(/\([0-9a-f]{7}\)/g, "(<hash>)")(`${ahead.lines[0]}`)).toBe(
           "err: release FAIL  main here (<hash>) is not where origin/main is (<hash>): a release is cut from main as the remote holds it. Pull, or land what is only here through a pull request, then run it again"
         )
         yield* git("reset", "-q", "--hard", "HEAD~2")
-        const behind = yield* releasing("minor")
+        const behind = yield* releasing("minor", green)
         expect(Str.includes("is not where origin/main is")(`${behind.lines[0]}`)).toBe(true)
         expect([behind.tags, behind.branches]).toEqual([[], ["main"]])
       })
@@ -388,7 +423,7 @@ describe("release", () => {
       Effect.gen(function* () {
         yield* started
         yield* git("remote", "remove", "origin")
-        const result = yield* releasing("minor")
+        const result = yield* releasing("minor", green)
         expect(
           Str.startsWith("err: release FAIL  git could not fetch main, the release branches and the tags from origin:")(
             `${result.lines[0]}`
@@ -412,13 +447,13 @@ describe("release", () => {
           const fix = yield* git("rev-parse", "HEAD")
           yield* git("switch", "-q", "release/0.7")
           yield* git("cherry-pick", "-x", fix)
-          const unpushed = yield* releasing("patch")
+          const unpushed = yield* releasing("patch", green)
           expect(Str.includes("a patch carries only fixes already on origin/main")(`${unpushed.lines[0]}`)).toBe(true)
           expect(unpushed.tags).toEqual(["v0.7.0"])
           // Landed on the remote's main, and main here put back behind it: the fix is on main all the same.
           yield* git("push", "-q", "origin", "main")
           yield* git("branch", "-f", "main", "main~1")
-          const landedNow = yield* releasing("patch")
+          const landedNow = yield* releasing("patch", green)
           expect(Str.startsWith("out: release OK  v0.7.1 is tagged on release/0.7.")(`${landedNow.lines[0]}`)).toBe(
             true
           )
@@ -441,7 +476,7 @@ describe("release", () => {
         yield* repo.write(repo.join(repo.root, "sneaky.txt"), "not on main\n")
         yield* git("add", "sneaky.txt")
         yield* git("commit", "-q", "-m", "Merge a fix, and more")
-        const result = yield* releasing("patch")
+        const result = yield* releasing("patch", green)
         expect(Str.replace(/[0-9a-f]{7,40} /, "<hash> ")(`${result.lines[0]}`)).toBe(
           "err: release FAIL  a patch is made of cherry-picks, and these are merges, whose changes cannot be compared with main's (take them off the branch, then `git cherry-pick -x` each fix):\n  <hash> Merge a fix, and more"
         )
@@ -461,7 +496,7 @@ describe("release", () => {
           yield* started
           yield* cutAndPushed
           yield* pickedWithChanges
-          const result = yield* releasing("patch")
+          const result = yield* releasing("patch", green)
           const hashes = Str.replace(/[0-9a-f]{7} (here|on main)/g, "<hash> $1")
           expect(A.map(result.lines, hashes)).toEqual([
             A.join(
@@ -508,7 +543,7 @@ describe("release", () => {
             "-m",
             `fix: names a commit main does not hold\n\n(cherry picked from commit ${elsewhere})`
           )
-          const forged = yield* releasing("patch")
+          const forged = yield* releasing("patch", green)
           expect(Str.includes("a patch carries only fixes already on origin/main")(`${forged.lines[0]}`)).toBe(true)
           expect(Str.includes("fix: names a commit main does not hold")(`${forged.lines[0]}`)).toBe(true)
           expect(forged.tags).toEqual(["v0.7.0"])
@@ -526,7 +561,7 @@ describe("release", () => {
         const first = yield* landed("c.txt", "fix: the first")
         yield* git("switch", "-q", "release/0.7")
         yield* git("cherry-pick", "-x", first)
-        yield* releasing("patch")
+        yield* releasing("patch", green)
         yield* published
         // The branch as a checkout that fetched v0.7.1 but never pulled it holds it: at v0.7.0, with a new pick.
         yield* git("reset", "-q", "--hard", "v0.7.0")
@@ -534,7 +569,7 @@ describe("release", () => {
         const second = yield* landed("d.txt", "fix: the second")
         yield* git("switch", "-q", "release/0.7")
         yield* git("cherry-pick", "-x", second)
-        const result = yield* releasing("patch")
+        const result = yield* releasing("patch", green)
         expect(result.lines).toEqual([
           "err: release FAIL  release/0.7 here does not hold v0.7.1, the last release of its line: pull the branch, then run it again"
         ])
@@ -563,7 +598,7 @@ describe("release", () => {
           const above = yield* git("rev-parse", "HEAD")
           yield* git("switch", "-q", "release/0.7")
           yield* git("cherry-pick", "-x", above)
-          const result = yield* releasing("patch")
+          const result = yield* releasing("patch", green)
           expect(result.lines).toEqual([
             "err: release FAIL  v0.7.1 is not above v0.7.5, already released: a version only goes up"
           ])
@@ -584,10 +619,10 @@ describe("release", () => {
           const fix = yield* landed("c.txt", "fix: a waited row is never written over")
           yield* git("switch", "-q", "release/0.7")
           yield* git("cherry-pick", "-x", fix)
-          yield* releasing("patch")
+          yield* releasing("patch", green)
           yield* git("switch", "-q", "main")
           yield* landed("p.txt", "feat: a new page")
-          const result = yield* releasing("minor")
+          const result = yield* releasing("minor", green)
           expect(result.branch).toBe("release/0.8")
           const repo = yield* Repo
           const notes = yield* repo.text(repo.join(repo.root, "CHANGELOG.md"))
@@ -620,7 +655,7 @@ describe("release", () => {
           yield* repo.write(repo.join(repo.root, "evil.txt"), "never on main\n")
           yield* git("add", "evil.txt")
           yield* git("commit", "-q", "--allow-empty-message", "-m", "")
-          const result = yield* releasing("patch")
+          const result = yield* releasing("patch", green)
           expect(A.map(result.lines, Str.replace(/[0-9a-f]{7} /, "<hash> "))).toEqual([
             "err: release FAIL  a patch carries only fixes already on origin/main, and these are not (land each on main, then `git cherry-pick -x` it here):\n  <hash> (no message)"
           ])
@@ -656,7 +691,7 @@ describe("release", () => {
             "-m",
             `fix: only here\n\nSee (cherry picked from commit ${onMain}) for what this is not.`
           )
-          const result = yield* releasing("patch")
+          const result = yield* releasing("patch", green)
           expect(Str.includes("a patch carries only fixes already on origin/main")(`${result.lines[0]}`)).toBe(true)
           expect(result.tags).toEqual(["v0.7.0"])
         })
@@ -683,7 +718,7 @@ describe("release", () => {
           const fix = yield* landed("c.txt", "fix: a waited row is never written over")
           yield* git("switch", "-q", "release/0.7")
           yield* git("cherry-pick", "-x", fix)
-          const result = yield* releasing("patch")
+          const result = yield* releasing("patch", green)
           expect(A.map(result.lines, Str.replace(/[0-9a-f]{7} /, "<hash> "))).toEqual([
             "err: release FAIL  v0.7.1, the release this patch would stand on, is not one that may deploy, so nothing on top of it may. If it was never pushed, push it with its branch; if it was made by hand, an admin deletes or replaces it. Then run it again. The deploy guard says:\n  release FAIL  v0.7.1 carries what origin/main does not hold, and a release carries only what landed on main:\n  <hash> fix: never on main"
           ])
@@ -700,7 +735,7 @@ describe("release", () => {
       },
       Effect.gen(function* () {
         yield* started
-        yield* releasing("minor")
+        yield* releasing("minor", green)
         const repo = yield* Repo
         const lock = yield* repo.text(repo.join(repo.root, "bun.lock"))
         expect(lock).toBe(
@@ -760,23 +795,32 @@ describe("release verify, the production deploy's guard", () => {
   /** v0.7.0 cut and pushed, and the checkout on release/0.7. */
   const released = Effect.gen(function* () {
     yield* started
-    yield* releasing("minor")
+    yield* releasing("minor", green)
     yield* published
   })
 
   /** A release commit made by hand on the branch the checkout is on: the version file, and a tag on it. */
-  const byHand = Effect.fn("test.byHand")(function* (version: string, more: ReadonlyArray<string> = []) {
-    const repo = yield* Repo
-    yield* repo.write(repo.join(repo.root, "apps/inventory/package.json"), appFile(version))
-    yield* Effect.forEach(more, (file) => repo.write(repo.join(repo.root, file), "more\n"), {
-      concurrency: 1,
-      discard: true
+  const byHand: {
+    (more: ReadonlyArray<string>): (version: string) => Effect.Effect<void, RepoError, Repo>
+    (version: string, more: ReadonlyArray<string>): Effect.Effect<void, RepoError, Repo>
+  } = dual(
+    2,
+    Effect.fn("test.byHand")(function* (
+      version: string,
+      more: ReadonlyArray<string>
+    ): Effect.fn.Return<void, RepoError, Repo> {
+      const repo = yield* Repo
+      yield* repo.write(repo.join(repo.root, "apps/inventory/package.json"), appFile(version))
+      yield* Effect.forEach(more, (file) => repo.write(repo.join(repo.root, file), "more\n"), {
+        concurrency: 1,
+        discard: true
+      })
+      yield* git("add", "--all")
+      yield* git("commit", "-q", "-m", `chore: release v${version}`)
+      yield* git("tag", "-a", `v${version}`, "-m", `v${version}`)
+      yield* published
     })
-    yield* git("add", "--all")
-    yield* git("commit", "-q", "-m", `chore: release v${version}`)
-    yield* git("tag", "-a", `v${version}`, "-m", `v${version}`)
-    yield* published
-  })
+  )
 
   it.effect("passes the tags `release` makes, a first release and a patch, once their branch is pushed", () =>
     inTree(
@@ -787,7 +831,7 @@ describe("release verify, the production deploy's guard", () => {
         const fix = yield* landed("c.txt", "fix: a waited row is never written over")
         yield* git("switch", "-q", "release/0.7")
         yield* git("cherry-pick", "-x", fix)
-        yield* releasing("patch")
+        yield* releasing("patch", green)
         yield* published
         const first = yield* verified("v0.7.0")
         const patch = yield* verified("v0.7.1")
@@ -838,7 +882,7 @@ describe("release verify, the production deploy's guard", () => {
       Effect.gen(function* () {
         yield* released
         yield* pickedWithChanges
-        yield* releasing("patch")
+        yield* releasing("patch", green)
         yield* published
         const said = yield* verified("v0.7.1")
         expect(A.map(said, Str.replace(/[0-9a-f]{7} (here|on main)/g, "<hash> $1"))).toEqual([
@@ -899,7 +943,7 @@ describe("release verify, the production deploy's guard", () => {
         Effect.gen(function* () {
           yield* released
           yield* commit("d.txt", "fix: only on the release branch")
-          yield* byHand("0.7.1")
+          yield* byHand("0.7.1", [])
           const said = yield* verified("v0.7.1")
           expect(Str.replace(/[0-9a-f]{7} /, "<hash> ")(`${said[0]}`)).toBe(
             "err: release FAIL  v0.7.1 carries what origin/main does not hold, and a release carries only what landed on main:\n  <hash> fix: only on the release branch"
@@ -915,7 +959,7 @@ describe("release verify, the production deploy's guard", () => {
               yield* landed("g.txt", "feat: not for a patch")
               yield* git("switch", "-q", "release/0.7")
               yield* git("merge", "-q", "--no-ff", "-m", "Merge main", "main")
-              yield* byHand("0.7.1")
+              yield* byHand("0.7.1", [])
               const said = yield* verified("v0.7.1")
               expect(Str.replace(/[0-9a-f]{7} /, "<hash> ")(`${said[0]}`)).toBe(
                 "err: release FAIL  v0.7.1 carries what origin/main does not hold, and a release carries only what landed on main:\n  <hash> Merge main"
@@ -950,10 +994,16 @@ describe("release verify, the production deploy's guard", () => {
         )
       const lockAt = (version: string, x: string) =>
         `{\n  "workspaces": {\n    "apps/inventory": {\n      "name": "@inventory/app",\n      "version": "${version}",\n      "dependencies": { "x": "${x}" },\n    },\n    "packages/a": { "name": "a", "version": "0.6.1" },\n  },\n}\n`
-      const wrote = Effect.fn("test.wrote")(function* (file: string, text: string) {
-        const repo = yield* Repo
-        yield* repo.write(repo.join(repo.root, file), text)
-      })
+      const wrote: {
+        (text: string): (file: string) => Effect.Effect<void, RepoError, Repo>
+        (file: string, text: string): Effect.Effect<void, RepoError, Repo>
+      } = dual(
+        2,
+        Effect.fn("test.wrote")(function* (file: string, text: string): Effect.fn.Return<void, RepoError, Repo> {
+          const repo = yield* Repo
+          yield* repo.write(repo.join(repo.root, file), text)
+        })
+      )
       return Effect.gen(function* () {
         const asReleaseWrites = yield* cutByHand(
           Effect.andThen(
@@ -1010,12 +1060,12 @@ describe("release verify, the production deploy's guard", () => {
         Effect.gen(function* () {
           yield* released
           yield* commit("x.txt", "fix: never on main")
-          yield* byHand("0.7.1")
+          yield* byHand("0.7.1", [])
           yield* git("switch", "-q", "main")
           const fix = yield* landed("c.txt", "fix: a waited row is never written over")
           yield* git("switch", "-q", "release/0.7")
           yield* git("cherry-pick", "-x", fix)
-          yield* byHand("0.7.2")
+          yield* byHand("0.7.2", [])
           const said = yield* verified("v0.7.2")
           expect(A.map(said, Str.replace(/[0-9a-f]{7} /, "<hash> "))).toEqual([
             "err: release FAIL  v0.7.2 stands on v0.7.1, which is not a release that may deploy (the next line says why), so v0.7.2 may not either: an admin deletes or replaces v0.7.1",
@@ -1053,7 +1103,7 @@ describe("release verify, the production deploy's guard", () => {
           Effect.gen(function* () {
             yield* started
             yield* git("switch", "-q", "-c", "release/0.9")
-            yield* byHand("0.9.1")
+            yield* byHand("0.9.1", [])
             const said = yield* verified("v0.9.1")
             return why(said)
           })
@@ -1067,7 +1117,7 @@ describe("release verify, the production deploy's guard", () => {
             yield* commit("s.txt", "fix: on a side branch")
             yield* git("tag", "-a", "v0.7.1", "-m", "v0.7.1")
             yield* git("switch", "-q", "release/0.7")
-            yield* byHand("0.7.2")
+            yield* byHand("0.7.2", [])
             const said = yield* verified("v0.7.2")
             return why(said)
           })
@@ -1086,7 +1136,7 @@ describe("release verify, the production deploy's guard", () => {
               "-m",
               `fix: names a commit main does not hold\n\n(cherry picked from commit ${offMain})`
             )
-            yield* byHand("0.7.1")
+            yield* byHand("0.7.1", [])
             const said = yield* verified("v0.7.1")
             return why(said)
           })
@@ -1107,7 +1157,7 @@ describe("release verify, the production deploy's guard", () => {
         yield* started
         yield* commit("u.txt", "feat: never pushed to main")
         yield* git("switch", "-q", "-c", "release/0.7")
-        yield* byHand("0.7.0")
+        yield* byHand("0.7.0", [])
         // Everything was pushed but main, which the remote still holds without the commit.
         yield* git("update-ref", "refs/remotes/origin/main", "main~1")
         const said = yield* verified("v0.7.0")
@@ -1131,7 +1181,7 @@ describe("release verify-head, what the deploy runs after CI passed on a release
       files,
       Effect.gen(function* () {
         yield* started
-        yield* releasing("minor")
+        yield* releasing("minor", green)
         yield* published
         const commit = yield* git("rev-parse", "HEAD")
         const result = yield* head("release/0.7", commit)
@@ -1150,19 +1200,33 @@ describe("release verify-head, what the deploy runs after CI passed on a release
         files,
         Effect.gen(function* () {
           yield* started
-          yield* releasing("minor")
+          yield* releasing("minor", green)
           yield* published
           const repo = yield* Repo
           const tagged = yield* git("rev-parse", "HEAD")
           const onMain = yield* git("rev-parse", "main")
           const bin = new URL("../src/bin.main.ts", import.meta.url).pathname
-          const ran = Effect.fn("test.ran")(function* (branch: string, commit: string) {
-            const output = repo.join(repo.root, ".git/output")
-            yield* repo.write(output, "")
-            const answer = yield* repo.run("bun", [bin, "release", "verify-head", branch, commit, "--output", output])
-            const wrote = yield* repo.text(output)
-            return { code: answer.code, wrote }
-          })
+          const ran: {
+            (
+              commit: string
+            ): (branch: string) => Effect.Effect<{ readonly code: number; readonly wrote: string }, RepoError>
+            (
+              branch: string,
+              commit: string
+            ): Effect.Effect<{ readonly code: number; readonly wrote: string }, RepoError>
+          } = dual(
+            2,
+            Effect.fn("test.ran")(function* (
+              branch: string,
+              commit: string
+            ): Effect.fn.Return<{ readonly code: number; readonly wrote: string }, RepoError> {
+              const output = repo.join(repo.root, ".git/output")
+              yield* repo.write(output, "")
+              const answer = yield* repo.run("bun", [bin, "release", "verify-head", branch, commit, "--output", output])
+              const wrote = yield* repo.text(output)
+              return { code: answer.code, wrote }
+            })
+          )
           const deploys = yield* ran("release/0.7", tagged)
           yield* git("commit", "-q", "--allow-empty", "-m", "fix: pushed before it is tagged")
           yield* published
@@ -1185,7 +1249,7 @@ describe("release verify-head, what the deploy runs after CI passed on a release
         files,
         Effect.gen(function* () {
           yield* started
-          yield* releasing("minor")
+          yield* releasing("minor", green)
           yield* published
           const tagged = yield* git("rev-parse", "HEAD")
           yield* git("switch", "-q", "main")
@@ -1219,7 +1283,7 @@ describe("release verify-head, what the deploy runs after CI passed on a release
         files,
         Effect.gen(function* () {
           yield* started
-          yield* releasing("minor")
+          yield* releasing("minor", green)
           yield* published
           const tagged = yield* git("rev-parse", "HEAD")
           const onMain = yield* git("rev-parse", "main")

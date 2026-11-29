@@ -6,13 +6,16 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
-import { NotSignedIn } from "@inventory/kernel/AccessError"
+import * as A from "effect/Array"
+
+import { vi } from "vitest"
+
 import { sayError } from "@inventory/client/SayError"
+import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { AllowanceNotFound } from "@inventory/usage-domain/Allowance/Allowance.rejection"
 import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
-import * as A from "effect/Array"
-import { vi } from "vitest"
 
 vi.mock("sonner", () => ({
   toast: Object.assign(() => 0, { dismiss: () => undefined, error: () => 0, loading: () => 0, success: () => 0 })

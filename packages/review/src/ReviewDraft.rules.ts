@@ -9,13 +9,33 @@
  *
  * @packageDocumentation
  */
-import { ReviewText } from "./internal/ReviewText.rules.ts"
-import { LiteralKit } from "@beep/schema/LiteralKit"
-import { isLeftOut, kept, putBack, ReviewDecision } from "@inventory/review/ReviewDecision"
+
+import * as A from "effect/Array"
 import * as Data from "effect/Data"
+import { dual, pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
+import * as S from "effect/Schema"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import { ReviewDecision, isLeftOut, kept, putBack } from "./ReviewDecision.schema.ts"
+import type {
+  Counts,
+  FixGroup,
+  ProblemKind,
+  ReviewColumn,
+  ReviewRow,
+  ReviewState,
+  ReviewWords,
+  RowAction,
+  RowDecision,
+  RowView,
+  Step,
+  UndoStep
+} from "./ReviewRegion.schema.ts"
 import {
   Act,
   ActPart,
@@ -26,32 +46,14 @@ import {
   ImportResult,
   Patch,
   ReadyRow
-} from "@inventory/review/ReviewTypes"
-import type {
-  Counts,
-  FixGroup,
-  ProblemKind,
-  ReviewColumn,
-  ReviewRow,
-  ReviewState,
-  RowAction,
-  RowDecision,
-  RowView,
-  ReviewWords,
-  Step,
-  UndoStep
-} from "@inventory/review/ReviewTypes"
-import * as A from "effect/Array"
-import * as S from "effect/Schema"
-import * as R from "effect/Record"
-import { $ReviewId } from "./internal/identity.ts"
-
-import { dual, pipe } from "effect/Function"
-import { gathered, mixedOf, variantsOf, waitingGroups } from "./internal/draft/groups.ts"
+} from "./ReviewRegion.schema.ts"
+import { ReviewText } from "./internal/ReviewText.rules.ts"
 import type { Gathered } from "./internal/draft/groups.ts"
-import { decidedByPerson, leaveOut, rowName, viewRows } from "./internal/draft/standing.ts"
+import { gathered, mixedOf, variantsOf, waitingGroups } from "./internal/draft/groups.ts"
 import type { Fixable, Recheck } from "./internal/draft/standing.ts"
+import { decidedByPerson, leaveOut, rowName, viewRows } from "./internal/draft/standing.ts"
 import { columnFor, kindsOf, reasonOf } from "./internal/draft/words.ts"
+import { $ReviewId } from "./internal/identity.ts"
 
 // Handed on under this path from the package's own parts (`internal/draft/` and `internal/schema/`), so every caller
 // reads this one module.

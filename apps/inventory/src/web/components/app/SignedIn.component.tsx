@@ -12,22 +12,26 @@
  *
  * @packageDocumentation
  */
+
 import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
-import * as Effect from "effect/Effect"
 import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
-import { Fragment } from "react"
-import type { ReactNode } from "react"
+
+import * as React from "react"
+
+import { refreshSession, session, sessionView, signOut } from "@inventory/access-web/Session"
+import { CreateOrganization, SignIn } from "@inventory/access-web/SignIn"
+import { memberKey } from "@inventory/client/MemberAtoms"
+import { sayError } from "@inventory/client/SayError"
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
 import { Button } from "@inventory/ui/components/button"
 import { Skeleton } from "@inventory/ui/components/skeleton"
-import { sessionEnded, signedOutHere, signInWithPassword } from "@/lib/Actor.atoms"
-import { refreshSession, session, sessionView, signOut } from "@inventory/access-web/Session"
-import { memberKey } from "@inventory/client/MemberAtoms"
-import { sayError } from "@inventory/client/SayError"
-import { CreateOrganization, SignIn } from "@inventory/access-web/SignIn"
+
+import { sessionEnded, signInWithPassword, signedOutHere } from "@/lib/Actor.atoms"
+
 import { AppShell } from "./AppShell.component.tsx"
 
 /** The sign-in card's place, in grey, while the session answer is on its way to a browser that was signed in. */
@@ -78,7 +82,7 @@ const Ended = () => (
  * stay drawn while the session is asked again, and are drawn anew, with nothing typed or open in them, for another
  * organization the person switches to.
  */
-export function SignedIn(props: { readonly title: string; readonly children: ReactNode }) {
+export function SignedIn(props: { readonly title: string; readonly children: React.ReactNode }) {
   const { status, error, features, probablySignedOut } = useAtomValue(sessionView)
   const retry = useAtomRefresh(session)
   const refresh = useAtomSet(refreshSession)
@@ -87,7 +91,7 @@ export function SignedIn(props: { readonly title: string; readonly children: Rea
   const drawnFor = useAtomValue(memberKey)
   // On its way while the sign-in runs; "idle" or "failed" once it has ended or was not wanted.
   const development = AsyncResult.isSuccess(signingIn) && !signingIn.waiting ? signingIn.value : "signing-in"
-  if (status === "ready") return <Fragment key={drawnFor}>{props.children}</Fragment>
+  if (status === "ready") return <React.Fragment key={drawnFor}>{props.children}</React.Fragment>
   return (
     <AppShell title={props.title}>
       {O.isSome(error) ? (

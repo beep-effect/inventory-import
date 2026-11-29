@@ -5,18 +5,17 @@
  *
  * @packageDocumentation
  */
+
 "use client"
 
-import { Subscribe } from "@tanstack/react-table"
 import type { ReactTable, RowData } from "@tanstack/react-table"
+import { Subscribe } from "@tanstack/react-table"
 import { cn } from "cn"
-import { memo, useRef } from "react"
-import type { ComponentProps } from "react"
-
-import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
-import type { PasteDialogState } from "@inventory/ui/components/data-grid/data-grid-types"
+import * as React from "react"
 
 import { Button } from "@inventory/ui/components/button"
+import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
+import type { PasteDialogState } from "@inventory/ui/components/data-grid/data-grid-types"
 import {
   Dialog,
   DialogContent,
@@ -42,7 +41,7 @@ interface PasteDialogProps<TData extends RowData> extends DataGridPasteDialogPro
   pasteDialog: PasteDialogState
 }
 
-const PasteDialog = memo(PasteDialogImpl, (prev, next) => {
+const PasteDialog = React.memo(PasteDialogImpl, (prev, next) => {
   if (prev.table !== next.table) return false
   if (prev.pasteDialog.open !== next.pasteDialog.open) return false
   if (!next.pasteDialog.open) return true
@@ -50,7 +49,7 @@ const PasteDialog = memo(PasteDialogImpl, (prev, next) => {
 }) as typeof PasteDialogImpl
 
 function PasteDialogImpl<TData extends RowData>({ table, pasteDialog }: PasteDialogProps<TData>) {
-  const expandRadioRef = useRef<HTMLInputElement | null>(null)
+  const expandRadioRef = React.useRef<HTMLInputElement | null>(null)
 
   function onOpenChange(open: boolean) {
     if (!open) table.resetPasteDialog(true)
@@ -106,7 +105,7 @@ function PasteDialogImpl<TData extends RowData>({ table, pasteDialog }: PasteDia
   )
 }
 
-function RadioItem({ className, ...props }: ComponentProps<"input">) {
+function RadioItem({ className, ...props }: React.ComponentProps<"input">) {
   return (
     <input
       type="radio"

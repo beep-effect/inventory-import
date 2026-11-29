@@ -255,12 +255,15 @@
       ],
       "outputs": []
     },
-    // Every Effect import from its own path under its own name (`beep laws effect-imports`,
-    // docs/standards/effect-imports.md): code, the examples in its comments, and the standing documents.
+    // Every Effect import from its own path under its own name, and every path and React import as
+    // docs/standards/imports.md writes it (`beep laws imports`, docs/standards/effect-imports.md): code, the examples
+    // in its comments, and the standing documents. A package's exports decide which name a test writes (IM-4).
     "//#imports:check": {
       "inputs": [
         "apps/**/*.{ts,tsx,mts,mjs}",
         "packages/**/*.{ts,tsx,mts,mjs}",
+        "apps/**/package.json",
+        "packages/**/package.json",
         "packages/**/vendor.json",
         "*.md",
         "docs/**/*.md",
@@ -542,6 +545,40 @@
       ],
       "outputs": []
     },
+    // A cause reaches words whole, never through Cause.squash (`beep laws squash`).
+    "//#squash:check": {
+      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
+      "cache": false,
+      "inputs": [
+        ".gitignore",
+        "bun.lock",
+        "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "!**/node_modules/**",
+        "!apps/**/{dist,.wrangler,.turbo}/**",
+        "!packages/**/{dist,.turbo}/**",
+        "!.claude/worktrees/**",
+        "!{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "packages/tooling/tool/cli/src/**"
+      ],
+      "outputs": []
+    },
+    // A cause is made text by Formatter.format, never String(cause) (`beep laws cause-string`).
+    "//#cause-string:check": {
+      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
+      "cache": false,
+      "inputs": [
+        ".gitignore",
+        "bun.lock",
+        "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "!**/node_modules/**",
+        "!apps/**/{dist,.wrangler,.turbo}/**",
+        "!packages/**/{dist,.turbo}/**",
+        "!.claude/worktrees/**",
+        "!{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
+        "packages/tooling/tool/cli/src/**"
+      ],
+      "outputs": []
+    },
     // Every collection is Effect's, never the native Map or Set, as a value or a type (`beep laws collections`).
     "//#collections:check": {
       "inputs": [
@@ -652,6 +689,22 @@
     "//#type-imports:check": {
       "inputs": [
         ".oxlintrc.type-imports.jsonc",
+        ".gitignore",
+        "bun.lock",
+        "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "!**/node_modules/**",
+        "!apps/**/{dist,.wrangler,.turbo}/**",
+        "!packages/**/{dist,.turbo}/**",
+        "!.claude/worktrees/**",
+        "!{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**"
+      ],
+      "outputs": []
+    },
+    // The names in an import's braces are sorted, case first (`docs/standards/imports.md`, IM-3; oxlint's
+    // `sort-imports`, `.oxlintrc.sort-imports.jsonc`, from the root); `sort-imports:fix` repairs code.
+    "//#sort-imports:check": {
+      "inputs": [
+        ".oxlintrc.sort-imports.jsonc",
         ".gitignore",
         "bun.lock",
         "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
@@ -788,6 +841,9 @@
     "//#docs:check": {
       "dependsOn": ["@beep/repo-cli#transit"],
       "inputs": [
+        "DECISIONS.md",
+        "VERDICTS.md",
+        "decisions/**",
         "docs/**",
         "explorations/**",
         "goals/**",

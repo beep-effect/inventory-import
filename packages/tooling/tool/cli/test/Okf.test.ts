@@ -2,8 +2,9 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import { okf, okfSentence } from "../src/commands/Docs/Okf.check.ts"
+
 import { render } from "../src/Report.schema.ts"
+import { okf, okfSentence } from "../src/commands/Docs/Okf.check.ts"
 import { inTree, printed } from "./support/tree.ts"
 
 const validatorPath = ".agents/skills/okf-open-knowledge-format/scripts/validate.sh"

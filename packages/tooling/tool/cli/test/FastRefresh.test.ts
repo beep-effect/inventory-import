@@ -4,28 +4,35 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
+
 import { vi } from "vitest"
+
+import type { RepoError } from "../src/Cli.errors.ts"
+import type { RepoShape } from "../src/Repo.service.ts"
+import { Repo } from "../src/Repo.service.ts"
+import { render } from "../src/Report.schema.ts"
 import {
   fastRefresh,
   fastRefreshLedger,
   fastRefreshProfile,
   fastRefreshSentence
 } from "../src/commands/Laws/FastRefresh.check.ts"
-import { Repo } from "../src/Repo.service.ts"
-import { render } from "../src/Report.schema.ts"
-import { inTree, json, onMain, printed } from "./support/tree.ts"
 import type { Tree } from "./support/tree.ts"
+import { inTree, json, onMain, printed } from "./support/tree.ts"
 
 /** This repository's root, from this file's folder: its profile and what it has installed are the law's. */
-const real = (repo: Repo["Service"], path: string) => repo.resolve(import.meta.dirname, "../../../../..", path)
+const real = (repo: RepoShape, path: string) => repo.resolve(import.meta.dirname, "../../../../..", path)
 
 /** The law, in a repository whose main holds what `inTree` wrote and the real profile, with `after` on the branch. */
-const inRepository = Effect.fn("inRepository")(function* (after: Tree = {}) {
+const inRepository = Effect.fn("inRepository")(function* (
+  after: Tree = {}
+): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
   const repo = yield* Repo
   const here = (path: string) => repo.join(repo.root, path)
   if (!(yield* repo.exists(here(fastRefreshProfile)))) {

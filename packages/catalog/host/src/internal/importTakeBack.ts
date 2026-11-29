@@ -5,6 +5,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -13,22 +14,26 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as S from "effect/Schema"
 import type * as SqlError from "effect/sql/SqlError"
+
 import { D1, NoRows } from "@beep/d1/D1"
 import type { D1Error } from "@beep/d1/D1Error"
+
 import {
   ChangedItem,
   ImportEvent,
-  changedItemsShown,
-  TakeBackState
+  TakeBackState,
+  changedItemsShown
 } from "@inventory/catalog-contract/Import/Import.read"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
-import { nothingInForce, tookBack } from "@inventory/catalog-domain/Import/ImportStore.port"
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
 import type { TakeBackWrite } from "@inventory/catalog-domain/Import/ImportStore.port"
 import type { TookBack } from "@inventory/catalog-domain/Import/ImportStore.port"
+import { nothingInForce, tookBack } from "@inventory/catalog-domain/Import/ImportStore.port"
+import { takeBackCounts } from "@inventory/catalog-domain/Import/TakeBackHistory.rules"
 import type { OrganizationId } from "@inventory/kernel/Ids"
-import { lineOf } from "./auditLine.ts"
+
 import type { ImportStoreKit } from "../ImportStore.adapter.ts"
+import { lineOf } from "./auditLine.ts"
 import type { ImportReads } from "./importReads.ts"
 
 /** The members that take a confirm back and read what confirms and take-backs did. */
@@ -217,9 +222,7 @@ export const takeBackOf = (deps: ImportStoreKit & Pick<ImportReads, "findBatches
                 batchId: row.id,
                 by: row.takenBackByName.value,
                 at: row.takenBackAt.value,
-                removed: A.reduce(sameTakeBack(row), 0, (total, other) => total + other.removed),
-                restored: A.reduce(sameTakeBack(row), 0, (total, other) => total + other.restored),
-                kept: A.reduce(sameTakeBack(row), 0, (total, other) => total + other.kept)
+                ...takeBackCounts(sameTakeBack(row))
               })
             ])
       ])

@@ -10,10 +10,8 @@
  *
  * @packageDocumentation
  */
-import * as InMemory from "@alchemy.run/domain/InMemory"
+
 import { describe, expect, it } from "@effect/vitest"
-import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
@@ -22,12 +20,18 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
-import { Actor } from "../src/Actor/Actor.context.ts"
-import { Catalog } from "../src/Catalog.model.ts"
+
+import * as InMemory from "@alchemy.run/domain/InMemory"
+
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+import { Actor } from "@inventory/catalog-domain/Actor/Actor.context"
+import { Catalog } from "@inventory/catalog-domain/Catalog.model"
+import { StepTaken } from "@inventory/catalog-domain/Review/commands/DecideGroup.command"
+import { noLevel } from "@inventory/catalog-domain/values/Level.value"
+
 import { CatalogMemberApi } from "../src/CatalogMember.api.ts"
 import { CatalogServerApi } from "../src/CatalogServer.api.ts"
-import { StepTaken } from "../src/Review/commands/DecideGroup.command.ts"
-import { noLevel } from "../src/values/Level.value.ts"
 import { columnsByHeading } from "./columnTexts.ts"
 import { CatalogHandlersAnyone, sessionAs } from "./session.ts"
 

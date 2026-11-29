@@ -4,27 +4,38 @@
  *
  * @packageDocumentation
  */
-import { query } from "./internal/browser.ts"
+
+import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react"
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as HashMap from "effect/HashMap"
 import * as Match from "effect/Match"
-import { EditorForm, EditorState, formOf } from "./ItemEditor.state.ts"
-import type { OpenEditor } from "./ItemEditor.state.ts"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
-import { PencilIcon } from "lucide-react"
-import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react"
-import * as A from "effect/Array"
-import * as Cause from "effect/Cause"
-import * as Effect from "effect/Effect"
-import * as HashMap from "effect/HashMap"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
-import { useId } from "react"
+
+import { PencilIcon } from "lucide-react"
+import * as React from "react"
 import { toast } from "sonner"
-import { navigate } from "@inventory/ui/Route"
+
+import { ItemChanged } from "@inventory/catalog-contract/Catalog.contract"
+import type { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
+import { StoredItem } from "@inventory/catalog-contract/Item/Item.read"
+import type { ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
+import { Uom, uoms } from "@inventory/catalog-contract/Item/values/Uom.value"
+import { Category, categories } from "@inventory/catalog-contract/values/Category.value"
+import type { ItemForm, ItemFormProblems } from "@inventory/catalog-domain/Item/ItemEdit.rules"
+import { readItemForm } from "@inventory/catalog-domain/Item/ItemEdit.rules"
+import { invalidate } from "@inventory/client/Api"
+import { keptOfMember, memberKey } from "@inventory/client/MemberAtoms"
+import { optimisticChange, optimisticWrite } from "@inventory/client/OptimisticAtoms"
+import { failureOf, sayError } from "@inventory/client/SayError"
 import { Code } from "@inventory/ui/Code"
 import { NotSet } from "@inventory/ui/NotSet"
+import { navigate } from "@inventory/ui/Route"
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
 import { Button } from "@inventory/ui/components/button"
 import {
@@ -41,23 +52,15 @@ import { Input } from "@inventory/ui/components/input"
 import { NativeSelect, NativeSelectOption } from "@inventory/ui/components/native-select"
 import { Switch } from "@inventory/ui/components/switch"
 import { Textarea } from "@inventory/ui/components/textarea"
-import { invalidate } from "@inventory/client/Api"
-import { keptOfMember, memberKey } from "@inventory/client/MemberAtoms"
-import { optimisticChange, optimisticWrite } from "@inventory/client/OptimisticAtoms"
-import { catalogApi } from "./Catalog.runtime.ts"
-import type { CatalogClient, Client } from "./Catalog.runtime.ts"
-import { itemsPage } from "./Items.atoms.ts"
-import { StoredItem } from "@inventory/catalog-contract/Item/Item.read"
-import type { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
-import { categories, Category } from "@inventory/catalog-contract/values/Category.value"
-import { Uom, uoms } from "@inventory/catalog-contract/Item/values/Uom.value"
-import type { ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
-import { ItemChanged } from "@inventory/catalog-contract/Catalog.contract"
-import { sayError } from "@inventory/client/SayError"
+
 import { catalogKeys } from "./Catalog.data.ts"
+import type { CatalogClient, Client } from "./Catalog.runtime.ts"
+import { catalogApi } from "./Catalog.runtime.ts"
+import type { OpenEditor } from "./ItemEditor.state.ts"
+import { EditorForm, EditorState, formOf } from "./ItemEditor.state.ts"
+import { itemsPage } from "./Items.atoms.ts"
+import { query } from "./internal/browser.ts"
 import { costOf, dimensionsText } from "./internal/itemText.ts"
-import { readItemForm } from "@inventory/catalog-domain/Item/ItemEdit.rules"
-import type { ItemForm, ItemFormProblems } from "@inventory/catalog-domain/Item/ItemEdit.rules"
 
 /** The item with an edit's values in it: what the table shows the moment the person saves. */
 const withEdit = (item: StoredItem, edit: ItemEdit): StoredItem => {
@@ -314,25 +317,24 @@ export function ItemEditor(props: {
   readonly trigger: "icon" | "button"
 }) {
   const ids = {
-    name: useId(),
-    description: useId(),
-    category: useId(),
-    uom: useId(),
-    unitCost: useId(),
-    quantityOnHand: useId(),
-    reorderPoint: useId(),
-    isActive: useId(),
-    lotTracked: useId(),
-    firstReceivedOn: useId(),
-    discontinuedOn: useId()
+    name: React.useId(),
+    description: React.useId(),
+    category: React.useId(),
+    uom: React.useId(),
+    unitCost: React.useId(),
+    quantityOnHand: React.useId(),
+    reorderPoint: React.useId(),
+    isActive: React.useId(),
+    lotTracked: React.useId(),
+    firstReceivedOn: React.useId(),
+    discontinuedOn: React.useId()
   }
   const itemId = props.item.id
   const [editor, setEditor] = useAtom(itemEditor(itemId))
   const saveResult = useAtomValue(editItem(itemId))
   // Read from what outlives the row: a save pressed before the row left and came back is still out.
   const saving = useAtomValue(saveOut(itemId))
-  const saveError =
-    AsyncResult.isFailure(saveResult) && !saving ? O.some(saveResult.cause.pipe(Cause.squash)) : O.none()
+  const saveError = AsyncResult.isFailure(saveResult) && !saving ? failureOf(saveResult.cause) : O.none()
   const save = useAtomSet(editItem(itemId))
 
   const draw = (editor: OpenEditor) => {

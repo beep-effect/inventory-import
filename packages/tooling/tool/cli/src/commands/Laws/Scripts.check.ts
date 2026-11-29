@@ -27,7 +27,7 @@
  *
  * @packageDocumentation
  */
-import { $RepoCliId } from "@beep/identity/packages"
+
 import * as A from "effect/Array"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
@@ -38,22 +38,26 @@ import * as S from "effect/Schema"
 import * as Stdio from "effect/Stdio"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
-import { HookRefused } from "../../Cli.errors.ts"
+
+import { $RepoCliId } from "@beep/identity/packages"
+
 import type { RepoError } from "../../Cli.errors.ts"
+import { HookRefused } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import { err, out, render } from "../../Report.schema.ts"
 import type { Line } from "../../Report.schema.ts"
+import { err, out, render } from "../../Report.schema.ts"
+import type { Ledger } from "./internal/ledger.ts"
 import {
+  Standing,
   ledgerAgainst,
   ledgersFolder,
   readLedger,
   readLedgerIn,
-  Standing,
   standingOf,
   standingWords
 } from "./internal/ledger.ts"
-import type { Ledger } from "./internal/ledger.ts"
-import { runLinesAllowed, scriptFileKind, ScriptsKind, scriptLines, workflowPlaces } from "./internal/scriptsCode.ts"
+import { committedFiles, ledgerLawCases, standingFindingFields } from "./internal/listed.ts"
+import { ScriptsKind, runLinesAllowed, scriptFileKind, scriptLines, workflowPlaces } from "./internal/scriptsCode.ts"
 
 const $I = $RepoCliId.create("commands/Laws/Scripts.rules")
 
@@ -101,14 +105,7 @@ const isManifest = (file: string): boolean => file === "package.json" || Str.end
  */
 export const ScriptsFinding = S.TaggedUnion({
   Clean: {},
-  Refused: {
-    broken: S.Boolean.pipe(
-      S.annotateKey({ description: "Whether a place breaks the rule, or only the ledger or what it reads fails" })
-    )
-  },
-  Unlisted: {
-    why: S.String.pipe(S.annotateKey({ description: "What git said when it could not list the files" }))
-  },
+  ...ledgerLawCases,
   At: {
     place: S.String.pipe(S.annotateKey({ description: "The file, and the line where there is one, as file:line" })),
     kind: ScriptsKind.pipe(S.annotateKey({ description: "What kind of place runs a script" })),
@@ -119,10 +116,7 @@ export const ScriptsFinding = S.TaggedUnion({
     grew: S.Boolean.pipe(
       S.annotateKey({ description: "Whether its number rose above the ledger's, which is a new place" })
     ),
-    words: S.String.pipe(S.annotateKey({ description: "How it moved, and what to do" }))
-  },
-  Ledger: {
-    said: S.String.pipe(S.annotateKey({ description: "What the ledger says against the files and against main" }))
+    ...standingFindingFields()
   },
   Unread: {
     place: S.String.pipe(S.annotateKey({ description: "The file the law could not read, or an exception's path" })),
@@ -299,7 +293,6 @@ const againstLedger =
 export const scripts = Effect.fn("Scripts.scripts")(function* (
   exceptions: ReadonlyArray<ScriptsException>
 ): Effect.fn.Return<ReadonlyArray<ScriptsFinding>, RepoError, Repo> {
-  const repo = yield* Repo
   const ledger = yield* readLedger(scriptsLedger)
   if (Result.isFailure(ledger)) {
     return A.make(
@@ -307,26 +300,15 @@ export const scripts = Effect.fn("Scripts.scripts")(function* (
       ScriptsFinding.cases.Ledger.make({ said: ledger.failure })
     )
   }
-  const listed = yield* repo.run("git", [
-    "ls-files",
-    "-z",
-    "--cached",
-    "--others",
-    "--exclude-standard",
-    "--deduplicate"
-  ])
-  if (listed.code !== 0) {
+  // Every file, code or not; one git still lists but the change deleted holds no place.
+  const listed = yield* committedFiles(Str.isNonEmpty)
+  if (Result.isFailure(listed)) {
     return A.make(
       ScriptsFinding.cases.Refused.make({ broken: false }),
-      ScriptsFinding.cases.Unlisted.make({ why: Str.trim(listed.stderr) })
+      ScriptsFinding.cases.Unlisted.make({ why: listed.failure })
     )
   }
-  // A file git still lists but the change deleted is not there to read, and holds no place.
-  const files = yield* Effect.filter(
-    A.filter(Str.split("\0")(listed.stdout), Str.isNonEmpty),
-    (file) => repo.exists(repo.join(repo.root, file)),
-    { concurrency: 16 }
-  )
+  const files = listed.success
   const excepted = isExcepted(exceptions)
   const stale = A.filterMap(exceptions, ({ path }) =>
     A.some(files, (file) => isExcepted([{ path, why: "" }])(file))
@@ -402,7 +384,7 @@ const nearestFolder: (dir: string) => Effect.Effect<string, never, Repo> = Effec
 )
 
 /** The checkout a folder is in, by git's answer; none outside one. */
-const checkoutOf = Effect.fn("Scripts.checkoutOf")(function* (
+export const checkoutOf = Effect.fn("Scripts.checkoutOf")(function* (
   dir: string
 ): Effect.fn.Return<O.Option<string>, RepoError, Repo> {
   const repo = yield* Repo

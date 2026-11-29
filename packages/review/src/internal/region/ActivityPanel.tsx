@@ -5,13 +5,16 @@
  * @packageDocumentation
  */
 
-import { CheckIcon } from "lucide-react"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
-import { Suspense } from "react"
+
+import { CheckIcon } from "lucide-react"
+import * as React from "react"
+
 import { AgentRun } from "@inventory/ui/AgentRun"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@inventory/ui/components/sheet"
-import type { Activity } from "@inventory/review/ReviewTypes"
+
+import type { Activity } from "../../ReviewRegion.schema.ts"
 import { PhoneDrawer } from "../parts.tsx"
 
 const stepTag = { read: "Read", rule: "Rule", model: "Model" } as const
@@ -65,7 +68,7 @@ export function ActivityPanel(props: {
   }
   if (props.narrow) {
     return (
-      <Suspense fallback={null}>
+      <React.Suspense fallback={null}>
         <PhoneDrawer
           open={props.open}
           onOpenChange={props.onOpenChange}
@@ -76,7 +79,7 @@ export function ActivityPanel(props: {
         >
           {body}
         </PhoneDrawer>
-      </Suspense>
+      </React.Suspense>
     )
   }
   return (

@@ -8,24 +8,16 @@
  *
  * @packageDocumentation
  */
+
 "use client"
 
-import { flexRender } from "@tanstack/react-table"
-import type { Cell, RowData } from "@tanstack/react-table"
 import { useAtomValue } from "@effect/atom-react"
 import * as Atom from "effect/reactivity/Atom"
-import { memo, useId } from "react"
-import type { ComponentType } from "react"
 
-import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
-import type { DataGridCellProps } from "@inventory/ui/components/data-grid/data-grid-types"
-import { drawnRefs, refKey } from "@inventory/ui/components/data-grid/data-grid-state"
+import type { Cell, RowData } from "@tanstack/react-table"
+import { flexRender } from "@tanstack/react-table"
+import * as React from "react"
 
-import {
-  ColumnVariants,
-  getHasCustomCell,
-  getHasCustomDisplay
-} from "@inventory/ui/components/data-grid/data-grid-utils"
 import { DataGridCell } from "@inventory/ui/components/data-grid/data-grid-cell"
 import { DataGridCellPreview } from "@inventory/ui/components/data-grid/data-grid-cell-preview"
 import {
@@ -39,6 +31,14 @@ import {
   ShortTextCell,
   UrlCell
 } from "@inventory/ui/components/data-grid/data-grid-cell-variants"
+import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
+import { drawnRefs, refKey } from "@inventory/ui/components/data-grid/data-grid-state"
+import type { DataGridCellProps } from "@inventory/ui/components/data-grid/data-grid-types"
+import {
+  ColumnVariants,
+  getHasCustomCell,
+  getHasCustomDisplay
+} from "@inventory/ui/components/data-grid/data-grid-utils"
 
 interface DataGridDataCellProps<TData extends RowData> extends DataGridCellProps<TData> {
   isScrolling: boolean
@@ -78,7 +78,7 @@ const cellKept = Atom.family((_instance: string) =>
 /** A written cell's ref callbacks, one for each cell on screen, its table, row and column, and what writes it. */
 const writtenRefs = drawnRefs<HTMLDivElement>(0)
 
-export const DataGridDataCell = memo(DataGridDataCellImpl, (prev, next) => {
+export const DataGridDataCell = React.memo(DataGridDataCellImpl, (prev, next) => {
   // Only the end of a scroll matters, when previews switch to full cells.
   if (prev.isScrolling && !next.isScrolling) return false
   if (prev.columnIndex !== next.columnIndex) return false
@@ -120,7 +120,7 @@ function DataGridDataCellImpl<TData extends RowData>({ isScrolling, ...props }: 
   const hasCustomDisplay = getHasCustomDisplay(cell.column)
 
   const rowId = cell.row.id
-  const isPreview = useAtomValue(cellKept(useId())).isPreview(rowId, isScrolling)
+  const isPreview = useAtomValue(cellKept(React.useId())).isPreview(rowId, isScrolling)
 
   if (writeCell) {
     return <DataGridWrittenCell key={rowId} {...props} writeCell={writeCell} />
@@ -156,7 +156,7 @@ function DataGridDataCellImpl<TData extends RowData>({ isScrolling, ...props }: 
 
   const variant = cell.column.columnDef.meta?.variant ?? "text"
 
-  type CellComponent = ComponentType<DataGridCellProps<TData>>
+  type CellComponent = React.ComponentType<DataGridCellProps<TData>>
 
   const Comp = ColumnVariants.match(variant, {
     text: (): CellComponent => ShortTextCell,
@@ -183,7 +183,7 @@ function DataGridWrittenCell<TData extends RowData>({ writeCell, ...props }: Dat
   const columnId = props.cell.column.id
   // The node is written when it comes and on each update of its cell, until it goes: upstream's layout effect on the
   // same four.
-  const ref = useAtomValue(writtenRefs(refKey([useId(), table, rowId, columnId, writeCell])))
+  const ref = useAtomValue(writtenRefs(refKey([React.useId(), table, rowId, columnId, writeCell])))
   ref.draw((element) => {
     if (element === null) return
     const write = () => {
@@ -201,7 +201,7 @@ interface DataGridCustomCellContentProps<TData extends RowData> {
   cell: Cell<DataGridFeatures, TData>
 }
 
-const DataGridCustomCellContent = memo(DataGridCustomCellContentImpl) as typeof DataGridCustomCellContentImpl
+const DataGridCustomCellContent = React.memo(DataGridCustomCellContentImpl) as typeof DataGridCustomCellContentImpl
 
 function DataGridCustomCellContentImpl<TData extends RowData>({
   cell: cellProp

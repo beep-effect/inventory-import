@@ -6,15 +6,18 @@
  *
  * @packageDocumentation
  */
+
 import { afterEach, beforeEach, describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+
 import { vi } from "vitest"
+
 import { itemPageSizes } from "@inventory/catalog-contract/Item/ItemQuery.payload"
+import { location } from "@inventory/ui/Route"
 import { createDataTableConfig } from "@inventory/ui/components/data-table/data-table-config"
 import type { ColumnFilterItem } from "@inventory/ui/components/data-table/data-table-types"
 import { dataTableAtoms, dataTableStore } from "@inventory/ui/hooks/use-data-table"
-import { location } from "@inventory/ui/Route"
 
 // The browser's address and history, as the app's navigation uses them.
 const browser = vi.hoisted(() => {

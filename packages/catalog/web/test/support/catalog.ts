@@ -1,23 +1,25 @@
-import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
-import { ItemFacets } from "@inventory/catalog-contract/Item/ItemQuery.payload"
-import { unsafeAssert } from "@beep/unsafe-assert"
 import * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
 // A registry with a stand-in for the catalog's API client: each test gives the few endpoints it calls, and an import
 // as the server would send it with only the fields the rule under test reads.
 import * as Layer from "effect/Layer"
-import * as Str from "effect/String"
+import * as ManagedRuntime from "effect/ManagedRuntime"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as Str from "effect/String"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+
+import { unsafeAssert } from "@beep/unsafe-assert"
+
+import { ImportView } from "@inventory/catalog-contract/Import/Import.read"
+import { ItemFacets } from "@inventory/catalog-contract/Item/ItemQuery.payload"
+import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import type { CatalogApiClient, CatalogBinding, CatalogClientShape } from "@inventory/catalog-web/Catalog"
+import { CatalogClient, configureCatalog } from "@inventory/catalog-web/Catalog"
 import { provideApi } from "@inventory/client/Api"
 import { makeApi } from "@inventory/client/ApiRuntime"
 import { provideMember, provideWhoIsSignedInAsked } from "@inventory/client/MemberAtoms"
-import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { ImportView } from "@inventory/catalog-contract/Import/Import.read"
-import * as Effect from "effect/Effect"
-import * as ManagedRuntime from "effect/ManagedRuntime"
-import { CatalogClient, configureCatalog } from "../../src/Catalog.runtime.ts"
-import type { CatalogApiClient, CatalogBinding, CatalogClientShape } from "../../src/Catalog.runtime.ts"
 
 declare const typedClient: CatalogApiClient
 export type SaveAnswer = Effect.Success<ReturnType<typeof typedClient.imports.decide<"decoded-only">>>

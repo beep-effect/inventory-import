@@ -7,18 +7,19 @@
  *
  * @packageDocumentation
  */
+
 "use client"
 
 import * as A from "effect/Array"
-import { Subscribe } from "@tanstack/react-table"
+
 import type { ReactTable, RowData } from "@tanstack/react-table"
-import { memo } from "react"
-import type { CSSProperties, RefObject } from "react"
+import { Subscribe } from "@tanstack/react-table"
+import { CopyIcon, EraserIcon, ScissorsIcon, Trash2Icon } from "lucide-react"
+import * as React from "react"
 import { toast } from "sonner"
 
 import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
 import type { ContextMenuState } from "@inventory/ui/components/data-grid/data-grid-types"
-
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -26,11 +27,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from "@inventory/ui/components/dropdown-menu"
-import { CopyIcon, ScissorsIcon, EraserIcon, Trash2Icon } from "lucide-react"
 
 interface DataGridContextMenuProps<TData extends RowData> {
   table: ReactTable<DataGridFeatures, TData, unknown>
-  dataGridRef: RefObject<HTMLDivElement | null>
+  dataGridRef: React.RefObject<HTMLDivElement | null>
 }
 
 export function DataGridContextMenu<TData extends RowData>(props: DataGridContextMenuProps<TData>) {
@@ -45,7 +45,7 @@ interface ContextMenuProps<TData extends RowData> extends DataGridContextMenuPro
   contextMenu: ContextMenuState
 }
 
-const ContextMenu = memo(ContextMenuImpl, (prev, next) => {
+const ContextMenu = React.memo(ContextMenuImpl, (prev, next) => {
   if (prev.contextMenu.open !== next.contextMenu.open) return false
   if (!next.contextMenu.open) return true
   return prev.contextMenu.x === next.contextMenu.x && prev.contextMenu.y === next.contextMenu.y
@@ -55,7 +55,7 @@ function ContextMenuImpl<TData extends RowData>({ table, dataGridRef, contextMen
   const readOnly = table.getIsReadOnly()
   const canDeleteRows = !readOnly && !!table.options.enableRowDeletion
 
-  const triggerStyle: CSSProperties = {
+  const triggerStyle: React.CSSProperties = {
     position: "fixed",
     left: `${contextMenu.x}px`,
     top: `${contextMenu.y}px`,

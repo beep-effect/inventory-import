@@ -4,12 +4,15 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expectTypeOf, it } from "vitest"
-import type * as M0 from "../src/People/PeopleStore.port.ts"
-import type * as M1 from "../src/Session/MemberDirectory.port.ts"
-import type * as M2 from "../src/Session/values/SignUpEmail.value.ts"
-import type * as M3 from "../src/Session/values/SignUpRule.value.ts"
-import type * as M4 from "../src/Session/values/SignUpSetting.value.ts"
+
+import type * as M0 from "@inventory/access-domain/People/PeopleStore.port"
+import type * as M1 from "@inventory/access-domain/Session/MemberDirectory.port"
+import type * as M2 from "@inventory/access-domain/Session/values/SignUpEmail.value"
+import type * as M3 from "@inventory/access-domain/Session/values/SignUpRule.value"
+import type * as M4 from "@inventory/access-domain/Session/values/SignUpSetting.value"
+
 import type * as M5 from "../src/internal/memory.ts"
 
 describe("each written-out Encoded", () => {

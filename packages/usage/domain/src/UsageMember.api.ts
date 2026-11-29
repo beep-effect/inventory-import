@@ -7,7 +7,9 @@
  *
  * @packageDocumentation
  */
+
 import * as Domain from "@alchemy.run/domain"
+
 import { Usage } from "./Usage.model.ts"
 
 /** A member's Api over the usage model: their organization's `AllowanceToday`, and no command. */

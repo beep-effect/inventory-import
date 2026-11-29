@@ -8,11 +8,14 @@
  *
  * @packageDocumentation
  */
-import type { Vocabulary } from "@beep/vocabulary/Model"
+
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+
+import type { Vocabulary } from "@beep/vocabulary/Model"
+
 import type { Triple } from "./Graph.schema.ts"
 
 /**

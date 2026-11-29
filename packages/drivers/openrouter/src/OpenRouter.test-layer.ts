@@ -5,28 +5,30 @@
  *
  * @packageDocumentation
  */
-import type * as AiError from "effect/ai/AiError"
-import * as LanguageModel from "effect/ai/LanguageModel"
+
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import { dual, identity } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
-import { dual, identity } from "effect/Function"
 import * as Stream from "effect/Stream"
+import type * as AiError from "effect/ai/AiError"
+import * as LanguageModel from "effect/ai/LanguageModel"
 import * as HttpClient from "effect/http/HttpClient"
 import type * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
+
 import type { ModelPolicy, OpenRouterSettings } from "./OpenRouter.config.ts"
 import type { ModelUnavailable } from "./OpenRouter.errors.ts"
-import { ModelStatus as Status } from "./OpenRouter.schema.ts"
 import type { ModelId, OffReason } from "./OpenRouter.schema.ts"
-import { OpenRouter } from "./OpenRouter.service.ts"
+import { ModelStatus as Status } from "./OpenRouter.schema.ts"
 import type { OpenRouterShape } from "./OpenRouter.service.ts"
+import { OpenRouter } from "./OpenRouter.service.ts"
 import { offService } from "./internal/offService.ts"
-import { ask } from "./internal/plan.ts"
 import type { AnswerSchema, ModelAnswer } from "./internal/plan.ts"
+import { ask } from "./internal/plan.ts"
 
 /**
  * One scripted reply: the text the model answers (JSON for a structured answer), no answer at all (`hang`, for the

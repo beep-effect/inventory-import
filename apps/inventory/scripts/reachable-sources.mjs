@@ -8,9 +8,11 @@
  *
  * @packageDocumentation
  */
-import * as MutableHashSet from "effect/MutableHashSet"
+
 import { existsSync, readFileSync, statSync } from "node:fs"
 import { dirname, join, relative, resolve } from "node:path"
+
+import * as MutableHashSet from "effect/MutableHashSet"
 
 // `import ... from "x"`, `export ... from "x"`, `import "x"`, `import("x")`.
 const specifiers =
@@ -18,16 +20,40 @@ const specifiers =
 const extensions = ["", ".ts", ".tsx", "/index.ts", "/index.tsx"]
 
 /**
- * The file a workspace package's exact export names (`file`, undefined when the specifier is not one of `packages`),
- * or why it names none (`problem`).
+ * The target a key of `exports` gives `key`, as Node reads it: the exact key first, else the pattern key (one `*`)
+ * with the longest part before its `*` that matches, its target given the same `*` (`"./fixtures/*"` names
+ * `@inventory/review/fixtures/jobs`). Undefined when no key names it, or the key's target is not one path.
+ */
+const exportTarget = (exports, key) => {
+  if (typeof exports[key] === "string") return exports[key]
+  const patterns = Object.keys(exports)
+    .filter((pattern) => pattern.split("*").length === 2)
+    .map((pattern) => ({
+      pattern,
+      before: pattern.slice(0, pattern.indexOf("*")),
+      after: pattern.slice(pattern.indexOf("*") + 1)
+    }))
+    .filter(
+      ({ before, after }) => key.startsWith(before) && key.endsWith(after) && key.length >= before.length + after.length
+    )
+    .sort((a, b) => b.before.length - a.before.length)
+  const best = patterns[0]
+  if (best === undefined || typeof exports[best.pattern] !== "string") return undefined
+  const star = key.slice(best.before.length, key.length - best.after.length)
+  return exports[best.pattern].replaceAll("*", star)
+}
+
+/**
+ * The file a workspace package's export names (`file`, undefined when the specifier is not one of `packages`), or
+ * why it names none (`problem`).
  */
 const exported = (specifier, packages) => {
   for (const [name, dir] of Object.entries(packages)) {
     if (specifier !== name && !specifier.startsWith(`${name}/`)) continue
     const exports = JSON.parse(readFileSync(join(dir, "package.json"), "utf8")).exports ?? {}
     const key = specifier === name ? "." : `./${specifier.slice(name.length + 1)}`
-    const target = exports[key]
-    if (typeof target !== "string") return { file: undefined, problem: `"${specifier}" is not an export of ${name}` }
+    const target = exportTarget(exports, key)
+    if (target === undefined) return { file: undefined, problem: `"${specifier}" is not an export of ${name}` }
     return { file: resolve(dir, target), problem: undefined }
   }
   return { file: undefined, problem: undefined }

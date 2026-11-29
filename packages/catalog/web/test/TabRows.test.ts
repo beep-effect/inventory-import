@@ -1,35 +1,43 @@
-import { TabIdentity } from "./support/TabIdentity.schema.ts"
-import { WebLocks } from "./support/webLocks.adapter.ts"
-import { StorageTwin } from "@inventory/ui/StorageTwin"
-import * as MutableRef from "effect/MutableRef"
-import { assertTrue } from "@effect/vitest/utils"
-import { identity } from "effect/Function"
-// Two tabs of one person on one import (Benjamin, 2026-11-20, "Each tab keeps its own"): each keeps and sends only
-// its own waiting rows, a tab opened later takes up rows only from a tab that is gone (closed or crashed), never from
-// one still open, and no tab writes over or erases another tab's entry. Each tab is a page of its own: here, the
-// app's modules loaded afresh, on the browser's one storage and one set of locks. And a reload asks before leaving
-// while its rows wait, before their import is opened again.
+/**
+ * Two tabs of one person on one import (Benjamin, 2026-11-20, "Each tab keeps its own"): each keeps and sends only
+ * its own waiting rows, a tab opened later takes up rows only from a tab that is gone (closed or crashed), never from
+ * one still open, and no tab writes over or erases another tab's entry. Each tab is a page of its own: here, the
+ * app's modules loaded afresh, on the browser's one storage and one set of locks. And a reload asks before leaving
+ * while its rows wait, before their import is opened again.
+ *
+ * @packageDocumentation
+ */
+
 import { describe, expect, it } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
+import { identity } from "effect/Function"
+import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
+
 import { vi } from "vitest"
+
+import type { SaveRequest, SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
+import { decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
+import { OpenImports } from "@inventory/catalog-contract/Import/Import.read"
+import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
-import type { SavedDecisions, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
-import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { OpenImports } from "@inventory/catalog-contract/Import/Import.read"
-import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
-import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
-import * as Order from "effect/Order"
+import { StorageTwin } from "@inventory/ui/StorageTwin"
+
 import { noticeWords } from "../src/internal/notices.ts"
+import { TabIdentity } from "./support/TabIdentity.schema.ts"
+import { WebLocks } from "./support/webLocks.adapter.ts"
 
 // The browser: storage every tab shares, the storage of the tab being loaded, the locks, the leave question, and the
 // server every tab reads the import from. A lock is held until its callback's promise settles, and a callback runs
@@ -206,7 +214,7 @@ const tab = (own: Record<string, string>, signedIn: O.Option<Member>) =>
     return Promise.all([
       import("../src/Draft.atoms.ts"),
       import("../src/ReviewDraft.atoms.ts"),
-      import("../src/Imports.atoms.ts"),
+      import("@inventory/catalog-web/Imports"),
       import("../src/Draft.state.ts"),
       import("@inventory/client/TabAtoms"),
       import("./support/catalog.ts"),

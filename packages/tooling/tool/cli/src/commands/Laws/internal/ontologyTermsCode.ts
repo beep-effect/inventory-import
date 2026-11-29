@@ -8,14 +8,17 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
+
 import { parseSync } from "oxc-parser"
-import { parseFailure, unreadable } from "./budget.ts"
+
 import type { Unread } from "./budget.ts"
+import { parseFailure, unreadable } from "./budget.ts"
 import { linesOf } from "./lines.ts"
 
 /** A node of the syntax tree. */

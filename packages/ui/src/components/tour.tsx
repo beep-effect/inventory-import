@@ -19,10 +19,15 @@
  *
  * @packageDocumentation
  */
+
 "use client"
 
-import * as A from "effect/Array"
 import { useAtomValue } from "@effect/atom-react"
+import * as A from "effect/Array"
+import * as Atom from "effect/reactivity/Atom"
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
+
+import type { Middleware, Placement } from "@floating-ui/react-dom"
 import {
   autoUpdate,
   flip,
@@ -33,35 +38,15 @@ import {
   shift,
   useFloating
 } from "@floating-ui/react-dom"
-import type { Middleware, Placement } from "@floating-ui/react-dom"
 import { cn } from "cn"
-import * as Atom from "effect/reactivity/Atom"
-import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
+import { ChevronLeft, ChevronRight, X } from "lucide-react"
 import { Direction as DirectionPrimitive, Slot as SlotPrimitive } from "radix-ui"
-import {
-  createContext,
-  // oxlint-disable-next-line no-restricted-imports -- the parts read what the tour and their step were drawn with (file header)
-  useContext,
-  useId
-} from "react"
-import type {
-  ComponentProps,
-  ComponentRef,
-  FocusEvent as ReactFocusEvent,
-  MouseEvent as ReactMouseEvent,
-  PointerEvent as ReactPointerEvent,
-  ReactElement,
-  ReactNode,
-  Ref,
-  RefCallback,
-  RefObject
-} from "react"
-import { createPortal } from "react-dom"
+import * as React from "react"
+import * as ReactDOM from "react-dom"
 
 import { Button } from "@inventory/ui/components/button"
-import { drawnRefs, keepOne, onScreenRef, refKey } from "@inventory/ui/components/data-grid/data-grid-state"
 import type { Keep } from "@inventory/ui/components/data-grid/data-grid-state"
-import { X, ChevronLeft, ChevronRight } from "lucide-react"
+import { drawnRefs, keepOne, onScreenRef, refKey } from "@inventory/ui/components/data-grid/data-grid-state"
 
 const ROOT_NAME = "Tour"
 const PORTAL_NAME = "TourPortal"
@@ -105,15 +90,15 @@ interface ScrollOffset {
 
 type Boundary = Element | null
 
-interface DivProps extends ComponentProps<"div"> {
+interface DivProps extends React.ComponentProps<"div"> {
   asChild?: boolean
 }
 
-type StepElement = ComponentRef<typeof TourStep>
-type CloseElement = ComponentRef<typeof TourClose>
-type PrevElement = ComponentRef<typeof TourPrev>
-type NextElement = ComponentRef<typeof TourNext>
-type SkipElement = ComponentRef<typeof TourSkip>
+type StepElement = React.ComponentRef<typeof TourStep>
+type CloseElement = React.ComponentRef<typeof TourClose>
+type PrevElement = React.ComponentRef<typeof TourPrev>
+type NextElement = React.ComponentRef<typeof TourNext>
+type SkipElement = React.ComponentRef<typeof TourSkip>
 
 /** An element focus can be moved to: what the focus trap records and moves to. */
 type FocusableElement = HTMLElement | SVGElement
@@ -167,7 +152,7 @@ function getDataState(open: boolean) {
 }
 
 interface StepData {
-  target: string | RefObject<HTMLElement> | HTMLElement
+  target: string | React.RefObject<HTMLElement> | HTMLElement
   align?: Align | undefined
   alignOffset?: number | undefined
   side?: Side | undefined
@@ -257,7 +242,7 @@ interface PartsDraw {
   readonly alignOffset: number
   readonly sideOffset: number
   readonly modal: boolean
-  readonly stepFooter: ReactElement | undefined
+  readonly stepFooter: React.ReactElement | undefined
   readonly step: StepParts | null
   /** Inside the footer the tour gives every step (`stepFooter`): a `TourFooter` there is not the step's own. */
   readonly defaultFooter: boolean
@@ -270,12 +255,12 @@ interface TourInstance {
   readonly storedValue: Atom.Writable<Stored<number> | null>
   readonly steps: Atom.Writable<ReadonlyArray<StepInstance>>
   readonly mask: Atom.Writable<Mask>
-  readonly drawn: RefObject<TourDraw | null>
-  readonly portal: RefObject<HTMLElement | null>
+  readonly drawn: React.RefObject<TourDraw | null>
+  readonly portal: React.RefObject<HTMLElement | null>
   /** The element focused before the tour opened, given the focus back when it closes. */
-  readonly opener: RefObject<HTMLElement | null>
+  readonly opener: React.RefObject<HTMLElement | null>
   /** Whether this open ended by the tour's own close (and its `onSkip` was already called). */
-  readonly closedByTour: RefObject<boolean>
+  readonly closedByTour: React.RefObject<boolean>
   readonly registration: (stepId: string) => Atom.Atom<StepInstance>
   readonly whileOpen: Atom.Atom<void>
   readonly scrollLock: Atom.Atom<void>
@@ -296,15 +281,15 @@ interface StepDraw {
 interface StepInstance {
   readonly arrow: Atom.Writable<HTMLSpanElement | null>
   readonly footer: Atom.Writable<HTMLElement | null>
-  readonly drawn: RefObject<StepDraw | null>
+  readonly drawn: React.RefObject<StepDraw | null>
   /** floating-ui's own setter for the floating element (one function for the step's life). */
-  readonly setFloating: RefObject<((node: HTMLElement | null) => void) | null>
-  readonly elementRef: RefObject<HTMLDivElement | null>
-  readonly arrowRef: RefObject<HTMLSpanElement | null>
+  readonly setFloating: React.RefObject<((node: HTMLElement | null) => void) | null>
+  readonly elementRef: React.RefObject<HTMLDivElement | null>
+  readonly arrowRef: React.RefObject<HTMLSpanElement | null>
   readonly whileOnScreen: (reference: Element | VirtualTarget, floating: HTMLElement, update: () => void) => () => void
-  readonly pointerInside: RefObject<boolean>
-  readonly focusInside: RefObject<boolean>
-  readonly lastFocused: RefObject<FocusableElement | null>
+  readonly pointerInside: React.RefObject<boolean>
+  readonly focusInside: React.RefObject<boolean>
+  readonly lastFocused: React.RefObject<FocusableElement | null>
   readonly keep: {
     readonly parts: Keep<PartsDraw>
     readonly defaultFooter: Keep<PartsDraw>
@@ -316,14 +301,14 @@ type VirtualTarget = Parameters<typeof autoUpdate>[0]
 
 /** What a footer's latest draw was given. */
 interface FooterDraw {
-  readonly userRef: Ref<HTMLDivElement> | undefined
+  readonly userRef: React.Ref<HTMLDivElement> | undefined
   readonly step: StepInstance
   readonly isDefault: boolean
 }
 
 /** One footer on screen: what attaches its element, as the latest draw has it. */
 interface FooterInstance {
-  readonly attach: (draw: FooterDraw) => RefCallback<HTMLDivElement>
+  readonly attach: (draw: FooterDraw) => React.RefCallback<HTMLDivElement>
 }
 
 /** A token for a prop as it stands: `keepOne` makes a new one in the draw in which the prop changes. */
@@ -542,7 +527,7 @@ const tourInstance = Atom.family((_instance: string) =>
 /** Read where the tour is closed, in place of what only runs while it is open. */
 const whileClosed: Atom.Atom<void> = Atom.readable(() => undefined)
 
-function getTargetElement(target: string | RefObject<HTMLElement> | HTMLElement): HTMLElement | null {
+function getTargetElement(target: string | React.RefObject<HTMLElement> | HTMLElement): HTMLElement | null {
   if (typeof target === "string") {
     return document.querySelector<HTMLElement>(target)
   }
@@ -903,7 +888,7 @@ const stepInstance = Atom.family((_instance: string) =>
 )
 
 /** Hands `node` to a ref the caller gave, and returns what lets it go (the ref's own cleanup when it returned one). */
-function attachRef<T>(ref: Ref<T> | undefined, node: T): () => void {
+function attachRef<T>(ref: React.Ref<T> | undefined, node: T): () => void {
   if (typeof ref === "function") {
     const cleanup = ref(node)
     if (typeof cleanup === "function") return cleanup
@@ -946,10 +931,11 @@ const footerInstance = Atom.family((_instance: string) =>
   Atom.readable((get): FooterInstance => makeFooter(get.registry)).pipe(Atom.setIdleTTL("1 second"))
 )
 
-const TourPartsContext = createContext<PartsDraw | null>(null)
+const TourPartsContext = React.createContext<PartsDraw | null>(null)
 
 function useTourParts(consumerName: string) {
-  const parts = useContext(TourPartsContext)
+  // oxlint-disable-next-line no-restricted-properties -- the parts read what the tour and their step were drawn with (file header)
+  const parts = React.useContext(TourPartsContext)
   if (!parts) {
     throw new Error(`\`${consumerName}\` must be used within \`${ROOT_NAME}\``)
   }
@@ -986,7 +972,7 @@ interface TourProps extends DivProps {
   scrollOffset?: ScrollOffset
   dismissible?: boolean
   modal?: boolean
-  stepFooter?: ReactElement
+  stepFooter?: React.ReactElement
 }
 
 function Tour(props: TourProps) {
@@ -1020,7 +1006,7 @@ function Tour(props: TourProps) {
 
   const dir = DirectionPrimitive.useDirection(dirProp)
 
-  const tour = useAtomValue(tourInstance(useId()))
+  const tour = useAtomValue(tourInstance(React.useId()))
   const storedOpen = useAtomValue(tour.storedOpen)
   const storedValue = useAtomValue(tour.storedValue)
 
@@ -1078,7 +1064,7 @@ function Tour(props: TourProps) {
 }
 
 interface TourStepProps extends DivProps {
-  target: string | RefObject<HTMLElement> | HTMLElement
+  target: string | React.RefObject<HTMLElement> | HTMLElement
   side?: Side
   sideOffset?: number
   align?: Align
@@ -1190,7 +1176,7 @@ function TourStep(props: TourStepProps) {
   const parts = useTourParts(STEP_NAME)
   const { tour, open, value } = parts
 
-  const stepId = useId()
+  const stepId = React.useId()
   const step = useAtomValue(tour.registration(stepId))
   const steps = useAtomValue(tour.steps)
   const arrow = useAtomValue(step.arrow)
@@ -1288,15 +1274,15 @@ function TourStep(props: TourStepProps) {
         dir={parts.dir}
         tabIndex={-1}
         {...stepProps}
-        onPointerDownCapture={(event: ReactPointerEvent<StepElement>) => {
+        onPointerDownCapture={(event: React.PointerEvent<StepElement>) => {
           onPointerDownCaptureProp?.(event)
           step.pointerInside.current = true
         }}
-        onFocusCapture={(event: ReactFocusEvent<StepElement>) => {
+        onFocusCapture={(event: React.FocusEvent<StepElement>) => {
           onFocusCaptureProp?.(event)
           step.focusInside.current = true
         }}
-        onBlurCapture={(event: ReactFocusEvent<StepElement>) => {
+        onBlurCapture={(event: React.FocusEvent<StepElement>) => {
           onBlurCaptureProp?.(event)
           step.focusInside.current = false
         }}
@@ -1384,7 +1370,7 @@ function TourSpotlightRing(props: TourSpotlightRingProps) {
 }
 
 interface TourPortalProps {
-  children?: ReactNode
+  children?: React.ReactNode
   container?: HTMLElement | null
 }
 
@@ -1399,10 +1385,10 @@ function TourPortal(props: TourPortalProps) {
   // Where the tour says its focus goes back on close, as upstream's portal state.
   tour.portal.current = portalContainer
 
-  return createPortal(children, portalContainer)
+  return ReactDOM.createPortal(children, portalContainer)
 }
 
-interface TourArrowProps extends ComponentProps<"svg"> {
+interface TourArrowProps extends React.ComponentProps<"svg"> {
   width?: number
   height?: number
   asChild?: boolean
@@ -1506,7 +1492,7 @@ function TourDescription(props: DivProps) {
   )
 }
 
-interface TourCloseProps extends ComponentProps<"button"> {
+interface TourCloseProps extends React.ComponentProps<"button"> {
   asChild?: boolean
 }
 
@@ -1515,7 +1501,7 @@ function TourClose(props: TourCloseProps) {
 
   const { tour } = useTourParts(CLOSE_NAME)
 
-  const onClick = (event: ReactMouseEvent<CloseElement>) => {
+  const onClick = (event: React.MouseEvent<CloseElement>) => {
     onClickProp?.(event)
     if (event.defaultPrevented) return
 
@@ -1540,12 +1526,12 @@ function TourClose(props: TourCloseProps) {
   )
 }
 
-function TourPrev(props: ComponentProps<typeof Button>) {
+function TourPrev(props: React.ComponentProps<typeof Button>) {
   const { children, onClick: onClickProp, ...prevButtonProps } = props
 
   const { tour, value } = useTourParts(PREV_NAME)
 
-  const onClick = (event: ReactMouseEvent<PrevElement>) => {
+  const onClick = (event: React.MouseEvent<PrevElement>) => {
     onClickProp?.(event)
     if (event.defaultPrevented) return
 
@@ -1575,14 +1561,14 @@ function TourPrev(props: ComponentProps<typeof Button>) {
   )
 }
 
-function TourNext(props: ComponentProps<typeof Button>) {
+function TourNext(props: React.ComponentProps<typeof Button>) {
   const { children, onClick: onClickProp, ...nextButtonProps } = props
   const { tour, value } = useTourParts(NEXT_NAME)
   const steps = useAtomValue(tour.steps)
 
   const isLastStep = value === steps.length - 1
 
-  const onClick = (event: ReactMouseEvent<NextElement>) => {
+  const onClick = (event: React.MouseEvent<NextElement>) => {
     onClickProp?.(event)
     if (event.defaultPrevented) return
 
@@ -1601,12 +1587,12 @@ function TourNext(props: ComponentProps<typeof Button>) {
   )
 }
 
-function TourSkip(props: ComponentProps<typeof Button>) {
+function TourSkip(props: React.ComponentProps<typeof Button>) {
   const { children, onClick: onClickProp, ...skipButtonProps } = props
 
   const { tour } = useTourParts(SKIP_NAME)
 
-  const onClick = (event: ReactMouseEvent<SkipElement>) => {
+  const onClick = (event: React.MouseEvent<SkipElement>) => {
     onClickProp?.(event)
     if (event.defaultPrevented) return
 
@@ -1662,7 +1648,7 @@ function TourFooter(props: DivProps) {
   const parts = useTourParts(FOOTER_NAME)
   const { stepId } = stepPartsOf(parts, FOOTER_NAME)
   const step = useAtomValue(stepInstance(stepId))
-  const instance = useId()
+  const instance = React.useId()
   const footer = useAtomValue(footerInstance(instance))
   const footerRef = useAtomValue(footerRefs(refKey([instance, ref, step, parts.defaultFooter])))
   footerRef.draw(footer.attach({ userRef: ref, step, isDefault: parts.defaultFooter }))

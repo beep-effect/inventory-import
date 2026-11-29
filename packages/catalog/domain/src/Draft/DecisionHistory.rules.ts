@@ -3,23 +3,25 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
+import { identity } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
-import { identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+
 import { GroupPatches, GroupRows } from "../Review/ReviewFold.rules.ts"
-import * as RowDecided from "../Row/events/RowDecided.event.ts"
-import * as StepUndone from "../Row/events/StepUndone.event.ts"
 import { Row } from "../Row/Row.aggregate.ts"
 import * as RowState from "../Row/Row.state.ts"
+import * as RowDecided from "../Row/events/RowDecided.event.ts"
+import * as StepUndone from "../Row/events/StepUndone.event.ts"
 import { CUT } from "../values/Below.value.ts"
-import { letGo, noLevel } from "../values/Level.value.ts"
 import { FlagsText } from "../values/FlagsText.value.ts"
 import type { ImportKey } from "../values/ImportKey.id.ts"
+import { letGo, noLevel } from "../values/Level.value.ts"
 import { DraftFact } from "./DraftStore.port.ts"
 import { DecisionHistory } from "./values/DecisionHistory.value.ts"
 import { DecisionStep } from "./values/DecisionStep.value.ts"

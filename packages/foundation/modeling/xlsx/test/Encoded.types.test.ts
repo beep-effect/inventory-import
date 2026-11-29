@@ -4,15 +4,17 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expectTypeOf, it } from "vitest"
-import type * as M0 from "../src/XlsxAddress.schema.ts"
-import type * as M1 from "../src/XlsxCell.schema.ts"
-import type * as M2 from "../src/XlsxDiagnostic.schema.ts"
-import type * as M3 from "../src/XlsxError.errors.ts"
-import type * as M4 from "../src/XlsxOptions.schema.ts"
-import type * as M5 from "../src/XlsxRead.schema.ts"
-import type * as M6 from "../src/XlsxSerial.schema.ts"
-import type * as M7 from "../src/XlsxWorkbook.schema.ts"
+
+import type * as M0 from "@beep/xlsx/XlsxAddress"
+import type * as M1 from "@beep/xlsx/XlsxCell"
+import type * as M2 from "@beep/xlsx/XlsxDiagnostic"
+import type * as M3 from "@beep/xlsx/XlsxError"
+import type * as M4 from "@beep/xlsx/XlsxOptions"
+import type * as M5 from "@beep/xlsx/XlsxRead"
+import type * as M6 from "@beep/xlsx/XlsxSerial"
+import type * as M7 from "@beep/xlsx/XlsxWorkbook"
 
 describe("each written-out Encoded", () => {
   it("is its schema's own encoded type", () => {

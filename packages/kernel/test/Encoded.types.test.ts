@@ -4,15 +4,17 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expectTypeOf, it } from "vitest"
-import type * as M0 from "../src/AccessError.errors.ts"
-import type * as M1 from "../src/AgentRun.schema.ts"
-import type * as M2 from "../src/Ids.id.ts"
-import type * as M3 from "../src/Member.schema.ts"
-import type * as M4 from "../src/Role.schema.ts"
-import type * as M5 from "../src/SameOrigin.middleware.ts"
-import type * as M6 from "../src/SessionLookup.port.ts"
-import type * as M7 from "../src/Text.schema.ts"
+
+import type * as M0 from "@inventory/kernel/AccessError"
+import type * as M1 from "@inventory/kernel/AgentRun"
+import type * as M2 from "@inventory/kernel/Ids"
+import type * as M3 from "@inventory/kernel/Member"
+import type * as M4 from "@inventory/kernel/Role"
+import type * as M5 from "@inventory/kernel/SameOrigin"
+import type * as M6 from "@inventory/kernel/SessionLookup"
+import type * as M7 from "@inventory/kernel/Text"
 
 describe("each written-out Encoded", () => {
   it("is its schema's own encoded type", () => {

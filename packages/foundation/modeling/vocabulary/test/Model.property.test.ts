@@ -3,10 +3,16 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
+import * as Arbitrary from "effect/Arbitrary"
+import * as R from "effect/Record"
+import * as S from "effect/Schema"
+
 import {
   BaseIri,
   ClassKey,
+  ClassRange,
   ClassTerm,
   Concept,
   ConceptScheme,
@@ -19,14 +25,18 @@ import {
   GistDatatypeProperty,
   GistName,
   GistObjectProperty,
+  GistParent,
   GistProjection,
   GistProperty,
   GistPropertyName,
   GistPropertyParent,
   IdentityCriterion,
+  InheritedIdentity,
   KindTag,
   Label,
+  LocalParent,
   Namespace,
+  NoParent,
   Notation,
   ObjectPropertyTerm,
   ParentLink,
@@ -35,51 +45,57 @@ import {
   Ratification,
   ReplacedTerm,
   SchemeKey,
+  SchemeRange,
+  StatedIdentity,
   TermKey,
   Vocabulary,
   WithdrawnTerm,
   XsdDatatype
 } from "@beep/vocabulary/Model"
-import * as Arbitrary from "effect/Arbitrary"
-import * as R from "effect/Record"
-import * as S from "effect/Schema"
 
 const runs = { arbitrary: { runs: 30 } }
 const schemas = {
+  BaseIri,
   ClassKey,
-  GistName,
-  GistPropertyName,
-  SchemeKey,
-  PropertyKey,
-  Notation,
-  TermKey,
-  Label,
-  Definition,
-  KindTag,
-  XsdDatatype,
-  Ratification,
-  ParentLink,
-  IdentityCriterion,
-  RangeTarget,
-  Evidence,
-  Designation,
-  ReplacedTerm,
-  WithdrawnTerm,
-  Deprecation,
-  GistPropertyParent,
+  ClassRange,
   ClassTerm,
-  ObjectPropertyTerm,
-  DatatypePropertyTerm,
   Concept,
   ConceptScheme,
-  Namespace,
-  BaseIri,
+  DatatypePropertyTerm,
+  Definition,
+  Deprecation,
+  Designation,
+  Evidence,
   GistClass,
-  GistObjectProperty,
   GistDatatypeProperty,
-  GistProperty,
+  GistName,
+  GistObjectProperty,
+  GistParent,
   GistProjection,
-  Vocabulary
+  GistProperty,
+  GistPropertyName,
+  GistPropertyParent,
+  IdentityCriterion,
+  InheritedIdentity,
+  KindTag,
+  Label,
+  LocalParent,
+  Namespace,
+  NoParent,
+  Notation,
+  ObjectPropertyTerm,
+  ParentLink,
+  PropertyKey,
+  RangeTarget,
+  Ratification,
+  ReplacedTerm,
+  SchemeKey,
+  SchemeRange,
+  StatedIdentity,
+  TermKey,
+  Vocabulary,
+  WithdrawnTerm,
+  XsdDatatype
 }
 
 describe("every metamodel schema generates only valid values", () => {

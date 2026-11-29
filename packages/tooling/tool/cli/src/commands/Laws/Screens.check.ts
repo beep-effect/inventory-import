@@ -8,17 +8,21 @@
  *
  * @packageDocumentation
  */
-import { $RepoCliId } from "@beep/identity/packages"
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
-import { Repo } from "../../Repo.service.ts"
+
+import { $RepoCliId } from "@beep/identity/packages"
+
+import type { RepoError } from "../../Cli.errors.ts"
 import { Manifest } from "../../Repo.schema.ts"
-import { err, out } from "../../Report.schema.ts"
+import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
+import { err, out } from "../../Report.schema.ts"
 
 const $I = $RepoCliId.create("commands/Laws/Screens.rules")
 
@@ -60,6 +64,69 @@ export const ScreensFinding = S.TaggedUnion({
  */
 export type ScreensFinding = typeof ScreensFinding.Type
 
+/** The encoded value of `ScreensFinding`, written out, and each of its cases. */
+export declare namespace ScreensFinding {
+  export type Listed = Extract<ScreensFinding, { readonly _tag: "Listed" }>
+  export namespace Listed {
+    export interface Encoded {
+      readonly _tag: "Listed"
+      readonly names: ReadonlyArray<string>
+    }
+  }
+  export type Refused = Extract<ScreensFinding, { readonly _tag: "Refused" }>
+  export namespace Refused {
+    export interface Encoded {
+      readonly _tag: "Refused"
+    }
+  }
+  export type NoBlock = Extract<ScreensFinding, { readonly _tag: "NoBlock" }>
+  export namespace NoBlock {
+    export interface Encoded {
+      readonly _tag: "NoBlock"
+    }
+  }
+  export type NoSource = Extract<ScreensFinding, { readonly _tag: "NoSource" }>
+  export namespace NoSource {
+    export interface Encoded {
+      readonly _tag: "NoSource"
+      readonly name: string
+      readonly where: string
+      readonly add: string
+    }
+  }
+  export type NotListed = Extract<ScreensFinding, { readonly _tag: "NotListed" }>
+  export namespace NotListed {
+    export interface Encoded {
+      readonly _tag: "NotListed"
+      readonly name: string
+      readonly where: string
+    }
+  }
+  export type NoPackage = Extract<ScreensFinding, { readonly _tag: "NoPackage" }>
+  export namespace NoPackage {
+    export interface Encoded {
+      readonly _tag: "NoPackage"
+      readonly name: string
+      readonly where: string
+    }
+  }
+  export type NoFolder = Extract<ScreensFinding, { readonly _tag: "NoFolder" }>
+  export namespace NoFolder {
+    export interface Encoded {
+      readonly _tag: "NoFolder"
+      readonly where: string
+    }
+  }
+  export type Encoded =
+    | Listed.Encoded
+    | Refused.Encoded
+    | NoBlock.Encoded
+    | NoSource.Encoded
+    | NotListed.Encoded
+    | NoPackage.Encoded
+    | NoFolder.Encoded
+}
+
 /**
  * The line each finding prints.
  *
@@ -87,7 +154,11 @@ export const screensSentence: (finding: ScreensFinding) => Line = ScreensFinding
  *
  * @category rules
  */
-export const screens = Effect.fn("Screens.screens")(function* () {
+export const screens = Effect.fn("Screens.screens")(function* (): Effect.fn.Return<
+  ReadonlyArray<ScreensFinding>,
+  RepoError,
+  Repo
+> {
   const repo = yield* Repo
   const app = repo.join(repo.root, "apps", "inventory")
   const css = repo.join(app, "src", "web", "index.css")

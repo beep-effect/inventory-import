@@ -6,15 +6,18 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as Xml from "effect/encoding/Xml"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
-import { DamagedXml, LimitExceeded } from "../XlsxDiagnostic.schema.ts"
+import * as Xml from "effect/encoding/Xml"
+
 import type { XlsxFatal } from "../XlsxDiagnostic.schema.ts"
+import { DamagedXml, LimitExceeded } from "../XlsxDiagnostic.schema.ts"
 import { stop } from "./container.ts"
 
 /** One event of a part's XML. */
@@ -34,12 +37,12 @@ export const localName = (name: string): string => {
 export const attribute = (input: {
   readonly attributes: Readonly<Record<string, string>>
   readonly name: string
-}): string | undefined => {
-  const exact = input.attributes[input.name]
-  if (exact !== undefined) return exact
-  for (const [key, value] of R.toEntries(input.attributes)) if (localName(key) === input.name) return value
-  return undefined
-}
+}): O.Option<string> =>
+  O.orElse(R.get(input.attributes, input.name), () =>
+    A.findFirst(R.toEntries(input.attributes), ([key, value]) =>
+      localName(key) === input.name ? O.some(value) : O.none()
+    )
+  )
 
 /** Whether an attribute says yes, as `1` or `true`. */
 export const isTrue = (value: string | undefined): boolean => value === "1" || value === "true"
@@ -86,32 +89,34 @@ export const rootOf = Effect.fnUntraced(function* (input: {
   readonly bytes: Uint8Array
   readonly cellChars: number
 }): Effect.fn.Return<XmlElement, XlsxFatal> {
-  const roots = yield* Stream.make(input.bytes).pipe(
+  return yield* Stream.make(input.bytes).pipe(
     Stream.pipeThroughChannel(Xml.decode(decodeOptions(input.cellChars))),
     Stream.pipeThroughChannel(Xml.elements(["*"], { maxElementSize: Number.POSITIVE_INFINITY })),
     Stream.mapError(failure(input.path)),
-    Stream.runCollect
-  )
-  const root = roots[0]
-  return root === undefined
-    ? yield* Effect.fail(
+    Stream.runCollect,
+    Effect.flatMap((roots) => Effect.fromOption(A.head(roots))),
+    Effect.catchTag("NoSuchElementError", () =>
+      Effect.fail(
         stop(
           DamagedXml.make({ path: path1024(input.path), line: 0, column: 0, reason: "the part has no root element" })
         )
       )
-    : root
+    )
+  )
 })
+
+const hasLocalName =
+  (name: string) =>
+  (node: XmlElement | string): node is XmlElement =>
+    !P.isString(node) && localName(node.name) === name
 
 /** The child elements of an element with a local name. */
 export const children = (input: { readonly of: XmlElement; readonly name: string }): ReadonlyArray<XmlElement> =>
-  A.filter(
-    input.of.children,
-    (child): child is XmlElement => typeof child !== "string" && localName(child.name) === input.name
-  )
+  A.filter(input.of.children, hasLocalName(input.name))
 
 /** The first child element with a local name. */
-export const child = (input: { readonly of: XmlElement; readonly name: string }): XmlElement | undefined =>
-  children(input)[0]
+export const child = (input: { readonly of: XmlElement; readonly name: string }): O.Option<XmlElement> =>
+  A.findFirst(input.of.children, hasLocalName(input.name))
 
 /** One relationship of a part: its id, what kind of part it points at, and that part's path in the archive. */
 export interface Relationship {

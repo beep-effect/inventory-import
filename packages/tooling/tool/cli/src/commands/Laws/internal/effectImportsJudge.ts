@@ -4,11 +4,13 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
+
 import { ImportFault } from "../EffectImports.schema.ts"
 
 /** The modules whose namespace name is not the module's own. beep-effect: effect-laws-v1 law 1, EF-4. */

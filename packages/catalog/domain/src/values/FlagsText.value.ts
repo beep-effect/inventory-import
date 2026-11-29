@@ -3,8 +3,10 @@
  *
  * @packageDocumentation
  */
-import { RowDecision } from "@inventory/catalog-contract/Import/Decision.payload"
+
 import * as S from "effect/Schema"
+
+import { RowDecision } from "@inventory/catalog-contract/Import/Decision.payload"
 
 /**
  * The codec for the row's stored decision flags.

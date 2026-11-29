@@ -6,16 +6,20 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import type * as RpcMiddleware from "effect/rpc/RpcMiddleware"
+
 import { expectTypeOf } from "vitest"
-import type { Session } from "../src/Actor/Session.middleware.ts"
-import { DayUsedUp } from "../src/Allowance/commands/TakeCall.command.ts"
-import { UsageServerApi } from "../src/Usage.api.ts"
-import { UsageMemberApi } from "../src/UsageMember.api.ts"
+
+import type { Session } from "@inventory/usage-domain/Actor/Session.middleware"
+import { DayUsedUp } from "@inventory/usage-domain/Allowance/commands/TakeCall.command"
+import { UsageServerApi } from "@inventory/usage-domain/Usage.api"
+import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
+
 import { inProcess, usageInMemory } from "./inProcess.ts"
 import { ana, hal } from "./session.ts"
 

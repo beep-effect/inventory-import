@@ -3,6 +3,7 @@
  *
  * @packageDocumentation
  */
+
 "use client"
 
 // Local changes: five places pass an optional prop only when it has a value, which this repo's exact optional
@@ -11,56 +12,49 @@
 // their parts (the items, dnd-kit's listeners for this draw) stays in React context, read with `useContext`, the one
 // hook left here (goals/atoms PLAN, "The kit on atoms").
 
+import { useAtom, useAtomValue } from "@effect/atom-react"
+import * as P from "effect/Predicate"
+import * as Str from "effect/String"
+import * as Atom from "effect/reactivity/Atom"
+
+import type {
+  Announcements,
+  DndContextProps,
+  DragEndEvent,
+  DragStartEvent,
+  DraggableAttributes,
+  DraggableSyntheticListeners,
+  DropAnimation,
+  ScreenReaderInstructions,
+  UniqueIdentifier
+} from "@dnd-kit/core"
 import {
-  closestCenter,
-  closestCorners,
-  defaultDropAnimationSideEffects,
   DndContext,
   DragOverlay,
   KeyboardSensor,
   MouseSensor,
   TouchSensor,
+  closestCenter,
+  closestCorners,
+  defaultDropAnimationSideEffects,
   useSensor,
   useSensors
 } from "@dnd-kit/core"
-import type {
-  Announcements,
-  DndContextProps,
-  DragEndEvent,
-  DraggableAttributes,
-  DraggableSyntheticListeners,
-  DragStartEvent,
-  DropAnimation,
-  ScreenReaderInstructions,
-  UniqueIdentifier
-} from "@dnd-kit/core"
 import { restrictToHorizontalAxis, restrictToParentElement, restrictToVerticalAxis } from "@dnd-kit/modifiers"
+import type { SortableContextProps } from "@dnd-kit/sortable"
 import {
+  SortableContext,
   arrayMove,
   horizontalListSortingStrategy,
-  SortableContext,
   sortableKeyboardCoordinates,
   useSortable,
   verticalListSortingStrategy
 } from "@dnd-kit/sortable"
-import type { SortableContextProps } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
-import { useAtom, useAtomValue } from "@effect/atom-react"
 import { cn } from "cn"
-import * as P from "effect/Predicate"
-import * as Atom from "effect/reactivity/Atom"
-import * as Str from "effect/String"
 import { Slot as SlotPrimitive } from "radix-ui"
-import {
-  createContext,
-  // A draw of `Sortable` or of an item hands its parts what it was drawn with (the items, dnd-kit's listeners and
-  // attributes for this draw); an atom would need them written during the draw or after it, in an effect.
-  // oxlint-disable-next-line no-restricted-imports
-  useContext,
-  useId
-} from "react"
-import type { ComponentProps, CSSProperties, ReactNode, Ref, RefCallback } from "react"
-import { createPortal } from "react-dom"
+import * as React from "react"
+import * as ReactDOM from "react-dom"
 
 import { drawnRefs, refKey } from "@inventory/ui/components/data-grid/data-grid-state"
 
@@ -103,7 +97,7 @@ interface SortableRootContextValue<T> {
 const activeIdOf = Atom.family((_instance: string) => Atom.make<UniqueIdentifier | null>(null))
 
 /** One ref callback that hands the node to each ref, and cleans up after each when the node goes. */
-function composeRefs<T>(...refs: ReadonlyArray<Ref<T> | undefined>): RefCallback<T> {
+function composeRefs<T>(...refs: ReadonlyArray<React.Ref<T> | undefined>): React.RefCallback<T> {
   return (node) => {
     const cleanups = refs.map((ref) => {
       if (typeof ref === "function") return ref(node)
@@ -123,7 +117,7 @@ function composeRefs<T>(...refs: ReadonlyArray<Ref<T> | undefined>): RefCallback
 
 /** What a draw of an item hands its node to: dnd-kit's setters, and the caller's own ref. */
 interface ItemDrawn {
-  readonly ref: Ref<HTMLElement> | undefined
+  readonly ref: React.Ref<HTMLElement> | undefined
   readonly disabled: boolean | undefined
   readonly asHandle: boolean | undefined
   readonly setNodeRef: (node: HTMLElement | null) => void
@@ -132,7 +126,7 @@ interface ItemDrawn {
 
 /** What a draw of a handle hands its node to: the item's activator in dnd-kit, and the caller's own ref. */
 interface HandleDrawn {
-  readonly ref: Ref<HTMLElement> | undefined
+  readonly ref: React.Ref<HTMLElement> | undefined
   readonly disabled: boolean | undefined
   readonly setActivatorNodeRef: (node: HTMLElement | null) => void
 }
@@ -163,10 +157,13 @@ function handleNode(draw: HandleDrawn) {
   }
 }
 
-const SortableRootContext = createContext<SortableRootContextValue<unknown> | null>(null)
+const SortableRootContext = React.createContext<SortableRootContextValue<unknown> | null>(null)
 
 function useSortableContext(consumerName: string) {
-  const context = useContext(SortableRootContext)
+  // A draw of `Sortable` or of an item hands its parts what it was drawn with (the items, dnd-kit's listeners and
+  // attributes for this draw); an atom would need them written during the draw or after it, in an effect.
+  // oxlint-disable-next-line no-restricted-properties
+  const context = React.useContext(SortableRootContext)
   if (!context) {
     throw new Error(`\`${consumerName}\` must be used within \`${ROOT_NAME}\``)
   }
@@ -275,7 +272,7 @@ function Sortable<T>(props: SortableProps<T>) {
     ...sortableProps
   } = props
 
-  const id = useId()
+  const id = React.useId()
   const [activeId, setActiveId] = useAtom(activeIdOf(id))
 
   const sensors = useSensors(
@@ -368,11 +365,11 @@ function Sortable<T>(props: SortableProps<T>) {
   )
 }
 
-const SortableContentContext = createContext<boolean>(false)
+const SortableContentContext = React.createContext<boolean>(false)
 
-interface SortableContentProps extends ComponentProps<"div"> {
+interface SortableContentProps extends React.ComponentProps<"div"> {
   strategy?: SortableContextProps["strategy"]
-  children: ReactNode
+  children: React.ReactNode
   asChild?: boolean
   withoutSlot?: boolean
 }
@@ -409,17 +406,18 @@ interface SortableItemContextValue {
   disabled?: boolean
 }
 
-const SortableItemContext = createContext<SortableItemContextValue | null>(null)
+const SortableItemContext = React.createContext<SortableItemContextValue | null>(null)
 
 function useSortableItemContext(consumerName: string) {
-  const context = useContext(SortableItemContext)
+  // oxlint-disable-next-line no-restricted-properties -- the reason given in useSortableContext
+  const context = React.useContext(SortableItemContext)
   if (!context) {
     throw new Error(`\`${consumerName}\` must be used within \`${ITEM_NAME}\``)
   }
   return context
 }
 
-interface SortableItemProps extends ComponentProps<"div"> {
+interface SortableItemProps extends React.ComponentProps<"div"> {
   value: UniqueIdentifier
   asHandle?: boolean
   asChild?: boolean
@@ -429,8 +427,10 @@ interface SortableItemProps extends ComponentProps<"div"> {
 function SortableItem(props: SortableItemProps) {
   const { value, style, asHandle, asChild, disabled, className, ref, id: idProp, ...itemProps } = props
 
-  const inSortableContent = useContext(SortableContentContext)
-  const inSortableOverlay = useContext(SortableOverlayContext)
+  // oxlint-disable-next-line no-restricted-properties -- the reason given in useSortableContext
+  const inSortableContent = React.useContext(SortableContentContext)
+  // oxlint-disable-next-line no-restricted-properties -- the reason given in useSortableContext
+  const inSortableOverlay = React.useContext(SortableOverlayContext)
 
   if (!inSortableContent && !inSortableOverlay) {
     throw new Error(`\`${ITEM_NAME}\` must be used within \`${CONTENT_NAME}\` or \`${OVERLAY_NAME}\``)
@@ -441,7 +441,7 @@ function SortableItem(props: SortableItemProps) {
   }
 
   const context = useSortableContext(ITEM_NAME)
-  const instanceId = useId()
+  const instanceId = React.useId()
   const id = idProp ?? instanceId
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id: value,
@@ -453,7 +453,7 @@ function SortableItem(props: SortableItemProps) {
   node.draw(composeRefs(ref, itemNode({ ref, disabled, asHandle, setNodeRef, setActivatorNodeRef })))
 
   // Worked out in each draw: React compares a style by its properties, and the item's parts are drawn with it.
-  const composedStyle: CSSProperties = {
+  const composedStyle: React.CSSProperties = {
     transform: CSS.Translate.toString(transform),
     transition,
     ...style
@@ -499,7 +499,7 @@ function SortableItem(props: SortableItemProps) {
   )
 }
 
-interface SortableItemHandleProps extends ComponentProps<"button"> {
+interface SortableItemHandleProps extends React.ComponentProps<"button"> {
   asChild?: boolean
 }
 
@@ -513,7 +513,7 @@ function SortableItemHandle(props: SortableItemHandleProps) {
 
   const { setActivatorNodeRef } = itemContext
 
-  const instance = useId()
+  const instance = React.useId()
   const node = useAtomValue(handleRefs(refKey([instance, ref, isDisabled, setActivatorNodeRef])))
   node.draw(composeRefs(ref, handleNode({ ref, disabled: isDisabled, setActivatorNodeRef })))
 
@@ -540,7 +540,7 @@ function SortableItemHandle(props: SortableItemHandleProps) {
   )
 }
 
-const SortableOverlayContext = createContext(false)
+const SortableOverlayContext = React.createContext(false)
 
 const dropAnimation: DropAnimation = {
   sideEffects: defaultDropAnimationSideEffects({
@@ -552,9 +552,9 @@ const dropAnimation: DropAnimation = {
   })
 }
 
-interface SortableOverlayProps extends Omit<ComponentProps<typeof DragOverlay>, "children"> {
+interface SortableOverlayProps extends Omit<React.ComponentProps<typeof DragOverlay>, "children"> {
   container?: Element | DocumentFragment | null
-  children?: ((params: { value: UniqueIdentifier }) => ReactNode) | ReactNode
+  children?: ((params: { value: UniqueIdentifier }) => React.ReactNode) | React.ReactNode
 }
 
 function SortableOverlay(props: SortableOverlayProps) {
@@ -568,7 +568,7 @@ function SortableOverlay(props: SortableOverlayProps) {
 
   if (!container) return null
 
-  return createPortal(
+  return ReactDOM.createPortal(
     <DragOverlay
       {...(dropAnimation === undefined ? {} : { dropAnimation })}
       {...(context.modifiers === undefined ? {} : { modifiers: context.modifiers })}

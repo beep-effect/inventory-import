@@ -6,23 +6,29 @@
  *
  * @packageDocumentation
  */
-import * as Prove from "@alchemy.run/domain/Prove"
+
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import type * as FileSystem from "effect/FileSystem"
 import type * as Path from "effect/Path"
+
+import * as Prove from "@alchemy.run/domain/Prove"
+
 import { Code } from "./Code.aggregate.ts"
-import { Exact } from "./Exact.aggregate.ts"
+import { Exact, OptionalKey } from "./Exact.aggregate.ts"
 import { Ticket } from "./Ticket.aggregate.ts"
+import { TupleGuard } from "./TupleGuard.aggregate.ts"
 import { Mark } from "./Unread.aggregate.ts"
 
 const proved = (rule: string): RegExp =>
   new RegExp(`✓ ${rule}\\n\\s+✓ holds on the initial state\\n\\s+✓ proved for Open, Note, Close\\n`)
 
 const kept = (rule: string): RegExp =>
-  new RegExp(`✓ ${rule}\\n\\s+✓ holds on the initial state\\n\\s+✓ proved for AskName, AskWhole, AskPair, AskVoid\\n`)
+  new RegExp(
+    `✓ ${rule}\\n\\s+✓ holds on the initial state\\n\\s+✓ proved for AskName, AskWhole, AskPair, AskWrittenPair, AskVoid\\n`
+  )
 
 const unread = (command: string, why: string): RegExp => new RegExp(`✗ ${command}: not supported\\n.*\\n\\s+${why}\\n`)
 
@@ -40,7 +46,7 @@ layer(NodeServices.layer)("a schema's own guards", (it) => {
       const said = Prove.render(report)
       // Nothing was left unread, and the real code did what the prover read on every path it took.
       expect(said).not.toMatch(/not supported|read wrongly|not decided|not proved/)
-      expect(said).toMatch(/Agreed with the real code: inputs picked for each of 9 paths/)
+      expect(report.agreement, said).toMatchObject({ compared: 9, uncompared: 0, differs: [] })
       expect(A.map(report.commands, (command) => [command.command, command.accepted])).toEqual([
         ["Open", true],
         ["Note", true],
@@ -118,20 +124,72 @@ layer(NodeServices.layer)("a schema's own guards", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Prove.ProveError, FileSystem.FileSystem | Path.Path> {
       const report = yield* Prove.report(Exact, { source: new URL("./Exact.aggregate.ts", import.meta.url) })
       const said = Prove.render(report)
-      expect(said).not.toMatch(/not supported|read wrongly|not decided|not proved/)
-      expect(said).toMatch(/Agreed with the real code: inputs picked for each of 5 paths/)
+      expect.soft(said).toMatch(kept("NothingIsMarkedByItsNegativeWhole"))
+      expect.soft(said).toMatch(kept("NothingIsMarkedByItsFraction"))
+      expect
+        .soft(said)
+        .toMatch(
+          /✗ NothingIsMarkedByItsWrittenPair\n\s+✓ holds on the initial state\n\s+✓ proved for AskName, AskWhole, AskPair, AskVoid\n\s+✗ AskWrittenPair: violated\n[\s\S]*?events\s+Marked \{ which: "written pair" \}/
+        )
       // The guard of the event `Copied` says yes to a rejection named "Copied", so the mark is made.
       expect(said).toMatch(
-        /✗ NothingIsMarkedByItsName\n\s+✓ holds on the initial state\n\s+✓ proved for AskWhole, AskPair, AskVoid\n\s+✗ AskName: violated\n[\s\S]*?events\s+Marked \{ which: "name" \}/
+        /✗ NothingIsMarkedByItsName\n\s+✓ holds on the initial state\n\s+✓ proved for AskWhole, AskPair, AskWrittenPair, AskVoid\n\s+✗ AskName: violated\n[\s\S]*?events\s+Marked \{ which: "name" \}/
       )
       // `isInt` refuses 2^53, written out or sent in a command.
       expect(said).toMatch(kept("NothingIsMarkedByItsLargeWhole"))
       expect(said).toMatch(kept("NothingIsMarkedByItsWhole"))
+      expect
+        .soft(said)
+        .toMatch(
+          /✗ NothingIsMarkedByItsMaximumWhole\n\s+✓ holds on the initial state\n\s+✓ proved for AskName, AskPair, AskWrittenPair, AskVoid\n\s+✗ AskWhole: violated\n[\s\S]*?command\s+AskWhole \{[^}]*part: 9007199254740991 \}/
+        )
+      expect
+        .soft(said)
+        .toMatch(
+          /✗ NothingIsMarkedByItsMinimumWhole\n\s+✓ holds on the initial state\n\s+✓ proved for AskName, AskPair, AskWrittenPair, AskVoid\n\s+✗ AskWhole: violated\n[\s\S]*?command\s+AskWhole \{[^}]*part: -9007199254740991 \}/
+        )
       // A key that may be `undefined` and is not written is refused.
       expect(said).toMatch(kept("NothingIsMarkedByItsPair"))
       // `Schema.Void` says yes to a number.
       expect(said).toMatch(kept("NothingIsMarkedByItsVoid"))
       expect(said).toMatch(kept("The state stays in its schema"))
+      expect(said).not.toMatch(/not supported|read wrongly|not decided|not proved/)
+      expect(report.agreement, said).toMatchObject({ compared: 9, uncompared: 0, differs: [] })
+    }),
+    120_000
+  )
+
+  it.effect(
+    "accept an omitted optional key and refuse a number supplied for it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Prove.ProveError, FileSystem.FileSystem | Path.Path> {
+      const report = yield* Prove.report(OptionalKey, { source: new URL("./Exact.aggregate.ts", import.meta.url) })
+      const said = Prove.render(report)
+      expect(said).toMatch(
+        /✗ NothingIsMarkedByItsOptionalPair\n\s+✓ holds on the initial state\n\s+✓ proved for AskNumericSecond\n\s+✗ AskOptionalPair: violated\n[\s\S]*?events\s+Marked \{ which: "optional pair" \}/
+      )
+      expect(said).toMatch(
+        /✓ NothingIsMarkedByItsNumericSecond\n\s+✓ holds on the initial state\n\s+✓ proved for AskOptionalPair, AskNumericSecond\n/
+      )
+      expect(report.agreement, said).toMatchObject({ compared: 2, uncompared: 0, differs: [] })
+    }),
+    120_000
+  )
+
+  it.effect(
+    "accept a two-integer tuple, refuse a short tuple, and refuse a tuple with a text element",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Prove.ProveError, FileSystem.FileSystem | Path.Path> {
+      const report = yield* Prove.report(TupleGuard, { source: new URL("./TupleGuard.aggregate.ts", import.meta.url) })
+      const said = Prove.render(report)
+      expect(said).toMatch(
+        /✗ NothingIsMarkedByItsTuple\n\s+✓ holds on the initial state\n\s+✓ proved for AskShortTuple, AskTextTuple\n\s+✗ AskTuple: violated\n[\s\S]*?events\s+Marked \{ which: "integer tuple" \}/
+      )
+      expect(said).toMatch(
+        /✓ NothingIsMarkedByItsShortTuple\n\s+✓ holds on the initial state\n\s+✓ proved for AskTuple, AskShortTuple, AskTextTuple\n/
+      )
+      expect(said).toMatch(
+        /✓ NothingIsMarkedByItsTextTuple\n\s+✓ holds on the initial state\n\s+✓ proved for AskTuple, AskShortTuple, AskTextTuple\n/
+      )
+      expect(report.agreement, said).toMatchObject({ compared: 3, uncompared: 0, differs: [] })
     }),
     120_000
   )

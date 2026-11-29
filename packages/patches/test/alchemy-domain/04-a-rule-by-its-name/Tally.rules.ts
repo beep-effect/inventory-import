@@ -3,13 +3,28 @@
  *
  * @packageDocumentation
  */
-/** A tally: how many were counted. */
-type Counted = { readonly count: number }
+
+import * as Effect from "effect/Effect"
+import * as S from "effect/Schema"
+
+/** The count held by a tally. */
+export class TallyState extends S.Opaque<TallyState, { readonly brand: unique symbol }>()(
+  S.Struct({
+    count: S.Int.pipe(S.annotateKey({ description: "The current count" }), S.withConstructorDefault(Effect.succeed(0)))
+  }).annotate({ identifier: "TallyState", description: "The count held by a tally" })
+) {}
+/** `TallyState` on the wire. */
+export declare namespace TallyState {
+  export interface Encoded {
+    readonly count: number
+  }
+}
+
 /** One step of a tally: the states around a command. */
-type Step = { readonly before: Counted; readonly after: Counted }
+type Step = { readonly before: TallyState; readonly after: TallyState }
 
 /** A count is never below zero. */
-export const ACountIsNeverNegative = (tally: Counted): boolean => tally.count >= 0
+export const ACountIsNeverNegative: (tally: TallyState) => boolean = (tally) => tally.count >= 0
 
 /** A count never falls. */
 export const ACountNeverFalls: (step: Step) => boolean = ({ before, after }) => after.count >= before.count
@@ -18,4 +33,4 @@ export const ACountNeverFalls: (step: Step) => boolean = ({ before, after }) => 
 export const ACountFallsByOneAtMost: (step: Step) => boolean = ({ before, after }) => after.count >= before.count - 1
 
 /** A count is never below minus one: less than `ACountIsNeverNegative` says. */
-export const ACountIsNeverBelowMinusOne = (tally: Counted): boolean => tally.count >= -1
+export const ACountIsNeverBelowMinusOne: (tally: TallyState) => boolean = (tally) => tally.count >= -1

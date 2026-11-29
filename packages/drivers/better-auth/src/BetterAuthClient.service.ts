@@ -8,11 +8,13 @@
  *
  * @packageDocumentation
  */
+
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
-import { BetterAuthRefused, ClientAnswer } from "./BetterAuthClient.schema.ts"
+
 import type { Credentials, NewAccount, NewOrganization } from "./BetterAuthClient.schema.ts"
+import { BetterAuthRefused, ClientAnswer } from "./BetterAuthClient.schema.ts"
 import type { BrowserClient } from "./internal/browserClient.ts"
 
 /** No answer came, or one that could not be read: nothing to say but that it failed. */
@@ -24,17 +26,14 @@ const decodeAnswer = S.decodeUnknownEffect(ClientAnswer)
 type ClientCall = Parameters<typeof Effect.promise>[0]
 
 /** One call of the client: its Promise taken in here, its answer decoded, an error in it a `BetterAuthRefused`. */
-const asked = (call: ClientCall): Effect.Effect<void, BetterAuthRefused> =>
-  Effect.tryPromise({ try: call, catch: unanswered }).pipe(
-    Effect.flatMap((answer) => decodeAnswer(answer).pipe(Effect.mapError(unanswered))),
-    Effect.flatMap(({ error }) =>
-      O.match(error, {
-        onNone: () => Effect.void,
-        onSome: ({ status, message }) =>
-          Effect.fail(BetterAuthRefused.make({ status: O.some(status), sentence: message }))
-      })
-    )
-  )
+const asked = Effect.fnUntraced(function* (call: ClientCall): Effect.fn.Return<void, BetterAuthRefused> {
+  const answer = yield* Effect.tryPromise({ try: call, catch: unanswered })
+  const { error } = yield* decodeAnswer(answer).pipe(Effect.mapError(unanswered))
+  if (O.isSome(error)) {
+    const { status, message } = error.value
+    return yield* BetterAuthRefused.make({ status: O.some(status), sentence: message })
+  }
+})
 
 /**
  * What a screen can ask of Better Auth. None of them says who is signed in afterwards: the app asks its own session

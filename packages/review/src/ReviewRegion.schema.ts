@@ -23,18 +23,22 @@
  *
  * @packageDocumentation
  */
-import { CellText, ColumnKey, ReviewDecision, RowKey } from "@inventory/review/ReviewDecision"
+
 import * as Effect from "effect/Effect"
 import type * as HashMap from "effect/HashMap"
 import type * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
-import { $ReviewId } from "./internal/identity.ts"
 
+import { CellText, ColumnKey, ReviewDecision, RowKey } from "./ReviewDecision.schema.ts"
+import { $ReviewId } from "./internal/identity.ts"
 import { TotalCells } from "./internal/schema/totalCells.ts"
 import {
   ActType,
   CellMarkState,
+  ChangeDecider,
+  ChangeHow,
+  ChangeSource,
   ColumnMatchSource,
   ColumnMatchState,
   ColumnSize,
@@ -47,10 +51,7 @@ import {
   MarkSource,
   PatchKind,
   ProblemTone,
-  RowStatus,
-  ChangeDecider,
-  ChangeHow,
-  ChangeSource
+  RowStatus
 } from "./internal/schema/vocabulary.ts"
 
 // Handed on under this path from the package's own parts (`internal/schema/`), so every caller reads this one module.

@@ -12,6 +12,7 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -19,8 +20,11 @@ import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import { slowLimits } from "../../../../../vitest.shared.ts"
 import { RepoError } from "../src/Cli.errors.ts"
-import { scratchpadFiles } from "../src/commands/Scratch/ScratchFiles.data.ts"
+import { Repo } from "../src/Repo.service.ts"
+import { render } from "../src/Report.schema.ts"
 import {
   bunFiles,
   ignore,
@@ -29,30 +33,29 @@ import {
   scratchNew,
   scratchSentence
 } from "../src/commands/Scratch/Scratch.task.ts"
+import { scratchpadFiles } from "../src/commands/Scratch/ScratchFiles.data.ts"
 import { diagnosticDirective } from "../src/commands/Scratch/ScratchTemplates.data.ts"
-import { render } from "../src/Report.schema.ts"
-import { Repo } from "../src/Repo.service.ts"
-import { slowLimits } from "../../../../../vitest.shared.ts"
 import { inTree, printed } from "./support/tree.ts"
 
 /** The parts of vitest's JSON report the test reads. */
-const Report = S.Struct({
-  success: S.Boolean,
-  numTotalTests: S.Int,
-  numPassedTests: S.Int,
-  testResults: S.Array(
-    S.Struct({
-      name: S.String,
-      status: S.String,
-      message: S.String,
-      // A failure vitest has no message for is given as null.
-      assertionResults: S.Array(
-        S.Struct({ title: S.String, status: S.String, failureMessages: S.String.pipe(S.NullOr, S.Array) })
-      )
-    })
-  )
-})
-type Report = typeof Report.Type
+class Report extends S.Opaque<Report, { readonly brand: unique symbol }>()(
+  S.Struct({
+    success: S.Boolean,
+    numTotalTests: S.Int,
+    numPassedTests: S.Int,
+    testResults: S.Array(
+      S.Struct({
+        name: S.String,
+        status: S.String,
+        message: S.String,
+        // A failure vitest has no message for is given as null.
+        assertionResults: S.Array(
+          S.Struct({ title: S.String, status: S.String, failureMessages: S.String.pipe(S.NullOr, S.Array) })
+        )
+      })
+    )
+  })
+) {}
 
 const here = new URL("../../../../../", import.meta.url).pathname
 // The Verify template needs the prover, which this package lists among its devDependencies. On a checkout whose
@@ -73,7 +76,7 @@ const aScratchpad = Effect.fnUntraced(function* (): Effect.fn.Return<string, Rep
   const repo = yield* Repo
   yield* Effect.forEach(
     copied,
-    Effect.fnUntraced(function* (file) {
+    Effect.fnUntraced(function* (file): Effect.fn.Return<void, RepoError> {
       const text = yield* repo.text(repo.join(here, file))
       yield* repo.write(repo.join(repo.root, file), text)
     }),

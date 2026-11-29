@@ -10,14 +10,16 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import * as Str from "effect/String"
 import * as S from "effect/Schema"
-import { $InfraId } from "./internal/identity.ts"
+import * as Str from "effect/String"
+
 import type { StagePlan } from "./Stage.schema.ts"
 import { previewPasswordVariable, testPasswordOf } from "./StagePlan.rules.ts"
+import { $InfraId } from "./internal/identity.ts"
 
 const $I = $InfraId.create("OpReferences")
 

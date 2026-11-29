@@ -15,31 +15,40 @@
  *
  * @packageDocumentation
  */
+
 "use client"
 
-import type { RowData } from "@tanstack/react-table"
-import type { ExternalToast } from "sonner"
-
 import { useAtom, useAtomValue } from "@effect/atom-react"
-import { cn } from "cn"
 import * as A from "effect/Array"
 import * as HashSet from "effect/HashSet"
 import * as MutableHashSet from "effect/MutableHashSet"
+// Local change: `Result`, for the same.
+import * as Result from "effect/Result"
 import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
-import { useId, useRef } from "react"
-import type {
-  ChangeEvent,
-  ComponentProps,
-  DragEvent,
-  InputEvent,
-  KeyboardEvent,
-  MouseEvent,
-  RefCallback,
-  RefObject
-} from "react"
+
+import type { RowData } from "@tanstack/react-table"
+import { cn } from "cn"
+import { Upload, X } from "lucide-react"
+import * as React from "react"
+import type { ExternalToast } from "sonner"
 import { toast } from "sonner"
 
+import { Badge } from "@inventory/ui/components/badge"
+import { Button } from "@inventory/ui/components/button"
+import { Calendar } from "@inventory/ui/components/calendar"
+import { Checkbox } from "@inventory/ui/components/checkbox"
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+  CommandSeparator
+} from "@inventory/ui/components/command"
+import { DataGridCell, useCellValue } from "@inventory/ui/components/data-grid/data-grid-cell"
+import { drawnRefs, refKey } from "@inventory/ui/components/data-grid/data-grid-state"
 import type {
   ColumnSelectOption,
   DataGridCellProps,
@@ -47,11 +56,6 @@ import type {
   RowHeightValue,
   StopEditingOptions
 } from "@inventory/ui/components/data-grid/data-grid-types"
-
-// Local change: `getBadgeOverflow` where upstream called `useBadgeOverflow`, whose memo keyed on a label function made
-// in each draw and so kept nothing; `oneTimer` where upstream called `useDebouncedCallback`.
-import { getBadgeOverflow } from "@inventory/ui/components/data-grid/use-badge-overflow"
-import { oneTimer } from "@inventory/ui/components/data-table/data-table-state"
 import {
   createFileObjectUrl,
   // Local change: upstream imported `execInsertText` here.
@@ -81,28 +85,14 @@ import {
   // Local change: `settle`, for the `try` statements upstream has here (none in this repository).
   settle
 } from "@inventory/ui/components/data-grid/data-grid-utils"
-// Local change: `Result`, for the same.
-import * as Result from "effect/Result"
-import { DataGridCell, useCellValue } from "@inventory/ui/components/data-grid/data-grid-cell"
-import { drawnRefs, refKey } from "@inventory/ui/components/data-grid/data-grid-state"
-import { Badge } from "@inventory/ui/components/badge"
-import { Button } from "@inventory/ui/components/button"
-import { Calendar } from "@inventory/ui/components/calendar"
-import { Checkbox } from "@inventory/ui/components/checkbox"
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-  CommandSeparator
-} from "@inventory/ui/components/command"
+// Local change: `getBadgeOverflow` where upstream called `useBadgeOverflow`, whose memo keyed on a label function made
+// in each draw and so kept nothing; `oneTimer` where upstream called `useDebouncedCallback`.
+import { getBadgeOverflow } from "@inventory/ui/components/data-grid/use-badge-overflow"
+import { oneTimer } from "@inventory/ui/components/data-table/data-table-state"
 import { Popover, PopoverAnchor, PopoverContent } from "@inventory/ui/components/popover"
 import { Skeleton } from "@inventory/ui/components/skeleton"
 import { Switch } from "@inventory/ui/components/switch"
 import { Textarea } from "@inventory/ui/components/textarea"
-import { X, Upload } from "lucide-react"
 
 const CELL_BORDER_WIDTH = 1
 const CELL_EDITOR_CLASS_NAME =
@@ -127,11 +117,11 @@ export function LongTextCell<TData extends RowData>(props: DataGridCellProps<TDa
     fallback: initialValue,
     enabled: isEditing
   })
-  const textareaRef = useRef<HTMLTextAreaElement>(null)
-  const containerRef = useRef<HTMLDivElement>(null)
-  const instance = useId()
+  const textareaRef = React.useRef<HTMLTextAreaElement>(null)
+  const containerRef = React.useRef<HTMLDivElement>(null)
+  const instance = React.useId()
   const kept = useAtomValue(editorKept(instance))
-  const saveTimer = useAtomValue(oneTimer(useId()))
+  const saveTimer = useAtomValue(oneTimer(React.useId()))
 
   const { table } = cell
   const rowId = cell.row.id
@@ -205,7 +195,7 @@ export function LongTextCell<TData extends RowData>(props: DataGridCellProps<TDa
 
   const onBlur = () => onSave()
 
-  const onChange = (event: ChangeEvent<HTMLTextAreaElement>) => {
+  const onChange = (event: React.ChangeEvent<HTMLTextAreaElement>) => {
     const newValue = event.target.value
     setDraftValue(newValue)
     debouncedSave(newValue)
@@ -250,8 +240,8 @@ export function NumberCell<TData extends RowData>(props: DataGridCellProps<TData
     fallback: String(initialValue ?? ""),
     enabled: isEditing
   })
-  const inputRef = useRef<HTMLInputElement>(null)
-  const instance = useId()
+  const inputRef = React.useRef<HTMLInputElement>(null)
+  const instance = React.useId()
   const kept = useAtomValue(editorKept(instance))
   const inputRefCallback = useAtomValue(numberInputRefs(refKey([instance, cell.table])))
 
@@ -287,7 +277,7 @@ export function NumberCell<TData extends RowData>(props: DataGridCellProps<TData
     onSave()
   }
 
-  const onChange = (event: ChangeEvent<HTMLInputElement>) => {
+  const onChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     setDraftValue(event.target.value)
   }
 
@@ -344,7 +334,7 @@ export function UrlCell<TData extends RowData>(props: DataGridCellProps<TData>) 
     parse: parseUrlText
   })
 
-  const onWrapperKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+  const onWrapperKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (!isEditing && isFocused && event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
       event.preventDefault()
       if (!value) return
@@ -357,7 +347,7 @@ export function UrlCell<TData extends RowData>(props: DataGridCellProps<TData>) 
     }
   }
 
-  const onLinkClick = (event: MouseEvent<HTMLAnchorElement>) => {
+  const onLinkClick = (event: React.MouseEvent<HTMLAnchorElement>) => {
     if (isEditing) {
       event.preventDefault()
       return
@@ -405,14 +395,14 @@ export function BooleanCell<TData extends RowData>(props: Omit<DataGridCellProps
   const { cell, isFocused, readOnly } = props
   const value = getBooleanCellValue(useCellValue(cell))
   const control = getColumnVariantOptions(cell.column, "boolean")?.control ?? "checkbox"
-  const containerRef = useRef<HTMLDivElement>(null)
+  const containerRef = React.useRef<HTMLDivElement>(null)
 
   const onCheckedChange = (checked: boolean) => {
     if (readOnly) return
     cell.setValue(checked)
   }
 
-  const onWrapperKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+  const onWrapperKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (isFocused && !readOnly && (event.key === " " || event.key === "Enter")) {
       event.preventDefault()
       event.stopPropagation()
@@ -420,7 +410,7 @@ export function BooleanCell<TData extends RowData>(props: Omit<DataGridCellProps
     }
   }
 
-  const onWrapperClick = (event: MouseEvent) => {
+  const onWrapperClick = (event: React.MouseEvent) => {
     if (isFocused && !readOnly) {
       event.preventDefault()
       event.stopPropagation()
@@ -428,7 +418,7 @@ export function BooleanCell<TData extends RowData>(props: Omit<DataGridCellProps
     }
   }
 
-  const onControlMouseDown = (event: MouseEvent<HTMLButtonElement>) => {
+  const onControlMouseDown = (event: React.MouseEvent<HTMLButtonElement>) => {
     event.stopPropagation()
     event.preventDefault()
     cell.table.setFocusedCell(cell.row.id, cell.column.id)
@@ -478,8 +468,8 @@ const NO_OPTIONS: ColumnSelectOption[] = []
 export function SelectCell<TData extends RowData>(props: DataGridCellProps<TData>) {
   const { cell, rowHeight, isEditing, readOnly } = props
   const value = getOptionCellValue(useCellValue(cell))
-  const containerRef = useRef<HTMLDivElement>(null)
-  const commandRef = useRef<HTMLDivElement>(null)
+  const containerRef = React.useRef<HTMLDivElement>(null)
+  const commandRef = React.useRef<HTMLDivElement>(null)
   const options = getColumnVariantOptions(cell.column, "select")?.options ?? NO_OPTIONS
 
   const onValueChange = (newValue: string) => {
@@ -563,8 +553,8 @@ export function MultiSelectCell<TData extends RowData>(props: DataGridCellProps<
     setDraftValue: onSearchValueChange,
     clearDraft: clearSearch
   } = useCellDraft(textDrafts, { key: cellKey, fallback: "" })
-  const containerRef = useRef<HTMLDivElement>(null)
-  const inputRef = useRef<HTMLInputElement>(null)
+  const containerRef = React.useRef<HTMLDivElement>(null)
+  const inputRef = React.useRef<HTMLInputElement>(null)
   const options = getColumnVariantOptions(cell.column, "multi-select")?.options ?? NO_OPTIONS
 
   const commitValues = (newValues: string[]) => {
@@ -584,7 +574,7 @@ export function MultiSelectCell<TData extends RowData>(props: DataGridCellProps<
     clearSearch()
   }
 
-  const removeValue = (valueToRemove: string, event?: MouseEvent) => {
+  const removeValue = (valueToRemove: string, event?: React.MouseEvent) => {
     if (readOnly) return
     event?.stopPropagation()
     event?.preventDefault()
@@ -618,7 +608,7 @@ export function MultiSelectCell<TData extends RowData>(props: DataGridCellProps<
     cell.table.stopEditing()
   }
 
-  const onInputKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+  const onInputKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "Backspace" && Str.isEmpty(searchValue)) {
       event.preventDefault()
       if (A.isReadonlyArrayNonEmpty(selectedValues)) {
@@ -750,7 +740,7 @@ export function MultiSelectCell<TData extends RowData>(props: DataGridCellProps<
 export function DateCell<TData extends RowData>(props: DataGridCellProps<TData>) {
   const { cell, rowHeight, isEditing, readOnly } = props
   const value = getDateCellValue(useCellValue(cell))
-  const containerRef = useRef<HTMLDivElement>(null)
+  const containerRef = React.useRef<HTMLDivElement>(null)
   const isInvalidDate = Str.isNonEmpty(value) && !parseLocalDate(value)
 
   const selectedDate = value ? (parseLocalDate(value) ?? undefined) : undefined
@@ -796,8 +786,8 @@ export function DateCell<TData extends RowData>(props: DataGridCellProps<TData>)
 export function FileCell<TData extends RowData>(props: DataGridCellProps<TData>) {
   const { cell, width, rowHeight, isEditing, readOnly } = props
 
-  const labelId = useId()
-  const descriptionId = useId()
+  const labelId = React.useId()
+  const descriptionId = React.useId()
 
   const rowId = cell.row.id
   const columnId = cell.column.id
@@ -817,7 +807,7 @@ export function FileCell<TData extends RowData>(props: DataGridCellProps<TData>)
     setDraftValue: setUploadingFiles,
     clearDraft: clearUploadingFiles
   } = useCellDraft(uploadDrafts, { key: cellKey, fallback: null })
-  const [deletingIds, setDeletingIds] = useAtom(deletingFiles(useId()))
+  const [deletingIds, setDeletingIds] = useAtom(deletingFiles(React.useId()))
   const {
     value: error,
     setDraftValue: setError,
@@ -825,7 +815,7 @@ export function FileCell<TData extends RowData>(props: DataGridCellProps<TData>)
   } = useCellDraft(errorDrafts, { key: cellValue, fallback: null })
   // Local change: the error's two seconds are a `oneTimer`, cleared when the cell leaves the screen (upstream's
   // timeout, cleared by an effect's cleanup).
-  const errorTimer = useAtomValue(oneTimer(useId()))
+  const errorTimer = useAtomValue(oneTimer(React.useId()))
 
   const files = uploadingFiles ? [...cellValue, ...uploadingFiles] : cellValue
   const uploadingIds = MutableHashSet.fromIterable(uploadingFiles === null ? [] : uploadingFiles.map((file) => file.id))
@@ -965,9 +955,9 @@ export function FileCell<TData extends RowData>(props: DataGridCellProps<TData>)
     setDeletingIds(HashSet.empty())
   }
 
-  const containerRef = useRef<HTMLDivElement>(null)
-  const fileInputRef = useRef<HTMLInputElement>(null)
-  const dropzoneRef = useRef<HTMLDivElement>(null)
+  const containerRef = React.useRef<HTMLDivElement>(null)
+  const fileInputRef = React.useRef<HTMLInputElement>(null)
+  const dropzoneRef = React.useRef<HTMLDivElement>(null)
 
   const onDropFiles = (droppedFiles: File[]) => void addFiles(droppedFiles)
 
@@ -978,14 +968,14 @@ export function FileCell<TData extends RowData>(props: DataGridCellProps<TData>)
     fileInputRef.current?.click()
   }
 
-  const onDropzoneKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+  const onDropzoneKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (event.key === "Enter" || event.key === " ") {
       event.preventDefault()
       onDropzoneClick()
     }
   }
 
-  const onFileInputChange = (event: ChangeEvent<HTMLInputElement>) => {
+  const onFileInputChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const selectedFiles = Array.from(event.target.files ?? [])
     void addFiles(selectedFiles)
     event.target.value = ""
@@ -1007,7 +997,7 @@ export function FileCell<TData extends RowData>(props: DataGridCellProps<TData>)
     cell.table.stopEditing()
   }
 
-  const onWrapperKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+  const onWrapperKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (isEditing && event.key === " ") {
       event.preventDefault()
       onDropzoneClick()
@@ -1206,14 +1196,14 @@ function OverflowBadge({ count }: OverflowBadgeProps) {
 }
 
 interface CellEditorPopoverProps<TData extends RowData> extends Omit<
-  ComponentProps<typeof PopoverContent>,
+  React.ComponentProps<typeof PopoverContent>,
   "align" | "alignOffset" | "sideOffset"
 > {
   cell: DataGridCellProps<TData>["cell"]
   open: boolean
   readOnly: boolean
   rowHeight: RowHeightValue
-  containerRef: RefObject<HTMLDivElement | null>
+  containerRef: React.RefObject<HTMLDivElement | null>
   onOpenChange?: (open: boolean) => void
   onOpenFocus?: () => void
   overlap?: boolean
@@ -1282,8 +1272,8 @@ function useEditableText<TData extends RowData>({
     fallback: initialValue,
     enabled: isEditing
   })
-  const textRef = useRef<HTMLDivElement>(null)
-  const kept = useAtomValue(editorKept(useId()))
+  const textRef = React.useRef<HTMLDivElement>(null)
+  const kept = useAtomValue(editorKept(React.useId()))
 
   // Local change: one ref callback for the two effects upstream ran on the text. While the cell is not edited, the text
   // shows the value (upstream's layout effect on the value and `isEditing`), so the callback changes with the value.
@@ -1335,7 +1325,7 @@ function useEditableText<TData extends RowData>({
 
   const onBlur = () => onSave()
 
-  const onInput = (event: InputEvent<HTMLDivElement>) => {
+  const onInput = (event: React.InputEvent<HTMLDivElement>) => {
     setDraftValue(event.currentTarget.textContent ?? "")
   }
 
@@ -1371,7 +1361,7 @@ function parseUrlText(text: string) {
   return text.trim() || null
 }
 
-interface EditableTextProps extends ComponentProps<"div"> {
+interface EditableTextProps extends React.ComponentProps<"div"> {
   isEditing: boolean
   label: string
   value: string
@@ -1410,7 +1400,7 @@ interface EditorKept {
   readonly setCancelling: (cancelling: boolean) => void
   readonly startValue: () => string
   readonly setStartValue: (value: string) => void
-  readonly ref: <T>(deps: ReadonlyArray<unknown>, make: () => RefCallback<T>) => RefCallback<T>
+  readonly ref: <T>(deps: ReadonlyArray<unknown>, make: () => React.RefCallback<T>) => React.RefCallback<T>
 }
 
 /**
@@ -1421,7 +1411,7 @@ const editorKept = Atom.family((_instance: string) =>
   Atom.readable((): EditorKept => {
     let cancelling = false
     let startValue = ""
-    let kept: { readonly deps: ReadonlyArray<unknown>; readonly ref: RefCallback<any> } | undefined
+    let kept: { readonly deps: ReadonlyArray<unknown>; readonly ref: React.RefCallback<any> } | undefined
     return {
       cancelling: () => cancelling,
       setCancelling: (next) => {
@@ -1487,7 +1477,7 @@ function useCellDraft<TValue>(
   drafts: CellDrafts<TValue>,
   { key, fallback, enabled = true }: UseCellDraftOptions<TValue>
 ) {
-  const [draft, setDraft] = useAtom(drafts(useId()))
+  const [draft, setDraft] = useAtom(drafts(React.useId()))
   const value = enabled && draft !== null && draft.key === key ? draft.value : fallback
 
   const setDraftValue = (newValue: TValue) => setDraft({ key, value: newValue })
@@ -1525,7 +1515,7 @@ function filesOf(value: unknown): FileCellData[] {
 
 // Local change: a plain function where upstream had a hook of two memoised callbacks; both go to Radix, which keeps
 // its own handlers by reference.
-function getCellEditorDismiss(containerRef: RefObject<HTMLDivElement | null>) {
+function getCellEditorDismiss(containerRef: React.RefObject<HTMLDivElement | null>) {
   const onPointerDownOutside = (event: Event) => {
     const container = containerRef.current
     if (event.target instanceof Node && container?.contains(event.target)) {
@@ -1564,7 +1554,7 @@ function getPendingChar<TData extends RowData>(cell: DataGridCellProps<TData>["c
   return cell.table.getEditingCell()?.pendingChar ?? null
 }
 
-function onEditingCellMouseDown(event: MouseEvent) {
+function onEditingCellMouseDown(event: React.MouseEvent) {
   event.preventDefault()
 }
 
@@ -1596,9 +1586,9 @@ function validateFile(file: File, maxFileSize: number, acceptedTypes: string[] |
 }
 
 function useFileDropTarget(onDropFiles: (files: File[]) => void) {
-  const [isDragActive, setIsDragActive] = useAtom(fileDragActive(useId()))
+  const [isDragActive, setIsDragActive] = useAtom(fileDragActive(React.useId()))
 
-  const onDragEnter = (event: DragEvent) => {
+  const onDragEnter = (event: React.DragEvent) => {
     event.preventDefault()
     event.stopPropagation()
     if (event.dataTransfer.types.includes("Files")) {
@@ -1606,13 +1596,13 @@ function useFileDropTarget(onDropFiles: (files: File[]) => void) {
     }
   }
 
-  const onDragLeave = (event: DragEvent) => {
+  const onDragLeave = (event: React.DragEvent) => {
     event.preventDefault()
     event.stopPropagation()
     if (getIsDragLeaving(event)) setIsDragActive(false)
   }
 
-  const onDrop = (event: DragEvent) => {
+  const onDrop = (event: React.DragEvent) => {
     event.preventDefault()
     event.stopPropagation()
     setIsDragActive(false)
@@ -1634,14 +1624,14 @@ function useFileDropTarget(onDropFiles: (files: File[]) => void) {
   }
 }
 
-function getIsDragLeaving(event: DragEvent) {
+function getIsDragLeaving(event: React.DragEvent) {
   const rect = event.currentTarget.getBoundingClientRect()
   const x = event.clientX
   const y = event.clientY
   return x <= rect.left || x >= rect.right || y <= rect.top || y >= rect.bottom
 }
 
-function onFileDragOver(event: DragEvent) {
+function onFileDragOver(event: React.DragEvent) {
   event.preventDefault()
   event.stopPropagation()
 }

@@ -13,7 +13,7 @@
  *
  * @packageDocumentation
  */
-import * as Explore from "@alchemy.run/domain/Explore"
+
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
@@ -21,10 +21,14 @@ import * as Clock from "effect/Clock"
 import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
 import type * as FileSystem from "effect/FileSystem"
-import type * as Path from "effect/Path"
 import * as O from "effect/Option"
+import type * as Path from "effect/Path"
+
+import * as Explore from "@alchemy.run/domain/Explore"
+
+import { Catalog } from "@inventory/catalog-domain/Catalog.model"
+
 import { CatalogApi } from "../src/Catalog.api.ts"
-import { Catalog } from "../src/Catalog.model.ts"
 
 /** How many commands deep every sequence goes, as in `Catalog.verify.test.ts`: an undo takes three to reach. */
 const DEPTH = 3

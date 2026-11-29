@@ -8,25 +8,27 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
-import * as A from "effect/Array"
 import * as Arbitrary from "effect/Arbitrary"
+import * as A from "effect/Array"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
-import { Actor } from "../src/Actor/Actor.context.ts"
-import * as ImportState from "../src/Import/Import.state.ts"
-import { Change } from "../src/values/Change.value.ts"
-import { Columns } from "../src/Import/values/Columns.value.ts"
-import { Flags } from "../src/values/Flags.value.ts"
-import { Label } from "../src/values/Label.value.ts"
-import { Patch } from "../src/values/Patch.value.ts"
-import { Rows } from "../src/values/Rows.value.ts"
-import { Step } from "../src/values/Step.value.ts"
-import * as GroupState from "../src/Group/Group.state.ts"
-import * as RowState from "../src/Row/Row.state.ts"
-import { Level } from "../src/values/Level.value.ts"
-import { ItemRowWrite } from "../src/Item/ItemRowStore.port.ts"
-import { DraftWrite } from "../src/Draft/DraftStore.port.ts"
+
+import { Actor } from "@inventory/catalog-domain/Actor/Actor.context"
+import { DraftWrite } from "@inventory/catalog-domain/Draft/DraftStore.port"
+import * as GroupState from "@inventory/catalog-domain/Group/Group.state"
+import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+import { Columns } from "@inventory/catalog-domain/Import/values/Columns.value"
+import { ItemRowWrite } from "@inventory/catalog-domain/Item/ItemRowStore.port"
+import * as RowState from "@inventory/catalog-domain/Row/Row.state"
+import { Change } from "@inventory/catalog-domain/values/Change.value"
+import { Flags } from "@inventory/catalog-domain/values/Flags.value"
+import { Label } from "@inventory/catalog-domain/values/Label.value"
+import { Level } from "@inventory/catalog-domain/values/Level.value"
+import { Patch } from "@inventory/catalog-domain/values/Patch.value"
+import { Rows } from "@inventory/catalog-domain/values/Rows.value"
+import { Step } from "@inventory/catalog-domain/values/Step.value"
 
 describe("generates only valid values", () => {
   it.prop("Step", [Arbitrary.schema(Step)], ([value]) => {

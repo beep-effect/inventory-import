@@ -4,8 +4,10 @@
  *
  * @packageDocumentation
  */
-import type { VirtualItem } from "@tanstack/react-virtual"
+
 import * as O from "effect/Option"
+
+import type { VirtualItem } from "@tanstack/react-virtual"
 
 /** TanStack can name an index while the corresponding owned list is changing and requires a nullable scroller. */
 export const TanStackVirtual = {

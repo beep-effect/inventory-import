@@ -13,13 +13,8 @@
  *
  * @packageDocumentation
  */
-import * as InMemory from "@alchemy.run/domain/InMemory"
-import type { ConsistencyTimeout } from "@alchemy.run/domain/View"
+
 import { describe, expect, it } from "@effect/vitest"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
-import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { RowId } from "@inventory/catalog-contract/values/RowId.id"
-import { RuntimeContext } from "alchemy/RuntimeContext"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
@@ -30,24 +25,34 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Ref from "effect/Ref"
-import { Actor } from "../src/Actor/Actor.context.ts"
+
+import * as InMemory from "@alchemy.run/domain/InMemory"
+import type { ConsistencyTimeout } from "@alchemy.run/domain/View"
+import { RuntimeContext } from "alchemy/RuntimeContext"
+
+import { decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+import { Actor } from "@inventory/catalog-domain/Actor/Actor.context"
+import { Catalog, CatalogHandlers } from "@inventory/catalog-domain/Catalog.model"
+import type { DraftRowsState } from "@inventory/catalog-domain/Draft/DraftStore.memory"
+import { DraftRowsMemory, draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
+import type { DraftCompared } from "@inventory/catalog-domain/Draft/DraftStore.port"
+import { DecisionRow, DraftPlace, HistoryRow } from "@inventory/catalog-domain/Draft/DraftStore.port"
+import { Group } from "@inventory/catalog-domain/Group/Group.aggregate"
+import * as GroupDecided from "@inventory/catalog-domain/Group/events/GroupDecided.event"
+import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
+import * as ActCounted from "@inventory/catalog-domain/Import/events/ActCounted.event"
+import * as ColumnMatched from "@inventory/catalog-domain/Import/events/ColumnMatched.event"
+import * as GroupCounted from "@inventory/catalog-domain/Import/events/GroupCounted.event"
+import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
+import { TakenBack } from "@inventory/catalog-domain/Import/values/TakenBack.value"
+import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+
 import { CatalogApi } from "../src/Catalog.api.ts"
-import { Catalog, CatalogHandlers } from "../src/Catalog.model.ts"
 import type { DraftRowsInput } from "../src/Draft/DraftRows.projection.ts"
 import { DraftRows, DraftRowsLive } from "../src/Draft/DraftRows.projection.ts"
-import type { DraftRowsState } from "../src/Draft/DraftStore.memory.ts"
-import { draftRowsMemory, DraftRowsMemory } from "../src/Draft/DraftStore.memory.ts"
-import { DecisionRow, DraftPlace, HistoryRow } from "../src/Draft/DraftStore.port.ts"
-import type { DraftCompared } from "../src/Draft/DraftStore.port.ts"
-import * as GroupDecided from "../src/Group/events/GroupDecided.event.ts"
-import { Group } from "../src/Group/Group.aggregate.ts"
-import * as ActCounted from "../src/Import/events/ActCounted.event.ts"
-import * as ColumnMatched from "../src/Import/events/ColumnMatched.event.ts"
-import * as GroupCounted from "../src/Import/events/GroupCounted.event.ts"
-import * as ImportStaged from "../src/Import/events/ImportStaged.event.ts"
-import { Import } from "../src/Import/Import.aggregate.ts"
-import { TakenBack } from "../src/Import/values/TakenBack.value.ts"
-import { itemRowsMemory } from "../src/Item/ItemRowStore.memory.ts"
+import { ImportActs } from "../src/Draft/ImportActs.stream.ts"
 import { columnsByHeading, unitCostListPrice } from "./columnTexts.ts"
 import { EveryoneStillIn, sessionAs } from "./session.ts"
 import { stagedTableOf } from "./support.ts"
@@ -170,7 +175,12 @@ const handedOver =
   (...batches: ReadonlyArray<ReadonlyArray<DraftRowsInput>>): Effect.Effect<DraftRowsState> =>
     Effect.scoped(
       Effect.gen(function* () {
-        const built = yield* Layer.build(DraftRowsLive.pipe(Layer.provideMerge(draftRowsMemory)))
+        const built = yield* Layer.build(
+          DraftRowsLive.pipe(
+            Layer.provide(Layer.mock(ImportActs, { append: () => Effect.void })),
+            Layer.provideMerge(draftRowsMemory)
+          )
+        )
         const runtime = yield* Layer.build(RuntimeContext.phantom)
         const { ref } = Context.get(built, DraftRowsMemory)
         yield* Ref.update(ref, seeded)

@@ -6,18 +6,24 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
+
 import { vi } from "vitest"
-import { deprecatedApis, deprecatedApisSentence } from "../src/commands/Laws/DeprecatedApis.check.ts"
+
+import type { RepoError } from "../src/Cli.errors.ts"
+import type { RepoShape } from "../src/Repo.service.ts"
 import { Repo } from "../src/Repo.service.ts"
+import type { Report } from "../src/Report.schema.ts"
 import { render } from "../src/Report.schema.ts"
-import { inTree, json, printed } from "./support/tree.ts"
+import { deprecatedApis, deprecatedApisSentence } from "../src/commands/Laws/DeprecatedApis.check.ts"
 import type { Tree } from "./support/tree.ts"
+import { inTree, json, printed } from "./support/tree.ts"
 
 const clean = "out: deprecated:check OK  no deprecated API is used (.agents/ and scratchpad/ are not read)"
 const refused = "err: deprecated:check FAIL  a deprecated API is used. Move to what its note names:"
@@ -78,9 +84,9 @@ const packages: Tree = {
 }
 
 /** This repository's root, from this file's folder: its profile and what it has installed are what the law is run with. */
-const real = (repo: Repo["Service"], path: string) => repo.resolve(import.meta.dirname, "../../../../..", path)
+const real = (repo: RepoShape, path: string) => repo.resolve(import.meta.dirname, "../../../../..", path)
 
-const inRepository = Effect.fn("inRepository")(function* (untracked: Tree) {
+const inRepository = Effect.fn("inRepository")(function* (untracked: Tree): Effect.fn.Return<Report, RepoError, Repo> {
   const repo = yield* Repo
   const here = (path: string) => repo.join(repo.root, path)
   const own = here(profile)

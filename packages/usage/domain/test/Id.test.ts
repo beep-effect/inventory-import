@@ -4,12 +4,14 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
-import { Actor } from "../src/Actor/Actor.context.ts"
-import * as CallTaken from "../src/Allowance/events/CallTaken.event.ts"
-import * as TakeCall from "../src/Allowance/commands/TakeCall.command.ts"
+
+import { Actor } from "@inventory/usage-domain/Actor/Actor.context"
+import * as TakeCall from "@inventory/usage-domain/Allowance/commands/TakeCall.command"
+import * as CallTaken from "@inventory/usage-domain/Allowance/events/CallTaken.event"
 
 describe("the usage model's ids", () => {
   it("refuses an empty organization id on a command, an event and an actor", () => {

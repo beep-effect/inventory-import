@@ -5,15 +5,18 @@
  *
  * @packageDocumentation
  */
+
 import {
   configureSession,
   sessionEnded,
-  signedOutHere,
   signInWithPassword,
+  signedOutHere,
   wasSignedIn
 } from "@inventory/access-web/Session"
+
+import { preload } from "@/Preload.browser"
+
 import { sessionPath } from "../../api/v1/Version.data.ts"
-import { preload } from "../Preload.browser.ts"
 
 // The workspace's code and the first screen's data are asked for the moment someone is known to be signed in.
 configureSession({ sessionPath, onSignedIn: preload })

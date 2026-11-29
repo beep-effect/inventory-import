@@ -5,14 +5,17 @@
  *
  * @packageDocumentation
  */
-import * as Prove from "@alchemy.run/domain/Prove"
+
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import type * as FileSystem from "effect/FileSystem"
 import type * as Path from "effect/Path"
-import { missingRules, notProved, standingOf, standings, whatBroke } from "./proving.ts"
+
+import * as Prove from "@alchemy.run/domain/Prove"
+
 import { DecidingGroup } from "../src/Review/DecidingGroup.decision.ts"
+import { missingRules, notProved, standingOf, standings, whatBroke } from "./proving.ts"
 
 layer(NodeServices.layer)("DecidingGroup", (it) => {
   it.effect(

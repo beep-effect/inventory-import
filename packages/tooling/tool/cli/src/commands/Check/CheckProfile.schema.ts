@@ -1,0 +1,656 @@
+/**
+ * What a change is, for the checks: the one list of paths that make every job run, the one table that says what a
+ * document is, and the profile a job is given (goals/change-classification; Benjamin, 2026-11-29: "One shared table,
+ * the same commands"). `check changed`, `check affects` and `check profile` read these and define none of their own.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as O from "effect/Option"
+import * as Order from "effect/Order"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+
+import { $RepoCliId } from "@beep/identity/packages"
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import { globFits } from "../Laws/ModelInputs.check.ts"
+
+const $I = $RepoCliId.create("commands/Check/CheckProfile.schema")
+
+/**
+ * Why a path is on the always-run list: `install` is what every workspace is built or installed from, so turbo's
+ * own selection of packages cannot be trusted after it changes; `rules` is what decides a skip, so a pull request
+ * that changes it is never judged by its own change.
+ *
+ * @category schemas
+ */
+export const AlwaysRunKind = LiteralKit(["install", "rules"]).pipe(
+  $I.annoteSchema("AlwaysRunKind", { description: "What every install reads, or what decides a skip" })
+)
+
+/**
+ * The decoded value of `AlwaysRunKind`.
+ *
+ * @category models
+ */
+export type AlwaysRunKind = typeof AlwaysRunKind.Type
+
+/** The encoded value of `AlwaysRunKind`, written out. */
+export declare namespace AlwaysRunKind {
+  export type Encoded = "install" | "rules"
+}
+
+const kind = AlwaysRunKind.pipe(S.annotateKey({ description: "Why a change to it runs everything" }))
+
+/**
+ * One entry of the always-run list: a file at an exact path, everything under a folder, or a file of one name in
+ * any folder.
+ *
+ * @category schemas
+ */
+export const AlwaysRunPath = S.TaggedUnion({
+  File: {
+    path: S.NonEmptyString.pipe(S.annotateKey({ description: "The file, from the repository's root" })),
+    kind
+  },
+  Folder: {
+    path: S.NonEmptyString.pipe(S.annotateKey({ description: "The folder, from the root, ending with a slash" })),
+    kind
+  },
+  Named: {
+    name: S.NonEmptyString.pipe(S.annotateKey({ description: "The file's name, in whichever folder it is" })),
+    kind
+  }
+}).pipe($I.annoteSchema("AlwaysRunPath", { description: "A path whose change runs every job" }))
+
+/**
+ * The decoded value of `AlwaysRunPath`.
+ *
+ * @category models
+ */
+export type AlwaysRunPath = typeof AlwaysRunPath.Type
+
+/** The cases of `AlwaysRunPath` and their encoded values, written out. */
+export declare namespace AlwaysRunPath {
+  export type File = Extract<AlwaysRunPath, { readonly _tag: "File" }>
+  export namespace File {
+    export interface Encoded {
+      readonly _tag: "File"
+      readonly path: string
+      readonly kind: AlwaysRunKind.Encoded
+    }
+  }
+  export type Folder = Extract<AlwaysRunPath, { readonly _tag: "Folder" }>
+  export namespace Folder {
+    export interface Encoded {
+      readonly _tag: "Folder"
+      readonly path: string
+      readonly kind: AlwaysRunKind.Encoded
+    }
+  }
+  export type Named = Extract<AlwaysRunPath, { readonly _tag: "Named" }>
+  export namespace Named {
+    export interface Encoded {
+      readonly _tag: "Named"
+      readonly name: string
+      readonly kind: AlwaysRunKind.Encoded
+    }
+  }
+  export type Encoded = File.Encoded | Folder.Encoded | Named.Encoded
+}
+
+const file = (path: string, why: AlwaysRunKind) => AlwaysRunPath.cases.File.make({ path, kind: why })
+const folder = (path: string, why: AlwaysRunKind) => AlwaysRunPath.cases.Folder.make({ path, kind: why })
+
+/**
+ * The always-run list, the only one. `install`: the root manifest and lockfile, the shared compiler and turbo
+ * settings, turbo's global inputs (the tool pins, bun's settings, the patches bun applies to installed packages) and
+ * the Alchemy packages kept as files. `rules`: every workspace's manifest (the dependency graph a skip is read
+ * from), the workflows that ask for a profile, and the commands that answer.
+ */
+export const alwaysRun: ReadonlyArray<AlwaysRunPath> = [
+  file("package.json", "install"),
+  file("bun.lock", "install"),
+  file("tsconfig.base.json", "install"),
+  file("turbo.json", "install"),
+  file(".bun-version", "install"),
+  file(".tool-versions", "install"),
+  file("bunfig.toml", "install"),
+  folder("vendor/", "install"),
+  folder("packages/patches/", "install"),
+  AlwaysRunPath.cases.Named.make({ name: "package.json", kind: "rules" }),
+  folder(".github/workflows/", "rules"),
+  folder("packages/tooling/tool/cli/src/commands/Check/", "rules")
+]
+
+/** The last part of a path. */
+const baseName = (path: string): string => O.getOrElse(A.last(Str.split("/")(path)), () => path)
+
+const holds: (path: string) => (entry: AlwaysRunPath) => boolean = (path) =>
+  AlwaysRunPath.match({
+    File: (entry) => entry.path === path,
+    Folder: (entry) => Str.startsWith(entry.path)(path),
+    Named: (entry) => baseName(path) === entry.name
+  })
+
+/** The path an entry names, as a person reads it. */
+export const alwaysRunLabel: (entry: AlwaysRunPath) => string = AlwaysRunPath.match({
+  File: (entry) => entry.path,
+  Folder: (entry) => entry.path,
+  Named: (entry) => `a ${entry.name}`
+})
+
+/** The first entry of the always-run list that holds a path. */
+export const alwaysRunMatch = (path: string): O.Option<AlwaysRunPath> => A.findFirst(alwaysRun, holds(path))
+
+/** True when some changed file is what every install reads: turbo's own selection of packages is then not enough. */
+export const installChanged = (changedFiles: ReadonlyArray<string>): boolean =>
+  A.some(changedFiles, (path) =>
+    A.some(alwaysRun, (entry) => AlwaysRunKind.is.install(entry.kind) && holds(path)(entry))
+  )
+
+/**
+ * What a document is. A path is one when its extension is listed and it is under a listed folder or directly at the
+ * root. Everything else is code, a path nothing here knows included; and so is a document a package task names as an
+ * input, which the profile reads from every `turbo.json` when it is asked (`CheckProfile.rules.ts`).
+ *
+ * @category schemas
+ */
+export class DocumentsTable extends S.Opaque<DocumentsTable, { readonly brand: unique symbol }>()(
+  S.Struct({
+    folders: S.Array(S.NonEmptyString).pipe(
+      S.annotateKey({ description: "Folders that hold documents, from the root, each ending with a slash" })
+    ),
+    extensions: S.Array(S.NonEmptyString).pipe(
+      S.annotateKey({ description: "File endings that are documents, each with its dot" })
+    )
+  }).pipe($I.annoteSchema("DocumentsTable", { description: "Which paths are documents and not code" }))
+) {}
+
+/** The encoded value of `DocumentsTable`, written out. */
+export declare namespace DocumentsTable {
+  export interface Encoded {
+    readonly folders: ReadonlyArray<string>
+    readonly extensions: ReadonlyArray<string>
+  }
+}
+
+/**
+ * The documents table, the only one. Markdown alone: the folders also hold data the ontology's tasks read (`.yaml`,
+ * `.ttl`, `.rq`, `.json`), which is code.
+ */
+export const documents: DocumentsTable = DocumentsTable.make({
+  folders: ["docs/", "goals/", "explorations/"],
+  extensions: [".md"]
+})
+
+/** Whether a path is a document by a table. Markdown inside `packages/` or `apps/` is in no listed folder: code. */
+export const isDocumentIn =
+  (table: DocumentsTable) =>
+  (path: string): boolean =>
+    A.some(table.extensions, (extension) => Str.endsWith(extension)(path)) &&
+    (!Str.includes("/")(path) || A.some(table.folders, (each) => Str.startsWith(each)(path)))
+
+/** Whether a path is a document by the documents table. */
+export const isDocument: (path: string) => boolean = isDocumentIn(documents)
+
+/**
+ * The jobs that ask for a profile: CI's, the preview deploy and the fallow audit.
+ *
+ * @category schemas
+ */
+export const ProfileJob = LiteralKit([
+  "rest",
+  "web",
+  "slow",
+  "prove",
+  "verify",
+  "fold",
+  "reason",
+  "two-reviewers",
+  "preview",
+  "fallow"
+]).pipe($I.annoteSchema("ProfileJob", { description: "A job that runs or skips by the change's profile" }))
+
+/**
+ * The decoded value of `ProfileJob`.
+ *
+ * @category models
+ */
+export type ProfileJob = typeof ProfileJob.Type
+
+/** The encoded value of `ProfileJob`, written out. */
+export declare namespace ProfileJob {
+  export type Encoded =
+    | "rest"
+    | "web"
+    | "slow"
+    | "prove"
+    | "verify"
+    | "fold"
+    | "reason"
+    | "two-reviewers"
+    | "preview"
+    | "fallow"
+}
+
+const files = S.Int.pipe(S.annotateKey({ description: "How many files changed" }))
+
+/**
+ * The kind of a change. `Unreadable`, `Rules` and `Unknown` each run every job: the change could not be read, it
+ * touches the always-run list, or it holds a path that is neither a document nor in any workspace. `Documents` runs
+ * the root laws and no package task. `Code` runs the jobs its files reach.
+ *
+ * @category schemas
+ */
+export const ChangeKind = S.TaggedUnion({
+  Unreadable: {
+    why: S.NonEmptyString.pipe(S.annotateKey({ description: "What could not be read, in words" }))
+  },
+  Rules: {
+    file: S.NonEmptyString.pipe(S.annotateKey({ description: "The first changed path on the always-run list" })),
+    entry: S.NonEmptyString.pipe(S.annotateKey({ description: "The entry of the list that holds it" })),
+    kind
+  },
+  Unknown: {
+    file: S.NonEmptyString.pipe(
+      S.annotateKey({ description: "The first changed path that is no document and in no workspace" })
+    )
+  },
+  Documents: { files },
+  Code: { files }
+}).pipe($I.annoteSchema("ChangeKind", { description: "What a change is, for the checks" }))
+
+/**
+ * The decoded value of `ChangeKind`.
+ *
+ * @category models
+ */
+export type ChangeKind = typeof ChangeKind.Type
+
+/** The cases of `ChangeKind` and their encoded values, written out. */
+export declare namespace ChangeKind {
+  export type Unreadable = Extract<ChangeKind, { readonly _tag: "Unreadable" }>
+  export namespace Unreadable {
+    export interface Encoded {
+      readonly _tag: "Unreadable"
+      readonly why: string
+    }
+  }
+  export type Rules = Extract<ChangeKind, { readonly _tag: "Rules" }>
+  export namespace Rules {
+    export interface Encoded {
+      readonly _tag: "Rules"
+      readonly file: string
+      readonly entry: string
+      readonly kind: AlwaysRunKind.Encoded
+    }
+  }
+  export type Unknown = Extract<ChangeKind, { readonly _tag: "Unknown" }>
+  export namespace Unknown {
+    export interface Encoded {
+      readonly _tag: "Unknown"
+      readonly file: string
+    }
+  }
+  export type Documents = Extract<ChangeKind, { readonly _tag: "Documents" }>
+  export namespace Documents {
+    export interface Encoded {
+      readonly _tag: "Documents"
+      readonly files: number
+    }
+  }
+  export type Code = Extract<ChangeKind, { readonly _tag: "Code" }>
+  export namespace Code {
+    export interface Encoded {
+      readonly _tag: "Code"
+      readonly files: number
+    }
+  }
+  export type Encoded = Unreadable.Encoded | Rules.Encoded | Unknown.Encoded | Documents.Encoded | Code.Encoded
+}
+
+/** True for the kinds that run every job whatever it is. */
+export const runsEverything: (change: ChangeKind) => boolean = ChangeKind.match({
+  Unreadable: () => true,
+  Rules: () => true,
+  Unknown: () => true,
+  Documents: () => false,
+  Code: () => false
+})
+
+/**
+ * The answer a job is given: what the change is, whether the job's own work runs, and the sentence it prints. A job
+ * skips only on `run` false, which only a change that was read and understood can give.
+ *
+ * @category schemas
+ */
+export class ChangeProfile extends S.Opaque<ChangeProfile, { readonly brand: unique symbol }>()(
+  S.Struct({
+    job: ProfileJob.pipe(S.annotateKey({ description: "The job that asked" })),
+    change: ChangeKind.pipe(S.annotateKey({ description: "What the change is" })),
+    run: S.Boolean.pipe(S.annotateKey({ description: "Whether the job's own work runs" })),
+    sentence: S.String.pipe(S.annotateKey({ description: "What the job prints before it runs or skips" }))
+  }).pipe($I.annoteSchema("ChangeProfile", { description: "A change's kind and what one job does about it" }))
+) {}
+
+/** The encoded value of `ChangeProfile`, written out. */
+export declare namespace ChangeProfile {
+  export interface Encoded {
+    readonly job: ProfileJob.Encoded
+    readonly change: ChangeKind.Encoded
+    readonly run: boolean
+    readonly sentence: string
+  }
+}
+
+/** One workspace as the profile reads it. */
+export class ProfilePackage extends S.Opaque<ProfilePackage, { readonly brand: unique symbol }>()(
+  S.Struct({
+    name: S.NonEmptyString.pipe(S.annotateKey({ description: "The workspace's package name" })),
+    dir: S.NonEmptyString.pipe(
+      S.annotateKey({ description: "Its folder, from the repository's root, no slash at the end" })
+    ),
+    dependencies: S.Array(S.String).pipe(
+      S.annotateKey({ description: "Runtime, development and peer dependency names" })
+    ),
+    scripts: S.Array(S.String).pipe(S.annotateKey({ description: "The names of its scripts" }))
+  }).pipe($I.annoteSchema("ProfilePackage", { description: "A workspace's folder, scripts and dependency edges" }))
+) {}
+
+/** The encoded value of `ProfilePackage`, written out. */
+export declare namespace ProfilePackage {
+  export interface Encoded {
+    readonly name: string
+    readonly dir: string
+    readonly dependencies: ReadonlyArray<string>
+    readonly scripts: ReadonlyArray<string>
+  }
+}
+
+/**
+ * A file outside a workspace's own folder that one of its tasks names as an input (`$TURBO_ROOT$/…` in a
+ * `turbo.json`): a change to it is a change to that workspace. `Every` is an input the root's `turbo.json` gives a
+ * task of every workspace.
+ *
+ * @category schemas
+ */
+export const TaskRead = S.TaggedUnion({
+  One: {
+    reader: S.NonEmptyString.pipe(S.annotateKey({ description: "The workspace whose task reads it" })),
+    glob: S.NonEmptyString.pipe(S.annotateKey({ description: "The files, as a glob from the repository's root" }))
+  },
+  Every: {
+    glob: S.NonEmptyString.pipe(S.annotateKey({ description: "The files, as a glob from the repository's root" }))
+  }
+}).pipe($I.annoteSchema("TaskRead", { description: "An input a task reads from outside its workspace" }))
+
+/**
+ * The decoded value of `TaskRead`.
+ *
+ * @category models
+ */
+export type TaskRead = typeof TaskRead.Type
+
+/** The cases of `TaskRead` and their encoded values, written out. */
+export declare namespace TaskRead {
+  export type One = Extract<TaskRead, { readonly _tag: "One" }>
+  export namespace One {
+    export interface Encoded {
+      readonly _tag: "One"
+      readonly reader: string
+      readonly glob: string
+    }
+  }
+  export type Every = Extract<TaskRead, { readonly _tag: "Every" }>
+  export namespace Every {
+    export interface Encoded {
+      readonly _tag: "Every"
+      readonly glob: string
+    }
+  }
+  export type Encoded = One.Encoded | Every.Encoded
+}
+
+/**
+ * What a job's own work is made of. `always` runs on every code change. Otherwise its subjects are the workspaces
+ * it names and every workspace that has one of the scripts it runs, and it runs when a change reaches one.
+ *
+ * @category schemas
+ */
+export class JobRule extends S.Opaque<JobRule, { readonly brand: unique symbol }>()(
+  S.Struct({
+    always: S.Boolean.pipe(S.annotateKey({ description: "True when every code change runs the job" })),
+    subjects: S.Array(S.NonEmptyString).pipe(S.annotateKey({ description: "The workspaces the job names" })),
+    scripts: S.Array(S.NonEmptyString).pipe(
+      S.annotateKey({ description: "The turbo tasks the job runs in every workspace that has them" })
+    )
+  }).pipe($I.annoteSchema("JobRule", { description: "Which workspaces a job exercises" }))
+) {}
+
+/** The encoded value of `JobRule`, written out. */
+export declare namespace JobRule {
+  export interface Encoded {
+    readonly always: boolean
+    readonly subjects: ReadonlyArray<string>
+    readonly scripts: ReadonlyArray<string>
+  }
+}
+
+const everyCodeChange = JobRule.make({ always: true, subjects: [], scripts: [] })
+const named = (...subjects: ReadonlyArray<string>) => JobRule.make({ always: false, subjects, scripts: [] })
+const running = (...scripts: ReadonlyArray<string>) => JobRule.make({ always: false, subjects: [], scripts })
+
+/**
+ * Each job's rule, the only table of them. `rest` and the fallow audit read every package. The others are what
+ * their job in the workflow runs: one package's tasks, the workspaces that have a script, or the packages a journey
+ * or a deploy goes through. A job added to a workflow is added here, or the type-check fails on the missing key.
+ */
+export const jobs: Readonly<Record<ProfileJob, JobRule>> = {
+  rest: everyCodeChange,
+  fallow: everyCodeChange,
+  web: named("@inventory/catalog-web"),
+  slow: running("test:slow", "test:live"),
+  prove: running("prove"),
+  verify: running("verify"),
+  fold: running("fold", "mutants:sample"),
+  reason: running("reason"),
+  "two-reviewers": named(
+    "@inventory/app",
+    "@inventory/review",
+    "@inventory/catalog-web",
+    "@inventory/catalog-host",
+    "@inventory/catalog-domain",
+    "@inventory/catalog-contract",
+    "@inventory/access-web",
+    "@inventory/access-host",
+    "@inventory/access-domain",
+    "@inventory/access-contract"
+  ),
+  preview: named("@inventory/app", "@inventory/model-app", "@beep/infra")
+}
+
+/** Everything the profile needs, read from git, the manifests and every `turbo.json`. */
+export class ProfileInput extends S.Opaque<ProfileInput, { readonly brand: unique symbol }>()(
+  S.Struct({
+    job: ProfileJob.pipe(S.annotateKey({ description: "The job that asks" })),
+    base: S.NonEmptyString.pipe(S.annotateKey({ description: "The commit the change is compared with" })),
+    packages: S.Array(ProfilePackage).pipe(S.annotateKey({ description: "Every workspace" })),
+    taskReads: S.Array(TaskRead).pipe(
+      S.annotateKey({ description: "Every input a task reads from outside its workspace" })
+    ),
+    changedFiles: S.Array(S.String).pipe(
+      S.annotateKey({ description: "Paths changed since the base, from the repository's root" })
+    )
+  }).pipe($I.annoteSchema("ProfileInput", { description: "A change and the job that asks about it" }))
+) {}
+
+/** The encoded value of `ProfileInput`, written out. */
+export declare namespace ProfileInput {
+  export interface Encoded {
+    readonly job: ProfileJob.Encoded
+    readonly base: string
+    readonly packages: ReadonlyArray<ProfilePackage.Encoded>
+    readonly taskReads: ReadonlyArray<TaskRead.Encoded>
+    readonly changedFiles: ReadonlyArray<string>
+  }
+}
+
+/** What placing a path and walking the graph need of a workspace. */
+interface Placeable {
+  readonly name: string
+  readonly dir: string
+  readonly dependencies: ReadonlyArray<string>
+}
+
+/** The workspace a path is in: the one whose folder is the longest that holds it, so a nested one is not its parent. */
+export const ownerOf =
+  <P extends Placeable>(packages: ReadonlyArray<P>) =>
+  (path: string): O.Option<P> =>
+    A.head(
+      A.sort(
+        A.filter(packages, (pkg) => Str.startsWith(`${pkg.dir}/`)(path)),
+        Order.mapInput(Order.Number, (pkg: P) => -pkg.dir.length)
+      )
+    )
+
+/** The named workspaces and every workspace they depend on, at any depth, in the order they are reached. */
+export const reachedFrom =
+  (packages: ReadonlyArray<Placeable>) =>
+  (from: ReadonlyArray<string>): ReadonlyArray<string> => {
+    const names = A.map(packages, (pkg: Placeable) => pkg.name)
+    const next = A.dedupe([
+      ...from,
+      ...A.flatMap(
+        A.filter(packages, (pkg: Placeable) => A.contains(from, pkg.name)),
+        (pkg: Placeable): ReadonlyArray<string> =>
+          A.filter(pkg.dependencies, (dependency) => A.contains(names, dependency))
+      )
+    ])
+    return next.length === from.length ? from : reachedFrom(packages)(next)
+  }
+
+/** What one changed path is: a document, an unknown path, or code with the workspaces a change to it changes. */
+interface Placed {
+  readonly path: string
+  readonly document: boolean
+  readonly unknown: boolean
+  readonly everyone: boolean
+  readonly touches: ReadonlyArray<string>
+}
+
+const place =
+  (input: ProfileInput) =>
+  (path: string): Placed => {
+    const reads = A.filter(input.taskReads, (read) => globFits(read.glob)(path))
+    const readers = A.map(A.filter(reads, TaskRead.guards.One), (read) => read.reader)
+    const everyone = A.some(reads, TaskRead.guards.Every)
+    const owned = A.map(O.toArray(ownerOf(input.packages)(path)), (pkg) => pkg.name)
+    const touches = A.dedupe([...owned, ...readers])
+    const read = everyone || A.isReadonlyArrayNonEmpty(touches)
+    const document = !read && isDocument(path)
+    return { path, document, unknown: !read && !document, everyone, touches }
+  }
+
+/** "1 changed file", "2 changed files". */
+const changed = (count: number): string => `${count} changed file${count === 1 ? "" : "s"}`
+
+/**
+ * The profile of a change for one job. The always-run list first, then an unknown path, each of which runs every
+ * job; then documents only, which runs `rest` alone, for the root laws; then code, which runs a job when a changed
+ * file is in a workspace the job's subjects reach, or is read by a task of one. No changed file at all cannot be
+ * told from a diff that was not read, and runs everything.
+ */
+export const changeProfile = (input: ProfileInput): ChangeProfile => {
+  const since = `since ${Str.slice(0, 8)(input.base)}`
+  const answer = (change: ChangeKind, run: boolean, sentence: string) =>
+    ChangeProfile.make({ job: input.job, change, run, sentence })
+  if (!A.isReadonlyArrayNonEmpty(input.changedFiles))
+    return answer(
+      ChangeKind.cases.Unreadable.make({ why: `no file changed ${since}` }),
+      true,
+      `runs: no file changed ${since}, which cannot be told from a change that was not read.`
+    )
+  const listed = A.findFirst(input.changedFiles, (path) => O.map(alwaysRunMatch(path), (entry) => ({ path, entry })))
+  if (O.isSome(listed)) {
+    const { path, entry } = listed.value
+    const label = alwaysRunLabel(entry)
+    return answer(
+      ChangeKind.cases.Rules.make({ file: path, entry: label, kind: entry.kind }),
+      true,
+      AlwaysRunKind.is.install(entry.kind)
+        ? `runs: ${path} changed ${since}, and every install reads ${label}.`
+        : `runs: ${path} changed ${since}, and a skip is decided by ${label}.`
+    )
+  }
+  const placed = A.map(input.changedFiles, place(input))
+  const unknown = A.findFirst(placed, (one) => one.unknown)
+  if (O.isSome(unknown))
+    return answer(
+      ChangeKind.cases.Unknown.make({ file: unknown.value.path }),
+      true,
+      `runs: ${unknown.value.path} changed ${since}; it is no document, in no workspace and no task's named input, so what it reaches cannot be told.`
+    )
+  const count = placed.length
+  const documentsSaid =
+    count === 1 ? `the 1 changed file ${since} is a document` : `all ${changed(count)} ${since} are documents`
+  if (A.every(placed, (one) => one.document))
+    return input.job === "rest"
+      ? answer(ChangeKind.cases.Documents.make({ files: count }), true, `runs the root laws only: ${documentsSaid}.`)
+      : answer(ChangeKind.cases.Documents.make({ files: count }), false, `skips: ${documentsSaid}.`)
+  const code = ChangeKind.cases.Code.make({ files: count })
+  const rule = jobs[input.job]
+  if (rule.always)
+    return answer(
+      code,
+      true,
+      `runs: ${changed(count)} ${since} ${count === 1 ? "holds" : "hold"} code, and every code change runs it.`
+    )
+  const names = A.map(input.packages, (pkg) => pkg.name)
+  const unknownSubjects = A.filter(rule.subjects, (subject) => !A.contains(names, subject))
+  if (A.isReadonlyArrayNonEmpty(unknownSubjects))
+    return answer(
+      code,
+      true,
+      `runs: no workspace is named ${A.join(unknownSubjects, ", ")}, so what reaches the job cannot be told; name the subjects again.`
+    )
+  const subjects = A.dedupe([
+    ...rule.subjects,
+    ...A.map(
+      A.filter(input.packages, (pkg) => A.some(rule.scripts, (script) => A.contains(pkg.scripts, script))),
+      (pkg) => pkg.name
+    )
+  ])
+  const reached = reachedFrom(input.packages)(subjects)
+  const reaching = A.filter(placed, (one) => one.everyone || A.some(one.touches, (name) => A.contains(reached, name)))
+  return O.match(A.head(reaching), {
+    onNone: () =>
+      answer(
+        code,
+        false,
+        `skips: none of ${changed(count)} ${since} is in the ${reached.length} workspaces it reaches, nor read by a task of one.`
+      ),
+    onSome: (first) =>
+      answer(
+        code,
+        true,
+        `runs: ${reaching.length} of ${changed(count)} ${since} reach it, first ${first.path} (${
+          first.everyone ? "a task of every workspace reads it" : A.join(first.touches, ", ")
+        }).`
+      )
+  })
+}
+
+/** The profile when the change could not be read: every job runs, and says why. */
+export const unreadableProfile = (options: { readonly job: ProfileJob; readonly why: string }): ChangeProfile =>
+  ChangeProfile.make({
+    job: options.job,
+    change: ChangeKind.cases.Unreadable.make({ why: options.why }),
+    run: true,
+    sentence: `runs: ${options.why}, so the change could not be read.`
+  })
+
+/** True when the change is documents only: `rest` then runs the root laws and no package task. */
+export const documentsOnly = (profile: ChangeProfile): boolean => ChangeKind.guards.Documents(profile.change)

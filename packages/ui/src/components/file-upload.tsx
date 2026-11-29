@@ -17,50 +17,38 @@
  *
  * @packageDocumentation
  */
+
 "use client"
 
-import * as A from "effect/Array"
 import { useAtomValue } from "@effect/atom-react"
-import { cn } from "cn"
-import * as MutableHashSet from "effect/MutableHashSet"
-import * as O from "effect/Option"
-import * as Atom from "effect/reactivity/Atom"
-import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
-import { Direction as DirectionPrimitive, Slot as SlotPrimitive } from "radix-ui"
-import {
-  createContext,
-  // oxlint-disable-next-line no-restricted-imports -- the parts read what the root and an item were drawn with (file header)
-  useContext,
-  useId
-} from "react"
-import type {
-  ChangeEvent,
-  ClipboardEvent as ReactClipboardEvent,
-  ComponentProps,
-  DragEvent as ReactDragEvent,
-  KeyboardEvent as ReactKeyboardEvent,
-  MouseEvent as ReactMouseEvent,
-  ReactNode,
-  RefObject
-} from "react"
-
-import { LiteralKit } from "@beep/schema/LiteralKit"
-import * as S from "effect/Schema"
+import * as A from "effect/Array"
 // Local change: `dual`, so `setInputFiles` can be piped (the shape rules' R3).
 import { dual } from "effect/Function"
+import * as MutableHashSet from "effect/MutableHashSet"
+import * as O from "effect/Option"
 // Local change: `Result`, for the `try` statement upstream has here (none in this repository).
 import * as Result from "effect/Result"
-import { keepOne } from "@inventory/ui/components/data-grid/data-grid-state"
-import type { Keep } from "@inventory/ui/components/data-grid/data-grid-state"
+import * as S from "effect/Schema"
+import * as Atom from "effect/reactivity/Atom"
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
+
+import { cn } from "cn"
 import {
-  FileVideoIcon,
-  FileAudioIcon,
-  FileTextIcon,
-  FileCodeIcon,
   FileArchiveIcon,
+  FileAudioIcon,
+  FileCodeIcon,
   FileCogIcon,
-  FileIcon
+  FileIcon,
+  FileTextIcon,
+  FileVideoIcon
 } from "lucide-react"
+import { Direction as DirectionPrimitive, Slot as SlotPrimitive } from "radix-ui"
+import * as React from "react"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import type { Keep } from "@inventory/ui/components/data-grid/data-grid-state"
+import { keepOne } from "@inventory/ui/components/data-grid/data-grid-state"
 
 const ROOT_NAME = "FileUpload"
 const DROPZONE_NAME = "FileUploadDropzone"
@@ -231,7 +219,7 @@ function settle(stored: Stored, drawn: Drawn): Stored {
   }
 }
 
-interface FileUploadProps extends Omit<ComponentProps<"div">, "defaultValue" | "onChange"> {
+interface FileUploadProps extends Omit<React.ComponentProps<"div">, "defaultValue" | "onChange"> {
   value?: File[]
   defaultValue?: File[]
   onValueChange?: (files: File[]) => void
@@ -304,13 +292,13 @@ interface Instance {
   readonly listId: string
   readonly labelId: string
   /** The hidden file input, a DOM node. */
-  readonly inputRef: RefObject<HTMLInputElement | null>
+  readonly inputRef: React.RefObject<HTMLInputElement | null>
   /** What the latest draw was given, which the handlers read when they run, as upstream's refs. */
-  readonly drawn: RefObject<Drawn>
+  readonly drawn: React.RefObject<Drawn>
   /** The store as `drawn` would have it, kept while the store and those props are the same. */
   readonly keepSettled: Keep<Stored>
   readonly dispatch: (action: StoreAction) => void
-  readonly onInputChange: (event: ChangeEvent<HTMLInputElement>) => void
+  readonly onInputChange: (event: React.ChangeEvent<HTMLInputElement>) => void
   /** The object URL of an image's preview, made the first time it is asked for. */
   readonly previewUrlOf: (file: File) => string
   /** Lets go what the instance made: its URLs, the invalid flag's timers and a waiting progress frame. */
@@ -319,8 +307,8 @@ interface Instance {
 
 function makeInstance(id: string, registry: AtomRegistry.AtomRegistry): Instance {
   const state = Atom.make<Stored>(nothingStored)
-  const inputRef: RefObject<HTMLInputElement | null> = { current: null }
-  const drawn: RefObject<Drawn> = { current: notDrawnYet }
+  const inputRef: React.RefObject<HTMLInputElement | null> = { current: null }
+  const drawn: React.RefObject<Drawn> = { current: notDrawnYet }
   const keepSettled = keepOne<Stored>()
   const urlCache = new WeakMap<File, string>()
   const madeUrls = MutableHashSet.empty<string>()
@@ -632,7 +620,7 @@ function makeInstance(id: string, registry: AtomRegistry.AtomRegistry): Instance
     }
   }
 
-  const onInputChange = (event: ChangeEvent<HTMLInputElement>) => {
+  const onInputChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(event.target.files ?? [])
     onFilesChange(files)
     event.target.value = ""
@@ -708,10 +696,11 @@ interface Drawing {
   readonly item: O.Option<ItemDrawing>
 }
 
-const FileUploadContext = createContext<Drawing | null>(null)
+const FileUploadContext = React.createContext<Drawing | null>(null)
 
 function useFileUploadContext(consumerName: string) {
-  const context = useContext(FileUploadContext)
+  // oxlint-disable-next-line no-restricted-properties -- the parts read what the root and an item were drawn with (file header)
+  const context = React.useContext(FileUploadContext)
   if (!context) {
     throw new Error(`\`${consumerName}\` must be used within \`${ROOT_NAME}\``)
   }
@@ -767,7 +756,7 @@ function FileUpload(props: FileUploadProps) {
     ...rootProps
   } = props
 
-  const id = useId()
+  const id = React.useId()
   const dir = DirectionPrimitive.useDirection(dirProp)
   const instance = useAtomValue(fileUploadInstance(id))
 
@@ -837,7 +826,7 @@ const setInputFiles: {
   input.dispatchEvent(new Event("change", { bubbles: true }))
 })
 
-interface FileUploadDropzoneProps extends ComponentProps<"div"> {
+interface FileUploadDropzoneProps extends React.ComponentProps<"div"> {
   asChild?: boolean
 }
 
@@ -860,7 +849,7 @@ function FileUploadDropzone(props: FileUploadDropzoneProps) {
   const dragOver = useSelected(context, (state) => state.dragOver)
   const invalid = useSelected(context, (state) => state.invalid)
 
-  const onClick = (event: ReactMouseEvent<HTMLDivElement>) => {
+  const onClick = (event: React.MouseEvent<HTMLDivElement>) => {
     onClickProp?.(event)
 
     if (event.defaultPrevented) return
@@ -874,7 +863,7 @@ function FileUploadDropzone(props: FileUploadDropzoneProps) {
     }
   }
 
-  const onDragOver = (event: ReactDragEvent<HTMLDivElement>) => {
+  const onDragOver = (event: React.DragEvent<HTMLDivElement>) => {
     onDragOverProp?.(event)
 
     if (event.defaultPrevented) return
@@ -883,7 +872,7 @@ function FileUploadDropzone(props: FileUploadDropzoneProps) {
     instance.dispatch({ type: "SET_DRAG_OVER", dragOver: true })
   }
 
-  const onDragEnter = (event: ReactDragEvent<HTMLDivElement>) => {
+  const onDragEnter = (event: React.DragEvent<HTMLDivElement>) => {
     onDragEnterProp?.(event)
 
     if (event.defaultPrevented) return
@@ -892,7 +881,7 @@ function FileUploadDropzone(props: FileUploadDropzoneProps) {
     instance.dispatch({ type: "SET_DRAG_OVER", dragOver: true })
   }
 
-  const onDragLeave = (event: ReactDragEvent<HTMLDivElement>) => {
+  const onDragLeave = (event: React.DragEvent<HTMLDivElement>) => {
     onDragLeaveProp?.(event)
 
     if (event.defaultPrevented) return
@@ -906,7 +895,7 @@ function FileUploadDropzone(props: FileUploadDropzoneProps) {
     instance.dispatch({ type: "SET_DRAG_OVER", dragOver: false })
   }
 
-  const onDrop = (event: ReactDragEvent<HTMLDivElement>) => {
+  const onDrop = (event: React.DragEvent<HTMLDivElement>) => {
     onDropProp?.(event)
 
     if (event.defaultPrevented) return
@@ -921,7 +910,7 @@ function FileUploadDropzone(props: FileUploadDropzoneProps) {
     setInputFiles(inputElement, files)
   }
 
-  const onPaste = (event: ReactClipboardEvent<HTMLDivElement>) => {
+  const onPaste = (event: React.ClipboardEvent<HTMLDivElement>) => {
     onPasteProp?.(event)
 
     if (event.defaultPrevented) return
@@ -951,7 +940,7 @@ function FileUploadDropzone(props: FileUploadDropzoneProps) {
     setInputFiles(inputElement, files)
   }
 
-  const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+  const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     onKeyDownProp?.(event)
 
     if (!event.defaultPrevented && (event.key === "Enter" || event.key === " ")) {
@@ -991,7 +980,7 @@ function FileUploadDropzone(props: FileUploadDropzoneProps) {
   )
 }
 
-interface FileUploadTriggerProps extends ComponentProps<"button"> {
+interface FileUploadTriggerProps extends React.ComponentProps<"button"> {
   asChild?: boolean
 }
 
@@ -1000,7 +989,7 @@ function FileUploadTrigger(props: FileUploadTriggerProps) {
 
   const { instance, drawn } = useFileUploadContext(TRIGGER_NAME)
 
-  const onClick = (event: ReactMouseEvent<HTMLButtonElement>) => {
+  const onClick = (event: React.MouseEvent<HTMLButtonElement>) => {
     onClickProp?.(event)
 
     if (event.defaultPrevented) return
@@ -1023,7 +1012,7 @@ function FileUploadTrigger(props: FileUploadTriggerProps) {
   )
 }
 
-interface FileUploadListProps extends ComponentProps<"div"> {
+interface FileUploadListProps extends React.ComponentProps<"div"> {
   orientation?: "horizontal" | "vertical"
   asChild?: boolean
   forceMount?: boolean
@@ -1059,7 +1048,7 @@ function FileUploadList(props: FileUploadListProps) {
   )
 }
 
-interface FileUploadItemProps extends ComponentProps<"div"> {
+interface FileUploadItemProps extends React.ComponentProps<"div"> {
   value: File
   asChild?: boolean
 }
@@ -1067,7 +1056,7 @@ interface FileUploadItemProps extends ComponentProps<"div"> {
 function FileUploadItem(props: FileUploadItemProps) {
   const { value, asChild, className, ...itemProps } = props
 
-  const id = useId()
+  const id = React.useId()
   const statusId = `${id}-status`
   const nameId = `${id}-name`
   const sizeId = `${id}-size`
@@ -1122,8 +1111,8 @@ function FileUploadItem(props: FileUploadItemProps) {
   )
 }
 
-interface FileUploadItemPreviewProps extends ComponentProps<"div"> {
-  render?: (file: File, fallback: () => ReactNode) => ReactNode
+interface FileUploadItemPreviewProps extends React.ComponentProps<"div"> {
+  render?: (file: File, fallback: () => React.ReactNode) => React.ReactNode
   asChild?: boolean
 }
 
@@ -1171,7 +1160,7 @@ function FileUploadItemPreview(props: FileUploadItemPreviewProps) {
   )
 }
 
-interface FileUploadItemMetadataProps extends ComponentProps<"div"> {
+interface FileUploadItemMetadataProps extends React.ComponentProps<"div"> {
   asChild?: boolean
   size?: "default" | "sm"
 }
@@ -1217,7 +1206,7 @@ function FileUploadItemMetadata(props: FileUploadItemMetadataProps) {
     </ItemMetadataPrimitive>
   )
 }
-interface FileUploadItemProgressProps extends ComponentProps<"div"> {
+interface FileUploadItemProgressProps extends React.ComponentProps<"div"> {
   variant?: "linear" | "circular" | "fill"
   size?: number
   asChild?: boolean
@@ -1326,7 +1315,7 @@ function FileUploadItemProgress(props: FileUploadItemProgressProps) {
   })
 }
 
-interface FileUploadItemDeleteProps extends ComponentProps<"button"> {
+interface FileUploadItemDeleteProps extends React.ComponentProps<"button"> {
   asChild?: boolean
 }
 
@@ -1336,7 +1325,7 @@ function FileUploadItemDelete(props: FileUploadItemDeleteProps) {
   const context = useFileUploadContext(ITEM_DELETE_NAME)
   const itemContext = itemOf(context, ITEM_DELETE_NAME)
 
-  const onClick = (event: ReactMouseEvent<HTMLButtonElement>) => {
+  const onClick = (event: React.MouseEvent<HTMLButtonElement>) => {
     onClickProp?.(event)
 
     if (!itemContext.fileState || event.defaultPrevented) return
@@ -1363,7 +1352,7 @@ function FileUploadItemDelete(props: FileUploadItemDeleteProps) {
   )
 }
 
-interface FileUploadClearProps extends ComponentProps<"button"> {
+interface FileUploadClearProps extends React.ComponentProps<"button"> {
   forceMount?: boolean
   asChild?: boolean
 }
@@ -1376,7 +1365,7 @@ function FileUploadClear(props: FileUploadClearProps) {
 
   const isDisabled = disabled || context.drawn.disabled
 
-  const onClick = (event: ReactMouseEvent<HTMLButtonElement>) => {
+  const onClick = (event: React.MouseEvent<HTMLButtonElement>) => {
     onClickProp?.(event)
 
     if (event.defaultPrevented) return

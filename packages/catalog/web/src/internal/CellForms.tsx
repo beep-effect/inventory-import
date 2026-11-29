@@ -5,15 +5,19 @@
  *
  * @packageDocumentation
  */
-import * as A from "effect/Array"
-import * as Match from "effect/Match"
-import { PlusIcon, Trash2Icon } from "lucide-react"
+
 import { useAtom } from "@effect/atom-react"
 import * as ScopedAtom from "@effect/atom-react/ScopedAtom"
+import * as A from "effect/Array"
+import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
-import { useId } from "react"
+
+import { PlusIcon, Trash2Icon } from "lucide-react"
+import * as React from "react"
+
+import { readDimensions, readVendors } from "@inventory/catalog-domain/Review/CellReading.rules"
 import { stringify } from "@inventory/ui/Json"
 import { Button } from "@inventory/ui/components/button"
 import { Field, FieldError, FieldLabel, FieldLegend, FieldSet } from "@inventory/ui/components/field"
@@ -21,9 +25,9 @@ import { Input } from "@inventory/ui/components/input"
 import { Label } from "@inventory/ui/components/label"
 import { NativeSelect, NativeSelectOption } from "@inventory/ui/components/native-select"
 import { RadioGroup, RadioGroupItem } from "@inventory/ui/components/radio-group"
+
 import { dimensionsDraft, emptyVendor, numberOrText, vendorsDraft } from "./cellDrafts.ts"
 import { DimensionsDraft, VendorDraft } from "./cellDrafts.ts"
-import { readDimensions, readVendors } from "@inventory/catalog-domain/Review/CellReading.rules"
 
 /** The dimensions as the brief's JSON text. */
 const dimensionsCell = (draft: DimensionsDraft): string =>
@@ -51,6 +55,26 @@ const VendorsScope = makeFormScope<ReadonlyArray<VendorDraft>>()
 
 type CellFormProps = { readonly value: string; readonly onSave: (cell: string) => void }
 
+function CellFormActions(props: {
+  readonly subject: "dimensions" | "vendors"
+  readonly error: O.Option<string>
+  readonly onSave: CellFormProps["onSave"]
+}) {
+  return (
+    <>
+      {O.match(props.error, { onNone: () => null, onSome: (error) => <FieldError>{error}</FieldError> })}
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" variant="secondary" size="sm" className="max-md:h-11">
+          {"Save " + props.subject}
+        </Button>
+        <Button type="button" variant="outline" size="sm" className="max-md:h-11" onClick={() => props.onSave("")}>
+          {"Remove " + props.subject}
+        </Button>
+      </div>
+    </>
+  )
+}
+
 /** Length, width, height and their unit, saved as the cell's JSON once the three read; or no dimensions at all. */
 export function DimensionsForm(props: CellFormProps) {
   return (
@@ -61,7 +85,7 @@ export function DimensionsForm(props: CellFormProps) {
 }
 
 function DimensionsFields(props: CellFormProps) {
-  const id = useId()
+  const id = React.useId()
   const [held, setHeld] = useAtom(DimensionsScope.use())
   const draft = O.match(held.typed, {
     onNone: () => dimensionsDraft(props.value),
@@ -114,15 +138,7 @@ function DimensionsFields(props: CellFormProps) {
           </NativeSelect>
         </Field>
       </div>
-      {O.match(error, { onNone: () => null, onSome: (error) => <FieldError>{error}</FieldError> })}
-      <div className="flex flex-wrap gap-2">
-        <Button type="submit" variant="secondary" size="sm" className="max-md:h-11">
-          Save dimensions
-        </Button>
-        <Button type="button" variant="outline" size="sm" className="max-md:h-11" onClick={() => props.onSave("")}>
-          Remove dimensions
-        </Button>
-      </div>
+      <CellFormActions subject="dimensions" error={error} onSave={props.onSave} />
     </form>
   )
 }
@@ -149,7 +165,7 @@ export function VendorsForm(props: CellFormProps) {
 }
 
 function VendorsFields(props: CellFormProps) {
-  const id = useId()
+  const id = React.useId()
   const [held, setHeld] = useAtom(VendorsScope.use())
   const vendors = O.match(held.typed, {
     onSome: (vendors) => vendors,
@@ -246,15 +262,7 @@ function VendorsFields(props: CellFormProps) {
           Add a vendor
         </Button>
       )}
-      {O.match(error, { onNone: () => null, onSome: (error) => <FieldError>{error}</FieldError> })}
-      <div className="flex flex-wrap gap-2">
-        <Button type="submit" variant="secondary" size="sm" className="max-md:h-11">
-          Save vendors
-        </Button>
-        <Button type="button" variant="outline" size="sm" className="max-md:h-11" onClick={() => props.onSave("")}>
-          Remove vendors
-        </Button>
-      </div>
+      <CellFormActions subject="vendors" error={error} onSave={props.onSave} />
     </form>
   )
 }

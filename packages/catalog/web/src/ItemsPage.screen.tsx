@@ -4,21 +4,39 @@
  *
  * @packageDocumentation
  */
-import { VendoredTable } from "./internal/dataTable.adapter.ts"
+
+import { useAtomRefresh, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
-import * as O from "effect/Option"
-import * as Str from "effect/String"
-import * as R from "effect/Record"
 import * as Num from "effect/Number"
+import * as O from "effect/Option"
 import * as Order from "effect/Order"
-import { createColumnHelper } from "@tanstack/react-table"
+import * as R from "effect/Record"
+import * as Str from "effect/String"
+import * as Atom from "effect/reactivity/Atom"
+
 import type { Column, ReactTable } from "@tanstack/react-table"
+import { createColumnHelper } from "@tanstack/react-table"
 import { ArrowDownUp, ListFilter } from "lucide-react"
-import { lazy, Suspense } from "react"
+import * as React from "react"
+
+import { operatorsFor } from "@inventory/catalog-contract/Assistant/View.read"
+import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
+import type { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values/ColumnCatalog.value"
+import type { StoredItem } from "@inventory/catalog-contract/Item/Item.read"
+import { maxSearch, maxSearchWords } from "@inventory/catalog-contract/Item/values/ItemSearchText.value"
+import { discontinuedOn, isActive } from "@inventory/catalog-contract/Item/values/Stocking.value"
+import { wordsLeftOut } from "@inventory/catalog-domain/Item/ItemSearch.rules"
+import { answerOf, perKey } from "@inventory/client/Api"
+import { member } from "@inventory/client/MemberAtoms"
+import { sayError } from "@inventory/client/SayError"
+import { hasRole } from "@inventory/kernel/Role"
 import { Code } from "@inventory/ui/Code"
-import { PageHeader } from "@inventory/ui/PageHeader"
+import { contentWidth, isNarrow } from "@inventory/ui/ContentWidth"
 import { NotSet } from "@inventory/ui/NotSet"
+import { PageHeader } from "@inventory/ui/PageHeader"
+import { navigate } from "@inventory/ui/Route"
 import { TableSkeleton } from "@inventory/ui/Skeletons"
+import { TableSearch } from "@inventory/ui/TableSearch"
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
 import { Button } from "@inventory/ui/components/button"
 import { DataTable } from "@inventory/ui/components/data-table/data-table"
@@ -29,39 +47,25 @@ import type { DataTableFeatures } from "@inventory/ui/components/data-table/data
 import { DataTablePagination } from "@inventory/ui/components/data-table/data-table-pagination"
 import { DataTableToolbar } from "@inventory/ui/components/data-table/data-table-toolbar"
 import { useDataTable } from "@inventory/ui/hooks/use-data-table"
-import { member } from "@inventory/client/MemberAtoms"
+
+import { catalogKeys } from "./Catalog.data.ts"
 import { catalogApi } from "./Catalog.runtime.ts"
-import { useAtomRefresh, useAtomValue } from "@effect/atom-react"
-import * as Atom from "effect/reactivity/Atom"
-import { contentWidth, isNarrow } from "@inventory/ui/ContentWidth"
-import { navigate } from "@inventory/ui/Route"
-import { resultOf } from "./internal/result.ts"
-import { hasRole } from "@inventory/kernel/Role"
-import { answerOf, perKey } from "@inventory/client/Api"
-import type { StoredItem } from "@inventory/catalog-contract/Item/Item.read"
-import { discontinuedOn, isActive } from "@inventory/catalog-contract/Item/values/Stocking.value"
-import { day, when } from "./internal/format.tsx"
 import { ItemEditor } from "./ItemEditor.screen.tsx"
 import { itemsPage, itemsQuestion, itemsTable } from "./Items.atoms.ts"
+import { TableAssistant, keptVisibility } from "./TableAssistant.screen.tsx"
+import { VendoredTable } from "./internal/dataTable.adapter.ts"
+import { day, when } from "./internal/format.tsx"
 import { costOf, dimensionsText, vendorsText } from "./internal/itemText.ts"
-import { sayError } from "@inventory/client/SayError"
-import { keptVisibility, TableAssistant } from "./TableAssistant.screen.tsx"
-import { TableSearch } from "@inventory/ui/TableSearch"
-import { catalogKeys } from "./Catalog.data.ts"
-import { maxSearch, maxSearchWords } from "@inventory/catalog-contract/Item/values/ItemSearchText.value"
-import { operatorsFor } from "@inventory/catalog-contract/Assistant/View.read"
-import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
-import type { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values/ColumnCatalog.value"
-import { wordsLeftOut } from "@inventory/catalog-domain/Item/ItemSearch.rules"
+import { resultOf } from "./internal/result.ts"
 // The sort and filter menus carry a calendar, a date library and drag-and-drop for reordering: more code than the
 // rest of the page. They are fetched after the table is drawn; until then each is its own button, the same size and
 // words, switched off, so nothing moves when it arrives.
-const DataTableSortMenu = lazy(() =>
+const DataTableSortMenu = React.lazy(() =>
   import("@inventory/ui/components/data-table/data-table-sort-menu").then((module) => ({
     default: module.DataTableSortMenu<StoredItem>
   }))
 )
-const DataTableFilterMenu = lazy(() =>
+const DataTableFilterMenu = React.lazy(() =>
   import("@inventory/ui/components/data-table/data-table-filter-menu").then((module) => ({
     default: module.DataTableFilterMenu<StoredItem>
   }))
@@ -71,7 +75,7 @@ const DataTableFilterMenu = lazy(() =>
 function TableMenus(props: { readonly table: ReactTable<DataTableFeatures, StoredItem, unknown> }) {
   return (
     <>
-      <Suspense
+      <React.Suspense
         fallback={
           <Button variant="outline" disabled>
             <ArrowDownUp className="text-muted-foreground" />
@@ -80,8 +84,8 @@ function TableMenus(props: { readonly table: ReactTable<DataTableFeatures, Store
         }
       >
         <DataTableSortMenu table={props.table} align="end" />
-      </Suspense>
-      <Suspense
+      </React.Suspense>
+      <React.Suspense
         fallback={
           <Button variant="outline" disabled>
             <ListFilter className="text-muted-foreground" />
@@ -90,7 +94,7 @@ function TableMenus(props: { readonly table: ReactTable<DataTableFeatures, Store
         }
       >
         <DataTableFilterMenu table={props.table} align="end" />
-      </Suspense>
+      </React.Suspense>
     </>
   )
 }

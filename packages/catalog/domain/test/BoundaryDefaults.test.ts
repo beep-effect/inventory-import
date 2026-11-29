@@ -3,9 +3,10 @@ import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
-import { StoredDecisions } from "../src/Import/values/StoredDecisions.value.ts"
-import { Row } from "../src/Reading/values/Row.value.ts"
-import { withPreferred } from "../src/Review/CellReading.rules.ts"
+
+import { StoredDecisions } from "@inventory/catalog-domain/Import/values/StoredDecisions.value"
+import { Row } from "@inventory/catalog-domain/Reading/values/Row.value"
+import { withPreferred } from "@inventory/catalog-domain/Review/CellReading.rules"
 
 it.effect("a row starts visible without extra cells and leaves both empty keys out when encoded", () =>
   Effect.gen(function* () {

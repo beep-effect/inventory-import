@@ -4,17 +4,20 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expectTypeOf, it } from "vitest"
-import type * as M0 from "../src/Catalog.runtime.ts"
-import type * as M1 from "../src/Conversation.state.ts"
+
+import type * as M0 from "@inventory/catalog-web/Catalog"
+import type * as M5 from "@inventory/catalog-web/CellDrafts"
+import type * as M1 from "@inventory/catalog-web/Conversation"
+import type * as M9 from "@inventory/catalog-web/TableViewState"
+import type * as M4 from "@inventory/catalog-web/UploadMachine"
+
 import type * as M2 from "../src/Draft.state.ts"
 import type * as M3 from "../src/ItemEditor.state.ts"
-import type * as M4 from "../src/Upload.state.ts"
-import type * as M5 from "../src/internal/cellDrafts.ts"
 import type * as M6 from "../src/internal/notices.ts"
 import type * as M7 from "../src/internal/protocol.ts"
 import type * as M8 from "../src/internal/storedWaiting.ts"
-import type * as M9 from "../src/internal/view.ts"
 
 describe("each written-out Encoded", () => {
   it("is its schema's own encoded type", () => {

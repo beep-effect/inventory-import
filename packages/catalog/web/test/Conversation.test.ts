@@ -1,12 +1,19 @@
-import { StorageTwin } from "@inventory/ui/StorageTwin"
-// Who answered the assistant's last request decides whether the screen says what the rules read: told by the case
-// the answer carries, never by the name the line shows, so a model whose id is "Rules" is still read as a model.
+/**
+ * Who answered the assistant's last request decides whether the screen says what the rules read: told by the case
+ * the answer carries, never by the name the line shows, so a model whose id is "Rules" is still read as a model.
+ *
+ * @packageDocumentation
+ */
+
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
+
 import { vi } from "vitest"
+
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
-import { answererName, Entry, lastAnsweredByRules, readConversation } from "../src/Conversation.state.ts"
+import { Entry, answererName, lastAnsweredByRules, readConversation } from "@inventory/catalog-web/Conversation"
+import { StorageTwin } from "@inventory/ui/StorageTwin"
 
 const entry = (answeredBy: AnsweredBy | null): Entry =>
   Entry.make({

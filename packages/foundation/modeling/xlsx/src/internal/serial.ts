@@ -6,23 +6,27 @@
  *
  * @packageDocumentation
  */
+
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { $XlsxId } from "./identity.ts"
+
 /** What a serial means on the sheet's calendar, with what rendering needs beside the six calendar fields. */
-export interface SerialParts {
-  /** The serial's whole days as written, after a carry from a time that rounds up to midnight. */
-  readonly days: number
-  readonly year: number
-  readonly month: number
-  readonly day: number
-  readonly hour: number
-  readonly minute: number
-  readonly second: number
-  /** The part of a second left over, 0 when it is under a millionth. */
-  readonly fraction: number
-  /** 0 for Sunday to 6 for Saturday, as Excel shows it (its 1900 weekdays before March are one day early). */
-  readonly weekday: number
-}
+class SerialParts extends S.Opaque<SerialParts, { readonly brand: unique symbol }>()(
+  S.Struct({
+    days: S.Int.annotateKey({ description: "Whole serial days after any carry at midnight" }),
+    year: S.Int.annotateKey({ description: "Calendar year before the public calendar bounds are applied" }),
+    month: S.Int.annotateKey({ description: "Calendar month, starting at 1" }),
+    day: S.Int.annotateKey({ description: "Day of the month, including January day zero in the 1900 system" }),
+    hour: S.Int.annotateKey({ description: "Hour of the day, starting at 0" }),
+    minute: S.Int.annotateKey({ description: "Minute within the hour" }),
+    second: S.Int.annotateKey({ description: "Whole second within the minute" }),
+    fraction: S.Finite.annotateKey({ description: "The fraction of a second, zero below one millionth" }),
+    weekday: S.Int.annotateKey({ description: "Excel weekday, from Sunday at 0 through Saturday at 6" })
+  }).pipe($XlsxId.annoteSchema("SerialParts", { description: "Calendar arithmetic result used to render a serial" }))
+) {}
 
 /** Days from 1970-01-01 to a civil date (proleptic Gregorian). */
 const daysFromCivil = (year: number, month: number, day: number): number => {
@@ -79,15 +83,15 @@ export const partsOf = (input: { readonly serial: number; readonly date1904: boo
   const hour = Math.floor(seconds / 3600)
   const time = { days, hour, minute, second, fraction }
   const count = date1904 ? days + DAYS_1904 : days
-  if (count === 60) return { ...time, year: 1900, month: 2, day: 29, weekday: 3 }
-  if (count === 0) return { ...time, year: 1900, month: 1, day: 0, weekday: 6 }
+  if (count === 60) return SerialParts.make({ ...time, year: 1900, month: 2, day: 29, weekday: 3 })
+  if (count === 0) return SerialParts.make({ ...time, year: 1900, month: 1, day: 0, weekday: 6 })
   const real = count > 60 ? count - 1 : count
   const [year, month, day] = civilFromDays(EPOCH_1900 + real - 1)
   const weekday = ((((real % 7) + 7) % 7) + (count < 60 ? 6 : 0)) % 7
-  return { ...time, year, month, day, weekday }
+  return SerialParts.make({ ...time, year, month, day, weekday })
 }
 
-/** The serial of calendar fields in a date system, or undefined when the sheet's calendar has no such moment. */
+/** The serial of calendar fields in a date system, or None when the sheet's calendar has no such moment. */
 export const serialOf = (input: {
   readonly parts: {
     readonly year: number
@@ -98,20 +102,38 @@ export const serialOf = (input: {
     readonly second: number
   }
   readonly date1904: boolean
-}): number | undefined => {
+}): O.Option<number> => {
   const { parts, date1904 } = input
   const time = (parts.hour * 3600 + parts.minute * 60 + parts.second) / 86_400
   let count: number
   if (parts.year === 1900 && parts.month === 2 && parts.day === 29) count = 60
   else if (parts.year === 1900 && parts.month === 1 && parts.day === 0) count = 0
   else {
-    if (parts.day < 1) return undefined
+    if (parts.day < 1) return O.none()
     const days = daysFromCivil(parts.year, parts.month, parts.day)
     const [year, month, day] = civilFromDays(days)
-    if (year !== parts.year || month !== parts.month || day !== parts.day) return undefined
+    if (year !== parts.year || month !== parts.month || day !== parts.day) return O.none()
     const real = days - EPOCH_1900 + 1
     count = real >= 60 ? real + 1 : real
   }
   const days = date1904 ? count - DAYS_1904 : count
-  return days < 0 ? undefined : days + time
+  return days < 0 ? O.none() : O.some(days + time)
+}
+
+/** Round calendar parts to a whole second for display, carrying across midnight when needed. */
+export const roundedParts = (input: { readonly parts: SerialParts; readonly date1904: boolean }): SerialParts => {
+  const { parts, date1904 } = input
+  if (parts.fraction < 0.5) return parts
+  let { hour, minute, second } = parts
+  second += 1
+  if (second >= 60) {
+    second = 0
+    minute += 1
+  }
+  if (minute >= 60) {
+    minute = 0
+    hour += 1
+  }
+  if (hour < 24) return SerialParts.make({ ...parts, hour, minute, second, fraction: 0 })
+  return SerialParts.make({ ...partsOf({ serial: parts.days + 1, date1904 }), hour: 0, minute, second, fraction: 0 })
 }

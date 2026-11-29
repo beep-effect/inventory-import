@@ -10,39 +10,10 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it, layer } from "@effect/vitest"
-import { ConfirmRequest, decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
-import type { RowDecisionFlags, SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
-import { MappingChoice } from "@inventory/catalog-contract/Import/Mapping.read"
-import type { ColumnMove } from "@inventory/catalog-contract/Import/Mapping.read"
-import { StagedHead } from "@inventory/catalog-contract/Staging/Staged.read"
-import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
-import type { Field } from "@inventory/catalog-contract/values/Field.value"
-import type { ItemFields } from "@inventory/catalog-contract/Item/Item.read"
-import type { CurrentActor } from "@inventory/kernel/Actor"
-import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
-import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
-import {
-  columnsAtOf,
-  comparisonsChanged,
-  DecisionsMade,
-  outOfForce,
-  planMatch,
-  takenBackAt,
-  takenBackOfMatch
-} from "@inventory/catalog-domain/Import/Rematch.rules"
-import type { CompareAtMatch, GroupMade, OwnMade } from "@inventory/catalog-domain/Import/Rematch.rules"
-import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
-import { MatchingColumns, readAt } from "@inventory/catalog-domain/Import/values/ColumnsAt.value"
-import type { ColumnsAt } from "@inventory/catalog-domain/Import/values/ColumnsAt.value"
-import { ColumnsText, FieldColumns, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
-import * as ColumnMatched from "@inventory/catalog-domain/Import/events/ColumnMatched.event"
-import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
-import { matchColumns } from "@inventory/catalog-domain/Review/Mapping.rules"
-import { itemsOfRow } from "@inventory/catalog-domain/Review/Review.rules"
-import { Patch } from "@inventory/catalog-domain/Review/ReviewFold.rules"
-import * as A from "effect/Array"
 import * as Arbitrary from "effect/Arbitrary"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
@@ -50,6 +21,38 @@ import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SecureRandom from "effect/crypto/SecureRandom"
+
+import type { RowDecisionFlags, SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
+import { ConfirmRequest, decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { ColumnMove } from "@inventory/catalog-contract/Import/Mapping.read"
+import { MappingChoice } from "@inventory/catalog-contract/Import/Mapping.read"
+import type { ItemFields } from "@inventory/catalog-contract/Item/Item.read"
+import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import { StagedHead } from "@inventory/catalog-contract/Staging/Staged.read"
+import type { Field } from "@inventory/catalog-contract/values/Field.value"
+import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
+import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
+import type { CompareAtMatch, GroupMade, OwnMade } from "@inventory/catalog-domain/Import/Rematch.rules"
+import {
+  DecisionsMade,
+  columnsAtOf,
+  comparisonsChanged,
+  outOfForce,
+  planMatch,
+  takenBackAt,
+  takenBackOfMatch
+} from "@inventory/catalog-domain/Import/Rematch.rules"
+import * as ColumnMatched from "@inventory/catalog-domain/Import/events/ColumnMatched.event"
+import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
+import type { ColumnsAt } from "@inventory/catalog-domain/Import/values/ColumnsAt.value"
+import { MatchingColumns, readAt } from "@inventory/catalog-domain/Import/values/ColumnsAt.value"
+import { ColumnsText, FieldColumns, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
+import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
+import { matchColumns } from "@inventory/catalog-domain/Review/Mapping.rules"
+import { itemsOfRow } from "@inventory/catalog-domain/Review/Review.rules"
+import { Patch } from "@inventory/catalog-domain/Review/ReviewFold.rules"
+import type { CurrentActor } from "@inventory/kernel/Actor"
+
 import { as, marcus, stage, stagedTableOf } from "./support.ts"
 
 const App = Layer.mergeAll(catalogMemory, SecureRandom.layerWebCrypto)

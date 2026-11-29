@@ -4,28 +4,31 @@
  *
  * @packageDocumentation
  */
-import { dual } from "effect/Function"
-import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
-import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import type { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
-import { StagedHeadJson } from "@inventory/catalog-contract/Staging/Staged.read"
-import type { StagedHead, StagedRow } from "@inventory/catalog-contract/Staging/Staged.read"
-import type { Member } from "@inventory/kernel/Member"
+
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
-import { Draft, Upload } from "../Import/ImportStore.port.ts"
-import type { ImportStoreShape } from "../Import/ImportStore.port.ts"
-import { abandonedAfterMinutes } from "../Staging/Upload.rules.ts"
+
+import type { StagedHead, StagedRow } from "@inventory/catalog-contract/Staging/Staged.read"
+import { StagedHeadJson } from "@inventory/catalog-contract/Staging/Staged.read"
+import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import type { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
+import type { Member } from "@inventory/kernel/Member"
+
 import type { CatalogState } from "../Catalog.memory.ts"
+import type { ImportStoreShape } from "../Import/ImportStore.port.ts"
+import { Draft, Upload } from "../Import/ImportStore.port.ts"
+import { abandonedAfterMinutes } from "../Staging/Upload.rules.ts"
 import type { MemDraft, MemUpload } from "./memoryRows.ts"
-import { line } from "./memoryState.ts"
 import type { TwinParts } from "./memoryState.ts"
+import { line } from "./memoryState.ts"
 
 export const memoryUploads = ({
   ref,

@@ -5,8 +5,13 @@
  *
  * @packageDocumentation
  */
+
+import * as Chunk from "effect/Chunk"
+import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
+
 import type { CsvEncodingName } from "../CsvOptions.schema.ts"
+import type { CsvEncodingFromBom } from "../CsvRead.schema.ts"
 
 /** The offset of the first byte that breaks UTF-8, or none when all of `bytes` is valid UTF-8. */
 export const firstInvalidUtf8 = (bytes: Uint8Array): O.Option<number> => {
@@ -44,7 +49,7 @@ export const firstInvalidUtf8 = (bytes: Uint8Array): O.Option<number> => {
 }
 
 /** Which byte-order mark the bytes start with. */
-export const bomOf = (bytes: Uint8Array): O.Option<"utf-8" | "utf-16le" | "utf-16be"> => {
+export const bomOf = (bytes: Uint8Array): O.Option<CsvEncodingFromBom["encoding"]> => {
   if (bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) return O.some("utf-8")
   if (bytes[0] === 0xff && bytes[1] === 0xfe) return O.some("utf-16le")
   if (bytes[0] === 0xfe && bytes[1] === 0xff) return O.some("utf-16be")
@@ -59,3 +64,29 @@ const encoder = new TextEncoder()
 
 /** UTF-8 bytes of a text. */
 export const encodeUtf8 = (text: string): Uint8Array => encoder.encode(text)
+
+/** Owns the pieces held until the byte channel chooses an encoding. */
+export class WindowBuffer {
+  private readonly pieces = MutableRef.make(Chunk.empty<Uint8Array>())
+  private readonly byteCount = MutableRef.make(0)
+
+  get length(): number {
+    return this.byteCount.current
+  }
+
+  append(piece: Uint8Array): void {
+    if (piece.byteLength === 0) return
+    this.pieces.current = Chunk.append(this.pieces.current, new Uint8Array(piece))
+    this.byteCount.current += piece.length
+  }
+
+  assemble(): Uint8Array {
+    const bytes = new Uint8Array(this.length)
+    let at = 0
+    for (const piece of this.pieces.current) {
+      bytes.set(piece, at)
+      at += piece.length
+    }
+    return bytes
+  }
+}

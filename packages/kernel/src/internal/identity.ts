@@ -5,6 +5,7 @@
  *
  * @packageDocumentation
  */
+
 import * as Id from "@beep/identity/Id"
 
 /** Identity composer for `@inventory/kernel`. */

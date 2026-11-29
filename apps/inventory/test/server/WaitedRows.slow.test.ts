@@ -1,33 +1,44 @@
-import { assertTrue } from "@effect/vitest/utils"
-// Rows of a save that waited, on the real handlers and SQL, a fresh D1 for each rule (Benjamin, 2026-11-20: "Hold it,
-// show both, ask"): such a row is written only while what is stored of it is one of the decisions the sender knows the
-// server may hold, or one of those as a match since left it; otherwise it is named with what is stored, and the other
-// rows are written. The same over the twins is in the catalog model's WaitedRows test; what lands between the comparison
-// and the write is in MatchAtomic.
+/**
+ * Rows of a save that waited, on the real handlers and SQL, a fresh D1 for each rule (Benjamin, 2026-11-20: "Hold it,
+ * show both, ask"): such a row is written only while what is stored of it is one of the decisions the sender knows the
+ * server may hold, or one of those as a match since left it; otherwise it is named with what is stored, and the other
+ * rows are written. The same over the twins is in the catalog model's WaitedRows test; what lands between the comparison
+ * and the write is in MatchAtomic.
+ *
+ * @packageDocumentation
+ */
+
 import { expect, layer } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import type * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import * as SqlClient from "effect/sql/SqlClient"
 import * as SqlSchema from "effect/sql/SqlSchema"
+
 import {
-  decisionFromFlags,
-  RowDecisionFlags,
   ConfirmRequest,
-  SaveRequest
+  RowDecisionFlags,
+  SaveRequest,
+  decisionFromFlags
 } from "@inventory/catalog-contract/Import/Decision.payload"
 import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
-import type { Field } from "@inventory/catalog-contract/values/Field.value"
-import { Forbidden } from "@inventory/kernel/AccessError"
-import { Api } from "../../src/api/v1/Api.contract.ts"
-import { as, TypedApp } from "./support/app.ts"
-import { upload } from "./support/upload.ts"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
+import type { Field } from "@inventory/catalog-contract/values/Field.value"
 import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+import { Forbidden } from "@inventory/kernel/AccessError"
+
+import { Api } from "../../src/api/v1/Api.contract.ts"
+import type { TestClient } from "./support/app.ts"
+import { TypedApp, as } from "./support/app.ts"
+import { upload } from "./support/upload.ts"
+
+type SaveAnswer = HttpApiEndpoint.Success<(typeof Api.groups.imports.endpoints)["decide"]>["Type"]
 
 const headings = ["sku", "name", "category", "uom", "unit_cost", "quantity_on_hand", "Alt code", "Net cost"] as const
 const letters = ["A", "B", "C", "D", "E", "F", "G", "H"]
@@ -80,14 +91,16 @@ const some = (decision: RowDecisionFlags.Encoded) => O.some(decisionFromFlags(de
 
 // What a save of rows says when the test leaves it out: nothing set, cleared or waited over.
 const Written = S.toEncoded(RowDecisionFlags)
-const Save = S.Struct({
-  on: S.Int,
-  set: S.Record(S.String, Written).pipe(S.withConstructorDefault(Effect.succeed({}))),
-  clear: S.Array(S.String).pipe(S.withConstructorDefault(Effect.succeed([]))),
-  over: S.Record(S.String, Written.pipe(S.Option, S.Array)).pipe(S.withConstructorDefault(Effect.succeed({})))
-})
-type Save = (typeof Save)["~type.make.in"]
-const request = (input: Save) => {
+class Save extends S.Opaque<Save, { readonly brand: unique symbol }>()(
+  S.Struct({
+    on: S.Int,
+    set: S.Record(S.String, Written).pipe(S.withConstructorDefault(Effect.succeed({}))),
+    clear: S.Array(S.String).pipe(S.withConstructorDefault(Effect.succeed([]))),
+    over: S.Record(S.String, Written.pipe(S.Option, S.Array)).pipe(S.withConstructorDefault(Effect.succeed({})))
+  }).annotate({ description: "The decisions and revision sent by a reviewer." })
+) {}
+type SaveInput = (typeof Save)["~type.make.in"]
+const request = (input: SaveInput) => {
   const save = Save.make(input)
   const set = flags(save.set)
   const { clear } = save
@@ -121,11 +134,13 @@ const seeded = Effect.gen(function* () {
     client,
     view,
     params,
-    marcusSaves: Effect.fnUntraced(function* (save: Omit<Save, "on">) {
+    marcusSaves: Effect.fnUntraced(function* (
+      save: Omit<SaveInput, "on">
+    ): Effect.fn.Return<SaveAnswer, Effect.Error<ReturnType<TestClient["imports"]["get" | "decide"]>>> {
       const now = yield* client.imports.get({ params }).pipe(marcus)
       return yield* client.imports.decide({ params, payload: request({ ...save, on: now.revision }) }).pipe(marcus)
     }),
-    danaSaves: (save: Save) => client.imports.decide({ params, payload: request(save) }).pipe(dana),
+    danaSaves: (save: SaveInput) => client.imports.decide({ params, payload: request(save) }).pipe(dana),
     matched: (field: Field, heading: (typeof headings)[number]) =>
       client.imports.match({ params, payload: { field, column: O.some(column(heading)) } }).pipe(marcus),
     stored: (rows: ReadonlyArray<string>) =>
@@ -193,7 +208,7 @@ layer(TypedApp)("a row that waited, sent again after a lost answer", (it) => {
       // What is stored of row 4 says nothing: left out and put back, the same as no decision.
       yield* marcusSaves({ set: { "row-4": { out: true } } })
       yield* marcusSaves({ set: { "row-4": {} } })
-      const save: Save = {
+      const save: SaveInput = {
         on: view.revision,
         set: { "row-4": { out: true }, "row-2": { stored: "replace" } },
         clear: ["row-5"],
@@ -303,8 +318,10 @@ const seededSacks = Effect.gen(function* () {
     params,
     stock,
     stored,
-    danaSaves: (save: Save) => client.imports.decide({ params, payload: request(save) }).pipe(dana),
-    marcusSaves: Effect.fnUntraced(function* (save: Omit<Save, "on">) {
+    danaSaves: (save: SaveInput) => client.imports.decide({ params, payload: request(save) }).pipe(dana),
+    marcusSaves: Effect.fnUntraced(function* (
+      save: Omit<SaveInput, "on">
+    ): Effect.fn.Return<SaveAnswer, Effect.Error<ReturnType<TestClient["imports"]["get" | "decide"]>>> {
       const now = yield* client.imports.get({ params }).pipe(marcus)
       return yield* client.imports.decide({ params, payload: request({ ...save, on: now.revision }) }).pipe(marcus)
     }),
@@ -314,7 +331,7 @@ const seededSacks = Effect.gen(function* () {
 })
 const named = (since: ReadonlyArray<{ readonly rowId: string; readonly theirs: unknown }>) =>
   A.map(since, ({ rowId, theirs }) => [rowId, theirs] as const)
-const waitedOverMine = (on: number): Save => ({
+const waitedOverMine = (on: number): SaveInput => ({
   on,
   set: { "row-2": { out: true } },
   over: { "row-2": [O.none(), O.some(mine)] }
@@ -396,7 +413,7 @@ const takenAndStanding = Effect.gen(function* () {
   yield* seeded.matched()
   const left = yield* seeded.stored(["row-2", "row-3"])
   expect(left).toEqual([some({ edits: { name: "Sack" } }), some({ stored: "replace" })])
-  const waited: Save = {
+  const waited: SaveInput = {
     on: seeded.view.revision,
     set: { "row-2": { out: true }, "row-3": { out: true } },
     over: { "row-2": [O.none(), O.some(mine)], "row-3": [O.none(), O.some(both)] }
@@ -552,9 +569,12 @@ const sacksStocked = Effect.gen(function* () {
   const seeded = yield* seededSacks
   const stocked = yield* seeded.stock
   const { client, params } = seeded
-  const sends = (who: Person) => (save: Save) => client.imports.decide({ params, payload: request(save) }).pipe(who.act)
+  const sends = (who: Person) => (save: SaveInput) =>
+    client.imports.decide({ params, payload: request(save) }).pipe(who.act)
   const presses = (who: Person) =>
-    Effect.fnUntraced(function* (save: Omit<Save, "on">) {
+    Effect.fnUntraced(function* (
+      save: Omit<SaveInput, "on">
+    ): Effect.fn.Return<SaveAnswer, Effect.Error<ReturnType<TestClient["imports"]["get" | "decide"]>>> {
       const now = yield* client.imports.get({ params }).pipe(who.act)
       return yield* sends(who)({ ...save, on: now.revision })
     })

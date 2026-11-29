@@ -8,6 +8,9 @@
  *   in devDependencies too;
  * - a declared or imported workspace package the importer's row does not allow;
  * - a path into `apps/` from a package;
+ * - a relative path into another workspace (`docs/standards/imports.md`, IM-6): what another package offers comes
+ *   through its exports, by its name. A file no workspace owns (the root's configuration, `docs/`, `explorations/`)
+ *   has no name to be imported by and keeps its path;
  * - a third-party package imported but not declared by the importer (or, for what every workspace is run with, by
  *   the root: its dependencies for `src`, its devDependencies for `test` only): hoisting would let a package reach any
  *   hook or store another one installed, under its hoisted name, past the lint that refuses them by the names it
@@ -37,7 +40,7 @@
  *
  * @packageDocumentation
  */
-import { $RepoCliId } from "@beep/identity/packages"
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
@@ -46,14 +49,18 @@ import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
-import { Repo } from "../../Repo.service.ts"
-import type { Workspace } from "../../Repo.service.ts"
+
+import { $RepoCliId } from "@beep/identity/packages"
+
+import type { RepoError } from "../../Cli.errors.ts"
 import { scratchpadFolder } from "../../Repo.schema.ts"
-import { err, out } from "../../Report.schema.ts"
+import type { Workspace } from "../../Repo.service.ts"
+import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
+import { err, out } from "../../Report.schema.ts"
 import { objectOf, stringsIn } from "../../Sync.rules.ts"
+import { Importer, Layer, endingOf, kinds, patternKey, renamed } from "./Kinds.schema.ts"
 import { readImports, readWrittenImports } from "./internal/importsCode.ts"
-import { endingOf, Importer, kinds, Layer, patternKey, renamed } from "./Kinds.schema.ts"
 
 const $I = $RepoCliId.create("commands/Laws/Boundaries.rules")
 
@@ -73,6 +80,10 @@ export const BoundariesFinding = S.TaggedUnion({
   IntoApps: {
     where: S.String.pipe(S.annotateKey({ description: "The file, from the root" })),
     specifier: S.String.pipe(S.annotateKey({ description: "The relative path that reaches into apps/" }))
+  },
+  OutOfPackage: {
+    where: S.String.pipe(S.annotateKey({ description: "The file, from the root" })),
+    specifier: S.String.pipe(S.annotateKey({ description: "The relative path that reaches into another package" }))
   },
   Undeclared: {
     where: S.String.pipe(S.annotateKey({ description: "The file, from the root" })),
@@ -129,6 +140,142 @@ export const BoundariesFinding = S.TaggedUnion({
  */
 export type BoundariesFinding = typeof BoundariesFinding.Type
 
+/** The encoded value of `BoundariesFinding`, written out, and each of its cases. */
+export declare namespace BoundariesFinding {
+  export type Held = Extract<BoundariesFinding, { readonly _tag: "Held" }>
+  export namespace Held {
+    export interface Encoded {
+      readonly _tag: "Held"
+      readonly workspaces: number
+    }
+  }
+  export type Refused = Extract<BoundariesFinding, { readonly _tag: "Refused" }>
+  export namespace Refused {
+    export interface Encoded {
+      readonly _tag: "Refused"
+    }
+  }
+  export type DeclaredAgainstRow = Extract<BoundariesFinding, { readonly _tag: "DeclaredAgainstRow" }>
+  export namespace DeclaredAgainstRow {
+    export interface Encoded {
+      readonly _tag: "DeclaredAgainstRow"
+      readonly name: string
+      readonly dependency: string
+    }
+  }
+  export type IntoApps = Extract<BoundariesFinding, { readonly _tag: "IntoApps" }>
+  export namespace IntoApps {
+    export interface Encoded {
+      readonly _tag: "IntoApps"
+      readonly where: string
+      readonly specifier: string
+    }
+  }
+  export type Undeclared = Extract<BoundariesFinding, { readonly _tag: "Undeclared" }>
+  export namespace Undeclared {
+    export interface Encoded {
+      readonly _tag: "Undeclared"
+      readonly where: string
+      readonly imported: string
+      readonly name: string
+    }
+  }
+  export type UndeclaredThirdParty = Extract<BoundariesFinding, { readonly _tag: "UndeclaredThirdParty" }>
+  export namespace UndeclaredThirdParty {
+    export interface Encoded {
+      readonly _tag: "UndeclaredThirdParty"
+      readonly where: string
+      readonly imported: string
+      readonly name: string
+    }
+  }
+  export type TestOnly = Extract<BoundariesFinding, { readonly _tag: "TestOnly" }>
+  export namespace TestOnly {
+    export interface Encoded {
+      readonly _tag: "TestOnly"
+      readonly where: string
+      readonly imported: string
+      readonly name: string
+    }
+  }
+  export type ImportedAgainstRow = Extract<BoundariesFinding, { readonly _tag: "ImportedAgainstRow" }>
+  export namespace ImportedAgainstRow {
+    export interface Encoded {
+      readonly _tag: "ImportedAgainstRow"
+      readonly where: string
+      readonly imported: string
+    }
+  }
+  export type ClosedKind = Extract<BoundariesFinding, { readonly _tag: "ClosedKind" }>
+  export namespace ClosedKind {
+    export interface Encoded {
+      readonly _tag: "ClosedKind"
+      readonly where: string
+      readonly specifier: string
+      readonly ending: string
+      readonly from: Importer.Encoded
+      readonly importedBy: ReadonlyArray<Importer.Encoded>
+    }
+  }
+  export type OneFileKey = Extract<BoundariesFinding, { readonly _tag: "OneFileKey" }>
+  export namespace OneFileKey {
+    export interface Encoded {
+      readonly _tag: "OneFileKey"
+      readonly where: string
+      readonly key: string
+      readonly layer: Layer.Encoded
+    }
+  }
+  export type NotAKindPattern = Extract<BoundariesFinding, { readonly _tag: "NotAKindPattern" }>
+  export namespace NotAKindPattern {
+    export interface Encoded {
+      readonly _tag: "NotAKindPattern"
+      readonly where: string
+      readonly key: string
+      readonly layer: Layer.Encoded
+    }
+  }
+  export type DeclaresScratchpad = Extract<BoundariesFinding, { readonly _tag: "DeclaresScratchpad" }>
+  export namespace DeclaresScratchpad {
+    export interface Encoded {
+      readonly _tag: "DeclaresScratchpad"
+      readonly name: string
+      readonly dependency: string
+    }
+  }
+  export type IntoScratchpad = Extract<BoundariesFinding, { readonly _tag: "IntoScratchpad" }>
+  export namespace IntoScratchpad {
+    export interface Encoded {
+      readonly _tag: "IntoScratchpad"
+      readonly where: string
+      readonly specifier: string
+    }
+  }
+  export type OutOfPackage = Extract<BoundariesFinding, { readonly _tag: "OutOfPackage" }>
+  export namespace OutOfPackage {
+    export interface Encoded {
+      readonly _tag: "OutOfPackage"
+      readonly where: string
+      readonly specifier: string
+    }
+  }
+  export type Encoded =
+    | Held.Encoded
+    | Refused.Encoded
+    | DeclaredAgainstRow.Encoded
+    | IntoApps.Encoded
+    | OutOfPackage.Encoded
+    | Undeclared.Encoded
+    | UndeclaredThirdParty.Encoded
+    | TestOnly.Encoded
+    | ImportedAgainstRow.Encoded
+    | ClosedKind.Encoded
+    | OneFileKey.Encoded
+    | NotAKindPattern.Encoded
+    | DeclaresScratchpad.Encoded
+    | IntoScratchpad.Encoded
+}
+
 const importerName = (from: Importer): string => (from === "app" ? "the app" : `a ${from} package`)
 
 /**
@@ -141,6 +288,10 @@ export const boundariesSentence: (finding: BoundariesFinding) => Line = Boundari
   Refused: () => err("check-boundaries FAIL"),
   DeclaredAgainstRow: ({ name, dependency }) => err(`  ${name} declares ${dependency}, which its layer may not use`),
   IntoApps: ({ where, specifier }) => err(`  ${where} imports "${specifier}": a package never reaches into apps/`),
+  OutOfPackage: ({ where, specifier }) =>
+    err(
+      `  ${where} imports "${specifier}": a relative path never reaches into another package. Import it by that package's name, from what that package exports (imports.md, IM-6)`
+    ),
   Undeclared: ({ where, imported, name }) => err(`  ${where} imports ${imported}, which ${name} does not declare`),
   UndeclaredThirdParty: ({ where, imported, name }) =>
     err(`  ${where} imports ${imported}, which ${name} does not declare (add it where it is used)`),
@@ -387,7 +538,9 @@ export const keysAgainstKinds = ({
 
 const Declared = S.optionalKey(S.Record(S.String, S.String))
 /** The part of the root manifest this rule reads: what it declares for every workspace. */
-const RootDeclared = S.Struct({ dependencies: Declared, devDependencies: Declared })
+class RootDeclared extends S.Opaque<RootDeclared, { readonly brand: unique symbol }>()(
+  S.Struct({ dependencies: Declared, devDependencies: Declared })
+) {}
 
 const packageOf = (specifier: string): string =>
   Str.startsWith("@")(specifier)
@@ -410,16 +563,33 @@ const isThirdParty = (specifier: string): boolean =>
  *
  * @category rules
  */
-export const boundaries = Effect.fn("Boundaries.boundaries")(function* () {
+export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effect.fn.Return<
+  ReadonlyArray<BoundariesFinding>,
+  RepoError,
+  Repo
+> {
   const repo = yield* Repo
   const workspaces = yield* repo.workspaces
   const byName = R.fromEntries(A.map(workspaces, (workspace) => [String(workspace.manifest.name), workspace] as const))
+  // The workspace a path is in: the deepest whose folder holds it.
+  const ownerOf = (path: string): O.Option<string> =>
+    A.head(
+      A.sort(
+        A.filter(
+          A.map(workspaces, (workspace) => workspace.dir),
+          (dir) => Str.startsWith(`${dir}/`)(path)
+        ),
+        Order.mapInput(Order.flip(Order.Number), Str.length)
+      )
+    )
   // What the root declares is there for every workspace: its dependencies for code and tests alike, its
   // devDependencies (the test runner, the type-checker, the build's own tools) for tests only.
   const root = yield* repo.json(RootDeclared)(repo.join(repo.root, "package.json"))
   const rootForCode = R.keys({ ...root.dependencies })
   const rootForTests = A.appendAll(rootForCode, R.keys({ ...root.devDependencies }))
-  const sources = Effect.fn("Boundaries.sources")(function* (dir: string) {
+  const sources = Effect.fn("Boundaries.sources")(function* (
+    dir: string
+  ): Effect.fn.Return<ReadonlyArray<string>, RepoError> {
     const files = yield* repo.files(dir)
     return A.filter(files, (file) => !Str.includes("/node_modules/")(file) && /\.(m?ts|tsx)$/.test(file))
   })
@@ -499,7 +669,7 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* () {
   )
   const perWorkspace = yield* Effect.forEach(
     workspaces,
-    Effect.fnUntraced(function* (workspace) {
+    Effect.fnUntraced(function* (workspace): Effect.fn.Return<ReadonlyArray<BoundariesFinding>, RepoError> {
       const name = String(workspace.manifest.name)
       const kind = kindOf(workspace)
       const may = (other: string): boolean => R.get(byName, other).pipe(O.map(kindOf), O.exists(allowed(kind)))
@@ -627,6 +797,22 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* () {
               const testOnly = (imported: string): boolean => code && !A.contains(forCode, imported)
               const testOnlyFinding = (imported: string) =>
                 A.of(BoundariesFinding.cases.TestOnly.make({ where, imported, name }))
+              // What a path alone breaks: into the scratchpad, into an app from outside one, or into another
+              // workspace. A file no package owns (the root's config, docs/, explorations/) has no name to be
+              // imported by, and keeps its path (decision "import organization, round seven").
+              const pathFinding = (specifier: string): O.Option<BoundariesFinding> => {
+                if (intoScratchpad(file, specifier)) {
+                  return O.some(BoundariesFinding.cases.IntoScratchpad.make({ where, specifier }))
+                }
+                if (!Str.startsWith(".")(specifier)) return O.none()
+                if (kind.family !== "app" && Str.includes("apps/")(specifier)) {
+                  return O.some(BoundariesFinding.cases.IntoApps.make({ where, specifier }))
+                }
+                const reached = ownerOf(repo.resolve(repo.dirname(file), Str.replace(/\?.*$/, "")(specifier)))
+                return O.isSome(reached) && reached.value !== workspace.dir
+                  ? O.some(BoundariesFinding.cases.OutOfPackage.make({ where, specifier }))
+                  : O.none()
+              }
               const globbed = A.map(
                 A.filter(named(file, text), (specifier) => intoScratchpad(file, specifier)),
                 (specifier) => BoundariesFinding.cases.IntoScratchpad.make({ where, specifier })
@@ -634,12 +820,8 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* () {
               return A.appendAll(
                 globbed,
                 A.flatMap(readWrittenImports({ file, source: text }), ({ specifier, typeOnly }) => {
-                  if (intoScratchpad(file, specifier)) {
-                    return A.of(BoundariesFinding.cases.IntoScratchpad.make({ where, specifier }))
-                  }
-                  if (kind.family !== "app" && Str.startsWith(".")(specifier) && Str.includes("apps/")(specifier)) {
-                    return A.of(BoundariesFinding.cases.IntoApps.make({ where, specifier }))
-                  }
+                  const byPath = pathFinding(specifier)
+                  if (O.isSome(byPath)) return A.of(byPath.value)
                   const imported = packageOf(specifier)
                   if (imported === name) return A.empty<BoundariesFinding>()
                   if (!R.has(byName, imported)) {

@@ -5,19 +5,23 @@
  *
  * @packageDocumentation
  */
+
 import { assertDefined } from "@effect/vitest/utils"
-import { constructTable } from "@tanstack/react-table"
+
 import type { ColumnDef } from "@tanstack/react-table"
+import { constructTable } from "@tanstack/react-table"
 // The table's own store, as the screen's hook gives it one: a devDependency for this test, refused in src by the atoms lint.
 // oxlint-disable-next-line no-restricted-imports
 import { batch, createAtom } from "@tanstack/store"
 import { renderPhaseReactivity } from "@tanstack/table-core/reactivity"
-import { DataTableFacetedFilter } from "@inventory/ui/components/data-table/data-table-faceted-filter"
-import { dataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
-import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
-import { createElement } from "react"
-import { renderToStaticMarkup } from "react-dom/server"
+import * as React from "react"
+import * as ReactDOMServer from "react-dom/server"
 import { describe, expect, it } from "vitest"
+
+import { DataTableFacetedFilter } from "@inventory/ui/components/data-table/data-table-faceted-filter"
+import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
+import { dataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
+
 import { facetColumn } from "../src/internal/facetColumn.ts"
 
 type Line = { readonly id: string; readonly kind: string }
@@ -48,8 +52,8 @@ describe("the filter control of a facet", () => {
   const column = table.getColumn("kind")
   assertDefined(column)
   const draw = (handed: typeof column) =>
-    renderToStaticMarkup(
-      createElement(DataTableFacetedFilter<Line, unknown>, {
+    ReactDOMServer.renderToStaticMarkup(
+      React.createElement(DataTableFacetedFilter<Line, unknown>, {
         column: handed,
         title: "Problem",
         options,

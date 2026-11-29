@@ -7,47 +7,24 @@
  *
  * @packageDocumentation
  */
+
 import * as ByteSize from "effect/ByteSize"
 import * as Effect from "effect/Effect"
-import * as Zip from "effect/encoding/Zip"
+import * as HashMap from "effect/HashMap"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
-import { DamagedArchive, DuplicatePart, LimitExceeded, XlsxFatal } from "../XlsxDiagnostic.schema.ts"
+import * as Zip from "effect/encoding/Zip"
+
 import type { XlsxContainer } from "../XlsxDiagnostic.schema.ts"
-import type { XlsxLimits } from "../XlsxOptions.schema.ts"
+import { DamagedArchive, DuplicatePart, LimitExceeded, XlsxFatal } from "../XlsxDiagnostic.schema.ts"
+import type { XlsxReadOptions } from "../XlsxOptions.schema.ts"
 
-/** The caps as plain numbers, read once from the options. */
-export interface Caps {
-  readonly inputBytes: number
-  readonly inflatedBytes: number
-  readonly partBytes: number
-  readonly parts: number
-  readonly sheets: number
-  readonly sharedStrings: number
-  readonly rows: number
-  readonly columns: number
-  readonly cellChars: number
-}
-
-const bytesOf = (size: ByteSize.ByteSize): number => O.getOrElse(ByteSize.toNumber(size), () => Number.MAX_SAFE_INTEGER)
-
-/** The caps of a read as numbers. */
-export const capsOf = (
-  limits: Pick<XlsxLimits, keyof Caps extends infer K ? `max${Capitalize<K & string>}` : never>
-): Caps => ({
-  inputBytes: bytesOf(limits.maxInputBytes),
-  inflatedBytes: bytesOf(limits.maxInflatedBytes),
-  partBytes: bytesOf(limits.maxPartBytes),
-  parts: limits.maxParts,
-  sheets: limits.maxSheets,
-  sharedStrings: limits.maxSharedStrings,
-  rows: limits.maxRows,
-  columns: limits.maxColumns,
-  cellChars: limits.maxCellChars
-})
+/** A byte cap as a safe numeric comparison bound. */
+export const bytesOf = (size: ByteSize.ByteSize): number =>
+  O.getOrElse(ByteSize.toNumber(size), () => Number.MAX_SAFE_INTEGER)
 
 /** A finding that stops a read, as the failure of an engine step. */
 export const stop = (finding: XlsxFatal["finding"]): XlsxFatal => XlsxFatal.make({ finding })
@@ -107,13 +84,15 @@ const joined = (chunks: ReadonlyArray<Uint8Array>, length: number): Uint8Array =
  */
 export const census = Effect.fnUntraced(function* (input: {
   readonly bytes: Uint8Array
-  readonly caps: Caps
+  readonly limits: XlsxReadOptions["limits"]
   readonly keep: (path: string) => boolean
 }): Effect.fn.Return<
-  { readonly paths: ReadonlyArray<string>; readonly kept: MutableHashMap.MutableHashMap<string, Uint8Array> },
+  { readonly paths: ReadonlyArray<string>; readonly kept: HashMap.HashMap<string, Uint8Array> },
   XlsxFatal
 > {
-  const { caps, keep } = input
+  const { limits, keep } = input
+  const maxPartBytes = bytesOf(limits.maxPartBytes)
+  const maxInflatedBytes = bytesOf(limits.maxInflatedBytes)
   const paths: Array<string> = []
   const seen = MutableHashSet.empty<string>()
   const kept = MutableHashMap.empty<string, Uint8Array>()
@@ -127,7 +106,7 @@ export const census = Effect.fnUntraced(function* (input: {
         return Effect.fail(stop(DuplicatePart.make({ path: Str.slice(0, 1024)(path) })))
       MutableHashSet.add(seen, path)
       paths.push(path)
-      if (paths.length > caps.parts) return Effect.fail(stop(LimitExceeded.make({ limit: "parts", path: "" })))
+      if (paths.length > limits.maxParts) return Effect.fail(stop(LimitExceeded.make({ limit: "parts", path: "" })))
       const held: Array<Uint8Array> = []
       const wanted = keep(path)
       let size = 0
@@ -136,10 +115,10 @@ export const census = Effect.fnUntraced(function* (input: {
         Stream.mapEffect((chunk) => {
           size += chunk.length
           inflated += chunk.length
-          if (size > caps.partBytes) {
+          if (size > maxPartBytes) {
             return Effect.fail(stop(LimitExceeded.make({ limit: "partBytes", path: Str.slice(0, 1024)(path) })))
           }
-          if (inflated > caps.inflatedBytes) {
+          if (inflated > maxInflatedBytes) {
             return Effect.fail(stop(LimitExceeded.make({ limit: "inflatedBytes", path: Str.slice(0, 1024)(path) })))
           }
           if (wanted) held.push(chunk)
@@ -153,14 +132,14 @@ export const census = Effect.fnUntraced(function* (input: {
     }),
     Stream.runDrain
   )
-  return { paths, kept }
+  return { paths, kept: HashMap.fromIterable(kept) }
 })
 
 /** A later pass: the named parts held, every other part skipped. The census has already counted them all. */
 export const collect = Effect.fnUntraced(function* (input: {
   readonly bytes: Uint8Array
   readonly wanted: (path: string) => boolean
-}): Effect.fn.Return<MutableHashMap.MutableHashMap<string, Uint8Array>, XlsxFatal> {
+}): Effect.fn.Return<HashMap.HashMap<string, Uint8Array>, XlsxFatal> {
   const kept = MutableHashMap.empty<string, Uint8Array>()
   yield* entriesOf(input.bytes).pipe(
     Stream.mapError(damaged),
@@ -186,7 +165,7 @@ export const collect = Effect.fnUntraced(function* (input: {
     }),
     Stream.runDrain
   )
-  return kept
+  return HashMap.fromIterable(kept)
 })
 
 /**

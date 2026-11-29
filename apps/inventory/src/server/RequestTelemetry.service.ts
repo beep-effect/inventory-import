@@ -18,6 +18,7 @@
  *
  * @packageDocumentation
  */
+
 import * as Clock from "effect/Clock"
 import * as Context from "effect/Context"
 import * as Deferred from "effect/Deferred"
@@ -30,6 +31,7 @@ import * as O from "effect/Option"
 import * as Scope from "effect/Scope"
 import * as Tracer from "effect/Tracer"
 import * as DevTools from "effect/devtools/DevTools"
+
 import { devToolsSettings } from "./Settings.config.ts"
 
 /** One request's tracing: the context its handler runs in, and what to run once it has answered. */
@@ -96,11 +98,16 @@ const countingOpenSpans = (tracer: Tracer.Tracer) => {
  */
 let devToolsMissedAt = Number.NEGATIVE_INFINITY
 
+/** The members provided by `RequestTelemetry`. */
+export interface RequestTelemetryShape {
+  /** Starts tracing for one request. */
+  readonly begin: Effect.Effect<RequestScope>
+}
+
 /** Per-request tracing for the Worker: `begin` builds it for one request, and the `done` it returns flushes it. */
-export class RequestTelemetry extends Context.Service<
-  RequestTelemetry,
-  { readonly begin: Effect.Effect<RequestScope> }
->()("@inventory/app/server/RequestTelemetry.service/RequestTelemetry") {
+export class RequestTelemetry extends Context.Service<RequestTelemetry, RequestTelemetryShape>()(
+  "@inventory/app/server/RequestTelemetry.service/RequestTelemetry"
+) {
   /**
    * From the settings: an Effect DevTools client per request when EFFECT_DEVTOOLS_URL is set (development builds
    * only), the `Collector`'s exporters when one is provided, nothing at all when neither is.
@@ -112,46 +119,48 @@ export class RequestTelemetry extends Context.Service<
       // false and leaves the DevTools client out of the Worker (checked 2026-11-17: no `DevToolsClient` in `dist/`).
       const devTools = import.meta.env.DEV ? yield* devToolsSettings : O.none<URL>()
       const collector = yield* Collector
-      if (O.isNone(devTools) && O.isNone(collector)) return RequestTelemetry.of({ begin: Effect.succeed(off) })
-      return RequestTelemetry.of({
-        begin: Effect.gen(function* () {
-          const scope = yield* Scope.make()
-          const exports = O.isSome(collector)
-            ? yield* collector.value(scope)
-            : { tracer: Tracer.nativeTracer, context: Context.empty() }
-          const now = yield* Clock.currentTimeMillis
-          // DevTools wraps the collector's tracer, so it sees every span the collector does.
-          const traced =
-            import.meta.env.DEV && O.isSome(devTools) && Number(now) - devToolsMissedAt > 30_000
-              ? yield* Effect.map(
-                  Effect.timed(
-                    Layer.buildWithScope(
-                      DevTools.layer(devTools.value.href).pipe(
-                        Layer.provide(Layer.succeed(Tracer.Tracer, exports.tracer))
-                      ),
-                      scope
-                    )
-                  ),
-                  ([took, context]) => {
-                    // The build gives up waiting after a second: nothing answered.
-                    if (Duration.toMillis(took) >= 950) devToolsMissedAt = Number(now)
-                    return Context.get(context, Tracer.Tracer)
-                  }
-                )
-              : exports.tracer
-          const counting = countingOpenSpans(traced)
-          return {
-            context: Context.add(exports.context, Tracer.Tracer, counting.tracer),
-            // Closing the scope is the flush: each exporter sends what it holds as it closes, and the DevTools client
-            // drains its queue. Bounded, so a collector that does not answer holds the request's `waitUntil` a few
-            // seconds at most, and never the answer itself.
-            done: Effect.gen(function* () {
-              yield* counting.settled.pipe(Effect.timeoutOption("2 seconds"))
-              yield* Scope.close(scope, Exit.void).pipe(Effect.timeoutOption("4 seconds"))
-            })
-          }
-        })
+      if (O.isNone(devTools) && O.isNone(collector)) {
+        const begin: RequestTelemetryShape["begin"] = Effect.succeed(off)
+        return RequestTelemetry.of({ begin })
+      }
+      const begin: RequestTelemetryShape["begin"] = Effect.gen(function* () {
+        const scope = yield* Scope.make()
+        const exports = O.isSome(collector)
+          ? yield* collector.value(scope)
+          : { tracer: Tracer.nativeTracer, context: Context.empty() }
+        const now = yield* Clock.currentTimeMillis
+        // DevTools wraps the collector's tracer, so it sees every span the collector does.
+        const traced =
+          import.meta.env.DEV && O.isSome(devTools) && Number(now) - devToolsMissedAt > 30_000
+            ? yield* Effect.map(
+                Effect.timed(
+                  Layer.buildWithScope(
+                    DevTools.layer(devTools.value.href).pipe(
+                      Layer.provide(Layer.succeed(Tracer.Tracer, exports.tracer))
+                    ),
+                    scope
+                  )
+                ),
+                ([took, context]) => {
+                  // The build gives up waiting after a second: nothing answered.
+                  if (Duration.toMillis(took) >= 950) devToolsMissedAt = Number(now)
+                  return Context.get(context, Tracer.Tracer)
+                }
+              )
+            : exports.tracer
+        const counting = countingOpenSpans(traced)
+        return {
+          context: Context.add(exports.context, Tracer.Tracer, counting.tracer),
+          // Closing the scope is the flush: each exporter sends what it holds as it closes, and the DevTools client
+          // drains its queue. Bounded, so a collector that does not answer holds the request's `waitUntil` a few
+          // seconds at most, and never the answer itself.
+          done: Effect.gen(function* () {
+            yield* counting.settled.pipe(Effect.timeoutOption("2 seconds"))
+            yield* Scope.close(scope, Exit.void).pipe(Effect.timeoutOption("4 seconds"))
+          })
+        }
       })
+      return RequestTelemetry.of({ begin })
     })
   )
 }

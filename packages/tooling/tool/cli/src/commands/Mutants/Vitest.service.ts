@@ -5,13 +5,16 @@
  *
  * @packageDocumentation
  */
-import { $RepoCliId } from "@beep/identity/packages"
+
 import * as Context from "effect/Context"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
+
+import { $RepoCliId } from "@beep/identity/packages"
+
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { VitestReport } from "./Mutants.schema.ts"
@@ -49,20 +52,20 @@ export interface VitestAnswer {
   readonly tail: string
 }
 
+/** What vitest, started in a copy, does. */
+export interface VitestShape {
+  /** Whether vitest is there to be started; its path from the root when it is not. */
+  readonly missing: Effect.Effect<O.Option<string>>
+  /** Runs vitest in a copy and reads its report. */
+  readonly run: (request: VitestRun) => Effect.Effect<VitestAnswer, RepoError>
+}
+
 /**
  * Vitest, started in a copy.
  *
  * @category services
  */
-export class Vitest extends Context.Service<
-  Vitest,
-  {
-    /** Whether vitest is there to be started; its path from the root when it is not. */
-    readonly missing: Effect.Effect<O.Option<string>>
-    /** Runs vitest in a copy and reads its report. */
-    readonly run: (request: VitestRun) => Effect.Effect<VitestAnswer, RepoError>
-  }
->()($I`Vitest`) {
+export class Vitest extends Context.Service<Vitest, VitestShape>()($I`Vitest`) {
   /**
    * The repository's vitest, started with node in the copy as its root: its own module cache there, its JSON report in
    * `result.json` and what its default reporter and the tests printed in `vitest.log`, written as they print it, both
@@ -75,7 +78,9 @@ export class Vitest extends Context.Service<
       const repo = yield* Repo
       const entry = repo.join(repo.root, vitestEntry)
 
-      const run = Effect.fn("Vitest.run")(function* (request: VitestRun) {
+      const run: VitestShape["run"] = Effect.fn("Vitest.run")(function* (
+        request: VitestRun
+      ): Effect.fn.Return<VitestAnswer, RepoError> {
         const result = repo.join(request.copy, "result.json")
         const args = [
           entry,
@@ -114,10 +119,11 @@ export class Vitest extends Context.Service<
         } satisfies VitestAnswer
       })
 
-      return {
-        missing: Effect.map(repo.exists(entry), (there) => (there ? O.none<string>() : O.some(vitestEntry))),
-        run
-      }
+      const missing: VitestShape["missing"] = Effect.map(repo.exists(entry), (there) =>
+        there ? O.none<string>() : O.some(vitestEntry)
+      )
+
+      return Vitest.of({ missing, run })
     })
   )
 }

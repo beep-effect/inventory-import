@@ -1,24 +1,27 @@
-import { emptyTable } from "./support/catalog.ts"
-import { assertSome } from "@effect/vitest/utils"
-// Removing an open import. The rules that hurt when wrong: a card for an import that no longer exists must not stay
-// on the first screen (after a refusal the list is asked again), an import somebody already removed counts as removed,
-// and nothing of a removed import is kept in the tab, its staged rows least of all.
-import { OrganizationId } from "@inventory/kernel/Ids"
 import { describe, expect, it } from "@effect/vitest"
+import { assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as O from "effect/Option"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+
 import { vi } from "vitest"
-import { AlreadyImported, ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
+
 import { OpenImports } from "@inventory/catalog-contract/Import/Import.read"
-import { draftOf } from "../src/Draft.atoms.ts"
-import { Side, emptyDraft, startAgain } from "../src/Draft.state.ts"
-import type { Draft } from "../src/Draft.state.ts"
-import { importTable, openImports, openWorkbook, removeImport } from "../src/Imports.atoms.ts"
+import { AlreadyImported, ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import { SheetChoice } from "@inventory/catalog-domain/Reading/values/SheetChoice.value"
+import { importTable, openImports, openWorkbook, removeImport } from "@inventory/catalog-web/Imports"
+// Removing an open import. The rules that hurt when wrong: a card for an import that no longer exists must not stay
+// on the first screen (after a refusal the list is asked again), an import somebody already removed counts as removed,
+// and nothing of a removed import is kept in the tab, its staged rows least of all.
+import { OrganizationId } from "@inventory/kernel/Ids"
+
+import { draftOf } from "../src/Draft.atoms.ts"
+import type { Draft } from "../src/Draft.state.ts"
+import { Side, emptyDraft, startAgain } from "../src/Draft.state.ts"
+import { emptyTable } from "./support/catalog.ts"
 import { importNo, registryWith, viewAt } from "./support/catalog.ts"
 
 // Removing reads the browser's address (it leaves one that names the import: `RemoveImportAddress.test.ts`); here it

@@ -1,0 +1,358 @@
+import { describe, expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import * as R from "effect/Record"
+import * as Str from "effect/String"
+
+import type { RepoError } from "../src/Cli.errors.ts"
+import { Repo } from "../src/Repo.service.ts"
+import { render } from "../src/Report.schema.ts"
+import { decisions, decisionsSentence, frozenPath } from "../src/commands/Decisions/Decisions.check.ts"
+import { entriesOf, field, rowEntry, slugOf } from "../src/commands/Decisions/Decisions.rules.ts"
+import { listDecisions, moveDecisions, moveSentence } from "../src/commands/Decisions/Decisions.task.ts"
+import { inTree, json, onMain, printed } from "./support/tree.ts"
+
+const log = "explorations/a/DECISIONS.md"
+const logText = "---\ntype: Decisions\n---\n\n# Decisions\n\n### 1. An old one (2026-11-01)\n\nAnswer: yes.\n"
+const decision = (state: string) =>
+  `---\ntype: Decision\ntitle: "One thing"\ndate: 2026-11-29\nstate: ${state}\n---\n\nAnswer: yes.\n`
+
+/** Writes the hash of each log named into `frozen.json`, as the freeze did. */
+const freeze = Effect.fn("test.freeze")(function* (
+  logs: ReadonlyArray<string>
+): Effect.fn.Return<void, RepoError, Repo> {
+  const repo = yield* Repo
+  const hashes = yield* Effect.forEach(
+    logs,
+    (file) => Effect.flatMap(repo.bytes(repo.join(repo.root, file)), repo.sha256),
+    { concurrency: 1 }
+  )
+  yield* repo.write(repo.join(repo.root, frozenPath), json(R.fromEntries(A.zip(logs, hashes))))
+})
+
+const checked = Effect.map(decisions(), render(decisionsSentence))
+
+describe("docs check, the decisions", () => {
+  it.effect("holds a frozen log that is as it was frozen, and a decision file that is whole", () =>
+    Effect.gen(function* () {
+      const report = yield* inTree(
+        { [log]: logText, "explorations/a/decisions/2026-11-29-one-thing.md": decision("answered") },
+        Effect.andThen(freeze([log]), checked)
+      )
+      expect(printed(report)).toEqual([
+        "out: docs:check OK  1 frozen logs are as they were frozen; 1 decision files are named and say their state"
+      ])
+    })
+  )
+
+  it.effect("refuses an entry added to a frozen log, and names the command that moves it", () =>
+    Effect.gen(function* () {
+      const report = yield* inTree(
+        { [log]: logText },
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          yield* freeze([log])
+          yield* repo.write(repo.join(repo.root, log), `${logText}\n### 2. A new one (2026-11-29)\n\nAnswer: no.\n`)
+          return yield* checked
+        })
+      )
+      expect(report.failed).toBe(true)
+      expect(printed(report)[0]).toMatch(
+        /^err: docs:check FAIL {2}explorations\/a\/DECISIONS\.md is frozen and was changed\./
+      )
+      expect(printed(report)[0]).toContain("bun run beep decisions move")
+    })
+  )
+
+  it.effect("refuses a frozen log that is gone, and a log nobody froze", () =>
+    Effect.gen(function* () {
+      const report = yield* inTree(
+        { [frozenPath]: json({ [log]: "0" }), "goals/b/VERDICTS.md": "# Verdicts\n", "DECISIONS.md": "# Decisions\n" },
+        checked
+      )
+      expect(printed(report)).toEqual([
+        "err: docs:check FAIL  explorations/a/DECISIONS.md is frozen and is gone: put it back as main has it.",
+        expect.stringMatching(/^err: docs:check FAIL {2}DECISIONS\.md is a new log\. .* decisions\/<date>-<slug>\.md/),
+        expect.stringMatching(/^err: docs:check FAIL {2}goals\/b\/VERDICTS\.md is a new log\. .* goals\/b\/decisions\//)
+      ])
+    })
+  )
+
+  it.effect(
+    "refuses a decision file with a number for a name, a state nobody names, or a date that is not its name's",
+    () =>
+      Effect.gen(function* () {
+        const report = yield* inTree(
+          {
+            "goals/b/decisions/36-a-number.md": decision("answered"),
+            "goals/b/decisions/2026-11-29-decided.md": decision("decided"),
+            "goals/b/decisions/2026-11-28-another-day.md": decision("open"),
+            "goals/b/decisions/2026-11-29-bare.md": "Answer: yes.\n"
+          },
+          checked
+        )
+        expect(A.map(printed(report), (line) => Str.slice(0, 97)(line))).toEqual([
+          "err: docs:check FAIL  goals/b/decisions/2026-11-28-another-day.md has no usable 'date' in its fro",
+          "err: docs:check FAIL  goals/b/decisions/2026-11-29-bare.md has no usable 'type' in its frontmatte",
+          "err: docs:check FAIL  goals/b/decisions/2026-11-29-bare.md has no usable 'title' in its frontmatt",
+          "err: docs:check FAIL  goals/b/decisions/2026-11-29-bare.md has no usable 'date' in its frontmatte",
+          "err: docs:check FAIL  goals/b/decisions/2026-11-29-bare.md has no usable 'state' in its frontmatt",
+          "err: docs:check FAIL  goals/b/decisions/2026-11-29-decided.md has no usable 'state' in its frontm",
+          "err: docs:check FAIL  goals/b/decisions/36-a-number.md is not named <date>-<slug>.md (2026-11-29-"
+        ])
+      })
+  )
+})
+
+describe("the decisions' rules", () => {
+  it("reads a frontmatter field with or without quotes, and none from a file with no frontmatter", () => {
+    expect(field("title")('---\ntitle: "A \\"quoted\\" one"\n---\n')).toEqual(O.some('A "quoted" one'))
+    expect(field("state")("---\nstate: open\n---\nstate: later\n")).toEqual(O.some("open"))
+    expect(field("state")("state: open\n")).toEqual(O.none())
+  })
+
+  it("makes a slug of sixty characters at most, cut at a word", () => {
+    expect(slugOf("No `throw` statement, repository wide")).toBe("no-throw-statement-repository-wide")
+    const long = slugOf("idiom rules, round three: the places step 6 left and what is done with each of them")
+    expect(long).toBe("idiom-rules-round-three-the-places-step-6-left-and-what-is")
+    expect(slugOf("—")).toBe("entry")
+  })
+
+  it("cuts added lines into entries at the first heading's depth, each with the day its heading names", () => {
+    const added = entriesOf([
+      "",
+      "### 2026-11-29 — no `throw` statement",
+      "",
+      "Question: why?",
+      "",
+      "#### A part of it",
+      "",
+      "### 14. Another one (2026-11-28)",
+      "Answer: yes.",
+      "",
+      "### No day here"
+    ])
+    expect(added.stray).toEqual(O.none())
+    expect(added.entries).toEqual([
+      { title: "no `throw` statement", date: O.some("2026-11-29"), body: ["Question: why?", "", "#### A part of it"] },
+      { title: "Another one", date: O.some("2026-11-28"), body: ["Answer: yes."] },
+      { title: "No day here", date: O.none(), body: [] }
+    ])
+    expect(entriesOf(["a line in an old entry", "### New"]).stray).toEqual(O.some("a line in an old entry"))
+  })
+})
+
+describe("decisions list", () => {
+  it("reads a row added to a table as an entry under its heading, and none where it is not one decision", () => {
+    const table = A.join(
+      [
+        "| Decision | Options | Who decided |",
+        "| --- | --- | --- |",
+        "| Sure fixes | Applied; one click | same |",
+        "| A \\| B (2026-11-28) |  | I chose |",
+        "| Too | few |",
+        "|  | no title | same |",
+        "",
+        "| Loose | row |"
+      ],
+      "\n"
+    )
+    expect(rowEntry(table)("| Sure fixes | Applied; one click | same |")).toEqual(
+      O.some({
+        title: "Sure fixes",
+        date: O.none(),
+        body: ["**Decision:** Sure fixes", "", "**Options:** Applied; one click", "", "**Who decided:** same"]
+      })
+    )
+    expect(rowEntry(table)("| A \\| B (2026-11-28) |  | I chose |")).toEqual(
+      O.some({
+        title: "A | B (2026-11-28)",
+        date: O.some("2026-11-28"),
+        body: ["**Decision:** A | B (2026-11-28)", "", "**Who decided:** I chose"]
+      })
+    )
+    expect(
+      A.map(
+        ["| Too | few |", "|  | no title | same |", "| Loose | row |", "| Decision | Options | Who decided |", "| x |"],
+        (row) => O.isNone(rowEntry(table)(row))
+      )
+    ).toEqual([true, true, true, true, true])
+    const added = entriesOf(["| Sure fixes | a | same |", "", "| --- | --- |", "### New"])
+    expect(added.rows).toEqual(["| Sure fixes | a | same |"])
+    expect(added.stray).toEqual(O.some("| --- | --- |"))
+  })
+
+  it.effect("prints each folder's decisions with date, state and title, and only the packet named", () =>
+    Effect.gen(function* () {
+      const tree = {
+        "explorations/a/decisions/2026-11-29-one-thing.md": decision("answered"),
+        "goals/b/decisions/2026-11-29-other.md": decision("open")
+      }
+      const all = yield* inTree(tree, listDecisions([]))
+      const one = yield* inTree(tree, listDecisions(["goals/b/"]))
+      const none = yield* inTree(tree, listDecisions(["goals/none"]))
+      expect(all).toEqual([
+        "explorations/a/decisions/",
+        "  2026-11-29  answered    One thing  (2026-11-29-one-thing.md)",
+        "goals/b/decisions/",
+        "  2026-11-29  open        One thing  (2026-11-29-other.md)"
+      ])
+      expect(one).toEqual(["goals/b/decisions/", "  2026-11-29  open        One thing  (2026-11-29-other.md)"])
+      expect(none).toEqual(["No decision files."])
+    })
+  )
+})
+
+describe("decisions move", () => {
+  it.effect("moves the entries a branch added into files, word for word, and puts the log back", () =>
+    Effect.gen(function* () {
+      const answer = yield* inTree(
+        { [log]: logText },
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          yield* freeze([log])
+          yield* onMain()
+          yield* repo.write(
+            repo.join(repo.root, log),
+            `${logText}\n### 2. A new one (2026-11-29)\n\nAnswer: no, "never".\n\n### 3. A new one (2026-11-29)\n\nSecond.\n`
+          )
+          const report = yield* Effect.map(moveDecisions("main"), render(moveSentence))
+          const first = yield* repo.text(repo.join(repo.root, "explorations/a/decisions/2026-11-29-a-new-one.md"))
+          const second = yield* repo.text(repo.join(repo.root, "explorations/a/decisions/2026-11-29-a-new-one-2.md"))
+          const after = yield* repo.text(repo.join(repo.root, log))
+          const held = yield* checked
+          return { report, first, second, after, held }
+        })
+      )
+      expect(printed(answer.report)).toEqual([
+        "out: decisions move  explorations/a/DECISIONS.md: an entry is now explorations/a/decisions/2026-11-29-a-new-one.md",
+        "out: decisions move  explorations/a/DECISIONS.md: an entry is now explorations/a/decisions/2026-11-29-a-new-one-2.md",
+        "out: decisions move  explorations/a/DECISIONS.md is as its base has it"
+      ])
+      expect(answer.first).toBe(
+        '---\ntype: Decision\ntitle: "A new one"\ndate: 2026-11-29\nstate: answered\n---\n\nAnswer: no, "never".\n'
+      )
+      expect(answer.second).toContain("\n\nSecond.\n")
+      expect(answer.after).toBe(logText)
+      expect(answer.held.failed).toBe(false)
+    })
+  )
+
+  it.effect("moves a row a branch added to a table of the root log into a file, and puts the log back", () =>
+    Effect.gen(function* () {
+      const root = "DECISIONS.md"
+      const head = "# Decisions\n\n## What I chose\n\n| Decision | Options | Who decided |\n| --- | --- | --- |\n"
+      const old = `${head}| The plan | Ambitious; Safe | same |\n\n## With another hour\n\nSearch.\n`
+      const answer = yield* inTree(
+        { [root]: old },
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          yield* freeze([root])
+          yield* onMain()
+          yield* repo.write(
+            repo.join(repo.root, root),
+            `${head}| The plan | Ambitious; Safe | same |\n| Edit again | The row; the form | I chose "the row" (2026-11-28) |\n\n## With another hour\n\nSearch.\n`
+          )
+          const report = yield* Effect.map(moveDecisions("main"), render(moveSentence))
+          const file = yield* repo.text(repo.join(repo.root, "decisions/2026-11-28-edit-again.md"))
+          const after = yield* repo.text(repo.join(repo.root, root))
+          const held = yield* checked
+          return { report, file, after, held }
+        })
+      )
+      expect(printed(answer.report)).toEqual([
+        "out: decisions move  DECISIONS.md: an entry is now decisions/2026-11-28-edit-again.md",
+        "out: decisions move  DECISIONS.md is as its base has it"
+      ])
+      expect(answer.file).toBe(
+        '---\ntype: Decision\ntitle: "Edit again"\ndate: 2026-11-28\nstate: answered\n---\n\n**Decision:** Edit again\n\n**Options:** The row; the form\n\n**Who decided:** I chose "the row" (2026-11-28)\n'
+      )
+      expect(answer.after).toBe(old)
+      expect(answer.held.failed).toBe(false)
+    })
+  )
+
+  it.effect("leaves a log whose added row has fewer cells than its table, writes nothing, and says so", () =>
+    Effect.gen(function* () {
+      const root = "DECISIONS.md"
+      const old =
+        "# Decisions\n\n| Decision | Options | Who decided |\n| --- | --- | --- |\n| The plan | Safe | same |\n"
+      const answer = yield* inTree(
+        { [root]: old },
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          yield* freeze([root])
+          yield* onMain()
+          yield* repo.write(repo.join(repo.root, root), `${old}| Edit again | the row |\n`)
+          const report = yield* Effect.map(moveDecisions("main"), render(moveSentence))
+          const written = yield* repo.exists(repo.join(repo.root, "decisions"))
+          return { report, written }
+        })
+      )
+      expect(answer.report.failed).toBe(true)
+      expect(printed(answer.report)[0]).toContain('at "| Edit again | the row |"')
+      expect(answer.written).toBe(false)
+    })
+  )
+
+  it.effect("moves an entry added after a last line that had no line break", () =>
+    Effect.gen(function* () {
+      const bare = Str.replace(/\n$/, "")(logText)
+      const answer = yield* inTree(
+        { [log]: bare },
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          yield* freeze([log])
+          yield* onMain()
+          yield* repo.write(repo.join(repo.root, log), `${bare}\n\n### 2. A new one (2026-11-29)\n\nAnswer: no.\n`)
+          const report = yield* Effect.map(moveDecisions("main"), render(moveSentence))
+          const after = yield* repo.text(repo.join(repo.root, log))
+          return { report, same: after === bare }
+        })
+      )
+      expect(answer.report.failed).toBe(false)
+      expect(printed(answer.report)).toHaveLength(2)
+      expect(answer.same).toBe(true)
+    })
+  )
+
+  it.effect("leaves a log whose old entry was edited, writes nothing, and says so", () =>
+    Effect.gen(function* () {
+      const answer = yield* inTree(
+        { [log]: logText },
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          yield* freeze([log])
+          yield* onMain()
+          const edited = `${Str.replace("Answer: yes.", "Answer: no.")(logText)}\n### 2. A new one (2026-11-29)\n`
+          yield* repo.write(repo.join(repo.root, log), edited)
+          const report = yield* Effect.map(moveDecisions("main"), render(moveSentence))
+          const after = yield* repo.text(repo.join(repo.root, log))
+          const written = yield* repo.exists(repo.join(repo.root, "explorations/a/decisions"))
+          return { report, same: after === edited, written }
+        })
+      )
+      expect(answer.report.failed).toBe(true)
+      expect(printed(answer.report)[0]).toMatch(
+        /^err: decisions move FAIL {2}explorations\/a\/DECISIONS\.md: .* at "Answer: yes\."/
+      )
+      expect(answer.same).toBe(true)
+      expect(answer.written).toBe(false)
+    })
+  )
+
+  it.effect("says so when no frozen log differs from its base", () =>
+    Effect.gen(function* () {
+      const report = yield* inTree(
+        { [log]: logText },
+        Effect.gen(function* () {
+          yield* freeze([log])
+          yield* onMain()
+          return yield* Effect.map(moveDecisions("main"), render(moveSentence))
+        })
+      )
+      expect(printed(report)).toEqual(["out: decisions move  no frozen log differs from its base: nothing to move"])
+    })
+  )
+})

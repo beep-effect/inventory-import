@@ -4,22 +4,32 @@
  *
  * @packageDocumentation
  */
-import { identity } from "effect/Function"
-import { LayoutGridIcon } from "lucide-react"
+
 import { useAtom, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import { identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import * as Atom from "effect/reactivity/Atom"
-import * as Str from "effect/String"
 import * as S from "effect/Schema"
-import * as Effect from "effect/Effect"
+import * as Str from "effect/String"
+import * as Atom from "effect/reactivity/Atom"
+
+import { LayoutGridIcon } from "lucide-react"
 import { toast } from "sonner"
-import { AppShell } from "@/components/app/AppShell.component"
-import { ReviewRegion } from "@inventory/review/ReviewRegion"
+
 import { proposing } from "@inventory/review/ReviewDraft"
-import { Problem, ProblemKind, ReviewColumn, ReviewRow } from "@inventory/review/ReviewTypes"
+import { ReviewRegion } from "@inventory/review/ReviewRegion"
 import type { ReviewState } from "@inventory/review/ReviewTypes"
+import { Problem, ProblemKind, ReviewColumn, ReviewRow } from "@inventory/review/ReviewTypes"
+import {
+  activity,
+  columns,
+  columnsUnmatched,
+  makeRows,
+  problemKinds,
+  recheck
+} from "@inventory/review/fixtures/fabrication"
 import { Button } from "@inventory/ui/components/button"
 import {
   DropdownMenu,
@@ -28,14 +38,9 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger
 } from "@inventory/ui/components/dropdown-menu"
-import {
-  activity,
-  columns,
-  columnsUnmatched,
-  makeRows,
-  problemKinds,
-  recheck
-} from "../../../../../packages/review/test/fixtures/fabrication.ts"
+
+import { AppShell } from "@/components/app/AppShell.component"
+
 import { JobsReview } from "./gallery/JobsReview.screen.tsx"
 
 const states = [

@@ -5,21 +5,25 @@
  *
  * @packageDocumentation
  */
-import * as Str from "effect/String"
-import { Csv } from "@beep/csv/Csv"
-import { CsvReadOptions, delimiterName } from "@beep/csv/CsvOptions"
-import { CsvRead } from "@beep/csv/CsvRead"
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
-import { describeCsv, describeRows } from "@inventory/catalog-domain/Reading/SheetLayout.rules"
-import type { GridRow } from "@inventory/catalog-domain/Reading/SheetLayout.rules"
-import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+import * as Str from "effect/String"
+
+import { Csv } from "@beep/csv/Csv"
+import { CsvReadOptions, delimiterName } from "@beep/csv/CsvOptions"
+import { CsvRead } from "@beep/csv/CsvRead"
+
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
-import type { SpreadsheetTable } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
+import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+import type { GridRow } from "@inventory/catalog-domain/Reading/SheetLayout.rules"
+import { describeCsv, describeRows } from "@inventory/catalog-domain/Reading/SheetLayout.rules"
 import { Cell } from "@inventory/catalog-domain/Reading/values/Cell.value"
 import { Note } from "@inventory/catalog-domain/Reading/values/Note.value"
 import { rowsAbout } from "@inventory/catalog-domain/Staging/Upload.rules"
+import type { SpreadsheetTable } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
+
 import type { ReadProgress } from "./read.ts"
 
 const textCell = (text: string): Cell =>

@@ -9,15 +9,20 @@
  *
  * @packageDocumentation
  */
-import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Formatter from "effect/Formatter"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Tuple from "effect/Tuple"
+
 import * as N3 from "n3"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import { Iri, IriNode, LiteralNode, TextNode, Triple } from "./Graph.schema.ts"
 import { $OntologyId } from "./internal/identity.ts"
 
@@ -126,7 +131,7 @@ export const parseTurtle: {
   ): Effect.fn.Return<ReadonlyArray<ParsedTriple>, TurtleRefused> {
     const quads = yield* Effect.try({
       try: () => new N3.Parser({ baseIRI: `${base}/`, format: "text/turtle" }).parse(text),
-      catch: (cause) => TurtleRefused.make({ reason: `the text does not parse: ${String(cause)}` })
+      catch: (cause) => TurtleRefused.make({ reason: `the text does not parse: ${Formatter.format(cause)}` })
     })
     const parsed: Array<ParsedTriple> = []
     for (const quad of quads) {
@@ -137,7 +142,8 @@ export const parseTurtle: {
       }
       const triple = yield* Effect.mapError(
         decodeParsed({ subject: subject.value, predicate: quad.predicate.value, object: object.value }),
-        (cause) => TurtleRefused.make({ reason: `the text states something no graph here holds: ${String(cause)}` })
+        (cause) =>
+          TurtleRefused.make({ reason: `the text states something no graph here holds: ${Formatter.format(cause)}` })
       )
       parsed.push(triple)
     }

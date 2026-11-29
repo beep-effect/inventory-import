@@ -6,20 +6,24 @@
  *
  * @packageDocumentation
  */
-import * as Domain from "@alchemy.run/domain"
-import type { Servable } from "@alchemy.run/domain/Api"
-import type * as Rejection from "@alchemy.run/domain/Rejection"
+
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import * as Domain from "@alchemy.run/domain"
+import type { Servable } from "@alchemy.run/domain/Api"
+import type * as Rejection from "@alchemy.run/domain/Rejection"
+
+import { Catalog } from "@inventory/catalog-domain/Catalog.model"
+import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
+
 import { CatalogApi } from "../src/Catalog.api.ts"
-import { Catalog } from "../src/Catalog.model.ts"
 import { CatalogMemberApi } from "../src/CatalogMember.api.ts"
 import { CatalogServerApi } from "../src/CatalogServer.api.ts"
-import { Import } from "../src/Import/Import.aggregate.ts"
 
 /** A declaration as this check reads it: its name and its description, if it has one. */
 type Said = { readonly name: string; readonly description: O.Option<string> }
@@ -82,10 +86,12 @@ const apis: ReadonlyArray<Serving> = [CatalogApi, CatalogMemberApi, CatalogServe
 
 describe("says what it is", () => {
   it("every Api and everything it serves: each command, its events and rejections, each view, stream and query", () => {
-    // Fifteen commands, the status view, and both history queries.
-    expect(CatalogApi.serves.length).toBe(18)
-    // The item's four commands are on neither of the two Apis the host serves.
-    expect(CatalogMemberApi.serves.length + CatalogServerApi.serves.length).toBe(14)
+    // The model's fifteen commands, the ImportStatus view, the ImportActs stream and both history queries.
+    expect(CatalogApi.serves.length).toBe(19)
+    // A member's six commands, the view, stream and two queries, and the server's five commands, are fifteen of those,
+    // each once (`CatalogApis.api.test.ts`, `ImportStatus.api.test.ts`). The item's four are on neither: nothing sends
+    // them yet, and `CatalogApi` holds what they say.
+    expect(CatalogMemberApi.serves.length + CatalogServerApi.serves.length).toBe(15)
     expect(silentServed(apis)).toEqual([])
   })
 

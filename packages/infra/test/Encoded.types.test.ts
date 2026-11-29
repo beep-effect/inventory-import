@@ -4,12 +4,15 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expectTypeOf, it } from "vitest"
-import type * as M0 from "../src/InfraStage.service.ts"
-import type * as M1 from "../src/OpReferences.stack.ts"
-import type * as M2 from "../src/Stage.schema.ts"
-import type * as M3 from "../src/StagePlan.rules.ts"
-import type * as M4 from "../src/TurboCache.rules.ts"
+
+import type * as M0 from "@beep/infra/InfraStage"
+import type * as M1 from "@beep/infra/OpReferencesSecrets"
+import type * as M2 from "@beep/infra/Stage"
+import type * as M3 from "@beep/infra/StagePlan"
+import type * as M4 from "@beep/infra/TurboCache"
+
 import type * as M5 from "../src/internal/Secret.ts"
 
 describe("each written-out Encoded", () => {

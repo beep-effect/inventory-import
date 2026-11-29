@@ -1,26 +1,34 @@
-import type { ReviewColumn } from "@inventory/review/ReviewTypes"
-// The review region's own state beside the draft, wired: the region holds its decisions with their undo history
-// (`reviewState`), and the draft says when it must start again from what is shown now. What is held here is that the
-// region really does: after another person's row arrives, what the region reads is what the screen shows, said once
-// as a change from another screen, and not said for the person's own match; and a return inside the idle time, when
-// the view changed meanwhile, does not find the region as it was.
+/**
+ * The review region's own state beside the draft, wired: the region holds its decisions with their undo history
+ * (`reviewState`), and the draft says when it must start again from what is shown now. What is held here is that the
+ * region really does: after another person's row arrives, what the region reads is what the screen shows, said once
+ * as a change from another screen, and not said for the person's own match; and a return inside the idle time, when
+ * the view changed meanwhile, does not find the region as it was.
+ *
+ * @packageDocumentation
+ */
+
 import { describe, expect, it } from "@effect/vitest"
-import * as Effect from "effect/Effect"
-import * as A from "effect/Array"
 import { assertTrue } from "@effect/vitest/utils"
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as HttpApiError from "effect/http-api/HttpApiError"
+
 import { vi } from "vitest"
-import { act, saved } from "@inventory/review/ReviewDraft"
-import { ReviewRow } from "@inventory/review/ReviewTypes"
+
+import type { SaveRequest, SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
-import type { SavedDecisions, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
-import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { importView, importViewShown } from "@inventory/catalog-web/Imports"
+import { act, saved } from "@inventory/review/ReviewDraft"
+import type { ReviewColumn } from "@inventory/review/ReviewTypes"
+import { ReviewRow } from "@inventory/review/ReviewTypes"
+
 import { draftOf } from "../src/Draft.atoms.ts"
 import { DraftEvent } from "../src/Draft.state.ts"
-import { importView, importViewShown } from "../src/Imports.atoms.ts"
 import {
   draftEvents,
   followDraft,
@@ -30,7 +38,7 @@ import {
   reviewStateAt,
   rowsNotSaved
 } from "../src/ReviewDraft.atoms.ts"
-import { importNo, registryFor, viewAt, registryStart } from "./support/catalog.ts"
+import { importNo, registryFor, registryStart, viewAt } from "./support/catalog.ts"
 
 /** These rule-only cases declare no drawing columns; the same domain is reused between decisions. */
 const reviewColumns: ReadonlyArray<ReviewColumn> = []

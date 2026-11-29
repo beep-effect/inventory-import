@@ -3,23 +3,17 @@
  *
  * @packageDocumentation
  */
+
 "use client"
 
 import { useAtomValue } from "@effect/atom-react"
 import * as Atom from "effect/reactivity/Atom"
-import {
-  createContext,
-  // The parts read the carousel's Embla ref and API from the draw, as faceted.tsx and sortable.tsx do; an atom would
-  // need them written during the draw or after it, in an effect.
-  // oxlint-disable-next-line no-restricted-imports
-  useContext,
-  useId
-} from "react"
-import type { RefObject } from "react"
+
 import { cn } from "cn"
-import useEmblaCarousel from "embla-carousel-react"
 import type { UseEmblaCarouselType } from "embla-carousel-react"
+import useEmblaCarousel from "embla-carousel-react"
 import { ArrowLeft, ArrowRight } from "lucide-react"
+import * as React from "react"
 
 import { Button } from "@inventory/ui/components/button"
 
@@ -45,10 +39,13 @@ type CarouselContextProps = {
   canScrollNext: boolean
 } & CarouselProps
 
-const CarouselContext = createContext<CarouselContextProps | null>(null)
+const CarouselContext = React.createContext<CarouselContextProps | null>(null)
 
 function useCarousel() {
-  const context = useContext(CarouselContext)
+  // The parts read the carousel's Embla ref and API from the draw, as faceted.tsx and sortable.tsx do; an atom would
+  // need them written during the draw or after it, in an effect.
+  // oxlint-disable-next-line no-restricted-properties
+  const context = React.useContext(CarouselContext)
 
   if (!context) {
     throw new Error("useCarousel must be used within a <Carousel />")
@@ -67,7 +64,7 @@ const carouselEdges = Atom.family((_instance: string) =>
 
 /** One carousel on screen: the `setApi` it was last drawn with, and the plugin that follows its Embla API. */
 interface CarouselInstance {
-  readonly setApi: RefObject<((api: CarouselApi) => void) | undefined>
+  readonly setApi: React.RefObject<((api: CarouselApi) => void) | undefined>
   readonly follow: EmblaPluginType
 }
 
@@ -80,7 +77,7 @@ interface CarouselInstance {
 const carouselInstance = Atom.family((instance: string) =>
   Atom.readable((get): CarouselInstance => {
     const registry = get.registry
-    const setApi: RefObject<((api: CarouselApi) => void) | undefined> = { current: undefined }
+    const setApi: React.RefObject<((api: CarouselApi) => void) | undefined> = { current: undefined }
     let following: NonNullable<CarouselApi> | undefined
     const onSelect = (api: NonNullable<CarouselApi>) => {
       registry.set(carouselEdges(instance), { canScrollPrev: api.canScrollPrev(), canScrollNext: api.canScrollNext() })
@@ -114,7 +111,7 @@ function Carousel({
   children,
   ...props
 }: React.ComponentProps<"div"> & CarouselProps) {
-  const id = useId()
+  const id = React.useId()
   const carousel = useAtomValue(carouselInstance(id))
   const [carouselRef, api] = useEmblaCarousel(
     {

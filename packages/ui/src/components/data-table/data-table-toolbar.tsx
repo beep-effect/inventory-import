@@ -3,17 +3,22 @@
  *
  * @packageDocumentation
  */
+
 "use client"
 
 import * as A from "effect/Array"
-import { Subscribe } from "@tanstack/react-table"
+
 import type { Column, ReactTable, RowData } from "@tanstack/react-table"
+import { Subscribe } from "@tanstack/react-table"
 import { cn } from "cn"
-import { lazy, Suspense } from "react"
-import type { ChangeEvent, ComponentProps, ReactNode } from "react"
+import { CalendarIcon, PlusCircle, X } from "lucide-react"
+import * as React from "react"
 
+import { Button } from "@inventory/ui/components/button"
+import type { DataTableDateFilter as DateFilter } from "@inventory/ui/components/data-table/data-table-date-filter"
+import { DataTableFacetedFilter } from "@inventory/ui/components/data-table/data-table-faceted-filter"
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
-
+import type { DataTableSliderFilter as SliderFilter } from "@inventory/ui/components/data-table/data-table-slider-filter"
 import {
   FilterVariants,
   getColumnNumberOptions,
@@ -21,31 +26,26 @@ import {
   getFilterVariant,
   getIsNumberRangeColumn
 } from "@inventory/ui/components/data-table/data-table-utils"
-import type { DataTableDateFilter as DateFilter } from "@inventory/ui/components/data-table/data-table-date-filter"
-import { DataTableFacetedFilter } from "@inventory/ui/components/data-table/data-table-faceted-filter"
-import type { DataTableSliderFilter as SliderFilter } from "@inventory/ui/components/data-table/data-table-slider-filter"
 import { DataTableViewOptions } from "@inventory/ui/components/data-table/data-table-view-options"
-import { Button } from "@inventory/ui/components/button"
 import { Input } from "@inventory/ui/components/input"
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@inventory/ui/components/input-group"
-import { CalendarIcon, PlusCircle, X } from "lucide-react"
 
 // The date and range filters bring a calendar, a date library and a slider: more code than the rest of a table's
 // page, for buttons few people press. They arrive after the table, each with a stand-in of the same size.
 // Cast back to the generic components: React.lazy keeps the props but not the row type.
-const DataTableDateFilter = lazy(() =>
+const DataTableDateFilter = React.lazy(() =>
   import("@inventory/ui/components/data-table/data-table-date-filter").then((module) => ({
     default: module.DataTableDateFilter
   }))
 ) as unknown as typeof DateFilter
-const DataTableSliderFilter = lazy(() =>
+const DataTableSliderFilter = React.lazy(() =>
   import("@inventory/ui/components/data-table/data-table-slider-filter").then((module) => ({
     default: module.DataTableSliderFilter
   }))
 ) as unknown as typeof SliderFilter
 
 /** The filter's button as it looks with nothing chosen, until its code arrives. */
-function FilterStandIn(props: { title: string; icon: ReactNode }) {
+function FilterStandIn(props: { title: string; icon: React.ReactNode }) {
   return (
     <Button variant="outline" className="max-w-full shrink" disabled>
       {props.icon}
@@ -60,7 +60,7 @@ const BOOLEAN_OPTIONS = [
   { label: "No", value: "false" }
 ]
 
-interface DataTableToolbarProps<TData extends RowData> extends ComponentProps<"div"> {
+interface DataTableToolbarProps<TData extends RowData> extends React.ComponentProps<"div"> {
   table: ReactTable<DataTableFeatures, TData, unknown>
   globalFilterPlaceholder?: string
   /**
@@ -73,7 +73,7 @@ interface DataTableToolbarProps<TData extends RowData> extends ComponentProps<"d
    * Local addition: the table's one search box, drawn first, alone at the left with Reset. With it, the quick
    * filters move to the right beside the menus, so the search reads first and the filters and actions after it.
    */
-  search?: ReactNode
+  search?: React.ReactNode
 }
 
 export function DataTableToolbar<TData extends RowData>({
@@ -171,9 +171,9 @@ function DataTableToolbarFilter<TData extends RowData>({ column }: DataTableTool
     number: () => {
       if (getIsNumberRangeColumn(column)) {
         return (
-          <Suspense fallback={<FilterStandIn title={title} icon={<PlusCircle />} />}>
+          <React.Suspense fallback={<FilterStandIn title={title} icon={<PlusCircle />} />}>
             <DataTableSliderFilter column={column} title={title} />
-          </Suspense>
+          </React.Suspense>
         )
       }
 
@@ -190,9 +190,9 @@ function DataTableToolbarFilter<TData extends RowData>({ column }: DataTableTool
     },
 
     date: () => (
-      <Suspense fallback={<FilterStandIn title={title} icon={<CalendarIcon />} />}>
+      <React.Suspense fallback={<FilterStandIn title={title} icon={<CalendarIcon />} />}>
         <DataTableDateFilter column={column} title={title} multiple />
-      </Suspense>
+      </React.Suspense>
     ),
 
     select: () => (
@@ -208,7 +208,7 @@ function DataTableToolbarFilter<TData extends RowData>({ column }: DataTableTool
   })
 }
 
-interface DataTableFilterInputProps<TData extends RowData> extends ComponentProps<"input"> {
+interface DataTableFilterInputProps<TData extends RowData> extends React.ComponentProps<"input"> {
   column: Column<DataTableFeatures, TData>
   unit?: string | undefined
 }
@@ -227,7 +227,8 @@ function DataTableFilterInput<TData extends RowData>({
           type,
           ...props,
           value: readFilterInputValue(filterValue),
-          onChange: (event: ChangeEvent<HTMLInputElement>) => column.setFilterValue(event.target.value || undefined)
+          onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
+            column.setFilterValue(event.target.value || undefined)
         }
 
         if (!unit) return <Input {...inputProps} className={className} />
