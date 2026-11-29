@@ -12,16 +12,16 @@ pull request is merged, or, for a step with none, when its record below is writt
 
 | # | Step | Pull request | Status |
 | --- | --- | --- | --- |
-| 1 | This packet | 28 | done: 2026-11-26 |
-| 2 | Benjamin's ruling on what waits for the person's session | none: a decision | done: 2026-11-26 (below) |
-| 3 | The person's session: prepared, run by Benjamin, written down | moved: [person-session](../person-session/PLAN.md) | moved: 2026-11-27 (below) |
-| 4 | `CLAUDE.md` as an index: which goal owns it, to what length, then the move | 39 | done: 2026-11-26 |
-| 5 | Measure `bun run check`: how long, and what a failure prints | the record below | done: 2026-11-26 |
-| 6 | One summary at the end of a failing check | 35 | done: 2026-11-26 |
-| 7 | `bun run check:changed` | 40 | done: 2026-11-26 |
-| 8 | A merge that finishes on its own | 47, the rule in `CLAUDE.md` | done: 2026-11-27 |
-| 9 | The worktrees and the main checkout | 36 | done: 2026-11-26 |
-| 10 | Close: the closing note, `status: done`, `bun run check:full` on main | 47 | done: 2026-11-27 |
+| 1 | This packet | 28 | done [notes](history/2026-11-29-status-notes.md) |
+| 2 | Benjamin's ruling on what waits for the person's session | none: a decision | done [notes](history/2026-11-29-status-notes.md) |
+| 3 | The person's session: prepared, run by Benjamin, written down | moved: [person-session](../person-session/PLAN.md) | dropped [notes](history/2026-11-29-status-notes.md) |
+| 4 | `CLAUDE.md` as an index: which goal owns it, to what length, then the move | 39 | done [notes](history/2026-11-29-status-notes.md) |
+| 5 | Measure `bun run check`: how long, and what a failure prints | the record below | done [notes](history/2026-11-29-status-notes.md) |
+| 6 | One summary at the end of a failing check | 35 | done [notes](history/2026-11-29-status-notes.md) |
+| 7 | `bun run check:changed` | 40 | done [notes](history/2026-11-29-status-notes.md) |
+| 8 | A merge that finishes on its own | 47, the rule in `CLAUDE.md` | done [notes](history/2026-11-29-status-notes.md) |
+| 9 | The worktrees and the main checkout | 36 | done [notes](history/2026-11-29-status-notes.md) |
+| 10 | Close: the closing note, `status: done`, `bun run check:full` on main | 47 | done [notes](history/2026-11-29-status-notes.md) |
 
 Every question was answered on 2026-11-26 ("Decided", below), and the last one on 2026-11-27. The goal is done. Step 3, prepared, moved to its own goal, [person-session](../person-session/SPEC.md), on Benjamin's answer; the hold of step 2 now ends there. The closing note is at the end.
 
