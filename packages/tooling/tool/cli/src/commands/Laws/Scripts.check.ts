@@ -53,6 +53,7 @@ import {
   standingWords
 } from "./internal/ledger.ts"
 import type { Ledger } from "./internal/ledger.ts"
+import { committedFiles, ledgerLawCases } from "./internal/listed.ts"
 import { runLinesAllowed, scriptFileKind, ScriptsKind, scriptLines, workflowPlaces } from "./internal/scriptsCode.ts"
 
 const $I = $RepoCliId.create("commands/Laws/Scripts.rules")
@@ -101,14 +102,7 @@ const isManifest = (file: string): boolean => file === "package.json" || Str.end
  */
 export const ScriptsFinding = S.TaggedUnion({
   Clean: {},
-  Refused: {
-    broken: S.Boolean.pipe(
-      S.annotateKey({ description: "Whether a place breaks the rule, or only the ledger or what it reads fails" })
-    )
-  },
-  Unlisted: {
-    why: S.String.pipe(S.annotateKey({ description: "What git said when it could not list the files" }))
-  },
+  ...ledgerLawCases,
   At: {
     place: S.String.pipe(S.annotateKey({ description: "The file, and the line where there is one, as file:line" })),
     kind: ScriptsKind.pipe(S.annotateKey({ description: "What kind of place runs a script" })),
@@ -120,9 +114,6 @@ export const ScriptsFinding = S.TaggedUnion({
       S.annotateKey({ description: "Whether its number rose above the ledger's, which is a new place" })
     ),
     words: S.String.pipe(S.annotateKey({ description: "How it moved, and what to do" }))
-  },
-  Ledger: {
-    said: S.String.pipe(S.annotateKey({ description: "What the ledger says against the files and against main" }))
   },
   Unread: {
     place: S.String.pipe(S.annotateKey({ description: "The file the law could not read, or an exception's path" })),
@@ -299,7 +290,6 @@ const againstLedger =
 export const scripts = Effect.fn("Scripts.scripts")(function* (
   exceptions: ReadonlyArray<ScriptsException>
 ): Effect.fn.Return<ReadonlyArray<ScriptsFinding>, RepoError, Repo> {
-  const repo = yield* Repo
   const ledger = yield* readLedger(scriptsLedger)
   if (Result.isFailure(ledger)) {
     return A.make(
@@ -307,26 +297,15 @@ export const scripts = Effect.fn("Scripts.scripts")(function* (
       ScriptsFinding.cases.Ledger.make({ said: ledger.failure })
     )
   }
-  const listed = yield* repo.run("git", [
-    "ls-files",
-    "-z",
-    "--cached",
-    "--others",
-    "--exclude-standard",
-    "--deduplicate"
-  ])
-  if (listed.code !== 0) {
+  // Every file, code or not; one git still lists but the change deleted holds no place.
+  const listed = yield* committedFiles(Str.isNonEmpty)
+  if (Result.isFailure(listed)) {
     return A.make(
       ScriptsFinding.cases.Refused.make({ broken: false }),
-      ScriptsFinding.cases.Unlisted.make({ why: Str.trim(listed.stderr) })
+      ScriptsFinding.cases.Unlisted.make({ why: listed.failure })
     )
   }
-  // A file git still lists but the change deleted is not there to read, and holds no place.
-  const files = yield* Effect.filter(
-    A.filter(Str.split("\0")(listed.stdout), Str.isNonEmpty),
-    (file) => repo.exists(repo.join(repo.root, file)),
-    { concurrency: 16 }
-  )
+  const files = listed.success
   const excepted = isExcepted(exceptions)
   const stale = A.filterMap(exceptions, ({ path }) =>
     A.some(files, (file) => isExcepted([{ path, why: "" }])(file))

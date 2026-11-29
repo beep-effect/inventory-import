@@ -17,6 +17,12 @@ export class VendorPatch extends S.Class<VendorPatch, { readonly brand: unique s
   { reason: S.optionalKey(S.Unknown).pipe(S.annotateKey({ description: "Why the file differs from upstream" })) },
   $I.annote("VendorPatch", { description: "A deliberate change to a vendored source file, with its reason" })
 ) {}
+/** `VendorPatch` on the wire. */
+export declare namespace VendorPatch {
+  export interface Encoded {
+    readonly reason?: unknown
+  }
+}
 
 /**
  * One vendored file.
@@ -37,6 +43,16 @@ export class VendorFile extends S.Class<VendorFile, { readonly brand: unique sym
   },
   $I.annote("VendorFile", { description: "One vendored file and the hashes it is held to" })
 ) {}
+/** `VendorFile` on the wire. */
+export declare namespace VendorFile {
+  export interface Encoded {
+    readonly path: string
+    readonly sourceSha256: string
+    readonly sha256: string
+    readonly rewrites: ReadonlyArray<unknown>
+    readonly patches?: ReadonlyArray<VendorPatch.Encoded>
+  }
+}
 
 /**
  * Where a vendored package was copied from.
@@ -52,6 +68,15 @@ export class VendorSource extends S.Class<VendorSource, { readonly brand: unique
   },
   $I.annote("VendorSource", { description: "The repository, commit and folder a package was vendored from" })
 ) {}
+/** `VendorSource` on the wire. */
+export declare namespace VendorSource {
+  export interface Encoded {
+    readonly repository: string
+    readonly commit: string
+    readonly path: string
+    readonly license: string
+  }
+}
 
 /**
  * A whole `vendor.json`.
@@ -67,12 +92,29 @@ export class VendorRecord extends S.Class<VendorRecord, { readonly brand: unique
   },
   $I.annote("VendorRecord", { description: "A vendored package's record: its source and each file's hashes" })
 ) {}
+/** `VendorRecord` on the wire. */
+export declare namespace VendorRecord {
+  export interface Encoded {
+    readonly source: VendorSource.Encoded
+    readonly exports: unknown
+    readonly files: ReadonlyArray<VendorFile.Encoded>
+    readonly local: ReadonlyArray<string>
+  }
+}
 
 /**
  * The export map of a `package.json`, kept as it is written so its key order can be compared.
  *
  * @category schemas
  */
-export const ExportsOnly = S.Struct({
-  exports: S.optionalKey(S.Unknown).pipe(S.annotateKey({ description: "The export map as written" }))
-}).pipe($I.annoteSchema("ExportsOnly", { description: "A package.json read for its export map alone" }))
+export class ExportsOnly extends S.Opaque<ExportsOnly, { readonly brand: unique symbol }>()(
+  S.Struct({
+    exports: S.optionalKey(S.Unknown).pipe(S.annotateKey({ description: "The export map as written" }))
+  }).pipe($I.annoteSchema("ExportsOnly", { description: "A package.json read for its export map alone" }))
+) {}
+/** `ExportsOnly` on the wire. */
+export declare namespace ExportsOnly {
+  export interface Encoded {
+    readonly exports?: unknown
+  }
+}
