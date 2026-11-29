@@ -2738,3 +2738,20 @@ the same each time.
 
 Reverse: `make`, convert review's 12 and drop `disableChecks`. Exceptions, delete each law's list and change the code.
 Drift test, read `test/` in `laws encoded`.
+
+### 2026-11-29 — idiom rules, round two: where I1 is numbered, which files need a header
+
+Question: two questions from the pull request for steps 2 and 3 (#120). Answer: I chose each; the agent recommended
+the same each time.
+
+- I1 is SF-10 in `docs/standards/schema-first.md`, placed after SF-5 beside the rules it extends, so SF-6 to SF-9 keep
+  their numbers and every reference to them stays true. Rejected: renumbering SF-6 to SF-9.
+- The header scope is as the pull request draws it. A test (a file under `test/`, `tests/` or `__tests__/`, or named
+  `*.test.*` or `*.spec.*`), a configuration file (`*.config.*`) and a vendored ui component
+  (`packages/ui/src/components/`, `packages/ui/src/hooks/`) may go without a header. Everything else is a source
+  module that needs one, `vitest.shared.ts`, the `.d.ts` files and the scripts included. Rejected: exempting those
+  three kinds too.
+
+Reverse: numbering, renumber SF-6 to SF-9 and every reference to them. Scope, add a path to `isSourceModule`'s
+exceptions in `packages/tooling/tool/cli/src/commands/Laws/internal/idiomsCode.ts` and to ID-2 in
+`docs/standards/idioms.md`.

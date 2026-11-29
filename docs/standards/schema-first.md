@@ -1,7 +1,7 @@
 ---
 type: Standard
 title: Schema first
-description: Data is an Effect Schema that decodes into canonical Effect values, normalises and defaults at the boundary, models every finite variant as a tagged union, annotates keys as keys, generates only valid values, and exports its types under its own name, every struct an S.Opaque class.
+description: Data is an Effect Schema that decodes into canonical Effect values, normalises, defaults and refuses emptiness at the boundary, models every finite variant as a tagged union, annotates keys as keys, generates only valid values, and exports its types under its own name, every struct an S.Opaque class.
 tags: [schema, effect, engineering]
 status: draft
 ---
@@ -145,6 +145,32 @@ export class Line extends S.Opaque<Line, { readonly brand: unique symbol }>()(
 ```
 
 Check: `rg -n ' \?\? |Defaults\b' <package>/src` finds nothing that a schema default could hold.
+
+## SF-10. An emptiness rule on data is a schema check, made where the data comes in
+
+My rule, 2026-11-29 (goals/idiom-rules, I1; numbered last so the rules after SF-5 keep their numbers). When code tests
+a list or a text for emptiness because that data must not be empty (a payload, a stored row, a file's reading, a
+config value), the schema where the data comes in says so and decodes it once. After that line the code trusts the
+type and tests nothing again, as SF-3 to SF-5 ask for clean-ups, absence and defaults.
+
+```ts
+// a list that must hold one at least: decodes to readonly [string, ...Array<string>]
+export const Recipients = S.NonEmptyArray(S.String)
+// or, when the type stays ReadonlyArray<string>
+export const Tags = S.Array(S.String).check(S.isNonEmpty())
+// a text that must hold something
+export const Label = S.NonEmptyString
+export const Name = S.String.check(S.isNonEmpty())
+```
+
+A test that branches on a result the code just computed (the rows an insert returned, the problems a review found)
+is not a rule on data: it stays code, written with the predicates of [idioms.md](idioms.md), ID-1. A move into a
+schema that would make a decode refuse what a screen used to handle, or that changes a model's lock file, is mine to
+decide first.
+
+Check: no law can tell a rule on data from a branch on a result, so none holds this one. `bun run beep laws
+empty-checks` (`empty-checks:check`) names every raw emptiness test, so each is read once against this rule; the
+places that moved into a schema are listed in `goals/idiom-rules/PLAN.md`.
 
 ## SF-6. Every finite set of cases is a tagged union
 

@@ -1,6 +1,10 @@
-// The columns' texts the stories and the Api's tests send, each written by the one encoder (`ColumnsText`) from the
-// matches of a small file, so no test holds a text no screen could send. The file: column A is headed "Name", B
-// "Cost", C "SKU", D "Unit", E "Tags", and F to J are headed by nothing the app knows.
+/**
+ * The columns' texts the stories and the Api's tests send, each written by the one encoder (`ColumnsText`) from the
+ * matches of a small file, so no test holds a text no screen could send. The file: column A is headed "Name", B
+ * "Cost", C "SKU", D "Unit", E "Tags", and F to J are headed by nothing the app knows.
+ *
+ * @packageDocumentation
+ */
 import type { ColumnMatch } from "@inventory/catalog-contract/Import/Mapping.read"
 import { matchedByHeading, matchedByPerson, notMatched } from "@inventory/catalog-contract/Import/Mapping.read"
 import { ColumnPick } from "@inventory/catalog-contract/Import/values/ColumnPick.value"

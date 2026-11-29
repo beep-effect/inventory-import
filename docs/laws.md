@@ -93,6 +93,13 @@ profile, its copied tests included, with no override.
   `S.TaggedStruct`, each an `S.Opaque` class (`opaque-structs:check`); and each package whose schemas write `Encoded`
   out holds its generated `test/Encoded.types.test.ts`, current (`encoded:check`; `bun run beep laws encoded --write`).
   Each listed law's ledger only falls, compared with main's; goals/shape-rules empties them.
+- **Idioms** (Benjamin, 2026-11-29; `docs/standards/idioms.md` and SF-10 in `docs/standards/schema-first.md`): an
+  emptiness rule on data is the schema's check where the data comes in (SF-10, no law of its own); every other
+  emptiness test is `A.isReadonlyArrayEmpty`, `A.isReadonlyArrayNonEmpty`, `Str.isEmpty` or `Str.isNonEmpty`, never a
+  `.length` against zero or one, a `.length` as a condition or a comparison with `""` (`empty-checks:check`); and every
+  module opens with a JSDoc header closed by `@packageDocumentation`, never a `//` comment, every source module with
+  one (`module-headers:check`). Both read the vendored ui components too. Each ledger only falls, compared with main's;
+  goals/idiom-rules empties them.
 - **Nothing that differs or throws on Workers**: no bare `fetch`, `JSON.parse`/`JSON.stringify`, `process.env`,
   `setTimeout`, and no Node built-in import. Use `Effect.tryPromise` at the edge of a Promise API.
 - **Numbers** in Schemas are `Schema.Finite` or `Schema.Int`, never `Schema.Number`. Decode inside an Effect with
