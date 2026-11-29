@@ -13,7 +13,12 @@ import * as Formatter from "effect/Formatter"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+import {
+  decisionFromFlags,
+  DecisionDelta,
+  StaleAccept,
+  DecidedSince
+} from "@inventory/catalog-contract/Import/Decision.payload"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
 import { DraftEffect, DraftEvent, decisionsIn, emptyDraft, Keep, shown, step, waiting } from "../src/Draft.state.ts"
 import type { Draft, LineShown, Side, Stepped, Waiting } from "../src/Draft.state.ts"
@@ -28,7 +33,7 @@ const nothing = decisionFromFlags({})
 const accepted = decisionFromFlags({ accepted: ["unitCost"] })
 const acceptedOut = decisionFromFlags({ out: true, accepted: ["unitCost"] })
 const keptAccepted = decisionFromFlags({ kept: true, accepted: ["unitCost"] })
-const notApplied = [{ rowId: "a", field: "unitCost", kind: "accept" as const }]
+const notApplied = [StaleAccept.make({ rowId: "a", field: "unitCost", kind: "accept" }, { disableChecks: true })]
 
 /** Events one after another, from a draft: the last draft, and every effect on the way. */
 const play = (from: Draft, events: ReadonlyArray<DraftEvent>): Stepped =>
@@ -50,8 +55,8 @@ const lastSend = (stepped: Stepped) => A.last(sends(stepped))
 
 interface Answer {
   readonly changed: boolean
-  readonly decidedSince: ReadonlyArray<{ readonly rowId: string; readonly theirs: O.Option<Decision> }>
-  readonly notApplied: ReadonlyArray<{ readonly rowId: string; readonly field: string; readonly kind: "accept" }>
+  readonly decidedSince: ReadonlyArray<DecidedSince>
+  readonly notApplied: ReadonlyArray<StaleAccept>
 }
 const answerStart: Answer = { changed: true, notApplied: [], decidedSince: [] }
 const answered = (id: number, revision: number, more: Answer) => DraftEvent.SaveAnswered({ id, revision, ...more })
@@ -93,7 +98,7 @@ describe("a row that waited (the server decides whether it may be written)", () 
     expect(step(failed.draft, decide("b", O.some(kept))).effects).toEqual([
       DraftEffect.Send({
         id: 2,
-        delta: { set: { a: out, b: kept }, clear: [] },
+        delta: DecisionDelta.make({ set: { a: out, b: kept }, clear: [] }, { disableChecks: true }),
         madeOn: { a: 4, b: 4 },
         // What the server may hold of it from this tab: what it held when she began, and the leave-out sent before.
         over: { a: [O.none(), O.some(out)] }
@@ -125,7 +130,7 @@ describe("a row that waited (the server decides whether it may be written)", () 
     const sent = play(at4({}), [decide("a", O.some(out)), DraftEvent.SaveFailed({ id: 1 }), decide("b", O.some(kept))])
     const told = step(
       sent.draft,
-      answered(2, 6, { ...answerStart, decidedSince: [{ rowId: "a", theirs: O.some(kept) }] })
+      answered(2, 6, { ...answerStart, decidedSince: [DecidedSince.make({ rowId: "a", theirs: O.some(kept) })] })
     )
     expect(lineOf(told.draft)).toEqual(O.some({ sides: [[O.some(out), true, false]], theirs: O.some(O.some(kept)) }))
     expect(shown(told.draft)["a"]).toEqual(kept)

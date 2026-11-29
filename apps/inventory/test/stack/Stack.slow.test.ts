@@ -32,7 +32,7 @@ import { assertSome, deepStrictEqual } from "@effect/vitest/utils"
 import * as State from "alchemy/State"
 import * as A from "effect/Array"
 import * as NodeSocket from "@effect/platform-node/NodeSocket"
-import { signInSentence } from "@inventory/access-model/Session/Session.rules"
+import { signInSentence } from "@inventory/access-domain/Session/Session.rules"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { Member } from "@inventory/kernel/Member"
 import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
@@ -40,11 +40,11 @@ import * as Domain from "@alchemy.run/domain"
 import { modelsOn } from "@inventory/model-app/Models"
 import { memberPrefix, serverPrefix } from "@inventory/model-app/ModelRoutes"
 import type { UsageServerClient as UsageServerClientOf } from "../../src/server/Models.service.ts"
-import { AllowanceNotFound } from "@inventory/usage-model/Allowance/Allowance.rejection"
-import { DayUsedUp, NotPermitted } from "@inventory/usage-model/Allowance/commands/TakeCall.command"
-import { UsageMemberApi } from "@inventory/usage-model/UsageMember.api"
-import { UsageServerApi } from "@inventory/usage-model/Usage.api"
-import { SessionSaidPerCall } from "@inventory/usage-model/Actor/Session.middleware"
+import { AllowanceNotFound } from "@inventory/usage-domain/Allowance/Allowance.rejection"
+import { DayUsedUp, NotPermitted } from "@inventory/usage-domain/Allowance/commands/TakeCall.command"
+import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
+import { UsageServerApi } from "@inventory/usage-domain/Usage.api"
+import { SessionSaidPerCall } from "@inventory/usage-domain/Actor/Session.middleware"
 import * as Clock from "effect/Clock"
 import * as DateTime from "effect/DateTime"
 import * as MutableHashMap from "effect/MutableHashMap"
@@ -72,6 +72,7 @@ import clean from "../../public/samples/items_clean.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
 import { stage } from "../server/support/files.ts"
 import { upload } from "../server/support/upload.ts"
+import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 
 // A personal stage: the dev stack's guard lets only `alchemy dev` (here, the harness's `dev: true`) start one.
 const stageName = "dev_stacktest"
@@ -290,7 +291,10 @@ test(
     deepStrictEqual([staged.progress.rows, staged.progress.ready], [25, 25])
     const confirmed = yield* client.imports.commit({
       params: { id: staged.id },
-      payload: { revision: staged.revision, madeOn: {}, set: {}, clear: [] }
+      payload: ConfirmRequest.make(
+        { revision: staged.revision, madeOn: {}, set: {}, clear: [] },
+        { disableChecks: true }
+      )
     })
     assertSome(
       O.map(confirmed.result, (result) => result.created),

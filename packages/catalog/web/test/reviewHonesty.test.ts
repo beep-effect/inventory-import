@@ -10,7 +10,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import { firstDecisions, itemsOfRow, noHistory, review } from "@inventory/catalog-model/Review/Review.rules"
+import { firstDecisions, itemsOfRow, noHistory, review } from "@inventory/catalog-domain/Review/Review.rules"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { sourceLead, sourceWordsFor } from "@inventory/ui/ProposalSource"
@@ -47,7 +47,7 @@ import {
   toRegionDecisions,
   toRegionRows
 } from "@inventory/catalog-web/ImportReview"
-import { stageTable } from "@inventory/catalog-model/Staging/Staging.rules"
+import { stageTable } from "@inventory/catalog-domain/Staging/Staging.rules"
 
 const sample = (name: string): File =>
   new File([readBytes(new URL(`./fixtures/samples/${name}`, import.meta.url))], name)

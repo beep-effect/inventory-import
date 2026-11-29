@@ -13,8 +13,8 @@ import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import type { ItemFields } from "@inventory/catalog-contract/Item/Item.read"
 import { discontinued, inactive, stockingOf } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import { UnitCost } from "@inventory/catalog-contract/Item/values/UnitCost.value"
-import { noHistory, review } from "@inventory/catalog-model/Review/Review.rules"
-import type { Review } from "@inventory/catalog-model/Review/Review.rules"
+import { noHistory, review } from "@inventory/catalog-domain/Review/Review.rules"
+import type { Review } from "@inventory/catalog-domain/Review/Review.rules"
 import { stage, textFile } from "./support/files.ts"
 
 const head =

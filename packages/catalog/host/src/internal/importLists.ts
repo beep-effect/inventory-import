@@ -26,15 +26,15 @@ import {
   decisionsMoved,
   decisionsRematched,
   decisionsSaved
-} from "@inventory/catalog-model/Import/ImportStore.port"
+} from "@inventory/catalog-domain/Import/ImportStore.port"
 import type {
   ComparedAt,
   Decided,
   Draft,
   ImportListQuery,
   ImportStore
-} from "@inventory/catalog-model/Import/ImportStore.port"
-import type { ItemsAsRead } from "@inventory/catalog-model/Import/values/ItemsAsRead.value"
+} from "@inventory/catalog-domain/Import/ImportStore.port"
+import type { ItemsAsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
 import { Acting } from "./importRows.ts"

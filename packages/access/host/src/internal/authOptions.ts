@@ -20,8 +20,8 @@ import { verifyPassword } from "better-auth/crypto"
 import { haveIBeenPwned } from "better-auth/plugins/haveibeenpwned"
 import { organization } from "better-auth/plugins/organization"
 import { memberAc, ownerAc } from "better-auth/plugins/organization/access"
-import { SignUpEmail } from "@inventory/access-model/Session/values/SignUpEmail.value"
-import { signUpClosedMessage } from "@inventory/access-model/Session/SignUp.rules"
+import { SignUpEmail } from "@inventory/access-domain/Session/values/SignUpEmail.value"
+import { signUpClosedMessage } from "@inventory/access-domain/Session/SignUp.rules"
 
 /**
  * The app's roles as organisation-plugin roles. An admin holds every plugin permission (the plugin's owner), so

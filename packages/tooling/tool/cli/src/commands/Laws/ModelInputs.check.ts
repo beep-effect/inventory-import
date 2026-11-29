@@ -1,7 +1,7 @@
 /**
  * A model's tasks name what they read, or turbo replays an old pass: a file a model's blocks import from outside a
  * task's inputs can change and leave that task green on the model as it was (goals/alchemy-domain-uptake/INVENTORY.md,
- * tests-07; CLAUDE.md, "A model's task names what it reads"). For every workspace whose `beep.layer` is `model`, this
+ * tests-07; CLAUDE.md, "A model's task names what it reads"). For every workspace whose `beep.layer` is `domain`, this
  * holds each of these tasks its `turbo.json` declares: `verify`, `mutants` and `mutants:sample`, which read the whole
  * model, from every `src/**\/*.model.ts` and `src/**\/*.api.ts`; and `prove`, which reads the blocks a proof runs, from
  * every `src/**\/*.aggregate.ts` and `src/**\/*.decision.ts`. Each task's walk also starts from every code file of the
@@ -174,9 +174,9 @@ const TaskInputs = S.Struct({
     S.OptionFromOptionalKey,
     S.annotateKey({ description: "The globs whose files the task's hash is taken from" })
   )
-}).annotate({ description: "One task of a model package's turbo.json" })
+}).annotate({ description: "One task of a domain package's turbo.json" })
 
-/** The part of a model package's `turbo.json` this reads: the inputs of the four tasks that read the model. */
+/** The part of a domain package's `turbo.json` this reads: the inputs of the four tasks that read the model. */
 const ModelTurbo = S.Struct({
   tasks: S.Struct({
     verify: S.OptionFromOptionalKey(TaskInputs).pipe(S.annotateKey({ description: "The search of the whole model" })),
@@ -186,7 +186,7 @@ const ModelTurbo = S.Struct({
       S.annotateKey({ description: "A sample of the model's mutants" })
     )
   }).pipe(S.annotateKey({ description: "The package's tasks" }))
-}).annotate({ description: "The tasks of a model package's turbo.json that read the model" })
+}).annotate({ description: "The tasks of a domain package's turbo.json that read the model" })
 
 /** Every glob `{a,b}` stands for, braces inside braces included. */
 const expanded = (glob: string): ReadonlyArray<string> =>
@@ -337,7 +337,7 @@ interface Walk extends Imported {
 }
 
 /**
- * Walks the relative imports of every model, Api, aggregate and decision of every model package, and of every code
+ * Walks the relative imports of every model, Api, aggregate and decision of every domain package, and of every code
  * file of the package a task's inputs read, and holds each file reached to the inputs of each task that reads it.
  *
  * @category rules
@@ -345,7 +345,7 @@ interface Walk extends Imported {
 export const modelInputs = Effect.fn("ModelInputs.modelInputs")(function* () {
   const repo = yield* Repo
   const all = yield* repo.workspaces
-  const models = A.filter(all, (workspace) => workspace.manifest.beep?.layer === "model")
+  const models = A.filter(all, (workspace) => workspace.manifest.beep?.layer === "domain")
 
   // Whether a path is a file: it is there, and its folder lists it as no folder.
   const isFile = Effect.fnUntraced(function* (path: string) {

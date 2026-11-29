@@ -38,7 +38,8 @@ import { hasRole } from "@inventory/kernel/Role"
 import { answerOf, perKey } from "@inventory/client/Api"
 import type { StoredItem } from "@inventory/catalog-contract/Item/Item.read"
 import { discontinuedOn, isActive } from "@inventory/catalog-contract/Item/values/Stocking.value"
-import { itemPageSizes } from "@inventory/catalog-contract/Item/ItemQuery.payload"
+import { itemPageSizes, ItemFilter, ItemSort } from "@inventory/catalog-contract/Item/ItemQuery.payload"
+import { ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
 import { day, when } from "./internal/format.tsx"
 import { ItemEditor } from "./ItemEditor.screen.tsx"
 import { costOf, dimensionsText, vendorsText } from "./internal/itemText.ts"
@@ -50,7 +51,7 @@ import { maxSearch, maxSearchWords } from "@inventory/catalog-contract/Item/valu
 import { operatorsFor } from "@inventory/catalog-contract/Assistant/View.read"
 import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
 import type { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values/ColumnCatalog.value"
-import { wordsLeftOut } from "@inventory/catalog-model/Item/ItemSearch.rules"
+import { wordsLeftOut } from "@inventory/catalog-domain/Item/ItemSearch.rules"
 // The sort and filter menus carry a calendar, a date library and drag-and-drop for reordering: more code than the
 // rest of the page. They are fetched after the table is drawn; until then each is its own button, the same size and
 // words, switched off, so nothing moves when it arrives.
@@ -564,14 +565,18 @@ export const itemsPage = shown(
       return Effect.sync(() => correctAddress(asked, O.none())).pipe(
         Effect.andThen(
           api.items.page({
-            query: {
-              page: asked.page,
-              perPage: asked.perPage,
-              sort: asked.sorting,
-              filters: asked.filters,
-              joinOperator: asked.joinOperator,
-              search: asked.globalFilter
-            }
+            // The address as the person left it: its bounds are checked as the request is encoded, as before.
+            query: ItemQueryParams.make(
+              {
+                page: asked.page,
+                perPage: asked.perPage,
+                sort: A.map(asked.sorting, (sort) => ItemSort.make(sort, unchecked)),
+                filters: A.map(asked.filters, (filter) => ItemFilter.make(filter, { disableChecks: true })),
+                joinOperator: asked.joinOperator,
+                search: asked.globalFilter
+              },
+              { disableChecks: true }
+            )
           })
         ),
         Effect.tap((answer) => Effect.sync(() => correctAddress(asked, O.some(answer.pageCount))))

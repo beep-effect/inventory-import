@@ -9,6 +9,12 @@ export class CountStart extends S.Opaque<CountStart, { readonly brand: unique sy
     value: S.Natural.pipe(S.withConstructorDefault(Effect.succeed(0)), S.withDecodingDefaultTypeKey(Effect.succeed(0)))
   }).pipe($I.annoteSchema("CountStart", { description: "A count before any member" }))
 ) {}
+/** `CountStart` as it is encoded. */
+export declare namespace CountStart {
+  export interface Encoded {
+    readonly value?: number
+  }
+}
 
 /** One newly encountered facet spelling group, before rows have been counted or spellings recorded. */
 export class FacetStart extends S.Opaque<FacetStart, { readonly brand: unique symbol }>()(
@@ -20,3 +26,10 @@ export class FacetStart extends S.Opaque<FacetStart, { readonly brand: unique sy
     )
   }).pipe($I.annoteSchema("FacetStart", { description: "A new facet group's count and spellings" }))
 ) {}
+/** `FacetStart` as it is encoded. */
+export declare namespace FacetStart {
+  export interface Encoded {
+    readonly n?: number
+    readonly spellings?: Record<string, number>
+  }
+}

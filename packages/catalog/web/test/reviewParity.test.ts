@@ -16,7 +16,13 @@ import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
-import { firstDecisions, itemsOfRow, noHistory, recheckRow, review } from "@inventory/catalog-model/Review/Review.rules"
+import {
+  firstDecisions,
+  itemsOfRow,
+  noHistory,
+  recheckRow,
+  review
+} from "@inventory/catalog-domain/Review/Review.rules"
 import { changeToStored } from "@inventory/catalog-contract/Import/Change.read"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
@@ -34,7 +40,7 @@ import {
   waitingGroups
 } from "@inventory/review/ReviewDraft"
 import type { ReviewRow, ReviewState } from "@inventory/review/ReviewTypes"
-import type { ItemFields } from "@inventory/catalog-contract/Item/Item.read"
+import { ItemFields } from "@inventory/catalog-contract/Item/Item.read"
 import { active } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import {
   regionKinds,
@@ -44,7 +50,7 @@ import {
   toRegionRows,
   toServerDecisions
 } from "@inventory/catalog-web/ImportReview"
-import { stageTable } from "@inventory/catalog-model/Staging/Staging.rules"
+import { stageTable } from "@inventory/catalog-domain/Staging/Staging.rules"
 
 /** These rule-only cases declare no drawing columns; the same domain is reused between decisions. */
 const reviewColumns: ReadonlyArray<ReviewColumn> = []
@@ -477,7 +483,7 @@ describe("what the review screen is handed for a pick, for spaces and for a stor
   it.effect("a stored item that differs waits for keep or replace, and either answer reaches the server", () =>
     Effect.gen(function* () {
       const table = yield* stage(new File([`${heading}\nABC-0001,One,packaging,EA,2.00\n`], "items.csv"))
-      const stored: ItemFields = {
+      const stored = ItemFields.make({
         sku: "ABC-0001",
         name: "One",
         description: O.none(),
@@ -492,7 +498,7 @@ describe("what the review screen is handed for a pick, for spaces and for a stor
         firstReceivedOn: O.none(),
         dimensions: O.none(),
         vendors: []
-      }
+      })
       for (const answer of ["keep", "replace"] as const) {
         const s = screen(table, "apply", [stored])
         const opened = s.agree()

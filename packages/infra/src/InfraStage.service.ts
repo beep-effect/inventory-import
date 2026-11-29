@@ -40,6 +40,18 @@ export class StageNotDeployed extends S.TaggedError<StageNotDeployed, { readonly
 }
 
 /**
+ * `StageNotDeployed` on the wire.
+ *
+ * @category errors
+ */
+export declare namespace StageNotDeployed {
+  export interface Encoded {
+    readonly _tag: "StageNotDeployed"
+    readonly stage: string
+  }
+}
+
+/**
  * A personal stage's stack was started by something other than `alchemy dev` on a person's own machine: a deploy,
  * a plan or a destroy, or a stage that is not `dev_<user>`.
  *
@@ -57,6 +69,18 @@ export class NotOnThisMachine extends S.TaggedError<NotOnThisMachine, { readonly
   /** What to do about it. */
   override get message(): string {
     return `The local stack runs only as \`bun run dev:alchemy\`, for a dev_<user> stage, and "${this.stage}" was started another way. It keeps its state in memory, so anything it made in an account would be lost track of. Deploy with \`bunx alchemy deploy --stage <name>\` from the root.`
+  }
+}
+
+/**
+ * `NotOnThisMachine` on the wire.
+ *
+ * @category errors
+ */
+export declare namespace NotOnThisMachine {
+  export interface Encoded {
+    readonly _tag: "NotOnThisMachine"
+    readonly stage: string
   }
 }
 

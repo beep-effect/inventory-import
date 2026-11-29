@@ -16,7 +16,6 @@ Answered decisions move below with the date, the answer and how to reverse it.
 | # | Question | Recommendation | Source |
 | --- | --- | --- | --- |
 | 13 | A second vendor for confidence scores? | Not until a labelled calibration run shows a gain (at odds with "ai-typesafe confidence" on his list of wanted items; see "core, reversed"; asked again as decisions 45 to 47 of the alchemy-domain brief) | 03 §7.3 |
-| 15 | Do model-preselected values count as Ready? | No | 03 §7.8 |
 | 16 | MCP for agents? | Own tools: reads plus proposal-only writes that need approval (asked again as decisions 50 and 51 of the alchemy-domain brief) | 01 §3 |
 
 ### Round four: shipping (answered 2026-11-19, entries "infra I1" to "infra I9" below)
@@ -52,7 +51,8 @@ the published packages when they exist.
 Question: how is the app's code cut and named? Answer: two contexts, `access` and `catalog`, each as contract, model,
 host and web; `@beep/*` for product-neutral foundation, drivers and infra; `@inventory/*` for kernel, contexts, ui and
 the app. Rationale: items and imports share one atomic write; `@beep/ui` would collide with beep-effect's. Rejected
-were one scope and a package per feature. Reverse: a context can be split when it gains its own invariant.
+were one scope and a package per feature. Reverse: a context can be split when it gains its own invariant. The `model`
+package was renamed `domain` on 2026-11-29 ("slice layers: `model` becomes `domain`", below).
 
 ### 2026-11-18 — file naming
 
@@ -2755,3 +2755,84 @@ the same each time.
 Reverse: numbering, renumber SF-6 to SF-9 and every reference to them. Scope, add a path to `isSourceModule`'s
 exceptions in `packages/tooling/tool/cli/src/commands/Laws/internal/idiomsCode.ts` and to ID-2 in
 `docs/standards/idioms.md`.
+
+### 2026-11-29 — shape rules, round five: middleware services, the usage lock, `InfraStage`
+
+Question: eight places from the package lanes that cannot follow R1 or R2 without changing what the code does.
+Answer: I chose each; the agent recommended the same each time.
+
+- The four layers that build an HTTP or RPC middleware service, whose value is one function with no members, are R1
+  exceptions: access host's `Identity` (`SessionIdentity.adapter.ts` and its twin in `AccessTest.test-layer.ts`) and
+  usage model's `Session` twins (`test/session.ts`, `test/inProcess.ts`), as `Counting.fixture.ts`'s two are.
+  Rejected: teaching `service-shape:check` to skip every middleware by its class, so a future one passes unread;
+  leaving them in the ledger, which could then never be deleted.
+- The three rules of `packages/usage/model/src/Allowance/Allowance.transition.ts` whose source text
+  `test/Usage.lock.json` stores are R2 exceptions: the proved rules and their lock stay as they are. Rejected:
+  writing their return types and locking them again, which Verify would read as three changed rules; leaving them in
+  the ledger.
+- `InfraStage` (`packages/infra/src/InfraStage.service.ts`), whose value is the stage's plan, a tagged union of five
+  plan classes, is an R1 exception: no interface can extend a union. Rejected: wrapping the plan as
+  `{ readonly plan: StagePlan }`, a change to every stack that nothing would deploy or plan to check.
+
+Reverse: middleware, delete the four entries and teach the law to read the middleware's class. Lock, write the three
+return types and run the lock's write. `InfraStage`, wrap the plan and change each reader.
+
+### 2026-11-29 — the type-check profile's mirror of beep-effect
+
+Question: how is the root `tsconfig.base.json` kept equal to beep-effect's after an `@effect/tsgo` bump? Answer: by
+hand, and the file's header names the beep-effect commit it was last compared with (main 719e6432f36, where every
+option and severity agrees). I chose; the agent recommended the same. Rationale: CI has no beep-effect checkout, so a
+check could only run on one workstation, and the comparison is needed once per tsgo bump, which `deps:update` already
+holds back with a reminder to name new diagnostics. Rejected were a local-only `beep` command that diffs the two files
+and a line in `deps:update`'s tsgo hint. Reverse: add the command and call it from `check:full`.
+
+### 2026-11-29 — the quality loop opens its pull request
+
+Question: the `quality-review-fix-loop` skill, copied unchanged from beep-effect, says "no push/PR unless explicitly
+asked", where `CLAUDE.md` makes finished work a pull request without being asked, opened with `bun run beep pr open`.
+Change the skill here? Answer: "Amend it here (Recommended)". I chose; the agent recommended the same. Its
+`publish_policy` pushes the branch and opens or updates the pull request once the zero gate holds and `bun run check`
+passes; a sub-agent's lane still commits and hands back, and the loop never merges. `.agents/skills/README.md` names
+the one difference from beep-effect's copy. Rejected: a skill an agent could follow to stop before the pull request
+`CLAUDE.md` asks for. Reverse: copy beep-effect's `SKILL.md` and `references/templates.md` back and drop the README's
+paragraph.
+
+### 2026-11-29 — decision 15: a model's value never counts as Ready
+
+Question: do model-preselected values count as Ready (round three, decision 15, open since 2026-11-18)? Answer:
+"Close it: No (Recommended)". I chose; the agent recommended the same. The rules already said so: `CLAUDE.md`'s
+suggestion is "never preselected", `docs/standards/proposals.md` has nothing chosen until I choose, and
+`docs/architecture.md` has a medium proposal wait for an accept and a low one ask with nothing preselected. A model's
+value arrives as a proposal and waits for the person; nothing built changes. Rejected: holding it open for the
+confidence scores, which alchemy-domain decisions 45 to 47 ask on their own. Reverse: a new decision by me, with those
+scores.
+
+### 2026-11-29 — atoms, the kit's batch 4: Tour and ActionBar moved; three old hooks deleted
+
+Question: no screen of the product draws the vendored `Tour` (`tour.tsx`, 1,591 lines) or `ActionBar`
+(`action-bar.tsx`, 633 lines); `docs/kit.md` offers both for later screens. Move them to atoms, or delete them?
+Answer: "Move both (Recommended)". I chose; the agent recommended the same. They stay kit pieces, as the data grid
+did on 2026-11-26, each drawn once on a throwaway page and used by keyboard as its proof. `Stepper` and `FileUpload`
+are in the same batch and move either way: the import's steps and the upload draw them, so the plan's "no screen
+uses today" was wrong for those two. Rejected: deleting both, or one of the two. Reverse: delete the file, its export
+in `packages/ui/package.json`, its entry in `docs/kit.md` and its ledger lines, and take it again from Dice UI.
+
+Question: `use-isomorphic-layout-effect.ts` is nothing but an effect hook and nothing reads it; `use-ref-with-init.ts`
+and `use-value-as-ref.ts` are read only by the four batch 4 components and by nothing once they move. Delete the
+three once nothing reads them? Answer: "Delete the three (Recommended)". I chose; the agent recommended the same.
+Their exports and the atoms lint's import bans for them go with them. Rejected: keeping them with an
+`oxlint-disable` each. Reverse: take them again from Dice UI's registry; the atoms lint refuses them in our code.
+
+### 2026-11-29 — atoms, the kit's batch 4: four more useContext calls stay; Tour's onStepLeave as upstream has it
+
+Question: after batch 4, `stepper.tsx`, `file-upload.tsx`, `tour.tsx` and `action-bar.tsx` each keep one
+`useContext` (in place of upstream's 4, 3, 5 and 2 contexts). Each carries what the root was drawn with (its
+instance, `disabled`, `dir`, the controlled value) down to its parts, the case of the six kept on 2026-11-26. Keep
+the four? Answer: "Yes, keep the four (Recommended)". I chose; the agent recommended the same. Each is read past the
+atoms lint by one `oxlint-disable-next-line` on its import with the reason. Rejected: callers handing atoms instead of
+values. Reverse: as for the six.
+
+Question: upstream's `Tour` calls `onStepLeave` on the step being entered, not on the one left; no screen draws the
+tour and nobody passes `onStepLeave`. Fix it in this batch? Answer: "Leave it, noted (Recommended)". I chose; the
+agent recommended the same. The batch changes no behaviour; the bug is commented in `tour.tsx` and named in
+`docs/kit.md`. Reverse: call `onStepLeave` with the step left.

@@ -8,7 +8,7 @@ import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
 import * as Runtime from "effect/Runtime"
 import * as S from "effect/Schema"
-import { SpreadsheetTable } from "@inventory/catalog-model/values/SpreadsheetTable.value"
+import { SpreadsheetTable } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
 import { readCsv } from "@inventory/catalog-web/SpreadsheetCsv"
 import { csvCorpus } from "../../../packages/catalog/web/test/csvCorpus.ts"
 

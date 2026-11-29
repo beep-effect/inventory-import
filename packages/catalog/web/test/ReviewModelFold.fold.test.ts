@@ -19,33 +19,33 @@ import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { fields } from "@inventory/catalog-contract/values/Field.value"
-import { CurrentActor } from "@inventory/catalog-model/Actor/Actor.context"
-import type { Actor } from "@inventory/catalog-model/Actor/Actor.context"
-import * as ActCounted from "@inventory/catalog-model/Import/events/ActCounted.event"
-import * as GroupCounted from "@inventory/catalog-model/Import/events/GroupCounted.event"
-import { Import } from "@inventory/catalog-model/Import/Import.aggregate"
-import * as DecideGroup from "@inventory/catalog-model/Review/commands/DecideGroup.command"
-import * as DecideRow from "@inventory/catalog-model/Review/commands/DecideRow.command"
-import * as GroupDecided from "@inventory/catalog-model/Group/events/GroupDecided.event"
-import * as GroupState from "@inventory/catalog-model/Group/Group.state"
-import * as GroupUndone from "@inventory/catalog-model/Group/events/GroupUndone.event"
-import * as RowDecided from "@inventory/catalog-model/Row/events/RowDecided.event"
-import * as RowState from "@inventory/catalog-model/Row/Row.state"
-import * as StepUndone from "@inventory/catalog-model/Row/events/StepUndone.event"
-import * as UndoGroup from "@inventory/catalog-model/Review/commands/UndoGroup.command"
-import * as UndoRowStep from "@inventory/catalog-model/Review/commands/UndoRowStep.command"
-import { DecidedSince, NoLongerThere, PutBackSince } from "@inventory/catalog-model/Review/commands/DecideRow.command"
-import { Group } from "@inventory/catalog-model/Group/Group.aggregate"
-import { GroupedAfter, GroupedSince, NotYourStep, UndoneSince } from "@inventory/catalog-model/Review/Review.rejection"
-import { Level, noLevel, seal } from "@inventory/catalog-model/values/Level.value"
-import { NO_DECISION } from "@inventory/catalog-model/Row/Row.state"
-import { Row } from "@inventory/catalog-model/Row/Row.aggregate"
-import { ReviewMovedOn } from "@inventory/catalog-model/Import/Import.rejection"
-import * as ImportStaged from "@inventory/catalog-model/Import/events/ImportStaged.event"
-import { Catalog, CatalogHandlers } from "@inventory/catalog-model/Catalog.model"
-import { draftRowsMemory } from "@inventory/catalog-model/Draft/DraftStore.memory"
-import { itemRowsMemory } from "@inventory/catalog-model/Item/ItemRowStore.memory"
-import * as ReviewFold from "@inventory/catalog-model/Review/ReviewFold.rules"
+import { CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
+import type { Actor } from "@inventory/catalog-domain/Actor/Actor.context"
+import * as ActCounted from "@inventory/catalog-domain/Import/events/ActCounted.event"
+import * as GroupCounted from "@inventory/catalog-domain/Import/events/GroupCounted.event"
+import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
+import * as DecideGroup from "@inventory/catalog-domain/Review/commands/DecideGroup.command"
+import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
+import * as GroupDecided from "@inventory/catalog-domain/Group/events/GroupDecided.event"
+import * as GroupState from "@inventory/catalog-domain/Group/Group.state"
+import * as GroupUndone from "@inventory/catalog-domain/Group/events/GroupUndone.event"
+import * as RowDecided from "@inventory/catalog-domain/Row/events/RowDecided.event"
+import * as RowState from "@inventory/catalog-domain/Row/Row.state"
+import * as StepUndone from "@inventory/catalog-domain/Row/events/StepUndone.event"
+import * as UndoGroup from "@inventory/catalog-domain/Review/commands/UndoGroup.command"
+import * as UndoRowStep from "@inventory/catalog-domain/Review/commands/UndoRowStep.command"
+import { DecidedSince, NoLongerThere, PutBackSince } from "@inventory/catalog-domain/Review/commands/DecideRow.command"
+import { Group } from "@inventory/catalog-domain/Group/Group.aggregate"
+import { GroupedAfter, GroupedSince, NotYourStep, UndoneSince } from "@inventory/catalog-domain/Review/Review.rejection"
+import { Level, noLevel, seal } from "@inventory/catalog-domain/values/Level.value"
+import { NO_DECISION } from "@inventory/catalog-domain/Row/Row.state"
+import { Row } from "@inventory/catalog-domain/Row/Row.aggregate"
+import { ReviewMovedOn } from "@inventory/catalog-domain/Import/Import.rejection"
+import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
+import { Catalog, CatalogHandlers } from "@inventory/catalog-domain/Catalog.model"
+import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
+import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+import * as ReviewFold from "@inventory/catalog-domain/Review/ReviewFold.rules"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import {
@@ -55,7 +55,7 @@ import {
   recheckRow,
   review,
   ruleFixes
-} from "@inventory/catalog-model/Review/Review.rules"
+} from "@inventory/catalog-domain/Review/Review.rules"
 import {
   storedChoice,
   toRegionDecisions,
@@ -85,7 +85,7 @@ const reviewColumns: ReadonlyArray<ReviewColumn> = []
 // What a group act does to one row, and the fold
 // ---------------------------------------------------------------------------------------------------------------
 
-// The patch, a group's two texts and the fold itself are the model's (`@inventory/catalog-model/ReviewFold`), on the
+// The patch, a group's two texts and the fold itself are the model's (`@inventory/catalog-domain/ReviewFold`), on the
 // contract's `RowDecision`. This file holds the screen's decisions as the region does (`ReviewDecision`), so each call
 // crosses with the two functions the Review step crosses with (`toServerDecisions`, `toRegionDecisions`), and two
 // decisions are the same when the server holds them as the same: a decision holds a field once, as accepted or as

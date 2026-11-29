@@ -10,7 +10,7 @@ tags: [ui, components, import]
 What is ready for an import screen and a list of records, and when to use each piece. Each was checked in the
 production build under the content security policy, in both themes, at 1440, 768 and 390 px, with the keyboard, and
 with Lighthouse (Accessibility 100). `docs/ui.md` "UI" and [patterns](patterns.md) section 8 still win over anything here.
-Nothing here is product logic: what a row means and which rule applies are written in `packages/catalog/model/src/Review/Review.rules.ts`,
+Nothing here is product logic: what a row means and which rule applies are written in `packages/catalog/domain/src/Review/Review.rules.ts`,
 and the decisions behind them in `DECISIONS.md`.
 
 | Need | Use | File |
@@ -267,7 +267,7 @@ return (
   toolbar opens a panel where a person types what they want to see ("sort by quantity descending and only
   Kilogram"); the answer is a change to the table's own sort, filters, search and columns, listed one by one, each
   removable, each request undoable. The page hands it a catalog of its columns (`itemsCatalog` in
-  `ItemsPage.screen.tsx`); the server checks every answer against that catalog (`checkCommand` in `packages/catalog/model/src/Assistant/TableView.rules.ts`).
+  `ItemsPage.screen.tsx`); the server checks every answer against that catalog (`checkCommand` in `packages/catalog/domain/src/Assistant/TableView.rules.ts`).
   With no key the fixed rules answer "find", "sort by", "hide", "show", "only" and "clear" and the panel says so; a
   model's call comes from the day's allowance (`ModelAllowanceGateway`, `@inventory/usage-contract/Allowance/ModelAllowance.port`), and once that is used up the rules answer
   and the panel says why.
@@ -437,8 +437,8 @@ bun run check
 - **The kit files moved to atoms** no longer match their registry (goals/atoms, "The kit on atoms"): their state is
   in atoms, not React's hooks, and each says so on its first line. `shadcn add` over one of them is a merge by hand,
   never `--overwrite`: take upstream's change into the file as it is here, and keep it on atoms
-  (`packages/ui/.oxlintrc.kit.json` reads these files and refuses an effect hook or a state hook). Moved so far, all
-  under `packages/ui/src/`:
+  (`packages/ui/.oxlintrc.kit.json` reads both folders whole and refuses an effect hook or a state hook, and
+  `refs:check` holds their refs as it holds our screens'). Moved, all under `packages/ui/src/`:
   - `hooks/use-data-table.ts`, `hooks/use-debounced-callback.ts`
   - `components/data-table/`: `data-table-state.ts`, `data-table-records.tsx`, `data-table-toolbar.tsx`,
     `data-table-view-options.tsx`, `data-table-sort-menu.tsx`, `data-table-filter-menu.tsx`,
@@ -447,6 +447,12 @@ bun run check
   - batch 2, the data grid: `components/data-grid/` (the files `.oxlintrc.kit.json` names)
   - batch 3, the frame and the form pieces: `hooks/use-mobile.ts`; `components/sidebar.tsx`, `sticky-table.tsx`,
     `form.tsx`, `field.tsx`, `toggle-group.tsx`, `input-otp.tsx`, `chart.tsx`, `carousel.tsx`
+  - batch 4: `components/stepper.tsx`, `file-upload.tsx`, `tour.tsx`, `action-bar.tsx`; the kit's
+    `use-ref-with-init`, `use-value-as-ref` and `use-isomorphic-layout-effect` are deleted (Benjamin, 2026-11-29)
+  - every other kit file imports React's values by name (no `import * as React`), its types read through React's
+    global namespace; a file added from a registry is changed the same way before `bun run check` passes
+  - `Tour` keeps upstream's `onStepLeave`, which is called on the step being entered, not the one left (Benjamin,
+    2026-11-29: "Leave it, noted"); fix it when a screen first passes `onStepLeave`
 - **`bunx`, not `npx`, for `add`.** Under `npx` the CLI's own `npm install` stopped with `EALLOWSCRIPTS` (npm 11
   refuses an `allow-scripts` setting handed down as an environment variable). `bunx` without `--bun` still runs the
   CLI on Node. The CLI installs with npm here, so

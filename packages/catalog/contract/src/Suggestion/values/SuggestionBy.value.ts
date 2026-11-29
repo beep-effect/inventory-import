@@ -43,6 +43,10 @@ export const SuggestionBy = SuggestionByKind.mapMembers(() => Tuple.make(Suggest
 )
 /** The decoded value of `SuggestionBy`. */
 export type SuggestionBy = typeof SuggestionBy.Type
+/** `SuggestionBy` on the wire. */
+export declare namespace SuggestionBy {
+  export type Encoded = { readonly kind: "model"; readonly model: string } | { readonly kind: "rule" }
+}
 
 /** Suggested by `model`. */
 export const suggestedByModel = (model: string): SuggestionBy => SuggestedByModel.make({ model })

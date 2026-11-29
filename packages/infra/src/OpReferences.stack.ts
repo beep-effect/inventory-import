@@ -40,6 +40,18 @@ export class SecretReferencesError extends S.TaggedError<SecretReferencesError, 
   })
 ) {}
 
+/**
+ * `SecretReferencesError` on the wire.
+ *
+ * @category errors
+ */
+export declare namespace SecretReferencesError {
+  export interface Encoded {
+    readonly _tag: "SecretReferencesError"
+    readonly cause: S.Json
+  }
+}
+
 /** A `secrets` entry that reads this package's `env/op.env`. */
 export class OpEnvReferences extends Data.TaggedClass("@beep/infra/SecretProvider::OpEnvReferences")<{
   readonly layer: Secrets.SecretsLayer
@@ -60,7 +72,9 @@ const ofProcess = (name: string) =>
  * The references to ask 1Password for: none in a workflow, none for a variable the process already holds, none when
  * neither file is there, else the ones `op.env` and the owner's own `op.env.local` give for these names.
  */
-export const referencesWanted = Effect.fn("OpReferences.referencesWanted")(function* (names: ReadonlyArray<string>) {
+export const referencesWanted = Effect.fn("OpReferences.referencesWanted")(function* (
+  names: ReadonlyArray<string>
+): Effect.fn.Return<Record<string, string>, never, FileSystem.FileSystem | Path.Path> {
   const workflow = yield* ofProcess("CI")
   if (O.exists(workflow, (ci) => ci !== "" && ci !== "false" && ci !== "0")) return R.empty<string, string>()
   // A variable set in the shell wins over this entry anyway, so 1Password is not asked for it: a stage run by hand

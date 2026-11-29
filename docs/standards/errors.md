@@ -13,7 +13,7 @@ can do about it.
   Never a code, a stack trace, an HTTP status, a field path or a provider's own message. `sayError(error)` from
   `@inventory/client/SayError` is the one place a failure becomes words; `modelSentences` are the model's five (the contract's,
   `packages/catalog/contract/src/Answer/AiUnavailable.rejection.ts`, so the server's `AiUnavailable` says the same), `answeredByLine`
-  says which path answered, and `formProblems` (`@/lib/Form.rules`) and the pure `review` (`packages/catalog/model/src/Review/Review.rules.ts`) say
+  says which path answered, and `formProblems` (`@/lib/Form.rules`) and the pure `review` (`packages/catalog/domain/src/Review/Review.rules.ts`) say
   every problem at once, a form's and a file's rows'. Check: cause each refusal
   the app has (a wrong file, a viewer pressing Import, the model unavailable) and read every sentence; none uses a
   word the person would not.
@@ -27,7 +27,7 @@ can do about it.
   is a `FileProblem` (`packages/catalog/contract/src/Staging/values/FileProblem.value.ts`: its kind, what is wrong, what to do), from the browser's reader and
   from the server alike. A server step that stages a file answers 200 with `StagingOutcome(made)`, a `Schema.Result` of
   what it made or the `FileProblem`, and its endpoint's errors keep only what is not the file. Copy the endpoints and
-  their handler from the import's upload steps (`packages/catalog/model/src/Import/Imports.handler.ts`), and the screen from the Upload step
+  their handler from the import's upload steps (`packages/catalog/domain/src/Import/Imports.handler.ts`), and the screen from the Upload step
   (`packages/catalog/web/src/UploadStep.screen.tsx`: `fileProblemTitles[kind]`, then the problem, then what to do). Check: a bad
   file sent to the step answers 200 with `"_tag":"Failure"` holding the `FileProblem`, and the screen says what is
   wrong, then what to do.

@@ -31,13 +31,13 @@ import { Stocking, discontinuedOn } from "@inventory/catalog-contract/Item/value
 
 // Whether two stockings say the same: the same case, and the same day for a discontinued one.
 const sameStocking = S.toEquivalence(Stocking)
-import { EditOutcome, ItemStore } from "@inventory/catalog-model/Item/ItemStore.port"
+import { EditOutcome, ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
 import { D1Instant } from "@beep/d1/D1Instant"
 import { D1, NoRows } from "@beep/d1/D1"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import { Member } from "@inventory/kernel/Member"
-import { wordsToCheck, plan, phrase, searchWords } from "@inventory/catalog-model/Item/ItemSearch.rules"
-import type { WordMatch } from "@inventory/catalog-model/Item/ItemSearch.rules"
+import { wordsToCheck, plan, phrase, searchWords } from "@inventory/catalog-domain/Item/ItemSearch.rules"
+import type { WordMatch } from "@inventory/catalog-domain/Item/ItemSearch.rules"
 
 // The stored column behind each id the table may send. Typed as a field of a stored item, so a column that does not
 // exist is a type error here rather than a query that fails, or matches nothing, at run time.
@@ -69,7 +69,7 @@ const sortColumns: {
 }
 
 // With no order chosen the page is by code, as the full list is.
-const bySku: ReadonlyArray<ItemSort> = [{ id: "sku", desc: false }]
+const bySku: ReadonlyArray<ItemSort> = [ItemSort.make({ id: "sku", desc: false })]
 // What narrows the items: the search and the filters' group, either of which may be absent.
 type Narrowed = {
   readonly search: O.Option<Statement.Fragment>

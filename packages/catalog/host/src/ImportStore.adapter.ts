@@ -31,7 +31,7 @@ import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import { Instant } from "@inventory/kernel/Text"
 import { ChangeRecord, MatchTakeBack } from "@inventory/catalog-contract/Import/Import.read"
-import { ImportStore } from "@inventory/catalog-model/Import/ImportStore.port"
+import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import * as SqlClient from "effect/sql/SqlClient"
 import { D1 } from "@beep/d1/D1"
 import * as SecureRandom from "effect/crypto/SecureRandom"
@@ -323,18 +323,20 @@ export const ImportStoreD1 = Layer.effect(
       createdRows,
       changes: Effect.fn("Imports.changes")(function* (organizationId: OrganizationId) {
         const rows = yield* findChanges(organizationId).pipe(Effect.orDie)
-        return A.map(rows, (row): ChangeRecord => ({
-          importId: row.importId,
-          fileName: row.fileName,
-          rowNumber: row.rowNumber,
-          // Stored as 0 for a row that is one item, which the answer leaves out.
-          part: row.part === 0 ? O.none() : O.some(row.part),
-          sku: row.sku,
-          change: changeFromStored(row),
-          decidedByName: O.fromNullOr(row.decidedByName),
-          createdAt: row.createdAt,
-          takenBack: row.takenBack
-        }))
+        return A.map(rows, (row): ChangeRecord =>
+          ChangeRecord.make({
+            importId: row.importId,
+            fileName: row.fileName,
+            rowNumber: row.rowNumber,
+            // Stored as 0 for a row that is one item, which the answer leaves out.
+            part: row.part === 0 ? O.none() : O.some(row.part),
+            sku: row.sku,
+            change: changeFromStored(row),
+            decidedByName: O.fromNullOr(row.decidedByName),
+            createdAt: row.createdAt,
+            takenBack: row.takenBack
+          })
+        )
       }),
       find: dual(2, (self: string, organizationId: OrganizationId) => {
         const perform = Effect.fn("Imports.find")(function* (organizationId: OrganizationId, id: string) {

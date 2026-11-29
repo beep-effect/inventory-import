@@ -10,10 +10,9 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as SqlError from "effect/sql/SqlError"
-import { StagedHeadJson } from "@inventory/catalog-contract/Staging/Staged.read"
-import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
-import type { Draft, ImportStore } from "@inventory/catalog-model/Import/ImportStore.port"
-import { StoredDecisions } from "@inventory/catalog-model/Import/values/StoredDecisions.value"
+import { StagedHeadJson, StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import type { Draft, ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+import { StoredDecisions } from "@inventory/catalog-domain/Import/values/StoredDecisions.value"
 import type { OrganizationId } from "@inventory/kernel/Ids"
 import type { ImportStoreKit } from "../ImportStore.adapter.ts"
 import type { ImportReads } from "./importReads.ts"
@@ -35,7 +34,8 @@ export const stagedOf = (deps: ImportStoreKit & Pick<ImportReads, "findChunks" |
       const rows = yield* Effect.forEach(chunks, (chunk) => S.decodeEffect(RowsJson)(chunk.rowsJson), {
         concurrency: 1
       })
-      return { ...head, rows: A.flatten(rows) }
+      // Decoded from what is stored: not checked again.
+      return StagedTable.make({ ...head, rows: A.flatten(rows) }, { disableChecks: true })
     }, Effect.orDie)
   )
 

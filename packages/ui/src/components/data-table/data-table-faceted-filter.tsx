@@ -1,7 +1,5 @@
 "use client"
 
-import type * as React from "react"
-
 import { Subscribe } from "@tanstack/react-table"
 import type { Column, RowData } from "@tanstack/react-table"
 

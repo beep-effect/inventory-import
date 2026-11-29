@@ -10,16 +10,16 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as SecureRandom from "effect/crypto/SecureRandom"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+import { decisionFromFlags, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
 import { ImportEvent } from "@inventory/catalog-contract/Import/Import.read"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
-import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import { StagedTable, UploadHead } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { Field } from "@inventory/catalog-contract/values/Field.value"
-import { importsEndpoints } from "@inventory/catalog-model/Import/Imports.handler"
-import { catalogMemory } from "@inventory/catalog-model/Catalog.memory"
+import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
+import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
 import { CurrentActor } from "@inventory/kernel/Actor"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
@@ -28,6 +28,7 @@ import type { Draft } from "../src/Draft.state.ts"
 import { keptForm } from "../src/internal/storedWaiting.ts"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+import { UploadChunk } from "@inventory/catalog-contract/Staging/Upload.payload"
 
 const App = Layer.mergeAll(catalogMemory, SecureRandom.layerWebCrypto)
 
@@ -47,7 +48,7 @@ const as =
     Effect.provideService(effect, CurrentActor, who)
 
 const headings = ["sku", "name", "category", "uom", "unit_cost", "quantity_on_hand", "Net cost"] as const
-const table: StagedTable = {
+const table = StagedTable.make({
   fileName: "waited.csv",
   kind: "csv",
   sheet: O.none(),
@@ -66,7 +67,7 @@ const table: StagedTable = {
       })
     )
   }))
-}
+})
 
 const acceptedOut = decisionFromFlags({ out: true, accepted: ["unitCost"] })
 const out = decisionFromFlags({ out: true })
@@ -92,11 +93,16 @@ const opened = Effect.gen(function* () {
   uploads += 1
   const begun = yield* imports
     .beginUpload({
-      payload: { key: UploadKey.make(`draft-server-${uploads}`), head, rowCount: rows.length, chunkCount: 1 }
+      payload: {
+        key: UploadKey.make(`draft-server-${uploads}`),
+        head: UploadHead.make(head),
+        rowCount: rows.length,
+        chunkCount: 1
+      }
     })
     .pipe(as(marcus))
   const { id } = yield* Effect.fromResult(begun)
-  const put = yield* imports.putChunk({ params: { id }, payload: { seq: 0, rows } }).pipe(as(marcus))
+  const put = yield* imports.putChunk({ params: { id }, payload: UploadChunk.make({ seq: 0, rows }) }).pipe(as(marcus))
   yield* Effect.fromResult(put)
   const finished = yield* imports.finishUpload({ params: { id } }).pipe(as(marcus))
   yield* Effect.fromResult(finished)
@@ -116,11 +122,14 @@ const opened = Effect.gen(function* () {
     assertTrue(O.isSome(expectedSome1), "expected A.last(sends)")
     const send = expectedSome1.value
     sends.length = 0
-    const payload = {
-      madeOn: send.madeOn,
-      over: send.over,
-      ...send.delta
-    }
+    const payload = SaveRequest.make(
+      {
+        madeOn: send.madeOn,
+        over: send.over,
+        ...send.delta
+      },
+      { disableChecks: true }
+    )
     const answer = yield* imports.decide({ params, payload }).pipe(as(dana))
     return {
       answer,
@@ -138,7 +147,13 @@ const opened = Effect.gen(function* () {
   const elsewhere = Effect.fnUntraced(function* (row: string, decision: SavedDecisions[string]) {
     const now = yield* read
     return yield* imports
-      .decide({ params, payload: { over: {}, madeOn: { [row]: now.revision }, set: { [row]: decision }, clear: [] } })
+      .decide({
+        params,
+        payload: SaveRequest.make(
+          { over: {}, madeOn: { [row]: now.revision }, set: { [row]: decision }, clear: [] },
+          { disableChecks: true }
+        )
+      })
       .pipe(as(marcus))
   })
   const look = Effect.map(read, (view) => happen(arrived(view)))

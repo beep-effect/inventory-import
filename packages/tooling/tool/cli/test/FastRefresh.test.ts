@@ -87,7 +87,7 @@ describe("laws fast-refresh", () => {
         {
           "packages/ui/src/components/button.tsx": mixed(1),
           "packages/ui/src/hooks/use-x.tsx": mixed(1),
-          "packages/catalog/model/src/Rules.tsx": mixed(1)
+          "packages/catalog/domain/src/Rules.tsx": mixed(1)
         },
         inRepository()
       )

@@ -1,0 +1,120 @@
+/**
+ * Where one organization's allowance of model calls is. Read as a namespace named `AllowanceState`:
+ * `AllowanceState.State`, `AllowanceState.Counting`, `AllowanceState.guards.Counting`. The day is held as a whole
+ * number of days since 1970-01-01 UTC, never its date text: the prover has no order on text (trial 9 of research 07).
+ *
+ * The file reads itself under that name, so the invariant below is written as the lock keeps it
+ * (`AllowanceState.guards.Fresh(s)`): the lock holds a rule's text, and this is that text.
+ *
+ * @packageDocumentation
+ */
+import { dailyModelCalls } from "@inventory/usage-contract/Allowance/ModelCall.payload"
+import * as S from "effect/Schema"
+import { IdText } from "../values/IdText.value.ts"
+import * as AllowanceState from "./Allowance.state.ts"
+
+/**
+ * A UTC day, in milliseconds: the day number is the time divided by it, rounded down.
+ *
+ * @category constants
+ * @since 0.0.0
+ */
+export const dayMs = 86_400_000
+
+/**
+ * @category models
+ * @since 0.0.0
+ */
+export class Fresh extends S.Opaque<Fresh, { readonly brand: unique symbol }>()(
+  S.Struct({ status: S.tag("Fresh") }).annotate({ description: "An allowance no call was taken from yet" })
+) {}
+/**
+ * `Fresh` on the wire.
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export declare namespace Fresh {
+  export interface Encoded {
+    readonly status: "Fresh"
+  }
+}
+
+/**
+ * **Details**
+ *
+ * A day that has passed is not reset: the next call names its own day and counts 1.
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export class Counting extends S.Opaque<Counting, { readonly brand: unique symbol }>()(
+  S.Struct({
+    status: S.tag("Counting"),
+    organizationId: IdText.pipe(S.annotateKey({ description: "The organization this allowance is" })),
+    day: S.Int.pipe(S.annotateKey({ description: "The UTC day of the last call, as days since 1970-01-01" })),
+    taken: S.Int.pipe(S.annotateKey({ description: "How many calls that day has taken" }))
+  }).annotate({ description: "The day of an allowance's last call and how many calls that day has taken" })
+) {}
+/**
+ * `Counting` on the wire.
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export declare namespace Counting {
+  export interface Encoded {
+    readonly status: "Counting"
+    readonly organizationId: IdText.Encoded
+    readonly day: number
+    readonly taken: number
+  }
+}
+
+/**
+ * **Details**
+ *
+ * Where an organization's allowance is: no call taken yet, or the day of its last call with how many it has taken
+ * that day.
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export const State = S.Union([Fresh, Counting])
+  .annotate({ description: "One organization's model calls: none yet, or the day of the last and how many it took" })
+  .pipe(S.toTaggedUnion("status"))
+/**
+ * The decoded value of `State`: `Fresh` or `Counting`, told apart by `status`.
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export type State = typeof State.Type
+/**
+ * `State` on the wire: `Fresh` or `Counting`.
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export declare namespace State {
+  export type Encoded = Fresh.Encoded | Counting.Encoded
+}
+/**
+ * The guards, the cases and `isAnyOf` of `State`: the file read as a namespace reads as the state does.
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export const { guards, cases, isAnyOf } = State
+
+/** A rule of every state of an allowance. */
+type Invariant = (state: State) => boolean
+
+/**
+ * Never more than forty calls counted for one day, and a counted day has at least its first call.
+ *
+ * @category rules
+ * @since 0.0.0
+ */
+export const NeverMoreThanFortyInADay: Invariant = (s) =>
+  AllowanceState.guards.Fresh(s) || (s.taken >= 1 && s.taken <= dailyModelCalls)

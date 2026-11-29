@@ -8,6 +8,7 @@
 import { fileDatabase } from "./internal/browser.ts"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import type * as ManagedRuntime from "effect/ManagedRuntime"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
@@ -24,6 +25,12 @@ const files = "files"
 
 /** The browser would not keep or read the chosen file: a private window, a full disk, or storage turned off. */
 export class FileNotKept extends S.TaggedError<FileNotKept, { readonly brand: unique symbol }>()("FileNotKept", {}) {}
+/** `FileNotKept` as it is encoded. */
+export declare namespace FileNotKept {
+  export interface Encoded {
+    readonly _tag: "FileNotKept"
+  }
+}
 
 const openFiles = Effect.callback<IDBDatabase, FileNotKept>((resume) => {
   const available = fileDatabase()
@@ -50,18 +57,31 @@ const inFiles = <A>(mode: IDBTransactionMode, use: (store: IDBObjectStore) => ID
   )
 
 /** Keeps the chosen file for one scope, replacing the one kept before. */
-export const saveFile = Effect.fn("savedProgress.saveFile")(function* (scope: ProgressScope, file: File) {
-  yield* inFiles("readwrite", (store) => store.put(file, progressKey(scope)))
-})
+export const saveFile: {
+  (file: File): (scope: ProgressScope) => Effect.Effect<void, FileNotKept>
+  (scope: ProgressScope, file: File): Effect.Effect<void, FileNotKept>
+} = dual(
+  2,
+  Effect.fn("savedProgress.saveFile")(function* (
+    scope: ProgressScope,
+    file: File
+  ): Effect.fn.Return<void, FileNotKept> {
+    yield* inFiles("readwrite", (store) => store.put(file, progressKey(scope)))
+  })
+)
 
 /** The file kept for one scope, or none. */
-export const loadFile = Effect.fn("savedProgress.loadFile")(function* (scope: ProgressScope) {
+export const loadFile = Effect.fn("savedProgress.loadFile")(function* (
+  scope: ProgressScope
+): Effect.fn.Return<O.Option<File>, FileNotKept> {
   const found = yield* inFiles<unknown>("readonly", (store) => store.get(progressKey(scope)))
   return found instanceof File ? O.some(found) : O.none<File>()
 })
 
 /** Forgets the file kept for one scope. */
-export const dropFile = Effect.fn("savedProgress.dropFile")(function* (scope: ProgressScope) {
+export const dropFile = Effect.fn("savedProgress.dropFile")(function* (
+  scope: ProgressScope
+): Effect.fn.Return<void, FileNotKept> {
   yield* inFiles("readwrite", (store) => store.delete(progressKey(scope)))
 })
 

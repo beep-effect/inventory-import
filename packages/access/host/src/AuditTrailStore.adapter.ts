@@ -4,7 +4,8 @@
  *
  * @packageDocumentation
  */
-import { AuditTrailStore } from "@inventory/access-model/Activity/AuditTrailStore.port"
+import { AuditTrailStore } from "@inventory/access-domain/Activity/AuditTrailStore.port"
+import type { AuditTrailStoreShape } from "@inventory/access-domain/Activity/AuditTrailStore.port"
 import { Activity } from "@inventory/kernel/Activity"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import * as Effect from "effect/Effect"
@@ -12,12 +13,15 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SqlClient from "effect/sql/SqlClient"
+import type * as SqlError from "effect/sql/SqlError"
 import * as SqlSchema from "effect/sql/SqlSchema"
 
 /** How many lines of the audit trail one organization has, as the count query answers it. */
-const ActivityCount = S.Struct({ n: S.Int }).annotate({
-  description: "COUNT(*) of an organization's audit lines"
-})
+class ActivityCount extends S.Opaque<ActivityCount, { readonly brand: unique symbol }>()(
+  S.Struct({ n: S.Int }).annotate({
+    description: "COUNT(*) of an organization's audit lines"
+  })
+) {}
 
 /**
  * `AuditTrailStore` over the `activity` table. Every query names the organization, so none can forget its tenant.
@@ -41,17 +45,20 @@ export const AuditTrailStoreD1: Layer.Layer<AuditTrailStore, never, SqlClient.Sq
       execute: (organizationId) => sql`SELECT COUNT(*) AS n FROM activity WHERE organizationId = ${organizationId}`
     })
 
-    return AuditTrailStore.of({
-      recent: Effect.fn("Activities.recent")(function* (organization: OrganizationId) {
-        return yield* findRecent(organization)
-      }, Effect.orDie),
-      count: Effect.fn("Activities.count")(function* (organization: OrganizationId) {
-        const found = yield* countOf(organization)
-        return yield* O.match(found, {
-          onNone: () => Effect.die("COUNT(*) returned no activity count row"),
-          onSome: (row) => Effect.succeed(row.n)
-        })
-      }, Effect.orDie)
-    })
+    const recent: AuditTrailStoreShape["recent"] = Effect.fn("Activities.recent")(function* (
+      organization: OrganizationId
+    ): Effect.fn.Return<ReadonlyArray<Activity>, SqlError.SqlError | S.SchemaError> {
+      return yield* findRecent(organization)
+    }, Effect.orDie)
+    const count: AuditTrailStoreShape["count"] = Effect.fn("Activities.count")(function* (
+      organization: OrganizationId
+    ): Effect.fn.Return<number, SqlError.SqlError | S.SchemaError> {
+      const found = yield* countOf(organization)
+      return yield* O.match(found, {
+        onNone: () => Effect.die("COUNT(*) returned no activity count row"),
+        onSome: (row) => Effect.succeed(row.n)
+      })
+    }, Effect.orDie)
+    return AuditTrailStore.of({ recent, count })
   })
 )

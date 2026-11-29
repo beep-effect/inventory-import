@@ -12,11 +12,11 @@ import * as S from "effect/Schema"
 import { StagedHead, StagedRow } from "@inventory/catalog-contract/Staging/Staged.read"
 import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
-import { maxChunkChars, uploadChunks } from "@inventory/catalog-model/Staging/Upload.rules"
+import { maxChunkChars, uploadChunks } from "@inventory/catalog-domain/Staging/Upload.rules"
 import { readSpreadsheet } from "./spreadsheet/read.ts"
 import type { ReadProgress } from "./spreadsheet/read.ts"
 import { ReadMessage, ReadRequest } from "./protocol.ts"
-import { stageTable, stagingProblem } from "@inventory/catalog-model/Staging/Staging.rules"
+import { stageTable, stagingProblem } from "@inventory/catalog-domain/Staging/Staging.rules"
 
 const post = (message: ReadMessage) => self.postMessage(message)
 
@@ -65,7 +65,7 @@ const read = ({ file, sheet }: ReadRequest) =>
       if (O.isSome(problem)) return refuse(problem.value)
       // Keep the staging refusals above ahead of encoding, as for chunks below.
       // The complete head crosses in its schema's encoded form, just as the chunks do.
-      const encodedHead = encodeHead(stagedHead)
+      const encodedHead = encodeHead(StagedHead.make(stagedHead, { disableChecks: true }))
       if (O.isNone(encodedHead)) return post(crashed(file))
       const head = encodedHead.value
       const encoded = O.all(A.map(uploadChunks({ rows }), (chunk) => encodeChunk(chunk)))

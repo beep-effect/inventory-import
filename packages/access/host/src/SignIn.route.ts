@@ -20,8 +20,8 @@ import * as Redacted from "effect/Redacted"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
 import { CrossSiteRequest } from "@inventory/kernel/AccessError"
-import { mayCreateAccount } from "@inventory/access-model/Session/SignUp.rules"
-import { passwordToVerify } from "@inventory/access-model/Session/StagePassword.rules"
+import { mayCreateAccount } from "@inventory/access-domain/Session/SignUp.rules"
+import { passwordToVerify } from "@inventory/access-domain/Session/StagePassword.rules"
 import { authSettings } from "./Auth.config.ts"
 import * as R from "effect/Record"
 import { authOptions } from "./internal/authOptions.ts"
@@ -89,7 +89,10 @@ const refused = HttpServerResponse.schemaJson(CrossSiteRequest)(
 /** Better Auth's endpoints at /api/auth/*, served by the same router as the HttpApi, behind the cross-site rule. */
 export const SignInRoute = BetterAuth.route({
   basePath: "/api/auth",
-  guard: Effect.fn("SignIn.guard")(function* (request: HttpServerRequest.HttpServerRequest, publicOrigin) {
+  guard: Effect.fn("SignIn.guard")(function* (
+    request: HttpServerRequest.HttpServerRequest,
+    publicOrigin
+  ): Effect.fn.Return<O.Option<HttpServerResponse.HttpServerResponse>> {
     const source = RequestSource.make({
       method: request.method,
       fetchSite: O.fromUndefinedOr(request.headers["sec-fetch-site"]),

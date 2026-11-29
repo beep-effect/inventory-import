@@ -5,10 +5,14 @@
  * @packageDocumentation
  */
 import { describe, expectTypeOf, it } from "vitest"
-import type * as M0 from "../src/Allowance/values/ModelCallPurpose.value.ts"
+import type * as M0 from "../src/Allowance/ModelAllowance.port.ts"
+import type * as M1 from "../src/Allowance/values/ModelCallPurpose.value.ts"
 
 describe("each written-out Encoded", () => {
   it("is its schema's own encoded type", () => {
-    expectTypeOf<M0.ModelCallPurpose.Encoded>().toEqualTypeOf<typeof M0.ModelCallPurpose.Encoded>()
+    expectTypeOf<M0.AllowanceAnswer.Encoded>().toEqualTypeOf<typeof M0.AllowanceAnswer.Encoded>()
+    expectTypeOf<M0.AllowanceAnswerKind.Encoded>().toEqualTypeOf<typeof M0.AllowanceAnswerKind.Encoded>()
+    expectTypeOf<M0.ModelCallsUsedUp.Encoded>().toEqualTypeOf<typeof M0.ModelCallsUsedUp.Encoded>()
+    expectTypeOf<M1.ModelCallPurpose.Encoded>().toEqualTypeOf<typeof M1.ModelCallPurpose.Encoded>()
   })
 })

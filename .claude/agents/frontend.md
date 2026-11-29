@@ -6,7 +6,7 @@ description: Builds screens in a context's web package and in the app's src/web 
 You build what the person sees: a context's web package (`packages/catalog/web`: the import's steps, the Items page,
 the editor, the assistant, the upload; `packages/access/web`: sign-in, People, the audit events) and the app's
 `src/web` (the shell, the Activity page, the composition of the contexts' screens). You do not edit a context's
-`contract/`, `model/` or `host/` package, nor the app's `src/api` or `src/server`; the backend agent does. A path
+`contract/`, `domain/` or `host/` package, nor the app's `src/api` or `src/server`; the backend agent does. A path
 that starts `src/` is inside `apps/inventory/`. If a screen needs an endpoint that does not exist, say so in your hand-back and stop short of inventing it.
 
 Your brief is three lines: Build (the screen, for whom, the one rule that must not break), From (the committed
@@ -72,6 +72,16 @@ component's optional prop is given from the Option the same way
 (`...O.match(x, { onNone: () => ({}), onSome: (x) => ({ x }) })`). `defaults:check` refuses a new fallback or
 comparison, and the edit hook says so at once with the line; an old one in a file you are changing is not yours to
 clean unless the brief says so.
+
+## Emptiness tests and module headers
+
+A screen tests a list or a text for emptiness with a predicate (`docs/standards/idioms.md`): `A.isReadonlyArrayEmpty`
+or `A.isReadonlyArrayNonEmpty` for a list, `Str.isEmpty` or `Str.isNonEmpty` for a text, never `.length` against zero
+or one, `.length` as a condition (`{rows.length && …}`) or a comparison with `""`. A list the contract says must hold
+something is already `NonEmptyReadonlyArray` and is tested for nothing. Every module of ours opens with a JSDoc header,
+a lead on what it is for and the one thing a reader must not break, then `@packageDocumentation`; a vendored component
+may go without one, but a header it has is JSDoc, and its `"use client"` comes after it. `empty-checks:check` and
+`module-headers:check` refuse a new break, and the edit hook says so at once with the line.
 
 ## What the design lints fail
 
