@@ -8,6 +8,8 @@
  * `fixed` and undone by one decision.
  *
  * Each rule is one kind of problem (`problemKinds`), one check (`fault`) and at most one proposal (`proposeFor`).
+ *
+ * @packageDocumentation
  */
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { Field, fields, fieldLabels } from "@inventory/catalog-contract/values/Field.value"
@@ -438,7 +440,7 @@ const problemsOf = (
   )
   const key = skuKey({ sku: values.sku })
   const taken: ReadonlyArray<Problem> =
-    key !== "" && O.isSome(ctx.storedOf(key)) && skuKey({ sku: row.file.sku }) !== key
+    Str.isNonEmpty(key) && O.isSome(ctx.storedOf(key)) && skuKey({ sku: row.file.sku }) !== key
       ? [
           {
             kind: "stored",
@@ -463,24 +465,23 @@ const problemsOf = (
     rivals.length > maxRowsNamed ? `${first} and ${wholeNumber.format(rivals.length - maxRowsNamed)} more` : first
   // Rows that agree in every field are copies; rows that share only the SKU are two items clashing over it.
   const copies = A.every(rivals, (rival) => rival.same)
-  const twice: ReadonlyArray<Problem> =
-    rivals.length === 0
-      ? []
-      : [
-          {
-            kind: copies ? "duplicate" : "clash",
-            tone: "decision",
-            field: O.some("sku"),
-            message: copies
-              ? `This row is a copy of row ${where}.`
-              : `SKU ${named(inCapitals(cellValue(values.sku)))} is also on row ${where} with different values. Keep one row, or leave one out.`,
-            ask: O.some("Type another SKU"),
-            choices: [],
-            note: O.some(`${copies ? "copy of" : "also"} row ${where}`),
-            proposal: O.none(),
-            rivals: ids
-          }
-        ]
+  const twice: ReadonlyArray<Problem> = A.isReadonlyArrayEmpty(rivals)
+    ? []
+    : [
+        {
+          kind: copies ? "duplicate" : "clash",
+          tone: "decision",
+          field: O.some("sku"),
+          message: copies
+            ? `This row is a copy of row ${where}.`
+            : `SKU ${named(inCapitals(cellValue(values.sku)))} is also on row ${where} with different values. Keep one row, or leave one out.`,
+          ask: O.some("Type another SKU"),
+          choices: [],
+          note: O.some(`${copies ? "copy of" : "also"} row ${where}`),
+          proposal: O.none(),
+          rivals: ids
+        }
+      ]
   const safe = (problem: Problem): boolean => O.exists(problem.proposal, (p) => p.lossless)
   return [...A.filter(found, (p) => !safe(p)), ...taken, ...A.fromOption(changed), ...twice, ...A.filter(found, safe)]
 }
@@ -523,7 +524,7 @@ const toItem = (values: Readonly<Record<Field, string>>): O.Option<ItemFields> =
   const vendors = readVendors(values.vendors)
   if (
     !skuPattern.test(values.sku) ||
-    values.name === "" ||
+    Str.isEmpty(values.name) ||
     hasSpacesRound(values.name) ||
     values.name.length > maxNameLength ||
     O.isNone(category) ||
@@ -538,7 +539,7 @@ const toItem = (values: Readonly<Record<Field, string>>): O.Option<ItemFields> =
     !wasRead(dimensions) ||
     !wasRead(vendors) ||
     preferredOf(vendors.value).length > 1 ||
-    (canonicalTags(values.tags) !== values.tags && canonicalTags(values.tags) !== "") ||
+    (canonicalTags(values.tags) !== values.tags && Str.isNonEmpty(canonicalTags(values.tags))) ||
     (O.isSome(discontinued.value) && active.value)
   ) {
     return O.none()
@@ -662,7 +663,7 @@ export const review = (input: {
     const mine = HashSet.has(created, row.id)
     // The file's own SKU is stored. Compared by key, so a SKU whose spaces were trimmed is still the file's SKU.
     const storedItem =
-      !mine && key !== "" && skuKey({ sku: row.file.sku }) === key ? ctx.storedOf(key) : O.none<ItemFields>()
+      !mine && Str.isNonEmpty(key) && skuKey({ sku: row.file.sku }) === key ? ctx.storedOf(key) : O.none<ItemFields>()
     const item = toItem(values)
     // It differs only when the row reads as an item and that item says something else than what is stored: then it
     // asks. A row whose SKU reads and is stored, with another cell that does not read yet, is already there all the
@@ -670,7 +671,7 @@ export const review = (input: {
     // row waiting: a SKU that does not read yet as written (lower case, with its proposal open), until it reads, and
     // the person's own act on the row (`theirs`, below).
     const stored = O.isSome(storedItem) && O.isSome(item) ? differences(storedItem.value, item.value) : []
-    const differs = stored.length > 0
+    const differs = A.isReadonlyArrayNonEmpty(stored)
     const replace = differs && StoredChoice.guards.replace(decision.stored)
     // What the person did to this row stands: a row they typed a value on, accepted a proposal on, or chose to
     // replace the stored item with, is not put away as already there because a cell of it does not read. It waits
@@ -706,7 +707,7 @@ export const review = (input: {
 
   // One item per SKU: rows that share a key are rivals, whatever the person has done to them so far.
   const groups = A.groupBy(
-    A.filter(first, (entry) => entry.key !== "" && !entry.already),
+    A.filter(first, (entry) => Str.isNonEmpty(entry.key) && !entry.already),
     (entry) => `sku:${entry.key}`
   )
   const rows = A.map(first, (entry): ReviewedRow => {
@@ -754,7 +755,13 @@ export const review = (input: {
     const twice = (problem: Problem): boolean => problem.kind === "duplicate" || problem.kind === "clash"
     const problems = A.filter(all, (problem) => !twice(problem) || A.isReadonlyArrayNonEmpty(among.contenders))
     const open: RowStatus =
-      entry.out || O.isSome(keeper) ? "out" : entry.already ? "already" : problems.length > 0 ? "needs" : "ready"
+      entry.out || O.isSome(keeper)
+        ? "out"
+        : entry.already
+          ? "already"
+          : A.isReadonlyArrayNonEmpty(problems)
+            ? "needs"
+            : "ready"
     const item = RowStatus.is.ready(open) ? entry.item : O.none<ItemFields>()
     const status: RowStatus = RowStatus.is.ready(open) && O.isNone(item) ? "needs" : open
     // A row that waits with no problem left still has a reason: one that does not read as an item.
@@ -792,7 +799,7 @@ export const review = (input: {
       status,
       outcome: !RowStatus.is.needs(status)
         ? status
-        : shown.length === 0 || A.some(shown, (problem) => problem.tone === "blocker")
+        : A.isReadonlyArrayEmpty(shown) || A.some(shown, (problem) => problem.tone === "blocker")
           ? "cannot"
           : "decision",
       kept: hasKeep(entry.decision),
@@ -804,7 +811,7 @@ export const review = (input: {
       reason,
       // Every problem of a row that waits, in the order the screen asks them: a row with two names both.
       reasons:
-        RowStatus.is.needs(status) && problems.length > 0
+        RowStatus.is.needs(status) && A.isReadonlyArrayNonEmpty(problems)
           ? A.dedupe(A.map(problems, (problem) => problem.message))
           : A.fromOption(reason)
     }
@@ -816,7 +823,7 @@ export const review = (input: {
   const readyItems = keepSome(ready, (row) => row.item)
   const readyQuantities = keepSome(uoms, (unit): O.Option<UnitTotal> => {
     const inUnit = A.filter(readyItems, (item) => item.uom === unit)
-    return inUnit.length === 0
+    return A.isReadonlyArrayEmpty(inUnit)
       ? O.none()
       : O.some({ unit, quantity: A.reduce(inUnit, 0, (total, item) => total + item.quantityOnHand) })
   })
@@ -871,7 +878,7 @@ export const recheckRow = (input: {
     A.map(ctx.rows, (row) => [row.id, row] as const)
   )
   const byKey = A.groupBy(
-    A.filter(ctx.rows, (row) => skuKey({ sku: row.file.sku }) !== ""),
+    A.filter(ctx.rows, (row) => Str.isNonEmpty(skuKey({ sku: row.file.sku }))),
     (row) => `sku:${skuKey({ sku: row.file.sku })}`
   )
   return (row) => {
@@ -916,7 +923,7 @@ export const firstDecisions = (input: {
         A.filter(row.proposals, (proposal) => proposal.lossless),
         (proposal) => proposal.field
       )
-      return safe.length === 0 ? O.none() : O.some([row.id, decisionOf({ reverted: safe })] as const)
+      return A.isReadonlyArrayEmpty(safe) ? O.none() : O.some([row.id, decisionOf({ reverted: safe })] as const)
     })
   )
 }

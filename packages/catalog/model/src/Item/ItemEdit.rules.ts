@@ -9,6 +9,7 @@ import { ItemEdit, maxDescriptionLength, maxNameLength } from "@inventory/catalo
 import { Category } from "@inventory/catalog-contract/values/Category.value"
 import { Uom } from "@inventory/catalog-contract/Item/values/Uom.value"
 import { stockingOf } from "@inventory/catalog-contract/Item/values/Stocking.value"
+import * as Str from "effect/String"
 import * as A from "effect/Array"
 import * as Data from "effect/Data"
 import * as O from "effect/Option"
@@ -83,7 +84,7 @@ export const readItemForm = (input: { readonly form: ItemForm; readonly revision
   const found: ReadonlyArray<readonly [keyof ItemFormProblems, O.Option<string>]> = [
     [
       "name",
-      name === ""
+      Str.isEmpty(name)
         ? O.some("Name is empty. Every item needs a name.")
         : name.length > maxNameLength
           ? O.some(`Name is longer than ${maxNameLength} characters. Shorten it.`)
@@ -147,7 +148,7 @@ export const readItemForm = (input: { readonly form: ItemForm; readonly revision
     edit: {
       revision: input.revision,
       name,
-      description: description === "" ? O.none() : O.some(description),
+      description: Str.isEmpty(description) ? O.none() : O.some(description),
       category: form.category,
       uom: form.uom,
       unitCost: read.value.cost,

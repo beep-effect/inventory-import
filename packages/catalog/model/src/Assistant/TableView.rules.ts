@@ -147,7 +147,7 @@ const flagNamed = (columns: ColumnCatalog, words: string): O.Option<ViewChange> 
   // A noun after the name is the rows themselves ("preferred ones", "preferred links"): the name is what is left.
   const names = A.dedupe([rest, Str.replace(/\s+\w+$/, "")(rest), Str.replace(/s$/, "")(rest)])
   for (const name of names) {
-    if (name === "") continue
+    if (Str.isEmpty(name)) continue
     const flag = A.findFirst(
       columns,
       (column) => column.type === "boolean" && A.contains(column.operators, "eq") && headedBy(column, name)
@@ -278,7 +278,7 @@ export const readByRules = (input: {
 }): Result.Result<ReadonlyArray<ViewChange>, string> => {
   const clauses = A.filter(
     A.map(Str.split(/\s*(?:,|;|\band then\b|\bthen\b|\band\b)\s*/)(clean(input.prompt)), clean),
-    (clause) => clause !== ""
+    Str.isNonEmpty
   )
   if (A.isReadonlyArrayEmpty(clauses)) return Result.fail(`Type what you want to see. ${rulesRead}`)
   const changes = A.empty<ViewChange>()

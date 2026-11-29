@@ -46,7 +46,7 @@ import { preferredOf } from "./context.ts"
 import type { FileRow, Context } from "./context.ts"
 import { dual } from "effect/Function"
 
-const quoted = (text: string): string => (text === "" ? "An empty cell" : said(text))
+const quoted = (text: string): string => (Str.isEmpty(text) ? "An empty cell" : said(text))
 
 /** A fixed rule's proposal: no stored suggestion behind it. */
 const proposal = (parts: Omit<Proposal, "by" | "suggestionId">): Proposal => ({
@@ -158,7 +158,7 @@ const proposeByRule = (ctx: Context, row: FileRow, field: Field): O.Option<Propo
       })
     )
   }
-  if (trimmed === "" && field !== "isActive") return O.none()
+  if (Str.isEmpty(trimmed) && field !== "isActive") return O.none()
   if (field === "sku") {
     const upper = inCapitals(trimmed)
     if (!skuPattern.test(trimmed) && skuPattern.test(upper)) {
@@ -263,7 +263,7 @@ const proposeByRule = (ctx: Context, row: FileRow, field: Field): O.Option<Propo
       })
     )
   }
-  if (isBooleanField(field) && trimmed !== "" && text !== "true" && text !== "false") {
+  if (isBooleanField(field) && Str.isNonEmpty(trimmed) && text !== "true" && text !== "false") {
     return O.some(
       proposal({
         ...oneReading,
@@ -278,7 +278,7 @@ const proposeByRule = (ctx: Context, row: FileRow, field: Field): O.Option<Propo
       })
     )
   }
-  if (isDateField(field) && trimmed !== "" && O.isNone(readDate(text))) {
+  if (isDateField(field) && Str.isNonEmpty(trimmed) && O.isNone(readDate(text))) {
     const { dayFirst, monthFirst } = dateReadings(text)
     // A year written with two digits is never proposed: which century it means is the person's to say.
     if (twoDigitYear(text)) return O.none()
@@ -341,7 +341,7 @@ const proposeByRule = (ctx: Context, row: FileRow, field: Field): O.Option<Propo
         to: "false",
         lossless: false,
         confidence: "low",
-        basis: `The row is discontinued on ${date} and ${trimmed === "" ? "says nothing about Active, which means true" : "active"}; a discontinued item is not active. Either it is not active, or it has no discontinued date.`,
+        basis: `The row is discontinued on ${date} and ${Str.isEmpty(trimmed) ? "says nothing about Active, which means true" : "active"}; a discontinued item is not active. Either it is not active, or it has no discontinued date.`,
         alternatives: [""],
         labels: ["Not active", "No discontinued date"],
         targets: ["isActive", "discontinuedOn"],

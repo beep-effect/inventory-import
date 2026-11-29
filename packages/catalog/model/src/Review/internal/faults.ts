@@ -9,6 +9,7 @@ import { skuPattern, maxNameLength } from "@inventory/catalog-contract/Item/Item
 import { categories } from "@inventory/catalog-contract/values/Category.value"
 import { uoms } from "@inventory/catalog-contract/Item/values/Uom.value"
 import { matchedColumn } from "@inventory/catalog-contract/Import/Mapping.read"
+import * as Str from "effect/String"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import {
@@ -162,7 +163,7 @@ export const fault: {
   }
   if (field === "tags") {
     // A cell of separators only ("|") holds no tag: it is empty, not badly written.
-    return canonicalTags(text) === text || canonicalTags(text) === ""
+    return canonicalTags(text) === text || Str.isEmpty(canonicalTags(text))
       ? O.none()
       : O.some({
           kind: "tags",

@@ -100,7 +100,7 @@ export const makeContext = (input: {
   const parts = A.flatMap(fileRows, (row) => {
     const file = read(row)
     const found = input.itemsOf({ row, file })
-    const held: ReadonlyArray<RowItem> = found.length > 0 ? found : [{ part: O.none(), file }]
+    const held: ReadonlyArray<RowItem> = A.isReadonlyArrayNonEmpty(found) ? found : [{ part: O.none(), file }]
     return A.map(held, (item) => ({ row, item }))
   })
   const rows = A.map(parts, ({ row, item }, order): FileRow => ({
