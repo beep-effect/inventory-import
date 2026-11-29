@@ -1,4 +1,3 @@
-import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 import type { SaveAnswer } from "./support/catalog.ts"
 import { Suggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
 import { suggestedByRule } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
@@ -501,7 +500,7 @@ describe("the review's input", () => {
         kind: "csv",
         sheet: O.none(),
         headerRowNumber: 1,
-        columns: [StagedColumn.make({ index: 0, letter: "A", label: "SKU" })],
+        columns: [{ index: 0, letter: "A", label: "SKU" }],
         rows: [],
         notes: []
       })

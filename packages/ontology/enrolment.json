@@ -11,7 +11,7 @@
   },
   { "file": "packages/kernel/src/AgentRun.schema.ts", "export": "AgentRun", "as": "record" },
   {
-    "file": "packages/access/contract/src/Session/SessionState.read.ts",
+    "file": "packages/access/contract/src/Session/values/OrganizationChoice.value.ts",
     "export": "OrganizationChoice",
     "as": "record"
   },
@@ -20,5 +20,5 @@
     "export": "ModelCallPurpose",
     "as": "scheme"
   },
-  { "file": "packages/access/contract/src/Session/SessionState.read.ts", "export": "Membership", "as": "noTerm" }
+  { "file": "packages/access/contract/src/Session/values/Membership.value.ts", "export": "Membership", "as": "noTerm" }
 ]

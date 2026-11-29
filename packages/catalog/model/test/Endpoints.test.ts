@@ -1,4 +1,3 @@
-import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
 import { dual, pipe } from "effect/Function"
 import { assertTrue } from "@effect/vitest/utils"
 // The catalog's endpoints over its in-memory twins: what the screens rely on, with no SQL and no HTTP. The same
@@ -29,7 +28,7 @@ import {
 import { ItemChanged } from "@inventory/catalog-contract/Catalog.contract"
 import { Forbidden } from "@inventory/kernel/AccessError"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
-import { RowOutcome } from "@inventory/catalog-contract/Import/Import.read"
+import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { Suggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
 import type { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values/ColumnCatalog.value"
@@ -45,6 +44,7 @@ import * as Str from "effect/String"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as S from "effect/Schema"
 import { as, dana, elena, fiveLines, marcus, priya, stage, tableOf } from "./support.ts"
+import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
 
 const withCrypto = <A, E>(memory: Layer.Layer<A, E>) => Layer.mergeAll(memory, SecureRandom.layerWebCrypto)
 const App = withCrypto(catalogMemory)

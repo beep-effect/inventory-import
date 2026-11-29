@@ -8,7 +8,7 @@ export const ChangeSource = LiteralKit(["rule", "model", "person"]).annotate({
 })
 /** The decoded value of `ChangeSource`. */
 export type ChangeSource = typeof ChangeSource.Type
-/** `ChangeSource` as it is written and sent. */
+/** The encoded value of `ChangeSource`, written out. */
 export declare namespace ChangeSource {
   export type Encoded = "rule" | "model" | "person"
 }

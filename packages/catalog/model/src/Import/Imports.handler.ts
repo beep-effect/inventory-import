@@ -62,7 +62,7 @@ import {
 import { UploadStart, UploadChunk, uploadDiscard } from "@inventory/catalog-contract/Staging/Upload.payload"
 import { requireRole, CurrentActor } from "@inventory/kernel/Actor"
 import { chunkProblem } from "../Staging/Upload.rules.ts"
-import { fileProblem } from "@inventory/catalog-contract/Staging/FileProblem.read"
+import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import * as S from "effect/Schema"

@@ -15,17 +15,17 @@ and the decisions behind them in `DECISIONS.md`.
 
 | Need | Use | File |
 | --- | --- | --- |
-| Upload, Match, Review, Result | `Stepper`, its value in `?step=`, each screen in a `StepperContent`; the import page draws its steps into the shell's top bar (`BarSlotContext`) | `components/ui/stepper.tsx`, `pages/ImportPage.tsx` |
-| Choose the file | `FileUpload` (Dice UI): a labelled file input, drag and drop on its box, Enter opens the picker; a file dropped anywhere else on the page goes to the same input (`UploadStep.screen.tsx`); then the `startUpload` atom is set to the file, which reads in a worker and stages in chunks, with progress and Cancel | `components/ui/file-upload.tsx`, `lib/upload/`, `pages/import/UploadStep.tsx` |
+| Upload, Match, Review, Result | `Stepper`, its value in `?step=`, each screen in a `StepperContent`; the import page draws its steps into the shell's top bar (`BarSlotContext`) | `packages/ui/src/components/stepper.tsx`, `packages/catalog/web/src/ImportPage.screen.tsx` |
+| Choose the file | `FileUpload` (Dice UI): a labelled file input, drag and drop on its box, Enter opens the picker; a file dropped anywhere else on the page goes to the same input (`UploadStep.screen.tsx`); then the `startUpload` atom is set to the file, which reads in a worker and stages in chunks, with progress and Cancel | `packages/ui/src/components/file-upload.tsx`, `packages/catalog/web/src/Upload.atoms.ts`, `packages/catalog/web/src/UploadStep.screen.tsx` |
 | Which sheet of a workbook | `SheetChooser`: "Sheet 3 of 6: Records", why, and a select; nothing when one sheet has data | `packages/catalog/web/src/internal/SheetChooser.tsx` |
-| A refresh loses nothing | `useSavedProgress(scope, browserRuntime)`: the chosen file until the server has it, and the review's undo history beside the decisions the server keeps, for one person in one organization; cleared on Confirm | `lib/saved-progress/` |
-| A table of rows to decide on | `ReviewRegion`: one card with one toolbar (search, views, Undo and Redo, column, filter, row height, download and activity icons, the counted Import button), a work list of the problem kinds beside the table, columns sized to their values (`fit`) or sharing the rest (`fill`), cut text in a hover card, one decision per group, one decision at a time on a phone. Read [the review region](review-table.md) | `components/review/` |
-| A list the server pages (records, anything a second import adds to) | `DataTable` + `useDataTable` with `urlState`, the toolbar's one search box (`TableSearch`), sort and filter menus, the table assistant | `packages/ui/src/components/data-table/`, `pages/ItemsPage.tsx` |
+| A refresh loses nothing | `useSavedProgress(scope, browserRuntime)`: the chosen file until the server has it, and the review's undo history beside the decisions the server keeps, for one person in one organization; cleared on Confirm | `packages/review/src/SavedProgress.hook.ts` |
+| A table of rows to decide on | `ReviewRegion`: one card with one toolbar (search, views, Undo and Redo, column, filter, row height, download and activity icons, the counted Import button), a work list of the problem kinds beside the table, columns sized to their values (`fit`) or sharing the rest (`fill`), cut text in a hover card, one decision per group, one decision at a time on a phone. Read [the review region](review-table.md) | `packages/review/src/` |
+| A list the server pages (records, anything a second import adds to) | `DataTable` + `useDataTable` with `urlState`, the toolbar's one search box (`TableSearch`), sort and filter menus, the table assistant | `packages/ui/src/components/data-table/`, `packages/catalog/web/src/ItemsPage.screen.tsx` |
 | A list the page already holds (people, a result's rows) | `RecordsTable`: the same data table in client mode, cards on a phone | `packages/ui/src/components/data-table/data-table-records.tsx` |
 | A spreadsheet to edit in bulk | `DataGrid` + `useDataGrid` from the tablecn registry (TanStack Table 9, virtualised) | `packages/ui/src/components/data-grid/` |
 | Something on its way | `PageHeaderSkeleton`, `TableSkeleton`, `TablePageSkeleton`, `ReviewSkeleton`, `UploadSkeleton`, `StepsSkeleton` in the real boxes | `@inventory/ui/Skeletons` (`packages/ui/src/Skeletons.component.tsx`) |
-| A failure, in words | `sayError(error)`: title, sentence and every problem; `toastError`; `answeredByLine` for which path answered | `@inventory/client/SayError`; `answeredByLine` in `lib/answeredBy.ts` |
-| Every problem of a form at once | `formProblems` and `problemOf`, shown with `FieldError` under each field (the record editor reads its form with `readRecordForm` from the domain instead) | `lib/Form.rules.ts`, `pages/ItemEditor.tsx` |
+| A failure, in words | `sayError(error)`: title, sentence and every problem; `toastError`; `answeredByLine` for which path answered | `@inventory/client/SayError`; `answeredByLine` in `packages/catalog/web/src/internal/answeredBy.ts` |
+| Every problem of a form at once | `formProblems` and `problemOf`, shown with `FieldError` under each field (the record editor reads its form with `readRecordForm` from the domain instead) | `src/web/lib/Form.rules.ts`, `packages/catalog/web/src/ItemEditor.screen.tsx` |
 | Reading and writing the API | `makeApiAtoms(tag)`: `query` (a read as an atom), `write`, `ask`, `send`; `invalidate(keys)`; `optimisticWrite`; each package's keys | `@inventory/client/Api`, `@inventory/client/OptimisticAtoms`; `packages/catalog/web/src/Catalog.data.ts`, `packages/access/web/src/Access.data.ts` |
 | Act on selected rows or cells | `ActionBar`, passed to `DataGrid` as `actionBar` | `packages/ui/src/components/action-bar.tsx` |
 | A change before it happens | `ProposedValue`: `<del>` and `<ins>` with hidden "was" and "now" | `packages/ui/src/ProposedValue.component.tsx` |
@@ -244,7 +244,7 @@ return (
   /api/v1/records/facets`: units in use with counts, lowest and highest quantity and price), put on the column's `meta`.
 - **Added from the registry by hand**, not with `shadcn add` (it wanted to overwrite `button`, `popover`, `select`
   and write second copies of the kit's `lib` files): `data-table-filter-menu.tsx`, `data-table-range-filter.tsx`,
-  `data-table-sort-menu.tsx`, `id.ts` and `ui/sortable.tsx` (the registry item's advanced toolbar was left out:
+  `data-table-sort-menu.tsx`, `id.ts` and `sortable.tsx` (the registry item's advanced toolbar was left out:
   the menus sit in the ordinary toolbar), with the same two
   rewrites the rest of the kit had (import paths; the registry's icon placeholder to a lucide icon). `sortable.tsx`
   needs `@dnd-kit/core`, `modifiers`, `sortable` and `utilities`; it passes five optional props only when they have
@@ -266,8 +266,8 @@ return (
 - **The table assistant** (`packages/catalog/web/src/TableAssistant.screen.tsx`, `Conversation.state.ts`, `internal/view.ts`): a sparkle button in the
   toolbar opens a panel where a person types what they want to see ("sort by quantity descending and only
   Kilogram"); the answer is a change to the table's own sort, filters, search and columns, listed one by one, each
-  removable, each request undoable. The page hands it a catalog of its columns (`recordsCatalog` in
-  `ItemsPage.tsx`); the server checks every answer against that catalog (`checkCommand` in `packages/catalog/model/src/Assistant/TableView.rules.ts`).
+  removable, each request undoable. The page hands it a catalog of its columns (`itemsCatalog` in
+  `ItemsPage.screen.tsx`); the server checks every answer against that catalog (`checkCommand` in `packages/catalog/model/src/Assistant/TableView.rules.ts`).
   With no key the fixed rules answer "find", "sort by", "hide", "show", "only" and "clear" and the panel says so; a
   model's call comes from the day's allowance (`ModelAllowanceGateway`, `@inventory/usage-contract/Allowance/ModelAllowance.port`), and once that is used up the rules answer
   and the panel says why.
@@ -320,7 +320,7 @@ session, never from the address: another member, or the same person in another o
 
 ## Reading and writing: the cache, the buttons, the errors
 
-The Records page and its editor (`packages/catalog/web/src/ItemsPage.screen.tsx`, `ItemEditor.tsx`) are the worked example of a
+The Records page and its editor (`packages/catalog/web/src/ItemsPage.screen.tsx`, `ItemEditor.screen.tsx`) are the worked example of a
 screen that reads and writes; the People page's role change is a second one.
 
 ```tsx
@@ -351,7 +351,7 @@ const save = useAtomSet(saveRecord)
   server knows (a confirm, a take-back, adding a person by email) is `ask` and shows its progress instead. A write is
   sent again only by `send` and `write`, and only for a failure that may pass.
 - **Every problem of a form at once**: run every field's check (`readRecordForm` in `packages/catalog/contract/src/Item/Item.read.ts`, or
-  `formProblems` from `lib/Form.rules.ts`), show each under its field with `FieldError`, and send nothing while one is
+  `formProblems` from `src/web/lib/Form.rules.ts`), show each under its field with `FieldError`, and send nothing while one is
   open. In the record editor an empty Name and a price with three decimals are both named after one press.
 - **A failure in words**: `sayError(error)` gives `{ title, sentence, problems }` for any failure the browser can
   meet (a typed API error, a refused request with every field named, the network, a server error, an answer that
@@ -392,8 +392,8 @@ editor extension.
 - **Never in production**: `devToolsLayer` is `Layer.empty` unless `import.meta.env.DEV`, so the build drops it.
   Checked by building with `VITE_EFFECT_DEVTOOLS=true` and searching every built asset for `34437`,
   `DevToolsClient` and `MetricsSnapshot`: none.
-- One runtime has it: `appRuntime` in `lib/Api.runtime.ts` merges the API client and `devToolsLayer`, and `browserRuntime`
-  (`lib/Browser.runtime.ts`) is that same runtime, so the tab has one connection. Never build a second runtime with it.
+- One runtime has it: `appRuntime` in `src/web/lib/Api.runtime.ts` merges the API client and `devToolsLayer`, and `browserRuntime`
+  (`src/web/lib/Browser.runtime.ts`) is that same runtime, so the tab has one connection. Never build a second runtime with it.
 - **The Worker's spans too**: put `EFFECT_DEVTOOLS_URL=ws://localhost:34437` in `.dev.vars` and restart `bun run dev`.
   Each request builds its own client and sends its spans after the answer (`src/server/RequestTelemetry.service.ts`); with
   nothing listening, one request waits up to a second and the next thirty seconds skip it. A production build has

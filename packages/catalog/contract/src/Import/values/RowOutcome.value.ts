@@ -1,0 +1,114 @@
+// What the confirms did with one row of the file: the five outcomes by `outcome`, the most a reason may have, and
+// the readers of a stored outcome row.
+import * as O from "effect/Option"
+import * as Tuple from "effect/Tuple"
+import * as S from "effect/Schema"
+import { maxPart } from "../../Staging/Staged.read.ts"
+import { RowNumber } from "../../values/RowNumber.value.ts"
+import { absentAsNone } from "@inventory/kernel/Wire"
+import { DecidedBy } from "./DecidedBy.value.ts"
+import { OutcomeKind } from "./OutcomeKind.value.ts"
+
+// What every outcome says of its row: where it is in the file and what it is called.
+const outcomeRow = {
+  rowNumber: RowNumber.pipe(S.annotateKey({ description: "The row as Excel numbers it", examples: [7] })),
+  part: S.Int.check(S.isBetween({ minimum: 1, maximum: maxPart })).pipe(
+    absentAsNone({
+      description:
+        "Which of its row's items this is (1, 2, ...), when the row holds several; left out for a row that is one item"
+    })
+  ),
+  sku: S.String.pipe(S.annotateKey({ description: "The item's SKU as the row gives it", examples: ["RJS-3545"] })),
+  name: S.String.pipe(
+    S.annotateKey({ description: "The row's name, as the result lists it", examples: ["Nylon Coil"] })
+  )
+}
+/**
+ * The most characters a reason may have, counted in UTF-16 units as a store and Excel count them: what a confirm
+ * plans, what the outcome rows store and what the result reads. One number for all three, so a reason written today
+ * always reads back as written, and only one a past version wrote, quoting whole cells, is ever read shortened.
+ */
+export const maxReason = 4000
+
+// Text as stored: a reason written before a rule on its form existed must still read, so only its length is held.
+const outcomeReason = S.String.check(S.isMaxLength(maxReason)).pipe(
+  S.annotateKey({
+    description: "Why the row was not imported or was already there, one sentence per problem",
+    examples: ["Name is empty."]
+  })
+)
+
+class RowCreated extends S.Opaque<RowCreated, { readonly brand: unique symbol }>()(
+  S.Struct({ outcome: S.tag("created"), ...outcomeRow }).annotate({
+    identifier: "RowCreated",
+    description: "The row created an item, which the organization still has"
+  })
+) {}
+
+class RowUpdated extends S.Opaque<RowUpdated, { readonly brand: unique symbol }>()(
+  S.Struct({ outcome: S.tag("updated"), ...outcomeRow }).annotate({
+    identifier: "RowUpdated",
+    description: "The row replaced a stored item with the same SKU, as the person chose"
+  })
+) {}
+
+class RowAlready extends S.Opaque<RowAlready, { readonly brand: unique symbol }>()(
+  S.Struct({ outcome: S.tag("already"), ...outcomeRow, reason: outcomeReason }).annotate({
+    identifier: "RowAlready",
+    description: "The row's SKU was already there: nothing was written for it"
+  })
+) {}
+
+class RowNotImported extends S.Opaque<RowNotImported, { readonly brand: unique symbol }>()(
+  S.Struct({ outcome: S.tag("notImported"), ...outcomeRow, reason: outcomeReason, decidedBy: DecidedBy }).annotate({
+    identifier: "RowNotImported",
+    description: "The row was not imported: a person left it out, or nobody had settled it"
+  })
+) {}
+
+class RowTakenBack extends S.Opaque<RowTakenBack, { readonly brand: unique symbol }>()(
+  S.Struct({ outcome: S.tag("takenBack"), ...outcomeRow }).annotate({
+    identifier: "RowTakenBack",
+    description: "A take-back removed the item the row created, or put back as it was the stored item the row replaced"
+  })
+) {}
+
+/**
+ * What the confirms did with one row of the file, by `outcome`. Only a row that was already there or not imported
+ * has a reason, and only one that was not imported says who decided. Branch with `RowOutcome.match`.
+ */
+export const RowOutcome = OutcomeKind.mapMembers(() =>
+  Tuple.make(RowCreated, RowUpdated, RowAlready, RowNotImported, RowTakenBack)
+).pipe(
+  S.annotate({ identifier: "RowOutcome", description: "What the confirms did with one row of the file" }),
+  S.toTaggedUnion("outcome")
+)
+/** The decoded value of `RowOutcome`: what the confirms did with one row of the file. */
+export type RowOutcome = typeof RowOutcome.Type
+
+/** The row's reason, for the two outcomes that have one. */
+export const outcomeReasonOf = (row: RowOutcome): O.Option<string> =>
+  RowOutcome.guards.already(row) || RowOutcome.guards.notImported(row) ? O.some(row.reason) : O.none()
+
+/**
+ * The outcome a stored row says, from the columns `importOutcome` keeps: every outcome has every column there, so
+ * the reason and who decided are read only for the outcomes that have them.
+ */
+export const outcomeOf = (stored: {
+  readonly rowNumber: number
+  readonly part: O.Option<number>
+  readonly sku: string
+  readonly name: string
+  readonly outcome: OutcomeKind
+  readonly reason: string
+  readonly decidedBy: DecidedBy
+}): RowOutcome => {
+  const row = { rowNumber: stored.rowNumber, part: stored.part, sku: stored.sku, name: stored.name }
+  return OutcomeKind.match(stored.outcome, {
+    created: (): RowOutcome => RowCreated.make(row),
+    updated: (): RowOutcome => RowUpdated.make(row),
+    takenBack: (): RowOutcome => RowTakenBack.make(row),
+    already: (): RowOutcome => RowAlready.make({ ...row, reason: stored.reason }),
+    notImported: (): RowOutcome => RowNotImported.make({ ...row, reason: stored.reason, decidedBy: stored.decidedBy })
+  })
+}

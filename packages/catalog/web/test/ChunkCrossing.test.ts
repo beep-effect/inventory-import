@@ -2,7 +2,6 @@
 // fields and loses what makes it an Option. The rule that would hurt if wrong: every upload fails with "The file was
 // not saved". So a chunk crosses in the wire's form and the page decodes it; this holds that the round trip gives the
 // rows back, and that a decoded chunk sent as it is does not survive.
-import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import { assertSome, deepStrictEqual } from "@effect/vitest/utils"
 import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
@@ -10,6 +9,7 @@ import * as Exit from "effect/Exit"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import { StagedRow } from "@inventory/catalog-contract/Staging/Staged.read"
+import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 
 const Chunk = S.Array(StagedRow)
 

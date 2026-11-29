@@ -41,7 +41,8 @@ export class Vendor extends S.Opaque<Vendor, { readonly brand: unique symbol }>(
     })
   }).annotate({ identifier: "Vendor", description: "One vendor an item can be bought from" })
 ) {}
-/** `Vendor` as it is written and sent. */
+
+/** The encoded value of `Vendor`, written out. */
 export declare namespace Vendor {
   export interface Encoded {
     readonly vendorName: string

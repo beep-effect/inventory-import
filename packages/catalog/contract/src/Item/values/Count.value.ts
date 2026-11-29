@@ -8,7 +8,7 @@ export const maxCount = 999_999_999_999
 export const Count = S.Int.check(S.isGreaterThanOrEqualTo(0), S.isLessThanOrEqualTo(maxCount))
 /** The decoded value of `Count`. */
 export type Count = typeof Count.Type
-/** `Count` as it is written and sent. */
+/** The encoded value of `Count`, written out. */
 export declare namespace Count {
   export type Encoded = number
 }

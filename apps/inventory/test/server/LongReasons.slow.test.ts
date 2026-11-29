@@ -4,7 +4,6 @@
 // quoted values shortened, so every problem still reads. A SKU and a name a full cell long are stored and read back whole:
 // the outcome's place has no bound of its own, and the pieces it travels in are cut by their bytes. On the real handlers
 // and SQL, a fresh D1.
-import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import { layer } from "@effect/vitest"
 import { assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
@@ -14,11 +13,13 @@ import * as Str from "effect/String"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import * as SqlClient from "effect/sql/SqlClient"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
-import { type ImportView, maxReason, outcomeReasonOf } from "@inventory/catalog-contract/Import/Import.read"
+import { type ImportView } from "@inventory/catalog-contract/Import/Import.read"
+import { maxReason, outcomeReasonOf } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { Api } from "../../src/api/v1/Api.contract.ts"
 import { as, TypedApp } from "./support/app.ts"
-import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 import { upload } from "./support/upload.ts"
+import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
+import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 
 const columns = A.map(
   [
@@ -133,7 +134,10 @@ layer(TypedApp)("a row whose cell is thousands of characters long", (it) => {
               {
                 rowNumber: 3,
                 cells: A.map(["AAA-0003", "Steel Nut", "packaging", "EA", "3", "4"], (text) =>
-                  StagedCell.make({ text, shown: O.none() })
+                  StagedCell.make({
+                    text,
+                    shown: O.none()
+                  })
                 )
               }
             ]
