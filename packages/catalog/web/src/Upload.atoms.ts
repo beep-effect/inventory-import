@@ -55,7 +55,7 @@ import { navigate } from "@inventory/ui/Route"
 
 import { catalogKeys } from "./Catalog.data.ts"
 import type { Client } from "./Catalog.runtime.ts"
-import { apiPrefixOf, fork, runExit } from "./Catalog.runtime.ts"
+import { apiPrefixOf, catalogRuntime, fork, runExit } from "./Catalog.runtime.ts"
 import { importTable, importView, openWorkbook } from "./Imports.atoms.ts"
 import { UploadState, rowsOf } from "./Upload.state.ts"
 import { ReadMessage, ReadRequest, ReaderProgress, ReaderWorkbook } from "./internal/protocol.ts"
@@ -483,7 +483,10 @@ const start = (input: {
         void request(`${prefix}/imports/uploads/${encodeURIComponent(id)}`, {
           method: "DELETE",
           keepalive: true
-        }).catch(() => {})
+        }).catch((cause: unknown) => {
+          // The page is leaving: nothing can be said. The server deletes what arrived within the hour.
+          catalogRuntime().runFork(Effect.logDebug("The upload could not be deleted on leaving the page", cause))
+        })
       }
     )
   }
