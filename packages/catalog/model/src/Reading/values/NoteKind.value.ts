@@ -1,0 +1,36 @@
+// What a reader's note is about, so the screen can group or filter notes.
+import * as S from "effect/Schema"
+
+/** What kind of thing a Note reports. The screen may group or filter by it. */
+export const NoteKind = S.Literals([
+  "rowsAboveHeader",
+  "blankRows",
+  "secondTable",
+  "totalRow",
+  "duplicateHeader",
+  "emptyHeader",
+  "headerSpaces",
+  "cellSpaces",
+  "shortRows",
+  "extraCells",
+  "formulas",
+  "formulaWithoutResult",
+  "errorCells",
+  "unreadableCells",
+  "formatNotShown",
+  "dates",
+  "leadingZeros",
+  "longNumbers",
+  "mergedCells",
+  "hiddenRows",
+  "hiddenColumns",
+  "hiddenSheets",
+  "delimiter",
+  "notUtf8",
+  "strayQuote",
+  "wrongExtension",
+  // Written when a file is staged, not by the reader: more notes than a staged file keeps (`stageTable`).
+  "notesNotKept"
+]).annotate({ description: "What a Note is about, so the screen can group or filter notes." })
+/** One of the `NoteKind` names. */
+export type NoteKind = typeof NoteKind.Type

@@ -1,0 +1,12 @@
+// What a cell was in the file, as the reader found it.
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+/**
+ * What a cell was in the file. A CSV has no types, so its cells are `text` or `empty`; a workbook's cells keep the
+ * type the spreadsheet stored. The app decides what a text "12" means, never the reader.
+ */
+export const CellType = LiteralKit(["text", "number", "date", "boolean", "empty", "error"]).annotate({
+  description: "What the cell was in the file. A CSV's cells are text or empty; a workbook keeps its stored type."
+})
+/** One of the `CellType` names. */
+export type CellType = typeof CellType.Type

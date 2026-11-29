@@ -26,7 +26,9 @@ import {
   type GridRow,
   type MergedRange
 } from "@inventory/catalog-model/SheetLayout"
-import { maxFileBytes, maxWorkbookInflatedBytes, type Cell, type Note } from "@inventory/catalog-model/Spreadsheet"
+import { maxFileBytes, maxWorkbookInflatedBytes } from "@inventory/catalog-model/Spreadsheet"
+import { type Cell } from "@inventory/catalog-model/Cell"
+import { type Note } from "@inventory/catalog-model/Note"
 import type { ReadProgress } from "./read.ts"
 
 const options = XlsxReadOptions.make({

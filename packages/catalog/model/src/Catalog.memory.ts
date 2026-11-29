@@ -1,5 +1,6 @@
 import { dual } from "effect/Function"
-import { type ImportListQuery, StoredDecisions } from "./Import/ImportStore.port.ts"
+import { type ImportListQuery } from "./Import/ImportStore.port.ts"
+import { StoredDecisions } from "./Import/values/StoredDecisions.value.ts"
 // The catalog's ports in memory: the twins a test runs the handlers on. One state holds what the tables hold, and
 // each write is one pure step from a state to the next, as each write on D1 is one atomic batch. The one thing not
 // to break: a twin answers what the D1 adapter answers. Where the adapter guards a write ("the import is still
@@ -70,9 +71,10 @@ import { Answerer } from "./Answer/Answerer.port.ts"
 import { ModelAllowance } from "./Answer/ModelAllowance.port.ts"
 import { AssistantLog } from "./Assistant/AssistantLog.port.ts"
 import type { CatalogPorts } from "./Catalog.ports.ts"
-import { plannedItems, PlannedRow } from "./Confirm/Confirm.rules.ts"
+import { plannedItems } from "./Confirm/Confirm.rules.ts"
+import { PlannedRow } from "./values/PlannedRow.value.ts"
+import { type ChoicesSaved } from "./Import/values/ChoicesSaved.value.ts"
 import {
-  type ChoicesSaved,
   confirmClosed,
   type Confirmed,
   confirmItemsChanged,
@@ -87,7 +89,6 @@ import {
   decisionsRematched,
   decisionsSaved,
   type Draft,
-  DraftStatus,
   draftTries,
   ImportStore,
   nothingInForce,
@@ -96,11 +97,11 @@ import {
   type TookBack,
   type Upload
 } from "./Import/ImportStore.port.ts"
+import { DraftStatus } from "./Import/values/DraftStatus.value.ts"
 import { EditOutcome, ItemStore } from "./Item/ItemStore.port.ts"
 import { abandonedAfterMinutes } from "./Staging/Upload.rules.ts"
 import {
   type CompareAtMatch,
-  type ItemsAsRead,
   stillAsRead,
   planMatch,
   takenBackOfMatch,
@@ -108,6 +109,7 @@ import {
   withTakeBacks,
   sameColumn
 } from "./Import/Rematch.rules.ts"
+import { type ItemsAsRead } from "./Import/values/ItemsAsRead.value.ts"
 import { type StoreSuggestions, SuggestionStore } from "./Suggestion/SuggestionStore.port.ts"
 import { searchWords } from "./Item/ItemSearch.rules.ts"
 import { plural } from "./Words.rules.ts"

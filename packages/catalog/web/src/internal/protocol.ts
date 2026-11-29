@@ -3,7 +3,8 @@
 // Both sides are built together; native File values cross through the browser's structured-clone API.
 import type { FileProblem } from "@inventory/catalog-contract/FileProblem"
 import type { StagedHead, StagedRow } from "@inventory/catalog-contract/Staged"
-import { SheetChoice, SheetSummary } from "@inventory/catalog-model/Spreadsheet"
+import { SheetChoice } from "@inventory/catalog-model/SheetChoice"
+import { SheetSummary } from "@inventory/catalog-model/SheetSummary"
 import * as Data from "effect/Data"
 import * as S from "effect/Schema"
 

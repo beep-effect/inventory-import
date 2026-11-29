@@ -23,13 +23,8 @@ import {
 } from "@inventory/catalog-model/ImportStore"
 import { importsEndpoints } from "@inventory/catalog-model/ImportsHandler"
 import { catalogMemory, CatalogMemoryRef } from "@inventory/catalog-model/Memory"
-import {
-  ItemsAsRead,
-  noItemsRead,
-  stillAsRead,
-  takenBackOfMatch,
-  withTakeBacks
-} from "@inventory/catalog-model/Rematch"
+import { ItemsAsRead, noItemsRead } from "@inventory/catalog-model/ItemsAsRead"
+import { stillAsRead, takenBackOfMatch, withTakeBacks } from "@inventory/catalog-model/Rematch"
 import { StoreSuggestions, SuggestionStore } from "@inventory/catalog-model/SuggestionStore"
 import { Activity } from "@inventory/kernel/Activity"
 import { ActivityId } from "@inventory/kernel/Ids"

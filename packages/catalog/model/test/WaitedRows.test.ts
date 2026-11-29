@@ -11,7 +11,7 @@ import { AlreadyImported, DraftBusy, ImportNotFound, RevisionAhead } from "@inve
 import type { Field, StagedTable } from "@inventory/catalog-contract/Staged"
 import { MatchTakeBack, takenBackRowsNamed } from "@inventory/catalog-contract/Import"
 import { decisionsMoved, draftTries, ImportStore } from "@inventory/catalog-model/ImportStore"
-import { noItemsRead } from "@inventory/catalog-model/Rematch"
+import { noItemsRead } from "@inventory/catalog-model/ItemsAsRead"
 import { importsEndpoints } from "@inventory/catalog-model/ImportsHandler"
 import { ItemsOfRow } from "@inventory/catalog-model/ItemsOfRow"
 import { type ItemsOfRow as ItemsOfRowShape, itemsOfRow } from "@inventory/catalog-model/Review"

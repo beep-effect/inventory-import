@@ -9,14 +9,7 @@ import * as Layer from "effect/Layer"
 import * as Ref from "effect/Ref"
 import * as Tuple from "effect/Tuple"
 import * as S from "effect/Schema"
-
-/** What the catalog takes a model call for: reading a table request, or suggesting for an import. */
-export const CatalogModelPurpose = LiteralKit(["view", "suggest"]).annotate({
-  identifier: "CatalogModelPurpose",
-  description: "What a model call of the catalog is for: a table view, or suggestions for an import"
-})
-/** The decoded value of `CatalogModelPurpose`. */
-export type CatalogModelPurpose = typeof CatalogModelPurpose.Type
+import { CatalogModelPurpose } from "./values/CatalogModelPurpose.value.ts"
 
 /** The two answers to taking a call. */
 export const AllowanceAnswerKind = LiteralKit(["taken", "usedUp"]).annotate({

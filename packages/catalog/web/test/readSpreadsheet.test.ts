@@ -7,14 +7,12 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
-import {
-  type Note,
-  type NoteKind,
-  type Row,
-  type SpreadsheetTable,
-  CsvFormat,
-  WorkbookFormat
-} from "@inventory/catalog-model/Spreadsheet"
+import { type Note } from "@inventory/catalog-model/Note"
+import { type NoteKind } from "@inventory/catalog-model/NoteKind"
+import { type Row } from "@inventory/catalog-model/Row"
+import { type SpreadsheetTable } from "@inventory/catalog-model/SpreadsheetTable"
+import { CsvFormat } from "@inventory/catalog-model/CsvFormat"
+import { WorkbookFormat } from "@inventory/catalog-model/WorkbookFormat"
 import { FileProblem } from "@inventory/catalog-contract/FileProblem"
 import { sayError } from "@inventory/client/SayError"
 import { readSpreadsheet } from "@inventory/catalog-web/Spreadsheet"

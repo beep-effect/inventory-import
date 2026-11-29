@@ -4,7 +4,8 @@
  * Trims the reader's table to what the server stages. Nothing is coerced: each cell keeps its stored text, and
  * what Excel displays when that differs.
  */
-import { SpreadsheetTable, shownOf } from "../Reading/Spreadsheet.rules.ts"
+import { SpreadsheetTable } from "../values/SpreadsheetTable.value.ts"
+import { shownOf } from "../Reading/Spreadsheet.rules.ts"
 import { StagedTable, maxColumns, maxNotes, maxStagedRows } from "@inventory/catalog-contract/Staged"
 import * as A from "effect/Array"
 import * as Match from "effect/Match"
