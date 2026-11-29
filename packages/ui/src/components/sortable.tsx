@@ -45,7 +45,7 @@ import {
 } from "@dnd-kit/sortable"
 import type { SortableContextProps } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
-import { useAtom } from "@effect/atom-react"
+import { useAtom, useAtomValue } from "@effect/atom-react"
 import { cn } from "cn"
 import * as P from "effect/Predicate"
 import * as Atom from "effect/reactivity/Atom"
@@ -59,7 +59,7 @@ import {
   useContext,
   useId
 } from "react"
-import type { ComponentProps, CSSProperties, ReactNode, Ref, RefCallback } from "react"
+import type { ComponentProps, CSSProperties, ReactNode, Ref, RefCallback, RefObject } from "react"
 import { createPortal } from "react-dom"
 
 const orientationConfig = {
@@ -119,23 +119,65 @@ function composeRefs<T>(...refs: ReadonlyArray<Ref<T> | undefined>): RefCallback
   }
 }
 
-// One item's ref callback, made again only when what it closes over changes, as upstream's `useComposedRefs` over a
-// `useCallback`: React hands a new ref callback null and then the node, which dnd-kit reads as the node leaving and
-// coming back. Kept per dnd-kit's own setter, which is the same for the item's whole life.
-const keptRefs = new WeakMap<
-  object,
-  { readonly deps: ReadonlyArray<unknown>; readonly ref: RefCallback<HTMLElement> }
->()
-
-function keptRef(owner: object, deps: ReadonlyArray<unknown>, make: () => RefCallback<HTMLElement>) {
-  const kept = keptRefs.get(owner)
-  if (kept !== undefined && kept.deps.length === deps.length && kept.deps.every((dep, i) => Object.is(dep, deps[i]))) {
-    return kept.ref
-  }
-  const ref = make()
-  keptRefs.set(owner, { deps, ref })
-  return ref
+/** What a draw of an item hands its node to: dnd-kit's setters, and the caller's own ref. */
+interface ItemDrawn {
+  readonly ref: Ref<HTMLElement> | undefined
+  readonly disabled: boolean | undefined
+  readonly asHandle: boolean | undefined
+  readonly setNodeRef: (node: HTMLElement | null) => void
+  readonly setActivatorNodeRef: (node: HTMLElement | null) => void
 }
+
+/** What a draw of a handle hands its node to: the item's activator in dnd-kit, and the caller's own ref. */
+interface HandleDrawn {
+  readonly ref: Ref<HTMLElement> | undefined
+  readonly disabled: boolean | undefined
+  readonly setActivatorNodeRef: (node: HTMLElement | null) => void
+}
+
+/**
+ * One item, or one handle, on screen: the box each of its draws writes what it hands the node to, and its one ref
+ * callback, the same in every draw. Upstream's `useComposedRefs` over a `useCallback` kept one function while what it
+ * closed over stayed the same; React hands a new ref callback null and then the node, which dnd-kit reads as the node
+ * leaving and coming back. The ref reads the box when React attaches the node, and the cleanup it returns lets go of
+ * what it was attached with.
+ */
+interface NodeKept<Drawn> {
+  readonly drawn: RefObject<Drawn | null>
+  readonly ref: RefCallback<HTMLElement>
+}
+
+/** A part's `NodeKept`, made for each instance (its `useId`) with what attaching does, let go when the part goes. */
+function nodeKeptOf<Drawn extends { readonly ref: Ref<HTMLElement> | undefined }>(
+  attach: (drawn: Drawn) => (node: HTMLElement | null) => void
+) {
+  return Atom.family((_instance: string) =>
+    Atom.readable((): NodeKept<Drawn> => {
+      const drawn: RefObject<Drawn | null> = { current: null }
+      return {
+        drawn,
+        ref: (node) => {
+          const draw = drawn.current
+          if (draw === null) return undefined
+          return composeRefs(draw.ref, attach(draw))(node)
+        }
+      }
+    }).pipe(Atom.setIdleTTL(0))
+  )
+}
+
+/** An item's node goes to dnd-kit, and to its activator when the whole item is the handle, unless it is disabled. */
+const itemNode = nodeKeptOf((draw: ItemDrawn) => (node) => {
+  if (draw.disabled) return
+  draw.setNodeRef(node)
+  if (draw.asHandle) draw.setActivatorNodeRef(node)
+})
+
+/** A handle's node is the item's activator in dnd-kit, unless it is disabled. */
+const handleNode = nodeKeptOf((draw: HandleDrawn) => (node) => {
+  if (draw.disabled) return
+  draw.setActivatorNodeRef(node)
+})
 
 const SortableRootContext = createContext<SortableRootContextValue<unknown> | null>(null)
 
@@ -422,13 +464,9 @@ function SortableItem(props: SortableItemProps) {
     ...(disabled === undefined ? {} : { disabled })
   })
 
-  const composedRef = keptRef(setNodeRef, [disabled, asHandle, ref], () =>
-    composeRefs(ref, (node: HTMLElement | null) => {
-      if (disabled) return
-      setNodeRef(node)
-      if (asHandle) setActivatorNodeRef(node)
-    })
-  )
+  // The draw says what the node goes to; React attaches it with the item's one ref.
+  const node = useAtomValue(itemNode(instanceId))
+  node.drawn.current = { ref, disabled, asHandle, setNodeRef, setActivatorNodeRef }
 
   // Worked out in each draw: React compares a style by its properties, and the item's parts are drawn with it.
   const composedStyle: CSSProperties = {
@@ -458,7 +496,7 @@ function SortableItem(props: SortableItemProps) {
         {...itemProps}
         {...(asHandle && !disabled ? attributes : {})}
         {...(asHandle && !disabled ? listeners : {})}
-        ref={composedRef}
+        ref={node.ref}
         style={composedStyle}
         className={cn(
           "focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-hidden",
@@ -491,12 +529,9 @@ function SortableItemHandle(props: SortableItemHandleProps) {
 
   const { setActivatorNodeRef } = itemContext
 
-  const composedRef = keptRef(setActivatorNodeRef, [isDisabled, ref], () =>
-    composeRefs(ref, (node: HTMLElement | null) => {
-      if (isDisabled) return
-      setActivatorNodeRef(node)
-    })
-  )
+  const instance = useId()
+  const node = useAtomValue(handleNode(instance))
+  node.drawn.current = { ref, disabled: isDisabled, setActivatorNodeRef }
 
   const HandlePrimitive = asChild ? SlotPrimitive.Slot : "button"
 
@@ -510,7 +545,7 @@ function SortableItemHandle(props: SortableItemHandleProps) {
       {...itemHandleProps}
       {...(isDisabled ? {} : itemContext.attributes)}
       {...(isDisabled ? {} : itemContext.listeners)}
-      ref={composedRef}
+      ref={node.ref}
       className={cn(
         "select-none disabled:pointer-events-none disabled:opacity-50",
         context.flatCursor ? "cursor-default" : "cursor-grab data-dragging:cursor-grabbing",

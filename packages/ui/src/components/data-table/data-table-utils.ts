@@ -15,7 +15,6 @@ import type {
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { formatDate } from "@inventory/ui/components/data-table/format"
-import * as React from "react"
 
 export const FILTER_VARIANTS = ["text", "number", "date", "boolean", "select"] as const
 

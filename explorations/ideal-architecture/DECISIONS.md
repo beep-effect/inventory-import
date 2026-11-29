@@ -2806,3 +2806,33 @@ suggestion is "never preselected", `docs/standards/proposals.md` has nothing cho
 value arrives as a proposal and waits for the person; nothing built changes. Rejected: holding it open for the
 confidence scores, which alchemy-domain decisions 45 to 47 ask on their own. Reverse: a new decision by me, with those
 scores.
+
+### 2026-11-29 — atoms, the kit's batch 4: Tour and ActionBar moved; three old hooks deleted
+
+Question: no screen of the product draws the vendored `Tour` (`tour.tsx`, 1,591 lines) or `ActionBar`
+(`action-bar.tsx`, 633 lines); `docs/kit.md` offers both for later screens. Move them to atoms, or delete them?
+Answer: "Move both (Recommended)". I chose; the agent recommended the same. They stay kit pieces, as the data grid
+did on 2026-11-26, each drawn once on a throwaway page and used by keyboard as its proof. `Stepper` and `FileUpload`
+are in the same batch and move either way: the import's steps and the upload draw them, so the plan's "no screen
+uses today" was wrong for those two. Rejected: deleting both, or one of the two. Reverse: delete the file, its export
+in `packages/ui/package.json`, its entry in `docs/kit.md` and its ledger lines, and take it again from Dice UI.
+
+Question: `use-isomorphic-layout-effect.ts` is nothing but an effect hook and nothing reads it; `use-ref-with-init.ts`
+and `use-value-as-ref.ts` are read only by the four batch 4 components and by nothing once they move. Delete the
+three once nothing reads them? Answer: "Delete the three (Recommended)". I chose; the agent recommended the same.
+Their exports and the atoms lint's import bans for them go with them. Rejected: keeping them with an
+`oxlint-disable` each. Reverse: take them again from Dice UI's registry; the atoms lint refuses them in our code.
+
+### 2026-11-29 — atoms, the kit's batch 4: four more useContext calls stay; Tour's onStepLeave as upstream has it
+
+Question: after batch 4, `stepper.tsx`, `file-upload.tsx`, `tour.tsx` and `action-bar.tsx` each keep one
+`useContext` (in place of upstream's 4, 3, 5 and 2 contexts). Each carries what the root was drawn with (its
+instance, `disabled`, `dir`, the controlled value) down to its parts, the case of the six kept on 2026-11-26. Keep
+the four? Answer: "Yes, keep the four (Recommended)". I chose; the agent recommended the same. Each is read past the
+atoms lint by one `oxlint-disable-next-line` on its import with the reason. Rejected: callers handing atoms instead of
+values. Reverse: as for the six.
+
+Question: upstream's `Tour` calls `onStepLeave` on the step being entered, not on the one left; no screen draws the
+tour and nobody passes `onStepLeave`. Fix it in this batch? Answer: "Leave it, noted (Recommended)". I chose; the
+agent recommended the same. The batch changes no behaviour; the bug is commented in `tour.tsx` and named in
+`docs/kit.md`. Reverse: call `onStepLeave` with the step left.

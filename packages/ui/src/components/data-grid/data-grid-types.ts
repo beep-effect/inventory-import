@@ -1,5 +1,4 @@
 import type { Cell, ColumnPinningPosition, RowData } from "@tanstack/react-table"
-import type * as React from "react"
 
 import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
 

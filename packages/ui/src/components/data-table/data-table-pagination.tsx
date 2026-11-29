@@ -1,9 +1,9 @@
 "use client"
 
+import { useId } from "react"
 import type { ReactTable, RowData } from "@tanstack/react-table"
 
 import { cn } from "cn"
-import * as React from "react"
 
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 
@@ -72,7 +72,7 @@ function DataTablePaginationContent<TData extends RowData>({
   className,
   ...props
 }: DataTablePaginationContentProps<TData>) {
-  const pageSizeLabelId = React.useId()
+  const pageSizeLabelId = useId()
   const sizeOptions = pageSizeOptions.includes(pageSize)
     ? pageSizeOptions
     : [...pageSizeOptions, pageSize].sort((a, b) => a - b)
