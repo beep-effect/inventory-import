@@ -129,8 +129,18 @@ const answer = <A, E>(read: Effect.Effect<A, E>): Effect.Effect<unknown> =>
 /** The one answer for an import that is not there for the person asking. */
 const notThere = { refused: "ImportNotFound", reason: NoImportThere }
 
-const decisionRow = (row: string, flags: Parameters<typeof decisionFromFlags>[0], holds: number, by: string) =>
-  DecisionRow.make({ row: RowId.make(row), decision: decisionFromFlags(flags), holds, by })
+const decisionRow = (stored: {
+  readonly row: string
+  readonly flags: Parameters<typeof decisionFromFlags>[0]
+  readonly holds: number
+  readonly by: string
+}) =>
+  DecisionRow.make({
+    row: RowId.make(stored.row),
+    decision: decisionFromFlags(stored.flags),
+    holds: stored.holds,
+    by: stored.by
+  })
 
 /** The member record the test keeps, in which a person can be removed. */
 const recordOf = (removed: Ref.Ref<HashSet.HashSet<string>>): Layer.Layer<SessionLookup> => {
@@ -373,7 +383,9 @@ describe("ImportReview, read right after the act it follows", () => {
       const { asAna } = yield* staged
       const act = yield* asAna.member.DecideRow(typeRowThree)
       const read = yield* asAna.member.ImportReview({ importId }, { atLeast: act.commits })
-      expect(read.decisions).toEqual([decisionRow("row-3", { edits: { name: "Hex bolt M8" } }, 1, "ana")])
+      expect(read.decisions).toEqual([
+        decisionRow({ row: "row-3", flags: { edits: { name: "Hex bolt M8" } }, holds: 1, by: "ana" })
+      ])
       expect(read.place).toEqual(DraftPlace.make({ change: 1, standing: "open" }))
     }).pipe(Effect.scoped)
   )
@@ -387,8 +399,8 @@ describe("ImportReview, read right after the act it follows", () => {
       // The group's commit and the import's, each waited for: the group's rows come on the group's stream.
       const read = yield* asAna.member.ImportReview({ importId }, { atLeast: group.commits })
       expect(read.decisions).toEqual([
-        decisionRow("row-3", { out: true, edits: { name: "Hex bolt M8" } }, 2, "ana"),
-        decisionRow("row-4", { out: true }, 2, "ana")
+        decisionRow({ row: "row-3", flags: { out: true, edits: { name: "Hex bolt M8" } }, holds: 2, by: "ana" }),
+        decisionRow({ row: "row-4", flags: { out: true }, holds: 2, by: "ana" })
       ])
       expect(read.place).toEqual(DraftPlace.make({ change: 2, standing: "open" }))
       // Rows 3 and 4 left out: only row 2 still needs the person, as it did at the start.
