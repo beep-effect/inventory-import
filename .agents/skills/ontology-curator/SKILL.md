@@ -23,7 +23,7 @@ reviewable, and validated before merging.
 
 Read `../_shared/project-profile.md` first; it wins over this file. Benjamin is the named steward, and a
 ratification is his answer scribed in a `rat-` file under `explorations/erp-ontology/assets/audit/<name>/governance/ratifications/`,
-mirrored one line in the packet's `DECISIONS.md`. The thin thread's and the party slice's terms have no `rat-` file:
+mirrored one line in the packet's `decisions/` folder (a file of its own; `DECISIONS.md` is frozen). The thin thread's and the party slice's terms have no `rat-` file:
 decisions 111 and 176 ratify them as sets (decisions 107 and 129). One TypeScript vocabulary module
 owns every term fact and all Turtle is generated from it, so a change is never made in a `.ttl` or `.obo` file.
 The thin thread and the party slice are built: `packages/kernel/src/Terms.vocab.ts`, the projector in
@@ -74,7 +74,7 @@ Read these files from `../_shared/` (relative to this skill's directory) before 
 
 ### Step 1: Analyze Change Request
 
-> Here: the named steward is Benjamin; put each ratification to him as a question and scribe his answer in a `rat-` record, mirrored in `DECISIONS.md`. A label change is a PATCH; a vocabulary-key rename changes the term's IRI, so it is a deprecation plus a replacement (MAJOR, steward required).
+> Here: the named steward is Benjamin; put each ratification to him as a question and scribe his answer in a `rat-` record, mirrored in `decisions/` folder (a file of its own; `DECISIONS.md` is frozen). A label change is a PATCH; a vocabulary-key rename changes the term's IRI, so it is a deprecation plus a replacement (MAJOR, steward required).
 
 Classify the requested change:
 

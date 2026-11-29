@@ -13,8 +13,7 @@ import * as O from "effect/Option"
 import * as Eq from "effect/Equal"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
-import { useRef } from "react"
-import type { SubmitEvent } from "react"
+import * as React from "react"
 import * as DateTime from "effect/DateTime"
 import * as A from "effect/Array"
 import * as R from "effect/Record"
@@ -38,7 +37,7 @@ import {
   readConversation,
   writeConversation
 } from "./Conversation.state.ts"
-import type { Conversation, Entry } from "./Conversation.state.ts"
+import { Applied, Conversation, Entry } from "./Conversation.state.ts"
 import { applyAll, describe, overtaken, takeBack, ViewFilter } from "./internal/view.ts"
 import type { ViewState } from "./internal/view.ts"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
@@ -325,17 +324,20 @@ export function TableAssistant(props: {
   const setOpen = (next: boolean) => setUi((now) => ({ ...now, open: next }))
   const setPrompt = (next: string) => setUi((now) => ({ ...now, prompt: next }))
   const view = useTableView(props.table, props.searchable)
-  const promptField = useRef<HTMLInputElement>(null)
+  const promptField = React.useRef<HTMLInputElement>(null)
   const ask = useAtomSet(askAssistant, { mode: "promiseExit" })
 
   // Added to the conversation as it stands when the answer lands, not as it stood when the question was asked.
   const record = (entry: Entry, visibility: O.Option<Readonly<Record<string, boolean>>>) => {
     const now = registry.get(conversationAtom)
-    registry.set(conversationAtom, {
-      ...now,
-      entries: [...now.entries, entry],
-      visibility: { ...O.match(visibility, { onNone: () => now.visibility, onSome: (visibility) => visibility }) }
-    })
+    registry.set(
+      conversationAtom,
+      Conversation.make({
+        ...now,
+        entries: [...now.entries, entry],
+        visibility: { ...O.match(visibility, { onNone: () => now.visibility, onSome: (visibility) => visibility }) }
+      })
+    )
   }
 
   const send = (words: string) =>
@@ -355,16 +357,19 @@ export function TableAssistant(props: {
             // left into the address of whatever they are on, and the conversation would list changes the table never
             // showed.
             record(
-              {
-                id,
-                prompt: typed,
-                outcome: "failed",
-                answeredBy: O.none(),
-                note: O.none(),
-                reason: O.some(`The answer came after you left ${props.name}, so nothing was changed. Ask again.`),
-                applied: [],
-                undone: false
-              },
+              Entry.make(
+                {
+                  id,
+                  prompt: typed,
+                  outcome: "failed",
+                  answeredBy: O.none(),
+                  note: O.none(),
+                  reason: O.some(`The answer came after you left ${props.name}, so nothing was changed. Ask again.`),
+                  applied: [],
+                  undone: false
+                },
+                { disableChecks: true }
+              ),
               O.none()
             )
             return
@@ -374,16 +379,19 @@ export function TableAssistant(props: {
             // An ask that was interrupted is not a failure: nothing is said of it.
             if (O.isNone(words)) return
             record(
-              {
-                id,
-                prompt: typed,
-                outcome: "failed",
-                answeredBy: O.none(),
-                note: O.none(),
-                reason: O.some(words.value.sentence),
-                applied: [],
-                undone: false
-              },
+              Entry.make(
+                {
+                  id,
+                  prompt: typed,
+                  outcome: "failed",
+                  answeredBy: O.none(),
+                  note: O.none(),
+                  reason: O.some(words.value.sentence),
+                  applied: [],
+                  undone: false
+                },
+                { disableChecks: true }
+              ),
               O.some(view.read().visibility)
             )
             return
@@ -393,15 +401,18 @@ export function TableAssistant(props: {
             if (Result.isFailure(outcome)) {
               const failure = outcome.failure
               record(
-                {
-                  id,
-                  prompt: typed,
-                  outcome: "refused",
-                  ...whoAnswered(failure),
-                  reason: O.some(failure.reason),
-                  applied: [],
-                  undone: false
-                },
+                Entry.make(
+                  {
+                    id,
+                    prompt: typed,
+                    outcome: "refused",
+                    ...whoAnswered(failure),
+                    reason: O.some(failure.reason),
+                    applied: [],
+                    undone: false
+                  },
+                  { disableChecks: true }
+                ),
                 O.some(view.read().visibility)
               )
               return
@@ -416,20 +427,25 @@ export function TableAssistant(props: {
             })
             view.write(before, after.state)
             record(
-              {
-                id,
-                prompt: typed,
-                outcome: "applied",
-                ...whoAnswered(answer),
-                reason: O.none(),
-                applied: A.map(after.applied, ({ change, patch }) => ({
-                  change,
-                  label: describe(props.columns, change),
-                  patch,
-                  removed: false
-                })),
-                undone: false
-              },
+              Entry.make(
+                {
+                  id,
+                  prompt: typed,
+                  outcome: "applied",
+                  ...whoAnswered(answer),
+                  reason: O.none(),
+                  applied: A.map(after.applied, ({ change, patch }) =>
+                    Applied.make({
+                      change,
+                      label: describe(props.columns, change),
+                      patch,
+                      removed: false
+                    })
+                  ),
+                  undone: false
+                },
+                { disableChecks: true }
+              ),
               O.some(after.state.visibility)
             )
           }
@@ -450,7 +466,7 @@ export function TableAssistant(props: {
       return done.entry
     })
     view.write(now, next)
-    save({ ...conversation, entries, visibility: { ...next.visibility } })
+    save(Conversation.make({ ...conversation, entries, visibility: { ...next.visibility } }))
   }
 
   // The changes still in force after a given one, across every later request, in order.
@@ -481,10 +497,10 @@ export function TableAssistant(props: {
           applied.removed
             ? { entry, next: now }
             : {
-                entry: {
+                entry: Entry.make({
                   ...entry,
-                  applied: A.map(entry.applied, (a, i) => (i === index ? { ...a, removed: true } : a))
-                },
+                  applied: A.map(entry.applied, (a, i) => (i === index ? Applied.make({ ...a, removed: true }) : a))
+                }),
                 next: overtaken(applied.change, laterThan(id, index))
                   ? now
                   : takeBack(now, applied, earlierThan(id, index))
@@ -497,21 +513,21 @@ export function TableAssistant(props: {
     update(id, (entry, now) => {
       const after = laterThan(id, entry.applied.length)
       let next = now
-      const applied = A.map(entry.applied, (a) => ({ ...a }))
+      const applied = A.map(entry.applied, (a) => Applied.make(a))
       for (const { one, i } of A.reverse(A.map(applied, (one, i) => ({ one, i })))) {
         if (one.removed) continue
         if (!overtaken(one.change, after)) {
           next = takeBack(next, one, [...earlierThan(id, 0), ...A.take(applied, i)])
         }
-        applied[i] = { ...one, removed: true }
+        applied[i] = Applied.make({ ...one, removed: true })
       }
-      return { entry: { ...entry, undone: true, applied }, next }
+      return { entry: Entry.make({ ...entry, undone: true, applied }), next }
     })
 
   const suggestions = suggestionsFor(props.columns)
   const latest = O.orElse(pending, () => O.map(A.last(conversation.entries), (entry) => entry.prompt))
 
-  const submit = (event: SubmitEvent) => {
+  const submit = (event: React.SubmitEvent) => {
     event.preventDefault()
     send(prompt)
   }

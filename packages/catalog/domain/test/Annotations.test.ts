@@ -16,10 +16,10 @@ import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import { CatalogApi } from "../src/Catalog.api.ts"
-import { Catalog } from "../src/Catalog.model.ts"
+import { Catalog } from "@inventory/catalog-domain/Catalog.model"
 import { CatalogMemberApi } from "../src/CatalogMember.api.ts"
 import { CatalogServerApi } from "../src/CatalogServer.api.ts"
-import { Import } from "../src/Import/Import.aggregate.ts"
+import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 
 /** A declaration as this check reads it: its name and its description, if it has one. */
 type Said = { readonly name: string; readonly description: O.Option<string> }
@@ -82,12 +82,12 @@ const apis: ReadonlyArray<Serving> = [CatalogApi, CatalogMemberApi, CatalogServe
 
 describe("says what it is", () => {
   it("every Api and everything it serves: each command, its events and rejections, each view, stream and query", () => {
-    // The model's fifteen commands and its one view, `ImportStatus`.
-    expect(CatalogApi.serves.length).toBe(16)
-    // A member's six commands and the view, and the server's five commands, are twelve of those, each once
+    // The model's fifteen commands, the ImportStatus view and the ImportActs stream.
+    expect(CatalogApi.serves.length).toBe(17)
+    // A member's six commands, the view and stream, and the server's five commands, are thirteen of those, each once
     // (`CatalogApis.api.test.ts`, `ImportStatus.api.test.ts`). The item's four are on neither: nothing sends them
     // yet, and `CatalogApi` holds what they say.
-    expect(CatalogMemberApi.serves.length + CatalogServerApi.serves.length).toBe(12)
+    expect(CatalogMemberApi.serves.length + CatalogServerApi.serves.length).toBe(13)
     expect(silentServed(apis)).toEqual([])
   })
 

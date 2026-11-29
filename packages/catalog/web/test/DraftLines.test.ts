@@ -20,8 +20,8 @@ import {
   DecidedSince
 } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
-import { DraftEffect, DraftEvent, emptyDraft, Keep } from "../src/Draft.state.ts"
-import type { Draft, Side, Stepped, Waiting } from "../src/Draft.state.ts"
+import { DraftEffect, DraftEvent, Keep, Side, emptyDraft } from "../src/Draft.state.ts"
+import type { Draft, Stepped, Waiting } from "../src/Draft.state.ts"
 import { step } from "../src/Draft.rules.ts"
 import { shown } from "../src/internal/draftHolds.ts"
 import type { LineShown } from "../src/internal/draftHolds.ts"
@@ -67,7 +67,8 @@ const answerStart: Answer = { changed: true, notApplied: [], decidedSince: [] }
 const answered = (id: number, revision: number, more: Answer) => DraftEvent.SaveAnswered({ id, revision, ...more })
 
 /** One decision a closed tab kept of row a: made on revision 3, over what it saw. */
-const closedStart: Omit<Side, "decision"> = {
+const closedStart = Side.make({
+  decision: O.none(),
   madeOn: 3,
   dates: {},
   seen: [O.none()],
@@ -75,8 +76,8 @@ const closedStart: Omit<Side, "decision"> = {
   here: false,
   overtaken: false,
   refused: O.none()
-}
-const closed = (decision: O.Option<Decision>, parts: Omit<Side, "decision">): Side => ({ decision, ...parts })
+})
+const closed = (decision: O.Option<Decision>, parts: Side): Side => Side.make({ ...parts, decision })
 
 /** What a closed tab kept. */
 const entry = (parts: Partial<Waiting>): Waiting => ({
@@ -408,7 +409,7 @@ describe("the confirm while a line asks", () => {
 
 describe("the lines as they are said", () => {
   const ownStart: Omit<Side, "decision"> = { ...closedStart, here: true }
-  const own = (decision: O.Option<Decision>, parts: Omit<Side, "decision">): Side => ({ decision, ...parts })
+  const own = (decision: O.Option<Decision>, parts: Omit<Side, "decision">): Side => Side.make({ ...parts, decision })
   const since = (decision: Decision): LineShown => ({
     sides: [own(O.some(decision), { ...ownStart })],
     theirs: O.some(O.some(kept)),

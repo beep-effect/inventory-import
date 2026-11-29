@@ -255,12 +255,15 @@
       ],
       "outputs": []
     },
-    // Every Effect import from its own path under its own name (`beep laws effect-imports`,
-    // docs/standards/effect-imports.md): code, the examples in its comments, and the standing documents.
+    // Every Effect import from its own path under its own name, and every path and React import as
+    // docs/standards/imports.md writes it (`beep laws imports`, docs/standards/effect-imports.md): code, the examples
+    // in its comments, and the standing documents. A package's exports decide which name a test writes (IM-4).
     "//#imports:check": {
       "inputs": [
         "apps/**/*.{ts,tsx,mts,mjs}",
         "packages/**/*.{ts,tsx,mts,mjs}",
+        "apps/**/package.json",
+        "packages/**/package.json",
         "packages/**/vendor.json",
         "*.md",
         "docs/**/*.md",
@@ -822,6 +825,9 @@
     "//#docs:check": {
       "dependsOn": ["@beep/repo-cli#transit"],
       "inputs": [
+        "DECISIONS.md",
+        "VERDICTS.md",
+        "decisions/**",
         "docs/**",
         "explorations/**",
         "goals/**",

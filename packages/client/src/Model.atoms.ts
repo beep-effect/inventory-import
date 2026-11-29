@@ -28,10 +28,10 @@ import * as Stream from "effect/Stream"
 import * as RpcClientError from "effect/rpc/RpcClientError"
 import * as S from "effect/Schema"
 import type { RequestId } from "@inventory/kernel/Ids"
-import { apiRuntime, invalidate, makeApiAtoms, makeHolds, perKey } from "@inventory/client/Api"
-import type { ApiAtoms, Query, QueryOptions } from "@inventory/client/Api"
-import { newRequestId } from "@inventory/client/ApiRuntime"
-import { askedAgainWhenBack } from "@inventory/client/ConnectionAtoms"
+import { apiRuntime, invalidate, makeApiAtoms, makeHolds, perKey } from "./Api.atoms.ts"
+import type { ApiAtoms, Query, QueryOptions } from "./Api.atoms.ts"
+import { newRequestId } from "./ApiRuntime.runtime.ts"
+import { askedAgainWhenBack } from "./Connection.atoms.ts"
 import { ConsistencyTimeout } from "./internal/consistencyTimeout.schema.ts"
 import {
   member as memberAtom,
@@ -39,7 +39,7 @@ import {
   readAsPageMember,
   refusedForWantOfAMember,
   sentAsPageMember
-} from "@inventory/client/MemberAtoms"
+} from "./Member.atoms.ts"
 import type { Member } from "@inventory/kernel/Member"
 
 /**

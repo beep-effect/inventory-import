@@ -11,7 +11,6 @@
  * @packageDocumentation
  */
 import { LiteralKit } from "@beep/schema/LiteralKit"
-import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
@@ -89,7 +88,10 @@ export declare namespace SchemeKey {
   export type Encoded = string
 }
 
-const rdfKeywords: ReadonlyArray<string> = ["domain", "range", "label", "type", "comment", "subClassOf"]
+const RdfKeyword = LiteralKit(["domain", "range", "label", "type", "comment", "subClassOf"]).pipe(
+  $I.annoteSchema("RdfKeyword", { description: "A reserved RDF keyword excluded from local property keys" })
+)
+const isRdfKeyword = S.is(RdfKeyword)
 
 /**
  * The local name of a property IRI, lowerCamelCase. An RDF keyword (domain, range, label, type, comment, subClassOf)
@@ -98,8 +100,16 @@ const rdfKeywords: ReadonlyArray<string> = ["domain", "range", "label", "type", 
  * @example "publishedAt"
  */
 export const PropertyKey = S.String.check(
-  S.isPattern(/^[a-z][A-Za-z0-9]{0,63}$/),
-  S.makeFilter((key: string) => !A.contains(rdfKeywords, key), { expected: "a key that is not an RDF keyword" })
+  S.isPattern(/^[a-z][A-Za-z0-9]{0,63}$/).and(
+    S.makeFilter(
+      (key: string) => !isRdfKeyword(key),
+      $I.annote("PropertyKeyNotRdfKeyword", {
+        title: "Local property key",
+        description: "Keeps reserved RDF keywords out of local property names",
+        expected: "a key that is not an RDF keyword"
+      })
+    )
+  )
 ).pipe($I.annoteSchema("PropertyKey", { description: "The local name of a property IRI, lowerCamelCase" }))
 /** Runtime type of {@link PropertyKey}. */
 export type PropertyKey = typeof PropertyKey.Type
@@ -716,9 +726,11 @@ export class ConceptScheme extends S.Opaque<ConceptScheme, { readonly brand: uni
   S.Struct({
     ...termFields,
     closed: S.Boolean.pipe(S.annotateKey({ description: "Every value a record may hold is listed" })),
-    concepts: S.Record(Notation.annotateKey({ description: "A concept's notation" }), Concept).pipe(
-      S.annotateKey({ description: "Its codes, keyed by notation, in the order a screen lists them" })
-    )
+    // Rewrap the annotated member because Opaque rebuilds as its underlying struct.
+    concepts: S.Record(
+      Notation.annotateKey({ description: "A concept's notation" }),
+      Concept.annotateKey({ description: "One concept in the scheme" }).pipe(S.Opaque<Concept>())
+    ).pipe(S.annotateKey({ description: "Its codes, keyed by notation, in the order a screen lists them" }))
   }).pipe($I.annoteSchema("ConceptScheme", { description: "One code list" }))
 ) {}
 
@@ -877,9 +889,10 @@ export class GistProjection extends S.Opaque<GistProjection, { readonly brand: u
     ).pipe(
       S.annotateKey({ description: "The IRI of the pinned gist release, written as the generated ontology's source" })
     ),
-    classes: S.Record(GistName.annotateKey({ description: "A gist class's local name" }), GistClass).pipe(
-      S.annotateKey({ description: "The admitted gist classes, by local name" })
-    ),
+    classes: S.Record(
+      GistName.annotateKey({ description: "A gist class's local name" }),
+      GistClass.annotateKey({ description: "One admitted gist class" }).pipe(S.Opaque<GistClass>())
+    ).pipe(S.annotateKey({ description: "The admitted gist classes, by local name" })),
     disjointPairs: S.Array(
       S.Tuple([
         GistName.annotateKey({ description: "One class of the pair" }),
@@ -888,7 +901,7 @@ export class GistProjection extends S.Opaque<GistProjection, { readonly brand: u
     ).pipe(S.annotateKey({ description: "The disjoint pairs gist states between admitted classes, and no others" })),
     properties: S.Record(
       GistPropertyName.annotateKey({ description: "A gist property's local name" }),
-      GistProperty
+      GistProperty.annotateKey({ description: "One admitted gist property" })
     ).pipe(
       S.annotateKey({
         description: "The admitted gist properties, by local name; none unless a property sits under one"
@@ -924,20 +937,26 @@ export class Vocabulary extends S.Opaque<Vocabulary, { readonly brand: unique sy
       S.annotateKey({ description: "The vocabulary's version, written by hand: 0.y.0 before publication" })
     ),
     gist: GistProjection.pipe(S.annotateKey({ description: "The gist names the vocabulary admits" })),
-    classes: S.Record(ClassKey.annotateKey({ description: "A class's local name" }), ClassTerm).pipe(
-      S.annotateKey({ description: "The classes, by key" })
-    ),
+    classes: S.Record(
+      ClassKey.annotateKey({ description: "A class's local name" }),
+      ClassTerm.annotateKey({ description: "One class of the vocabulary" }).pipe(S.Opaque<ClassTerm>())
+    ).pipe(S.annotateKey({ description: "The classes, by key" })),
     objectProperties: S.Record(
       PropertyKey.annotateKey({ description: "A relation's local name" }),
-      ObjectPropertyTerm
+      ObjectPropertyTerm.annotateKey({ description: "One relation of the vocabulary" }).pipe(
+        S.Opaque<ObjectPropertyTerm>()
+      )
     ).pipe(S.annotateKey({ description: "The relations, by key" })),
     datatypeProperties: S.Record(
       PropertyKey.annotateKey({ description: "An attribute's local name" }),
-      DatatypePropertyTerm
+      DatatypePropertyTerm.annotateKey({ description: "One attribute of the vocabulary" }).pipe(
+        S.Opaque<DatatypePropertyTerm>()
+      )
     ).pipe(S.annotateKey({ description: "The attributes, by key" })),
-    schemes: S.Record(SchemeKey.annotateKey({ description: "A scheme's local name" }), ConceptScheme).pipe(
-      S.annotateKey({ description: "The code lists, by key" })
-    )
+    schemes: S.Record(
+      SchemeKey.annotateKey({ description: "A scheme's local name" }),
+      ConceptScheme.annotateKey({ description: "One code list of the vocabulary" }).pipe(S.Opaque<ConceptScheme>())
+    ).pipe(S.annotateKey({ description: "The code lists, by key" }))
   }).pipe($I.annoteSchema("Vocabulary", { description: "Every term under one namespace" }))
 ) {}
 

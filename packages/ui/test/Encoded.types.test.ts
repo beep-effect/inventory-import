@@ -5,7 +5,7 @@
  * @packageDocumentation
  */
 import { describe, expectTypeOf, it } from "vitest"
-import type * as M0 from "../src/ProposalSource.ts"
+import type * as M0 from "@inventory/ui/ProposalSource"
 
 describe("each written-out Encoded", () => {
   it("is its schema's own encoded type", () => {

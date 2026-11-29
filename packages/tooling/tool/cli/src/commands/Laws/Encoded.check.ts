@@ -21,6 +21,7 @@ import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { err, out } from "../../Report.schema.ts"
 import type { Line } from "../../Report.schema.ts"
+import { asOwner, exportName } from "./internal/importPathsCode.ts"
 import { hashedKitFiles } from "./internal/kit.ts"
 import { writtenEncodeds } from "./internal/shapesCode.ts"
 import { parsedAs } from "./internal/tryCode.ts"
@@ -88,16 +89,17 @@ export const encodedSentence: (finding: EncodedFinding) => Line = EncodedFinding
   Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`)
 })
 
-/** One source file's written-out schemas, from its package's folder. */
+/** One source file's written-out schemas: its path from its package's folder, what the test imports it by. */
 interface Written {
   readonly file: string
+  readonly from: string
   readonly names: ReadonlyArray<string>
 }
 
 /**
  * The drift test for one package: each file's written-out `Encoded` against its schema's, or none when there is none.
  *
- * @example driftTest([{ file: "src/Sku.ts", names: ["Sku"] }]) // O.some("/**\n * Generated …")
+ * @example driftTest([{ file: "src/Sku.ts", from: "@x/catalog/Sku", names: ["Sku"] }]) // O.some("/**\n * Generated …")
  */
 export const driftTest = (written: ReadonlyArray<Written>): O.Option<string> => {
   const files = A.filter(
@@ -108,7 +110,7 @@ export const driftTest = (written: ReadonlyArray<Written>): O.Option<string> => 
     (each) => A.isReadonlyArrayNonEmpty(each.names)
   )
   if (!A.isReadonlyArrayNonEmpty(files)) return O.none()
-  const imports = A.map(files, (each, index) => `import type * as M${index} from "../${each.file}"`)
+  const imports = A.map(files, (each, index) => `import type * as M${index} from "${each.from}"`)
   const checks = A.flatMap(files, (each, index) =>
     A.map(
       A.sort(each.names, Order.String),
@@ -170,9 +172,15 @@ export const encodedTests = Effect.fn("Encoded.encodedTests")(function* (
   // A file belongs to the deepest package whose folder holds it.
   const ownerOf = (file: string): O.Option<string> =>
     A.last(A.filter(packages, (folder) => Str.startsWith(`${folder}/`)(file)))
+  // What each package exports: a test imports an exported file by the package's name (imports.md, IM-4).
+  const workspaces = yield* repo.workspaces
+  const owners = A.flatMap(workspaces, (workspace) =>
+    asOwner({ dir: repo.relative(workspace.dir, repo.root), manifest: workspace.manifest })
+  )
   const found = yield* Effect.forEach(
     packages,
     Effect.fnUntraced(function* (folder: string): Effect.fn.Return<ReadonlyArray<EncodedFinding>, RepoError> {
+      const owner = A.findFirst(owners, (one) => one.dir === folder)
       const sources = A.filter(
         tracked,
         (file) => Str.startsWith(`${folder}/src/`)(file) && isSource(file) && O.contains(ownerOf(file), folder)
@@ -182,6 +190,10 @@ export const encodedTests = Effect.fn("Encoded.encodedTests")(function* (
         (file) =>
           Effect.map(repo.text(repo.join(repo.root, file)), (source): Written => ({
             file: Str.slice(folder.length + 1)(file),
+            from: O.getOrElse(
+              O.flatMap(owner, (one) => exportName({ owner: one, file })),
+              () => `../${Str.slice(folder.length + 1)(file)}`
+            ),
             names: O.match(parsedAs({ file, source }).program, { onNone: () => [], onSome: writtenEncodeds })
           })),
         { concurrency: 1 }

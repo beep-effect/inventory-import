@@ -120,8 +120,9 @@ code. Not checked.
 
 ## The check
 
-`bun run imports:check` (`bun run beep laws effect-imports`), part of `bun run check`. It parses every `.ts`, `.tsx`
-and `.mjs` file under `apps`, `packages` and `scripts`, reads the examples in their comments, and reads the import
+`bun run imports:check` (`bun run beep laws imports`, which holds [imports.md](imports.md)'s paths too), part of
+`bun run check`. It parses every `.ts`, `.tsx` and `.mjs` file under `apps`, `packages` and `scripts`, reads the
+examples in their comments, and reads the import
 lines in `CLAUDE.md`, `AGENTS.md`, `README.md`, `DECISIONS.md`, `docs/` and `.claude/agents/` (this page excepted:
 it shows wrong imports on purpose). The vendored kit packages, each with a `vendor.json`, are skipped: they are not
 this repository's to change.

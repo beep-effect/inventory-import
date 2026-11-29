@@ -13,8 +13,8 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import { StaleAccept } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
-import { DraftEvent, emptyDraft, over, sameDecision } from "../../src/Draft.state.ts"
-import type { Draft, Side, Waiting } from "../../src/Draft.state.ts"
+import { DraftEvent, Side, emptyDraft, over, sameDecision } from "../../src/Draft.state.ts"
+import type { Draft, Waiting } from "../../src/Draft.state.ts"
 import { decisionsIn } from "../../src/internal/draftNaming.ts"
 import { keptForm } from "../../src/internal/storedWaiting.ts"
 import { Command, change, regionShows, updateWorld, valueOf, writerAtStart } from "./draftWorld.ts"
@@ -39,6 +39,7 @@ import {
   placed,
   presses,
   put,
+  recordWrite,
   replaceSave,
   replaces,
   rowsOf,
@@ -49,6 +50,12 @@ import {
   takes,
   withoutAccept
 } from "./draftWorldParts.ts"
+
+const staleOn = (world: World, madeOn: O.Option<number>): boolean =>
+  O.match(madeOn, {
+    onNone: () => world.current.server.matchedAt > 0,
+    onSome: (revision) => revision < world.current.server.matchedAt
+  })
 
 export const runIn: {
   (command: Command): (world: World) => void
@@ -72,17 +79,7 @@ export const runIn: {
               return
             }
             const rows = rowsOf(confirm.delta)
-            if (
-              R.some(
-                rows,
-                (value, row) =>
-                  hasAccept(value) &&
-                  O.match(R.get(confirm.madeOn, row), {
-                    onNone: () => world.current.server.matchedAt > 0,
-                    onSome: (revision) => revision < world.current.server.matchedAt
-                  })
-              )
-            ) {
+            if (R.some(rows, (value, row) => hasAccept(value) && staleOn(world, R.get(confirm.madeOn, row)))) {
               updateWorld(world, { confirm: O.some({ ...confirm, answer: O.some("stale") }) })
               return
             }
@@ -121,12 +118,7 @@ export const runIn: {
           const accepts = A.map(
             A.filter(
               R.toEntries(rowsOf(confirm.delta)),
-              ([row, value]) =>
-                hasAccept(value) &&
-                O.match(R.get(confirm.madeOn, row), {
-                  onNone: () => world.current.server.matchedAt > 0,
-                  onSome: (revision) => revision < world.current.server.matchedAt
-                })
+              ([row, value]) => hasAccept(value) && staleOn(world, R.get(confirm.madeOn, row))
             ),
             ([row]) => StaleAccept.make({ rowId: row, field: "unitCost", kind: "accept" }, { disableChecks: true })
           )
@@ -247,12 +239,7 @@ export const runIn: {
           onNone: writerAtStart,
           onSome: (one) => one.by
         })
-        updateWorld(world, {
-          writes: R.set(world.current.writes, row, [
-            ...O.match(R.get(world.current.writes, row), { onNone: A.empty, onSome: identity }),
-            { value: left, by }
-          ])
-        })
+        recordWrite(world, row, left, by)
         updateWorld(world, { confirmed: R.remove(world.current.confirmed, row) })
         O.map(left, (left) => {
           decisions[row] = left
@@ -445,17 +432,18 @@ export const runIn: {
       const then = previous.value
       const base = R.get(then.decisions, row)
       const value = valueOf(to)
-      const side = (decision: Value, parts: Partial<Side>): Side => ({
-        decision,
-        madeOn,
-        dates: {},
-        seen: [base],
-        live: false,
-        here: true,
-        overtaken: false,
-        refused: O.none(),
-        ...parts
-      })
+      const side = (decision: Value, parts: Partial<Side>): Side =>
+        Side.make({
+          decision,
+          madeOn,
+          dates: {},
+          seen: [base],
+          live: false,
+          here: true,
+          overtaken: false,
+          refused: O.none(),
+          ...parts
+        })
       const refused = O.some("Your role was changed.")
       const other = valueOf(to === "out" ? "kept" : "out")
       const add = (one: Value): void => {
@@ -567,29 +555,19 @@ export const runIn: {
   })
 })
 
+const latestSent = (world: World, row: string, value: Value, isWaiting: (side: Side) => boolean): boolean =>
+  !R.has(world.current.draft.unsent, row) &&
+  !O.exists(O.fromUndefinedOr(world.current.draft.lines[row]?.sides), A.some(isWaiting)) &&
+  O.exists(world.current.draft.flight, (flight) => R.has(flight.rows, row)) &&
+  O.exists(R.get(world.current.made, row), (decisions) => A.some(decisions, (made) => isPartOf(made, value)))
+
 /** True when the person's latest decision of a row is the one sent: nothing was decided of it since. */
 const latestIs = (world: World, row: string, value: Value): boolean =>
-  !R.has(world.current.draft.unsent, row) &&
-  !A.some(
-    O.match(O.fromUndefinedOr(world.current.draft.lines[row]?.sides), { onNone: A.empty, onSome: identity }),
-    (side) => O.isNone(side.refused)
-  ) &&
-  O.exists(world.current.draft.flight, (flight) => R.has(flight.rows, row)) &&
-  A.some(O.match(R.get(world.current.made, row), { onNone: A.empty, onSome: identity }), (made) =>
-    isPartOf(made, value)
-  )
+  latestSent(world, row, value, (side) => O.isNone(side.refused))
 
 /**
  * True when the decision of a row this tab sent is the latest of this tab's: nothing was decided of it here since (a
  * closed tab's decision beside it on its line is not this tab's).
  */
 const latestHere = (world: World, row: string, value: Value): boolean =>
-  !R.has(world.current.draft.unsent, row) &&
-  !A.some(
-    O.match(O.fromUndefinedOr(world.current.draft.lines[row]?.sides), { onNone: A.empty, onSome: identity }),
-    (side) => side.here && O.isNone(side.refused)
-  ) &&
-  O.exists(world.current.draft.flight, (flight) => R.has(flight.rows, row)) &&
-  A.some(O.match(R.get(world.current.made, row), { onNone: A.empty, onSome: identity }), (made) =>
-    isPartOf(made, value)
-  )
+  latestSent(world, row, value, (side) => side.here && O.isNone(side.refused))

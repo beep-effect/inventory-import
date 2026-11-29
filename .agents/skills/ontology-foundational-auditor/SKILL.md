@@ -52,8 +52,8 @@ what it proposes and who decides are not.
 | Step 5, reuse | gist first (`../_shared/gist-categories.md`). IOF, ISA-95, schema.org, W3C ORG and Sutton matches are alignment rows, never parents. `foundational.gufo_alignment` stays a UFO analysis tag |
 | Step 6, proposal | The module is built at `packages/kernel/src/Terms.vocab.ts` (the thread's 22 terms, naming decision 111, and the party slice's, naming decision 176; neither a `rat-` record). A term beyond the module's is a TypeScript sketch in a research report. `proposed_iri` under `example.org`. No inverse property, no `owl:sameAs` merge, identity never a SKU or a name |
 | Step 7, seats | Launched as the session's rules allow (`docs/agents.md` "Sub-agents", the user's routing rules). `codex exec` is one launcher. Each seat is a fresh context with only its inputs |
-| Step 8, steward | Benjamin, through `AskUserQuestion`, one proposal per question, recommended answer first. Without that tool (a subagent, a workflow child) hand the questions back in "Needs the person" and write no `rat-` record |
-| Outputs, Handoff | The `rat-` file in `$ONT/governance/ratifications/` is the ratification; add a one-line mirror to the packet's `DECISIONS.md`. The conceptualizer, architect, mapper and curator read the `rat-` file |
+| Step 8, steward | Benjamin, through the harness's ask tool (`AskUserQuestion` in Claude Code), one proposal per question, recommended answer first. Without that tool (a subagent, a workflow child) hand the questions back under **Needs Benjamin** and write no `rat-` record |
+| Outputs, Handoff | The `rat-` file in `$ONT/governance/ratifications/` is the ratification; add a one-line mirror to the packet's `decisions/` folder (a file of its own; `DECISIONS.md` is frozen). The conceptualizer, architect, mapper and curator read the `rat-` file |
 | Validator | Run from the repository root; `effect` and `yaml` resolve from the root `node_modules` (`yaml` 2.9.1 is only a devDependency of `@beep/repo-cli`, hoisted; `effect` 4.1.5). `scripts/validate_artifacts.test.ts` (`bun:test`) and `scripts/parity-fixtures.json` (beep-effect trees) do not apply here |
 
 Does not apply: editing any `.ttl`, `.owl` or SHACL file, BFO, writing under `docs/` or `ontologies/`, minting an IRI
@@ -223,7 +223,7 @@ against the CQ file itself under `--repo`; an asserted count is not a count.
    for a NEW synthesis pass, never into `notes`, never applied in place. A
    referent is DISPUTED when the adversary returned non-PASS, the seats'
    categories diverge, or its analysis lists a viable rival.
-8. > Here: the steward is Benjamin, asked through `AskUserQuestion` (or handed back when the tool is absent); mirror each `rat-` record in `DECISIONS.md`.
+8. > Here: the steward is Benjamin, asked through `AskUserQuestion` (or handed back when the tool is absent); mirror each `rat-` record in `decisions/` folder (a file of its own; `DECISIONS.md` is frozen).
 
    **Gate, then hand to the steward.** The gate is MECHANICAL: run the
    validator in `--gate` mode (Tool Commands). It refuses submission when any
@@ -451,7 +451,7 @@ A green gate binds records to bytes, never to minds or deleted history:
 
 ## Handoff
 
-> Here: the `rat-` files under `$ONT/governance/ratifications/` (mirrored one line each in `DECISIONS.md`) are what the next skills read.
+> Here: the `rat-` files under `$ONT/governance/ratifications/` (mirrored one line each in `decisions/` folder (a file of its own; `DECISIONS.md` is frozen)) are what the next skills read.
 
 **Receives from**: `ontology-requirements` (CQs, scope, and the pre-glossary
 CANDIDATE harvest), `ontology-scout` (reuse candidates), plus the pinned

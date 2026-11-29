@@ -11,7 +11,7 @@
  */
 import { ReviewText } from "./internal/ReviewText.rules.ts"
 import { LiteralKit } from "@beep/schema/LiteralKit"
-import { isLeftOut, kept, putBack, ReviewDecision } from "@inventory/review/ReviewDecision"
+import { isLeftOut, kept, putBack, ReviewDecision } from "./ReviewDecision.schema.ts"
 import * as Data from "effect/Data"
 import * as HashMap from "effect/HashMap"
 import * as MutableHashMap from "effect/MutableHashMap"
@@ -26,7 +26,7 @@ import {
   ImportResult,
   Patch,
   ReadyRow
-} from "@inventory/review/ReviewTypes"
+} from "./ReviewRegion.schema.ts"
 import type {
   Counts,
   FixGroup,
@@ -40,7 +40,7 @@ import type {
   ReviewWords,
   Step,
   UndoStep
-} from "@inventory/review/ReviewTypes"
+} from "./ReviewRegion.schema.ts"
 import * as A from "effect/Array"
 import * as S from "effect/Schema"
 import * as R from "effect/Record"

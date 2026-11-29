@@ -6,19 +6,19 @@ import * as A from "effect/Array"
 import * as O from "effect/Option"
 import { vi } from "vitest"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
-import { answererName, lastAnsweredByRules, readConversation } from "../src/Conversation.state.ts"
-import type { Entry } from "../src/Conversation.state.ts"
+import { answererName, Entry, lastAnsweredByRules, readConversation } from "@inventory/catalog-web/Conversation"
 
-const entry = (answeredBy: AnsweredBy | null): Entry => ({
-  id: "ask-1",
-  prompt: "only Box",
-  outcome: "applied",
-  answeredBy: O.fromNullOr(answeredBy),
-  note: O.none(),
-  reason: O.none(),
-  applied: [],
-  undone: false
-})
+const entry = (answeredBy: AnsweredBy | null): Entry =>
+  Entry.make({
+    id: "ask-1",
+    prompt: "only Box",
+    outcome: "applied",
+    answeredBy: O.fromNullOr(answeredBy),
+    note: O.none(),
+    reason: O.none(),
+    applied: [],
+    undone: false
+  })
 
 const rules = AnsweredBy.cases.Rules.make({ reason: "No AI key is set up." })
 const namedRules = AnsweredBy.cases.Model.make({ provider: "openrouter", model: "Rules", fallback: false })

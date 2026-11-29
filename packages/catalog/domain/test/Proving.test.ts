@@ -12,12 +12,12 @@ import * as Str from "effect/String"
 import verifyDoc from "../../../../docs/verify.md?raw"
 import lock from "./Catalog.lock.json" with { type: "json" }
 import { missingRules, recordsWithNoCommand, ruleOfWhoMayChange } from "./proving.ts"
-import { Group } from "../src/Group/Group.aggregate.ts"
+import { Group } from "@inventory/catalog-domain/Group/Group.aggregate"
 import { Deciding } from "../src/Review/Deciding.decision.ts"
 import { DecidingGroup } from "../src/Review/DecidingGroup.decision.ts"
 import { Undoing } from "../src/Review/Undoing.decision.ts"
 import { UndoingGroup } from "../src/Review/UndoingGroup.decision.ts"
-import { Row } from "../src/Row/Row.aggregate.ts"
+import { Row } from "@inventory/catalog-domain/Row/Row.aggregate"
 
 /** A report that states no rule: the check reads the report's reads and its rules only. */
 const nothingProved = { reads: [], rules: [] }

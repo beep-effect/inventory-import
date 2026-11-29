@@ -337,9 +337,12 @@ export const fastRefreshCommand = Command.make("fast-refresh", {}, () =>
   Effect.flatMap(fastRefresh(), emit(fastRefreshSentence))
 ).pipe(Command.withDescription("Every file of screens exports components only, so fast refresh keeps its state"))
 
-/** `laws effect-imports [--write] [files]`: every Effect import from its own path under its own name. */
-export const effectImportsCommand = Command.make("effect-imports", { write, check, files }, (flags) =>
-  Effect.flatMap(effectImports(flags.write, flags.files), emit(effectImportsSentence))
+/**
+ * `laws imports [--write] [files]`: every Effect import from its own path under its own name, and every path and React
+ * import as `docs/standards/imports.md` writes it.
+ */
+export const importsCommand = Command.make("imports", { write, check, files }, (flags) =>
+  Effect.flatMap(effectImports(flags.files, flags.write), emit(effectImportsSentence))
 ).pipe(Command.withDescription("Every Effect import comes from its module's own path under its one name"))
 
 /**
@@ -356,7 +359,7 @@ export const defaultsCommand = Command.make(
     ),
     files
   },
-  (flags) => Effect.flatMap(defaults(flags.write, flags.files, exemptions), emit(defaultsSentence))
+  (flags) => Effect.flatMap(defaults(flags.files, { write: flags.write, exempt: exemptions }), emit(defaultsSentence))
 ).pipe(
   Command.withDescription("Absence, starting values and clean-ups are a schema's: no file holds more than its baseline")
 )
@@ -378,7 +381,7 @@ export const lawsCommand = Command.make("laws").pipe(
     deprecatedApisCommand,
     diagnosticsCommand,
     dualCommand,
-    effectImportsCommand,
+    importsCommand,
     emptyChecksCommand,
     encodedCommand,
     exportsCommand,
