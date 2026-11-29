@@ -31,7 +31,7 @@ import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 import { $ReviewId } from "./internal/identity.ts"
 
-import { TotalCells } from "@inventory/review/ReviewDraft"
+import { TotalCells } from "./internal/schema/totalCells.ts"
 import {
   ActType,
   CellMarkState,

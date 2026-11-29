@@ -48,9 +48,8 @@ import { ColumnsText } from "../Import/values/FieldColumns.value.ts"
 import type { OutOfForce } from "../Import/values/OutOfForce.value.ts"
 import { TakenBack } from "../Import/values/TakenBack.value.ts"
 import { itemsOfRow } from "../Review/Review.rules.ts"
-import { GroupPatches, GroupRows } from "../Review/ReviewFold.rules.ts"
+import { GroupPatches, GroupRows, Part } from "../Review/ReviewFold.rules.ts"
 import { FlagsText } from "../values/FlagsText.value.ts"
-import type { Part } from "../Review/ReviewFold.rules.ts"
 import { RowKey } from "../values/RowKey.id.ts"
 import type { DraftCompared, DraftStanding } from "./DraftStore.port.ts"
 import {
@@ -62,6 +61,7 @@ import {
   HistoryRow,
   InputPlace
 } from "./DraftStore.port.ts"
+import { ImportActs } from "./ImportActs.stream.ts"
 
 /**
  * **Details**
@@ -89,7 +89,8 @@ export class DraftRows extends Domain.Projection(
       ImportTakenBack.Event,
       ImportReopened.Event,
       ImportRemoved.Event
-    ]
+    ],
+    writes: [ImportActs]
   },
   {
     description:
@@ -207,7 +208,7 @@ const knownOf = (facts: ReadonlyArray<DraftFact>): Known => {
             0,
             (latest, one) => Math.max(latest, one.change)
           ),
-          parts: A.zipWith(patches, rows, (patch, named): Part => ({ patch, rows: named }))
+          parts: A.zipWith(patches, rows, (patch, named) => Part.make({ patch, rows: named }, { disableChecks: true }))
         }))
       )
   )
@@ -402,6 +403,7 @@ export const writesOf = (input: {
     writes.push(
       DraftWrite.make({
         importId: one.key.id,
+        organizationId: isStaged(event) ? O.some(event.organizationId) : O.none(),
         place: InputPlace.make({ stream: one.envelope.stream, seq: one.envelope.seq }),
         facts: added,
         decisions: A.getSomes(A.map(rows, ({ written }) => written)),
@@ -433,8 +435,8 @@ export const writesOf = (input: {
 
 /**
  * `DraftRows` on the store `DraftStore` gives: each batch, one import's inputs in order, is read against the facts the
- * store holds for it and handed to the store as one write. Version 1, the first; raise it when what a row holds
- * changes, after the store is emptied or migrated.
+ * store holds for it and handed to the store as one write. Once the rows are written, each act is appended with its
+ * original projection input so the stream can recognize a redelivery. Version 1, for the empty memory host.
  *
  * **Gotchas**
  *
@@ -448,6 +450,7 @@ export const writesOf = (input: {
 export const DraftRowsLive = DraftRows.toLayer(
   Effect.gen(function* () {
     const store = yield* DraftStore
+    const acts = yield* ImportActs
     return Effect.fn("DraftRows.write")(function* (batch: ReadonlyArray<DraftRowsInput>): Effect.fn.Return<void> {
       const first = A.head(batch)
       if (O.isNone(first)) return
@@ -455,6 +458,9 @@ export const DraftRowsLive = DraftRows.toLayer(
       const stored = yield* store.facts(importId)
       const compared = yield* store.compared(importId)
       yield* store.write(writesOf({ stored, compared, batch }))
+      for (const input of batch) {
+        if (!isStaged(input.event)) yield* acts.append(input, input.event)
+      }
     })
   }),
   { version: 1 }

@@ -13,6 +13,7 @@ import * as Cause from "effect/Cause"
 import * as Data from "effect/Data"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
 import * as O from "effect/Option"
@@ -44,6 +45,7 @@ import { matchedColumn } from "@inventory/catalog-contract/Import/Mapping.read"
 import { StagedHead, StagedRow, StagedTable, UploadHead } from "@inventory/catalog-contract/Staging/Staged.read"
 import { requiredFields } from "@inventory/catalog-contract/values/Field.value"
 import { savedRows } from "@inventory/catalog-domain/Staging/Upload.rules"
+import { SheetChoice } from "@inventory/catalog-domain/Reading/values/SheetChoice.value"
 import { UploadChunk } from "@inventory/catalog-contract/Staging/Upload.payload"
 import { rowsOf, UploadState } from "./Upload.state.ts"
 import { fork, runExit, apiPrefixOf } from "./Catalog.runtime.ts"
@@ -221,102 +223,118 @@ const reader = (request: ReadRequest) =>
 const decodeHead = S.decodeEffect(StagedHead, { disableChecks: true })
 const decodeChunk = S.decodeEffect(S.Array(StagedRow))
 
+interface UploadProgramOptions {
+  readonly registry: AtomRegistry.AtomRegistry
+  readonly client: Client
+  readonly startedAs: string
+}
+
 /** Reads `file` in the worker, sends it in chunks as they arrive, and finishes it. Reports each step to the store. */
-const program = Effect.fn("upload.program")(function* (
-  registry: AtomRegistry.AtomRegistry,
-  client: Client,
-  request: ReadRequest,
-  startedAs: string
-) {
-  const fileName = request.file.name
-  const mine = asStarter({ registry, startedAs })
-  const begun = yield* Deferred.make<{
-    readonly id: ImportId
-    readonly sizes: ReadonlyArray<number>
-    readonly head: StagedHead
-    readonly workbook: ReaderWorkbook
-  }>()
-  const chunks: Array<ReadonlyArray<StagedRow>> = []
-  const acknowledged: Array<number> = []
+const program: {
+  (options: UploadProgramOptions): (request: ReadRequest) => Effect.Effect<Finished, UploadError>
+  (request: ReadRequest, options: UploadProgramOptions): Effect.Effect<Finished, UploadError>
+} = dual(
+  2,
+  Effect.fn("upload.program")(function* (
+    request: ReadRequest,
+    { registry, client, startedAs }: UploadProgramOptions
+  ): Effect.fn.Return<Finished, UploadError> {
+    const fileName = request.file.name
+    const mine = asStarter({ registry, startedAs })
+    const begun = yield* Deferred.make<{
+      readonly id: ImportId
+      readonly sizes: ReadonlyArray<number>
+      readonly head: StagedHead
+      readonly workbook: ReaderWorkbook
+    }>()
+    const chunks: Array<ReadonlyArray<StagedRow>> = []
+    const acknowledged: Array<number> = []
 
-  // Every step's own errors (a typed refusal, the network) end the stream the same way, so they are not told apart
-  // here: the observer in `start` turns whatever ended it into a sentence.
-  const handle = (message: ReadMessage): Effect.Effect<void, UploadError> =>
-    ReadMessage.$match(message, {
-      Progress: Effect.fn("Upload.progress")(function* (progress) {
-        const read = yield* S.decodeEffect(ReaderProgress)(progress).pipe(Effect.orDie)
-        set(registry, UploadState.cases.Reading.make({ fileName, rowsRead: read.rowsRead, rows: rowsOf(read) }))
-      }),
-      Head: Effect.fn("Upload.head")(function* (message) {
-        // The head crossed in its schema's encoded form; decode once after structured clone, as for chunks.
-        const read = yield* decodeHead(message.head).pipe(Effect.orDie)
-        const workbook = yield* S.decodeEffect(ReaderWorkbook)(message.workbook).pipe(Effect.orDie)
-        const rows = A.reduce(message.chunkSizes, 0, (sum, size) => sum + size)
-        // One key for this file: a begin sent again after a lost answer is the same upload on the server, so the
-        // begin can be retried like every other step.
-        const key = UploadKey.make(SecureRandom.uuidV4Unsafe())
-        const { id } = yield* (
-          client.imports
-            // Its bound on notes is checked as the begin is encoded, as before.
-            .beginUpload({
-              payload: {
-                key,
-                head: UploadHead.make(read, { disableChecks: true }),
-                rowCount: rows,
-                chunkCount: message.chunkSizes.length
-              }
+    // Every step's own errors (a typed refusal, the network) end the stream the same way, so they are not told apart
+    // here: the observer in `start` turns whatever ended it into a sentence.
+    const handle = (message: ReadMessage): Effect.Effect<void, UploadError> =>
+      ReadMessage.$match(message, {
+        Progress: Effect.fn("Upload.progress")(function* (progress): Effect.fn.Return<void, never> {
+          const read = yield* S.decodeEffect(ReaderProgress)(progress).pipe(Effect.orDie)
+          set(registry, UploadState.cases.Reading.make({ fileName, rowsRead: read.rowsRead, rows: rowsOf(read) }))
+        }),
+        Head: Effect.fn("Upload.head")(function* (message): Effect.fn.Return<
+          void,
+          FileProblem | LeftBehind | Refused<"beginUpload">
+        > {
+          // The head crossed in its schema's encoded form; decode once after structured clone, as for chunks.
+          const read = yield* decodeHead(message.head).pipe(Effect.orDie)
+          const workbook = yield* S.decodeEffect(ReaderWorkbook)(message.workbook).pipe(Effect.orDie)
+          const rows = A.reduce(message.chunkSizes, 0, (sum, size) => sum + size)
+          // One key for this file: a begin sent again after a lost answer is the same upload on the server, so the
+          // begin can be retried like every other step.
+          const key = UploadKey.make(SecureRandom.uuidV4Unsafe())
+          const { id } = yield* (
+            client.imports
+              // Its bound on notes is checked as the begin is encoded, as before.
+              .beginUpload({
+                payload: {
+                  key,
+                  head: UploadHead.make(read, { disableChecks: true }),
+                  rowCount: rows,
+                  chunkCount: message.chunkSizes.length
+                }
+              })
+              .pipe(mine, staged)
+          )
+          registry.update(
+            uploadRunning,
+            O.map((now) => ({ ...now, uploadId: O.some(id) }))
+          )
+          set(registry, UploadState.cases.Saving.make({ fileName, uploadId: id, rowsSaved: 0, rows }))
+          yield* Deferred.succeed(begun, { id, sizes: message.chunkSizes, head: read, workbook })
+        }),
+        Chunk: Effect.fn("Upload.chunk")(function* (message): Effect.fn.Return<
+          void,
+          FileProblem | LeftBehind | Refused<"putChunk">
+        > {
+          // The rows crossed the threads in the wire's form (protocol.ts): decoded once here. Our own reader made
+          // them, so rows that do not decode are a defect, not the file's problem.
+          const decoded = yield* decodeChunk(message.rows).pipe(Effect.orDie)
+          chunks[message.seq] = decoded
+          const { id, sizes } = yield* Deferred.await(begun)
+          yield* (
+            client.imports
+              // Its bounds are checked as the chunk is encoded, as before.
+              .putChunk({
+                params: { id },
+                payload: UploadChunk.make({ seq: message.seq, rows: decoded }, { disableChecks: true })
+              })
+              .pipe(mine, staged)
+          )
+          acknowledged.push(message.seq)
+          const rows = A.reduce(sizes, 0, (sum, size) => sum + size)
+          set(
+            registry,
+            UploadState.cases.Saving.make({
+              fileName,
+              uploadId: id,
+              rowsSaved: savedRows({ chunkSizes: sizes, acknowledged }),
+              rows
             })
-            .pipe(mine, staged)
-        )
-        registry.update(
-          uploadRunning,
-          O.map((now) => ({ ...now, uploadId: O.some(id) }))
-        )
-        set(registry, UploadState.cases.Saving.make({ fileName, uploadId: id, rowsSaved: 0, rows }))
-        yield* Deferred.succeed(begun, { id, sizes: message.chunkSizes, head: read, workbook })
-      }),
-      Chunk: Effect.fn("Upload.chunk")(function* (message) {
-        // The rows crossed the threads in the wire's form (protocol.ts): decoded once here. Our own reader made
-        // them, so rows that do not decode are a defect, not the file's problem.
-        const decoded = yield* decodeChunk(message.rows).pipe(Effect.orDie)
-        chunks[message.seq] = decoded
-        const { id, sizes } = yield* Deferred.await(begun)
-        yield* (
-          client.imports
-            // Its bounds are checked as the chunk is encoded, as before.
-            .putChunk({
-              params: { id },
-              payload: UploadChunk.make({ seq: message.seq, rows: decoded }, { disableChecks: true })
-            })
-            .pipe(mine, staged)
-        )
-        acknowledged.push(message.seq)
-        const rows = A.reduce(sizes, 0, (sum, size) => sum + size)
-        set(
-          registry,
-          UploadState.cases.Saving.make({
-            fileName,
-            uploadId: id,
-            rowsSaved: savedRows({ chunkSizes: sizes, acknowledged }),
-            rows
-          })
-        )
-      }),
-      Done: () => Effect.void,
-      Refused: ({ problem: { kind, fileName: name, problem, todo } }) =>
-        Effect.fail(FileProblem.make({ kind, fileName: name, problem, todo })),
-      Crashed: ({ message }) => Effect.fail(ReadFailed.make({ message }))
-    })
+          )
+        }),
+        Done: () => Effect.void,
+        Refused: ({ problem: { kind, fileName: name, problem, todo } }) =>
+          Effect.fail(FileProblem.make({ kind, fileName: name, problem, todo })),
+        Crashed: ({ message }) => Effect.fail(ReadFailed.make({ message }))
+      })
 
-  yield* reader(request).pipe(Stream.mapEffect(handle, { concurrency: inFlight }), Stream.runDrain)
-  const { id, sizes, head, workbook } = yield* Deferred.await(begun)
-  const rows = A.reduce(sizes, 0, (sum, size) => sum + size)
-  set(registry, UploadState.cases.Preparing.make({ fileName, uploadId: id, rows }))
-  const view = yield* client.imports.finishUpload({ params: { id } }).pipe(mine, staged)
-  // Each chunk was decoded as it came: the rows are not checked again.
-  const table = StagedTable.make({ ...head, rows: chunks.flat() }, { disableChecks: true })
-  return { view, table, workbook } satisfies Finished
-})
+    yield* reader(request).pipe(Stream.mapEffect(handle, { concurrency: inFlight }), Stream.runDrain)
+    const { id, sizes, head, workbook } = yield* Deferred.await(begun)
+    const rows = A.reduce(sizes, 0, (sum, size) => sum + size)
+    set(registry, UploadState.cases.Preparing.make({ fileName, uploadId: id, rows }))
+    const view = yield* client.imports.finishUpload({ params: { id } }).pipe(mine, staged)
+    // Each chunk was decoded as it came: the rows are not checked again.
+    const table = StagedTable.make({ ...head, rows: chunks.flat() }, { disableChecks: true })
+    return { view, table, workbook } satisfies Finished
+  })
+)
 
 /** Asks the server to delete an upload, as whoever started it. Resolves to whether it answered. */
 const discard = (input: {
@@ -355,7 +373,10 @@ const arrive = (input: {
   invalidate(catalogKeys.openImports)
   invalidate(catalogKeys.activity)
   O.map(workbook, (workbook) =>
-    registry.set(openWorkbook(view.id), O.some({ file: input.file, sheets: workbook.sheets, chosen: workbook.chosen }))
+    registry.set(
+      openWorkbook(view.id),
+      O.some({ file: input.file, sheets: workbook.sheets, chosen: SheetChoice.make(workbook.chosen) })
+    )
   )
   // Straight to the review when every required field found its column by heading; to Match when one did not.
   const unmatched = A.some(
@@ -397,7 +418,9 @@ const start = (input: {
     })
   )
   const startedAs = registry.get(memberKey)
-  const fiber = fork((client) => program(registry, client, { file, sheet: input.sheet }, startedAs))
+  const fiber = fork((client) =>
+    program(ReadRequest.make({ file, sheet: input.sheet }, { disableChecks: true }), { registry, client, startedAs })
+  )
   /** This upload, while it is still the one under way. */
   const mine = () => O.filter(registry.get(uploadRunning), (now) => now.fiber === fiber)
   /** It was for the organization the person has left: said where they are now, and kept where it was chosen. */

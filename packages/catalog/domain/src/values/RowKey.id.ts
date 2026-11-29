@@ -14,3 +14,7 @@ export const RowKey = S.String.check(S.isMinLength(1), S.isMaxLength(64))
   .annotate({ description: "A row's id, as the model's commands take it" })
 /** The decoded value of `RowKey`: the contract's `RowId`. */
 export type RowKey = typeof RowKey.Type
+/** `RowKey` on the wire. */
+export declare namespace RowKey {
+  export type Encoded = string
+}

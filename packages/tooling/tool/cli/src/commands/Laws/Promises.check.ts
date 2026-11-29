@@ -60,6 +60,7 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { scratchpadFolder } from "../../Repo.schema.ts"
 import { err, out } from "../../Report.schema.ts"
@@ -67,6 +68,7 @@ import type { Line } from "../../Report.schema.ts"
 import { unreadSentence } from "./internal/budget.ts"
 import { silencings } from "./internal/directives.ts"
 import { ledgerAgainst, ledgersFolder, readLedger, Standing, standingOf, standingWords } from "./internal/ledger.ts"
+import { committedFiles, ledgerLawCases, standingFindingFields, unreadFindingCase } from "./internal/listed.ts"
 import { oxlintReport } from "./internal/oxlintReport.ts"
 import { readPromises } from "./internal/promiseCode.ts"
 import type { PromiseUse } from "./internal/promiseCode.ts"
@@ -146,14 +148,7 @@ const PromiseUseSchema = S.Literals(["async", "await", "new", "static", "type", 
  */
 export const PromiseFinding = S.TaggedUnion({
   Clean: {},
-  Refused: {
-    broken: S.Boolean.pipe(
-      S.annotateKey({ description: "Whether a place breaks the rule, or only the ledger or what it reads fails" })
-    )
-  },
-  Unlisted: {
-    why: S.String.pipe(S.annotateKey({ description: "What git said when it could not list the files" }))
-  },
+  ...ledgerLawCases,
   At: {
     place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" })),
     use: PromiseUseSchema.pipe(S.annotateKey({ description: "What the use of a Promise is" }))
@@ -163,7 +158,7 @@ export const PromiseFinding = S.TaggedUnion({
     grew: S.Boolean.pipe(
       S.annotateKey({ description: "Whether its number rose above the ledger's, which is code that breaks the rule" })
     ),
-    words: S.String.pipe(S.annotateKey({ description: "How it moved, and what to do" }))
+    ...standingFindingFields()
   },
   Typed: {
     place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" })),
@@ -180,13 +175,7 @@ export const PromiseFinding = S.TaggedUnion({
     handed: S.Int.pipe(S.annotateKey({ description: "How many files oxlint was handed" })),
     read: S.Int.pipe(S.annotateKey({ description: "How many of them it read" }))
   },
-  Ledger: {
-    said: S.String.pipe(S.annotateKey({ description: "What the ledger says against the files and against main" }))
-  },
-  Unread: {
-    place: S.String.pipe(S.annotateKey({ description: "The file and line the law stopped at, as file:line" })),
-    why: S.String.pipe(S.annotateKey({ description: "Why the law did not read the file, in words" }))
-  }
+  Unread: unreadFindingCase()
 }).pipe(
   $I.annoteSchema("PromiseFinding", {
     description: "No Promise is written, or a refusal and each place one is, or why that could not be told"
@@ -199,6 +188,105 @@ export const PromiseFinding = S.TaggedUnion({
  * @category models
  */
 export type PromiseFinding = typeof PromiseFinding.Type
+
+/** The encoded value of `PromiseFinding`, written out, and each of its cases. */
+export declare namespace PromiseFinding {
+  export type Clean = Extract<PromiseFinding, { readonly _tag: "Clean" }>
+  export namespace Clean {
+    export interface Encoded {
+      readonly _tag: "Clean"
+    }
+  }
+  export type Refused = Extract<PromiseFinding, { readonly _tag: "Refused" }>
+  export namespace Refused {
+    export interface Encoded {
+      readonly _tag: "Refused"
+      readonly broken: boolean
+    }
+  }
+  export type Unlisted = Extract<PromiseFinding, { readonly _tag: "Unlisted" }>
+  export namespace Unlisted {
+    export interface Encoded {
+      readonly _tag: "Unlisted"
+      readonly why: string
+    }
+  }
+  export type At = Extract<PromiseFinding, { readonly _tag: "At" }>
+  export namespace At {
+    export interface Encoded {
+      readonly _tag: "At"
+      readonly place: string
+      readonly use: "async" | "await" | "new" | "static" | "type" | "chain" | "run" | "value"
+    }
+  }
+  export type Standing = Extract<PromiseFinding, { readonly _tag: "Standing" }>
+  export namespace Standing {
+    export interface Encoded {
+      readonly _tag: "Standing"
+      readonly file: string
+      readonly grew: boolean
+      readonly words: string
+    }
+  }
+  export type Typed = Extract<PromiseFinding, { readonly _tag: "Typed" }>
+  export namespace Typed {
+    export interface Encoded {
+      readonly _tag: "Typed"
+      readonly place: string
+      readonly note: string
+    }
+  }
+  export type Silenced = Extract<PromiseFinding, { readonly _tag: "Silenced" }>
+  export namespace Silenced {
+    export interface Encoded {
+      readonly _tag: "Silenced"
+      readonly place: string
+      readonly directive: string
+    }
+  }
+  export type Loosened = Extract<PromiseFinding, { readonly _tag: "Loosened" }>
+  export namespace Loosened {
+    export interface Encoded {
+      readonly _tag: "Loosened"
+      readonly why: string
+    }
+  }
+  export type Skipped = Extract<PromiseFinding, { readonly _tag: "Skipped" }>
+  export namespace Skipped {
+    export interface Encoded {
+      readonly _tag: "Skipped"
+      readonly handed: number
+      readonly read: number
+    }
+  }
+  export type Ledger = Extract<PromiseFinding, { readonly _tag: "Ledger" }>
+  export namespace Ledger {
+    export interface Encoded {
+      readonly _tag: "Ledger"
+      readonly said: string
+    }
+  }
+  export type Unread = Extract<PromiseFinding, { readonly _tag: "Unread" }>
+  export namespace Unread {
+    export interface Encoded {
+      readonly _tag: "Unread"
+      readonly place: string
+      readonly why: string
+    }
+  }
+  export type Encoded =
+    | Clean.Encoded
+    | Refused.Encoded
+    | Unlisted.Encoded
+    | At.Encoded
+    | Standing.Encoded
+    | Typed.Encoded
+    | Silenced.Encoded
+    | Loosened.Encoded
+    | Skipped.Encoded
+    | Ledger.Encoded
+    | Unread.Encoded
+}
 
 /** What each use is, and what to write instead. */
 const insteadOf = (use: PromiseUse): string => {
@@ -257,7 +345,13 @@ interface TypedPlace {
  * What the typed rules find in `files`: each place, and what keeps the law from being sure (a profile not its own, a
  * report it cannot read, a file passed over, a comment that turns a rule off).
  */
-const typedUses = Effect.fn("Promises.typedUses")(function* (files: ReadonlyArray<string>) {
+const typedUses = Effect.fn("Promises.typedUses")(function* (
+  files: ReadonlyArray<string>
+): Effect.fn.Return<
+  { readonly places: ReadonlyArray<TypedPlace>; readonly problems: ReadonlyArray<PromiseFinding> },
+  RepoError,
+  Repo
+> {
   const repo = yield* Repo
   const written = yield* repo.text(repo.join(repo.root, promisesProfile))
   const profile = S.decodeOption(Profile, { onExcessProperty: "error" })(written)
@@ -315,7 +409,11 @@ const typedUses = Effect.fn("Promises.typedUses")(function* (files: ReadonlyArra
  *
  * @category rules
  */
-export const promises = Effect.fn("Promises.promises")(function* () {
+export const promises = Effect.fn("Promises.promises")(function* (): Effect.fn.Return<
+  ReadonlyArray<PromiseFinding>,
+  RepoError,
+  Repo
+> {
   const repo = yield* Repo
   const ledger = yield* readLedger(promisesLedger)
   if (Result.isFailure(ledger)) {
@@ -324,25 +422,14 @@ export const promises = Effect.fn("Promises.promises")(function* () {
       PromiseFinding.cases.Ledger.make({ said: ledger.failure })
     )
   }
-  const listed = yield* repo.run("git", [
-    "ls-files",
-    "-z",
-    "--cached",
-    "--others",
-    "--exclude-standard",
-    "--deduplicate"
-  ])
-  if (listed.code !== 0) {
+  const listed = yield* committedFiles((file) => isCode(file) && !isLeftOut(file))
+  if (Result.isFailure(listed)) {
     return A.make<[PromiseFinding, PromiseFinding]>(
       PromiseFinding.cases.Refused.make({ broken: false }),
-      PromiseFinding.cases.Unlisted.make({ why: Str.trim(listed.stderr) })
+      PromiseFinding.cases.Unlisted.make({ why: listed.failure })
     )
   }
-  const files = yield* Effect.filter(
-    A.filter(Str.split("\0")(listed.stdout), (file) => isCode(file) && !isLeftOut(file)),
-    (file) => repo.exists(repo.join(repo.root, file)),
-    { concurrency: 1 }
-  )
+  const files = listed.success
   // The typed half over every file: a listed file is read too, so it comes off the list only when neither half finds a
   // use in it; an entry point too, where only the line that runs an Effect as a Promise is passed over.
   const typed = yield* typedUses(files)

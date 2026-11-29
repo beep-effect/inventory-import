@@ -129,7 +129,8 @@ Reply in this shape, in plain words:
 4. Each contract field you added, changed or rely on that the screen must read or write, by name, and what the
    screen must do with it ("`Line.counted`: the box the person types in writes this field, not `Line.quantity`").
    Then anything you changed outside your own files.
-5. One last line the main agent passes on unchanged: "Needs the person: <a product call only Benjamin can make>" or
-   "Needs the person: nothing".
+5. Last, for a product call only Benjamin can make, a **Needs Benjamin** block: each question with 2 to 4 options,
+   the recommended one first with its reason, for the main agent to ask him with its ask tool. Otherwise the line
+   "Nothing needs Benjamin."
 
 Never write "passes" for a command you did not run. Do not commit unless the brief says to.

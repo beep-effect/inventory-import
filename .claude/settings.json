@@ -74,6 +74,17 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "matcher": "Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "PATH=\"$HOME/.local/share/mise/shims:$PATH\" bun \"$CLAUDE_PROJECT_DIR\"/packages/tooling/tool/cli/src/bin.main.ts laws scripts-hook",
+            "timeout": 10,
+            "statusMessage": "Checking for a new script file"
+          }
+        ]
       }
     ],
     "PostToolUse": [

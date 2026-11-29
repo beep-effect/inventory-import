@@ -23,6 +23,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
 import { decisionOf } from "@inventory/catalog-contract/Import/Decision.payload"
 import * as A from "effect/Array"
+import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import { identity } from "effect/Function"
@@ -30,6 +31,7 @@ import * as Match from "effect/Match"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
+import type * as PlatformError from "effect/PlatformError"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import { CatalogApi } from "../src/Catalog.api.ts"
@@ -64,7 +66,11 @@ const LockFile = S.fromJsonString(
 const provedKinds = ["invariant", "transition", "relation"]
 
 /** The rules the lock keeps that must stay proved, by the names the report gives them. */
-const lockedProved = Effect.fnUntraced(function* () {
+const lockedProved = Effect.fnUntraced(function* (): Effect.fn.Return<
+  A.NonEmptyReadonlyArray<string>,
+  PlatformError.BadArgument | PlatformError.PlatformError | S.SchemaError | Cause.NoSuchElementError,
+  FileSystem.FileSystem | Path.Path
+> {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   const file = yield* path.fromFileUrl(new URL("./Catalog.lock.json", import.meta.url))
@@ -173,7 +179,7 @@ const replay = (...steps: ReadonlyArray<Step>): ReturnType<typeof story> => {
 layer(NodeServices.layer)("Catalog", (it) => {
   it.effect(
     "every rule the lock keeps of a kind a proof covers is proved, the others hold in every sequence of up to three commands, and every command can be taken",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Verify.VerifyError, FileSystem.FileSystem | Path.Path> {
       const proved = yield* lockedProved()
       // The number docs/verify.md states for the rules that must stay proved. It is read from the lock as it stood
       // before this run: a rule added or taken out on purpose changes it here and there, with the lock.

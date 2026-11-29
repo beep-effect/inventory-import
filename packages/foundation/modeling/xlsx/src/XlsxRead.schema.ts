@@ -24,7 +24,7 @@ const $I = $XlsxId.create("XlsxRead")
  */
 export class XlsxRead extends S.Opaque<XlsxRead, { readonly brand: unique symbol }>()(
   S.Struct({
-    workbook: XlsxWorkbook.pipe(S.annotateKey({ description: "The workbook" })),
+    workbook: S.suspend(() => XlsxWorkbook).annotateKey({ description: "The workbook" }),
     warnings: S.Array(XlsxWarning.annotateKey({ description: "One oddity" })).pipe(
       S.annotateKey({ description: "What the read went past, in the order it was found" }),
       S.withConstructorDefault(Effect.succeed([])),

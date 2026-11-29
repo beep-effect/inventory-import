@@ -182,6 +182,62 @@
       "old": "return field._tag === \"Str\" ||",
       "new": "return field._tag === \"Str\" || field._tag === \"Num\" ||",
       "why": "match on a union told by a number, read as finding no case where the library finds one under the number's text"
+    },
+    {
+      "key": "whole-input-below-range",
+      "file": "lib/Prove/internal/Symbolic.js",
+      "old": "`(>= ${value.term.text} ${literal(\"Real\", -Number.MAX_SAFE_INTEGER)})`,",
+      "new": "",
+      "why": "an input below the safe-integer range accepted"
+    },
+    {
+      "key": "whole-input-with-fraction",
+      "file": "lib/Prove/internal/Symbolic.js",
+      "old": "                `(is_int ${value.term.text})`,",
+      "new": "",
+      "why": "a fractional input within the safe range accepted"
+    },
+    {
+      "key": "written-undefined-key-as-missing",
+      "file": "lib/Prove/internal/Symbolic.js",
+      "old": "return held === undefined\n      ? isOptional(signature.type)",
+      "new": "return held === undefined || held._tag === \"Undef\"\n      ? isOptional(signature.type)",
+      "why": "a required key holding undefined treated as absent"
+    },
+    {
+      "key": "whole-input-with-strict-bounds",
+      "file": "lib/Prove/internal/Symbolic.js",
+      "old": "`(>= ${value.term.text} ${literal(\"Real\", -Number.MAX_SAFE_INTEGER)})`,\n                `(<= ${value.term.text} ${literal(\"Real\", Number.MAX_SAFE_INTEGER)})`,",
+      "new": "`(> ${value.term.text} ${literal(\"Real\", -Number.MAX_SAFE_INTEGER)})`,\n                `(< ${value.term.text} ${literal(\"Real\", Number.MAX_SAFE_INTEGER)})`,",
+      "why": "the two safe-integer endpoints refused by strict symbolic bounds"
+    },
+    {
+      "key": "omitted-optional-key-refused",
+      "file": "lib/Prove/internal/Symbolic.js",
+      "old": "        ? \"true\"\n        : \"false\"\n      : decides(held, signature.type, run);",
+      "new": "        ? \"false\"\n        : \"false\"\n      : decides(held, signature.type, run);",
+      "why": "an absent optional field refused by a guard"
+    },
+    {
+      "key": "present-optional-key-unchecked",
+      "file": "lib/Prove/internal/Symbolic.js",
+      "old": ": decides(held, signature.type, run);",
+      "new": ": isOptional(signature.type) ? \"true\" : decides(held, signature.type, run);",
+      "why": "a present optional key accepted without checking its value"
+    },
+    {
+      "key": "short-tuple-allowed",
+      "file": "lib/Prove/internal/Symbolic.js",
+      "old": "if (list.items.length < ast.elements.length) return \"false\";",
+      "new": "",
+      "why": "a tuple accepted even when a required element is missing"
+    },
+    {
+      "key": "tuple-elements-unchecked",
+      "file": "lib/Prove/internal/Symbolic.js",
+      "old": "return member === undefined ? \"true\" : decides(item, member, run);",
+      "new": "return \"true\";",
+      "why": "a tuple accepted without checking the types of its elements"
     }
   ]
 }

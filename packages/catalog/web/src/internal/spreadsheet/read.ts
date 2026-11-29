@@ -17,14 +17,14 @@ import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProb
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { XlsxContainer } from "@beep/xlsx/XlsxDiagnostic"
 import { maxFileBytes } from "@inventory/catalog-domain/Reading/Spreadsheet.rules"
-import type { Note } from "@inventory/catalog-domain/Reading/values/Note.value"
+import { Note } from "@inventory/catalog-domain/Reading/values/Note.value"
 import type { SpreadsheetTable } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
 
 /**
  * How far a read has got: rows of the file read so far, and how many it has (`exact` once counted; an estimate from
  * how much text was read for a CSV; null while a workbook is still being opened).
  */
-export type ReadProgress = typeof ReaderProgress.Encoded
+export type ReadProgress = ReaderProgress.Encoded
 
 /**
  * What the person chose, the sheet they picked in the chooser (absent the first time), and who to tell how far the
@@ -228,17 +228,20 @@ export const readSpreadsheet = Effect.fn("readSpreadsheet")(function* (
   )
     ? []
     : [
-        {
-          kind: "wrongExtension",
-          level: "warning",
-          message: O.match(extension, {
-            onNone: () =>
-              `The file is named "." but holds ${format === "csv" ? "CSV text" : "an Excel workbook"}; it was read as ${format === "csv" ? "CSV" : ".xlsx"}.`,
-            onSome: (extension) =>
-              `The file is named ".${extension}" but holds ${format === "csv" ? "CSV text" : "an Excel workbook"}; it was read as ${format === "csv" ? "CSV" : ".xlsx"}.`
-          }),
-          rows: []
-        }
+        Note.make(
+          {
+            kind: "wrongExtension",
+            level: "warning",
+            message: O.match(extension, {
+              onNone: () =>
+                `The file is named "." but holds ${format === "csv" ? "CSV text" : "an Excel workbook"}; it was read as ${format === "csv" ? "CSV" : ".xlsx"}.`,
+              onSome: (extension) =>
+                `The file is named ".${extension}" but holds ${format === "csv" ? "CSV text" : "an Excel workbook"}; it was read as ${format === "csv" ? "CSV" : ".xlsx"}.`
+            }),
+            rows: []
+          },
+          { disableChecks: true }
+        )
       ]
   const { onProgress } = input
   if (format === "csv") {

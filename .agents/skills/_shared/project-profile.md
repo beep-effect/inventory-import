@@ -149,8 +149,9 @@ Beware: `gist:Account` is an agreement with a balance, not the Sutton Account (d
 ## How decisions are made
 
 A product or modelling decision is Benjamin's: he is the steward the skills name. Put it to him as a question with
-options, the recommended one first with its reason, through `AskUserQuestion`. A subagent or workflow child without
-that tool hands the questions back in its "Needs the person" line and writes no `rat-` record. Write his answer in the
+options, the recommended one first with its reason, through the harness's ask tool (`AskUserQuestion` in Claude
+Code). A subagent or workflow child without that tool hands the questions back under **Needs Benjamin** and writes no
+`rat-` record. Write his answer in the
 packet's `DECISIONS.md` at once, in his voice, with how to reverse it. Build nothing his answer would change. Start
 everything no open decision blocks before asking.
 

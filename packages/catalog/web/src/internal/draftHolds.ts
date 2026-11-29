@@ -1,6 +1,7 @@
 /**
- * What a draft holds and knows of the server: the rows out and landed, each row's sides, and the book they change in.
- * Its package's own: every transition of `Draft.state.ts` reads and changes a draft through it.
+ * What a draft holds and knows of the server: the rows out and landed, each row's sides, the book they change in, and
+ * what the screen shows of them. Its package's own: every transition of the draft (`step`, in `Draft.rules.ts`) reads
+ * and changes a draft through it.
  *
  * @packageDocumentation
  */
@@ -246,3 +247,61 @@ export const decidedAgain: {
         }))
       }
 )
+
+/** The most decisions a row may name as what it may be written over, as the contract bounds it. */
+export const overBound = 50
+
+// -- What the screen shows -------------------------------------------------------------------------------------------
+
+/** The person's changes that are not in a picture the screen has read yet, the latest over the earliest. */
+export const mine = (draft: Draft): RowChanges => ({
+  ...landedRows(draft),
+  ...changesOf(flying(draft)),
+  ...changesOf(draft.unsent),
+  ...R.getSomes(R.map(draft.lines, (_line, rowId) => O.map(shownSide(draft, rowId), (side) => side.decision)))
+})
+
+/** What the screen shows: the server's decisions as held, with the person's own changes over them. */
+export const shown = (draft: Draft): SavedDecisions => over(heldDecisions(draft), mine(draft))
+
+/**
+ * A line as the screen draws it, with this tab's decision of the row that is on its way (`going`: the line's picks wait
+ * for its answer, which may change what the server holds), and whether what the server holds is somebody else's or
+ * another tab's (`since`). It is not where this tab's own decision of the row stands over it: the server holds, as far
+ * as this tab can tell, an earlier decision of the person's or what a match left of one, and could not tell it from
+ * somebody else's. The line then says what is saved, and not who saved it.
+ */
+export interface LineShown extends Line {
+  readonly going: O.Option<O.Option<RowDecision>>
+  readonly since: boolean
+}
+
+/** The lines above the review, as the screen draws them. */
+export const linesShown = (draft: Draft): Readonly<Record<string, LineShown>> =>
+  R.map(draft.lines, (line, rowId) => ({
+    ...line,
+    going: O.map(R.get(flying(draft), rowId), (side) => side.decision),
+    // Said as somebody else's or another tab's only against a decision of this tab's that does not stand over it, over
+    // a picture that says what the matches took back: with none, this tab may have written it itself, and the line
+    // says what is saved. An answer newer than the picture held says what is stored, not what a match in between took
+    // back of hers: until a picture of that revision is read, the line says what is saved too.
+    since: O.exists(line.theirs, (theirs) => {
+      const own = A.filter(line.sides, (side) => side.here && isGood(side))
+      return (
+        O.isSome(draft.held) &&
+        rowSaidAt(draft, rowId) <= heldAt(draft) &&
+        A.isReadonlyArrayNonEmpty(own) &&
+        !A.some(own, (side) =>
+          ownEarlier(
+            draft,
+            rowId,
+            {
+              ...side,
+              seen: [...side.seen, ...O.match(R.get(draft.sentBefore, rowId), { onNone: A.empty, onSome: identity })]
+            },
+            theirs
+          )
+        )
+      )
+    })
+  }))
