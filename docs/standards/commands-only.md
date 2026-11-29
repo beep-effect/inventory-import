@@ -1,0 +1,77 @@
+---
+type: Standard
+title: Commands only
+description: Every runnable thing is a command on a CLI's one bin.main.ts, never a .mjs, .sh or .py script, a scripts folder, a .ts file run directly or inline code in a package.json or a workflow; a check with a ledger that only shrinks holds it, and an edit hook refuses a new script as it is written.
+tags: [effect, engineering]
+status: draft
+---
+
+Nothing here is run as a loose script. My rule, 2026-11-29: "As we do in beep-effect I want no `.mjs` or `.sh`
+scripts to be used where a proper effect/cli tooling module can stand in its place." A script has no typed
+arguments, no `--help`, no typed error and no test, the type-check reads it under a profile of its own or not at
+all, and the laws that hold the packages apart cannot see what it imports.
+
+It holds for everything we write: the app's tooling, the repository's, a package's, the agent hooks and the steps of
+a workflow.
+
+## What to write instead
+
+A command: one `*.command.ts` file made with `effect/cli/Command`, its arguments and flags typed
+(`effect/cli/Argument`, `effect/cli/Flag`), its failures tagged errors with a sentence a person can act on, mounted
+on the one `bin.main.ts` of the CLI that owns its meaning.
+
+| The command is about | Its CLI | Run as |
+| --- | --- | --- |
+| The app: its database, its dev server, its build, its browser journeys | `apps/inventory/cli/src/bin.main.ts` | the app's `package.json` line, by its name (`bun run dev:https`) |
+| The repository: a rule, a vendored library, a pull request, a workflow's step, an agent hook | `packages/tooling/tool/cli/src/bin.main.ts` (`@beep/repo-cli`) | `bun run beep <group> <command>` |
+| One package and nothing else (the ontology's `write` and `reason`) | that package's own `src/bin.main.ts` | the package's `package.json` line |
+
+`@beep/repo-cli` imports no product package for a command; the app's CLI and a package's own may import what a
+package exports, never its `internal/` or `test/` folder by a relative path.
+
+A `package.json` line names a command and nothing more: `bun <path>/bin.main.ts <command>`, another line
+(`bun run <name>`), or a tool's own binary (`vite build`, `turbo run check`). Lines are joined with `&&` at most.
+
+A module that other code imports is not a command: what `vite.config.ts` or a test reads is an ordinary `.ts`
+module in `src/`, with its role in its filename.
+
+A workflow's step calls a command. Glue of up to 5 lines (a `cd`, a variable, the command) is shell; more than
+that, or any JavaScript or Python, is a `beep ci <step>` command, so the step also runs on a workstation.
+
+## The check
+
+`bun run scripts:check` (`bun run beep laws scripts`), part of `bun run check`, `bun run check:full` and CI. It
+refuses three kinds of place:
+
+1. **A script file**, among the files git would commit: a name ending `.mjs`, `.cjs`, `.js`, `.sh`, `.bash`, `.zsh`,
+   `.py`, `.d.mts` or `.d.cts`, and any file under a folder named `scripts`.
+2. **A `package.json` line that runs a file or inline code through an interpreter**: `node`, `bash`, `sh`, `zsh`,
+   `python` or `python3` as a command, `bun` on a `.ts`, `.mjs` or `.js` file that is not a `bin.main.ts`, and
+   `node -e` or `bun -e`.
+3. **Inline script in a workflow** (`.github/workflows/`): a step that uses `actions/github-script`, a `run:` with
+   `node -e`, `bun -e` or `python -c`, and a `run:` block of more than 5 lines, blank lines and comments not counted.
+
+**The ledger** (`packages/tooling/tool/cli/ledgers/scripts.json`) names each file that held such a place on
+2026-11-29 and how many. A number only falls: a listed file that gains a place is refused, a file not listed is
+refused for its first, and a port removes its line in the commit that deletes the script. The ledger is deleted when
+it is empty.
+
+**The exceptions** are in the law's source, each with its reason, and each is my decision, written in
+[the decision log](../../explorations/ideal-architecture/DECISIONS.md) with its date:
+
+| Path | Why it stays |
+| --- | --- |
+| `.agents/skills/` | Vendored skills, kept as published |
+| `apps/inventory/public/theme-init.js` | The browser runs it before the bundle; it cannot be a command |
+
+An agent that believes it needs a script asks me through the dialog; it does not add an exception or a ledger line.
+
+## The hook
+
+Claude Code's hook on `Write` refuses a new script file before it exists and says what to write: the command file
+and the CLI it belongs on. It calls the repository CLI directly; no shell file stands between.
+
+## What it does not read
+
+Shell inside a `run:` block of 5 lines or fewer, a `Dockerfile`, and a command typed into a terminal. A file with
+none of the endings above that is still a script (a `#!` line and no ending) is not caught.

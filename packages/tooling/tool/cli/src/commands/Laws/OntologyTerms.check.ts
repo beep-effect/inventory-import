@@ -37,6 +37,7 @@ import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { scratchpadFolder } from "../../Repo.schema.ts"
 import { err, out } from "../../Report.schema.ts"
@@ -98,24 +99,31 @@ const isLeftOut = (file: string): boolean => A.some(leftOut, (path) => Str.start
 const isWorkspaceSource = (file: string): boolean => O.isSome(Str.match(/^(?:apps|packages)\/(?:[^/]+\/)*src\//)(file))
 
 /** One entry of the enrolment list, as far as this law reads it. */
-const Enrolled = S.Struct({ file: S.String, export: S.String, as: S.String })
+class Enrolled extends S.Opaque<Enrolled, { readonly brand: unique symbol }>()(
+  S.Struct({ file: S.String, export: S.String, as: S.String })
+) {}
 const EnrolmentList = S.Array(Enrolled)
+type EnrolmentList = typeof EnrolmentList.Type
 
 /** The parts of a `package.json` and a tsconfig that say where a specifier leads. */
-const PackageJson = S.Struct({
-  name: S.optionalKey(S.String),
-  exports: S.optionalKey(S.Unknown),
-  imports: S.optionalKey(S.Unknown)
-})
-const TsConfig = S.Struct({
-  extends: S.optionalKey(S.Union([S.String, S.Array(S.String)])),
-  compilerOptions: S.optionalKey(
-    S.Struct({
-      baseUrl: S.optionalKey(S.String),
-      paths: S.optionalKey(S.Record(S.String, S.Array(S.String)))
-    })
-  )
-})
+class PackageJson extends S.Opaque<PackageJson, { readonly brand: unique symbol }>()(
+  S.Struct({
+    name: S.optionalKey(S.String),
+    exports: S.optionalKey(S.Unknown),
+    imports: S.optionalKey(S.Unknown)
+  })
+) {}
+class TsConfig extends S.Opaque<TsConfig, { readonly brand: unique symbol }>()(
+  S.Struct({
+    extends: S.optionalKey(S.Union([S.String, S.Array(S.String)])),
+    compilerOptions: S.optionalKey(
+      S.Struct({
+        baseUrl: S.optionalKey(S.String),
+        paths: S.optionalKey(S.Record(S.String, S.Array(S.String)))
+      })
+    )
+  })
+) {}
 
 /**
  * What `laws ontology-terms` finds: nothing, or a refusal and each place a rule refuses.
@@ -151,6 +159,47 @@ export const OntologyTermsFinding = S.TaggedUnion({
  * @category models
  */
 export type OntologyTermsFinding = typeof OntologyTermsFinding.Type
+
+/** The encoded value of `OntologyTermsFinding`, written out, and each of its cases. */
+export declare namespace OntologyTermsFinding {
+  export type Clean = Extract<OntologyTermsFinding, { readonly _tag: "Clean" }>
+  export namespace Clean {
+    export interface Encoded {
+      readonly _tag: "Clean"
+    }
+  }
+  export type Refused = Extract<OntologyTermsFinding, { readonly _tag: "Refused" }>
+  export namespace Refused {
+    export interface Encoded {
+      readonly _tag: "Refused"
+    }
+  }
+  export type Unlisted = Extract<OntologyTermsFinding, { readonly _tag: "Unlisted" }>
+  export namespace Unlisted {
+    export interface Encoded {
+      readonly _tag: "Unlisted"
+      readonly why: string
+    }
+  }
+  export type At = Extract<OntologyTermsFinding, { readonly _tag: "At" }>
+  export namespace At {
+    export interface Encoded {
+      readonly _tag: "At"
+      readonly place: string
+      readonly rule: "1" | "1b" | "3" | "4" | "5" | "6" | "7"
+      readonly what: string
+    }
+  }
+  export type Unread = Extract<OntologyTermsFinding, { readonly _tag: "Unread" }>
+  export namespace Unread {
+    export interface Encoded {
+      readonly _tag: "Unread"
+      readonly place: string
+      readonly why: string
+    }
+  }
+  export type Encoded = Clean.Encoded | Refused.Encoded | Unlisted.Encoded | At.Encoded | Unread.Encoded
+}
 
 /**
  * The line each finding prints.
@@ -248,7 +297,11 @@ const holds = (folder: string, file: string): boolean => Str.isEmpty(folder) || 
  *
  * @category rules
  */
-export const ontologyTerms = Effect.fn("OntologyTerms.ontologyTerms")(function* () {
+export const ontologyTerms = Effect.fn("OntologyTerms.ontologyTerms")(function* (): Effect.fn.Return<
+  ReadonlyArray<OntologyTermsFinding>,
+  RepoError,
+  Repo
+> {
   const repo = yield* Repo
   const listed = yield* repo.run("git", [
     "ls-files",
@@ -386,7 +439,7 @@ export const ontologyTerms = Effect.fn("OntologyTerms.ontologyTerms")(function* 
     ? yield* Effect.option(
         Effect.flatMap(text(enrolmentList), (json) => decodeJsonc(EnrolmentList)(enrolmentList, json))
       )
-    : O.some<typeof EnrolmentList.Type>([])
+    : O.some<EnrolmentList>([])
   if (O.isNone(enrolment)) {
     return [
       OntologyTermsFinding.cases.Refused.make({}),

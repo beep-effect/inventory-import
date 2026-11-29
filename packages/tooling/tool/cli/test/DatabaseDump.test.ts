@@ -20,12 +20,15 @@ import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Path from "effect/Path"
+import type { PlatformError } from "effect/PlatformError"
+import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as TestClock from "effect/testing/TestClock"
 import {
   databaseDump,
   dumpDryRun,
   dumpTables,
+  ListedTable,
   exportMinutes,
   longestStatement,
   tablesQuery,
@@ -99,7 +102,7 @@ const line = (command: string, args: ReadonlyArray<string>) => A.join([command, 
 /** The workstation as a dump uses it; the handed export writes `dumpText` to the path after `--output`. */
 const standIn = (w: MutableRef.MutableRef<World>, fs: FileSystem.FileSystem) =>
   Workstation.of({
-    say: Effect.fnUntraced(function* (text: string) {
+    say: Effect.fnUntraced(function* (text: string): Effect.fn.Return<MutableRef.MutableRef<World>, never> {
       return yield* Effect.sync(() => said(w, `say: ${text}`))
     }),
     ask: dual(2, (self: string, args: ReadonlyArray<string>) =>
@@ -121,7 +124,7 @@ const standIn = (w: MutableRef.MutableRef<World>, fs: FileSystem.FileSystem) =>
           return yield* O.match(w.current.ends, { onNone: () => Effect.never, onSome: Effect.succeed })
         })
     ),
-    confirm: Effect.fnUntraced(function* (question: string) {
+    confirm: Effect.fnUntraced(function* (question: string): Effect.fn.Return<boolean, never> {
       said(w, `confirm: ${question}`)
       return yield* Effect.succeed(w.current.yes)
     }),
@@ -136,19 +139,42 @@ const options = {
 }
 
 /** Runs a dump in a home folder of its own; what stopped it, and the files left in the dumps' folder. */
-const run = Effect.fn("run")(function* (w: MutableRef.MutableRef<World>, over: Partial<typeof options>) {
-  const fs = yield* FileSystem.FileSystem
-  const path = yield* Path.Path
-  const home = yield* fs.makeTempDirectoryScoped({ prefix: "dump-home-" })
-  const stopped = yield* databaseDump({ ...options, ...over, home }).pipe(
-    Effect.provideService(Workstation, standIn(w, fs)),
-    Effect.match({ onFailure: (error) => O.some(error.message), onSuccess: () => O.none<string>() })
-  )
-  const folder = path.join(home, "inventory-dumps")
-  const there = yield* fs.exists(folder)
-  const files = there ? yield* fs.readDirectory(folder) : []
-  return { stopped, home, folder, files, there }
-}, Effect.scoped)
+/** What a dump left: what stopped it, its home folder, the dumps' folder, the files in it and whether it is there. */
+interface Dumped {
+  readonly stopped: O.Option<string>
+  readonly home: string
+  readonly folder: string
+  readonly files: ReadonlyArray<string>
+  readonly there: boolean
+}
+
+const run: {
+  (
+    over: Partial<typeof options>
+  ): (self: MutableRef.MutableRef<World>) => Effect.Effect<Dumped, PlatformError, FileSystem.FileSystem | Path.Path>
+  (
+    self: MutableRef.MutableRef<World>,
+    over: Partial<typeof options>
+  ): Effect.Effect<Dumped, PlatformError, FileSystem.FileSystem | Path.Path>
+} = dual(
+  2,
+  Effect.fn("run")(function* (
+    w: MutableRef.MutableRef<World>,
+    over: Partial<typeof options>
+  ): Effect.fn.Return<Dumped, PlatformError, FileSystem.FileSystem | Path.Path | Scope.Scope> {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    const home = yield* fs.makeTempDirectoryScoped({ prefix: "dump-home-" })
+    const stopped = yield* databaseDump({ ...options, ...over, home }).pipe(
+      Effect.provideService(Workstation, standIn(w, fs)),
+      Effect.match({ onFailure: (error) => O.some(error.message), onSuccess: () => O.none<string>() })
+    )
+    const folder = path.join(home, "inventory-dumps")
+    const there = yield* fs.exists(folder)
+    const files = there ? yield* fs.readDirectory(folder) : []
+    return { stopped, home, folder, files, there }
+  }, Effect.scoped)
+)
 
 const started = (w: MutableRef.MutableRef<World>) =>
   A.filter(w.current.log, (entry) => Str.startsWith("ask: ")(entry) || Str.startsWith("hand: ")(entry))
@@ -157,14 +183,14 @@ describe("the tables a dump names", () => {
   it("are the app's own: not the search index or its tables, SQLite's, Cloudflare's or the migrations' ledger", () => {
     expect(
       dumpTables([
-        { name: "_cf_KV", sql: O.some("CREATE TABLE _cf_KV (key TEXT)") },
-        { name: "d1_migrations", sql: O.some("CREATE TABLE d1_migrations(id INTEGER)") },
-        { name: "item", sql: O.some('CREATE TABLE "item" (id TEXT)') },
-        { name: "itemSearch", sql: O.some("CREATE VIRTUAL TABLE itemSearch USING fts5(name)") },
-        { name: "itemSearch_data", sql: O.some("CREATE TABLE 'itemSearch_data'(id INTEGER)") },
-        { name: "itemSearchLog", sql: O.some("CREATE TABLE itemSearchLog (id TEXT)") },
-        { name: "sqlite_sequence", sql: O.none() },
-        { name: "user", sql: O.some('CREATE TABLE "user" ("id" text)') }
+        ListedTable.make({ name: "_cf_KV", sql: O.some("CREATE TABLE _cf_KV (key TEXT)") }),
+        ListedTable.make({ name: "d1_migrations", sql: O.some("CREATE TABLE d1_migrations(id INTEGER)") }),
+        ListedTable.make({ name: "item", sql: O.some('CREATE TABLE "item" (id TEXT)') }),
+        ListedTable.make({ name: "itemSearch", sql: O.some("CREATE VIRTUAL TABLE itemSearch USING fts5(name)") }),
+        ListedTable.make({ name: "itemSearch_data", sql: O.some("CREATE TABLE 'itemSearch_data'(id INTEGER)") }),
+        ListedTable.make({ name: "itemSearchLog", sql: O.some("CREATE TABLE itemSearchLog (id TEXT)") }),
+        ListedTable.make({ name: "sqlite_sequence", sql: O.none() }),
+        ListedTable.make({ name: "user", sql: O.some('CREATE TABLE "user" ("id" text)') })
       ])
     ).toEqual(["item", "itemSearchLog", "user"])
   })

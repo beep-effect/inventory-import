@@ -5,11 +5,12 @@ read past, written back by value, and the round trip as one `effect/Schema` code
 
 ```ts
 import { Xlsx } from "@beep/xlsx/Xlsx"
+import { XlsxReadOptions, XlsxWriteOptions } from "@beep/xlsx/XlsxOptions"
 
-const read = yield* Xlsx.parse(bytes) // the workbook and its warnings
-const counts = yield* Xlsx.sheets(bytes) // every sheet counted, none kept
-const rows = Xlsx.rows(bytes, "Items") // one sheet as a stream of rows
-const back = yield* Xlsx.stringify(read.workbook) // .xlsx bytes
+const read = yield* Xlsx.parse(bytes, XlsxReadOptions.default) // the workbook and its warnings
+const counts = yield* Xlsx.sheets(bytes, XlsxReadOptions.default) // every sheet counted, none kept
+const rows = Xlsx.rows(bytes, "Items", XlsxReadOptions.default) // one sheet as a stream of rows
+const back = yield* Xlsx.stringify(read.workbook, XlsxWriteOptions.default) // .xlsx bytes
 const codec = Xlsx.XlsxFromBytes // S.Codec<XlsxWorkbook, Uint8Array>
 ```
 
