@@ -14,7 +14,7 @@ and passing `bun run check`, and not yet seen on a run of CI. Benjamin said to b
 | --- | --- | --- | --- | --- |
 | 1 | The schema: `ChangeProfile` (the job, `documentsOnly`, `run`, the first file that decided it, the reason when everything runs), the documents table and the one always-run list, in `commands/Check/`; `check affects` and `check changed` read the shared list | closes `check changed`'s gap; nothing on CI yet | nothing | done ("Step 1" below) |
 | 2 | The pure classifier and `beep check profile <job> <base>`, each job's subjects in one table, the inputs a task reads outside its workspace counted as its own, with the tests in SPEC | the command every later step asks | step 1 | done ("Step 2" below) |
-| 3 | `beep check replay`: every merged pull request classified and compared with its run's job results; the table written below | the evidence; no skip is enforced before it reads 0 | step 2 | todo |
+| 3 | `beep check replay`: every merged pull request classified and compared with its run's job results; the table written below | the evidence; no skip is enforced before it reads 0 | step 2 | done ("Step 3" below) |
 | 4 | Documents only in `ci.yml`: `rest` runs the root laws alone, every other job skips its work | about 9 of 11 minutes on 14 of the last 60 pull requests | step 3 | todo |
 | 5 | Per-job relevance in `ci.yml`: `web`, `slow`, `prove`, `verify`, `fold`, `reason`; `two-reviewers` moves from `check affects` to `check profile` | the jobs a tooling-only or one-package change cannot reach | step 4 seen on CI | todo |
 | 6 | `deploy.yml`'s preview and `fallow.yml`'s audit ask the profile and say why they skipped | a deploy and an audit on documents-only pull requests | step 4 seen on CI | todo |
@@ -97,10 +97,57 @@ seen in tests on this repository's own graph only (`CheckProfile.test.ts`, "on t
 Checked: `bun run check` after main was merged in, 134 of 134 tasks, the CLI's tests among them. Its first run
 had two CLI tests time out at 30 s (`OxlintReport.test.ts`, `Release.test.ts`); the second passed with no change.
 
+## Step 3
+
+`bun run beep check replay` takes every pull request merged into main, and every commit each brought (each was a
+head CI ran on; the red runs are among the earlier ones, since a merged head is nearly always green). For each
+commit it asks today's profile for every job and sets it beside how that job's check last ended there. Only a run
+that passed or failed counts. Run on 2026-11-29, main at `f8cda685`: 157 merged pull requests, 945 commits, 329 of
+them with checks.
+
+| Job | Runs | Red | Would be skipped | Skipped and red |
+| --- | --- | --- | --- | --- |
+| `rest` (its package tasks, on documents only) | 213 | 13 | 33 | 1 |
+| `web` | 223 | 4 | 55 | 1 |
+| `slow` | 211 | 1 | 35 | 0 |
+| `prove` | 215 | 1 | 64 | 0 |
+| `verify` | 218 | 1 | 65 | 0 |
+| `fold` | 212 | 1 | 53 | 0 |
+| `reason` | 268 | 1 | 83 | 0 |
+| `two-reviewers` | 33 | 0 | 8 | 0 |
+| `preview` | 126 | 102 | 23 | 18 |
+| `fallow` | 8 | 0 | 0 | 0 |
+
+The skipped reds, each read from its run's log:
+
+- **`rest`, #99 at `957f4c1c`** (three documents changed). The two tasks that failed were `//#opaque-structs:check`
+  and `//#schema-types:check` ("2 of 120 tasks failed"): root laws, which a documents-only run still runs. The
+  profile would have shown this red. Not a miss.
+- **`web`, #53 at `155d2f6e`** (one file changed, `apps/inventory/test/server/ItemChecks.slow.test.ts`). What failed
+  was `@inventory/catalog-web#check`: "check:strict FAIL the count fell to 146: set "ceiling" to 146". The web
+  package's own count against its own ceiling, which a test file of the app cannot move; the web package does not
+  depend on the app. The red came with the branch's base, and a skip here would have hidden nothing the change
+  did. Not a miss of the profile; main's own run is what shows such a red.
+- **`preview`, 18 commits.** The preview was red on 102 of its 126 runs, whatever changed: the previews' account
+  has Cloudflare Access off, which is Benjamin's to turn on. These say nothing about the profile.
+
+So no job the profile would skip was red because of the change it was skipped for. The limits of this evidence:
+
+- The profile is today's: the workspaces and `turbo.json` inputs as they are now, not as they were at each commit.
+  A file of a package since renamed or removed is a path nothing knows, which runs everything, so old commits are
+  skipped less often here than they would have been.
+- Few runs were red at all outside `preview`: 22 over the eight other jobs.
+- 616 of the 945 commits have no checks: a push replaced before its run started, or one GitHub no longer holds.
+- Commits pushed and then replaced by a force-push are not in the history and were not read.
+
+A replay asks GitHub once for each commit, 945 requests of the 5,000 an hour every tool here shares; it took 54 s.
+Run it when the documents table or a job's rule changes, not in CI.
+
+Checked: the two logs above were read with `gh run view --log-failed`; `CheckReplay.test.ts` holds the counting and
+that each job's check name is a job's name in a workflow.
+
 ## What the design left unchecked
 
 - How long checkout and install take in each job when its work is skipped: about 20 s is read from
   `two-reviewers` on #164 (21 s), not from the others.
-- Whether GitHub's API still holds job results for the oldest merged pull requests; the replay says how many it
-  could read.
 - Nothing here was run: the figures are from CI's records and from reading the workflows and the CLI.

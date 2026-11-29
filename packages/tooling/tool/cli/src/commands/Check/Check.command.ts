@@ -15,6 +15,7 @@ import { checkAffects } from "./CheckAffects.command.ts"
 import { checkChanged } from "./CheckChanged.command.ts"
 import { checkProfile } from "./CheckProfile.command.ts"
 import { ProfileJob } from "./CheckProfile.schema.ts"
+import { checkReplay } from "./CheckReplay.command.ts"
 import { checkRun } from "./CheckRunner.task.ts"
 
 export { checkRun } from "./CheckRunner.task.ts"
@@ -62,6 +63,8 @@ export const checkProfileCommand = Command.make(
       Effect.flatMap((known) => checkProfile({ job: known, base }))
     )
 )
+/** Sets today's profile beside how each job ended on every merged pull request. */
+export const checkReplayCommand = Command.make("replay", {}, () => checkReplay())
 /** The commands for running a check or reading its last summary. */
 export const checkCommand = Command.make("check").pipe(
   Command.withSubcommands([
@@ -69,6 +72,7 @@ export const checkCommand = Command.make("check").pipe(
     checkRunCommand,
     checkChangedCommand,
     checkAffectsCommand,
-    checkProfileCommand
+    checkProfileCommand,
+    checkReplayCommand
   ])
 )

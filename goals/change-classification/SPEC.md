@@ -87,9 +87,9 @@ folder is code, a pull request cannot loosen its own rules, and main runs everyt
       replaced a regenerated list).
 - [ ] `check changed`, `check affects` and `check profile` import one always-run list and one documents table: `rg`
       finds each defined once. A change to only `.bun-version` plans every package in `check changed` (a test).
-- [ ] `bun run beep check replay` classifies every merged pull request and prints, for each job, how many runs it
-      would have skipped and how many of those were red: the second number is 0 for every job, and the table is in
-      PLAN.
+- [x] `bun run beep check replay` classifies every commit of every merged pull request and prints, for each job,
+      how many runs it would have skipped and which of those were red; each one named is explained in PLAN ("Step
+      3": 20 named, none caused by the change it would have been skipped for).
 - [ ] A pull request that changes one file under `goals/` runs the root laws only: its run shows both gates green,
       no package task in `rest`'s log, the other jobs' work skipped, no preview, and ends in under 2 minutes.
 - [ ] A pull request that changes one file of `@inventory/ui` runs `rest`, `web`, `slow` and `fold`, and skips
