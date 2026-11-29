@@ -1,6 +1,10 @@
-// Three kinds of field the contract has many of, each described once: a moment, the name of who did something, and
-// the sentence an error carries. Annotation only: all three are plain strings on the wire and nothing is checked
-// beyond that, so a stored value written before a rule existed still decodes.
+/**
+ * Three kinds of field the contract has many of, each described once: a moment, the name of who did something, and
+ * the sentence an error carries. Annotation only: all three are plain strings on the wire and nothing is checked
+ * beyond that, so a stored value written before a rule existed still decodes.
+ *
+ * @packageDocumentation
+ */
 import * as S from "effect/Schema"
 
 /**

@@ -1,5 +1,9 @@
-// Why no model answered: the words for the five troubles the screens know (`AiTrouble`), and the failure an endpoint
-// answers with (503). Plain values first, so the browser can take the sentences without the schema.
+/**
+ * Why no model answered: the words for the five troubles the screens know (`AiTrouble`), and the failure an endpoint
+ * answers with (503). Plain values first, so the browser can take the sentences without the schema.
+ *
+ * @packageDocumentation
+ */
 import * as S from "effect/Schema"
 import { AiTrouble, type ModelTrouble } from "./values/AiTrouble.value.ts"
 

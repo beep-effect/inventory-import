@@ -1,6 +1,10 @@
-// The Result screen's numbers are an import's result: the five counts are the rows of each outcome and add up to the
-// rows of the file, and the values a rule changed sit in no fewer cells than rows. Results are generated from the
-// schema, then broken one way at a time; each broken copy must be refused, so every rule of the check is seen to hold.
+/**
+ * The Result screen's numbers are an import's result: the five counts are the rows of each outcome and add up to the
+ * rows of the file, and the values a rule changed sit in no fewer cells than rows. Results are generated from the
+ * schema, then broken one way at a time; each broken copy must be refused, so every rule of the check is seen to hold.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
 import { ImportResult } from "@inventory/catalog-contract/Import/Import.read"

@@ -1,5 +1,9 @@
-// Which file column fills which field: a choice the person made, a match as the review found or was given it, and
-// a file column no field reads.
+/**
+ * Which file column fills which field: a choice the person made, a match as the review found or was given it, and
+ * a file column no field reads.
+ *
+ * @packageDocumentation
+ */
 import * as O from "effect/Option"
 import * as Tuple from "effect/Tuple"
 import * as Effect from "effect/Effect"

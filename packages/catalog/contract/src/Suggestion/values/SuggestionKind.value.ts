@@ -1,4 +1,8 @@
-// The three things a suggestion can be for: the tags of a suggestion.
+/**
+ * The three things a suggestion can be for: the tags of a suggestion.
+ *
+ * @packageDocumentation
+ */
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 /** The three things a suggestion can be for. */

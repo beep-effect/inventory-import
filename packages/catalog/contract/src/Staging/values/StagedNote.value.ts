@@ -1,4 +1,8 @@
-// Something the reader did, skipped or noticed in a file, as the sentence it wrote.
+/**
+ * Something the reader did, skipped or noticed in a file, as the sentence it wrote.
+ *
+ * @packageDocumentation
+ */
 import * as S from "effect/Schema"
 import { maxRowNumber, RowNumber } from "../../values/RowNumber.value.ts"
 

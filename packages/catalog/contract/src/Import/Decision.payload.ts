@@ -1,5 +1,9 @@
-// What the person decided for one row of a file, as code holds it and as it is stored and sent (its flags), the
-// id of one item of a file, and the change to the saved decisions a screen sends.
+/**
+ * What the person decided for one row of a file, as code holds it and as it is stored and sent (its flags), the
+ * id of one item of a file, and the change to the saved decisions a screen sends.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import { dual, identity } from "effect/Function"
 import * as Effect from "effect/Effect"

@@ -1,4 +1,8 @@
-// Every column of one table the table assistant may use: what a request carries and every answer is checked against.
+/**
+ * Every column of one table the table assistant may use: what a request carries and every answer is checked against.
+ *
+ * @packageDocumentation
+ */
 import * as S from "effect/Schema"
 import { CatalogColumn } from "./CatalogColumn.value.ts"
 

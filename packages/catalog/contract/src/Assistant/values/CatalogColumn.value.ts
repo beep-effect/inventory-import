@@ -1,4 +1,8 @@
-// One column of a table as the table assistant may use it.
+/**
+ * One column of a table as the table assistant may use it.
+ *
+ * @packageDocumentation
+ */
 import * as S from "effect/Schema"
 import { ColumnId } from "./ColumnId.value.ts"
 import { ColumnType } from "./ColumnType.value.ts"
