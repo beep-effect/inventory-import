@@ -84,4 +84,53 @@ describe("docs check", () => {
       )
     })
   )
+
+  // The validator knows the format's three statuses and warns of any other. A goal's and an exploration's are their
+  // folder's own, named in its README: one named there is not warned about, one not named there is refused.
+  it.effect(
+    "takes a goal's and an exploration's status from the folder's README, and refuses one it does not name",
+    () =>
+      Effect.gen(function* () {
+        const warned = (file: string, status: string) =>
+          `\u001b[0;33mW: ${file} — unknown status value '${status}' (expected: draft|stable|deprecated)\u001b[0m\n`
+        const scanned = (files: number) => `Files scanned: ${files}\nBundle is OKF v0.2 conformant\n`
+        const goals = (answer: string) => ({
+          [validatorPath]: validator,
+          ...bundle("docs", `${warned("a.md", "done")}${scanned(1)}`),
+          ...bundle("explorations", scanned(1)),
+          ...bundle("goals", `${answer}${scanned(2)}`),
+          "goals/README.md":
+            "- `SPEC.md`: frontmatter `type: Goal`, `status` (`active`, `done` or\n  `dropped`) and `from`.\n"
+        })
+        const own = yield* inTree(
+          goals(`${warned("x/SPEC.md", "done")}W7: x/SPEC.md — content is STALE\n${warned("y/SPEC.md", "active")}`),
+          Effect.map(okf(false), render(okfSentence))
+        )
+        expect(own.failed).toBe(false)
+        // docs/ has no statuses of its own: the validator's warning stays there.
+        expect(printed(own)).toEqual([
+          expect.stringContaining("W: a.md — unknown status value 'done'"),
+          "out: docs:check OK  all 1 markdown files in docs/ conform to OKF v0.2 (--verbose for the full report)",
+          "out: docs:check OK  all 1 markdown files in explorations/ conform to OKF v0.2 (--verbose for the full report)",
+          "out: W7: x/SPEC.md — content is STALE",
+          "out: docs:check OK  all 2 markdown files in goals/ conform to OKF v0.2 (--verbose for the full report)"
+        ])
+        const other = yield* inTree(
+          goals(`${warned("x/SPEC.md", "done")}${warned("y/SPEC.md", "finished")}`),
+          Effect.map(okf(false), render(okfSentence))
+        )
+        expect(other.failed).toBe(true)
+        expect(printed(other).at(-1)).toBe(
+          "err: docs:check FAIL  goals/y/SPEC.md has the status 'finished', which goals/README.md does not name: it is one of active, done, dropped."
+        )
+        // A README that names no status leaves nothing to hold a status to.
+        const unnamed = yield* inTree(
+          { ...goals(warned("x/SPEC.md", "done")), "goals/README.md": "# Goals\n" },
+          Effect.map(okf(false), render(okfSentence))
+        )
+        expect(printed(unnamed).at(-1)).toMatch(
+          /^err: docs:check FAIL {2}goals\/README\.md does not say which statuses a file here may have/
+        )
+      })
+  )
 })
