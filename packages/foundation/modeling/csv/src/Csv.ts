@@ -17,6 +17,7 @@ import { dual } from "effect/Function"
 import * as ByteSize from "effect/ByteSize"
 import * as Channel from "effect/Channel"
 import * as Effect from "effect/Effect"
+import * as MutableList from "effect/MutableList"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
@@ -41,17 +42,10 @@ import {
   CsvDelimiter
 } from "./CsvOptions.schema.ts"
 
-class CsvWrittenCell extends S.Opaque<CsvWrittenCell, { readonly brand: unique symbol }>()(
-  S.Struct({
-    text: S.String.pipe(S.withConstructorDefault(Effect.succeed("")), S.withDecodingDefaultTypeKey(Effect.succeed("")))
-  }).pipe($I.annoteSchema("CsvWrittenCell", { description: "A CSV cell left out of a sparse header row" }))
-) {}
-
 type CodecOptions = CsvCodecOptions | { readonly read: ReadOptions; readonly write: WriteOptions }
 type ReadOptions = CsvCodecOptions["read"]
 type WriteOptions = CsvCodecOptions["write"]
 import {
-  CsvClean,
   CsvDelimiterDetected,
   CsvDelimiterFallback,
   CsvDelimiterFromSepLine,
@@ -70,7 +64,7 @@ import { recordEndText } from "./CsvPosition.schema.ts"
 import { CsvRecordSlice, CsvTable } from "./CsvTable.schema.ts"
 import type { CsvRecord } from "./CsvTable.schema.ts"
 import { bomOf, decodeBytes, encodeUtf8, firstInvalidUtf8 } from "./internal/encoding.ts"
-import { toHeaderRows } from "./internal/header.ts"
+import { emptyHeaderCell, toHeaderRows } from "./internal/header.ts"
 import type { HeaderRow } from "./internal/header.ts"
 import { end, MachineState, push, MachineConfig } from "./internal/machine.ts"
 import type { RawRecord, Step } from "./internal/machine.ts"
@@ -80,15 +74,17 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 // ── reading ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-const SepLineMatch = S.Tuple([S.String, CsvDelimiter, S.String]).annotate({
-  description: "A successful sep-line match, its required delimiter and line ending"
-})
+const SepLineMatch = S.Tuple([
+  S.String.annotateKey({ description: "The complete Excel separator hint" }),
+  CsvDelimiter.annotateKey({ description: "The delimiter declared by the hint" }),
+  S.String.annotateKey({ description: "The hint's line ending" })
+]).pipe($I.annoteSchema("SepLineMatch", { description: "An Excel separator hint with a supported delimiter" }))
 
 const isFixedDelimiter = CsvDelimiterChoice.isAnyOf(["fixed"])
 const isDetectDelimiter = CsvDelimiterChoice.isAnyOf(["detect"])
 const isFixedEncoding = CsvEncodingChoice.isAnyOf(["fixed"])
 
-const sepLine = /^sep=([,;\t|])(\r\n|\n|\r)/
+const sepLine = /^sep=([^\r\n])(\r\n|\n|\r)/
 
 interface Prepared {
   readonly text: string
@@ -186,7 +182,7 @@ const finish = (
       table: CsvTable.make({ records: A.map(ran.records, (record) => record.cells) }),
       delimiter: prepared.delimiter,
       source: source(prepared.bom),
-      outcome: A.isReadonlyArrayNonEmpty(warnings) ? CsvNoted.make({ warnings }) : CsvClean.make({})
+      ...(A.isReadonlyArrayNonEmpty(warnings) ? { outcome: CsvNoted.make({ warnings }) } : {})
     })
   )
 }
@@ -526,15 +522,15 @@ const bytesToText = <IE, Done>(
   Channel.identity<A.NonEmptyReadonlyArray<Uint8Array>, IE, Done>().pipe(
     Channel.mapAccum(
       (): BytesPending => ({ phase: "window", bytes: new Uint8Array(0) }),
-      (pending, chunks: A.NonEmptyReadonlyArray<Uint8Array>) =>
-        A.reduce(
-          chunks,
-          [pending, A.empty<Text>()],
-          (acc: readonly [BytesPending, ReadonlyArray<Text>], chunk): readonly [BytesPending, ReadonlyArray<Text>] => {
-            const [next, texts] = stepBytes(acc[0], chunk, options)
-            return [next, [...acc[1], ...texts]] as const
-          }
-        ),
+      (pending, chunks: A.NonEmptyReadonlyArray<Uint8Array>): readonly [BytesPending, ReadonlyArray<Text>] => {
+        const outputs = MutableList.make<Text>()
+        const nextPending = A.reduce(chunks, pending, (state, chunk) => {
+          const [next, texts] = stepBytes(state, chunk, options)
+          MutableList.appendAll(outputs, texts)
+          return next
+        })
+        return [nextPending, MutableList.toArray(outputs)]
+      },
       { onHalt: (pending) => [...haltBytes(pending)] }
     ),
     Channel.mapEffect((text) => (isParseError(text) ? Effect.fail(text) : Effect.succeed(A.of(text))))
@@ -648,8 +644,7 @@ export class Csv {
         CsvTable,
         SchemaTransformation.transformEffect({
           decode: tableFromText(options),
-          encode: (table: CsvTable.Encoded) =>
-            Effect.succeed(writeTable({ table: CsvTable.make({ records: table.records }), options: options.write }))
+          encode: (table: CsvTable.Encoded) => Effect.succeed(writeTable({ table, options: options.write }))
         })
       )
     )
@@ -669,10 +664,7 @@ export class Csv {
               onSuccess: (read) => read.table,
               onFailure: (error) => issue(error, bytes)
             }),
-          encode: (table: CsvTable.Encoded) =>
-            Effect.succeed(
-              encodeUtf8(writeTable({ table: CsvTable.make({ records: table.records }), options: options.write }))
-            )
+          encode: (table: CsvTable.Encoded) => Effect.succeed(encodeUtf8(writeTable({ table, options: options.write })))
         })
       )
     )
@@ -701,7 +693,7 @@ export class Csv {
                 ...A.map(rows, (row) =>
                   A.map(header, (name) =>
                     O.match(O.fromUndefinedOr(row[name]), {
-                      onNone: () => CsvWrittenCell.make({}).text,
+                      onNone: () => emptyHeaderCell,
                       onSome: (text) => text
                     })
                   )

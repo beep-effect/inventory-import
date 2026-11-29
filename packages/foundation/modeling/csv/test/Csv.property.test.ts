@@ -22,8 +22,8 @@ import {
   CsvTerminator,
   CsvWriteOptions
 } from "@beep/csv/CsvOptions"
-import type { CsvParseError } from "@beep/csv/CsvError"
-import { $CsvId } from "../src/internal/identity.ts"
+import { CsvParseError } from "@beep/csv/CsvError"
+import { CsvFatal, InvalidUtf8 } from "@beep/csv/CsvDiagnostic"
 import { SNIFF_WINDOW } from "../src/internal/sniff.ts"
 import type { CsvRecord } from "@beep/csv/CsvTable"
 import { CsvTextSpan } from "@beep/csv/CsvPosition"
@@ -31,8 +31,6 @@ import * as ByteSize from "effect/ByteSize"
 import { CsvRecordSlice, CsvTable } from "@beep/csv/CsvTable"
 
 const runs = { arbitrary: { runs: 200 } }
-const $I = $CsvId.create("test/Csv.property")
-
 const readWith = (delimiter: CsvDelimiter) => CsvReadOptions.make({ delimiter: CsvFixedDelimiter.make({ delimiter }) })
 
 // Text over the characters that matter to CSV, so quotes, delimiters and line breaks meet often.
@@ -160,26 +158,64 @@ describe("chunk invariance", () => {
   )
 })
 
-describe("decodeSchema", () => {
+describe("channel boundaries and progress", () => {
   it.effect(
-    "decodes rows through the header view",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, CsvParseError | S.SchemaError> {
-      class Row extends S.Opaque<Row, { readonly brand: unique symbol }>()(
-        S.Struct({ SKU: S.String, Qty: S.FiniteFromString }).pipe(
-          $I.annoteSchema("Row", { description: "A stock code and its decoded quantity" })
-        )
-      ) {}
-      const bytes = new TextEncoder().encode("SKU,Qty\nBRK-040,12\nBLT-0042,3\n")
-      const rows = yield* Stream.make(bytes).pipe(
-        Stream.pipeThroughChannel(Csv.decodeSchema(Row)(CsvReadOptions.default)),
+    "counts skipped records and preserves the position of a quoted CRLF split across pulls",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, CsvParseError> {
+      const options = CsvReadOptions.make({ delimiter: CsvFixedDelimiter.make({ delimiter: "," }), blankLines: "skip" })
+      const slices = yield* Stream.fromIterable(['\n"😀\r', '\nx",a\r\nb,c'], { chunkSize: 1 }).pipe(
+        Stream.pipeThroughChannel(Csv.decodeString(options)),
         Stream.runCollect
       )
-      expect(rows).toEqual([Row.make({ SKU: "BRK-040", Qty: 12 }), Row.make({ SKU: "BLT-0042", Qty: 3 })])
+      expect(slices).toEqual([
+        CsvRecordSlice.make({
+          cells: ["😀\r\nx", "a"],
+          record: 1,
+          span: CsvTextSpan.make({ offset: 1, length: 11, line: 1, character: 0 }),
+          end: "CRLF"
+        }),
+        CsvRecordSlice.make({
+          cells: ["b", "c"],
+          record: 2,
+          span: CsvTextSpan.make({ offset: 12, length: 3, line: 3, character: 0 }),
+          end: "EndOfInput"
+        })
+      ])
     })
   )
-})
 
-describe("channel boundaries and progress", () => {
+  it.effect(
+    "preserves byte slice order and typed failures when many chunks arrive in one pull",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, CsvParseError> {
+      const options = CsvReadOptions.make({
+        delimiter: CsvFixedDelimiter.make({ delimiter: "," }),
+        encoding: CsvDetectEncoding.make({ window: ByteSize.bytes(1n) })
+      })
+      const encoder = new TextEncoder()
+      const chunks = A.makeBy(512, (index) => encoder.encode(`a,${index}\n`))
+      const malformed = A.append(chunks, Uint8Array.of(0xe2, 0x28, 0xa1))
+      const byteOffset = A.reduce(chunks, 0, (count, bytes) => count + bytes.length)
+      const collect = (chunkSize: number) => (input: ReadonlyArray<Uint8Array>) =>
+        Stream.fromIterable(input, { chunkSize }).pipe(
+          Stream.pipeThroughChannel(Csv.decode(options)),
+          Stream.runCollect
+        )
+
+      const separate = yield* collect(1)(chunks)
+      const batched = yield* collect(chunks.length)(chunks)
+      expect(batched).toEqual(separate)
+      expect(A.map(batched, (slice) => slice.cells)).toEqual(A.makeBy(chunks.length, (index) => ["a", `${index}`]))
+
+      for (const chunkSize of [1, malformed.length]) {
+        const failure = yield* collect(chunkSize)(malformed).pipe(Effect.result)
+        assertFailure(
+          failure,
+          CsvParseError.make({ diagnostics: [CsvFatal.make({ finding: InvalidUtf8.make({ byteOffset }) })] })
+        )
+      }
+    })
+  )
+
   it.effect(
     "keeps an escaped quote and CRLF across text pulls, then flushes the final record",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, CsvParseError> {

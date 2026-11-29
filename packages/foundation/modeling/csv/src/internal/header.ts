@@ -6,6 +6,7 @@
  * @packageDocumentation
  */
 import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -19,6 +20,21 @@ import { $CsvId } from "./identity.ts"
 const $I = $CsvId.create("internal/header")
 const Heading = S.NonEmptyString.pipe($I.annoteSchema("Heading", { description: "A nonempty CSV column heading" }))
 const decodeHeading = S.decodeUnknownOption(Heading)
+
+const emptyCell = Effect.succeed("")
+
+class CsvWrittenCell extends S.Opaque<CsvWrittenCell, { readonly brand: unique symbol }>()(
+  S.Struct({
+    text: S.String.pipe(
+      S.annotateKey({ description: "The cell text when the row supplies it" }),
+      S.withConstructorDefault(emptyCell),
+      S.withDecodingDefaultTypeKey(emptyCell)
+    )
+  }).pipe($I.annoteSchema("CsvWrittenCell", { description: "A cell in a potentially sparse CSV header row" }))
+) {}
+
+/** The schema's text for an omitted cell in either header projection. */
+export const emptyHeaderCell = CsvWrittenCell.make({}).text
 
 /** One row of the header view. */
 export type HeaderRow = { readonly [name: string]: string }
@@ -51,7 +67,15 @@ export const toHeaderRows = (table: {
       if (A.isReadonlyArrayNonEmpty(problems)) return Result.fail(problems)
       return Result.succeed(
         A.map(A.drop(table.records, 1), (record) =>
-          R.fromEntries(A.map(headings, (name, index): readonly [string, string] => [name, record[index] ?? ""]))
+          R.fromEntries(
+            A.map(headings, (name, index): readonly [string, string] => [
+              name,
+              O.match(O.fromNullishOr(record[index]), {
+                onNone: () => emptyHeaderCell,
+                onSome: (text) => text
+              })
+            ])
+          )
         )
       )
     }

@@ -516,7 +516,11 @@ export declare namespace CsvFormulaGuard {
   export type Encoded = "none" | "apostrophe"
 }
 
-const formulaStart = /^[=+\-@\t\r]/
+const CsvFormulaCell = S.String.check(S.isPattern(/^[=+\-@\t\r]/)).pipe(
+  S.brand("CsvFormulaCell"),
+  $I.annoteSchema("CsvFormulaCell", { description: "Cell text starting with a spreadsheet formula prefix" })
+)
+const isFormulaCell = S.is(CsvFormulaCell)
 
 /**
  * A cell after the formula guard: `apostrophe` prefixes `'` to a cell starting with `=`, `+`, `-`, `@`, tab or
@@ -530,7 +534,7 @@ export const applyFormulaGuard: {
 } = dual(2, (guard: CsvFormulaGuard, cell: string): string =>
   CsvFormulaGuard.match(guard, {
     none: () => cell,
-    apostrophe: () => (formulaStart.test(cell) ? `'${cell}` : cell)
+    apostrophe: () => (isFormulaCell(cell) ? `'${cell}` : cell)
   })
 )
 
