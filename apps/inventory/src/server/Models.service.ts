@@ -30,6 +30,7 @@ import {
   usedUp,
   usedUpSentence
 } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
+import type { ModelAllowanceGatewayShape } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
 import type { ModelCallPurpose } from "@inventory/usage-contract/Allowance/values/ModelCallPurpose.value"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
@@ -46,6 +47,7 @@ import * as HttpClient from "effect/http/HttpClient"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
 import type * as RpcMiddleware from "effect/rpc/RpcMiddleware"
+import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 
 /** The client of the usage model's server Api (`TakeCall`), which only the site's own code holds. */
 export type UsageServerClient = ClientOf<typeof UsageServerApi>
@@ -100,25 +102,25 @@ export declare namespace ModelsUnreachable {
   }
 }
 
+/** The members provided by `Models`. */
+export interface ModelsShape {
+  /** The usage model's server Api, for one call: built in the caller's scope and gone with it. */
+  readonly usageServer: Effect.Effect<UsageServerClient, never, Scope.Scope>
+  /**
+   * A page's call (a POST) or live read (a WebSocket upgrade) to the usage model's member Api, as the request came,
+   * with the member header `pageMember` when the route set one: answered by the Api itself, its refusals typed in
+   * the answer. A 101 comes back with its socket, and the copy the API's security headers are set on keeps it (seen
+   * under `alchemy dev` by the harness test beside the stack test).
+   */
+  readonly usageMember: (call: MemberCall) => Effect.Effect<HttpServerResponse.HttpServerResponse>
+}
+
 /**
  * The app's models as the site's Worker reaches them: the server Api's client, built for one call (in a Worker, a
  * client's connection may not outlive the request it was made in), and a member's request handed to the member Api,
  * the only one a page reaches. The two places they run are its two Layers: `overBinding` and `inMemory`.
  */
-export class Models extends Context.Service<
-  Models,
-  {
-    /** The usage model's server Api, for one call: built in the caller's scope and gone with it. */
-    readonly usageServer: Effect.Effect<UsageServerClient, never, Scope.Scope>
-    /**
-     * A page's call (a POST) or live read (a WebSocket upgrade) to the usage model's member Api, as the request came,
-     * with the member header `pageMember` when the route set one: answered by the Api itself, its refusals typed in
-     * the answer. A 101 comes back with its socket, and the copy the API's security headers are set on keeps it (seen
-     * under `alchemy dev` by the harness test beside the stack test).
-     */
-    readonly usageMember: (call: MemberCall) => Effect.Effect<HttpServerResponse.HttpServerResponse>
-  }
->()("@inventory/app/server/Models.service/Models") {
+export class Models extends Context.Service<Models, ModelsShape>()("@inventory/app/server/Models.service/Models") {
   /**
    * Over the service binding to the model's Worker (`MODEL`, declared in `packages/infra/src/Inventory.stack.ts`):
    * every call is a request on the binding, the server Api's at the server prefix and a page's at the member prefix,
@@ -132,35 +134,34 @@ export class Models extends Context.Service<
         const http = yield* HttpClient.HttpClient
         // Who calls is said per call: the gateway hands on the member's cookie with each one (`ModelAllowanceOverUsage`).
         const perCall = yield* Effect.context<RpcMiddleware.ForClient<Session>>()
-        return Models.of({
-          usageServer: UsageServerApi.clientHttp(`${bound}${serverPrefix}`).pipe(
-            Effect.provideService(HttpClient.HttpClient, http),
-            Effect.provideContext(perCall)
-          ),
-          usageMember: Effect.fnUntraced(function* ({ request, pageMember }) {
-            const source = yield* HttpServerRequest.toWeb(request).pipe(Effect.orDie)
-            // The path past the route's prefix is the model Worker's own: `/member`, or `/member/<id>` for a live read.
-            const path = O.match(HttpServerRequest.toURL(request), {
-              onNone: () => memberPrefix,
-              onSome: (at) => `${Str.slice(modelRoutePrefix.length)(at.pathname)}${at.search}`
-            })
-            const forwarded = new Request(`${bound}${path}`, source)
-            if (O.isSome(pageMember)) forwarded.headers.set(pageMemberHeader, pageMember.value)
-            return yield* Effect.tryPromise({
-              try: () => binding.fetch(forwarded),
-              catch: (cause) => ModelsUnreachable.make({ cause })
-            }).pipe(
-              Effect.map((response) => HttpServerResponse.raw(response, { status: response.status })),
-              // Said as the gateway's 502, with no word about the model.
-              Effect.catchTag("ModelsUnreachable", (unreachable) =>
-                Effect.as(
-                  Effect.logError("The model's Worker did not answer over the binding", unreachable.cause),
-                  HttpServerResponse.empty({ status: 502 })
-                )
+        const usageServer: ModelsShape["usageServer"] = UsageServerApi.clientHttp(`${bound}${serverPrefix}`).pipe(
+          Effect.provideService(HttpClient.HttpClient, http),
+          Effect.provideContext(perCall)
+        )
+        const usageMember: ModelsShape["usageMember"] = Effect.fnUntraced(function* ({ request, pageMember }) {
+          const source = yield* HttpServerRequest.toWeb(request).pipe(Effect.orDie)
+          // The path past the route's prefix is the model Worker's own: `/member`, or `/member/<id>` for a live read.
+          const path = O.match(HttpServerRequest.toURL(request), {
+            onNone: () => memberPrefix,
+            onSome: (at) => `${Str.slice(modelRoutePrefix.length)(at.pathname)}${at.search}`
+          })
+          const forwarded = new Request(`${bound}${path}`, source)
+          if (O.isSome(pageMember)) forwarded.headers.set(pageMemberHeader, pageMember.value)
+          return yield* Effect.tryPromise({
+            try: () => binding.fetch(forwarded),
+            catch: (cause) => ModelsUnreachable.make({ cause })
+          }).pipe(
+            Effect.map((response) => HttpServerResponse.raw(response, { status: response.status })),
+            // Said as the gateway's 502, with no word about the model.
+            Effect.catchTag("ModelsUnreachable", (unreachable) =>
+              Effect.as(
+                Effect.logError("The model's Worker did not answer over the binding", unreachable.cause),
+                HttpServerResponse.empty({ status: 502 })
               )
             )
-          })
+          )
         })
+        return Models.of({ usageServer, usageMember })
       })
     ).pipe(
       Layer.provide(SessionSaidPerCall),
@@ -182,25 +183,33 @@ export class Models extends Context.Service<
       Effect.gen(function* () {
         const lookup = yield* SessionLookup
         const perCall = yield* Effect.context<RpcMiddleware.ForClient<Session>>()
-        const hosted = yield* Layer.build(modelsOn({ platform, sessions: Layer.succeed(SessionLookup, lookup) }))
-        const member = yield* Effect.provideContext(UsageMemberApi, hosted)
-        return Models.of({
-          usageServer: UsageServerApi.clientInProcess.pipe(
-            Effect.provideContext(hosted),
-            Effect.provideContext(perCall)
-          ),
-          usageMember: Effect.fnUntraced(function* ({ request, pageMember }) {
-            const named = O.match(pageMember, {
-              onNone: () => request,
-              onSome: (key) => request.modify({ headers: Headers.set(request.headers, pageMemberHeader, key) })
+        const hosted = yield* Layer.build(
+          modelsOn({
+            platform,
+            sessions: Layer.sync(SessionLookup, () => {
+              const verdictOf: SessionLookupShape["verdictOf"] = lookup.verdictOf
+              const memberNow: SessionLookupShape["memberNow"] = lookup.memberNow
+              return SessionLookup.of({ verdictOf, memberNow })
             })
-            return yield* member.fetch.pipe(
-              Effect.provideService(HttpServerRequest.HttpServerRequest, named),
-              Effect.scoped,
-              Effect.orElseSucceed(() => HttpServerResponse.empty({ status: 400 }))
-            )
           })
+        )
+        const member = yield* Effect.provideContext(UsageMemberApi, hosted)
+        const usageServer: ModelsShape["usageServer"] = UsageServerApi.clientInProcess.pipe(
+          Effect.provideContext(hosted),
+          Effect.provideContext(perCall)
+        )
+        const usageMember: ModelsShape["usageMember"] = Effect.fnUntraced(function* ({ request, pageMember }) {
+          const named = O.match(pageMember, {
+            onNone: () => request,
+            onSome: (key) => request.modify({ headers: Headers.set(request.headers, pageMemberHeader, key) })
+          })
+          return yield* member.fetch.pipe(
+            Effect.provideService(HttpServerRequest.HttpServerRequest, named),
+            Effect.scoped,
+            Effect.orElseSucceed(() => HttpServerResponse.empty({ status: 400 }))
+          )
         })
+        return Models.of({ usageServer, usageMember })
       })
     ).pipe(Layer.provide(SessionSaidPerCall))
 
@@ -222,7 +231,9 @@ export const ModelAllowanceOverUsage = Layer.effect(
   ModelAllowanceGateway,
   Effect.gen(function* () {
     const models = yield* Models
-    const take = Effect.fn("ModelAllowance.take")(function* (purpose: ModelCallPurpose) {
+    const take: ModelAllowanceGatewayShape["take"] = Effect.fn("ModelAllowance.take")(function* (
+      purpose: ModelCallPurpose
+    ) {
       const actor = yield* CurrentActor
       const request = yield* Effect.serviceOption(HttpServerRequest.HttpServerRequest)
       const headers = O.match(request, { onNone: () => Headers.empty, onSome: (one) => carriedOf(one.headers) })

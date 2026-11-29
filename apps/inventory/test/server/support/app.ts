@@ -360,21 +360,27 @@ export const TypedApp = testAppWith(OpenRouterTest.off("noKey", ModelId.make(tes
 export const testAppAround = (around: Layer.Layer<ImportStore, never, StoreNeeds>) =>
   handlersOn(OpenRouterTest.off("noKey", ModelId.make(testSettings.AI_MODEL)), O.some(around))
 
+/** The members provided by `TestFetch`. */
+export interface TestFetchShape {
+  /** Serves a request through the test app. */
+  readonly handle: (request: Request) => Effect.Effect<Response>
+}
+
 /** The app as the Worker serves it: security headers included. `dispose` runs when the test block ends. */
-export class TestFetch extends Context.Service<
-  TestFetch,
-  { readonly handle: (request: Request) => Effect.Effect<Response> }
->()("@inventory/app/test/server/support/app/TestFetch") {
+export class TestFetch extends Context.Service<TestFetch, TestFetchShape>()(
+  "@inventory/app/test/server/support/app/TestFetch"
+) {
   static readonly layer = <E>(app: Layer.Layer<never, E, HttpRouter.HttpRouter>) =>
     Layer.effect(
       TestFetch,
-      Effect.map(
-        Effect.acquireRelease(
+      Effect.gen(function* () {
+        const running = yield* Effect.acquireRelease(
           Effect.sync(() => toServe(app)),
           (running) => running.dispose
-        ),
-        (running) => TestFetch.of({ handle: running.serve })
-      )
+        )
+        const handle: TestFetchShape["handle"] = running.serve
+        return TestFetch.of({ handle })
+      })
     )
 }
 

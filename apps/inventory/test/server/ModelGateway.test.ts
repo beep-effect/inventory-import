@@ -18,6 +18,7 @@ import { CurrentActor } from "@inventory/kernel/Actor"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
+import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { modelsOn } from "@inventory/model-app/Models"
 import { usageWorker } from "@inventory/model-app/UsageHost"
 import {
@@ -65,8 +66,8 @@ interface Seen {
  * only refuse, as the one session lookup does. It writes down what each call carried.
  */
 const lookupSeeing = (seen: MutableRef.MutableRef<ReadonlyArray<Seen>>) =>
-  SessionLookup.of({
-    verdictOf: Effect.fn("SessionLookup.verdictOf")(function* (headers) {
+  Layer.sync(SessionLookup, () => {
+    const verdictOf: SessionLookupShape["verdictOf"] = Effect.fn("SessionLookup.verdictOf")(function* (headers) {
       const cookie = Headers.get(headers, "cookie")
       const pageMember = Headers.get(headers, pageMemberHeader)
       const others = A.filter(["x-acting-as", "authorization"], (name) => O.isSome(Headers.get(headers, name)))
@@ -78,10 +79,11 @@ const lookupSeeing = (seen: MutableRef.MutableRef<ReadonlyArray<Seen>>) =>
         })
       }
       return SessionVerdict.judged({ member: ana, at: yield* DateTime.now, sessionEnds: O.none() })
-    }),
-    memberNow: Effect.fn("SessionLookup.memberNow")(function* () {
+    })
+    const memberNow: SessionLookupShape["memberNow"] = Effect.fn("SessionLookup.memberNow")(function* () {
       return yield* Effect.succeedSome(ana)
     })
+    return SessionLookup.of({ verdictOf, memberNow })
   })
 
 /**
@@ -89,9 +91,7 @@ const lookupSeeing = (seen: MutableRef.MutableRef<ReadonlyArray<Seen>>) =>
  * in, a response out, through the platform's own web handler (`HttpEffect.toWebHandler`).
  */
 const bindingTo = Effect.fnUntraced(function* (seen: MutableRef.MutableRef<ReadonlyArray<Seen>>) {
-  const hosted = yield* Layer.build(
-    modelsOn({ platform: Domain.InMemory, sessions: Layer.succeed(SessionLookup, lookupSeeing(seen)) })
-  )
+  const hosted = yield* Layer.build(modelsOn({ platform: Domain.InMemory, sessions: lookupSeeing(seen) }))
   const worker = yield* Effect.provideContext(usageWorker, hosted)
   return answeredBy(worker.fetch)
 })

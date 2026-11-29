@@ -51,6 +51,8 @@ import { upload } from "./support/upload.ts"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
+import type { D1Shape } from "@beep/d1/D1"
+import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
 
 /** What runs around one of the store's next batches: just before it is sent, and just after it answered. */
 type Around = { readonly before: O.Option<Effect.Effect<unknown>>; readonly after: O.Option<Effect.Effect<unknown>> }
@@ -83,7 +85,7 @@ const SteppedD1 = Layer.effect(
   D1,
   Effect.gen(function* () {
     const d1 = yield* D1
-    const batch: D1["Service"]["batch"] = (queries) =>
+    const batch: D1Shape["batch"] = (queries) =>
       Effect.suspend(() => {
         if (MutableRef.get(inside)) return d1.batch(queries)
         return A.matchLeft(MutableRef.get(coming), {
@@ -98,7 +100,8 @@ const SteppedD1 = Layer.effect(
           }
         })
       })
-    return D1.of({ run: d1.run, batch })
+    const run: D1Shape["run"] = d1.run
+    return D1.of({ run, batch })
   })
 )
 
@@ -156,24 +159,78 @@ const Around = Layer.effect(
           }
         )
       )
+    const beginUpload: ImportStoreShape["beginUpload"] = inner.beginUpload
+    const findUpload: ImportStoreShape["findUpload"] = inner.findUpload
+    const putChunk: ImportStoreShape["putChunk"] = inner.putChunk
+    const uploadChunks: ImportStoreShape["uploadChunks"] = inner.uploadChunks
+    const finishUpload: ImportStoreShape["finishUpload"] = inner.finishUpload
+    const discardUpload: ImportStoreShape["discardUpload"] = inner.discardUpload
+    const find: ImportStoreShape["find"] = inner.find
+    const listOpen: ImportStoreShape["listOpen"] = inner.listOpen
+    const listPast: ImportStoreShape["listPast"] = inner.listPast
+    const remove: ImportStoreShape["remove"] = inner.remove
+    const decisions: ImportStoreShape["decisions"] = inner.decisions
+    const choices: ImportStoreShape["choices"] = inner.choices
+    const moves: ImportStoreShape["moves"] = inner.moves
+    const takenBack: ImportStoreShape["takenBack"] = inner.takenBack
+    const matchColumn: ImportStoreShape["matchColumn"] = inner.matchColumn
+    const createdRows: ImportStoreShape["createdRows"] = inner.createdRows
+    const reopen: ImportStoreShape["reopen"] = inner.reopen
+    const changes: ImportStoreShape["changes"] = inner.changes
+    const table: ImportStoreShape["table"] = inner.table
+    const storedAmong: ImportStoreShape["storedAmong"] = inner.storedAmong
+    const fixed: ImportStoreShape["fixed"] = inner.fixed
+    const commit: ImportStoreShape["commit"] = inner.commit
+    const takeBack: ImportStoreShape["takeBack"] = inner.takeBack
+    const history: ImportStoreShape["history"] = inner.history
+    const takeBackState: ImportStoreShape["takeBackState"] = inner.takeBackState
+    const outcomes: ImportStoreShape["outcomes"] = inner.outcomes
+    const items: ImportStoreShape["items"] = inner.items
+    const decide: ImportStoreShape["decide"] = dual(
+      5,
+      (
+        self: Parameters<ImportStoreShape["decide"]>[0],
+        actor: Parameters<ImportStoreShape["decide"]>[1],
+        delta: Parameters<ImportStoreShape["decide"]>[2],
+        read: Parameters<ImportStoreShape["decide"]>[3],
+        expected: Parameters<ImportStoreShape["decide"]>[4]
+      ) => {
+        const perform = Effect.fn("Around.decide")(function* (...args: Parameters<ImportStoreShape["decide"]>) {
+          yield* first("decide")
+          return yield* inner.decide(...args)
+        })
+        return perform(self, actor, delta, read, expected)
+      }
+    )
     return ImportStore.of({
-      ...inner,
-      decide: dual(
-        5,
-        (
-          self: Parameters<ImportStore["Service"]["decide"]>[0],
-          actor: Parameters<ImportStore["Service"]["decide"]>[1],
-          delta: Parameters<ImportStore["Service"]["decide"]>[2],
-          read: Parameters<ImportStore["Service"]["decide"]>[3],
-          expected: Parameters<ImportStore["Service"]["decide"]>[4]
-        ) => {
-          const perform = Effect.fn("Around.decide")(function* (...args: Parameters<ImportStore["Service"]["decide"]>) {
-            yield* first("decide")
-            return yield* inner.decide(...args)
-          })
-          return perform(self, actor, delta, read, expected)
-        }
-      )
+      beginUpload,
+      findUpload,
+      putChunk,
+      uploadChunks,
+      finishUpload,
+      discardUpload,
+      find,
+      listOpen,
+      listPast,
+      remove,
+      decisions,
+      choices,
+      moves,
+      takenBack,
+      matchColumn,
+      createdRows,
+      reopen,
+      changes,
+      table,
+      storedAmong,
+      fixed,
+      commit,
+      takeBack,
+      history,
+      takeBackState,
+      outcomes,
+      items,
+      decide
     })
   })
 ).pipe(Layer.provide(Layer.fresh(ImportStoreD1).pipe(Layer.provide(SteppedD1))))

@@ -304,8 +304,14 @@ describe("a session found ended", () => {
   )
 })
 
+/** The members provided by `SaveServer`. */
+export interface SaveServerShape {
+  /** The server's answer to a save. */
+  readonly save: Effect.Effect<string>
+}
+
 /** What a write reaches in these tests. */
-class SaveServer extends Context.Service<SaveServer, { readonly save: Effect.Effect<string> }>()(
+class SaveServer extends Context.Service<SaveServer, SaveServerShape>()(
   "@inventory/app/test/web/session.test/SaveServer"
 ) {}
 
@@ -336,10 +342,11 @@ describe("a write pressed on the page", () => {
           })
         )
       )
-      const layer = Layer.succeed(SaveServer, {
-        save: client
+      const layer = Layer.sync(SaveServer, () => {
+        const save: SaveServerShape["save"] = client
           .execute(HttpClientRequest.post("http://localhost/api/v1/items"))
           .pipe(Effect.as("saved"), Effect.orDie)
+        return SaveServer.of({ save })
       })
       const save = api.makeApiAtoms(SaveServer).write<void>()((one) => one.save, { reactivityKeys: O.none() })
       const registry = root.rootRegistry({ api: layer })
@@ -469,11 +476,18 @@ describe("the workspace", () => {
   )
 })
 
+/** The members provided by `RowServer`. */
+export interface RowServerShape {
+  /** The rows read from the server. */
+  readonly rows: Effect.Effect<string>
+  /** The server's answer to a save. */
+  readonly save: Effect.Effect<string>
+}
+
 /** What the rows read and the save reach in these tests. */
-class RowServer extends Context.Service<
-  RowServer,
-  { readonly rows: Effect.Effect<string>; readonly save: Effect.Effect<string> }
->()("@inventory/app/test/web/session.test/RowServer") {}
+class RowServer extends Context.Service<RowServer, RowServerShape>()(
+  "@inventory/app/test/web/session.test/RowServer"
+) {}
 
 /**
  * A page of the app with the API's client as the app makes it, on a server that keeps one cookie for the browser (whose
@@ -514,12 +528,15 @@ const browserWithServer = Effect.fnUntraced(function* () {
       })
     )
   )
-  const layer = Layer.succeed(RowServer, {
-    rows: client.execute(HttpClientRequest.get("http://localhost/api/v1/items")).pipe(
+  const layer = Layer.sync(RowServer, () => {
+    const rows: RowServerShape["rows"] = client.execute(HttpClientRequest.get("http://localhost/api/v1/items")).pipe(
       Effect.flatMap((response) => response.text),
       Effect.orDie
-    ),
-    save: client.execute(HttpClientRequest.post("http://localhost/api/v1/items")).pipe(Effect.as("saved"), Effect.orDie)
+    )
+    const save: RowServerShape["save"] = client
+      .execute(HttpClientRequest.post("http://localhost/api/v1/items"))
+      .pipe(Effect.as("saved"), Effect.orDie)
+    return RowServer.of({ rows, save })
   })
   const atoms = api.makeApiAtoms(RowServer)
   const rows = atoms.query((one) => one.rows, { keep: "unwatched", reactivityKeys: O.none() })

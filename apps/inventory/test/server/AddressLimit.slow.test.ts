@@ -7,6 +7,7 @@ import { testAccountPassword } from "@inventory/access-host/TestAccounts"
 import { TooManyRequests } from "@inventory/kernel/AccessError"
 import { AddressLimit } from "../../src/server/AddressLimit.service.ts"
 import { browser, signInApp, signInStart } from "./support/app.ts"
+import type { AddressLimitShape } from "../../src/server/AddressLimit.service.ts"
 
 // The coarse limit in front of Better Auth's own routes, on the app as the Worker builds it (a real D1 database in
 // workerd, the session identity, /api/auth/* beside the HttpApi). The counter is a stand-in that refuses one address:
@@ -14,12 +15,12 @@ import { browser, signInApp, signInStart } from "./support/app.ts"
 
 const refusedAddress = "10.0.0.66"
 
-const RefusesOne = Layer.succeed(
-  AddressLimit,
-  AddressLimit.of({
-    take: Effect.fn("test.take")((key: string) => Effect.succeed(key !== `localhost ${refusedAddress}`))
-  })
-)
+const RefusesOne = Layer.sync(AddressLimit, () => {
+  const take: AddressLimitShape["take"] = Effect.fn("test.take")((key: string) =>
+    Effect.succeed(key !== `localhost ${refusedAddress}`)
+  )
+  return AddressLimit.of({ take })
+})
 
 const dana = { email: "dana@example-works.test", password: testAccountPassword }
 

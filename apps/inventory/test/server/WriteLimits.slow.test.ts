@@ -42,6 +42,7 @@ import { Member } from "@inventory/kernel/Member"
 import { Api } from "../../src/api/v1/Api.contract.ts"
 import { as, testAppAround } from "./support/app.ts"
 import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+import type { D1Shape } from "@beep/d1/D1"
 
 /** The most values a statement of a save, a match or a confirm binds (the store's own arithmetic, beside its lists). */
 const mostBound = 31
@@ -76,10 +77,11 @@ const CountedD1 = Layer.effect(
   D1,
   Effect.gen(function* () {
     const d1 = yield* D1
-    const batch: D1["Service"]["batch"] = <const Queries extends ReadonlyArray<Pending<unknown, unknown, unknown>>>(
+    const batch: D1Shape["batch"] = <const Queries extends ReadonlyArray<Pending<unknown, unknown, unknown>>>(
       queries: Queries
     ) => d1.batch(countedEach(queries))
-    return D1.of({ run: d1.run, batch })
+    const run: D1Shape["run"] = d1.run
+    return D1.of({ run, batch })
   })
 )
 const App = testAppAround(ImportStoreD1.pipe(Layer.fresh, Layer.provide(CountedD1)))

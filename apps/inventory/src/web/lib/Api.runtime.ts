@@ -48,11 +48,24 @@ const withEarly = (client: HttpClient.HttpClient): HttpClient.HttpClient =>
     })
   )
 
-class ApiClient extends Context.Service<ApiClient, Client>()("@inventory/app/web/lib/Api.runtime/ApiClient") {
+/** The browser's client for all groups of the app's API. */
+export interface ApiClientShape extends Client {}
+
+class ApiClient extends Context.Service<ApiClient, ApiClientShape>()("@inventory/app/web/lib/Api.runtime/ApiClient") {
   static readonly layer = Layer.effect(
     ApiClient,
-    // Same origin: the browser sends the session cookie with every call, so nothing names the actor here.
-    HttpApiClient.make(Api, { transformClient: (client) => client.pipe(withEarly, ofThisPage) })
+    Effect.gen(function* () {
+      // Same origin: the browser sends the session cookie with every call, so nothing names the actor here.
+      const client = yield* HttpApiClient.make(Api, { transformClient: (client) => client.pipe(withEarly, ofThisPage) })
+      const system: ApiClientShape["system"] = client.system
+      const identity: ApiClientShape["identity"] = client.identity
+      const activity: ApiClientShape["activity"] = client.activity
+      const imports: ApiClientShape["imports"] = client.imports
+      const items: ApiClientShape["items"] = client.items
+      const people: ApiClientShape["people"] = client.people
+      const assistant: ApiClientShape["assistant"] = client.assistant
+      return ApiClient.of({ system, identity, activity, imports, items, people, assistant })
+    })
   ).pipe(Layer.provide(FetchHttpClient.layer))
 }
 

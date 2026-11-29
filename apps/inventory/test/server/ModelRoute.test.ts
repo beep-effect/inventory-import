@@ -25,6 +25,8 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse"
 import { Models } from "../../src/server/Models.service.ts"
 import { ModelRoute } from "../../src/server/Model.route.ts"
 import { jsonOf, TestFetch, testOrigin } from "./support/app.ts"
+import type { ModelsShape } from "../../src/server/Models.service.ts"
+import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 
 const signedIn = Member.make({
   id: MemberId.make("mem_dana"),
@@ -39,31 +41,27 @@ const forwarded = MutableRef.make<ReadonlyArray<{ readonly path: string; readonl
 /** How many times the route read a session. */
 const lookups = MutableRef.make(0)
 
-const RecordingModels = Layer.succeed(
-  Models,
-  Models.of({
-    usageServer: Effect.die("The route never reaches the server Api."),
-    usageMember: Effect.fnUntraced(function* ({ request, pageMember }) {
-      const path = O.match(HttpServerRequest.toURL(request), { onNone: () => "", onSome: (url) => url.pathname })
-      MutableRef.update(forwarded, (all) => [...all, { path, pageMember }])
-      return yield* Effect.succeed(HttpServerResponse.empty({ status: 204 }))
-    })
+const RecordingModels = Layer.sync(Models, () => {
+  const usageServer: ModelsShape["usageServer"] = Effect.die("The route never reaches the server Api.")
+  const usageMember: ModelsShape["usageMember"] = Effect.fnUntraced(function* ({ request, pageMember }) {
+    const path = O.match(HttpServerRequest.toURL(request), { onNone: () => "", onSome: (url) => url.pathname })
+    MutableRef.update(forwarded, (all) => [...all, { path, pageMember }])
+    return yield* Effect.succeed(HttpServerResponse.empty({ status: 204 }))
   })
-)
+  return Models.of({ usageServer, usageMember })
+})
 
-const CountingSessions = Layer.succeed(
-  SessionLookup,
-  SessionLookup.of({
-    verdictOf: Effect.fn("SessionLookup.verdictOf")(function* () {
-      MutableRef.update(lookups, (n) => n + 1)
-      const at = yield* DateTime.now
-      return SessionVerdict.judged({ member: signedIn, at, sessionEnds: O.none() })
-    }),
-    memberNow: Effect.fn("SessionLookup.memberNow")(function* () {
-      return yield* Effect.succeedSome(signedIn)
-    })
+const CountingSessions = Layer.sync(SessionLookup, () => {
+  const verdictOf: SessionLookupShape["verdictOf"] = Effect.fn("SessionLookup.verdictOf")(function* () {
+    MutableRef.update(lookups, (n) => n + 1)
+    const at = yield* DateTime.now
+    return SessionVerdict.judged({ member: signedIn, at, sessionEnds: O.none() })
   })
-)
+  const memberNow: SessionLookupShape["memberNow"] = Effect.fn("SessionLookup.memberNow")(function* () {
+    return yield* Effect.succeedSome(signedIn)
+  })
+  return SessionLookup.of({ verdictOf, memberNow })
+})
 
 const App = TestFetch.layer(ModelRoute.pipe(Layer.provide(Layer.merge(RecordingModels, CountingSessions))))
 

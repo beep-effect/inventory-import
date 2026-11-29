@@ -73,6 +73,7 @@ import { Api } from "../../src/api/v1/Api.contract.ts"
 import { stage } from "../server/support/files.ts"
 import { upload } from "../server/support/upload.ts"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 
 // A personal stage: the dev stack's guard lets only `alchemy dev` (here, the harness's `dev: true`) start one.
 const stageName = "dev_stacktest"
@@ -246,30 +247,31 @@ const sessionsOverSite = (url: string) => {
     SessionLookup,
     Effect.gen(function* () {
       const http = yield* HttpClient.HttpClient
-      return SessionLookup.of({
-        verdictOf: Effect.fn("SessionLookup.verdictOf")(function* (headers: Headers.Headers) {
-          const ready = yield* Effect.fromOption(Headers.get(headers, "cookie")).pipe(
-            Effect.flatMap((cookie) =>
-              http.execute(
-                HttpClientRequest.get(`${url}/api/v1/identity/session`).pipe(
-                  HttpClientRequest.setHeader("cookie", cookie)
-                )
+      const verdictOf: SessionLookupShape["verdictOf"] = Effect.fn("SessionLookup.verdictOf")(function* (
+        headers: Headers.Headers
+      ) {
+        const ready = yield* Effect.fromOption(Headers.get(headers, "cookie")).pipe(
+          Effect.flatMap((cookie) =>
+            http.execute(
+              HttpClientRequest.get(`${url}/api/v1/identity/session`).pipe(
+                HttpClientRequest.setHeader("cookie", cookie)
               )
-            ),
-            Effect.flatMap((response) => response.json),
-            Effect.flatMap(S.decodeUnknownEffect(ReadyMember)),
-            Effect.mapError(() => NotSignedIn.make({ reason: signInSentence }))
-          )
-          MutableHashMap.set(seen, ready.actor.id, ready.actor)
-          const at = yield* DateTime.now
-          return SessionVerdict.judged({ member: ready.actor, at, sessionEnds: O.none() })
-        }),
-        memberNow: Effect.fn("SessionLookup.memberNow")(function* (asked) {
-          return yield* Effect.succeed(
-            O.filter(MutableHashMap.get(seen, asked.id), (member) => member.organizationId === asked.organizationId)
-          )
-        })
+            )
+          ),
+          Effect.flatMap((response) => response.json),
+          Effect.flatMap(S.decodeUnknownEffect(ReadyMember)),
+          Effect.mapError(() => NotSignedIn.make({ reason: signInSentence }))
+        )
+        MutableHashMap.set(seen, ready.actor.id, ready.actor)
+        const at = yield* DateTime.now
+        return SessionVerdict.judged({ member: ready.actor, at, sessionEnds: O.none() })
       })
+      const memberNow: SessionLookupShape["memberNow"] = Effect.fn("SessionLookup.memberNow")(function* (asked) {
+        return yield* Effect.succeed(
+          O.filter(MutableHashMap.get(seen, asked.id), (member) => member.organizationId === asked.organizationId)
+        )
+      })
+      return SessionLookup.of({ verdictOf, memberNow })
     })
   )
 }

@@ -21,6 +21,7 @@ import {
   windowSeconds
 } from "../../src/server/AddressLimit.service.ts"
 import { inMemoryAppLimited, noNetwork, send, TestFetch, testSettings } from "./support/app.ts"
+import type { AddressLimitShape } from "../../src/server/AddressLimit.service.ts"
 
 // The coarse limit in front of sign-in, sign-up and the model's endpoints (src/server/AddressLimit.service.ts), through the
 // Worker's own fetch on in-memory storage. The counter here is a stand-in that lets two requests of a key through
@@ -38,18 +39,16 @@ const dana = Member.make({
 const seen = MutableHashMap.empty<string, number>()
 
 /** Two of a key go on, the third is refused. */
-const TwoThenRefused = Layer.succeed(
-  AddressLimit,
-  AddressLimit.of({
-    take: Effect.fn("test.take")((key: string) =>
-      Effect.sync(() => {
-        const before = O.match(MutableHashMap.get(seen, key), { onNone: () => 0, onSome: (count) => count })
-        MutableHashMap.set(seen, key, before + 1)
-        return before < 2
-      })
-    )
-  })
-)
+const TwoThenRefused = Layer.sync(AddressLimit, () => {
+  const take: AddressLimitShape["take"] = Effect.fn("test.take")((key: string) =>
+    Effect.sync(() => {
+      const before = O.match(MutableHashMap.get(seen, key), { onNone: () => 0, onSome: (count) => count })
+      MutableHashMap.set(seen, key, before + 1)
+      return before < 2
+    })
+  )
+  return AddressLimit.of({ take })
+})
 
 const App = TestFetch.layer(
   inMemoryAppLimited({
