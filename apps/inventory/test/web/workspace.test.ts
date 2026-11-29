@@ -11,8 +11,8 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
-import { createElement } from "react"
-import { prerender } from "react-dom/static"
+import * as React from "react"
+import * as ReactDOMStatic from "react-dom/static"
 import { vi } from "vitest"
 import { progressKey } from "@inventory/review/SavedProgress"
 import { openPage, signedInAs, pageStart } from "./support/page.ts"
@@ -85,7 +85,9 @@ const load: {
     const drawn = Effect.suspend(() => {
       drawing.mounted.length = 0
       return Effect.promise(() =>
-        prerender(createElement(atomReact.RegistryContext, { value: registry }, createElement(workspace.default)))
+        ReactDOMStatic.prerender(
+          React.createElement(atomReact.RegistryContext, { value: registry }, React.createElement(workspace.default))
+        )
       )
     }).pipe(Effect.flatMap(({ prelude }) => Effect.promise(() => new Response(prelude).text())))
     return { page, registry, imports, member, drawn }

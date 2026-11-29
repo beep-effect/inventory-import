@@ -31,22 +31,8 @@ import * as Order from "effect/Order"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { Direction as DirectionPrimitive, Slot as SlotPrimitive } from "radix-ui"
-import {
-  createContext,
-  // oxlint-disable-next-line no-restricted-imports -- the parts read what the bar was drawn with (file header)
-  useContext,
-  useId
-} from "react"
-import type {
-  ComponentProps,
-  ComponentRef,
-  FocusEvent as ReactFocusEvent,
-  KeyboardEvent as ReactKeyboardEvent,
-  MouseEvent as ReactMouseEvent,
-  Ref,
-  RefCallback
-} from "react"
-import { createPortal } from "react-dom"
+import * as React from "react"
+import * as ReactDOM from "react-dom"
 
 import { Button } from "@inventory/ui/components/button"
 import { drawnRefs, keepOne, refKey } from "@inventory/ui/components/data-grid/data-grid-state"
@@ -64,13 +50,13 @@ const EVENT_OPTIONS = { bubbles: false, cancelable: true }
 type Direction = "ltr" | "rtl"
 type Orientation = "horizontal" | "vertical"
 
-interface DivProps extends ComponentProps<"div"> {
+interface DivProps extends React.ComponentProps<"div"> {
   asChild?: boolean
 }
 
-type RootElement = ComponentRef<typeof ActionBar>
-type ItemElement = ComponentRef<typeof ActionBarItem>
-type CloseElement = ComponentRef<typeof ActionBarClose>
+type RootElement = React.ComponentRef<typeof ActionBar>
+type ItemElement = React.ComponentRef<typeof ActionBarItem>
+type CloseElement = React.ComponentRef<typeof ActionBarClose>
 
 function focusFirst(candidates: ReadonlyArray<HTMLElement>, preventScroll = false) {
   const PREVIOUSLY_FOCUSED_ELEMENT = document.activeElement
@@ -100,10 +86,11 @@ interface ActionBarContextValue {
   readonly group: string | null
 }
 
-const ActionBarContext = createContext<ActionBarContextValue | null>(null)
+const ActionBarContext = React.createContext<ActionBarContextValue | null>(null)
 
 function useActionBarContext(consumerName: string) {
-  const context = useContext(ActionBarContext)
+  // oxlint-disable-next-line no-restricted-properties -- the parts read what the bar was drawn with (file header)
+  const context = React.useContext(ActionBarContext)
   if (context === null) {
     throw new Error(`\`${consumerName}\` must be used within \`${ROOT_NAME}\``)
   }
@@ -120,7 +107,7 @@ function groupOf(context: ActionBarContextValue, consumerName: string) {
 
 type Cleanup = () => void
 
-function setRef<T>(ref: Ref<T>, value: T | null): Cleanup | undefined {
+function setRef<T>(ref: React.Ref<T>, value: T | null): Cleanup | undefined {
   if (typeof ref === "function") {
     const cleanup = ref(value)
     return typeof cleanup === "function" ? cleanup : undefined
@@ -133,7 +120,7 @@ function setRef<T>(ref: Ref<T>, value: T | null): Cleanup | undefined {
  * Gives `node` to a caller's ref, as Radix's `useComposedRefs` gave it, and returns what takes it back: the cleanup
  * the ref returned runs, or a ref that returned none is set to null.
  */
-function attachRef<T>(ref: Ref<T> | undefined, node: T): Cleanup {
+function attachRef<T>(ref: React.Ref<T> | undefined, node: T): Cleanup {
   if (ref === undefined) return () => undefined
   const cleanup = setRef(ref, node)
   return () => {
@@ -166,14 +153,14 @@ interface Bar {
   /** Writes the box the document's listener reads. */
   readonly draw: (drawn: EscapeHandlers) => void
   /** What the root's ref does with its element, given to the caller's ref (held by `rootRefs`). */
-  readonly onScreen: (userRef: Ref<RootElement> | undefined) => RefCallback<RootElement>
+  readonly onScreen: (userRef: React.Ref<RootElement> | undefined) => React.RefCallback<RootElement>
   readonly keepContext: Keep<ActionBarContextValue>
 }
 
 function makeBar(): Bar {
   const drawn = MutableRef.make<EscapeHandlers>({ onEscapeKeyDown: undefined, onOpenChange: undefined })
   const onScreenFor =
-    (userRef: Ref<RootElement> | undefined): RefCallback<RootElement> =>
+    (userRef: React.Ref<RootElement> | undefined): React.RefCallback<RootElement> =>
     (node) => {
       if (node === null) return undefined
       const release = attachRef(userRef, node)
@@ -238,7 +225,7 @@ interface ItemPart {
   /** Writes the box, and asks for the group's settle when the item changed. Nothing else is written during the draw. */
   readonly draw: (drawn: ItemDrawn) => void
   /** Files the item with its group while its element is on screen, and gives it to the caller's ref (`itemRefs`). */
-  readonly refFor: (userRef: Ref<ItemElement> | undefined) => RefCallback<ItemElement>
+  readonly refFor: (userRef: React.Ref<ItemElement> | undefined) => React.RefCallback<ItemElement>
 }
 
 /** One item of a group, filed while its element is on screen, with the box its draws write. */
@@ -283,7 +270,7 @@ function makeGroup(id: string, registry: AtomRegistry.AtomRegistry): FocusGroup 
   const makeItem = (itemId: string): ItemPart => {
     const drawn = MutableRef.make<ItemDrawn>({ disabled: false })
     const refWith =
-      (userRef: Ref<ItemElement> | undefined): RefCallback<ItemElement> =>
+      (userRef: React.Ref<ItemElement> | undefined): React.RefCallback<ItemElement> =>
       (node) => {
         if (node === null) return undefined
         const release = attachRef(userRef, node)
@@ -380,7 +367,7 @@ function ActionBar(props: ActionBarProps) {
     ...rootProps
   } = props
 
-  const instance = useId()
+  const instance = React.useId()
   const bar = useAtomValue(actionBarInstance(instance))
   bar.draw({ onEscapeKeyDown, onOpenChange })
   const rootRef = useAtomValue(rootRefs(refKey([instance, ref])))
@@ -406,7 +393,7 @@ function ActionBar(props: ActionBarProps) {
 
   return (
     <ActionBarContext.Provider value={contextValue}>
-      {createPortal(
+      {ReactDOM.createPortal(
         <RootPrimitive
           role="toolbar"
           aria-orientation={orientation}
@@ -469,7 +456,7 @@ function ActionBarGroup(props: DivProps) {
 
   const context = useActionBarContext(GROUP_NAME)
   const { dir, orientation } = context
-  const group = useAtomValue(focusGroup(useId()))
+  const group = useAtomValue(focusGroup(React.useId()))
   const isTabbingBackOut = useAtomValue(groupTabbingBackOut(group.id))
   const focusableItemCount = useAtomValue(groupFocusableCount(group.id))
 
@@ -478,14 +465,14 @@ function ActionBarGroup(props: DivProps) {
     group: group.id
   }))
 
-  const onBlur = (event: ReactFocusEvent<HTMLDivElement>) => {
+  const onBlur = (event: React.FocusEvent<HTMLDivElement>) => {
     onBlurProp?.(event)
     if (event.defaultPrevented) return
 
     group.registry.set(groupTabbingBackOut(group.id), false)
   }
 
-  const onFocus = (event: ReactFocusEvent<HTMLDivElement>) => {
+  const onFocus = (event: React.FocusEvent<HTMLDivElement>) => {
     onFocusProp?.(event)
     if (event.defaultPrevented) return
 
@@ -506,7 +493,7 @@ function ActionBarGroup(props: DivProps) {
     MutableRef.set(group.clickFocus, false)
   }
 
-  const onMouseDown = (event: ReactMouseEvent<HTMLDivElement>) => {
+  const onMouseDown = (event: React.MouseEvent<HTMLDivElement>) => {
     onMouseDownProp?.(event)
     if (event.defaultPrevented) return
 
@@ -538,7 +525,7 @@ function ActionBarGroup(props: DivProps) {
   )
 }
 
-interface ActionBarItemProps extends Omit<ComponentProps<typeof Button>, "onSelect"> {
+interface ActionBarItemProps extends Omit<React.ComponentProps<typeof Button>, "onSelect"> {
   onSelect?: (event: Event) => void
 }
 
@@ -560,14 +547,14 @@ function ActionBarItem(props: ActionBarItemProps) {
   const group = useAtomValue(focusGroup(groupOf(context, ITEM_NAME)))
   const tabStopId = useAtomValue(groupTabStop(group.id))
 
-  const itemId = useId()
+  const itemId = React.useId()
   const isTabStop = tabStopId === itemId
   const part = useAtomValue(group.itemOf(itemId))
   const itemRef = useAtomValue(itemRefs(refKey([itemId, ref])))
   itemRef.draw(part.refFor(ref))
   part.draw({ disabled: disabled === true })
 
-  const onClick = (event: ReactMouseEvent<ItemElement>) => {
+  const onClick = (event: React.MouseEvent<ItemElement>) => {
     onClickProp?.(event)
     if (event.defaultPrevented) return
 
@@ -592,14 +579,14 @@ function ActionBarItem(props: ActionBarItemProps) {
     }
   }
 
-  const onFocus = (event: ReactFocusEvent<ItemElement>) => {
+  const onFocus = (event: React.FocusEvent<ItemElement>) => {
     onFocusProp?.(event)
     if (event.defaultPrevented) return
 
     group.registry.set(groupTabStop(group.id), itemId)
   }
 
-  const onKeyDown = (event: ReactKeyboardEvent<ItemElement>) => {
+  const onKeyDown = (event: React.KeyboardEvent<ItemElement>) => {
     onKeyDownProp?.(event)
     if (event.defaultPrevented) return
 
@@ -649,7 +636,7 @@ function ActionBarItem(props: ActionBarItemProps) {
     }
   }
 
-  const onMouseDown = (event: ReactMouseEvent<ItemElement>) => {
+  const onMouseDown = (event: React.MouseEvent<ItemElement>) => {
     onMouseDownProp?.(event)
     if (event.defaultPrevented) return
 
@@ -679,7 +666,7 @@ function ActionBarItem(props: ActionBarItemProps) {
   )
 }
 
-interface ActionBarCloseProps extends ComponentProps<"button"> {
+interface ActionBarCloseProps extends React.ComponentProps<"button"> {
   asChild?: boolean
 }
 
@@ -688,7 +675,7 @@ function ActionBarClose(props: ActionBarCloseProps) {
 
   const { onOpenChange } = useActionBarContext(CLOSE_NAME)
 
-  const onCloseClick = (event: ReactMouseEvent<CloseElement>) => {
+  const onCloseClick = (event: React.MouseEvent<CloseElement>) => {
     onClick?.(event)
     if (event.defaultPrevented) return
 

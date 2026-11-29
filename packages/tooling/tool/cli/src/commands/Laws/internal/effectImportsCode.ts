@@ -10,6 +10,7 @@ import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
+import { dual } from "effect/Function"
 import { parseSync } from "oxc-parser"
 import { ImportFault, RepairLeft } from "../EffectImports.schema.ts"
 import {
@@ -24,32 +25,38 @@ import {
   shapeOf
 } from "./effectImportsJudge.ts"
 import type { Hit, Installed, Specifier } from "./effectImportsJudge.ts"
+import { isNode } from "./tryCode.ts"
+import type { Node } from "./tryCode.ts"
 
-/** A node of the syntax tree. */
-type Node = Readonly<Record<string, unknown>> & { readonly type: string; readonly start: number; readonly end: number }
-
-const isNode = (value: unknown): value is Node =>
-  P.isObject(value) && P.isString(value["type"]) && P.isNumber(value["start"]) && P.isNumber(value["end"])
-const nodes = (value: unknown): ReadonlyArray<Node> => (A.isArray(value) ? A.filter(value, isNode) : [])
+/** The nodes of a list in the tree. */
+export const nodes = (value: unknown): ReadonlyArray<Node> => (A.isArray(value) ? A.filter(value, isNode) : [])
+/** The node under one key. */
 const child = (node: Node, key: string): O.Option<Node> => O.liftPredicate(node[key], isNode)
+/** The string under one key. */
 const text = (node: Node, key: string): O.Option<string> => O.liftPredicate(node[key], P.isString)
-const nameOf = (node: Node): string => O.getOrElse(text(node, "name"), () => "")
-const typeIs = (node: Node, ...types: ReadonlyArray<string>): boolean => A.contains(types, node.type)
+/** The name of an identifier. */
+export const nameOf = (node: Node): string => O.getOrElse(text(node, "name"), () => "")
+/** Whether a node is one of these types. */
+export const typeIs = (node: Node, ...types: ReadonlyArray<string>): boolean => A.contains(types, node.type)
 
 const children = (node: Node): ReadonlyArray<Node> =>
   A.flatMap(R.toEntries(node), ([key, value]) =>
     key === "parent" ? [] : A.isArray(value) ? A.filter(value, isNode) : isNode(value) ? [value] : []
   )
+/** Every node under one, each with its parent, the node first. */
 const walk = (node: Node, parent: O.Option<Node>, visit: (node: Node, parent: O.Option<Node>) => void): void => {
   visit(node, parent)
   for (const next of children(node)) walk(next, O.some(node), visit)
 }
 
 /** The specifier an import, a re-export or a dynamic import names, when it is a string. */
-const sourceOf = (node: Node): O.Option<string> => O.flatMap(child(node, "source"), (source) => text(source, "value"))
-const localOf = (specifier: Node): string => O.getOrElse(O.map(child(specifier, "local"), nameOf), () => "")
+export const sourceOf = (node: Node): O.Option<string> =>
+  O.flatMap(child(node, "source"), (source) => text(source, "value"))
+/** The name an import specifier binds. */
+export const localOf = (specifier: Node): string => O.getOrElse(O.map(child(specifier, "local"), nameOf), () => "")
 
-const specifiersOf = (declaration: Node): ReadonlyArray<Specifier> =>
+/** What one import declaration binds. */
+export const specifiersOf = (declaration: Node): ReadonlyArray<Specifier> =>
   A.map(nodes(declaration["specifiers"]), (specifier): Specifier => {
     const type = declaration["importKind"] === "type" || specifier["importKind"] === "type"
     const local = localOf(specifier)
@@ -90,6 +97,7 @@ const boundNames = (program: Node): ReadonlyArray<string> => {
   })
 }
 
+/** The program and the comments of one file. */
 const parse = (path: string, source: string) => {
   const parsed = parseSync(path, source)
   return { program: O.liftPredicate<unknown, Node>(parsed.program, isNode), comments: parsed.comments }
@@ -222,6 +230,7 @@ interface Edit {
   readonly replacement: string
 }
 
+/** Edits from the end of the text back, so each keeps the offsets of the ones before it. */
 const latestFirst = Order.mapInput(Order.flip(Order.Number), (edit: { readonly start: number }) => edit.start)
 
 /**
@@ -372,18 +381,10 @@ export const repairCode =
         })
       : []
 
-    const sorted = A.sort(A.flatten([importEdits, referenceEdits, commentEdits]), latestFirst)
     // A reference inside a comment that was rewritten whole cannot happen; overlapping edits would be a bug.
-    const overlapping = A.some(sorted, (edit, index) => {
-      const before = sorted[index - 1]
-      return index > 0 && before !== undefined && edit.end > before.start
-    })
-    if (overlapping) return { text: source, left: [RepairLeft.cases.Overlap.make({})] }
-    const edited = A.reduce(
-      sorted,
-      source,
-      (so, edit) => Str.slice(0, edit.start)(so) + edit.replacement + Str.slice(edit.end)(so)
-    )
+    const applied = editedText(source, A.flatten([importEdits, referenceEdits, commentEdits]))
+    if (O.isNone(applied)) return { text: source, left: [RepairLeft.cases.Overlap.make({})] }
+    const edited = applied.value
     // Import statements inside comments.
     const again = parse(path, edited)
     const next = A.reduce(A.sort(again.comments, latestFirst), edited, (so, comment) => {
@@ -393,3 +394,79 @@ export const repairCode =
     })
     return { text: next, left }
   }
+
+/**
+ * The node under one key, as a function of the node or of the key.
+ *
+ * @category tree
+ */
+export const childOf: {
+  (key: string): (node: Node) => O.Option<Node>
+  (node: Node, key: string): O.Option<Node>
+} = dual(2, child)
+
+/**
+ * Every node under one, each with its parent, the node first.
+ *
+ * @category tree
+ */
+export const walkTree: {
+  (parent: O.Option<Node>, visit: (node: Node, parent: O.Option<Node>) => void): (node: Node) => void
+  (node: Node, parent: O.Option<Node>, visit: (node: Node, parent: O.Option<Node>) => void): void
+} = dual(3, walk)
+
+/**
+ * The program and the comments of one file.
+ *
+ * @category tree
+ */
+export const parseFile: {
+  (source: string): (path: string) => ReturnType<typeof parse>
+  (path: string, source: string): ReturnType<typeof parse>
+} = dual(2, parse)
+
+/**
+ * Whether an identifier is a property's name at its place, not a reference to a binding.
+ *
+ * @category tree
+ */
+export const isPropertyName: {
+  (parent: Node): (node: Node) => boolean
+  (node: Node, parent: Node): boolean
+} = dual(2, isName)
+
+/**
+ * Whether an identifier declares a new binding at its place, which would shadow an import of the same name.
+ *
+ * @category tree
+ */
+export const isDeclaration: {
+  (parent: Node): (node: Node) => boolean
+  (node: Node, parent: Node): boolean
+} = dual(2, declares)
+
+/**
+ * `source` with `edits` written in, the latest first so each place is read before the text moves; none when two
+ * edits overlap, which would be a bug of the repair that made them.
+ *
+ * @example editedText("ab", [{ start: 0, end: 1, replacement: "x" }]) // O.some("xb")
+ */
+export const editedText: {
+  (edits: ReadonlyArray<Edit>): (source: string) => O.Option<string>
+  (source: string, edits: ReadonlyArray<Edit>): O.Option<string>
+} = dual(2, (source: string, edits: ReadonlyArray<Edit>): O.Option<string> => {
+  const sorted = A.sort(edits, latestFirst)
+  const overlapping = A.some(sorted, (edit, index) => {
+    const before = sorted[index - 1]
+    return index > 0 && before !== undefined && edit.end > before.start
+  })
+  return overlapping
+    ? O.none()
+    : O.some(
+        A.reduce(
+          sorted,
+          source,
+          (so, edit) => Str.slice(0, edit.start)(so) + edit.replacement + Str.slice(edit.end)(so)
+        )
+      )
+})

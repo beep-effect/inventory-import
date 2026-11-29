@@ -17,7 +17,7 @@ import type {
   RowView,
   ReviewWords,
   Why
-} from "@inventory/review/ReviewTypes"
+} from "../../ReviewRegion.schema.ts"
 import * as A from "effect/Array"
 import * as R from "effect/Record"
 import { dual, identity } from "effect/Function"

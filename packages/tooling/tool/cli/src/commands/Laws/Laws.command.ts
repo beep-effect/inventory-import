@@ -320,8 +320,11 @@ export const fastRefreshCommand = Command.make("fast-refresh", {}, () =>
   Effect.flatMap(fastRefresh(), emit(fastRefreshSentence))
 ).pipe(Command.withDescription("Every file of screens exports components only, so fast refresh keeps its state"))
 
-/** `laws effect-imports [--write] [files]`: every Effect import from its own path under its own name. */
-export const effectImportsCommand = Command.make("effect-imports", { write, check, files }, (flags) =>
+/**
+ * `laws imports [--write] [files]`: every Effect import from its own path under its own name, and every path and React
+ * import as `docs/standards/imports.md` writes it.
+ */
+export const importsCommand = Command.make("imports", { write, check, files }, (flags) =>
   Effect.flatMap(effectImports(flags.files, flags.write), emit(effectImportsSentence))
 ).pipe(Command.withDescription("Every Effect import comes from its module's own path under its one name"))
 
@@ -361,7 +364,7 @@ export const lawsCommand = Command.make("laws").pipe(
     deprecatedApisCommand,
     diagnosticsCommand,
     dualCommand,
-    effectImportsCommand,
+    importsCommand,
     emptyChecksCommand,
     encodedCommand,
     exportsCommand,

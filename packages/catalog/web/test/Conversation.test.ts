@@ -6,7 +6,7 @@ import * as A from "effect/Array"
 import * as O from "effect/Option"
 import { vi } from "vitest"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
-import { answererName, Entry, lastAnsweredByRules, readConversation } from "../src/Conversation.state.ts"
+import { answererName, Entry, lastAnsweredByRules, readConversation } from "@inventory/catalog-web/Conversation"
 
 const entry = (answeredBy: AnsweredBy | null): Entry =>
   Entry.make({
