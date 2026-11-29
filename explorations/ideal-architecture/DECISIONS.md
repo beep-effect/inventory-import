@@ -3115,3 +3115,48 @@ so the ban there is a change to beep-effect, which a later `vendor sync` brings 
 same.
 
 Reverse: delete `throw:check` from the check lists and the law; the throws it replaced need not come back.
+
+### 2026-11-29 — native array and string methods, round one: what moves to `effect/Array`, `effect/String` and `effect/Record`
+
+Question: `preferEffectArray`, `preferEffectString` and `preferEffectRecord` are `error` in the root profile, yet
+native calls remain because the six packages with screens (stage C: `@inventory/catalog-web`, `@inventory/review`,
+`@inventory/ui`'s own code, `@inventory/access-web`, `@inventory/client` and the app's `src/web`) turn them off and
+count 354 findings against ceilings (273 array, 63 string, 18 record), and because the rules never flag `.includes`,
+`.slice`, `.at`, `.indexOf`, `.lastIndexOf`, `.sort`, `.reverse`, `.concat` on a list, nor `Array.from`. What does the
+migration cover; does the fourth stage C rule, `missingPipeableSignature` (32 findings), go too; are the vendored ui
+components and the kit's hashed files in it; and are the plain `.mjs` scripts?
+Answer: I chose each; the agent recommended the same each time.
+
+- The 354 findings are fixed and the three rules are on in those packages. The methods the rules miss are held by a
+  new law, `native-arrays:check` (ID-3 in `docs/standards/idioms.md`), syntax-only as `empty-checks:check` is, and
+  its places swept to none. Mutation (`push`, `splice`, `pop`, `shift`, about 427 places, mostly accumulators in the
+  tooling's tree walkers), `.length` (about 1,445) and indexing (about 480) stay: they have no `effect/Array` twin
+  that keeps the code's cost and meaning. Rejected: the three rules only, which leaves the missed methods legal
+  everywhere; everything, mutation included, about 2,500 more places with copies in hot loops.
+- `missingPipeableSignature`'s 32 are given dual signatures, and stage C is deleted: the five packages with no other
+  exception lose their `tsconfig.base.json` and `strict-ceiling.json` and extend the root profile;
+  `@inventory/ui` keeps its file for stage D and its ceiling file at 0 for the plugin-block drift check;
+  `quality ceilings` caps the sum at 0. Rejected: keeping stage C for the one rule.
+- The vendored ui components and hooks (stage D) and beep-effect's hashed kit files are left as they are; the new law
+  leaves both out. Rejected: rewriting the shadcn components, which makes each upstream update a manual merge.
+- The `.mjs` scripts and `public/theme-init.js` are left out; the law reads TypeScript only. Rejected: converting the
+  scripts to `.ts`, a change of its own.
+
+Reverse: delete the law and its ledger, and put the stage C override back in the six packages with ceilings at their
+counts. The migrated calls stay correct either way.
+
+### 2026-11-29 — native array and string methods, round two: byte arrays and a union's `guards.sort`
+
+Question: the native-arrays law also names 7 places in 3 files that scan a `Uint8Array` of a file's bytes
+(`catalog/web`'s `internal/spreadsheet/read.ts`, `foundation/modeling/csv`'s `Csv.ts`, the tooling's
+`VendorCheck.check.ts`), which `effect/Array` does not cover, and one call that is no array method at all,
+`ViewChange.guards.sort(change)` in `TableView.rules.ts`, the guard `S.TaggedUnion` writes for its `sort` case.
+Answer: I chose each; the agent recommended the same each time.
+
+- The three byte-reading files are the law's named exceptions, each at its exact number of places, with the reason
+  "a Uint8Array of a file's bytes, which effect/Array does not cover". Rejected: copying the bytes into a list first,
+  which slows every upload's binary check and every CSV chunk.
+- The law does not read a call on a `.guards` member: its keys are case names. A test holds it. Rejected: a one-place
+  exception; `S.is(ViewChange.cases.sort)(change)`, which reads unlike its four neighbours.
+
+Reverse: drop the exceptions and the `.guards` clause from `nativeArraysSpec` and `nativeArrayCalls`.
