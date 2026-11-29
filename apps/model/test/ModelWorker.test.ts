@@ -15,6 +15,7 @@
  */
 import { Memory } from "@alchemy.run/better-auth/Memory"
 import * as Domain from "@alchemy.run/domain"
+import type { Internals } from "@alchemy.run/domain/Model"
 import { describe, expect, it, layer } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import { accessMemory } from "@inventory/access-domain/Access.memory"
@@ -23,15 +24,21 @@ import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { NotPermitted } from "@inventory/usage-domain/Allowance/commands/TakeCall.command"
+import type { DayUsedUp } from "@inventory/usage-domain/Allowance/commands/TakeCall.command"
+import type { AllowanceToday } from "@inventory/usage-domain/Allowance/AllowanceToday.view"
 import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
 import { UsageServerApi } from "@inventory/usage-domain/Usage.api"
 import { SessionSaidPerCall } from "@inventory/usage-domain/Actor/Session.middleware"
+import type { Session } from "@inventory/usage-domain/Actor/Session.middleware"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as HttpClient from "effect/http/HttpClient"
+import type * as HttpClientError from "effect/http/HttpClientError"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import type * as RpcMiddleware from "effect/rpc/RpcMiddleware"
+import type * as Scope from "effect/Scope"
 import type { HttpEffect } from "alchemy/Http"
 import { address } from "../src/Address.data.ts"
 import { workerOn } from "../src/Models.host.ts"
@@ -42,11 +49,19 @@ import { ana, as, hal, PeopleStillIn, saidPerCall, SessionTest, throughBinding }
 import type { MemoryDB } from "better-auth/adapters/memory"
 import { authStore, signedInMember, siteSecret, withWorkerSettings } from "./support/signIn.ts"
 
+/** What the usage model's member Api's read can fail with: its refusals, its session's, and the transport's. */
+type AllowanceReadError = Domain.Api.ReadError<(typeof AllowanceToday)["definition"]>
+
+/** What a call taken and read through the two Apis can fail with. */
+type UsageCallError = Domain.ConsistencyTimeout | AllowanceReadError | DayUsedUp | NotPermitted
+
 /** The address the binding is reached at: a Worker's binding takes any host, and the path chooses the Api. */
 const at = (path: string) => `http://model${path}`
 
 /** A Worker's `fetch`, and a client whose requests it answers, for the life of the test. */
-const bindingTo = Effect.fnUntraced(function* <E, R>(worker: Effect.Effect<{ readonly fetch: HttpEffect }, E, R>) {
+const bindingTo = Effect.fnUntraced(function* <E, R>(
+  worker: Effect.Effect<{ readonly fetch: HttpEffect }, E, R>
+): Effect.fn.Return<HttpClient.HttpClient, E, R | Scope.Scope> {
   const { fetch } = yield* worker
   const scope = yield* Effect.scope
   return throughBinding({ fetch, scope })
@@ -115,7 +130,11 @@ describe("the model's Worker", () => {
   )("behind a session", (it) => {
     it.effect(
       "takes TakeCall at the server prefix, and a member reads the count at the member prefix",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        UsageCallError,
+        RpcMiddleware.ForClient<Session> | Internals | Scope.Scope | Session
+      > {
         const client = yield* binding
         const server = yield* UsageServerApi.clientHttp(at(serverPrefix)).pipe(
           Effect.provideService(HttpClient.HttpClient, client)
@@ -131,7 +150,11 @@ describe("the model's Worker", () => {
 
     it.effect(
       "takes nothing when TakeCall is sent to the member prefix, whose Api serves no command",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        Domain.ConsistencyTimeout | AllowanceReadError,
+        RpcMiddleware.ForClient<Session> | Internals | Scope.Scope | Session
+      > {
         expect(UsageMemberApi.commands).toEqual([])
         const client = yield* binding
         const misrouted = yield* UsageServerApi.clientHttp(at(memberPrefix)).pipe(
@@ -151,7 +174,11 @@ describe("the model's Worker", () => {
 
     it.effect(
       "answers a path under neither prefix with a 404 and no body",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        HttpClientError.HttpClientError,
+        Internals | Scope.Scope | Session
+      > {
         const client = yield* binding
         const statuses = yield* Effect.forEach(
           ["/", "/members", "/servers/x", "/api/model"],
@@ -177,7 +204,7 @@ describe("the model's Worker", () => {
     it.effect(
       "acts as the member whose cookie the call carries: the call is taken, and the member reads the count",
       Effect.fnUntraced(
-        function* () {
+        function* (): Effect.fn.Return<void, UsageCallError, RpcMiddleware.ForClient<Session> | Scope.Scope> {
           const store = authStore()
           const signedIn = yield* signedInMember(store, dana)
           const client = yield* signedInWorker(store, [membershipOf(dana, signedIn.userId)])
@@ -201,7 +228,11 @@ describe("the model's Worker", () => {
     it.effect(
       "refuses every call with no session NotSignedIn, with the sentence to sign in, and takes nothing",
       Effect.fnUntraced(
-        function* () {
+        function* (): Effect.fn.Return<
+          void,
+          Domain.ConsistencyTimeout | AllowanceReadError,
+          RpcMiddleware.ForClient<Session> | Scope.Scope
+        > {
           const store = authStore()
           const signedIn = yield* signedInMember(store, dana)
           const client = yield* signedInWorker(store, [membershipOf(dana, signedIn.userId)])
@@ -232,7 +263,7 @@ describe("the model's Worker", () => {
     it.effect(
       "acts as the viewer whose cookie the call carries: the assistant's call is taken, a check's is refused NotPermitted",
       Effect.fnUntraced(
-        function* () {
+        function* (): Effect.fn.Return<void, UsageCallError, RpcMiddleware.ForClient<Session> | Scope.Scope> {
           const store = authStore()
           const signedIn = yield* signedInMember(store, vic)
           const client = yield* signedInWorker(store, [membershipOf(vic, signedIn.userId)])

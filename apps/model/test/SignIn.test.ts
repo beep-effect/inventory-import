@@ -56,7 +56,7 @@ const twoDaysOn = Effect.acquireRelease(
 describe("Better Auth on the model's Worker", () => {
   it.effect(
     "reads the session the site signed, from its cookie alone: the account, its organization and the session's end",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, BetterAuthError> {
       const store = authStore()
       const signedIn = yield* signedInMember(store, ana)
       const session = yield* readOn(store, signedIn.cookie, O.some(siteSecret))
@@ -77,7 +77,7 @@ describe("Better Auth on the model's Worker", () => {
 
   it.effect(
     "reads nobody from a cookie the Worker's secret did not sign",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, BetterAuthError> {
       const store = authStore()
       const signedIn = yield* signedInMember(store, ana)
       const session = yield* readOn(store, signedIn.cookie, O.some("another-secret-of-thirty-two-characters-or-more"))
@@ -87,7 +87,7 @@ describe("Better Auth on the model's Worker", () => {
 
   it.effect(
     "reads nobody from a request with no cookie",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, BetterAuthError> {
       const store = authStore()
       const session = yield* readOn(store, "", O.some(siteSecret))
       expect(session).toEqual(O.none())
@@ -96,7 +96,7 @@ describe("Better Auth on the model's Worker", () => {
 
   it.effect(
     "ends a call as a fault of the Worker when the stack gave it no secret, or a short one",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const store = authStore()
       const signedIn = yield* signedInMember(store, ana)
       const none = yield* readOn(store, signedIn.cookie, O.none()).pipe(Effect.exit)
@@ -108,7 +108,7 @@ describe("Better Auth on the model's Worker", () => {
 
   it.effect(
     "leaves a day-old session for the site to renew: the model's read moves no end, so the site still sends the cookie",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, BetterAuthError, Scope.Scope> {
       const store = authStore()
       const signedIn = yield* signedInMember(store, ana)
       // Two days on, past Better Auth's day (`updateAge`) after which a read renews the session.
@@ -128,7 +128,7 @@ describe("Better Auth on the model's Worker", () => {
 
   it.effect(
     "answers every request of its own 404: sign-in is the site's",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, BetterAuthError, Scope.Scope> {
       const auth = yield* modelAuth(authStore()).pipe(Layer.build, Effect.map(Context.get(BetterAuth)))
       const response = yield* auth.handle(new Request("http://model/api/auth/sign-in/email", { method: "POST" }))
       expect(response.status).toBe(404)

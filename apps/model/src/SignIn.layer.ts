@@ -20,6 +20,7 @@ import { BetterAuth } from "@beep/better-auth/BetterAuth"
 import type { BetterAuthShape } from "@beep/better-auth/BetterAuth"
 import { BetterAuthError } from "@beep/better-auth/BetterAuthError"
 import { AuthSecret, authSessionOf, resolveAuthSecret } from "@beep/better-auth/BetterAuthSession"
+import type { AuthSession } from "@beep/better-auth/BetterAuthSession"
 import type { D1Database } from "@cloudflare/workers-types"
 import { authRules } from "@inventory/access-host/AuthOptions"
 import { SessionLookupLive } from "@inventory/access-host/SessionLookup"
@@ -100,10 +101,14 @@ export const ModelSignIn = (settings: { readonly secureCookies: boolean }) =>
       const failedAt = (operation: "handle" | "session") => (cause: unknown) =>
         BetterAuthError.make({ operation, cause })
       const publicOrigin: BetterAuthShape["publicOrigin"] = O.none()
-      const handle: BetterAuthShape["handle"] = Effect.fn("BetterAuth.handle")(function* () {
-        return yield* Effect.succeed(new Response(null, { status: 404 }))
-      })
-      const session: BetterAuthShape["session"] = Effect.fn("BetterAuth.session")(function* (headers: Headers) {
+      const handle: BetterAuthShape["handle"] = Effect.fn("BetterAuth.handle")(
+        function* (): Effect.fn.Return<Response> {
+          return yield* Effect.succeed(new Response(null, { status: 404 }))
+        }
+      )
+      const session: BetterAuthShape["session"] = Effect.fn("BetterAuth.session")(function* (
+        headers: Headers
+      ): Effect.fn.Return<O.Option<AuthSession>, BetterAuthError> {
         // One Better Auth instance for this lookup: Alchemy's package makes one per execution, on its scope.
         const answer = yield* auth
           .getSession(headers)

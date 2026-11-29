@@ -16,6 +16,8 @@ import * as Output from "alchemy/Output"
 import { RuntimeContext } from "alchemy/RuntimeContext"
 import * as State from "alchemy/State"
 import * as A from "effect/Array"
+import type * as Cause from "effect/Cause"
+import type * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
@@ -42,16 +44,22 @@ interface Bound {
 
 /** Every key `layer` binds onto the Worker while it is built, with its value resolved as a deploy resolves it. */
 const boundBy = Effect.fnUntraced(
-  function* <E>(layer: Layer.Layer<never, E>) {
+  function* <E>(
+    layer: Layer.Layer<never, E>
+  ): Effect.fn.Return<
+    HashMap.HashMap<string, Bound>,
+    E | Config.ConfigError | Output.InvalidReferenceError | Output.MissingSourceError,
+    State.State
+  > {
     const bound = yield* Ref.make(HashMap.empty<string, Output.Output>())
     const context = RuntimeContext.of({
       Type: "Test",
       id: "ModelWorker",
       env: {},
-      get: Effect.fn("RuntimeContext.get")(function* () {
+      get: Effect.fn("RuntimeContext.get")(function* (): Effect.fn.Return<undefined> {
         return yield* Effect.undefined
       }),
-      set: Effect.fn("RuntimeContext.set")(function* (key, output) {
+      set: Effect.fn("RuntimeContext.set")(function* (key, output): Effect.fn.Return<string> {
         yield* Ref.update(bound, HashMap.set(key, output))
         return key
       })
@@ -84,6 +92,9 @@ const Destinations = S.Array(
   })
 ).pipe(S.fromJsonString)
 
+/** The decoded value of `Destinations`. */
+type Destinations = typeof Destinations.Type
+
 /** Each signal under the collector's base address, with `headers` on each. */
 const toCollector = (headers: Record<string, string>) => [
   {
@@ -94,7 +105,12 @@ const toCollector = (headers: Record<string, string>) => [
 ]
 
 /** The one key the exporter binds: how it is stored, and the destinations it holds. */
-const exportersOf = Effect.fnUntraced(function* (bound: HashMap.HashMap<string, Bound>) {
+const exportersOf = Effect.fnUntraced(function* (
+  bound: HashMap.HashMap<string, Bound>
+): Effect.fn.Return<
+  { readonly secret: boolean; readonly destinations: Destinations },
+  Cause.NoSuchElementError | S.SchemaError
+> {
   expect(A.fromIterable(HashMap.keys(bound))).toEqual(["ALCHEMY_OTEL_EXPORTERS"])
   const exporters = yield* HashMap.get(bound, "ALCHEMY_OTEL_EXPORTERS").pipe(Effect.fromOption)
   return { secret: exporters.secret, destinations: yield* S.decodeEffect(Destinations)(exporters.text) }
@@ -103,7 +119,10 @@ const exportersOf = Effect.fnUntraced(function* (bound: HashMap.HashMap<string, 
 describe("the model Worker's exporter", () => {
   it.effect(
     "is none for a stage with no collector: nothing is bound",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Config.ConfigError | Output.InvalidReferenceError | Output.MissingSourceError
+    > {
       const forNone = yield* O.none<Collector>().pipe(exporterFor, boundBy)
       // What the Worker builds when the stack hands it nothing.
       const given = yield* boundBy(ModelTelemetry)
@@ -113,7 +132,14 @@ describe("the model Worker's exporter", () => {
 
   it.effect(
     "binds Alchemy's OTLP destinations, and only them, as a secret, for the collector the stack hands it",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | Config.ConfigError
+      | Output.InvalidReferenceError
+      | Output.MissingSourceError
+      | Cause.NoSuchElementError
+      | S.SchemaError
+    > {
       const forStaging = yield* O.some(staging).pipe(exporterFor, boundBy, Effect.flatMap(exportersOf))
       const given = yield* boundBy(ModelTelemetry).pipe(
         Effect.provideService(ModelWorkerCollector, O.some(staging)),
@@ -126,7 +152,14 @@ describe("the model Worker's exporter", () => {
 
   it.effect(
     "binds them as plain text for a collector that asks for no header, which holds no credential",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | Config.ConfigError
+      | Output.InvalidReferenceError
+      | Output.MissingSourceError
+      | Cause.NoSuchElementError
+      | S.SchemaError
+    > {
       const forOpen = yield* O.some(open).pipe(exporterFor, boundBy, Effect.flatMap(exportersOf))
       expect(forOpen).toEqual({ secret: false, destinations: toCollector({}) })
     })

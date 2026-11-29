@@ -32,7 +32,9 @@ import * as Layer from "effect/Layer"
  *
  * @category behaviour
  */
-export const verdictOn = Effect.fn("Usage.Session.verdictOn")(function* (headers: Headers.Headers) {
+export const verdictOn = Effect.fn("Usage.Session.verdictOn")(function* (
+  headers: Headers.Headers
+): Effect.fn.Return<SessionVerdict, NotSignedIn, SessionLookup> {
   const sessions = yield* SessionLookup
   const verdict = yield* sessions.verdictOf(headers)
   yield* Domain.setExpiry(verdict.until.pipe(DateTime.toEpochMillis))
@@ -59,7 +61,10 @@ export const asSessionMember: {
   ): Effect.Effect<A, E | NotSignedIn, Exclude<R, CurrentActor> | SessionLookup>
 } = dual(
   2,
-  Effect.fn("Usage.Session")(function* <A, E, R>(self: Effect.Effect<A, E, R>, headers: Headers.Headers) {
+  Effect.fn("Usage.Session")(function* <A, E, R>(
+    self: Effect.Effect<A, E, R>,
+    headers: Headers.Headers
+  ): Effect.fn.Return<A, E | NotSignedIn, SessionLookup | Exclude<R, CurrentActor>> {
     const verdict = yield* verdictOn(headers)
     const who = SessionVerdict.annotations(verdict)
     yield* Effect.annotateCurrentSpan(who)
