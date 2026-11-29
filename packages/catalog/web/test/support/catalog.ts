@@ -17,7 +17,7 @@ import { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import * as Effect from "effect/Effect"
 import * as ManagedRuntime from "effect/ManagedRuntime"
 import { CatalogClient, configureCatalog } from "../../src/Catalog.runtime.ts"
-import type { CatalogApiClient, CatalogBinding } from "../../src/Catalog.runtime.ts"
+import type { CatalogApiClient, CatalogBinding, CatalogClientShape } from "../../src/Catalog.runtime.ts"
 
 declare const typedClient: CatalogApiClient
 export type SaveAnswer = Effect.Success<ReturnType<typeof typedClient.imports.decide<"decoded-only">>>
@@ -64,6 +64,15 @@ export const catalogClientWith = (endpoints: EndpointStandIns): CatalogApiClient
   )
 }
 
+/** Exposes the test client through the same service the screen reads. */
+export const catalogLayer = (client: CatalogApiClient): Layer.Layer<CatalogClient> =>
+  Layer.sync(CatalogClient, () => {
+    const imports: CatalogClientShape["imports"] = client.imports
+    const items: CatalogClientShape["items"] = client.items
+    const assistant: CatalogClientShape["assistant"] = client.assistant
+    return CatalogClient.of({ imports, items, assistant })
+  })
+
 /**
  * A registry whose catalog client answers with `endpoints`; the calls made outside atoms (the review's saver) reach
  * the same stand-in. With `idleTTL`, it keeps an atom nobody reads for that long, as the app's does for 400 ms; with
@@ -89,14 +98,12 @@ export const registryFor = (input: {
   const client = catalogClientWith(input.endpoints)
   const run: CatalogBinding["call"] = (use) => Effect.runPromise(use(client))
   const callWrite =
-    input.writesRetried === true
-      ? makeApi(ManagedRuntime.make(Layer.succeed(CatalogClient, client)), CatalogClient).callWrite
-      : run
+    input.writesRetried === true ? makeApi(ManagedRuntime.make(catalogLayer(client)), CatalogClient).callWrite : run
   const runtime = ManagedRuntime.make(Layer.empty)
   configureCatalog({ call: run, callWrite, fork: (use) => runtime.runFork(use(client)), runtime, apiPrefix: "/api/v1" })
   return AtomRegistry.make({
     initialValues: [
-      provideApi(Layer.succeed(CatalogClient, client)),
+      provideApi(catalogLayer(client)),
       ...O.toArray(O.map(input.signedIn, provideMember)),
       ...O.toArray(O.map(input.asked, provideWhoIsSignedInAsked))
     ],
