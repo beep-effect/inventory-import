@@ -10,6 +10,7 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
+import type * as Scope from "effect/Scope"
 import * as Stdio from "effect/Stdio"
 import * as Stream from "effect/Stream"
 import * as ChildProcess from "effect/process/ChildProcess"
@@ -47,6 +48,14 @@ export interface AppShape {
   readonly capture: (tool: ToolRun) => Effect.Effect<ToolAnswer, ToolUnstarted>
   /** Runs a tool in the app's folder on the terminal's own streams, and waits for its exit code. */
   readonly attach: (tool: ToolRun) => Effect.Effect<number, ToolUnstarted>
+  /**
+   * Starts a tool in the app's folder with both its streams written to the file `log`, and leaves it running for as
+   * long as the scope lasts: it is stopped when the scope closes.
+   */
+  readonly started: (input: {
+    readonly tool: ToolRun
+    readonly log: string
+  }) => Effect.Effect<void, ToolUnstarted, Scope.Scope>
   /** Writes text to standard error as it is, with no line break added. */
   readonly writeErr: (text: string) => Effect.Effect<void>
 }
@@ -140,9 +149,19 @@ const make = Effect.fnUntraced(function* (
     ).pipe(Effect.mapError(unstarted(tool)))
   })
 
+  const started: AppShape["started"] = Effect.fn("App.started")(function* (input: {
+    readonly tool: ToolRun
+    readonly log: string
+  }): Effect.fn.Return<void, ToolUnstarted, Scope.Scope> {
+    const handle = yield* spawner
+      .spawn(ChildProcess.make(input.tool.command, input.tool.args, { ...options(input.tool), stdin: "ignore" }))
+      .pipe(Effect.mapError(unstarted(input.tool)))
+    yield* handle.all.pipe(Stream.run(fs.sink(input.log)), Effect.ignore, Effect.forkScoped)
+  })
+
   const writeErr: AppShape["writeErr"] = (text) => Stream.make(text).pipe(Stream.run(stdio.stderr()), Effect.orDie)
 
-  return App.of({ dir, file, installed, capture, attach, writeErr })
+  return App.of({ dir, file, installed, capture, attach, started, writeErr })
 })
 
 /**

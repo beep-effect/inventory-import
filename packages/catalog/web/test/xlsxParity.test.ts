@@ -3,8 +3,8 @@
  * their type, text, displayed text and formula, row numbers, Notes, the sheet list and the sheet chosen) or exactly
  * the problem the SheetJS reader gave, for every workbook fixture and every sheet of it, and for files built by
  * hand. The SheetJS reader's results were recorded in test/fixtures/xlsx-expected/ while it was still installed;
- * the comparison reads those. `bun apps/inventory/scripts/record-xlsx-parity.mjs` writes current-reader snapshots
- * only for an intentional change of the table's wire shape.
+ * the comparison reads those. `bun cli/src/bin.main.ts parity record xlsx` (from apps/inventory) writes current-reader
+ * snapshots only for an intentional change of the table's wire shape.
  *
  * @packageDocumentation
  */

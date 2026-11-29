@@ -37,8 +37,9 @@ const buildSettings = (mode: string): BuildSettings => {
     "INVENTORY_LOCAL_STATE"
   ])
   return {
-    // `bun run dev:https` (scripts/dev-https.mjs) sets these to a local certificate and key (PEM text), so the dev
-    // server speaks HTTPS the way a deployed copy does. `bun run dev` leaves them unset and serves plain HTTP.
+    // `bun run dev:https` (the app CLI's `dev https`, cli/src/commands/Dev/Https.command.ts) sets these to a local
+    // certificate and key (PEM text), so the dev server speaks HTTPS the way a deployed copy does. `bun run dev` leaves
+    // them unset and serves plain HTTP.
     httpsCertificate: env["INVENTORY_HTTPS_CERT_PEM"],
     httpsKey: env["INVENTORY_HTTPS_KEY_PEM"],
     previewCompression: env["PREVIEW_COMPRESSION"] !== "off",
