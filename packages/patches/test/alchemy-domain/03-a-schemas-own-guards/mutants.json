@@ -203,6 +203,13 @@
       "old": "return held === undefined\n      ? isOptional(signature.type)",
       "new": "return held === undefined || held._tag === \"Undef\"\n      ? isOptional(signature.type)",
       "why": "a required key holding undefined treated as absent"
+    },
+    {
+      "key": "whole-input-with-strict-bounds",
+      "file": "lib/Prove/internal/Symbolic.js",
+      "old": "`(>= ${value.term.text} ${literal(\"Real\", -Number.MAX_SAFE_INTEGER)})`,\n                `(<= ${value.term.text} ${literal(\"Real\", Number.MAX_SAFE_INTEGER)})`,",
+      "new": "`(> ${value.term.text} ${literal(\"Real\", -Number.MAX_SAFE_INTEGER)})`,\n                `(< ${value.term.text} ${literal(\"Real\", Number.MAX_SAFE_INTEGER)})`,",
+      "why": "the two safe-integer endpoints refused by strict symbolic bounds"
     }
   ]
 }

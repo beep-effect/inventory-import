@@ -11,9 +11,8 @@ import { expect, layer } from "@effect/vitest"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import * as FileSystem from "effect/FileSystem"
+import type * as FileSystem from "effect/FileSystem"
 import type * as Path from "effect/Path"
-import * as Str from "effect/String"
 import { CounterApi, Counters, RelaxedCounterApi, RelaxedCounters } from "./Counter.model.ts"
 import { Loosened } from "./Loosened.aggregate.ts"
 import { Slipping } from "./Slipping.aggregate.ts"
@@ -25,22 +24,14 @@ const refusal = Effect.fnUntraced(function* ({
 }: {
   readonly target: Parameters<typeof Verify.aggregate>[0]
   readonly name: string
-}): Effect.fn.Return<
-  string,
-  Verify.AggregateReport | Verify.VerifyError | Verify.AggregateNotVerified,
-  FileSystem.FileSystem | Path.Path
-> {
-  const error = yield* Verify.aggregate(target, {
+}): Effect.fn.Return<string, Verify.VerifyError, FileSystem.FileSystem | Path.Path> {
+  return yield* Verify.aggregate(target, {
     source: new URL(`./${name}.aggregate.ts`, import.meta.url),
     lock: new URL(`./${name}.lock.json`, import.meta.url)
   }).pipe(
-    Effect.flip,
-    Effect.filterOrFail(
-      (error) => error instanceof Verify.AggregateNotVerified,
-      (error) => error
-    )
+    Effect.flatMap(() => Effect.die(`Expected verification to refuse ${name}, but it succeeded`)),
+    Effect.catchTag("NotVerified", (error) => Effect.succeed(error.message))
   )
-  return error.message
 })
 
 const services = Layer.merge(NodeServices.layer, ConfigProvider.layer(ConfigProvider.fromUnknown({ CI: "true" })))
@@ -64,11 +55,7 @@ layer(services)("a rule an aggregate lists by name, held to a lock", (it) => {
 
   it.effect(
     "is refused when a transition's text changed where it is declared",
-    Effect.fnUntraced(function* (): Effect.fn.Return<
-      void,
-      Verify.AggregateReport | Verify.VerifyError | Verify.AggregateNotVerified,
-      FileSystem.FileSystem | Path.Path
-    > {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Verify.VerifyError, FileSystem.FileSystem | Path.Path> {
       const said = yield* refusal({ target: Slipping, name: "Slipping" })
       expect(said).toContain("ACountNeverFalls changed from the rule locked")
     }),
@@ -77,11 +64,7 @@ layer(services)("a rule an aggregate lists by name, held to a lock", (it) => {
 
   it.effect(
     "is refused when an invariant read through a namespace says less than the locked one",
-    Effect.fnUntraced(function* (): Effect.fn.Return<
-      void,
-      Verify.AggregateReport | Verify.VerifyError | Verify.AggregateNotVerified,
-      FileSystem.FileSystem | Path.Path
-    > {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Verify.VerifyError, FileSystem.FileSystem | Path.Path> {
       const said = yield* refusal({ target: Loosened, name: "Loosened" })
       expect(said).toContain("ACountIsNeverNegative says less than the rule locked")
     }),
@@ -89,36 +72,12 @@ layer(services)("a rule an aggregate lists by name, held to a lock", (it) => {
   )
 })
 
-const modelRules = (model: string): string => `{
-  "Increment.CountNeverFalls": {
-    "kind": "transition",
-    "source": "({ before, after }) => after.counter.count >= before.counter.count"
-  },
-  "${model}.CountersAreAllowed": { "kind": "model invariant", "source": "() => true" },
-  "${model}.CountIsNonnegative": { "kind": "relation", "source": "({ counter }) => counter.state.count >= 0" }
-}`
-
-const lock = "Counters.lock.json"
-const modelLock = `{"version": 1, "rules": {
-  "Counters": ${modelRules("Counters")},
-  "RelaxedCounters": ${modelRules("RelaxedCounters")}
-}}`
-const modelServices = Layer.effect(
-  FileSystem.FileSystem,
-  Effect.map(FileSystem.FileSystem, (fs) => ({
-    ...fs,
-    exists: (...args: Parameters<typeof fs.exists>) =>
-      Str.endsWith(lock)(args[0]) ? Effect.succeed(true) : fs.exists(...args),
-    readFileString: (...args: Parameters<typeof fs.readFileString>) =>
-      Str.endsWith(lock)(args[0]) ? Effect.succeed(modelLock) : fs.readFileString(...args)
-  }))
-).pipe(Layer.provideMerge(services))
-
-layer(modelServices)("rules a decision and model list by name, held to a lock", (it) => {
+layer(services)("rules a decision and model list by name, held to a lock", (it) => {
   it.effect(
     "keeps the matching declarations and names the relation whose declaration changed",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Verify.VerifyError, FileSystem.FileSystem | Path.Path> {
       const source = new URL("./Counter.model.ts", import.meta.url)
+      const lock = new URL("./Counters.lock.json", import.meta.url)
       const matching = yield* Verify.report(Counters, {
         source,
         lock,

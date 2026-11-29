@@ -11,7 +11,7 @@ import { expect, layer } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import type * as FileSystem from "effect/FileSystem"
 import type * as Path from "effect/Path"
-import { ClockedMeter } from "./Clocked.aggregate.ts"
+import { ClockedMeter, EnclosedMeter } from "./Clocked.aggregate.ts"
 import { ListedMeter } from "./Listed.aggregate.ts"
 import { Meter } from "./Meter.aggregate.ts"
 
@@ -59,6 +59,17 @@ layer(NodeServices.layer)("a struct made without the fields that have a construc
       const said = Prove.render(report)
       expect(said).toMatch(unread("AClockedMeterReadsZero", "Clock", "reading", "Reading"))
       expect(said).not.toMatch(/✓ AClockedMeterReadsZero/)
+    }),
+    120_000
+  )
+
+  it.effect(
+    "names the unread default inside a nested struct and leaves the rule unproved",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Prove.ProveError, FileSystem.FileSystem | Path.Path> {
+      const report = yield* Prove.report(EnclosedMeter, { source: new URL("./Clocked.aggregate.ts", import.meta.url) })
+      const said = Prove.render(report)
+      expect(said).toMatch(unread("AnEnclosedMeterReadsZero", "Clock", "reading", "Enclosure"))
+      expect(said).not.toMatch(/✓ AnEnclosedMeterReadsZero/)
     }),
     120_000
   )

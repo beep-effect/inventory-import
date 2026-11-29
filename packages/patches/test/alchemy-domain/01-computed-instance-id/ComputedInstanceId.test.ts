@@ -8,10 +8,16 @@
 import * as Prove from "@alchemy.run/domain/Prove"
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import type * as FileSystem from "effect/FileSystem"
 import type * as Path from "effect/Path"
-import { WritingCard } from "./WritingCard.decision.ts"
+import * as Match from "effect/Match"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+import { Card, CardWritten } from "./Card.aggregate.ts"
+import { WriteCard, WritingCard } from "./WritingCard.decision.ts"
 
 layer(NodeServices.layer)("a rule a decision breaks, where keyOf builds the id from two fields", (it) => {
   it.effect(
@@ -20,10 +26,26 @@ layer(NodeServices.layer)("a rule a decision breaks, where keyOf builds the id f
       const report = yield* Prove.decisionReport(WritingCard, {
         source: new URL("./WritingCard.decision.ts", import.meta.url)
       })
-      const said = Prove.renderDecision(report)
-      expect(said).toContain("✗ Card.ACardKeepsItsAuthor: violated")
-      expect(said).toMatch(/state\s+\{ card: \{ by: "[^"]+" \} \}/)
-      expect(said).toMatch(/command\s+WriteCard \{/)
+      const rule = A.findFirst(report.rules, ({ name }) => name === "Card.ACardKeepsItsAuthor")
+      assertTrue(O.isSome(rule), "expected the card author rule in the report")
+      const witness = Match.value(rule.value.verdict).pipe(
+        Match.tag("Violated", ({ counterexample }) => counterexample),
+        Match.option
+      )
+      assertTrue(O.isSome(witness), Prove.renderDecision(report))
+
+      const { state, command, events, after } = witness.value
+      assertTrue(S.is(WriteCard)(command), "expected a WriteCard command in the counterexample")
+      const event = A.head(events)
+      assertTrue(O.isSome(event) && S.is(CardWritten)(event.value), "expected a recorded CardWritten event")
+      expect(event.value.by).toBe(command.by)
+
+      const snapshot = S.is(S.Struct({ card: Card.definition.state }))
+      assertTrue(snapshot(state), "expected the prior card state")
+      assertTrue(snapshot(after), "expected the resulting card state")
+      expect(state.card.by).not.toBe("")
+      expect(after.card.by).toBe(command.by)
+      expect(after.card.by).not.toBe(state.card.by)
     }),
     120_000
   )

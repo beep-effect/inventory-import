@@ -18,7 +18,12 @@ export declare namespace Whole {
 }
 
 /** A pair whose second part may be `undefined` and must still be written. */
-export const Pair = S.Struct({ first: S.Int, second: S.UndefinedOr(S.String) }).annotate({
+export const Pair = S.Struct({
+  first: S.Int.pipe(S.annotateKey({ description: "The first part of the pair" })),
+  second: S.UndefinedOr(S.String).pipe(
+    S.annotateKey({ description: "The required second part, even when its value is undefined" })
+  )
+}).annotate({
   identifier: "Pair",
   description: "A pair whose required second part may be undefined"
 })
@@ -71,7 +76,7 @@ export class AskName extends Domain.Command("AskName", {
   rejects: [NotMarked]
 }) {}
 
-/** Asks whether an out-of-range or fractional number is whole. */
+/** Asks whether a number at or beyond the safe-integer limits, or a fraction, is whole. */
 export class AskWhole extends Domain.Command("AskWhole", {
   input: { markId: S.String, part: S.Finite },
   events: [Marked],
@@ -112,6 +117,9 @@ export class Exact extends Domain.Aggregate("Exact", {
     NothingIsMarkedByItsNegativeWhole: (mark) => mark.which !== "negative",
     NothingIsMarkedByItsFraction: (mark) => mark.which !== "fraction",
     NothingIsMarkedByItsLargeWhole: (mark) => mark.which !== "large",
+    // Broken by the real code: both safe-integer endpoints pass the guard.
+    NothingIsMarkedByItsMaximumWhole: (mark) => mark.which !== "maximum",
+    NothingIsMarkedByItsMinimumWhole: (mark) => mark.which !== "minimum",
     // Kept: an object with its second part left out is no pair.
     NothingIsMarkedByItsPair: (mark) => mark.which !== "pair",
     // Broken: the same pair with its second part explicitly written is accepted.
@@ -131,6 +139,8 @@ export class Exact extends Domain.Aggregate("Exact", {
       if (!S.is(Whole)(cmd.part)) return NotMarked.make({})
       if (cmd.part > 9007199254740991) return [Marked.make({ which: "whole" })]
       if (cmd.part < -9007199254740991) return [Marked.make({ which: "negative" })]
+      if (cmd.part === 9007199254740991) return [Marked.make({ which: "maximum" })]
+      if (cmd.part === -9007199254740991) return [Marked.make({ which: "minimum" })]
       if (cmd.part > 0 && cmd.part < 1) return [Marked.make({ which: "fraction" })]
       return NotMarked.make({})
     },

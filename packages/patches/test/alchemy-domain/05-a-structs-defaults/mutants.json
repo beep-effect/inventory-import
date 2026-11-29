@@ -49,6 +49,13 @@
       "old": "      fields[key] = inner.made;",
       "new": "      fields[key] = key === \"multiplier\" && Exit.isExit(given) && Exit.isSuccess(given)\n        ? fromHost(given.value, key)\n        : inner.made;",
       "why": "a supplied multiplier overwritten by the schema default"
+    },
+    {
+      "key": "nested-unread-default-ignored",
+      "file": "lib/Prove/internal/Interpreter.js",
+      "old": "      if (\"unread\" in inner) return inner;\n",
+      "new": "      if (\"unread\" in inner) continue;\n",
+      "why": "the unread default of a nested struct is not reported back to the caller"
     }
   ]
 }

@@ -134,13 +134,23 @@ layer(NodeServices.layer)("a schema's own guards", (it) => {
       // `isInt` refuses 2^53, written out or sent in a command.
       expect(said).toMatch(kept("NothingIsMarkedByItsLargeWhole"))
       expect(said).toMatch(kept("NothingIsMarkedByItsWhole"))
+      expect
+        .soft(said)
+        .toMatch(
+          /✗ NothingIsMarkedByItsMaximumWhole\n\s+✓ holds on the initial state\n\s+✓ proved for AskName, AskPair, AskWrittenPair, AskVoid\n\s+✗ AskWhole: violated\n[\s\S]*?command\s+AskWhole \{[^}]*part: 9007199254740991 \}/
+        )
+      expect
+        .soft(said)
+        .toMatch(
+          /✗ NothingIsMarkedByItsMinimumWhole\n\s+✓ holds on the initial state\n\s+✓ proved for AskName, AskPair, AskWrittenPair, AskVoid\n\s+✗ AskWhole: violated\n[\s\S]*?command\s+AskWhole \{[^}]*part: -9007199254740991 \}/
+        )
       // A key that may be `undefined` and is not written is refused.
       expect(said).toMatch(kept("NothingIsMarkedByItsPair"))
       // `Schema.Void` says yes to a number.
       expect(said).toMatch(kept("NothingIsMarkedByItsVoid"))
       expect(said).toMatch(kept("The state stays in its schema"))
       expect(said).not.toMatch(/not supported|read wrongly|not decided|not proved/)
-      expect(said).toMatch(/Agreed with the real code: inputs picked for each of 7 paths/)
+      expect(said).toMatch(/Agreed with the real code: inputs picked for each of 9 paths/)
     }),
     120_000
   )

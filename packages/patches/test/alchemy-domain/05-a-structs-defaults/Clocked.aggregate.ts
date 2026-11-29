@@ -42,3 +42,30 @@ export class ClockedMeter extends Domain.Aggregate("ClockedMeter", {
   decide: { Clock: (_meter, cmd) => [Clocked.make({ steps: cmd.steps })] },
   evolve: { Clocked: (_meter, event) => Reading.make({ steps: event.steps }) }
 }) {}
+
+/** A meter enclosure with a reading nested inside it. */
+export class Enclosure extends S.Opaque<Enclosure, { readonly brand: unique symbol }>()(
+  S.Struct({
+    meter: Reading.pipe(S.annotateKey({ description: "The reading and starting steps of the enclosed meter" }))
+  }).annotate({ identifier: "Enclosure", description: "A meter enclosure with its reading" })
+) {}
+/** `Enclosure` on the wire. */
+export declare namespace Enclosure {
+  export interface Encoded {
+    readonly meter: Reading.Encoded
+  }
+}
+
+/** A clocked meter whose reading is supplied inside an outer struct. */
+export class EnclosedMeter extends Domain.Aggregate("EnclosedMeter", {
+  id: S.String,
+  state: Enclosure,
+  initial: Enclosure.make({ meter: { reading: 0, steps: 0 } }),
+  transitions: {
+    AnEnclosedMeterReadsZero: ({ after }) => after.meter.reading === 0
+  },
+  commands: [Clock],
+  keyOf: (cmd) => cmd.meterId,
+  decide: { Clock: (_meter, cmd) => [Clocked.make({ steps: cmd.steps })] },
+  evolve: { Clocked: (_meter, event) => Enclosure.make({ meter: { steps: event.steps } }) }
+}) {}
