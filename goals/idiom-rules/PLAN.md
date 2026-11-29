@@ -208,6 +208,30 @@ Seen on screen, from this branch's dev server on port 5174 with a fresh local da
   `notImported`.
 - The screenshots are in `.scratch/shots/idiom-close-*.png`.
 
+## Closing note
+
+The goal is met, on `idiom-rules/close` (step 8), built on #139 (step 6); steps 2 to 5 and 7 are in main.
+
+- **Done.**
+  - The standards state I1 to I3, each with its check.
+  - Two laws in `bun run check` hold I2 and I3 over every code file. Neither has a ledger now. The one list left is
+    `empty-checks:check`'s two named exceptions, each Benjamin's.
+  - Every emptiness test was read against I1 first. 617 places became predicates, one moved into a schema (the
+    I1 moves list), and four lock-held places are predicates under a lock change Benjamin approved.
+  - Every module opens with a JSDoc header.
+  - The agents are told the rules, and the edit hook names a new break as the file is written.
+- **Checked.**
+  - `bun run check:full` passed on `idiom-rules/close` after #139's head was merged in (138 of 138 tasks).
+    `bun run check:changed` passed before each commit.
+  - `git diff main -- '*.lock.json'` names `Catalog.lock.json` only, the three rule sources Benjamin approved.
+  - The messy sample stored 155 items through Confirm, seen on screen and read back from the database ("Where
+    step 8 stands").
+- **Not checked.**
+  - The edit hook firing from a live Claude Code edit. It was run by hand in step 7.
+  - A person reading every hand-written header. Each lane wrote its headers from the module, and the agent read
+    the diffs, not every lead.
+- **Benjamin's.** Merging #139 and step 8's pull request.
+
 ## What the laws read
 
 - **Files.** Every code file git would commit, except what the shapes laws leave out (`shapesLeftOut`: `.agents/`,
