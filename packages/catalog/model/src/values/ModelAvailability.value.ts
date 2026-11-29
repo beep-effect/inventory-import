@@ -8,3 +8,7 @@ export const ModelAvailability = LiteralKit(["on", "off"]).annotate({
 })
 /** The decoded value of `ModelAvailability`. */
 export type ModelAvailability = typeof ModelAvailability.Type
+/** `ModelAvailability` on the wire. */
+export declare namespace ModelAvailability {
+  export type Encoded = "on" | "off"
+}

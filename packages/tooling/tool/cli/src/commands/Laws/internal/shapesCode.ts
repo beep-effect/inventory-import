@@ -392,7 +392,10 @@ const servicesNotDual = (all: ReadonlyArray<Node>): ReadonlyArray<number> => {
               bodies,
               (body) =>
                 valuesOf(body).length >= 2 &&
-                !O.exists(A.head(valuesOf(body)), (parameter) => O.contains(parameterName(parameter), "self"))
+                // `_self` is the subject a twin does not read, as the compiler's unused-parameter rule asks it be named.
+                !O.exists(A.head(valuesOf(body)), (parameter) =>
+                  O.exists(parameterName(parameter), (name) => name === "self" || name === "_self")
+                )
             )
           )
             found.push(property.start)

@@ -98,11 +98,12 @@ const live = Layer.effect(Store, Effect.gen(function* () {
 }))
 const memory = Layer.succeed(Store, { read: (organization: string, query: string) => 1 })
 const good = Layer.succeed(Store, { read: dual(2, (self: string, query: string) => 1) })
+const unread = Layer.succeed(Store, { read: dual(2, (_self: string, query: string) => 1) })
 const fake = Layer.succeed(Store, { read: Other.dual(2, (organization: string, query: string) => 1) })
 const options = { read: (organization: string, query: string) => 1 }
 const library = Library.configure(options)
 `
-    expect(lines(source, helpersNotDual)).toEqual([6, 8, 10])
+    expect(lines(source, helpersNotDual)).toEqual([6, 8, 11])
   })
 
   it("rejects wrong subjects, mismatched arities, missing currying and a foreign dual", () => {
