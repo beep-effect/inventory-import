@@ -8,11 +8,13 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import { emptyWhenLeftOut } from "@inventory/kernel/Wire"
 
-const Flags = S.Struct({
-  accepted: emptyWhenLeftOut(S.Array(S.String), { empty: [], isEmpty: A.isReadonlyArrayEmpty }),
-  edits: emptyWhenLeftOut(S.Record(S.String, S.String), { empty: {}, isEmpty: R.isEmptyRecord }),
-  out: emptyWhenLeftOut(S.Boolean, { empty: false, isEmpty: (out) => !out })
-})
+class Flags extends S.Opaque<Flags, { readonly brand: unique symbol }>()(
+  S.Struct({
+    accepted: emptyWhenLeftOut(S.Array(S.String), { empty: [], isEmpty: A.isReadonlyArrayEmpty }),
+    edits: emptyWhenLeftOut(S.Record(S.String, S.String), { empty: {}, isEmpty: R.isEmptyRecord }),
+    out: emptyWhenLeftOut(S.Boolean, { empty: false, isEmpty: (out) => !out })
+  })
+) {}
 
 describe("a key left out while empty", () => {
   it.effect("reads a record that leaves every key out as empty", () =>
@@ -24,9 +26,9 @@ describe("a key left out while empty", () => {
 
   it.effect("writes the empty values as nothing, and the others as they are", () =>
     Effect.gen(function* () {
-      const empty = yield* S.encodeEffect(Flags)({ accepted: [], edits: {}, out: false })
+      const empty = yield* S.encodeEffect(Flags)(Flags.make({ accepted: [], edits: {}, out: false }))
       expect(empty).toEqual({})
-      const full = yield* S.encodeEffect(Flags)({ accepted: ["uom"], edits: { name: "Bolt" }, out: true })
+      const full = yield* S.encodeEffect(Flags)(Flags.make({ accepted: ["uom"], edits: { name: "Bolt" }, out: true }))
       expect(full).toEqual({ accepted: ["uom"], edits: { name: "Bolt" }, out: true })
     })
   )

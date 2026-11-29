@@ -17,11 +17,18 @@ import type { Role } from "./Role.schema.ts"
 const $I = $KernelId.create("Actor")
 
 /**
+ * What `CurrentActor` holds: the member making this request, every field of `Member` as it is.
+ *
+ * @category services
+ */
+export interface CurrentActorShape extends Member {}
+
+/**
  * The member making this request, provided by the `Identity` middleware.
  *
  * @category services
  */
-export class CurrentActor extends Context.Service<CurrentActor, Member>()($I`CurrentActor`) {}
+export class CurrentActor extends Context.Service<CurrentActor, CurrentActorShape>()($I`CurrentActor`) {}
 
 /**
  * Fails with `Forbidden` unless the current actor has at least `minimum`, and, when an agent is acting for them,
@@ -30,7 +37,9 @@ export class CurrentActor extends Context.Service<CurrentActor, Member>()($I`Cur
  *
  * @category guards
  */
-export const requireRole = Effect.fn("requireRole")(function* (minimum: Role) {
+export const requireRole = Effect.fn("requireRole")(function* (
+  minimum: Role
+): Effect.fn.Return<Member, Forbidden, CurrentActor> {
   const actor = yield* CurrentActor
   if (!Member.allows(actor, minimum)) {
     return yield* Forbidden.make({
