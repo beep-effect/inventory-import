@@ -18,10 +18,12 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import { err, type Line, out } from "../../Report.schema.ts"
+import { err, out } from "../../Report.schema.ts"
+import type { Line } from "../../Report.schema.ts"
 import { hashedKitFiles } from "./internal/kit.ts"
 import { readLedger } from "./internal/ledger.ts"
-import { exceptedIn, listedFiles, type ListedSpec, readListed } from "./internal/listed.ts"
+import { exceptedIn, listedFiles, readListed } from "./internal/listed.ts"
+import type { ListedSpec } from "./internal/listed.ts"
 import {
   dualGeneratorsSpec,
   fnReturnSpec,

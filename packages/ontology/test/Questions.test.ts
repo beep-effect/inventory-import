@@ -31,8 +31,10 @@ import { byCodePoint, linesOf, link, literal, ObjectNode, without } from "../src
 import type { Triple } from "../src/Graph.schema.ts"
 import { lift } from "../src/Lift.rules.ts"
 import { graphOf, threadContext, threadGraph, threadHandWritten, threadRows } from "../src/Thread.rules.ts"
-import { readTurtle, type TurtleRefused } from "../src/Turtle.rules.ts"
-import { ask, askWhether, type NotAsked } from "./support/ask.ts"
+import { readTurtle } from "../src/Turtle.rules.ts"
+import type { TurtleRefused } from "../src/Turtle.rules.ts"
+import { ask, askWhether } from "./support/ask.ts"
+import type { NotAsked } from "./support/ask.ts"
 import {
   bareType,
   bareTypeQuery,

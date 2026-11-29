@@ -12,14 +12,8 @@ import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 import { MAX_FORMAT_CHARS, XlsxNumberFormat } from "../XlsxCell.schema.ts"
-import {
-  DamagedXml,
-  LimitExceeded,
-  MissingPart,
-  NoSheets,
-  NotAWorkbook,
-  type XlsxFatal
-} from "../XlsxDiagnostic.schema.ts"
+import { DamagedXml, LimitExceeded, MissingPart, NoSheets, NotAWorkbook } from "../XlsxDiagnostic.schema.ts"
+import type { XlsxFatal } from "../XlsxDiagnostic.schema.ts"
 import type { XlsxDateSystem } from "../XlsxSerial.schema.ts"
 import { XlsxDroppedPart, XlsxSheetName } from "../XlsxWorkbook.schema.ts"
 import type { XlsxDroppedKind, XlsxSheetState } from "../XlsxWorkbook.schema.ts"

@@ -29,12 +29,12 @@ import {
   JarNotFetched,
   JavaFound,
   Machine,
-  type MachineShape,
   reason,
   refusalSentence,
   robotPin,
   RobotResult
 } from "../src/Reason.service.ts"
+import type { MachineShape } from "../src/Reason.service.ts"
 
 const vendorFolder = "/usr/lib/jvm"
 

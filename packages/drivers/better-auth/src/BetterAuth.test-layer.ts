@@ -8,7 +8,8 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import type { AuthSession } from "./BetterAuth.schema.ts"
-import { BetterAuth, type BetterAuthShape } from "./BetterAuth.service.ts"
+import { BetterAuth } from "./BetterAuth.service.ts"
+import type { BetterAuthShape } from "./BetterAuth.service.ts"
 
 /**
  * Better Auth test layers.

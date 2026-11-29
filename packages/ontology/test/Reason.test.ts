@@ -16,7 +16,6 @@ import {
   JarNotPinned,
   JavaNotPinned,
   Machine,
-  type MachineShape,
   Run,
   RunRefused,
   documentOf,
@@ -28,9 +27,9 @@ import {
   runs,
   JarFound,
   JavaFound,
-  RobotResult,
-  type RobotLock
+  RobotResult
 } from "../src/Reason.service.ts"
+import type { MachineShape, RobotLock } from "../src/Reason.service.ts"
 import { linesOf } from "../src/Graph.schema.ts"
 import { threadHandWritten } from "../src/Thread.rules.ts"
 import { readTurtle } from "../src/Turtle.rules.ts"

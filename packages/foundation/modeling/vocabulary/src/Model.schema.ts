@@ -16,7 +16,8 @@ import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 import { $VocabularyId } from "./internal/identity.ts"
-import { RdfVocab, type XsdTerm } from "./Rdf.vocab.ts"
+import { RdfVocab } from "./Rdf.vocab.ts"
+import type { XsdTerm } from "./Rdf.vocab.ts"
 
 const $I = $VocabularyId.create("Model")
 

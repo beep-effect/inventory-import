@@ -28,12 +28,12 @@ import {
   judgeQuote,
   judgeRagged,
   CsvBlankLineRule,
-  type CsvLimits,
   CsvReadOptions,
   CsvQuoteRule,
   CsvRaggedRule,
   CsvTrimRule
 } from "../CsvOptions.schema.ts"
+import type { CsvLimits } from "../CsvOptions.schema.ts"
 import { CsvIndex, CsvRecordEnd, CsvTextSpan } from "../CsvPosition.schema.ts"
 import { CsvCell, CsvRecord } from "../CsvTable.schema.ts"
 import { $CsvId } from "./identity.ts"
