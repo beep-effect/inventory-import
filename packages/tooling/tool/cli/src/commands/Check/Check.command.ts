@@ -4,6 +4,7 @@ import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"
 import { emit } from "../../Report.schema.ts"
 import { checkSentence, checkSummary } from "./CheckSummary.task.ts"
+import { checkAffects } from "./CheckAffects.command.ts"
 import { checkChanged } from "./CheckChanged.command.ts"
 import { checkRun } from "./CheckRunner.task.ts"
 
@@ -25,7 +26,16 @@ export const checkChangedCommand = Command.make(
   { args: Argument.String("args").pipe(Argument.variadic()) },
   ({ args }) => checkChanged(args)
 )
+/** Says whether the change since a base reaches the named workspaces, ending with `run=true` or `run=false`. */
+export const checkAffectsCommand = Command.make(
+  "affects",
+  {
+    base: Argument.String("base"),
+    subjects: Argument.String("subjects").pipe(Argument.variadic({ min: 1 }))
+  },
+  ({ base, subjects }) => checkAffects({ base, subjects })
+)
 /** The commands for running a check or reading its last summary. */
 export const checkCommand = Command.make("check").pipe(
-  Command.withSubcommands([checkSummaryCommand, checkRunCommand, checkChangedCommand])
+  Command.withSubcommands([checkSummaryCommand, checkRunCommand, checkChangedCommand, checkAffectsCommand])
 )
