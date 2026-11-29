@@ -8,6 +8,9 @@
  *
  * @packageDocumentation
  */
+
+import type * as S from "effect/Schema"
+
 import { AuditTrail } from "@inventory/access-contract/Activity/AuditTrail.read"
 import { Person } from "@inventory/access-contract/People/Person.read"
 import { Membership } from "@inventory/access-contract/Session/values/Membership.value"
@@ -17,7 +20,6 @@ import { AgentRun } from "@inventory/kernel/AgentRun"
 import { Member } from "@inventory/kernel/Member"
 import { Role } from "@inventory/kernel/Role"
 import { ModelCallPurpose } from "@inventory/usage-contract/Allowance/values/ModelCallPurpose.value"
-import type * as S from "effect/Schema"
 
 const member = "packages/kernel/src/Member.schema.ts#Member"
 const role = "packages/kernel/src/Role.schema.ts#Role"

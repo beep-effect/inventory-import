@@ -1,3 +1,12 @@
+import type {
+  ColumnFilter,
+  OnChangeFn,
+  RowData,
+  Table,
+  TableFeature,
+  TableFeatures,
+  Updater
+} from "@tanstack/react-table"
 import {
   assignPrototypeAPIs,
   assignTableAPIs,
@@ -24,27 +33,17 @@ import {
   sortFn_text,
   tableFeatures
 } from "@tanstack/react-table"
-import type {
-  ColumnFilter,
-  OnChangeFn,
-  RowData,
-  Table,
-  TableFeature,
-  TableFeatures,
-  Updater
-} from "@tanstack/react-table"
-
-import type {
-  ColumnFilterItem,
-  DataTableColumnMeta,
-  JoinOperator
-} from "@inventory/ui/components/data-table/data-table-types"
 
 import {
   createDataTableFacetedRowModel,
   createDataTableFilteredRowModel,
   dataTableFilterFn
 } from "@inventory/ui/components/data-table/data-table-filters"
+import type {
+  ColumnFilterItem,
+  DataTableColumnMeta,
+  JoinOperator
+} from "@inventory/ui/components/data-table/data-table-types"
 import {
   asFilterItems,
   getFilterVariant,

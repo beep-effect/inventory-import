@@ -3,8 +3,9 @@
  *
  * @packageDocumentation
  */
-import type * as Atom from "effect/reactivity/Atom"
+
 import * as O from "effect/Option"
+import type * as Atom from "effect/reactivity/Atom"
 
 /** AtomContext has no previous value on its first read; subsequent reads retain that exact value. */
 export const AtomContext = {

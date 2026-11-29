@@ -10,9 +10,7 @@
  *
  * @packageDocumentation
  */
-import * as OnePassword from "@alchemy.run/1password"
-import type * as Secrets from "alchemy/Secrets"
-import { Stage } from "alchemy/Stage"
+
 import * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Data from "effect/Data"
@@ -24,8 +22,12 @@ import * as Path from "effect/Path"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
-import { opEnvFile, ownEnvFile, referencesIn } from "./OpReferences.rules.ts"
 
+import * as OnePassword from "@alchemy.run/1password"
+import type * as Secrets from "alchemy/Secrets"
+import { Stage } from "alchemy/Stage"
+
+import { opEnvFile, ownEnvFile, referencesIn } from "./OpReferences.rules.ts"
 import { $InfraId } from "./internal/identity.ts"
 
 const $I = $InfraId.create("OpReferences")

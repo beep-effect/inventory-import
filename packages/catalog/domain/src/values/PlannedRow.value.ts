@@ -4,16 +4,20 @@
  *
  * @packageDocumentation
  */
+
+import type * as O from "effect/Option"
+import * as S from "effect/Schema"
+import * as Tuple from "effect/Tuple"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import { Change } from "@inventory/catalog-contract/Import/Change.read"
-import { maxReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
+import { maxReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { ItemFields } from "@inventory/catalog-contract/Item/Item.read"
 import { maxPart } from "@inventory/catalog-contract/Staging/Staged.read"
 import { RowNumber } from "@inventory/catalog-contract/values/RowNumber.value"
-import { LiteralKit } from "@beep/schema/LiteralKit"
-import type * as O from "effect/Option"
-import * as Tuple from "effect/Tuple"
-import * as S from "effect/Schema"
+
 import { Sentence } from "../Confirm/values/Sentence.value.ts"
 
 /** A value of a ready row that differs from its file, and who decided it when a person did. */

@@ -4,9 +4,12 @@
  *
  * @packageDocumentation
  */
-import { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
-import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+
 import * as S from "effect/Schema"
+
+import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+import { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
+
 import { TakenBack } from "./TakenBack.value.ts"
 
 /**

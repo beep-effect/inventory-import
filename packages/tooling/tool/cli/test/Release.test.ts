@@ -6,6 +6,7 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -13,23 +14,24 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
+
+import type { RepoError } from "../src/Cli.errors.ts"
+import { Repo } from "../src/Repo.service.ts"
+import { render } from "../src/Report.schema.ts"
+import type { ReleaseCheck, ReleaseKind } from "../src/commands/Release/Release.task.ts"
 import {
   checkFull,
   comparedOf,
-  notesOf,
+  deployable,
   next,
+  notesOf,
   release,
   releaseSentence,
-  deployable,
   tagSentence,
   verifyHead,
   verifyTag,
   versionOf
 } from "../src/commands/Release/Release.task.ts"
-import type { ReleaseCheck, ReleaseKind } from "../src/commands/Release/Release.task.ts"
-import type { RepoError } from "../src/Cli.errors.ts"
-import { Repo } from "../src/Repo.service.ts"
-import { render } from "../src/Report.schema.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 
 const green: ReleaseCheck = { run: Effect.succeed(0) }

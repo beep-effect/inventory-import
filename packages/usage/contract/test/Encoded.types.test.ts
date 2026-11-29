@@ -4,7 +4,9 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expectTypeOf, it } from "vitest"
+
 import type * as M0 from "@inventory/usage-contract/Allowance/ModelAllowance.port"
 import type * as M1 from "@inventory/usage-contract/Allowance/values/ModelCallPurpose.value"
 

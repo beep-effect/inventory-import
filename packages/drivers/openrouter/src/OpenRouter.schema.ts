@@ -4,8 +4,7 @@
  *
  * @packageDocumentation
  */
-import { LiteralKit } from "@beep/schema/LiteralKit"
-import type * as AiError from "effect/ai/AiError"
+
 import * as Effect from "effect/Effect"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
@@ -13,6 +12,10 @@ import type * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as Tuple from "effect/Tuple"
+import type * as AiError from "effect/ai/AiError"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import type { OpenRouterSettings } from "./OpenRouter.config.ts"
 import { $OpenrouterId } from "./internal/identity.ts"
 

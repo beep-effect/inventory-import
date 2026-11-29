@@ -7,9 +7,10 @@
  *
  * @packageDocumentation
  */
+
 import * as NodeServices from "@effect/platform-node/NodeServices"
-import { assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
 import { describe, expect, it, layer } from "@effect/vitest"
+import { assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
@@ -18,24 +19,25 @@ import * as FileSystem from "effect/FileSystem"
 import { dual } from "effect/Function"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
-import * as P from "effect/Predicate"
 import * as Path from "effect/Path"
 import type { PlatformError } from "effect/PlatformError"
+import * as P from "effect/Predicate"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as TestClock from "effect/testing/TestClock"
+
 import {
+  ListedTable,
   databaseDump,
   dumpDryRun,
   dumpTables,
-  ListedTable,
   exportMinutes,
   longestStatement,
   tablesQuery,
   tooLongToRestore
 } from "../src/commands/Infra/DatabaseDump.task.ts"
-import { Workstation } from "../src/commands/Infra/Workstation.service.ts"
 import type { Answer } from "../src/commands/Infra/Workstation.service.ts"
+import { Workstation } from "../src/commands/Infra/Workstation.service.ts"
 import { json } from "./support/tree.ts"
 
 const account = "0123456789abcdef0123456789abcdef"

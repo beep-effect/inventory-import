@@ -4,30 +4,25 @@
  *
  * @packageDocumentation
  */
-import { $ReviewId } from "./identity.ts"
-import { TotalCells } from "../ReviewDraft.rules.ts"
-import { defaultReviewWords } from "../ReviewWords.data.ts"
-import { CellMark, Entry } from "../ReviewRegion.schema.ts"
-import { OtherAnswer } from "../ReviewDraft.rules.ts"
-import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react"
-import * as HashMap from "effect/HashMap"
-import * as Str from "effect/String"
-import * as HashSet from "effect/HashSet"
-import * as O from "effect/Option"
-import * as S from "effect/Schema"
-import * as Effect from "effect/Effect"
-import * as R from "effect/Record"
-import * as A from "effect/Array"
+
 import { useAtom, useAtomSubscribe, useAtomValue } from "@effect/atom-react"
 import * as ScopedAtom from "@effect/atom-react/ScopedAtom"
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as HashMap from "effect/HashMap"
+import * as HashSet from "effect/HashSet"
+import * as O from "effect/Option"
+import * as R from "effect/Record"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
+
+import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react"
 import * as React from "react"
-import { RegionScope, TableScope } from "../ReviewRegion.atoms.ts"
-import type { Region } from "../ReviewRegion.atoms.ts"
+
 import { Button } from "@inventory/ui/components/button"
-import { Checkbox } from "@inventory/ui/components/checkbox"
 import { ButtonGroup } from "@inventory/ui/components/button-group"
-import { Label } from "@inventory/ui/components/label"
+import { Checkbox } from "@inventory/ui/components/checkbox"
 import {
   Item,
   ItemContent,
@@ -37,13 +32,17 @@ import {
   ItemHeader,
   ItemTitle
 } from "@inventory/ui/components/item"
+import { Label } from "@inventory/ui/components/label"
 import { Progress } from "@inventory/ui/components/progress"
 import { Skeleton } from "@inventory/ui/components/skeleton"
+
+import { TotalCells } from "../ReviewDraft.rules.ts"
+import { OtherAnswer } from "../ReviewDraft.rules.ts"
 import {
   askFor,
+  choiceText,
   choicesOf,
   columnFor,
-  choiceText,
   otherAnswers,
   queue,
   reasonOf,
@@ -53,9 +52,9 @@ import {
   valueWords,
   weakGuess
 } from "../ReviewDraft.rules.ts"
-import { CellValue, ColumnText, DecisionTag, EditForm, GroupChange, Overlay, Reason, ReasonTag } from "./parts.tsx"
-import type { GroupActions, RowActions } from "./ReviewGrid.tsx"
+import type { Region } from "../ReviewRegion.atoms.ts"
 import type { RowActionFor } from "../ReviewRegion.atoms.ts"
+import { RegionScope, TableScope } from "../ReviewRegion.atoms.ts"
 import type {
   FixGroup,
   ProblemKind,
@@ -64,6 +63,11 @@ import type {
   ReviewRegionProps,
   RowView
 } from "../ReviewRegion.schema.ts"
+import { CellMark, Entry } from "../ReviewRegion.schema.ts"
+import { defaultReviewWords } from "../ReviewWords.data.ts"
+import type { GroupActions, RowActions } from "./ReviewGrid.tsx"
+import { $ReviewId } from "./identity.ts"
+import { CellValue, ColumnText, DecisionTag, EditForm, GroupChange, Overlay, Reason, ReasonTag } from "./parts.tsx"
 
 // Each enum's own guard, made once: these run for every row and every cell.
 const isCellMarkProposed = CellMark.guards.proposed

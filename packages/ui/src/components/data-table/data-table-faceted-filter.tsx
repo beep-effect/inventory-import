@@ -1,13 +1,14 @@
 "use client"
 
 import * as A from "effect/Array"
-import { Subscribe } from "@tanstack/react-table"
-import type { Column, RowData } from "@tanstack/react-table"
 
-import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
-import type { ColumnSelectOption } from "@inventory/ui/components/data-table/data-table-types"
+import type { Column, RowData } from "@tanstack/react-table"
+import { Subscribe } from "@tanstack/react-table"
+import { PlusCircle, XCircle } from "lucide-react"
 
 import { Button } from "@inventory/ui/components/button"
+import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
+import type { ColumnSelectOption } from "@inventory/ui/components/data-table/data-table-types"
 import { useDirection } from "@inventory/ui/components/direction"
 import {
   Faceted,
@@ -25,7 +26,6 @@ import {
   FacetedValue
 } from "@inventory/ui/components/faceted"
 import { Separator } from "@inventory/ui/components/separator"
-import { XCircle, PlusCircle } from "lucide-react"
 
 interface DataTableFacetedFilterProps<TData extends RowData, TValue> {
   column?: Column<DataTableFeatures, TData, TValue>

@@ -14,7 +14,7 @@ from: explorations/ideal-architecture
 | 1 | Decisions recorded; SPEC and PLAN | done |
 | 2 | Boundaries check; `@inventory/client` | done |
 | 3 | access: shapes in place, then contract, model, host, web | done |
-| 4 | catalog: shapes in place, then contract, model, host, web | done, with what is owed listed in the closing note |
+| 4 | catalog: shapes in place, then contract, model, host, web | done [notes](history/2026-11-29-status-notes.md) |
 | 5 | Closing note | done |
 
 ## Current blocker

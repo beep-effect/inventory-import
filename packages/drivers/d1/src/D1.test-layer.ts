@@ -4,7 +4,7 @@
  *
  * @packageDocumentation
  */
-import type { D1Database } from "@cloudflare/workers-types"
+
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem"
 import * as NodePath from "@effect/platform-node/NodePath"
 import type * as D1Client from "@effect/sql-d1/D1Client"
@@ -19,9 +19,12 @@ import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import type * as SqlClient from "effect/sql/SqlClient"
+
+import type { D1Database } from "@cloudflare/workers-types"
 import { getPlatformProxy, unstable_splitSqlQuery } from "wrangler"
-import { D1, D1Binding } from "./D1.service.ts"
+
 import { D1Error } from "./D1.errors.ts"
+import { D1, D1Binding } from "./D1.service.ts"
 import { $D1Id } from "./internal/identity.ts"
 
 const $I = $D1Id.create("D1Test")

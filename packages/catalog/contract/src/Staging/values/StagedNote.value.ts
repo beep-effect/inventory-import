@@ -3,8 +3,10 @@
  *
  * @packageDocumentation
  */
+
 import * as S from "effect/Schema"
-import { maxRowNumber, RowNumber } from "../../values/RowNumber.value.ts"
+
+import { RowNumber, maxRowNumber } from "../../values/RowNumber.value.ts"
 
 /** Something the reader did, skipped or noticed, as the sentence it wrote. */
 export class StagedNote extends S.Opaque<StagedNote, { readonly brand: unique symbol }>()(

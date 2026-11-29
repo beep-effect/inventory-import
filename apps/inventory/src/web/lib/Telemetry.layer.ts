@@ -7,14 +7,16 @@
  *
  * @packageDocumentation
  */
+
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Logger from "effect/Logger"
-import * as Tracer from "effect/Tracer"
 import * as S from "effect/Schema"
+import * as Tracer from "effect/Tracer"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
+
 import { sendTraceContext, traceContextGate } from "./TraceContext.layer.ts"
 
 let tracer: Tracer.Tracer = Tracer.nativeTracer

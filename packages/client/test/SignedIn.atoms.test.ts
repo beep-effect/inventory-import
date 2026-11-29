@@ -5,35 +5,37 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
+import * as Inspectable from "effect/Inspectable"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
-import * as Inspectable from "effect/Inspectable"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
-import { Member } from "@inventory/kernel/Member"
-import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
-import { DisplayName } from "@inventory/kernel/Text"
+
 import { makeApiAtoms, provideApi } from "@inventory/client/Api"
 import {
+  NotSentElsewhere,
   answeredFor,
   asPressed,
   askedOfAnswer,
   keptOfMember,
   memberOfAnswer,
-  NotSentElsewhere,
   ofMember,
   provideMember,
   provideWhoIsSignedInAsked
 } from "@inventory/client/MemberAtoms"
+import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import { Member } from "@inventory/kernel/Member"
+import { DisplayName } from "@inventory/kernel/Text"
 
 const someone = (id: string, organization: string) =>
   O.some(

@@ -3,17 +3,18 @@
  *
  * @packageDocumentation
  */
+
 import { describe, it } from "@effect/vitest"
 import { assertFailure, assertSuccess } from "@effect/vitest/utils"
 import * as ByteSize from "effect/ByteSize"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
-import { Csv } from "@beep/csv/Csv"
-import { CsvFixedDelimiter, CsvFixedEncoding, CsvLimits, CsvReadOptions } from "@beep/csv/CsvOptions"
 
-import { CsvFatal, LimitExceeded, TooManyBytes, UnterminatedQuote } from "@beep/csv/CsvDiagnostic"
-import { CsvTextSpan } from "@beep/csv/CsvPosition"
+import { Csv } from "@beep/csv/Csv"
 import type { CsvFatalFinding } from "@beep/csv/CsvDiagnostic"
+import { CsvFatal, LimitExceeded, TooManyBytes, UnterminatedQuote } from "@beep/csv/CsvDiagnostic"
+import { CsvFixedDelimiter, CsvFixedEncoding, CsvLimits, CsvReadOptions } from "@beep/csv/CsvOptions"
+import { CsvTextSpan } from "@beep/csv/CsvPosition"
 
 const assertFinding = (text: string, options: CsvReadOptions, expected: CsvFatalFinding): void => {
   const result = Csv.parseResult(text, options)

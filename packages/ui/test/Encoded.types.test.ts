@@ -4,7 +4,9 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expectTypeOf, it } from "vitest"
+
 import type * as M0 from "@inventory/ui/ProposalSource"
 
 describe("each written-out Encoded", () => {

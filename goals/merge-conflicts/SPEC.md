@@ -36,7 +36,8 @@ change to what a law counts. Conflicts between two feature branches in the same 
       date and state.
 - [ ] `bun run beep decisions move`, run on a branch that appended an entry to an old log, leaves the log as `main`
       has it and the entry, word for word, in a file.
-- [ ] A status cell of a `PLAN.md` that holds more than `todo`, `doing` or `done` and a link fails `bun run check`.
+- [x] A status cell of a `PLAN.md` that holds more than `todo`, `doing`, `done` or `dropped` and a link fails
+      `bun run check`.
 - [ ] `git ls-files '*Encoded.types.test.ts'` prints nothing, and a schema whose written `Encoded` drifts still fails
       `bun run check`.
 - [ ] `packages/tooling/tool/cli/ledgers` holds no count of another package's file, and every law's total equals its

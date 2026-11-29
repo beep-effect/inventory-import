@@ -4,24 +4,27 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
 import * as Match from "effect/Match"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableHashSet from "effect/MutableHashSet"
-import * as P from "effect/Predicate"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
+
 import { MAX_FORMAT_CHARS, XlsxNumberFormat } from "../XlsxCell.schema.ts"
-import { DamagedXml, LimitExceeded, MissingPart, NoSheets, NotAWorkbook } from "../XlsxDiagnostic.schema.ts"
 import type { XlsxFatal } from "../XlsxDiagnostic.schema.ts"
+import { DamagedXml, LimitExceeded, MissingPart, NoSheets, NotAWorkbook } from "../XlsxDiagnostic.schema.ts"
 import { XlsxReadOptions } from "../XlsxOptions.schema.ts"
 import { XlsxDateSystem } from "../XlsxSerial.schema.ts"
+import type { XlsxDroppedKind } from "../XlsxWorkbook.schema.ts"
 import {
   XlsxDroppedPart,
   XlsxSheetInfo,
@@ -30,10 +33,10 @@ import {
   XlsxSheetState,
   XlsxWorkbook
 } from "../XlsxWorkbook.schema.ts"
-import type { XlsxDroppedKind } from "../XlsxWorkbook.schema.ts"
 import { bytesOf, census, collect, sniffContainer, stop } from "./container.ts"
 import { $XlsxId } from "./identity.ts"
 import { classify, isDateFormat, renderDate } from "./numberFormat.ts"
+import type { Relationship, XmlEvent } from "./ooxml.ts"
 import {
   attribute,
   child,
@@ -46,7 +49,6 @@ import {
   rootOf,
   unescaped
 } from "./ooxml.ts"
-import type { Relationship, XmlEvent } from "./ooxml.ts"
 import { isXmlSafe } from "./text.ts"
 import { detached } from "./trusted.ts"
 

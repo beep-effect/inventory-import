@@ -3,6 +3,7 @@
  *
  * @packageDocumentation
  */
+
 import * as S from "effect/Schema"
 
 /** Every comparison a filter may use. Which of them a column allows is `operatorsFor` its type. */

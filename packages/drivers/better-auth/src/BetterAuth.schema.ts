@@ -3,7 +3,7 @@
  *
  * @packageDocumentation
  */
-import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import type * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { flow } from "effect/Function"
@@ -15,10 +15,13 @@ import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 import * as Tuple from "effect/Tuple"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import type { BetterAuthSettings } from "./BetterAuth.config.ts"
 import { BetterAuthConfigError } from "./BetterAuth.errors.ts"
-import { minimumSecretLength } from "./internal/signingSecret.ts"
 import { $BetterAuthId } from "./internal/identity.ts"
+import { minimumSecretLength } from "./internal/signingSecret.ts"
 
 const $I = $BetterAuthId.create("BetterAuthSession")
 

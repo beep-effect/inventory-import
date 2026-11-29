@@ -4,9 +4,12 @@
  *
  * @packageDocumentation
  */
+
+import * as S from "effect/Schema"
+
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { lineCharacterAt } from "@beep/utils/Text"
-import * as S from "effect/Schema"
+
 import { $CsvId } from "./internal/identity.ts"
 
 const $I = $CsvId.create("CsvPosition")

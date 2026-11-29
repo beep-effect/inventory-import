@@ -4,14 +4,15 @@
  *
  * @packageDocumentation
  */
+
 "use client"
 
-import * as React from "react"
 import { cn } from "cn"
 import type { Label as LabelPrimitive } from "radix-ui"
 import { Slot } from "radix-ui"
-import { Controller, FormProvider, useFormContext, useFormState } from "react-hook-form"
+import * as React from "react"
 import type { ControllerProps, FieldPath, FieldValues } from "react-hook-form"
+import { Controller, FormProvider, useFormContext, useFormState } from "react-hook-form"
 
 import { Label } from "@inventory/ui/components/label"
 

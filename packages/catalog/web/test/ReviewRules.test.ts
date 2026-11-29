@@ -1,20 +1,27 @@
-import { assertTrue } from "@effect/vitest/utils"
-// Rules of the review where a wrong result hides a row or stores a wrong value: a stored SKU on a row that does not
-// read yet, an item named "Total", a year written with two digits, a tags cell of separators only, a vendor cost in
-// quotes, and what an edit of one item may not say.
+/**
+ * Rules of the review where a wrong result hides a row or stores a wrong value: a stored SKU on a row that does not
+ * read yet, an item named "Total", a year written with two digits, a tags cell of separators only, a vendor cost in
+ * quotes, and what an edit of one item may not say.
+ *
+ * @packageDocumentation
+ */
+
 import { describe, expect, it } from "@effect/vitest"
-import { digits } from "./support/cost.ts"
+import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import * as Str from "effect/String"
 import * as S from "effect/Schema"
-import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
+import * as Str from "effect/String"
+
 import type { ItemFields } from "@inventory/catalog-contract/Item/Item.read"
+import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import { discontinued, inactive, stockingOf } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import { UnitCost } from "@inventory/catalog-contract/Item/values/UnitCost.value"
-import { noHistory, review } from "@inventory/catalog-domain/Review/Review.rules"
 import type { Review } from "@inventory/catalog-domain/Review/Review.rules"
+import { noHistory, review } from "@inventory/catalog-domain/Review/Review.rules"
+
+import { digits } from "./support/cost.ts"
 import { stage, textFile } from "./support/files.ts"
 
 const head =

@@ -15,11 +15,14 @@
  *
  * @packageDocumentation
  */
+
 import * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
+
 import type { TestProjectInlineConfiguration } from "vitest/config"
 import { configDefaults } from "vitest/config"
+
 import { neverTriedAgain, retriedReporters } from "./vitest.retries.ts"
 
 /**

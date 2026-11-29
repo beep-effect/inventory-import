@@ -3,15 +3,18 @@
  *
  * @packageDocumentation
  */
+
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+
 import type { SessionState } from "@inventory/access-contract/Session/SessionState.read"
 import type { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { CurrentActor } from "@inventory/kernel/Actor"
 import type { Member } from "@inventory/kernel/Member"
-import * as Effect from "effect/Effect"
-import * as O from "effect/Option"
-import { MemberDirectory } from "./MemberDirectory.port.ts"
+
 import type { SignedInUser } from "./MemberDirectory.port.ts"
+import { MemberDirectory } from "./MemberDirectory.port.ts"
 import { noActorSentence, sessionStateOf, signInSentence } from "./Session.rules.ts"
 
 /**

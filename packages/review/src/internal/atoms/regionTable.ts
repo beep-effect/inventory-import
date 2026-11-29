@@ -4,29 +4,33 @@
  *
  * @packageDocumentation
  */
-import { AtomContext } from "../atomContext.adapter.ts"
-import { query, closest, data } from "../browser.ts"
-import { regionLayout } from "../parts.tsx"
-import { ReviewText } from "../ReviewText.rules.ts"
-import { TanStackTable } from "../tanstackTable.adapter.ts"
-import { isStopRow, Stop, Wanted } from "./moves.ts"
-import { Action, act, actsOf, entries as entriesOf, nextKind, sections as sectionsOf } from "../../ReviewDraft.rules.ts"
-import { Entry, Step } from "../../ReviewRegion.schema.ts"
-import type { RowView } from "../../ReviewRegion.schema.ts"
-import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
-import { stringify } from "@inventory/ui/Json"
-import type { Table } from "@tanstack/react-table"
-import { table_setOptions } from "@tanstack/react-table/static-functions"
+
 import * as A from "effect/Array"
-import * as Str from "effect/String"
-import * as SecureRandom from "effect/crypto/SecureRandom"
 import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
+import * as Str from "effect/String"
+import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as Atom from "effect/reactivity/Atom"
+
+import type { Table } from "@tanstack/react-table"
+import { table_setOptions } from "@tanstack/react-table/static-functions"
 import { toast } from "sonner"
+
+import { stringify } from "@inventory/ui/Json"
+import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
+
+import { Action, act, actsOf, entries as entriesOf, nextKind, sections as sectionsOf } from "../../ReviewDraft.rules.ts"
 import type { GroupActions, Region, RegionTable, RowActions } from "../../ReviewRegion.atoms.ts"
+import type { RowView } from "../../ReviewRegion.schema.ts"
+import { Entry, Step } from "../../ReviewRegion.schema.ts"
+import { ReviewText } from "../ReviewText.rules.ts"
+import { AtomContext } from "../atomContext.adapter.ts"
+import { closest, data, query } from "../browser.ts"
+import { regionLayout } from "../parts.tsx"
+import { TanStackTable } from "../tanstackTable.adapter.ts"
+import { Stop, Wanted, isStopRow } from "./moves.ts"
 
 const isActionUndo = Action.guards.undo
 const isActionRedo = Action.guards.redo

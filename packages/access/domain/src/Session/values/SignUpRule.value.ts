@@ -4,9 +4,12 @@
  *
  * @packageDocumentation
  */
-import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import { $AccessDomainId } from "../../internal/identity.ts"
 
 // The identifiers keep the subject they had in SignUp.rules.ts: the annotations read "Session/SignUp".

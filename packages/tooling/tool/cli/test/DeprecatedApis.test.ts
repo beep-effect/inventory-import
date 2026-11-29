@@ -6,21 +6,24 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
+
 import { vi } from "vitest"
-import { deprecatedApis, deprecatedApisSentence } from "../src/commands/Laws/DeprecatedApis.check.ts"
+
 import type { RepoError } from "../src/Cli.errors.ts"
-import { Repo } from "../src/Repo.service.ts"
 import type { RepoShape } from "../src/Repo.service.ts"
-import { render } from "../src/Report.schema.ts"
+import { Repo } from "../src/Repo.service.ts"
 import type { Report } from "../src/Report.schema.ts"
-import { inTree, json, printed } from "./support/tree.ts"
+import { render } from "../src/Report.schema.ts"
+import { deprecatedApis, deprecatedApisSentence } from "../src/commands/Laws/DeprecatedApis.check.ts"
 import type { Tree } from "./support/tree.ts"
+import { inTree, json, printed } from "./support/tree.ts"
 
 const clean = "out: deprecated:check OK  no deprecated API is used (.agents/ and scratchpad/ are not read)"
 const refused = "err: deprecated:check FAIL  a deprecated API is used. Move to what its note names:"

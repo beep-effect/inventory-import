@@ -5,21 +5,23 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as Str from "effect/String"
+
 import type { RepoError } from "../src/Cli.errors.ts"
+import { Repo } from "../src/Repo.service.ts"
 import { GitHub } from "../src/commands/Pr/GitHub.service.ts"
 import { openPr, outcomeLines, previewFooter, replaceBody } from "../src/commands/Pr/Pr.task.ts"
 import { END_MARKER, START_MARKER } from "../src/commands/Pr/Provenance.rules.ts"
 import { SessionSources } from "../src/commands/Pr/SessionSources.service.ts"
 import type { PullRequest } from "../src/commands/Pr/Sources.schema.ts"
-import { Repo } from "../src/Repo.service.ts"
-import { pullRequest, standInGitHub, standInSources, thread, withEnv } from "./support/pr.ts"
 import type { SourceTable, StandInGitHub } from "./support/pr.ts"
+import { pullRequest, standInGitHub, standInSources, thread, withEnv } from "./support/pr.ts"
 import { inTree } from "./support/tree.ts"
 
 /** git, in the repository the test made; a step that fails fails the test with what git said. */

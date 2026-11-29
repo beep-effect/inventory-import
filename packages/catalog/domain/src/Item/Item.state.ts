@@ -6,7 +6,9 @@
  *
  * @packageDocumentation
  */
+
 import * as S from "effect/Schema"
+
 import { Fields, Version } from "./ItemText.schema.ts"
 
 /**

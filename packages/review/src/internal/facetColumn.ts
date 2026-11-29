@@ -5,7 +5,9 @@
  *
  * @packageDocumentation
  */
+
 import type { Column, RowData, Table } from "@tanstack/react-table"
+
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 
 /**

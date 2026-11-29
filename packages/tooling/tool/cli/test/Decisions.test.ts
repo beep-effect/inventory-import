@@ -4,12 +4,13 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
-import { decisions, decisionsSentence, frozenPath } from "../src/commands/Decisions/Decisions.check.ts"
-import { entriesOf, field, slugOf } from "../src/commands/Decisions/Decisions.rules.ts"
-import { listDecisions, moveDecisions, moveSentence } from "../src/commands/Decisions/Decisions.task.ts"
+
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
+import { decisions, decisionsSentence, frozenPath } from "../src/commands/Decisions/Decisions.check.ts"
+import { entriesOf, field, rowEntry, slugOf } from "../src/commands/Decisions/Decisions.rules.ts"
+import { listDecisions, moveDecisions, moveSentence } from "../src/commands/Decisions/Decisions.task.ts"
 import { inTree, json, onMain, printed } from "./support/tree.ts"
 
 const log = "explorations/a/DECISIONS.md"
@@ -143,6 +144,45 @@ describe("the decisions' rules", () => {
 })
 
 describe("decisions list", () => {
+  it("reads a row added to a table as an entry under its heading, and none where it is not one decision", () => {
+    const table = A.join(
+      [
+        "| Decision | Options | Who decided |",
+        "| --- | --- | --- |",
+        "| Sure fixes | Applied; one click | same |",
+        "| A \\| B (2026-11-28) |  | I chose |",
+        "| Too | few |",
+        "|  | no title | same |",
+        "",
+        "| Loose | row |"
+      ],
+      "\n"
+    )
+    expect(rowEntry(table)("| Sure fixes | Applied; one click | same |")).toEqual(
+      O.some({
+        title: "Sure fixes",
+        date: O.none(),
+        body: ["**Decision:** Sure fixes", "", "**Options:** Applied; one click", "", "**Who decided:** same"]
+      })
+    )
+    expect(rowEntry(table)("| A \\| B (2026-11-28) |  | I chose |")).toEqual(
+      O.some({
+        title: "A | B (2026-11-28)",
+        date: O.some("2026-11-28"),
+        body: ["**Decision:** A | B (2026-11-28)", "", "**Who decided:** I chose"]
+      })
+    )
+    expect(
+      A.map(
+        ["| Too | few |", "|  | no title | same |", "| Loose | row |", "| Decision | Options | Who decided |", "| x |"],
+        (row) => O.isNone(rowEntry(table)(row))
+      )
+    ).toEqual([true, true, true, true, true])
+    const added = entriesOf(["| Sure fixes | a | same |", "", "| --- | --- |", "### New"])
+    expect(added.rows).toEqual(["| Sure fixes | a | same |"])
+    expect(added.stray).toEqual(O.some("| --- | --- |"))
+  })
+
   it.effect("prints each folder's decisions with date, state and title, and only the packet named", () =>
     Effect.gen(function* () {
       const tree = {
@@ -196,6 +236,63 @@ describe("decisions move", () => {
       expect(answer.second).toContain("\n\nSecond.\n")
       expect(answer.after).toBe(logText)
       expect(answer.held.failed).toBe(false)
+    })
+  )
+
+  it.effect("moves a row a branch added to a table of the root log into a file, and puts the log back", () =>
+    Effect.gen(function* () {
+      const root = "DECISIONS.md"
+      const head = "# Decisions\n\n## What I chose\n\n| Decision | Options | Who decided |\n| --- | --- | --- |\n"
+      const old = `${head}| The plan | Ambitious; Safe | same |\n\n## With another hour\n\nSearch.\n`
+      const answer = yield* inTree(
+        { [root]: old },
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          yield* freeze([root])
+          yield* onMain()
+          yield* repo.write(
+            repo.join(repo.root, root),
+            `${head}| The plan | Ambitious; Safe | same |\n| Edit again | The row; the form | I chose "the row" (2026-11-28) |\n\n## With another hour\n\nSearch.\n`
+          )
+          const report = yield* Effect.map(moveDecisions("main"), render(moveSentence))
+          const file = yield* repo.text(repo.join(repo.root, "decisions/2026-11-28-edit-again.md"))
+          const after = yield* repo.text(repo.join(repo.root, root))
+          const held = yield* checked
+          return { report, file, after, held }
+        })
+      )
+      expect(printed(answer.report)).toEqual([
+        "out: decisions move  DECISIONS.md: an entry is now decisions/2026-11-28-edit-again.md",
+        "out: decisions move  DECISIONS.md is as its base has it"
+      ])
+      expect(answer.file).toBe(
+        '---\ntype: Decision\ntitle: "Edit again"\ndate: 2026-11-28\nstate: answered\n---\n\n**Decision:** Edit again\n\n**Options:** The row; the form\n\n**Who decided:** I chose "the row" (2026-11-28)\n'
+      )
+      expect(answer.after).toBe(old)
+      expect(answer.held.failed).toBe(false)
+    })
+  )
+
+  it.effect("leaves a log whose added row has fewer cells than its table, writes nothing, and says so", () =>
+    Effect.gen(function* () {
+      const root = "DECISIONS.md"
+      const old =
+        "# Decisions\n\n| Decision | Options | Who decided |\n| --- | --- | --- |\n| The plan | Safe | same |\n"
+      const answer = yield* inTree(
+        { [root]: old },
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          yield* freeze([root])
+          yield* onMain()
+          yield* repo.write(repo.join(repo.root, root), `${old}| Edit again | the row |\n`)
+          const report = yield* Effect.map(moveDecisions("main"), render(moveSentence))
+          const written = yield* repo.exists(repo.join(repo.root, "decisions"))
+          return { report, written }
+        })
+      )
+      expect(answer.report.failed).toBe(true)
+      expect(printed(answer.report)[0]).toContain('at "| Edit again | the row |"')
+      expect(answer.written).toBe(false)
     })
   )
 

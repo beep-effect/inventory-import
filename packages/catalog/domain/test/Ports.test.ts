@@ -4,13 +4,16 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
-import { expectTypeOf } from "vitest"
-import { handlersOf } from "@inventory/catalog-domain/Catalog.ports"
-import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
-import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+
+import { expectTypeOf } from "vitest"
+
+import { handlersOf } from "@inventory/catalog-domain/Catalog.ports"
+import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 
 /** What the service outside the ports holds: one number. */
 interface ElsewhereShape {

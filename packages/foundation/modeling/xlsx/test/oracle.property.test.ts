@@ -6,20 +6,22 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
 import { assertDefined } from "@effect/vitest/utils"
-import * as A from "effect/Array"
 import * as Arbitrary from "effect/Arbitrary"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
-import { read, SSF, utils, write } from "xlsx/dist/xlsx.mini.min.js"
+
 import type { CellObject, WorkSheet } from "xlsx/dist/xlsx.mini.min.js"
+import { SSF, read, utils, write } from "xlsx/dist/xlsx.mini.min.js"
+
 import { Xlsx } from "@beep/xlsx/Xlsx"
-import type { XlsxParseError, XlsxStringifyError } from "@beep/xlsx/XlsxError"
 import {
   XlsxBoolean,
   XlsxCell,
@@ -31,6 +33,7 @@ import {
   XlsxText,
   XlsxValue
 } from "@beep/xlsx/XlsxCell"
+import type { XlsxParseError, XlsxStringifyError } from "@beep/xlsx/XlsxError"
 import { XlsxLimits, XlsxReadOptions, XlsxWriteOptions } from "@beep/xlsx/XlsxOptions"
 import { XlsxDateSystem } from "@beep/xlsx/XlsxSerial"
 import { XlsxRow, XlsxSheetInfo, XlsxSheetState, XlsxWorkbook, XlsxWorksheet } from "@beep/xlsx/XlsxWorkbook"
