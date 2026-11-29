@@ -15,7 +15,7 @@ import type * as Statement from "effect/sql/Statement"
 import { D1 } from "@beep/d1/D1"
 import type { D1Error } from "@beep/d1/D1Error"
 
-import { FailedWrite } from "@inventory/catalog-domain/Import/ImportStore.port"
+import { FailedWrite } from "@inventory/catalog-domain/Import/values/FailedWrite.value"
 
 import type { ImportStoreKit } from "../ImportStore.adapter.ts"
 import { Line, lineOf } from "./auditLine.ts"

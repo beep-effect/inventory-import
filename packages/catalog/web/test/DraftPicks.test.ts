@@ -14,9 +14,10 @@ import * as Formatter from "effect/Formatter"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 
-import type { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
-import { StaleAccept, decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
-import { MatchTakeBack } from "@inventory/catalog-contract/Import/Import.read"
+import { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
+import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
+import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 
 import { step } from "../src/Draft.rules.ts"

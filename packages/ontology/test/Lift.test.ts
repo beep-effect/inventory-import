@@ -39,7 +39,7 @@ import { Vocabulary } from "@beep/vocabulary/Model"
 import { pointerFor } from "@beep/vocabulary/Pointer"
 import { RdfVocab } from "@beep/vocabulary/Rdf"
 
-import { Person } from "@inventory/access-contract/People/Person.read"
+import { Person } from "@inventory/access-contract/People/values/Person.value"
 import { Activity } from "@inventory/kernel/Activity"
 import { AgentRun } from "@inventory/kernel/AgentRun"
 import { ActivityId, MemberId, OrganizationId } from "@inventory/kernel/Ids"
