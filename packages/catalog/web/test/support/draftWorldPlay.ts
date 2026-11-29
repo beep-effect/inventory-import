@@ -373,12 +373,6 @@ export const run: {
   (world: World, command: Command): void
 } = dual(2, runIn)
 
-/** What can happen next, by kind. */
-export const enabled: {
-  (may: Play): (world: World) => ReadonlyArray<ReadonlyArray<Command>>
-  (world: World, may: Play): ReadonlyArray<ReadonlyArray<Command>>
-} = dual(2, enabledIn)
-
 /** One generated ordering played and checked; a failure is thrown under its shortest ordering. */
 export const play: {
   (may: Play): (choices: Choices) => void
