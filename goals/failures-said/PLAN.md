@@ -28,7 +28,7 @@ is `todo`, `doing` or `done`, and nothing else is written in that cell.
       reference, and that reference finds the log line (seen on screen).
 - [x] `rg 'Cause\.squash' apps packages --glob '!**/test/**'` prints no call (the law has no ledger; one comment names it), and
       `bun run check` fails on a new one with the line to write.
-- [ ] With browser storage refused, the Upload step says the file would need choosing again after a refresh (seen
+- [x] With browser storage refused, the Upload step says the file would need choosing again after a refresh (seen
       on screen, from a real import).
 - [ ] A reader-worker crash, a layer that fails to build and a CLI failure each print one `Cause.pretty` record with
       a stack; no HTTP response body holds a stack (a test sends the bad request).
