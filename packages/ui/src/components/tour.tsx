@@ -34,24 +34,27 @@ import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { Direction as DirectionPrimitive, Slot as SlotPrimitive } from "radix-ui"
 import {
-  type ComponentProps,
-  type ComponentRef,
   createContext,
-  type FocusEvent as ReactFocusEvent,
-  type MouseEvent as ReactMouseEvent,
-  type PointerEvent as ReactPointerEvent,
-  type ReactElement,
-  type ReactNode,
-  type Ref,
-  type RefObject,
   // oxlint-disable-next-line no-restricted-imports -- the parts read what the tour and their step were drawn with (file header)
   useContext,
   useId
 } from "react"
+import type {
+  ComponentProps,
+  ComponentRef,
+  FocusEvent as ReactFocusEvent,
+  MouseEvent as ReactMouseEvent,
+  PointerEvent as ReactPointerEvent,
+  ReactElement,
+  ReactNode,
+  Ref,
+  RefObject
+} from "react"
 import { createPortal } from "react-dom"
 
 import { Button } from "@inventory/ui/components/button"
-import { type Keep, keepOne, onScreenRef } from "@inventory/ui/components/data-grid/data-grid-state"
+import { keepOne, onScreenRef } from "@inventory/ui/components/data-grid/data-grid-state"
+import type { Keep } from "@inventory/ui/components/data-grid/data-grid-state"
 import { X, ChevronLeft, ChevronRight } from "lucide-react"
 
 const ROOT_NAME = "Tour"

@@ -1,12 +1,15 @@
 // Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 4); no longer as its registry has it.
-// Each bar on screen is one instance, made for its `useId` (`actionBarInstance`): what the latest draw was handed for
-// Escape (upstream's `useValueAsRef`) and the root's ref callback, which adds the document's Escape listener when React
-// hands it the bar's element (only while the bar is open, since only then is it drawn) and removes it when React takes
-// the element back, where upstream had an effect on `open`. Each group is one too (`focusGroup`, for the group's
-// `useId`): its roving tab stop, whether Shift+Tab is leaving it and how many items can take the focus are atoms of that
-// group, and the items it holds are filed by each item's ref callback (kept per item while its `disabled` is the same,
-// so React calls it again only when that changes), where upstream had a layout effect. A ref callback composed with a
-// caller's own ref is kept the same way (`composedRefs`), in place of Radix's internal `useComposedRefs`.
+// Each bar on screen is one instance, made for its `useId` (`actionBarInstance`): a box holding what the latest draw was
+// handed for Escape (upstream's `useValueAsRef`) and the caller's ref, and the root's ref callback, which adds the
+// document's Escape listener when React hands it the bar's element (only while the bar is open, since only then is it
+// drawn) and removes it when React takes the element back, where upstream had an effect on `open`. Each group is one too
+// (`focusGroup`, for the group's `useId`): its roving tab stop, whether Shift+Tab is leaving it and how many items can
+// take the focus are atoms of that group, and each item is a part of it made for the item's `useId` (`itemOf`), whose
+// ref callback files the item with its group while its element is on screen, where upstream had a layout effect. Every
+// ref is one function for as long as its part is on screen, a member of what `useAtomValue` gave: what it needs from the
+// latest draw (the item's `disabled`, the caller's ref) is in the part's box, which the draw writes; a draw that changes
+// one asks for a microtask that re-reads the boxes (the group's count) and moves the element to a caller's ref handed
+// anew. This stands in place of Radix's internal `useComposedRefs`.
 // `ActionBarContext` stays React context, read with `useContext` in one place: it carries what the bar was drawn with
 // (and, under a group, which group the parts are drawn in) down to its parts, which an atom could hold only if written
 // during that draw or after it (batch 1, `faceted.tsx`). Upstream's second context, the group's focus state, is gone:
@@ -24,22 +27,25 @@ import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { Direction as DirectionPrimitive, Slot as SlotPrimitive } from "radix-ui"
 import {
-  type ComponentProps,
-  type ComponentRef,
   createContext,
-  type FocusEvent as ReactFocusEvent,
-  type KeyboardEvent as ReactKeyboardEvent,
-  type MouseEvent as ReactMouseEvent,
-  type Ref,
-  type RefCallback,
   // oxlint-disable-next-line no-restricted-imports -- the parts read what the bar was drawn with (file header)
   useContext,
   useId
 } from "react"
+import type {
+  ComponentProps,
+  ComponentRef,
+  FocusEvent as ReactFocusEvent,
+  KeyboardEvent as ReactKeyboardEvent,
+  MouseEvent as ReactMouseEvent,
+  Ref,
+  RefCallback
+} from "react"
 import { createPortal } from "react-dom"
 
 import { Button } from "@inventory/ui/components/button"
-import { type Keep, keepOne } from "@inventory/ui/components/data-grid/data-grid-state"
+import { keepOne } from "@inventory/ui/components/data-grid/data-grid-state"
+import type { Keep } from "@inventory/ui/components/data-grid/data-grid-state"
 
 const ROOT_NAME = "ActionBar"
 const GROUP_NAME = "ActionBarGroup"
@@ -118,36 +124,53 @@ function setRef<T>(ref: Ref<T>, value: T | null): Cleanup | undefined {
   return undefined
 }
 
-/**
- * The caller's ref and a part's own ref callback, as one ref callback: the same function while both are, as Radix's
- * `useComposedRefs` gave. A cleanup one of them returns runs when the element goes; a ref that returned none is set to
- * null. One cache for each kind of element.
- */
-function composedRefs<T>() {
-  const kept = new WeakMap<RefCallback<T>, WeakMap<object, RefCallback<T>>>()
-  return (ref: Ref<T> | undefined, own: RefCallback<T>): Ref<T> => {
-    if (ref === null || ref === undefined) return own
-    const byRef = kept.get(own) ?? new WeakMap<object, RefCallback<T>>()
-    kept.set(own, byRef)
-    const known = byRef.get(ref)
-    if (known !== undefined) return known
-    const refs: ReadonlyArray<Ref<T>> = [ref, own]
-    const composed: RefCallback<T> = (node) => {
-      const set = A.map(refs, (each) => ({ ref: each, cleanup: setRef(each, node) }))
-      return () => {
-        for (const { ref: each, cleanup } of set) {
-          if (cleanup !== undefined) cleanup()
-          else setRef(each, null)
-        }
-      }
+/** A caller's ref, given a part's element while it is on screen, as Radix's `useComposedRefs` gave it. */
+interface HeldRef<T> {
+  /** Gives `node` to `ref`, and holds both until `detach`. */
+  readonly attach: (ref: Ref<T> | undefined, node: T) => void
+  /** Takes the element back: the cleanup the ref returned runs, or a ref that returned none is set to null. */
+  readonly detach: () => void
+  /** Moves the element held to `ref`, when a later draw handed another one (React did that with a new callback). */
+  readonly follow: (ref: Ref<T> | undefined) => void
+}
+
+function holdRef<T>(): HeldRef<T> {
+  let held: { readonly ref: Ref<T> | undefined; readonly node: T; readonly cleanup: Cleanup | undefined } | null = null
+  const attach = (ref: Ref<T> | undefined, node: T) => {
+    held = { ref, node, cleanup: ref === undefined ? undefined : setRef(ref, node) }
+  }
+  const detach = () => {
+    if (held === null) return
+    const was = held
+    held = null
+    if (was.cleanup !== undefined) was.cleanup()
+    else if (was.ref !== undefined) setRef(was.ref, null)
+  }
+  return {
+    attach,
+    detach,
+    follow: (ref) => {
+      if (held === null) return
+      if (held.ref === ref) return
+      const node = held.node
+      detach()
+      attach(ref, node)
     }
-    byRef.set(ref, composed)
-    return composed
   }
 }
 
-const composeRootRef = composedRefs<RootElement>()
-const composeItemRef = composedRefs<ItemElement>()
+/** Runs `settle` once in a microtask, however many times it is asked for before then: after the commit, before paint. */
+function settleOnce(settle: () => void): () => void {
+  let waiting = false
+  return () => {
+    if (waiting) return
+    waiting = true
+    queueMicrotask(() => {
+      waiting = false
+      settle()
+    })
+  }
+}
 
 /** What the latest draw of a bar was handed for Escape, which the document's listener reads when a key comes. */
 interface EscapeHandlers {
@@ -155,17 +178,26 @@ interface EscapeHandlers {
   readonly onOpenChange: ((open: boolean) => void) | undefined
 }
 
-/** One bar on screen: what its listener reads, its root's ref callback, and the slot that keeps its context value. */
+/** What the latest draw of a bar was handed: its Escape handlers and the caller's ref. */
+interface BarDrawn extends EscapeHandlers {
+  readonly userRef: Ref<RootElement> | undefined
+}
+
+/** One bar on screen: the box its draw writes, its root's ref callback, and the slot that keeps its context value. */
 interface Bar {
-  readonly drawn: MutableRef.MutableRef<EscapeHandlers>
+  /** Writes the box; when the caller's ref is another one, asks for the microtask that moves the element to it. */
+  readonly draw: (drawn: BarDrawn) => void
   readonly onScreen: RefCallback<RootElement>
   readonly keepContext: Keep<ActionBarContextValue>
 }
 
 function makeBar(): Bar {
-  const drawn = MutableRef.make<EscapeHandlers>({ onEscapeKeyDown: undefined, onOpenChange: undefined })
+  const drawn = MutableRef.make<BarDrawn>({ onEscapeKeyDown: undefined, onOpenChange: undefined, userRef: undefined })
+  const held = holdRef<RootElement>()
+  const follow = settleOnce(() => held.follow(MutableRef.get(drawn).userRef))
   const onScreen: RefCallback<RootElement> = (node) => {
     if (node === null) return undefined
+    held.attach(MutableRef.get(drawn).userRef, node)
     const ownerDocument = node.ownerDocument
 
     function onKeyDown(event: KeyboardEvent) {
@@ -179,9 +211,20 @@ function makeBar(): Bar {
     }
 
     ownerDocument.addEventListener("keydown", onKeyDown)
-    return () => ownerDocument.removeEventListener("keydown", onKeyDown)
+    return () => {
+      held.detach()
+      ownerDocument.removeEventListener("keydown", onKeyDown)
+    }
   }
-  return { drawn, onScreen, keepContext: keepOne() }
+  return {
+    draw: (next) => {
+      const before = MutableRef.get(drawn)
+      MutableRef.set(drawn, next)
+      if (before.userRef !== next.userRef) follow()
+    },
+    onScreen,
+    keepContext: keepOne()
+  }
 }
 
 /**
@@ -201,42 +244,105 @@ const groupTabbingBackOut = Atom.family((_group: string) => Atom.make(false).pip
 /** How many items of one group can take the focus: with none, the group is not a tab stop. */
 const groupFocusableCount = Atom.family((_group: string) => Atom.make(0).pipe(Atom.setIdleTTL("1 second")))
 
-/** One item of a group, filed while its element is on screen. */
+/** What an item's latest draw was handed. */
+interface ItemDrawn {
+  readonly disabled: boolean
+  readonly userRef: Ref<ItemElement> | undefined
+}
+
+/** One item of a group on screen, made for its `useId`: the box its draw writes, and its element's ref. */
+interface ItemPart {
+  /** Writes the box, and asks for the group's settle when the item changed. Nothing else is written during the draw. */
+  readonly draw: (drawn: ItemDrawn) => void
+  /** Files the item with its group while its element is on screen; the same function for as long as the part is. */
+  readonly ref: RefCallback<ItemElement>
+}
+
+/** One item of a group, filed while its element is on screen, with the box its draws write. */
+interface FiledItem {
+  readonly id: string
+  readonly node: ItemElement
+  readonly drawn: MutableRef.MutableRef<ItemDrawn>
+  readonly held: HeldRef<ItemElement>
+}
+
+/** One item of a group as its latest draw has it. */
 interface GroupItem {
   readonly id: string
   readonly node: ItemElement
   readonly disabled: boolean
 }
 
-/** An item's ref callback, kept while its `disabled` is the same. */
-interface ItemRef {
-  readonly disabled: boolean
-  readonly ref: RefCallback<ItemElement>
-}
-
-/** One group on screen: its items, their ref callbacks, whether the next focus is a press, and its context slot. */
+/** One group on screen: its items, whether the next focus is a press, its context slot, and its items' parts. */
 interface FocusGroup {
   readonly id: string
   readonly registry: AtomRegistry.AtomRegistry
-  readonly items: MutableHashMap.MutableHashMap<string, GroupItem>
-  readonly itemRefs: MutableHashMap.MutableHashMap<string, ItemRef>
+  readonly items: MutableHashMap.MutableHashMap<string, FiledItem>
   readonly clickFocus: MutableRef.MutableRef<boolean>
   readonly keepContext: Keep<ActionBarContextValue>
+  /** One item's part, for the item's `useId`. */
+  readonly itemOf: (item: string) => Atom.Atom<ItemPart>
+}
+
+function makeGroup(id: string, registry: AtomRegistry.AtomRegistry): FocusGroup {
+  const items = MutableHashMap.empty<string, FiledItem>()
+
+  // How many items can take the focus, counted from the boxes, written only when it differs; and each element moved to
+  // the caller's latest ref. Upstream counted in a layout effect.
+  const settle = settleOnce(() => {
+    let count = 0
+    for (const item of MutableHashMap.values(items)) {
+      const drawn = MutableRef.get(item.drawn)
+      item.held.follow(drawn.userRef)
+      if (!drawn.disabled) count++
+    }
+    const focusable = groupFocusableCount(id)
+    if (registry.get(focusable) !== count) registry.set(focusable, count)
+  })
+
+  const makeItem = (itemId: string): ItemPart => {
+    const drawn = MutableRef.make<ItemDrawn>({ disabled: false, userRef: undefined })
+    const held = holdRef<ItemElement>()
+    return {
+      draw: (next) => {
+        const before = MutableRef.get(drawn)
+        MutableRef.set(drawn, next)
+        if (before.disabled !== next.disabled || before.userRef !== next.userRef) settle()
+      },
+      ref: (node) => {
+        if (node === null) return undefined
+        held.attach(MutableRef.get(drawn).userRef, node)
+        MutableHashMap.set(items, itemId, { id: itemId, node, drawn, held })
+        settle()
+        return () => {
+          held.detach()
+          if (O.exists(MutableHashMap.get(items, itemId), (item) => item.node === node)) {
+            MutableHashMap.remove(items, itemId)
+            settle()
+          }
+        }
+      }
+    }
+  }
+
+  return {
+    id,
+    registry,
+    items,
+    clickFocus: MutableRef.make(false),
+    keepContext: keepOne(),
+    itemOf: Atom.family((itemId: string) =>
+      Atom.readable((): ItemPart => makeItem(itemId)).pipe(Atom.setIdleTTL("1 second"))
+    )
+  }
 }
 
 /** One group on screen, made for its `useId`, and let go a second after nothing reads it (as `actionBarInstance`). */
 const focusGroup = Atom.family((id: string) =>
-  Atom.readable((get): FocusGroup => ({
-    id,
-    registry: get.registry,
-    items: MutableHashMap.empty(),
-    itemRefs: MutableHashMap.empty(),
-    clickFocus: MutableRef.make(false),
-    keepContext: keepOne()
-  })).pipe(Atom.setIdleTTL("1 second"))
+  Atom.readable((get): FocusGroup => makeGroup(id, get.registry)).pipe(Atom.setIdleTTL("1 second"))
 )
 
-const byDocumentPosition = Order.make<GroupItem>((a, b) => {
+const byDocumentPosition = Order.make<FiledItem>((a, b) => {
   const position = a.node.compareDocumentPosition(b.node)
   if ((position & Node.DOCUMENT_POSITION_FOLLOWING) !== 0) {
     return -1
@@ -247,36 +353,13 @@ const byDocumentPosition = Order.make<GroupItem>((a, b) => {
   return 0
 })
 
-/** The group's items on screen, in the order they stand in the page. */
+/** The group's items on screen, in the order they stand in the page, as their latest draws have them. */
 function getItems(group: FocusGroup): ReadonlyArray<GroupItem> {
-  return A.sort(MutableHashMap.values(group.items), byDocumentPosition)
-}
-
-/**
- * An item's ref callback: it files the item with its group, and counts it when it can take the focus, while its
- * element is on screen, where upstream did both in a layout effect. The same function while `disabled` is the same.
- */
-function itemRefOf(group: FocusGroup, id: string, disabled: boolean): RefCallback<ItemElement> {
-  const kept = MutableHashMap.get(group.itemRefs, id)
-  if (O.isSome(kept) && kept.value.disabled === disabled) return kept.value.ref
-  const entry: ItemRef = {
-    disabled,
-    ref: (node) => {
-      if (node === null) return undefined
-      MutableHashMap.set(group.itemRefs, id, entry)
-      MutableHashMap.set(group.items, id, { id, node, disabled })
-      if (!disabled) group.registry.update(groupFocusableCount(group.id), (count) => count + 1)
-      return () => {
-        MutableHashMap.remove(group.items, id)
-        if (!disabled) group.registry.update(groupFocusableCount(group.id), (count) => count - 1)
-        if (O.exists(MutableHashMap.get(group.itemRefs, id), (each) => each === entry)) {
-          MutableHashMap.remove(group.itemRefs, id)
-        }
-      }
-    }
-  }
-  MutableHashMap.set(group.itemRefs, id, entry)
-  return entry.ref
+  return A.map(A.sort(MutableHashMap.values(group.items), byDocumentPosition), (item): GroupItem => ({
+    id: item.id,
+    node: item.node,
+    disabled: MutableRef.get(item.drawn).disabled
+  }))
 }
 
 interface ActionBarProps extends DivProps {
@@ -314,7 +397,7 @@ function ActionBar(props: ActionBarProps) {
   } = props
 
   const bar = useAtomValue(actionBarInstance(useId()))
-  MutableRef.set(bar.drawn, { onEscapeKeyDown, onOpenChange })
+  bar.draw({ onEscapeKeyDown, onOpenChange, userRef: ref })
 
   const dir = DirectionPrimitive.useDirection(dirProp)
 
@@ -346,7 +429,7 @@ function ActionBar(props: ActionBarProps) {
           data-orientation={orientation}
           dir={dir}
           {...rootProps}
-          ref={composeRootRef(ref, bar.onScreen)}
+          ref={bar.onScreen}
           className={cn(
             // Local patch: this project's radius, and on a phone the bar wraps inside the screen instead of running off it.
             "fixed z-50 max-w-[calc(100vw-1rem)] animate-in rounded-lg border bg-card duration-250 fade-in-0 outline-none zoom-in-95 [animation-timing-function:cubic-bezier(0.16,1,0.3,1)] data-[side=bottom]:slide-in-from-bottom-4 data-[side=top]:slide-in-from-top-4 motion-reduce:animate-none motion-reduce:transition-none",
@@ -492,7 +575,8 @@ function ActionBarItem(props: ActionBarItemProps) {
 
   const itemId = useId()
   const isTabStop = tabStopId === itemId
-  const itemRef = itemRefOf(group, itemId, disabled === true)
+  const part = useAtomValue(group.itemOf(itemId))
+  part.draw({ disabled: disabled === true, userRef: ref })
 
   const onClick = (event: ReactMouseEvent<ItemElement>) => {
     onClickProp?.(event)
@@ -594,7 +678,7 @@ function ActionBarItem(props: ActionBarItemProps) {
       tabIndex={isTabStop ? 0 : -1}
       {...itemProps}
       className={cn(orientation === "vertical" && "w-full", className)}
-      ref={composeItemRef(ref, itemRef)}
+      ref={part.ref}
       onClick={onClick}
       onFocus={onFocus}
       onKeyDown={onKeyDown}

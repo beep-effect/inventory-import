@@ -3,12 +3,17 @@
 // list (`listOf`); each is an atom's value, let go a second after nothing reads it, so the time between a draw and its
 // commit never makes a second one. What upstream's store kept (the steps in order, the current value) is one atom of
 // the stepper, read with `useAtomValue`; the list's tab stop, its "tabbing back out" flag and how many triggers can take
-// the focus are atoms of the list. What upstream's layout effects did is done from the elements' refs, each ref kept
-// the same while what the effect depended on is (`keepOne`, batch 2): a step's element files itself with its stepper,
-// a trigger's with its list, and the stepper's element follows the value it was drawn with (and the callbacks, as
-// upstream's `useValueAsRef` did). The steps are read from what is filed in a microtask after the commit, in the order
-// their elements stand on the page, and written only when they differ; so is the count of triggers. A ref React calls
-// again with the same element (an `asChild` slot composes its refs anew in each draw) therefore changes nothing.
+// the focus are atoms of the list. What upstream's layout effects did is done from the elements' refs, each one function
+// for as long as its part is on screen: the stepper's element's ref is a member of its instance, and each step and each
+// trigger is a part made for its own `useId` (`stepOf`, `triggerOf`), whose ref is a member of what `useAtomValue` gave.
+// What a ref needs from the latest draw (the caller's ref, the step's value, whether it is completed or disabled, the
+// trigger's id) is in a box on the part that the draw writes; a draw that changes one asks for the settle below, which
+// re-reads the boxes. A step's element files itself with its stepper, a trigger's with its list, keyed by the part's id,
+// and the stepper follows the value it was drawn with (and the callbacks, as upstream's `useValueAsRef` did). The steps
+// are read from what is filed in a microtask after the commit, in the order their elements stand on the page, and
+// written only when they differ; so is the count of triggers; a caller's ref handed anew is moved to it there. A ref
+// React calls again with the same element (an `asChild` slot composes its refs anew in each draw) therefore changes
+// nothing.
 // What each part was drawn within (the stepper, its list, its item) reaches it through one React context, read with
 // `useContext` past the lint: a part finds its stepper by nothing else, since the list may be drawn in a portal far
 // from the stepper's element (the import's steps are), and an atom could hold it only if written during that draw.
@@ -18,6 +23,7 @@ import { useAtomMount, useAtomValue } from "@effect/atom-react"
 import { cn } from "cn"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableHashSet from "effect/MutableHashSet"
+import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
@@ -25,21 +31,22 @@ import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import * as Result from "effect/Result"
 import { Direction as DirectionPrimitive, Slot as SlotPrimitive } from "radix-ui"
 import {
-  type ComponentProps,
-  type ComponentRef,
   createContext,
-  type FocusEvent,
-  type KeyboardEvent,
-  type MouseEvent,
-  type ReactNode,
-  type Ref,
-  type RefCallback,
   // oxlint-disable-next-line no-restricted-imports -- each part reads what its stepper, list and item were drawn with (file header)
   useContext,
   useId
 } from "react"
+import type {
+  ComponentProps,
+  ComponentRef,
+  FocusEvent,
+  KeyboardEvent,
+  MouseEvent,
+  ReactNode,
+  Ref,
+  RefCallback
+} from "react"
 
-import { type Keep, keepOne } from "@inventory/ui/components/data-grid/data-grid-state"
 import { Check } from "lucide-react"
 
 const ROOT_NAME = "Stepper"
@@ -183,15 +190,36 @@ function attachRef<T>(ref: Ref<T> | undefined, element: T): () => void {
   return () => undefined
 }
 
-/** One kept slot for each key (a step's value, a trigger's id): a ref callback kept while its dependencies are. */
-function keepEach<T>(): (key: string) => Keep<T> {
-  const slots = MutableHashMap.empty<string, Keep<T>>()
-  return (key) => {
-    const known = MutableHashMap.get(slots, key)
-    if (O.isSome(known)) return known.value
-    const slot = keepOne<T>()
-    MutableHashMap.set(slots, key, slot)
-    return slot
+/** A caller's ref, given an element while it is on screen. */
+interface HeldRef<T> {
+  /** Gives `element` to `ref`, and holds both until `detach`. */
+  readonly attach: (ref: Ref<T> | undefined, element: T) => void
+  /** Takes the element back from the ref it was given to. */
+  readonly detach: () => void
+  /** Moves the element held to `ref`, when a later draw handed another one (React did that with a new callback). */
+  readonly follow: (ref: Ref<T> | undefined) => void
+}
+
+function holdRef<T>(): HeldRef<T> {
+  let held: { readonly ref: Ref<T> | undefined; readonly element: T; readonly detach: () => void } | null = null
+  const attach = (ref: Ref<T> | undefined, element: T) => {
+    held = { ref, element, detach: attachRef(ref, element) }
+  }
+  const detach = () => {
+    if (held === null) return
+    const was = held
+    held = null
+    was.detach()
+  }
+  return {
+    attach,
+    detach,
+    follow: (ref) => {
+      if (held === null || held.ref === ref) return
+      const element = held.element
+      detach()
+      attach(ref, element)
+    }
   }
 }
 
@@ -226,12 +254,34 @@ interface Store {
   readonly hasValidation: () => boolean
 }
 
-/** A step's element, filed with its stepper while it is on screen. */
-interface FiledStep {
-  readonly element: HTMLElement
+/** What the stepper's latest draw was handed: the value it follows, the caller's ref and the callbacks. */
+interface RootDrawn {
+  readonly value: string | undefined
+  readonly userRef: Ref<HTMLDivElement> | undefined
+  readonly callbacks: Callbacks
+}
+
+/** What a step's latest draw was handed. */
+interface StepDrawn {
   readonly value: string
   readonly completed: boolean
   readonly disabled: boolean
+  readonly userRef: Ref<HTMLDivElement> | undefined
+}
+
+/** One step on screen, made for its `useId`: the box its draw writes, and its element's ref. */
+interface StepPart {
+  /** Writes the box, and asks for the settle when the step changed. Nothing else is written during the draw. */
+  readonly draw: (drawn: StepDrawn) => void
+  /** Files the step with its stepper while the element is on screen; the same function for as long as the part is. */
+  readonly ref: RefCallback<HTMLDivElement>
+}
+
+/** A step's element, filed with its stepper while it is on screen, with the box its draws write. */
+interface FiledStep {
+  readonly element: HTMLElement
+  readonly drawn: MutableRef.MutableRef<StepDrawn>
+  readonly held: HeldRef<HTMLDivElement>
 }
 
 /** One stepper on screen. */
@@ -240,40 +290,38 @@ interface StepperInstance {
    * The stepper's state, made at its first draw with what that draw was given (as upstream's `useRefWithInit` and
    * `useValueAsRef` started), and the same atom after.
    */
-  readonly begin: (initial: string, value: string | undefined, callbacks: Callbacks) => Atom.Writable<StoreState>
-  readonly store: Store
+  readonly begin: (initial: string, value: string | undefined) => Atom.Writable<StoreState>
   /**
-   * The stepper's element's ref: in the commit of a draw with another `value`, the store takes it (and says so to
-   * `onValueChange`, as upstream's layout effect did); in each commit, the callbacks become the ones the store calls.
+   * Writes what this draw was handed into the box; when it is another `value` than the store took, or another ref,
+   * asks for the microtask in which the store takes it (and says so to `onValueChange`, as upstream's layout effect
+   * did) and the element moves to the ref. The callbacks the store calls are the latest draw's.
    */
-  readonly rootRef: (
-    value: string | undefined,
-    userRef: Ref<HTMLDivElement> | undefined,
-    callbacks: Callbacks
-  ) => RefCallback<HTMLDivElement>
-  /** A step's element's ref: it files the step with what it was drawn with while the element is on screen. */
-  readonly itemRef: (
-    value: string,
-    completed: boolean,
-    disabled: boolean,
-    userRef: Ref<HTMLDivElement> | undefined
-  ) => RefCallback<HTMLDivElement>
+  readonly draw: (drawn: RootDrawn) => void
+  readonly store: Store
+  /** The stepper's element's ref, the same function for as long as the stepper is on screen. */
+  readonly rootRef: RefCallback<HTMLDivElement>
+  /** One step's part, for the step's `useId`. */
+  readonly stepOf: (part: string) => Atom.Atom<StepPart>
+}
+
+const noCallbacks: Callbacks = {
+  onValueChange: undefined,
+  onValueComplete: undefined,
+  onValueAdd: undefined,
+  onValueRemove: undefined,
+  onValidate: undefined
 }
 
 function makeStepper(registry: AtomRegistry.AtomRegistry): StepperInstance {
   let state: Atom.Writable<StoreState> | null = null
-  let callbacks: Callbacks = {
-    onValueChange: undefined,
-    onValueComplete: undefined,
-    onValueAdd: undefined,
-    onValueRemove: undefined,
-    onValidate: undefined
-  }
+  const drawn = MutableRef.make<RootDrawn>({ value: undefined, userRef: undefined, callbacks: noCallbacks })
+  const callbacks = (): Callbacks => MutableRef.get(drawn).callbacks
   // The `value` the stepper was last drawn with, which its store has taken.
   let followed: string | undefined
-  // Keyed by the step's value, never by its element: Effect hashes an object by its fields, and an element's reach
-  // React's whole tree (the page froze on the first draw).
+  // Keyed by the step's part (its `useId`), never by its element: Effect hashes an object by its fields, and an
+  // element's reach React's whole tree (the page froze on the first draw).
   const filed = MutableHashMap.empty<string, FiledStep>()
+  const rootHeld = holdRef<HTMLDivElement>()
 
   const stateAtom = (initial: string): Atom.Writable<StoreState> => {
     if (state !== null) return state
@@ -288,10 +336,11 @@ function makeStepper(registry: AtomRegistry.AtomRegistry): StepperInstance {
       const current = registry.get(state)
       if (Object.is(current.value, value)) return
       registry.set(state, { ...current, value })
-      callbacks.onValueChange?.(value)
+      callbacks().onValueChange?.(value)
     },
     setStateWithValidation: async (value, direction) => {
-      if (!callbacks.onValidate) {
+      const props = callbacks()
+      if (!props.onValidate) {
         store.setValue(value)
         return true
       }
@@ -300,7 +349,6 @@ function makeStepper(registry: AtomRegistry.AtomRegistry): StepperInstance {
       // whose promise is rejected, or a step that cannot be set, refuses the step, as upstream's did. The check is
       // called at once, inside the event, as upstream's was: an async function runs up to its first `await` when it
       // is called, and what it throws is its promise's rejection.
-      const props = callbacks
       const step = async () => {
         const isValid = (await props.onValidate?.(value, direction)) ?? true
         if (isValid) {
@@ -314,8 +362,18 @@ function makeStepper(registry: AtomRegistry.AtomRegistry): StepperInstance {
       )
       return Result.getOrElse(checked, () => false)
     },
-    hasValidation: () => !!callbacks.onValidate
+    hasValidation: () => !!callbacks().onValidate
   }
+
+  // The stepper takes the value it was last drawn with, and its element moves to the caller's latest ref.
+  const follow = settleOnce(() => {
+    const latest = MutableRef.get(drawn)
+    if (latest.value !== undefined && latest.value !== followed) {
+      followed = latest.value
+      store.setValue(latest.value)
+    }
+    rootHeld.follow(latest.userRef)
+  })
 
   // The steps as their elements stand on the page, written only when they differ from what the store holds: a step
   // that is the same keeps its object, so a part that reads one step is drawn again only when that step changes.
@@ -324,12 +382,14 @@ function makeStepper(registry: AtomRegistry.AtomRegistry): StepperInstance {
     const before = registry.get(state)
     const steps = new Map<string, StepState>()
     for (const entry of byPosition(MutableHashMap.values(filed))) {
-      const known = before.steps.get(entry.value)
+      const step = MutableRef.get(entry.drawn)
+      entry.held.follow(step.userRef)
+      const known = before.steps.get(step.value)
       steps.set(
-        entry.value,
-        known !== undefined && known.completed === entry.completed && known.disabled === entry.disabled
+        step.value,
+        known !== undefined && known.completed === step.completed && known.disabled === step.disabled
           ? known
-          : { value: entry.value, completed: entry.completed, disabled: entry.disabled }
+          : { value: step.value, completed: step.completed, disabled: step.disabled }
       )
     }
     const beforeKeys = Array.from(before.steps.entries())
@@ -342,63 +402,75 @@ function makeStepper(registry: AtomRegistry.AtomRegistry): StepperInstance {
       })
     if (same) return
     registry.set(state, { ...before, steps })
+    const told = callbacks()
     for (const [key] of beforeKeys) {
-      if (!steps.has(key)) callbacks.onValueRemove?.(key)
+      if (!steps.has(key)) told.onValueRemove?.(key)
     }
     for (const [key, step] of nextKeys) {
       const known = before.steps.get(key)
-      if (known === undefined) callbacks.onValueAdd?.(key)
-      else if (known.completed !== step.completed) callbacks.onValueComplete?.(key, step.completed)
+      if (known === undefined) told.onValueAdd?.(key)
+      else if (known.completed !== step.completed) told.onValueComplete?.(key, step.completed)
     }
   })
 
-  const rootKeep = keepOne<RefCallback<HTMLDivElement>>()
-  const itemKeep = keepEach<RefCallback<HTMLDivElement>>()
+  const makeStep = (part: string): StepPart => {
+    const stepDrawn = MutableRef.make<StepDrawn>({ value: "", completed: false, disabled: false, userRef: undefined })
+    const held = holdRef<HTMLDivElement>()
+    return {
+      draw: (next) => {
+        const before = MutableRef.get(stepDrawn)
+        MutableRef.set(stepDrawn, next)
+        if (
+          before.value !== next.value ||
+          before.completed !== next.completed ||
+          before.disabled !== next.disabled ||
+          before.userRef !== next.userRef
+        ) {
+          settle()
+        }
+      },
+      ref: (element) => {
+        if (element === null) return undefined
+        held.attach(MutableRef.get(stepDrawn).userRef, element)
+        MutableHashMap.set(filed, part, { element, drawn: stepDrawn, held })
+        settle()
+        return () => {
+          held.detach()
+          if (O.exists(MutableHashMap.get(filed, part), (entry) => entry.element === element)) {
+            MutableHashMap.remove(filed, part)
+            settle()
+          }
+        }
+      }
+    }
+  }
+
+  const rootRef: RefCallback<HTMLDivElement> = (element) => {
+    if (element === null) return undefined
+    rootHeld.attach(MutableRef.get(drawn).userRef, element)
+    follow()
+    return () => rootHeld.detach()
+  }
 
   return {
-    begin: (initial, value, drawn) => {
+    begin: (initial, value) => {
       if (state === null) {
-        callbacks = drawn
         followed = value
       }
       return stateAtom(initial)
     },
+    draw: (next) => {
+      const before = MutableRef.get(drawn)
+      MutableRef.set(drawn, next)
+      if ((next.value !== undefined && next.value !== followed) || next.userRef !== before.userRef) {
+        follow()
+      }
+    },
     store,
-    rootRef: (value, userRef, drawn) =>
-      rootKeep(
-        [
-          value,
-          userRef,
-          drawn.onValueChange,
-          drawn.onValueComplete,
-          drawn.onValueAdd,
-          drawn.onValueRemove,
-          drawn.onValidate
-        ],
-        () => (element) => {
-          callbacks = drawn
-          if (value !== undefined && value !== followed) {
-            followed = value
-            store.setValue(value)
-          }
-          return attachRef(userRef, element)
-        }
-      ),
-    itemRef: (value, completed, disabled, userRef) =>
-      itemKeep(value)([completed, disabled, userRef], () => (element) => {
-        const detach = attachRef(userRef, element)
-        if (element !== null) {
-          MutableHashMap.set(filed, value, { element, value, completed, disabled })
-          settle()
-        }
-        return () => {
-          detach()
-          if (element !== null && O.exists(MutableHashMap.get(filed, value), (entry) => entry.element === element)) {
-            MutableHashMap.remove(filed, value)
-            settle()
-          }
-        }
-      })
+    rootRef,
+    stepOf: Atom.family((part: string) =>
+      Atom.readable((): StepPart => makeStep(part)).pipe(Atom.setIdleTTL("1 second"))
+    )
   }
 }
 
@@ -418,6 +490,30 @@ interface ItemData {
   readonly disabled: boolean
 }
 
+/** What a trigger's latest draw was handed. */
+interface TriggerDrawn {
+  readonly id: string
+  readonly value: string
+  readonly active: boolean
+  readonly disabled: boolean
+  readonly userRef: Ref<TriggerElement> | undefined
+}
+
+/** One trigger on screen, made for its `useId`: the box its draw writes, and its element's ref. */
+interface TriggerPart {
+  /** Writes the box, and asks for the settle when the trigger changed. Nothing else is written during the draw. */
+  readonly draw: (drawn: TriggerDrawn) => void
+  /** Files the trigger with its list while the element is on screen; the same function for as long as the part is. */
+  readonly ref: RefCallback<TriggerElement>
+}
+
+/** A trigger's element, filed with its list while it is on screen, with the box its draws write. */
+interface FiledTrigger {
+  readonly element: TriggerElement
+  readonly drawn: MutableRef.MutableRef<TriggerDrawn>
+  readonly held: HeldRef<TriggerElement>
+}
+
 /** One list of triggers on screen. */
 interface ListInstance {
   readonly registry: AtomRegistry.AtomRegistry
@@ -434,38 +530,76 @@ interface ListInstance {
     readonly press: (triggerId: string) => void
     readonly release: (triggerId: string) => void
   }
-  /** A trigger's element's ref: it files the trigger with what it was drawn with while the element is on screen. */
-  readonly triggerRef: (
-    id: string,
-    value: string,
-    active: boolean,
-    disabled: boolean,
-    userRef: Ref<TriggerElement> | undefined
-  ) => RefCallback<TriggerElement>
+  /** One trigger's part, for the trigger's `useId`. */
+  readonly triggerOf: (part: string) => Atom.Atom<TriggerPart>
 }
 
 function makeList(registry: AtomRegistry.AtomRegistry): ListInstance {
   const focusableItemCount = Atom.make(0).pipe(Atom.setIdleTTL("1 second"))
-  // Keyed by the trigger's id, never by its element (as the stepper's steps are).
-  const filed = MutableHashMap.empty<string, ItemData>()
+  // Keyed by the trigger's part (its `useId`), never by its element (as the stepper's steps are).
+  const filed = MutableHashMap.empty<string, FiledTrigger>()
   const pressedWithMouse = MutableHashSet.empty<string>()
   let isClickFocus = false
 
   const settle = settleOnce(() => {
     let count = 0
-    for (const item of MutableHashMap.values(filed)) {
-      if (!item.disabled) count++
+    for (const entry of MutableHashMap.values(filed)) {
+      const trigger = MutableRef.get(entry.drawn)
+      entry.held.follow(trigger.userRef)
+      if (!trigger.disabled) count++
     }
     if (registry.get(focusableItemCount) !== count) registry.set(focusableItemCount, count)
   })
-  const triggerKeep = keepEach<RefCallback<TriggerElement>>()
+
+  const makeTrigger = (part: string): TriggerPart => {
+    const triggerDrawn = MutableRef.make<TriggerDrawn>({
+      id: "",
+      value: "",
+      active: false,
+      disabled: false,
+      userRef: undefined
+    })
+    const held = holdRef<TriggerElement>()
+    return {
+      draw: (next) => {
+        const before = MutableRef.get(triggerDrawn)
+        MutableRef.set(triggerDrawn, next)
+        if (before.disabled !== next.disabled || before.userRef !== next.userRef) {
+          settle()
+        }
+      },
+      ref: (element) => {
+        if (element === null) return undefined
+        held.attach(MutableRef.get(triggerDrawn).userRef, element)
+        MutableHashMap.set(filed, part, { element, drawn: triggerDrawn, held })
+        settle()
+        return () => {
+          held.detach()
+          if (O.exists(MutableHashMap.get(filed, part), (entry) => entry.element === element)) {
+            MutableHashMap.remove(filed, part)
+            settle()
+          }
+        }
+      }
+    }
+  }
 
   return {
     registry,
     tabStopId: Atom.make<string | null>(null).pipe(Atom.setIdleTTL("1 second")),
     tabbingBackOut: Atom.make(false).pipe(Atom.setIdleTTL("1 second")),
     focusableItemCount,
-    getItems: () => byPosition(MutableHashMap.values(filed)),
+    getItems: () =>
+      byPosition(MutableHashMap.values(filed)).map((entry) => {
+        const trigger = MutableRef.get(entry.drawn)
+        return {
+          id: trigger.id,
+          element: entry.element,
+          value: trigger.value,
+          active: trigger.active,
+          disabled: trigger.disabled
+        }
+      }),
     clickFocus: {
       take: () => {
         const was = isClickFocus
@@ -485,21 +619,9 @@ function makeList(registry: AtomRegistry.AtomRegistry): ListInstance {
         MutableHashSet.remove(pressedWithMouse, triggerId)
       }
     },
-    triggerRef: (id, value, active, disabled, userRef) =>
-      triggerKeep(id)([value, active, disabled, userRef], () => (element) => {
-        const detach = attachRef(userRef, element)
-        if (element !== null) {
-          MutableHashMap.set(filed, id, { id, element, value, active, disabled })
-          settle()
-        }
-        return () => {
-          detach()
-          if (element !== null && O.exists(MutableHashMap.get(filed, id), (entry) => entry.element === element)) {
-            MutableHashMap.remove(filed, id)
-            settle()
-          }
-        }
-      })
+    triggerOf: Atom.family((part: string) =>
+      Atom.readable((): TriggerPart => makeTrigger(part)).pipe(Atom.setIdleTTL("1 second"))
+    )
   }
 }
 
@@ -604,7 +726,8 @@ function Stepper(props: StepperProps) {
   const instanceId = useId()
   const instance = useAtomValue(stepperOf(instanceId))
   const callbacks: Callbacks = { onValueChange, onValueComplete, onValueAdd, onValueRemove, onValidate }
-  const state = instance.begin(value ?? defaultValue ?? "", value, callbacks)
+  const state = instance.begin(value ?? defaultValue ?? "", value)
+  instance.draw({ value, userRef: ref, callbacks })
   useAtomMount(state)
 
   const dir = DirectionPrimitive.useDirection(dirProp)
@@ -628,7 +751,7 @@ function Stepper(props: StepperProps) {
         data-slot="stepper"
         dir={dir}
         {...rootProps}
-        ref={instance.rootRef(value, ref, callbacks)}
+        ref={instance.rootRef}
         className={cn("flex gap-6", orientation === "horizontal" ? "w-full flex-col" : "flex-row", className)}
       />
     </ScopeContext.Provider>
@@ -745,6 +868,8 @@ function StepperItem(props: StepperItemProps) {
   const context = rootOf(scope, ITEM_NAME)
   const orientation = context.orientation
   const { value, steps } = useAtomValue(context.state)
+  const step = useAtomValue(context.instance.stepOf(useId()))
+  step.draw({ value: itemValue, completed, disabled, userRef: ref })
 
   const stepState = steps.get(itemValue)
   const dataState = getDataState(value, itemValue, stepState, steps)
@@ -760,7 +885,7 @@ function StepperItem(props: StepperItemProps) {
         data-slot="stepper-item"
         dir={context.dir}
         {...itemProps}
-        ref={context.instance.itemRef(itemValue, completed, disabled, ref)}
+        ref={step.ref}
         className={cn(
           "relative flex items-center not-last:flex-1",
           orientation === "horizontal" ? "flex-row" : "flex-col",
@@ -794,6 +919,7 @@ function StepperTrigger(props: ButtonProps) {
   const list = listOfScope(scope, TRIGGER_NAME)
   const { value, steps } = useAtomValue(context.state)
   const tabStopId = useAtomValue(list.tabStopId)
+  const trigger = useAtomValue(list.triggerOf(useId()))
   const stepState = steps.get(itemValue)
 
   const activationMode = context.activationMode
@@ -814,6 +940,7 @@ function StepperTrigger(props: ButtonProps) {
   const isActive = value === itemValue
   const isTabStop = tabStopId === triggerId
   const dataState = getDataState(value, itemValue, stepState, steps)
+  trigger.draw({ id: triggerId, value: itemValue, active: isTabStop, disabled: !!isDisabled, userRef: ref })
 
   const onClick = async (event: MouseEvent<TriggerElement>) => {
     onClickProp?.(event)
@@ -945,7 +1072,7 @@ function StepperTrigger(props: ButtonProps) {
       disabled={isDisabled}
       tabIndex={isTabStop ? 0 : -1}
       {...triggerProps}
-      ref={list.triggerRef(triggerId, itemValue, isTabStop, !!isDisabled, ref)}
+      ref={trigger.ref}
       className={cn(
         "inline-flex items-center justify-center gap-3 rounded-md text-left transition-all outline-none not-has-data-[slot=description]:rounded-full not-has-data-[slot=title]:rounded-full focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         className

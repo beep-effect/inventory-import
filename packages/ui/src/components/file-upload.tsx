@@ -22,25 +22,28 @@ import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { Direction as DirectionPrimitive, Slot as SlotPrimitive } from "radix-ui"
 import {
-  type ChangeEvent,
-  type ClipboardEvent as ReactClipboardEvent,
-  type ComponentProps,
   createContext,
-  type DragEvent as ReactDragEvent,
-  type KeyboardEvent as ReactKeyboardEvent,
-  type MouseEvent as ReactMouseEvent,
-  type ReactNode,
-  type RefObject,
   // oxlint-disable-next-line no-restricted-imports -- the parts read what the root and an item were drawn with (file header)
   useContext,
   useId
+} from "react"
+import type {
+  ChangeEvent,
+  ClipboardEvent as ReactClipboardEvent,
+  ComponentProps,
+  DragEvent as ReactDragEvent,
+  KeyboardEvent as ReactKeyboardEvent,
+  MouseEvent as ReactMouseEvent,
+  ReactNode,
+  RefObject
 } from "react"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import * as S from "effect/Schema"
 // Local change: `Result`, for the `try` statement upstream has here (none in this repository).
 import * as Result from "effect/Result"
-import { type Keep, keepOne } from "@inventory/ui/components/data-grid/data-grid-state"
+import { keepOne } from "@inventory/ui/components/data-grid/data-grid-state"
+import type { Keep } from "@inventory/ui/components/data-grid/data-grid-state"
 import {
   FileVideoIcon,
   FileAudioIcon,
