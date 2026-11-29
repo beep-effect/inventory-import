@@ -13,8 +13,8 @@ request of its own.
 
 | # | Step | Size | Status |
 | --- | --- | --- | --- |
-| 0 | Where main stands: `bun run check:full` on `main` | minutes | todo |
-| 1 | The laws that read oxlint's report pass in a JetBrains terminal | an hour | todo |
+| 0 | Where main stands: `bun run check:full` on `main` | minutes | done (2026-11-29) |
+| 1 | The laws that read oxlint's report pass in a JetBrains terminal | an hour | done (2026-11-29) |
 | 2 | Loose ends: the push rule, `docs:check`'s warnings, the explorations' README | an hour | todo |
 | 3 | `CLAUDE.md` under 400 lines; the two agent files name folders that exist | half a day | `CLAUDE.md`: moved to [focus-and-friction](../focus-and-friction/PLAN.md), step 4, at 200 lines (2026-11-26); the agent files: todo |
 | 4 | The prover reads a case's own `status` (a fourth patch) | a day or two | todo |
@@ -22,7 +22,7 @@ request of its own.
 | 6 | The five longest files split | several days, one file a pull request | todo |
 | 7 | The review a person uses runs on the model | the exploration's moves 2 on: weeks | todo |
 
-**Current blocker:** none. Step 0 is first.
+**Current blocker:** none. Step 2 is next.
 
 ## What was done before this plan
 
@@ -180,4 +180,23 @@ Each is asked through `AskUserQuestion` when its step opens, and its answer writ
 
 ## Choices made along the way
 
-None yet.
+### Step 0 (2026-11-29)
+
+`env -u TERMINAL_EMULATOR bun run check:full` on `main` at `cd64167d` passed: 130 of 130 tasks, the fold, the mutants'
+sample, the slow tests and the build among them. 109 of the 130 were answered from turbo's cache, so what ran anew
+there was the other 21. Nothing was left to fix.
+
+### Step 1 (2026-11-29)
+
+- **Three laws read oxlint's report**, not five: `fast-refresh`, `promises` and `deprecated-apis`. `quality strict`
+  reads the type-checker's report (`effect-tsgo diagnostics`) and `infra setup` reads 1Password's; neither asks
+  oxlint anything, and both passed with the variable set.
+- **The reader is a schema with the root as its argument**: `oxlintReport(root)` in
+  `packages/tooling/tool/cli/src/commands/Laws/internal/oxlintReport.ts`. A `file://` address holds the whole path,
+  and a path from the root needs the root, which only the running command knows; so the schema is made for a root,
+  and its `filename` is a transformation. It takes an address, an absolute path or a path from the root, and does
+  not look at `TERMINAL_EMULATOR`. The three laws' own copies of the report's schema are gone.
+- **Each law's test sets the variable** and runs the installed oxlint, so the law is fed the address oxlint itself
+  writes. A test of the reader fails if a later oxlint stops answering to the variable, since the three would then
+  be fed plain paths and prove nothing. With the transformation taken out, all five new tests fail.
+- **Seen with oxlint 1.95.0** too, the version installed now; the plan found it with 1.93.0.

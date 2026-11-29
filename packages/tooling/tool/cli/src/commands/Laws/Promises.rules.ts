@@ -66,6 +66,7 @@ import { err, type Line, out } from "../../Report.schema.ts"
 import { unreadSentence } from "./internal/budget.ts"
 import { silencings } from "./internal/directives.ts"
 import { ledgerAgainst, ledgersFolder, readLedger, Standing, standingOf, standingWords } from "./internal/ledger.ts"
+import { oxlintReport } from "./internal/oxlintReport.ts"
 import { type PromiseUse, readPromises } from "./internal/promiseCode.ts"
 
 const $I = $RepoCliId.create("commands/Laws/Promises.rules")
@@ -121,21 +122,6 @@ const Profile = S.fromJsonString(
       "typescript/no-misused-promises": S.Literal("error")
     }).pipe(S.annotateKey({ description: "The three typed rules, each an error" }))
   }).pipe($I.annoteSchema("PromisesProfile", { description: "The typed half of the Promise ban, as it must be" }))
-)
-
-/** oxlint's JSON report, as far as the law reads it: each finding's file, line and words, and how many files it read. */
-const TypedReport = S.fromJsonString(
-  S.Struct({
-    diagnostics: S.Array(
-      S.Struct({
-        message: S.String,
-        code: S.optionalKey(S.String),
-        filename: S.String,
-        labels: S.Array(S.Struct({ span: S.Struct({ line: S.Int }) }))
-      })
-    ),
-    number_of_files: S.Int
-  }).pipe($I.annoteSchema("TypedReport", { description: "What oxlint found with the typed rules" }))
 )
 
 /** Whether a directive turns one of the typed rules off: it names one, under either plugin's spelling, or none. */
@@ -299,7 +285,7 @@ const typedUses = Effect.fn("Promises.typedUses")(function* (files: ReadonlyArra
     ["--config", repo.join(repo.root, promisesProfile), "--disable-nested-config", "--format", "json", ...files],
     { env: { OXLINT_TSGOLINT_PATH: tool("tsrs-lint"), TSRS_FAST: "0" } }
   )
-  const report = S.decodeOption(TypedReport)(answer.stdout)
+  const report = S.decodeOption(oxlintReport(repo.root))(answer.stdout)
   if (O.isNone(report)) {
     return {
       places: none,
