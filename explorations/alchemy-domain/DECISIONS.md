@@ -1047,3 +1047,19 @@ catalog-25 is built. Whether `alchemy dev` keeps its Durable Objects across a re
 changes, and the question comes back to me if it does not. Rejected: a file moved twice; hand-written handlers in the
 model's Worker; commands and events the brief does not have; a command, an event and a lock change for a sweep; a
 local database lost at every start; a store kept by us outside the library. Reverse: a new decision by him.
+
+### 2026-11-29 — Move 3, second round: the Result step meanwhile, the name on a line, four names, typed values
+
+| Asked | Options (recommended first) | Answer |
+| --- | --- | --- |
+| What does the Result step say while a confirm's items are still being written (decision 17 left it unwritten), and a take-back's? | "Writing your items" with no counts until the last item, then every number read from what is stored; the stated counts at once; counts that climb | "No counts until written" |
+| Whose name is on a line once events carry only a member's id? | The projection reads the name when it writes and stores it in today's columns; the name in every event; the columns dropped and the member joined at read | "Read at write" |
+| Four blocks the brief does not name: a second saga `TakeBackItems`, a projection `ImportBatches`, a query `TakeBackPreview`, an address per model (`/api/model/<model>/member`, usage's moved under it). As named? | All four as named; fewer blocks (`DraftRows` handles the batches, the preview is fields of `ImportResultCounts`); one by one | "All four as named" |
+| A stored decision's `edits` get one order so the same edits in any order are one decision (web-16), which reorders the typed values in the left-over line. Which order? | The item's field order; alphabetical by key; typed order as today, web-16 closed for `edits` | "The item's field order" |
+
+I chose; the agent recommended the same, all four. The first, second and fourth are product decisions and are in the
+root `DECISIONS.md` too. The four names are added to [the brief](BRIEF.md), under "Sketch". catalog-26 (the name
+joined at read) stays held. Rejected: a number on screen that what is stored could contradict; a person's name in
+the record for ever; a rebuild of `DraftRows` that could run a confirm's batch again; an order of typed values that
+follows internal keys. Reverse: a new decision by him.
+
