@@ -32,6 +32,7 @@ import * as ItemRestored from "@inventory/catalog-domain/Item/events/ItemRestore
 import { Item } from "@inventory/catalog-domain/Item/Item.aggregate"
 import type { ItemRowsState } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import { itemRowsMemory, ItemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import { ItemRow, ReplacedCopy } from "@inventory/catalog-domain/Item/ItemRowStore.port"
 import type { ItemRowsInput } from "../src/Item/ItemRows.projection.ts"
 import { ItemRows, ItemRowsLive } from "../src/Item/ItemRows.projection.ts"
@@ -190,7 +191,8 @@ const hosted = Effect.gen(function* () {
     Catalog.layer(CatalogHandlers).pipe(
       Layer.provide(InMemory.make().layer),
       Layer.provide(EveryoneStillIn),
-      Layer.provide(Layer.succeedContext(rows))
+      Layer.provide(Layer.succeedContext(rows)),
+      Layer.provide(draftRowsMemory)
     )
   )
   const over = Layer.merge(sessionAs(ana), Layer.succeedContext(model))

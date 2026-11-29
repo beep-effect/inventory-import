@@ -26,6 +26,7 @@ import * as GroupState from "@inventory/catalog-domain/Group/Group.state"
 import * as RowState from "@inventory/catalog-domain/Row/Row.state"
 import { Level } from "@inventory/catalog-domain/values/Level.value"
 import { ItemRowWrite } from "@inventory/catalog-domain/Item/ItemRowStore.port"
+import { DraftWrite } from "@inventory/catalog-domain/Draft/DraftStore.port"
 
 describe("generates only valid values", () => {
   it.prop("Step", [Arbitrary.schema(Step)], ([value]) => {
@@ -66,6 +67,9 @@ describe("generates only valid values", () => {
   })
   it.prop("ItemRowWrite", [Arbitrary.schema(ItemRowWrite)], ([value]) => {
     expect(S.is(ItemRowWrite)(value)).toBe(true)
+  })
+  it.prop("DraftWrite", [Arbitrary.schema(DraftWrite)], ([value]) => {
+    expect(S.is(DraftWrite)(value)).toBe(true)
   })
 })
 

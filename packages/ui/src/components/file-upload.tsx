@@ -303,6 +303,10 @@ function makeInstance(id: string, registry: AtomRegistry.AtomRegistry): Instance
   const madeUrls = MutableHashSet.empty<string>()
   const invalidResets = MutableHashSet.empty<ReturnType<typeof setTimeout>>()
   let frame = 0
+  // The frames that start an accepted batch's upload, cancelled when the instance is let go.
+  const uploadFrames = MutableHashSet.empty<number>()
+  // Set by `release`: a progress report after it schedules nothing.
+  let released = false
 
   const settled = (stored: Stored) =>
     keepSettled([stored, drawn.current.value, drawn.current.defaultValue, drawn.current.invalid], () =>
@@ -323,9 +327,10 @@ function makeInstance(id: string, registry: AtomRegistry.AtomRegistry): Instance
     const props = drawn.current
     return StoreAction.match(action, {
       ADD_FILES: (action) => {
-        let files = state.files
+        // One copy for the batch, so a picker given many files copies its list once, not once a file.
+        const files = new Map(state.files)
         for (const file of action.files) {
-          files = withFileState(files, {
+          files.set(file, {
             file,
             progress: 0,
             status: "idle"
@@ -422,7 +427,7 @@ function makeInstance(id: string, registry: AtomRegistry.AtomRegistry): Instance
   }
 
   const onProgress = (file: File, progress: number) => {
-    if (frame) return
+    if (released || frame) return
     frame = requestAnimationFrame(() => {
       frame = 0
       dispatch({
@@ -594,9 +599,14 @@ function makeInstance(id: string, registry: AtomRegistry.AtomRegistry): Instance
       }
 
       if (props.onUpload) {
-        requestAnimationFrame(() => {
+        // The upload starts in the next frame only if the picker is still on screen: an `onAccept` that closed it
+        // took its input away, and nothing is sent for a picker the person no longer sees.
+        const start = requestAnimationFrame(() => {
+          MutableHashSet.remove(uploadFrames, start)
+          if (released || inputRef.current === null) return
           void onFilesUpload(acceptedFiles)
         })
+        MutableHashSet.add(uploadFrames, start)
       }
     }
   }
@@ -618,6 +628,9 @@ function makeInstance(id: string, registry: AtomRegistry.AtomRegistry): Instance
   }
 
   const release = () => {
+    released = true
+    for (const start of uploadFrames) cancelAnimationFrame(start)
+    MutableHashSet.clear(uploadFrames)
     for (const reset of invalidResets) clearTimeout(reset)
     MutableHashSet.clear(invalidResets)
     if (frame) cancelAnimationFrame(frame)

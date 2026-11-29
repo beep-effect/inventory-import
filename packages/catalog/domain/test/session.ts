@@ -16,6 +16,7 @@ import { CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
 import type { Actor } from "@inventory/catalog-domain/Actor/Actor.context"
 import { Session } from "../src/Actor/Session.middleware.ts"
 import { CatalogHandlers } from "@inventory/catalog-domain/Catalog.model"
+import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 
 /**
@@ -61,8 +62,12 @@ export const EveryoneStillIn = Layer.succeed(
 )
 
 /**
- * What the model needs to be hosted (`CatalogHandlers`: its guarded read's `validate` and `ItemRows`' handler), on a
- * member record where everyone is still in and the item rows' twin in memory: what a story, Verify and an Api test
- * that removes nobody give `Story.make` or `Catalog.layer`.
+ * What the model needs to be hosted (`CatalogHandlers`: its guarded read's `validate` and its projections' handlers), on
+ * a member record where everyone is still in and the twins of the item rows and the draft rows in memory: what a
+ * story, Verify and an Api test that removes nobody give `Story.make` or `Catalog.layer`.
  */
-export const CatalogHandlersAnyone = CatalogHandlers.pipe(Layer.provide(EveryoneStillIn), Layer.provide(itemRowsMemory))
+export const CatalogHandlersAnyone = CatalogHandlers.pipe(
+  Layer.provide(EveryoneStillIn),
+  Layer.provide(itemRowsMemory),
+  Layer.provide(draftRowsMemory)
+)
