@@ -58,6 +58,7 @@ import { $ReviewId } from "./internal/identity.ts"
 // Handed on under this path from the package's own parts (`internal/draft/` and `internal/schema/`), so every caller
 // reads this one module.
 export { TotalCells, totalCells } from "./internal/schema/totalCells.ts"
+export { heldCsv } from "./internal/draft/heldCsv.ts"
 export { emptyState, fromDraft, proposing, restored, saved, toDraft } from "./internal/draft/state.ts"
 export { fixableBy, leftOutByPerson, leftOutForKept, rowName, viewRows } from "./internal/draft/standing.ts"
 export { kindCount, spellingOf, variantsText, visible, waitingGroups } from "./internal/draft/groups.ts"
@@ -69,7 +70,6 @@ export {
   choiceText,
   columnFor,
   groupUse,
-  heldCsv,
   importSummary,
   inSentence,
   kindsOf,
