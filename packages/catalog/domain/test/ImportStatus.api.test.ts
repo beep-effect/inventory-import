@@ -9,25 +9,27 @@
  *
  * @packageDocumentation
  */
-import type { Servable } from "@alchemy.run/domain/Api"
+import type { ClientOf, Servable } from "@alchemy.run/domain/Api"
 import * as InMemory from "@alchemy.run/domain/InMemory"
 import { describe, expect, it } from "@effect/vitest"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { Member } from "@inventory/kernel/Member"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
+import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
+import type * as Scope from "effect/Scope"
 import * as O from "effect/Option"
 import * as Queue from "effect/Queue"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
-import type { Actor } from "../src/Actor/Actor.context.ts"
+import { Actor } from "../src/Actor/Actor.context.ts"
 import type { Session } from "../src/Actor/Session.middleware.ts"
 import { Catalog, CatalogHandlers } from "../src/Catalog.model.ts"
 import { CatalogMemberApi } from "../src/CatalogMember.api.ts"
@@ -42,10 +44,10 @@ import { noSession, sessionAs } from "./session.ts"
 
 const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c58")
 const neverStaged = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c59")
-const ana: Actor = { organizationId: "org_prairie", memberId: "ana", role: "editor", agent: O.none() }
-const priya: Actor = { organizationId: "org_prairie", memberId: "priya", role: "viewer", agent: O.none() }
+const ana: Actor = Actor.make({ organizationId: "org_prairie", memberId: "ana", role: "editor", agent: O.none() })
+const priya: Actor = Actor.make({ organizationId: "org_prairie", memberId: "priya", role: "viewer", agent: O.none() })
 // An admin of the second organization: a role is no key to another organization's imports.
-const elena: Actor = { organizationId: "org_northline", memberId: "elena", role: "admin", agent: O.none() }
+const elena: Actor = Actor.make({ organizationId: "org_northline", memberId: "elena", role: "admin", agent: O.none() })
 
 /** What a refusal says, as plain data a test compares; anything else is left as it came, so a diff shows it whole. */
 const told = (refusal: unknown): unknown =>
@@ -62,6 +64,12 @@ const answer = <A, E>(read: Effect.Effect<A, E>): Effect.Effect<unknown> =>
 /** The one answer for an import that is not there for the person asking. */
 const notThere = { refused: "ImportNotFound", reason: NoImportThere }
 
+/** A client of each Api, as one session sends through it. */
+type Clients = {
+  readonly member: ClientOf<typeof CatalogMemberApi>
+  readonly server: ClientOf<typeof CatalogServerApi>
+}
+
 /**
  * The model on a memory host of its own, its guarded read over a member record the test keeps, in which a person can
  * be removed. `clientsAs` builds a client of each Api whose every call runs through `session`, as a Worker builds one
@@ -69,28 +77,30 @@ const notThere = { refused: "ImportNotFound", reason: NoImportThere }
  */
 const hosted = Effect.gen(function* () {
   const removed = yield* Ref.make(HashSet.empty<string>())
-  const record = Layer.succeed(
-    SessionLookup,
-    SessionLookup.of({
-      verdictOf: Effect.fn("SessionLookup.verdictOf")(function* () {
+  const record = Layer.sync(SessionLookup, () => {
+    const verdictOf: SessionLookupShape["verdictOf"] = Effect.fn("SessionLookup.verdictOf")(
+      function* (): Effect.fn.Return<never, NotSignedIn> {
         return yield* NotSignedIn.make({ reason: "The test reads no session." })
-      }),
-      memberNow: Effect.fn("SessionLookup.memberNow")(function* (asked) {
-        const gone = yield* Ref.get(removed)
-        return HashSet.has(gone, asked.id)
-          ? O.none()
-          : O.some(
-              Member.make({
-                id: asked.id,
-                name: `Member ${asked.id}`,
-                role: "viewer",
-                organizationId: asked.organizationId,
-                organizationName: `Organization ${asked.organizationId}`
-              })
-            )
-      })
+      }
+    )
+    const memberNow: SessionLookupShape["memberNow"] = Effect.fn("SessionLookup.memberNow")(function* (
+      asked: Pick<Member, "id" | "organizationId">
+    ): Effect.fn.Return<O.Option<Member>> {
+      const gone = yield* Ref.get(removed)
+      return HashSet.has(gone, asked.id)
+        ? O.none()
+        : O.some(
+            Member.make({
+              id: asked.id,
+              name: `Member ${asked.id}`,
+              role: "viewer",
+              organizationId: asked.organizationId,
+              organizationName: `Organization ${asked.organizationId}`
+            })
+          )
     })
-  )
+    return SessionLookup.of({ verdictOf, memberNow })
+  })
   const model = yield* Layer.build(
     Catalog.layer(CatalogHandlers).pipe(
       Layer.provide(InMemory.make().layer),
@@ -99,7 +109,9 @@ const hosted = Effect.gen(function* () {
       Layer.provide(draftRowsMemory)
     )
   )
-  const clientsAs = Effect.fnUntraced(function* (session: Layer.Layer<Session>) {
+  const clientsAs = Effect.fnUntraced(function* (
+    session: Layer.Layer<Session>
+  ): Effect.fn.Return<Clients, never, Scope.Scope> {
     const over = Layer.merge(session, Layer.succeedContext(model))
     const member = yield* Layer.build(CatalogMemberApi.layerClientInProcess.pipe(Layer.provide(over)))
     const server = yield* Layer.build(CatalogServerApi.layerClientInProcess.pipe(Layer.provide(over)))
