@@ -18,6 +18,7 @@ import {
 } from "../src/commands/Laws/FastRefresh.check.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
+import { fastRefreshProfileSource } from "./support/rootSources.ts"
 import { inTree, json, onMain, printed } from "./support/tree.ts"
 import type { Tree } from "./support/tree.ts"
 
@@ -29,7 +30,7 @@ const inRepository = Effect.fn("inRepository")(function* (after: Tree = {}) {
   const repo = yield* Repo
   const here = (path: string) => repo.join(repo.root, path)
   if (!(yield* repo.exists(here(fastRefreshProfile)))) {
-    const profile = yield* repo.text(real(repo, fastRefreshProfile))
+    const profile = yield* repo.text(real(repo, fastRefreshProfileSource))
     yield* repo.write(here(fastRefreshProfile), profile)
   }
   if (!(yield* repo.exists(here(fastRefreshLedger)))) yield* repo.write(here(fastRefreshLedger), json({}))

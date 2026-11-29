@@ -40,7 +40,7 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import { RepoError } from "../../Cli.errors.ts"
-import { Repo } from "../../Repo.service.ts"
+import { Repo, toolDisplay } from "../../Repo.service.ts"
 import { err, Line, out } from "../../Report.schema.ts"
 import { decodeJsonc, fits, lineAt, objectOf, stringsIn } from "../../Sync.rules.ts"
 import { Drift, Plan, settle, syncSentence } from "../../Sync.schema.ts"
@@ -645,7 +645,7 @@ export const bun: PackageManager = {
   install: Effect.gen(function* () {
     const repo = yield* Repo
     const answer = yield* repo.run("bun", ["install"])
-    return { code: answer.code, output: Str.trim(`${answer.stdout}\n${answer.stderr}`) }
+    return toolDisplay(answer)
   })
 }
 

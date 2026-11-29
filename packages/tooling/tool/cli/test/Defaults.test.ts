@@ -3,13 +3,15 @@ import { dual } from "effect/Function"
 import { describe, it } from "@effect/vitest"
 import { assertNone, deepStrictEqual, strictEqual } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as Layer from "effect/Layer"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 import { baselineFile, defaults, defaultsSentence, exemptions } from "../src/commands/Laws/Defaults.check.ts"
 import type { DefaultsExemption } from "../src/commands/Laws/Defaults.check.ts"
 import { readDefaults, whatIsCounted } from "../src/commands/Laws/internal/defaultsCode.ts"
-import { Repo } from "../src/Repo.service.ts"
+import type { ToolAnswer } from "../src/Repo.service.ts"
+import { Repo, toolAnswer } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import { inTree, json, onMain, printed } from "./support/tree.ts"
 import type { Tree } from "./support/tree.ts"
@@ -43,6 +45,22 @@ const baseline = (
 
 const held = "packages/a/src/held.ts"
 const twoFallbacks = `export const a = (x?: number, y?: number) => (x ?? 0) + (y ?? 0)\n`
+
+/** A git failure injected into one invocation, with all other commands running in the fixture repository. */
+const failingGit = (word: string, answer: ToolAnswer) =>
+  Layer.effect(
+    Repo,
+    Effect.map(Repo, (repo) =>
+      Repo.of({
+        ...repo,
+        run: dual(
+          (args) => P.isString(args[0]),
+          (command: string, args: ReadonlyArray<string>, options?: Parameters<Repo["Service"]["run"]>[2]) =>
+            command === "git" && A.contains(args, word) ? Effect.succeed(answer) : repo.run(command, args, options)
+        )
+      })
+    )
+  )
 
 describe("what the reader takes for a place", () => {
   it("leaves strict undefined comparisons on a component's own props out, retaining other absence", () => {
@@ -1003,29 +1021,13 @@ describe("main's baseline written for a reader that counted less", () => {
           yield* onMain()
           yield* repo.write(repo.join(repo.root, baselineFile), baseline({ [held]: [2, 0, 0, 0] }))
           // git answers a code other than 0 when it could not list them: a list it could not give, never an empty one.
-          const failing = Repo.of({
-            ...repo,
-            run: dual(
-              (args) => P.isString(args[0]),
-              (
-                self: Parameters<Repo["Service"]["run"]>[0],
-                args: Parameters<Repo["Service"]["run"]>[1],
-                options?: Parameters<Repo["Service"]["run"]>[2]
-              ) => {
-                const perform = Effect.fn("failingGrep")(function* (
-                  command: Parameters<Repo["Service"]["run"]>[0],
-                  args: Parameters<Repo["Service"]["run"]>[1],
-                  options: Parameters<Repo["Service"]["run"]>[2]
-                ) {
-                  if (A.contains(args, "--no-renames"))
-                    return { bytes: new Uint8Array(), stdout: "", stderr: "diff broke\n", code: 2 }
-                  return yield* repo.run(command, args, options)
-                })
-                return perform(self, args, options)
-              }
+          const context = yield* Layer.build(
+            failingGit(
+              "--no-renames",
+              toolAnswer({ bytes: new Uint8Array(), stdout: "", stderr: "diff broke\n", code: 2 })
             )
-          })
-          const found = yield* Effect.provideService(defaults(false, [], []), Repo, failing)
+          )
+          const found = yield* defaults(false, [], []).pipe(Effect.provideContext(context))
           return printed(render(defaultsSentence)(found))
         })
       )
@@ -1205,29 +1207,13 @@ describe("what git says of a move, and when it cannot say", () => {
           const repo = yield* Repo
           yield* onMain()
           yield* repo.write(repo.join(repo.root, baselineFile), baseline({ [held]: [2, 0, 0, 0] }))
-          const failing = Repo.of({
-            ...repo,
-            run: dual(
-              (args) => P.isString(args[0]),
-              (
-                self: Parameters<Repo["Service"]["run"]>[0],
-                args: Parameters<Repo["Service"]["run"]>[1],
-                options?: Parameters<Repo["Service"]["run"]>[2]
-              ) => {
-                const perform = Effect.fn("failingHash")(function* (
-                  command: Parameters<Repo["Service"]["run"]>[0],
-                  args: Parameters<Repo["Service"]["run"]>[1],
-                  options: Parameters<Repo["Service"]["run"]>[2]
-                ) {
-                  if (A.contains(args, "hash-object"))
-                    return { bytes: new Uint8Array(), stdout: "", stderr: "hash broke\n", code: 128 }
-                  return yield* repo.run(command, args, options)
-                })
-                return perform(self, args, options)
-              }
+          const context = yield* Layer.build(
+            failingGit(
+              "hash-object",
+              toolAnswer({ bytes: new Uint8Array(), stdout: "", stderr: "hash broke\n", code: 128 })
             )
-          })
-          const found = yield* Effect.provideService(defaults(false, [], []), Repo, failing)
+          )
+          const found = yield* defaults(false, [], []).pipe(Effect.provideContext(context))
           return printed(render(defaultsSentence)(found))
         })
       )
@@ -1248,31 +1234,11 @@ describe("when git cannot list today's files", () => {
       const said = yield* inTree(
         { [held]: twoFallbacks, [baselineFile]: baseline({ [held]: [2, 0, 0, 0] }) },
         Effect.gen(function* () {
-          const repo = yield* Repo
           yield* onMain()
-          const failing = Repo.of({
-            ...repo,
-            run: dual(
-              (args) => P.isString(args[0]),
-              (
-                self: Parameters<Repo["Service"]["run"]>[0],
-                args: Parameters<Repo["Service"]["run"]>[1],
-                options?: Parameters<Repo["Service"]["run"]>[2]
-              ) => {
-                const perform = Effect.fn("failingList")(function* (
-                  command: Parameters<Repo["Service"]["run"]>[0],
-                  args: Parameters<Repo["Service"]["run"]>[1],
-                  options: Parameters<Repo["Service"]["run"]>[2]
-                ) {
-                  if (A.contains(args, "ls-files"))
-                    return { bytes: new Uint8Array(), stdout: "", stderr: "ls broke\n", code: 128 }
-                  return yield* repo.run(command, args, options)
-                })
-                return perform(self, args, options)
-              }
-            )
-          })
-          const found = yield* Effect.provideService(defaults(false, [], []), Repo, failing)
+          const context = yield* Layer.build(
+            failingGit("ls-files", toolAnswer({ bytes: new Uint8Array(), stdout: "", stderr: "ls broke\n", code: 128 }))
+          )
+          const found = yield* defaults(false, [], []).pipe(Effect.provideContext(context))
           return printed(render(defaultsSentence)(found))
         })
       )

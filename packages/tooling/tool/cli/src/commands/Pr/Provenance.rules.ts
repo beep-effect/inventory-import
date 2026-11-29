@@ -253,12 +253,10 @@ export const packetsOf = (paths: ReadonlyArray<string>): ReadonlyArray<Packet> =
   pipe(
     A.getSomes(
       A.map(paths, (path) =>
-        O.flatMap(Str.match(/^(goals|explorations)\/([^/]+)\/./)(path), (found) =>
-          decodePacket({ root: found[1], slug: found[2] })
-        )
+        O.flatMap(Str.match(/^([^/]+)\/([^/]+)\/./)(path), (found) => decodePacket({ root: found[1], slug: found[2] }))
       )
     ),
-    A.dedupeWith((a, b) => a.root === b.root && a.slug === b.slug),
+    A.dedupeWith(S.toEquivalence(Packet)),
     A.sort(Order.mapInput(Order.String, packetText))
   )
 

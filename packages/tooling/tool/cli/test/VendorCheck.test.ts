@@ -3,8 +3,11 @@ import * as Str from "effect/String"
 import { Repo } from "../src/Repo.service.ts"
 import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
+import * as S from "effect/Schema"
+import * as Result from "effect/Result"
 import * as O from "effect/Option"
 import { VendorCheckFinding, vendorCheck, vendorCheckSentence } from "../src/commands/Vendor/VendorCheck.check.ts"
+import { VendorFile, VendorPatch, VendorRecord, VendorSource } from "../src/commands/Vendor/Vendor.schema.ts"
 import { render } from "../src/Report.schema.ts"
 import { inTree, json, onMain, printed } from "./support/tree.ts"
 
@@ -101,6 +104,41 @@ describe("vendor check", () => {
       )
     })
   )
+
+  it.effect("accepts and names a deliberate patch whose local bytes and provenance agree", () => {
+    const local = "export const a = 2\n"
+    // SHA-256 of the patched body, excluding the provenance line.
+    const localHash = "1df3032e75cb45e568d2741f3dbf4ba4b11d547f91e906e0563bc9990d9cf07e"
+    const manifest = S.encodeResult(S.fromJsonString(VendorRecord))(
+      VendorRecord.make({
+        source: VendorSource.make({ repository: "beep-effect", commit, path: "packages/kit", license: "MIT" }),
+        exports: exportsMap,
+        files: [
+          VendorFile.make({
+            path: "src/A.ts",
+            sourceSha256: hash,
+            sha256: localHash,
+            rewrites: [],
+            patches: [VendorPatch.make({ reason: O.some("The local package uses the new default.") })]
+          })
+        ],
+        local: ["src/local.ts"]
+      })
+    ).pipe(Result.getOrThrow)
+    return inTree(
+      tree({
+        "packages/kit/vendor.json": manifest,
+        "packages/kit/src/A.ts": `// Vendored from beep-effect c5cebd5c9de7:packages/kit/src/A.ts Patched on purpose.\n${local}`
+      }),
+      Effect.map(vendorCheck(O.none()), (findings) => {
+        const report = render(vendorCheckSentence)(findings)
+        expect(report.failed).toBe(false)
+        expect(printed(report)).toContain(
+          "out: vendor:check: patched on purpose: packages/kit/src/A.ts (1 patch, against beep-effect c5cebd5c9de7)"
+        )
+      })
+    )
+  })
 
   it.effect("holds a listed patch to a reason, a difference and a first line that says so", () =>
     Effect.gen(function* () {

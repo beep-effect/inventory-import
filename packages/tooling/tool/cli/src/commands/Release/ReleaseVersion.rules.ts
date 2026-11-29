@@ -48,8 +48,16 @@ export type { Version }
 export const computedVersion = (input: { readonly major: number; readonly minor: number; readonly patch: number }) =>
   Version.make(input)
 
+/** A version as it is written, without the `v`. */
+export const written = (version: Pick<Version, "major" | "minor" | "patch">) =>
+  `${version.major}.${version.minor}.${version.patch}`
+
+const releaseNumber = "(0|[1-9]\\d{0,5})"
+const releaseTagPattern = new RegExp(`^v?${releaseNumber}\\.${releaseNumber}\\.${releaseNumber}$`)
+const releaseBranchPattern = new RegExp(`^release/${releaseNumber}\\.${releaseNumber}$`)
+
 const ReleaseTag = S.Trim.pipe(
-  S.check(S.isPattern(/^v?(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})$/)),
+  S.check(S.isPattern(releaseTagPattern)),
   S.decodeTo(
     Version,
     SchemaTransformation.transform({
@@ -57,9 +65,10 @@ const ReleaseTag = S.Trim.pipe(
         const [major, minor, patch] = Str.split(".")(Str.replace(/^v/, "")(tag))
         return { major: Number(major), minor: Number(minor), patch: Number(patch) }
       },
-      encode: ({ major, minor, patch }) => `${major}.${minor}.${patch}`
+      encode: written
     })
-  )
+  ),
+  $I.annoteSchema("ReleaseTag", { description: "The version written in a release tag" })
 )
 
 /**
@@ -70,11 +79,30 @@ const ReleaseTag = S.Trim.pipe(
  */
 export const versionOf = (text: string): O.Option<Version> => S.decodeOption(ReleaseTag)(text)
 
-/** A version as it is written, without the `v`. */
-export const written = (version: Version) => `${version.major}.${version.minor}.${version.patch}`
+class ReleaseLine extends S.Opaque<ReleaseLine, { readonly brand: unique symbol }>()(
+  S.Struct({
+    major: Version.fields.major,
+    minor: Version.fields.minor
+  }).pipe($I.annoteSchema("ReleaseLine", { description: "The numeric components shared by a release line" }))
+) {}
 
 /** The branch a version is released from. */
-export const branchOf = (version: Version) => `release/${version.major}.${version.minor}`
+export const branchOf = (version: Pick<Version, "major" | "minor">) => `release/${version.major}.${version.minor}`
+
+const ReleaseBranch = S.String.pipe(
+  S.check(S.isPattern(releaseBranchPattern)),
+  S.decodeTo(
+    ReleaseLine,
+    SchemaTransformation.transform({
+      decode: (branch) => {
+        const [major, minor] = Str.split(".")(Str.slice("release/".length)(branch))
+        return { major: Number(major), minor: Number(minor) }
+      },
+      encode: branchOf
+    })
+  ),
+  $I.annoteSchema("ReleaseBranch", { description: "The Git branch name for a release line" })
+)
 
 /**
  * The major and minor a release branch is for, when the branch is one.
@@ -82,11 +110,7 @@ export const branchOf = (version: Version) => `release/${version.major}.${versio
  * @example releaseLineOf("release/0.7") // O.some({ major: 0, minor: 7 })
  * @example releaseLineOf("main") // O.none()
  */
-export const releaseLineOf = (branch: string): O.Option<{ readonly major: number; readonly minor: number }> =>
-  O.map(Str.match(/^release\/(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})$/)(branch), (found) => ({
-    major: Number(found[1]),
-    minor: Number(found[2])
-  }))
+export const releaseLineOf = (branch: string): O.Option<ReleaseLine> => S.decodeOption(ReleaseBranch)(branch)
 
 /**
  * The heading over the commits a patch carries that differ from main's (Benjamin's decision of 2026-11-22, "Accept,

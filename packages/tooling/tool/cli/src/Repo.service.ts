@@ -55,6 +55,15 @@ class ToolAnswer extends S.Opaque<ToolAnswer, { readonly brand: unique symbol }>
   }).pipe($I.annoteSchema("ToolAnswer", { description: "A tool’s output and exit code" }))
 ) {}
 
+/** Constructs a process answer from its captured streams and status. */
+export const toolAnswer = (input: (typeof ToolAnswer)["~type.make.in"]) => ToolAnswer.make(input)
+
+/** Projects both tool streams, in display order, with the original exit status. */
+export const toolDisplay = ({ code, stdout, stderr }: Pick<ToolAnswer, "code" | "stdout" | "stderr">) => ({
+  code,
+  output: Str.trim(`${stdout}\n${stderr}`)
+})
+
 /** How a tool is run: from which folder (the root), with what on standard input and which variables beside its own. */
 class RunOptions extends S.Opaque<RunOptions, { readonly brand: unique symbol }>()(
   S.Struct({

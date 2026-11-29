@@ -1,8 +1,12 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as S from "effect/Schema"
+import * as Result from "effect/Result"
 import * as O from "effect/Option"
 import { Finding, groupFindings, strict, strictSentence, stripJsonc } from "../src/commands/Quality/Strict.check.ts"
+import { Repo } from "../src/Repo.service.ts"
+import { StrictCeiling } from "../src/Repo.schema.ts"
 import { render } from "../src/Report.schema.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 
@@ -52,6 +56,53 @@ describe("quality strict", () => {
       ])
     })
   )
+
+  it.effect("counts a duplicate once and excludes vendored and unledgered findings", () => {
+    const rule = "preferEffectString"
+    const ceiling = S.encodeResult(S.fromJsonString(StrictCeiling))(
+      StrictCeiling.make({
+        project: "tsconfig.json",
+        own: ["src/"],
+        vendored: ["src/vendor/"],
+        rules: [rule],
+        ceiling: 0
+      })
+    ).pipe(Result.getOrThrow)
+    return inTree(
+      {
+        "tsconfig.base.json": plugin({ strict: true }),
+        "packages/ui/package.json": json({ name: "@x/ui" }),
+        "packages/ui/tsconfig.base.json": plugin({ strict: true }),
+        "packages/ui/strict-ceiling.json": ceiling,
+        "node_modules/@effect/tsgo/dist/effect-tsgo.cjs": ""
+      },
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        const owned = finding(repo.join(repo.cwd, "src/Owned.ts"), 2, rule)
+        const diagnostics = [
+          owned,
+          owned,
+          finding(repo.join(repo.cwd, "src/vendor/Copy.ts"), 3, rule),
+          finding(repo.join(repo.cwd, "src/Other.ts"), 4, "preferEffectArray")
+        ]
+        yield* repo.write(
+          repo.join(repo.root, "node_modules/@effect/tsgo/dist/effect-tsgo.cjs"),
+          `process.stdout.write(${json(json({ diagnostics }))}); process.exitCode = 1`
+        )
+        const findings = yield* strict(O.some("strict-ceiling.json"), false)
+        const report = render(strictSentence)(findings)
+        expect(report.failed).toBe(true)
+        expect(printed(report)).toEqual([
+          "out: Stage C ledger: preferEffectString in own code (src/).",
+          "out:   preferEffectString: 1",
+          "out:     src/Owned.ts:2:1",
+          expect.stringMatching(/^out: Total: 1, ceiling 0 \(\d+\.\d s\)\.$/),
+          "err: check:strict FAIL  1 new finding(s) above the ceiling: write them the Effect way"
+        ])
+      }),
+      "packages/ui"
+    )
+  })
 
   it.effect("says so when no tsconfig up the chain has the plugin", () =>
     Effect.gen(function* () {

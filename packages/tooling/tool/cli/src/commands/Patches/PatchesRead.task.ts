@@ -9,12 +9,13 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import * as Result from "effect/Result"
 import * as Str from "effect/String"
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { literally } from "../../Sync.rules.ts"
 import { patchInventory, patchesFolder, readPatch } from "./Patches.schema.ts"
-import type { PatchHeader, PatchSet, Refused } from "./Patches.schema.ts"
+import type { PatchHeader, PatchSet } from "./Patches.schema.ts"
 
 export type { PatchFile, PatchSet, Patches, Refused } from "./Patches.schema.ts"
 
@@ -197,17 +198,17 @@ export const gitApply = Effect.fn("Patches.gitApply")(function* (
  * @category rules
  */
 export const applyEach = Effect.fn("Patches.applyEach")(function* (set: PatchSet, dir: string) {
-  return yield* Effect.reduce(
-    set.patches,
-    () => O.none<Refused>(),
-    (refused, patch) =>
-      O.isSome(refused)
-        ? Effect.succeed(refused)
-        : gitApply(dir, [], patch.absolute).pipe(
-            Effect.map((answer) =>
-              answer.code === 0 ? O.none<Refused>() : patchInventory.refused({ patch, said: firstLine(answer.stderr) })
-            )
-          )
+  return yield* Effect.findFirstFilter(set.patches, (patch) =>
+    gitApply(dir, [], patch.absolute).pipe(
+      Effect.map((answer) =>
+        answer.code === 0
+          ? Result.failVoid
+          : O.match(patchInventory.refused({ patch, said: firstLine(answer.stderr) }), {
+              onNone: () => Result.failVoid,
+              onSome: Result.succeed
+            })
+      )
+    )
   )
 })
 

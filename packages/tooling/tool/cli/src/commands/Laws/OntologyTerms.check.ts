@@ -46,7 +46,7 @@ import type { Line } from "../../Report.schema.ts"
 import { decodeJsonc } from "../../Sync.rules.ts"
 import { unreadSentence } from "./internal/budget.ts"
 import { linesOf } from "./internal/lines.ts"
-import { helperNames, makerNames, readOntologyTerms } from "./internal/ontologyTermsCode.ts"
+import { helperNames, makerNames, matchOntologyTermsRead, readOntologyTerms } from "./internal/ontologyTermsCode.ts"
 
 const $I = $RepoCliId.create("commands/Laws/OntologyTerms.rules")
 
@@ -466,125 +466,136 @@ export const ontologyTerms = Effect.fn("OntologyTerms.ontologyTerms")(function* 
                     `the vocabulary's base IRI is written in ${vocabularyModule} only: read it from the vocabulary`
                   )
               )
-        const read = readOntologyTerms({ file, source })
-        if (O.isSome(read.unread)) {
-          return [
+        return matchOntologyTermsRead(readOntologyTerms({ file, source }), {
+          Stopped: ({ line, unread }) => [
             ...texts,
             ...bases,
             OntologyTermsFinding.cases.Unread.make({
-              place: `${file}:${read.unread.value.line}`,
-              why: unreadSentence(read.unread.value.unread)
+              place: `${file}:${line}`,
+              why: unreadSentence(unread)
             })
-          ]
-        }
-        // A maker of helpers is no mark: it is read apart from the helpers' calls.
-        // A helper is one the file takes from the module that makes the five: a function of the same name is none.
-        const comesFrom = (use: { readonly from: string }, module: string): boolean =>
-          A.contains(leadsTo(file, use.from), module)
-        const marks = A.filter(read.uses, (use) => A.contains(helperNames, use.helper) && comesFrom(use, helperModule))
-        const makers =
-          isWorkspaceSource(file) && file !== helperModule && !Str.startsWith(helperPackage)(file)
-            ? A.map(
-                A.filter(
-                  read.uses,
-                  (use) => A.contains(makerNames, use.helper) && A.some(helperFiles, (made) => comesFrom(use, made))
-                ),
-                (use) =>
-                  at(
-                    file,
-                    use.line,
-                    "3",
-                    `${use.helper} makes a helper of its own: the five helpers are made in ${helperModule} and nowhere else`
+          ],
+          Read: (read) => {
+            // A maker of helpers is no mark: it is read apart from the helpers' calls.
+            // A helper is one the file takes from the module that makes the five: a function of the same name is none.
+            const comesFrom = (use: { readonly from: string }, module: string): boolean =>
+              A.contains(leadsTo(file, use.from), module)
+            const marks = A.filter(
+              read.uses,
+              (use) => A.contains(helperNames, use.helper) && comesFrom(use, helperModule)
+            )
+            const makers =
+              isWorkspaceSource(file) && file !== helperModule && !Str.startsWith(helperPackage)(file)
+                ? A.map(
+                    A.filter(
+                      read.uses,
+                      (use) => A.contains(makerNames, use.helper) && A.some(helperFiles, (made) => comesFrom(use, made))
+                    ),
+                    (use) =>
+                      at(
+                        file,
+                        use.line,
+                        "3",
+                        `${use.helper} makes a helper of its own: the five helpers are made in ${helperModule} and nowhere else`
+                      )
                   )
-              )
-            : []
-        const here = A.filter(enrolled, (entry) => entry.file === file)
-        const marked = A.filter(here, (entry) => entry.as !== "collection")
-        const declarationOf = (name: string) =>
-          A.findFirst(read.declarations, (declaration) => declaration.name === name)
-        // What an enrolled declaration's marks may be written in: itself, and each constant of the file it reads.
-        const within = (name: string): ReadonlyArray<string> =>
-          O.match(declarationOf(name), {
-            onNone: () => [],
-            onSome: (declaration) => [
-              name,
-              ...A.map(
-                A.filter(read.declarations, (other) => other.constant && A.contains(declaration.reads, other.name)),
-                (other) => other.name
-              )
-            ]
-          })
-        const owners = A.flatMap(here, (entry) => within(entry.export))
-        const unmarked = A.flatMap(marked, (entry) => {
-          const homes = within(entry.export)
-          const carries = A.some(marks, (use) => O.exists(use.owner, (owner) => A.contains(homes, owner)))
-          return carries
-            ? []
-            : [
-                at(
-                  file,
-                  O.match(declarationOf(entry.export), { onNone: () => 1, onSome: (declaration) => declaration.line }),
-                  "1",
-                  `${entry.export} is on the enrolment list and its declaration carries no mark: point it at its term with a helper of @inventory/kernel/TermsPointer`
+                : []
+            const here = A.filter(enrolled, (entry) => entry.file === file)
+            const marked = A.filter(here, (entry) => entry.as !== "collection")
+            const declarationOf = (name: string) =>
+              A.findFirst(read.declarations, (declaration) => declaration.name === name)
+            // What an enrolled declaration's marks may be written in: itself, and each constant of the file it reads.
+            const within = (name: string): ReadonlyArray<string> =>
+              O.match(declarationOf(name), {
+                onNone: () => [],
+                onSome: (declaration) => [
+                  name,
+                  ...A.map(
+                    A.filter(read.declarations, (other) => other.constant && A.contains(declaration.reads, other.name)),
+                    (other) => other.name
+                  )
+                ]
+              })
+            const owners = A.flatMap(here, (entry) => within(entry.export))
+            const unmarked = A.flatMap(marked, (entry) => {
+              const homes = within(entry.export)
+              const carries = A.some(marks, (use) => O.exists(use.owner, (owner) => A.contains(homes, owner)))
+              return carries
+                ? []
+                : [
+                    at(
+                      file,
+                      O.match(declarationOf(entry.export), {
+                        onNone: () => 1,
+                        onSome: (declaration) => declaration.line
+                      }),
+                      "1",
+                      `${entry.export} is on the enrolment list and its declaration carries no mark: point it at its term with a helper of @inventory/kernel/TermsPointer`
+                    )
+                  ]
+            })
+            const source_ = isWorkspaceSource(file)
+            const stray = source_
+              ? A.map(
+                  A.filter(marks, (use) => !O.exists(use.owner, (owner) => A.contains(owners, owner))),
+                  (use) =>
+                    at(
+                      file,
+                      use.line,
+                      "1b",
+                      `${use.helper} marks nothing a gate checks: it is in no declaration ${enrolmentList} lists, and in no constant one reads`
+                    )
                 )
-              ]
+              : []
+            const computed = source_
+              ? A.map(
+                  A.filter(marks, (use) => !use.literal),
+                  (use) =>
+                    at(
+                      file,
+                      use.line,
+                      "3",
+                      `${use.helper} is given something other than the literal its position takes: write the strings out, with no name, spread, call or computed key`
+                    )
+                )
+              : []
+            const byHand =
+              A.contains(helperFiles, file) ||
+              Str.startsWith(`${helperPackage}test/`)(file) ||
+              A.some(kit, (folder) => Str.startsWith(folder)(file))
+                ? []
+                : A.map(read.handKeys, ({ key, line }) =>
+                    at(
+                      file,
+                      line,
+                      "6",
+                      `the annotation key ${key} is written by hand: a mark is made by a helper of @inventory/kernel/TermsPointer, which checks the name`
+                    )
+                  )
+            const loads =
+              Str.startsWith(ontologyPackage)(file) || file === vocabularyModule
+                ? []
+                : A.map(
+                    A.filter(
+                      read.imports,
+                      (imported) =>
+                        !imported.typeOnly && A.contains(leadsTo(file, imported.specifier), vocabularyModule)
+                    ),
+                    (imported) =>
+                      at(
+                        file,
+                        imported.line,
+                        "7",
+                        `"${imported.specifier}" loads ${vocabularyModule}: only ${ontologyPackage} imports the vocabulary's value; anywhere else write import type`
+                      )
+                  )
+            // In the order of the file's lines, whichever rule found each.
+            return A.sort(
+              [...unmarked, ...stray, ...computed, ...makers, ...texts, ...bases, ...byHand, ...loads],
+              byLine
+            )
+          }
         })
-        const source_ = isWorkspaceSource(file)
-        const stray = source_
-          ? A.map(
-              A.filter(marks, (use) => !O.exists(use.owner, (owner) => A.contains(owners, owner))),
-              (use) =>
-                at(
-                  file,
-                  use.line,
-                  "1b",
-                  `${use.helper} marks nothing a gate checks: it is in no declaration ${enrolmentList} lists, and in no constant one reads`
-                )
-            )
-          : []
-        const computed = source_
-          ? A.map(
-              A.filter(marks, (use) => !use.literal),
-              (use) =>
-                at(
-                  file,
-                  use.line,
-                  "3",
-                  `${use.helper} is given something other than the literal its position takes: write the strings out, with no name, spread, call or computed key`
-                )
-            )
-          : []
-        const byHand =
-          A.contains(helperFiles, file) ||
-          Str.startsWith(`${helperPackage}test/`)(file) ||
-          A.some(kit, (folder) => Str.startsWith(folder)(file))
-            ? []
-            : A.map(read.handKeys, ({ key, line }) =>
-                at(
-                  file,
-                  line,
-                  "6",
-                  `the annotation key ${key} is written by hand: a mark is made by a helper of @inventory/kernel/TermsPointer, which checks the name`
-                )
-              )
-        const loads =
-          Str.startsWith(ontologyPackage)(file) || file === vocabularyModule
-            ? []
-            : A.map(
-                A.filter(
-                  read.imports,
-                  (imported) => !imported.typeOnly && A.contains(leadsTo(file, imported.specifier), vocabularyModule)
-                ),
-                (imported) =>
-                  at(
-                    file,
-                    imported.line,
-                    "7",
-                    `"${imported.specifier}" loads ${vocabularyModule}: only ${ontologyPackage} imports the vocabulary's value; anywhere else write import type`
-                  )
-              )
-        // In the order of the file's lines, whichever rule found each.
-        return A.sort([...unmarked, ...stray, ...computed, ...makers, ...texts, ...bases, ...byHand, ...loads], byLine)
       }),
     { concurrency: 1 }
   )

@@ -75,10 +75,6 @@ const FIRST_SENTENCE = /^(.*?[.!?])(?:\s|$)/
 
 const PARAGRAPH_BREAK = /\n\s*\n/
 
-const decodeTrimmed = S.decodeUnknownOption(S.Trim)
-const trimText = (text: string): string =>
-  O.match(decodeTrimmed(text), { onNone: () => text, onSome: (trimmed) => trimmed })
-
 const byName: Order.Order<{ readonly name: string }> = Order.mapInput(
   Order.String,
   (entry: { readonly name: string }) => entry.name
@@ -144,7 +140,7 @@ const moduleFileOf = (probe: SourceFile, specifier: string): Effect.Effect<Sourc
 export const normalizeTypeText: (text: string) => string = flow(
   Str.replace(IMPORTED_TYPE_QUALIFIER, "$1."),
   Str.replace(/\s+/g, " "),
-  trimText
+  Str.trim
 )
 
 /**
@@ -163,7 +159,7 @@ export const normalizeTypeText: (text: string) => string = flow(
 export const jsDocSummary = (description: string): O.Option<string> =>
   pipe(
     Str.split(description, PARAGRAPH_BREAK),
-    A.map(flow(Str.replace(LINK_TAG, "$1"), Str.replace(/\s+/g, " "), trimText)),
+    A.map(flow(Str.replace(LINK_TAG, "$1"), Str.replace(/\s+/g, " "), Str.trim)),
     A.findFirst((paragraph) => Str.isNonEmpty(paragraph) && !Str.startsWith("**")(paragraph)),
     O.map((paragraph) =>
       pipe(
@@ -202,7 +198,7 @@ const statementDoc = (statement: Node): O.Option<SchemaDoc> =>
       category: pipe(
         A.findFirst(doc.getTags(), (tag) => tag.getTagName() === "category"),
         O.flatMap((tag) => O.fromNullishOr(tag.getCommentText())),
-        O.map(trimText),
+        O.map(Str.trim),
         O.filter(Str.isNonEmpty)
       )
     }))

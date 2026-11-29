@@ -48,10 +48,6 @@ const STATE_LIMIT = 2000
 
 const STATE_FILE_MODE = 0o600
 
-const decodeHookInput = S.decodeUnknownEffect(S.fromJsonString(SchemaIdiomHookInput))
-const encodeHookOutput = S.encodeEffect(S.fromJsonString(SchemaIdiomHookOutput))
-const encodeHintKey = S.encodeEffect(S.fromJsonString(HintKey))
-
 const writtenFragments = (input: SchemaIdiomHookInput): O.Option<A.NonEmptyReadonlyArray<string>> =>
   SchemaIdiomHookInput.match(input, {
     Edit: (edit) => O.some(A.of(edit.tool_input.new_string)),
@@ -60,7 +56,7 @@ const writtenFragments = (input: SchemaIdiomHookInput): O.Option<A.NonEmptyReado
 
 const hintKey = Effect.fn("SchemaIdioms.hintKey")(function* (session: string, file: string, hint: SchemaIdiomHint) {
   const digest = yield* Digest.Digest
-  const key = yield* encodeHintKey([session, file, hint.field, hint.kind])
+  const key = yield* S.encodeEffect(S.fromJsonString(HintKey))([session, file, hint.field, hint.kind])
   return yield* digest.digestHex(Digest.sha256, new TextEncoder().encode(key))
 })
 
@@ -124,7 +120,7 @@ const writeSeen = Effect.fn("SchemaIdioms.writeSeenHints")(function* (
 export const schemaIdiomHookOutput = Effect.fn("SchemaIdioms.schemaIdiomHookOutput")(
   function* (stdin: string, statePath: O.Option<string>) {
     const fs = yield* FileSystem.FileSystem
-    const input = yield* decodeHookInput(stdin)
+    const input = yield* S.decodeEffect(S.fromJsonString(SchemaIdiomHookInput))(stdin)
     const file = input.tool_input.file_path
     const refusedState = yield* isSymbolicLinkState(statePath)
     if (refusedState || !isSchemaIdiomHintPath(file)) {
@@ -154,7 +150,7 @@ export const schemaIdiomHookOutput = Effect.fn("SchemaIdioms.schemaIdiomHookOutp
         A.map(fresh, ([, key]) => key)
       )
     )
-    const output = yield* encodeHookOutput(
+    const output = yield* S.encodeEffect(S.fromJsonString(SchemaIdiomHookOutput))(
       SchemaIdiomHookOutput.make({
         hookSpecificOutput: {
           additionalContext: renderSchemaIdiomHintMessage(A.map(fresh, ([hint]) => hint))

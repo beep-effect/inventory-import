@@ -350,6 +350,8 @@ describe("merging the current session", () => {
     expect(
       A.map(
         packetsOf([
+          "unknown/quality/PLAN.md",
+          "goals/Invalid slug/PLAN.md",
           "goals/b/PLAN.md",
           "goals/README.md",
           "explorations/a/x/y.md",

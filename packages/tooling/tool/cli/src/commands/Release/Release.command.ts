@@ -12,7 +12,15 @@ import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 import { emit } from "../../Report.schema.ts"
 import { Repo } from "../../Repo.service.ts"
-import { checkFull, deployable, release, releaseSentence, tagSentence, verifyHead, verifyTag } from "./Release.task.ts"
+import {
+  ReleaseCheck,
+  deployable,
+  release,
+  releaseSentence,
+  tagSentence,
+  verifyHead,
+  verifyTag
+} from "./Release.task.ts"
 
 const kind = Argument.ChoiceWithValue("kind", [
   ["major", "major"],
@@ -26,8 +34,9 @@ const kind = Argument.ChoiceWithValue("kind", [
 
 /** `release cut <kind>`, which `bun run release <kind>` runs. */
 export const releaseCutCommand = Command.make("cut", { kind }, (args) =>
-  Effect.flatMap(release(args.kind, checkFull), emit(releaseSentence))
+  Effect.flatMap(release(args.kind), emit(releaseSentence))
 ).pipe(
+  Command.provide(ReleaseCheck.layer),
   Command.withDescription(
     "Cut a release: bump the app's version, write the notes, run check:full, commit and tag. Nothing is pushed"
   )

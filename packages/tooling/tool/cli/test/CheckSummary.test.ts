@@ -22,7 +22,7 @@ import {
   TurboRunExecution,
   TurboTask
 } from "../src/commands/Check/CheckSummary.schema.ts"
-import { inTree, json } from "./support/tree.ts"
+import { inTree } from "./support/tree.ts"
 
 const task = (taskId: string, exitCode: number, directory = "", logFile = `.turbo/${taskId}.log`) =>
   TurboTask.make({
@@ -31,6 +31,9 @@ const task = (taskId: string, exitCode: number, directory = "", logFile = `.turb
     logFile: O.some(logFile),
     execution: TurboExecution.makeOption({ exitCode })
   })
+const companion = (lines: ReadonlyArray<TurboLogLine>) =>
+  S.encodeResult(TurboLogLine.pipe(S.Array, S.fromJsonString))(lines).pipe(Result.getOrThrow)
+
 const runJson = S.fromJsonString(TurboRun)
 const record = (tasks: ReadonlyArray<TurboTask>, failed: number, attempted: number) =>
   S.encodeResult(runJson)(
@@ -362,9 +365,12 @@ describe("check summary", () => {
       {
         ".turbo/runs/001.json": record([task("//#format:check", 1, "", ".turbo/turbo-format.log")], 1, 1),
         ".turbo/turbo-format.log": "All matched files use the correct format.",
-        ".turbo/runs/001.log": json([
-          { source: "//#format:check", text: "packages/x/src/New.ts (2ms)" },
-          { source: "//#format:check", text: "Format issues found in above 1 files. Run without `--check` to fix." }
+        ".turbo/runs/001.log": companion([
+          TurboLogLine.make({ source: "//#format:check", text: "packages/x/src/New.ts (2ms)" }),
+          TurboLogLine.make({
+            source: "//#format:check",
+            text: "Format issues found in above 1 files. Run without `--check` to fix."
+          })
         ])
       },
       Effect.gen(function* () {
@@ -394,13 +400,16 @@ describe("check summary", () => {
           1,
           1
         ),
-        ".turbo/runs/001.log": json([
-          { source: "turbo", text: "runner info" },
-          {
+        ".turbo/runs/001.log": companion([
+          TurboLogLine.make({ source: "turbo", text: "runner info" }),
+          TurboLogLine.make({
             source: "//#defaults:check",
             text: "packages/catalog/domain/src/Words.rules.ts  holds a fallback: Put the starting value on the schema"
-          },
-          { source: "//#defaults:check", text: "packages/catalog/domain/src/Words.rules.ts:16  xs[0]!" }
+          }),
+          TurboLogLine.make({
+            source: "//#defaults:check",
+            text: "packages/catalog/domain/src/Words.rules.ts:16  xs[0]!"
+          })
         ])
       },
       Effect.gen(function* () {

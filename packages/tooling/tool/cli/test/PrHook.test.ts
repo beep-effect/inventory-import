@@ -12,6 +12,8 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import { claudeSettingsSource, prHookSource } from "./support/rootSources.ts"
+import * as Result from "effect/Result"
+import { PrHookInput } from "../src/commands/Pr/PrHook.schema.ts"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import { refusalFor } from "../src/commands/Pr/PrHook.rules.ts"
@@ -104,7 +106,8 @@ describe("what the hook says to write", () => {
   })
 })
 
-const payload = (command: string) => json({ tool_name: "Bash", tool_input: { command }, session_id: "s" })
+const payload = (command: string) =>
+  S.encodeResult(S.fromJsonString(PrHookInput))(PrHookInput.make({ tool_input: { command } })).pipe(Result.getOrThrow)
 
 layer(HookIO.layer, { buildPerTest: true })("the hook program", (it) => {
   it("reads Claude Code's payload and gives the refusal for its command", () => {

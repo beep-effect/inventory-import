@@ -20,7 +20,7 @@ import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
 import { Repo } from "../src/Repo.service.ts"
 import { decodeJsonc } from "../src/Sync.rules.ts"
-import { compilerProfileSource, rootSources } from "./support/rootSources.ts"
+import { compilerProfileSource, rootSources, workspaceManifestGlobs } from "./support/rootSources.ts"
 
 const here = Repo.layer().pipe(Layer.provide(Digest.layerWebCrypto), Layer.provide(NodeServices.layer))
 
@@ -135,6 +135,7 @@ layer(here)("turbo's results, shared between machines", (it) => {
               : []
         )
         expect(inputs).toContain("$TURBO_EXTENDS$")
+        expect(inputs).toEqual(expect.arrayContaining(A.map(workspaceManifestGlobs, (glob) => `$TURBO_ROOT$/${glob}`)))
         // A file is covered by its own path from the root, a folder by every file under it.
         const uncovered = A.filter(
           rootSources,

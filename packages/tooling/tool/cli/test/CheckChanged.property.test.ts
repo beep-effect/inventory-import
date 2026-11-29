@@ -44,6 +44,7 @@ const dispatchedFor = (file: string, selected: ReadonlyArray<{ readonly name: st
         [
           "#!/bin/sh",
           'if [ "$1" = ls ]; then',
+          "  printf '%s\n' \"$@\" > selected.txt",
           `  printf '%s' '${json({ packages: { items: selected } })}'`,
           "else",
           "  printf '%s\n' \"$@\" > dispatched.txt",
@@ -55,8 +56,27 @@ const dispatchedFor = (file: string, selected: ReadonlyArray<{ readonly name: st
     Effect.gen(function* () {
       const repo = yield* Repo
       yield* onMain()
-      const base = yield* repo.run("git", ["update-ref", "refs/remotes/origin/main", "main"])
+      const base = yield* repo.run("git", ["rev-parse", "HEAD"])
       expect(base.code).toBe(0)
+      const commit = (message: string) =>
+        repo.run("git", [
+          "-c",
+          "user.name=Test",
+          "-c",
+          "user.email=test@example.test",
+          "-c",
+          "commit.gpgsign=false",
+          "commit",
+          "-q",
+          "--allow-empty",
+          "-m",
+          message
+        ])
+      expect((yield* repo.run("git", ["switch", "-q", "main"])).code).toBe(0)
+      expect((yield* commit("main advanced")).code).toBe(0)
+      expect((yield* repo.run("git", ["update-ref", "refs/remotes/origin/main", "main"])).code).toBe(0)
+      expect((yield* repo.run("git", ["switch", "-q", "work"])).code).toBe(0)
+      expect((yield* commit("work advanced")).code).toBe(0)
       const bin = repo.join(repo.root, "bin")
       const executable = yield* repo.run("chmod", ["+x", repo.join(bin, "turbo")])
       expect(executable.code).toBe(0)
@@ -73,14 +93,15 @@ const dispatchedFor = (file: string, selected: ReadonlyArray<{ readonly name: st
           })
       )
       const dispatched = yield* repo.text(repo.join(repo.root, "dispatched.txt"))
-      return Str.split("\n")(dispatched)
+      const listed = yield* repo.text(repo.join(repo.root, "selected.txt"))
+      return { base: Str.trim(base.stdout), run: Str.split("\n")(dispatched), ls: Str.split("\n")(listed) }
     })
   )
 
 describe("changed check planner", () => {
   it.effect("dispatches every package's own tests and proofs when a shared root file is untracked", () =>
     Effect.gen(function* () {
-      const args = yield* dispatchedFor("tsconfig.base.json", [])
+      const { run: args } = yield* dispatchedFor("tsconfig.base.json", [])
       expect(A.take(args, 9)).toEqual([
         "run",
         "check",
@@ -97,7 +118,9 @@ describe("changed check planner", () => {
 
   it.effect("dispatches tests and proofs only for the workspace selected by Turbo", () =>
     Effect.gen(function* () {
-      const args = yield* dispatchedFor("packages/leaf/edited.ts", [{ name: "@x/leaf" }])
+      const { base, ls, run: args } = yield* dispatchedFor("packages/leaf/edited.ts", [{ name: "@x/leaf" }])
+      expect(ls).toContain(`--filter=[${base}]`)
+      expect(args).toContain(`--filter=...[${base}]`)
       expect(args).toContain("@x/leaf#test")
       expect(args).toContain("@x/leaf#prove")
       expect(args).not.toContain("@x/model#test")

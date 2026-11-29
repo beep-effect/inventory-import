@@ -5,11 +5,17 @@
  *
  * @packageDocumentation
  */
-import { patchHeader, patchPreparation, patchReadGuards } from "../src/commands/Patches/Patches.schema.ts"
-import { assertFailure } from "@effect/vitest/utils"
+import {
+  patchInventory,
+  patchHeader,
+  patchPreparation,
+  patchReadGuards
+} from "../src/commands/Patches/Patches.schema.ts"
+import { assertFailure, assertNone } from "@effect/vitest/utils"
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as R from "effect/Record"
@@ -28,11 +34,11 @@ import {
   withoutPatches,
   withoutSome
 } from "../src/commands/Patches/PatchesProve.task.ts"
-import { inTempFolder, readPatches, resolutionsOf } from "../src/commands/Patches/PatchesRead.task.ts"
+import { applyEach, inTempFolder, readPatches, resolutionsOf } from "../src/commands/Patches/PatchesRead.task.ts"
 import { readPatch, withAppliesTo } from "../src/commands/Patches/Patches.schema.ts"
-import { Repo } from "../src/Repo.service.ts"
+import { Repo, toolAnswer } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
-import { inTree, json, printed } from "./support/tree.ts"
+import { inTree, json, printed, repoRunLayer } from "./support/tree.ts"
 import type { Tree } from "./support/tree.ts"
 
 const header = (appliesTo: string, fields: Readonly<Record<string, string>> = {}) =>
@@ -608,6 +614,43 @@ it.effect("removes the temporary directory after success and failure and preserv
       expect(dir).not.toBe("")
       const left = yield* repo.exists(dir)
       expect(left).toBe(false)
+    })
+  )
+)
+
+it.effect.each([true, false])("stops after the first refusal when one occurs (%s)", (refuse) =>
+  inTree(
+    registry({
+      "packages/patches/left/02-middle.patch": patch("1.0.0"),
+      "packages/patches/left/03-last.patch": patch("1.0.0")
+    }),
+    Effect.gen(function* () {
+      const repo = yield* Repo
+      const { sets } = yield* readPatches()
+      const set = yield* Effect.fromOption(A.head(sets))
+      const calls = yield* Ref.make<ReadonlyArray<ReadonlyArray<string>>>([])
+      const runner = repoRunLayer((_, args) =>
+        Ref.update(calls, A.append(args)).pipe(
+          Effect.as(
+            toolAnswer({
+              bytes: new Uint8Array(),
+              stdout: "",
+              stderr: "middle patch refused\nmore details\n",
+              code: refuse && A.some(args, Str.endsWith("/02-middle.patch")) ? 1 : 0
+            })
+          )
+        )
+      )
+      const context = yield* Layer.build(runner)
+      const found = yield* applyEach(set, repo.root).pipe(Effect.provideContext(context))
+      if (refuse) {
+        const middle = yield* Effect.fromOption(A.get(set.patches, 1))
+        expect(found).toEqual(patchInventory.refused({ patch: middle, said: "middle patch refused" }))
+      } else {
+        assertNone(found)
+      }
+      const recorded = yield* Ref.get(calls)
+      expect(recorded).toEqual(A.map(A.take(set.patches, refuse ? 2 : 3), (patch) => ["apply", patch.absolute]))
     })
   )
 )

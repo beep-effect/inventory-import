@@ -61,6 +61,27 @@ const pastTheBudget = Effect.fn("test.pastTheBudget")(function* <A, E>(
 
 const decodeRows = S.decodeEffect(CodexThreadRow.pipe(S.Array, S.fromJsonString))
 
+it("keeps descriptions on encoded optional fields, including a nested model", () => {
+  expect(S.toJsonSchemaDocument(T3Thread).definitions).toMatchObject({
+    "@beep/repo-cli/commands/Pr/Sources.schema/T3Thread": {
+      properties: { title: { allOf: [{ description: "The thread's title" }] } }
+    }
+  })
+  expect(S.toJsonSchemaDocument(ClaudeTranscriptLine).definitions).toMatchObject({
+    "@beep/repo-cli/commands/Pr/Sources.schema/ClaudeTranscriptLine": {
+      properties: {
+        message: {
+          allOf: [{ description: "The message" }],
+          anyOf: [
+            { properties: { model: { allOf: [{ description: "The model that wrote the message" }] } } },
+            { type: "null" }
+          ]
+        }
+      }
+    }
+  })
+})
+
 const T3 = { T3CODE_THREAD_ID: "child-thread", T3CODE_CLI_PATH: "/opt/t3" }
 const CLAUDE = { CLAUDE_CODE_SESSION_ID: "claude-1", CLAUDE_PID: "4242", CLAUDE_CODE_ENTRYPOINT: "t3-code" }
 const ROW_JSON =

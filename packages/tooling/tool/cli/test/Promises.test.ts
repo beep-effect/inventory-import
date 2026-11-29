@@ -16,6 +16,7 @@ import type { PromiseAt } from "../src/commands/Laws/internal/promiseCode.ts"
 import { promiseReadIs, readPromises } from "../src/commands/Laws/internal/promiseCode.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
+import { promisesProfileSource } from "./support/rootSources.ts"
 import { inTree, json, onMain, printed } from "./support/tree.ts"
 import type { Tree } from "./support/tree.ts"
 
@@ -28,7 +29,7 @@ const inRepositoryAfter = Effect.fn("inRepositoryAfter")(function* (after: Tree)
   const repo = yield* Repo
   const here = (path: string) => repo.join(repo.root, path)
   if (!(yield* repo.exists(here(promisesLedger)))) yield* repo.write(here(promisesLedger), json({}))
-  const profile = yield* repo.text(real(repo, promisesProfile))
+  const profile = yield* repo.text(real(repo, promisesProfileSource))
   yield* repo.write(here(promisesProfile), profile)
   yield* repo.write(
     here("tsconfig.json"),

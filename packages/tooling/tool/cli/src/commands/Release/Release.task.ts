@@ -19,6 +19,8 @@
 import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import * as A from "effect/Array"
+import * as Context from "effect/Context"
+import * as Layer from "effect/Layer"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
@@ -241,33 +243,30 @@ export const releaseSentence: (finding: ReleaseFinding) => Line = ReleaseFinding
   GitFailed: ({ said, step }) => refused([`git could not ${step}: ${said}`])
 })
 
-/**
- * The check a release must pass, run on the commit the release is made from, before anything is written. A test gives
- * its own, so it runs nothing.
- *
- * @category services
- */
-export interface ReleaseCheck<R = never> {
-  readonly run: Effect.Effect<number, RepoError, R>
+/** The full check at the pre-write release gate. */
+export interface ReleaseCheckShape {
+  readonly run: Effect.Effect<number, RepoError>
 }
 
-/**
- * `bun run check:full`, from the root. It writes to the terminal the command was started in, as it runs: the check
- * takes a minute or more, and a check that hangs must not look like one that is running.
- *
- * @category rules
- */
-export const checkFull: ReleaseCheck<Repo | ChildProcessSpawner.ChildProcessSpawner> = {
-  run: Effect.gen(function* () {
-    const repo = yield* Repo
-    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
-    const handle = yield* spawner.spawn(
-      ChildProcess.make("bun", ["run", "check:full"], { cwd: repo.root, stdout: "inherit", stderr: "inherit" })
-    )
-    return yield* handle.exitCode
-  }).pipe(
-    Effect.scoped,
-    Effect.mapError((cause) => RepoError.make({ path: "bun", message: `bun could not be run: ${String(cause)}` }))
+/** The check a release must pass on its source commit before anything is written. */
+export class ReleaseCheck extends Context.Service<ReleaseCheck, ReleaseCheckShape>()($I`ReleaseCheck`) {
+  /** Runs the full check from the repository root with both streams attached to the terminal. */
+  static readonly layer = Layer.effect(
+    ReleaseCheck,
+    Effect.gen(function* () {
+      const repo = yield* Repo
+      const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+      const run: ReleaseCheckShape["run"] = Effect.gen(function* () {
+        const handle = yield* spawner.spawn(
+          ChildProcess.make("bun", ["run", "check:full"], { cwd: repo.root, stdout: "inherit", stderr: "inherit" })
+        )
+        return yield* handle.exitCode
+      }).pipe(
+        Effect.scoped,
+        Effect.mapError((cause) => RepoError.make({ path: "bun", message: `bun could not be run: ${String(cause)}` }))
+      )
+      return ReleaseCheck.of({ run })
+    })
   )
 }
 
@@ -514,7 +513,7 @@ const onReleaseBranch = Effect.fn("Release.onReleaseBranch")(function* (branch: 
  *
  * @category rules
  */
-export const release = Effect.fn("Release.release")(function* <R>(kind: ReleaseKind, check: ReleaseCheck<R>) {
+export const release = Effect.fn("Release.release")(function* (kind: ReleaseKind) {
   const repo = yield* Repo
   const steps = Effect.gen(function* () {
     const status = yield* git("read the tree's state", ["status", "--porcelain"])
@@ -557,6 +556,7 @@ export const release = Effect.fn("Release.release")(function* <R>(kind: ReleaseK
     }
 
     // The check runs on the commit the release is made from, before anything is made.
+    const check = yield* ReleaseCheck
     const code = yield* check.run
     if (code !== 0) return yield* stop(ReleaseFinding.cases.CheckFailed.make({ code }))
 

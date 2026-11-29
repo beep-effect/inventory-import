@@ -12,18 +12,18 @@ import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import type * as Scope from "effect/Scope"
 import * as S from "effect/Schema"
-import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as Str from "effect/String"
 import type { RepoError } from "../src/Cli.errors.ts"
-import { bodyUpdate, GitHub, GitHubLive } from "../src/commands/Pr/GitHub.service.ts"
+import { bodyUpdate, GitHub, GitHubLive, newPullRequest } from "../src/commands/Pr/GitHub.service.ts"
 import { openPr, openRequest, outcomeLines, previewFooter, replaceBody } from "../src/commands/Pr/Pr.task.ts"
 import { END_MARKER, START_MARKER } from "../src/commands/Pr/Provenance.rules.ts"
 import { SessionSources } from "../src/commands/Pr/SessionSources.service.ts"
 import type { PullRequest } from "../src/commands/Pr/Sources.schema.ts"
-import { Repo } from "../src/Repo.service.ts"
+import { Repo, toolAnswer } from "../src/Repo.service.ts"
 import {
   GitHubFixture,
   githubFixtureLayer,
@@ -34,7 +34,7 @@ import {
   withEnv
 } from "./support/pr.ts"
 import type { SessionFixture, SourceTable, StandInGitHub } from "./support/pr.ts"
-import { inTree } from "./support/tree.ts"
+import { inTree, repoRunLayer } from "./support/tree.ts"
 
 /** git, in the repository the test made; a step that fails fails the test with what git said. */
 const git = Effect.fn("test.git")(function* (
@@ -408,33 +408,40 @@ layer(sessionFixtureLayer, { buildPerTest: true })("pr footer", (it) => {
   )
 })
 
+interface RecordedCall {
+  readonly command: string
+  readonly args: ReadonlyArray<string>
+  readonly stdin: O.Option<string>
+}
+
+const recordingGitHub = Effect.fn("test.recordingGitHub")(function* (stdout: string): Effect.fn.Return<
+  {
+    readonly github: GitHub["Service"]
+    readonly calls: Effect.Effect<ReadonlyArray<RecordedCall>>
+  },
+  never,
+  Repo | Scope.Scope
+> {
+  const calls = yield* Ref.make<ReadonlyArray<RecordedCall>>([])
+  const answer = toolAnswer({ bytes: new TextEncoder().encode(stdout), stdout, stderr: "", code: 0 })
+  const recording = repoRunLayer((command, args, options) =>
+    Ref.update(calls, A.append({ command, args, stdin: O.fromUndefinedOr(options?.stdin) })).pipe(Effect.as(answer))
+  )
+  const context = yield* Layer.build(GitHubLive.pipe(Layer.provide(recording)))
+  return { github: Context.get(context, GitHub), calls: Ref.get(calls) }
+})
+
+const body = '--looks-like-a-flag\nA "quoted" line\n\nLast line.\n'
+const creation = newPullRequest({ title: "A change", body, base: "main", head: "work", draft: true })
+
 describe("GitHubLive", () => {
   it.effect("patches the requested pull request with the entire body on stdin", () =>
     inTree(
       {},
       Effect.gen(function* () {
-        const repo = yield* Repo
-        const success = yield* repo.run("git", ["--version"])
-        const calls = yield* Ref.make<
-          ReadonlyArray<{
-            readonly command: string
-            readonly args: ReadonlyArray<string>
-            readonly stdin: O.Option<string>
-          }>
-        >([])
-        const run: Repo["Service"]["run"] = dual(
-          (args) => typeof args[0] === "string",
-          (command: string, args: ReadonlyArray<string>, options?: { readonly stdin?: string }) =>
-            Ref.update(calls, A.append({ command, args, stdin: O.fromUndefinedOr(options?.stdin) })).pipe(
-              Effect.as(success)
-            )
-        )
-        const recording = Layer.mock(Repo, { ...repo, run })
-        const body = '--looks-like-a-flag\nA "quoted" line\n\nLast line.\n'
-        const context = yield* Layer.build(GitHubLive.pipe(Layer.provide(recording)))
-        const github = Context.get(context, GitHub)
+        const { github, calls } = yield* recordingGitHub("")
         yield* github.setBody(bodyUpdate({ number: 71, body }))
-        const recorded = yield* Ref.get(calls)
+        const recorded = yield* calls
         expect(A.map(recorded, ({ command, args }) => [command, ...args])).toEqual([
           ["gh", "api", "-X", "PATCH", "repos/{owner}/{repo}/pulls/71", "--input", "-", "--silent"]
         ])
@@ -442,6 +449,51 @@ describe("GitHubLive", () => {
         const stdin = yield* Effect.fromOption(call.stdin)
         const payload = yield* S.decodeEffect(S.fromJsonString(S.Struct({ body: S.String })))(stdin)
         expect(payload.body).toBe(body)
+      })
+    )
+  )
+
+  it.effect("opens a draft with the exact multiline body on stdin and returns the PR number", () =>
+    inTree(
+      {},
+      Effect.gen(function* () {
+        const { github, calls } = yield* recordingGitHub("https://github.com/example/project/pull/71\n")
+        const number = yield* github.create(creation)
+        expect(number).toBe(71)
+        const recorded = yield* calls
+        expect(recorded).toEqual([
+          {
+            command: "gh",
+            args: [
+              "pr",
+              "create",
+              "--title",
+              "A change",
+              "--body-file",
+              "-",
+              "--base",
+              "main",
+              "--head",
+              "work",
+              "--draft"
+            ],
+            stdin: O.some(body)
+          }
+        ])
+      })
+    )
+  )
+
+  it.effect("reports successful gh output without a pull request address", () =>
+    inTree(
+      {},
+      Effect.gen(function* () {
+        const { github } = yield* recordingGitHub("Opened\n")
+        const failure = yield* Effect.flip(github.create(creation))
+        expect([failure.path, failure.message]).toEqual([
+          "gh",
+          "Opening the pull request: gh printed no pull request address: Opened\n"
+        ])
       })
     )
   )

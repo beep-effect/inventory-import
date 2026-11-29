@@ -358,10 +358,7 @@ export const modelInputs = Effect.fn("ModelInputs.modelInputs")(function* () {
   // The file a relative import names, or none.
   const target = Effect.fnUntraced(function* (from: string, specifier: string) {
     const base = repo.resolve(repo.dirname(from), pathOf(specifier))
-    for (const candidate of candidatesOf(base)) {
-      if (yield* isFile(candidate)) return O.some(candidate)
-    }
-    return O.none<string>()
+    return yield* Effect.findFirst(candidatesOf(base), isFile)
   })
   // The files one file imports, and the relative imports that name no file.
   const importsOf = Effect.fnUntraced(function* (file: string) {

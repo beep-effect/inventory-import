@@ -11,6 +11,7 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as Path from "effect/Path"
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
@@ -49,27 +50,44 @@ export const inTree: {
   <A, E, R>(tree: Tree, rule: Rule<A, E, R>, cwd?: string): TreeResult<A, E, R>
 } = dual(
   (args) => !Effect.isEffect(args[0]),
-  <A, E, R>(tree: Tree, rule: Rule<A, E, R>, cwd = "."): TreeResult<A, E, R> =>
-    Effect.gen(function* () {
-      const platform = yield* Layer.build(NodeServices.layer)
-      const fs = Context.get(platform, FileSystem.FileSystem)
-      const path = Context.get(platform, Path.Path)
-      const root = yield* fs.makeTempDirectoryScoped({ prefix: "repo-cli-" }).pipe(Effect.orDie)
-      const files = { "package.json": json({ name: "root", workspaces: ["packages/*"] }), ...tree }
-      yield* Effect.forEach(
-        R.toEntries(files),
-        ([file, content]) =>
-          fs
-            .makeDirectory(path.dirname(path.join(root, file)), { recursive: true })
-            .pipe(Effect.andThen(fs.writeFileString(path.join(root, file), content)), Effect.orDie),
-        { concurrency: 1, discard: true }
-      )
-      const repository = yield* Layer.build(
-        Repo.layer({ cwd: path.join(root, cwd) }).pipe(Layer.provide(Digest.layerWebCrypto))
-      ).pipe(Effect.provideContext(platform))
-      return yield* Effect.provideContext(rule, Context.merge(platform, repository))
-    }).pipe(Effect.scoped)
+  Effect.fnUntraced(function* <A, E, R>(
+    tree: Tree,
+    rule: Rule<A, E, R>,
+    cwd = "."
+  ): Effect.fn.Return<A, E | RepoError, Scope.Scope | Exclude<R, Repo | NodeServices.NodeServices>> {
+    const platform = yield* Layer.build(NodeServices.layer)
+    const fs = Context.get(platform, FileSystem.FileSystem)
+    const path = Context.get(platform, Path.Path)
+    const root = yield* fs.makeTempDirectoryScoped({ prefix: "repo-cli-" }).pipe(Effect.orDie)
+    const files = { "package.json": json({ name: "root", workspaces: ["packages/*"] }), ...tree }
+    yield* Effect.forEach(
+      R.toEntries(files),
+      ([file, content]) =>
+        fs
+          .makeDirectory(path.dirname(path.join(root, file)), { recursive: true })
+          .pipe(Effect.andThen(fs.writeFileString(path.join(root, file), content)), Effect.orDie),
+      { concurrency: 1, discard: true }
+    )
+    const repository = yield* Layer.build(
+      Repo.layer({ cwd: path.join(root, cwd) }).pipe(Layer.provide(Digest.layerWebCrypto))
+    ).pipe(Effect.provideContext(platform))
+    return yield* Effect.provideContext(rule, Context.merge(platform, repository))
+  }, Effect.scoped)
 )
+
+/** Replaces the process runner for a case while preserving the temporary repository's other services. */
+export const repoRunLayer = (
+  run: (...input: Parameters<Repo["Service"]["run"]>) => ReturnType<Repo["Service"]["run"]>
+) =>
+  Layer.effect(
+    Repo,
+    Effect.map(Repo, (repo) =>
+      Repo.of({
+        ...repo,
+        run: dual((args) => P.isString(args[0]), run)
+      })
+    )
+  )
 
 /** A report's lines as plain text, each with the stream it goes to. */
 export const printed = (report: { readonly lines: ReadonlyArray<{ readonly to: string; readonly text: string }> }) =>

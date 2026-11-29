@@ -137,7 +137,7 @@
   "packages/tooling/tool/cli/src/commands/VersionSync/VersionSync.task.ts": 14,
   "packages/tooling/tool/cli/test/Assertions.test.ts": 1,
   "packages/tooling/tool/cli/test/DatabaseDump.test.ts": 3,
-  "packages/tooling/tool/cli/test/Defaults.test.ts": 4,
+  "packages/tooling/tool/cli/test/Defaults.test.ts": 1,
   "packages/tooling/tool/cli/test/DeployWorkflow.test.ts": 4,
   "packages/tooling/tool/cli/test/DeprecatedApis.test.ts": 1,
   "packages/tooling/tool/cli/test/Diagnostics.test.ts": 3,

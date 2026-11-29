@@ -29,7 +29,7 @@ import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 import { RepoError } from "../../Cli.errors.ts"
-import { Repo } from "../../Repo.service.ts"
+import { Repo, toolDisplay } from "../../Repo.service.ts"
 import { scratchpadFolder } from "../../Repo.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import type { Line } from "../../Report.schema.ts"
@@ -401,7 +401,7 @@ const includedBy = Effect.fnUntraced(function* (dir: string) {
 export const bunTests: RunTests = Effect.fn("Scratch.bunTests")(function* (folder: string) {
   const repo = yield* Repo
   const answer = yield* repo.run("bun", ["run", "tests", `${folder}/`], { cwd: repo.join(repo.root, scratchpad) })
-  return { code: answer.code, output: Str.trim(`${answer.stdout}\n${answer.stderr}`) }
+  return toolDisplay(answer)
 })
 
 /**

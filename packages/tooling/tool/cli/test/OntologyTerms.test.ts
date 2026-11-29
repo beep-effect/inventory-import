@@ -10,10 +10,23 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Str from "effect/String"
 import { ontologyTerms, ontologyTermsSentence } from "../src/commands/Laws/OntologyTerms.check.ts"
+import { Unread } from "../src/commands/Laws/internal/budget.ts"
+import { readOntologyTerms } from "../src/commands/Laws/internal/ontologyTermsCode.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 import type { Tree } from "./support/tree.ts"
+
+it("builds scanner cases with only the evidence each case carries", () => {
+  const read = readOntologyTerms({ file: "a.ts", source: "" })
+  expect(read).toMatchObject({ uses: [], declarations: [], handKeys: [], imports: [] })
+  expect(read).not.toHaveProperty("unread")
+  const stopped = readOntologyTerms({ file: "a.ts", source: Str.repeat(1_000_001)(" ") })
+  expect(stopped).toMatchObject({ line: 1, unread: Unread.Large() })
+  for (const field of ["uses", "declarations", "handKeys", "imports"]) {
+    expect(stopped).not.toHaveProperty(field)
+  }
+})
 
 // git answers "every file git would commit", so the folder is made a repository first.
 const inRepository = Effect.gen(function* () {
