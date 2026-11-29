@@ -7,6 +7,7 @@
 
 import { useAtom, useAtomMount, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
@@ -21,7 +22,6 @@ import type { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOu
 import { outcomeReasonOf } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { notImportedCsv } from "@inventory/catalog-domain/Review/NotImported.rules"
 import { rowPlace } from "@inventory/catalog-domain/Review/Review.rules"
 import { answerOf, invalidate, perKey } from "@inventory/client/Api"
 import { toastCause } from "@inventory/client/SayError"
@@ -136,6 +136,26 @@ const eventLine: (event: ImportEvent) => string = ImportEvent.match({
 /** The view the person chose on one import's result; none until they choose, and the step opens on its own. */
 const chosenFilter = perKey((_id: ImportId) => Atom.make<O.Option<Filter>>(O.none()))
 
+/**
+ * Saves the rows not imported as a CSV with their reasons. The writer brings the CSV reader with it, so it is its own
+ * chunk, fetched at the press as the reader is at the upload: the page never carries it. A failure is said in a toast.
+ */
+const saveNotImported = Atom.fn(
+  (input: {
+    readonly fileName: string
+    readonly table: StagedTable
+    readonly rows: ReadonlyArray<{
+      readonly rowNumber: number
+      readonly label: O.Option<string>
+      readonly reason: string
+    }>
+  }) =>
+    Effect.promise(() => import("@inventory/catalog-domain/Review/NotImported.rules")).pipe(
+      Effect.flatMap((rules) => Effect.sync(() => download(input.fileName, rules.notImportedCsv(input)))),
+      Effect.catchCause((cause) => Effect.sync(() => toastCause(cause, { lead: O.some("The file was not saved.") })))
+    )
+)
+
 /** The view the result opens on until the person picks one: what was taken back, else what was left out, else all. */
 const filterOf = (input: {
   readonly view: ImportView
@@ -194,6 +214,7 @@ export function ResultStep(props: {
       if (Exit.isSuccess(exit)) navigate(importAddress(exit.value.id, "review"), { replace: false })
       else toastCause(exit.cause, { lead: O.none() })
     })
+  const saveNow = useAtomSet(saveNotImported)
   const takingBack = useAtomValue(takeBackImport).waiting
   const takeBackNow = useAtomSet(takeBackImport, { mode: "promiseExit" })
   const takeBack = () =>
@@ -267,23 +288,21 @@ export function ResultStep(props: {
       <Button
         variant="outline"
         onClick={() =>
-          download(
-            `not-imported-${Str.replace(/\.[^.]+$/, "")(view.fileName)}.csv`,
-            notImportedCsv({
-              table,
-              rows: A.flatMap(result.rows, (row) =>
-                row.outcome === "notImported"
-                  ? [
-                      {
-                        rowNumber: row.rowNumber,
-                        label: O.map(row.part, String),
-                        reason: row.reason
-                      }
-                    ]
-                  : []
-              )
-            })
-          )
+          saveNow({
+            fileName: `not-imported-${Str.replace(/\.[^.]+$/, "")(view.fileName)}.csv`,
+            table,
+            rows: A.flatMap(result.rows, (row) =>
+              row.outcome === "notImported"
+                ? [
+                    {
+                      rowNumber: row.rowNumber,
+                      label: O.map(row.part, String),
+                      reason: row.reason
+                    }
+                  ]
+                : []
+            )
+          })
         }
       >
         Download {result.notImported} not imported

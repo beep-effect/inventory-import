@@ -232,6 +232,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@alchemy.run/domain": "2.0.0-beta.87-449ba5c",
+        "@beep/csv": "workspace:*",
         "@beep/schema": "workspace:*",
         "@beep/xlsx": "workspace:*",
         "@inventory/catalog-contract": "workspace:*",
@@ -569,6 +570,7 @@
       "name": "@inventory/review",
       "version": "0.0.0",
       "dependencies": {
+        "@beep/csv": "workspace:*",
         "@beep/identity": "workspace:*",
         "@beep/schema": "workspace:*",
         "@beep/unsafe-assert": "workspace:*",
