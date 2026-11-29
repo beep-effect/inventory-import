@@ -85,7 +85,7 @@
     "service-shape:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws service-shape",
     "readonly:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws readonly",
     "fast-refresh:check": "bun packages/tooling/tool/cli/src/bin.main.ts laws fast-refresh",
-    "assertions:check": "oxlint --disable-nested-config --deny-warnings -c .oxlintrc.assertions.json . && bun packages/tooling/tool/cli/src/bin.main.ts laws assertions",
+    "assertions:check": "oxlint --disable-nested-config --deny-warnings -c .oxlintrc.assertions.jsonc . && bun packages/tooling/tool/cli/src/bin.main.ts laws assertions",
     "configs:check": "tsrs -p tsconfig.config.json --noEmit",
     "imports:fix": "bun packages/tooling/tool/cli/src/bin.main.ts laws effect-imports --write"
   },

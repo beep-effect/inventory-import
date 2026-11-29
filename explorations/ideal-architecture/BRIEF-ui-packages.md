@@ -35,7 +35,7 @@ back. Step 7 cannot cut a web package per context until that is undone.
 4. **Styles, lints and the CSS walk assume one folder.** `index.css` names its sources as `@source "./"` (all of
    `src/web`); the production build replaces that with the files reachable from `main.tsx`
    (`scripts/reachable-sources.mjs`), which follows only paths inside `src/web`. The design lint
-   (`.oxlintrc.shadcn.json`) runs on `src/web` with `"ui": "@/components/ui"`; `oxlint`'s own config ignores
+   (`.oxlintrc.shadcn.jsonc`) runs on `src/web` with `"ui": "@/components/ui"`; `oxlint`'s own config ignores
    `src/web/components/ui/**`; the type-check's stage D exception names `src/web/components/ui`; `components.json`
    points the shadcn CLI at `@/components/ui`. Each breaks or goes blind when the files move.
 5. **The saved draft is a stored format nobody has written down.** `localStorage` holds `progress:v1:...` drafts as
@@ -138,7 +138,7 @@ the shadcn CLI adds cannot be forgotten.
 | shadcn CLI | `apps/inventory/components.json`, aliases `@/components/ui` | `packages/ui/components.json`, aliases `@inventory/ui/components`, `@inventory/ui/hooks`, `@inventory/ui/lib`; the app's `components.json` names the package as its `ui` alias; `docs/kit.md` "Finding and adding a component" says to add with `--cwd packages/ui` |
 | Tailwind, development | `@source "./"` | the app's `index.css`: `@source "./"`, `@source "../../../../packages/ui/src"`, `@source "../../../../packages/review/src"`, then `@import "@inventory/ui/theme.css"` |
 | Tailwind, production | `reachableSources` walks files under `src/web` from `main.tsx` | the walk also follows `@inventory/ui/...` and `@inventory/review/...` specifiers through each package's `exports` into its `src`, so the stylesheet still holds only classes of files the app can load |
-| Design lint | `.oxlintrc.shadcn.json` in the app, `src/web`, `"ui": "@/components/ui"` | one config at the repository root, `"ui": "@inventory/ui/components"`; `lint:shadcn` runs in the app, in `packages/ui` on its own files outside `components/` and `hooks/`, and in `packages/review` |
+| Design lint | `.oxlintrc.shadcn.jsonc` in the app, `src/web`, `"ui": "@/components/ui"` | one config at the repository root, `"ui": "@inventory/ui/components"`; `lint:shadcn` runs in the app, in `packages/ui` on its own files outside `components/` and `hooks/`, and in `packages/review` |
 | `oxlint` ignore | `src/web/components/ui/**` | `packages/ui/src/components/**`, `packages/ui/src/hooks/**` |
 | Effect diagnostics | stage D override on `src/web/components/ui` in the app's tsconfig | `packages/ui/tsconfig.json` carries stage D (every rule off) on `src/components/**` and `src/hooks/**`, and stage C on its own files (decision (d)) |
 | Vite | `@` alias to `src/web` | unchanged for the app's own files; `optimizeDeps.include` gains nothing (the package is TypeScript source, as `@beep/csv` is) |
@@ -329,7 +329,7 @@ and the server changes again in step 7 either way.
 | Part | Goal | Cites |
 | --- | --- | --- |
 | The four ui → app imports turned around | `ui-packages`, slice 1 | `apps/inventory/src/web/components/ui/sonner.tsx`, `data-table/data-table-state.ts`, `data-table/data-table-records.tsx`, `hooks/use-data-table.ts`; `lib/theme.tsx`, `route.ts`, `content-width.ts`, `json.ts` |
-| `@inventory/ui` with the shared pieces, Tailwind, lints, CLI | `ui-packages`, slice 2 | `apps/inventory/src/web/components/ui`, `hooks`, `components/app`, `index.css`, `shadcn-utilities.css`, `components.json`, `.oxlintrc.shadcn.json`, `scripts/reachable-sources.mjs`, `vite.config.ts` (`usedSourcesOnly`) |
+| `@inventory/ui` with the shared pieces, Tailwind, lints, CLI | `ui-packages`, slice 2 | `apps/inventory/src/web/components/ui`, `hooks`, `components/app`, `index.css`, `shadcn-utilities.css`, `components.json`, `.oxlintrc.shadcn.jsonc`, `scripts/reachable-sources.mjs`, `vite.config.ts` (`usedSourcesOnly`) |
 | `@inventory/review` with saved progress | `ui-packages`, slice 3 | `apps/inventory/src/web/components/review`, `lib/saved-progress`, `test/web/review*.test.ts`, `savedProgress.test.ts`, `pages/gallery` |
 | `reviewHonesty`, `reviewParity` into `catalog-web` | later, in `contexts` | `apps/inventory/test/web/reviewHonesty.test.ts`, `reviewParity.test.ts` |
 
