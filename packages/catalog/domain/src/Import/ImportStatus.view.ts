@@ -26,14 +26,14 @@ import * as O from "effect/Option"
 
 import * as Domain from "@alchemy.run/domain"
 
-import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 
 import { CurrentActor } from "../Actor/Actor.context.ts"
 import { Session } from "../Actor/Session.middleware.ts"
 import { Import } from "./Import.aggregate.ts"
-import { ImportNotFound, NoImportThere, NotPermitted } from "./Import.rejection.ts"
+import { ImportNotFound, NotPermitted } from "./Import.rejection.ts"
 import * as ImportState from "./Import.state.ts"
+import { mayRead, notThere, organizationOf } from "./ImportReader.rules.ts"
 import * as ActCounted from "./events/ActCounted.event.ts"
 import * as ColumnMatched from "./events/ColumnMatched.event.ts"
 import * as GroupCounted from "./events/GroupCounted.event.ts"
@@ -100,13 +100,6 @@ export class ImportStatus extends Domain.View(
   { description: "Where one import is in its life: its status, the number of its last change, and its counts" }
 ) {}
 
-/** What anybody outside the import's organization reads, and whoever names an import that was never staged. */
-const notThere = ImportNotFound.make({ reason: NoImportThere })
-
-/** The organization an import belongs to: none before a file was staged for it. */
-const organizationOf = (state: ImportState.State): O.Option<string> =>
-  ImportState.guards.Unstaged(state) ? O.none() : O.some(state.organizationId)
-
 /**
  * Who may read a key of `ImportStatus`: a member of the import's organization, whatever their role, while the
  * organization's record still holds them. A member of another organization is refused `ImportNotFound`, on every read
@@ -128,12 +121,7 @@ export const ImportStatusLive = ImportStatus.toLayer(
     > {
       const actor = yield* CurrentActor
       const organization = O.flatMap(O.fromNullOr(state), organizationOf)
-      if (!O.exists(organization, (id) => id === actor.organizationId)) return yield* notThere
-      const stillIn = yield* sessions.memberNow({
-        id: MemberId.make(actor.memberId),
-        organizationId: OrganizationId.make(actor.organizationId)
-      })
-      if (O.isNone(stillIn)) return yield* notThere
+      if (!(yield* mayRead({ organization, actor, sessions }))) return yield* notThere
     })
   })
 )

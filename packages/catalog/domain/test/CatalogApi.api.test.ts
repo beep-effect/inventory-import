@@ -270,9 +270,10 @@ const named = (said: unknown): string =>
 
 /**
  * The reads the Api serves whose cases are a file of their own, through the member's Api, where a viewer reads and is
- * not refused: `ImportStatus.api.test.ts`. A read served later with no test of its own still fails here by name.
+ * not refused: `ImportStatus.api.test.ts` and `ImportReview.api.test.ts`. A read served later with no test of its own
+ * still fails here by name.
  */
-const readsHeldElsewhere = ["ImportStatus", "ImportActs"]
+const readsHeldElsewhere = ["ImportStatus", "ImportActs", "ImportReview"]
 
 describe("CatalogApi, served in process through Session", () => {
   it("has a case for every entry it serves, and no case for one it does not", () => {
