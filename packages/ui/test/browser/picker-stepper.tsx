@@ -20,7 +20,7 @@ import { createRoot } from "react-dom/client"
 const host = document.createElement("div")
 document.body.append(host)
 const root = createRoot(host)
-const registry = AtomRegistry.make()
+const clearRoot = Effect.sync(() => flushSync(() => root.render(null)))
 const check = (passed: boolean, message: string) =>
   Result.getOrThrowWith(passed ? Result.succeed(undefined) : Result.fail(message), (message) => message)
 const find = <T extends Element>(selector: string) => O.getOrThrow(O.fromNullOr(host.querySelector<T>(selector)))
@@ -34,9 +34,18 @@ const chooseFile = (file: File) => {
 }
 const file = new File(["inventory"], "items.csv", { type: "text/csv" })
 
-const pickerCases = () => {
+const pickerCases = Effect.gen(function* () {
+  const registry = AtomRegistry.make({ timeoutResolution: 50 })
   const originalRequest = window.requestAnimationFrame
   const originalCancel = window.cancelAnimationFrame
+  yield* Effect.addFinalizer(() =>
+    Effect.sync(() => {
+      window.requestAnimationFrame = originalRequest
+      window.cancelAnimationFrame = originalCancel
+    })
+  )
+  yield* Effect.addFinalizer(() => Effect.sync(() => registry.dispose()))
+  yield* Effect.addFinalizer(() => clearRoot)
   let frames: ReadonlyArray<readonly [number, FrameRequestCallback]> = []
   let next = 0
   window.requestAnimationFrame = (callback) => {
@@ -89,17 +98,18 @@ const pickerCases = () => {
   const reportProgress = O.getOrThrow(progress)
   reportProgress(file, 25)
   check(frames.length === 1, "Progress should queue one frame before the picker is released")
-  flushSync(() => root.render(null))
-  registry.dispose()
+  yield* clearRoot
+  // Leave the registry alive for the picker atom's one-second idle TTL and the next sweep.
+  yield* Effect.sleep("1100 millis")
   check(A.isReadonlyArrayEmpty(frames), "Releasing the picker should clear existing frames")
   reportProgress(file, 50)
   check(A.isReadonlyArrayEmpty(frames), "Late progress scheduled another frame")
-  window.requestAnimationFrame = originalRequest
-  window.cancelAnimationFrame = originalCancel
-}
+}).pipe(Effect.scoped)
 
 const stepperCases = Effect.gen(function* () {
-  const scope = AtomRegistry.make()
+  const registry = AtomRegistry.make()
+  yield* Effect.addFinalizer(() => Effect.sync(() => registry.dispose()))
+  yield* Effect.addFinalizer(() => clearRoot)
   const trigger = (step: string) => find<HTMLButtonElement>(`[data-step="${step}"]`)
   const initialRef = (_node: HTMLDivElement | null) => undefined
   const nextRef = (node: HTMLDivElement | null) => {
@@ -108,7 +118,7 @@ const stepperCases = Effect.gen(function* () {
   const draw = (steps: ReadonlyArray<string>, replaceRef: boolean) => {
     flushSync(() =>
       root.render(
-        <RegistryContext.Provider value={scope}>
+        <RegistryContext.Provider value={registry}>
           <Stepper defaultValue="a">
             <StepperList>
               {A.map(steps, (step) => (
@@ -128,10 +138,7 @@ const stepperCases = Effect.gen(function* () {
     )
   }
   const settle = Effect.callback<void>((resume) => {
-    queueMicrotask(() => {
-      flushSync(() => undefined)
-      resume(Effect.void)
-    })
+    queueMicrotask(() => resume(Effect.sync(() => flushSync(() => undefined))))
   })
   draw(["a", "b", "c"], false)
   yield* settle
@@ -151,11 +158,9 @@ const stepperCases = Effect.gen(function* () {
   draw(["a", "c", "b"], true)
   yield* settle
   check(trigger("b").getAttribute("aria-selected") === "true", "The caller ref's activation should survive settling")
-  flushSync(() => root.render(null))
-  scope.dispose()
-})
+}).pipe(Effect.scoped)
 
-Effect.runCallback(Effect.sync(pickerCases).pipe(Effect.andThen(stepperCases)), {
+Effect.runCallback(pickerCases.pipe(Effect.andThen(stepperCases), Effect.ensuring(Effect.sync(() => root.unmount()))), {
   onExit: Exit.match({
     onSuccess: () => {
       document.body.dataset.result = "passed"

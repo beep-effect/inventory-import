@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { StorageTwin } from "./support/Storage.twin.ts"
+import { StorageTwin } from "@inventory/ui/StorageTwin"
 
 describe("Storage reads", () => {
   it.each(["missing", "constructor", "toString"])("reports absent %s as null", (key) => {

@@ -3,7 +3,7 @@ import * as MutableRef from "effect/MutableRef"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { afterEach, expect, it, onTestFinished, vi } from "vitest"
 import { resolvedTheme, theme } from "@inventory/ui/Theme"
-import { StorageTwin } from "./support/Storage.twin.ts"
+import { StorageTwin } from "@inventory/ui/StorageTwin"
 
 class DeviceScheme extends EventTarget {
   private readonly darkMode = MutableRef.make(false)
@@ -64,7 +64,8 @@ it("defaults to Light when storage refuses a read and retains the choice if a wr
   vi.stubGlobal("window", { localStorage: { getItem: refused, setItem: refused } })
   const registry = AtomRegistry.make()
   onTestFinished(() => registry.dispose())
-  expect(registry.get(theme)).toBe("light")
+  registry.mount(resolvedTheme)
+  expect(registry.get(resolvedTheme)).toBe("light")
   registry.set(theme, "dark")
-  expect(registry.get(theme)).toBe("dark")
+  expect(registry.get(resolvedTheme)).toBe("dark")
 })

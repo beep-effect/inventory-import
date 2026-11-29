@@ -28,16 +28,17 @@ const dayTime = new Intl.DateTimeFormat(undefined, {
   minute: "2-digit"
 })
 
+const isThisYear = (at: DateTime.Utc): boolean => {
+  const zone = DateTime.zoneMakeLocal()
+  const year = (instant: DateTime.Utc) => DateTime.getPart(DateTime.setZone(instant, zone), "year")
+  return year(at) === year(DateTime.nowUnsafe())
+}
+
 /** A date and time for a table column: the year is left out while it is this year ("Nov 14, 5:28 AM"). */
 export const whenShort = (at: string | DateTime.Utc): string =>
   O.match(instantOf(at), {
     onNone: () => String(at),
-    onSome: (parsed) => {
-      const date = DateTime.toDateUtc(parsed)
-      return (
-        date.getFullYear() === DateTime.toDateUtc(DateTime.nowUnsafe()).getFullYear() ? dayTime : dateTime
-      ).format(date)
-    }
+    onSome: (parsed) => (isThisYear(parsed) ? dayTime : dateTime).format(DateTime.toDateUtc(parsed))
   })
 
 const dayOnly = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" })
@@ -47,10 +48,5 @@ const dayAndYear = new Intl.DateTimeFormat(undefined, { month: "short", day: "nu
 export const day = (at: string | DateTime.Utc): string =>
   O.match(instantOf(at), {
     onNone: () => String(at),
-    onSome: (parsed) => {
-      const date = DateTime.toDateUtc(parsed)
-      return (
-        date.getFullYear() === DateTime.toDateUtc(DateTime.nowUnsafe()).getFullYear() ? dayOnly : dayAndYear
-      ).format(date)
-    }
+    onSome: (parsed) => (isThisYear(parsed) ? dayOnly : dayAndYear).format(DateTime.toDateUtc(parsed))
   })

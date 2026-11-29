@@ -19,22 +19,27 @@ import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 
-class SearchText extends S.Opaque<SearchText, { readonly brand: unique symbol }>()(
+const readSearch = S.decodeOption(S.Trim)
+
+class SearchText extends S.Class<SearchText, { readonly brand: unique symbol }>("SearchText")(
+  { text: S.String.annotateKey({ description: "The unchanged field spelling" }) },
+  { description: "The displayed spelling and its derived table search." }
+) {
+  get search(): O.Option<string> {
+    return readSearch(this.text)
+  }
+}
+const readSearchText = S.decodeOption(
   S.String.pipe(
     S.decodeTo(
-      S.Struct({
-        text: S.String.annotateKey({ description: "The unchanged field spelling" }),
-        search: S.Trim.annotateKey({ description: "The trimmed text asked of the table" })
-      }),
+      SearchText,
       SchemaTransformation.transform({
-        decode: (text) => ({ text, search: text }),
+        decode: (text) => ({ text }),
         encode: ({ text }) => text
       })
     )
-  ).annotate({ description: "Both the displayed spelling and the search read at text entry." })
-) {}
-const readSearchText = S.decodeOption(SearchText)
-const readHeldSearch = S.decodeOption(S.Trim)
+  )
+)
 const CommandKey = S.String.pipe(S.decode(SchemaTransformation.toLowerCase())).annotate({
   description: "Case-insensitive search shortcut key."
 })
@@ -57,23 +62,28 @@ class Typed extends S.Opaque<Typed, { readonly brand: unique symbol }>()(
   }).annotate({ description: "A draft search and its reference value." })
 ) {}
 
-/** One box's own state: its draft, the last search it sent and whether a write is queued. */
-class Box extends S.Opaque<Box, { readonly brand: unique symbol }>()(
-  S.Struct({
+const lastAsk = S.Option(S.String).pipe(
+  S.annotateKey({ description: "The last search sent to the table" }),
+  S.withConstructorDefault(Effect.succeedNone)
+)
+
+/** One box's draft and last ask, with a draft required while a write is queued. */
+const Box = S.TaggedUnion({
+  Idle: {
     typed: S.Option(Typed).pipe(
-      S.annotateKey({ description: "The current draft" }),
+      S.annotateKey({ description: "The retained draft" }),
       S.withConstructorDefault(Effect.succeedNone)
     ),
-    asked: S.Option(S.String).pipe(
-      S.annotateKey({ description: "The last search sent to the table" }),
-      S.withConstructorDefault(Effect.succeedNone)
-    ),
-    waiting: S.Boolean.pipe(
-      S.annotateKey({ description: "Whether the draft has a pending write" }),
-      S.withConstructorDefault(Effect.succeed(false))
-    )
-  }).annotate({ description: "One search box's local state." })
-) {}
+    asked: lastAsk
+  },
+  Pending: {
+    typed: S.toType(Typed).annotateKey({ description: "The draft waiting to be sent" }),
+    asked: lastAsk
+  }
+}).annotate({ description: "One search box's local state." })
+type Box = typeof Box.Type
+const draftOf = Box.match({ Idle: (box) => box.typed, Pending: (box) => O.some(box.typed) })
+const isWaiting = Box.match({ Idle: () => false, Pending: () => true })
 
 /** What the box shows: the text in the field, the search it stands for, and whether an ask is on its way. */
 interface Shown {
@@ -123,16 +133,16 @@ export const makeBox: {
       get.addFinalizer(() => subscription.unsubscribe())
       return heldNow()
     })
-    const box = Atom.make(Box.make({}))
+    const box = Atom.make<Box>(Box.cases.Idle.make({}))
     // What was typed counts while the table's search is still the last one this box asked for (its own echo) or, before
     // it asked anything, the one it was typed over. A search changed from elsewhere (the assistant, Reset, a link) shows
     // instead, even one back to where the typing started, and a pause that was still running asks nothing.
     const shown = Atom.readable((get): Shown => {
       const now = get(box)
       const value = get(held)
-      const askedSearch = readHeldSearch(value)
+      const askedSearch = readSearch(value)
       const draft = O.filter(
-        now.typed,
+        draftOf(now),
         (typed) => O.match(now.asked, { onNone: () => typed.over, onSome: (asked) => asked }) === value
       )
       return O.match(draft, {
@@ -140,20 +150,20 @@ export const makeBox: {
         onSome: ({ entry }) => ({
           draft: entry.text,
           asked: value,
-          search: O.some(entry.search),
+          search: entry.search,
           askedSearch,
-          waiting: now.waiting
+          waiting: isWaiting(now)
         })
       })
     })
     const readTyped = (text: string) =>
       O.flatMap(readSearchText(text), (entry) => Typed.makeOption({ entry, over: heldNow() }))
     const ask = (text: string) => {
-      registry.update(box, (now) => Box.make({ ...now, asked: O.some(text), waiting: false }))
+      registry.update(box, (now) => Box.cases.Idle.make({ typed: draftOf(now), asked: O.some(text) }))
       table.setGlobalFilter(text)
     }
     // The typed text, published once the typing has stopped for the pause.
-    const typed = Atom.map(box, (now) => now.typed)
+    const typed = Atom.map(box, draftOf)
     const paused = Atom.debounce(typed, typingPause)
     const field = () => document.getElementById(fieldId)
     return {
@@ -162,11 +172,16 @@ export const makeBox: {
       asks: Atom.setIdleTTL(
         Atom.readable((get) => {
           get.subscribe(paused, (after) => {
-            const now = registry.get(box)
             // Asked after the pause, unless it was asked already (Enter, the cross), the person typed on, or the search
             // was changed from elsewhere meanwhile.
-            if (O.isNone(after) || !now.waiting || now.typed !== after || after.value.over !== heldNow()) return
-            ask(after.value.entry.search)
+            Box.match(registry.get(box), {
+              Idle: () => undefined,
+              Pending: ({ typed }) => {
+                if (O.exists(after, (draft) => draft === typed) && typed.over === heldNow()) {
+                  O.map(typed.entry.search, ask)
+                }
+              }
+            })
           })
         }),
         0
@@ -194,22 +209,21 @@ export const makeBox: {
       type: (text) => {
         const read = readTyped(text)
         if (O.isNone(read)) return
-        const same = O.contains(registry.get(shown).askedSearch, read.value.entry.search)
+        const same = Eq.equals(registry.get(shown).askedSearch, read.value.entry.search)
         // Typing starts again from the search the table holds now: the last ask is behind it.
-        registry.update(box, (now) => Box.make({ ...now, typed: read, asked: O.none(), waiting: !same }))
+        registry.set(box, same ? Box.cases.Idle.make({ typed: read }) : Box.cases.Pending.make({ typed: read.value }))
       },
       askNow: () => {
         const now = registry.get(shown)
         O.map(now.search, (search) => {
           if (search !== now.asked) ask(search)
-          else registry.update(box, (before) => Box.make({ ...before, waiting: false }))
+          else registry.update(box, (before) => Box.cases.Idle.make({ typed: draftOf(before), asked: before.asked }))
         })
       },
       clear: () => {
         const { asked } = registry.get(shown)
-        registry.update(box, (now) => Box.make({ ...now, typed: readTyped(""), asked: O.none() }))
+        registry.set(box, Box.cases.Idle.make({ typed: readTyped("") }))
         if (Str.isNonEmpty(asked)) ask("")
-        else registry.update(box, (now) => Box.make({ ...now, waiting: false }))
         field()?.focus()
       }
     }

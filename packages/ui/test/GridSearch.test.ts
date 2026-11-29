@@ -18,7 +18,7 @@ it.each([31, 32])("finds and highlights matches across %s columns", (count) => {
   const middle = Math.floor(count / 2)
   const last = `column-${count - 1}`
   const columns = A.makeBy(count, (index) => ({
-    id: `column-${index}`,
+    id: index === 0 ? "z" : index === middle ? "a" : `column-${index}`,
     accessorFn: (row: GridRow) => (row.position === index || (row.position === 0 && index === middle) ? "brass" : "")
   }))
   const table = makeTable({
@@ -27,8 +27,8 @@ it.each([31, 32])("finds and highlights matches across %s columns", (count) => {
     columns,
     enableSearch: true
   })
-  const first = { rowId: "0", columnId: "column-0" }
-  const second = { rowId: "0", columnId: `column-${middle}` }
+  const first = { rowId: "0", columnId: "z" }
+  const second = { rowId: "0", columnId: "a" }
   const end = { rowId: "1", columnId: last }
   const highlights = () =>
     A.sortWith(
@@ -44,7 +44,7 @@ it.each([31, 32])("finds and highlights matches across %s columns", (count) => {
   table.setSearchQuery("brass")
   expect(table.getSearchMatches()).toEqual([first, second, end])
   expect(highlights()).toEqual([
-    { id: "0", columns: [first.columnId, second.columnId] },
+    { id: "0", columns: [second.columnId, first.columnId] },
     { id: "1", columns: [last] }
   ])
   expect(table.getActiveSearchMatch()).toEqual(first)
@@ -52,6 +52,17 @@ it.each([31, 32])("finds and highlights matches across %s columns", (count) => {
   expect(table.getActiveSearchMatch()).toEqual(second)
   table.goToNextSearchMatch()
   expect(table.getActiveSearchMatch()).toEqual(end)
+  table.goToNextSearchMatch()
+  expect(table.getActiveSearchMatch()).toEqual(first)
+
+  table.setSearchQuery(" BRASS ")
+  expect(table.getSearchMatches()).toEqual([first, second, end])
+  expect(table.getActiveSearchMatch()).toEqual(first)
+  table.goToNextSearchMatch()
+  expect(table.getActiveSearchMatch()).toEqual(second)
+  table.goToNextSearchMatch()
+  expect(table.getActiveSearchMatch()).toEqual(end)
+
   table.goToNextSearchMatch()
   expect(table.getActiveSearchMatch()).toEqual(first)
 

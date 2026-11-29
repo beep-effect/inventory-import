@@ -19,7 +19,7 @@ const config = createDataTableConfig({
 
 const startAddress = "https://inventory.test/items?page=3"
 
-const table = (start: string) => {
+const table = (start: string, tableConfig: Parameters<typeof dataTableStore>[0]["config"]) => {
   const browser = new HistoryWindow(start)
   vi.stubGlobal("window", browser)
   const registry = AtomRegistry.make({ defaultIdleTTL: 400 })
@@ -31,7 +31,7 @@ const table = (start: string) => {
   registry.mount(atoms.draft)
   registry.mount(atoms.pause)
   return {
-    store: dataTableStore({ registry, instance, config, urlState: true }),
+    store: dataTableStore({ registry, instance, config: tableConfig, urlState: true }),
     query: () => browser.location.search,
     address: () => browser.location.href,
     dispose: () => registry.dispose()
@@ -45,7 +45,7 @@ afterEach(() => {
 
 it("cancels a queued name filter when cleared back to the current address", () => {
   vi.useFakeTimers()
-  const { store, query, dispose } = table(startAddress)
+  const { store, query, dispose } = table(startAddress, config)
   const typed: ColumnFilterItem = { id: "name", value: "brass", variant: "text", operator: "iLike", filterId: "name-0" }
   store.onColumnFiltersChange([typed])
   expect(store.now().columnFilters).toEqual([typed])
@@ -67,7 +67,7 @@ class SelectedRow extends S.Opaque<SelectedRow, { readonly brand: unique symbol 
 ) {}
 
 it("restores a copied selection with commas and quotes and filters the same rows", () => {
-  const { store, address, dispose } = table(startAddress)
+  const { store, address, dispose } = table(startAddress, config)
   const value = ["Nuts, bolts", 'Washers "wide"']
   const selected: ColumnFilterItem = {
     id: "category",
@@ -79,7 +79,7 @@ it("restores a copied selection with commas and quotes and filters the same rows
   store.onColumnFiltersChange([selected])
   const copiedLink = address()
   dispose()
-  const restored = table(copiedLink)
+  const restored = table(copiedLink, config)
   expect(copiedLink).toContain("category=")
   expect(restored.store.now().columnFilters).toEqual([
     expect.objectContaining({ id: "category", operator: "inArray", value })
@@ -99,12 +99,40 @@ it("restores a copied selection with commas and quotes and filters the same rows
   restored.dispose()
 })
 
+it("persists a change in filter order when both values stay the same", () => {
+  const textColumns = createDataTableConfig({
+    columns: { name: { variant: "text" }, category: { variant: "text" } }
+  })
+  const original = table("https://inventory.test/items?name=brass&category=brass", textColumns)
+  const copiedLink = Effect.runSync(
+    Effect.sync(() => {
+      const filters = original.store.now().columnFilters
+      expect(filters).toMatchObject([
+        { id: "name", value: "brass" },
+        { id: "category", value: "brass" }
+      ])
+      original.store.onColumnFiltersChange(A.reverse(filters))
+      return original.address()
+    }).pipe(Effect.ensuring(Effect.sync(original.dispose)))
+  )
+
+  const restored = table(copiedLink, textColumns)
+  Effect.runSync(
+    Effect.sync(() => {
+      expect(restored.store.now().columnFilters).toMatchObject([
+        { id: "category", value: "brass" },
+        { id: "name", value: "brass" }
+      ])
+    }).pipe(Effect.ensuring(Effect.sync(restored.dispose)))
+  )
+})
+
 it.each([
   ["timer", "?name=brass&name=steel", 0],
   ["pagination", "?name=brass&name=steel&page=4", 3]
 ])("writes repeated typed filters in order after a %s flush", (trigger, expectedQuery, expectedPage) => {
   vi.useFakeTimers()
-  const { store, query, dispose } = table(startAddress)
+  const { store, query, dispose } = table(startAddress, config)
   const filters: ColumnFilterItem[] = [
     { id: "name", value: "brass", variant: "text", operator: "iLike", filterId: "name-0" },
     { id: "name", value: "steel", variant: "text", operator: "iLike", filterId: "name-1" }
@@ -126,7 +154,7 @@ it.each([
 })
 
 it("keeps string search text, formats numbers and clears absent input", () => {
-  const { store, query, dispose } = table(startAddress)
+  const { store, query, dispose } = table(startAddress, config)
   Effect.runSync(
     Effect.sync(() => {
       store.onGlobalFilterChange("brass")

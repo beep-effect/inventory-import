@@ -24,6 +24,7 @@ import * as Effect from "effect/Effect"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
@@ -197,7 +198,7 @@ function configuredColumns<TData extends RowData>(
   configured.set(columns, byConfig)
   const kept = byConfig.get(builtConfig)
   if (kept !== undefined) return kept as readonly ColumnDef<DataTableFeatures, TData>[]
-  const made = columns.map((column) => applyColumnConfig(column, builtConfig.columns))
+  const made = A.map(columns, (column) => applyColumnConfig(column, builtConfig.columns))
   byConfig.set(builtConfig, made)
   return made
 }
@@ -239,7 +240,7 @@ const filterIdsKept = new WeakMap<object, string[]>()
 function filterableIdsOf(config: DataTableStateConfig): string[] {
   const kept = filterIdsKept.get(config.filterVariants)
   if (kept !== undefined) return kept
-  const ids = Object.keys(config.filterVariants)
+  const ids = R.keys(config.filterVariants)
   filterIdsKept.set(config.filterVariants, ids)
   return ids
 }
@@ -291,7 +292,12 @@ function dataTableNow(input: {
   const urlFilters = urlFiltersOf(config, filterState)
   const urlFiltersKey = getColumnFiltersKey(urlFilters)
   const columnFilters = draft.pipe(
-    O.filter((value) => FiltersDraft.guards.Pending(value) || value.urlFiltersKey === urlFiltersKey),
+    O.filter(
+      FiltersDraft.match({
+        Pending: () => true,
+        Settled: (value) => value.urlFiltersKey === urlFiltersKey
+      })
+    ),
     O.map((value) => value.filters),
     O.getOrElse(() => urlFilters)
   )
@@ -366,10 +372,13 @@ export function dataTableStore(input: {
   // A typed filter still waiting is written first: written afterwards it would put the table back on page one and
   // undo a change of page.
   function writeWaitingFilters() {
-    const pending = O.filter(registry.get(atoms.draft), FiltersDraft.guards.Pending)
-    if (O.isNone(pending)) return
+    const queued = O.flatMap(
+      registry.get(atoms.draft),
+      FiltersDraft.match({ Pending: (draft) => O.some(draft.queued), Settled: () => O.none<AddressFilters>() })
+    )
+    if (O.isNone(queued)) return
     registry.get(atoms.pause).cancel()
-    writeFilters(pending.value.queued)
+    writeFilters(queued.value)
   }
 
   /**
@@ -432,7 +441,7 @@ export function dataTableStore(input: {
       const { columnFilters, urlFilters, urlFiltersKey } = now()
       const filters = functionalUpdate(updater, columnFilters)
       const activeFilters = A.filter(getActiveFilters(asFilterItems(filters)), (filter) =>
-        Object.hasOwn(filterVariants, filter.id)
+        R.has(filterVariants, filter.id)
       )
       const nextUrlFiltersKey = getColumnFiltersKey(activeFilters)
 

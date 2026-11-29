@@ -48,6 +48,21 @@ it("asks once for the trimmed search after the pause", () => {
   dispose()
 })
 
+it("waits a full pause after the latest keystroke", () => {
+  const { box, setGlobalFilter, shown, dispose } = searchBox()
+  onTestFinished(dispose)
+  box.type("bra")
+  vi.advanceTimersByTime(250)
+  box.type("brass")
+  expect(shown()).toMatchObject({ draft: "brass", waiting: true })
+  vi.advanceTimersByTime(50)
+  expect(setGlobalFilter).not.toHaveBeenCalled()
+  vi.advanceTimersByTime(249)
+  expect(setGlobalFilter).not.toHaveBeenCalled()
+  vi.advanceTimersByTime(1)
+  expect(setGlobalFilter).toHaveBeenCalledExactlyOnceWith("brass")
+})
+
 it("asks for the trimmed search immediately on Enter and cancels the pending write", () => {
   const { box, setGlobalFilter, shown, dispose } = searchBox()
   box.type("  brass  ")

@@ -27,7 +27,7 @@ declare namespace Theme {
   export type Encoded = "light" | "dark" | "system"
 }
 export type { Theme }
-type Resolved = "light" | "dark"
+type Resolved = Exclude<Theme, "system">
 
 const storageKey = "theme"
 const media = () => window.matchMedia("(prefers-color-scheme: dark)")
