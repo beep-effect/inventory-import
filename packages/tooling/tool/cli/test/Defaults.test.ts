@@ -472,7 +472,7 @@ describe("the baseline", () => {
           "packages/kit/vendor.json": "{}",
           "packages/kit/src/k.ts": twoFallbacks,
           "packages/tooling/cli/src/t.ts": twoFallbacks,
-          "packages/ui/src/components/c.tsx": twoFallbacks,
+          "packages/foundation/ui-system/ui/src/components/c.tsx": twoFallbacks,
           "packages/a/src/other.ts": twoFallbacks,
           "packages/a/src/clean.ts": `export const a = 1\n`,
           [baselineFile]: baseline({})
@@ -999,8 +999,8 @@ describe("main's baseline written for a reader that counted less", () => {
 
   it.effect("gives no credit to a file the law did not read there (a registry component moved into its reach)", () =>
     Effect.gen(function* () {
-      const registry = "packages/ui/src/components/tour.tsx"
-      const moved = "packages/ui/src/tour-moved.tsx"
+      const registry = "packages/foundation/ui-system/ui/src/components/tour.tsx"
+      const moved = "packages/foundation/ui-system/ui/src/tour-moved.tsx"
       const said = yield* inTree(
         { [registry]: twoFallbacks, [baselineFile]: baseline({}, older) },
         Effect.gen(function* () {

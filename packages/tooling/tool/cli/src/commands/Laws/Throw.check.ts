@@ -18,7 +18,7 @@
  *
  * What is not read, each by name and by Benjamin's decision (`throwLeftOut`, explorations/ideal-architecture/
  * DECISIONS.md, "2026-11-29 — no `throw` statement, repository wide"): `.agents/` and `scratchpad/`, as for the `try`
- * law; the kit's vendored components and hooks (`packages/ui/src/components/`, `packages/ui/src/hooks/`), which
+ * law; the kit's vendored components and hooks (`packages/foundation/ui-system/ui/src/components/`, `packages/foundation/ui-system/ui/src/hooks/`), which
  * stage D leaves out of every Effect rule, whose throws fire only on a mistake the first render shows; the four
  * packages vendored from beep-effect (read from `VendorSubset.data.ts`), which beep-effect owns and which are not
  * edited here; and the helper's own file, which holds the one throw a test double may need.
@@ -54,8 +54,8 @@ export const throwHelperFile = "packages/foundation/testing/test-throw/src/throw
 export const throwLeftOut: ReadonlyArray<string> = [
   ".agents/",
   `${scratchpadFolder}/`,
-  "packages/ui/src/components/",
-  "packages/ui/src/hooks/",
+  "packages/foundation/ui-system/ui/src/components/",
+  "packages/foundation/ui-system/ui/src/hooks/",
   ...A.map(kitPackages, ({ dir }) => `${dir}/`),
   throwHelperFile
 ]

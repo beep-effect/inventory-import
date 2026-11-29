@@ -1,5 +1,5 @@
 {
-  // The design system's profile: the repository profile (../../tsconfig.base.json, beep-effect's) with one recorded
+  // The design system's profile: the repository profile (../../../../tsconfig.base.json, beep-effect's) with one recorded
   // exception (decision "ui-packages brief", (d)).
   // `plugins` replaces the inherited plugin list as a whole, so the block below repeats the root's options;
   // the check (../../bun run beep quality strict) fails when it differs from the root's anywhere but `overrides`.
@@ -11,7 +11,7 @@
   // Stage D, the vendored components and hooks (src/components, src/hooks): every rule off, a permanent exception. They are shadcn,
   // Dice UI and tablecn components as published plus local edits; regenerating them would undo the edits and rewriting
   // them buys nothing.
-  "extends": "../../tsconfig.base.json",
+  "extends": "../../../../tsconfig.base.json",
   "compilerOptions": {
     "plugins": [
       {

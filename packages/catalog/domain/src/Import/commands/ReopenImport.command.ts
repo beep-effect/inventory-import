@@ -13,7 +13,7 @@ import { CurrentActor } from "../../Actor/Actor.context.ts"
 import { Session } from "../../Actor/Session.middleware.ts"
 import { Change } from "../../values/Change.value.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
-import { ImportNotFound, NoImportThere, NotPermitted, ReviewMovedOn } from "../Import.rejection.ts"
+import { ImportNotFound, NotPermitted, ReviewMovedOn, requireOwnedImport } from "../Import.rejection.ts"
 import * as ImportState from "../Import.state.ts"
 import * as ImportReopened from "../events/ImportReopened.event.ts"
 
@@ -84,7 +84,7 @@ export const decide: {
 } = dual(
   2,
   Effect.fn("Import.ReopenImport")(function* (
-    s: ImportState.State,
+    before: ImportState.State,
     cmd: Command
   ): Effect.fn.Return<
     ReadonlyArray<ImportReopened.Event>,
@@ -92,10 +92,7 @@ export const decide: {
     CurrentActor
   > {
     const actor = yield* CurrentActor
-    if (actor.role === "viewer") return yield* NotPermitted.make({ required: "editor" })
-    if (ImportState.guards.Unstaged(s) || actor.organizationId !== s.organizationId) {
-      return yield* ImportNotFound.make({ reason: NoImportThere })
-    }
+    const s = yield* requireOwnedImport({ state: before, actor })
     if (!ImportState.guards.Imported(s) && !ImportState.guards.TakenBack(s)) return yield* NotClosed.make({})
     if (cmd.seen !== s.changes) return yield* ReviewMovedOn.make({ last: s.changes })
     return [ImportReopened.Event.make({ change: s.changes + 1, by: actor.memberId })]

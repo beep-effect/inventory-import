@@ -113,7 +113,7 @@ const bundleReport = (settings: BuildSettings): Array<PluginOption> =>
 // packages' whole-folder `@source` lines are dropped. Runs before Tailwind reads the file.
 const web = fileURLToPath(new URL("./src/web", import.meta.url))
 const screenPackages = {
-  "@inventory/ui": fileURLToPath(new URL("../../packages/ui", import.meta.url)),
+  "@inventory/ui": fileURLToPath(new URL("../../packages/foundation/ui-system/ui", import.meta.url)),
   "@inventory/review": fileURLToPath(new URL("../../packages/review", import.meta.url)),
   "@inventory/access-web": fileURLToPath(new URL("../../packages/access/web", import.meta.url)),
   "@inventory/catalog-web": fileURLToPath(new URL("../../packages/catalog/web", import.meta.url))
