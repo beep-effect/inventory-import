@@ -16,7 +16,7 @@
 import * as InMemory from "@alchemy.run/domain/InMemory"
 import type { ConsistencyTimeout } from "@alchemy.run/domain/View"
 import { describe, expect, it } from "@effect/vitest"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { RuntimeContext } from "alchemy/RuntimeContext"
