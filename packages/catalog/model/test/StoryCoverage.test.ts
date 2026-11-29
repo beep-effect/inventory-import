@@ -14,6 +14,7 @@ import * as A from "effect/Array"
 import * as Str from "effect/String"
 import { Catalog } from "../src/Catalog.model.ts"
 import groupStories from "./Group.story.test.ts?raw"
+import itemStories from "./Item.story.test.ts?raw"
 import reviewStories from "./Review.story.test.ts?raw"
 
 /** What a command of a model shows of itself to this check: its tag and the tags of the refusals it can give. */
@@ -38,10 +39,10 @@ const untold = (commands: ReadonlyArray<Told>, stories: ReadonlyArray<string>) =
   }
 }
 
-const stories = [reviewStories, groupStories]
+const stories = [reviewStories, groupStories, itemStories]
 
 describe("every command and every refusal has a story", () => {
-  it("the model's eleven commands and all their rejections are in the story files", () => {
+  it("the model's fifteen commands and all their rejections are in the story files", () => {
     expect(untold([...Catalog.commands], stories)).toEqual({ commands: [], rejections: [] })
   })
 

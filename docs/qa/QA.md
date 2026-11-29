@@ -313,3 +313,65 @@ measurements; a press while offline or from a second tab.
 
 Screenshots (in the primary clone's `.scratch/shots/`, where the qa browser writes): `29aa32a5-01-review-kept-1440.png`
 (worth keeping), `29aa32a5-02-result-1440.png`, `29aa32a5-03-review-390.png`.
+
+## 2026-11-29: a keep leaves out every rival it names, seen in the review gallery (commit 32b89f82, the fix is in main since pull request 98)
+
+Worktree `alchemy-domain-uptake`, its own dev server on port 5184 (stopped afterwards), the qa browser at 1440 × 900,
+`/gallery/review`, state "Default: 178 rows" (fixed rows, `packages/review/test/fixtures/fabrication.ts`). Nothing
+was stored and no source or fixture was changed.
+
+**The asymmetric case is not reachable in the gallery's rows.** The fixed rows hold four pairs that share a SKU (rows
+5 and 56, 6 and 133, 31 and 82, 107 and 158); each row carries one problem, "Same SKU", and names the other. No row
+names a rival whose own problem is another one, no row names two rivals, and the other states (stored, elsewhere,
+parent, months, the jobs review) add no rivals. It cannot be made by typing either: the only field a Same SKU row
+opens is SKU ("Type a new SKU"), a double click, Enter and F2 on its On hand cell open nothing, and the expander
+shows Category, Cost and Supplier as text. So point 1's asymmetric half and point 2 (a kept row that still waits and
+names only the rivals still contending) were not seen on screen; what follows is the symmetric case.
+
+**Before.** "Needs a decision 59, Ready 119, All 178"; "Import 119, skip 59"; Same SKU 8. Row 5: "Two different rows
+share a SKU. Give one a new SKU, or leave one out.", "see row 56", "Type a new SKU", "Leave out".
+
+**Keep row 5** (row 5, "see row 56", dialog "Rows 5 and 56", "Keep row 5"). Toast "Row kept, 1 other row left out".
+"Needs a decision 57, Ready 120, Left out 1, All 178" (178); "Import 120, skip 58"; foot "58 won't be imported: Needs
+a decision 57, Left out 1"; Same SKU 6. Row 5: "Kept", in Ready, its only button "Leave out". View Left out, columns
+Row, Item, Status, Reason, SKU, Category, Unit, On hand, Resolve: one row, row 56, "Left out", Reason "Row 5 was kept,
+so this row is left out.", no "Put back"; under Resolve "see row 5" (its dialog has no Keep button) and "Type a new
+SKU". One row turned Left out and the toast says 1.
+
+**Undo** (the button reads "Undo: Row kept, 1 other row left out"): "Undone: Row kept, 1 other row left out"; 59, 119,
+178; "Import 119, skip 59"; row 5 asks again with "see row 56". **Redo**: "Redone: Row kept, 1 other row left out";
+57, 120, Left out 1, 178; row 5 "Kept", row 56 "Left out" with the same sentence.
+
+**Keep the later row** (row 31, "see row 82", "Keep row 82"): "Row kept, 1 other row left out"; row 82 "Kept"; row 31
+"Left out", "Row 82 was kept, so this row is left out.", no "Put back".
+
+**A row the person leaves out.** Row 6, "Leave out": toast "1 row left out"; Left out view: row 6 "Left out", Reason
+"You left this row out.", "Put back". Its rival, row 133, turned "Ready" with no word. Counts 55, 121, 2, 178.
+
+**The kept row left out, then put back.** Row 82 "Leave out": row 82 "Left out", "You left this row out."; row 31
+"Ready". "Put back" on row 82: toast "Row put back"; row 82 "Kept", row 31 "Left out" with "Row 82 was kept, so this
+row is left out." again. Counts 53, 123, 2, 178 before and after.
+
+**A SKU typed on a rival that was left out.** Left out view, row 56, "Type a new SKU": the field opens holding
+"WW-ER70S-08", unselected, so "CD-125-25" typed went after it. Toast "Value changed"; row 56 "Edited" in Ready; row 5
+still "Kept"; "Needs a decision 55, Ready 122, Left out 1, All 178".
+
+Every set of counts adds up to 178. Console: no error, no warning (4 messages). Server log: one "NotSignedIn" before
+the session and one "[vite] (client) [Unhandled error] Error: ResizeObserver loop completed with undelivered
+notifications." during the keeps.
+
+| # | Harm | Steps | Expected | Happened |
+| --- | --- | --- | --- | --- |
+| 1 | Another row changes without a word | Row 6 "Leave out"; or "Put back" on kept row 82 | The message names the rival that changed | "1 row left out" while row 133 turns "Ready"; "Row put back" while row 31 turns from "Ready" to "Left out". As finding 4 of the pass on 29aa32a5 |
+| 2 | A typed SKU is added to the old one | Row 56, "Type a new SKU", type without selecting | The old value selected, so typing replaces it | The field holds "WW-ER70S-08" with the caret after it; the typed text is appended. Not known to be new |
+| 3 | A kept row with nothing left out still reads "Kept" | Keep row 5, type a new SKU on row 56 | The person's call: "Kept" or plain "Ready" | Row 5 "Kept", row 56 "Edited", nothing left out for row 5 |
+| 4 | An unhandled error in the dev server's log | Keep, Undo, Redo | None | "ResizeObserver loop completed with undelivered notifications." once; nothing on screen went wrong (as before) |
+
+No defect was seen in the fix itself, on the symmetric case.
+
+Not tested: the asymmetric case and a row with two rivals (not in the gallery's rows; no fixture was made); the
+import's own Review step; the group's "Leave out 8"; the other gallery states and the jobs review beyond reading their
+rows in code; dark theme, 390 wide, keyboard only and the step 6 measurements (a check of one fix, not a pass).
+
+Screenshots (`.scratch/shots/` of this worktree): `32b89f82-01-gallery-kept-1440.png` (Same SKU group after Keep row
+5), `32b89f82-02-gallery-left-out-1440.png` (the Left out view with both reasons; worth keeping).
