@@ -36,6 +36,7 @@ import {
   ReviewMovedOn
 } from "../src/Import/Import.rejection.ts"
 import { ItemNotFound } from "../src/Item/Item.rejection.ts"
+import { columnsByHeading, skuInA } from "./columnTexts.ts"
 import { CatalogHandlersAnyone, noSession, sessionAs } from "./session.ts"
 import { NotYourStep } from "../src/Review/Review.rejection.ts"
 import { noLevel } from "../src/values/Level.value.ts"
@@ -72,8 +73,8 @@ const answer = <A, E>(call: Effect.Effect<A, E>): Effect.Effect<unknown> =>
  * being refused for who sends it fails by name.
  */
 const cases: Readonly<Record<string, (client: Client) => Effect.Effect<unknown>>> = {
-  StageImport: (client) => answer(client.StageImport({ importId, rows: 3, columns: "by heading" })),
-  MatchColumn: (client) => answer(client.MatchColumn({ importId, columns: "sku: A", saw: 0, opening: 0 })),
+  StageImport: (client) => answer(client.StageImport({ importId, rows: 3, columns: columnsByHeading })),
+  MatchColumn: (client) => answer(client.MatchColumn({ importId, columns: skuInA, saw: 0, opening: 0 })),
   RecordSuggestion: (client) => answer(client.RecordSuggestion({ importId })),
   ConfirmImport: (client) =>
     answer(
@@ -208,7 +209,7 @@ const hosted = Effect.gen(function* () {
 const answersOf = Effect.fnUntraced(function* (caller: Layer.Layer<Session>) {
   const { clientAs, control } = yield* hosted
   const asAna = yield* clientAs(sessionAs(ana))
-  yield* asAna.StageImport({ importId, rows: 3, columns: "by heading" })
+  yield* asAna.StageImport({ importId, rows: 3, columns: columnsByHeading })
   const staged = control.commits.length
   const client = yield* clientAs(caller)
   const answers = yield* Effect.forEach(
@@ -267,7 +268,7 @@ describe("CatalogApi, served in process through Session", () => {
       Effect.gen(function* () {
         const { clientAs, control } = yield* hosted
         const client = yield* clientAs(sessionAs(ana))
-        yield* client.StageImport({ importId, rows: 3, columns: "by heading" })
+        yield* client.StageImport({ importId, rows: 3, columns: columnsByHeading })
         expect(control.commits).toEqual([{ aggregate: "Import", id: importId, index: 0 }])
       })
     )

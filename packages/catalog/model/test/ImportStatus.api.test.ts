@@ -31,6 +31,7 @@ import { CatalogServerApi } from "../src/CatalogServer.api.ts"
 import { ImportNotFound, NoImportThere } from "../src/Import/Import.rejection.ts"
 import * as ImportState from "../src/Import/Import.state.ts"
 import { ImportStatus } from "../src/Import/ImportStatus.view.ts"
+import { columnsByHeading, skuInA, skuInB } from "./columnTexts.ts"
 import { noSession, sessionAs } from "./session.ts"
 
 const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c58")
@@ -110,11 +111,11 @@ const stagedAndMatched = Effect.gen(function* () {
   const host = yield* hosted
   const asAna = yield* host.clientsAs(sessionAs(ana))
   const staged = yield* asAna.server.StageImport(
-    { importId, rows: 3, columns: "by heading" },
+    { importId, rows: 3, columns: columnsByHeading },
     { consistency: "strong" }
   )
   const matched = yield* asAna.member.MatchColumn(
-    { importId, columns: "sku: A", saw: 0, opening: 0 },
+    { importId, columns: skuInA, saw: 0, opening: 0 },
     { consistency: "strong" }
   )
   return { ...host, asAna, receipts: [staged, matched] }
@@ -124,7 +125,7 @@ const stagedAndMatched = Effect.gen(function* () {
 const openAtOne = ImportState.Open.make({
   organizationId: "org_prairie",
   rows: 3,
-  columns: "sku: A",
+  columns: skuInA,
   changes: 1,
   matching: 1
 })
@@ -321,7 +322,7 @@ describe("ImportStatus, read in process through Session", () => {
         const before = yield* Queue.take(delivered)
         expect(before).toMatchObject({ state: openAtOne })
         yield* remove(priya)
-        yield* asAna.member.MatchColumn({ importId, columns: "sku: B", saw: 1, opening: 0 })
+        yield* asAna.member.MatchColumn({ importId, columns: skuInB, saw: 1, opening: 0 })
         const ended = yield* Fiber.join(watching)
         expect(ended).toEqual(notThere)
         // The change that ended it was never delivered, and a new read by the removed member is refused too.

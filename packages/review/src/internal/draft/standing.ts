@@ -4,6 +4,7 @@
 import { isKept, isLeftOut, leftOut, ReviewDecision, RowPlace } from "@inventory/review/ReviewDecision"
 import * as HashMap from "effect/HashMap"
 import * as MutableHashMap from "effect/MutableHashMap"
+import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
 import { Problem } from "@inventory/review/ReviewTypes"
 import type {
@@ -115,10 +116,21 @@ type Rivals = {
    * shows another problem first): the keep leaves it out all the same.
    */
   readonly keeperOf: (rowId: string) => O.Option<string>
+  /**
+   * Whether a row is left out for this kept row now. A kept row reads "Kept" only while one is (Benjamin,
+   * 2026-11-29: "Reads Ready instead"): once every rival has its own value or was left out by the person, the keep
+   * leaves nothing out and the row is ready like any other.
+   */
+  readonly keeps: (rowId: string) => boolean
 }
 
 /** No rival has a decision: every one is undecided, and none is ever named. */
-const undecidedRivals: Rivals = { standing: () => "undecided", name: identity, keeperOf: () => O.none() }
+const undecidedRivals: Rivals = {
+  standing: () => "undecided",
+  name: identity,
+  keeperOf: () => O.none(),
+  keeps: () => false
+}
 
 /**
  * Why a row is left out when another row with its key was kept (Benjamin, 2026-11-29: "Reason names the kept row").
@@ -321,7 +333,7 @@ function build(
   }
   const decided: O.Option<Decided> = typed
     ? O.some("edited")
-    : O.isSome(decision) && keptFlag(decision.value)
+    : O.isSome(decision) && keptFlag(decision.value) && rivals.keeps(row.id)
       ? O.some("kept")
       : took
         ? O.some("accepted")
@@ -383,25 +395,43 @@ export function viewRows(input: {
   }
   // Each rival a kept row names, with the row kept over it: read from the kept rows' own problems, so a rival whose
   // displayed problem names nobody is still found. Empty, and no row indexed, while nothing is kept.
+  const standing: Rivals["standing"] = (rowId, column) => {
+    const decision = decisionOf(rowId)
+    if (O.isNone(decision)) return "undecided"
+    if (isLeftOut(decision.value.place)) return "gone"
+    if (O.exists(column, (column) => Object.hasOwn(decision.value.edits, column))) return "gone"
+    return isKept(decision.value.place) ? "kept" : decidedByPerson(decision) ? "decided" : "undecided"
+  }
   const keptOver = MutableHashMap.empty<string, string>()
-  if (!none)
+  // The kept rows a row is left out for now: by this rule, or by the caller's (it names the kept row first).
+  const keeping = MutableHashSet.empty<string>()
+  if (!none) {
+    let anyKept = false
     for (const [rowId, decision] of decisions) {
       if (!isKept(decision.place)) continue
+      anyKept = true
       const problem = O.flatMap(MutableHashMap.get(indexed(), rowId), (row) => row.problem)
       if (O.isNone(problem) || O.isNone(problem.value.rivals)) continue
       if (O.exists(problem.value.column, (column) => R.has(decision.edits, column))) continue
-      for (const rival of problem.value.rivals.value)
+      for (const rival of problem.value.rivals.value) {
         if (!MutableHashMap.has(keptOver, rival)) MutableHashMap.set(keptOver, rival, rowId)
+        if (standing(rival, problem.value.column) === "undecided") MutableHashSet.add(keeping, rowId)
+      }
     }
+    if (anyKept)
+      for (const row of input.rows) {
+        if (O.isNone(row.leftOut)) continue
+        const kept = O.flatMap(
+          O.flatMap(row.problem, (problem) => problem.rivals),
+          A.head
+        )
+        if (O.isSome(kept)) MutableHashSet.add(keeping, kept.value)
+      }
+  }
   const rivals: Rivals = {
     keeperOf: (rowId) => MutableHashMap.get(keptOver, rowId),
-    standing: (rowId, column) => {
-      const decision = decisionOf(rowId)
-      if (O.isNone(decision)) return "undecided"
-      if (isLeftOut(decision.value.place)) return "gone"
-      if (O.exists(column, (column) => Object.hasOwn(decision.value.edits, column))) return "gone"
-      return isKept(decision.value.place) ? "kept" : decidedByPerson(decision) ? "decided" : "undecided"
-    },
+    standing,
+    keeps: (rowId) => MutableHashSet.has(keeping, rowId),
     name: (rowId) => O.match(MutableHashMap.get(indexed(), rowId), { onNone: () => rowId, onSome: rowName })
   }
   return input.rows.map((row) => {

@@ -41,6 +41,7 @@ import {
 } from "../src/Review/Review.rejection.ts"
 import { noLevel } from "../src/values/Level.value.ts"
 import { Row } from "../src/Row/Row.aggregate.ts"
+import { columnsByHeading, uomUnitOfMeasure, uomUoM } from "./columnTexts.ts"
 import { CatalogHandlersAnyone } from "./session.ts"
 
 const story = Story.make(Catalog, { layer: CatalogHandlersAnyone })
@@ -59,7 +60,7 @@ const carl: Actor = { organizationId: "org_prairie", memberId: "carl", role: "ed
 const staged = ImportStaged.Event.make({
   organizationId: "org_prairie",
   rows: 50_000,
-  columns: "by heading",
+  columns: columnsByHeading,
   by: "ana"
 })
 // 6,000 rows named in one text, as the screen encodes them.
@@ -496,8 +497,8 @@ it.effect(
       Story.then(g1, groupDecided({ change: 1, rows: "row-3,row-14", count: 2, patch: leftOut })),
       Story.then(life, groupCounted({ change: 1, rows: 2 })),
       Story.provide(CurrentActor, dana),
-      Story.when(MatchColumn.Command.make({ importId: id, columns: "unit: UoM", saw: 0, opening: 0 })),
-      Story.then(life, ColumnMatched.Event.make({ change: 2, matching: 1, columns: "unit: UoM", by: "dana" })),
+      Story.when(MatchColumn.Command.make({ importId: id, columns: uomUoM, saw: 0, opening: 0 })),
+      Story.then(life, ColumnMatched.Event.make({ change: 2, matching: 1, columns: uomUoM, by: "dana" })),
       // Carl's screen has the group and not the match. His press leaves row 14 reading as it read to him, on the
       // matching before: it is refused with the matching now, not answered "no change", and nothing is recorded.
       Story.provide(CurrentActor, carl),
@@ -866,13 +867,13 @@ it.effect("a group made on an older matching is refused", () =>
     Story.given(
       life,
       staged,
-      ColumnMatched.Event.make({ change: 1, matching: 1, columns: "unit: Unit of measure", by: "dana" })
+      ColumnMatched.Event.make({ change: 1, matching: 1, columns: uomUnitOfMeasure, by: "dana" })
     ),
     Story.provide(CurrentActor, ana),
     Story.when(group({ seen: 1, madeOn: 0 })),
     Story.rejected(MatchedSince.make({ matching: 1 })),
-    Story.when(MatchColumn.Command.make({ importId: id, columns: "unit: UoM", saw: 1, opening: 0 })),
-    Story.then(life, ColumnMatched.Event.make({ change: 2, matching: 2, columns: "unit: UoM", by: "ana" }))
+    Story.when(MatchColumn.Command.make({ importId: id, columns: uomUoM, saw: 1, opening: 0 })),
+    Story.then(life, ColumnMatched.Event.make({ change: 2, matching: 2, columns: uomUoM, by: "ana" }))
   )
 )
 it.effect(
@@ -902,7 +903,7 @@ it.effect("a group decided after another was taken back goes over the one still 
     Story.given(
       life,
       staged,
-      ColumnMatched.Event.make({ change: 1, matching: 1, columns: "unit: UoM", by: "dana" }),
+      ColumnMatched.Event.make({ change: 1, matching: 1, columns: uomUoM, by: "dana" }),
       groupCounted({ change: 2 }),
       groupCounted({ change: 3, step: "g2", rows: 900, label: danasLabel, by: "dana" }),
       groupCounted({ change: 4, step: "g2", rows: 900, label: "undo", by: "dana", top: 2 })
