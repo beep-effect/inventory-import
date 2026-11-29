@@ -18,7 +18,7 @@ import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Sugges
 import type { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import * as DateTime from "effect/DateTime"
 import * as O from "effect/Option"
-import type { Draft } from "../Import/ImportStore.port.ts"
+import type { Draft } from "../Import/values/Draft.value.ts"
 
 export type MemUpload = {
   readonly organizationId: OrganizationId

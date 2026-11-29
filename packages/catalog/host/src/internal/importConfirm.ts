@@ -17,8 +17,9 @@ import {
   confirmItemsChanged,
   confirmMoved,
   confirmWritten
-} from "@inventory/catalog-domain/Import/ImportStore.port"
-import type { Confirmed, ConfirmWrite } from "@inventory/catalog-domain/Import/ImportStore.port"
+} from "@inventory/catalog-domain/Import/values/Confirmed.value"
+import type { Confirmed } from "@inventory/catalog-domain/Import/values/Confirmed.value"
+import type { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
 import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
 import { lineOf } from "./auditLine.ts"
 import { ItemsPiece, OutcomeInsert, outcomeInsertOf } from "./importRows.ts"

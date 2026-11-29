@@ -11,6 +11,7 @@ import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.v
 import { maxPart } from "@inventory/catalog-contract/Staging/Staged.read"
 import { RowNumber } from "@inventory/catalog-contract/values/RowNumber.value"
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import type * as O from "effect/Option"
 import * as Tuple from "effect/Tuple"
 import * as S from "effect/Schema"
 import { Sentence } from "../Confirm/values/Sentence.value.ts"
@@ -26,6 +27,13 @@ export class PlannedChange extends S.Opaque<PlannedChange, { readonly brand: uni
     )
   }).annotate({ identifier: "PlannedChange", description: "A changed value a confirm will record" })
 ) {}
+/** `PlannedChange` as it is encoded. */
+export declare namespace PlannedChange {
+  export interface Encoded {
+    readonly change: Change.Encoded
+    readonly decidedByName: O.Option<string>
+  }
+}
 
 /** The four things a confirm does with an item of the file. */
 export const PlannedStatus = LiteralKit(["ready", "update", "already", "notImported"]).annotate({
@@ -98,3 +106,50 @@ export const PlannedRow = PlannedStatus.mapMembers(() =>
 )
 /** The decoded value of `PlannedRow`. */
 export type PlannedRow = typeof PlannedRow.Type
+/** `PlannedRow` as it is encoded. */
+export declare namespace PlannedRow {
+  export type Encoded = Ready.Encoded | Update.Encoded | Already.Encoded | NotImported.Encoded
+  export namespace Ready {
+    export interface Encoded {
+      readonly status: "ready"
+      readonly rowNumber: RowNumber.Encoded
+      readonly part: number
+      readonly sku: string
+      readonly name: string
+      readonly item: ItemFields.Encoded
+      readonly changes: ReadonlyArray<PlannedChange.Encoded>
+    }
+  }
+  export namespace Update {
+    export interface Encoded {
+      readonly status: "update"
+      readonly rowNumber: RowNumber.Encoded
+      readonly part: number
+      readonly sku: string
+      readonly name: string
+      readonly item: ItemFields.Encoded
+      readonly changes: ReadonlyArray<PlannedChange.Encoded>
+    }
+  }
+  export namespace Already {
+    export interface Encoded {
+      readonly status: "already"
+      readonly rowNumber: RowNumber.Encoded
+      readonly part: number
+      readonly sku: string
+      readonly name: string
+      readonly reason: string
+    }
+  }
+  export namespace NotImported {
+    export interface Encoded {
+      readonly status: "notImported"
+      readonly rowNumber: RowNumber.Encoded
+      readonly part: number
+      readonly sku: string
+      readonly name: string
+      readonly reason: string
+      readonly decidedBy: DecidedBy.Encoded
+    }
+  }
+}

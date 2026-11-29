@@ -6,7 +6,8 @@
  */
 import * as Effect from "effect/Effect"
 import { ImportStore } from "../Import/ImportStore.port.ts"
-import { EditOutcome, ItemStore } from "./ItemStore.port.ts"
+import { ItemStore } from "./ItemStore.port.ts"
+import { EditOutcome } from "./values/EditOutcome.value.ts"
 import { CurrentActor, requireRole } from "@inventory/kernel/Actor"
 import { ItemQueryParams, ItemChanged, ItemNotFound } from "@inventory/catalog-contract/Catalog.contract"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"

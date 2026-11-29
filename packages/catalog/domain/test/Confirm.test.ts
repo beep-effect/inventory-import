@@ -15,7 +15,7 @@ import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.v
 import { ConfirmPlan } from "@inventory/catalog-domain/values/ConfirmPlan.value"
 import { confirmPlan } from "@inventory/catalog-domain/Confirm/Confirm.rules"
 import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
-import { ConfirmWrite } from "@inventory/catalog-domain/Import/ImportStore.port"
+import { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
 import { review, noHistory } from "@inventory/catalog-domain/Review/Review.rules"
 import * as A from "effect/Array"
 import * as O from "effect/Option"

@@ -23,7 +23,6 @@
   "packages/catalog/host/test/ItemRows.property.test.ts": 3,
   "packages/catalog/host/test/OutcomeRows.property.test.ts": 2,
   "packages/catalog/domain/src/Actor/Actor.context.ts": 1,
-  "packages/catalog/domain/src/Import/ImportStore.port.ts": 3,
   "packages/catalog/domain/src/Import/Rematch.rules.ts": 1,
   "packages/catalog/domain/src/Import/values/ItemsAsRead.value.ts": 2,
   "packages/catalog/domain/src/Import/values/StoredDecisions.value.ts": 1,

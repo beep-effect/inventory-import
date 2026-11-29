@@ -1,0 +1,28 @@
+/**
+ * An upload that has not finished, as stored, without its pieces.
+ *
+ * @packageDocumentation
+ */
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import * as S from "effect/Schema"
+
+/** An upload that has not finished: who started it, what file, and how many rows in how many pieces will follow. */
+export class Upload extends S.Opaque<Upload, { readonly brand: unique symbol }>()(
+  S.Struct({
+    id: ImportId,
+    fileName: S.String,
+    headJson: S.String,
+    rowCount: S.Int,
+    chunkCount: S.Int
+  }).annotate({ description: "An unfinished upload, without its pieces" })
+) {}
+/** `Upload` as it is stored. */
+export declare namespace Upload {
+  export interface Encoded {
+    readonly id: string
+    readonly fileName: string
+    readonly headJson: string
+    readonly rowCount: number
+    readonly chunkCount: number
+  }
+}

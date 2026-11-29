@@ -24,7 +24,10 @@ import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { ModelPolicy } from "@beep/openrouter/OpenRouterConfig"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 import { propose } from "@inventory/catalog-domain/Suggestion/Suggestions.handler"
-import { taken as callTaken, usedUp as callsUsedUp } from "@inventory/catalog-domain/Answer/ModelAllowance.port"
+import {
+  taken as callTaken,
+  usedUp as callsUsedUp
+} from "@inventory/catalog-domain/Answer/values/AllowanceAnswer.value"
 import { AnswererOpenRouter } from "@inventory/catalog-host/Model"
 import { usedUpWords } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
 import { stage } from "./support/files.ts"

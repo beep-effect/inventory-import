@@ -39,7 +39,8 @@ import { Stocking, discontinuedOn } from "@inventory/catalog-contract/Item/value
 
 // Whether two stockings say the same: the same case, and the same day for a discontinued one.
 const sameStocking = S.toEquivalence(Stocking)
-import { EditOutcome, ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
+import { ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
+import { EditOutcome } from "@inventory/catalog-domain/Item/values/EditOutcome.value"
 import { D1Instant } from "@beep/d1/D1Instant"
 import { D1, NoRows } from "@beep/d1/D1"
 import * as SecureRandom from "effect/crypto/SecureRandom"

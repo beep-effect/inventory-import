@@ -26,14 +26,11 @@ import {
   decisionsMoved,
   decisionsRematched,
   decisionsSaved
-} from "@inventory/catalog-domain/Import/ImportStore.port"
-import type {
-  ComparedAt,
-  Decided,
-  Draft,
-  ImportListQuery,
-  ImportStore
-} from "@inventory/catalog-domain/Import/ImportStore.port"
+} from "@inventory/catalog-domain/Import/values/Decided.value"
+import type { ComparedAt, ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+import type { Decided } from "@inventory/catalog-domain/Import/values/Decided.value"
+import type { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
+import type { ImportListQuery } from "@inventory/catalog-domain/Import/values/ImportListQuery.value"
 import type { ItemsAsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"

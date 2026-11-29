@@ -5,24 +5,11 @@
  * @packageDocumentation
  */
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
-import { Activity } from "@inventory/kernel/Activity"
-import { ImportId as ImportIdSchema } from "@inventory/catalog-contract/values/ImportId.id"
+import type { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import type { OrganizationId } from "@inventory/kernel/Ids"
 import * as Context from "effect/Context"
 import type * as Effect from "effect/Effect"
-import * as S from "effect/Schema"
-
-/** New suggestions for one import and the audit line of the request that made them: stored together or not at all. */
-export class StoreSuggestions extends S.Opaque<StoreSuggestions, { readonly brand: unique symbol }>()(
-  S.Struct({
-    draft: ImportIdSchema,
-    suggestions: S.Array(Suggestion).pipe(
-      S.annotateKey({ description: "The suggestions to store, each with its id already made" })
-    ),
-    audit: Activity.pipe(S.annotateKey({ description: '"Asked for suggestions", written in the same batch' }))
-  }).annotate({ identifier: "StoreSuggestions", description: "New suggestions for an import, with their audit line" })
-) {}
+import type { StoreSuggestions } from "./values/StoreSuggestions.value.ts"
 
 /** The suggestions of an import, as stored. */
 export class SuggestionStore extends Context.Service<

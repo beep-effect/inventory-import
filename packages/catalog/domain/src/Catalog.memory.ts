@@ -48,9 +48,10 @@ import { ModelAllowance } from "./Answer/ModelAllowance.port.ts"
 import { AssistantLog } from "./Assistant/AssistantLog.port.ts"
 import type { CatalogPorts } from "./Catalog.ports.ts"
 import { ImportStore } from "./Import/ImportStore.port.ts"
-import { EditOutcome, ItemStore } from "./Item/ItemStore.port.ts"
+import { ItemStore } from "./Item/ItemStore.port.ts"
+import { EditOutcome } from "./Item/values/EditOutcome.value.ts"
 import { SuggestionStore } from "./Suggestion/SuggestionStore.port.ts"
-import type { StoreSuggestions } from "./Suggestion/SuggestionStore.port.ts"
+import type { StoreSuggestions } from "./Suggestion/values/StoreSuggestions.value.ts"
 import { searchWords } from "./Item/ItemSearch.rules.ts"
 import type {
   MemChange,

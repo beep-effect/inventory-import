@@ -20,7 +20,8 @@ import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredI
 import { StagedHeadJson } from "@inventory/catalog-contract/Staging/values/StagedHeadJson.value"
 import type { Field } from "@inventory/catalog-contract/values/Field.value"
 import { draftTries } from "@inventory/catalog-domain/Import/ImportStore.port"
-import type { Draft, ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+import type { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+import type { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
 import {
   planMatch,
   sameColumn,

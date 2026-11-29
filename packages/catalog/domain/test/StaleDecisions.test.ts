@@ -28,7 +28,8 @@ import {
   movesOfMatch,
   withoutStaleDecisions
 } from "@inventory/catalog-domain/Import/Rematch.rules"
-import { decisionsItemsChanged, ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+import { decisionsItemsChanged } from "@inventory/catalog-domain/Import/values/Decided.value"
 import { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
 import * as A from "effect/Array"
 import * as Arbitrary from "effect/Arbitrary"

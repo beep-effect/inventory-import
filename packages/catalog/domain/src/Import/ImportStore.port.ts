@@ -5,20 +5,14 @@
  *
  * @packageDocumentation
  */
-import * as A from "effect/Array"
-import * as S from "effect/Schema"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
-import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import type { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
-import { Instant } from "@inventory/kernel/Text"
 import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
-import * as Tuple from "effect/Tuple"
 import { Member } from "@inventory/kernel/Member"
 import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
 import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
@@ -34,272 +28,18 @@ import type { MatchTakeBack } from "@inventory/catalog-contract/Import/values/Ma
 import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { ColumnMove } from "@inventory/catalog-contract/Import/values/ColumnMove.value"
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
-import { ConfirmPlan } from "../values/ConfirmPlan.value.ts"
-import { PlannedRow } from "../values/PlannedRow.value.ts"
 import type { CompareAtMatch } from "./Rematch.rules.ts"
 import { ItemsAsRead } from "./values/ItemsAsRead.value.ts"
-import { Activity } from "@inventory/kernel/Activity"
-import { LiteralKit } from "@beep/schema/LiteralKit"
 import { ChoicesSaved } from "./values/ChoicesSaved.value.ts"
-import { DraftStatus } from "./values/DraftStatus.value.ts"
 import { StoredDecisions } from "./values/StoredDecisions.value.ts"
-
-/**
- * Which of an organization's imports a list asks for: whose they are and how many at most. One named argument, not
- * two in a row: a list has no value it acts on, so `limit` is never mistaken for one.
- */
-export const ImportListQuery = S.Struct({
-  organizationId: OrganizationId.pipe(S.annotateKey({ description: "The organization whose imports are listed" })),
-  limit: S.Int.pipe(S.annotateKey({ description: "The most imports the list returns" }))
-}).annotate({
-  identifier: "ImportListQuery",
-  description: "Which of an organization's imports a list asks for, and how many at most"
-})
-/** {@link ImportListQuery}, as a list is asked. */
-export type ImportListQuery = typeof ImportListQuery.Type
-
-/** An import as stored, without its rows. */
-export const Draft = S.Struct({
-  id: ImportId,
-  fileName: S.String,
-  headJson: S.String,
-  rowCount: S.Int,
-  status: DraftStatus,
-  actorName: S.String,
-  createdAt: Instant,
-  importedBy: S.OptionFromNullOr(S.String),
-  importedAt: S.OptionFromNullOr(Instant),
-  revision: S.Int,
-  needsAtStart: S.Int,
-  choicesJson: S.String,
-  movesJson: S.String.annotateKey({
-    description: "Every field that began to read another column at a match, oldest first: `ColumnMove`s as JSON"
-  }),
-  takenBackJson: S.String.annotateKey({
-    description:
-      "What each match of the open import took back from the stored decisions, oldest first: `MatchTakeBack`s as JSON; '[]' once it is confirmed"
-  }),
-  takenBackFrom: S.Int.annotateKey({
-    description:
-      "The revision from which `takenBackJson` holds what every match took back: 0 for an import created since it was kept, the confirm's revision after a confirm let them go. A match at or before it took back what no entry says"
-  })
-}).annotate({ description: "An import as stored, without its rows" })
-/** The decoded value of `Draft`: an import as stored, without its rows. */
-export type Draft = typeof Draft.Type
-
-/** One confirm, as it is written: its plan, the ids its new items take, and its audit line, in one atomic batch. */
-export class ConfirmWrite extends S.Opaque<ConfirmWrite, { readonly brand: unique symbol }>()(
-  S.Struct({
-    draft: ImportId,
-    fileName: S.String.pipe(S.annotateKey({ description: "The import's file, for the audit line" })),
-    confirm: ConfirmId,
-    expected: S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(
-      S.annotateKey({
-        description:
-          "The draft's revision the plan was worked out from: the confirm is written only while the draft is still at it"
-      })
-    ),
-    unsaved: DecisionDelta.pipe(
-      S.annotateKey({
-        description:
-          "The confirming person's own decisions not saved yet, already in the plan: saved under their name in the same write"
-      })
-    ),
-    // The stored items, created rows and suggestions the confirm's judgement of its decisions across a re-match read:
-    // the confirm is written only while they are still so. Given as the class itself, which an annotation would
-    // rebuild into a plain struct.
-    read: ItemsAsRead,
-    plan: ConfirmPlan,
-    itemIds: S.Array(ItemId).pipe(
-      S.annotateKey({ description: "One id per row the plan creates, in the plan's order, made by the handler" })
-    ),
-    audit: Activity.pipe(
-      S.annotateKey({ description: '"Imported items": its detail is filled in by the batch from what it counted' })
-    )
-  })
-    // A store pairs the rows the plan creates with the ids in order, and a pairing stops at the shorter list: with
-    // an id missing, a ready row would be left out of the write without a word.
-    .check(
-      S.makeFilter((write) => write.itemIds.length === A.filter(write.plan.rows, PlannedRow.guards.ready).length, {
-        description: "One id for each row the plan creates"
-      })
-    )
-    .annotate({ identifier: "ConfirmWrite", description: "One confirm of an import, as it is written" })
-) {}
-
-/** What a confirm's write did. */
-export const ConfirmedKind = LiteralKit(["confirmed", "closed", "moved", "itemsChanged"]).annotate({
-  identifier: "ConfirmedKind",
-  description:
-    "The confirm was written; or nothing was, because the import was no longer open, because its draft had moved on from the revision the confirm was made on, or because a stored item its judgement read changed since"
-})
-
-class ConfirmWritten extends S.Opaque<ConfirmWritten, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("confirmed") }).annotate({
-    identifier: "ConfirmWritten",
-    description: "This write confirmed the import"
-  })
-) {}
-
-class ConfirmClosed extends S.Opaque<ConfirmClosed, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("closed") }).annotate({
-    identifier: "ConfirmClosed",
-    description: "Another confirm won, or the import was not open: nothing was written"
-  })
-) {}
-
-class ConfirmMoved extends S.Opaque<ConfirmMoved, { readonly brand: unique symbol }>()(
-  S.Struct({
-    kind: S.tag("moved"),
-    revision: S.Int.pipe(S.annotateKey({ description: "The draft's revision now" }))
-  }).annotate({
-    identifier: "ConfirmMoved",
-    description: "The draft is open at another revision than the confirm was made on: nothing was written"
-  })
-) {}
-
-class ConfirmItemsChanged extends S.Opaque<ConfirmItemsChanged, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("itemsChanged") }).annotate({
-    identifier: "ConfirmItemsChanged",
-    description:
-      "A stored item the confirm's judgement read was edited, replaced, created or taken back since, or the import's created rows or suggestions changed: nothing was written, and the confirm is judged again"
-  })
-) {}
-
-/**
- * Whether a confirm's write was the one that confirmed the import. Told apart with `Confirmed.match` or its `guards`:
- * the description is given before `S.toTaggedUnion`, since annotating after it rebuilds the union without them.
- */
-export const Confirmed = ConfirmedKind.mapMembers(() =>
-  Tuple.make(ConfirmWritten, ConfirmClosed, ConfirmMoved, ConfirmItemsChanged)
-).pipe(
-  S.annotate({ identifier: "Confirmed", description: "Whether a confirm's write confirmed the import" }),
-  S.toTaggedUnion("kind")
-)
-/** The decoded value of `Confirmed`. */
-export type Confirmed = typeof Confirmed.Type
-/** This write confirmed the import. */
-export const confirmWritten: Confirmed = ConfirmWritten.make({})
-/** The import was no longer open: nothing was written. */
-export const confirmClosed: Confirmed = ConfirmClosed.make({})
-/** The draft had moved on to `revision`: nothing was written. */
-export const confirmMoved = (revision: number): Confirmed => ConfirmMoved.make({ revision })
-/** A stored item, created row or suggestion the confirm's judgement read changed since: nothing was written. */
-export const confirmItemsChanged: Confirmed = ConfirmItemsChanged.make({})
-
-/** One take-back, as it is written: the confirms it reverses and its audit line, in one atomic batch. */
-export class TakeBackWrite extends S.Opaque<TakeBackWrite, { readonly brand: unique symbol }>()(
-  S.Struct({
-    draft: ImportId,
-    fileName: S.String.pipe(S.annotateKey({ description: "The import's file, for the audit line" })),
-    takeBack: S.String.check(S.isUUID()).pipe(S.annotateKey({ description: "This take-back's own id" })),
-    confirms: S.Array(ConfirmId).pipe(
-      S.annotateKey({ description: "The confirms the person was shown; only those still in force are reversed" })
-    ),
-    audit: Activity.pipe(
-      S.annotateKey({ description: '"Took back an import": its detail is filled in by the batch from what it counted' })
-    )
-  }).annotate({ identifier: "TakeBackWrite", description: "One take-back of an import, as it is written" })
-) {}
-
-/** What a take-back's write did. */
-export const TookBackKind = LiteralKit(["tookBack", "nothingInForce"]).annotate({
-  identifier: "TookBackKind",
-  description: "Confirms were taken back, or none of those named was in force any more"
-})
-
-class TakenBack extends S.Opaque<TakenBack, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("tookBack") }).annotate({
-    identifier: "TakenBack",
-    description: "At least one of the confirms was in force and is taken back"
-  })
-) {}
-
-class NothingInForce extends S.Opaque<NothingInForce, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("nothingInForce") }).annotate({
-    identifier: "NothingInForce",
-    description: "None of the confirms was in force any more (a second press): nothing was written"
-  })
-) {}
-
-/** Whether a take-back's write reversed anything. */
-export const TookBack = TookBackKind.mapMembers(() => Tuple.make(TakenBack, NothingInForce)).pipe(
-  S.annotate({ identifier: "TookBack", description: "Whether a take-back's write reversed anything" }),
-  S.toTaggedUnion("kind")
-)
-/** The decoded value of `TookBack`. */
-export type TookBack = typeof TookBack.Type
-/** At least one confirm was taken back. */
-export const tookBack: TookBack = TakenBack.make({})
-/** None of the confirms was in force any more. */
-export const nothingInForce: TookBack = NothingInForce.make({})
-
-/** What a save of decisions did. */
-export const DecidedKind = LiteralKit(["saved", "closed", "rematched", "moved", "itemsChanged"]).annotate({
-  identifier: "DecidedKind",
-  description:
-    "The save was written; or nothing was, because the import was no longer open, because a column was matched again since the choices its decisions were judged against, because the draft moved on from the revision its rows that waited were compared at, or because a stored item that judgement read changed since"
-})
-
-class DecisionsSaved extends S.Opaque<DecisionsSaved, { readonly brand: unique symbol }>()(
-  S.Struct({
-    kind: S.tag("saved"),
-    revision: S.Int.pipe(S.annotateKey({ description: "The draft's revision after the save" })),
-    changed: S.Boolean.pipe(S.annotateKey({ description: "Whether this save is what moved the draft there" }))
-  }).annotate({ identifier: "DecisionsSaved", description: "The save was written, or changed nothing" })
-) {}
-
-class DecisionsClosed extends S.Opaque<DecisionsClosed, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("closed") }).annotate({
-    identifier: "DecisionsClosed",
-    description: "The import was no longer open: nothing was saved"
-  })
-) {}
-
-class DecisionsRematched extends S.Opaque<DecisionsRematched, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("rematched") }).annotate({
-    identifier: "DecisionsRematched",
-    description:
-      "A column was matched again since the draft was read: its decisions were judged against choices it no longer has, and nothing was saved"
-  })
-) {}
-
-class DecisionsMoved extends S.Opaque<DecisionsMoved, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("moved") }).annotate({
-    identifier: "DecisionsMoved",
-    description:
-      "The draft moved on from the revision the save's rows that waited were compared at (somebody saved, matched or confirmed in between): nothing was saved"
-  })
-) {}
-
-class DecisionsItemsChanged extends S.Opaque<DecisionsItemsChanged, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("itemsChanged") }).annotate({
-    identifier: "DecisionsItemsChanged",
-    description:
-      "A stored item the save's judgement of a Replace or Keep-stored read was edited, replaced, created or taken back since, or the import's created rows or suggestions changed: nothing was saved"
-  })
-) {}
-
-/**
- * What a save of decisions did: written (at which revision, and whether it moved the draft), or why not. Told apart
- * with `Decided.match` or its `guards`.
- */
-export const Decided = DecidedKind.mapMembers(() =>
-  Tuple.make(DecisionsSaved, DecisionsClosed, DecisionsRematched, DecisionsMoved, DecisionsItemsChanged)
-).pipe(S.annotate({ identifier: "Decided", description: "What a save of decisions did" }), S.toTaggedUnion("kind"))
-/** The decoded value of `Decided`. */
-export type Decided = typeof Decided.Type
-/** The save was written at `revision`; `changed` says whether it is what moved the draft there. */
-export const decisionsSaved = (saved: { readonly revision: number; readonly changed: boolean }): Decided =>
-  DecisionsSaved.make(saved)
-/** The import was no longer open: nothing was saved. */
-export const decisionsClosed: Decided = DecisionsClosed.make({})
-/** A column was matched again since the draft was read: nothing was saved. */
-export const decisionsRematched: Decided = DecisionsRematched.make({})
-/** The draft moved on from the revision the save's rows that waited were compared at: nothing was saved. */
-export const decisionsMoved: Decided = DecisionsMoved.make({})
-/** A stored item, created row or suggestion the save's judgement read changed since: nothing was saved. */
-export const decisionsItemsChanged: Decided = DecisionsItemsChanged.make({})
+import type { ConfirmWrite } from "./values/ConfirmWrite.value.ts"
+import type { Confirmed } from "./values/Confirmed.value.ts"
+import type { Decided } from "./values/Decided.value.ts"
+import type { Draft } from "./values/Draft.value.ts"
+import type { ImportListQuery } from "./values/ImportListQuery.value.ts"
+import type { TakeBackWrite } from "./values/TakeBackWrite.value.ts"
+import type { TookBack } from "./values/TookBack.value.ts"
+import type { Upload } from "./values/Upload.value.ts"
 
 /**
  * What a save whose rows waited was compared at: the draft's revision and how many saves had named a row of it. Its
@@ -318,17 +58,6 @@ export type ComparedAt = { readonly revision: number; readonly saves: number }
  * never a server error.
  */
 export const draftTries = 6
-
-/** An upload that has not finished: who started it, what file, and how many rows in how many pieces will follow. */
-export const Upload = S.Struct({
-  id: ImportId,
-  fileName: S.String,
-  headJson: S.String,
-  rowCount: S.Int,
-  chunkCount: S.Int
-}).annotate({ description: "An unfinished upload, without its pieces" })
-/** The decoded value of `Upload`: an upload that has not finished. */
-export type Upload = typeof Upload.Type
 
 /** Data access for imports and the items they create. */
 export class ImportStore extends Context.Service<

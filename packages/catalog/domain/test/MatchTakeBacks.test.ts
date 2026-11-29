@@ -19,19 +19,16 @@ import { AcceptsTakenBack, DraftBusy, RevisionAhead } from "@inventory/catalog-c
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { storedSuggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { suggestedByRule } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
-import {
-  confirmItemsChanged,
-  decisionsItemsChanged,
-  decisionsRematched,
-  draftTries,
-  ImportStore
-} from "@inventory/catalog-domain/Import/ImportStore.port"
-import type { ConfirmWrite } from "@inventory/catalog-domain/Import/ImportStore.port"
+import { draftTries, ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+import { confirmItemsChanged } from "@inventory/catalog-domain/Import/values/Confirmed.value"
+import { decisionsItemsChanged, decisionsRematched } from "@inventory/catalog-domain/Import/values/Decided.value"
+import type { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
 import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
 import { catalogMemory, CatalogMemoryRef } from "@inventory/catalog-domain/Catalog.memory"
 import { ItemsAsRead, noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
 import { stillAsRead, takenBackOfMatch, withTakeBacks } from "@inventory/catalog-domain/Import/Rematch.rules"
-import { StoreSuggestions, SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
+import { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
+import { StoreSuggestions } from "@inventory/catalog-domain/Suggestion/values/StoreSuggestions.value"
 import { Activity } from "@inventory/kernel/Activity"
 import { ActivityId } from "@inventory/kernel/Ids"
 import * as A from "effect/Array"
