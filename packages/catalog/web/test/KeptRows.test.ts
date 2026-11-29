@@ -79,7 +79,7 @@ const browser = vi.hoisted(() => {
         },
         get length() {
           let count = 0
-          for (const key in kept) if (key !== "") count += 1
+          for (const key in kept) if (Str.isNonEmpty(key)) count += 1
           return count
         }
       },

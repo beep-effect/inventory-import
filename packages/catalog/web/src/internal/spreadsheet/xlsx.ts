@@ -22,6 +22,7 @@ import * as Effect from "effect/Effect"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as Stream from "effect/Stream"
+import * as Str from "effect/String"
 import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { dateText, describeSheets, emptyCell, numberText } from "@inventory/catalog-model/Reading/SheetLayout.rules"
@@ -51,7 +52,7 @@ const withShown = (cell: Cell, shown: O.Option<string>, formula: O.Option<string
 const toCell = (cell: XlsxRow["cells"][number], system: XlsxDateSystem): Cell => {
   const empty = (): Cell => withShown(emptyCell, O.none(), cell.formula)
   return XlsxValue.match(cell.value, {
-    Text: ({ text }) => withShown(text === "" ? emptyCell : { type: "text", text }, O.none(), cell.formula),
+    Text: ({ text }) => withShown(Str.isEmpty(text) ? emptyCell : { type: "text", text }, O.none(), cell.formula),
     Boolean: ({ value }) => withShown({ type: "boolean", text: value ? "TRUE" : "FALSE" }, O.none(), cell.formula),
     Error: ({ code }) => withShown({ type: "error", text: code }, O.none(), cell.formula),
     Number: ({ value }) =>
@@ -185,7 +186,7 @@ export const readXlsx = Effect.fn("readXlsx")(function* (input: {
         rows[row.number - 1] = { rowNumber: row.number, cells, hidden: row.hidden }
       }
       const notes: Array<Note> = []
-      if (unreadable.length > 0) {
+      if (A.isReadonlyArrayNonEmpty(unreadable)) {
         notes.push({
           kind: "unreadableCells",
           level: "warning",
