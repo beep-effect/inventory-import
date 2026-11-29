@@ -40,8 +40,9 @@ import {
 } from "../src/Review/Review.rejection.ts"
 import { noLevel } from "../src/values/Level.value.ts"
 import { Row } from "../src/Row/Row.aggregate.ts"
+import { CatalogHandlersAnyone } from "./session.ts"
 
-const story = Story.make(Catalog)
+const story = Story.make(Catalog, { layer: CatalogHandlersAnyone })
 const id = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
 const life = Import.ref(id)
 const g1 = Group.ref(`${id}/g1`)

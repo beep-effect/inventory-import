@@ -1,8 +1,10 @@
 // Fails the build when the production Worker bundle could still let a header choose who the actor is, or carries a
-// driver's test layer.
+// driver's test layer or a model's test session. What it looks for is in production-identity-markers.mjs, which a
+// test holds (test/server/ProductionIdentity.test.ts).
 // The test identity (`HeaderIdentity` in @inventory/access-host/AccessTest) reads `x-acting-as`; the Worker uses the
 // session identity (@inventory/access-host/SessionIdentity). Run by `bun run build` after `vite build`.
 import { existsSync, readdirSync, readFileSync } from "node:fs"
+import { markersIn } from "./production-identity-markers.mjs"
 
 // The Worker's build folder: the Cloudflare plugin names it after the Worker, with "_" for "-" ("acme-app" builds
 // to dist/acme_app/). Found by its wrangler.json, so no name is guessed.
@@ -19,19 +21,9 @@ const files = [
     .filter((f) => f.endsWith(".js"))
     .map((f) => `assets/${f}`)
 ]
-// The test identity's own refusal sentence, and the header it reads; and the drivers' test layers (@beep/d1/D1Test
-// starts wrangler's platform proxy, @beep/openrouter/OpenRouterTest plays scripted replies). None belongs in what is
-// deployed.
-const markers = [
-  "The test identity names no member",
-  "x-acting-as",
-  "getPlatformProxy",
-  "wrangler.d1-test.jsonc",
-  "The script has no replies"
-]
 const found = files.flatMap((file) => {
   const text = readFileSync(new URL(file, dir), "utf8")
-  return markers.filter((marker) => text.includes(marker)).map((marker) => `${file}: "${marker}"`)
+  return markersIn(text).map((marker) => `${file}: "${marker}"`)
 })
 if (found.length > 0) {
   console.error(

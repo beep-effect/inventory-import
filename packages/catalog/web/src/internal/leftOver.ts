@@ -9,6 +9,7 @@ import * as R from "effect/Record"
 import * as Str from "effect/String"
 import {
   decisionFromFlags,
+  editsInFieldOrder,
   hasKeep,
   isLeftOut,
   type SavedDecisions,
@@ -32,7 +33,9 @@ const label = (field: string): string =>
 
 /**
  * One decision as the person made it: "left out", "accepted the proposal for Unit cost", "typed Name: Steel Tube".
- * Several parts are joined in the order the review offers them.
+ * Several parts are joined in the order the review offers them, and typed values in the order of the item's fields
+ * (Name before Unit cost) whether the decision is stored or not sent yet, so a line reads the same before and after
+ * it is saved.
  */
 const decided = (decision: RowDecision): string => {
   const parts = [
@@ -48,7 +51,7 @@ const decided = (decision: RowDecision): string => {
     ...(A.isReadonlyArrayNonEmpty(decision.reverted)
       ? [`undid the fix for ${A.join(A.map(decision.reverted, label), ", ")}`]
       : []),
-    ...A.map(R.toEntries(decision.edits), ([field, value]) => `typed ${label(field)}: ${value}`)
+    ...A.map(editsInFieldOrder(decision.edits), ([field, value]) => `typed ${label(field)}: ${value}`)
   ]
   return A.isReadonlyArrayNonEmpty(parts) ? A.join(parts, "; ") : "took your decision back"
 }

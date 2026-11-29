@@ -33,7 +33,7 @@ import {
   NotPermitted,
   ReviewMovedOn
 } from "../src/Import/Import.rejection.ts"
-import { noSession, sessionAs } from "./session.ts"
+import { CatalogHandlersAnyone, noSession, sessionAs } from "./session.ts"
 import { NotYourStep } from "../src/Review/Review.rejection.ts"
 import { noLevel } from "../src/values/Level.value.ts"
 
@@ -159,7 +159,7 @@ const nameOf = (entry: Api.Servable): string => {
  */
 const hosted = Effect.gen(function* () {
   const memory = InMemory.make()
-  const model = yield* Layer.build(Catalog.layer(Layer.empty).pipe(Layer.provide(memory.layer)))
+  const model = yield* Layer.build(Catalog.layer(CatalogHandlersAnyone).pipe(Layer.provide(memory.layer)))
   const clientAs = (session: Layer.Layer<Session>) =>
     Effect.map(
       Layer.build(
@@ -213,9 +213,17 @@ const named = (said: unknown): string =>
         }
       )
 
+/**
+ * The reads the Api serves whose cases are a file of their own, through the member's Api, where a viewer reads and is
+ * not refused: `ImportStatus.api.test.ts`. A read served later with no test of its own still fails here by name.
+ */
+const readsHeldElsewhere = ["ImportStatus"]
+
 describe("CatalogApi, served in process through Session", () => {
   it("has a case for every entry it serves, and no case for one it does not", () => {
-    expect(A.sort(A.map(CatalogApi.serves, nameOf), Order.String)).toEqual(A.sort(R.keys(cases), Order.String))
+    expect(A.sort(A.map(CatalogApi.serves, nameOf), Order.String)).toEqual(
+      A.sort([...R.keys(cases), ...readsHeldElsewhere], Order.String)
+    )
   })
 
   it.effect("an editor of the import's organization stages it: the session names who acts", () =>
