@@ -373,7 +373,7 @@ there was the other 21. Nothing was left to fix.
   `InfraSetup.rules.ts` (the file names and variables, and the reading of the two references files and of the tools'
   words), `InfraSetupSteps.rules.ts` (the steps as data and what a run and a dry run say of them) and
   `InfraSetupProfile.task.ts` (the two steps of an Alchemy profile and its state store). The old path keeps
-  exporting every name the test imports; `Infra.command.ts` and `DatabaseDump.task.ts` import from the new files.
+  exporting every name the test imports, and the two other commands that import from it.
 - **Why the shape laws shape the cut.** A ledger refuses a file main does not list ("a ledger only loses files. Fix
   the file instead"), so a counted place cannot move with its number: what moves is fixed, and the old file's number
   falls. Everything counted that does not have to move stays: the answers' schemas (R6), the three `typeof X.Type`
