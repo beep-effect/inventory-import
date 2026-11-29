@@ -16,13 +16,13 @@ import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredI
 const sameStocking = S.toEquivalence(Stocking)
 
 const sameStock = (item: StoredItem, edit: ItemEdit): boolean =>
-  BigDecimal.equals(item.unitCost, edit.unitCost) &&
-  item.quantityOnHand === edit.quantityOnHand &&
-  Eq.equals(item.reorderPoint, edit.reorderPoint) &&
-  sameStocking(item.stocking, edit.stocking) &&
-  Eq.equals(discontinuedOn(item.stocking), discontinuedOn(edit.stocking)) &&
-  item.lotTracked === edit.lotTracked &&
-  Eq.equals(item.firstReceivedOn, edit.firstReceivedOn)
+  BigDecimal.equals(item.unitCost, edit.unitCost)
+  && item.quantityOnHand === edit.quantityOnHand
+  && Eq.equals(item.reorderPoint, edit.reorderPoint)
+  && sameStocking(item.stocking, edit.stocking)
+  && Eq.equals(discontinuedOn(item.stocking), discontinuedOn(edit.stocking))
+  && item.lotTracked === edit.lotTracked
+  && Eq.equals(item.firstReceivedOn, edit.firstReceivedOn)
 
 /** Whether the stored item already says what the edit says. */
 export const sameAsEdit: {
@@ -31,9 +31,9 @@ export const sameAsEdit: {
 } = dual(
   2,
   (item: StoredItem, edit: ItemEdit): boolean =>
-    item.name === edit.name &&
-    Eq.equals(item.description, edit.description) &&
-    item.category === edit.category &&
-    item.uom === edit.uom &&
-    sameStock(item, edit)
+    item.name === edit.name
+    && Eq.equals(item.description, edit.description)
+    && item.category === edit.category
+    && item.uom === edit.uom
+    && sameStock(item, edit)
 )

@@ -531,24 +531,24 @@ const toItem = (values: Readonly<Record<Field, string>>): O.Option<ItemFields> =
   const dimensions = readDimensions(values.dimensions)
   const vendors = readVendors(values.vendors)
   if (
-    !skuPattern.test(values.sku) ||
-    Str.isEmpty(values.name) ||
-    hasSpacesRound(values.name) ||
-    values.name.length > maxNameLength ||
-    O.isNone(category) ||
-    O.isNone(uom) ||
-    O.isNone(cost) ||
-    O.isNone(quantity) ||
-    O.isNone(reorder) ||
-    O.isNone(active) ||
-    O.isNone(lot) ||
-    O.isNone(received) ||
-    O.isNone(discontinued) ||
-    !wasRead(dimensions) ||
-    !wasRead(vendors) ||
-    preferredOf(vendors.value).length > 1 ||
-    (canonicalTags(values.tags) !== values.tags && Str.isNonEmpty(canonicalTags(values.tags))) ||
-    (O.isSome(discontinued.value) && active.value)
+    !skuPattern.test(values.sku)
+    || Str.isEmpty(values.name)
+    || hasSpacesRound(values.name)
+    || values.name.length > maxNameLength
+    || O.isNone(category)
+    || O.isNone(uom)
+    || O.isNone(cost)
+    || O.isNone(quantity)
+    || O.isNone(reorder)
+    || O.isNone(active)
+    || O.isNone(lot)
+    || O.isNone(received)
+    || O.isNone(discontinued)
+    || !wasRead(dimensions)
+    || !wasRead(vendors)
+    || preferredOf(vendors.value).length > 1
+    || (canonicalTags(values.tags) !== values.tags && Str.isNonEmpty(canonicalTags(values.tags)))
+    || (O.isSome(discontinued.value) && active.value)
   ) {
     return O.none()
   }
@@ -693,14 +693,14 @@ export const review = (input: {
     // the same outcome. Decided in DECISIONS.md: "A stored SKU that reads, with another cell that does not, on a row
     // the person acted on".
     const theirs =
-      !R.isEmptyRecord(decision.edits) ||
-      A.isReadonlyArrayNonEmpty(decision.accepted) ||
-      StoredChoice.guards.replace(decision.stored)
+      !R.isEmptyRecord(decision.edits)
+      || A.isReadonlyArrayNonEmpty(decision.accepted)
+      || StoredChoice.guards.replace(decision.stored)
     const already =
-      mine ||
-      (O.isSome(storedItem) &&
-        skuPattern.test(values.sku) &&
-        (O.isNone(item) ? !theirs : !differs || StoredChoice.guards.keep(decision.stored)))
+      mine
+      || (O.isSome(storedItem)
+        && skuPattern.test(values.sku)
+        && (O.isNone(item) ? !theirs : !differs || StoredChoice.guards.keep(decision.stored)))
     return {
       row,
       decision,

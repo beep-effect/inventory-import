@@ -95,10 +95,10 @@ export const AnActIsMadeOnTheMatchingNow: Rule = ({ before, command }) =>
  * @since 0.0.0
  */
 export const AnActThatChangesNothingLeavesTheImport: Rule = ({ before, after, command }) =>
-  !changesNothing({ row: before.row, command }) ||
-  !ImportState.guards.Open(before.life) ||
-  !ImportState.guards.Open(after.life) ||
-  after.life.changes === before.life.changes
+  !changesNothing({ row: before.row, command })
+  || !ImportState.guards.Open(before.life)
+  || !ImportState.guards.Open(after.life)
+  || after.life.changes === before.life.changes
 
 /**
  * And the row: a decided row still holds the change that recorded its decision.
@@ -107,10 +107,10 @@ export const AnActThatChangesNothingLeavesTheImport: Rule = ({ before, after, co
  * @since 0.0.0
  */
 export const AnActThatChangesNothingLeavesTheRow: Rule = ({ before, after, command }) =>
-  !changesNothing({ row: before.row, command }) ||
-  !RowState.guards.Decided(before.row) ||
-  !RowState.guards.Decided(after.row) ||
-  after.row.change === before.row.change
+  !changesNothing({ row: before.row, command })
+  || !RowState.guards.Decided(before.row)
+  || !RowState.guards.Decided(after.row)
+  || after.row.change === before.row.change
 
 /**
  * Any other act is recorded as its sender said, and gets the import's next number on the row and on the import.
@@ -128,9 +128,9 @@ export const AnyOtherActIsRecorded: Rule = ({ before, after, command }) =>
  * @since 0.0.0
  */
 export const WithItsText: Rule = ({ before, after, command }) =>
-  changesNothing({ row: before.row, command }) ||
-  !RowState.guards.Decided(after.row) ||
-  after.row.flags === command.flags
+  changesNothing({ row: before.row, command })
+  || !RowState.guards.Decided(after.row)
+  || after.row.flags === command.flags
 
 /**
  * A recorded act holds the matching it was made on.
@@ -139,9 +139,9 @@ export const WithItsText: Rule = ({ before, after, command }) =>
  * @since 0.0.0
  */
 export const OnItsMatching: Rule = ({ before, after, command }) =>
-  changesNothing({ row: before.row, command }) ||
-  !RowState.guards.Decided(after.row) ||
-  after.row.madeOn === command.madeOn
+  changesNothing({ row: before.row, command })
+  || !RowState.guards.Decided(after.row)
+  || after.row.madeOn === command.madeOn
 
 /**
  * A recorded act holds the step it was pressed in.
@@ -171,10 +171,10 @@ export const AsItsSenders: Asked = Effect.fn("Deciding.AsItsSenders")(function* 
  * @since 0.0.0
  */
 export const AndGetsTheNextNumber: Rule = ({ before, after, command }) =>
-  changesNothing({ row: before.row, command }) ||
-  !ImportState.guards.Open(before.life) ||
-  !ImportState.guards.Open(after.life) ||
-  after.life.changes === before.life.changes + 1
+  changesNothing({ row: before.row, command })
+  || !ImportState.guards.Open(before.life)
+  || !ImportState.guards.Open(after.life)
+  || after.life.changes === before.life.changes + 1
 
 /**
  * The row's decision carries that same number: the change the import counted last.
@@ -183,10 +183,10 @@ export const AndGetsTheNextNumber: Rule = ({ before, after, command }) =>
  * @since 0.0.0
  */
 export const OnTheRowToo: Rule = ({ before, after, command }) =>
-  changesNothing({ row: before.row, command }) ||
-  !ImportState.guards.Open(after.life) ||
-  !RowState.guards.Decided(after.row) ||
-  after.row.change === after.life.changes
+  changesNothing({ row: before.row, command })
+  || !ImportState.guards.Open(after.life)
+  || !RowState.guards.Decided(after.row)
+  || after.row.change === after.life.changes
 
 /**
  * The import's event says what the row now holds, and whose it is.
@@ -244,10 +244,10 @@ export const TheImportsEventSaysWhoActed: Asked = Effect.fn("Deciding.TheImports
  * @since 0.0.0
  */
 export const AnActKeepsWhichDecisionItReplaces: Rule = ({ before, after, command }) =>
-  !RowState.guards.Decided(before.row) ||
-  changesNothing({ row: before.row, command }) ||
-  !RowState.guards.Decided(after.row) ||
-  after.row.under.change === before.row.change
+  !RowState.guards.Decided(before.row)
+  || changesNothing({ row: before.row, command })
+  || !RowState.guards.Decided(after.row)
+  || after.row.under.change === before.row.change
 
 /**
  * The decision kept under it is whose it was.
@@ -256,10 +256,10 @@ export const AnActKeepsWhichDecisionItReplaces: Rule = ({ before, after, command
  * @since 0.0.0
  */
 export const AndWhose: Rule = ({ before, after, command }) =>
-  !RowState.guards.Decided(before.row) ||
-  changesNothing({ row: before.row, command }) ||
-  !RowState.guards.Decided(after.row) ||
-  after.row.under.by === before.row.by
+  !RowState.guards.Decided(before.row)
+  || changesNothing({ row: before.row, command })
+  || !RowState.guards.Decided(after.row)
+  || after.row.under.by === before.row.by
 
 /**
  * The decision kept under it keeps its text.
@@ -268,10 +268,10 @@ export const AndWhose: Rule = ({ before, after, command }) =>
  * @since 0.0.0
  */
 export const AndItsText: Rule = ({ before, after, command }) =>
-  !RowState.guards.Decided(before.row) ||
-  changesNothing({ row: before.row, command }) ||
-  !RowState.guards.Decided(after.row) ||
-  after.row.under.flags === before.row.flags
+  !RowState.guards.Decided(before.row)
+  || changesNothing({ row: before.row, command })
+  || !RowState.guards.Decided(after.row)
+  || after.row.under.flags === before.row.flags
 
 /**
  * The decision kept under it keeps the matching it was made on.
@@ -280,10 +280,10 @@ export const AndItsText: Rule = ({ before, after, command }) =>
  * @since 0.0.0
  */
 export const AndItsMatching: Rule = ({ before, after, command }) =>
-  !RowState.guards.Decided(before.row) ||
-  changesNothing({ row: before.row, command }) ||
-  !RowState.guards.Decided(after.row) ||
-  after.row.under.madeOn === before.row.madeOn
+  !RowState.guards.Decided(before.row)
+  || changesNothing({ row: before.row, command })
+  || !RowState.guards.Decided(after.row)
+  || after.row.under.madeOn === before.row.madeOn
 
 /**
  * What was below that stays below it, sealed, unless the history is let go.
@@ -292,11 +292,11 @@ export const AndItsMatching: Rule = ({ before, after, command }) =>
  * @since 0.0.0
  */
 export const AndWhatWasBelowStaysBelow: Rule = ({ before, after, command }) =>
-  !RowState.guards.Decided(before.row) ||
-  changesNothing({ row: before.row, command }) ||
-  !RowState.guards.Decided(after.row) ||
-  after.row.below ===
-    (before.row.under.change === 0
+  !RowState.guards.Decided(before.row)
+  || changesNothing({ row: before.row, command })
+  || !RowState.guards.Decided(after.row)
+  || after.row.below
+    === (before.row.under.change === 0
       ? ""
       : before.row.below.length > MOST_BELOW
         ? CUT
