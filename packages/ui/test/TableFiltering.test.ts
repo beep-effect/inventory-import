@@ -20,9 +20,6 @@ class FixtureRow extends S.Opaque<FixtureRow, { readonly brand: unique symbol }>
   }).annotate({ description: "A held-list row used to exercise global and column filtering." })
 ) {}
 
-const row = (id: string, name: string, category: string, hidden: string, notes: string) =>
-  FixtureRow.make({ id, name, category, hidden, notes })
-
 const columns = [
   { accessorKey: "name", enableColumnFilter: true },
   { accessorKey: "category", enableColumnFilter: true },
@@ -40,10 +37,10 @@ it.each([
   const table = makeTable({
     features: dataTableFeatures,
     data: [
-      row("both", "CoSt", "rUlE", "", ""),
-      row("missing", "cost", "other", "", ""),
-      row("hidden", "cost", "other", "rule", ""),
-      row("nonsearchable", "cost", "other", "", "rule")
+      FixtureRow.make({ id: "both", name: "CoSt", category: "rUlE", hidden: "", notes: "" }),
+      FixtureRow.make({ id: "missing", name: "cost", category: "other", hidden: "", notes: "" }),
+      FixtureRow.make({ id: "hidden", name: "cost", category: "other", hidden: "rule", notes: "" }),
+      FixtureRow.make({ id: "nonsearchable", name: "cost", category: "other", hidden: "", notes: "rule" })
     ],
     columns,
     getRowId: rowId,
@@ -62,11 +59,11 @@ it("global search is required for both AND and OR column filters", () => {
   const table = makeTable({
     features: dataTableFeatures,
     data: [
-      row("both", "brass", "parts", "active", ""),
-      row("name", "brass", "tools", "active", ""),
-      row("category", "steel", "parts", "active", ""),
-      row("neither", "steel", "tools", "active", ""),
-      row("without-global-match", "brass", "parts", "archived", "")
+      FixtureRow.make({ id: "both", name: "brass", category: "parts", hidden: "active", notes: "" }),
+      FixtureRow.make({ id: "name", name: "brass", category: "tools", hidden: "active", notes: "" }),
+      FixtureRow.make({ id: "category", name: "steel", category: "parts", hidden: "active", notes: "" }),
+      FixtureRow.make({ id: "neither", name: "steel", category: "tools", hidden: "active", notes: "" }),
+      FixtureRow.make({ id: "without-global-match", name: "brass", category: "parts", hidden: "archived", notes: "" })
     ],
     columns,
     getRowId: rowId,

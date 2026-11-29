@@ -7,6 +7,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 
 import { render } from "../src/Report.schema.ts"
 import {
@@ -23,9 +24,15 @@ import { inTree, onMain, printed } from "./support/tree.ts"
 
 const header = "/**\n * What the module is for.\n *\n * @packageDocumentation\n */\n"
 
-const squashed = (file: string, source: string) => readListed({ file, source }, squashes).found
+const squashed: {
+  (source: string): (file: string) => ReadonlyArray<number>
+  (file: string, source: string): ReadonlyArray<number>
+} = dual(2, (file: string, source: string): ReadonlyArray<number> => readListed({ file, source }, squashes).found)
 
-const stringed = (file: string, source: string) => readListed({ file, source }, causeStrings).found
+const stringed: {
+  (source: string): (file: string) => ReadonlyArray<number>
+  (file: string, source: string): ReadonlyArray<number>
+} = dual(2, (file: string, source: string): ReadonlyArray<number> => readListed({ file, source }, causeStrings).found)
 
 describe("laws squash", () => {
   it("refuses Cause.squash called and passed to a pipe", () => {
