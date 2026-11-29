@@ -55,7 +55,7 @@ export const memoryUploads = ({
       { disableChecks: true }
     )
 
-  const beginUpload: {
+  const beginUploadBy: {
     (
       key: UploadKey,
       head: StagedHead,
@@ -112,7 +112,7 @@ export const memoryUploads = ({
     }, Effect.orDie)
   )
 
-  const putChunk: {
+  const putChunkBy: {
     (
       upload: Upload,
       seq: number,
@@ -149,7 +149,7 @@ export const memoryUploads = ({
     })
   )
 
-  const finishUpload: {
+  const finishUploadBy: {
     (upload: Upload, needsAtStart: number): (actor: Member) => Effect.Effect<boolean>
     (actor: Member, upload: Upload, needsAtStart: number): Effect.Effect<boolean>
   } = dual(
@@ -217,81 +217,81 @@ export const memoryUploads = ({
     })
   )
 
-  return {
-    beginUpload: dual(
-      4,
+  const beginUpload: ImportStoreShape["beginUpload"] = dual(
+    4,
+    (
+      self: StagedHead,
+      actor: Member,
+      key: UploadKey,
+      counts: { readonly rowCount: number; readonly chunkCount: number }
+    ) => beginUploadBy(actor, key, self, counts)
+  )
+  const findUpload: ImportStoreShape["findUpload"] = dual(2, (self: string, actor: Member) => {
+    const perform: {
+      (id: string): (actor: Member) => Effect.Effect<O.Option<Upload>>
+      (actor: Member, id: string): Effect.Effect<O.Option<Upload>>
+    } = dual(
+      2,
+      Effect.fnUntraced(function* (actor: Member, id: string): Effect.fn.Return<O.Option<Upload>> {
+        const state = yield* Ref.get(ref)
+        return O.map(uploadOf(state, actor, id), asUpload)
+      })
+    )
+    return perform(actor, self)
+  })
+  const putChunk: ImportStoreShape["putChunk"] = dual(
+    4,
+    (self: Upload, actor: Member, seq: number, rows: ReadonlyArray<StagedRow>) => putChunkBy(actor, self, seq, rows)
+  )
+  const uploadChunks: ImportStoreShape["uploadChunks"] = dual(2, (self: Upload, actor: Member) => {
+    const perform: {
       (
-        self: StagedHead,
+        upload: Upload
+      ): (
+        actor: Member
+      ) => Effect.Effect<ReadonlyArray<{ readonly seq: number; readonly rows: ReadonlyArray<StagedRow> }>>
+      (
         actor: Member,
-        key: UploadKey,
-        counts: { readonly rowCount: number; readonly chunkCount: number }
-      ) => beginUpload(actor, key, self, counts)
-    ),
-    findUpload: dual(2, (self: string, actor: Member) => {
-      const perform: {
-        (id: string): (actor: Member) => Effect.Effect<O.Option<Upload>>
-        (actor: Member, id: string): Effect.Effect<O.Option<Upload>>
-      } = dual(
-        2,
-        Effect.fnUntraced(function* (actor: Member, id: string): Effect.fn.Return<O.Option<Upload>> {
-          const state = yield* Ref.get(ref)
-          return O.map(uploadOf(state, actor, id), asUpload)
+        upload: Upload
+      ): Effect.Effect<ReadonlyArray<{ readonly seq: number; readonly rows: ReadonlyArray<StagedRow> }>>
+    } = dual(
+      2,
+      Effect.fnUntraced(function* (
+        actor: Member,
+        upload: Upload
+      ): Effect.fn.Return<ReadonlyArray<{ readonly seq: number; readonly rows: ReadonlyArray<StagedRow> }>> {
+        const state = yield* Ref.get(ref)
+        return O.match(uploadOf(state, actor, upload.id), {
+          onNone: A.empty,
+          onSome: (found) =>
+            A.sort(
+              found.chunks,
+              Order.mapInput(Order.Number, (chunk: { readonly seq: number }) => chunk.seq)
+            )
         })
-      )
-      return perform(actor, self)
-    }),
-    putChunk: dual(4, (self: Upload, actor: Member, seq: number, rows: ReadonlyArray<StagedRow>) =>
-      putChunk(actor, self, seq, rows)
-    ),
-    uploadChunks: dual(2, (self: Upload, actor: Member) => {
-      const perform: {
-        (
-          upload: Upload
-        ): (
-          actor: Member
-        ) => Effect.Effect<ReadonlyArray<{ readonly seq: number; readonly rows: ReadonlyArray<StagedRow> }>>
-        (
-          actor: Member,
-          upload: Upload
-        ): Effect.Effect<ReadonlyArray<{ readonly seq: number; readonly rows: ReadonlyArray<StagedRow> }>>
-      } = dual(
-        2,
-        Effect.fnUntraced(function* (
-          actor: Member,
-          upload: Upload
-        ): Effect.fn.Return<ReadonlyArray<{ readonly seq: number; readonly rows: ReadonlyArray<StagedRow> }>> {
-          const state = yield* Ref.get(ref)
-          return O.match(uploadOf(state, actor, upload.id), {
-            onNone: A.empty,
-            onSome: (found) =>
-              A.sort(
-                found.chunks,
-                Order.mapInput(Order.Number, (chunk: { readonly seq: number }) => chunk.seq)
-              )
+      })
+    )
+    return perform(actor, self)
+  })
+  const finishUpload: ImportStoreShape["finishUpload"] = dual(3, (self: Upload, actor: Member, needsAtStart: number) =>
+    finishUploadBy(actor, self, needsAtStart)
+  )
+  const discardUpload: ImportStoreShape["discardUpload"] = dual(2, (self: string, actor: Member) => {
+    const perform: {
+      (id: string): (actor: Member) => Effect.Effect<boolean>
+      (actor: Member, id: string): Effect.Effect<boolean>
+    } = dual(
+      2,
+      Effect.fnUntraced(function* (actor: Member, id: string): Effect.fn.Return<boolean> {
+        return yield* Ref.modify(ref, (state): readonly [boolean, CatalogState] =>
+          O.match(uploadOf(state, actor, id), {
+            onNone: () => [false, state],
+            onSome: (found) => [true, { ...state, uploads: A.filter(state.uploads, (entry) => entry !== found) }]
           })
-        })
-      )
-      return perform(actor, self)
-    }),
-    finishUpload: dual(3, (self: Upload, actor: Member, needsAtStart: number) =>
-      finishUpload(actor, self, needsAtStart)
-    ),
-    discardUpload: dual(2, (self: string, actor: Member) => {
-      const perform: {
-        (id: string): (actor: Member) => Effect.Effect<boolean>
-        (actor: Member, id: string): Effect.Effect<boolean>
-      } = dual(
-        2,
-        Effect.fnUntraced(function* (actor: Member, id: string): Effect.fn.Return<boolean> {
-          return yield* Ref.modify(ref, (state): readonly [boolean, CatalogState] =>
-            O.match(uploadOf(state, actor, id), {
-              onNone: () => [false, state],
-              onSome: (found) => [true, { ...state, uploads: A.filter(state.uploads, (entry) => entry !== found) }]
-            })
-          )
-        })
-      )
-      return perform(actor, self)
-    })
-  }
+        )
+      })
+    )
+    return perform(actor, self)
+  })
+  return { beginUpload, findUpload, putChunk, uploadChunks, finishUpload, discardUpload }
 }
