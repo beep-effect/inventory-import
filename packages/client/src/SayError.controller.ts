@@ -1,4 +1,5 @@
 import { UnknownError } from "./internal/unknownError.adapter.ts"
+import { ConsistencyTimeout } from "./internal/consistencyTimeout.schema.ts"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import { dual } from "effect/Function"
 // The one place a failure becomes words for the person: what went wrong and what to do next. The rule this file
@@ -45,6 +46,45 @@ const troubleSentence = (kind: string): string =>
       onSome: (sentence) => sentence
     }
   )
+
+/** A model's refusal in words: a short title and the sentence under it, worked out from the refusal itself. */
+export type RefusalWords = { readonly title: string; readonly sentence: string }
+
+/** A refusal: a tagged failure a model declares. */
+type Refusal = { readonly _tag: string }
+
+/**
+ * The words for every refusal of `Refused`, one entry per tag and none missing: an entry left out, or one named for no
+ * refusal, fails the type-check. Each entry words its own refusal, from its fields.
+ */
+export type RefusalSentences<Refused extends Refusal> = {
+  readonly [Tag in Refused["_tag"]]: (rejection: Extract<Refused, { readonly _tag: Tag }>) => RefusalWords
+}
+
+let rejectionSayers: ReadonlyArray<(error: unknown) => O.Option<Said>> = []
+
+/**
+ * The sentences a model's refusals are said in, given once per web package at start, as `installTroubleSentences`
+ * is (the app's main.tsx): `rejections` is the schema of an Api's refusals (`SomeApi.rejections`, which holds its
+ * commands' only), or of a served view's, stream's or query's own, and `words` has one entry per refusal of it, by
+ * tag, so a refusal left without words fails the type-check here, whoever calls it. `sayError` reads them before its
+ * fallbacks, so a refusal given words never reads "Something went wrong".
+ *
+ * @example installRejectionSentences(SomeApi.rejections, { NotOpen: () => ({ title: "...", sentence: "..." }) })
+ */
+export const installRejectionSentences: {
+  <Refused extends Refusal>(words: RefusalSentences<Refused>): (rejections: S.Schema<Refused>) => void
+  <Refused extends Refusal>(rejections: S.Schema<Refused>, words: RefusalSentences<Refused>): void
+} = dual(
+  2,
+  // Typed for the lookup: the entry under a tag is given only a refusal of that tag, as `RefusalSentences` types it.
+  (rejections: S.Schema<Refusal>, words: Readonly<Record<string, (rejection: Refusal) => RefusalWords>>): void => {
+    const isOne = S.is(rejections)
+    const sayOne = (error: unknown): O.Option<Said> =>
+      isOne(error) ? O.some({ ...Match.valueTags(error, words), problems: A.empty<string>() }) : O.none()
+    rejectionSayers = A.append(rejectionSayers, sayOne)
+  }
+)
 
 // The failures of other packages said here by their shape: this package holds no contract, so each is its schema's
 // shape, checked whole (its tag and every field read from it), never a tag looked at alone. The API's own problem
@@ -174,9 +214,16 @@ export const sayError: {
       })
     ),
     Match.when(S.is(HttpApiError.InternalServerErrorProblem), () => ourSide),
+    // A view had not caught up in time. From a command its events are stored and only the view is behind; from a read
+    // the read is behind. Either way it may have gone through, so it is said as a server error is, never "try again" (a
+    // second press is a new command) and never "nothing was changed". Words of its own are Benjamin's to give.
+    Match.when(S.is(ConsistencyTimeout), () => ourSide),
     Match.option
   )
   if (O.isSome(known)) return known.value
+  // A model's refusal, in the words its web package gave (`installRejectionSentences`).
+  const refused = A.findFirst(rejectionSayers, (sayOne) => sayOne(error))
+  if (O.isSome(refused)) return refused.value
   // What the app's own request or a model's call met before any handler answered: said in today's words, the same for
   // both.
   const met = metOf(error)

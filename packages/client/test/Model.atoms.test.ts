@@ -6,7 +6,19 @@
 // no socket stays open for the one it left; a watch kept for the same member is closed when its five minutes run out
 // or `forgetReads` lets go of every read; and a watch the server closes to judge it again (code 4000) carries on, with
 // nothing on the page failing.
-import { type CounterId, CounterIds, CountingApi, CountingHost, judging, TooHigh } from "./Counting.fixture"
+import {
+  BelowZero,
+  type CounterId,
+  CounterIds,
+  CountingApi,
+  CountingHost,
+  countingOn,
+  judging,
+  type Signed,
+  signing,
+  TooHigh
+} from "./Counting.fixture"
+import * as InMemory from "@alchemy.run/domain/InMemory"
 import * as Domain from "@alchemy.run/domain"
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer"
 import { describe, expect, it } from "@effect/vitest"
@@ -29,13 +41,21 @@ import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import * as RpcClientError from "effect/rpc/RpcClientError"
 import * as Schedule from "effect/Schedule"
+import * as S from "effect/Schema"
 import * as Socket from "effect/socket/Socket"
 import * as Str from "effect/String"
 import * as Stream from "effect/Stream"
-import { vi } from "vitest"
+import { expectTypeOf, vi } from "vitest"
 import { forgetReads, heldReadMembers, keepUnwatched, makeHolds, provideApi } from "@inventory/client/Api"
 import { modelHttpClient } from "@inventory/client/Http"
-import { keyOfMember, memberKey, provideMember } from "@inventory/client/MemberAtoms"
+import {
+  keyOfMember,
+  memberKey,
+  NotSentElsewhere,
+  provideMember,
+  provideWhoIsSignedInAsked
+} from "@inventory/client/MemberAtoms"
+import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { makeModelAtoms } from "@inventory/client/Model"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
@@ -144,8 +164,12 @@ const withJumps = <A, E, R>(body: Effect.Effect<A, E, R>): Effect.Effect<A, E, R
 /** The five minutes a read nobody looks at is kept pass, and a second more. */
 const fiveMinutesPass = Effect.promise(() => vi.advanceTimersByTimeAsync(keepUnwatched + 1_000))
 
-/** The model hosted once, its reads judged by `judge`: every client a test connects reaches this one host. */
-const hosted = (judge: ReturnType<typeof judging>) => Layer.build(Layer.merge(CountingHost, judge.layer))
+/**
+ * The model hosted once, its reads judged by `judge` and its takes by a session that lets everyone in: every client a
+ * test connects reaches this one host.
+ */
+const hosted = (judge: ReturnType<typeof judging>) =>
+  Layer.build(Layer.mergeAll(CountingHost, judge.layer, signing(true)))
 
 type Host = Effect.Success<ReturnType<typeof hosted>>
 
@@ -226,7 +250,11 @@ const firstSnapshot = (registry: AtomRegistry.AtomRegistry, counter: CounterId) 
   until(() => AsyncResult.value(registry.get(total(counter))))
 
 /** The command's result, once it has one other than `before`. */
-const answered = (registry: AtomRegistry.AtomRegistry, before: O.Option<unknown>, command: typeof bump) =>
+const answered = <A, E>(
+  registry: AtomRegistry.AtomRegistry,
+  before: O.Option<unknown>,
+  command: Atom.Atom<AsyncResult.AsyncResult<A, E>>
+) =>
   until(() => {
     const now = registry.get(command)
     return AsyncResult.isSuccess(now) && !now.waiting && !O.contains(before, now.value) ? O.some(now.value) : O.none()
@@ -694,4 +722,235 @@ describe("a live read's hold", () => {
       expect(registry.getNodes().has(later)).toBe(false)
     })
   )
+})
+
+/** The model's session refusing a call: the page that sent it was opened for somebody else than is signed in now. */
+const nobodyAsNamed = NotSignedIn.make({
+  reason: "This page was opened for somebody else than is signed in now. Load the page again."
+})
+
+/** A live read that gave up on its connection, as the library ends it after its last reconnect. */
+const lostConnection = RpcClientError.RpcClientError.make({
+  reason: RpcClientError.RpcClientDefect.make({
+    message: "Live read CounterTotal.watch lost its connection",
+    cause: undefined
+  })
+})
+
+/** How the server answers a watch of `counter` before it is read: refused for want of a member, a lost connection, or not at all. */
+const refusalOf = (counter: CounterId): Effect.Effect<void, NotSignedIn | RpcClientError.RpcClientError> =>
+  counter === CounterIds.unsigned || counter === CounterIds.unsignedToo
+    ? Effect.fail(nobodyAsNamed)
+    : counter === CounterIds.lost
+      ? Effect.fail(lostConnection)
+      : Effect.void
+
+/**
+ * A watched counter whose watch the server refuses for want of a member (two counters), or which loses its
+ * connection (one), and any other as the model answers it.
+ */
+const guardedTotal = counting.watched((api, counter: CounterId) =>
+  Stream.unwrap(Effect.as(refusalOf(counter), api.CounterTotal.watch(counter)))
+)
+
+/** Refused for want of a member the first `refusals` times it is sent, then sent to the model. */
+const refusedFirst = (refusals: number) => {
+  const sent = MutableRef.make(0)
+  const refusedNow: Effect.Effect<void, NotSignedIn> = Effect.suspend(() =>
+    MutableRef.incrementAndGet(sent) <= refusals ? Effect.fail(nobodyAsNamed) : Effect.void
+  )
+  const press = counting.command<BumpInput>()(
+    (api, input, options) => Effect.andThen(refusedNow, api.Bump(input, options)),
+    { reactivityKeys: O.none() }
+  )
+  return { sent, press }
+}
+
+/**
+ * A page whose session is a stand-in that counts how often who is signed in is asked, and is then being asked until
+ * the test answers (`answer`), as the app's session is: the member it answers is who the page is for from then on.
+ */
+const askingPage = <R>(clientLayer: Layer.Layer<R>) => {
+  const signedIn = Atom.make(memberOf("mem_dana", "org_prairie")).pipe(Atom.keepAlive)
+  const asking = Atom.make(false).pipe(Atom.keepAlive)
+  const asks = MutableRef.make(0)
+  const session = Atom.readable(
+    (get) => get(signedIn),
+    () => {
+      MutableRef.increment(asks)
+      registry.set(asking, true)
+    }
+  )
+  const registry = AtomRegistry.make({
+    initialValues: [provideApi(clientLayer), provideMember(session), provideWhoIsSignedInAsked(asking)]
+  })
+  const answer = (who: ReturnType<typeof memberOf>) => {
+    registry.set(signedIn, who)
+    registry.set(asking, false)
+  }
+  return { registry, asks, answer }
+}
+
+/** What a watched counter or a command ended in, once it failed: the failure itself. */
+const failureOf = <A, E>(registry: AtomRegistry.AtomRegistry, atom: Atom.Atom<AsyncResult.AsyncResult<A, E>>) =>
+  until(() => {
+    const now = registry.get(atom)
+    return AsyncResult.isFailure(now) && !now.waiting ? O.some(now.cause.pipe(Cause.squash)) : O.none()
+  })
+
+describe("a model call refused for want of a member", () => {
+  it.live("a watched read: asks who is signed in once, also when two are refused together, and stays refused", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const host = yield* hosted(noExpiry.pipe(judging))
+        const t = askingPage(served(host).layer)
+        t.registry.mount(guardedTotal(CounterIds.unsigned))
+        t.registry.mount(guardedTotal(CounterIds.unsignedToo))
+        const first = yield* failureOf(t.registry, guardedTotal(CounterIds.unsigned))
+        const second = yield* failureOf(t.registry, guardedTotal(CounterIds.unsignedToo))
+        expect([first, second, MutableRef.get(t.asks)]).toEqual([nobodyAsNamed, nobodyAsNamed, 1])
+      })
+    )
+  )
+
+  it.live("a watched read that lost its connection asks nothing: it was not refused", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const host = yield* hosted(noExpiry.pipe(judging))
+        const t = askingPage(served(host).layer)
+        t.registry.mount(guardedTotal(CounterIds.lost))
+        const lost = yield* failureOf(t.registry, guardedTotal(CounterIds.lost))
+        expect([lost, MutableRef.get(t.asks)]).toEqual([lostConnection, 0])
+      })
+    )
+  )
+
+  it.live("a command: asks once, waits for the answer, and is sent once more for the same member", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const host = yield* hosted(noExpiry.pipe(judging))
+        const t = askingPage(served(host).layer)
+        const { sent, press } = refusedFirst(1)
+        t.registry.mount(press)
+        t.registry.set(press, { counterId: CounterIds.unsigned, by: 1 })
+        yield* until(() => O.liftPredicate(MutableRef.get(t.asks), (asks) => asks > 0))
+        // Asked, and held: not sent again until who is signed in is known.
+        yield* Effect.sleep("30 millis")
+        expect([MutableRef.get(t.asks), MutableRef.get(sent), t.registry.get(press).waiting]).toEqual([1, 1, true])
+        t.answer(memberOf("mem_dana", "org_prairie"))
+        const receipt = yield* answered(t.registry, O.none(), press)
+        expect([MutableRef.get(sent), receipt.version]).toEqual([2, 1])
+      })
+    )
+  )
+
+  it.live("a command, after the person's own switch of organization: not sent there, and said so", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const host = yield* hosted(noExpiry.pipe(judging))
+        const t = askingPage(served(host).layer)
+        const { sent, press } = refusedFirst(1)
+        t.registry.mount(press)
+        t.registry.set(press, { counterId: CounterIds.unsignedToo, by: 1 })
+        yield* until(() => O.liftPredicate(MutableRef.get(t.asks), (asks) => asks > 0))
+        t.answer(memberOf("mem_dana", "org_northline"))
+        const failed = yield* failureOf(t.registry, press)
+        expect([S.is(NotSentElsewhere)(failed), MutableRef.get(sent)]).toEqual([true, 1])
+      })
+    )
+  )
+})
+
+/** A take's input: the counter and how much it takes. */
+interface TakeInput {
+  readonly counterId: CounterId
+  readonly by: number
+}
+
+const take = counting.command<TakeInput>()((api, input, sent) => api.Take(input, sent), { reactivityKeys: O.none() })
+
+/**
+ * The model hosted on a memory host whose control the test holds (`commits`: every event it stored, by stream), its
+ * takes judged by a session that lets everyone in or (`signedIn` false) nobody.
+ */
+const hostedWithControl = (signedIn: boolean) => {
+  const memory = InMemory.make()
+  const host = Layer.build(Layer.mergeAll(countingOn(memory.layer), noExpiry.pipe(judging).layer, signing(signedIn)))
+  return { control: memory.control, host }
+}
+
+/** The events the memory host stored on `counter`'s stream. */
+const commitsOn = (control: InMemory.Control, counter: CounterId) =>
+  A.filter(control.commits, (commit) => commit.aggregate === "Counter" && commit.id === counter)
+
+describe("the kit's atoms on a real model in process", () => {
+  it.live("a press whose answer was lost is sent again under its command id and stored once", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const { control, host: build } = hostedWithControl(true)
+        const host = yield* build
+        const client = recording(host, true)
+        const { registry } = page(client.layer, memberOf("mem_dana", "org_prairie"), letGoAtOnce)
+        registry.mount(bump)
+        registry.set(bump, { counterId: CounterIds.taken, by: 3 })
+        yield* answered(registry, O.none(), bump)
+        // Sent twice under one id; the model stored one event.
+        expect([client.sent.current.length, A.dedupe(client.sent.current).length]).toEqual([2, 1])
+        expect(commitsOn(control, CounterIds.taken).length).toBe(1)
+      })
+    )
+  )
+
+  it.live("a refused command leaves the atom holding the refusal's own class, and stores nothing", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const { control, host: build } = hostedWithControl(true)
+        const host = yield* build
+        const { registry } = page(served(host).layer, memberOf("mem_dana", "org_prairie"), letGoAtOnce)
+        registry.mount(take)
+        registry.set(take, { counterId: CounterIds.overdrawn, by: 5 })
+        const refused = yield* failureOf(registry, take)
+        const cause = yield* until(() => {
+          const now = registry.get(take)
+          return AsyncResult.isFailure(now) ? O.some(now.cause) : O.none()
+        })
+        expect([S.is(BelowZero)(refused), Cause.hasDies(cause), commitsOn(control, CounterIds.overdrawn)]).toEqual([
+          true,
+          false,
+          []
+        ])
+      })
+    )
+  )
+
+  it.live("a command its session refuses leaves the atom holding the session's error, and stores nothing", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const { control, host: build } = hostedWithControl(false)
+        const host = yield* build
+        const t = askingPage(served(host).layer)
+        t.registry.mount(take)
+        t.registry.set(take, { counterId: CounterIds.nobody, by: 0 })
+        // Refused for want of a member: the page asks who is signed in once, is told the same member, and sends it
+        // once more, which the session refuses again.
+        yield* until(() => O.liftPredicate(MutableRef.get(t.asks), (asks) => asks > 0))
+        t.answer(memberOf("mem_dana", "org_prairie"))
+        const refused = yield* failureOf(t.registry, take)
+        expect([S.is(NotSignedIn)(refused), commitsOn(control, CounterIds.nobody)]).toEqual([true, []])
+      })
+    )
+  )
+
+  it("cannot be given a client whose commands' session is left out: the registry's layer does not type-check", () => {
+    const withoutSession = CountingApi.layerClientInProcess.pipe(
+      Layer.provide(Layer.mergeAll(CountingHost, noExpiry.pipe(judging).layer))
+    )
+    const withSession = CountingApi.layerClientInProcess.pipe(
+      Layer.provide(Layer.mergeAll(CountingHost, noExpiry.pipe(judging).layer, signing(true)))
+    )
+    // `provideApi` takes a layer that needs nothing: the one with the session left out still needs it.
+    expectTypeOf<Layer.Services<typeof withoutSession>>().toEqualTypeOf<Signed>()
+    expectTypeOf<Layer.Services<typeof withSession>>().toEqualTypeOf<never>()
+    expect(provideApi(withSession).length).toBe(2)
+  })
 })

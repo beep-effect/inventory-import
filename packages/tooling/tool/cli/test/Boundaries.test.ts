@@ -378,6 +378,72 @@ describe("laws boundaries", () => {
     })
   )
 
+  // host-09, the library's "Several models" (`@alchemy.run/domain/skills/alchemy-domain/references/layout.md`): one
+  // model asks another only through its Api, never by importing its aggregates. A context's model may read only its
+  // own contract and the kernel, and its host also any context's contract, so neither may import another context's
+  // model, where that model's Api lives; the Layer that joins two models (the catalog's allowance on `Usage`'s server
+  // Api, at move 3) lives in the model's Worker, an app, which may import both.
+  it.effect("refuses a context's model or host another context's model, and lets the model's Worker import both", () =>
+    Effect.gen(function* () {
+      const contextPkg = (name: string, context: string, layer: string, dependencies: Record<string, string> = {}) =>
+        pkg(name, { family: "context", context, layer }, dependencies)
+      const tree = {
+        ...base,
+        "packages/usage/contract/package.json": contextPkg("@x/usage-contract", "usage", "contract"),
+        "packages/usage/model/package.json": contextPkg("@x/usage-model", "usage", "model", {
+          "@x/usage-contract": "workspace:*"
+        }),
+        "packages/catalog/contract/package.json": contextPkg("@x/catalog-contract", "catalog", "contract")
+      }
+      const passing = yield* inTree(
+        {
+          ...tree,
+          "packages/catalog/model/package.json": contextPkg("@x/catalog-model", "catalog", "model", {
+            "@x/catalog-contract": "workspace:*",
+            "@x/kernel": "workspace:*"
+          }),
+          "packages/catalog/model/src/a.ts": 'import "@x/catalog-contract/Import"\nimport "@x/kernel/Ids"\n',
+          "packages/catalog/host/package.json": contextPkg("@x/catalog-host", "catalog", "host", {
+            "@x/catalog-model": "workspace:*",
+            "@x/usage-contract": "workspace:*"
+          }),
+          "packages/catalog/host/src/a.ts":
+            'import "@x/catalog-model/Model"\nimport "@x/usage-contract/ModelAllowance"\n',
+          "apps/model/package.json": pkg(
+            "@x/model-app",
+            {},
+            { "@x/usage-model": "workspace:*", "@x/catalog-host": "workspace:*", "@x/catalog-model": "workspace:*" }
+          ),
+          "apps/model/src/CallAllowance.ts":
+            'import "@x/usage-model/ServerApi"\nimport "@x/catalog-model/CallAllowance"\nimport "@x/catalog-host/Host"\n'
+        },
+        Effect.map(boundaries(), render(boundariesSentence))
+      )
+      expect(printed(passing)).toEqual(["out: check-boundaries OK  9 workspaces"])
+      const refused = yield* inTree(
+        {
+          ...tree,
+          "packages/catalog/model/package.json": contextPkg("@x/catalog-model", "catalog", "model", {
+            "@x/usage-model": "workspace:*"
+          }),
+          "packages/catalog/model/src/a.ts": 'import "@x/usage-model/Allowance"\n',
+          "packages/catalog/host/package.json": contextPkg("@x/catalog-host", "catalog", "host", {
+            "@x/usage-model": "workspace:*"
+          }),
+          "packages/catalog/host/src/a.ts": 'import "@x/usage-model/ServerApi"\n'
+        },
+        Effect.map(boundaries(), render(boundariesSentence))
+      )
+      expect(printed(refused)).toEqual([
+        "err: check-boundaries FAIL",
+        "err:   @x/catalog-host declares @x/usage-model, which its layer may not use",
+        "err:   packages/catalog/host/src/a.ts imports @x/usage-model, which its layer may not use",
+        "err:   @x/catalog-model declares @x/usage-model, which its layer may not use",
+        "err:   packages/catalog/model/src/a.ts imports @x/usage-model, which its layer may not use"
+      ])
+    })
+  )
+
   // Decision 9: nothing imports the ontology package, the app and the kernel included, in its code or its tests.
   it.effect("lets nothing depend on the ontology package, not even an app", () =>
     Effect.gen(function* () {

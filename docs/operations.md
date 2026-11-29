@@ -108,10 +108,13 @@ its `alchemy deploy --yes`:
    after a re-pin, as the deploy itself always has, where `plan` would stop the job and ask for
    `alchemy state bootstrap`.
 2. **Stop a plan that loses the database**: `bun run beep infra plan-check <file>`. It refuses a plan in which
-   `[Database]` is `replace`, `delete` or `orphaned`, and a text it cannot read as a plan (no `Plan:` line, or
-   changes with no resource named), so a change in what the tool prints stops a deploy instead of passing it.
+   `[Database]` is `replace`, `delete` or `orphaned`, one in which `[ModelWorker]` is (the model's Worker: its
+   Durable Objects hold every hosted model's records and go with it; a model's backfill run, `<Model>.DomainBackfillRun`,
+   is not guarded), and a text it cannot read as a plan (no `Plan:` line, or changes with no resource named), so a
+   change in what the tool prints stops a deploy instead of passing it.
 
-A refused plan deploys nothing. If the loss is meant, it is deployed from a workstation, after a dump.
+A refused plan deploys nothing. If the loss is meant, it is deployed from a workstation, after a dump of the
+database; the models' records have no dump.
 
 To try the guard on a plan you saved:
 
@@ -124,7 +127,11 @@ bun run beep infra plan-check plan.txt
 ```
 
 The guard knows the database by the stack's name for it, `Database`
-(`packages/infra/src/Inventory.stack.ts`); its test reads that file, so a rename there fails `bun run check`.
+(`packages/infra/src/Inventory.stack.ts`), and the model's Worker by its own, `ModelWorker`
+(`apps/model/src/ModelWorker.ts`); its test reads both files, so a rename there fails `bun run check`. Not seen: what
+a real stage's printed plan says of a Worker whose objects would be lost; the lines the test holds are the renderer's
+shape with the Worker's name in them. A Durable Object class removed from a Worker that is only updated is not seen
+by this guard either.
 
 ## Who may open a preview
 

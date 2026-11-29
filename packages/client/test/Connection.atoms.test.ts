@@ -5,6 +5,7 @@ import { isTransient } from "@inventory/client/SayError"
 // when the server has answered anything else, and every half minute while nothing does. Never a read the server refused, which would be refused again, and
 // never in a loop on a server that keeps failing.
 import { describe, expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
 import * as Clock from "effect/Clock"
 import * as Context from "effect/Context"
 import type * as Duration from "effect/Duration"
@@ -21,6 +22,15 @@ import { makeApiAtoms, provideApi } from "@inventory/client/Api"
 import { askedAgainWhenBack, serverAnswered } from "@inventory/client/ConnectionAtoms"
 import { request } from "@inventory/client/Http"
 import { Forbidden } from "@inventory/kernel/AccessError"
+import { makeModelAtoms } from "@inventory/client/Model"
+import { provideMember } from "@inventory/client/MemberAtoms"
+import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import { Member } from "@inventory/kernel/Member"
+import { DisplayName } from "@inventory/kernel/Text"
+import * as Atom from "effect/reactivity/Atom"
+import * as RpcClientError from "effect/rpc/RpcClientError"
+import * as Stream from "effect/Stream"
+import { ConsistencyTimeout } from "@alchemy.run/domain/View"
 
 beforeEach(() => {
   Object.assign(globalThis, { window: new EventTarget() })
@@ -197,6 +207,127 @@ describe("a read that could not be made, on a quiet page", () => {
       const answered = t.server.current.times
       yield* tick("2 minutes")
       expect(t.server.current.times).toBe(answered)
+    })
+  )
+})
+
+/** A live read as a model's client gives it: one key's state, pushed for as long as it is open. */
+type WatchError = RpcClientError.RpcClientError | ConsistencyTimeout | Forbidden
+interface Watches {
+  readonly total: (key: string) => Stream.Stream<number, WatchError>
+}
+class WatchServer extends Context.Service<WatchServer, Watches>()(
+  "@inventory/client/test/Connection.atoms.test/WatchServer"
+) {}
+
+/** A live read that gave up on its connection, as the library ends it after its last reconnect. */
+const lostConnection = RpcClientError.RpcClientError.make({
+  reason: RpcClientError.RpcClientDefect.make({
+    message: "Live read Counter.watch lost its connection",
+    cause: undefined
+  })
+})
+
+/**
+ * A watched key on a model's client stub, run on the test's clock: the stub's `watch` answers as the test says, its
+ * state then kept open, and `times` counts how often it was opened. Seen by a page signed in as Dana.
+ */
+const watchedWorld = (clock: Clock.Clock, first: Stream.Stream<number, WatchError>) => {
+  const server = MutableRef.make<{ readonly answer: Stream.Stream<number, WatchError>; readonly times: number }>({
+    answer: first,
+    times: 0
+  })
+  const stub = Layer.succeed(WatchServer, {
+    total: () =>
+      Stream.unwrap(
+        Effect.sync(() => {
+          server.current = { ...server.current, times: server.current.times + 1 }
+          return server.current.answer
+        })
+      )
+  })
+  const atoms = makeModelAtoms(WatchServer, { liveClient: () => stub })
+  const total = atoms.watched((api, key: string) => api.total(key))
+  const dana = Member.make({
+    id: MemberId.make("mem_dana"),
+    name: DisplayName.make("Dana Whitfield"),
+    role: "admin",
+    organizationId: OrganizationId.make("org_prairie"),
+    organizationName: DisplayName.make("Prairie")
+  })
+  const signedIn = Atom.make<O.Option<Member>>(O.some(dana))
+  const registry = AtomRegistry.make({
+    initialValues: [provideApi(Layer.succeed(Clock.Clock, clock)), provideMember(signedIn)]
+  })
+  const seen: Array<AsyncResult.AsyncResult<number, unknown>> = []
+  const stop = registry.subscribe(total("c-1"), (now) => seen.push(now), { immediate: true })
+  const failures = () => A.filter(seen, (now) => AsyncResult.isFailure(now) && !now.waiting).length
+  const read = () => registry.get(total("c-1"))
+  return { server, stop, failures, read }
+}
+
+/** The stub's state once it answers: the key's total, and the read kept open. */
+const answers = (total: number) => Stream.concat(Stream.make(total), Stream.never)
+
+describe("a watched read whose connection was lost", () => {
+  it.effect(
+    "shows the failure once, is opened again when online and after half a minute, and not once it answers",
+    () =>
+      Effect.gen(function* () {
+        const clock = yield* Clock.clockWith(Effect.succeed)
+        const t = watchedWorld(clock, Stream.fail(lostConnection))
+        const tick = (by: Duration.Input) => TestClock.adjust(by)
+        yield* tick("1 second")
+        expect([t.server.current.times, t.failures(), AsyncResult.isFailure(t.read())]).toEqual([1, 1, true])
+        // Back online: opened again, still lost, and said once more.
+        window.dispatchEvent(new Event("online"))
+        yield* tick("1 second")
+        expect([t.server.current.times, t.failures()]).toEqual([2, 2])
+        // Nothing else on a quiet page: half a minute after it failed, and not before.
+        yield* tick("28 seconds")
+        expect(t.server.current.times).toBe(2)
+        t.server.current = { ...t.server.current, answer: answers(7) }
+        yield* tick("2 seconds")
+        expect([t.server.current.times, AsyncResult.value(t.read())]).toEqual([3, O.some(7)])
+        // Answered and open: never opened again by itself.
+        window.dispatchEvent(new Event("online"))
+        serverAnswered(200)
+        yield* tick("2 minutes")
+        expect([t.server.current.times, t.failures()]).toEqual([3, 2])
+        t.stop()
+      })
+  )
+
+  it.effect("whose view fell behind, is opened again by itself, as the library's own ConsistencyTimeout", () =>
+    Effect.gen(function* () {
+      const clock = yield* Clock.clockWith(Effect.succeed)
+      // The read waited for a write its view had not handled in time: the next try may find it caught up.
+      const behind = ConsistencyTimeout.make({ view: "CounterTotal", key: "c-1", stream: "Counter/c-1", version: 4 })
+      const t = watchedWorld(clock, Stream.fail(behind))
+      const tick = (by: Duration.Input) => TestClock.adjust(by)
+      yield* tick("1 second")
+      expect([t.server.current.times, t.failures()]).toEqual([1, 1])
+      t.server.current = { ...t.server.current, answer: answers(7) }
+      window.dispatchEvent(new Event("online"))
+      yield* tick("1 second")
+      expect([t.server.current.times, AsyncResult.value(t.read())]).toEqual([2, O.some(7)])
+      t.stop()
+    })
+  )
+
+  it.effect("refused by the model, is never opened again by itself", () =>
+    Effect.gen(function* () {
+      const clock = yield* Clock.clockWith(Effect.succeed)
+      // A role taken away: refused, as it would be on every try.
+      const t = watchedWorld(clock, Stream.fail(Forbidden.make({ reason: "Your role is viewer.", required: "editor" })))
+      const tick = (by: Duration.Input) => TestClock.adjust(by)
+      yield* tick("1 second")
+      expect([t.server.current.times, t.failures()]).toEqual([1, 1])
+      window.dispatchEvent(new Event("online"))
+      serverAnswered(200)
+      yield* tick("2 minutes")
+      expect([t.server.current.times, t.failures()]).toEqual([1, 1])
+      t.stop()
     })
   )
 })

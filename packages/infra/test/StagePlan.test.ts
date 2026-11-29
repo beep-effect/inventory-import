@@ -17,6 +17,7 @@ import {
   telemetryFor,
   givenTestPassword,
   kindOf,
+  modelCollectorFor,
   modelKeyFor,
   planFor,
   testPasswordOf
@@ -74,6 +75,7 @@ describe("the plan of a stage", () => {
       ).toEqual(
         Result.succeed(
           O.some({
+            collector: "https://otel.example.test/otlp",
             traces: "https://otel.example.test/otlp/v1/traces",
             logs: "https://otel.example.test/otlp/v1/logs",
             authorization: O.some("Basic abc")
@@ -107,6 +109,31 @@ describe("the plan of a stage", () => {
           })
         )
       ).toEqual([Result.succeed(O.none()), Result.succeed(O.none()), Result.succeed(O.none())])
+    })
+
+    it("hands the model's Worker the same collector, base address and header, where the site's telemetry goes, and none elsewhere", () => {
+      // Benjamin, 2026-11-26, "Same rule, same collector": the Worker's own default is none, so a stage the rule sends
+      // somewhere must hand it the collector, and one it sends nowhere must hand it nothing.
+      const handed = (stage: string, address: O.Option<string>) =>
+        Result.map(
+          telemetryFor({ stage, source: plan(stage).telemetry, address, authorization: O.some("Basic abc") }),
+          modelCollectorFor
+        )
+      const given = O.some("https://otel.example.test/otlp/")
+      const toCollector = O.some({ url: "https://otel.example.test/otlp", authorization: O.some("Basic abc") })
+      expect(
+        A.map(["prod", "staging", "pr-42", "test_ben", "dev_ben"], (stage) => [stage, handed(stage, given)])
+      ).toEqual([
+        ["prod", Result.succeed(toCollector)],
+        ["staging", Result.succeed(toCollector)],
+        ["pr-42", Result.succeed(O.none())],
+        ["test_ben", Result.succeed(O.none())],
+        ["dev_ben", Result.succeed(O.none())]
+      ])
+      expect([handed("prod", O.none()), handed("staging", O.none())]).toEqual([
+        Result.succeed(O.none()),
+        Result.succeed(O.none())
+      ])
     })
 
     it("stops on an address that is not https, has a query, or is no address", () => {

@@ -1,5 +1,7 @@
 import * as A from "effect/Array"
+import * as ByteSize from "effect/ByteSize"
 import * as Clock from "effect/Clock"
+import * as ConfigProvider from "effect/ConfigProvider"
 import * as Context from "effect/Context"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
@@ -7,24 +9,29 @@ import * as Layer from "effect/Layer"
 import * as Logger from "effect/Logger"
 import * as Metric from "effect/Metric"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
+import * as Ref from "effect/Ref"
 import * as Str from "effect/String"
 import * as Tracer from "effect/Tracer"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientError from "effect/http/HttpClientError"
+import type * as HttpClientResponse from "effect/http/HttpClientResponse"
+import * as HttpIncomingMessage from "effect/http/HttpIncomingMessage"
 import * as HttpMiddleware from "effect/http/HttpMiddleware"
 import * as HttpRouter from "effect/http/HttpRouter"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
+import * as HttpServerRespondable from "effect/http/HttpServerRespondable"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
 import * as OtlpExporter from "effect/observability/OtlpExporter"
 import * as OtlpLogger from "effect/observability/OtlpLogger"
 import * as OtlpMetrics from "effect/observability/OtlpMetrics"
-import * as OtlpProxy from "effect/observability/OtlpProxy"
 import * as OtlpSerialization from "effect/observability/OtlpSerialization"
 import * as OtlpTracer from "effect/observability/OtlpTracer"
 import { loggers } from "./Observability.ts"
 import { Collector } from "./RequestTelemetry.ts"
 import { RequestSource } from "@inventory/kernel/SameOrigin"
+import { relay } from "alchemy/TelemetryRelay"
 import { logSettings, telemetrySettings } from "./Settings.ts"
 
 // TRACES, METRICS AND LOGS TO A COLLECTOR (the telemetry module), when OTEL_EXPORTER_OTLP_ENDPOINT names one
@@ -36,9 +43,9 @@ import { logSettings, telemetrySettings } from "./Settings.ts"
 // with a 500 against a local collector; built per request, every request's traces, logs and metrics arrived. Metrics
 // are the isolate's (Effect's registry is shared), so each request sends the running totals.
 //
-// The browser sends its own telemetry to /api/otlp on this origin, and `OtlpProxyRoute` forwards it to the same
-// collector, so the page needs no CORS, no second origin in its policy and no collector address. Like /api/auth, it is
-// not versioned: OTLP's own paths carry their version (`/v1/traces`).
+// The browser sends its own telemetry to /api/otlp on this origin, and `OtlpProxyRoute` forwards it with Alchemy's
+// relay to the same collector, so the page needs no CORS, no second origin in its policy and no collector address.
+// Like /api/auth, it is not versioned: OTLP's own paths carry their version (`/v1/traces`).
 
 /** Where the browser posts its telemetry: `${otlpPrefix}/v1/traces`, `/v1/logs`, `/v1/metrics`. */
 export const otlpPrefix = "/api/otlp"
@@ -170,10 +177,97 @@ export const HttpTracing = Layer.mergeAll(
 const withRouter = HttpRouter.use
 
 /**
+ * Whether a post comes from one of this app's own pages: by `sec-fetch-site`, else `origin`, as every write is judged
+ * (`RequestSource`). A post that names neither is not taken.
+ */
+const fromOurPage = Effect.map(HttpServerRequest.HttpServerRequest, (request) => {
+  const own = O.toArray(O.map(HttpServerRequest.toURL(request), (url) => url.origin))
+  const fetchSite = O.fromUndefinedOr(request.headers["sec-fetch-site"])
+  const origin = O.fromUndefinedOr(request.headers["origin"])
+  return O.isSome(fetchSite) || O.isSome(origin)
+    ? RequestSource.allows(RequestSource.make({ method: request.method, fetchSite, origin, own }))
+    : false
+})
+
+/** The largest batch the page may post. */
+const maxBatch = ByteSize.mebibytes(1)
+
+/** How long the collector has to answer a forwarded batch before it is taken as not running. */
+const collectorWaits = Duration.seconds(10)
+
+/**
+ * The browser's batches, forwarded by Alchemy's relay (`alchemy/TelemetryRelay`, the module `alchemy/Telemetry`
+ * re-exports `relay` from; imported from its own file so the site's Worker carries none of the binding code beside it).
+ * The relay finds the collector itself through the ConfigProvider, from the standard variables: the address in
+ * `OTEL_EXPORTER_OTLP_ENDPOINT` (each signal's `/v1/<signal>` added) and its header in `OTEL_EXPORTER_OTLP_HEADERS`, so
+ * the page never holds an ingest token. It refuses another site's post (403) and one over 1 MiB (413).
+ */
+const relayed = relay({ signals: ["traces", "logs", "metrics"], maxBytes: Number(maxBatch), authorize: fromOurPage })
+
+/**
+ * The collector's own answer to a batch it did not take, as the page is given it: its status, its body and only its
+ * `content-type` and `retry-after`, so the exporter's back-off works and no collector cookie reaches the page.
+ */
+const collectorRefused = Effect.fnUntraced(function* (response: HttpClientResponse.HttpClientResponse) {
+  const body = yield* response.arrayBuffer.pipe(Effect.orElseSucceed(() => new ArrayBuffer(0)))
+  const headers = R.getSomes({ "retry-after": O.fromUndefinedOr(response.headers["retry-after"]) })
+  return body.byteLength === 0
+    ? HttpServerResponse.empty({ status: response.status, headers })
+    : HttpServerResponse.uint8Array(new Uint8Array(body), {
+        status: response.status,
+        headers,
+        contentType: response.headers["content-type"]
+      })
+})
+
+/**
+ * One batch, through the relay, with what the relay leaves out of today's rule. The relay answers 502 for any batch
+ * no collector took (node_modules/alchemy/src/TelemetryRelay.ts, `forward`): one it refused (a token it does not
+ * accept, a batch it rejects, "too many requests") and one it never answered alike. So the client it sends through
+ * keeps the collector's answer when that is not a 2xx: the page gets it unchanged, as Effect's `OtlpProxy` gave it
+ * before, and only a collector that did not answer (stopped, or silent for `collectorWaits`) is a quiet 204. The body
+ * is read here first, after the page's own check, at most `maxBatch` even when the post declares no length (the relay
+ * reads it whole before it measures it); the relay then reads the same body again.
+ */
+const forwardBatch = Effect.fnUntraced(function* (
+  provider: ConfigProvider.ConfigProvider,
+  client: HttpClient.HttpClient
+) {
+  const request = yield* HttpServerRequest.HttpServerRequest
+  if (!(yield* fromOurPage)) return HttpServerResponse.empty({ status: 403 })
+  const unread = yield* request.arrayBuffer.pipe(
+    Effect.provideService(HttpIncomingMessage.MaxBodySize, maxBatch),
+    Effect.as(O.none<HttpServerResponse.HttpServerResponse>()),
+    Effect.catch((error) => error.pipe(HttpServerRespondable.toResponse, Effect.asSome))
+  )
+  if (O.isSome(unread)) return unread.value
+  const refused = yield* Ref.make(O.none<HttpServerResponse.HttpServerResponse>())
+  const keeping = client.pipe(
+    HttpClient.tap((response) =>
+      response.status >= 200 && response.status < 300
+        ? Effect.void
+        : Effect.flatMap(collectorRefused(response), (answer) => Ref.set(refused, O.some(answer)))
+    ),
+    HttpClient.timeout(collectorWaits)
+  )
+  const forwarded = yield* relayed.pipe(
+    Effect.provideService(ConfigProvider.ConfigProvider, provider),
+    Effect.provideService(HttpClient.HttpClient, keeping)
+  )
+  if (forwarded.status !== 502) return forwarded
+  const answer = yield* Ref.get(refused)
+  if (O.isSome(answer)) return answer.value
+  // The collector is configured but not running (the stack is stopped): the page's batch is dropped quietly, as an
+  // exporter drops what it cannot send, instead of a failed request in its console every few seconds.
+  yield* Effect.logDebug("Telemetry: the collector did not answer; the browser's batch was dropped")
+  return HttpServerResponse.empty({ status: 204 })
+})
+
+/**
  * The browser's telemetry. `GET /api/otlp/status` says whether it is on (always answered, so the page asks once with
  * no failed request). When a collector is configured, `POST /api/otlp/v1/{traces,logs,metrics}` forwards a batch
- * unchanged to it, through the app's `HttpClient`: taken only from this app's own pages, at most 1 MiB. Not traced or
- * logged itself.
+ * unchanged to it (`forwardBatch`), through the app's `HttpClient`: taken only from this app's own pages, at most 1
+ * MiB. Not traced or logged itself.
  */
 export const OtlpProxyRoute = withRouter(
   Effect.fn(function* (router) {
@@ -184,37 +278,15 @@ export const OtlpProxyRoute = withRouter(
       HttpServerResponse.json({ on: O.isSome(settings.endpoint) }).pipe(Effect.orDie)
     )
     if (O.isNone(settings.endpoint)) return
-    const handlers = yield* OtlpProxy.make({ baseUrl: settings.endpoint.value.href, maxBodySize: "1 MiB" })
+    // The settings and the app's HTTP client the routes were built with: a request's own context carries neither, and
+    // the relay reads the collector from the one and sends through the other (else it would use a fetch of its own).
+    const provider = yield* ConfigProvider.ConfigProvider
+    const client = yield* HttpClient.HttpClient
     for (const signal of ["traces", "logs", "metrics"] as const) {
       yield* router.add(
         "POST",
         `${otlpPrefix}/v1/${signal}`,
-        Effect.gen(function* () {
-          const request = yield* HttpServerRequest.HttpServerRequest
-          const own = O.toArray(O.map(HttpServerRequest.toURL(request), (url) => url.origin))
-          const fetchSite = O.fromUndefinedOr(request.headers["sec-fetch-site"])
-          const origin = O.fromUndefinedOr(request.headers["origin"])
-          const fromOurPage =
-            O.isSome(fetchSite) || O.isSome(origin)
-              ? RequestSource.allows(
-                  RequestSource.make({
-                    method: request.method,
-                    fetchSite,
-                    origin,
-                    own
-                  })
-                )
-              : false
-          if (!fromOurPage) return HttpServerResponse.empty({ status: 403 })
-          const forwarded = yield* handlers[signal]
-          // The collector is configured but not running (the stack is stopped): the page's batch is dropped quietly,
-          // as an exporter drops what it cannot send, instead of a failed request in its console every few seconds.
-          if (forwarded.status === 502 || forwarded.status === 504) {
-            yield* Effect.logDebug("Telemetry: the collector did not answer; the browser's batch was dropped")
-            return HttpServerResponse.empty({ status: 204 })
-          }
-          return forwarded
-        }).pipe(HttpMiddleware.withLoggerDisabled, Effect.withTracerEnabled(false))
+        forwardBatch(provider, client).pipe(HttpMiddleware.withLoggerDisabled, Effect.withTracerEnabled(false))
       )
     }
   })

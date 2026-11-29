@@ -141,6 +141,12 @@ const kindOf = (workspace: Workspace): Kind =>
         layer: workspace.manifest.beep?.layer
       }
 
+/**
+ * A context package's row. Neither a model nor a host reads another context's model, where that model's aggregates and
+ * Api live: one model asks another only through its Api (the library's "Several models",
+ * `@alchemy.run/domain/skills/alchemy-domain/references/layout.md`), and the Layer that joins two models lives in the
+ * model's Worker, an app, which may import both (host-09).
+ */
 const contextMay = (a: Kind, b: Kind): boolean => {
   const own = a.context === b.context
   if (b.family === "kernel") return true

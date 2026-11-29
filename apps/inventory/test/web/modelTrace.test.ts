@@ -1,0 +1,151 @@
+// The page's trace context on a model's calls (web-08, src/web/lib/traceContext.ts `traceContextHeld`). Until the
+// page's exporters are plugged in, a call and a live read of the usage model reach the model without the page's span,
+// so the model's spans name no parent that no collector received, and the page sends no span for them; once they are,
+// each carries the page's span, and the model's span for it is a child of a span the page sent. The usage model's
+// member client is the page's own (`usageClientOver`), over the protocol in process instead of the socket, to the
+// model hosted in memory behind the model Worker's own session (`modelsOn`). In process the model's spans are made by
+// the caller's tracer, so the page's recorder sees them too, and what reached the model is read where the protocol
+// hands it over.
+import { expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as Match from "effect/Match"
+import * as O from "effect/Option"
+import * as RpcClient from "effect/rpc/RpcClient"
+import * as Stream from "effect/Stream"
+import * as Tracer from "effect/Tracer"
+import { vi } from "vitest"
+import { openPage, pageStart } from "./support/page.ts"
+
+vi.mock("sonner", () => ({
+  toast: Object.assign(() => 0, { dismiss: () => undefined, error: () => 0, loading: () => 0, success: () => 0 })
+}))
+
+/** A span as an exporter would be given it: its name, its kind, its own id and its parent's, when it has one. */
+interface Recorded {
+  readonly name: string
+  readonly kind: Tracer.SpanKind
+  readonly spanId: string
+  readonly parentId: O.Option<string>
+}
+
+/** The page's exporter, as a tracer that keeps every span it is given. */
+const recorder = () => {
+  const spans = A.empty<Recorded>()
+  const tracer = Tracer.make({
+    span: (options) => {
+      const span = Tracer.nativeTracer.span(options)
+      spans.push({
+        name: span.name,
+        kind: span.kind,
+        spanId: span.spanId,
+        parentId: O.map(span.parent, (parent) => parent.spanId)
+      })
+      return span
+    }
+  })
+  return { spans, tracer }
+}
+
+/** What reached the model: each call's tag, and the span it names as its caller's, if any. */
+interface Received {
+  readonly tag: string
+  readonly caller: O.Option<string>
+}
+
+/** A protocol that writes down every call it hands to the model before handing it over. */
+const receiving = <E, R>(protocol: Layer.Layer<RpcClient.Protocol, E, R>, received: Array<Received>) =>
+  Layer.effect(
+    RpcClient.Protocol,
+    Effect.map(RpcClient.Protocol, (inner) =>
+      RpcClient.Protocol.of({
+        ...inner,
+        send: Effect.fnUntraced(function* (clientId, message, transferables) {
+          Match.value(message).pipe(
+            Match.tag("Request", (request) => {
+              received.push({ tag: request.tag, caller: O.fromUndefinedOr(request.spanId) })
+            }),
+            Match.orElse(() => undefined)
+          )
+          return yield* inner.send(clientId, message, transferables)
+        })
+      })
+    )
+  ).pipe(Layer.provide(protocol))
+
+it.live("a model's call and live read carry the page's trace only once its exporters are plugged in", () =>
+  Effect.gen(function* () {
+    openPage({ ...pageStart() })
+    vi.resetModules()
+    const [models, telemetry, modelApp, lookups, members, ids, memberApi, Domain] = yield* Effect.all(
+      [
+        Effect.promise(() => import("../../src/web/lib/models.ts")),
+        Effect.promise(() => import("../../src/web/lib/telemetry.ts")),
+        Effect.promise(() => import("@inventory/model-app/Models")),
+        Effect.promise(() => import("@inventory/kernel/SessionLookup")),
+        Effect.promise(() => import("@inventory/kernel/Member")),
+        Effect.promise(() => import("@inventory/kernel/Ids")),
+        Effect.promise(() => import("@inventory/usage-model/MemberApi")),
+        Effect.promise(() => import("@alchemy.run/domain"))
+      ],
+      { concurrency: "unbounded" }
+    )
+    const dana = members.Member.make({
+      id: ids.MemberId.make("mem_dana"),
+      name: "Dana Whitfield",
+      role: "admin",
+      organizationId: ids.OrganizationId.make("org_prairie"),
+      organizationName: "Prairie"
+    })
+    // The model Worker's session: every call is Dana's.
+    const lookup = lookups.SessionLookup.of({
+      verdictOf: Effect.fn("SessionLookup.verdictOf")(function* () {
+        const at = yield* DateTime.now
+        return lookups.SessionVerdict.judged({ member: dana, at, sessionEnds: O.none() })
+      }),
+      memberNow: Effect.fn("SessionLookup.memberNow")(function* () {
+        return yield* Effect.succeedSome(dana)
+      })
+    })
+    const page = recorder()
+    const received: Array<Received> = []
+    const hosted = yield* Layer.build(
+      modelApp.modelsOn({ platform: Domain.InMemory, sessions: Layer.succeed(lookups.SessionLookup, lookup) })
+    )
+    const served = Domain.protocolInProcess(memberApi.UsageMemberApi).pipe(Layer.provide(Layer.succeedContext(hosted)))
+    const client = yield* Layer.build(models.usageClientOver(receiving(served, received)))
+    const pageTelemetry = yield* Layer.build(telemetry.browserTelemetry)
+    /** A press on the page, in the page's telemetry: a read of the day's count, then its live read's first state. */
+    const press = Effect.gen(function* () {
+      const usage = yield* memberApi.UsageMemberApi.Client
+      yield* usage.AllowanceToday.get("org_prairie", { atLeast: [] })
+      yield* usage.AllowanceToday.watch("org_prairie").pipe(Stream.take(1), Stream.runDrain)
+    }).pipe(
+      Effect.withSpan("press"),
+      Effect.provideContext(client),
+      Effect.provideContext(pageTelemetry),
+      Effect.scoped
+    )
+    const tags = ["AllowanceToday.get", "AllowanceToday.watch"]
+
+    // Before the exporters: the model is sent no caller's span, and the page's exporter is given nothing.
+    yield* press
+    expect(received).toEqual(A.map(tags, (tag) => ({ tag, caller: O.none() })))
+    expect(page.spans).toEqual([])
+
+    // Plugged in: each call names a span the page's exporter was given, and the model's span for it is that span's
+    // child.
+    telemetry.plugIn({ tracer: page.tracer, loggers: [] })
+    yield* press
+    const callers = A.getSomes(A.map(A.drop(received, tags.length), (call) => call.caller))
+    const sentByPage = (id: string) => A.some(page.spans, (span) => span.spanId === id && span.kind === "client")
+    expect([callers.length, A.every(callers, sentByPage)]).toEqual([tags.length, true])
+    const continued = A.filter(
+      page.spans,
+      (span) => span.kind === "server" && O.exists(span.parentId, (parent) => A.contains(callers, parent))
+    )
+    expect(A.map(continued, (span) => span.name)).toEqual(tags)
+  })
+)

@@ -1,0 +1,38 @@
+// Every refusal the page can meet from a model's Api has its sentence (web-07): each refusal of the Api's commands and
+// of every view it serves, and its session's, reads in words, never the fallback "Something went wrong", with no tag,
+// status or "Internal server error" in it; except a refusal Benjamin decided reads the plain words for any failure.
+// A refusal added to the usage member Api fails the first check here until it is given words or named by his decision.
+import { describe, expect, it } from "@effect/vitest"
+import { NotSignedIn } from "@inventory/kernel/AccessError"
+import { sayError } from "@inventory/client/SayError"
+import { AllowanceNotFound } from "@inventory/usage-model/Allowance"
+import { UsageMemberApi } from "@inventory/usage-model/MemberApi"
+import * as A from "effect/Array"
+import { vi } from "vitest"
+
+vi.mock("sonner", () => ({
+  toast: Object.assign(() => 0, { dismiss: () => undefined, error: () => 0, loading: () => 0, success: () => 0 })
+}))
+
+describe("the usage model's member Api, as the page meets it", () => {
+  const fallback = sayError(undefined, { fields: {} })
+
+  it("has no command, and one view whose one refusal is AllowanceNotFound", () => {
+    const ofViews = A.flatMap(UsageMemberApi.serves, (entry) =>
+      entry.kind === "View" ? [entry.definition.rejects] : []
+    )
+    expect([UsageMemberApi.commands, ofViews]).toEqual([[], [[AllowanceNotFound]]])
+  })
+
+  it("says its session's refusal in words", () => {
+    const said = sayError(NotSignedIn.make({ reason: "Sign in." }), { fields: {} })
+    expect(said).not.toEqual(fallback)
+    expect(`${said.title} ${said.sentence}`).not.toMatch(/NotSignedIn|Internal server error|\b[45]\d\d\b/)
+  })
+
+  it("says AllowanceNotFound in the words for any failure, as Benjamin decided", () => {
+    // Benjamin, 2026-11-27, "404, like the catalog" and "Same 404": the site's Worker names the member's own
+    // organization, so only a bug or a removed member meets it.
+    expect(sayError(AllowanceNotFound.make({}), { fields: {} })).toEqual(fallback)
+  })
+})
