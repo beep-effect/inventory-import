@@ -18,7 +18,6 @@
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
-import * as R from "effect/Record"
 import * as Str from "effect/String"
 
 import { parseSync } from "oxc-parser"
@@ -26,6 +25,8 @@ import { parseSync } from "oxc-parser"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { linesOf } from "./lines.ts"
+import type { Node } from "./tryCode.ts"
+import { child, children, isNode } from "./tryCode.ts"
 
 /** The four ways code answers a question its schema should have answered. */
 export const DefaultsKind = LiteralKit(["fallback", "absence", "unwrap", "normalise"])
@@ -46,16 +47,7 @@ export interface DefaultsRead {
   readonly unread: O.Option<string>
 }
 
-type Node = Readonly<Record<string, unknown>> & { readonly type: string; readonly start: number; readonly end: number }
-
-const isNode = (value: unknown): value is Node =>
-  P.isObject(value) && P.isString(value["type"]) && P.isNumber(value["start"]) && P.isNumber(value["end"])
-const child = (node: Node, key: string): O.Option<Node> => O.liftPredicate(node[key], isNode)
 const text = (node: Node, key: string): O.Option<string> => O.liftPredicate(node[key], P.isString)
-const children = (node: Node): ReadonlyArray<Node> =>
-  A.flatMap(R.toEntries(node), ([key, value]) =>
-    key === "parent" ? [] : A.isArray(value) ? A.filter(value, isNode) : isNode(value) ? [value] : []
-  )
 
 // What a comparison's side is once its brackets and its type notes are taken off: `(x as Y)!` is `x`.
 const wrappers = ["ParenthesizedExpression", "TSAsExpression", "TSNonNullExpression", "TSSatisfiesExpression"]

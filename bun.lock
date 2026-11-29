@@ -85,6 +85,7 @@
         "@beep/test-throw": "workspace:*",
         "@cloudflare/vite-plugin": "^1.70.2",
         "@cloudflare/workers-types": "catalog:",
+        "@effect/platform-bun": "catalog:",
         "@effect/platform-node": "catalog:",
         "@effect/tsgo": "catalog:",
         "@effect/vitest": "catalog:",

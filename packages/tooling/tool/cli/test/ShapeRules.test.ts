@@ -13,6 +13,7 @@ import * as Str from "effect/String"
 import { render } from "../src/Report.schema.ts"
 import {
   dualGeneratorsSpec,
+  dualPlainSpec,
   fnReturnSentence,
   fnReturnSpec,
   fnReturns,
@@ -26,6 +27,7 @@ import {
   generatorsNotDual,
   generatorsUntyped,
   namedStructs,
+  plainHelpersNotDual,
   schemaTypesBroken,
   servicesUnshaped
 } from "../src/commands/Laws/internal/shapesCode.ts"
@@ -88,6 +90,50 @@ export const memory = Layer.succeed(Named, { ready: true })
 `
     expect(lines(source, servicesUnshaped)).toEqual([4, 6, 9, 9, 11])
   })
+
+  it("passes a member-building helper and an endpoint group that name each member", () => {
+    const source = `import * as Effect from "effect/Effect"
+interface StoreShape { readonly a: Effect.Effect<number>; readonly b: Effect.Effect<number> }
+export const part = (): Pick<StoreShape, "a"> => {
+  const a: StoreShape["a"] = Effect.succeed(1)
+  return { a }
+}
+export const itemsEndpoints = Effect.gen(function* () {
+  const list = Effect.fn("x.list")(function* (): Effect.fn.Return<number> {
+    return 1
+  })
+  return { list }
+})
+`
+    expect(lines(source, servicesUnshaped)).toEqual([])
+  })
+
+  it("refuses a helper's inline or untyped member and an endpoint written inline, returned or handed to handleAll", () => {
+    const source = `import * as Effect from "effect/Effect"
+interface StoreShape { readonly a: Effect.Effect<number>; readonly b: Effect.Effect<number> }
+export const part = (): Pick<StoreShape, "a" | "b"> => {
+  const a = Effect.succeed(1)
+  return { a, b: Effect.succeed(2) }
+}
+export const itemsEndpoints = Effect.gen(function* () {
+  return { list: Effect.fn("x.list")(function* (): Effect.fn.Return<number> { return 1 }) }
+})
+export const group = (handlers: { handleAll: (o: object) => void }) =>
+  handlers.handleAll({ me: Effect.fnUntraced(function* (): Effect.fn.Return<number> { return 1 }) })
+`
+    expect(lines(source, servicesUnshaped)).toEqual([5, 5, 8, 11])
+  })
+
+  it("leaves a function that returns a data type named Shape, and an Effect.gen that is not an endpoint group", () => {
+    const source = `import * as Effect from "effect/Effect"
+type FacetsShape = { readonly total: number }
+export const facetsOf = (total: number): FacetsShape => ({ total: total + 1 })
+export const fixture = Effect.gen(function* () {
+  return { save: Effect.fn("save")(function* (): Effect.fn.Return<number> { return 1 }) }
+})
+`
+    expect(lines(source, servicesUnshaped)).toEqual([])
+  })
 })
 
 describe("laws fn-return (R2)", () => {
@@ -116,6 +162,33 @@ export const both: {
 export const handed = Effect.forEach([1], Effect.fnUntraced(function* (n: number, i: number): Effect.fn.Return<number> { return n + i }))
 `
     expect(lines(source, generatorsNotDual)).toEqual([3, 4])
+  })
+})
+
+describe("laws dual, plain functions at module scope (dual, widened)", () => {
+  it("refuses a named plain function of two values that is not dual, whatever they are called, exported or not", () => {
+    const source = `import { dual } from "effect/Function"
+const servedIn = (edge: number, answer: number, dispose: number): number => edge + answer + dispose
+export function sum(a: number, b: number): number { return a + b }
+export const named = function (a: string, b: string): string { return a + b }
+export default function joined(a: string, b: string): string { return a + b }
+const one = (a: number): number => a
+const typed: (a: number, b: number) => number = (a, b) => a + b
+const useThing = (a: number, b: number): number => a + b
+const both: { (b: number): (self: number) => number; (self: number, b: number): number } = dual(2, (self: number, b: number): number => self + b)
+const outer = (a: number): number => {
+  const inner = (x: number, y: number): number => x + y
+  return inner(a, a)
+}
+const withThis = function (this: unknown, a: number): number { return a }
+`
+    expect(lines(source, plainHelpersNotDual)).toEqual([2, 3, 4, 5])
+  })
+
+  it("leaves a helper naming its subject to the older reader, so a place is counted once", () => {
+    const source = `const refusal = (method: string, cause: unknown): string => method
+`
+    expect(lines(source, plainHelpersNotDual)).toEqual([])
   })
 })
 
@@ -167,10 +240,13 @@ export const Nested = S.Array(S.Struct({ a: S.String }))
   })
 })
 
+/** The widened dual law's ledger, from the root. */
+const dualLedger = O.getOrElse(dualPlainSpec.ledger, () => "")
+
 describe("the shape-rules laws over a repository", () => {
-  it("keeps no ledger: the sweep emptied and deleted each one (goals/shape-rules, step 7)", () => {
+  it("keeps one ledger, the widened dual law's: the sweep emptied and deleted the others (goals/shape-rules, step 7)", () => {
     const shapeSpecs = [serviceShapeSpec, fnReturnSpec, dualGeneratorsSpec, schemaTypesSpec, opaqueStructsSpec]
-    expect(A.filter(sweptSpecs, (spec) => O.isSome(spec.ledger))).toEqual([])
+    expect(A.filter(sweptSpecs, (spec) => O.isSome(spec.ledger))).toEqual([dualPlainSpec])
     expect(A.every(shapeSpecs, (spec) => A.contains(sweptSpecs, spec))).toBe(true)
   })
 
@@ -191,12 +267,17 @@ describe("the shape-rules laws over a repository", () => {
     })
   )
 
-  it.effect("names every place under a path, and finds no ledger to lower once the sweep deleted them", () =>
+  it.effect("names every place under a path, and lowers the one ledger left to what the tree holds", () =>
     Effect.gen(function* () {
       const generators =
         'import * as Effect from "effect/Effect"\nexport const f = Effect.fn("f")(function* () { return 1 })\n'
       const said = yield* inTree(
-        { "packages/x/src/a.ts": generators, "packages/x/src/b.ts": generators },
+        {
+          "packages/x/src/a.ts": generators,
+          "packages/x/src/b.ts": generators,
+          "packages/x/src/c.ts": "export const add = (a: number, b: number): number => a + b\n",
+          [dualLedger]: '{\n  "packages/x/src/c.ts": 2\n}\n'
+        },
         Effect.gen(function* () {
           yield* onMain()
           const placed = yield* sweepPlaces("packages/x")
@@ -209,7 +290,11 @@ describe("the shape-rules laws over a repository", () => {
       )
       expect(said.placed).toContain("out: packages/x/src/a.ts:2  fn-return:check")
       expect(said.placed).toContain("out: packages/x/src/b.ts:2  fn-return:check")
-      expect(said.lowered).toEqual(["out: 0 files lowered in 0 ledgers"])
+      expect(said.placed).toContain("out: packages/x/src/c.ts:1  dual:check")
+      expect(said.lowered).toEqual([
+        `out: lowered ${dualLedger}  packages/x/src/c.ts  2 -> 1`,
+        "out: 1 files lowered in 1 ledgers"
+      ])
     })
   )
 
@@ -218,7 +303,11 @@ describe("the shape-rules laws over a repository", () => {
       const generator = 'export const f = Effect.fn("f")(function* () { return 1 })\n'
       const source = (count: number) => `import * as Effect from "effect/Effect"\n${Str.repeat(count)(generator)}`
       const said = yield* inTree(
-        { "packages/x/src/a.ts": source(2), "packages/x/src/b.ts": "export const b = 1\n" },
+        {
+          "packages/x/src/a.ts": source(2),
+          "packages/x/src/b.ts": "export const b = 1\n",
+          [dualLedger]: '{\n  "packages/x/src/c.ts": 1\n}\n'
+        },
         Effect.gen(function* () {
           const found = yield* sweepFiles(["packages/x/src/a.ts", "packages/x/src/b.ts"])
           return printed(render(sweepSentence)(found))

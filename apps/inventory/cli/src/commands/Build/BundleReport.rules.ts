@@ -1,0 +1,166 @@
+/**
+ * What `build report` reads in the visualizer's data and prints: one line per chunk of the browser's build over 2 kB,
+ * largest first, with its brotli size and the packages (or app folders) that make it up, and where the treemap is.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
+import * as MutableHashMap from "effect/MutableHashMap"
+import * as O from "effect/Option"
+import * as Order from "effect/Order"
+import * as R from "effect/Record"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+
+import { CommandFailed } from "../../Cli.errors.ts"
+
+/** The parts of `rollup-plugin-visualizer`'s raw data the report reads; the rest of the file is ignored. */
+const VisualizerData = S.fromJsonString(
+  S.Struct({
+    nodeMetas: S.Record(
+      S.String,
+      S.Struct({
+        id: S.String.pipe(S.annotateKey({ description: "The module's path, or a virtual module's name" })),
+        moduleParts: S.Record(S.String, S.String).pipe(
+          S.annotateKey({ description: "Each chunk the module is in, with its part's id there" })
+        )
+      })
+    ).pipe(S.annotateKey({ description: "Every module of the build, by its id" })),
+    nodeParts: S.Record(
+      S.String,
+      S.Struct({
+        renderedLength: S.Int.pipe(S.annotateKey({ description: "The part's bytes in its chunk" })),
+        brotliLength: S.Int.pipe(S.annotateKey({ description: "The part's bytes, brotli-compressed" }))
+      })
+    ).pipe(S.annotateKey({ description: "Every part of a module in a chunk, by its id" }))
+  })
+)
+
+/** Bytes rendered and bytes after brotli. */
+interface Sizes {
+  readonly rendered: number
+  readonly brotli: number
+}
+
+/** A chunk's sizes and the sizes of each owner of its modules, in the order they were first met. */
+interface Chunk extends Sizes {
+  readonly owners: MutableHashMap.MutableHashMap<string, Sizes>
+}
+
+/**
+ * The folder where the visualizer writes, from the app's folder.
+ *
+ * @category constants
+ */
+export const bundleFolder = ".scratch/bundle"
+
+/**
+ * The last line: where the treemap is.
+ *
+ * @category constants
+ */
+export const treemapLine = "Treemap: .scratch/bundle/client.html"
+
+/**
+ * Bytes in kilobytes, one decimal.
+ *
+ * @example
+ * kb(2048) // "2.0 kB"
+ *
+ * @category rules
+ */
+export const kb = (bytes: number): string => `${(bytes / 1024).toFixed(1)} kB`
+
+/**
+ * Which package or app folder a module belongs to: "effect", "@tanstack/react-table", "src/web/pages".
+ *
+ * @example
+ * ownerOf("/repo/node_modules/@tanstack/react-table/build/index.js") // "@tanstack/react-table"
+ * ownerOf("/repo/apps/inventory/src/web/pages/Items.screen.tsx") // "src/web/pages"
+ *
+ * @category rules
+ */
+export const ownerOf = (id: string): string => {
+  const clean = Str.replace(/^\0/, "")(id)
+  const modules = "/node_modules/"
+  const inPackage = O.map(Str.lastIndexOf(modules)(clean), (at) =>
+    Str.split("/")(Str.slice(at + Str.length(modules))(clean))
+  )
+  if (O.isSome(inPackage)) {
+    const parts = inPackage.value
+    return O.match(A.head(parts), {
+      onNone: () => clean,
+      onSome: (first) => (Str.startsWith("@")(first) ? A.join(A.take(parts, 2), "/") : first)
+    })
+  }
+  return O.match(Str.indexOf("/src/")(clean), {
+    onNone: () => A.join(A.takeRight(Str.split("/")(clean), 2), "/"),
+    onSome: (src) => A.join(A.take(Str.split("/")(Str.slice(src + 1)(clean)), 3), "/")
+  })
+}
+
+const largestFirst = <K>() =>
+  Order.flip(Order.mapInput(Order.Number, ([, sizes]: readonly [K, Sizes]) => sizes.rendered))
+
+const nothing: Sizes = { rendered: 0, brotli: 0 }
+
+const added: { (part: Sizes): (sizes: Sizes) => Sizes; (sizes: Sizes, part: Sizes): Sizes } = dual(
+  2,
+  (sizes: Sizes, part: Sizes): Sizes => ({
+    rendered: sizes.rendered + part.rendered,
+    brotli: sizes.brotli + part.brotli
+  })
+)
+
+/**
+ * The report's lines from the visualizer's data: the chunks whose name holds `filter` and that are over 2 kB, largest
+ * first, each with its eight largest owners, then the treemap's line.
+ *
+ * @category rules
+ */
+export const reportLines = Effect.fn("build.reportLines")(function* (input: {
+  readonly text: string
+  readonly filter: string
+}): Effect.fn.Return<ReadonlyArray<string>, CommandFailed> {
+  const data = yield* S.decodeEffect(VisualizerData)(input.text).pipe(
+    Effect.mapError((cause) =>
+      CommandFailed.make({ message: `${bundleFolder}/client.json is not the visualizer's data: ${cause.message}` })
+    )
+  )
+  const chunks = MutableHashMap.empty<string, Chunk>()
+  A.forEach(R.values(data.nodeMetas), (meta) =>
+    A.forEach(R.toEntries(meta.moduleParts), ([name, partUid]) => {
+      const found = O.filter(R.get(data.nodeParts, partUid), (part) => part.renderedLength > 0)
+      if (O.isNone(found)) return
+      const part: Sizes = { rendered: found.value.renderedLength, brotli: found.value.brotliLength }
+      const chunk = O.match(MutableHashMap.get(chunks, name), {
+        onNone: (): Chunk => ({ ...nothing, owners: MutableHashMap.empty() }),
+        onSome: (known) => known
+      })
+      const owner = ownerOf(meta.id)
+      const sum = O.match(MutableHashMap.get(chunk.owners, owner), { onNone: () => nothing, onSome: (known) => known })
+      MutableHashMap.set(chunk.owners, owner, added(sum, part))
+      MutableHashMap.set(chunks, name, { ...added(chunk, part), owners: chunk.owners })
+    })
+  )
+  const rows = A.sort(
+    A.filter(A.fromIterable(chunks), ([name, chunk]) => Str.includes(input.filter)(name) && chunk.rendered > 2048),
+    largestFirst<string>()
+  )
+  return [
+    ...A.map(rows, ([name, chunk]) => {
+      const owners = A.join(
+        A.map(
+          A.take(A.sort(A.fromIterable(chunk.owners), largestFirst<string>()), 8),
+          ([owner, sum]) => `${owner} ${kb(sum.rendered)}`
+        ),
+        ", "
+      )
+      return `${name}  ${kb(chunk.rendered)} (brotli ${kb(chunk.brotli)}): ${owners}`
+    }),
+    treemapLine
+  ]
+})
