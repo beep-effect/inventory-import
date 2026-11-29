@@ -22,7 +22,7 @@ bring the old shapes back, because a law refuses them.
 ## Non-goals
 
 Span attributes, metrics, export and teardown, which are `rich-telemetry`'s. The brief's No-gos. New words for any
-failure that has words today, beyond the defect sentence and `FileNotKept`.
+failure that has words today, beyond those a decision file gives.
 
 ## Constraints
 
@@ -32,8 +32,8 @@ failure that has words today, beyond the defect sentence and `FileNotKept`.
   `SKILL.md` gains only an "In this repository" section.
 - Every Effect API is checked against the installed source before it is written (research 01 names the lines).
 - A change to what the person sees is looked at in the headless browser, from a real import.
-- The words of the Activity entry (step 6) and of the `FileNotKept` line (step 2) are Benjamin's: asked by dialog
-  before they are built.
+- The words are decided: the file-not-kept line, the two failure entries in Activity, the missing chunk, the
+  moved file and the second `NotSignedIn` sentence each have a decision file. A new sentence is asked by dialog.
 
 ## Acceptance
 

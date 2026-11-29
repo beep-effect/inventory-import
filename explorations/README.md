@@ -50,7 +50,7 @@ its decisions, and each graduated packet's DECISIONS.md keeps taking the decisio
 
 - [observability](observability/README.md): where Effect's Cause, Exit, S.Defect, ErrorReporter, Formatter, Logger,
   observability and devtools modules belong in this repository's failures, logs, spans, metrics and teardown, and
-  how the practice reaches the standards, the laws and the skill. Five reports and twenty-five decisions. Graduated
+  how the practice reaches the standards, the laws and the skill. Five reports and thirty-one decisions. Graduated
   to the goals `failures-said` and `rich-telemetry` (2026-11-29).
 
 An exploration that has graduated stays here, with its research and its decisions: the goals link to them, and

@@ -38,3 +38,6 @@ The brief is [BRIEF.md](BRIEF.md). Each decision is one file in [decisions/](dec
   Worker's export, the outcome attribute, the vocabulary; metrics, `ai.detail`, client abort, upstream; the
   foundation package, the `.metrics.ts` kind, the reference, two goals). Research 05 added. The brief written and
   graduated to the goals `failures-said` and `rich-telemetry`. Twenty-five decisions, each as recommended.
+- 2026-11-29: two more rounds, on what was left as Benjamin's: the words of the file-not-kept line and of the two
+  failure entries, sampling, the missing chunk and the moved file, a cause on `NotSignedIn`, and the deployed
+  browser console. Thirty-one decisions, each as recommended. Only the collector's vendor and retention are open.

@@ -89,10 +89,13 @@ deployed Worker. No collector chosen here. No law for span names, metric names o
 
 ## Deferred
 
-- The collector's vendor, sampling per stage and retention: until Benjamin names a collector.
-- The words and reload behaviour when a code chunk is missing after a deploy: not this packet's.
-- Whether `NotSignedIn` splits into its two causes, and whether the production console shows warnings when
-  telemetry is off: asked in the goal that reaches them.
+- The collector's vendor and retention: until Benjamin names a collector (his answer of 2026-11-26, "I name a
+  collector later"). Sampling is settled: everything, with a rate setting per stage.
+
+Added on 2026-11-29, after the brief was signed, each by its decision file: `failures-said` step 3 takes the missing
+code chunk and the moved file as typed failures with a Reload button; step 4 gives `NotSignedIn` a cause; step 5
+prints Warn and Error lines in a deployed browser console with no failure object. The words of the file-not-kept
+line and of the two failure entries in Activity are answered.
 
 ## Map
 
