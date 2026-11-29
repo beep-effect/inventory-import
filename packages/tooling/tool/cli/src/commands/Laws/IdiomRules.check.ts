@@ -88,12 +88,6 @@ export const nativeArraysSpec: ListedSpec = {
         "a Uint8Array of a file's bytes, which effect/Array does not cover; copying it into a list would slow every read (Benjamin, 2026-11-29)"
     },
     {
-      file: "packages/foundation/modeling/csv/src/Csv.ts",
-      places: 3,
-      reason:
-        "a Uint8Array of a file's bytes, which effect/Array does not cover; copying it into a list would slow every read (Benjamin, 2026-11-29)"
-    },
-    {
       file: "packages/tooling/tool/cli/src/commands/Vendor/VendorCheck.check.ts",
       places: 1,
       reason:
