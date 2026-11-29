@@ -9,7 +9,7 @@
  * trigger is a part made for its own `useId` (`stepOf`, `triggerOf`), whose ref is a member of what `useAtomValue` gave.
  * What a ref needs from the latest draw (the caller's ref, the step's value, whether it is completed or disabled, the
  * trigger's id) is in a box on the part that the draw writes; a draw that changes one asks for the settle below, which
- * re-reads the boxes. A step's element files itself with its stepper, a trigger's with its list, keyed by the part's id,
+ * re-reads the boxes (a step's draw always asks, since React moves keyed elements without calling their refs). A step's element files itself with its stepper, a trigger's with its list, keyed by the part's id,
  * and the stepper follows the value it was drawn with (and the callbacks, as upstream's `useValueAsRef` did). The steps
  * are read from what is filed in a microtask after the commit, in the order their elements stand on the page, and
  * written only when they differ; so is the count of triggers; a caller's ref handed anew is moved to it there. A ref
@@ -25,10 +25,12 @@
 
 import { useAtomMount, useAtomValue } from "@effect/atom-react"
 import { cn } from "cn"
+import * as A from "effect/Array"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 // Local change: `Result`, for the `try` statement upstream has here (none in this repository).
@@ -126,18 +128,21 @@ function wrapArray<T>(array: T[], startIndex: number) {
   return array.map<T>((_, index) => array[(startIndex + index) % array.length] as T)
 }
 
+/** Elements by where they stand on the page: the earlier first, an element and itself equal. */
+const byDocumentPosition = Order.make<{ readonly element: HTMLElement }>((a, b) => {
+  const position = a.element.compareDocumentPosition(b.element)
+  if ((position & Node.DOCUMENT_POSITION_FOLLOWING) !== 0) {
+    return -1
+  }
+  if ((position & Node.DOCUMENT_POSITION_PRECEDING) !== 0) {
+    return 1
+  }
+  return 0
+})
+
 /** Elements in the order they stand on the page (upstream's `getItems` sort). */
 function byPosition<T extends { readonly element: HTMLElement }>(entries: Iterable<T>): T[] {
-  return Array.from(entries).sort((a, b) => {
-    const position = a.element.compareDocumentPosition(b.element)
-    if (position & Node.DOCUMENT_POSITION_FOLLOWING) {
-      return -1
-    }
-    if (position & Node.DOCUMENT_POSITION_PRECEDING) {
-      return 1
-    }
-    return 0
-  })
+  return A.sort(entries, byDocumentPosition)
 }
 
 function getDataState(
@@ -383,11 +388,15 @@ function makeStepper(registry: AtomRegistry.AtomRegistry): StepperInstance {
   // that is the same keeps its object, so a part that reads one step is drawn again only when that step changes.
   const settle = settleOnce(() => {
     if (state === null) return
+    // Each element moves to the caller's latest ref before the store is read: a ref that sets the value (a click on a
+    // trigger) is kept, never written over with what the store held before it ran.
+    for (const entry of MutableHashMap.values(filed)) {
+      entry.held.follow(MutableRef.get(entry.drawn).userRef)
+    }
     const before = registry.get(state)
     const steps = new Map<string, StepState>()
     for (const entry of byPosition(MutableHashMap.values(filed))) {
       const step = MutableRef.get(entry.drawn)
-      entry.held.follow(step.userRef)
       const known = before.steps.get(step.value)
       steps.set(
         step.value,
@@ -421,17 +430,11 @@ function makeStepper(registry: AtomRegistry.AtomRegistry): StepperInstance {
     const stepDrawn = MutableRef.make<StepDrawn>({ value: "", completed: false, disabled: false, userRef: undefined })
     const held = holdRef<HTMLDivElement>()
     return {
+      // Every draw asks for the settle, which writes only what differs: a caller that moves keyed steps without
+      // changing them draws them again, and React moves their elements without calling their refs.
       draw: (next) => {
-        const before = MutableRef.get(stepDrawn)
         MutableRef.set(stepDrawn, next)
-        if (
-          before.value !== next.value ||
-          before.completed !== next.completed ||
-          before.disabled !== next.disabled ||
-          before.userRef !== next.userRef
-        ) {
-          settle()
-        }
+        settle()
       },
       ref: (element) => {
         if (element === null) return undefined
