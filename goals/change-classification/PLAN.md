@@ -234,3 +234,5 @@ job and no step runs on `== 'true'`), and `bun run check`. Not seen on CI, for t
 - How long checkout and install take in each job when its work is skipped: about 20 s is read from
   `two-reviewers` on #164 (21 s), not from the others.
 - Nothing here was run: the figures are from CI's records and from reading the workflows and the CLI.
+
+A probe of the change classification: this line is never merged.
