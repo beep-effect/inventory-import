@@ -25,7 +25,11 @@ subject), `schema-types:check` (R4, R5), `opaque-structs:check` (R6). The lane i
    `class X extends S.Opaque<X, { readonly brand: unique symbol }>()(S.Struct({…}).pipe($I.annoteSchema("X", { description })))` (keep the
    annotation it had; `.annotate({ identifier, description })` stays as written) with R5's namespace. Its
    `export type X = typeof X.Type` line goes. Every object literal that was an `X` becomes `X.make({…})`: the
-   type-check finds them, in other packages too.
+   type-check finds them, in other packages too. `make` copies its input, drops a key the schema does not know and
+   throws when a check fails, so (Benjamin, "round three") write `X.make({…}, { disableChecks: true })` wherever the
+   data is not validated yet (staging, a file's cells, typed text, a request checked on encode), and plain `X.make`
+   only on decoded or constant data. A struct whose identity a screen relies on (one compared with `===`, or a React
+   prop redrawn only when it is a new object) is not converted: list it in the hand-back.
 2. **R4, R5.** Each exported schema gets `export type X = typeof X.Type` (not a class) and
    `export declare namespace X { export type Encoded = … }`, or `export interface Encoded { … }` for a class. Write
    the encoded side out by reading the schema: `S.OptionFromOptionalKey(S.String)` is `readonly x?: string`,
@@ -58,6 +62,9 @@ subject), `schema-types:check` (R4, R5), `opaque-structs:check` (R6). The lane i
 - Turn a rule off, add an `@effect-diagnostics` comment, a type assertion, `as`, `any` or `unknown` to make a type fit.
 - Rename a service, a member or a schema, beyond R1's `XShape`.
 - Push, open a pull request or merge.
+- Add an exception to a law (`serviceShapeExceptions`, `opaqueStructsExceptions` in
+  `packages/tooling/tool/cli/src/commands/Laws/ShapeRules.check.ts`): that is Benjamin's decision. A place that
+  cannot follow a rule without changing what the code does is left as it is and listed in the hand-back, with why.
 
 ## How a lane checks and hands back
 
