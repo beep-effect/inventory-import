@@ -40,7 +40,7 @@ import {
   serviceShapes,
   serviceShapeSentence
 } from "./ShapeRules.check.ts"
-import { sweepLower, sweepPlaces, sweepSentence } from "./Sweep.check.ts"
+import { sweepFiles, sweepLower, sweepPlaces, sweepSentence } from "./Sweep.check.ts"
 import { dualHelpers, dualSentence, readonlyProperties, readonlySentence } from "./Shapes.check.ts"
 import { tags, tagsSentence } from "./Tags.check.ts"
 import { tryStatements, trySentence } from "./Try.check.ts"
@@ -244,6 +244,11 @@ export const defaultsCommand = Command.make(
   Command.withDescription("Absence, starting values and clean-ups are a schema's: no file holds more than its baseline")
 )
 
+/** `laws shapes <file…>`: each file above its number in a dual or shape-rules ledger, as an edit is answered. */
+export const shapesCommand = Command.make("shapes", { files }, (flags) =>
+  Effect.flatMap(sweepFiles(flags.files), emit(sweepSentence))
+).pipe(Command.withDescription("Each file that now breaks a dual or shape-rules law more often than its ledger allows"))
+
 /** The `laws` group. */
 export const lawsCommand = Command.make("laws").pipe(
   Command.withDescription("The repository's rules over its own source"),
@@ -265,6 +270,7 @@ export const lawsCommand = Command.make("laws").pipe(
     modelInputsCommand,
     ontologyTermsCommand,
     placesCommand,
+    shapesCommand,
     opaqueStructsCommand,
     privatePathsCommand,
     promisesCommand,

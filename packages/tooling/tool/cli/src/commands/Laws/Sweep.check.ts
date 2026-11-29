@@ -2,7 +2,8 @@
  * The two tools of the shape-rules sweep (goals/shape-rules, step 5), over the dual law and the five shape-rules
  * laws: `laws places <path>` names every place under a path that breaks one, listed files included, which the laws
  * themselves do not (a listed file passes at its number); and `laws lower` lowers each ledger to what the tree holds,
- * never raising one, and names a file whose number rose, which the law refuses.
+ * never raising one, and names a file whose number rose, which the law refuses. A third, `laws shapes <file…>`, answers
+ * an edit at once (`.claude/hooks/shapes.sh`): a file that now holds more places than its ledger is named.
  *
  * @packageDocumentation
  */
@@ -18,6 +19,7 @@ import * as Str from "effect/String"
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { err, type Line, out } from "../../Report.schema.ts"
+import { hashedKitFiles } from "./internal/kit.ts"
 import { readLedger } from "./internal/ledger.ts"
 import { exceptedIn, listedFiles, type ListedSpec, readListed } from "./internal/listed.ts"
 import {
@@ -68,6 +70,14 @@ export const SweepFinding = S.TaggedUnion({
   Unlisted: {
     why: S.String.pipe(S.annotateKey({ description: "What went wrong reading the files or a ledger" }))
   },
+  Broke: {
+    check: S.String.pipe(S.annotateKey({ description: "The law the file now breaks more often" })),
+    file: S.String.pipe(S.annotateKey({ description: "The file, from the root" })),
+    held: S.Int.pipe(S.annotateKey({ description: "What its ledger and exceptions allow" })),
+    now: S.Int.pipe(S.annotateKey({ description: "How many places it has" })),
+    lines: S.String.pipe(S.annotateKey({ description: "The lines of its places, one of which is new" })),
+    instead: S.String.pipe(S.annotateKey({ description: "What the law asks for instead" }))
+  },
   Done: {
     said: S.String.pipe(S.annotateKey({ description: "What the tool did, in words" }))
   }
@@ -103,6 +113,15 @@ export declare namespace SweepFinding {
         readonly now: number
       }
     | { readonly _tag: "Unlisted"; readonly why: string }
+    | {
+        readonly _tag: "Broke"
+        readonly check: string
+        readonly file: string
+        readonly held: number
+        readonly now: number
+        readonly lines: string
+        readonly instead: string
+      }
     | { readonly _tag: "Done"; readonly said: string }
 }
 
@@ -117,6 +136,8 @@ export const sweepSentence: (finding: SweepFinding) => Line = SweepFinding.match
   Rose: ({ file, held, ledger, now }) =>
     err(`${ledger}  ${file}  rose from ${held} to ${now}: the law refuses it; write what its lines say instead`),
   Unlisted: ({ why }) => err(why),
+  Broke: ({ check, file, held, instead, lines, now }) =>
+    err(`${file}  ${check}: ${now} places where ${held} are allowed, at lines ${lines}; write ${instead}`),
   Done: ({ said }) => out(said)
 })
 
@@ -228,4 +249,59 @@ export const sweepLower = Effect.fn("Sweep.lower")(function* (): Effect.fn.Retur
       said: `${A.length(A.filter(found, SweepFinding.guards.Lowered))} files lowered in ${A.length(sweptSpecs)} ledgers`
     })
   ]
+})
+
+const isCode = (file: string): boolean => O.isSome(Str.match(/\.[cm]?[jt]sx?$/)(file))
+
+/**
+ * `laws shapes <file…>`: each file that now holds more places than its ledger and exceptions allow in a swept law,
+ * with its lines, so an edit is answered while it is fresh. A file at or under its number says nothing.
+ *
+ * @category rules
+ */
+export const sweepFiles = Effect.fn("Sweep.files")(function* (
+  files: ReadonlyArray<string>
+): Effect.fn.Return<ReadonlyArray<SweepFinding>, RepoError, Repo> {
+  const repo = yield* Repo
+  const hashed = yield* hashedKitFiles()
+  const asked = A.filter(
+    A.map(files, (file) => repo.relative(repo.resolve(repo.cwd, file), repo.root)),
+    (file) => isCode(file) && !A.contains(hashed, file)
+  )
+  const read = yield* Effect.forEach(
+    asked,
+    (file) => Effect.map(repo.text(repo.join(repo.root, file)), (source) => ({ file, source })),
+    { concurrency: 1 }
+  )
+  const each = yield* Effect.forEach(
+    sweptSpecs,
+    Effect.fnUntraced(function* (spec: ListedSpec): Effect.fn.Return<ReadonlyArray<SweepFinding>, RepoError, Repo> {
+      const ledger = yield* readLedger(spec.ledger)
+      if (Result.isFailure(ledger)) return [SweepFinding.cases.Unlisted.make({ why: ledger.failure })]
+      const readable = A.filter(read, ({ file }) => !A.some(spec.leftOut, (path) => Str.startsWith(path)(file)))
+      return A.flatMap(readable, ({ file, source }) => {
+        const found = readListed({ file, source }, spec.offsets).found
+        const listed = O.match(R.get(ledger.success, file), { onNone: () => 0, onSome: (n) => n })
+        const held = listed + exceptedIn(spec)(file)
+        return A.length(found) > held
+          ? [
+              SweepFinding.cases.Broke.make({
+                check: spec.check,
+                file,
+                held,
+                now: A.length(found),
+                lines: A.join(
+                  A.map(A.dedupe(found), (line) => `${line}`),
+                  ", "
+                ),
+                instead: spec.instead
+              })
+            ]
+          : []
+      })
+    }),
+    { concurrency: 1 }
+  )
+  const found = A.flatten(each)
+  return [...found, SweepFinding.cases.Done.make({ said: `${A.length(found)} new breaks in ${A.length(asked)} files` })]
 })

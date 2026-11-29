@@ -23,7 +23,7 @@ moved the catalog's and access's values into files of their own.
 | 3 | Laws, each with today's ledger and tests: `service-shape:check` (R1), `fn-return:check` (R2), `dual:check` widened (R3), `schema-types:check` (R4, R5), `opaque-structs:check` (R6), and the generated `Encoded` drift test | agent | done |
 | 4 | Worked example by hand: `Answerer`, from Benjamin's edits on main; the rest of `packages/catalog/host` and `packages/catalog/model` are lanes of step 5 | agent | done |
 | 5 | Lanes, a package each: catalog contract and web; access; usage; drivers; kernel; foundation outside the hashed kit; ontology; review; client; infra; patches; `apps/model`; `apps/inventory`; tooling last, since it holds the laws | volume pool, then agent | doing |
-| 6 | Agents and hooks: `backend.md`, `effect-code-writer`, `domain` told the rules; the edit hook names a new break | agent | todo |
+| 6 | Agents and hooks: `backend.md`, `effect-code-writer`, `domain` told the rules; the edit hook names a new break | agent | done |
 | 7 | Close: ledgers empty and deleted, `bun run check:full`, the messy sample seen on screen, the closing note | agent | todo |
 | — | Merging each pull request | Benjamin | — |
 
@@ -105,3 +105,7 @@ His `Answerer` edits were the stash entry "WIP on main: 85affe6f" on 2026-11-29.
   `expectTypeOf<X.Encoded>().toEqualTypeOf<typeof X.Encoded>()` comparison.
 - Benjamin's answers on `X.make`, the exceptions and the drift test's reach are "shape rules, round four" in the
   decision log, since main already holds a "round three" on private schemas and errors.
+- Step 6's hook is `.claude/hooks/shapes.sh`, beside `defaults.sh`: `bun run beep laws shapes <file>` reads the
+  edited file with the six swept laws and names it when it holds more places than its ledger and exceptions allow
+  (a third of a second). `effect-code-writer` is Benjamin's own agent in his home folder, not this repository's: its
+  rules section was added there, so the change is not in this pull request.

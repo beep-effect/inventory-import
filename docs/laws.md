@@ -52,6 +52,9 @@ profile, its copied tests included, with no override.
   main's, as the bans' ledgers are, so a count raised or a file added in the same commit is refused. In a Claude Code session the same law reads each
   file as it is edited and names the new line and what to write (`.claude/hooks/defaults.sh`). An old place in a file
   you are changing is not yours to clean unless the task says so; a new one is refused.
+  The dual and shape-rules laws are answered the same way (`.claude/hooks/shapes.sh`, `bun run beep laws shapes
+  <file…>`): a file edited past its number in a ledger or its exceptions is named with the law, its lines and what to
+  write instead.
   A second hook only advises (`.claude/hooks/schema-idiom.sh`, from beep-effect): after an `Edit` or a `Write` it
   names a schema field just written whose name reads as an instant, a duration, a byte size, a URL, a host, a port
   or a version while its schema decodes to a primitive, with the schema to use, once for a field in a session.

@@ -1,5 +1,6 @@
 // The shape-rules laws (goals/shape-rules, R1 to R6): each refuses a broken case and passes the form it asks for.
 import { describe, expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Str from "effect/String"
 import { listedLaw, listedSentence, readListed } from "../src/commands/Laws/internal/listed.ts"
@@ -19,7 +20,7 @@ import {
   serviceShapeSpec,
   dualGeneratorsSpec
 } from "../src/commands/Laws/ShapeRules.check.ts"
-import { sweepLower, sweepPlaces, sweepSentence, sweptSpecs } from "../src/commands/Laws/Sweep.check.ts"
+import { sweepFiles, sweepLower, sweepPlaces, sweepSentence, sweptSpecs } from "../src/commands/Laws/Sweep.check.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import { inTree, json, onMain, printed } from "./support/tree.ts"
@@ -210,6 +211,31 @@ describe("the shape-rules laws over a repository", () => {
         `err: ${fnReturnSpec.ledger}  packages/x/src/b.ts  rose from 0 to 1: the law refuses it; write what its lines say instead`
       )
       expect(said.ledger).toBe('{\n  "packages/x/src/a.ts": 1\n}\n')
+    })
+  )
+
+  it.effect("names an edited file above its ledger, and says nothing of one at its number", () =>
+    Effect.gen(function* () {
+      const generator = 'export const f = Effect.fn("f")(function* () { return 1 })\n'
+      const source = (count: number) => `import * as Effect from "effect/Effect"\n${Str.repeat(count)(generator)}`
+      const said = yield* inTree(
+        { "packages/x/src/a.ts": source(2), "packages/x/src/b.ts": source(1) },
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          for (const spec of sweptSpecs) yield* repo.write(repo.join(repo.root, spec.ledger), json({}))
+          yield* repo.write(
+            repo.join(repo.root, fnReturnSpec.ledger),
+            json({ "packages/x/src/a.ts": 1, "packages/x/src/b.ts": 1 })
+          )
+          const found = yield* sweepFiles(["packages/x/src/a.ts", "packages/x/src/b.ts"])
+          return printed(render(sweepSentence)(found))
+        })
+      )
+      expect(said).toContain(
+        `err: packages/x/src/a.ts  fn-return:check: 2 places where 1 are allowed, at lines 2, 3; write ${fnReturnSpec.instead}`
+      )
+      expect(A.join(said, "\n")).not.toContain("packages/x/src/b.ts")
+      expect(said).toContain("out: 1 new breaks in 2 files")
     })
   )
 
