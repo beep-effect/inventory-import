@@ -74,7 +74,7 @@ export const RosterTest = Layer.effect(
   Roster,
   Effect.gen(function* () {
     const stillIn: RosterShape["stillIn"] = yield* Ref.make(people.pipe(HashMap.keys, HashSet.fromIterable))
-    const remove: RosterShape["remove"] = Effect.fn("Roster.remove")(function* (actor: Actor) {
+    const remove: RosterShape["remove"] = Effect.fn("Roster.remove")(function* (actor: Actor): Effect.fn.Return<void> {
       yield* Ref.update(stillIn, HashSet.remove(actor.memberId))
     })
     return Roster.of({ stillIn, remove })
@@ -82,7 +82,7 @@ export const RosterTest = Layer.effect(
 )
 
 /** A refusal for every session a test asks to read: the test session names who acts. */
-const noSession = Effect.fn("SessionLookup.verdictOf")(function* () {
+const noSession = Effect.fn("SessionLookup.verdictOf")(function* (): Effect.fn.Return<never, NotSignedIn> {
   return yield* NotSignedIn.make({ reason: "The test reads no session." })
 })
 
@@ -95,13 +95,17 @@ export const SessionLookupTest = Layer.effect(
   Effect.gen(function* () {
     const roster = yield* Roster
     const verdictOf: SessionLookupShape["verdictOf"] = noSession
-    const memberNow: SessionLookupShape["memberNow"] = Effect.fn("SessionLookup.memberNow")(function* (asked) {
-      const inNow = yield* Ref.get(roster.stillIn)
-      return O.filter(
-        HashMap.get(people, asked.id),
-        (actor) => actor.organizationId === asked.organizationId && HashSet.has(inNow, actor.memberId)
-      ).pipe(O.map((actor) => recordOf({ id: actor.memberId, organizationId: actor.organizationId, role: actor.role })))
-    })
+    const memberNow: SessionLookupShape["memberNow"] = Effect.fn("SessionLookup.memberNow")(
+      function* (asked): Effect.fn.Return<O.Option<Member>> {
+        const inNow = yield* Ref.get(roster.stillIn)
+        return O.filter(
+          HashMap.get(people, asked.id),
+          (actor) => actor.organizationId === asked.organizationId && HashSet.has(inNow, actor.memberId)
+        ).pipe(
+          O.map((actor) => recordOf({ id: actor.memberId, organizationId: actor.organizationId, role: actor.role }))
+        )
+      }
+    )
     return SessionLookup.of({ verdictOf, memberNow })
   })
 )
@@ -112,9 +116,11 @@ export const SessionLookupTest = Layer.effect(
  */
 export const EveryoneStillIn = Layer.sync(SessionLookup, () => {
   const verdictOf: SessionLookupShape["verdictOf"] = noSession
-  const memberNow: SessionLookupShape["memberNow"] = Effect.fn("SessionLookup.memberNow")(function* (asked) {
-    return yield* Effect.succeedSome(recordOf({ ...asked, role: "viewer" }))
-  })
+  const memberNow: SessionLookupShape["memberNow"] = Effect.fn("SessionLookup.memberNow")(
+    function* (asked): Effect.fn.Return<O.Option<Member>> {
+      return yield* Effect.succeedSome(recordOf({ ...asked, role: "viewer" }))
+    }
+  )
   return SessionLookup.of({ verdictOf, memberNow })
 })
 

@@ -3,6 +3,7 @@
 // `validate`: every member of the key's organization, a viewer included, while the member record still holds them, and
 // no one of another organization (Benjamin, 2026-11-26: "No screen yet; any member may read"). With no session, nothing is taken or read. The one thing not to
 // break: a story runs no middleware and Verify reads none, so only this test shows who is let in.
+import type * as Domain from "@alchemy.run/domain"
 import { expect, layer } from "@effect/vitest"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import * as A from "effect/Array"
@@ -10,9 +11,10 @@ import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as O from "effect/Option"
 import * as Queue from "effect/Queue"
+import type { RpcClientError } from "effect/rpc/RpcClientError"
 import * as Stream from "effect/Stream"
 import { AllowanceNotFound } from "../src/Allowance/Allowance.rejection.ts"
-import { NotPermitted } from "../src/Allowance/commands/TakeCall.command.ts"
+import { DayUsedUp, NotPermitted } from "../src/Allowance/commands/TakeCall.command.ts"
 import { UsageServerApi } from "../src/Usage.api.ts"
 import { UsageMemberApi } from "../src/UsageMember.api.ts"
 import { ana, as, hal, Roster, UsageTest, vic } from "./session.ts"
@@ -24,6 +26,20 @@ import { ana, as, hal, Roster, UsageTest, vic } from "./session.ts"
  * runner's `TestCase.failureMessages` (`S.Array(S.String)`) then refuses the whole report, so the mutant has no result.
  * The runner's fix is `S.Array(S.NullOr(S.String))`; after it this helper is plain test style, not a rule.
  */
+/** What a test of the Apis needs: a client of each, in process, and what those clients need. */
+type ApiClients =
+  | Effect.Services<typeof UsageServerApi.clientInProcess>
+  | Effect.Services<typeof UsageMemberApi.clientInProcess>
+
+/** What a call of either Api can fail with: the model's refusals, the session's, a read's wait and the transport. */
+type ApiCallError =
+  | AllowanceNotFound
+  | DayUsedUp
+  | NotPermitted
+  | NotSignedIn
+  | Domain.ConsistencyTimeout
+  | RpcClientError
+
 const answerOf = <A, E, R>(call: Effect.Effect<A, E, R>): Effect.Effect<E | { readonly accepted: A }, never, R> =>
   Effect.match(call, { onFailure: (refusal) => refusal, onSuccess: (answer) => ({ accepted: answer }) })
 
@@ -36,7 +52,7 @@ layer(UsageTest)("UsageServerApi and UsageMemberApi", (it) => {
 
   it.effect(
     "a member reads their organization's count after a call is taken, a viewer included",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ApiCallError, ApiClients> {
       const server = yield* UsageServerApi.clientInProcess
       const member = yield* UsageMemberApi.clientInProcess
       const first = yield* server.TakeCall({ organizationId: "org_prairie", purpose: "view" }, as(ana))
@@ -50,7 +66,7 @@ layer(UsageTest)("UsageServerApi and UsageMemberApi", (it) => {
 
   it.effect(
     "with no session nothing is taken and nothing is read: NotSignedIn",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, ApiClients> {
       const server = yield* UsageServerApi.clientInProcess
       const member = yield* UsageMemberApi.clientInProcess
       const take = yield* server.TakeCall({ organizationId: "org_prairie", purpose: "view" }).pipe(answerOf)
@@ -62,7 +78,7 @@ layer(UsageTest)("UsageServerApi and UsageMemberApi", (it) => {
 
   it.effect(
     "a viewer is refused the check's call NotPermitted, with the role it needs",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, ApiClients> {
       const server = yield* UsageServerApi.clientInProcess
       const refused = yield* server
         .TakeCall({ organizationId: "org_prairie", purpose: "check" }, as(vic))
@@ -74,7 +90,7 @@ layer(UsageTest)("UsageServerApi and UsageMemberApi", (it) => {
 
   it.effect(
     "a member of another organization is refused AllowanceNotFound: a take, a read and a watch of this organization's count",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ApiCallError, ApiClients> {
       const server = yield* UsageServerApi.clientInProcess
       const member = yield* UsageMemberApi.clientInProcess
       const taken = yield* server.TakeCall({ organizationId: "org_prairie", purpose: "view" }, as(ana))
@@ -92,7 +108,7 @@ layer(UsageTest)("UsageServerApi and UsageMemberApi", (it) => {
 
   it.effect(
     "a member removed while watching receives nothing more: the watch ends AllowanceNotFound at the next change",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ApiCallError, ApiClients | Roster> {
       const server = yield* UsageServerApi.clientInProcess
       const member = yield* UsageMemberApi.clientInProcess
       const roster = yield* Roster

@@ -69,7 +69,11 @@ export class AllowanceToday extends Domain.View(
 export const AllowanceTodayLive = AllowanceToday.toLayer(
   Effect.gen(function* () {
     const sessions = yield* SessionLookup
-    return Effect.fn("AllowanceToday.validate")(function* (request) {
+    return Effect.fn("AllowanceToday.validate")(function* (request): Effect.fn.Return<
+      void,
+      AllowanceNotFound,
+      CurrentActor
+    > {
       const actor = yield* CurrentActor
       if (request.key.id !== actor.organizationId) return yield* AllowanceNotFound.make({})
       const stillIn = yield* sessions.memberNow({
