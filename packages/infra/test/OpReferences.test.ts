@@ -12,6 +12,7 @@ import * as A from "effect/Array"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import { dual } from "effect/Function"
 import * as Path from "effect/Path"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
@@ -37,7 +38,10 @@ const names = (stage: string) => {
  * The configuration it is handed holds nothing, as the one Alchemy hands a `secrets` entry holds nothing of the
  * process's environment: what a workflow sets is set where a workflow sets it, in the process.
  */
-const wanted = (text: string, own: string) =>
+const wanted: {
+  (own: string): (text: string) => Effect.Effect<Record<string, string>, never, Path.Path>
+  (text: string, own: string): Effect.Effect<Record<string, string>, never, Path.Path>
+} = dual(2, (text: string, own: string) =>
   referencesWanted(["OPENROUTER_API_KEY", "PREVIEW_TEST_ACCOUNT_PASSWORD", "PREVIEW_CLOUDFLARE_API_TOKEN"]).pipe(
     Effect.provideService(
       FileSystem.FileSystem,
@@ -47,9 +51,13 @@ const wanted = (text: string, own: string) =>
     ),
     Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromEnv({ env: {} }))
   )
+)
 
 /** The process's environment for one case, put back afterwards. */
-const inProcess = <A, E, R>(env: Record<string, string>, effect: Effect.Effect<A, E, R>) =>
+const inProcess: {
+  (env: Record<string, string>): <A, E, R>(effect: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>
+  <A, E, R>(effect: Effect.Effect<A, E, R>, env: Record<string, string>): Effect.Effect<A, E, R>
+} = dual(2, <A, E, R>(effect: Effect.Effect<A, E, R>, env: Record<string, string>) =>
   Effect.acquireUseRelease(
     Effect.sync(() => {
       // This check itself may run in a workflow: every case states the `CI` it means.
@@ -59,6 +67,7 @@ const inProcess = <A, E, R>(env: Record<string, string>, effect: Effect.Effect<A
     () => effect,
     () => Effect.sync(() => vi.unstubAllEnvs())
   )
+)
 
 describe("the references a stack asks 1Password for", () => {
   it("only a line that is a reference is handed on: no comment, no template, no value typed by mistake", () => {
@@ -110,8 +119,8 @@ layer(Path.layer)("the references a stack asks 1Password for, read from the file
 
   it.effect("on a workstation the file's references are wanted; with nothing filled in, none", () =>
     Effect.gen(function* () {
-      const atDesk = yield* inProcess({}, wanted(text, ""))
-      const unfilled = yield* inProcess({}, wanted("# nothing filled in yet\n", ""))
+      const atDesk = yield* inProcess(wanted(text, ""), {})
+      const unfilled = yield* inProcess(wanted("# nothing filled in yet\n", ""), {})
       expect(atDesk).toEqual(both)
       expect(unfilled).toEqual({})
     })
@@ -121,11 +130,11 @@ layer(Path.layer)("the references a stack asks 1Password for, read from the file
     "in a workflow, which sets CI in the process and nowhere else, none are wanted whatever the files hold",
     () =>
       Effect.gen(function* () {
-        const inWorkflow = yield* inProcess({ CI: "true" }, wanted(text, "PREVIEW_CLOUDFLARE_API_TOKEN=op://v/i/f\n"))
-        const notOne = yield* inProcess({ CI: "false" }, wanted(text, ""))
-        const zero = yield* inProcess({ CI: "0" }, wanted(text, ""))
-        const empty = yield* inProcess({ CI: "" }, wanted(text, ""))
-        const spaces = yield* inProcess({ CI: " " }, wanted(text, ""))
+        const inWorkflow = yield* inProcess(wanted(text, "PREVIEW_CLOUDFLARE_API_TOKEN=op://v/i/f\n"), { CI: "true" })
+        const notOne = yield* inProcess(wanted(text, ""), { CI: "false" })
+        const zero = yield* inProcess(wanted(text, ""), { CI: "0" })
+        const empty = yield* inProcess(wanted(text, ""), { CI: "" })
+        const spaces = yield* inProcess(wanted(text, ""), { CI: " " })
         expect(inWorkflow).toEqual({})
         expect(notOne).toEqual(both)
         expect(zero).toEqual(both)
@@ -136,14 +145,14 @@ layer(Path.layer)("the references a stack asks 1Password for, read from the file
 
   it.effect("a variable the process already holds is not asked of 1Password", () =>
     Effect.gen(function* () {
-      const exported = yield* inProcess({ PREVIEW_TEST_ACCOUNT_PASSWORD: "given in the shell" }, wanted(text, ""))
+      const exported = yield* inProcess(wanted(text, ""), { PREVIEW_TEST_ACCOUNT_PASSWORD: "given in the shell" })
       expect(exported).toEqual({ OPENROUTER_API_KEY: "op://vault/model/credential" })
     })
   )
 
   it.effect("a variable exported empty is held too: Alchemy would rank the empty one over 1Password's answer", () =>
     Effect.gen(function* () {
-      const empty = yield* inProcess({ OPENROUTER_API_KEY: "" }, wanted(text, ""))
+      const empty = yield* inProcess(wanted(text, ""), { OPENROUTER_API_KEY: "" })
       expect(empty).toEqual({ PREVIEW_TEST_ACCOUNT_PASSWORD: "op://vault/preview/password" })
     })
   )
@@ -151,11 +160,11 @@ layer(Path.layer)("the references a stack asks 1Password for, read from the file
   it.effect("his own file is read too, after the committed one: a name in both takes his", () =>
     Effect.gen(function* () {
       const withOwn = yield* inProcess(
-        {},
         wanted(
           text,
           'PREVIEW_CLOUDFLARE_API_TOKEN="op://A Vault/Second Account/TOKEN"\nOPENROUTER_API_KEY=op://vault/own/key\n'
-        )
+        ),
+        {}
       )
       expect(withOwn).toEqual({
         OPENROUTER_API_KEY: "op://vault/own/key",
