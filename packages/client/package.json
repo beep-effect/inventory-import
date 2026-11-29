@@ -26,7 +26,6 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@effect/atom-react": "catalog:",
     "@inventory/kernel": "workspace:*",
     "effect": "catalog:",
     "sonner": "catalog:"
