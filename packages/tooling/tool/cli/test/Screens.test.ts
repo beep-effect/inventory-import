@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
-import { screens, screensSentence } from "../src/commands/Laws/Screens.rules.ts"
+import { screens, screensSentence } from "../src/commands/Laws/Screens.check.ts"
 import { render } from "../src/Report.schema.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 

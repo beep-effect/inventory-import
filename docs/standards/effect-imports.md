@@ -143,7 +143,7 @@ checked, never rewritten. Run `bun run format -- <files>` after it.
 
 beep-effect's own check is the command of the same name in its CLI
 (`packages/tooling/tool/cli/src/commands/Laws/EffectImports.ts`). This one is the same law in this repository's CLI
-(`packages/tooling/tool/cli/src/commands/Laws/EffectImports.rules.ts`), and stricter in two places: beep-effect's
+(`packages/tooling/tool/cli/src/commands/Laws/EffectImports.check.ts`), and stricter in two places: beep-effect's
 command checks paths only, and this one also checks the name (EI-2) and the pick by name (EI-3).
 
 ## Where beep-effect's code and its rules disagree

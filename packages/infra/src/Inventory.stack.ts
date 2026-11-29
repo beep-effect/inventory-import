@@ -28,9 +28,9 @@ import * as Result from "effect/Result"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import { NonBlankSecret } from "./internal/Secret.ts"
-import { InfraStage } from "./InfraStage.context.ts"
+import { InfraStage } from "./InfraStage.service.ts"
 import { secretNamesOf } from "./OpReferences.rules.ts"
-import { opEnvReferences } from "./OpReferences.secrets.ts"
+import { opEnvReferences } from "./OpReferences.stack.ts"
 import type { StagePlan } from "./Stage.schema.ts"
 import {
   accessEmailsFor,
@@ -161,7 +161,7 @@ export const inventory = Effect.gen(function* () {
   // The model's Worker: no `workers.dev` address and no domain on any stage, so the binding below is the only way
   // in. Its Durable Objects keep the models' records, so a deploy that replaces it loses them. It is yielded before
   // the site's Worker, which binds it, so under `alchemy dev` it starts first: its own port (`apps/model/src/
-  // Address.ts`) leaves Alchemy's default one to the site. It reads who a call acts as from the site's own sign-in
+  // Address.data.ts`) leaves Alchemy's default one to the site. It reads who a call acts as from the site's own sign-in
   // (host-03; Benjamin, 2026-11-26, "Model's Worker only"): the site's database, which stays declared here ("Stay in
   // packages/infra", 2026-11-27), the site's secret, and whether the site's cookie is a Secure one, which it is
   // exactly when the site's address is `https:`: on every deployed stage, and not under `alchemy dev`, where the site
@@ -178,7 +178,7 @@ export const inventory = Effect.gen(function* () {
 
   const website = yield* Cloudflare.Website.Vite("Website", {
     rootDir: app,
-    main: "src/server/worker.ts",
+    main: "src/server/worker.main.ts",
     // Written out: Better Auth's password hashing needs the flag, and Alchemy does not add it for this date.
     compatibility: { date: "2026-11-01", flags: ["nodejs_compat"] },
     assets: { notFoundHandling: "single-page-application", runWorkerFirst: ["/api/*"] },
@@ -206,7 +206,7 @@ export const inventory = Effect.gen(function* () {
       // the member Api by (host-04) and the allowance's gateway, which sends `TakeCall` to the server Api (usage-03),
       // both in the app's `src/server/Models.ts`. Without it the site runs the models in memory (`bun run dev` only).
       MODEL: models,
-      // The coarse limit in front of sign-in and the model (the app's `AddressLimit.ts`): the same two numbers as
+      // The coarse limit in front of sign-in and the model (the app's `AddressLimit.service.ts`): the same two numbers as
       // `wrangler.jsonc`. The namespace is one for the account, so the app keys each count by its own host.
       ABUSE_LIMIT: Cloudflare.RateLimit("ABUSE_LIMIT", { namespaceId: 1001, simple: { limit: 30, period: 60 } }),
       // Each stage trusts its own address; none is kept by hand.

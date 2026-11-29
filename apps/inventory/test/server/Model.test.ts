@@ -1,4 +1,4 @@
-// Where the app meets the model (src/server/Model.ts): the settings decide what will answer and the status says so in
+// Where the app meets the model (src/server/Model.layer.ts): the settings decide what will answer and the status says so in
 // the contract's words; a model's answer names who gave it; every failure reaches the screen as one of the five
 // sentences, never the provider's own words; and with no model the feature's rules answer. The driver's own rules
 // (retries, timeouts, a bad answer asked once) are tested in packages/drivers/openrouter.
@@ -17,7 +17,7 @@ import { AiUnavailable, modelSentences } from "@inventory/catalog-contract/AiUna
 import { AnsweredBy } from "@inventory/catalog-contract/Answer"
 import { askModel } from "@inventory/catalog-host/Model"
 import { answeredByRules } from "@inventory/catalog-model/Answerer"
-import { aiStatusOf, modelLayer } from "../../src/server/Model.ts"
+import { aiStatusOf, modelLayer } from "../../src/server/Model.layer.ts"
 import { settingsLayer } from "./support/app.ts"
 
 const Greeting = S.Struct({ greeting: S.String })

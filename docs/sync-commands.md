@@ -106,7 +106,7 @@ what moves it; to release one, remove the group.
 | Alchemy | `alchemy` in the `package.json` files; `vendor/alchemy/sources.json` once the packages are kept as files | every `@alchemy.run/*` dependency; with kept files, each dependency's `<version>-<commit>` and each override's file |
 | The Cloudflare compatibility date | `apps/inventory/wrangler.jsonc` | every other `wrangler*.jsonc`; `compatibility: { date }` in a package that declares `alchemy` |
 | A GitHub action's version | `.github/workflows/ci.yml` | the same action in every other workflow |
-| The CLI's version | its `package.json` | `version` in its `src/bin.ts` |
+| The CLI's version | its `package.json` | `version` in its `src/bin.main.ts` |
 | The Effect language service's schema | the installed `@effect/tsgo` | a tsconfig's `$schema` that names the library's repository instead |
 
 The standing documents are `CLAUDE.md`, `AGENTS.md`, `README.md`, `docs/` and `.claude/agents`. A version is read in
@@ -131,7 +131,7 @@ real versions for the same reason: the command keeps them true.
 - Pairs that the registry and `deps:lint` already hold together (`react` and `react-dom`, `tailwindcss` and its Vite
   plugin), and values that are not versions: the model's name, ports, the ceilings' sum.
 
-To add a place, add its pattern beside its source in `VersionSync.rules.ts` and its file to the task's `inputs` in
+To add a place, add its pattern beside its source in `VersionSync.task.ts` and its file to the task's `inputs` in
 `turbo.json`.
 
 ## Configuration that follows from the workspaces: `config-sync`

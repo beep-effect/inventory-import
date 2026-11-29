@@ -8,7 +8,6 @@
   "sideEffects": [],
   "exports": {
     "./package.json": "./package.json",
-    ".": "./src/index.ts",
     "./Ids": "./src/Ids.id.ts",
     "./Role": "./src/Role.schema.ts",
     "./Text": "./src/Text.schema.ts",
@@ -23,7 +22,7 @@
     "./SameOrigin": "./src/SameOrigin.middleware.ts",
     "./SessionLookup": "./src/SessionLookup.port.ts",
     "./Terms": "./src/Terms.vocab.ts",
-    "./TermsPointer": "./src/Terms.pointer.ts"
+    "./TermsPointer": "./src/Terms.rules.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",

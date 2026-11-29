@@ -11,7 +11,7 @@
     "./Model": "./src/Model.schema.ts",
     "./Rdf": "./src/Rdf.vocab.ts",
     "./Rules": "./src/Rules.rules.ts",
-    "./Pointer": "./src/Pointer.mark.ts"
+    "./Pointer": "./src/Pointer.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",

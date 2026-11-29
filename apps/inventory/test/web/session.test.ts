@@ -63,7 +63,7 @@ const load = (options: Parameters<typeof openPage>[0]) =>
     vi.resetModules()
     return Effect.all(
       [
-        Effect.promise(() => import("../../src/web/lib/root.ts")),
+        Effect.promise(() => import("../../src/web/lib/Root.atoms.ts")),
         Effect.promise(() => import("@inventory/access-web/Session")),
         Effect.promise(() => import("@inventory/client/MemberAtoms")),
         Effect.promise(() => import("@inventory/ui/Route"))
@@ -229,7 +229,9 @@ describe("the person's own switch of organization", () => {
   it.live("leaves what the address says of the organization behind: an import, a search, a filter", () =>
     Effect.gen(function* () {
       openPage({ ...pageStart() })
-      const { addressInAnother } = yield* Effect.promise(() => import("../../src/web/components/app/AppSidebar.tsx"))
+      const { addressInAnother } = yield* Effect.promise(
+        () => import("../../src/web/components/app/AppSidebar.component.tsx")
+      )
       const at = (pathname: string, search: string) => addressInAnother({ pathname, search })
       expect([at("/", "?import=5&step=review"), at("/items", "?search=oak&category=tools"), at("/people", "")]).toEqual(
         ["/", "/items", "/people"]
@@ -309,10 +311,10 @@ describe("a write pressed on the page", () => {
       vi.resetModules()
       const [root, api, member, http, HttpClient, HttpClientRequest, HttpClientResponse] = yield* Effect.all(
         [
-          Effect.promise(() => import("../../src/web/lib/root.ts")),
+          Effect.promise(() => import("../../src/web/lib/Root.atoms.ts")),
           Effect.promise(() => import("@inventory/client/Api")),
           Effect.promise(() => import("@inventory/client/MemberAtoms")),
-          Effect.promise(() => import("../../src/web/lib/ofThisPage.ts")),
+          Effect.promise(() => import("../../src/web/lib/OfThisPage.rules.ts")),
           Effect.promise(() => import("effect/http/HttpClient")),
           Effect.promise(() => import("effect/http/HttpClientRequest")),
           Effect.promise(() => import("effect/http/HttpClientResponse"))
@@ -370,7 +372,7 @@ describe("what is typed, chosen or open", () => {
       const [people, activity, upload, uploading, assistant, machine] = yield* Effect.all(
         [
           Effect.promise(() => import("@inventory/access-web/People")),
-          Effect.promise(() => import("../../src/web/pages/ActivityPage.tsx")),
+          Effect.promise(() => import("../../src/web/pages/ActivityPage.screen.tsx")),
           Effect.promise(() => import("@inventory/catalog-web/UploadStep")),
           Effect.promise(() => import("@inventory/catalog-web/Upload")),
           Effect.promise(() => import("@inventory/catalog-web/TableAssistant")),
@@ -417,7 +419,7 @@ describe("what is typed, chosen or open", () => {
 describe("the workspace", () => {
   /** What the sign-in gate draws: the workspace, with the key it is drawn under (if any), or none for anything else. */
   const gate = Effect.fnUntraced(function* (t: { readonly registry: AtomRegistry.AtomRegistry }) {
-    const { SignedIn } = yield* Effect.promise(() => import("../../src/web/components/app/SignedIn.tsx"))
+    const { SignedIn } = yield* Effect.promise(() => import("../../src/web/components/app/SignedIn.component.tsx"))
     const seen = MutableRef.make<ReactNode>(undefined)
     // The gate's own element, read where its hooks run; it is drawn only when it is not the workspace's.
     const Probe = (): ReactNode => {
@@ -479,11 +481,11 @@ const browserWithServer = Effect.fnUntraced(function* () {
   const [root, api, member, session, http, HttpClient, HttpClientRequest, HttpClientResponse, Headers] =
     yield* Effect.all(
       [
-        Effect.promise(() => import("../../src/web/lib/root.ts")),
+        Effect.promise(() => import("../../src/web/lib/Root.atoms.ts")),
         Effect.promise(() => import("@inventory/client/Api")),
         Effect.promise(() => import("@inventory/client/MemberAtoms")),
         Effect.promise(() => import("@inventory/access-web/Session")),
-        Effect.promise(() => import("../../src/web/lib/ofThisPage.ts")),
+        Effect.promise(() => import("../../src/web/lib/OfThisPage.rules.ts")),
         Effect.promise(() => import("effect/http/HttpClient")),
         Effect.promise(() => import("effect/http/HttpClientRequest")),
         Effect.promise(() => import("effect/http/HttpClientResponse")),
@@ -783,10 +785,10 @@ const browserWithModel = Effect.fnUntraced(function* () {
   const [root, member, session, models, modelApp, lookups, errors, members, ids, memberApi, access, Domain, Headers] =
     yield* Effect.all(
       [
-        Effect.promise(() => import("../../src/web/lib/root.ts")),
+        Effect.promise(() => import("../../src/web/lib/Root.atoms.ts")),
         Effect.promise(() => import("@inventory/client/MemberAtoms")),
         Effect.promise(() => import("@inventory/access-web/Session")),
-        Effect.promise(() => import("../../src/web/lib/models.ts")),
+        Effect.promise(() => import("../../src/web/lib/Models.runtime.ts")),
         Effect.promise(() => import("@inventory/model-app/Models")),
         Effect.promise(() => import("@inventory/kernel/SessionLookup")),
         Effect.promise(() => import("@inventory/kernel/AccessError")),

@@ -1,5 +1,5 @@
 // `bun run ontology:write`: writes the three generated files of report 14 section 8 into this package, from the
-// kernel's vocabulary and the thread's graph. Everything that decides a byte is in `src/Generated.ts`; this script
+// kernel's vocabulary and the thread's graph. Everything that decides a byte is in `src/Generated.data.ts`; this script
 // only puts the texts on disk, through Bun's file system service. Gate 1 fails until what it wrote is committed. It
 // reads no clock and no environment.
 import * as BunRuntime from "@effect/platform-bun/BunRuntime"
@@ -9,7 +9,7 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
-import { generatedFiles } from "../src/Generated.ts"
+import { generatedFiles } from "../src/Generated.data.ts"
 
 const write = Effect.fn("ontology.write")(function* () {
   const fs = yield* FileSystem.FileSystem

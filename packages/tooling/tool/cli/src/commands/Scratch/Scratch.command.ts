@@ -20,8 +20,8 @@ import {
   scratchNew,
   scratchSentence,
   scratchTest
-} from "./Scratch.rules.ts"
-import { Template, templates } from "./Scratch.templates.ts"
+} from "./Scratch.task.ts"
+import { Template, templates } from "./ScratchTemplates.data.ts"
 
 const name = Argument.String("name").pipe(
   Argument.withDescription("The experiment's name: small letters, digits and hyphens (stock-count)")

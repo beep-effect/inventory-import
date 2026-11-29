@@ -2,7 +2,7 @@
 // the real type-checker, with the Effect diagnostics, pass over all of them. Slow, because it starts both.
 //
 // The experiments are made in a temporary repository, not in this one's scratchpad: its scratchpad is built from the
-// configuration the CLI keeps (Scratch.config.ts), so nothing of this repository's scratchpad is read, and its
+// configuration the CLI keeps (ScratchFiles.data.ts), so nothing of this repository's scratchpad is read, and its
 // `node_modules` is a link to this repository's root install, so `effect` and every workspace package resolve as they
 // do for a real experiment.
 //
@@ -14,7 +14,7 @@ import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
-import { scratchpadFiles } from "../src/commands/Scratch/Scratch.config.ts"
+import { scratchpadFiles } from "../src/commands/Scratch/ScratchFiles.data.ts"
 import {
   bunFiles,
   ignore,
@@ -22,8 +22,8 @@ import {
   scratchCheck,
   scratchNew,
   scratchSentence
-} from "../src/commands/Scratch/Scratch.rules.ts"
-import { diagnosticDirective } from "../src/commands/Scratch/Scratch.templates.ts"
+} from "../src/commands/Scratch/Scratch.task.ts"
+import { diagnosticDirective } from "../src/commands/Scratch/ScratchTemplates.data.ts"
 import { render } from "../src/Report.schema.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { slowLimits } from "../../../../../vitest.shared.ts"

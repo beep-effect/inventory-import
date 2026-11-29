@@ -36,10 +36,10 @@ write a raw `button`, `input`, `select`, `textarea`, `label` or table.
 - **Conversation:** message, message-scroller, bubble, attachment, avatar, item.
 
 The app's own parts are in `src/web/components/app`: `AppShell` and `AppSidebar` (the frame; a new page is one line in
-`appPages` and one branch in `src/web/Workspace.tsx`, and the sidebar lists only pages that exist), `PageHeader` (a
+`appPages` and one branch in `src/web/Workspace.component.tsx`, and the sidebar lists only pages that exist), `PageHeader` (a
 page's title row), `StatusPill` (status as words and colour), `TableSearch`, `TableAssistant`, `Code` and
 `ThemeToggle`. The pages to copy from are in `src/web/pages`: `ItemsPage.tsx` (a list the server pages, with search
-and the assistant), `ItemEditor.tsx` (an optimistic edit), `PeoplePage.tsx`, `ActivityPage.tsx`, and the import's
+and the assistant), `ItemEditor.tsx` (an optimistic edit), `PeoplePage.tsx`, `ActivityPage.screen.tsx`, and the import's
 four steps in `pages/import/`.
 `@inventory/review` (`packages/review`) holds the review grid and the one-decision-at-a-time queue for a phone: use it before
 writing anything similar.

@@ -2,7 +2,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as R from "effect/Record"
-import { configSync } from "../src/commands/ConfigSync/ConfigSync.rules.ts"
+import { configSync } from "../src/commands/ConfigSync/ConfigSync.task.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { syncSentence } from "../src/Sync.schema.ts"
 import { cycle, lines } from "./support/sync.ts"
@@ -581,7 +581,7 @@ describe("config-sync", () => {
             '  "workspaces": ["packages/*"],',
             '  "scripts": {',
             '    "check": "turbo run check lint //#format:check //#gone:check",',
-            '    "check:full": "bun packages/tooling/tool/cli/src/bin.ts check run -- turbo run check lint build //#format:check //#docs:check",',
+            '    "check:full": "bun packages/tooling/tool/cli/src/bin.main.ts check run -- turbo run check lint build //#format:check //#docs:check",',
             '    "check:ci": "turbo run check lint //#format:check //#docs:check //#keys:check //#gone:check",',
             '    "format:check": "oxfmt --check",',
             '    "docs:check": "beep docs check"',
@@ -621,7 +621,7 @@ describe("config-sync", () => {
           '  "workspaces": ["packages/*"],',
           '  "scripts": {',
           '    "check": "turbo run check lint //#format:check //#docs:check //#keys:check",',
-          '    "check:full": "bun packages/tooling/tool/cli/src/bin.ts check run -- turbo run check lint build //#format:check //#docs:check //#keys:check",',
+          '    "check:full": "bun packages/tooling/tool/cli/src/bin.main.ts check run -- turbo run check lint build //#format:check //#docs:check //#keys:check",',
           '    "check:ci": "turbo run check lint //#format:check //#docs:check //#keys:check",',
           '    "format:check": "oxfmt --check",',
           '    "docs:check": "beep docs check"',

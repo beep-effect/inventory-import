@@ -28,10 +28,10 @@ import {
   JarFound,
   JavaFound,
   RobotResult
-} from "../src/Reason.ts"
+} from "../src/Reason.service.ts"
 import { linesOf } from "../src/Graph.schema.ts"
-import { threadHandWritten } from "../src/Thread.ts"
-import { readTurtle } from "../src/Turtle.ts"
+import { threadHandWritten } from "../src/Thread.rules.ts"
+import { readTurtle } from "../src/Turtle.rules.ts"
 import threadGraph from "../generated/fixtures/CQ-P06.graph.ttl?raw"
 import recordIsOrganization from "../fixtures/reason/record-is-organization.ttl?raw"
 import { handWrittenFixtures, ontology, roleless, trading } from "./support/fixtures.ts"

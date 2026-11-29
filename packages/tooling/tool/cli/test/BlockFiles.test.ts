@@ -2,7 +2,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as R from "effect/Record"
-import { blockFiles, blockFilesSentence } from "../src/commands/Laws/BlockFiles.rules.ts"
+import { blockFiles, blockFilesSentence } from "../src/commands/Laws/BlockFiles.check.ts"
 import { render } from "../src/Report.schema.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 
@@ -49,7 +49,7 @@ describe("laws block-files", () => {
     Effect.gen(function* () {
       const report = yield* inTree(placed, Effect.map(blockFiles(), render(blockFilesSentence)))
       expect(printed(report)).toEqual([
-        "out: block-files:check OK  19 files in 2 packages of a context, each ending a kind its layer holds and each block in the file its ending names"
+        "out: block-files:check OK  19 files in 2 packages, each ending a kind its layer holds and each block in the file its ending names"
       ])
     })
   )
@@ -412,7 +412,7 @@ describe("laws block-files", () => {
         Effect.map(blockFiles(), render(blockFilesSentence))
       )
       expect(printed(report)).toEqual([
-        "out: block-files:check OK  22 files in 2 packages of a context, each ending a kind its layer holds and each block in the file its ending names"
+        "out: block-files:check OK  22 files in 2 packages, each ending a kind its layer holds and each block in the file its ending names"
       ])
     })
   )
@@ -500,7 +500,7 @@ describe("laws block-files", () => {
         Effect.map(blockFiles(), render(blockFilesSentence))
       )
       expect(printed(report)).toEqual([
-        "out: block-files:check OK  1 file in 1 package of a context, each ending a kind its layer holds and each block in the file its ending names"
+        "out: block-files:check OK  1 file in 1 package, each ending a kind its layer holds and each block in the file its ending names"
       ])
     })
   )
@@ -542,7 +542,7 @@ describe("laws block-files", () => {
       }
       const report = yield* inTree(held, Effect.map(blockFiles(), render(blockFilesSentence)))
       expect(printed(report)).toEqual([
-        "out: block-files:check OK  23 files in 4 packages of a context, each ending a kind its layer holds and each block in the file its ending names"
+        "out: block-files:check OK  23 files in 4 packages, each ending a kind its layer holds and each block in the file its ending names"
       ])
       const refused = yield* inTree(
         {
@@ -578,7 +578,7 @@ describe("laws block-files", () => {
       }
       const held = yield* inTree(shaped, Effect.map(blockFiles(), render(blockFilesSentence)))
       expect(printed(held)).toEqual([
-        "out: block-files:check OK  19 files in 2 packages of a context, each ending a kind its layer holds and each block in the file its ending names"
+        "out: block-files:check OK  19 files in 2 packages, each ending a kind its layer holds and each block in the file its ending names"
       ])
       const refused = yield* inTree(
         {
@@ -674,6 +674,84 @@ describe("laws block-files", () => {
         "err:   packages/shop/model/src/Basket/Watch.live.ts ends .live.ts, which is no kind in the registry: give it the ending of a kind a model holds, or add the kind to the registry (Kinds.schema.ts)",
         "err:   packages/shop/model/src/Shop.host.ts ends .host.ts, a kind a model does not hold: move it to the host package of its context, or give it the ending of what it is",
         "err:   packages/shop/web/src/Auth.config.ts ends .config.ts, a kind a web does not hold: move it to the host package of its context, or give it the ending of what it is"
+      ])
+    })
+  )
+
+  // Each case below passed before the registry had a layer for every package (goals/module-kinds-everywhere, step 5).
+  const everywhere = {
+    "packages/drivers/sql/package.json": json({ name: "@x/sql", beep: { family: "drivers" } }),
+    "packages/drivers/sql/src/Sql.service.ts": `${context}export class Sql extends Context.Service<Sql, {}>()("Sql") {}\n`,
+    "packages/drivers/sql/src/Sql.errors.ts": "export const failed = 1\n",
+    "apps/shop/package.json": json({ name: "@x/shop-app" }),
+    "apps/shop/src/server/Telemetry.layer.ts": "export const telemetry = 1\n",
+    "apps/shop/src/server/worker.main.ts": "export default {}\n",
+    "apps/shop/src/web/Shell.component.tsx": "export const Shell = () => null\n",
+    "packages/foundation/modeling/text/package.json": json({ name: "@x/text", beep: { family: "foundation" } }),
+    "packages/foundation/modeling/text/src/Text.ts": "export const trim = 1\n",
+    "packages/foundation/modeling/text/src/Text.errors.ts": "export const failed = 1\n",
+    "packages/widgets/package.json": json({ name: "@x/widgets", beep: { family: "ui-system", layer: "library" } }),
+    "packages/widgets/src/Button.tsx": "export const Button = () => null\n",
+    "packages/tooling/tool/lint/package.json": json({ name: "@x/lint", beep: { family: "tooling" } }),
+    "packages/tooling/tool/lint/src/bin.main.ts": "export const run = 1\n",
+    "packages/tooling/tool/lint/src/Lint.command.ts": "export const lintCommand = 1\n",
+    "packages/tooling/tool/lint/src/Lint.check.ts": "export const lint = 1\n",
+    "packages/tooling/tool/lint/src/Fix.task.ts": "export const fix = 1\n"
+  }
+
+  it.effect("holds the files of a driver, an app, a tool and a library, a library's with no ending among them", () =>
+    Effect.gen(function* () {
+      const report = yield* inTree(everywhere, Effect.map(blockFiles(), render(blockFilesSentence)))
+      expect(printed(report)).toEqual([
+        "out: block-files:check OK  12 files in 5 packages, each ending a kind its layer holds and each block in the file its ending names"
+      ])
+    })
+  )
+
+  it.effect("refuses a file of a driver, of an app and of a library that the registry does not hold", () =>
+    Effect.gen(function* () {
+      const report = yield* inTree(
+        {
+          ...everywhere,
+          "packages/drivers/sql/src/Rows.ts": "export const rows = 1\n",
+          "packages/drivers/sql/src/Sql.stack.ts": "export const stack = 1\n",
+          "apps/shop/src/server/Orders.ts": "export const orders = 1\n",
+          "apps/shop/src/server/Orders.aggregate.ts": "export const orders = 1\n",
+          "packages/foundation/modeling/text/src/Text.codec.ts": "export const codec = 1\n",
+          "packages/widgets/src/Clipboard.browser.ts": "export const copy = 1\n",
+          "packages/tooling/tool/lint/src/Lint.rules.thing.ts": "export const thing = 1\n"
+        },
+        Effect.map(blockFiles(), render(blockFilesSentence))
+      )
+      expect(report.failed).toBe(true)
+      expect(printed(report).slice(1)).toEqual([
+        "err:   apps/shop/src/server/Orders.aggregate.ts ends .aggregate.ts, a kind an app does not hold: give it the ending of what it is: the registry holds .aggregate.ts for a model (Kinds.schema.ts)",
+        "err:   apps/shop/src/server/Orders.ts has no ending, so nothing says what kind of file it is: name it Orders.<kind>.ts, with a kind the registry holds for an app (Kinds.schema.ts)",
+        "err:   packages/drivers/sql/src/Rows.ts has no ending, so nothing says what kind of file it is: name it Rows.<kind>.ts, with a kind the registry holds for a driver (Kinds.schema.ts)",
+        "err:   packages/drivers/sql/src/Sql.stack.ts ends .stack.ts, a kind a driver does not hold: give it the ending of what it is: the registry holds .stack.ts for the infrastructure (Kinds.schema.ts)",
+        "err:   packages/foundation/modeling/text/src/Text.codec.ts ends .codec.ts, which is no kind in the registry: give it the ending of a kind a library holds, or add the kind to the registry (Kinds.schema.ts)",
+        "err:   packages/tooling/tool/lint/src/Lint.rules.thing.ts ends .thing.ts, which is no kind in the registry: give it the ending of a kind a tool holds, or add the kind to the registry (Kinds.schema.ts)",
+        "err:   packages/widgets/src/Clipboard.browser.ts ends .browser.ts, a kind a library does not hold: give it the ending of what it is: the registry holds .browser.ts for the client, an app (Kinds.schema.ts)"
+      ])
+    })
+  )
+
+  it.effect("asks nothing of a library's file vendored from beep-effect, of a file under internal/ or of a test", () =>
+    Effect.gen(function* () {
+      const report = yield* inTree(
+        {
+          ...everywhere,
+          "packages/foundation/modeling/text/src/TString.types.ts":
+            "// Vendored from beep-effect abc:packages/x/src/TString.types.ts (MIT, see LICENSE). Do not edit.\nexport type T = string\n",
+          "packages/drivers/sql/src/internal/rows.ts": "export const rows = 1\n",
+          "apps/shop/src/server/Orders.test.ts": "export const orders = 1\n",
+          // The same first line outside a library is no reason to skip a file.
+          "packages/drivers/sql/src/Copied.types.ts": "// Vendored from beep-effect abc:x.ts\nexport type T = string\n"
+        },
+        Effect.map(blockFiles(), render(blockFilesSentence))
+      )
+      expect(printed(report).slice(1)).toEqual([
+        "err:   packages/drivers/sql/src/Copied.types.ts ends .types.ts, which is no kind in the registry: give it the ending of a kind a driver holds, or add the kind to the registry (Kinds.schema.ts)"
       ])
     })
   )

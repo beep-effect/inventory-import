@@ -79,7 +79,7 @@ const deploys = ["preview", "staging", "production"] as const
 
 /**
  * How long a deploy waits for a backfill, in seconds, as the model's Worker states it (`backfillWait` in
- * `apps/model/src/BackfillWait.ts`, which its platform is given as `backfillTimeout`); none when it states none.
+ * `apps/model/src/BackfillWait.data.ts`, which its platform is given as `backfillTimeout`); none when it states none.
  */
 const statedWait = (source: string) =>
   O.flatMap(Str.match(/export const backfillWait = Duration\.minutes\((\d+)\)/)(source), (found) =>

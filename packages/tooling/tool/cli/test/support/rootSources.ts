@@ -7,10 +7,10 @@
 export const stackSource = "packages/infra/src/Inventory.stack.ts"
 
 /** The model's Worker: the plan guard's test reads its name, the deploy test the wait its platform is given. */
-export const modelWorkerSource = "apps/model/src/ModelWorker.ts"
+export const modelWorkerSource = "apps/model/src/ModelWorker.main.ts"
 
 /** The wait a deploy of the model's Worker allows its new views, which each deploy job must outlast. */
-export const backfillWaitSource = "apps/model/src/BackfillWait.ts"
+export const backfillWaitSource = "apps/model/src/BackfillWait.data.ts"
 
 /** The workflows GitHub runs, which the deploy test reads by name. */
 export const workflowsFolder = ".github/workflows"

@@ -5,7 +5,7 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import { testAccountPassword } from "@inventory/access-host/TestAccounts"
 import { TooManyRequests } from "@inventory/kernel/AccessError"
-import { AddressLimit } from "../../src/server/AddressLimit.ts"
+import { AddressLimit } from "../../src/server/AddressLimit.service.ts"
 import { browser, signInApp, signInStart } from "./support/app.ts"
 
 // The coarse limit in front of Better Auth's own routes, on the app as the Worker builds it (a real D1 database in

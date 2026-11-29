@@ -17,7 +17,7 @@ status: draft
   in `packages/ui/src/theme.css` (the brand's zinc and forest-green scales; IBM Plex Sans, and JetBrains Mono for codes, so 0
   and O, and 1, l and I, cannot be confused). Layout, density and type size are measured from the product's real
   screens, not guessed. Check: `bun run check` passes (the design-system lint), and the diff adds no hex value or
-  palette colour outside `packages/ui/src/theme.css` and the two page colours in `packages/ui/src/Theme.provider.tsx`.
+  palette colour outside `packages/ui/src/theme.css` and the two page colours in `packages/ui/src/Theme.tsx`.
 - **Taste is checked with a tool and by looking**: the inspector at 1440, 768 and 390 px (the `qa` skill, step 3),
   then open the screenshots. Check: no FAIL in its findings.
 

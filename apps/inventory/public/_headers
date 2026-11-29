@@ -1,5 +1,5 @@
 # Security headers for every static response (the HTML shell, scripts, styles, fonts).
-# API responses get theirs in src/server/security.ts. Applied by the production runtime;
+# API responses get theirs in src/server/Security.rules.ts. Applied by the production runtime;
 # the Vite dev server does not apply them, because hot reload needs inline scripts.
 # Cross-origin isolation: COOP, COEP require-corp and CORP. Every resource the app loads is from this origin, so
 # require-corp blocks nothing; a later image, font or script from another origin would need its own CORP or CORS.

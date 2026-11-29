@@ -35,7 +35,9 @@ out a file under `internal/`, which the registry does not ask (Constraints).
 About twenty endings outside the contexts are used by one or two files each (`.pointer`, `.mark`, `.measure`,
 `.format`, `.words`, `.hook`, `.keys`, `.data`, `.templates`, `.d1`). `packages/usage/model/src/Allowance/Allowance.aggregate.ts`
 still declares its event and its command in the aggregate's file, which is why `laws block-files` still allows that
-anywhere. These are a first count, made with a shell loop; step 3's census replaces them.
+anywhere. These are a first count, made with a shell loop;
+[the census](../../explorations/module-taxonomy/research/02-the-census.md) replaced them on 2026-11-29 (105 and 54
+in the second and fourth rows, 19 unknown endings on 52 files).
 
 ## Objective
 
@@ -66,8 +68,8 @@ what it did before.
 - **A file under `internal/` is its package's own and is not asked**, as the registry has it today
   (`Kinds.schema.ts`, "A file under `internal/` is its package's own and is not asked"): no ending is required of
   it and the laws do not place it. The census still lists each one, so what hides there is counted.
-- **Answered decisions bind**: 1 to 13 as module-kinds built them, 14 to 23 as answered on 2026-11-28, 24 of 2026-11-29, and 25 of
-  the same day, which replaces 5, 8a and 8c and answers 23b. Where an entry
+- **Answered decisions bind**: 1 to 13 as module-kinds built them, 14 to 23 as answered on 2026-11-28, 24 of 2026-11-29, 25 of
+  the same day, which replaces 5, 8a and 8c and answers 23b, and 26 to 34 of the same day. Where an entry
   says the agent placed it, the call is his to overturn.
 - **No model's lock changes.** `packages/catalog/model/test/Catalog.lock.json` and
   `packages/usage/model/test/Usage.lock.json` are byte for byte the same after every step. A run that needs
@@ -98,15 +100,16 @@ what it did before.
       `bun run --cwd packages/usage/model verify` passes, and
       `git diff --stat main -- packages/usage/model/test/Usage.lock.json` prints nothing.
 - [x] `laws block-files` refuses an event or a command declared in an aggregate's or a decision's file, with a test.
-- [ ] The census is a research report in `explorations/module-taxonomy/research/`: every code file of every package
+- [x] The census is a research report in `explorations/module-taxonomy/research/`: every code file of every package
       with its layer and kind (a file under `internal/` listed as such), each of the `.rules.ts` files with what it declares, and each ending the registry does
-      not know with the kind it is or the row it asks for.
-- [ ] The registry has a layer for every package of the workspace, and `bun run check` fails on a file of any
+      not know with the kind it is or the row it asks for
+      ([research 02](../../explorations/module-taxonomy/research/02-the-census.md), at `760ef4d8`).
+- [x] The registry has a layer for every package of the workspace, and `bun run check` fails on a file of any
       package outside `internal/` that it does not hold (a test in `packages/tooling/tool/cli/test` adds one to a driver, one to an app
       and one to a library, and expects each refusal).
 - [ ] No file outside a library has no ending:
       `bun run beep laws block-files` lists none, and the registry names no file by its path.
-- [ ] No `.rules.ts` file is left whose census row names another kind, and the registry's `rules` row says what the
+- [x] No `.rules.ts` file is left whose census row names another kind, and the registry's `rules` row says what the
       ending means.
 - [ ] The registry has a `value` row and `laws block-files` holds a model's `.value.ts` to one value, a `.id.ts` to
       one id, and either to a `values/` folder, each with a test.
@@ -123,7 +126,7 @@ what it did before.
       reads and no key written for one file, and a law refuses a key that names a file, with a test.
 - [ ] No value of a contract that a second file reads is declared outside a `.value.ts` or `.id.ts`: research 01's
       list, re-run on the three contracts, names none.
-- [ ] The census lists each kind outside a model with what its files must declare and whether a law can check it.
+- [x] The census lists each kind outside a model with what its files must declare and whether a law can check it.
 - [ ] `laws block-files` reads the tests of a model and refuses one that picks `Event`, `Command`, `decide` or
       `evolve` by name, with a test.
 - [ ] `docs/` holds an upstream note for patch `04` and one for patch `05`, each listed in `docs/index.md`.
@@ -134,6 +137,8 @@ what it did before.
 ## Decisions
 
 - 2026-11-28: "New goal, same exploration". This packet, with module-kinds closing on its own step 4.
+- Decision 34 (`machine`, `controller` and `keys` merged into other kinds): the same file, 2026-11-29.
+- Decisions 26 to 33 (the new kinds of each family, the three rules of the `.rules.ts` files, the barrels): the same
 - Decision 25 (a kind's folder whatever the count, a pattern export key per kind, and four changes more): the same
   file, 2026-11-29.
 - Decisions 22 and 23 (a value's ending, its folder, and what the count changed): the same file, 2026-11-28.

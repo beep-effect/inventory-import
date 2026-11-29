@@ -393,3 +393,12 @@ rest of 6, and 7, are open.
   (replacing 8a and 8c), a pattern export key per kind once an experiment proves it (replacing 5, answering 23b),
   upstream notes for patches `04` and `05`, a check that no module imports `Review/` for a value, a kind that earns
   its row, and tests under the laws.
+- 2026-11-29: [research 02](research/02-the-census.md) counted every code file of the 31 packages by layer and kind,
+  read the 74 `.rules.ts` files into three groups, and proposed a kind for each of the 19 endings the registry does
+  not know.
+- 2026-11-29: he answered decisions 26 to 33 from it, the recommended option in each: ten new kinds (`service`,
+  `errors`, `stack`, `browser`, `hook`, `data`, `component`, `vocab`, `layer`, `main`), a library's file named for its
+  module and a vendored one not asked, the CLI's checks as `.check.ts` and its commands' bodies as `.task.ts`,
+  `.rules.ts` as functions that ask for no service, and six barrels removed.
+- 2026-11-29: decision 34, from the census' reading for 25e: `machine` merges into `state`, `controller`'s three
+  files become `.atoms.ts` and `.rules.ts`, `keys` merges into `data`.

@@ -5,7 +5,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Str from "effect/String"
-import { ontologyTerms, ontologyTermsSentence } from "../src/commands/Laws/OntologyTerms.rules.ts"
+import { ontologyTerms, ontologyTermsSentence } from "../src/commands/Laws/OntologyTerms.check.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import { inTree, json, printed, type Tree } from "./support/tree.ts"
@@ -35,7 +35,7 @@ const kernelManifest = json({
   name: "@inventory/kernel",
   exports: {
     "./Terms": "./src/Terms.vocab.ts",
-    "./TermsPointer": "./src/Terms.pointer.ts",
+    "./TermsPointer": "./src/Terms.rules.ts",
     "./Member": "./src/Member.schema.ts"
   }
 })
@@ -69,17 +69,17 @@ const thread: Tree = {
   "package.json": json({ name: "root", workspaces: ["packages/*", "apps/*"] }),
   "packages/kernel/package.json": kernelManifest,
   [vocab]: `export const vocabulary = { base: "https://example.org/inventory-import" } as const\nexport type Inv = typeof vocabulary\n`,
-  "packages/kernel/src/Terms.pointer.ts": "export const made = 5\n",
+  "packages/kernel/src/Terms.rules.ts": "export const made = 5\n",
   "packages/foundation/modeling/vocabulary/package.json": json({
     name: "@beep/vocabulary",
-    exports: { "./Pointer": "./src/Pointer.mark.ts" }
+    exports: { "./Pointer": "./src/Pointer.ts" }
   }),
-  "packages/foundation/modeling/vocabulary/src/Pointer.mark.ts": "export const made = 3\n",
+  "packages/foundation/modeling/vocabulary/src/Pointer.ts": "export const made = 3\n",
   "packages/kernel/src/Member.schema.ts": member,
   "packages/ontology/enrolment.json": enrolment([
     { file: "packages/kernel/src/Member.schema.ts", export: "Member", as: "record" }
   ]),
-  "packages/ontology/src/Thread.ts": `import { vocabulary } from "@inventory/kernel/Terms"\nexport const base = vocabulary.base\n`
+  "packages/ontology/src/Thread.rules.ts": `import { vocabulary } from "@inventory/kernel/Terms"\nexport const base = vocabulary.base\n`
 }
 
 describe("laws ontology-terms", () => {
@@ -341,7 +341,7 @@ export const Member = S.Struct({ id: S.String.pipe(S.annotateKey(aboutClass("inv
         'import { pointerFor } from "@beep/vocabulary/Pointer"\nexport const aboutClass = pointerFor<never>()\n'
       const found = yield* refusals({
         ...thread,
-        "packages/kernel/src/Terms.pointer.ts": maker,
+        "packages/kernel/src/Terms.rules.ts": maker,
         "packages/access/model/src/Mine.ts": maker
       })
       expect(found).toStrictEqual(["packages/access/model/src/Mine.ts:2 rule 3"])
@@ -400,7 +400,7 @@ describe("rule 4, a construct the vocabulary never states", () => {
           "packages/ontology/fixtures/negative/gate3.ttl": "<a> owl:sameAs <b> .\n",
           "packages/kernel/src/A.ts": 'export const a = "owl:sameAsIf owl:disjointWith skos:narrowerThan"\n',
           "packages/tooling/tool/cli/test/OntologyTerms.test.ts": 'export const planted = "owl:sameAs"\n',
-          "packages/tooling/tool/cli/src/commands/Laws/OntologyTerms.rules.ts": 'export const searched = "owl:hasKey"\n'
+          "packages/tooling/tool/cli/src/commands/Laws/OntologyTerms.check.ts": 'export const searched = "owl:hasKey"\n'
         },
         inRepository
       )
@@ -553,7 +553,7 @@ export const Member = S.Struct({ id: S.String.pipe(S.annotateKey(aboutClass("inv
       const hand = byHand('export const a = S.String.annotate({ term: "inv:Member" })')
       const found = yield* refusals({
         ...thread,
-        "packages/foundation/modeling/vocabulary/src/Pointer.mark.ts": hand,
+        "packages/foundation/modeling/vocabulary/src/Pointer.ts": hand,
         "packages/foundation/modeling/vocabulary/src/Other.ts": hand
       })
       expect(found).toStrictEqual(["packages/foundation/modeling/vocabulary/src/Other.ts:2 rule 6"])
@@ -705,10 +705,10 @@ describe("rule 7, only the ontology package loads the vocabulary", () => {
           name: "@inventory/kernel",
           exports: {
             "./Terms": { types: "./src/Terms.vocab.ts", default: "./src/Other.ts" },
-            "./TermsPointer": "./src/Terms.pointer.ts"
+            "./TermsPointer": "./src/Terms.rules.ts"
           }
         }),
-        "packages/ontology/src/Thread.ts": `import { vocabulary } from "../../kernel/src/Terms.vocab.ts"\nexport const base = vocabulary.base\n`
+        "packages/ontology/src/Thread.rules.ts": `import { vocabulary } from "../../kernel/src/Terms.vocab.ts"\nexport const base = vocabulary.base\n`
       })
       expect(found).toStrictEqual([])
     })

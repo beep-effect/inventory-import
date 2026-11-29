@@ -44,7 +44,7 @@ profile, its copied tests included, with no override.
   (`{ size = "sm" }`), never with `??` in the body. A strict `=== undefined` or `!== undefined`
   comparison on that component's own props in `.tsx` may distinguish omission from explicit null; `Option` is for data that came through a schema. And a cell of a
   file the person reviews keeps its reader: its trim or change of case is a proposal shown as before and after, so
-  code that reads a cell lives in a file the law names (`exemptions` in `Laws/Defaults.rules.ts`, each with its
+  code that reads a cell lives in a file the law names (`exemptions` in `Laws/Defaults.check.ts`, each with its
   kinds and its reason) and nowhere else. Adding a file to that list is Benjamin's decision.
   `bun run check` counts them in every src and test folder against `defaults-baseline.json` (`defaults:check`): a file
   may hold what the baseline names for it and no more, a file it does not name holds none, and the numbers only fall
@@ -60,7 +60,7 @@ profile, its copied tests included, with no override.
   `if (name)` or `if (row)`: a count of 0 is false.
 - **Every Effect runs**: an Effect that is built and not yielded, returned or assigned is an error (the work never
   happens). `return yield*` a failure; `yield*`, never a bare `yield`.
-- **Every service and error is accounted for**: a missing Layer shows as a type error in `worker.ts`; no `any` or
+- **Every service and error is accounted for**: a missing Layer shows as a type error in `worker.main.ts`; no `any` or
   `unknown` in an error or requirement channel; no type assertion that hides one.
 - **Type assertions**: decode application values with a Schema, narrow with a guard, or use a checked type annotation.
   The only compiler claim written here is inside `unsafeAssert<T>(value, "reason")` from `@beep/unsafe-assert`

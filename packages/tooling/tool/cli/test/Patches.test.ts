@@ -7,21 +7,21 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
-import { patchesBuild, patchesBuildSentence } from "../src/commands/Patches/PatchesBuild.rules.ts"
-import { patchesCarry, patchesCarrySentence } from "../src/commands/Patches/PatchesCarry.rules.ts"
-import { patchesCheck, patchesCheckSentence, waits } from "../src/commands/Patches/PatchesCheck.rules.ts"
+import { patchesBuild, patchesBuildSentence } from "../src/commands/Patches/PatchesBuild.task.ts"
+import { patchesCarry, patchesCarrySentence } from "../src/commands/Patches/PatchesCarry.task.ts"
+import { patchesCheck, patchesCheckSentence, waits } from "../src/commands/Patches/PatchesCheck.check.ts"
 import {
   packageOf,
   patchesInstalled,
   patchesInstalledSentence
-} from "../src/commands/Patches/PatchesInstalled.rules.ts"
+} from "../src/commands/Patches/PatchesInstalled.check.ts"
 import {
   patchesProve,
   patchesProveSentence,
   withoutPatches,
   withoutSome
-} from "../src/commands/Patches/PatchesProve.rules.ts"
-import { readPatches, resolutionsOf } from "../src/commands/Patches/PatchesRead.rules.ts"
+} from "../src/commands/Patches/PatchesProve.task.ts"
+import { readPatches, resolutionsOf } from "../src/commands/Patches/PatchesRead.task.ts"
 import { readPatch, withAppliesTo } from "../src/commands/Patches/Patches.schema.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"

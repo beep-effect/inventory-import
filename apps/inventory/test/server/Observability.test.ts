@@ -11,7 +11,7 @@ import * as P from "effect/Predicate"
 import * as Redacted from "effect/Redacted"
 import * as TestConsole from "effect/testing/TestConsole"
 import { Forbidden } from "@inventory/kernel/AccessError"
-import * as Observability from "../../src/server/Observability.ts"
+import * as Observability from "../../src/server/Observability.layer.ts"
 import { settingsLayer } from "./support/app.ts"
 
 // Logging and error reporting as configured by LOG_LEVEL and LOG_FORMAT, read through the same ConfigProvider the

@@ -18,7 +18,7 @@ import {
   RecordEntry,
   SchemeEntry
 } from "../src/Pointers.rules.ts"
-import { LiftRefused } from "../src/Lift.ts"
+import { LiftRefused } from "../src/Lift.rules.ts"
 import {
   JarFound,
   JarNotFetched,
@@ -30,9 +30,9 @@ import {
   Run,
   RunRefused,
   Verdict
-} from "../src/Reason.ts"
-import { BlankNode, ParsedNode, ParsedTriple, TurtleRefused } from "../src/Turtle.ts"
-import { WriteRefused } from "../src/Write.ts"
+} from "../src/Reason.service.ts"
+import { BlankNode, ParsedNode, ParsedTriple, TurtleRefused } from "../src/Turtle.rules.ts"
+import { WriteRefused } from "../src/Write.rules.ts"
 
 const runs = { arbitrary: { runs: 30 } }
 const schemas = {

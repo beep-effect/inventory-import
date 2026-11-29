@@ -12,7 +12,7 @@ import { type Connect, defineConfig, loadEnv, type Plugin, type PluginOption } f
 import { reachableSources } from "./scripts/reachable-sources.mjs"
 
 // One dev server: Vite serves the React app, and the Cloudflare plugin runs
-// src/server/worker.ts in workerd (the production runtime) for /api/*.
+// src/server/worker.main.ts in workerd (the production runtime) for /api/*.
 
 /** A file's path from its `file:` URL, ".." resolved. Written this way, `bun run beep laws screens` reads the list below. */
 const fileURLToPath = (url: URL): string => decodeURIComponent(url.pathname)
@@ -104,10 +104,10 @@ const screenPackages = {
   "@inventory/access-web": fileURLToPath(new URL("../../packages/access/web", import.meta.url)),
   "@inventory/catalog-web": fileURLToPath(new URL("../../packages/catalog/web", import.meta.url))
 }
-// The data grid's page, which App.tsx shows only in a development build (`import.meta.env.DEV`). The walk reads
+// The data grid's page, which App.component.tsx shows only in a development build (`import.meta.env.DEV`). The walk reads
 // imports as text and cannot see that condition, so the page is named: no production screen draws the grid, and
 // following it put 19 kB of its classes into every page's stylesheet (143,797 bytes against 124,636).
-const developmentPages = [`${web}/pages/GridGallery.tsx`]
+const developmentPages = [`${web}/pages/GridGallery.screen.tsx`]
 
 const usedSourcesOnly = (): Plugin => ({
   name: "inventory:used-sources",
@@ -116,7 +116,7 @@ const usedSourcesOnly = (): Plugin => ({
   transform(code, id) {
     if (!Str.endsWith("/src/web/index.css")(id)) return undefined
     const files = reachableSources({
-      entry: `${web}/main.tsx`,
+      entry: `${web}/web.main.tsx`,
       root: web,
       alias: web,
       packages: screenPackages,

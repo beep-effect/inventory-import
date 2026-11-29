@@ -12,7 +12,7 @@ import {
   type DefaultsExemption,
   defaultsSentence,
   exemptions
-} from "../src/commands/Laws/Defaults.rules.ts"
+} from "../src/commands/Laws/Defaults.check.ts"
 import { readDefaults, whatIsCounted } from "../src/commands/Laws/internal/defaultsCode.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
@@ -602,7 +602,7 @@ describe("the exemptions", () => {
         const said = yield* inTree(tree, run(false, [], {}, [...exempt, ...gone]))
         deepStrictEqual(said, [
           `err: defaults:check FAIL  ${baselineFile}, or what the law reads, does not hold:`,
-          "err: packages/a/src/gone.ts  is named in the law's exemptions but is not a file the law reads: take it off the list (Defaults.rules.ts)"
+          "err: packages/a/src/gone.ts  is named in the law's exemptions but is not a file the law reads: take it off the list (Defaults.check.ts)"
         ])
         // Deleted and not staged: git's index still lists the file, and the exemption is an orphan all the same.
         const deleted = yield* inTree(

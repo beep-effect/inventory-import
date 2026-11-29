@@ -19,7 +19,7 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as References from "effect/References"
-import { asSessionMember, verdictOn } from "../src/Session.ts"
+import { asSessionMember, verdictOn } from "../src/Session.layer.ts"
 
 const ana = Member.make({
   id: MemberId.make("mem_ana"),

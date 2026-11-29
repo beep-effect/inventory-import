@@ -6,9 +6,9 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
-import { OkfFinding, okfSentence } from "../src/commands/Docs/Okf.rules.ts"
-import { BoundariesFinding, boundariesSentence } from "../src/commands/Laws/Boundaries.rules.ts"
-import { DeprecatedApisFinding, deprecatedApisSentence } from "../src/commands/Laws/DeprecatedApis.rules.ts"
+import { OkfFinding, okfSentence } from "../src/commands/Docs/Okf.check.ts"
+import { BoundariesFinding, boundariesSentence } from "../src/commands/Laws/Boundaries.check.ts"
+import { DeprecatedApisFinding, deprecatedApisSentence } from "../src/commands/Laws/DeprecatedApis.check.ts"
 import {
   EffectImportsFinding,
   effectImportsSentence,
@@ -17,13 +17,13 @@ import {
   leftSentence,
   RepairLeft
 } from "../src/commands/Laws/EffectImports.schema.ts"
-import { ExportsFinding, exportsSentence } from "../src/commands/Laws/Exports.rules.ts"
-import { KeysFinding, keysSentence } from "../src/commands/Laws/Keys.rules.ts"
-import { ScreensFinding, screensSentence } from "../src/commands/Laws/Screens.rules.ts"
-import { CeilingsFinding, ceilingsSentence } from "../src/commands/Quality/Ceilings.rules.ts"
-import { StrictFinding, strictSentence } from "../src/commands/Quality/Strict.rules.ts"
-import { VendorCheckFinding, vendorCheckSentence } from "../src/commands/Vendor/VendorCheck.rules.ts"
-import { VendorSyncFinding, vendorSyncSentence } from "../src/commands/Vendor/VendorSync.rules.ts"
+import { ExportsFinding, exportsSentence } from "../src/commands/Laws/Exports.check.ts"
+import { KeysFinding, keysSentence } from "../src/commands/Laws/Keys.check.ts"
+import { ScreensFinding, screensSentence } from "../src/commands/Laws/Screens.check.ts"
+import { CeilingsFinding, ceilingsSentence } from "../src/commands/Quality/Ceilings.check.ts"
+import { StrictFinding, strictSentence } from "../src/commands/Quality/Strict.check.ts"
+import { VendorCheckFinding, vendorCheckSentence } from "../src/commands/Vendor/VendorCheck.check.ts"
+import { VendorSyncFinding, vendorSyncSentence } from "../src/commands/Vendor/VendorSync.task.ts"
 import type { Line } from "../src/Report.schema.ts"
 
 type Rows<F extends { readonly _tag: string }> = {
@@ -169,10 +169,10 @@ members<BoundariesFinding>("laws boundaries", BoundariesFinding, boundariesSente
   ],
   IntoScratchpad: [
     BoundariesFinding.cases.IntoScratchpad.make({
-      where: "apps/inventory/src/web/App.tsx",
+      where: "apps/inventory/src/web/App.component.tsx",
       specifier: "../../../../scratchpad/experiments/stock-count/StockCount.ts"
     }),
-    'err:   apps/inventory/src/web/App.tsx imports "../../../../scratchpad/experiments/stock-count/StockCount.ts": nothing imports from the scratchpad. An experiment\'s code graduates into a package first'
+    'err:   apps/inventory/src/web/App.component.tsx imports "../../../../scratchpad/experiments/stock-count/StockCount.ts": nothing imports from the scratchpad. An experiment\'s code graduates into a package first'
   ],
   IntoApps: [
     BoundariesFinding.cases.IntoApps.make({
@@ -332,6 +332,19 @@ members<OkfFinding>("docs check", OkfFinding, okfSentence, {
     "err: docs:check FAIL  there are no markdown files under docs/."
   ],
   Printed: [OkfFinding.cases.Printed.make({ text: "W1: a warning" }), "out: W1: a warning"],
+  StatusesUnnamed: [
+    OkfFinding.cases.StatusesUnnamed.make({ bundle: "goals" }),
+    'err: docs:check FAIL  goals/README.md does not say which statuses a file here may have: write them in backticks after `status`, as "`status` (`active`, `done` or `dropped`)".'
+  ],
+  UnknownStatus: [
+    OkfFinding.cases.UnknownStatus.make({
+      bundle: "goals",
+      file: "x/SPEC.md",
+      status: "finished",
+      named: ["active", "done", "dropped"]
+    }),
+    "err: docs:check FAIL  goals/x/SPEC.md has the status 'finished', which goals/README.md does not name: it is one of active, done, dropped."
+  ],
   NotConformant: [
     OkfFinding.cases.NotConformant.make({ bundle: "goals" }),
     "err: docs:check FAIL  goals/ is not a conformant OKF bundle. Fix each E line above: a file outside index.md and log.md starts on\n" +

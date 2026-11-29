@@ -1,7 +1,7 @@
 import { retentionWindows } from "@alchemy.run/domain/DurableObjects"
 import { describe, expect, it } from "@effect/vitest"
 import * as Duration from "effect/Duration"
-import { modelRetention } from "../src/Retention.ts"
+import { modelRetention } from "../src/Retention.data.ts"
 
 // host-07 (Benjamin, 2026-11-27, "Receipts forever"): read through the library's own reading of a retention value,
 // where no window (`undefined`) is a row kept for ever.

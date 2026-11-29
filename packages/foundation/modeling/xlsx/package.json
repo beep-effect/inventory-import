@@ -8,8 +8,7 @@
   "sideEffects": [],
   "exports": {
     "./package.json": "./package.json",
-    ".": "./src/index.ts",
-    "./Xlsx": "./src/Xlsx.codec.ts",
+    "./Xlsx": "./src/Xlsx.ts",
     "./XlsxAddress": "./src/XlsxAddress.schema.ts",
     "./XlsxSerial": "./src/XlsxSerial.schema.ts",
     "./XlsxCell": "./src/XlsxCell.schema.ts",

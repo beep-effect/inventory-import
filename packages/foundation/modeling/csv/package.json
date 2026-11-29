@@ -8,8 +8,7 @@
   "sideEffects": [],
   "exports": {
     "./package.json": "./package.json",
-    ".": "./src/index.ts",
-    "./Csv": "./src/Csv.codec.ts",
+    "./Csv": "./src/Csv.ts",
     "./CsvPosition": "./src/CsvPosition.schema.ts",
     "./CsvTable": "./src/CsvTable.schema.ts",
     "./CsvOptions": "./src/CsvOptions.schema.ts",

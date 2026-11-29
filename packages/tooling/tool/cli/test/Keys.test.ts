@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as Str from "effect/String"
-import { keys, keysSentence } from "../src/commands/Laws/Keys.rules.ts"
+import { keys, keysSentence } from "../src/commands/Laws/Keys.check.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import { inTree, printed } from "./support/tree.ts"

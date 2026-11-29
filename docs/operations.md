@@ -128,7 +128,7 @@ bun run beep infra plan-check plan.txt
 
 The guard knows the database by the stack's name for it, `Database`
 (`packages/infra/src/Inventory.stack.ts`), and the model's Worker by its own, `ModelWorker`
-(`apps/model/src/ModelWorker.ts`); its test reads both files, so a rename there fails `bun run check`. Not seen: what
+(`apps/model/src/ModelWorker.main.ts`); its test reads both files, so a rename there fails `bun run check`. Not seen: what
 a real stage's printed plan says of a Worker whose objects would be lost; the lines the test holds are the renderer's
 shape with the Worker's name in them. A Durable Object class removed from a Worker that is only updated is not seen
 by this guard either.

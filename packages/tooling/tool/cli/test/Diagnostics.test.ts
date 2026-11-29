@@ -13,8 +13,8 @@ import {
   diagnosticsLedger,
   diagnosticsSentence,
   directiveLines
-} from "../src/commands/Laws/Diagnostics.rules.ts"
-import { diagnosticDirective } from "../src/commands/Scratch/Scratch.templates.ts"
+} from "../src/commands/Laws/Diagnostics.check.ts"
+import { diagnosticDirective } from "../src/commands/Scratch/ScratchTemplates.data.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import { inTree, json, onMain, printed, type Tree } from "./support/tree.ts"

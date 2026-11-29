@@ -13,7 +13,7 @@ import {
   readonlyProperties,
   readonlySentence,
   readonlySpec
-} from "../src/commands/Laws/Shapes.rules.ts"
+} from "../src/commands/Laws/Shapes.check.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import { inTree, json, onMain, printed } from "./support/tree.ts"

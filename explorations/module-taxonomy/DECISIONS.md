@@ -14,10 +14,127 @@ agent's, made from his answers beside it, and his to overturn.
 ## Open
 
 None. Decisions 6 and 7 and the home of a model's merged Live were answered on 2026-11-27, after the review loop,
-decisions 14 to 21 on 2026-11-28, decisions 22 and 23, the first raised by him, the same day, and decisions 24 and 25 on
+decisions 14 to 21 on 2026-11-28, decisions 22 and 23, the first raised by him, the same day, and decisions 24 to 34 on
 2026-11-29.
 
 ## Answered
+
+### 2026-11-29: decision 34, three kinds with nothing of their own to check
+
+Asked by dialog after decision 25e reached the census ([research 02](research/02-the-census.md), "Each kind outside
+a model"): three questions, the recommended option first. He chose the recommended option in each.
+
+- **34a. `machine`.** Question: its 3 files in `catalog/web` use no state-machine library; each exports tagged
+  unions of states and the functions over them (`Upload.machine.ts`, 136 lines). What happens to the kind? Answer:
+  "Merge into state". `Upload.machine.ts`, `Conversation.machine.ts` and `Draft.machine.ts` become `.state.ts` and
+  the row goes. Rejected: "Keep the machine row" and "Only the two small ones".
+- **34b. `controller`.** Question: its 3 files hold three different things. What happens to the kind? Answer:
+  "Rename all three". `Upload.controller.ts` becomes `Upload.atoms.ts`, `ImportReview.controller.ts` becomes
+  `ImportReview.rules.ts`, the client's `SayError.controller.ts` becomes `SayError.rules.ts`, and the row goes. The
+  web layer then holds `.rules.ts`. Rejected: "Keep the controller row" and "Rename two, keep SayError".
+- **34c. `keys`.** Question: its 2 files are each one exported record of reactivity keys (`Access.keys.ts`, 14
+  lines). What happens to the kind? Answer: "Merge into data". Both become `.data.ts`, the web layer holds `data`,
+  and the row goes. Rejected: "Keep the keys row".
+- Reverse, each: put the row back in `Kinds.schema.ts` and rename the files back; no export key is involved.
+
+### 2026-11-29: decisions 26 to 33, the new kinds and the rules of the `.rules.ts` files
+
+Step 4 of [module-kinds-everywhere](../../goals/module-kinds-everywhere/PLAN.md), asked when
+[research 02](research/02-the-census.md) was in: two rounds by dialog, four questions each, the recommended option
+first. He chose the recommended option in all eight. Counts are of code files under `src` at `760ef4d8`. They were
+first written down as 25 to 32; decision 25 was taken the same day in another session, so they are 26 to 33.
+
+**26. The new kinds of kernel, the drivers, client, review, infra and the ontology.**
+
+- Question: 20 files of the eight packages have an ending the registry does not know. Which new kinds do they get?
+- Answer: "All eight rows". `service` (5 files, `packages/drivers/d1/src/D1.service.ts`), `errors` (4,
+  `D1.errors.ts`), `stack` (3, infra's `Inventory.stack.ts`), `browser` (2, client's `Storage.browser.ts`), `hook`
+  (2, review's `SavedProgress.hook.ts`), `data` (3), `component` (1) and `vocab` (1, kernel's `Terms.vocab.ts`).
+- Rationale: each file keeps or gains the ending that says what it is. Rejected: "Seven: errors become rejection"
+  (the `rejection` row would mean any tagged failure) and "Four rows only" (a React hook and a browser API would be
+  `.rules.ts`).
+- Reverse: take a row out of `Kinds.schema.ts` and rename its files to the nearest row left.
+
+**27. The CLI's kinds, and its `.command.ts` files.**
+
+- Question: the CLI's 15 `.command.ts` files are terminal commands and no `Domain.Command`, and 8 files ask for
+  `service`, `errors`, `data` and `main`. What does the CLI get?
+- Answer: "Rows added; .command.ts kept". `service` (3), `errors` (1), `data` (3) and `main` (`bin.ts`) are rows. The
+  `command` row says what it holds for each layer: one `Domain.Command` in a model or a contract, one terminal command
+  in the CLI. None of the 15 is renamed.
+- Rationale: no rename, and the ending is the word the CLI's library uses. Rejected: "Rows added; commands renamed"
+  and "Only service and errors" (`bin.ts` named by path).
+- Reverse: give the 15 an ending of their own and the `command` row its one meaning back.
+
+**28. The apps' kinds.**
+
+- Question: the two apps' 54 files have no ending; 24 fit a row the registry has and 27 ask for a new one. Which new
+  kinds do the apps get?
+- Answer: "layer, component, service, main, data". `layer` is one Layer that provides what others ask for (13 files,
+  `server/Observability.ts`); `component` (8), `service` (3), `main` (3, `server/worker.ts`), `data` (4). Three files
+  are read whole at step 9 before they are placed.
+- Rationale: Rejected: "No layer row" (`host` would mean more than a context's merged Layer) and "No main or data
+  rows" (seven files named by path).
+- Reverse: as decision 26.
+
+**29. The libraries: foundation and `ui`.**
+
+- Question: 26 of their files have an unknown ending, and 56 of foundation's are vendored and cannot be renamed. What
+  rule do they get?
+- Answer: "Module names; vendored not asked". `ui`'s nine `.component.tsx` files and the two `.errors.ts` files that
+  are not vendored keep their endings under the rows of decision 26. The rest are named for their module
+  (`Csv.codec.ts` becomes `Csv.ts`), with no export key changed. A file that opens "Vendored from" is not asked, as a
+  file under `internal/` is not.
+- Rationale: decision 15 already lets a library's file be named for its module, and `vendor check` holds a vendored
+  file to its upstream name. Rejected: "Module names; a types row" and "Keep the endings as rows" (six kinds used by
+  one to three files each).
+- Reverse: ask vendored files and add the rows they need; rename a module's file back to its ending and add the row.
+
+**30. The rule of a check of the CLI.**
+
+- Question: 26 of the CLI's `.rules.ts` files are checks: a schema of what is found, an Effect over the `Repo`
+  service that reads the repository, and the sentence it prints (`commands/Laws/Keys.rules.ts`). What is their rule?
+- Answer: "A new kind, .check.ts". The row says: one check, its finding's schema, the Effect that reports and its
+  sentence. The 26 are renamed, and the laws that name them by path with them.
+- Rationale: none is a pure function. Rejected: "Keep .rules.ts in the CLI" (one ending, two things) and "A new kind,
+  .law.ts" (seven of the 26 are not under `Laws/`).
+- Reverse: rename the 26 back and take the row out.
+
+**31. The rule of what a command of the CLI does.**
+
+- Question: 14 of the CLI's `.rules.ts` files, and `CheckRunner.ts`, plan and then change files or run tools
+  (`commands/Patches/PatchesBuild.rules.ts`). What is their rule?
+- Answer: "A new kind, .task.ts". The row says: the Effects a command runs, with the schemas of what they report. The
+  15 are renamed, each beside the `.command.ts` that declares its flags.
+- Rationale: Rejected: "Keep .rules.ts in the CLI" and "Same kind as the checks".
+- Reverse: as decision 30.
+
+**32. What "pure" allows in a `.rules.ts` file.**
+
+- Question: 34 `.rules.ts` files hold functions that ask for no service. Six functions of three files return an
+  Effect that needs nothing provided (`planMatch` of `Import/Rematch.rules.ts`), and infra's two files declare 7
+  tagged errors beside the functions that return them. What does the row allow?
+- Answer: "No service asked". The row says: functions that ask for no service. An Effect with nothing to provide and
+  a tagged error beside the function that returns it both stay. None of the 34 is renamed; their values still leave
+  at step 14 by decision 23.
+- Rationale: Rejected: "No Effect at all" (`Rematch`'s rule text is in the catalog's lock) and "Effects stay, errors
+  move".
+- Reverse: move the six functions and the seven errors to files of the kind that names them.
+
+**33. The barrels nothing imports.**
+
+- Question: six `src/index.ts` files (kernel, the three drivers, `csv`, `xlsx`) sit behind a `"."` export key that no
+  file of the repository imports. What happens to them?
+- Answer: "Remove the six". The files and their `"."` keys go, as access's `./Adapters` went. Decision 5 leaves every
+  other key as it is.
+- Rationale: Rejected: "Keep; index is allowed" and "Keep in the libraries only".
+- Reverse: write the barrel and its key again.
+
+**Placed by the agent from these answers, his to overturn**: the ontology's `Reason.ts` as a `service`,
+`Enrolled.ts` and `Generated.ts` as `data`, and its four files of functions as `.rules.ts`; the one-off endings
+renamed as research 02's table proposes (`.hooks` to `.hook`, `.pointer` to `.rules`, `.secrets` to `.stack`,
+`.templates` and review's `.words` to `.data`, review's `.types` to `.schema`); and the kind of each of the apps'
+54 files, read whole at step 9.
 
 ### 2026-11-29: decision 25, six changes to the structure
 

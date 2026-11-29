@@ -12,7 +12,7 @@ import * as Layer from "effect/Layer"
 import * as S from "effect/Schema"
 import * as SqlClient from "effect/sql/SqlClient"
 import * as SqlSchema from "effect/sql/SqlSchema"
-import { modelD1 } from "../src/Database.ts"
+import { modelD1 } from "../src/Database.layer.ts"
 
 const TestDatabase = D1Test.layer(
   D1TestOptions.make({ migrations: new URL("./fixtures/migrations/", import.meta.url) })

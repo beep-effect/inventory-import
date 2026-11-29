@@ -6,7 +6,7 @@ import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import { expect } from "vitest"
-import { formProblems, problemOf } from "../../src/web/lib/form.ts"
+import { formProblems, problemOf } from "../../src/web/lib/Form.rules.ts"
 
 // Each field's check: a sentence, or none when the field is fine.
 const Check = S.Option(S.String.check(S.isMinLength(1), S.isMaxLength(40)))

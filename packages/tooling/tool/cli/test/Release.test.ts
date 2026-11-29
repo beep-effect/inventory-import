@@ -22,7 +22,7 @@ import {
   verifyHead,
   verifyTag,
   versionOf
-} from "../src/commands/Release/Release.rules.ts"
+} from "../src/commands/Release/Release.task.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import { inTree, json, printed } from "./support/tree.ts"
@@ -1152,7 +1152,7 @@ describe("release verify-head, what the deploy runs after CI passed on a release
           const repo = yield* Repo
           const tagged = yield* git("rev-parse", "HEAD")
           const onMain = yield* git("rev-parse", "main")
-          const bin = new URL("../src/bin.ts", import.meta.url).pathname
+          const bin = new URL("../src/bin.main.ts", import.meta.url).pathname
           const ran = Effect.fn("test.ran")(function* (branch: string, commit: string) {
             const output = repo.join(repo.root, ".git/output")
             yield* repo.write(output, "")

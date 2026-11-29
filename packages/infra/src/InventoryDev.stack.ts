@@ -13,7 +13,7 @@
  */
 import * as Alchemy from "alchemy"
 import * as Effect from "effect/Effect"
-import { InfraStage } from "./InfraStage.context.ts"
+import { InfraStage } from "./InfraStage.service.ts"
 import { inventory, stackProviders } from "./Inventory.stack.ts"
 
 /**

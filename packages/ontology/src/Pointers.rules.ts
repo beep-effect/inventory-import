@@ -110,7 +110,7 @@ export const Enrolment = S.Array(EnrolmentEntry.annotateKey({ description: "One 
 export type Enrolment = typeof Enrolment.Type
 
 /**
- * The key an entry is known by in `Enrolled.ts` and in every finding: `file#export`.
+ * The key an entry is known by in `Enrolled.data.ts` and in every finding: `file#export`.
  *
  * @example entryKey(entry) // "packages/kernel/src/Member.schema.ts#Member"
  */
@@ -165,7 +165,7 @@ export class Placement extends S.Opaque<Placement, { readonly brand: unique symb
 
 /**
  * What gate 5 reads: the decoded vocabulary and the prefix its CURIEs carry, the class whose instances are tenants
- * (P6), the slices a position may be deferred to (P9), the enrolment list, the schemas `Enrolled.ts` maps it to, the
+ * (P6), the slices a position may be deferred to (P9), the enrolment list, the schemas `Enrolled.data.ts` maps it to, the
  * variants of each enrolled `Model.Class`, and P13's table.
  */
 export type PointerInput = {
@@ -615,7 +615,7 @@ const variantMarkFindings = (
   )
 
 /**
- * P10: a record with the six variants of a `Model.Class` has its variants table in `Enrolled.ts`, the table holds
+ * P10: a record with the six variants of a `Model.Class` has its variants table in `Enrolled.data.ts`, the table holds
  * exactly the six and each is the class's own, and every field of each variant carries the class's mark. A table
  * given for a schema that has no such variants is refused too, so the rule cannot be skipped by a table left out or
  * misplaced.
@@ -629,20 +629,24 @@ const variantFindings = (
   const own = ownVariants(schema)
   if (O.isNone(own)) {
     return O.isSome(table)
-      ? [finding("P10", entry, none, "Enrolled.ts maps variants for a schema that is no class")]
+      ? [finding("P10", entry, none, "Enrolled.data.ts maps variants for a schema that is no class")]
       : []
   }
   if (O.isNone(table)) {
-    return [finding("P10", entry, none, "the class has six variants and Enrolled.ts maps none of them")]
+    return [finding("P10", entry, none, "the class has six variants and Enrolled.data.ts maps none of them")]
   }
   const keys = R.keys(table.value)
   const sameKeys = keys.length === variantNames.length && A.every(variantNames, (name) => A.contains(keys, name))
-  const listed = sameKeys ? [] : [finding("P10", entry, none, `Enrolled.ts maps ${A.join(keys, ", ")}, not the six`)]
+  const listed = sameKeys
+    ? []
+    : [finding("P10", entry, none, `Enrolled.data.ts maps ${A.join(keys, ", ")}, not the six`)]
   const foreign = A.flatMap(own.value, ([name, variant]) =>
     O.match(R.get(table.value, name), {
       onNone: () => [],
       onSome: (mapped) =>
-        mapped === variant ? [] : [finding("P10", entry, none, `Enrolled.ts's ${name} is not the class's own variant`)]
+        mapped === variant
+          ? []
+          : [finding("P10", entry, none, `Enrolled.data.ts's ${name} is not the class's own variant`)]
     })
   )
   const classFields = fieldMarks(schema.ast)
@@ -706,7 +710,7 @@ const propertiesNamed = (context: Context, schema: S.Top): ReadonlyArray<string>
 const collectionFindings = (context: Context, entry: CollectionEntry, schema: S.Top): ReadonlyArray<PointerFinding> => {
   const key = entryKey(entry)
   const dot = Str.lastIndexOf(".")(entry.of)
-  // The element is resolved from the class's own variants, not from Enrolled.ts's table, which only P10 reads.
+  // The element is resolved from the class's own variants, not from Enrolled.data.ts's table, which only P10 reads.
   const element = O.flatMap(dot, (index) =>
     O.flatMap(R.get(context.enrolled, Str.slice(0, index)(entry.of)), (owner) =>
       O.flatMap(ownVariants(owner), (own) =>
@@ -744,10 +748,10 @@ export const pointerFindings = (input: PointerInput): ReadonlyArray<PointerFindi
   const listed = R.keys(input.enrolled)
   const p1 = [
     ...A.map(A.difference(keys, listed), (key) =>
-      finding("P1", key, O.none(), "enrolment.json lists it, Enrolled.ts does not")
+      finding("P1", key, O.none(), "enrolment.json lists it, Enrolled.data.ts does not")
     ),
     ...A.map(A.difference(listed, keys), (key) =>
-      finding("P1", key, O.none(), "Enrolled.ts maps it, enrolment.json does not")
+      finding("P1", key, O.none(), "Enrolled.data.ts maps it, enrolment.json does not")
     ),
     ...A.map(
       A.filter(A.dedupe(keys), (key) => A.filter(keys, (other) => other === key).length > 1),
@@ -803,7 +807,7 @@ export const pointerFindings = (input: PointerInput): ReadonlyArray<PointerFindi
   )
   const strayVariants = A.map(
     A.filter(R.keys(input.variants), (key) => !A.contains(recordKeys, key)),
-    (key) => finding("P10", key, O.none(), "Enrolled.ts maps variants for an entry that is not an enrolled record")
+    (key) => finding("P10", key, O.none(), "Enrolled.data.ts maps variants for an entry that is not an enrolled record")
   )
   return [...p1, ...perEntry, ...p11, ...strayRows, ...strayVariants]
 }

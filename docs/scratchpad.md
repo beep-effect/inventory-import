@@ -47,7 +47,7 @@ the test's name says it was not run, and it was checked by hand.
 | --- | --- |
 | `probe` | A plain function, the same as an Effect, and a test of both. It imports `@inventory/kernel/Role`, to show that any package is imported by its name |
 | `service` | A `Context.Service`, its twin for tests with everything in memory, something that uses it, and a test through the twin |
-| `screen` | A page of its own (`index.html`, `main.tsx`), a screen from the design system's components over atoms, and a test of the atoms. Served by `scratch:serve`; the app never loads it |
+| `screen` | A page of its own (`index.html`, `web.main.tsx`), a screen from the design system's components over atoms, and a test of the atoms. Served by `scratch:serve`; the app never loads it |
 | `verify` | An aggregate the prover reads (`<Name>.aggregate.ts`), a story that runs its model and a proof of its rules. It takes `@alchemy.run/domain` from the root's install: until a package asks for it, `scratch:new` refuses this template and says so. An event or a rejection is built with `.make` in every file, the aggregate included: the prover reads it as the instance it builds (the repository's third patch to the library, `docs/patches.md`) |
 
 ## What is and is not enforced inside it
@@ -131,7 +131,7 @@ import the packages, and `scratch:list` shows that it is still there.
 - **`bun run check` reads it for three things only:** an import of it from anywhere else (`boundaries:check`), a key
   (`keys:check`) and a home path or a private folder (`private-paths:check`). No other check, the formatter included,
   reads it, and an edit inside an experiment changes the cache key of those three tasks only.
-- **Its configuration is the CLI's** (`packages/tooling/tool/cli/src/commands/Scratch/Scratch.config.ts`):
+- **Its configuration is the CLI's** (`packages/tooling/tool/cli/src/commands/Scratch/ScratchFiles.data.ts`):
   `scratch:new` writes a file that is missing, `scratch:check` names one that differs, and the CLI's slow test of the
   templates builds its scratchpad from those texts, so CI reads nothing of this folder.
 - Turbo runs no task in it: it has no `check`, `lint`, `test` or `build` script.

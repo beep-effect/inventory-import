@@ -25,7 +25,7 @@ and the decisions behind them in `DECISIONS.md`.
 | A spreadsheet to edit in bulk | `DataGrid` + `useDataGrid` from the tablecn registry (TanStack Table 9, virtualised) | `packages/ui/src/components/data-grid/` |
 | Something on its way | `PageHeaderSkeleton`, `TableSkeleton`, `TablePageSkeleton`, `ReviewSkeleton`, `UploadSkeleton`, `StepsSkeleton` in the real boxes | `@inventory/ui/Skeletons` (`packages/ui/src/Skeletons.component.tsx`) |
 | A failure, in words | `sayError(error)`: title, sentence and every problem; `toastError`; `answeredByLine` for which path answered | `@inventory/client/SayError`; `answeredByLine` in `lib/answeredBy.ts` |
-| Every problem of a form at once | `formProblems` and `problemOf`, shown with `FieldError` under each field (the record editor reads its form with `readRecordForm` from the domain instead) | `lib/form.ts`, `pages/ItemEditor.tsx` |
+| Every problem of a form at once | `formProblems` and `problemOf`, shown with `FieldError` under each field (the record editor reads its form with `readRecordForm` from the domain instead) | `lib/Form.rules.ts`, `pages/ItemEditor.tsx` |
 | Reading and writing the API | `makeApiAtoms(tag)`: `query` (a read as an atom), `write`, `ask`, `send`; `invalidate(keys)`; `optimisticWrite`; each package's keys | `@inventory/client/Api`, `@inventory/client/OptimisticAtoms`; `packages/catalog/web/src/Catalog.keys.ts`, `packages/access/web/src/Access.keys.ts` |
 | Act on selected rows or cells | `ActionBar`, passed to `DataGrid` as `actionBar` | `packages/ui/src/components/action-bar.tsx` |
 | A change before it happens | `ProposedValue`: `<del>` and `<ins>` with hidden "was" and "now" | `packages/ui/src/ProposedValue.component.tsx` |
@@ -351,7 +351,7 @@ const save = useAtomSet(saveRecord)
   server knows (a confirm, a take-back, adding a person by email) is `ask` and shows its progress instead. A write is
   sent again only by `send` and `write`, and only for a failure that may pass.
 - **Every problem of a form at once**: run every field's check (`readRecordForm` in `packages/catalog/contract/src/Item/Item.read.ts`, or
-  `formProblems` from `lib/form.ts`), show each under its field with `FieldError`, and send nothing while one is
+  `formProblems` from `lib/Form.rules.ts`), show each under its field with `FieldError`, and send nothing while one is
   open. In the record editor an empty Name and a price with three decimals are both named after one press.
 - **A failure in words**: `sayError(error)` gives `{ title, sentence, problems }` for any failure the browser can
   meet (a typed API error, a refused request with every field named, the network, a server error, an answer that
@@ -369,7 +369,7 @@ const save = useAtomSet(saveRecord)
 Every table is one of three: tablecn's `DataTable` paged by the server (the Records page), `RecordsTable` for a list
 the page already holds (People, a result's rows, the parent table of records with a parent), or the `ReviewRegion`
 (rows to decide on; `embedded` beside a parent table, [the review region](review-table.md)). The lint refuses a
-hand-rolled `table`, `tr` or `td` outside `@inventory/ui`. Each page is its own chunk (`Workspace.tsx`), so the
+hand-rolled `table`, `tr` or `td` outside `@inventory/ui`. Each page is its own chunk (`Workspace.component.tsx`), so the
 table code loads with the first page that has one.
 
 ## Effect DevTools (development only)
@@ -392,10 +392,10 @@ editor extension.
 - **Never in production**: `devToolsLayer` is `Layer.empty` unless `import.meta.env.DEV`, so the build drops it.
   Checked by building with `VITE_EFFECT_DEVTOOLS=true` and searching every built asset for `34437`,
   `DevToolsClient` and `MetricsSnapshot`: none.
-- One runtime has it: `appRuntime` in `lib/api.ts` merges the API client and `devToolsLayer`, and `browserRuntime`
-  (`lib/runtime.ts`) is that same runtime, so the tab has one connection. Never build a second runtime with it.
+- One runtime has it: `appRuntime` in `lib/Api.runtime.ts` merges the API client and `devToolsLayer`, and `browserRuntime`
+  (`lib/Browser.runtime.ts`) is that same runtime, so the tab has one connection. Never build a second runtime with it.
 - **The Worker's spans too**: put `EFFECT_DEVTOOLS_URL=ws://localhost:34437` in `.dev.vars` and restart `bun run dev`.
-  Each request builds its own client and sends its spans after the answer (`src/server/RequestTelemetry.ts`); with
+  Each request builds its own client and sends its spans after the answer (`src/server/RequestTelemetry.service.ts`); with
   nothing listening, one request waits up to a second and the next thirty seconds skip it. A production build has
   none of it.
 

@@ -8,7 +8,7 @@ status: draft
 
 ## Headers
 
-- **Production headers on every response** (`public/_headers` for the app, `src/server/security.ts` for the API): a
+- **Production headers on every response** (`public/_headers` for the app, `src/server/Security.rules.ts` for the API): a
   content security policy with no inline script and no outside origin, HSTS in production, `X-Content-Type-Options:
   nosniff`, `X-Frame-Options: DENY` with `frame-ancestors 'none'`, a strict `Referrer-Policy`, same-origin
   `Cross-Origin-Opener-Policy` and `Cross-Origin-Resource-Policy`, and `Cross-Origin-Embedder-Policy: require-corp`.

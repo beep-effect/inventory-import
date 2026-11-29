@@ -19,7 +19,7 @@ import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
-import { type Collector, exporterFor, ModelTelemetry, ModelWorkerCollector } from "../src/Telemetry.ts"
+import { type Collector, exporterFor, ModelTelemetry, ModelWorkerCollector } from "../src/Telemetry.layer.ts"
 
 /** A collector as the stack hands it for staging: its base address and its header. */
 const staging: Collector = {

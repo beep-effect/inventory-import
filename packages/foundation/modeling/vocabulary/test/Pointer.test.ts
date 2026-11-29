@@ -27,7 +27,7 @@ import {
   SchemaMarks,
   TermReading,
   Unmarked
-} from "../src/Pointer.mark.ts"
+} from "../src/Pointer.ts"
 
 const $I = $VocabularyId.create("PointerTest")
 const iri = "https://example.org/library/ontology/"

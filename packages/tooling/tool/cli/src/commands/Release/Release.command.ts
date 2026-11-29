@@ -12,7 +12,7 @@ import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 import { emit } from "../../Report.schema.ts"
 import { Repo } from "../../Repo.service.ts"
-import { checkFull, deployable, release, releaseSentence, tagSentence, verifyHead, verifyTag } from "./Release.rules.ts"
+import { checkFull, deployable, release, releaseSentence, tagSentence, verifyHead, verifyTag } from "./Release.task.ts"
 
 const kind = Argument.ChoiceWithValue("kind", [
   ["major", "major"],

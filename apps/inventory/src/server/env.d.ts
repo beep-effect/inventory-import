@@ -1,9 +1,9 @@
 // Bindings and variables from wrangler.jsonc, plus secrets from .dev.vars (local) or the stack's `env` (deployed).
-// Only worker.ts reads `env`, and only to pass the D1 binding and to build the ConfigProvider that src/server/Settings.ts
+// Only worker.main.ts reads `env`, and only to pass the D1 binding and to build the ConfigProvider that src/server/Settings.config.ts
 // reads every setting through. Valid values for each are in .dev.vars.example.
 interface Env {
   readonly DB: D1Database
-  /** The coarse limit's counter: 30 in 60 seconds for each key (AddressLimit.ts). */
+  /** The coarse limit's counter: 30 in 60 seconds for each key (AddressLimit.service.ts). */
   readonly ABUSE_LIMIT: RateLimit
   /**
    * The service binding to the model's Worker (Models.ts), which the stack declares under `bun run dev:alchemy` and

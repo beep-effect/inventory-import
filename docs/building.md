@@ -19,7 +19,7 @@ Design in this order. Do not start from the UI.
    don't validate: payloads, database rows and model output are decoded through a Schema. File cells are read by
    small functions that return a value or a reason naming the column and value: a Schema error is not a sentence
    for the person.
-2. **Contract** in the same package (`Catalog.contract.ts`; `src/api/v1/Api.ts` adds the group): endpoints under
+2. **Contract** in the same package (`Catalog.contract.ts`; `src/api/v1/Api.contract.ts` adds the group): endpoints under
    `/api/v1` (sign-in's `/api/auth/*` never),
    payloads, every expected failure as a `Schema.TaggedError` with an `httpApiStatus`. Pattern 2 in
    `docs/patterns.md` has a path parameter and several failures.
@@ -27,8 +27,8 @@ Design in this order. Do not start from the UI.
    (`Item/ItemStore.port.ts`), its Layer on D1 in the host package (`ItemStore.adapter.ts`). SQL lives in the host only, every
    statement through a Schema (`SqlSchema` for a read, `D1.statement` run with `run` or `batch` of `@beep/d1/D1` for a write).
 4. **Handler** in the model package (`Item/Items.handler.ts`: what each endpoint does, the ports resolved once);
-   the group Layer is built in `src/server/handlers.ts`, and the adapter added to `servicesWith` in
-   `src/server/App.ts`.
+   the group Layer is built in `src/server/App.handlers.ts`, and the adapter added to `servicesWith` in
+   `src/server/App.layer.ts`.
 5. **UI** in the web package (`ItemsPage.screen.tsx`). A read is an atom, made once at module level:
    `catalogApi.query((api) => api.group.endpoint(...), { reactivityKeys })` (the package's `Catalog.runtime.ts`, from
    `makeApiAtoms` in `@inventory/client/Api`), read with `useAtomValue`, with loading, empty and error states; what a
@@ -36,7 +36,7 @@ Design in this order. Do not start from the UI.
    `optimisticWrite` (`@inventory/client/OptimisticAtoms`; copy `ItemEditor.screen.tsx` or the People page's role
    change); a write whose outcome only the server knows (a confirm, a take-back) is `catalogApi.ask` and shows its
    progress instead. A screen's own state is an atom too ("UI" in [ui](ui.md), "State is atoms"). A new page is one line in
-   `appPages` and one branch in `Workspace.tsx`.
+   `appPages` and one branch in `Workspace.component.tsx`.
 6. **Test** the rule that would hurt most if it were wrong ("Tests" below).
 
 ## Effect (version 4)
@@ -58,7 +58,7 @@ this repo, check it in `node_modules/effect/src/` or the guides in `node_modules
   `Data.taggedEnum`'s `$is` and `$match`, a `Schema.TaggedUnion`'s `guards`, `isAnyOf` and `match`, `Match.valueTags`
   for plain data, `Schema.is` of one error class. Never `x._tag === "A"` or `switch (x._tag)`:
   `bun run check` refuses both, in every src and test folder (`tags:check`).
-- `bun run typecheck` catches wiring mistakes (a missing Layer shows as a type error in `worker.ts`). Run it early.
+- `bun run typecheck` catches wiring mistakes (a missing Layer shows as a type error in `worker.main.ts`). Run it early.
 - A route beside the HttpApi (a frame document, a stream) has its own shape: pattern 6 in `docs/patterns.md`.
 
 ### The model's blocks: what Verify reads
@@ -157,10 +157,10 @@ The API runs in workerd, locally and deployed. Measured in this repo:
   server step that stages a file answers 200 with `StagingOutcome`, what it made or that problem.
 - **PDFs**: `unpdf` reads text from a PDF in the browser and in the Worker. Nothing for PDFs is installed.
 - **Secrets** and settings come from `wrangler.jsonc` `vars` and `.dev.vars` locally, and from the stack deployed
-  (`packages/infra/src/Inventory.stack.ts`, the Worker's `env`), and are read only through `src/server/Settings.ts` (secrets as `Config.Redacted`; pattern 9). No agent reads or
+  (`packages/infra/src/Inventory.stack.ts`, the Worker's `env`), and are read only through `src/server/Settings.config.ts` (secrets as `Config.Redacted`; pattern 9). No agent reads or
   prints `.dev.vars`: the app and the project's scripts read it themselves. New bindings are
   declared in `wrangler.jsonc` and typed in `src/server/env.d.ts`; each new variable goes in `.dev.vars.example`.
-- **Security headers** are in `public/_headers` (static files) and `src/server/security.ts` (API): nothing from
+- **Security headers** are in `public/_headers` (static files) and `src/server/Security.rules.ts` (API): nothing from
   another origin, no inline `<script>`. Check `bun run preview` if you add anything that loads a resource.
 - A request whose payload does not match its Schema gets a `400` problem document naming every wrong field and its
   rule (`HttpApiMiddleware.ProblemDetails` on the `Api`). Bound every string in a payload (`Schema.isMaxLength`).

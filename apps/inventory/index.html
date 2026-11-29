@@ -14,11 +14,11 @@
     <!-- The page colour of the light theme. ThemeProvider updates it when the theme changes. -->
     <meta name="theme-color" content="#ffffff" />
     <script src="/theme-init.js"></script>
-    <!-- Who is signed in, asked for while the page's code downloads (useActor in src/web/lib/actor.ts reads it). -->
+    <!-- Who is signed in, asked for while the page's code downloads (useActor in src/web/lib/Actor.atoms.ts reads it). -->
     <link rel="preload" href="/api/v1/identity/session" as="fetch" crossorigin />
   </head>
   <body>
     <div id="root"></div>
-    <script type="module" src="/src/web/main.tsx"></script>
+    <script type="module" src="/src/web/web.main.tsx"></script>
   </body>
 </html>

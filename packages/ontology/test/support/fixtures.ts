@@ -22,7 +22,7 @@ import contactsFixture from "../../../../explorations/erp-ontology/assets/requir
 import contactsQuery from "../../../../explorations/erp-ontology/assets/requirements/cq/CQ-P03.rq?raw"
 import suttonPartyFixture from "../../../../explorations/erp-ontology/assets/requirements/cq/sutton-party.ttl?raw"
 import ontologyText from "../../generated/inventory.owl.ttl?raw"
-import { threadHandWritten } from "../../src/Thread.ts"
+import { threadHandWritten } from "../../src/Thread.rules.ts"
 
 /** Every hand-written fixture text, by the name of its file. */
 export const handWrittenFixtures: ReadonlyArray<readonly [name: string, text: string]> = [

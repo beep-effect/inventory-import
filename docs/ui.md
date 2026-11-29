@@ -26,7 +26,7 @@ only where it means something.
 - **Red text is `text-destructive`.** `bg-danger text-danger-foreground` is the tinted pair for chips and cells;
   `text-danger` alone is the pale tint and unreadable as text.
 - **One filled primary button per surface**, last in the top-right action group. Other actions are outline or ghost.
-- **Tables** are the main surface: the workspace's frame already gives every page the full width (`Workspace.tsx`
+- **Tables** are the main surface: the workspace's frame already gives every page the full width (`Workspace.component.tsx`
   passes `fill` to `AppShell`), no card around the table, about 36px rows, no zebra, the record's name first in
   semibold. `Table` already draws the grid (hairline row and column lines, a 36px
   header row with grey labels): do not restyle `TableHead`.
@@ -36,7 +36,7 @@ only where it means something.
   "Not set" in muted text. Never show "null", "N/A" or "-".
 - **Status** is words plus colour, never colour alone: `StatusPill`, mapped once: Ready `info`, Needs a decision
   `warning`, Cannot import `danger`, Imported `success`, Already there `neutral`, Draft `outline`. The words are each set once: the review region's defaults (Needs you, Can't fix
-  here, Ready, Left out, All, Already there, …) in `defaultReviewWords` (`packages/review/src/ReviewWords.words.ts`), passed as
+  here, Ready, Left out, All, Already there, …) in `defaultReviewWords` (`packages/review/src/ReviewWords.data.ts`), passed as
   `words` on the region, and the import's (Created, Already there, Not imported, Taken back, All) in `importWords`
   (`packages/catalog/web/src/internal/format.tsx`): change them there, and nowhere else.
 - **An import reads as steps**, and the app's already does (`packages/catalog/web/src/ImportPage.screen.tsx`): Upload, Match (our field
@@ -56,7 +56,7 @@ only where it means something.
   and sits before the number columns; row buttons stay in reach with `data-sticky="end"` on the cell and its header
   (`table.tsx` draws the sticky edge; a collapsed table border does not stick). A plain helper is never named
   `useSomething`: the linter reads it as a hook.
-- **The shell names the job**: `AppShell` `title` (in `App.tsx` and `Workspace.tsx`) and `<title>` in `index.html`.
+- **The shell names the job**: `AppShell` `title` (in `App.component.tsx` and `Workspace.component.tsx`) and `<title>` in `index.html`.
   **The `h1` is the job** ("Review records"); the file name, row count and duplicate
   rule go in the grey line under it.
 - **Title row**: `PageHeader` (`flex flex-wrap justify-between gap-4`, title block `min-w-0 flex-1 basis-60`, actions
