@@ -1,6 +1,10 @@
-// Proves `DecidingGroup`, the decision behind one act on a group of rows, for every state of the import and the
-// group and every input: its own 20 rules, and every rule of the two aggregates it records on. A rule that is no
-// longer proved fails here by name, with the state and the command the solver found. Seconds, in `prove`.
+/**
+ * Proves `DecidingGroup`, the decision behind one act on a group of rows, for every state of the import and the
+ * group and every input: its own 20 rules, and every rule of the two aggregates it records on. A rule that is no
+ * longer proved fails here by name, with the state and the command the solver found. Seconds, in `prove`.
+ *
+ * @packageDocumentation
+ */
 import * as Prove from "@alchemy.run/domain/Prove"
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"

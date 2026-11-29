@@ -1,9 +1,13 @@
-// Gate 4's rules on a small vocabulary of an example library, not this repository's: the valid one gives no finding,
-// and each copy changed to break one rule gives that rule's findings and no other. The decision log is text handed
-// in, so C12's planted number 999 changes no committed file. The party slice's constructs (a category, a retirement,
-// a gist property, an identity criterion's basis) are planted on copies too, each beside a near miss that passes; the
-// gist properties C9 compares with are written on planted gist lists only, never read from gist's file, one of them as
-// decision 153 read gist 14.1.0: no domain and no range.
+/**
+ * Gate 4's rules on a small vocabulary of an example library, not this repository's: the valid one gives no finding,
+ * and each copy changed to break one rule gives that rule's findings and no other. The decision log is text handed
+ * in, so C12's planted number 999 changes no committed file. The party slice's constructs (a category, a retirement,
+ * a gist property, an identity criterion's basis) are planted on copies too, each beside a near miss that passes; the
+ * gist properties C9 compares with are written on planted gist lists only, never read from gist's file, one of them as
+ * decision 153 read gist 14.1.0: no domain and no range.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import { IdentityCriterion, Vocabulary } from "@beep/vocabulary/Model"
 import * as A from "effect/Array"

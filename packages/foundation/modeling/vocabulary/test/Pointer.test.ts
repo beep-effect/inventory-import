@@ -1,6 +1,10 @@
-// A mark placed in each position of report 14 section 3.1 is read back as written, a position with no mark reads as
-// none, and a name outside the registry a maker was bound to is a type error. The vocabulary is an example library's,
-// not this repository's: the package names no term of any one vocabulary.
+/**
+ * A mark placed in each position of report 14 section 3.1 is read back as written, a position with no mark reads as
+ * none, and a name outside the registry a maker was bound to is a type error. The vocabulary is an example library's,
+ * not this repository's: the package names no term of any one vocabulary.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import { assertDefined } from "@effect/vitest/utils"
 import type { Curie, VocabShape } from "@beep/identity/Vocab"

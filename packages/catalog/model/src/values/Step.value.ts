@@ -1,4 +1,8 @@
-// A step is only the label of an act the person can undo: the rows of one group act share it.
+/**
+ * A step is only the label of an act the person can undo: the rows of one group act share it.
+ *
+ * @packageDocumentation
+ */
 import * as S from "effect/Schema"
 
 /** The id the screen gives one act at the press: never empty. The rows of a group act share it. */

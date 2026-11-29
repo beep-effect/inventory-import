@@ -1,7 +1,11 @@
-// The theme, as atoms: what the person chose (kept in localStorage under "theme", as the script in index.html reads it
-// before the first paint), whether the device is set to dark, and the theme that follows from the two. The rule this
-// file protects: the class on <html> and the browser's bar colour are written by the atom that derives the theme,
-// mounted once at the root, never from a render.
+/**
+ * The theme, as atoms: what the person chose (kept in localStorage under "theme", as the script in index.html reads it
+ * before the first paint), whether the device is set to dark, and the theme that follows from the two. The rule this
+ * file protects: the class on <html> and the browser's bar colour are written by the atom that derives the theme,
+ * mounted once at the root, never from a render.
+ *
+ * @packageDocumentation
+ */
 import { useAtomMount, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as O from "effect/Option"
 import * as Atom from "effect/reactivity/Atom"

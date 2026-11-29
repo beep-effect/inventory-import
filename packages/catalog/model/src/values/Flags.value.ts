@@ -1,4 +1,8 @@
-// A row's decision as the review's model holds it: text it carries and never reads inside.
+/**
+ * A row's decision as the review's model holds it: text it carries and never reads inside.
+ *
+ * @packageDocumentation
+ */
 import * as S from "effect/Schema"
 
 /**

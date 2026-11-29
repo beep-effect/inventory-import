@@ -1,6 +1,10 @@
-// What the OpenAPI document says that the contract's own types cannot: corrections made to the generated document
-// only (`OpenApi.Transform` on the `Api`, applied last). Nothing here changes a route, a payload or an answer; the
-// one thing not to break is that every line below states what the server already does, never what it should do.
+/**
+ * What the OpenAPI document says that the contract's own types cannot: corrections made to the generated document
+ * only (`OpenApi.Transform` on the `Api`, applied last). Nothing here changes a route, a payload or an answer; the
+ * one thing not to break is that every line below states what the server already does, never what it should do.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"

@@ -1,15 +1,19 @@
-// The whole usage model under Verify: the allowance's proof again, then a search of every sequence of up to three
-// commands through its Apis, each event delivered twice, and 200 longer walks of commands picked at random, each run
-// on the real model as a story. The allowance's rules are proved for every state and every input; the `sometimes`
-// rule is only reached, which means one sequence was found; the view is only searched.
-//
-// Two things of the library's hold the rules (Benjamin, 2026-11-22: "Lock plus the library's proved list"). The lock
-// file beside this test keeps every rule as it is written: a rule taken out or renamed fails here, and so does one
-// whose text changes, except an aggregate's invariant that still says at least as much, which is locked again as
-// written. In CI a rule the file does not list fails too, and nothing is written. To change a rule on purpose, run
-// this once with UPDATE_VERIFY_LOCK=1 and commit the file: never to make a failing run pass. And Verify's
-// `require.proved` names every rule that must stay proved, given as the lock's rules of the kinds a proof covers, so
-// the two never disagree and nothing is listed twice.
+/**
+ * The whole usage model under Verify: the allowance's proof again, then a search of every sequence of up to three
+ * commands through its Apis, each event delivered twice, and 200 longer walks of commands picked at random, each run
+ * on the real model as a story. The allowance's rules are proved for every state and every input; the `sometimes`
+ * rule is only reached, which means one sequence was found; the view is only searched.
+ *
+ * Two things of the library's hold the rules (Benjamin, 2026-11-22: "Lock plus the library's proved list"). The lock
+ * file beside this test keeps every rule as it is written: a rule taken out or renamed fails here, and so does one
+ * whose text changes, except an aggregate's invariant that still says at least as much, which is locked again as
+ * written. In CI a rule the file does not list fails too, and nothing is written. To change a rule on purpose, run
+ * this once with UPDATE_VERIFY_LOCK=1 and commit the file: never to make a failing run pass. And Verify's
+ * `require.proved` names every rule that must stay proved, given as the lock's rules of the kinds a proof covers, so
+ * the two never disagree and nothing is listed twice.
+ *
+ * @packageDocumentation
+ */
 import { Story } from "@alchemy.run/domain/Story"
 import * as Verify from "@alchemy.run/domain/Verify"
 import * as NodeServices from "@effect/platform-node/NodeServices"

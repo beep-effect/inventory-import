@@ -1,4 +1,8 @@
-// The rejection both the allowance's command and its view return.
+/**
+ * The rejection both the allowance's command and its view return.
+ *
+ * @packageDocumentation
+ */
 import * as Domain from "@alchemy.run/domain"
 
 /**

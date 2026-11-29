@@ -1,5 +1,9 @@
-// The Promise ban: each use is refused where it stands, a module's own `.then` or `.catch` passes, an entry point
-// may run an Effect as a Promise, and the lists only shrink.
+/**
+ * The Promise ban: each use is refused where it stands, a module's own `.then` or `.catch` passes, an entry point
+ * may run an Effect as a Promise, and the lists only shrink.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"

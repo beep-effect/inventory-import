@@ -1,17 +1,21 @@
-// Gate 8, the question suite (report 14 sections 5 and 6.8; decision 120): CQ-P06 and CQ-P11 asked of
-// `threadGraph()` in Oxigraph, with no reasoner, and the party slice's CQ-P01, CQ-P02, CQ-P09, CQ-P04, the CQ-P05 ASK,
-// CQ-P07 and CQ-P03 asked of their hand-written fixtures, which no record holds (report 18 section 10). Every question walks
-// `rdf:type/rdfs:subClassOf*` and is asked of its graph with the committed OWL file beside it (decision 27), so a node
-// typed by a subclass is found.
-//
-// The expected rows below are the lock on each question's answer (decision 118): there is no lock file and no update
-// flag. A commit that changes them says so, and the release notes name the question with its old and its new answer.
-// Every expected IRI is built from the vocabulary's base and namespace, never written out.
-//
-// Each must-fail case changes one thing and shows the answer change: M1 to M3 the graph after the lift, M4 the
-// record's value, M5 the query, M6 and M7 the mark on the record. Two of them are forbidden conclusions of the goal's
-// SPEC: ban 3 is M5 and ban 4 is M3. The three guards of section 4.4 keep the hand-written part from answering for
-// the lift.
+/**
+ * Gate 8, the question suite (report 14 sections 5 and 6.8; decision 120): CQ-P06 and CQ-P11 asked of
+ * `threadGraph()` in Oxigraph, with no reasoner, and the party slice's CQ-P01, CQ-P02, CQ-P09, CQ-P04, the CQ-P05 ASK,
+ * CQ-P07 and CQ-P03 asked of their hand-written fixtures, which no record holds (report 18 section 10). Every question walks
+ * `rdf:type/rdfs:subClassOf*` and is asked of its graph with the committed OWL file beside it (decision 27), so a node
+ * typed by a subclass is found.
+ *
+ * The expected rows below are the lock on each question's answer (decision 118): there is no lock file and no update
+ * flag. A commit that changes them says so, and the release notes name the question with its old and its new answer.
+ * Every expected IRI is built from the vocabulary's base and namespace, never written out.
+ *
+ * Each must-fail case changes one thing and shows the answer change: M1 to M3 the graph after the lift, M4 the
+ * record's value, M5 the query, M6 and M7 the mark on the record. Two of them are forbidden conclusions of the goal's
+ * SPEC: ban 3 is M5 and ban 4 is M3. The three guards of section 4.4 keep the hand-written part from answering for
+ * the lift.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import { RdfVocab } from "@beep/vocabulary/Rdf"
 import { Member } from "@inventory/kernel/Member"

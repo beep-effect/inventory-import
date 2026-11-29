@@ -1,8 +1,12 @@
-// The only CSV parser in the package: a push machine. `push(state, chunk)` reads one chunk and returns the next state
-// with the records and findings the chunk completed; `end(state)` flushes the last record. Splitting the input
-// anywhere gives the same records and findings (the chunk-invariance law in Csv.property.test.ts). Inside one chunk
-// the state lives in local variables, for speed; a `MachineState` value is built only at the chunk's end. Engine code
-// never imports the `Csv` facade: it returns findings as schema values and the facade decides what fails.
+/**
+ * The only CSV parser in the package: a push machine. `push(state, chunk)` reads one chunk and returns the next state
+ * with the records and findings the chunk completed; `end(state)` flushes the last record. Splitting the input
+ * anywhere gives the same records and findings (the chunk-invariance law in Csv.property.test.ts). Inside one chunk
+ * the state lives in local variables, for speed; a `MachineState` value is built only at the chunk's end. Engine code
+ * never imports the `Csv` facade: it returns findings as schema values and the facade decides what fails.
+ *
+ * @packageDocumentation
+ */
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import type * as A from "effect/Array"
 import * as Effect from "effect/Effect"

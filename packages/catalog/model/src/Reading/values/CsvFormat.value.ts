@@ -1,4 +1,8 @@
-// How a CSV was read: its separator and its encoding.
+/**
+ * How a CSV was read: its separator and its encoding.
+ *
+ * @packageDocumentation
+ */
 import * as S from "effect/Schema"
 
 /** How a CSV was read. */

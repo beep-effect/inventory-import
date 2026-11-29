@@ -1,16 +1,20 @@
-// An in-memory copy of the kernel's vocabulary literal that holds each construct step 1 of the party slice added to
-// the metamodel, written so gate 4 finds it coherent: a category, `Party`, over `Person` and `Organization` (decision
-// 12); a retired class, relation, attribute, scheme and concept, replaced or withdrawn, each holding an axiom its
-// retirement drops: a category parent, a domain, a class range, a gist parent, a class assertion (decision 33); a
-// relation and an attribute
-// under a gist property (decision 16); and an attribute stated as a boolean. Gates 3 and 4 and the projector are tried
-// on it, and on copies of it with one mistake planted, while the kernel's module and the committed exception list stay
-// as they are (PLAN, step 2).
-//
-// Nothing here is a term anyone accepted. `Party` is decision 12's category with text of this test's own, kept over the
-// kernel's accepted `Party` (decision 176) so the projection tests read the copy's own sentences, and its exception
-// entry replaces the committed one. The gist list is the kernel's with `plantedAttribute` added, which is no gist name
-// at all, given a domain and a range only so the tests can see that neither reaches the Turtle.
+/**
+ * An in-memory copy of the kernel's vocabulary literal that holds each construct step 1 of the party slice added to
+ * the metamodel, written so gate 4 finds it coherent: a category, `Party`, over `Person` and `Organization` (decision
+ * 12); a retired class, relation, attribute, scheme and concept, replaced or withdrawn, each holding an axiom its
+ * retirement drops: a category parent, a domain, a class range, a gist parent, a class assertion (decision 33); a
+ * relation and an attribute
+ * under a gist property (decision 16); and an attribute stated as a boolean. Gates 3 and 4 and the projector are tried
+ * on it, and on copies of it with one mistake planted, while the kernel's module and the committed exception list stay
+ * as they are (PLAN, step 2).
+ *
+ * Nothing here is a term anyone accepted. `Party` is decision 12's category with text of this test's own, kept over the
+ * kernel's accepted `Party` (decision 176) so the projection tests read the copy's own sentences, and its exception
+ * entry replaces the committed one. The gist list is the kernel's with `plantedAttribute` added, which is no gist name
+ * at all, given a domain and a range only so the tests can see that neither reaches the Turtle.
+ *
+ * @packageDocumentation
+ */
 import type { Vocabulary } from "@beep/vocabulary/Model"
 import type { ExceptionList } from "@beep/vocabulary/Rules"
 import { vocabulary } from "@inventory/kernel/Terms"

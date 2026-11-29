@@ -1,5 +1,9 @@
-// What the catalog's tables hold in memory, a row of each: the shapes `Catalog.memory.ts` keeps its state in.
-// Its package's own: the twins and their steps read them, and no other file does.
+/**
+ * What the catalog's tables hold in memory, a row of each: the shapes `Catalog.memory.ts` keeps its state in.
+ * Its package's own: the twins and their steps read them, and no other file does.
+ *
+ * @packageDocumentation
+ */
 import { Change } from "@inventory/catalog-contract/Import/Change.read"
 import { RowDecision } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"

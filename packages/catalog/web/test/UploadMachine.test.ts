@@ -1,6 +1,10 @@
-// What the upload screen says about how far it is. The rule that would hurt most if wrong: the screen never says more
-// rows are done than there are ("Saving 51,000 of 50,000 rows"), whatever the estimate did and however often a piece
-// was sent again.
+/**
+ * What the upload screen says about how far it is. The rule that would hurt most if wrong: the screen never says more
+ * rows are done than there are ("Saving 51,000 of 50,000 rows"), whatever the estimate did and however often a piece
+ * was sent again.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { rowsAbout, savedRows } from "@inventory/catalog-model/Staging/Upload.rules"

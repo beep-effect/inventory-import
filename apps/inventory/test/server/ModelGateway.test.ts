@@ -1,11 +1,15 @@
-// The allowance's gateway as the site's Worker composes it under `dev:alchemy` and deployed (usage-03): the gateway's
-// Layer (`ModelAllowanceOverUsage`) over the models reached by a binding (`Models.overBinding`), whose `fetch` is the
-// model Worker's own, in this process, on the memory host, behind the model Worker's own session over a lookup that
-// reads the cookie. What it holds: a take carries the person, the cookie and the page's member header of the request
-// being answered and nothing else of it, and is taken as that member; a take with no request to carry, or for a page
-// opened for somebody else, is not taken; the forty-first take of a day is used up, with the sentence a person reads;
-// and a model Worker that cannot be reached, or answers with a fault, is a defect, as a failed count on D1 was before. What it does not hold:
-// the Durable Objects host and the service binding itself (the harness test beside the stack test).
+/**
+ * The allowance's gateway as the site's Worker composes it under `dev:alchemy` and deployed (usage-03): the gateway's
+ * Layer (`ModelAllowanceOverUsage`) over the models reached by a binding (`Models.overBinding`), whose `fetch` is the
+ * model Worker's own, in this process, on the memory host, behind the model Worker's own session over a lookup that
+ * reads the cookie. What it holds: a take carries the person, the cookie and the page's member header of the request
+ * being answered and nothing else of it, and is taken as that member; a take with no request to carry, or for a page
+ * opened for somebody else, is not taken; the forty-first take of a day is used up, with the sentence a person reads;
+ * and a model Worker that cannot be reached, or answers with a fault, is a defect, as a failed count on D1 was before. What it does not hold:
+ * the Durable Objects host and the service binding itself (the harness test beside the stack test).
+ *
+ * @packageDocumentation
+ */
 import * as Domain from "@alchemy.run/domain"
 import { describe, expect, it } from "@effect/vitest"
 import { pageMemberHeader } from "@inventory/access-contract/Access.contract"

@@ -1,5 +1,9 @@
-// A read's `AsyncResult` in the words the catalog's screens draw by: the answer once there is one, the failure while
-// nothing is being asked again, and whether it is being asked again (shown from before meanwhile).
+/**
+ * A read's `AsyncResult` in the words the catalog's screens draw by: the answer once there is one, the failure while
+ * nothing is being asked again, and whether it is being asked again (shown from before meanwhile).
+ *
+ * @packageDocumentation
+ */
 import * as Cause from "effect/Cause"
 import * as O from "effect/Option"
 import * as AsyncResult from "effect/reactivity/AsyncResult"

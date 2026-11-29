@@ -1,7 +1,11 @@
-// What this browser keeps for the review between visits (the row height, each import's saved progress), as the
-// store `Atom.kvs` reads and writes: the read and the write are the atom's own, and no handler touches storage.
-// The one thing a reader must not break: a browser that keeps nothing (a private window, storage turned off, a full
-// disk) is not an error on the screen. The value is then held for the visit, and nothing is said.
+/**
+ * What this browser keeps for the review between visits (the row height, each import's saved progress), as the
+ * store `Atom.kvs` reads and writes: the read and the write are the atom's own, and no handler touches storage.
+ * The one thing a reader must not break: a browser that keeps nothing (a private window, storage turned off, a full
+ * disk) is not an error on the screen. The value is then held for the visit, and nothing is said.
+ *
+ * @packageDocumentation
+ */
 import { localStore, storedJson, refusal } from "./browser.ts"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"

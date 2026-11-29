@@ -1,6 +1,10 @@
-// The lists a save, a match and a confirm carry, the guard that holds each to what its judgement read, the save
-// itself, reopening and the two listings: a part of `ImportStore.adapter.ts`. The one thing not to break: every
-// statement of a save checks the same condition, in one batch.
+/**
+ * The lists a save, a match and a confirm carry, the guard that holds each to what its judgement read, the save
+ * itself, reopening and the two listings: a part of `ImportStore.adapter.ts`. The one thing not to break: every
+ * statement of a save checks the same condition, in one batch.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"

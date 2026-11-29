@@ -1,6 +1,10 @@
-// Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 2); no longer as its registry has it.
-// The dialog's handlers were `useCallback`s that nothing compares by identity, so they are plain functions. The one ref
-// left holds the "Create new rows" radio, a DOM node.
+/**
+ * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 2); no longer as its registry has it.
+ * The dialog's handlers were `useCallback`s that nothing compares by identity, so they are plain functions. The one ref
+ * left holds the "Create new rows" radio, a DOM node.
+ *
+ * @packageDocumentation
+ */
 "use client"
 
 import { Subscribe } from "@tanstack/react-table"

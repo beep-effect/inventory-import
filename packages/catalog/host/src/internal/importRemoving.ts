@@ -1,4 +1,8 @@
-// Removing an import nobody needs, in one batch: a part of `ImportStore.adapter.ts`.
+/**
+ * Removing an import nobody needs, in one batch: a part of `ImportStore.adapter.ts`.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"

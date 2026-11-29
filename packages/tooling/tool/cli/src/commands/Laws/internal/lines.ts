@@ -1,5 +1,9 @@
-// The lines of one source, for a law that says many places of it: where each line starts is read once, and a place is
-// found among them by halves. Counting the line ends before every place read the file once per place.
+/**
+ * The lines of one source, for a law that says many places of it: where each line starts is read once, and a place is
+ * found among them by halves. Counting the line ends before every place read the file once per place.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import * as Str from "effect/String"
 

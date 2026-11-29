@@ -1,7 +1,11 @@
-// What a confirm stores for each item of the file, and what the result reads back from it. Every plan the review can
-// make is written: a row that is left out or already there with its reason, only a left-out row saying who left it
-// out, and a row whose item was written with no reason and nobody. What is stored is read back as any version of the
-// app wrote it, so a past import's result and its download of left-out rows still open.
+/**
+ * What a confirm stores for each item of the file, and what the result reads back from it. Every plan the review can
+ * make is written: a row that is left out or already there with its reason, only a left-out row saying who left it
+ * out, and a row whose item was written with no reason and nobody. What is stored is read back as any version of the
+ * app wrote it, so a past import's result and its download of left-out rows still open.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import { maxReason, outcomeReasonOf, RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"

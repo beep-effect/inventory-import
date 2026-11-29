@@ -1,5 +1,9 @@
-// The rules of every step of an act on a group: what a decision may make of the state before it. Each is written as
-// it was in the aggregate's file, with its type on its name: the lock keeps a rule's text, and this is that text.
+/**
+ * The rules of every step of an act on a group: what a decision may make of the state before it. Each is written as
+ * it was in the aggregate's file, with its type on its name: the lock keeps a rule's text, and this is that text.
+ *
+ * @packageDocumentation
+ */
 import * as GroupState from "./Group.state.ts"
 
 /** One step of a group: the states around what a decision recorded on it. */

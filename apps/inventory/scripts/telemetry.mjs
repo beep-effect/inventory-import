@@ -1,8 +1,12 @@
-// The optional telemetry stack (telemetry/compose.yaml): Grafana's otel-lgtm image, in Docker.
-//   bun run telemetry        start it, wait until it answers, and say how to point the app at it
-//   bun run telemetry:down   stop it and remove its container (the data goes with it)
-// Ports: GRAFANA_PORT (3000), OTLP_HTTP_PORT (4318) and OTLP_GRPC_PORT (4317), from the environment.
-// `bun run dev` never starts it, and the app runs the same without it.
+/**
+ * The optional telemetry stack (telemetry/compose.yaml): Grafana's otel-lgtm image, in Docker.
+ *   bun run telemetry        start it, wait until it answers, and say how to point the app at it
+ *   bun run telemetry:down   stop it and remove its container (the data goes with it)
+ * Ports: GRAFANA_PORT (3000), OTLP_HTTP_PORT (4318) and OTLP_GRPC_PORT (4317), from the environment.
+ * `bun run dev` never starts it, and the app runs the same without it.
+ *
+ * @packageDocumentation
+ */
 import { spawnSync } from "node:child_process"
 import { fileURLToPath } from "node:url"
 import * as Effect from "effect/Effect"

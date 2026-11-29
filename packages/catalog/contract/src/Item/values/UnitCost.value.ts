@@ -1,4 +1,8 @@
-// A cost in US dollars, read from its digits as a decimal, never through a float, with what is worked out of it.
+/**
+ * A cost in US dollars, read from its digits as a decimal, never through a float, with what is worked out of it.
+ *
+ * @packageDocumentation
+ */
 import * as BigDecimal from "effect/BigDecimal"
 import * as Str from "effect/String"
 import * as S from "effect/Schema"

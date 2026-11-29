@@ -1,4 +1,8 @@
-// Whether a model can be asked: the answerer says so, and a feature with none goes straight to its rules.
+/**
+ * Whether a model can be asked: the answerer says so, and a feature with none goes straight to its rules.
+ *
+ * @packageDocumentation
+ */
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 /** Whether a model can be asked. With none, a feature goes straight to its rules and takes no call. */

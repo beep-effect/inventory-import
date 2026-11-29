@@ -1,4 +1,8 @@
-// The model provider the server can reach, which every answer a model gave names.
+/**
+ * The model provider the server can reach, which every answer a model gave names.
+ *
+ * @packageDocumentation
+ */
 import * as S from "effect/Schema"
 
 /** The model provider the server can reach. A union of one, so the wire keeps naming it. */

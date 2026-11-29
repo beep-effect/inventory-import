@@ -1,7 +1,11 @@
-// What a client of the catalog's model may send and read, one Api per kind of client. Today there is one, every
-// command, for Verify's search, the nightly walks and the test that every declaration says what it is; what a browser and what the server may send join it here as
-// their own Apis when the model is hosted. The one thing not to break: an Api names the model it serves and declares
-// no rule of its own, so the rules stay in `Catalog.model.ts`.
+/**
+ * What a client of the catalog's model may send and read, one Api per kind of client. Today there is one, every
+ * command, for Verify's search, the nightly walks and the test that every declaration says what it is; what a browser and what the server may send join it here as
+ * their own Apis when the model is hosted. The one thing not to break: an Api names the model it serves and declares
+ * no rule of its own, so the rules stay in `Catalog.model.ts`.
+ *
+ * @packageDocumentation
+ */
 import * as Domain from "@alchemy.run/domain"
 import { Catalog } from "./Catalog.model.ts"
 

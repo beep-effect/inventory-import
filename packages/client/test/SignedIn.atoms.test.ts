@@ -1,6 +1,10 @@
-// One page is one member's. While who is signed in is asked again the page keeps the member it had, and a write waits
-// for the answer; a write pressed for one member never goes as another; and what is typed, chosen or open is gone for
-// another member or another organization, and stays for the same one.
+/**
+ * One page is one member's. While who is signed in is asked again the page keeps the member it had, and a write waits
+ * for the answer; a write pressed for one member never goes as another; and what is typed, chosen or open is gone for
+ * another member or another organization, and stays for the same one.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"

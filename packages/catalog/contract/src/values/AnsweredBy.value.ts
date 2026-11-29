@@ -1,6 +1,10 @@
-// WHO ANSWERED. Every result a model may have helped with says which one produced it: a model (and whether it was a
-// fallback), or the rules, with the reason no model was used. One shape for every feature, so the screen says it the
-// same way everywhere and the table assistant does not keep a second one.
+/**
+ * WHO ANSWERED. Every result a model may have helped with says which one produced it: a model (and whether it was a
+ * fallback), or the rules, with the reason no model was used. One shape for every feature, so the screen says it the
+ * same way everywhere and the table assistant does not keep a second one.
+ *
+ * @packageDocumentation
+ */
 import * as S from "effect/Schema"
 import { AiProvider } from "../Answer/values/AiProvider.value.ts"
 

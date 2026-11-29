@@ -1,4 +1,8 @@
-// How sure a proposal's source is, in a word.
+/**
+ * How sure a proposal's source is, in a word.
+ *
+ * @packageDocumentation
+ */
 import * as S from "effect/Schema"
 
 /** How sure a proposal's source is, in a word. Code sets it from the file's own rows. */

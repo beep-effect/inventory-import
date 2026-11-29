@@ -1,21 +1,24 @@
+/**
+ * What every package's vitest.config.ts shares, so a test's limit is one decision and not one per file.
+ *
+ * A limit here is a guard against a test that hangs, not a measure of speed: it has to hold on the slowest machine
+ * that runs the check, which is GitHub's runner (four cores, each about half as fast as a workstation's, and busy
+ * with the rest of the check). Vitest's own defaults, 5 s for a test and 10 s for a hook, were sized for neither: a
+ * property test of 150 workbooks that takes 0.4 s on a workstation took over 5 s there, and CI failed on code that
+ * had not changed.
+ *
+ * Sized from the check run as CI runs it on two pinned cores, which stands in for the runner's four slower ones:
+ * the slowest test under the fast limit took 4.4 s, and the slowest `*.slow.test.ts` (a confirm of 50,000 rows)
+ * 31 s. The limits are about seven and four times those. A test that needs longer still says so itself
+ * (`{ timeout }`) and writes beside it what was measured; one that needs less takes the shared limit. Every
+ * package uses these, the vendored kit's too (vendor sync writes them into its configs) and the scratchpad.
+ *
+ * @packageDocumentation
+ */
 import * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
 import { neverTriedAgain, retriedReporters } from "./vitest.retries.ts"
-
-// What every package's vitest.config.ts shares, so a test's limit is one decision and not one per file.
-//
-// A limit here is a guard against a test that hangs, not a measure of speed: it has to hold on the slowest machine
-// that runs the check, which is GitHub's runner (four cores, each about half as fast as a workstation's, and busy
-// with the rest of the check). Vitest's own defaults, 5 s for a test and 10 s for a hook, were sized for neither: a
-// property test of 150 workbooks that takes 0.4 s on a workstation took over 5 s there, and CI failed on code that
-// had not changed.
-//
-// Sized from the check run as CI runs it on two pinned cores, which stands in for the runner's four slower ones:
-// the slowest test under the fast limit took 4.4 s, and the slowest `*.slow.test.ts` (a confirm of 50,000 rows)
-// 31 s. The limits are about seven and four times those. A test that needs longer still says so itself
-// (`{ timeout }`) and writes beside it what was measured; one that needs less takes the shared limit. Every
-// package uses these, the vendored kit's too (vendor sync writes them into its configs) and the scratchpad.
 
 /**
  * How long the longest properties run, from one variable: `PROPERTY_RUNS=short`, which CI sets on a pull request,

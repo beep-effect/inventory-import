@@ -1,7 +1,11 @@
-// `infra plan-check`: the guard the deploy workflow runs between a stage's plan and its deploy. The lines below are
-// the ones Alchemy's plain renderer printed (`formatPlanLines`, then `prettyLine`) at the commit `vendor/alchemy`
-// keeps, plain and with a terminal's colours: copied from a run of that function, not written from its source.
-// Not seen: a plan of a real stage. No account is reached here.
+/**
+ * `infra plan-check`: the guard the deploy workflow runs between a stage's plan and its deploy. The lines below are
+ * the ones Alchemy's plain renderer printed (`formatPlanLines`, then `prettyLine`) at the commit `vendor/alchemy`
+ * keeps, plain and with a terminal's colours: copied from a run of that function, not written from its source.
+ * Not seen: a plan of a real stage. No account is reached here.
+ *
+ * @packageDocumentation
+ */
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { describe, expect, it, layer } from "@effect/vitest"
 import * as A from "effect/Array"

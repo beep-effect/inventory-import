@@ -1,6 +1,10 @@
-// The ports of the catalog context, and the type that keeps its handlers on them. A handler may use the six ports,
-// how a row becomes items, the kernel's actor and agent and Effect's random source; anything else (a driver, SQL,
-// another context's service) does not type-check where the handler is registered.
+/**
+ * The ports of the catalog context, and the type that keeps its handlers on them. A handler may use the six ports,
+ * how a row becomes items, the kernel's actor and agent and Effect's random source; anything else (a driver, SQL,
+ * another context's service) does not type-check where the handler is registered.
+ *
+ * @packageDocumentation
+ */
 import type { CurrentActor } from "@inventory/kernel/Actor"
 import type { CurrentAgent } from "@inventory/kernel/Agent"
 import type * as Effect from "effect/Effect"

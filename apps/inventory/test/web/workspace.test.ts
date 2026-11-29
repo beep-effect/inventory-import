@@ -1,6 +1,10 @@
-// What a signed-in member is told above whatever page is shown: what became of their unsaved decisions while this tab
-// was away, until they dismiss it; and that who is signed in could not be checked, so nothing is sent until it is. And
-// what the workspace keeps for as long as it is drawn: the browser's question before the page is left.
+/**
+ * What a signed-in member is told above whatever page is shown: what became of their unsaved decisions while this tab
+ * was away, until they dismiss it; and that who is signed in could not be checked, so nothing is sent until it is. And
+ * what the workspace keeps for as long as it is drawn: the browser's question before the page is left.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"

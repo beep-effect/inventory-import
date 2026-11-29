@@ -1,6 +1,10 @@
-// One line of the audit trail, as a statement a store puts in its batch: the catalog's own copy of the insert the
-// access host has (a host may not import another host). The one thing not to break: it is always run in the same
-// batch as the write it records, so a line never says something that did not happen.
+/**
+ * One line of the audit trail, as a statement a store puts in its batch: the catalog's own copy of the insert the
+ * access host has (a host may not import another host). The one thing not to break: it is always run in the same
+ * batch as the write it records, so a line never says something that did not happen.
+ *
+ * @packageDocumentation
+ */
 import * as S from "effect/Schema"
 import { OrganizationId, MemberId } from "@inventory/kernel/Ids"
 import { Activity } from "@inventory/kernel/Activity"

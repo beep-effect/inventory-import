@@ -1,5 +1,9 @@
-// What one row of an import's review holds, and the rules that hold of every state of it. Read as a namespace named
-// `RowState`: `RowState.State`, `RowState.Decided`, `RowState.guards.Decided`.
+/**
+ * What one row of an import's review holds, and the rules that hold of every state of it. Read as a namespace named
+ * `RowState`: `RowState.State`, `RowState.Decided`, `RowState.guards.Decided`.
+ *
+ * @packageDocumentation
+ */
 import * as S from "effect/Schema"
 import { Change } from "../values/Change.value.ts"
 import { ImportKey } from "../values/ImportKey.id.ts"

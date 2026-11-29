@@ -1,5 +1,9 @@
-// Vite reads fixtures before the tests run. Inline data URLs preserve non-UTF-8 CSVs and workbook bytes;
-// each read decodes a fresh array, as a file read does, so a test cannot mutate another test's input.
+/**
+ * Vite reads fixtures before the tests run. Inline data URLs preserve non-UTF-8 CSVs and workbook bytes;
+ * each read decodes a fresh array, as a file read does, so a test cannot mutate another test's input.
+ *
+ * @packageDocumentation
+ */
 import { assertDefined, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Base64 from "effect/encoding/Base64"

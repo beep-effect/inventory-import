@@ -1,5 +1,9 @@
-// The words a count is said with, written once: every sentence of the model that names how many of something there are
-// reads the same way.
+/**
+ * The words a count is said with, written once: every sentence of the model that names how many of something there are
+ * reads the same way.
+ *
+ * @packageDocumentation
+ */
 import { dual } from "effect/Function"
 
 /**

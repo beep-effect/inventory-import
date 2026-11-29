@@ -1,6 +1,10 @@
-// Every named schema of the ontology package generates only values it accepts (schema-first rule SF-7): the graph's
-// nodes, what a Turtle text states, the gates' findings, the enrolment list, the reasoner's pin, runs and results,
-// and every refusal.
+/**
+ * Every named schema of the ontology package generates only values it accepts (schema-first rule SF-7): the graph's
+ * nodes, what a Turtle text states, the gates' findings, the enrolment list, the reasoner's pin, runs and results,
+ * and every refusal.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as R from "effect/Record"

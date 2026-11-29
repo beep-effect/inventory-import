@@ -1,6 +1,10 @@
-// The middleware in front of every command of the catalog's model: it finds who is signed in and provides them as
-// `CurrentActor` (`Actor.context.ts`), or refuses with the kernel's `NotSignedIn`. The one thing not to break: no
-// command of the model is taken without it, so a decide never runs for nobody.
+/**
+ * The middleware in front of every command of the catalog's model: it finds who is signed in and provides them as
+ * `CurrentActor` (`Actor.context.ts`), or refuses with the kernel's `NotSignedIn`. The one thing not to break: no
+ * command of the model is taken without it, so a decide never runs for nobody.
+ *
+ * @packageDocumentation
+ */
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import * as RpcMiddleware from "effect/rpc/RpcMiddleware"
 import { CurrentActor } from "./Actor.context.ts"

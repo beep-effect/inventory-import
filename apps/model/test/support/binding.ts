@@ -1,8 +1,12 @@
-// The service binding, as a test has it: an `HttpClient` whose every request is answered by the model Worker's own
-// `fetch` in this process, with no socket and no deploy. A Worker reaches the model's Worker the same way over its
-// binding (a request in, a response out), so a client given this one sends what the site's Worker will send. And the
-// session the tests run behind: one header names a person below, and a call with none is refused. And the kernel's
-// session lookup those tests give the usage model's view: the people below are still in their organizations.
+/**
+ * The service binding, as a test has it: an `HttpClient` whose every request is answered by the model Worker's own
+ * `fetch` in this process, with no socket and no deploy. A Worker reaches the model's Worker the same way over its
+ * binding (a request in, a response out), so a client given this one sends what the site's Worker will send. And the
+ * session the tests run behind: one header names a person below, and a call with none is refused. And the kernel's
+ * session lookup those tests give the usage model's view: the people below are still in their organizations.
+ *
+ * @packageDocumentation
+ */
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"

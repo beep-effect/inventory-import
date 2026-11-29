@@ -1,6 +1,10 @@
-// One decision as a row keeps it under the current one, and how a row seals the ones below that into one text. The
-// one thing not to break: `seal` writes the sizes of a level's texts before the texts, so two different levels never
-// seal to the same text.
+/**
+ * One decision as a row keeps it under the current one, and how a row seals the ones below that into one text. The
+ * one thing not to break: `seal` writes the sizes of a level's texts before the texts, so two different levels never
+ * seal to the same text.
+ *
+ * @packageDocumentation
+ */
 import * as S from "effect/Schema"
 import { Change } from "./Change.value.ts"
 

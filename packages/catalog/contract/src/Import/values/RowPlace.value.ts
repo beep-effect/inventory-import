@@ -1,5 +1,9 @@
-// Where a row stands by the person's own word: open, kept over its rivals, or left out. A union and its cases are
-// one value, with its constructors and readers.
+/**
+ * Where a row stands by the person's own word: open, kept over its rivals, or left out. A union and its cases are
+ * one value, with its constructors and readers.
+ *
+ * @packageDocumentation
+ */
 import * as Tuple from "effect/Tuple"
 import * as S from "effect/Schema"
 import { LiteralKit } from "@beep/schema/LiteralKit"

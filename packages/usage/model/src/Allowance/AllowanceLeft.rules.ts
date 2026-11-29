@@ -1,8 +1,12 @@
-// What is left of an organization's day of model calls, worked out once from `AllowanceToday`'s state and today's UTC
-// day number, so the server and a screen read the same number. Not on the view: the view moves only when a call is
-// taken, so a state from an earlier day says nothing of today, and its `computed` sees no clock. The one thing not to
-// break: a state of an earlier day is a full day left, never what that day left; a state of a later day (the host's
-// clock ahead of the reader's, right at midnight) is what that day left, as `decide` counts it.
+/**
+ * What is left of an organization's day of model calls, worked out once from `AllowanceToday`'s state and today's UTC
+ * day number, so the server and a screen read the same number. Not on the view: the view moves only when a call is
+ * taken, so a state from an earlier day says nothing of today, and its `computed` sees no clock. The one thing not to
+ * break: a state of an earlier day is a full day left, never what that day left; a state of a later day (the host's
+ * clock ahead of the reader's, right at midnight) is what that day left, as `decide` counts it.
+ *
+ * @packageDocumentation
+ */
 import * as DateTime from "effect/DateTime"
 import { dual } from "effect/Function"
 import { dailyModelCalls } from "@inventory/usage-contract/Allowance/ModelCall.payload"

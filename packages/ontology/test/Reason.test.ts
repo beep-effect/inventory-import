@@ -1,7 +1,11 @@
-// Gate 9's checks, on a machine written for each case (report 14 section 6.9): the gate fails, never skips, when no
-// Java of the pinned version is installed, when the jar cannot be fetched and when its bytes are not the approved
-// ones, and it fails when a run does not come to what it must. No Java and no jar is used here: the real run is the
-// package's `reason` task, in `bun run check:full`.
+/**
+ * Gate 9's checks, on a machine written for each case (report 14 section 6.9): the gate fails, never skips, when no
+ * Java of the pinned version is installed, when the jar cannot be fetched and when its bytes are not the approved
+ * ones, and it fails when a run does not come to what it must. No Java and no jar is used here: the real run is the
+ * package's `reason` task, in `bun run check:full`.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import { assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"

@@ -1,10 +1,14 @@
-// Proves the item's twelve rules for each of its four commands, for every state and every input: a second create
-// changes nothing; a replace, a restore and a removal each land only on the version they name; a restore puts back
-// exactly what is named; nothing changes organization or creator. It also says that some state lets each command
-// record, that no event is left to a decision, and that the code did what the prover read. Seconds, in `prove`.
-//
-// What it does not say: that a valid create, replace, restore or removal is taken. The stories hold that
-// (`Item.story.test.ts`).
+/**
+ * Proves the item's twelve rules for each of its four commands, for every state and every input: a second create
+ * changes nothing; a replace, a restore and a removal each land only on the version they name; a restore puts back
+ * exactly what is named; nothing changes organization or creator. It also says that some state lets each command
+ * record, that no event is left to a decision, and that the code did what the prover read. Seconds, in `prove`.
+ *
+ * What it does not say: that a valid create, replace, restore or removal is taken. The stories hold that
+ * (`Item.story.test.ts`).
+ *
+ * @packageDocumentation
+ */
 import * as Prove from "@alchemy.run/domain/Prove"
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"

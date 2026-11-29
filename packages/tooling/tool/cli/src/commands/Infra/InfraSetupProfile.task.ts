@@ -1,5 +1,9 @@
-// Two steps of `infra setup`: an Alchemy profile connected and held to the account it was named for, and Alchemy's
-// state store in that account. `InfraSetup.task.ts` runs them in their turn.
+/**
+ * Two steps of `infra setup`: an Alchemy profile connected and held to the account it was named for, and Alchemy's
+ * state store in that account. `InfraSetup.task.ts` runs them in their turn.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"

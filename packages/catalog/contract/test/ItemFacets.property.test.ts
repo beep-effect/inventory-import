@@ -1,11 +1,15 @@
-// What the Items filters offer is counted over every item of the organization, and every item has a category, a unit,
-// and both switches: so each list's counts add up to the items, a value no item has is left out, and a range is there
-// exactly when there are items, lowest first. Facets are generated from the schema, then broken one rule at a time;
-// each broken copy must be refused, so every rule of the check is seen to hold on its own. Three rules no copy can
-// break alone, since others imply them: a list's length (each value is listed once), a whole total (the counts are
-// whole and add up to it) and a count's top (the counts add up to the total, which has its own). They stay in the
-// schema for the API's document and for what it generates. The values a list may offer are read from the item's own
-// lists, not from the facets' pattern.
+/**
+ * What the Items filters offer is counted over every item of the organization, and every item has a category, a unit,
+ * and both switches: so each list's counts add up to the items, a value no item has is left out, and a range is there
+ * exactly when there are items, lowest first. Facets are generated from the schema, then broken one rule at a time;
+ * each broken copy must be refused, so every rule of the check is seen to hold on its own. Three rules no copy can
+ * break alone, since others imply them: a list's length (each value is listed once), a whole total (the counts are
+ * whole and add up to it) and a count's top (the counts add up to the total, which has its own). They stay in the
+ * schema for the API's document and for what it generates. The values a list may offer are read from the item's own
+ * lists, not from the facets' pattern.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import { categories } from "@inventory/catalog-contract/values/Category.value"

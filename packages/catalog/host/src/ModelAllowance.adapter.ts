@@ -1,5 +1,9 @@
-// The catalog's allowance port, met by the usage context's gateway. The catalog's model never imports the usage
-// contract; this is the one place the two unions meet.
+/**
+ * The catalog's allowance port, met by the usage context's gateway. The catalog's model never imports the usage
+ * contract; this is the one place the two unions meet.
+ *
+ * @packageDocumentation
+ */
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import { AllowanceAnswer, ModelAllowance, taken, usedUp } from "@inventory/catalog-model/Answer/ModelAllowance.port"

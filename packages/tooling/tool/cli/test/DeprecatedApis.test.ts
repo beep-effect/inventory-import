@@ -1,7 +1,11 @@
-// The law run on small repositories with this repository's own profile, installed packages and tools, so a test here
-// fails when the rule is turned off in the profile, when an engine stops seeing a form, or when a tool is missing.
-// Each repository's files are committed before the law runs, as the real one's are; a test that names `untracked`
-// files writes those after the commit.
+/**
+ * The law run on small repositories with this repository's own profile, installed packages and tools, so a test here
+ * fails when the rule is turned off in the profile, when an engine stops seeing a form, or when a tool is missing.
+ * Each repository's files are committed before the law runs, as the real one's are; a test that names `untracked`
+ * files writes those after the commit.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"

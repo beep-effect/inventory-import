@@ -1,7 +1,11 @@
-// The assistant's conversation for one table, kept in this browser so a hard refresh brings it back: each request,
-// who answered, and the changes it made with what takes each back. It is keyed like the import's saved progress
-// (`progressKey`: per person, organization and screen) and decoded on the way back: a version 1 conversation is
-// converted, so its Undo buttons and the columns it left come back; any other shape is dropped.
+/**
+ * The assistant's conversation for one table, kept in this browser so a hard refresh brings it back: each request,
+ * who answered, and the changes it made with what takes each back. It is keyed like the import's saved progress
+ * (`progressKey`: per person, organization and screen) and decoded on the way back: a version 1 conversation is
+ * converted, so its Undo buttons and the columns it left come back; any other shape is dropped.
+ *
+ * @packageDocumentation
+ */
 import { storageText } from "@inventory/client/Storage"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"

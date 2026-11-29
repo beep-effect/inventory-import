@@ -1,4 +1,8 @@
-// The parity comparison and intentional snapshot recorder share every workbook and sheet case.
+/**
+ * The parity comparison and intentional snapshot recorder share every workbook and sheet case.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { identity } from "effect/Function"

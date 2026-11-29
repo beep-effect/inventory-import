@@ -1,5 +1,9 @@
-// The person's decisions in words: the lines above the review that ask about a row and what each offers, what a match
-// took back, and the decisions named because they were not part of an import.
+/**
+ * The person's decisions in words: the lines above the review that ask about a row and what each offers, what a match
+ * took back, and the decisions named because they were not part of an import.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import { identity } from "effect/Function"
 import * as Eq from "effect/Equal"

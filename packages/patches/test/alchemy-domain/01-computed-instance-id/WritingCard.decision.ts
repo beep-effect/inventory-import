@@ -1,5 +1,9 @@
-// Writes a card, and makes one mistake on purpose: it writes over a card somebody else wrote, which breaks
-// `Card.ACardKeepsItsAuthor`. The card's id is built from two fields of the command, which is what the patch is about.
+/**
+ * Writes a card, and makes one mistake on purpose: it writes over a card somebody else wrote, which breaks
+ * `Card.ACardKeepsItsAuthor`. The card's id is built from two fields of the command, which is what the patch is about.
+ *
+ * @packageDocumentation
+ */
 import * as Domain from "@alchemy.run/domain"
 import * as S from "effect/Schema"
 import { Card, CardWritten } from "./Card.aggregate.ts"

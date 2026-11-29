@@ -1,6 +1,10 @@
-// The data grid's callbacks (an upload, a delete, a new row, a copy, a paste) start inside the event that asked for
-// them. The rule that would hurt if wrong: a clipboard call made a turn later is outside the person's gesture, and a
-// browser that asks for one refuses the copy. `settle` only turns how the callback ends into a `Result`.
+/**
+ * The data grid's callbacks (an upload, a delete, a new row, a copy, a paste) start inside the event that asked for
+ * them. The rule that would hurt if wrong: a clipboard call made a turn later is outside the person's gesture, and a
+ * browser that asks for one refuses the copy. `settle` only turns how the callback ends into a `Result`.
+ *
+ * @packageDocumentation
+ */
 import { it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import { settle } from "@inventory/ui/components/data-grid/data-grid-utils"

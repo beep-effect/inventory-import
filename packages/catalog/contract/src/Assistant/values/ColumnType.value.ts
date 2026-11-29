@@ -1,4 +1,8 @@
-// What kind of value a column of a table holds, as the table assistant reads it.
+/**
+ * What kind of value a column of a table holds, as the table assistant reads it.
+ *
+ * @packageDocumentation
+ */
 import * as S from "effect/Schema"
 
 /** What kind of value a column holds, which decides the comparisons it allows. */

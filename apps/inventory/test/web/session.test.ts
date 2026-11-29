@@ -1,7 +1,11 @@
-// The app's own root atoms and session: what the page holds from its start, and what it does when who is signed in is
-// asked again. The same member: everything stays, the page drawn with them all along. Anybody else, another
-// organization, nobody: the page is left with a full page load, never having been theirs. And what was typed, chosen or
-// open in it is one member's.
+/**
+ * The app's own root atoms and session: what the page holds from its start, and what it does when who is signed in is
+ * asked again. The same member: everything stays, the page drawn with them all along. Anybody else, another
+ * organization, nobody: the page is left with a full page load, never having been theirs. And what was typed, chosen or
+ * open in it is one member's.
+ *
+ * @packageDocumentation
+ */
 import { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
 import { describe, expect, it } from "@effect/vitest"
 import { assertSome } from "@effect/vitest/utils"

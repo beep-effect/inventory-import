@@ -1,8 +1,12 @@
-// The OpenAPI document folds a numbered copy of a component (`RowDecision_1`) into its original only when the two say
-// the same thing. A fold that joined two different schemas would make the document lie about a payload, so the
-// comparison is held here against a form of each part written out by hand: keys sorted, a list and an object never
-// alike. A part that is not JSON (an undefined value, a number that is not finite) is folded only into the very same
-// value, which cannot say anything else.
+/**
+ * The OpenAPI document folds a numbered copy of a component (`RowDecision_1`) into its original only when the two say
+ * the same thing. A fold that joined two different schemas would make the document lie about a payload, so the
+ * comparison is held here against a form of each part written out by hand: keys sorted, a list and an object never
+ * alike. A part that is not JSON (an undefined value, a number that is not finite) is folded only into the very same
+ * value, which cannot say anything else.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Arbitrary from "effect/Arbitrary"

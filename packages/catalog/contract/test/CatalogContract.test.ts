@@ -1,6 +1,10 @@
-// The catalog contract's schemas generate only values they accept (schema-first rule SF-7), and the shapes whose
-// wire side must keep its bytes do: a cost is written back as its shortest digits, a row's decision travels as its
-// flags, and a stored suggestion's columns read back as the suggestion that was stored.
+/**
+ * The catalog contract's schemas generate only values they accept (schema-first rule SF-7), and the shapes whose
+ * wire side must keep its bytes do: a cost is written back as its shortest digits, a row's decision travels as its
+ * flags, and a stored suggestion's columns read back as the suggestion that was stored.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { Change, changeFromStored, changeToStored } from "@inventory/catalog-contract/Import/Change.read"

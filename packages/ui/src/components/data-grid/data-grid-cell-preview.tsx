@@ -1,6 +1,10 @@
-// Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 2); no longer as its registry has it.
-// The value is read with `useCellValue`, which follows the table's cell with an atom (data-grid-cell.tsx); React's types
-// are imported by name. Nothing drawn here changed.
+/**
+ * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 2); no longer as its registry has it.
+ * The value is read with `useCellValue`, which follows the table's cell with an atom (data-grid-cell.tsx); React's types
+ * are imported by name. Nothing drawn here changed.
+ *
+ * @packageDocumentation
+ */
 import type { Cell, ColumnPinningPosition, RowData } from "@tanstack/react-table"
 
 import { cn } from "cn"

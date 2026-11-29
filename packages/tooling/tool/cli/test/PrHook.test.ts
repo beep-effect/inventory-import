@@ -1,6 +1,10 @@
-// The PreToolUse hook that refuses a pull request body written past the provenance footer: which commands it refuses
-// and which it lets through, the line it says to write instead, the program reading Claude Code's payload, and the
-// shell script itself, started as Claude Code starts it.
+/**
+ * The PreToolUse hook that refuses a pull request body written past the provenance footer: which commands it refuses
+ * and which it lets through, the line it says to write instead, the program reading Claude Code's payload, and the
+ * shell script itself, started as Claude Code starts it.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import { assertNone } from "@effect/vitest/utils"
 import * as A from "effect/Array"

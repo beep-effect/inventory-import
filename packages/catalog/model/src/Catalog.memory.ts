@@ -1,10 +1,14 @@
-// The catalog's ports in memory: the twins a test runs the handlers on. One state holds what the tables hold, and
-// each write is one pure step from a state to the next, as each write on D1 is one atomic batch. The one thing not
-// to break: a twin answers what the D1 adapter answers. Where the adapter guards a write ("the import is still
-// open", "this confirm is in force", "the item is at revision 1"), the twin checks the same thing in the same order.
-//
-// Two things a twin does not imitate, and a test of them belongs on D1: the size limits of a stored value, and the
-// search's forgiveness of one wrong letter (the twin finds a word only as it is typed).
+/**
+ * The catalog's ports in memory: the twins a test runs the handlers on. One state holds what the tables hold, and
+ * each write is one pure step from a state to the next, as each write on D1 is one atomic batch. The one thing not
+ * to break: a twin answers what the D1 adapter answers. Where the adapter guards a write ("the import is still
+ * open", "this confirm is in force", "the item is at revision 1"), the twin checks the same thing in the same order.
+ *
+ * Two things a twin does not imitate, and a test of them belongs on D1: the size limits of a stored value, and the
+ * search's forgiveness of one wrong letter (the twin finds a word only as it is typed).
+ *
+ * @packageDocumentation
+ */
 import { dual } from "effect/Function"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { ItemEdit, StoredItem } from "@inventory/catalog-contract/Item/Item.read"

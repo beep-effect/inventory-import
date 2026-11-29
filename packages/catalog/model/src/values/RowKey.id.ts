@@ -1,4 +1,8 @@
-// A row's id as the review's commands take it: a row's instance is keyed by its import's id and this.
+/**
+ * A row's id as the review's commands take it: a row's instance is keyed by its import's id and this.
+ *
+ * @packageDocumentation
+ */
 import * as S from "effect/Schema"
 
 /**
