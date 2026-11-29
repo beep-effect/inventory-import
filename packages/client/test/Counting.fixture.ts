@@ -6,17 +6,20 @@
  *
  * @packageDocumentation
  */
-import * as Domain from "@alchemy.run/domain"
-import { NotSignedIn } from "@inventory/kernel/AccessError"
+
+import * as Clock from "effect/Clock"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
-import * as Clock from "effect/Clock"
 import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
-import * as RpcMiddleware from "effect/rpc/RpcMiddleware"
 import * as S from "effect/Schema"
 import type * as Types from "effect/Types"
+import * as RpcMiddleware from "effect/rpc/RpcMiddleware"
+
+import * as Domain from "@alchemy.run/domain"
+
+import { NotSignedIn } from "@inventory/kernel/AccessError"
 
 export const CounterId = S.String.pipe(S.brand("CounterId")).annotate({ description: "The counter one row is about" })
 export type CounterId = typeof CounterId.Type

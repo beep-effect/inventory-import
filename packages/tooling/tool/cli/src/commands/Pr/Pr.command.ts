@@ -4,12 +4,14 @@
  *
  * @packageDocumentation
  */
+
+import * as A from "effect/Array"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
-import * as A from "effect/Array"
+
 import { openPr, outcomeLines, previewFooter, replaceBody } from "./Pr.task.ts"
 
 const printed = (lines: ReadonlyArray<string>) =>

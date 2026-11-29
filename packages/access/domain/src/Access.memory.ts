@@ -4,20 +4,23 @@
  *
  * @packageDocumentation
  */
+
 import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
+
+import { EmailToFind } from "@inventory/access-contract/People/values/EmailToFind.value"
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { UserId } from "@inventory/kernel/Ids"
 import { DisplayName } from "@inventory/kernel/Text"
-import { EmailToFind } from "@inventory/access-contract/People/values/EmailToFind.value"
-import * as SchemaTransformation from "effect/SchemaTransformation"
-import { MemoryAccount } from "./internal/memory.ts"
-import * as Layer from "effect/Layer"
+
 import type { AccessPorts } from "./Access.ports.ts"
 import { AuditTrailStore } from "./Activity/AuditTrailStore.port.ts"
-import { AccessMemoryRef, AccessMemoryState } from "./internal/memory.ts"
 import { PeopleStore } from "./People/PeopleStore.port.ts"
 import { MemberDirectory } from "./Session/MemberDirectory.port.ts"
+import { MemoryAccount } from "./internal/memory.ts"
+import { AccessMemoryRef, AccessMemoryState } from "./internal/memory.ts"
 
 export { AccessMemoryState, MemoryAccount, MemoryMembership } from "./internal/memory.ts"
 export { AccessMemoryRef } from "./internal/memory.ts"

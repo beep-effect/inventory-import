@@ -3,6 +3,7 @@
  *
  * @packageDocumentation
  */
+
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 /** Whether a model can be asked. With none, a feature goes straight to its rules and takes no call. */

@@ -4,20 +4,23 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
-import * as S from "effect/Schema"
-import * as P from "effect/Predicate"
-import { dual } from "effect/Function"
-import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
-import { closest } from "./browser.ts"
-import type { RowData, Table } from "@tanstack/react-table"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
+import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
+
+import type { RowData, Table } from "@tanstack/react-table"
+
 import type { DataTableFeatures } from "../components/data-table/data-table-features.ts"
+import { closest } from "./browser.ts"
 
 const readSearch = S.decodeOption(S.Trim)
 

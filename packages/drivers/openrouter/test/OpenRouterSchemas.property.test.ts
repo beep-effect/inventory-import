@@ -3,19 +3,19 @@
  *
  * @packageDocumentation
  */
-import { assertNone, assertSome } from "@effect/vitest/utils"
+
 import { describe, expect, expectTypeOf, it } from "@effect/vitest"
+import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
-import * as S from "effect/Schema"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
-import { ModelUnavailable } from "@beep/openrouter/OpenRouterError"
+import * as S from "effect/Schema"
+
 import { ModelPolicy, OpenRouterSettings } from "@beep/openrouter/OpenRouterConfig"
+import { ModelUnavailable } from "@beep/openrouter/OpenRouterError"
 import {
   ModelAccess,
-  modelAccessOf,
-  modelStatusOf,
   ModelAnswered,
   ModelId,
   ModelName,
@@ -25,7 +25,9 @@ import {
   ModelUsage,
   OffReason,
   ReportedTokenCount,
-  ReportedTokenTotals
+  ReportedTokenTotals,
+  modelAccessOf,
+  modelStatusOf
 } from "@beep/openrouter/OpenRouterModel"
 
 import { attemptCodecs, providerCodecs } from "../src/internal/plan.ts"

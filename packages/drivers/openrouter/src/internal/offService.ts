@@ -3,11 +3,13 @@
  *
  * @packageDocumentation
  */
+
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+
 import { ModelUnavailable } from "../OpenRouter.errors.ts"
-import { ModelStatus } from "../OpenRouter.schema.ts"
 import type { ModelAccess, ModelPrompt } from "../OpenRouter.schema.ts"
+import { ModelStatus } from "../OpenRouter.schema.ts"
 import type { OpenRouterShape } from "../OpenRouter.service.ts"
 import type { AnswerSchema } from "./plan.ts"
 

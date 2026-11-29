@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as S from "effect/Schema"
+
 import {
   ChangedCheckInput,
   ChangedCheckPlan,

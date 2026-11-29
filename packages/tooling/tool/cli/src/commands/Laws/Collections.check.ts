@@ -7,11 +7,13 @@
  *
  * @packageDocumentation
  */
+
 import * as O from "effect/Option"
-import { collectionPlaces } from "./internal/collectionsCode.ts"
-import { listedLawOf, listedSentence } from "./internal/listed.ts"
-import type { ListedSpec } from "./internal/listed.ts"
+
 import { shapesLeftOut } from "./Shapes.check.ts"
+import { collectionPlaces } from "./internal/collectionsCode.ts"
+import type { ListedSpec } from "./internal/listed.ts"
+import { listedLawOf, listedSentence } from "./internal/listed.ts"
 
 /** What the collections law is. */
 export const collectionsSpec: ListedSpec = {

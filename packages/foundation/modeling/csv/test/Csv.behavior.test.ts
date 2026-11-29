@@ -3,6 +3,18 @@
  *
  * @packageDocumentation
  */
+
+import { describe, expect, it } from "@effect/vitest"
+import { assertFailure, assertNone, assertSuccess } from "@effect/vitest/utils"
+import * as A from "effect/Array"
+import * as ByteSize from "effect/ByteSize"
+import * as Effect from "effect/Effect"
+import * as R from "effect/Record"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+import * as Stream from "effect/Stream"
+import * as Str from "effect/String"
+
 import { Csv } from "@beep/csv/Csv"
 import {
   CsvFatal,
@@ -29,30 +41,21 @@ import {
 } from "@beep/csv/CsvOptions"
 import { CsvTextSpan } from "@beep/csv/CsvPosition"
 import {
+  CsvClean,
   CsvDelimiterDetected,
   CsvDelimiterFallback,
   CsvDelimiterFromSepLine,
   CsvDelimiterGiven,
-  CsvClean,
   CsvEncodingFallback,
   CsvEncodingFromBom,
   CsvEncodingGiven,
-  CsvSource,
   CsvFromText,
   CsvNoted,
-  CsvRead
+  CsvRead,
+  CsvSource
 } from "@beep/csv/CsvRead"
 import { CsvTable } from "@beep/csv/CsvTable"
-import { describe, expect, it } from "@effect/vitest"
-import { assertFailure, assertNone, assertSuccess } from "@effect/vitest/utils"
-import * as A from "effect/Array"
-import * as ByteSize from "effect/ByteSize"
-import * as Effect from "effect/Effect"
-import * as R from "effect/Record"
-import * as Result from "effect/Result"
-import * as S from "effect/Schema"
-import * as Str from "effect/String"
-import * as Stream from "effect/Stream"
+
 import { toHeaderRows } from "../src/internal/header.ts"
 import { $CsvId } from "../src/internal/identity.ts"
 

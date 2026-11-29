@@ -4,13 +4,16 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expectTypeOf, it } from "vitest"
-import type * as M0 from "../src/Density.atoms.ts"
+
 import type * as M1 from "@inventory/review/ReviewDecision"
 import type * as M2 from "@inventory/review/ReviewDraft"
 import type * as M3 from "@inventory/review/ReviewTypes"
-import type * as M4 from "@inventory/review/SavedProgressHook"
 import type * as M5 from "@inventory/review/SavedProgress"
+import type * as M4 from "@inventory/review/SavedProgressHook"
+
+import type * as M0 from "../src/Density.atoms.ts"
 import type * as M6 from "../src/internal/CountStart.schema.ts"
 import type * as M7 from "../src/internal/schema/activity.ts"
 import type * as M8 from "../src/internal/schema/vocabulary.ts"

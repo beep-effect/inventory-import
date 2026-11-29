@@ -3,10 +3,13 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+
+import { render } from "../src/Report.schema.ts"
 import {
   causeString,
   causeStringSentence,
@@ -17,7 +20,6 @@ import {
 } from "../src/commands/Laws/Failures.check.ts"
 import { causeStrings, squashes } from "../src/commands/Laws/internal/failuresCode.ts"
 import { readListed } from "../src/commands/Laws/internal/listed.ts"
-import { render } from "../src/Report.schema.ts"
 import { inTree, onMain, printed } from "./support/tree.ts"
 
 const header = "/**\n * What the module is for.\n *\n * @packageDocumentation\n */\n"

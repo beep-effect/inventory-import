@@ -5,22 +5,24 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
+import * as Arbitrary from "effect/Arbitrary"
+import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
+import * as O from "effect/Option"
+import * as R from "effect/Record"
+import * as S from "effect/Schema"
+
 import { AuditTrail } from "@inventory/access-contract/Activity/AuditTrail.read"
 import { AddPerson, AddPersonProblem, ChangeRole } from "@inventory/access-contract/People/People.payload"
-import { EmailToFind } from "@inventory/access-contract/People/values/EmailToFind.value"
 import { Person } from "@inventory/access-contract/People/Person.read"
-import { actorOfSession, SessionState, SignedOut } from "@inventory/access-contract/Session/SessionState.read"
+import { EmailToFind } from "@inventory/access-contract/People/values/EmailToFind.value"
+import { SessionState, SignedOut, actorOfSession } from "@inventory/access-contract/Session/SessionState.read"
 import { OrganizationChoice } from "@inventory/access-contract/Session/values/OrganizationChoice.value"
 import { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
 import { TestAccount } from "@inventory/access-contract/Session/values/TestAccount.value"
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
-import * as Effect from "effect/Effect"
-import * as Exit from "effect/Exit"
-import * as Arbitrary from "effect/Arbitrary"
-import * as O from "effect/Option"
-import * as R from "effect/Record"
-import * as S from "effect/Schema"
 
 const runs = { arbitrary: { runs: 50 } }
 const schemas: Readonly<Record<string, S.Top>> = {

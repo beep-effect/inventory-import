@@ -1,6 +1,9 @@
 /** @packageDocumentation */
-import * as Domain from "@alchemy.run/domain"
+
 import * as S from "effect/Schema"
+
+import * as Domain from "@alchemy.run/domain"
+
 import { CountAllowsMinusOne, CountIsNonnegative, CountNeverFalls, CountersAreAllowed } from "./Counter.rules.ts"
 
 /** The count increased by one. */

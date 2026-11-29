@@ -5,33 +5,36 @@
  *
  * @packageDocumentation
  */
-import { dual, identity } from "effect/Function"
+
 import * as A from "effect/Array"
-import * as R from "effect/Record"
+import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
+
+import type { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
+import { decisionFromFlags, decisionOfRow, decisionToFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { ColumnMatch, UnusedColumn } from "@inventory/catalog-contract/Import/Mapping.read"
+import { matchedColumn } from "@inventory/catalog-contract/Import/Mapping.read"
+import { hasKeep } from "@inventory/catalog-contract/Import/values/RowPlace.value"
+import { storedKeep, storedReplace } from "@inventory/catalog-contract/Import/values/StoredChoice.value"
+import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import type { Field } from "@inventory/catalog-contract/values/Field.value"
+import { fieldLabels, fieldWords, requiredFields } from "@inventory/catalog-contract/values/Field.value"
 import { filledAt } from "@inventory/catalog-domain/Review/CellRules.rules"
+import type { Problem, Proposal, Review, ReviewedRow } from "@inventory/catalog-domain/Review/Review.rules"
+import { problemKinds, rowPlace } from "@inventory/catalog-domain/Review/Review.rules"
+import { DecisionFlags, fromFlags, toFlags } from "@inventory/review/ReviewDecision"
+import type { SavedDecisions as RegionDecisions } from "@inventory/review/ReviewTypes"
 import {
   Choice,
-  ColumnMatch as RegionColumnMatch,
   Fix,
-  Problem as RegionProblem,
   ProblemKind,
+  ColumnMatch as RegionColumnMatch,
+  Problem as RegionProblem,
   ReviewColumn,
   ReviewRow
 } from "@inventory/review/ReviewTypes"
-import type { SavedDecisions as RegionDecisions } from "@inventory/review/ReviewTypes"
-import { DecisionFlags, fromFlags, toFlags } from "@inventory/review/ReviewDecision"
-import { problemKinds, rowPlace } from "@inventory/catalog-domain/Review/Review.rules"
-import type { Problem, Proposal, Review, ReviewedRow } from "@inventory/catalog-domain/Review/Review.rules"
-import { decisionFromFlags, decisionOfRow, decisionToFlags } from "@inventory/catalog-contract/Import/Decision.payload"
-import type { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
-import { storedKeep, storedReplace } from "@inventory/catalog-contract/Import/values/StoredChoice.value"
-import { hasKeep } from "@inventory/catalog-contract/Import/values/RowPlace.value"
-import { matchedColumn } from "@inventory/catalog-contract/Import/Mapping.read"
-import type { ColumnMatch, UnusedColumn } from "@inventory/catalog-contract/Import/Mapping.read"
-import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
-import { fieldLabels, fieldWords, requiredFields } from "@inventory/catalog-contract/values/Field.value"
-import type { Field } from "@inventory/catalog-contract/values/Field.value"
+
 import { costText, countText, dimensionsCellText, tagsCellText, vendorsCellText } from "./internal/itemText.ts"
 
 /** The problem kinds in the region's shape, in the order their headings show. */

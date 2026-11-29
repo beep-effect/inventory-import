@@ -15,36 +15,37 @@
  *
  * @packageDocumentation
  */
+
 import { useAtomValue } from "@effect/atom-react"
-import { flexRender } from "@tanstack/react-table"
-import type { Column, HeaderGroup, RowData, TableState } from "@tanstack/react-table"
-import { defaultRangeExtractor, useVirtualizer } from "@tanstack/react-virtual"
-import type { Range, Virtualizer } from "@tanstack/react-virtual"
-import { cn } from "cn"
 import * as A from "effect/Array"
 import * as HashSet from "effect/HashSet"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
+
+import type { Column, HeaderGroup, RowData, TableState } from "@tanstack/react-table"
+import { flexRender } from "@tanstack/react-table"
+import type { Range, Virtualizer } from "@tanstack/react-virtual"
+import { defaultRangeExtractor, useVirtualizer } from "@tanstack/react-virtual"
+import { cn } from "cn"
+import { Plus } from "lucide-react"
 import * as React from "react"
 
+import { DataGridColumnHeader } from "@inventory/ui/components/data-grid/data-grid-column-header"
+import { DataGridContextMenu } from "@inventory/ui/components/data-grid/data-grid-context-menu"
 import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
-import type { ColumnWindow } from "@inventory/ui/components/data-grid/data-grid-types"
-import type { useDataGrid } from "@inventory/ui/components/data-grid/use-data-grid"
-
-import { drawnRefs, keepOne, refKey } from "@inventory/ui/components/data-grid/data-grid-state"
+import { DataGridPasteDialog } from "@inventory/ui/components/data-grid/data-grid-paste-dialog"
+import { DataGridRow, DataGridRowContext } from "@inventory/ui/components/data-grid/data-grid-row"
+import { DataGridSearch } from "@inventory/ui/components/data-grid/data-grid-search"
 import type { Keep } from "@inventory/ui/components/data-grid/data-grid-state"
+import { drawnRefs, keepOne, refKey } from "@inventory/ui/components/data-grid/data-grid-state"
+import type { ColumnWindow } from "@inventory/ui/components/data-grid/data-grid-types"
 import {
   getColumnBorderVisibility,
   getColumnPinningStyle,
   getHeaderSizeVar,
   getWindowedColumns
 } from "@inventory/ui/components/data-grid/data-grid-utils"
-import { DataGridColumnHeader } from "@inventory/ui/components/data-grid/data-grid-column-header"
-import { DataGridContextMenu } from "@inventory/ui/components/data-grid/data-grid-context-menu"
-import { DataGridPasteDialog } from "@inventory/ui/components/data-grid/data-grid-paste-dialog"
-import { DataGridRow, DataGridRowContext } from "@inventory/ui/components/data-grid/data-grid-row"
-import { DataGridSearch } from "@inventory/ui/components/data-grid/data-grid-search"
-import { Plus } from "lucide-react"
+import type { useDataGrid } from "@inventory/ui/components/data-grid/use-data-grid"
 
 const VIEWPORT_OFFSET = 1
 const COLUMN_OVERSCAN = 2

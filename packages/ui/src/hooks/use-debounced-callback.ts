@@ -6,7 +6,9 @@
  *
  * @packageDocumentation
  */
+
 import { useAtomValue } from "@effect/atom-react"
+
 import * as React from "react"
 
 import { oneTimer } from "@inventory/ui/components/data-table/data-table-state"

@@ -4,9 +4,12 @@
  *
  * @packageDocumentation
  */
+
+import * as S from "effect/Schema"
+
 import { TakenBackKind } from "@inventory/catalog-contract/Import/values/TakenBackKind.value"
 import { Field } from "@inventory/catalog-contract/values/Field.value"
-import * as S from "effect/Schema"
+
 import { Change } from "../../values/Change.value.ts"
 
 /**

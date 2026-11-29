@@ -4,11 +4,15 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
-import { HookRefused, hook } from "@beep/better-auth/Hooks"
-import { APIError } from "better-auth/api"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
+
+import { APIError } from "better-auth/api"
+
+import { HookRefused, hook } from "@beep/better-auth/Hooks"
+
 import { $BetterAuthId } from "../src/internal/identity.ts"
 
 const $I = $BetterAuthId.create("BetterAuthHooksTest")

@@ -7,9 +7,11 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
+
 import { getRootFontScale } from "@inventory/ui/components/data-grid/data-grid-utils"
 
 const MAX_CACHED_BADGE_WIDTHS = 1000

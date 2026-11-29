@@ -3,16 +3,22 @@
  *
  * @packageDocumentation
  */
+
 "use client"
 
 import * as A from "effect/Array"
-import { Subscribe } from "@tanstack/react-table"
+
 import type { Column, ReactTable, RowData } from "@tanstack/react-table"
+import { Subscribe } from "@tanstack/react-table"
 import { cn } from "cn"
+import { CalendarIcon, PlusCircle, X } from "lucide-react"
 import * as React from "react"
 
+import { Button } from "@inventory/ui/components/button"
+import type { DataTableDateFilter as DateFilter } from "@inventory/ui/components/data-table/data-table-date-filter"
+import { DataTableFacetedFilter } from "@inventory/ui/components/data-table/data-table-faceted-filter"
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
-
+import type { DataTableSliderFilter as SliderFilter } from "@inventory/ui/components/data-table/data-table-slider-filter"
 import {
   FilterVariants,
   getColumnNumberOptions,
@@ -20,14 +26,9 @@ import {
   getFilterVariant,
   getIsNumberRangeColumn
 } from "@inventory/ui/components/data-table/data-table-utils"
-import type { DataTableDateFilter as DateFilter } from "@inventory/ui/components/data-table/data-table-date-filter"
-import { DataTableFacetedFilter } from "@inventory/ui/components/data-table/data-table-faceted-filter"
-import type { DataTableSliderFilter as SliderFilter } from "@inventory/ui/components/data-table/data-table-slider-filter"
 import { DataTableViewOptions } from "@inventory/ui/components/data-table/data-table-view-options"
-import { Button } from "@inventory/ui/components/button"
 import { Input } from "@inventory/ui/components/input"
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@inventory/ui/components/input-group"
-import { CalendarIcon, PlusCircle, X } from "lucide-react"
 
 // The date and range filters bring a calendar, a date library and a slider: more code than the rest of a table's
 // page, for buttons few people press. They arrive after the table, each with a stand-in of the same size.

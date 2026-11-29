@@ -4,8 +4,10 @@
  *
  * @packageDocumentation
  */
-import * as Domain from "@alchemy.run/domain"
+
 import * as S from "effect/Schema"
+
+import * as Domain from "@alchemy.run/domain"
 
 /** A code of capital letters. */
 export const Capitals = S.String.check(S.isPattern(/^[A-Z]+$/)).annotate({

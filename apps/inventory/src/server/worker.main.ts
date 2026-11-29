@@ -8,20 +8,25 @@
  *
  * @packageDocumentation
  */
-import * as O from "effect/Option"
-import { D1 } from "@beep/d1/D1"
+
 import { env, waitUntil } from "cloudflare:workers"
+
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
-import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as Layer from "effect/Layer"
-import { AddressLimit, CounterFailed } from "./AddressLimit.service.ts"
-import { makeApp, toTracedServe } from "./App.layer.ts"
-import { RequestTelemetry } from "./RequestTelemetry.service.ts"
+import * as O from "effect/Option"
+import * as FetchHttpClient from "effect/http/FetchHttpClient"
+
+import { D1 } from "@beep/d1/D1"
+
 import { SessionIdentityLive } from "@inventory/access-host/SessionIdentity"
 import { SessionLookupLive } from "@inventory/access-host/SessionLookup"
-import { Models } from "./Models.service.ts"
 import { signIn } from "@inventory/access-host/SignIn"
+
+import { AddressLimit, CounterFailed } from "./AddressLimit.service.ts"
+import { makeApp, toTracedServe } from "./App.layer.ts"
+import { Models } from "./Models.service.ts"
+import { RequestTelemetry } from "./RequestTelemetry.service.ts"
 import { collector } from "./Telemetry.layer.ts"
 
 const settings = ConfigProvider.layer(ConfigProvider.fromUnknown(env))

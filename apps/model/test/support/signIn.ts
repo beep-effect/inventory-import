@@ -7,10 +7,7 @@
  *
  * @packageDocumentation
  */
-import { authOptions } from "@inventory/access-host/AuthOptions"
-import { betterAuth } from "better-auth"
-import { memoryAdapter } from "better-auth/adapters/memory"
-import type { MemoryDB } from "better-auth/adapters/memory"
+
 import * as A from "effect/Array"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as DateTime from "effect/DateTime"
@@ -18,6 +15,12 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
+
+import { betterAuth } from "better-auth"
+import type { MemoryDB } from "better-auth/adapters/memory"
+import { memoryAdapter } from "better-auth/adapters/memory"
+
+import { authOptions } from "@inventory/access-host/AuthOptions"
 
 /** The site's signing secret in a test: what the stack hands both Workers. */
 export const siteSecret = "a-test-secret-the-stack-hands-both-workers"

@@ -4,22 +4,19 @@
  *
  * @packageDocumentation
  */
+
 import { useAtom, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
-import * as Atom from "effect/reactivity/Atom"
 import * as S from "effect/Schema"
+import * as Atom from "effect/reactivity/Atom"
+
 import { toast } from "sonner"
-import { StatusPill } from "@inventory/ui/StatusPill"
-import { ReviewRegion } from "@inventory/review/ReviewRegion"
+
 import { restored, saved } from "@inventory/review/ReviewDraft"
+import { ReviewRegion } from "@inventory/review/ReviewRegion"
 import { ReviewRow } from "@inventory/review/ReviewTypes"
-import { Button } from "@inventory/ui/components/button"
-import { RecordsTable } from "@inventory/ui/components/data-table/data-table-records"
-import type { RecordColumn } from "@inventory/ui/components/data-table/data-table-records"
-import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemTitle } from "@inventory/ui/components/item"
-import { ToggleGroup, ToggleGroupItem } from "@inventory/ui/components/toggle-group"
-import { isNarrow } from "@inventory/ui/ContentWidth"
+import type { JobReview } from "@inventory/review/fixtures/jobs"
 import {
   lineColumns,
   lineKinds,
@@ -28,7 +25,13 @@ import {
   recheckLine,
   reviewJobs
 } from "@inventory/review/fixtures/jobs"
-import type { JobReview } from "@inventory/review/fixtures/jobs"
+import { isNarrow } from "@inventory/ui/ContentWidth"
+import { StatusPill } from "@inventory/ui/StatusPill"
+import { Button } from "@inventory/ui/components/button"
+import type { RecordColumn } from "@inventory/ui/components/data-table/data-table-records"
+import { RecordsTable } from "@inventory/ui/components/data-table/data-table-records"
+import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemTitle } from "@inventory/ui/components/item"
+import { ToggleGroup, ToggleGroupItem } from "@inventory/ui/components/toggle-group"
 
 /** The two views of the jobs page: the jobs themselves, or the questions they wait on. */
 const View = S.Literals(["jobs", "questions"])

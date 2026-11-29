@@ -3,6 +3,7 @@
  *
  * @packageDocumentation
  */
+
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 /** The comparisons the data table kit can ask for. Which of them a column honours depends on its variant. */

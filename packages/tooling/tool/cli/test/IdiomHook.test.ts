@@ -3,26 +3,28 @@
  *
  * @packageDocumentation
  */
+
 import * as NodeServices from "@effect/platform-node/NodeServices"
-import * as Layer from "effect/Layer"
-import type * as PlatformError from "effect/PlatformError"
-import type * as Scope from "effect/Scope"
-import { parseIdiomSource } from "../src/commands/IdiomHook/IdiomHook.rules.ts"
-import type { IdiomScanner } from "../src/commands/IdiomHook/IdiomHook.rules.ts"
-import { IdiomHookOutput } from "../src/commands/IdiomHook/IdiomHook.schema.ts"
-import { idiomHookOutput } from "../src/commands/IdiomHook/IdiomHook.task.ts"
-import { schemaIdiomHookOutput } from "../src/commands/SchemaIdioms/SchemaIdiomsHook.task.ts"
 import { expect, layer } from "@effect/vitest"
 import { assertNone, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
-import * as Digest from "effect/crypto/Digest"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import { constFalse, constTrue, dual } from "effect/Function"
+import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
+import type * as PlatformError from "effect/PlatformError"
 import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as Digest from "effect/crypto/Digest"
+
+import type { IdiomScanner } from "../src/commands/IdiomHook/IdiomHook.rules.ts"
+import { parseIdiomSource } from "../src/commands/IdiomHook/IdiomHook.rules.ts"
+import { IdiomHookOutput } from "../src/commands/IdiomHook/IdiomHook.schema.ts"
+import { idiomHookOutput } from "../src/commands/IdiomHook/IdiomHook.task.ts"
+import { schemaIdiomHookOutput } from "../src/commands/SchemaIdioms/SchemaIdiomsHook.task.ts"
 
 const SOURCE = "export const a = 1; // TODO first\nexport const b = 2; // TODO second\n"
 

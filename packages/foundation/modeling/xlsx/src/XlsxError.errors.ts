@@ -4,8 +4,10 @@
  *
  * @packageDocumentation
  */
+
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
+
 import { XlsxFatal, XlsxWarning, describeFinding } from "./XlsxDiagnostic.schema.ts"
 import { $XlsxId } from "./internal/identity.ts"
 
