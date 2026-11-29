@@ -9,9 +9,9 @@ import {
   HideChange,
   SearchChange,
   ShowChange,
-  SortChange,
-  type ViewChange
+  SortChange
 } from "@inventory/catalog-contract/Assistant/View.read"
+import type { ViewChange } from "@inventory/catalog-contract/Assistant/View.read"
 import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
 import type { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values/ColumnCatalog.value"
 import {

@@ -13,8 +13,8 @@ import { dual, identity } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import { DecidedSince, nothingDecided, RowDecision } from '@inventory/catalog-contract/Import/Decision.payload';
-import type { SavedDecisions } from '@inventory/catalog-contract/Import/Decision.payload';
+import { DecidedSince, nothingDecided, RowDecision } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
 import { hasKeep } from "@inventory/catalog-contract/Import/values/RowPlace.value"
 import { StoredChoice } from "@inventory/catalog-contract/Import/values/StoredChoice.value"
 import { TakenBackKind } from "@inventory/catalog-contract/Import/values/TakenBackKind.value"

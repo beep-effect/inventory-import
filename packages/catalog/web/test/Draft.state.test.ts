@@ -8,10 +8,10 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import { DecisionDelta, decisionFromFlags, StaleAccept } from '@inventory/catalog-contract/Import/Decision.payload';
-import type { SavedDecisions } from '@inventory/catalog-contract/Import/Decision.payload';
-import { DraftEffect, DraftEvent, emptyDraft, Keep, notSaved, Said, shown, step, waiting } from '../src/Draft.state.ts';
-import type { Draft, Side, Waiting } from '../src/Draft.state.ts';
+import { DecisionDelta, decisionFromFlags, StaleAccept } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
+import { DraftEffect, DraftEvent, emptyDraft, Keep, notSaved, Said, shown, step, waiting } from "../src/Draft.state.ts"
+import type { Draft, Side, Waiting } from "../src/Draft.state.ts"
 import {
   accepted,
   broken,

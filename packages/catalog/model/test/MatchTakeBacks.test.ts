@@ -7,8 +7,13 @@ import { dual } from "effect/Function"
 // is not read; and an item stocked or a suggestion stored between a judgement and its write makes it be worked out
 // again, never adding a take-back. The D1 side of the same rules is in the app's Rematch and MatchAtomic slow tests.
 import { describe, expect, it, layer } from "@effect/vitest"
-import { decisionFromFlags, ConfirmRequest, SaveRequest, StaleAccept } from '@inventory/catalog-contract/Import/Decision.payload';
-import type { RowDecisionFlags } from '@inventory/catalog-contract/Import/Decision.payload';
+import {
+  decisionFromFlags,
+  ConfirmRequest,
+  SaveRequest,
+  StaleAccept
+} from "@inventory/catalog-contract/Import/Decision.payload"
+import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/Decision.payload"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"

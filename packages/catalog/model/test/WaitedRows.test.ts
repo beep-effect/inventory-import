@@ -5,8 +5,14 @@ import { dual } from "effect/Function"
 // The comparison and the write are one thing, whatever lands in between. Over the in-memory twins; the same on D1 is in
 // the app's WaitedRows and MatchAtomic slow tests.
 import { describe, expect, layer } from "@effect/vitest"
-import { decisionFromFlags, RowDecisionFlags, ConfirmRequest, SaveRequest, DecisionDelta } from '@inventory/catalog-contract/Import/Decision.payload';
-import type { DecidedSince } from '@inventory/catalog-contract/Import/Decision.payload';
+import {
+  decisionFromFlags,
+  RowDecisionFlags,
+  ConfirmRequest,
+  SaveRequest,
+  DecisionDelta
+} from "@inventory/catalog-contract/Import/Decision.payload"
+import type { DecidedSince } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import {
   AlreadyImported,

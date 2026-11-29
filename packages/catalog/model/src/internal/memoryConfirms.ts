@@ -13,8 +13,8 @@ import {
   PastImport,
   TakeBackState
 } from "@inventory/catalog-contract/Import/Import.read"
-import { outcomeOf } from '@inventory/catalog-contract/Import/values/RowOutcome.value';
-import type { RowOutcome } from '@inventory/catalog-contract/Import/values/RowOutcome.value';
+import { outcomeOf } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
+import type { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKind.value"
 import type { StoredItem } from "@inventory/catalog-contract/Item/Item.read"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"

@@ -20,8 +20,8 @@ import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import { $AccessModelId } from "../internal/identity.ts"
-import { AccessMemoryRef, MemoryMembership } from '../internal/memory.ts';
-import type { AccessMemoryState } from '../internal/memory.ts';
+import { AccessMemoryRef, MemoryMembership } from "../internal/memory.ts"
+import type { AccessMemoryState } from "../internal/memory.ts"
 import { keepsAnAdmin } from "./LastAdmin.rules.ts"
 
 // Spans of this port are named `People.<method>`, in memory as on D1: the names the traces have always carried.

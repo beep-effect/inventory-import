@@ -10,10 +10,10 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as SecureRandom from "effect/crypto/SecureRandom"
-import { decisionFromFlags, SaveRequest } from '@inventory/catalog-contract/Import/Decision.payload';
-import type { SavedDecisions } from '@inventory/catalog-contract/Import/Decision.payload';
-import { ImportEvent } from '@inventory/catalog-contract/Import/Import.read';
-import type { ImportView } from '@inventory/catalog-contract/Import/Import.read';
+import { decisionFromFlags, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
+import { ImportEvent } from "@inventory/catalog-contract/Import/Import.read"
+import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import { StagedTable, UploadHead } from "@inventory/catalog-contract/Staging/Staged.read"

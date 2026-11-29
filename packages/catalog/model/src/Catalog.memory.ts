@@ -13,13 +13,8 @@ import { discontinuedOn, isActive, Stocking } from "@inventory/catalog-contract/
 import { FilterOperator } from "@inventory/catalog-contract/Item/values/FilterOperator.value"
 import { ItemFilterColumn } from "@inventory/catalog-contract/Item/values/ItemFilterColumn.value"
 import { ItemSortColumn } from "@inventory/catalog-contract/Item/values/ItemSortColumn.value"
-import {
-  type ItemFacets,
-  type ItemFilter,
-  ItemPage,
-  type ItemQuery,
-  type ItemSort
-} from "@inventory/catalog-contract/Item/ItemQuery.payload"
+import { ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
+import type { ItemFacets, ItemFilter, ItemQuery, ItemSort } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import { Suggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
 import { Activity } from "@inventory/kernel/Activity"
 import type { OrganizationId } from "@inventory/kernel/Ids"

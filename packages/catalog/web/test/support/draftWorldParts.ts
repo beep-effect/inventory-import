@@ -10,12 +10,8 @@ import { identity, dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
-import {
-  DecidedSince,
-  type DecisionDelta,
-  type SavedDecisions,
-  StaleAccept
-} from "@inventory/catalog-contract/Import/Decision.payload"
+import { DecidedSince, StaleAccept } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { DecisionDelta, SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
 import {
   DraftEffect,
   DraftEvent,

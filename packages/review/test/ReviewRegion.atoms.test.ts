@@ -25,8 +25,8 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { describe, expect, it, vi } from "vitest"
 import { dataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 import { choicesOf, proposing, saved, waitingGroups } from "@inventory/review/ReviewDraft"
-import { Act, ActPart, Entry, Step } from '@inventory/review/ReviewTypes';
-import type { ProblemKind, ReviewRow, ReviewState, RowView } from '@inventory/review/ReviewTypes';
+import { Act, ActPart, Entry, Step } from "@inventory/review/ReviewTypes"
+import type { ProblemKind, ReviewRow, ReviewState, RowView } from "@inventory/review/ReviewTypes"
 import { gridAtom, reasonColumn } from "../src/internal/ReviewGrid.tsx"
 import { regionAtom, regionTableAtom, Wanted } from "../src/ReviewRegion.atoms.ts"
 import { columns, makeRows, problemKinds, recheck } from "./fixtures/fabrication.ts"

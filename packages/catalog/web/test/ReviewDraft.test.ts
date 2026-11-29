@@ -24,8 +24,8 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { act, saved } from "@inventory/review/ReviewDraft"
 import { ReviewRow } from "@inventory/review/ReviewTypes"
-import { DecisionDelta, decisionFromFlags } from '@inventory/catalog-contract/Import/Decision.payload';
-import type { SaveRequest, SavedDecisions } from '@inventory/catalog-contract/Import/Decision.payload';
+import { DecisionDelta, decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { SaveRequest, SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { AlreadyImported } from "@inventory/catalog-contract/Import/Import.rejection"

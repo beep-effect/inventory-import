@@ -11,8 +11,8 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as HttpApiError from "effect/http-api/HttpApiError"
 import { vi } from "vitest"
-import { decisionFromFlags, StaleAccept } from '@inventory/catalog-contract/Import/Decision.payload';
-import type { SavedDecisions, SaveRequest, DecidedSince } from '@inventory/catalog-contract/Import/Decision.payload';
+import { decisionFromFlags, StaleAccept } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { SavedDecisions, SaveRequest, DecidedSince } from "@inventory/catalog-contract/Import/Decision.payload"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { MatchTakeBack } from "@inventory/catalog-contract/Import/Import.read"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"

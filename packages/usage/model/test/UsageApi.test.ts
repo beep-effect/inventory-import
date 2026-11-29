@@ -19,13 +19,6 @@ import { UsageServerApi } from "../src/Usage.api.ts"
 import { UsageMemberApi } from "../src/UsageMember.api.ts"
 import { ana, as, hal, Roster, UsageTest, vic } from "./session.ts"
 
-/**
- * What a call was refused with, or what it answered when it was taken, as a value a test compares. Here in place of
- * `Effect.flip` only until the mutants' runner reads a test that failed with no message: with `flip`, a call taken that
- * should have been refused fails the test with a value vitest's JSON report gives `null` as its message, and the
- * runner's `TestCase.failureMessages` (`S.Array(S.String)`) then refuses the whole report, so the mutant has no result.
- * The runner's fix is `S.Array(S.NullOr(S.String))`; after it this helper is plain test style, not a rule.
- */
 /** What a test of the Apis needs: a client of each, in process, and what those clients need. */
 type ApiClients =
   | Effect.Services<typeof UsageServerApi.clientInProcess>
@@ -40,6 +33,13 @@ type ApiCallError =
   | Domain.ConsistencyTimeout
   | RpcClientError
 
+/**
+ * What a call was refused with, or what it answered when it was taken, as a value a test compares. Here in place of
+ * `Effect.flip` only until the mutants' runner reads a test that failed with no message: with `flip`, a call taken that
+ * should have been refused fails the test with a value vitest's JSON report gives `null` as its message, and the
+ * runner's `TestCase.failureMessages` (`S.Array(S.String)`) then refuses the whole report, so the mutant has no result.
+ * The runner's fix is `S.Array(S.NullOr(S.String))`; after it this helper is plain test style, not a rule.
+ */
 const answerOf = <A, E, R>(call: Effect.Effect<A, E, R>): Effect.Effect<E | { readonly accepted: A }, never, R> =>
   Effect.match(call, { onFailure: (refusal) => refusal, onSuccess: (answer) => ({ accepted: answer }) })
 

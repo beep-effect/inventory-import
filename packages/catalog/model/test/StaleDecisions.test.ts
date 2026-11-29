@@ -8,11 +8,11 @@ import { dual } from "effect/Function"
 // app's Rematch slow test.
 import { describe, expect, it, layer } from "@effect/vitest"
 import { ColumnMove, MappingChoice } from "@inventory/catalog-contract/Import/Mapping.read"
-import { decisionFromFlags, ConfirmRequest, SaveRequest } from '@inventory/catalog-contract/Import/Decision.payload';
-import type { RowDecisionFlags } from '@inventory/catalog-contract/Import/Decision.payload';
+import { decisionFromFlags, ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/Decision.payload"
 import { AcceptsTakenBack } from "@inventory/catalog-contract/Import/Import.rejection"
-import { StagedHead } from '@inventory/catalog-contract/Staging/Staged.read';
-import type { StagedTable } from '@inventory/catalog-contract/Staging/Staged.read';
+import { StagedHead } from "@inventory/catalog-contract/Staging/Staged.read"
+import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { importsEndpoints } from "@inventory/catalog-model/Import/Imports.handler"
 import { itemsOfRow, review } from "@inventory/catalog-model/Review/Review.rules"

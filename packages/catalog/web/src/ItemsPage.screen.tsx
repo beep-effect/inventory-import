@@ -570,7 +570,7 @@ export const itemsPage = shown(
               {
                 page: asked.page,
                 perPage: asked.perPage,
-                sort: A.map(asked.sorting, (sort) => ItemSort.make(sort)),
+                sort: A.map(asked.sorting, (sort) => ItemSort.make(sort, unchecked)),
                 filters: A.map(asked.filters, (filter) => ItemFilter.make(filter, { disableChecks: true })),
                 joinOperator: asked.joinOperator,
                 search: asked.globalFilter

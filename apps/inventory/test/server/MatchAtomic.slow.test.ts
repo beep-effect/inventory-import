@@ -23,8 +23,13 @@ import { noItemsRead } from "@inventory/catalog-model/Import/values/ItemsAsRead.
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
-import { decisionFromFlags, ConfirmRequest, DecisionDelta, SaveRequest } from '@inventory/catalog-contract/Import/Decision.payload';
-import type { RowDecisionFlags } from '@inventory/catalog-contract/Import/Decision.payload';
+import {
+  decisionFromFlags,
+  ConfirmRequest,
+  DecisionDelta,
+  SaveRequest
+} from "@inventory/catalog-contract/Import/Decision.payload"
+import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/Decision.payload"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"

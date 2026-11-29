@@ -25,11 +25,11 @@ import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
 import { progressKey } from "@inventory/review/SavedProgress"
 import { leavingApp } from "@inventory/ui/Route"
-import { decisionFromFlags, DecidedSince } from '@inventory/catalog-contract/Import/Decision.payload';
-import type { SaveRequest } from '@inventory/catalog-contract/Import/Decision.payload';
+import { decisionFromFlags, DecidedSince } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { MatchTakeBack, OpenImports } from '@inventory/catalog-contract/Import/Import.read';
-import type { ImportView } from '@inventory/catalog-contract/Import/Import.read';
+import { MatchTakeBack, OpenImports } from "@inventory/catalog-contract/Import/Import.read"
+import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { DraftBusy, ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { DraftEvent } from "../src/Draft.state.ts"

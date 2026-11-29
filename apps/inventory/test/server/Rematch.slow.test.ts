@@ -15,8 +15,8 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import * as SqlClient from "effect/sql/SqlClient"
-import { decisionFromFlags, ConfirmRequest, SaveRequest } from '@inventory/catalog-contract/Import/Decision.payload';
-import type { RowDecisionFlags } from '@inventory/catalog-contract/Import/Decision.payload';
+import { decisionFromFlags, ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { AcceptsTakenBack } from "@inventory/catalog-contract/Import/Import.rejection"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"

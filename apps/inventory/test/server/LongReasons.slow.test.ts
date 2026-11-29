@@ -13,7 +13,7 @@ import * as Str from "effect/String"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import * as SqlClient from "effect/sql/SqlClient"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
-import type { ImportView } from '@inventory/catalog-contract/Import/Import.read';
+import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { maxReason, outcomeReasonOf } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { Api } from "../../src/api/v1/Api.contract.ts"
 import { as, TypedApp } from "./support/app.ts"

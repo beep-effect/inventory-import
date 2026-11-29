@@ -54,7 +54,8 @@ import type { MemberId } from "@inventory/kernel/Ids"
 import { hasRole, Role } from "@inventory/kernel/Role"
 import { when } from "@inventory/ui/Dates"
 import { sayError } from "@inventory/client/SayError"
-import { type AccessApiClient, type AccessClient, accessApi, accessKeys } from "./Access.runtime.ts"
+import { accessApi, accessKeys } from "./Access.runtime.ts"
+import type { AccessApiClient, AccessClient } from "./Access.runtime.ts"
 import { actor as signedIn } from "./Session.atoms.ts"
 
 /** A person as the table shows them: with whether their role is being saved. */

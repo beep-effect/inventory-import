@@ -43,8 +43,15 @@ import type { DecidedSince, StaleAccept } from "@inventory/catalog-contract/Impo
 import { review, carryDecisions, ruleFixes, firstDecisions, noHistory } from "../Review/Review.rules.ts"
 import { fieldsOf } from "@inventory/catalog-contract/Item/Item.read"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
-import { ImportView, openImportsShown, pastImportsShown, OpenImports, PastImports, SuggestOutcome } from '@inventory/catalog-contract/Import/Import.read';
-import type { MatchTakeBack } from '@inventory/catalog-contract/Import/Import.read';
+import {
+  ImportView,
+  openImportsShown,
+  pastImportsShown,
+  OpenImports,
+  PastImports,
+  SuggestOutcome
+} from "@inventory/catalog-contract/Import/Import.read"
+import type { MatchTakeBack } from "@inventory/catalog-contract/Import/Import.read"
 import {
   ImportNotFound,
   UploadNotFound,
