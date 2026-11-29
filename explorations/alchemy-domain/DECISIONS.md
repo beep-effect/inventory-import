@@ -20,7 +20,8 @@ that day, and "Start empty" replaced "Adopt at first touch". **Of decisions 1 to
 decision 21, asked when move 6 opens. 14a, 14b and 34a were answered later the same day and are under "Answered", and
 so are the points under decisions 8 and 14 and the check of who may change a row or a group. 24 stands on his earlier
 infra answer, I8 ("Close sign-up; I add accounts", 2026-11-19), and was not asked again: it is not open. Decisions 42
-to 56 and 60 to 62 are asked each when its move opens, as he chose on 2026-11-22. The numbers of the others stay as the
+to 56 and 60 to 62 are asked each when its move opens, as he chose on 2026-11-22. 56 was answered on 2026-11-29,
+when move 3 opened, and is under "Answered". The numbers of the others stay as the
 brief gives them.
 
 **Several people on one import are no longer asked about.** Since his standing answer of 2026-11-22 ("Keep it, stop
@@ -61,7 +62,6 @@ point above. Not decided.
 | 53 | Which channel gets notices? | One per organization, set by its admin | | [distilled clients](research/concepts/distilled-clients.md) |
 | 54 | What is GraphQL used for? | A driver that reads Cloudflare's analytics, an admin panel, the command line through it | | [graphql](research/concepts/graphql.md) |
 | 55 | What does Alchemy Git hold? | A mirror, and a history of each organization's confirmed imports | | [Alchemy Git](research/concepts/alchemy-git.md) |
-| 56 | Are workflows only the sagas, or also an Effect workflow on the Worker that has D1? | Also a workflow: the sweep of unused plans | | [workflows](research/concepts/cluster-workflows.md) |
 | 60 | May a person link Discord to their account? | From a signed-in session only | 23 | [Discord sign-in](research/concepts/discord-sign-in.md) |
 | 61 | Which stages offer Discord? | Production and previews | 23 | [Discord sign-in](research/concepts/discord-sign-in.md) |
 | 62 | What does a person read when a Discord sign-in fails? | The app's own sentence | 23 | [Discord sign-in](research/concepts/discord-sign-in.md) |
@@ -1026,3 +1026,24 @@ that is kept, has what the model uses: decision 1 stands. A patch is dropped whe
 installing bytes that are ours and not the library's, with a build of 19 packages at every move; 950 lines sent
 before the library's authors have said how the prover should read a schema; a fix kept here that the library never
 hears of. Reverse: a new decision by him.
+
+### 2026-11-29 — Move 3 opens: which goal goes first, the confirm's call, decision 56, what `bun run dev` runs
+
+Asked when move 3 opened, after its 72 items were read against the code
+([research 09](research/09-move-3-against-the-code.md)).
+
+| Asked | Options (recommended first) | Answer |
+| --- | --- | --- |
+| Every one of move 3's seven first items edits a file an open step of module-kinds-everywhere also moves. Which goal goes first on the catalog's model, its contract and `packages/review`? | The uptake builds catalog-04, catalog-11 and web-16 now, and the rest of the first layer waits for module-kinds' steps 13, 14, 16 and 7; module-kinds first; the uptake's whole first layer now | "Uptake's three now" |
+| Which call does a browser make for Confirm, Take back and Remove? | Three `/api/v1` endpoints whose handlers read D1 and send the command through the server Api; the handlers in the model's Worker; member commands and a reaction | "Three /api/v1 endpoints" |
+| Decision 56: is an unused confirm plan swept, and by what? | An Effect workflow on the Worker that has D1; only the model's blocks (a scheduled `ForgetPlan`); no sweep at move 3 | "A workflow with D1" |
+| What does `bun run dev` run from move 3? | Both Workers under `alchemy dev`, if its local Durable Object storage survives a restart; Vite with local D1 reset at each start; Vite with a store of our own for the memory host | "Both Workers, alchemy dev" |
+
+I chose; the agent recommended the same, all four. catalog-02, catalog-14, web-17, web-22 and the `reply` on the four
+act commands wait for module-kinds' steps 13, 14, 16 and 7, so no file is named or moved twice. Decision 31's list of
+what stays HTTP gains Confirm, Take back and Remove, with smaller payloads (what the screen received and shows, and a
+command id); `RecordSuggestion` is on the server Api until move 5. How long an unused plan is kept is asked when
+catalog-25 is built. Whether `alchemy dev` keeps its Durable Objects across a restart is checked before `bun run dev`
+changes, and the question comes back to me if it does not. Rejected: a file moved twice; hand-written handlers in the
+model's Worker; commands and events the brief does not have; a command, an event and a lock change for a sweep; a
+local database lost at every start; a store kept by us outside the library. Reverse: a new decision by him.
