@@ -32,7 +32,7 @@ import * as O from "effect/Option"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 
-import type { Node, SourceFile } from "typescript/unstable/ast"
+import type { ArrowFunction, FunctionExpression, Node, SourceFile } from "typescript/unstable/ast"
 import { SyntaxKind } from "typescript/unstable/ast"
 import {
   isArrowFunction,
@@ -192,15 +192,25 @@ const neverPromises: ReadonlyArray<SyntaxKind> = [
 const isCalled = (node: Node): boolean =>
   (isCallExpression(node.parent) || isNewExpression(node.parent)) && node.parent.expression === node
 
+/** Whether a node is a type written out: nothing in it is a value. */
+const isTypeNode = (node: Node): boolean =>
+  node.kind >= SyntaxKind.FirstTypeNode && node.kind <= SyntaxKind.LastTypeNode
+
+/** Whether a node is a name, not a value: a declaration's name, or a name after a dot (its access is asked). */
+const isBareName = (node: Node): boolean =>
+  isIdentifier(node) &&
+  (!isExpression(node.parent) || (isPropertyAccessExpression(node.parent) && node.parent.name === node))
+
+/** Whether a node is asked about: an expression that may be a Promise, by its place and syntax. */
+const isAsked = (node: Node): boolean =>
+  isExpression(node) && !isBareName(node) && !isCalled(node) && !A.contains(neverPromises, node.kind)
+
 /** The nodes asked about: every expression but a name after a dot (its access is asked), and those `neverPromises` holds. */
 const askedNodes = (file: SourceFile): ReadonlyArray<Node> => {
   const found: Array<Node> = []
   const visit = (node: Node): undefined => {
-    if (node.kind >= SyntaxKind.FirstTypeNode && node.kind <= SyntaxKind.LastTypeNode) return undefined
-    const named =
-      isIdentifier(node) &&
-      (!isExpression(node.parent) || (isPropertyAccessExpression(node.parent) && node.parent.name === node))
-    if (isExpression(node) && !named && !isCalled(node) && !A.contains(neverPromises, node.kind)) found.push(node)
+    if (isTypeNode(node)) return undefined
+    if (isAsked(node)) found.push(node)
     node.forEachChild(visit)
     return undefined
   }
@@ -226,19 +236,26 @@ const typesOf = Effect.fnUntraced(function* (input: {
   return A.appendAll(first, rest)
 })
 
+/** Whether a node is a function written where it is handed on: an arrow or a function expression. */
+const isInlineFunction = (node: Node): node is ArrowFunction | FunctionExpression =>
+  isArrowFunction(node) || isFunctionExpression(node)
+
+/** A node with the brackets and `as` around it: what its parent sees. */
+const outermost = (node: Node): Node => (isOuterExpression(node.parent) ? outermost(node.parent) : node)
+
+/** The inline function a `return` returns from; none when a declaration, a method or the file holds it first. */
+const returningFunction = (node: Node): O.Option<Node> => {
+  if (isInlineFunction(node)) return O.some(node)
+  const ends = [SyntaxKind.SourceFile, SyntaxKind.FunctionDeclaration, SyntaxKind.MethodDeclaration]
+  return A.contains(ends, node.kind) ? O.none() : returningFunction(node.parent)
+}
+
 /** The function a node is what it returns, through brackets and `as`: an arrow's body, or a `return`'s value. */
 const returnedFrom = (node: Node): O.Option<Node> => {
-  let at = node
-  while (isOuterExpression(at.parent)) at = at.parent
+  const at = outermost(node)
   const parent = at.parent
-  if ((isArrowFunction(parent) || isFunctionExpression(parent)) && parent.body === at) return O.some(parent)
-  if (!isReturnStatement(parent)) return O.none()
-  let around: Node = parent
-  while (!(isArrowFunction(around) || isFunctionExpression(around) || around.kind === SyntaxKind.SourceFile)) {
-    if (around.kind === SyntaxKind.FunctionDeclaration || around.kind === SyntaxKind.MethodDeclaration) return O.none()
-    around = around.parent
-  }
-  return around.kind === SyntaxKind.SourceFile ? O.none() : O.some(around)
+  if (isInlineFunction(parent) && parent.body === at) return O.some(parent)
+  return isReturnStatement(parent) ? returningFunction(parent) : O.none()
 }
 
 /** Whether the slot a function is handed to asks for one that returns a Promise: its contextual type says so. */
