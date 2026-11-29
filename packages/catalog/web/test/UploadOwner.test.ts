@@ -1,34 +1,42 @@
-import { uploadDiscard } from "@inventory/catalog-contract/Staging/Upload.payload"
-import * as MutableRef from "effect/MutableRef"
-import { assertTrue } from "@effect/vitest/utils"
-import * as O from "effect/Option"
-// An upload is one member's: nothing of it is sent while who is signed in is being asked again, nor ever as anybody
-// else. Another organization the person switches to waits for it: still sending, it is stopped, what reached the server
-// deleted and said; being prepared, its answer is waited for and said with its own reason. The chosen file is kept where
-// it was chosen; a
-// page the app leaves for another person asks the server nothing as them; and what the last upload said is not said in
-// another organization.
+/**
+ * An upload is one member's: nothing of it is sent while who is signed in is being asked again, nor ever as anybody
+ * else. Another organization the person switches to waits for it: still sending, it is stopped, what reached the server
+ * deleted and said; being prepared, its answer is waited for and said with its own reason. The chosen file is kept where
+ * it was chosen; a
+ * page the app leaves for another person asks the server nothing as them; and what the last upload said is not said in
+ * another organization.
+ *
+ * @packageDocumentation
+ */
+
 import { describe, expect, it } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
+import type * as Fiber from "effect/Fiber"
 import * as Layer from "effect/Layer"
 import * as ManagedRuntime from "effect/ManagedRuntime"
+import * as MutableRef from "effect/MutableRef"
+import * as O from "effect/Option"
 import * as Result from "effect/Result"
+
 import { vi } from "vitest"
-import { makeApi } from "@inventory/client/ApiRuntime"
-import { leavingApp } from "@inventory/ui/Route"
+
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
+import { uploadDiscard } from "@inventory/catalog-contract/Staging/Upload.payload"
 import { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
-import { settledBeforeOwnSwitch } from "@inventory/client/MemberAtoms"
-import type * as Fiber from "effect/Fiber"
 import { CatalogClient, configureCatalog } from "@inventory/catalog-web/Catalog"
-import { ReadMessage } from "../src/internal/protocol.ts"
-import type { PlainHead } from "../src/internal/protocol.ts"
+import { UploadEnd, startUpload, uploadState } from "@inventory/catalog-web/Upload"
 import { UploadState } from "@inventory/catalog-web/UploadMachine"
-import { startUpload, UploadEnd, uploadState } from "@inventory/catalog-web/Upload"
-import { catalogClientWith, catalogLayer, importId, registryFor, viewAt, registryStart } from "./support/catalog.ts"
-import { memberStart, memberOf, sessionStandIn } from "./support/session.ts"
+import { makeApi } from "@inventory/client/ApiRuntime"
+import { settledBeforeOwnSwitch } from "@inventory/client/MemberAtoms"
+import { leavingApp } from "@inventory/ui/Route"
+
+import type { PlainHead } from "../src/internal/protocol.ts"
+import { ReadMessage } from "../src/internal/protocol.ts"
+import { catalogClientWith, catalogLayer, importId, registryFor, registryStart, viewAt } from "./support/catalog.ts"
+import { memberOf, memberStart, sessionStandIn } from "./support/session.ts"
 
 // The browser: its window, the reader's worker (the test says what it has read), and what is asked of the server as the
 // page goes.

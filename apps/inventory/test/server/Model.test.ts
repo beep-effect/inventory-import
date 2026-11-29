@@ -6,8 +6,8 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, layer } from "@effect/vitest"
-import { OpenRouter } from "@beep/openrouter/OpenRouter"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Formatter from "effect/Formatter"
@@ -17,10 +17,14 @@ import * as S from "effect/Schema"
 import * as HttpBody from "effect/http/HttpBody"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
+
+import { OpenRouter } from "@beep/openrouter/OpenRouter"
+
 import { AiUnavailable, modelSentences } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
-import { askModel } from "@inventory/catalog-host/Model"
 import { answeredByRules } from "@inventory/catalog-domain/Answer/Answerer.port"
+import { askModel } from "@inventory/catalog-host/Model"
+
 import { aiStatusOf, modelLayer } from "../../src/server/Model.layer.ts"
 import { settingsLayer } from "./support/app.ts"
 

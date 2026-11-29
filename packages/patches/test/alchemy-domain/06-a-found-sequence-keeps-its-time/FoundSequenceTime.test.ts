@@ -6,13 +6,16 @@
  *
  * @packageDocumentation
  */
-import { Story } from "@alchemy.run/domain/Story"
-import * as Verify from "@alchemy.run/domain/Verify"
+
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import type * as FileSystem from "effect/FileSystem"
 import type * as Path from "effect/Path"
+
+import { Story } from "@alchemy.run/domain/Story"
+import * as Verify from "@alchemy.run/domain/Verify"
+
 import { Diaries, DiaryApi } from "./Diary.model.ts"
 
 layer(NodeServices.layer)("a sequence the search found, of a model whose decide reads now", (it) => {

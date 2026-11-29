@@ -7,6 +7,7 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -15,9 +16,10 @@ import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
 import { RepoError } from "../src/Cli.errors.ts"
-import { applyMutant, copiesFolder, mutants, mutantsSentence } from "../src/commands/Mutants/Mutants.task.ts"
-import type { MutantsFlags } from "../src/commands/Mutants/Mutants.task.ts"
+import { Repo } from "../src/Repo.service.ts"
+import { render } from "../src/Report.schema.ts"
 import {
   Mutant,
   MutantKey,
@@ -26,10 +28,10 @@ import {
   TestFile,
   VitestReport
 } from "../src/commands/Mutants/Mutants.schema.ts"
-import { Vitest } from "../src/commands/Mutants/Vitest.service.ts"
+import type { MutantsFlags } from "../src/commands/Mutants/Mutants.task.ts"
+import { applyMutant, copiesFolder, mutants, mutantsSentence } from "../src/commands/Mutants/Mutants.task.ts"
 import type { VitestAnswer, VitestShape } from "../src/commands/Mutants/Vitest.service.ts"
-import { Repo } from "../src/Repo.service.ts"
-import { render } from "../src/Report.schema.ts"
+import { Vitest } from "../src/commands/Mutants/Vitest.service.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 
 const aggregate = `export const Shop = {

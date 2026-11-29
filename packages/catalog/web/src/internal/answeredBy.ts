@@ -4,9 +4,10 @@
  *
  * @packageDocumentation
  */
-import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
+
 import { modelSentences } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
 import type { ModelTrouble } from "@inventory/catalog-contract/Answer/values/AiTrouble.value"
+import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 /**
  * Why a model did not answer, in five words the screen knows (`ModelTrouble`), and the five sentences
  * (`modelSentences`). Both are the contract's (`packages/catalog/contract/src/Answer/values/AiTrouble.value.ts` and

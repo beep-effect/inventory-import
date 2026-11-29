@@ -4,15 +4,17 @@
  *
  * @packageDocumentation
  */
+
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
+
 import { Change } from "../values/Change.value.ts"
 import { ImportKey } from "../values/ImportKey.id.ts"
 import { Label } from "../values/Label.value.ts"
 import { Patch } from "../values/Patch.value.ts"
 import { Rows } from "../values/Rows.value.ts"
-import { Step } from "../values/Step.value.ts"
 import { Size } from "../values/Size.value.ts"
+import { Step } from "../values/Step.value.ts"
 
 /**
  * The fields an act on a group is decided with, as its event says them and its state keeps them.

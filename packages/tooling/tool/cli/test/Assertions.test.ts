@@ -5,26 +5,28 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
+
+import type { RepoError } from "../src/Cli.errors.ts"
+import { Repo } from "../src/Repo.service.ts"
+import { render } from "../src/Report.schema.ts"
 import {
   assertions,
   assertionsConfig,
   assertionsSentence,
   countAssertions,
   holdsAssertion,
-  unsafeCalls,
+  unsafeAssertFile,
   unsafeAssertionsLedger,
-  unsafeAssertFile
+  unsafeCalls
 } from "../src/commands/Laws/Assertions.check.ts"
-import type { RepoError } from "../src/Cli.errors.ts"
-import { Repo } from "../src/Repo.service.ts"
-import { render } from "../src/Report.schema.ts"
-import { inTree, json, onMain, printed } from "./support/tree.ts"
 import type { Tree } from "./support/tree.ts"
+import { inTree, json, onMain, printed } from "./support/tree.ts"
 
 /** The test's own ledger, from the root. */
 const ledgerPath = "packages/x/ledger.json"

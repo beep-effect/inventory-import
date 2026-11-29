@@ -5,11 +5,13 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
-import { clipped } from "@inventory/catalog-host/ImportRows"
-import * as A from "effect/Array"
 import * as Arbitrary from "effect/Arbitrary"
+import * as A from "effect/Array"
 import * as S from "effect/Schema"
+
+import { clipped } from "@inventory/catalog-host/ImportRows"
 
 // Text of one-unit and two-unit characters, so a cut often falls inside a pair of surrogates.
 const Text = S.Array(S.Literals(["a", "é", " ", "😀", "𝟘"])).check(S.isMaxLength(30))

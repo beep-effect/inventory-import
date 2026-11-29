@@ -4,7 +4,9 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expectTypeOf, it } from "vitest"
+
 import type * as M0 from "@beep/vocabulary/Model"
 import type * as M1 from "@beep/vocabulary/Pointer"
 import type * as M2 from "@beep/vocabulary/Rules"

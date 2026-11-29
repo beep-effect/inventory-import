@@ -4,15 +4,17 @@
  *
  * @packageDocumentation
  */
-import { ReviewText } from "./ReviewText.rules.ts"
-import { refCallback } from "./browser.ts"
+
+import { useAtom, useAtomValue } from "@effect/atom-react"
+import * as ScopedAtom from "@effect/atom-react/ScopedAtom"
 import * as A from "effect/Array"
 import { identity } from "effect/Function"
-import * as Str from "effect/String"
-import { CellMark } from "../ReviewRegion.schema.ts"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
-import { $ReviewId } from "./identity.ts"
+import * as Str from "effect/String"
+import * as Atom from "effect/reactivity/Atom"
+
+import { cn } from "cn"
 import {
   ArrowRightIcon,
   CheckIcon,
@@ -22,20 +24,17 @@ import {
   WandSparklesIcon,
   XIcon
 } from "lucide-react"
-import { useAtom, useAtomValue } from "@effect/atom-react"
-import * as ScopedAtom from "@effect/atom-react/ScopedAtom"
-import * as Atom from "effect/reactivity/Atom"
-import * as React from "react"
-import { cn } from "cn"
 import { Slot } from "radix-ui"
-import { ProposedChip, SourceMark } from "@inventory/ui/ProposedValue"
+import * as React from "react"
+
+import { contentBelow, narrowBelow } from "@inventory/ui/ContentWidth"
 import { sourceAndConfidence } from "@inventory/ui/ProposalSource"
+import { ProposedChip, SourceMark } from "@inventory/ui/ProposedValue"
 import { StatusPill } from "@inventory/ui/StatusPill"
 import { Button } from "@inventory/ui/components/button"
 import { Field, FieldLabel } from "@inventory/ui/components/field"
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@inventory/ui/components/hover-card"
 import { Input } from "@inventory/ui/components/input"
-import { contentBelow, narrowBelow } from "@inventory/ui/ContentWidth"
 import {
   Popover,
   PopoverArrow,
@@ -45,6 +44,7 @@ import {
   PopoverTrigger
 } from "@inventory/ui/components/popover"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@inventory/ui/components/tooltip"
+
 import { choicesOf, pickedChoice, spellingOf, valueWords, variantsText } from "../ReviewDraft.rules.ts"
 import type {
   Fix,
@@ -55,7 +55,11 @@ import type {
   ReviewWords,
   RowView
 } from "../ReviewRegion.schema.ts"
+import { CellMark } from "../ReviewRegion.schema.ts"
 import { defaultReviewWords } from "../ReviewWords.data.ts"
+import { ReviewText } from "./ReviewText.rules.ts"
+import { refCallback } from "./browser.ts"
+import { $ReviewId } from "./identity.ts"
 
 // Each enum's own guard, made once: these run for every row and every cell.
 const isCellMarkApplied = CellMark.guards.applied

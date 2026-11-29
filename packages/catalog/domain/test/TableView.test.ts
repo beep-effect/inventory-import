@@ -4,24 +4,26 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
-import * as Str from "effect/String"
 import * as S from "effect/Schema"
-import { checkCommand, readByRules } from "@inventory/catalog-domain/Assistant/TableView.rules"
+import * as Str from "effect/String"
+
 import {
-  ViewChange,
-  ViewCommand,
   FilterChange,
   HideChange,
   SearchChange,
-  SortChange
+  SortChange,
+  ViewChange,
+  ViewCommand
 } from "@inventory/catalog-contract/Assistant/View.read"
 import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
 import type { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values/ColumnCatalog.value"
+import { checkCommand, readByRules } from "@inventory/catalog-domain/Assistant/TableView.rules"
 const column = (input: Partial<CatalogColumn> & Pick<CatalogColumn, "id" | "label" | "type">): CatalogColumn =>
   CatalogColumn.make({
     sortable: true,

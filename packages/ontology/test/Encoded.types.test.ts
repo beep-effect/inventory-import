@@ -4,7 +4,9 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expectTypeOf, it } from "vitest"
+
 import type * as M0 from "../src/Constructs.rules.ts"
 import type * as M1 from "../src/Graph.schema.ts"
 import type * as M2 from "../src/Lift.rules.ts"

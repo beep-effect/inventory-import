@@ -5,12 +5,15 @@
  * @packageDocumentation
  */
 
-import { CheckIcon } from "lucide-react"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
+
+import { CheckIcon } from "lucide-react"
 import * as React from "react"
+
 import { AgentRun } from "@inventory/ui/AgentRun"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@inventory/ui/components/sheet"
+
 import type { Activity } from "../../ReviewRegion.schema.ts"
 import { PhoneDrawer } from "../parts.tsx"
 

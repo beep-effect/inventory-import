@@ -7,8 +7,11 @@
  *
  * @packageDocumentation
  */
+
+import { existsSync, readFileSync, readdirSync } from "node:fs"
+
 import * as A from "effect/Array"
-import { existsSync, readdirSync, readFileSync } from "node:fs"
+
 import { markersIn } from "./production-identity-markers.mjs"
 
 // The Worker's build folder: the Cloudflare plugin names it after the Worker, with "_" for "-" ("acme-app" builds

@@ -1,21 +1,28 @@
-import type { ReviewColumn } from "@inventory/review/ReviewTypes"
-import { assertDefined, assertTrue } from "@effect/vitest/utils"
-import { fixableBy } from "@inventory/review/ReviewDraft"
-// A draft saved before the review region became a package, and before its decision became a tagged union, still
-// restores. The fixture is the exact localStorage text that build wrote, kept as .txt so no formatter touches it. The
-// rule that would hurt if wrong: a person's unfinished review is never thrown away by a new build.
+/**
+ * A draft saved before the review region became a package, and before its decision became a tagged union, still
+ * restores. The fixture is the exact localStorage text that build wrote, kept as .txt so no formatter touches it. The
+ * rule that would hurt if wrong: a person's unfinished review is never thrown away by a new build.
+ *
+ * @packageDocumentation
+ */
+
 import { describe, expect, it } from "@effect/vitest"
+import { assertDefined, assertTrue } from "@effect/vitest/utils"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
-import * as A from "effect/Array"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
-import { putBack, ReviewDecision, ReviewDecisionFromFlags } from "@inventory/review/ReviewDecision"
+
+import { ReviewDecision, ReviewDecisionFromFlags, putBack } from "@inventory/review/ReviewDecision"
+import { fixableBy } from "@inventory/review/ReviewDraft"
 import { act } from "@inventory/review/ReviewDraft"
+import type { ReviewColumn } from "@inventory/review/ReviewTypes"
 import { ReviewRow } from "@inventory/review/ReviewTypes"
-import { restoredReview, SavedProgress } from "@inventory/review/SavedProgress"
+import { SavedProgress, restoredReview } from "@inventory/review/SavedProgress"
+
 import before from "./fixtures/draft-before-the-move.txt?raw"
 
 /** These rule-only cases declare no drawing columns; the same domain is reused between decisions. */

@@ -40,7 +40,7 @@
  *
  * @packageDocumentation
  */
-import { $RepoCliId } from "@beep/identity/packages"
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
@@ -49,15 +49,18 @@ import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import { $RepoCliId } from "@beep/identity/packages"
+
 import type { RepoError } from "../../Cli.errors.ts"
-import { Repo } from "../../Repo.service.ts"
-import type { Workspace } from "../../Repo.service.ts"
 import { scratchpadFolder } from "../../Repo.schema.ts"
-import { err, out } from "../../Report.schema.ts"
+import type { Workspace } from "../../Repo.service.ts"
+import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
+import { err, out } from "../../Report.schema.ts"
 import { objectOf, stringsIn } from "../../Sync.rules.ts"
+import { Importer, Layer, endingOf, kinds, patternKey, renamed } from "./Kinds.schema.ts"
 import { readImports, readWrittenImports } from "./internal/importsCode.ts"
-import { endingOf, Importer, kinds, Layer, patternKey, renamed } from "./Kinds.schema.ts"
 
 const $I = $RepoCliId.create("commands/Laws/Boundaries.rules")
 

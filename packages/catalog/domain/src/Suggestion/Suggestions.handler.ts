@@ -8,32 +8,35 @@
  *
  * @packageDocumentation
  */
-/** The agent that suggests. It only proposes, and the most it may do is what an editor may do. */
-import { AgentRun } from "@inventory/kernel/AgentRun"
-import * as S from "effect/Schema"
+
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import { Suggestion, storedSuggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
+import * as S from "effect/Schema"
+import * as SecureRandom from "effect/crypto/SecureRandom"
+
 import type { NewSuggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
-import { suggestedByRule, suggestedByModel } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
+import { Suggestion, storedSuggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
+import { suggestedByModel, suggestedByRule } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
-import { digest, questions, guard, answerByRules, suggestLines } from "./Suggest.rules.ts"
-import type { SuggestSource } from "./Suggest.rules.ts"
-import { SuggestAnswer } from "./values/SuggestAnswer.value.ts"
-import { AllowanceAnswer, taken, ModelAllowance } from "../Answer/ModelAllowance.port.ts"
-import { Answerer, ModelQuestion, answeredByRules } from "../Answer/Answerer.port.ts"
-import { ModelAvailability } from "../values/ModelAvailability.value.ts"
-import { asAgent } from "@inventory/kernel/Agent"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
-import { CurrentActor } from "@inventory/kernel/Actor"
-import type { Actor } from "../Actor/Actor.context.ts"
-import { SuggestionStore, StoreSuggestions } from "./SuggestionStore.port.ts"
-import * as SecureRandom from "effect/crypto/SecureRandom"
 import { Activity } from "@inventory/kernel/Activity"
+import { CurrentActor } from "@inventory/kernel/Actor"
+import { asAgent } from "@inventory/kernel/Agent"
+/** The agent that suggests. It only proposes, and the most it may do is what an editor may do. */
+import { AgentRun } from "@inventory/kernel/AgentRun"
 import { ActivityId } from "@inventory/kernel/Ids"
+
+import type { Actor } from "../Actor/Actor.context.ts"
+import { Answerer, ModelQuestion, answeredByRules } from "../Answer/Answerer.port.ts"
+import { AllowanceAnswer, ModelAllowance, taken } from "../Answer/ModelAllowance.port.ts"
+import { ModelAvailability } from "../values/ModelAvailability.value.ts"
+import type { SuggestSource } from "./Suggest.rules.ts"
+import { answerByRules, digest, guard, questions, suggestLines } from "./Suggest.rules.ts"
+import { StoreSuggestions, SuggestionStore } from "./SuggestionStore.port.ts"
+import { SuggestAnswer } from "./values/SuggestAnswer.value.ts"
 export const suggester = AgentRun.make({ agent: "Suggestions", maxRole: "editor" })
 
 /**

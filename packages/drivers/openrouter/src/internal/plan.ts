@@ -9,10 +9,8 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
-import * as AiError from "effect/ai/AiError"
-import * as LanguageModel from "effect/ai/LanguageModel"
-import * as Prompt from "effect/ai/Prompt"
 import type * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as ExecutionPlan from "effect/ExecutionPlan"
@@ -21,17 +19,21 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
+import * as AiError from "effect/ai/AiError"
+import * as LanguageModel from "effect/ai/LanguageModel"
+import * as Prompt from "effect/ai/Prompt"
+
 import { ModelPolicy } from "../OpenRouter.config.ts"
 import { ModelUnavailable } from "../OpenRouter.errors.ts"
+import type { ModelId, ModelPrompt } from "../OpenRouter.schema.ts"
 import {
-  isTransient,
   ModelAnswered,
   ModelName,
   ModelUsage,
   ReportedTokenTotals,
+  isTransient,
   troubleOf
 } from "../OpenRouter.schema.ts"
-import type { ModelId, ModelPrompt } from "../OpenRouter.schema.ts"
 import { $OpenrouterId } from "./identity.ts"
 
 const $I = $OpenrouterId.create("internal/plan")

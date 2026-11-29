@@ -13,20 +13,23 @@
  *
  * @packageDocumentation
  */
-import { $RepoCliId } from "@beep/identity/packages"
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
-import { Repo } from "../../Repo.service.ts"
-import { err, out } from "../../Report.schema.ts"
-import type { Line } from "../../Report.schema.ts"
-import { PatchedManifest, patchesFolder, withAppliesTo } from "./Patches.schema.ts"
-import { applyEach, builtText, headerOf, inTempFolder, isKeptFile, readPatches, unpack } from "./PatchesRead.task.ts"
-import type { PatchSet, Refused } from "./PatchesRead.task.ts"
+
+import { $RepoCliId } from "@beep/identity/packages"
+
 import type { RepoError } from "../../Cli.errors.ts"
+import { Repo } from "../../Repo.service.ts"
+import type { Line } from "../../Report.schema.ts"
+import { err, out } from "../../Report.schema.ts"
+import { PatchedManifest, patchesFolder, withAppliesTo } from "./Patches.schema.ts"
+import type { PatchSet, Refused } from "./PatchesRead.task.ts"
+import { applyEach, builtText, headerOf, inTempFolder, isKeptFile, readPatches, unpack } from "./PatchesRead.task.ts"
 
 const $I = $RepoCliId.create("commands/Patches/PatchesCarry.rules")
 

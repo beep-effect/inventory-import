@@ -4,11 +4,14 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Data from "effect/Data"
 import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+
+import type { Draft, DraftEvent, RowChanges, RowDecision, Side, Sides, Stepped } from "../Draft.state.ts"
 import {
   DraftEffect,
   Said,
@@ -20,8 +23,8 @@ import {
   thenStep as then,
   typedSkus
 } from "../Draft.state.ts"
-import type { Draft, DraftEvent, RowChanges, RowDecision, Side, Sides, Stepped } from "../Draft.state.ts"
-import { dateOf, partsNamed, partsOf, withParts } from "./draftParts.ts"
+import { confirming, holdingBack } from "./draftConfirm.ts"
+import type { LineShown } from "./draftHolds.ts"
 import {
   changeLatest,
   changesOf,
@@ -38,13 +41,12 @@ import {
   putLine,
   sidesOf
 } from "./draftHolds.ts"
-import type { LineShown } from "./draftHolds.ts"
 import { lined, withSides } from "./draftLines.ts"
-import { againstImport, leaving, naming } from "./draftNaming.ts"
 import type { OfRow } from "./draftNaming.ts"
-import { landingUnknown, outWith, sending, withoutStray } from "./draftSends.ts"
-import { confirming, holdingBack } from "./draftConfirm.ts"
+import { againstImport, leaving, naming } from "./draftNaming.ts"
+import { dateOf, partsNamed, partsOf, withParts } from "./draftParts.ts"
 import { letGo } from "./draftPictures.ts"
+import { landingUnknown, outWith, sending, withoutStray } from "./draftSends.ts"
 
 // -- Saves -----------------------------------------------------------------------------------------------------------
 

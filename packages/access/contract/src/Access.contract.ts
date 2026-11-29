@@ -4,15 +4,18 @@
  *
  * @packageDocumentation
  */
-import { Forbidden } from "@inventory/kernel/AccessError"
-import { Identity } from "@inventory/kernel/Identity"
-import { MemberId } from "@inventory/kernel/Ids"
-import { Member } from "@inventory/kernel/Member"
+
 import * as S from "effect/Schema"
 import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint"
 import * as HttpApiGroup from "effect/http-api/HttpApiGroup"
 import * as HttpApiSchema from "effect/http-api/HttpApiSchema"
 import * as OpenApi from "effect/http-api/OpenApi"
+
+import { Forbidden } from "@inventory/kernel/AccessError"
+import { Identity } from "@inventory/kernel/Identity"
+import { MemberId } from "@inventory/kernel/Ids"
+import { Member } from "@inventory/kernel/Member"
+
 import { AuditTrail } from "./Activity/AuditTrail.read.ts"
 import { AddPerson, AddPersonOutcome, ChangeRole } from "./People/People.payload.ts"
 import { LastAdmin, PersonNotFound } from "./People/People.rejection.ts"

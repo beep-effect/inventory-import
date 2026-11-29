@@ -5,11 +5,10 @@
  *
  * @packageDocumentation
  */
-import { assertDefined, assertNone, assertSome } from "@effect/vitest/utils"
-import { describe, expect, it, layer } from "@effect/vitest"
+
 import * as Generated from "@effect/ai-openrouter/Generated"
-import * as AiError from "effect/ai/AiError"
-import * as LanguageModel from "effect/ai/LanguageModel"
+import { describe, expect, it, layer } from "@effect/vitest"
+import { assertDefined, assertNone, assertSome } from "@effect/vitest/utils"
 import * as Context from "effect/Context"
 import * as Deferred from "effect/Deferred"
 import * as Duration from "effect/Duration"
@@ -25,17 +24,20 @@ import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
-import * as TestClock from "effect/testing/TestClock"
+import * as AiError from "effect/ai/AiError"
+import * as LanguageModel from "effect/ai/LanguageModel"
 import * as Headers from "effect/http/Headers"
 import * as HttpBody from "effect/http/HttpBody"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
+import * as TestClock from "effect/testing/TestClock"
+
 import { OpenRouter } from "@beep/openrouter/OpenRouter"
-import { ModelUnavailable } from "@beep/openrouter/OpenRouterError"
 import { ModelPolicy, OpenRouterSettings } from "@beep/openrouter/OpenRouterConfig"
+import { ModelUnavailable } from "@beep/openrouter/OpenRouterError"
 import { ModelId, ModelPrompt, OffReason } from "@beep/openrouter/OpenRouterModel"
-import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 import type { ScriptedReply } from "@beep/openrouter/OpenRouterTest"
+import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 
 import { $OpenrouterId } from "../src/internal/identity.ts"
 import { ask } from "../src/internal/plan.ts"

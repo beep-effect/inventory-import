@@ -1,22 +1,29 @@
-import { assertDefined } from "@effect/vitest/utils"
-import { assertedValue } from "./support"
-// A read can be given its answer by the screen (a staged file's view, a draft's new revision): the answer shows with
-// no request, and the next refresh asks the server. A read kept for the page (a staged file's rows, which never
-// change) is not asked again when a screen comes back to it. An answer given while a request is out never ends that
-// request: it lands, and the server is asked once more, because the given answer may be the newer of the two.
+/**
+ * A read can be given its answer by the screen (a staged file's view, a draft's new revision): the answer shows with
+ * no request, and the next refresh asks the server. A read kept for the page (a staged file's rows, which never
+ * change) is not asked again when a screen comes back to it. An answer given while a request is out never ends that
+ * request: it lands, and the server is asked once more, because the given answer may be the newer of the two.
+ *
+ * @packageDocumentation
+ */
+
 import { describe, expect, it } from "@effect/vitest"
+import { assertDefined } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import type * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import * as S from "effect/Schema"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+
 import { makeApiAtoms, provideApi } from "@inventory/client/Api"
+
+import { assertedValue } from "./support"
 
 interface RowServerShape {
   /** The rows, as the server answers them. */

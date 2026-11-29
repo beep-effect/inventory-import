@@ -5,11 +5,9 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
-import { expectTypeOf } from "vitest"
 import { assertDefined, assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
-import type { Curie, VocabShape } from "@beep/identity/Vocab"
-import { LiteralKit } from "@beep/schema/LiteralKit"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -17,7 +15,11 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Model from "effect/schema/Model"
-import { $VocabularyId } from "../src/internal/identity.ts"
+
+import { expectTypeOf } from "vitest"
+
+import type { Curie, VocabShape } from "@beep/identity/Vocab"
+import { LiteralKit } from "@beep/schema/LiteralKit"
 import {
   BookkeepingNoTermRead,
   DeferredNoTermRead,
@@ -50,6 +52,8 @@ import {
   readMarks,
   readSchemaMark
 } from "@beep/vocabulary/Pointer"
+
+import { $VocabularyId } from "../src/internal/identity.ts"
 
 const $I = $VocabularyId.create("PointerTest")
 const iri = "https://example.org/library/ontology/"

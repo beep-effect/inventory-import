@@ -4,12 +4,16 @@
  *
  * @packageDocumentation
  */
-import { LiteralKit } from "@beep/schema/LiteralKit"
-import { nullAsNone } from "@inventory/kernel/Wire"
+
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
-import { TestAccountsOffer } from "./TestAccountsOffer.value.ts"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import { nullAsNone } from "@inventory/kernel/Wire"
+
 import { $AccessContractId } from "../../internal/identity.ts"
+import { TestAccountsOffer } from "./TestAccountsOffer.value.ts"
 
 // The identifier keeps the subject it had in SessionState.read.ts: the annotation reads "Session/SessionState".
 const $I = $AccessContractId.create("Session/SessionState")

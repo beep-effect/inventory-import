@@ -4,14 +4,18 @@
  *
  * @packageDocumentation
  */
+
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
+
 import { TriangleAlertIcon } from "lucide-react"
+
+import { isNarrow } from "@inventory/ui/ContentWidth"
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
 import { Button } from "@inventory/ui/components/button"
-import { isNarrow } from "@inventory/ui/ContentWidth"
-import { noticeWords } from "./internal/notices.ts"
+
 import { dismissNotice, notices } from "./Notices.atoms.ts"
+import { noticeWords } from "./internal/notices.ts"
 
 /**
  * What became of the person's unsaved decisions while this tab was away, above whatever page is shown: taken up by

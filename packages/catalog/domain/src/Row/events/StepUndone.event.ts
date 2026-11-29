@@ -3,12 +3,15 @@
  *
  * @packageDocumentation
  */
-import * as Domain from "@alchemy.run/domain"
+
 import { dual } from "effect/Function"
 import * as S from "effect/Schema"
+
+import * as Domain from "@alchemy.run/domain"
+
 import { Change } from "../../values/Change.value.ts"
-import { Step } from "../../values/Step.value.ts"
 import { Level } from "../../values/Level.value.ts"
+import { Step } from "../../values/Step.value.ts"
 import * as RowState from "../Row.state.ts"
 import { Undone } from "../values/Undone.value.ts"
 

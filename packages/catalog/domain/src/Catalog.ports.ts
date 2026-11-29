@@ -5,10 +5,13 @@
  *
  * @packageDocumentation
  */
-import type { CurrentActor } from "@inventory/kernel/Actor"
-import type { CurrentAgent } from "@inventory/kernel/Agent"
+
 import type * as Effect from "effect/Effect"
 import type * as SecureRandom from "effect/crypto/SecureRandom"
+
+import type { CurrentActor } from "@inventory/kernel/Actor"
+import type { CurrentAgent } from "@inventory/kernel/Agent"
+
 import type { Answerer } from "./Answer/Answerer.port.ts"
 import type { ModelAllowance } from "./Answer/ModelAllowance.port.ts"
 import type { AssistantLog } from "./Assistant/AssistantLog.port.ts"

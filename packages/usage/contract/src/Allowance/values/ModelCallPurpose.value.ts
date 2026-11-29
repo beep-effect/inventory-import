@@ -7,8 +7,11 @@
  *
  * @packageDocumentation
  */
+
 import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import { aboutScheme } from "@inventory/kernel/TermsPointer"
+
 import { $UsageContractId } from "../../internal/identity.ts"
 
 // The identifier keeps the subject it had in ModelCall.payload.ts: the annotation reads "Allowance/ModelCall".

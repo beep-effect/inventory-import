@@ -3,7 +3,9 @@
  *
  * @packageDocumentation
  */
+
 import * as S from "effect/Schema"
+
 import { $AccessContractId } from "../internal/identity.ts"
 
 // The identifier keeps the subject it had in SessionState.read.ts: the annotation reads "Session/SessionState".

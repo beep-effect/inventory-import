@@ -4,16 +4,18 @@
  *
  * @packageDocumentation
  */
-import { CountStart } from "../CountStart.schema.ts"
-import { ReviewText } from "../ReviewText.rules.ts"
+
+import * as A from "effect/Array"
+import { dual, identity, pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
-import * as Str from "effect/String"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
-import type { Counts, FilterId, Fix, FixGroup, RowView } from "../../ReviewRegion.schema.ts"
-import * as A from "effect/Array"
 import * as Order from "effect/Order"
-import { dual, identity, pipe } from "effect/Function"
+import * as Str from "effect/String"
+
+import type { Counts, FilterId, Fix, FixGroup, RowView } from "../../ReviewRegion.schema.ts"
+import { CountStart } from "../CountStart.schema.ts"
+import { ReviewText } from "../ReviewText.rules.ts"
 import { originText } from "../schema/totalCells.ts"
 
 /** Undecided rows of one problem kind: none when the kind has no row waiting. */

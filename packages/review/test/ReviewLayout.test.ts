@@ -1,15 +1,23 @@
-import { assertDefined, assertTrue } from "@effect/vitest/utils"
-import { fixableBy } from "@inventory/review/ReviewDraft"
-// The review table's newer rules, each tested where it would hurt: a column that must not be cut being cut, a redo
-// that brings back something other than what was undone, a work list whose counts do not add up, a button that reads
-// "Type a item #", and a row already in the system offered "Leave out".
+/**
+ * The review table's newer rules, each tested where it would hurt: a column that must not be cut being cut, a redo
+ * that brings back something other than what was undone, a work list whose counts do not add up, a button that reads
+ * "Type a item #", and a row already in the system offered "Leave out".
+ *
+ * @packageDocumentation
+ */
+
 import { describe, expect, it } from "@effect/vitest"
-import { LiteralKit } from "@beep/schema/LiteralKit"
+import { assertDefined, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import type { Action } from "@inventory/review/ReviewDraft"
+import { fixableBy } from "@inventory/review/ReviewDraft"
 import {
   act,
   askFor,
@@ -23,12 +31,12 @@ import {
   visible,
   workList
 } from "@inventory/review/ReviewDraft"
-import type { Action } from "@inventory/review/ReviewDraft"
-import { planColumns, priorityOf } from "../src/internal/sizing.ts"
-import type { SizedColumn } from "../src/internal/sizing.ts"
-import { ReviewRow } from "@inventory/review/ReviewTypes"
 import type { ReviewState } from "@inventory/review/ReviewTypes"
+import { ReviewRow } from "@inventory/review/ReviewTypes"
 import { defaultReviewWords } from "@inventory/review/ReviewWords"
+
+import type { SizedColumn } from "../src/internal/sizing.ts"
+import { planColumns, priorityOf } from "../src/internal/sizing.ts"
 import { columns, makeRows, problemKinds, recheck } from "./fixtures/fabrication.ts"
 
 const rows = makeRows({ size: 178 })

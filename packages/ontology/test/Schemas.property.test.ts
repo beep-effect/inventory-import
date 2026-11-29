@@ -5,12 +5,15 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+
 import { ConstructFinding, ConstructRule, Difference, FileKind, Reparse } from "../src/Constructs.rules.ts"
 import { Iri, IriNode, LiteralNode, ObjectNode, TextNode, Triple } from "../src/Graph.schema.ts"
+import { LiftRefused } from "../src/Lift.rules.ts"
 import {
   CollectionEntry,
   Enrolment,
@@ -22,7 +25,6 @@ import {
   RecordEntry,
   SchemeEntry
 } from "../src/Pointers.rules.ts"
-import { LiftRefused } from "../src/Lift.rules.ts"
 import {
   JarFound,
   JarNotFetched,

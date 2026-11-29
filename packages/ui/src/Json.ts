@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+
 import * as Effect from "effect/Effect"
 import { dual, identity } from "effect/Function"
 import * as P from "effect/Predicate"

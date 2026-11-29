@@ -11,58 +11,62 @@
  *
  * @packageDocumentation
  */
-import { LiteralKit } from "@beep/schema/LiteralKit"
-import { Field, fields, fieldLabels } from "@inventory/catalog-contract/values/Field.value"
-import { StagedRow, StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
-import { Confidence } from "@inventory/catalog-contract/Import/values/Confidence.value"
-import { Change, typedChange, acceptedProposal, appliedByRule } from "@inventory/catalog-contract/Import/Change.read"
-import { RowId } from "@inventory/catalog-contract/values/RowId.id"
-import { ItemFields, skuPattern, maxNameLength } from "@inventory/catalog-contract/Item/Item.read"
-import { categories } from "@inventory/catalog-contract/values/Category.value"
-import { uoms } from "@inventory/catalog-contract/Item/values/Uom.value"
-import { stockingOf } from "@inventory/catalog-contract/Item/values/Stocking.value"
-import { unitsToDecimal, decimalUnits } from "@inventory/catalog-contract/Item/values/UnitCost.value"
-import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
-import { ColumnMatch, UnusedColumn, MappingChoice } from "@inventory/catalog-contract/Import/Mapping.read"
-import { Suggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
-import type { SuggestionByKind } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
-import {
-  RowDecision,
-  decisionOf,
-  nothingDecided,
-  SavedDecisions
-} from "@inventory/catalog-contract/Import/Decision.payload"
-import { isLeftOut, hasKeep } from "@inventory/catalog-contract/Import/values/RowPlace.value"
-import { StoredChoice } from "@inventory/catalog-contract/Import/values/StoredChoice.value"
+
 import * as A from "effect/Array"
 import { identity } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import { Change, acceptedProposal, appliedByRule, typedChange } from "@inventory/catalog-contract/Import/Change.read"
 import {
-  canonicalTags,
-  readDate,
-  readVendors,
-  named,
-  wholeNumber,
-  readCount,
-  emptyText,
-  readDimensions,
-  readUnitCost,
-  itemText,
-  tagsOf,
-  wasRead
-} from "./CellReading.rules.ts"
-import { canonical, cellValue, hasSpacesRound, inCapitals, isBlank, sameValues } from "./CellRules.rules.ts"
-import { DateField } from "./values/DateField.value.ts"
-import { keepSome } from "./Mapping.rules.ts"
+  RowDecision,
+  SavedDecisions,
+  decisionOf,
+  nothingDecided
+} from "@inventory/catalog-contract/Import/Decision.payload"
+import { ColumnMatch, MappingChoice, UnusedColumn } from "@inventory/catalog-contract/Import/Mapping.read"
+import { Confidence } from "@inventory/catalog-contract/Import/values/Confidence.value"
+import { hasKeep, isLeftOut } from "@inventory/catalog-contract/Import/values/RowPlace.value"
+import { StoredChoice } from "@inventory/catalog-contract/Import/values/StoredChoice.value"
+import { ItemFields, maxNameLength, skuPattern } from "@inventory/catalog-contract/Item/Item.read"
+import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
+import { stockingOf } from "@inventory/catalog-contract/Item/values/Stocking.value"
+import { decimalUnits, unitsToDecimal } from "@inventory/catalog-contract/Item/values/UnitCost.value"
+import { uoms } from "@inventory/catalog-contract/Item/values/Uom.value"
+import { StagedRow, StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import { Suggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
+import type { SuggestionByKind } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
+import { categories } from "@inventory/catalog-contract/values/Category.value"
+import { Field, fieldLabels, fields } from "@inventory/catalog-contract/values/Field.value"
+import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+
 import { plural } from "../Words.rules.ts"
 import { RowStatus } from "../values/RowStatus.value.ts"
-import { preferredOf, ofEachField, makeContext } from "./internal/context.ts"
-import type { FileRow, Context } from "./internal/context.ts"
-import { proposeFor } from "./internal/proposals.ts"
+import {
+  canonicalTags,
+  emptyText,
+  itemText,
+  named,
+  readCount,
+  readDate,
+  readDimensions,
+  readUnitCost,
+  readVendors,
+  tagsOf,
+  wasRead,
+  wholeNumber
+} from "./CellReading.rules.ts"
+import { canonical, cellValue, hasSpacesRound, inCapitals, isBlank, sameValues } from "./CellRules.rules.ts"
+import { keepSome } from "./Mapping.rules.ts"
+import type { Context, FileRow } from "./internal/context.ts"
+import { makeContext, ofEachField, preferredOf } from "./internal/context.ts"
 import { fault } from "./internal/faults.ts"
+import { proposeFor } from "./internal/proposals.ts"
+import { DateField } from "./values/DateField.value.ts"
 
 /**
  * Whether the rules' form-only fixes (spaces round a SKU or a name, "bx" for BX, a "$" before a cost, yes for true,

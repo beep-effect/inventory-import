@@ -5,16 +5,16 @@
  *
  * @packageDocumentation
  */
+
 "use client"
 
-import { Subscribe } from "@tanstack/react-table"
 import type { CellContext, ColumnDef, HeaderContext, RowData, TableState } from "@tanstack/react-table"
+import { Subscribe } from "@tanstack/react-table"
 import { cn } from "cn"
 import * as React from "react"
 
-import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
-
 import { Checkbox } from "@inventory/ui/components/checkbox"
+import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
 
 type HitboxSize = "default" | "sm" | "lg"
 

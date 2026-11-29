@@ -7,11 +7,13 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
+
 import type { CsvDelimiter, CsvReadOptions } from "../CsvOptions.schema.ts"
-import { end, MachineConfig, MachineState, push } from "./machine.ts"
+import { MachineConfig, MachineState, end, push } from "./machine.ts"
 
 /** Characters of text the delimiter is detected from, as the app's old reader's first piece. */
 export const SNIFF_WINDOW = 256 * 1024

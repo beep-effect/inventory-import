@@ -1,10 +1,13 @@
-import { dataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
-import { filterFixture } from "./support/Filter.fixture.ts"
-import { filterFn_includesString } from "@tanstack/react-table"
 import * as A from "effect/Array"
 import * as S from "effect/Schema"
+
+import { filterFn_includesString } from "@tanstack/react-table"
 import { expect, it } from "vitest"
+
+import { dataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
+
 import { everyWord } from "../src/internal/ListSearch.rules.ts"
+import { filterFixture } from "./support/Filter.fixture.ts"
 import { makeTable } from "./support/Table.twin.ts"
 
 class FixtureRow extends S.Opaque<FixtureRow, { readonly brand: unique symbol }>()(

@@ -8,22 +8,22 @@
  *
  * @packageDocumentation
  */
+
 "use client"
 
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
-import type { ReactTable, RowData } from "@tanstack/react-table"
-
 import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
+
+import type { ReactTable, RowData } from "@tanstack/react-table"
+import { ChevronDown, ChevronUp, X } from "lucide-react"
 import * as React from "react"
 
+import { Button } from "@inventory/ui/components/button"
 import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
 import { drawnRefs, refKey } from "@inventory/ui/components/data-grid/data-grid-state"
-
 import { oneTimer } from "@inventory/ui/components/data-table/data-table-state"
-import { Button } from "@inventory/ui/components/button"
 import { Input } from "@inventory/ui/components/input"
-import { ChevronUp, ChevronDown, X } from "lucide-react"
 
 const SEARCH_DELAY_MS = 150
 

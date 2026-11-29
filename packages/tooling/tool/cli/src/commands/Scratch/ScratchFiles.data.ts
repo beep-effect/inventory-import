@@ -6,7 +6,9 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
+
 import type { TemplateFile } from "./ScratchTemplates.data.ts"
 
 const lines = (all: ReadonlyArray<string>): string => `${A.join(all, "\n")}\n`

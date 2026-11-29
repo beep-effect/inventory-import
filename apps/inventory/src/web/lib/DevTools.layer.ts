@@ -13,10 +13,12 @@
  *
  * @packageDocumentation
  */
+
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Str from "effect/String"
 import * as DevTools from "effect/devtools/DevTools"
+
 import { BrowserSettings, publicSettings } from "./Settings.config.ts"
 
 /**

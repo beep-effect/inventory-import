@@ -1,7 +1,9 @@
 /** @packageDocumentation */
+
 import { expect, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as S from "effect/Schema"
+
 import { Capitals } from "./03-a-schemas-own-guards/Code.aggregate.ts"
 import { MarkEvent, OptionalPair, Pair, Whatever, Whole } from "./03-a-schemas-own-guards/Exact.aggregate.ts"
 import { Name, TicketCommand, TicketEvent, TicketState } from "./03-a-schemas-own-guards/Ticket.aggregate.ts"

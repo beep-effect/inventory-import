@@ -4,10 +4,13 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as O from "effect/Option"
+
 import { CheckIcon, ChevronRightIcon, CircleAlertIcon, LoaderIcon } from "lucide-react"
 import type * as React from "react"
+
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "./components/collapsible.tsx"
 
 /** One thing the agent (or the rules, without a key) did: a past-tense line, and what it read and returned. */

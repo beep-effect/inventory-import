@@ -8,24 +8,29 @@
  *
  * @packageDocumentation
  */
-import type { D1Database } from "@cloudflare/workers-types"
-import { BetterAuth } from "@beep/better-auth/BetterAuth"
-import { BetterAuthSettings } from "@beep/better-auth/BetterAuthConfig"
-import type { AuthBackgroundTasks } from "@beep/better-auth/Hooks"
-import { RequestSource } from "@inventory/kernel/SameOrigin"
+
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
-import { CrossSiteRequest } from "@inventory/kernel/AccessError"
+
+import type { D1Database } from "@cloudflare/workers-types"
+
+import { BetterAuth } from "@beep/better-auth/BetterAuth"
+import { BetterAuthSettings } from "@beep/better-auth/BetterAuthConfig"
+import type { AuthBackgroundTasks } from "@beep/better-auth/Hooks"
+
 import { mayCreateAccount } from "@inventory/access-domain/Session/SignUp.rules"
 import { passwordToVerify } from "@inventory/access-domain/Session/StagePassword.rules"
+import { CrossSiteRequest } from "@inventory/kernel/AccessError"
+import { RequestSource } from "@inventory/kernel/SameOrigin"
+
 import { authSettings } from "./Auth.config.ts"
-import * as R from "effect/Record"
-import { authOptions } from "./internal/authOptions.ts"
 import { testAccountPassword } from "./internal/TestAccounts.ts"
+import { authOptions } from "./internal/authOptions.ts"
 
 /**
  * Better Auth for this Worker, on the D1 binding, from the sign-in settings. In production a missing or short
