@@ -34,34 +34,70 @@ export const Acting = { org: OrganizationId, actor: MemberId, name: S.String }
  * A new upload as `importUpload` stores it: the id it is given, the browser's key for the file (a begin sent again
  * with the same key is the same upload), its head, how many rows and pieces will follow, and when it began.
  */
-export const UploadInsert = S.Struct({
-  ...Acting,
-  id: ImportId,
-  key: UploadKey,
-  fileName: S.String,
-  headJson: StagedHeadJson,
-  rowCount: S.Int,
-  chunkCount: S.Int,
-  at: D1Instant
-}).annotate({ description: "A new upload as importUpload stores it" })
+export class UploadInsert extends S.Opaque<UploadInsert, { readonly brand: unique symbol }>()(
+  S.Struct({
+    ...Acting,
+    id: ImportId,
+    key: UploadKey,
+    fileName: S.String,
+    headJson: StagedHeadJson,
+    rowCount: S.Int,
+    chunkCount: S.Int,
+    at: D1Instant
+  }).annotate({ description: "A new upload as importUpload stores it" })
+) {}
+
+export declare namespace UploadInsert {
+  export interface Encoded {
+    readonly org: OrganizationId.Encoded
+    readonly actor: MemberId.Encoded
+    readonly name: string
+    readonly id: string
+    readonly key: UploadKey.Encoded
+    readonly fileName: string
+    readonly headJson: string
+    readonly rowCount: number
+    readonly chunkCount: number
+    readonly at: D1Instant.Encoded
+  }
+}
 
 /**
  * The cut-off of an organization's abandoned uploads: every upload begun before it, and its pieces, is deleted.
  * A moment, never text: `before: "9"` would sort after every stored moment and delete them all.
  */
-export const AbandonedBefore = S.Struct({ org: OrganizationId, before: D1Instant }).annotate({
-  description: "The moment before which an organization's unfinished uploads are deleted"
-})
+export class AbandonedBefore extends S.Opaque<AbandonedBefore, { readonly brand: unique symbol }>()(
+  S.Struct({ org: OrganizationId, before: D1Instant }).annotate({
+    description: "The moment before which an organization's unfinished uploads are deleted"
+  })
+) {}
+
+export declare namespace AbandonedBefore {
+  export interface Encoded {
+    readonly org: OrganizationId.Encoded
+    readonly before: D1Instant.Encoded
+  }
+}
 
 /** The number of a row of the file, from 1: the range `RowId` names. */
 export const RowNumber = S.Int.check(S.isBetween({ minimum: 1, maximum: 9_999_999 })).annotate({
   description: "The number of a row of the file, from 1"
 })
 
+export type RowNumber = typeof RowNumber.Type
+export declare namespace RowNumber {
+  export type Encoded = number
+}
+
 /** Which item of its row an item is: 0 for a row that is one item, else its part from 1, the range `RowId` names. */
 export const Part = S.Int.check(S.isBetween({ minimum: 0, maximum: 9_999 })).annotate({
   description: "0 for a row that is one item, else which of its row's items, from 1"
 })
+
+export type Part = typeof Part.Type
+export declare namespace Part {
+  export type Encoded = number
+}
 
 const itemInsertFields = {
   ...ItemFields.fields,
@@ -76,20 +112,50 @@ const itemInsertFields = {
  * An item a confirm writes, as the JSON one statement reads with json_each. Its `skuKey` is never given: it is
  * worked out from the SKU as the row is written, so the unique index compares the key the import compared.
  */
-export const ItemInsert = S.Struct({ ...itemInsertFields, skuKey: S.String })
-  .pipe(
-    S.decodeTo(
-      S.toType(S.Struct(itemInsertFields)),
-      SchemaTransformation.transform({
-        decode: Struct.omit(["skuKey"]),
-        encode: (item) => ({ ...item, skuKey: skuKey(item) })
-      })
+export class ItemInsert extends S.Opaque<ItemInsert, { readonly brand: unique symbol }>()(
+  S.Struct({ ...itemInsertFields, skuKey: S.String })
+    .pipe(
+      S.decodeTo(
+        S.toType(S.Struct(itemInsertFields)),
+        SchemaTransformation.transform({
+          decode: Struct.omit(["skuKey"]),
+          encode: (item) => ({ ...item, skuKey: skuKey(item) })
+        })
+      )
     )
-  )
-  .annotate({ description: "An item a confirm writes, with the key its SKU is unique by" })
+    .annotate({ description: "An item a confirm writes, with the key its SKU is unique by" })
+) {}
+
+export declare namespace ItemInsert {
+  export interface Encoded {
+    readonly sku: string
+    readonly name: string
+    readonly description: string | null
+    readonly category: ItemFields.Encoded["category"]
+    readonly uom: ItemFields.Encoded["uom"]
+    readonly unitCost: string
+    readonly quantityOnHand: number
+    readonly reorderPoint: number | null
+    readonly stocking: ItemFields.Encoded["stocking"]
+    readonly lotTracked: boolean
+    readonly tags: ReadonlyArray<string>
+    readonly firstReceivedOn: string | null
+    readonly dimensions: ItemFields.Encoded["dimensions"]
+    readonly vendors: ItemFields.Encoded["vendors"]
+    readonly id: string
+    readonly rowNumber: RowNumber.Encoded
+    readonly part: Part.Encoded
+    readonly skuKey: string
+  }
+}
 
 /** The items one confirm statement writes: a JSON array of one item or more, each with its key. */
 export const ItemsPiece = piece(ItemInsert).annotate({ description: "Items a confirm writes, as one bound value" })
+
+export type ItemsPiece = typeof ItemsPiece.Type
+export declare namespace ItemsPiece {
+  export type Encoded = string
+}
 
 /**
  * Why a row was left out or found already there, as a confirm writes it: the plan's own reason, so the write asks
@@ -98,6 +164,10 @@ export const ItemsPiece = piece(ItemInsert).annotate({ description: "Items a con
  * written when it fits, else with its long quoted values shortened.
  */
 export const OutcomeReason = PlannedRow.cases.notImported.fields.reason
+export type OutcomeReason = typeof OutcomeReason.Type
+export declare namespace OutcomeReason {
+  export type Encoded = string
+}
 
 /**
  * Text cut to at most `max` UTF-16 units, the last of them "…" when anything was cut; never a character cut in two,
@@ -255,6 +325,11 @@ export const StoredReason = S.String.pipe(
   )
 ).annotate({ description: "A stored reason, its long quoted values shortened to fit the length the result reads" })
 
+export type StoredReason = typeof StoredReason.Type
+export declare namespace StoredReason {
+  export type Encoded = string
+}
+
 // Where the item is in the file and what it is called, as `importOutcome` keeps it.
 const outcomePlace = { rowNumber: RowNumber, part: Part, sku: S.String, name: S.String }
 // A row whose item was written: no reason, and nobody who decided it.
@@ -278,35 +353,90 @@ export const OutcomeInsert = S.Union([
   S.Struct({ ...outcomePlace, status: S.Literal("notImported"), ...leftOutByNobody })
 ]).annotate({ description: "The review's verdict on one row, before the confirm knows whether its item landed" })
 
+export type OutcomeInsert = typeof OutcomeInsert.Type
+export declare namespace OutcomeInsert {
+  export type Encoded =
+    | {
+        readonly rowNumber: RowNumber.Encoded
+        readonly part: Part.Encoded
+        readonly sku: string
+        readonly name: string
+        readonly status: "ready" | "update"
+        readonly reason: ""
+        readonly decidedBy: null
+        readonly decidedByName: null
+      }
+    | {
+        readonly rowNumber: RowNumber.Encoded
+        readonly part: Part.Encoded
+        readonly sku: string
+        readonly name: string
+        readonly status: "already"
+        readonly reason: OutcomeReason.Encoded
+        readonly decidedBy: null
+        readonly decidedByName: null
+      }
+    | {
+        readonly rowNumber: RowNumber.Encoded
+        readonly part: Part.Encoded
+        readonly sku: string
+        readonly name: string
+        readonly status: "notImported"
+        readonly reason: OutcomeReason.Encoded
+        readonly decidedBy: "person"
+        readonly decidedByName: DisplayName.Encoded
+      }
+    | {
+        readonly rowNumber: RowNumber.Encoded
+        readonly part: Part.Encoded
+        readonly sku: string
+        readonly name: string
+        readonly status: "notImported"
+        readonly reason: OutcomeReason.Encoded
+        readonly decidedBy: "person"
+        readonly decidedByName: null
+      }
+    | {
+        readonly rowNumber: RowNumber.Encoded
+        readonly part: Part.Encoded
+        readonly sku: string
+        readonly name: string
+        readonly status: "notImported"
+        readonly reason: OutcomeReason.Encoded
+        readonly decidedBy: "nobody"
+        readonly decidedByName: null
+      }
+}
+
 /**
  * What the outcome rows store for a planned row: the reason of a row that is not written, and who left it out.
  *
  * @example outcomeInsertOf(plannedAlready) // { status: "already", reason: "SKU RJS-3545 is already there.", decidedBy: null, ... }
  */
-export const outcomeInsertOf = (row: PlannedRow): typeof OutcomeInsert.Type => {
+export const outcomeInsertOf = (row: PlannedRow): OutcomeInsert => {
   const at = { rowNumber: row.rowNumber, part: row.part, sku: row.sku, name: row.name }
   const unsettled = { decidedBy: null, decidedByName: null }
   return PlannedRow.match(row, {
-    ready: (): typeof OutcomeInsert.Type => ({ ...at, status: "ready", reason: "", ...unsettled }),
-    update: (): typeof OutcomeInsert.Type => ({ ...at, status: "update", reason: "", ...unsettled }),
-    already: (already): typeof OutcomeInsert.Type => ({
+    ready: (): OutcomeInsert => ({ ...at, status: "ready", reason: "", ...unsettled }),
+    update: (): OutcomeInsert => ({ ...at, status: "update", reason: "", ...unsettled }),
+    already: (already): OutcomeInsert => ({
       ...at,
       status: "already",
       reason: already.reason,
       ...unsettled
     }),
-    notImported: (out): typeof OutcomeInsert.Type =>
+    notImported: (out): OutcomeInsert =>
       DecidedBy.match(out.decidedBy, {
-        person: (person): typeof OutcomeInsert.Type =>
+        person: (person): OutcomeInsert =>
           O.match(person.name, {
-            onNone: (): typeof OutcomeInsert.Type => ({
+            onNone: (): OutcomeInsert => ({
               ...at,
               status: "notImported",
               reason: out.reason,
               decidedBy: "person",
               decidedByName: null
             }),
-            onSome: (name): typeof OutcomeInsert.Type => ({
+            onSome: (name): OutcomeInsert => ({
               ...at,
               status: "notImported",
               reason: out.reason,
@@ -314,7 +444,7 @@ export const outcomeInsertOf = (row: PlannedRow): typeof OutcomeInsert.Type => {
               decidedByName: name
             })
           }),
-        nobody: (): typeof OutcomeInsert.Type => ({
+        nobody: (): OutcomeInsert => ({
           ...at,
           status: "notImported",
           reason: out.reason,
@@ -332,23 +462,38 @@ export const outcomeInsertOf = (row: PlannedRow): typeof OutcomeInsert.Type => {
  * Option, so a row a person left out whose name is missing, or is not one a person can read (from before names had a
  * rule), says a person did and names no one; a reason longer than the result reads is cut to it. The strict rules are on what is written (`OutcomeInsert`).
  */
-export const OutcomeRow = S.Struct({
-  ...outcomePlace,
-  outcome: S.Literals(["created", "updated", "already", "notImported", "takenBack"]),
-  reason: StoredReason,
-  decidedBy: S.OptionFromNullOr(S.Literals(["person", "nobody"])),
-  decidedByName: S.OptionFromNullOr(S.String)
-}).annotate({ description: "What the confirms did with one item of the file, as stored by any version" })
+export class OutcomeRow extends S.Opaque<OutcomeRow, { readonly brand: unique symbol }>()(
+  S.Struct({
+    ...outcomePlace,
+    outcome: S.Literals(["created", "updated", "already", "notImported", "takenBack"]),
+    reason: StoredReason,
+    decidedBy: S.OptionFromNullOr(S.Literals(["person", "nobody"])),
+    decidedByName: S.OptionFromNullOr(S.String)
+  }).annotate({ description: "What the confirms did with one item of the file, as stored by any version" })
+) {}
+
+export declare namespace OutcomeRow {
+  export interface Encoded {
+    readonly rowNumber: RowNumber.Encoded
+    readonly part: Part.Encoded
+    readonly sku: string
+    readonly name: string
+    readonly outcome: "created" | "updated" | "already" | "notImported" | "takenBack"
+    readonly reason: StoredReason.Encoded
+    readonly decidedBy: "person" | "nobody" | null
+    readonly decidedByName: string | null
+  }
+}
 
 /** Whether a stored row says a person left it out, and their name when it holds one a person can read. */
-const leftOutBy = (row: typeof OutcomeRow.Type): O.Option<O.Option<DisplayName>> =>
+const leftOutBy = (row: OutcomeRow): O.Option<O.Option<DisplayName>> =>
   O.map(
     O.filter(row.decidedBy, (who) => who === "person"),
     () => O.flatMap(row.decidedByName, S.decodeOption(DisplayName))
   )
 
 /** What the result says of one stored outcome row: a person left it out, named where a name is recorded, else nobody decided. */
-export const storedOutcome = (row: typeof OutcomeRow.Type): RowOutcome =>
+export const storedOutcome = (row: OutcomeRow): RowOutcome =>
   outcomeOf({
     rowNumber: row.rowNumber,
     // Stored as 0 for a row that is one item, which the answer leaves out.

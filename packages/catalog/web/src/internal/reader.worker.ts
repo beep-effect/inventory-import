@@ -97,7 +97,7 @@ const read = ({ file, sheet }: ReadRequest) =>
     })
   )
 
-self.onmessage = (event: MessageEvent<typeof ReadRequest.Encoded>) => {
+self.onmessage = (event: MessageEvent<ReadRequest.Encoded>) => {
   // The reader itself broke (not the file): a sentence about the page, not a problem with the file.
   S.decodeEffect(ReadRequest)(event.data)
     .pipe(Effect.flatMap(read), Effect.runPromise)

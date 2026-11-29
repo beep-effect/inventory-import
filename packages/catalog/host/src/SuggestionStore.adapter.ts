@@ -13,11 +13,8 @@ import { identity } from "effect/Function"
 import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import {
-  suggestionFromStored,
-  suggestionToStored,
-  Suggestion
-} from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
+import { suggestionFromStored, suggestionToStored } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
+import type { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { SuggestionKind } from "@inventory/catalog-contract/Suggestion/values/SuggestionKind.value"
 import { SuggestionByKind } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
 import { Field } from "@inventory/catalog-contract/values/Field.value"
@@ -26,10 +23,13 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Str from "effect/String"
 import { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
+import type { SuggestionStoreShape } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
 import { StoreSuggestions } from "@inventory/catalog-domain/Suggestion/values/StoreSuggestions.value"
 import * as SqlClient from "effect/sql/SqlClient"
+import type * as SqlError from "effect/sql/SqlError"
 import * as SqlSchema from "effect/sql/SqlSchema"
 import { D1 } from "@beep/d1/D1"
+import type { D1Error } from "@beep/d1/D1Error"
 import { D1Instant } from "@beep/d1/D1Instant"
 import { auditLine, lineOf } from "./internal/auditLine.ts"
 import { OrganizationId, MemberId } from "@inventory/kernel/Ids"
@@ -37,25 +37,27 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 // A suggestion as its table's columns hold it; `suggestionFromStored` reads it and `suggestionToStored` writes it.
 const noRowId = "" as const
-const Stored = S.Struct({
-  id: SuggestionId,
-  kind: SuggestionKind,
-  rowId: S.Union([RowId, S.Literal("")]).pipe(
-    S.decodeTo(RowId.pipe(S.toType, S.Option), {
-      decode: SchemaGetter.transform((id) => (Str.isEmpty(id) ? O.none() : O.some(id))),
-      encode: SchemaGetter.transform(O.match({ onNone: () => noRowId, onSome: identity }))
-    })
-  ),
-  rowNumber: S.OptionFromNullOr(S.Int),
-  field: Field,
-  from: S.String,
-  to: S.String,
-  column: S.OptionFromNullOr(S.Int),
-  by: SuggestionByKind,
-  model: S.OptionFromNullOr(S.String),
-  confidence: LiteralKit(["medium", "low"]),
-  basis: S.String
-}).annotate({ description: "A suggestion as its table holds it: the row id is empty, not null, for a column" })
+class Stored extends S.Opaque<Stored, { readonly brand: unique symbol }>()(
+  S.Struct({
+    id: SuggestionId,
+    kind: SuggestionKind,
+    rowId: S.Union([RowId, S.Literal("")]).pipe(
+      S.decodeTo(RowId.pipe(S.toType, S.Option), {
+        decode: SchemaGetter.transform((id) => (Str.isEmpty(id) ? O.none() : O.some(id))),
+        encode: SchemaGetter.transform(O.match({ onNone: () => noRowId, onSome: identity }))
+      })
+    ),
+    rowNumber: S.OptionFromNullOr(S.Int),
+    field: Field,
+    from: S.String,
+    to: S.String,
+    column: S.OptionFromNullOr(S.Int),
+    by: SuggestionByKind,
+    model: S.OptionFromNullOr(S.String),
+    confidence: LiteralKit(["medium", "low"]),
+    basis: S.String
+  }).annotate({ description: "A suggestion as its table holds it: the row id is empty, not null, for a column" })
+) {}
 
 /** `SuggestionStore` on D1. */
 export const SuggestionStoreD1 = Layer.effect(
@@ -119,12 +121,20 @@ export const SuggestionStoreD1 = Layer.effect(
                           ON CONFLICT (organizationId, importId, rowId, field) DO NOTHING RETURNING id`
     })
 
-    const listHandler = Effect.fn("Suggestions.list")(function* (organizationId: OrganizationId, importId: ImportId) {
-      const rows = yield* findAll({ org: organizationId, id: importId })
-      return A.getSomes(A.map(rows, suggestionFromStored))
-    }, Effect.orDie)
+    const list: SuggestionStoreShape["list"] = dual(
+      2,
+      Effect.fn("Suggestions.list")(function* (
+        self: ImportId,
+        organizationId: OrganizationId
+      ): Effect.fn.Return<ReadonlyArray<Suggestion>, S.SchemaError | SqlError.SqlError> {
+        const rows = yield* findAll({ org: organizationId, id: self })
+        return A.getSomes(A.map(rows, suggestionFromStored))
+      }, Effect.orDie)
+    )
 
-    const store = Effect.fn("Suggestions.store")(function* (write: StoreSuggestions) {
+    const store: SuggestionStoreShape["store"] = Effect.fn("Suggestions.store")(function* (
+      write: StoreSuggestions
+    ): Effect.fn.Return<ReadonlyArray<Suggestion>, D1Error> {
       const audit = lineOf(write.audit)
       // One batch: the audit line and every suggestion land together or not at all.
       const answers = yield* batch([
@@ -135,7 +145,7 @@ export const SuggestionStoreD1 = Layer.effect(
             importId: write.draft,
             actor: audit.actor,
             at: audit.at,
-            row: suggestionToStored(suggestion)
+            row: Stored.make(suggestionToStored(suggestion), { disableChecks: true })
           })
         )
       ])
@@ -143,11 +153,6 @@ export const SuggestionStoreD1 = Layer.effect(
       const written = A.flatMap(A.drop(answers, 1), (rowsBack) => A.map(rowsBack, (row) => row.id))
       return A.filter(write.suggestions, (suggestion) => A.contains(written, suggestion.id))
     }, Effect.orDie)
-
-    const list: {
-      (organizationId: OrganizationId): (self: ImportId) => Effect.Effect<ReadonlyArray<Suggestion>>
-      (self: ImportId, organizationId: OrganizationId): Effect.Effect<ReadonlyArray<Suggestion>>
-    } = dual(2, (self: ImportId, organizationId: OrganizationId) => listHandler(organizationId, self))
 
     return SuggestionStore.of({
       list,

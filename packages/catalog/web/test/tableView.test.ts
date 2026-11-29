@@ -20,7 +20,8 @@ import {
   overtaken,
   revert,
   revertAll,
-  takeBack
+  takeBack,
+  ViewFilter
 } from "@inventory/catalog-web/TableViewState"
 import type { ViewState } from "@inventory/catalog-web/TableViewState"
 
@@ -74,7 +75,7 @@ const records: ColumnCatalog = [
 const opened: ViewState = { sorting: [], filters: [], visibility: { note: false }, search: "" }
 const before: ViewState = {
   sorting: [{ id: "code", desc: false }],
-  filters: [{ id: "code", value: "BRK-", variant: "text", operator: "iLike", filterId: "code-0" }],
+  filters: [ViewFilter.make({ id: "code", value: "BRK-", variant: "text", operator: "iLike", filterId: "code-0" })],
   visibility: { note: false },
   search: ""
 }

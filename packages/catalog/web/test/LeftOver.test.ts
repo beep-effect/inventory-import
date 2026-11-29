@@ -6,22 +6,25 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as O from "effect/Option"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { Named } from "../src/Draft.state.ts"
 import { decisionWords, leftOverLines } from "../src/internal/leftOver.ts"
 
 describe("the rows left over", () => {
   it("are named in the file's order, each with what the person had decided", () => {
     expect(
-      leftOverLines({
-        rows: {
-          "row-12": O.some(decisionFromFlags({ out: true })),
-          "row-3": O.some(decisionFromFlags({ accepted: ["unitCost"], edits: { name: "Steel Tube 1in" } })),
-          "row-55": O.none(),
-          "row-7": O.some(decisionFromFlags({ stored: "replace", reverted: ["uom"] }))
-        },
-        beside: { "row-12": [O.some(decisionFromFlags({ stored: "keep" })), O.none()] },
-        // What the import held of a row instead, where somebody decided it since.
-        theirs: { "row-7": O.some(decisionFromFlags({ kept: true })) }
-      })
+      leftOverLines(
+        Named.make({
+          rows: {
+            "row-12": O.some(decisionFromFlags({ out: true })),
+            "row-3": O.some(decisionFromFlags({ accepted: ["unitCost"], edits: { name: "Steel Tube 1in" } })),
+            "row-55": O.none(),
+            "row-7": O.some(decisionFromFlags({ stored: "replace", reverted: ["uom"] }))
+          },
+          beside: { "row-12": [O.some(decisionFromFlags({ stored: "keep" })), O.none()] },
+          // What the import held of a row instead, where somebody decided it since.
+          theirs: { "row-7": O.some(decisionFromFlags({ kept: true })) }
+        })
+      )
     ).toEqual([
       { id: "row-3", row: "Row 3", decided: "accepted the proposal for Unit cost; typed Name: Steel Tube 1in" },
       {
@@ -44,7 +47,7 @@ describe("the rows left over", () => {
     const said = "typed Name: Steel Tube 1in; typed Unit cost: 4.58"
     expect(decisionWords(O.some(typed))).toBe(said)
     expect(decisionWords(O.some(stored))).toBe(said)
-    expect(leftOverLines({ rows: { "row-3": O.some(typed) }, beside: {}, theirs: {} })).toEqual([
+    expect(leftOverLines(Named.make({ rows: { "row-3": O.some(typed) }, beside: {}, theirs: {} }))).toEqual([
       { id: "row-3", row: "Row 3", decided: said }
     ])
   })

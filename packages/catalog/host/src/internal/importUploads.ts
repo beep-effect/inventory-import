@@ -21,7 +21,7 @@ import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProb
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
-import type { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
 import type { Upload } from "@inventory/catalog-domain/Import/values/Upload.value"
 import { abandonedAfterMinutes, maxChunkChars } from "@inventory/catalog-domain/Staging/Upload.rules"
 import type { Member } from "@inventory/kernel/Member"
@@ -31,7 +31,8 @@ import type { ImportReads } from "./importReads.ts"
 
 /** The guards a batch's writes share, and the upload's members. */
 export const uploadsOf = (deps: ImportStoreKit & Pick<ImportReads, "findUploadByKey" | "findUploadChunks">) => {
-  const { sql, batch, run, random, now, acting, RowsJson, Ids, UploadScope, findUploadByKey, findUploadChunks } = deps
+  const { sql, batch, run, random, now, acting, RowsJson, Ids, Scope, UploadScope, findUploadByKey, findUploadChunks } =
+    deps
 
   // -- Guards every write of a batch shares ----------------------------------------------------------------
 
@@ -63,7 +64,7 @@ export const uploadsOf = (deps: ImportStoreKit & Pick<ImportReads, "findUploadBy
         ON CONFLICT (organizationId, actorId, requestKey) DO NOTHING`
   })
 
-  const beginUpload: ImportStore["Service"]["beginUpload"] = dual(
+  const beginUpload: ImportStoreShape["beginUpload"] = dual(
     4,
     Effect.fn("Imports.beginUpload")(function* (
       head: StagedHead,
@@ -83,9 +84,14 @@ export const uploadsOf = (deps: ImportStoreKit & Pick<ImportReads, "findUploadBy
       }
       const org = actor.organizationId
       yield* batch([
-        dropAbandonedChunks({ org, before }),
-        dropAbandonedUploads({ org, before }),
-        insertUpload({ ...acting(actor), id, key: uploadKey, fileName: head.fileName, headJson: head, ...counts, at })
+        dropAbandonedChunks(AbandonedBefore.make({ org, before }, { disableChecks: true })),
+        dropAbandonedUploads(AbandonedBefore.make({ org, before }, { disableChecks: true })),
+        insertUpload(
+          UploadInsert.make(
+            { ...acting(actor), id, key: uploadKey, fileName: head.fileName, headJson: head, ...counts, at },
+            { disableChecks: true }
+          )
+        )
       ]).pipe(Effect.orDie)
       // The upload this key started: the one just written, or the one an earlier begin with the same key wrote.
       const started = yield* findUploadByKey({ org, actor: actor.id, key: uploadKey }).pipe(Effect.orDie)
@@ -109,7 +115,7 @@ export const uploadsOf = (deps: ImportStoreKit & Pick<ImportReads, "findUploadBy
         ON CONFLICT (organizationId, uploadId, seq) DO NOTHING`
   })
 
-  const putChunk: ImportStore["Service"]["putChunk"] = dual(
+  const putChunk: ImportStoreShape["putChunk"] = dual(
     4,
     Effect.fn("Imports.putChunk")(function* (
       upload: Upload,
@@ -128,7 +134,7 @@ export const uploadsOf = (deps: ImportStoreKit & Pick<ImportReads, "findUploadBy
     }, Effect.orDie)
   )
 
-  const uploadChunks: ImportStore["Service"]["uploadChunks"] = dual(
+  const uploadChunks: ImportStoreShape["uploadChunks"] = dual(
     2,
     Effect.fn("Imports.uploadChunks")(function* (
       upload: Upload,
@@ -137,7 +143,9 @@ export const uploadsOf = (deps: ImportStoreKit & Pick<ImportReads, "findUploadBy
       ReadonlyArray<{ readonly seq: number; readonly rows: ReadonlyArray<StagedRow> }>,
       S.SchemaError | SqlError.SqlError
     > {
-      const chunks = yield* findUploadChunks({ org: actor.organizationId, id: upload.id })
+      const chunks = yield* findUploadChunks(
+        Scope.make({ org: actor.organizationId, id: upload.id }, { disableChecks: true })
+      )
       return yield* Effect.forEach(
         chunks,
         (chunk) => Effect.map(S.decodeEffect(RowsJson)(chunk.rowsJson), (rows) => ({ seq: chunk.seq, rows })),
@@ -187,7 +195,7 @@ export const uploadsOf = (deps: ImportStoreKit & Pick<ImportReads, "findUploadBy
         WHERE organizationId = ${r.org} AND id = ${r.id} AND actorId = ${r.actor} RETURNING id`
   })
 
-  const finishUpload: ImportStore["Service"]["finishUpload"] = dual(
+  const finishUpload: ImportStoreShape["finishUpload"] = dual(
     3,
     Effect.fn("Imports.finishUpload")(function* (
       upload: Upload,
@@ -196,7 +204,10 @@ export const uploadsOf = (deps: ImportStoreKit & Pick<ImportReads, "findUploadBy
     ): Effect.fn.Return<boolean> {
       const activity = yield* random.uuidV4()
       const at = yield* now
-      const scope = { org: actor.organizationId, actor: actor.id, id: upload.id }
+      const scope = UploadScope.make(
+        { org: actor.organizationId, actor: actor.id, id: upload.id },
+        { disableChecks: true }
+      )
       const [, , , , dropped] = yield* batch([
         draftFromUpload({ ...scope, at, needsAtStart }),
         chunksFromUpload(scope),
@@ -215,10 +226,10 @@ export const uploadsOf = (deps: ImportStoreKit & Pick<ImportReads, "findUploadBy
     })
   )
 
-  const discardUpload: ImportStore["Service"]["discardUpload"] = dual(
+  const discardUpload: ImportStoreShape["discardUpload"] = dual(
     2,
     Effect.fn("Imports.discardUpload")(function* (id: string, actor: Member): Effect.fn.Return<boolean> {
-      const scope = { org: actor.organizationId, actor: actor.id, id }
+      const scope = UploadScope.make({ org: actor.organizationId, actor: actor.id, id }, { disableChecks: true })
       const [, dropped] = yield* batch([dropUploadChunks(scope), dropUpload(scope)]).pipe(Effect.orDie)
       return A.isReadonlyArrayNonEmpty(dropped)
     })

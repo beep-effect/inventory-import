@@ -15,33 +15,63 @@ import { ViewChange } from "@inventory/catalog-contract/Assistant/values/ViewCha
 import type { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
 import type { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values/ColumnCatalog.value"
 import type { ViewOperator } from "@inventory/catalog-contract/Assistant/values/ViewOperator.value"
-const Sort = S.Struct({ id: S.String, desc: S.Boolean })
-export const ViewFilter = S.Struct({
-  id: S.String,
-  value: S.Union([S.String, S.Array(S.String)]).pipe(S.withConstructorDefault(Effect.succeed(""))),
-  variant: S.Literals(["boolean", "date", "number", "select", "text"]).pipe(
-    S.withConstructorDefault(Effect.succeed("text" as const))
-  ),
-  operator: S.Literals([
-    "eq",
-    "gt",
-    "gte",
-    "iLike",
-    "inArray",
-    "isBetween",
-    "isEmpty",
-    "isNotEmpty",
-    "lt",
-    "lte",
-    "ne",
-    "notILike",
-    "notInArray"
-  ]),
-  filterId: S.String
-})
-
-/** A filter as the data table holds it. */
-export type ViewFilter = typeof ViewFilter.Type
+/** One sort as captured by an undo patch. */
+export class Sort extends S.Opaque<Sort, { readonly brand: unique symbol }>()(
+  S.Struct({ id: S.String, desc: S.Boolean })
+) {}
+export declare namespace Sort {
+  export interface Encoded {
+    readonly id: string
+    readonly desc: boolean
+  }
+}
+export class ViewFilter extends S.Opaque<ViewFilter, { readonly brand: unique symbol }>()(
+  S.Struct({
+    id: S.String,
+    value: S.Union([S.String, S.Array(S.String)]).pipe(S.withConstructorDefault(Effect.succeed(""))),
+    variant: S.Literals(["boolean", "date", "number", "select", "text"]).pipe(
+      S.withConstructorDefault(Effect.succeed("text" as const))
+    ),
+    operator: S.Literals([
+      "eq",
+      "gt",
+      "gte",
+      "iLike",
+      "inArray",
+      "isBetween",
+      "isEmpty",
+      "isNotEmpty",
+      "lt",
+      "lte",
+      "ne",
+      "notILike",
+      "notInArray"
+    ]),
+    filterId: S.String
+  })
+) {}
+export declare namespace ViewFilter {
+  export interface Encoded {
+    readonly id: string
+    readonly value: string | ReadonlyArray<string>
+    readonly variant: "boolean" | "date" | "number" | "select" | "text"
+    readonly operator:
+      | "eq"
+      | "gt"
+      | "gte"
+      | "iLike"
+      | "inArray"
+      | "isBetween"
+      | "isEmpty"
+      | "isNotEmpty"
+      | "lt"
+      | "lte"
+      | "ne"
+      | "notILike"
+      | "notInArray"
+    readonly filterId: string
+  }
+}
 
 /** The parts of a table's state the assistant may change. A column missing from `visibility` is shown. */
 export type ViewState = {
@@ -52,16 +82,29 @@ export type ViewState = {
 }
 
 /** What takes one change back: each part it holds is put back as it was before the change. */
-export const Patch = S.Struct({
-  sorting: Sort.pipe(S.Array, S.OptionFromOptionalKey, S.withConstructorDefault(Effect.succeedNone)),
-  column: S.String.pipe(S.OptionFromOptionalKey, S.withConstructorDefault(Effect.succeedNone)),
-  columnFilters: ViewFilter.pipe(S.Array, S.OptionFromOptionalKey, S.withConstructorDefault(Effect.succeedNone)),
-  filters: ViewFilter.pipe(S.Array, S.OptionFromOptionalKey, S.withConstructorDefault(Effect.succeedNone)),
-  visibility: S.Record(S.String, S.Boolean).pipe(S.OptionFromOptionalKey, S.withConstructorDefault(Effect.succeedNone)),
-  search: S.String.pipe(S.OptionFromOptionalKey, S.withConstructorDefault(Effect.succeedNone))
-})
-/** The decoded value of `Patch`. */
-export type Patch = typeof Patch.Type
+export class Patch extends S.Opaque<Patch, { readonly brand: unique symbol }>()(
+  S.Struct({
+    sorting: Sort.pipe(S.Array, S.OptionFromOptionalKey, S.withConstructorDefault(Effect.succeedNone)),
+    column: S.String.pipe(S.OptionFromOptionalKey, S.withConstructorDefault(Effect.succeedNone)),
+    columnFilters: ViewFilter.pipe(S.Array, S.OptionFromOptionalKey, S.withConstructorDefault(Effect.succeedNone)),
+    filters: ViewFilter.pipe(S.Array, S.OptionFromOptionalKey, S.withConstructorDefault(Effect.succeedNone)),
+    visibility: S.Record(S.String, S.Boolean).pipe(
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
+    search: S.String.pipe(S.OptionFromOptionalKey, S.withConstructorDefault(Effect.succeedNone))
+  })
+) {}
+export declare namespace Patch {
+  export interface Encoded {
+    readonly sorting?: ReadonlyArray<Sort.Encoded>
+    readonly column?: string
+    readonly columnFilters?: ReadonlyArray<ViewFilter.Encoded>
+    readonly filters?: ReadonlyArray<ViewFilter.Encoded>
+    readonly visibility?: Readonly<Record<string, boolean>>
+    readonly search?: string
+  }
+}
 
 const operatorWords: Record<ViewOperator, string> = {
   iLike: "contains",
@@ -155,7 +198,7 @@ export const applyChange = (input: {
   return ViewChange.match(input.change, {
     sort: (change) => ({
       state: { ...state, sorting: [{ id: change.column, desc: change.direction === "desc" }] },
-      patch: Patch.make({ sorting: O.some(state.sorting) })
+      patch: Patch.make({ sorting: O.some(A.map(state.sorting, (sort) => Sort.make(sort))) })
     }),
     filter: (change) => {
       const column = A.findFirst(columns, (c) => c.id === change.column)
@@ -195,7 +238,10 @@ export const applyChange = (input: {
           visibility: all || change.what === "columns" ? opened.visibility : state.visibility
         },
         patch: Patch.make({
-          sorting: O.liftPredicate(state.sorting, () => all || change.what === "sorting"),
+          sorting: O.map(
+            O.liftPredicate(state.sorting, () => all || change.what === "sorting"),
+            A.map((sort) => Sort.make(sort))
+          ),
           filters: O.liftPredicate(state.filters, () => all || change.what === "filters"),
           search: O.liftPredicate(state.search, () => all || change.what === "search"),
           visibility: O.liftPredicate(state.visibility, () => all || change.what === "columns")
