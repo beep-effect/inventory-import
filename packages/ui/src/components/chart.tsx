@@ -1,6 +1,14 @@
+// Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 3); no longer as its registry has it.
 "use client"
 
-import * as React from "react"
+import {
+  createContext,
+  // The tooltip and legend read the config their chart was drawn with, as faceted.tsx and sortable.tsx do; an atom
+  // would need it written during the draw or after it, in an effect.
+  // oxlint-disable-next-line no-restricted-imports
+  useContext,
+  useId
+} from "react"
 import { cn } from "cn"
 import * as RechartsPrimitive from "recharts"
 import type { TooltipValueType } from "recharts"
@@ -23,10 +31,10 @@ type ChartContextProps = {
   config: ChartConfig
 }
 
-const ChartContext = React.createContext<ChartContextProps | null>(null)
+const ChartContext = createContext<ChartContextProps | null>(null)
 
 function useChart() {
-  const context = React.useContext(ChartContext)
+  const context = useContext(ChartContext)
 
   if (!context) {
     throw new Error("useChart must be used within a <ChartContainer />")
@@ -50,7 +58,7 @@ function ChartContainer({
     height: number
   }
 }) {
-  const uniqueId = React.useId()
+  const uniqueId = useId()
   const chartId = `chart-${id ?? uniqueId.replace(/:/g, "")}`
 
   return (
@@ -128,7 +136,8 @@ function ChartTooltipContent({
   } & Omit<RechartsPrimitive.DefaultTooltipContentProps<TooltipValueType, TooltipNameType>, "accessibilityLayer">) {
   const { config } = useChart()
 
-  const tooltipLabel = React.useMemo(() => {
+  // A plain value (local change): it was a memo, and the tooltip draws it once per draw either way.
+  const tooltipLabel = (() => {
     if (hideLabel || !payload?.length) {
       return null
     }
@@ -147,7 +156,7 @@ function ChartTooltipContent({
     }
 
     return <div className={cn("font-medium", labelClassName)}>{value}</div>
-  }, [label, labelFormatter, payload, hideLabel, labelClassName, config, labelKey])
+  })()
 
   if (!active || !payload?.length) {
     return null
