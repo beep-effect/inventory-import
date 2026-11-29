@@ -44,6 +44,7 @@ import { matchedColumn } from "@inventory/catalog-contract/Import/Mapping.read"
 import { StagedHead, StagedRow, StagedTable, UploadHead } from "@inventory/catalog-contract/Staging/Staged.read"
 import { requiredFields } from "@inventory/catalog-contract/values/Field.value"
 import { savedRows } from "@inventory/catalog-domain/Staging/Upload.rules"
+import { SheetChoice } from "@inventory/catalog-domain/Reading/values/SheetChoice.value"
 import { UploadChunk } from "@inventory/catalog-contract/Staging/Upload.payload"
 import { rowsOf, UploadState } from "./Upload.state.ts"
 import { fork, runExit, apiPrefixOf } from "./Catalog.runtime.ts"
@@ -251,7 +252,7 @@ const program = Effect.fn("upload.program")(function* (
         // The head crossed in its schema's encoded form; decode once after structured clone, as for chunks.
         const read = yield* decodeHead(message.head).pipe(Effect.orDie)
         const workbook = yield* S.decodeEffect(ReaderWorkbook)(message.workbook).pipe(Effect.orDie)
-        const rows = message.chunkSizes.reduce((sum, size) => sum + size, 0)
+        const rows = A.reduce(message.chunkSizes, 0, (sum, size) => sum + size)
         // One key for this file: a begin sent again after a lost answer is the same upload on the server, so the
         // begin can be retried like every other step.
         const key = UploadKey.make(SecureRandom.uuidV4Unsafe())
@@ -291,7 +292,7 @@ const program = Effect.fn("upload.program")(function* (
             .pipe(mine, staged)
         )
         acknowledged.push(message.seq)
-        const rows = sizes.reduce((sum, size) => sum + size, 0)
+        const rows = A.reduce(sizes, 0, (sum, size) => sum + size)
         set(
           registry,
           UploadState.cases.Saving.make({
@@ -310,7 +311,7 @@ const program = Effect.fn("upload.program")(function* (
 
   yield* reader(request).pipe(Stream.mapEffect(handle, { concurrency: inFlight }), Stream.runDrain)
   const { id, sizes, head, workbook } = yield* Deferred.await(begun)
-  const rows = sizes.reduce((sum, size) => sum + size, 0)
+  const rows = A.reduce(sizes, 0, (sum, size) => sum + size)
   set(registry, UploadState.cases.Preparing.make({ fileName, uploadId: id, rows }))
   const view = yield* client.imports.finishUpload({ params: { id } }).pipe(mine, staged)
   // Each chunk was decoded as it came: the rows are not checked again.
@@ -355,10 +356,16 @@ const arrive = (input: {
   invalidate(catalogKeys.openImports)
   invalidate(catalogKeys.activity)
   O.map(workbook, (workbook) =>
-    registry.set(openWorkbook(view.id), O.some({ file: input.file, sheets: workbook.sheets, chosen: workbook.chosen }))
+    registry.set(
+      openWorkbook(view.id),
+      O.some({ file: input.file, sheets: workbook.sheets, chosen: SheetChoice.make(workbook.chosen) })
+    )
   )
   // Straight to the review when every required field found its column by heading; to Match when one did not.
-  const unmatched = view.mapping.some((entry) => O.isNone(matchedColumn(entry)) && requiredFields.includes(entry.field))
+  const unmatched = A.some(
+    view.mapping,
+    (entry) => O.isNone(matchedColumn(entry)) && A.contains(requiredFields, entry.field)
+  )
   const next = importAddress(view.id, unmatched ? "match" : "review")
   if (window.location.pathname === "/") navigate(next, { replace: false })
   else
@@ -444,9 +451,13 @@ const start = (input: {
   // Leaving the page mid-upload: ask the server to delete what arrived, in a request that outlives the page.
   const onHide = () => {
     O.map(
-      O.flatMap(mine(), (now) => now.uploadId),
-      (id) => {
-        void request(`${apiPrefixOf()}/imports/uploads/${encodeURIComponent(id)}`, {
+      O.zipWith(
+        apiPrefixOf(),
+        O.flatMap(mine(), (now) => now.uploadId),
+        (prefix, id) => ({ prefix, id })
+      ),
+      ({ id, prefix }) => {
+        void request(`${prefix}/imports/uploads/${encodeURIComponent(id)}`, {
           method: "DELETE",
           keepalive: true
         }).catch(() => {})

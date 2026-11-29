@@ -1015,7 +1015,9 @@ describe("records with a parent: label, choices, rowAction, and undo across view
     expect(HashMap.size(proposing(lines).decisions)).toBe(0)
     // A pick is never one of the group decisions, so it is never the screen's one filled button.
     expect(
-      A.some(waitingGroups({ kind: O.none(), views: lineViews(emptyState) }), (group) => group.rowIds.includes(unit.id))
+      A.some(waitingGroups({ kind: O.none(), views: lineViews(emptyState) }), (group) =>
+        A.contains(group.rowIds, unit.id)
+      )
     ).toBe(false)
     const picked = lineRun(emptyState, { type: "edit" as const, rowId: unit.id, column: "unit", value: "pcs" })
     const after = lineView(picked.state, unit.id)

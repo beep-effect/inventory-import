@@ -23,20 +23,39 @@ export class StoreSuggestions extends S.Opaque<StoreSuggestions, { readonly bran
     audit: Activity.pipe(S.annotateKey({ description: '"Asked for suggestions", written in the same batch' }))
   }).annotate({ identifier: "StoreSuggestions", description: "New suggestions for an import, with their audit line" })
 ) {}
+/** `StoreSuggestions` on the wire. */
+export declare namespace StoreSuggestions {
+  export interface Encoded {
+    readonly draft: string
+    readonly suggestions: ReadonlyArray<Suggestion.Encoded>
+    readonly audit: {
+      readonly id: string
+      readonly organizationId: string
+      readonly actorId: string
+      readonly actorName: string
+      readonly action: string
+      readonly detail: string
+      readonly agent: string | null
+      readonly createdAt: string
+    }
+  }
+}
+
+/** What the suggestion store does, member by member. */
+export interface SuggestionStoreShape {
+  /** Every suggestion stored for the import, oldest first: what the review is given, on the server and the screen. */
+  readonly list: {
+    (organizationId: OrganizationId): (self: ImportId) => Effect.Effect<ReadonlyArray<Suggestion>>
+    (self: ImportId, organizationId: OrganizationId): Effect.Effect<ReadonlyArray<Suggestion>>
+  }
+  /**
+   * Stores the suggestions and the audit line in one batch, only while the import is open. A row and field that
+   * already has a suggestion keeps it, so a second request stores nothing twice. Answers the ones this write stored.
+   */
+  readonly store: (write: StoreSuggestions) => Effect.Effect<ReadonlyArray<Suggestion>>
+}
 
 /** The suggestions of an import, as stored. */
-export class SuggestionStore extends Context.Service<
-  SuggestionStore,
-  {
-    /** Every suggestion stored for the import, oldest first: what the review is given, on the server and the screen. */
-    readonly list: {
-      (organizationId: OrganizationId): (self: ImportId) => Effect.Effect<ReadonlyArray<Suggestion>>
-      (self: ImportId, organizationId: OrganizationId): Effect.Effect<ReadonlyArray<Suggestion>>
-    }
-    /**
-     * Stores the suggestions and the audit line in one batch, only while the import is open. A row and field that
-     * already has a suggestion keeps it, so a second request stores nothing twice. Answers the ones this write stored.
-     */
-    readonly store: (write: StoreSuggestions) => Effect.Effect<ReadonlyArray<Suggestion>>
-  }
->()("@inventory/catalog-domain/Suggestion/SuggestionStore.port/SuggestionStore") {}
+export class SuggestionStore extends Context.Service<SuggestionStore, SuggestionStoreShape>()(
+  "@inventory/catalog-domain/Suggestion/SuggestionStore.port/SuggestionStore"
+) {}

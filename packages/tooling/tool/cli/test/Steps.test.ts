@@ -490,7 +490,7 @@ describe("a file a law does not read is one finding, at the line it stopped, in 
           return render(tagsSentence)(found)
         })
       )
-      expect(printed(report).slice(1)).toEqual(
+      expect(A.drop(printed(report), 1)).toEqual(
         A.map(
           O.toArray(read.unread),
           ({ line, unread }) => `err: packages/review/src/internal/Grid.ts:${line}  ${unreadSentence(unread)}`
@@ -512,7 +512,7 @@ describe("a file a law does not read is one finding, at the line it stopped, in 
           return render(refCallbacksSentence)(found)
         })
       )
-      expect(printed(report).slice(1)).toEqual(
+      expect(A.drop(printed(report), 1)).toEqual(
         A.map(
           O.toArray(read.unread),
           ({ line, unread }) => `err: packages/review/src/Grid.tsx:${line}  ${unreadSentence(unread)}`

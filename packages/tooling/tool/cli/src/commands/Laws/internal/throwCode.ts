@@ -1,0 +1,62 @@
+/**
+ * The `throw` statements of one file, and where it imports the one helper that may throw (`@beep/test-throw`): in its
+ * code, read from the syntax tree, and in the code examples of its doc comments, each parsed on its own or, when it
+ * does not parse as a module, scanned with the code's strings, regular expressions and comments skipped. The reading
+ * is the `try` law's (`tryCode.ts`, `readStatements`), with its budget: a file the parser cannot survive is refused at
+ * the place being read, never passed in silence.
+ *
+ * @packageDocumentation
+ */
+import * as O from "effect/Option"
+import * as P from "effect/Predicate"
+import * as Str from "effect/String"
+import { isNode, nodesIn, readStatements, scanWords } from "./tryCode.ts"
+import type { Node, Statement, StatementsRead } from "./tryCode.ts"
+
+/** The package whose one function holds the one `throw` a test double may need. */
+export const throwHelper = "@beep/test-throw"
+
+/** What is found: a `throw` statement, or a module that names the helper (an import, a re-export, an `import()`). */
+export type ThrowForm = "throw" | "helper"
+
+/** Whether a node names `throwHelper` as the module it reads from. */
+const namesHelper = (node: Node): boolean => {
+  const source = node["source"]
+  return (
+    (node.type === "ImportDeclaration" ||
+      node.type === "ExportAllDeclaration" ||
+      node.type === "ExportNamedDeclaration" ||
+      node.type === "ImportExpression") &&
+    isNode(source) &&
+    P.isString(source["value"]) &&
+    (source["value"] === throwHelper || Str.startsWith(`${throwHelper}/`)(source["value"]))
+  )
+}
+
+const inTree = (program: Node): ReadonlyArray<Statement<ThrowForm>> =>
+  nodesIn({
+    program,
+    pick: (node): O.Option<ThrowForm> =>
+      node.type === "ThrowStatement" ? O.some("throw") : namesHelper(node) ? O.some("helper") : O.none()
+  })
+
+/** In example code that does not parse: the word `throw`, not a member's name (`generator.throw`). */
+const inScan = (code: string): ReadonlyArray<Statement<ThrowForm>> => {
+  const found: Array<Statement<ThrowForm>> = []
+  scanWords({
+    code,
+    visit: ({ at, before, word }) => {
+      if (word === "throw" && before !== ".") found.push({ at, form: "throw" })
+    }
+  })
+  return found
+}
+
+/**
+ * Every `throw` statement of `source` and every place it names the helper, in its code and in its doc comments'
+ * examples, or where and why it was not read.
+ *
+ * @example readThrow({ file: "Root.ts", source: 'throw new Error("no root")' }).found // [{ line: 1, form: "throw", inExample: false }]
+ */
+export const readThrow = (input: { readonly file: string; readonly source: string }): StatementsRead<ThrowForm> =>
+  readStatements({ ...input, find: { inTree, inScan } })

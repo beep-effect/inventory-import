@@ -21,11 +21,12 @@ import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import type * as Scope from "effect/Scope"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
-import type { Actor } from "../src/Actor/Actor.context.ts"
+import { Actor } from "../src/Actor/Actor.context.ts"
 import type { Session } from "../src/Actor/Session.middleware.ts"
 import { CatalogApi } from "../src/Catalog.api.ts"
 import { Catalog } from "../src/Catalog.model.ts"
@@ -47,10 +48,10 @@ import { noLevel } from "../src/values/Level.value.ts"
 
 const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
 const row = RowId.make("row-2")
-const ana: Actor = { organizationId: "org_prairie", memberId: "ana", role: "editor", agent: O.none() }
-const priya: Actor = { organizationId: "org_prairie", memberId: "priya", role: "viewer", agent: O.none() }
+const ana: Actor = Actor.make({ organizationId: "org_prairie", memberId: "ana", role: "editor", agent: O.none() })
+const priya: Actor = Actor.make({ organizationId: "org_prairie", memberId: "priya", role: "viewer", agent: O.none() })
 // An admin of the second organization: a role is no key to another organization's imports.
-const elena: Actor = { organizationId: "org_northline", memberId: "elena", role: "admin", agent: O.none() }
+const elena: Actor = Actor.make({ organizationId: "org_northline", memberId: "elena", role: "admin", agent: O.none() })
 
 /** The client of `CatalogApi`, as a caller holds it. */
 type Client = Context.Service.Shape<typeof CatalogApi.Client>
@@ -138,8 +139,8 @@ const cases: Readonly<Record<string, (client: Client) => Effect.Effect<unknown>>
         opening: 0,
         seen: 0,
         madeOn: 0,
-        patch: '{"accept":"unit"}',
-        rows: "row-2,row-3",
+        patch: '[{"kind":"accept","column":"unitCost","lift":false}]',
+        rows: '[["row-2","row-3"]]',
         count: 2,
         label: "2 fixes accepted"
       })
@@ -210,7 +211,16 @@ const hosted = Effect.gen(function* () {
  * Sends every case as `caller`, after `ana` staged the import, and gives each one's answer and how many events were
  * committed once `ana` had staged and once every case had been sent.
  */
-const answersOf = Effect.fnUntraced(function* (caller: Layer.Layer<Session>) {
+const answersOf = Effect.fnUntraced(function* (caller: Layer.Layer<Session>): Effect.fn.Return<
+  {
+    readonly answers: Record<string, unknown>
+    readonly items: Record<string, unknown>
+    readonly staged: number
+    readonly after: number
+  },
+  Effect.Error<ReturnType<Client["StageImport"]>>,
+  Scope.Scope
+> {
   const { clientAs, control } = yield* hosted
   const asAna = yield* clientAs(sessionAs(ana))
   yield* asAna.StageImport({ importId, rows: 3, columns: columnsByHeading })

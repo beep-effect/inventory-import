@@ -32,14 +32,15 @@ import * as ItemRestored from "../src/Item/events/ItemRestored.event.ts"
 import { Item } from "../src/Item/Item.aggregate.ts"
 import type { ItemRowsState } from "../src/Item/ItemRowStore.memory.ts"
 import { itemRowsMemory, ItemRowsMemory } from "../src/Item/ItemRowStore.memory.ts"
+import { draftRowsMemory } from "../src/Draft/DraftStore.memory.ts"
 import { ItemRow, ReplacedCopy } from "../src/Item/ItemRowStore.port.ts"
 import type { ItemRowsInput } from "../src/Item/ItemRows.projection.ts"
 import { ItemRows, ItemRowsLive } from "../src/Item/ItemRows.projection.ts"
 import { itemKeyOf } from "../src/Item/ItemText.schema.ts"
-import type { Actor } from "../src/Actor/Actor.context.ts"
+import { Actor } from "../src/Actor/Actor.context.ts"
 import { EveryoneStillIn, sessionAs } from "./session.ts"
 
-const ana: Actor = { organizationId: "org_prairie", memberId: "ana", role: "editor", agent: O.none() }
+const ana = Actor.make({ organizationId: "org_prairie", memberId: "ana", role: "editor", agent: O.none() })
 const first = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
 const second = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c56")
 const prairie = { organizationId: "org_prairie", sku: "BLT-0042" }
@@ -190,7 +191,8 @@ const hosted = Effect.gen(function* () {
     Catalog.layer(CatalogHandlers).pipe(
       Layer.provide(InMemory.make().layer),
       Layer.provide(EveryoneStillIn),
-      Layer.provide(Layer.succeedContext(rows))
+      Layer.provide(Layer.succeedContext(rows)),
+      Layer.provide(draftRowsMemory)
     )
   )
   const over = Layer.merge(sessionAs(ana), Layer.succeedContext(model))

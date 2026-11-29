@@ -4,8 +4,8 @@ title: Alchemy domain
 description: Everything @alchemy.run/domain and what plugs into it offers, read at its main@dbfd0dd, concept by concept, with how inventory-import would use each. The reference the brief is built on, written so its pages can later become agent skills.
 status: graduated
 stage: graduated
-next: decisions 1 to 40 of the brief are answered (2026-11-22; 9 fell away, 24 stands on infra I8, 37 is start empty) but for 21a, open in DECISIONS.md and asked when move 6 opens; edge cases among several people on one import are settled by his standing rule and listed for him to overrule; 42 to 56 and 60 to 62 are asked each when its move opens; the pin is on main, and the review's model of move 1 is built on it and merged into main (0c4c5e5)
-goals: [alchemy-domain-uptake]
+next: the goal alchemy-domain-uptake builds the brief, with moves 1 and 2 done and move 3 doing (its PLAN.md); 21a, 42 to 55 and 60 to 62 stay open in DECISIONS.md, each asked when its move opens; 56 was answered on 2026-11-29; edge cases among several people on one import are settled by his standing rule and listed for him to overrule
+goals: [alchemy-domain-uptake, quality]
 ---
 
 # Alchemy domain
@@ -217,15 +217,17 @@ These pages do not replace it. They add what it does not have:
 
 Each concept page keeps one form (when to reach for it; how it is declared; rules and mistakes; in this app; how to
 check it; what it needs; verdict; where it was read) so that it can be moved into a skill's `references/` folder
-without rewriting. The pages that are candidates to become skills here, once the brief is signed and the first
-blocks exist: the blocks themselves ([aggregate](research/concepts/aggregate.md),
+without rewriting. The pages that are candidates to become skills here, now that the brief is signed (2026-11-26) and
+the first blocks are on main: the blocks themselves ([aggregate](research/concepts/aggregate.md),
 [command](research/concepts/command.md), [event](research/concepts/event.md),
 [rejection](research/concepts/rejection.md), [project layout](research/concepts/project-layout.md)); checking a model
 ([story](research/concepts/story.md), [invariants and transitions](research/concepts/invariants-and-transitions.md),
 [verify](research/concepts/verify.md), [prove](research/concepts/prove.md),
 [this app's rules](research/03-this-apps-rules-under-verify.md)); and reads and writes outside the model
 ([projection](research/concepts/projection.md), [query](research/concepts/query.md),
-[view](research/concepts/view.md)). No skill has been created or installed.
+[view](research/concepts/view.md)). No skill has been created or installed. The sub-agent `domain`
+([.claude/agents/domain.md](../../.claude/agents/domain.md)) was written instead on 2026-11-26, from
+[08](research/08-the-library-at-e1c3e6d.md).
 
 ## Licence
 
@@ -235,9 +237,11 @@ or file of the upstream repository is copied here.
 
 ## Keeping it current
 
-The two refs are the tag `v2.0.0-beta.87` and `main` at `dbfd0ddb`; the repository pins `main@734c27a`, and what
-changed between that touches the pages is listed in [the map](research/00-map.md), "From `dbfd0dd` to the pin". When a
-release is published, or `main` moves:
+The two refs are the tag `v2.0.0-beta.87` and `main` at `dbfd0ddb`. The repository first pinned `main@734c27a`
+(`ea95cd0`), then `e1c3e6d` (#12), `32b476f` (#66) and, since 2026-11-29, `449ba5c` (#72;
+`vendor/alchemy/README.md:15`). What changed from `dbfd0dd` to `734c27a` that touches the pages is listed in
+[the map](research/00-map.md), "From `dbfd0dd` to the pin"; the blocks as installed at `e1c3e6d` are in
+[08](research/08-the-library-at-e1c3e6d.md). When a release is published, or `main` moves:
 re-run the two commands at the foot of [02](research/02-merged-since-beta-87.md) for what merged, then re-read the
 pages whose "Where this was read" names a file that changed.
 
@@ -270,3 +274,11 @@ pages whose "Where this was read" names a file that changed.
 - 2026-11-29: set to `graduated`, at his word ("Set to graduated"): the brief was signed on 2026-11-26 and the goal
   [alchemy-domain-uptake](../../goals/alchemy-domain-uptake/SPEC.md) is seeded from it. Decision 21a, and 42 to 56 and
   60 to 62, stay open in [DECISIONS.md](DECISIONS.md), each asked when its move opens.
+- 2026-11-29: brought up to date for the graduation of every exploration. Decision 56 was answered when move 3
+  opened ([DECISIONS.md](DECISIONS.md), "Move 3 opens"), so 21a, 42 to 55 and 60 to 62 stay open. The goal
+  [alchemy-domain-uptake](../../goals/alchemy-domain-uptake/PLAN.md) has moves 1 and 2 done and move 3 doing. The pin
+  is `449ba5c` (#72). `goals` names [quality](../../goals/quality/SPEC.md) too, whose `from` names this packet.
+  alchemy-domain-uptake came from the brief: it builds the brief's moves in their order, opened on his question of
+  2026-11-26. quality came from a request: a review of the repository on 2026-11-25, a goal he asked for by name, three
+  of whose steps rest on this packet. The signed brief is not rewritten: a dated status note at its top lists the
+  passages that no longer hold.

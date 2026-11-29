@@ -10,6 +10,7 @@ import * as Effect from "effect/Effect"
 import { settle } from "@inventory/ui/components/data-grid/data-grid-utils"
 import * as Result from "effect/Result"
 import { expect } from "vitest"
+import { throwInTest } from "@beep/test-throw"
 
 const why = (error: unknown) => (error instanceof Error ? error.message : "refused")
 
@@ -28,9 +29,7 @@ it.effect("calls the callback at once, before the code after it runs", () => {
 })
 
 it.effect("fails the same way for a callback that throws at once and one whose promise is rejected", () => {
-  const thrown = settle((): number => {
-    throw new Error("no clipboard")
-  }, why)
+  const thrown = settle((): number => throwInTest(new Error("no clipboard")), why)
   const rejected = settle(() => Promise.reject(new Error("no clipboard")), why)
   return Effect.map(
     Effect.all([Effect.promise(() => thrown), Effect.promise(() => rejected)], { concurrency: "unbounded" }),

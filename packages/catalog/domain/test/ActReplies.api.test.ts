@@ -14,10 +14,15 @@ import * as InMemory from "@alchemy.run/domain/InMemory"
 import { describe, expect, it } from "@effect/vitest"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
-import type { Actor } from "../src/Actor/Actor.context.ts"
+import * as O from "effect/Option"
+import type * as Scope from "effect/Scope"
+import * as Str from "effect/String"
+import { Actor } from "../src/Actor/Actor.context.ts"
 import { Catalog } from "../src/Catalog.model.ts"
 import { CatalogMemberApi } from "../src/CatalogMember.api.ts"
 import { CatalogServerApi } from "../src/CatalogServer.api.ts"
@@ -25,11 +30,10 @@ import { StepTaken } from "../src/Review/commands/DecideGroup.command.ts"
 import { noLevel } from "../src/values/Level.value.ts"
 import { columnsByHeading } from "./columnTexts.ts"
 import { CatalogHandlersAnyone, sessionAs } from "./session.ts"
-import * as O from "effect/Option"
 
 const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
 const row = RowId.make("row-2")
-const ana: Actor = { organizationId: "org_prairie", memberId: "ana", role: "editor", agent: O.none() }
+const ana: Actor = Actor.make({ organizationId: "org_prairie", memberId: "ana", role: "editor", agent: O.none() })
 
 /** Ana's press on row 2, drawn on a screen that shows no decision there. */
 const press = {
@@ -69,8 +73,8 @@ const group = {
   opening: 0,
   seen: 2,
   madeOn: 0,
-  patch: '{"accept":"unit"}',
-  rows: "row-2,row-3",
+  patch: '[{"kind":"accept","column":"unitCost","lift":false}]',
+  rows: '[["row-2","row-3"]]',
   count: 2,
   label: "2 fixes accepted"
 }
@@ -86,12 +90,10 @@ const staged = Effect.gen(function* () {
   const server = yield* Layer.build(CatalogServerApi.layerClientInProcess.pipe(Layer.provide(over)))
   const built = yield* Layer.build(CatalogMemberApi.layerClientInProcess.pipe(Layer.provide(over)))
   const member = Context.get(built, CatalogMemberApi.Client)
-  yield* Context.get(server, CatalogServerApi.Client).StageImport(
-    { importId, rows: 3, columns: columnsByHeading },
-    { consistency: "strong" }
-  )
+  const stage = Context.get(server, CatalogServerApi.Client).StageImport
+  yield* stage({ importId, rows: 3, columns: columnsByHeading }, { consistency: "strong" })
   const status = (atLeast: Parameters<typeof member.ImportStatus.get>[1]) => member.ImportStatus.get(importId, atLeast)
-  return { member, status, commits: () => memory.control.commits.length }
+  return { member, stage, status, commits: () => memory.control.commits.length }
 })
 
 describe("What a row's act, a row's undo, a group's act and a group's undo answer, through CatalogMemberApi", () => {
@@ -175,4 +177,62 @@ describe("What a row's act, a row's undo, a group's act and a group's undo answe
       expect(commits()).toBe(afterUndo)
     }).pipe(Effect.scoped)
   )
+})
+
+describe("Command texts through the in-process Api", () => {
+  const anotherImport = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c56")
+  type Staged = Effect.Success<typeof staged>
+  type ReadError = Effect.Error<typeof staged> | Effect.Error<ReturnType<Staged["status"]>>
+  const cases: ReadonlyArray<{
+    readonly field: string
+    readonly send: (host: Staged) => Effect.Effect<Exit.Exit<unknown, unknown>>
+  }> = [
+    {
+      field: "StageImport.columns",
+      send: ({ stage }: Staged) =>
+        stage({ importId: anotherImport, rows: 3, columns: "{}" }, { consistency: "strong" }).pipe(Effect.exit)
+    },
+    {
+      field: "MatchColumn.columns",
+      send: ({ member }: Staged) =>
+        member.MatchColumn({ importId, columns: "{}", saw: 0, opening: 0 }, { consistency: "strong" }).pipe(Effect.exit)
+    },
+    {
+      field: "DecideRow.flags",
+      send: ({ member }: Staged) =>
+        member.DecideRow({ ...press, flags: "true" }, { consistency: "strong" }).pipe(Effect.exit)
+    },
+    {
+      field: "DecideGroup.patch",
+      send: ({ member }: Staged) =>
+        member
+          .DecideGroup({ ...group, seen: 0, patch: '[{"kind":"bogus"}]' }, { consistency: "strong" })
+          .pipe(Effect.exit)
+    },
+    {
+      field: "DecideGroup.rows",
+      send: ({ member }: Staged) =>
+        member.DecideGroup({ ...group, seen: 0, rows: '["row-2"]' }, { consistency: "strong" }).pipe(Effect.exit)
+    }
+  ]
+
+  for (const { field, send } of cases) {
+    it.effect(
+      `${field} refuses unreadable text and records nothing`,
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, ReadError, Scope.Scope> {
+        const host = yield* staged
+        const before = yield* host.status({})
+        const recorded = host.commits()
+        const result = yield* send(host)
+        expect(host.commits()).toBe(recorded)
+        const after = yield* host.status({})
+        expect(before).toMatchObject({ changes: 0 })
+        expect(after).toEqual(before)
+        Exit.match(result, {
+          onFailure: (cause) => expect(Cause.pretty(cause)).toContain(Str.split(field, ".")[1]),
+          onSuccess: () => expect.fail("The command accepted unreadable text")
+        })
+      })
+    )
+  }
 })

@@ -1,5 +1,7 @@
 /**
  * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 2); no longer as its registry has it.
+ * Its native Map and Set moved to Effect's collections (collections:check, 2026-11-29): the rows by index are a
+ * `MutableHashMap`, the utility column ids a `HashSet`, and the rows a shortcut deletes a list without repeats.
  * One grid on screen is one instance, made for its `useId` (`gridInstance`): what upstream kept in refs (the table, the
  * two virtualizers, the rows by index, the focus waiting for a row, the pending edit) is that instance's own, and its
  * handlers are made once with it and read, when they run, the props of the last commit, as upstream's refs did. The
@@ -31,7 +33,9 @@ import type {
   Updater
 } from "@tanstack/react-table"
 import * as A from "effect/Array"
+import * as HashSet from "effect/HashSet"
 import * as Match from "effect/Match"
+import * as MutableHashMap from "effect/MutableHashMap"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 // Local change: `Result`, for the `try` statement upstream has here (none in this repository).
@@ -95,7 +99,7 @@ const AUTO_SCROLL_SPEED_RAMP_ZONE = AUTO_SCROLL_EDGE_ZONE * 3
 const AUTO_SCROLL_MIN_SPEED = 8
 const AUTO_SCROLL_MAX_SPEED = 40
 const AUTO_SCROLL_SELECTION_THROTTLE_MS = 32
-const UTILITY_COLUMN_IDS = new Set(["select", "actions"])
+const UTILITY_COLUMN_IDS = HashSet.make("select", "actions")
 const SEARCH_SHORTCUT_KEY = "f"
 
 interface UseDataGridProps<TData extends RowData> extends Omit<TableOptions<DataGridFeatures, TData>, "features"> {
@@ -136,7 +140,7 @@ interface DataGridState<TData extends RowData> {
   readonly dataGridRef: RefObject<HTMLDivElement | null>
   readonly headerRef: RefObject<HTMLDivElement | null>
   readonly footerRef: RefObject<HTMLDivElement | null>
-  readonly rowMapRef: RefObject<Map<number, HTMLDivElement>>
+  readonly rowMapRef: RefObject<MutableHashMap.MutableHashMap<number, HTMLDivElement>>
   readonly rowVirtualizerRef: RefObject<Virtualizer<HTMLDivElement, Element> | null>
   readonly columnVirtualizerRef: RefObject<Virtualizer<HTMLDivElement, Element> | null>
   readonly rowVirtualizerOptions: Pick<VirtualizerOptions<HTMLDivElement, Element>, "overscan">
@@ -153,7 +157,7 @@ interface Grid<TData extends RowData> {
   readonly dataGridRef: RefObject<HTMLDivElement | null>
   readonly headerRef: RefObject<HTMLDivElement | null>
   readonly footerRef: RefObject<HTMLDivElement | null>
-  readonly rowMapRef: RefObject<Map<number, HTMLDivElement>>
+  readonly rowMapRef: RefObject<MutableHashMap.MutableHashMap<number, HTMLDivElement>>
   readonly rowVirtualizerRef: RefObject<Virtualizer<HTMLDivElement, Element> | null>
   readonly columnVirtualizerRef: RefObject<Virtualizer<HTMLDivElement, Element> | null>
   /** The table as it was first drawn, as upstream's `tableRef` held it. */
@@ -183,7 +187,7 @@ function makeGrid<TData extends RowData>(registry: AtomRegistry.AtomRegistry): G
     dataGridRef: onScreenRef((node) => (self === null ? () => undefined : startOnScreen(self, node))),
     headerRef: { current: null },
     footerRef: { current: null },
-    rowMapRef: { current: new Map<number, HTMLDivElement>() },
+    rowMapRef: { current: MutableHashMap.empty<number, HTMLDivElement>() },
     rowVirtualizerRef: { current: null },
     columnVirtualizerRef: { current: null },
     tableRef: { current: null },
@@ -816,24 +820,26 @@ function gridHandlers<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" 
       !gridProps?.readOnly &&
       gridProps?.enableRowDeletion
     ) {
-      const rowIds = new Set<string>()
+      // Local change: a list without repeats (`A.dedupe`, which keeps the first of each, in order) for upstream's `Set`.
+      const rowIds: string[] = []
 
       if (currentTable.getHasRowSelection()) {
         const rowSelection = currentTable.atoms.rowSelection.get()
         for (const row of currentTable.getRowModel().rows) {
-          if (rowSelection[row.id]) rowIds.add(row.id)
+          if (rowSelection[row.id]) rowIds.push(row.id)
         }
       } else if (hasCellRangeSelection) {
         for (const { rowId } of currentTable.getSelectedCells()) {
-          rowIds.add(rowId)
+          rowIds.push(rowId)
         }
       } else if (focusedCell) {
-        rowIds.add(focusedCell.rowId)
+        rowIds.push(focusedCell.rowId)
       }
 
-      if (rowIds.size > 0) {
+      const uniqueRowIds = A.dedupe(rowIds)
+      if (A.isReadonlyArrayNonEmpty(uniqueRowIds)) {
         event.preventDefault()
-        onRowsDelete(Array.from(rowIds))
+        onRowsDelete(uniqueRowIds)
       }
       return
     }
@@ -1679,7 +1685,7 @@ function useDataGrid<TData extends RowData>({
 
   const tableColumns = grid.keep.columns([columns], () =>
     columns.map((column) =>
-      column.id && UTILITY_COLUMN_IDS.has(column.id)
+      column.id && HashSet.has(UTILITY_COLUMN_IDS, column.id)
         ? {
             ...column,
             enableCellSelection: column.enableCellSelection ?? false,

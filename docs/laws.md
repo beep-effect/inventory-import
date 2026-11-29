@@ -1,7 +1,7 @@
 ---
 type: Standard
 title: "What the type-check and the laws enforce"
-description: "The one compiler profile, its two recorded exceptions, and what fails `bun run check`: absence and defaults, optional properties, indexing, assertions, typed failures, Workers, numbers, Effect 4 only and Effect's collections."
+description: "The one compiler profile, its one recorded exception, and what fails `bun run check`: absence and defaults, optional properties, indexing, assertions, typed failures, Workers, numbers, Effect 4 only and Effect's collections."
 ---
 
 # What the type-check and the laws enforce
@@ -14,19 +14,19 @@ Each law's command and what it refuses are in [Commands](commands.md), the row f
 
 One profile for the whole repository: the root `tsconfig.base.json`, beep-effect's compiler flags and Effect
 language-service severities copied verbatim (the source commit is in its header comment). Every Effect diagnostic is
-an error and suggestions fail the exit code too. Everything new starts on it with no exception. Two recorded
-exceptions exist, and nothing else may:
+an error and suggestions fail the exit code too. Everything new starts on it with no exception. One recorded
+exception exists, and nothing else may:
 
-- **Stage C, own code with screens** (the app's `src/web`; `@inventory/ui`'s own pieces; `@inventory/review`, its
-  gallery fixtures included): `preferEffectArray`, `preferEffectString`, `preferEffectRecord` and
-  `missingPipeableSignature` are off, in each package's `tsconfig.base.json`. Each package counts them against the
-  ceiling in its `strict-ceiling.json` (`bun run beep quality strict`, part of its `check`), which fails when the count
-  is above it, and when it is below it until the ceiling is lowered; `bun run beep quality ceilings` keeps the sum at
-  most 678. The numbers only fall. Write new web code the Effect way anyway.
 - **Stage D, the vendored components and hooks** (`packages/ui/src/components`, `packages/ui/src/hooks`): every rule
   off, permanently.
 
-The same `check` fails if a package's plugin block drifts from the root's outside `overrides`. Server, api, domain and
+Stage C, the screens' own code with `preferEffectArray`, `preferEffectString`, `preferEffectRecord` and
+`missingPipeableSignature` off and counted against ceilings, ended on 2026-11-29 (Benjamin, "native array and string
+methods" in `explorations/ideal-architecture/DECISIONS.md`): its findings were fixed and the packages extend the root
+profile. Only `@inventory/ui` keeps a `tsconfig.base.json`, for stage D, and a `strict-ceiling.json` at 0
+(`bun run beep quality strict`, part of its `check`); `bun run beep quality ceilings` keeps every ceiling's sum at 0.
+
+Its `check` fails if its plugin block drifts from the root's outside `overrides`. Server, api, domain and
 test code have no exception at all, and neither have the packages under `packages/`: the vendored kit passes the full
 profile, its copied tests included, with no override.
 
@@ -82,7 +82,9 @@ profile, its copied tests included, with no override.
   override must hold zero assertions. The vendored kit and registry lists retain their existing accounting.
 - **Failures stay typed**: errors a caller can act on are `Schema.TaggedError`s (no class extending `Error`); no
   `try/catch` in a generator, no `async` function, no `new Promise`; `Effect.try` and `Effect.tryPromise` always have
-  a `catch` that returns a typed error.
+  a `catch` that returns a typed error. The global `Error` is refused in an Effect's failure channel and in a `catch`
+  callback (`globalErrorInEffectFailure`, `globalErrorInEffectCatch`); the type-check reads no `throw` in plain code,
+  so `throw:check` refuses every `throw` statement ([no throw statement](standards/no-throw.md)).
 - **Shapes** (Benjamin, 2026-11-29; `docs/standards/shapes.md` and SF-9 in `docs/standards/schema-first.md`): a
   service's shape is a named `XShape` interface and each layer names its members, `const member: XShape["member"] = …`
   then `return X.of({ member, … })` (`service-shape:check`); every `Effect.fn` and `Effect.fnUntraced` generator
@@ -98,20 +100,34 @@ profile, its copied tests included, with no override.
   emptiness test is `A.isReadonlyArrayEmpty`, `A.isReadonlyArrayNonEmpty`, `Str.isEmpty` or `Str.isNonEmpty`, never a
   `.length` against zero or one, a `.length` as a condition or a comparison with `""` (`empty-checks:check`); and every
   module opens with a JSDoc header closed by `@packageDocumentation`, never a `//` comment, every source module with
-  one (`module-headers:check`). Both read the vendored ui components too. Neither has a ledger (goals/idiom-rules
-  emptied and deleted both): every place is refused but `empty-checks:check`'s two named exceptions, each a `.length`
-  on a value that is not a list. Given files (`bun run beep laws empty-checks <file>…`), each reads only those, and
-  in a Claude Code session both read each file as it is edited and name the new line
+  one (`module-headers:check`). Both read the vendored ui components too. And every list method the type-check's
+  `preferEffectArray` leaves alone (`.includes`, `.slice`, `.at`, `.indexOf`, `.lastIndexOf`, `.sort`, `.reverse`,
+  `.concat`, and `Array.from`/`Array.of`) is an `effect/Array` call (`native-arrays:check`, ID-3), outside the vendored
+  ui components and the `.mjs` scripts. No law has a ledger (goals/idiom-rules emptied and deleted the first two, the
+  third came in with none): every place is refused but the named exceptions in each law's source,
+  `empty-checks:check`'s two, each a `.length` on a value that is not a list, and `native-arrays:check`'s three, the
+  files that scan a file's bytes. Given files (`bun run beep laws empty-checks <file>…`), each reads only those, and
+  in a Claude Code session all three read each file as it is edited and name the new line
   and what to write (`.claude/hooks/idioms.sh`, beside `defaults.sh`).
 - **Nothing that differs or throws on Workers**: no bare `fetch`, `JSON.parse`/`JSON.stringify`, `process.env`,
   `setTimeout`, and no Node built-in import. Use `Effect.tryPromise` at the edge of a Promise API.
 - **Numbers** in Schemas are `Schema.Finite` or `Schema.Int`, never `Schema.Number`. Decode inside an Effect with
   the Effect decoders, not `decodeSync`.
 - **Effect 4 only**: an API that Effect 4 removed or renamed is an error.
-- **Effect's collections, never `Map` or `Set`**, anywhere in `src` and `test` (oxlint refuses them): `HashMap` and
-  `HashSet` for a value handed on (React state included), `MutableHashMap` and `MutableHashSet` for one a function
-  fills, or a `Record` or `A.dedupe`. `WeakMap` and `WeakSet` stay where an entry must go with its key. Only
-  `packages/ui/src/components` (`@inventory/ui`) (vendored, as published) keeps its own.
+- **Effect's collections, never `Map` or `Set`** (Benjamin, 2026-11-29; `collections:check`, `bun run beep laws
+  collections [file…]`): in every code file git would commit, scripts, `.mjs` and the vendored kit included, as a value
+  (`new Map`, `Set(…)`, `Map.groupBy`, `x instanceof Set`, `globalThis.Map`) or as a type (`Map`, `Set`, `ReadonlyMap`,
+  `ReadonlySet`). `HashMap` and `HashSet` for a value handed on (React state and atoms included), `MutableHashMap` and
+  `MutableHashSet` for one a function fills, or a `Record` keyed by text, or `A.dedupe`. `WeakMap` and `WeakSet` stay
+  where an entry must go with its key (Effect has no weak collection), holding no native collection. Two differences
+  bite when one is moved: `HashMap` and `HashSet` keep **no insertion order** (`MutableHashMap` and `MutableHashSet`
+  do, as they iterate a native `Map` inside), so where a value handed on is shown in order (files in the order added,
+  steps on the page) keep an ordered `ReadonlyArray` and look up in it, or keep the order beside the lookup; and Effect's `Equal` and `Hash` are **structural for every object** that does not
+  implement `Equal`, so two distinct objects with the same fields (two `File`s, two empty sets of listeners) are one
+  key: key by a primitive id, or mark the object with `Equal.byReferenceUnsafe`. The law has no ledger; its one named
+  exception (`collectionsSpec` in `Laws/Collections.check.ts`) is Oxigraph's solutions, which the library returns as a
+  native `Map`. Adding one is Benjamin's decision. In a Claude Code session it reads each file as it is edited
+  (`.claude/hooks/idioms.sh`).
 
 **Also enforced, beyond the list above** (the full profile): the Effect modules for strings, arrays and records
 (`A`, `Str` and `R`, imported as `docs/standards/effect-imports.md` says: `A.map(xs, f)`, `A.findFirst` (an Option),
