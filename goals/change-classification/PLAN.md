@@ -180,8 +180,11 @@ documents-only pull request after it merges is where the skip is seen.
 | "Check, test and build", "Proofs and search of the model" (the required two) | green | 4 s each |
 | Preview, Fallow audit | ran in full, as step 6 was not on main | 1 min 3 s, 51 s |
 
-SPEC asks for under 2 minutes: the run's longest job took 2 min 15 s, so that line is not met yet. Not looked into:
-how much of `rest`'s time is checkout and install and how much the root laws.
+SPEC asked for under 2 minutes, and the run's longest job took 2 min 15 s. On #204's run the root laws were 109 s of
+`rest`, about 50 commands one after another; checkout, setup and the install were about 17 s. Benjamin amended the
+target to under 3 minutes on 2026-11-29
+([decision](../../explorations/ideal-architecture/decisions/2026-11-29-change-classification-a-documents-only-run-ends-in-under-3-minutes.md));
+running the root laws faster is step 12 of [ci-speed](../ci-speed/PLAN.md).
 
 ## Steps 5 and 6
 

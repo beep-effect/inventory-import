@@ -91,7 +91,7 @@ folder is code, a pull request cannot loosen its own rules, and main runs everyt
       how many runs it would have skipped and which of those were red; each one named is explained in PLAN ("Step
       3": 20 named, none caused by the change it would have been skipped for).
 - [ ] A pull request that changes one file under `goals/` runs the root laws only: its run shows both gates green,
-      no package task in `rest`'s log, the other jobs' work skipped, no preview, and ends in under 2 minutes.
+      no package task in `rest`'s log, the other jobs' work skipped, no preview, and ends in under 3 minutes.
 - [ ] A pull request that changes one file of `@inventory/ui` runs `rest`, `web`, `slow` and `fold`, and skips
       `reason`; one that changes one tooling law's source skips `web`, `slow` and the proofs unless the graph says
       otherwise. Each read from a run and written in PLAN beside what the command said.
