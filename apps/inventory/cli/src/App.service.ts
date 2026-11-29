@@ -157,7 +157,11 @@ const make = Effect.fnUntraced(function* (
     const handle = yield* spawner
       .spawn(ChildProcess.make(input.tool.command, input.tool.args, { ...options(input.tool), stdin: "ignore" }))
       .pipe(Effect.mapError(unstarted(input.tool)))
-    yield* handle.all.pipe(Stream.run(fs.sink(input.log)), Effect.ignore, Effect.forkScoped)
+    yield* handle.all.pipe(
+      Stream.run(fs.sink(input.log)),
+      Effect.ignore({ log: "Warn", message: "The background tool's output could not be written to its log" }),
+      Effect.forkScoped
+    )
   })
 
   const writeErr: AppShape["writeErr"] = (text) => Stream.make(text).pipe(Stream.run(stdio.stderr()), Effect.orDie)
