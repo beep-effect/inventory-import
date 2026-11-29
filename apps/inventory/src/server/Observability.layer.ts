@@ -1,3 +1,9 @@
+/**
+ * Logging and error reporting for the API.
+ * The one thing a reader must not break: span exporters belong to the request that owns their connection.
+ *
+ * @packageDocumentation
+ */
 import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as ErrorReporter from "effect/ErrorReporter"

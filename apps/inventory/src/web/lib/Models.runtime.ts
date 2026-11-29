@@ -12,6 +12,7 @@
  *
  * @packageDocumentation
  */
+import * as Str from "effect/String"
 import * as Domain from "@alchemy.run/domain"
 import { pageMemberHeader } from "@inventory/access-contract/Access.contract"
 import { serverAnswered } from "@inventory/client/ConnectionAtoms"
@@ -57,8 +58,9 @@ export const UsageSessionClient = RpcMiddleware.layerClient(Session, ({ next, re
       onNone: () => next(request),
       onSome: (registry) => {
         const sentFor = registry.get(memberKey)
-        const named =
-          sentFor === "" ? request : { ...request, headers: Headers.set(request.headers, pageMemberHeader, sentFor) }
+        const named = Str.isEmpty(sentFor)
+          ? request
+          : { ...request, headers: Headers.set(request.headers, pageMemberHeader, sentFor) }
         return HashSet.has(commandKeys, rpc.key) ? asPressed(next(named)) : next(named)
       }
     })

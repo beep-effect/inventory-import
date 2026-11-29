@@ -1,3 +1,4 @@
+import * as Str from "effect/String"
 import { StorageTwin } from "@inventory/ui/StorageTwin"
 // A browser's page for the app's own atoms, in Node: the window, its storage and its locks, and a server that answers
 // who is signed in when the test says. Opened before anything of the app's is imported: the session is asked for as the
@@ -38,7 +39,7 @@ const storage = (of: Record<string, string>) => ({
   },
   get length() {
     let count = 0
-    for (const key in of) if (key !== "") count += 1
+    for (const key in of) if (Str.isNonEmpty(key)) count += 1
     return count
   }
 })
