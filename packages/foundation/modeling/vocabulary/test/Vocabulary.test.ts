@@ -302,18 +302,11 @@ describe("the types a vocabulary module leans on", () => {
   )
 
   it("keeps the merged registry's literal terms, rdf:type included", () => {
-    const written: ReadonlyArray<RdfCurie> = [
-      "rdf:type",
-      "owl:disjointWith",
-      "owl:versionIRI",
-      "xsd:dateTime",
-      "xsd:boolean"
-    ]
+    expectTypeOf<
+      "rdf:type" | "owl:disjointWith" | "owl:versionIRI" | "xsd:dateTime" | "xsd:boolean"
+    >().toExtend<RdfCurie>()
+    expectTypeOf<"xsd:integer">().not.toExtend<Curie<typeof RdfVocab>>()
     const leaf: XsdTerm = "string"
-    // @ts-expect-error a datatype the registry lacks is not a CURIE of it
-    const missing: Curie<typeof RdfVocab> = "xsd:integer"
-    expectTypeOf(written).toEqualTypeOf<ReadonlyArray<RdfCurie>>()
-    expectTypeOf(missing).toEqualTypeOf<Curie<typeof RdfVocab>>()
     expect(RdfVocab.xsd.iri).toBe("http://www.w3.org/2001/XMLSchema#")
     expect(RdfVocab.xsd.terms).toEqual([leaf, "dateTime", "boolean"])
     expect(RdfVocab.owl.terms).toContain("disjointWith")

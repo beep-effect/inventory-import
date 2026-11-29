@@ -322,6 +322,27 @@ describe("coherenceFindings", () => {
     })
   )
 
+  it.effect("C3: a cycle through a category parent and a local parent", () =>
+    Effect.gen(function* () {
+      const found = yield* findingsOf(
+        withClasses({
+          Book: { ...book, categoryParents: ["Shelfable"] },
+          Shelfable: {
+            prefLabel: "Shelfable",
+            definition: "Anything that can be placed on a shelf.",
+            tag: "category",
+            parent: { kind: "local", key: "Book" },
+            ratification: accepted
+          }
+        })
+      )
+      expect(found).toEqual([
+        ["C3", "class", "Book"],
+        ["C3", "class", "Shelfable"]
+      ])
+    })
+  )
+
   it.effect("C4: the planted mistake, a class given no parent that the list does not name", () =>
     Effect.gen(function* () {
       const copy = withClasses({ Loan: { ...loan, parent: { kind: "none", reason: "planted, with no entry" } } })
@@ -374,6 +395,32 @@ describe("coherenceFindings", () => {
           key: "Periodical",
           detail: "The exception list names a class that has a parent or does not exist."
         })
+      ])
+    })
+  )
+
+  it.effect("C4: the first exception supplies the reason and every repeat is reported in order", () =>
+    Effect.gen(function* () {
+      const missing = { class: "Periodical", reason: genreReason, ratification: accepted }
+      const list = [...exceptions, missing, { ...exceptions[0], reason: "A different reason." }, exceptions[0], missing]
+      const { findings } = yield* findingsWith({
+        vocabulary: withClasses({ Loan: { ...loan, parent: genre.parent } }),
+        list
+      })
+      const duplicate = "The exception list names this class twice."
+      const absent = "The exception list names a class that has a parent or does not exist."
+      expect(findings).toEqual([
+        Finding.make({
+          rule: "C4",
+          kind: "class",
+          key: "Loan",
+          detail: "It has no parent and no entry on the exception list."
+        }),
+        Finding.make({ rule: "C4", kind: "exception", key: "Periodical", detail: absent }),
+        Finding.make({ rule: "C4", kind: "exception", key: "Genre", detail: duplicate }),
+        Finding.make({ rule: "C4", kind: "exception", key: "Genre", detail: duplicate }),
+        Finding.make({ rule: "C4", kind: "exception", key: "Periodical", detail: duplicate }),
+        Finding.make({ rule: "C4", kind: "exception", key: "Periodical", detail: absent })
       ])
     })
   )
@@ -439,6 +486,35 @@ describe("coherenceFindings", () => {
       const copy = { ...valid, gist: { ...gist, disjointPairs: [...gist.disjointPairs, ["Content", "Organization"]] } }
       const found = yield* findingsOf(copy)
       expect(found).toEqual([["C6", "gist", "Content"]])
+    })
+  )
+
+  it.effect("C6: both repeats retain the pair's authored order", () =>
+    Effect.gen(function* () {
+      const { findings } = yield* findingsWith({
+        vocabulary: {
+          ...valid,
+          gist: {
+            ...gist,
+            disjointPairs: [...gist.disjointPairs, ["Organization", "Content"], ["Content", "Organization"]]
+          }
+        },
+        list: exceptions
+      })
+      expect(findings).toEqual([
+        Finding.make({
+          rule: "C6",
+          kind: "gist",
+          key: "Organization",
+          detail: "The disjoint pair of Organization and Content is stated twice."
+        }),
+        Finding.make({
+          rule: "C6",
+          kind: "gist",
+          key: "Content",
+          detail: "The disjoint pair of Content and Organization is stated twice."
+        })
+      ])
     })
   )
 
@@ -576,16 +652,30 @@ describe("coherenceFindings", () => {
 
   it.effect("C13: a patch before publication, a prerelease, or build metadata", () =>
     Effect.gen(function* () {
-      const patched = yield* findingsOf({ ...valid, version: "0.1.1" })
-      expect(patched).toEqual([["C13", "vocabulary", "https://example.org/library/ontology/"]])
-      const prerelease = yield* findingsOf({ ...valid, version: "0.2.0-rc.1" })
-      expect(prerelease).toEqual([["C13", "vocabulary", "https://example.org/library/ontology/"]])
-      const build = yield* findingsOf({ ...valid, version: "0.2.0+library.1" })
-      expect(build).toEqual([["C13", "vocabulary", "https://example.org/library/ontology/"]])
-      const plain = yield* findingsOf({ ...valid, version: "0.2.0" })
-      expect(plain).toEqual([])
-      const published = yield* findingsOf({ ...valid, version: "1.0.3" })
-      expect(published).toEqual([])
+      const extraPart = Finding.make({
+        rule: "C13",
+        kind: "vocabulary",
+        key: valid.namespace,
+        detail: "Its version has more than three numbers."
+      })
+      const patch = Finding.make({
+        rule: "C13",
+        kind: "vocabulary",
+        key: valid.namespace,
+        detail: "Before publication its version is 0.y.0."
+      })
+      const patched = yield* findingsWith({ vocabulary: { ...valid, version: "0.1.1" }, list: exceptions })
+      expect(patched.findings).toEqual([patch])
+      const prerelease = yield* findingsWith({ vocabulary: { ...valid, version: "0.2.0-rc.1" }, list: exceptions })
+      expect(prerelease.findings).toEqual([extraPart])
+      const build = yield* findingsWith({ vocabulary: { ...valid, version: "0.2.0+library.1" }, list: exceptions })
+      expect(build.findings).toEqual([extraPart])
+      const both = yield* findingsWith({ vocabulary: { ...valid, version: "0.1.1+library.1" }, list: exceptions })
+      expect(both.findings).toEqual([extraPart, patch])
+      const plain = yield* findingsWith({ vocabulary: { ...valid, version: "0.2.0" }, list: exceptions })
+      expect(plain.findings).toEqual([])
+      const published = yield* findingsWith({ vocabulary: { ...valid, version: "1.0.3" }, list: exceptions })
+      expect(published.findings).toEqual([])
     })
   )
 })
@@ -866,6 +956,28 @@ describe("a category and its category parents", () => {
     })
   )
 
+  it.effect("C14: each repeated non-category parent is reported after its tag finding", () =>
+    Effect.gen(function* () {
+      const { findings } = yield* findingsWith({
+        vocabulary: withClasses({ Library: { ...library, categoryParents: ["Book", "Book", "Book"] } }),
+        list: exceptions
+      })
+      const tag = Finding.make({
+        rule: "C14",
+        kind: "class",
+        key: "Library",
+        detail: "Its category parent Book is not tagged category."
+      })
+      const duplicate = Finding.make({
+        rule: "C14",
+        kind: "class",
+        key: "Library",
+        detail: "It names the category parent Book twice."
+      })
+      expect(findings).toEqual([tag, tag, duplicate, tag, duplicate])
+    })
+  )
+
   it.effect("C14: a category as a class's one identity-bearing parent", () =>
     Effect.gen(function* () {
       const found = yield* findingsWithLender({ Branch: { ...branch, parent: { kind: "local", key: "Lender" } } })
@@ -1138,6 +1250,33 @@ describe("a property under a gist property", () => {
         objectProperties: {
           ...valid.objectProperties,
           loanOf: { ...loanOf, domain: "Book", ...gistParent("occursIn") }
+        }
+      }
+      const found = yield* findingsOf(copy)
+      expect(found).toEqual([])
+    })
+  )
+
+  it.effect("C9: a class range reaches its gist range through local and gist ancestors", () =>
+    Effect.gen(function* () {
+      const paperback = {
+        ...book,
+        prefLabel: "Paperback",
+        tag: "subkind",
+        parent: { kind: "local", key: "Book" },
+        identity: { kind: "inherited" }
+      }
+      const copy = {
+        ...valid,
+        classes: { ...valid.classes, Paperback: paperback },
+        gist: {
+          ...gist,
+          classes: { ...gist.classes, Content: { parent: "Thing" }, Thing: {} },
+          properties: { occursIn: { kind: "object", range: "Thing" } }
+        },
+        objectProperties: {
+          ...valid.objectProperties,
+          loanOf: { ...loanOf, ...gistParent("occursIn"), range: { kind: "class", key: "Paperback" } }
         }
       }
       const found = yield* findingsOf(copy)

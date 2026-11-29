@@ -9,6 +9,7 @@ import { describe, expect, it } from "@effect/vitest"
 import { expectTypeOf } from "vitest"
 import { assertDefined, assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
 import type { Curie, VocabShape } from "@beep/identity/Vocab"
+import { LiteralKit } from "@beep/schema/LiteralKit"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -72,7 +73,7 @@ const none = Unmarked.make({})
 // A branded id, a union of literals pointing at a scheme, and a struct with a mark in every field position.
 const BookId = S.String.check(S.isPattern(/^[a-z0-9-]{1,40}$/)).pipe(S.brand("BookId"))
 
-const LoanStatus = S.Literals(["open", "closed"]).pipe(
+const LoanStatus = LiteralKit(["open", "closed"]).pipe(
   $I.annoteSchema("LoanStatus", { description: "Whether a loan is open", ...aboutScheme("lib:LoanStatusScheme") })
 )
 
@@ -163,6 +164,16 @@ describe("reading a struct", () => {
     const annotations = S.resolveAnnotations(Book)
     assertDefined(annotations)
     expect(annotations["description"]).toBe("A book the library holds")
+  })
+
+  it("preserves the order and string representation of property names", () => {
+    const key = Symbol("key")
+    const { fields } = readMarks(S.Struct({ 1: S.String, title: S.String, [key]: S.String }).ast)
+    assertSome(fields, [
+      FieldMark.make({ name: "1", mark: none }),
+      FieldMark.make({ name: "title", mark: none }),
+      FieldMark.make({ name: "Symbol(key)", mark: none })
+    ])
   })
 
   it("reads the subject's id on a branded field", () => {
@@ -426,6 +437,11 @@ describe("reading marks that are not well formed", () => {
     expect(noSlice).toMatchObject({ kind: "malformed", key: "noTerm" })
   })
 
+  it.each(["", " party"])("reports an invalid deferred slice %j", (slice) => {
+    const reading = readKeyMark(S.String.annotateKey({ noTerm: { reason: "deferred", slice } }).ast)
+    expect(reading).toMatchObject({ kind: "malformed", key: "noTerm" })
+  })
+
   it.effect("rejects a final node step with strict decoding and in both mark readers", () =>
     Effect.gen(function* () {
       const path = [{ property: "lib:loanOf", node: "lib:Loan" }]
@@ -448,6 +464,22 @@ describe("reading marks that are not well formed", () => {
     const expected = PathReading.make({ path: [ValueStepRead.make({ property: "lib:loanStatus" })] })
     expect(readKeyMark(S.String.annotateKey(valueOnly).ast)).toEqual(expected)
     expect(readSchemaMark(S.String.annotate(valueOnly).ast)).toEqual(expected)
+  })
+
+  it("reads both node steps in their authored order before the value step", () => {
+    const path = [
+      { property: "lib:loanOf", node: "lib:Book" },
+      { property: "lib:loanScope", node: "lib:Loan", reverse: true },
+      { property: "lib:loanStatus" }
+    ]
+    const expected = PathReading.make({
+      path: [
+        NodeStepRead.make({ property: "lib:loanOf", node: "lib:Book" }),
+        NodeStepRead.make({ property: "lib:loanScope", node: "lib:Loan", reverse: O.some(true) }),
+        ValueStepRead.make({ property: "lib:loanStatus" })
+      ]
+    })
+    expect(readKeyMark(S.String.annotateKey({ path }).ast)).toEqual(expected)
   })
 
   it("reports a path that has a value step before a node step", () => {

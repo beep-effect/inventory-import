@@ -685,7 +685,7 @@ export const readMarks = (ast: SchemaAST.AST): SchemaMarks =>
     fields: O.map(fieldsOf(ast), (signatures) =>
       A.map(signatures, (signature) =>
         FieldMark.make({
-          name: P.isString(signature.name) ? signature.name : String(signature.name),
+          name: String(signature.name),
           mark: readKeyMark(signature.type)
         })
       )
