@@ -28,6 +28,7 @@ import {
   databaseDump,
   dumpDryRun,
   dumpTables,
+  ListedTable,
   exportMinutes,
   longestStatement,
   tablesQuery,
@@ -182,14 +183,14 @@ describe("the tables a dump names", () => {
   it("are the app's own: not the search index or its tables, SQLite's, Cloudflare's or the migrations' ledger", () => {
     expect(
       dumpTables([
-        { name: "_cf_KV", sql: O.some("CREATE TABLE _cf_KV (key TEXT)") },
-        { name: "d1_migrations", sql: O.some("CREATE TABLE d1_migrations(id INTEGER)") },
-        { name: "item", sql: O.some('CREATE TABLE "item" (id TEXT)') },
-        { name: "itemSearch", sql: O.some("CREATE VIRTUAL TABLE itemSearch USING fts5(name)") },
-        { name: "itemSearch_data", sql: O.some("CREATE TABLE 'itemSearch_data'(id INTEGER)") },
-        { name: "itemSearchLog", sql: O.some("CREATE TABLE itemSearchLog (id TEXT)") },
-        { name: "sqlite_sequence", sql: O.none() },
-        { name: "user", sql: O.some('CREATE TABLE "user" ("id" text)') }
+        ListedTable.make({ name: "_cf_KV", sql: O.some("CREATE TABLE _cf_KV (key TEXT)") }),
+        ListedTable.make({ name: "d1_migrations", sql: O.some("CREATE TABLE d1_migrations(id INTEGER)") }),
+        ListedTable.make({ name: "item", sql: O.some('CREATE TABLE "item" (id TEXT)') }),
+        ListedTable.make({ name: "itemSearch", sql: O.some("CREATE VIRTUAL TABLE itemSearch USING fts5(name)") }),
+        ListedTable.make({ name: "itemSearch_data", sql: O.some("CREATE TABLE 'itemSearch_data'(id INTEGER)") }),
+        ListedTable.make({ name: "itemSearchLog", sql: O.some("CREATE TABLE itemSearchLog (id TEXT)") }),
+        ListedTable.make({ name: "sqlite_sequence", sql: O.none() }),
+        ListedTable.make({ name: "user", sql: O.some('CREATE TABLE "user" ("id" text)') })
       ])
     ).toEqual(["item", "itemSearchLog", "user"])
   })

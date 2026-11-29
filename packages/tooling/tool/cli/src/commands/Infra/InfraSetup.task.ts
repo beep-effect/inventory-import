@@ -36,7 +36,7 @@ import * as A from "effect/Array"
 import * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
-import { pipe } from "effect/Function"
+import { dual, pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -113,52 +113,81 @@ export { dryRun, filesStop, runMap, stepsFor, stepTitle, subdomainCall } from ".
 
 const $I = $RepoCliId.create("commands/Infra/InfraSetup.rules")
 
-const WhoAmI = S.Struct({
-  authenticated: S.Boolean,
-  tokenValid: S.optionalKey(S.Boolean),
-  accounts: S.Array(Account)
-}).pipe($I.annoteSchema("WhoAmI", { description: "What `cf auth whoami` answers, as far as the setup reads it" }))
+class WhoAmI extends S.Opaque<WhoAmI, { readonly brand: unique symbol }>()(
+  S.Struct({
+    authenticated: S.Boolean,
+    tokenValid: S.optionalKey(S.Boolean),
+    accounts: S.Array(Account)
+  }).pipe($I.annoteSchema("WhoAmI", { description: "What `cf auth whoami` answers, as far as the setup reads it" }))
+) {}
 
 // Cloudflare's published schema of a zone gives its account an id and a name, both optional; one with no id names
 // no account and is not read, one with no name is called by its id.
-const Zone = S.Struct({
-  account: S.Struct({ id: CloudflareId, name: S.String.pipe(S.NullOr, S.optionalKey) })
-}).pipe(
-  $I.annoteSchema("Zone", {
-    description: "A zone as `cf zones list` names it: the account that holds it, nothing else"
-  })
-)
+class Zone extends S.Opaque<Zone, { readonly brand: unique symbol }>()(
+  S.Struct({
+    account: S.Struct({ id: CloudflareId, name: S.String.pipe(S.NullOr, S.optionalKey) })
+  }).pipe(
+    $I.annoteSchema("Zone", {
+      description: "A zone as `cf zones list` names it: the account that holds it, nothing else"
+    })
+  )
+) {}
 
-const Named = S.Struct({ id: OnePasswordId, name: S.String }).pipe(
-  $I.annoteSchema("Named", { description: "A 1Password vault: its id and name, nothing it holds" })
-)
+class Named extends S.Opaque<Named, { readonly brand: unique symbol }>()(
+  S.Struct({ id: OnePasswordId, name: S.String }).pipe(
+    $I.annoteSchema("Named", { description: "A 1Password vault: its id and name, nothing it holds" })
+  )
+) {}
 
-const Titled = S.Struct({ id: OnePasswordId, title: S.String }).pipe(
-  $I.annoteSchema("Titled", { description: "A 1Password item: its id and title, none of its fields" })
-)
+class Titled extends S.Opaque<Titled, { readonly brand: unique symbol }>()(
+  S.Struct({ id: OnePasswordId, title: S.String }).pipe(
+    $I.annoteSchema("Titled", { description: "A 1Password item: its id and title, none of its fields" })
+  )
+) {}
 
 /**
  * A tool's JSON answer through a schema. 1Password not answering stops the run with op's words; a tool that answered
  * with an error, or with something the schema does not read, is a failure carrying a sentence that says which.
  */
-const heard = Effect.fn("InfraSetup.heard")(function* <Sch extends S.ConstraintDecoder<unknown>>(
-  schema: Sch,
-  call: Call,
-  what: string,
-  refused: string = referencesRefused
-) {
-  const workstation = yield* Workstation
-  const answer = yield* workstation.ask(call.command, call.args)
-  const failure = (why: string): Result.Result<Sch["Type"], string> => Result.fail(why)
-  if (answer.code !== 0) {
-    if (failedInOnePassword(call, answer.stderr)) return yield* onePasswordFailed(what, answer.stderr, refused)
-    return failure(`${what} failed: ${reasonOf(answer)}`)
-  }
-  return O.match(S.decodeOption(S.fromJsonString(schema))(answer.stdout), {
-    onNone: () => failure(`${what} answered something this command cannot read`),
-    onSome: (value): Result.Result<Sch["Type"], string> => Result.succeed(value)
+/** What `heard` asks: the call, what it is called in a sentence, and what 1Password not answering may be about. */
+interface Hearing {
+  readonly call: Call
+  readonly what: string
+  /** What a 1Password refusal is said to be about; `referencesRefused` when left out. */
+  readonly refused?: string
+}
+
+const heard: {
+  (
+    hearing: Hearing
+  ): <Sch extends S.ConstraintDecoder<unknown>>(
+    schema: Sch
+  ) => Effect.Effect<Result.Result<Sch["Type"], string>, RepoError | SetupStopped, Workstation>
+  <Sch extends S.ConstraintDecoder<unknown>>(
+    schema: Sch,
+    hearing: Hearing
+  ): Effect.Effect<Result.Result<Sch["Type"], string>, RepoError | SetupStopped, Workstation>
+} = dual(
+  2,
+  Effect.fn("InfraSetup.heard")(function* <Sch extends S.ConstraintDecoder<unknown>>(
+    schema: Sch,
+    hearing: Hearing
+  ): Effect.fn.Return<Result.Result<Sch["Type"], string>, RepoError | SetupStopped, Workstation> {
+    const { call, what } = hearing
+    const refused = hearing.refused ?? referencesRefused
+    const workstation = yield* Workstation
+    const answer = yield* workstation.ask(call.command, call.args)
+    const failure = (why: string): Result.Result<Sch["Type"], string> => Result.fail(why)
+    if (answer.code !== 0) {
+      if (failedInOnePassword(call, answer.stderr)) return yield* onePasswordFailed(what, answer.stderr, refused)
+      return failure(`${what} failed: ${reasonOf(answer)}`)
+    }
+    return O.match(S.decodeOption(S.fromJsonString(schema))(answer.stdout), {
+      onNone: () => failure(`${what} answered something this command cannot read`),
+      onSome: (value): Result.Result<Sch["Type"], string> => Result.succeed(value)
+    })
   })
-})
+)
 
 const nothingFound: Found = {
   preview: O.none(),
@@ -177,7 +206,9 @@ const nothingFound: Found = {
  * said to be that file's, not the shell's: Bun put it in the environment, and `env -u` cannot take it out, because
  * Bun loads the file again.
  */
-const outside = Effect.fn("InfraSetup.outside")(function* (options: SetupOptions) {
+const outside = Effect.fn("InfraSetup.outside")(function* (
+  options: SetupOptions
+): Effect.fn.Return<void, RepoError | SetupStopped, Repo> {
   const repo = yield* Repo
   const names = outranking(options.sizes)
   const shell = ConfigProvider.fromEnv({ preserveEmptyStrings: true })
@@ -232,7 +263,7 @@ const ownerOnly = Effect.gen(function* () {
   }
 })
 
-const loggedIn = (who: O.Option<typeof WhoAmI.Type>) =>
+const loggedIn = (who: O.Option<WhoAmI>) =>
   O.filter(who, (answer) => answer.authenticated && answer.tokenValid !== false)
 
 const named = (accounts: ReadonlyArray<Account>) =>
@@ -251,7 +282,7 @@ const pick = Effect.fn("InfraSetup.pick")(function* (input: {
   readonly accounts: A.NonEmptyReadonlyArray<Account>
   /** The account that holds production's zone, when cf could tell. */
   readonly holder: O.Option<Account>
-}) {
+}): Effect.fn.Return<Account, RepoError | SetupStopped, Workstation> {
   const workstation = yield* Workstation
   const { role, wanted, accounts } = input
   const holds = (account: Account) => O.exists(input.holder, (holder) => holder.id === account.id)
@@ -299,159 +330,192 @@ const pick = Effect.fn("InfraSetup.pick")(function* (input: {
   return chosen
 })
 
-const cloudflare = Effect.fn("InfraSetup.cloudflare")(function* (
-  wantedRoles: ReadonlyArray<Role>,
-  options: SetupOptions,
-  found: Found
-) {
-  const workstation = yield* Workstation
-  if (found.previewByToken) {
-    yield* workstation.say(
-      `Cloudflare: the previews' account is the one ${localEnvFile} names a token and an id for. No login to it is needed: cf is asked only, if it is logged in, which account holds the zone ${productionZone}.`
-    )
-  }
-  const roles = found.previewByToken ? A.filter(wantedRoles, (role) => role !== "preview") : wantedRoles
-  // cf logged out answers with an error, so any failure here is read as not logged in, and a login is started.
-  const whoAmI = heard(WhoAmI, { command: "cf", args: ["auth", "whoami"] }, "`cf auth whoami`").pipe(
-    Effect.map(Result.getSuccess)
-  )
-  // Which account holds the zone, or why cf could not say: an error is shown in cf's words, not as "in no account".
-  const zoneAsked = heard(S.Array(Zone), zoneCall, `\`${shown(zoneCall)}\``)
-  const holderOf = (asked: Result.Result<ReadonlyArray<typeof Zone.Type>, string>) =>
-    pipe(
-      Result.getSuccess(asked),
-      O.flatMap((zones) => (zones.length === 1 ? A.head(zones) : O.none())),
-      O.map(({ account }) =>
-        Account.make({ id: account.id, name: O.getOrElse(O.fromNullishOr(account.name), () => account.id) })
+const cloudflare: {
+  (
+    options: SetupOptions,
+    found: Found
+  ): (wantedRoles: ReadonlyArray<Role>) => Effect.Effect<Found, RepoError | SetupStopped, Workstation>
+  (
+    wantedRoles: ReadonlyArray<Role>,
+    options: SetupOptions,
+    found: Found
+  ): Effect.Effect<Found, RepoError | SetupStopped, Workstation>
+} = dual(
+  3,
+  Effect.fn("InfraSetup.cloudflare")(function* (
+    wantedRoles: ReadonlyArray<Role>,
+    options: SetupOptions,
+    found: Found
+  ): Effect.fn.Return<Found, RepoError | SetupStopped, Workstation> {
+    const workstation = yield* Workstation
+    if (found.previewByToken) {
+      yield* workstation.say(
+        `Cloudflare: the previews' account is the one ${localEnvFile} names a token and an id for. No login to it is needed: cf is asked only, if it is logged in, which account holds the zone ${productionZone}.`
       )
+    }
+    const roles = found.previewByToken ? A.filter(wantedRoles, (role) => role !== "preview") : wantedRoles
+    // cf logged out answers with an error, so any failure here is read as not logged in, and a login is started.
+    const whoAmI = heard(WhoAmI, { call: { command: "cf", args: ["auth", "whoami"] }, what: "`cf auth whoami`" }).pipe(
+      Effect.map(Result.getSuccess)
     )
-  const unheard = (asked: Result.Result<ReadonlyArray<typeof Zone.Type>, string>) =>
-    O.match(Result.getFailure(asked), { onNone: () => "", onSome: (why) => ` (${why})` })
-  if (!A.isReadonlyArrayNonEmpty(roles)) {
-    // No account is asked of cf here, and no login is started for it. If cf happens to be logged in, though, it can
-    // say which account holds production's zone, which is what the token's account is then held against.
+    // Which account holds the zone, or why cf could not say: an error is shown in cf's words, not as "in no account".
+    const zoneAsked = heard(S.Array(Zone), { call: zoneCall, what: `\`${shown(zoneCall)}\`` })
+    const holderOf = (asked: Result.Result<ReadonlyArray<Zone>, string>) =>
+      pipe(
+        Result.getSuccess(asked),
+        O.flatMap((zones) => (zones.length === 1 ? A.head(zones) : O.none())),
+        O.map(({ account }) =>
+          Account.make({ id: account.id, name: O.getOrElse(O.fromNullishOr(account.name), () => account.id) })
+        )
+      )
+    const unheard = (asked: Result.Result<ReadonlyArray<Zone>, string>) =>
+      O.match(Result.getFailure(asked), { onNone: () => "", onSome: (why) => ` (${why})` })
+    if (!A.isReadonlyArrayNonEmpty(roles)) {
+      // No account is asked of cf here, and no login is started for it. If cf happens to be logged in, though, it can
+      // say which account holds production's zone, which is what the token's account is then held against.
+      const looked = yield* whoAmI
+      const zone = pipe(looked, loggedIn, O.isSome) ? yield* Effect.asSome(zoneAsked) : O.none()
+      const holder = O.flatMap(zone, holderOf)
+      const failed = O.match(zone, { onNone: () => "", onSome: unheard })
+      yield* workstation.say(
+        O.match(holder, {
+          onSome: (account) =>
+            `Cloudflare: cf says "${account.name}" (${account.id}) holds the zone ${productionZone}: that one is production's account.`,
+          onNone: () =>
+            failed === ""
+              ? `Cloudflare: cf is not logged in to an account that holds the zone ${productionZone}, so it cannot say which account is production's.`
+              : `Cloudflare: cf could not say which account holds the zone ${productionZone}${failed}.`
+        })
+      )
+      return { ...found, zoneHolder: holder }
+    }
     const looked = yield* whoAmI
-    const zone = pipe(looked, loggedIn, O.isSome) ? yield* Effect.asSome(zoneAsked) : O.none()
-    const holder = O.flatMap(zone, holderOf)
-    const failed = O.match(zone, { onNone: () => "", onSome: unheard })
+    const first = loggedIn(looked)
+    if (O.isNone(first)) {
+      yield* workstation.say("Cloudflare: cf is not logged in. Starting `cf auth login`: approve it in the browser.")
+      const code = yield* workstation.hand("cf", ["auth", "login"])
+      if (code !== 0) return yield* stop("`cf auth login` did not finish. Run this again.")
+    }
+    const again = O.isSome(first) ? first : yield* whoAmI
+    const who = loggedIn(again)
+    if (O.isNone(who)) {
+      return yield* stop("cf is still not logged in (`cf auth whoami`). Run this again.")
+    }
+    const accounts = who.value.accounts
+    if (!A.isReadonlyArrayNonEmpty(accounts)) {
+      return yield* stop("cf is logged in and sees no Cloudflare account.")
+    }
+    yield* workstation.say(
+      `Cloudflare: cf is logged in and sees ${accounts.length === 1 ? "one account" : `${accounts.length} accounts`}: ${named(accounts)}.`
+    )
+    const asked = yield* zoneAsked
+    const holder = holderOf(asked)
     yield* workstation.say(
       O.match(holder, {
         onSome: (account) =>
-          `Cloudflare: cf says "${account.name}" (${account.id}) holds the zone ${productionZone}: that one is production's account.`,
-        onNone: () =>
-          failed === ""
-            ? `Cloudflare: cf is not logged in to an account that holds the zone ${productionZone}, so it cannot say which account is production's.`
-            : `Cloudflare: cf could not say which account holds the zone ${productionZone}${failed}.`
+          `Cloudflare: "${account.name}" holds the zone ${productionZone}, so it is production's account.`,
+        onNone: () => `Cloudflare: cf could not tell which account holds the zone ${productionZone}${unheard(asked)}.`
       })
     )
-    return { ...found, zoneHolder: holder }
-  }
-  const looked = yield* whoAmI
-  const first = loggedIn(looked)
-  if (O.isNone(first)) {
-    yield* workstation.say("Cloudflare: cf is not logged in. Starting `cf auth login`: approve it in the browser.")
-    const code = yield* workstation.hand("cf", ["auth", "login"])
-    if (code !== 0) return yield* stop("`cf auth login` did not finish. Run this again.")
-  }
-  const again = O.isSome(first) ? first : yield* whoAmI
-  const who = loggedIn(again)
-  if (O.isNone(who)) {
-    return yield* stop("cf is still not logged in (`cf auth whoami`). Run this again.")
-  }
-  const accounts = who.value.accounts
-  if (!A.isReadonlyArrayNonEmpty(accounts)) {
-    return yield* stop("cf is logged in and sees no Cloudflare account.")
-  }
-  yield* workstation.say(
-    `Cloudflare: cf is logged in and sees ${accounts.length === 1 ? "one account" : `${accounts.length} accounts`}: ${named(accounts)}.`
-  )
-  const asked = yield* zoneAsked
-  const holder = holderOf(asked)
-  yield* workstation.say(
-    O.match(holder, {
-      onSome: (account) =>
-        `Cloudflare: "${account.name}" holds the zone ${productionZone}, so it is production's account.`,
-      onNone: () => `Cloudflare: cf could not tell which account holds the zone ${productionZone}${unheard(asked)}.`
-    })
-  )
-  // Production's address is on the zone, so production's account is the one that holds it. When cf cannot name that
-  // account (logged in to another one, or the zone is active in none it sees), nothing here can tell production's
-  // account from the previews', and decision I4 rests on telling them apart: the run stops instead of guessing.
-  if (A.contains(roles, "production") && O.isNone(holder)) {
-    return yield* stop(
-      `cf cannot name the account that holds the zone ${productionZone} (\`${shown(zoneCall)}\` found it active in none of the accounts it sees, or did not answer${unheard(asked)}). That account is production's, and the setup of production or of the repository's stack does not go on without it: log cf in to the account that holds the zone (\`cf auth login\`), then run this again. Nothing was made.`
-    )
-  }
-  const both = A.contains(roles, "preview") && A.contains(roles, "production")
-  const sameAccount =
-    "Production and the previews are two Cloudflare accounts (decision I4): a preview's deploy token covers its whole account, so in one account every pull request's run could change or remove production."
-  if (both && accounts.length === 1) {
-    return yield* stop(
-      `cf sees one account. ${sameAccount} Name the second account's token and id in ${localEnvFile}: previews and test stages then go there with no login.`
-    )
-  }
-  const unnamed = O.isNone(options.previewAccount) && O.isNone(options.productionAccount)
-  const rest = O.match(holder, {
-    onNone: () => A.empty<Account>(),
-    onSome: (held) => A.filter(accounts, (account) => account.id !== held.id)
-  })
-  // The zone settles production's account; the previews' is the other one, or his pick among the others.
-  if (both && unnamed && O.isSome(holder) && A.isReadonlyArrayNonEmpty(rest)) {
-    const previews = yield* pick({ role: "preview", wanted: O.none(), accounts: rest, holder })
-    yield* workstation.say(
-      `Cloudflare: production is "${holder.value.name}"; previews, test stages and staging are "${previews.name}".`
-    )
-    const yes = yield* workstation.confirm(
-      `Use "${holder.value.name}" for production and "${previews.name}" for previews, test stages and staging?`
-    )
-    if (!yes) {
+    // Production's address is on the zone, so production's account is the one that holds it. When cf cannot name that
+    // account (logged in to another one, or the zone is active in none it sees), nothing here can tell production's
+    // account from the previews', and decision I4 rests on telling them apart: the run stops instead of guessing.
+    if (A.contains(roles, "production") && O.isNone(holder)) {
       return yield* stop(
-        "Stopped: the accounts were not confirmed. Name them with `--production-account` and `--preview-account`."
+        `cf cannot name the account that holds the zone ${productionZone} (\`${shown(zoneCall)}\` found it active in none of the accounts it sees, or did not answer${unheard(asked)}). That account is production's, and the setup of production or of the repository's stack does not go on without it: log cf in to the account that holds the zone (\`cf auth login\`), then run this again. Nothing was made.`
       )
     }
-    return { ...found, preview: O.some(previews), production: holder, zoneHolder: holder }
-  }
-  const preview = A.contains(roles, "preview")
-    ? yield* pick({ role: "preview", wanted: options.previewAccount, accounts, holder }).pipe(Effect.asSome)
-    : found.preview
-  const production = A.contains(roles, "production")
-    ? yield* pick({ role: "production", wanted: options.productionAccount, accounts, holder }).pipe(Effect.asSome)
-    : found.production
-  if (both && O.isSome(preview) && O.isSome(production) && preview.value.id === production.value.id) {
-    return yield* stop(`Both roles were given the account "${preview.value.name}". ${sameAccount}`)
-  }
-  // Production's address is on the zone, so an account named for production that does not hold it is a mistake.
-  if (O.isSome(production) && O.isSome(holder) && production.value.id !== holder.value.id) {
-    return yield* stop(
-      `"${production.value.name}" was named for production, but "${holder.value.name}" holds the zone ${productionZone}. Production's account is the one that holds it: name that one, or leave the flag out.`
-    )
-  }
-  if (both && O.isSome(preview) && O.isSome(production)) {
-    const yes = yield* workstation.confirm(
-      `Use "${production.value.name}" for production and "${preview.value.name}" for previews, test stages and staging?`
-    )
-    if (!yes) return yield* stop("Stopped: the accounts were not confirmed.")
-  }
-  return { ...found, preview, production, zoneHolder: holder }
-})
-
-const Verified = S.Struct({ id: CloudflareId, status: S.String }).pipe(
-  $I.annoteSchema("Verified", { description: "What `cf accounts tokens verify` answers: the token's id and status" })
-)
-
-const Permitted = S.Struct({
-  policies: S.Array(S.Struct({ effect: S.String, permission_groups: S.Array(S.Struct({ name: S.String })) }))
-}).pipe($I.annoteSchema("Permitted", { description: "A token's policies: what each allows, by permission group" }))
-
-const Answered = S.Struct({
-  success: S.Boolean,
-  errors: S.Array(S.Struct({ code: S.Int, message: S.String })),
-  result: S.Struct({ subdomain: S.String }).pipe(S.NullOr, S.optionalKey)
-}).pipe(
-  $I.annoteSchema("Answered", {
-    description: "Cloudflare's answer to the workers.dev subdomain question: the subdomain, or its errors by code"
+    const both = A.contains(roles, "preview") && A.contains(roles, "production")
+    const sameAccount =
+      "Production and the previews are two Cloudflare accounts (decision I4): a preview's deploy token covers its whole account, so in one account every pull request's run could change or remove production."
+    if (both && accounts.length === 1) {
+      return yield* stop(
+        `cf sees one account. ${sameAccount} Name the second account's token and id in ${localEnvFile}: previews and test stages then go there with no login.`
+      )
+    }
+    const unnamed = O.isNone(options.previewAccount) && O.isNone(options.productionAccount)
+    const rest = O.match(holder, {
+      onNone: () => A.empty<Account>(),
+      onSome: (held) => A.filter(accounts, (account) => account.id !== held.id)
+    })
+    // The zone settles production's account; the previews' is the other one, or his pick among the others.
+    if (both && unnamed && O.isSome(holder) && A.isReadonlyArrayNonEmpty(rest)) {
+      const previews = yield* pick({ role: "preview", wanted: O.none(), accounts: rest, holder })
+      yield* workstation.say(
+        `Cloudflare: production is "${holder.value.name}"; previews, test stages and staging are "${previews.name}".`
+      )
+      const yes = yield* workstation.confirm(
+        `Use "${holder.value.name}" for production and "${previews.name}" for previews, test stages and staging?`
+      )
+      if (!yes) {
+        return yield* stop(
+          "Stopped: the accounts were not confirmed. Name them with `--production-account` and `--preview-account`."
+        )
+      }
+      return { ...found, preview: O.some(previews), production: holder, zoneHolder: holder }
+    }
+    const preview = A.contains(roles, "preview")
+      ? yield* pick({ role: "preview", wanted: options.previewAccount, accounts, holder }).pipe(Effect.asSome)
+      : found.preview
+    const production = A.contains(roles, "production")
+      ? yield* pick({ role: "production", wanted: options.productionAccount, accounts, holder }).pipe(Effect.asSome)
+      : found.production
+    if (both && O.isSome(preview) && O.isSome(production) && preview.value.id === production.value.id) {
+      return yield* stop(`Both roles were given the account "${preview.value.name}". ${sameAccount}`)
+    }
+    // Production's address is on the zone, so an account named for production that does not hold it is a mistake.
+    if (O.isSome(production) && O.isSome(holder) && production.value.id !== holder.value.id) {
+      return yield* stop(
+        `"${production.value.name}" was named for production, but "${holder.value.name}" holds the zone ${productionZone}. Production's account is the one that holds it: name that one, or leave the flag out.`
+      )
+    }
+    if (both && O.isSome(preview) && O.isSome(production)) {
+      const yes = yield* workstation.confirm(
+        `Use "${production.value.name}" for production and "${preview.value.name}" for previews, test stages and staging?`
+      )
+      if (!yes) return yield* stop("Stopped: the accounts were not confirmed.")
+    }
+    return { ...found, preview, production, zoneHolder: holder }
   })
 )
+
+class Verified extends S.Opaque<Verified, { readonly brand: unique symbol }>()(
+  S.Struct({ id: CloudflareId, status: S.String }).pipe(
+    $I.annoteSchema("Verified", { description: "What `cf accounts tokens verify` answers: the token's id and status" })
+  )
+) {}
+
+class Permitted extends S.Opaque<Permitted, { readonly brand: unique symbol }>()(
+  S.Struct({
+    policies: S.Array(S.Struct({ effect: S.String, permission_groups: S.Array(S.Struct({ name: S.String })) }))
+  }).pipe($I.annoteSchema("Permitted", { description: "A token's policies: what each allows, by permission group" }))
+) {}
+
+/**
+ * Cloudflare's answer to the workers.dev subdomain question.
+ *
+ * @category schemas
+ */
+export class Answered extends S.Opaque<Answered, { readonly brand: unique symbol }>()(
+  S.Struct({
+    success: S.Boolean,
+    errors: S.Array(S.Struct({ code: S.Int, message: S.String })),
+    result: S.Struct({ subdomain: S.String }).pipe(S.NullOr, S.optionalKey)
+  }).pipe(
+    $I.annoteSchema("Answered", {
+      description: "Cloudflare's answer to the workers.dev subdomain question: the subdomain, or its errors by code"
+    })
+  )
+) {}
+
+/** `Answered` as it is written. */
+export declare namespace Answered {
+  export interface Encoded {
+    readonly success: boolean
+    readonly errors: ReadonlyArray<{ readonly code: number; readonly message: string }>
+    readonly result?: { readonly subdomain: string } | null
+  }
+}
 
 /** Cloudflare's code for an account with no workers.dev subdomain yet (cf's own source reads it so). */
 const noSubdomainYet = 10007
@@ -466,7 +530,7 @@ const notAuthorized = 10000
  * @example
  * subdomainSaid({ success: false, errors: [{ code: 10007, message: "workers.api.error.subdomain_not_found" }] }) // Result.fail("… no workers.dev subdomain yet …")
  */
-export const subdomainSaid = (answer: typeof Answered.Type): Result.Result<string, string> => {
+export const subdomainSaid = (answer: Answered): Result.Result<string, string> => {
   const subdomain = O.map(O.fromNullishOr(answer.result), (result) => result.subdomain)
   if (answer.success && O.isSome(subdomain)) {
     return Result.succeed(
@@ -497,7 +561,10 @@ export const subdomainSaid = (answer: typeof Answered.Type): Result.Result<strin
  */
 const tokenChecked = Effect.gen(function* () {
   const workstation = yield* Workstation
-  const verified = yield* heard(Verified, asPreviews("cf accounts tokens verify"), "`cf accounts tokens verify`")
+  const verified = yield* heard(Verified, {
+    call: asPreviews("cf accounts tokens verify"),
+    what: "`cf accounts tokens verify`"
+  })
   if (Result.isFailure(verified)) {
     return yield* stop(
       `The token ${localEnvFile} names for the previews' account was not verified: ${verified.failure}. That decides nothing about the token: if cf's words are about it, check ${previewTokenName} and ${previewAccountIdName} there; if they are about the network or cf itself, run this again. Nothing was changed.`
@@ -511,7 +578,7 @@ const tokenChecked = Effect.gen(function* () {
   // The token's id is a CloudflareId by the time it is read: one that is not was refused as unreadable above.
   const needs = A.join(previewTokenNeeds, ", ")
   const getCall = `cf accounts tokens get ${verified.success.id}`
-  const permitted = yield* heard(Permitted, asPreviews(getCall), `\`${getCall}\``)
+  const permitted = yield* heard(Permitted, { call: asPreviews(getCall), what: `\`${getCall}\`` })
   const lacking = Result.map(permitted, (token) => {
     const allowed = A.flatMap(token.policies, (policy) =>
       policy.effect === "allow" ? A.map(policy.permission_groups, (group) => group.name) : []
@@ -532,7 +599,7 @@ const tokenChecked = Effect.gen(function* () {
     const yes = yield* workstation.confirm("Go on with this token?")
     if (!yes) return yield* stop("Stopped at the previews' token. Nothing was changed.")
   }
-  const subdomain = yield* heard(Answered, subdomainCall, "Cloudflare's workers.dev subdomain question")
+  const subdomain = yield* heard(Answered, { call: subdomainCall, what: "Cloudflare's workers.dev subdomain question" })
   if (Result.isFailure(subdomain)) {
     return yield* stop(
       `Cloudflare could not be asked for the previews' account's workers.dev subdomain: ${subdomain.failure}. Nothing was changed.`
@@ -554,199 +621,233 @@ const ownText = Effect.gen(function* () {
   return (yield* repo.exists(file)) ? yield* repo.text(file) : ""
 })
 
-const previewPassword = Effect.fn("InfraSetup.previewPassword")(function* (options: SetupOptions, found: Found) {
-  const workstation = yield* Workstation
-  const repo = yield* Repo
-  const file = repo.join(repo.root, opEnvFile)
-  const text = yield* repo.text(file)
-  const mine = yield* ownText
-  const given = referenceGiven({ committed: text, own: mine, name: previewPasswordName })
-  if (given.state === "reference") {
-    yield* workstation.say(
-      `1Password: ${given.file} already names a reference for ${previewPasswordName}, and previews and staging take their password from it. Left as it is.`
-    )
-    return found
-  }
-  if (given.state === "not-a-reference") {
-    return yield* stop(
-      `${given.file} has a line for ${previewPasswordName} that is not an op:// reference. That file holds references only: put the line right, or remove it, and run this again. The line was not printed.`
-    )
-  }
-  yield* workstation.say(
-    `1Password: ${opEnvFile} names no ${previewPasswordName}. Looking for the item "${previewPasswordItem}"; 1Password may ask you to unlock.`
-  )
-  const vaults = yield* heard(
-    S.Array(Named),
-    { command: "op-human", args: ["vault", "list", "--format", "json"] },
-    "`op-human vault list`",
-    "that your 1Password account is signed in and may see its vaults"
-  )
-  if (Result.isFailure(vaults)) return yield* opFailed("`op-human vault list`", vaults.failure)
-  const all = vaults.success
-  if (!A.isReadonlyArrayNonEmpty(all)) return yield* opFailed("`op-human vault list`", "no vault is visible")
-  const vault = yield* O.match(options.vault, {
-    onSome: (wanted) =>
-      O.match(
-        A.findFirst(all, (one) => one.id === wanted || one.name === wanted),
-        {
-          onNone: () => stop(`1Password has no vault "${wanted}". Nothing was written.`),
-          onSome: (one) => Effect.succeed(one)
-        }
-      ),
-    onNone: () => {
-      const [only, ...others] = all
-      if (!A.isReadonlyArrayNonEmpty(others)) return Effect.succeed(only)
-      return workstation
-        .choose(
-          "Which 1Password vault holds the previews' password?",
-          A.map(all, (one) => ({ title: one.name, value: one.id }))
-        )
-        .pipe(
-          Effect.map((id) =>
-            O.getOrElse(
-              A.findFirst(all, (one) => one.id === id),
-              () => only
-            )
-          )
-        )
+const previewPassword: {
+  (found: Found): (options: SetupOptions) => Effect.Effect<Found, RepoError | SetupStopped, Workstation | Repo>
+  (options: SetupOptions, found: Found): Effect.Effect<Found, RepoError | SetupStopped, Workstation | Repo>
+} = dual(
+  2,
+  Effect.fn("InfraSetup.previewPassword")(function* (
+    options: SetupOptions,
+    found: Found
+  ): Effect.fn.Return<Found, RepoError | SetupStopped, Workstation | Repo> {
+    const workstation = yield* Workstation
+    const repo = yield* Repo
+    const file = repo.join(repo.root, opEnvFile)
+    const text = yield* repo.text(file)
+    const mine = yield* ownText
+    const given = referenceGiven({ committed: text, own: mine, name: previewPasswordName })
+    if (given.state === "reference") {
+      yield* workstation.say(
+        `1Password: ${given.file} already names a reference for ${previewPasswordName}, and previews and staging take their password from it. Left as it is.`
+      )
+      return found
     }
-  })
-  const items = heard(
-    S.Array(Titled),
-    { command: "op-human", args: ["item", "list", "--vault", vault.id, "--format", "json"] },
-    "`op-human item list`",
-    `that your account may read the vault "${vault.name}" (or name another with \`--vault\`)`
-  ).pipe(
-    Effect.flatMap(
-      Result.match({
-        onFailure: (why) => opFailed("`op-human item list`", why),
-        onSuccess: (listed) => Effect.succeedSome(A.filter(listed, (item) => item.title === previewPasswordItem))
-      })
-    )
-  )
-  const before = yield* items
-  if (O.isNone(before)) return yield* opFailed("`op-human item list`", "it gave no list of items")
-  if (before.value.length > 1) {
-    return yield* stop(
-      `1Password: the vault "${vault.name}" holds ${before.value.length} items titled "${previewPasswordItem}". Keep one, and run this again. Nothing was written.`
-    )
-  }
-  if (before.value.length === 0) {
-    yield* workstation.say(
-      `1Password: no such item in the vault "${vault.name}". Making it with a password 1Password generates; this command never sees it.`
-    )
-    const made = yield* workstation.quiet("op-human", [
-      "item",
-      "create",
-      "--category",
-      "password",
-      "--title",
-      previewPasswordItem,
-      "--vault",
-      vault.id,
-      "--generate-password"
-    ])
-    if (made.code !== 0) {
-      return yield* onePasswordFailed(
-        "`op-human item create`",
-        made.stderr,
-        `that your account may make items in the vault "${vault.name}" (or name another with \`--vault\`)`
+    if (given.state === "not-a-reference") {
+      return yield* stop(
+        `${given.file} has a line for ${previewPasswordName} that is not an op:// reference. That file holds references only: put the line right, or remove it, and run this again. The line was not printed.`
       )
     }
-  } else {
-    yield* workstation.say(`1Password: the item is in the vault "${vault.name}". Using it; its password is not read.`)
-  }
-  const after = before.value.length === 1 ? before : yield* items
-  const item = O.flatMap(after, A.head)
-  if (O.isNone(item) || O.exists(after, (list) => list.length !== 1)) {
-    return yield* opFailed("`op-human item create`", "the item is not there afterwards")
-  }
-  yield* repo.write(
-    file,
-    withReference({ text, name: previewPasswordName, reference: `op://${vault.id}/${item.value.id}/password` })
-  )
-  yield* workstation.say(
-    `1Password: wrote the reference for ${previewPasswordName} to ${opEnvFile} (ids of the vault and the item, no value). Commit that file when you like. You sign in to a preview with the password shown in 1Password.`
-  )
-  return found
-})
-
-const gitHubLogin = Effect.fn("InfraSetup.gitHubLogin")(function* (options: SetupOptions, found: Found) {
-  const workstation = yield* Workstation
-  const login = Effect.gen(function* () {
-    const answer = yield* workstation.ask("gh", ["api", "user", "--jq", ".login"])
-    return answer.code === 0 && Str.isNonEmpty(Str.trim(answer.stdout)) ? O.some(Str.trim(answer.stdout)) : O.none()
-  })
-  const first = yield* login
-  if (O.isNone(first)) {
     yield* workstation.say(
-      "GitHub: gh is not logged in. Starting `gh auth login`: it needs rights over the repository's settings."
+      `1Password: ${opEnvFile} names no ${previewPasswordName}. Looking for the item "${previewPasswordItem}"; 1Password may ask you to unlock.`
     )
-    const code = yield* workstation.hand("gh", ["auth", "login"])
-    if (code !== 0) return yield* stop("`gh auth login` did not finish. Run this again.")
-  }
-  const who = O.isSome(first) ? first : yield* login
-  if (O.isNone(who)) return yield* stop("gh is still not logged in (`gh api user`). Run this again.")
-  const approver = O.getOrElse(options.approver, () => who.value)
-  yield* workstation.say(
-    `GitHub: gh is logged in as ${who.value}. A production deploy will wait for ${approver} to approve it.`
-  )
-  return { ...found, approver: O.some(approver) }
-})
-
-const deploy = Effect.fn("InfraSetup.deploy")(function* (target: Target, options: SetupOptions, found: Found) {
-  const workstation = yield* Workstation
-  const repo = yield* Repo
-  const stage = stageOf(options, target)
-  const committed = target === "test-stage" ? "" : yield* repo.text(repo.join(repo.root, opEnvFile))
-  const own = target === "test-stage" ? "" : yield* ownText
-  const key = referenceGiven({ committed, own, name: modelKeyName })
-  const modelKey = key.state
-  if (target !== "test-stage") {
-    yield* workstation.say(
-      modelKey === "reference"
-        ? `Model key: ${key.file} names a reference for ${modelKeyName}. The stack asks 1Password for it at the deploy, and the app asks you to authorize; this command never reads it.`
-        : `Model key: ${key.file} names none, so this deploys with DEPLOY_WITHOUT_MODEL_KEY=true: production runs without a model and its rules answer. To use a model, write a reference for ${modelKeyName} there and run this again.`
-    )
-    const password = referenceGiven({ committed, own, name: previewPasswordName })
-    if (target === "repository" && password.state !== "reference") {
-      return yield* stop(`${password.file} names no reference for ${previewPasswordName}.`)
-    }
-  }
-  const given = givenFor({ target, found, options, modelKey })
-  const what = Target.match(target, {
-    "test-stage": () => `your test stage ${stage}`,
-    repository: () => "the repository's stack (GitHub's environments, their secrets and rules; two Cloudflare tokens)",
-    production: () => "production"
-  })
-  const plan = deployCall(options, target, "plan")
-  yield* workstation.say(`Plan for ${what}: \`${shown(plan)}\`. It changes nothing. Read it.`)
-  const planned = yield* workstation.hand(plan.command, plan.args, given)
-  if (planned !== 0) return yield* stop(`The plan for ${what} failed; what it said is above. Nothing was deployed.`)
-  const into = Target.match(target, {
-    "test-stage": () => ` into ${accountSaid(found, "preview")}`,
-    repository: () =>
-      ` (to ${gitHubRepository} on GitHub, and one token in ${accountSaid(found, "production")}; previews and staging then deploy into ${accountSaid(found, "preview")} with your token)`,
-    production: () => ` into ${accountSaid(found, "production")}`
-  })
-  const yes = yield* workstation.confirm(`Deploy ${what}${into} as that plan says?`)
-  if (!yes) return yield* stop(`Stopped: ${what} was not deployed.`)
-  const call = deployCall(options, target, "deploy")
-  yield* workstation.say(`Deploying ${what}: \`${shown(call)}\`.`)
-  const deployed = yield* workstation.hand(call.command, call.args, given)
-  if (deployed !== 0) return yield* stop(`The deploy of ${what} failed; what it said is above.`)
-  yield* workstation.say(
-    Target.match(target, {
-      "test-stage": () =>
-        `Deployed ${stage}. Its address is in Alchemy's output above. Its password was left out of this run on purpose. To read it, run \`bunx alchemy deploy --stage ${stage} --profile ${options.previewProfile}\` yourself: it should change nothing, and its output shows testAccountPassword. Sign in as dana@example-works.test with it. To remove the stage: \`bunx alchemy destroy --stage ${stage} --profile ${options.previewProfile}\`, yours to run too.`,
-      repository: () =>
-        "Deployed the repository's stack. The next push to main that passes CI deploys staging; a pull request gets a preview. Both deploy with your own token: to rotate it, make a new one in the previews' account, put it in your 1Password item, and run this again.",
-      production: () =>
-        `Deployed production. Open its address: an email on the sign-up list (your 1Password item for ${signUpName}) can open an account there; with \`closed\` in it, nobody can, you included.`
+    const vaults = yield* heard(S.Array(Named), {
+      call: { command: "op-human", args: ["vault", "list", "--format", "json"] },
+      what: "`op-human vault list`",
+      refused: "that your 1Password account is signed in and may see its vaults"
     })
-  )
-  return found
-})
+    if (Result.isFailure(vaults)) return yield* opFailed("`op-human vault list`", vaults.failure)
+    const all = vaults.success
+    if (!A.isReadonlyArrayNonEmpty(all)) return yield* opFailed("`op-human vault list`", "no vault is visible")
+    const vault = yield* O.match(options.vault, {
+      onSome: (wanted) =>
+        O.match(
+          A.findFirst(all, (one) => one.id === wanted || one.name === wanted),
+          {
+            onNone: () => stop(`1Password has no vault "${wanted}". Nothing was written.`),
+            onSome: (one) => Effect.succeed(one)
+          }
+        ),
+      onNone: () => {
+        const [only, ...others] = all
+        if (!A.isReadonlyArrayNonEmpty(others)) return Effect.succeed(only)
+        return workstation
+          .choose(
+            "Which 1Password vault holds the previews' password?",
+            A.map(all, (one) => ({ title: one.name, value: one.id }))
+          )
+          .pipe(
+            Effect.map((id) =>
+              O.getOrElse(
+                A.findFirst(all, (one) => one.id === id),
+                () => only
+              )
+            )
+          )
+      }
+    })
+    const items = heard(S.Array(Titled), {
+      call: { command: "op-human", args: ["item", "list", "--vault", vault.id, "--format", "json"] },
+      what: "`op-human item list`",
+      refused: `that your account may read the vault "${vault.name}" (or name another with \`--vault\`)`
+    }).pipe(
+      Effect.flatMap(
+        Result.match({
+          onFailure: (why) => opFailed("`op-human item list`", why),
+          onSuccess: (listed) => Effect.succeedSome(A.filter(listed, (item) => item.title === previewPasswordItem))
+        })
+      )
+    )
+    const before = yield* items
+    if (O.isNone(before)) return yield* opFailed("`op-human item list`", "it gave no list of items")
+    if (before.value.length > 1) {
+      return yield* stop(
+        `1Password: the vault "${vault.name}" holds ${before.value.length} items titled "${previewPasswordItem}". Keep one, and run this again. Nothing was written.`
+      )
+    }
+    if (before.value.length === 0) {
+      yield* workstation.say(
+        `1Password: no such item in the vault "${vault.name}". Making it with a password 1Password generates; this command never sees it.`
+      )
+      const made = yield* workstation.quiet("op-human", [
+        "item",
+        "create",
+        "--category",
+        "password",
+        "--title",
+        previewPasswordItem,
+        "--vault",
+        vault.id,
+        "--generate-password"
+      ])
+      if (made.code !== 0) {
+        return yield* onePasswordFailed(
+          "`op-human item create`",
+          made.stderr,
+          `that your account may make items in the vault "${vault.name}" (or name another with \`--vault\`)`
+        )
+      }
+    } else {
+      yield* workstation.say(`1Password: the item is in the vault "${vault.name}". Using it; its password is not read.`)
+    }
+    const after = before.value.length === 1 ? before : yield* items
+    const item = O.flatMap(after, A.head)
+    if (O.isNone(item) || O.exists(after, (list) => list.length !== 1)) {
+      return yield* opFailed("`op-human item create`", "the item is not there afterwards")
+    }
+    yield* repo.write(
+      file,
+      withReference({ text, name: previewPasswordName, reference: `op://${vault.id}/${item.value.id}/password` })
+    )
+    yield* workstation.say(
+      `1Password: wrote the reference for ${previewPasswordName} to ${opEnvFile} (ids of the vault and the item, no value). Commit that file when you like. You sign in to a preview with the password shown in 1Password.`
+    )
+    return found
+  })
+)
+
+const gitHubLogin: {
+  (found: Found): (options: SetupOptions) => Effect.Effect<Found, RepoError | SetupStopped, Workstation>
+  (options: SetupOptions, found: Found): Effect.Effect<Found, RepoError | SetupStopped, Workstation>
+} = dual(
+  2,
+  Effect.fn("InfraSetup.gitHubLogin")(function* (
+    options: SetupOptions,
+    found: Found
+  ): Effect.fn.Return<Found, RepoError | SetupStopped, Workstation> {
+    const workstation = yield* Workstation
+    const login = Effect.gen(function* () {
+      const answer = yield* workstation.ask("gh", ["api", "user", "--jq", ".login"])
+      return answer.code === 0 && Str.isNonEmpty(Str.trim(answer.stdout)) ? O.some(Str.trim(answer.stdout)) : O.none()
+    })
+    const first = yield* login
+    if (O.isNone(first)) {
+      yield* workstation.say(
+        "GitHub: gh is not logged in. Starting `gh auth login`: it needs rights over the repository's settings."
+      )
+      const code = yield* workstation.hand("gh", ["auth", "login"])
+      if (code !== 0) return yield* stop("`gh auth login` did not finish. Run this again.")
+    }
+    const who = O.isSome(first) ? first : yield* login
+    if (O.isNone(who)) return yield* stop("gh is still not logged in (`gh api user`). Run this again.")
+    const approver = O.getOrElse(options.approver, () => who.value)
+    yield* workstation.say(
+      `GitHub: gh is logged in as ${who.value}. A production deploy will wait for ${approver} to approve it.`
+    )
+    return { ...found, approver: O.some(approver) }
+  })
+)
+
+const deploy: {
+  (
+    options: SetupOptions,
+    found: Found
+  ): (target: Target) => Effect.Effect<Found, RepoError | SetupStopped, Workstation | Repo>
+  (
+    target: Target,
+    options: SetupOptions,
+    found: Found
+  ): Effect.Effect<Found, RepoError | SetupStopped, Workstation | Repo>
+} = dual(
+  3,
+  Effect.fn("InfraSetup.deploy")(function* (
+    target: Target,
+    options: SetupOptions,
+    found: Found
+  ): Effect.fn.Return<Found, RepoError | SetupStopped, Workstation | Repo> {
+    const workstation = yield* Workstation
+    const repo = yield* Repo
+    const stage = stageOf(options, target)
+    const committed = target === "test-stage" ? "" : yield* repo.text(repo.join(repo.root, opEnvFile))
+    const own = target === "test-stage" ? "" : yield* ownText
+    const key = referenceGiven({ committed, own, name: modelKeyName })
+    const modelKey = key.state
+    if (target !== "test-stage") {
+      yield* workstation.say(
+        modelKey === "reference"
+          ? `Model key: ${key.file} names a reference for ${modelKeyName}. The stack asks 1Password for it at the deploy, and the app asks you to authorize; this command never reads it.`
+          : `Model key: ${key.file} names none, so this deploys with DEPLOY_WITHOUT_MODEL_KEY=true: production runs without a model and its rules answer. To use a model, write a reference for ${modelKeyName} there and run this again.`
+      )
+      const password = referenceGiven({ committed, own, name: previewPasswordName })
+      if (target === "repository" && password.state !== "reference") {
+        return yield* stop(`${password.file} names no reference for ${previewPasswordName}.`)
+      }
+    }
+    const given = givenFor({ target, found, options, modelKey })
+    const what = Target.match(target, {
+      "test-stage": () => `your test stage ${stage}`,
+      repository: () =>
+        "the repository's stack (GitHub's environments, their secrets and rules; two Cloudflare tokens)",
+      production: () => "production"
+    })
+    const plan = deployCall(options, target, "plan")
+    yield* workstation.say(`Plan for ${what}: \`${shown(plan)}\`. It changes nothing. Read it.`)
+    const planned = yield* workstation.hand(plan.command, plan.args, given)
+    if (planned !== 0) return yield* stop(`The plan for ${what} failed; what it said is above. Nothing was deployed.`)
+    const into = Target.match(target, {
+      "test-stage": () => ` into ${accountSaid(found, "preview")}`,
+      repository: () =>
+        ` (to ${gitHubRepository} on GitHub, and one token in ${accountSaid(found, "production")}; previews and staging then deploy into ${accountSaid(found, "preview")} with your token)`,
+      production: () => ` into ${accountSaid(found, "production")}`
+    })
+    const yes = yield* workstation.confirm(`Deploy ${what}${into} as that plan says?`)
+    if (!yes) return yield* stop(`Stopped: ${what} was not deployed.`)
+    const call = deployCall(options, target, "deploy")
+    yield* workstation.say(`Deploying ${what}: \`${shown(call)}\`.`)
+    const deployed = yield* workstation.hand(call.command, call.args, given)
+    if (deployed !== 0) return yield* stop(`The deploy of ${what} failed; what it said is above.`)
+    yield* workstation.say(
+      Target.match(target, {
+        "test-stage": () =>
+          `Deployed ${stage}. Its address is in Alchemy's output above. Its password was left out of this run on purpose. To read it, run \`bunx alchemy deploy --stage ${stage} --profile ${options.previewProfile}\` yourself: it should change nothing, and its output shows testAccountPassword. Sign in as dana@example-works.test with it. To remove the stage: \`bunx alchemy destroy --stage ${stage} --profile ${options.previewProfile}\`, yours to run too.`,
+        repository: () =>
+          "Deployed the repository's stack. The next push to main that passes CI deploys staging; a pull request gets a preview. Both deploy with your own token: to rotate it, make a new one in the previews' account, put it in your 1Password item, and run this again.",
+        production: () =>
+          `Deployed production. Open its address: an email on the sign-up list (your 1Password item for ${signUpName}) can open an account there; with \`closed\` in it, nobody can, you included.`
+      })
+    )
+    return found
+  })
+)
 
 const perform = (
   options: SetupOptions,
@@ -765,7 +866,9 @@ const perform = (
  * Runs the setup: a dry run prints its steps and starts nothing; a real run refuses anything but a person at a
  * terminal, then does each step in order and stops at the first one that cannot go on.
  */
-export const setup = Effect.fn("InfraSetup.setup")(function* (given: SetupOptions) {
+export const setup = Effect.fn("InfraSetup.setup")(function* (
+  given: SetupOptions
+): Effect.fn.Return<void, RepoError | SetupStopped, Workstation | Repo> {
   const workstation = yield* Workstation
   // A dry run with no size prints the steps of all three, so the command the agents' rule names prints steps.
   const unsized = !A.isReadonlyArrayNonEmpty(given.sizes)
