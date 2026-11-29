@@ -52,16 +52,11 @@ const isUnsafeModule = (specifier: unknown): boolean =>
     /(?:^|\/)unsafe-assert(?:\/|$)/.test(specifier) ||
     /\/unsafeAssert(?:\.[cm]?[jt]s)?$/.test(specifier))
 
-/** Reads calls to the unsafe helper, following named import aliases and namespace imports. */
-export const unsafeCalls = (input: {
-  readonly file: string
-  readonly source: string
-}): ReadonlyArray<{ readonly reason: string; readonly literal: boolean }> => {
-  const read = parsedAs(input)
-  if (O.isNone(read.program)) return []
+/** Every node under `root`, depth first, with the parent of each. */
+const walked = (root: Node): { readonly nodes: ReadonlyArray<Node>; readonly parents: WeakMap<Node, Node> } => {
   const nodes: Array<Node> = []
   const parents = new WeakMap<Node, Node>()
-  const left: Array<Node> = [read.program.value]
+  const left: Array<Node> = [root]
   while (A.isArrayNonEmpty(left)) {
     const node = A.lastNonEmpty(left)
     left.splice(-1, 1)
@@ -71,6 +66,17 @@ export const unsafeCalls = (input: {
       left.push(next)
     }
   }
+  return { nodes, parents }
+}
+
+/** Reads calls to the unsafe helper, following named import aliases and namespace imports. */
+export const unsafeCalls = (input: {
+  readonly file: string
+  readonly source: string
+}): ReadonlyArray<{ readonly reason: string; readonly literal: boolean }> => {
+  const read = parsedAs(input)
+  if (O.isNone(read.program)) return []
+  const { nodes, parents } = walked(read.program.value)
   const names: Array<string> = ["unsafeAssert"]
   const namespaces: Array<string> = []
   for (const node of nodes) {
@@ -191,43 +197,47 @@ const nameOf = (node: unknown): O.Option<string> =>
 export const castUses = (input: { readonly file: string; readonly source: string }): ReadonlyArray<number> => {
   const read = parsedAs(input)
   if (O.isNone(read.program)) return []
-  const nodes: Array<Node> = []
-  const left: Array<Node> = [read.program.value]
-  while (A.isArrayNonEmpty(left)) {
-    const node = A.lastNonEmpty(left)
-    left.splice(-1, 1)
-    nodes.push(node)
-    for (const next of children(node)) left.push(next)
-  }
-  const isCast = (node: unknown) => O.contains(nameOf(node), "cast")
-  const namespaces: Array<string> = []
-  const found: Array<Node> = []
-  for (const node of nodes) {
-    const fromFunction = isNode(node["source"]) && isFunctionModule(node["source"]["value"])
-    if (node.type === "ImportDeclaration" && fromFunction) {
-      for (const specifier of children(node)) {
-        if (specifier.type === "ImportNamespaceSpecifier")
-          O.map(nameOf(specifier["local"]), (name) => namespaces.push(name))
-        if (specifier.type === "ImportSpecifier" && isCast(specifier["imported"])) found.push(specifier)
-      }
-    }
-    if (node.type === "ExportAllDeclaration" && fromFunction && node["exportKind"] !== "type") found.push(node)
-    if (node.type === "ExportNamedDeclaration" && fromFunction)
-      for (const specifier of children(node)) if (isCast(specifier["local"])) found.push(specifier)
-  }
-  const isNamespace = (node: unknown) =>
-    isNode(node) && node.type === "Identifier" && O.exists(nameOf(node), (name) => A.contains(namespaces, name))
-  for (const node of nodes) {
-    if (node.type === "MemberExpression" && isNamespace(node["object"]) && isCast(node["property"])) found.push(node)
-    if (
-      node.type === "VariableDeclarator" &&
-      isNamespace(node["init"]) &&
-      isNode(node["id"]) &&
-      A.some(children(node["id"]), (property) => isCast(property["key"]))
-    )
-      found.push(node)
-  }
+  const { nodes, parents } = walked(read.program.value)
+  const namespaces = A.flatMap(nodes, functionNamespaces)
+  const found = A.filter(
+    nodes,
+    (node) => reachesCastDirectly(node, parents.get(node)) || reachesCastThrough(node, namespaces)
+  )
   return A.dedupe(A.map(found, (node) => Str.split("\n")(Str.slice(0, node.start)(input.source)).length))
+}
+
+const isCast = (node: unknown): boolean => O.contains(nameOf(node), "cast")
+
+const fromFunction = (node: Node): boolean => isNode(node["source"]) && isFunctionModule(node["source"]["value"])
+
+/** The names a file gives effect/Function as a namespace (`import * as F`). */
+const functionNamespaces = (node: Node): ReadonlyArray<string> =>
+  node.type === "ImportDeclaration" && fromFunction(node)
+    ? A.flatMap(children(node), (specifier) =>
+        specifier.type === "ImportNamespaceSpecifier" ? O.toArray(nameOf(specifier["local"])) : []
+      )
+    : []
+
+/** A named import of `cast`, under any alias, or a re-export of it, named or with `export *`. */
+const reachesCastDirectly = (node: Node, parent: Node | undefined): boolean => {
+  if (node.type === "ExportAllDeclaration") return fromFunction(node) && node["exportKind"] !== "type"
+  if (parent === undefined || !fromFunction(parent)) return false
+  if (node.type === "ImportSpecifier") return parent.type === "ImportDeclaration" && isCast(node["imported"])
+  return node.type === "ExportSpecifier" && parent.type === "ExportNamedDeclaration" && isCast(node["local"])
+}
+
+/** A namespace's `.cast`, `["cast"]`, or `{ cast }` taken from it. */
+const reachesCastThrough = (node: Node, namespaces: ReadonlyArray<string>): boolean => {
+  const isNamespace = (value: unknown) =>
+    isNode(value) && value.type === "Identifier" && O.exists(nameOf(value), (name) => A.contains(namespaces, name))
+  if (node.type === "MemberExpression") return isNamespace(node["object"]) && isCast(node["property"])
+  const id = node["id"]
+  return (
+    node.type === "VariableDeclarator" &&
+    isNamespace(node["init"]) &&
+    isNode(id) &&
+    A.some(children(id), (property) => isCast(property["key"]))
+  )
 }
 
 const isCode = (file: string) => Str.match(/\.[cm]?[jt]sx?$/)(file).pipe(O.isSome)
