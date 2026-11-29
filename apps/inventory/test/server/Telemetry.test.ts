@@ -6,7 +6,9 @@ import * as HttpBody from "effect/http/HttpBody"
 import type * as HttpClientError from "effect/http/HttpClientError"
 import type * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
+import * as Headers from "effect/http/Headers"
 import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Str from "effect/String"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
@@ -72,10 +74,12 @@ const bodyOf = (body: HttpBody.HttpBody): string =>
 const collectorSeen = {
   sent: A.empty<string>(),
   bodies: A.empty<string>(),
+  authorizations: A.empty<O.Option<string>>(),
   answer: accepted,
   reset() {
     this.sent = []
     this.bodies = []
+    this.authorizations = []
     this.answer = accepted
   }
 }
@@ -86,6 +90,7 @@ const network = standInHttp((request) =>
     if (!Str.startsWith(endpoint)(request.url)) return unreachable(request)
     collectorSeen.sent.push(Str.slice(endpoint.length)(request.url))
     collectorSeen.bodies.push(bodyOf(request.body))
+    collectorSeen.authorizations.push(Headers.get(request.headers, "authorization"))
     return collectorSeen.answer(request)
   })
 )
@@ -156,34 +161,112 @@ it.live("on: every batch names this isolate as one instance, so its counters are
   )
 )
 
+/** The collector's header, as the site's settings hold it: the standard OTLP variable, its value URL-encoded. */
+const collectorHeader = { OTEL_EXPORTER_OTLP_HEADERS: "authorization=Bearer%20ingest-test" }
+
 it.live(
-  "on: the browser's batches are forwarded from the app's own pages only, and a stopped collector costs nothing",
+  "on: the browser's batches are forwarded unchanged with the collector's header, from the app's own pages only, at most 1 MiB, and a stopped collector costs nothing",
+  () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        collectorSeen.reset()
+        const served = yield* serving({ ...testSettings, ...collectorHeader, OTEL_EXPORTER_OTLP_ENDPOINT: endpoint })
+        const status = yield* Effect.flatMap(served.serve(page("/api/otlp/status", {})), jsonOf)
+        expect(status).toEqual({ on: true })
+        const batch = (site: string, body: string) =>
+          page("/api/otlp/v1/traces", {
+            method: "POST",
+            headers: { "content-type": "application/json", "sec-fetch-site": site, origin: testOrigin },
+            body
+          })
+        const spans = '{"resourceSpans":[{"scopeSpans":[]}]}'
+        const forwarded = yield* served.serve(batch("same-origin", spans))
+        const reached = A.findFirstIndex(collectorSeen.sent, (path) => path === "/v1/traces")
+        expect(forwarded.status).toBe(200)
+        // The page's batch, as it was posted, and the collector's header, which the page never holds.
+        expect(O.map(reached, (at) => [collectorSeen.bodies[at], collectorSeen.authorizations[at]])).toEqual(
+          O.some([spans, O.some("Bearer ingest-test")])
+        )
+        // From another site: refused, and the collector is answered nothing (it sees only the batch above).
+        collectorSeen.answer = () => Effect.die("a refused batch must not be forwarded")
+        const refused = yield* served.serve(batch("cross-site", spans))
+        expect(refused.status).toBe(403)
+        // Over 1 MiB: refused, and not forwarded either.
+        const tooLarge = yield* served.serve(batch("same-origin", `{"pad":"${Str.repeat(1_048_576)("x")}"}`))
+        expect(tooLarge.status).toBe(413)
+        // The stack is stopped: the batch is dropped quietly, with no failed request in the page's console.
+        collectorSeen.answer = unreachable
+        const stopped = yield* served.serve(batch("same-origin", spans))
+        expect(stopped.status).toBe(204)
+        yield* settled(served.pending)
+      })
+    )
+)
+
+/** A batch of spans from the app's own page. */
+const ownBatch = (body: string | ReadableStream<Uint8Array>) =>
+  page("/api/otlp/v1/traces", {
+    method: "POST",
+    headers: { "content-type": "application/json", "sec-fetch-site": "same-origin", origin: testOrigin },
+    body,
+    // A streamed body is sent as it is read (Node's fetch asks for it by name).
+    ...{ duplex: "half" }
+  })
+
+/** The collector's answer with this status, body and headers. */
+const collectorSays =
+  (status: number, body: string, headers: Record<string, string>): Answer =>
+  (request) =>
+    Effect.succeed(HttpClientResponse.fromWeb(request, new Response(body, { status, headers })))
+
+it.live("on: a batch the collector refuses reaches the page with its own answer, not as a stopped collector", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      collectorSeen.reset()
+      const served = yield* serving({ ...testSettings, ...collectorHeader, OTEL_EXPORTER_OTLP_ENDPOINT: endpoint })
+      const spans = '{"resourceSpans":[]}'
+      // A token it does not accept: the page's exporter is told so, as it was before the relay.
+      collectorSeen.answer = collectorSays(401, "bad token", { "content-type": "text/plain", "set-cookie": "c=1" })
+      const badToken = yield* served.serve(ownBatch(spans))
+      const badTokenSaid = [
+        badToken.status,
+        yield* Effect.promise(() => badToken.text()),
+        badToken.headers.get("set-cookie")
+      ]
+      // Too many at once: the status and when to try again, so the exporter's back-off works.
+      collectorSeen.answer = collectorSays(429, "", { "retry-after": "7" })
+      const throttled = yield* served.serve(ownBatch(spans))
+      yield* settled(served.pending)
+      expect([badTokenSaid, [throttled.status, throttled.headers.get("retry-after")]]).toEqual([
+        [401, "bad token", null],
+        [429, "7"]
+      ])
+    })
+  )
+)
+
+it.live(
+  "on: a collector silent for ten seconds is a quiet 204, and a post with no length is not read past 1 MiB",
   () =>
     Effect.scoped(
       Effect.gen(function* () {
         collectorSeen.reset()
         const served = yield* serving({ ...testSettings, OTEL_EXPORTER_OTLP_ENDPOINT: endpoint })
-        const status = yield* Effect.flatMap(served.serve(page("/api/otlp/status", {})), jsonOf)
-        expect(status).toEqual({ on: true })
-        const batch = (site: string) =>
-          page("/api/otlp/v1/traces", {
-            method: "POST",
-            headers: { "content-type": "application/json", "sec-fetch-site": site, origin: testOrigin },
-            body: '{"resourceSpans":[]}'
-          })
-        const forwarded = yield* served.serve(batch("same-origin"))
-        expect([forwarded.status, collectorSeen.sent]).toEqual([200, expect.arrayContaining(["/v1/traces"])])
-        // From another site: refused, and the collector is answered nothing (it sees only the batch above).
-        collectorSeen.answer = () => Effect.die("a refused batch must not be forwarded")
-        const refused = yield* served.serve(batch("cross-site"))
-        expect(refused.status).toBe(403)
-        // The stack is stopped: the batch is dropped quietly, with no failed request in the page's console.
-        collectorSeen.answer = unreachable
-        const stopped = yield* served.serve(batch("same-origin"))
-        expect(stopped.status).toBe(204)
+        // A body that declares no length, sends 1 MiB and one byte, and never ends: refused once it passes 1 MiB.
+        const endless = new ReadableStream<Uint8Array>({
+          start: (controller) => controller.enqueue(new Uint8Array(1_048_577))
+        })
+        const unmeasured = yield* served.serve(ownBatch(endless))
+        expect(unmeasured.status).toBe(413)
+        expect(collectorSeen.sent).not.toContain("/v1/traces")
+        // A collector that takes the batch and never answers.
+        collectorSeen.answer = () => Effect.never
+        const silent = yield* served.serve(ownBatch('{"resourceSpans":[]}'))
+        expect(silent.status).toBe(204)
         yield* settled(served.pending)
       })
-    )
+    ),
+  20_000
 )
 
 it.live("off, the default: nothing is sent, and the page is told so without a failed request", () =>

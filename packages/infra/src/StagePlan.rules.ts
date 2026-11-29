@@ -365,12 +365,15 @@ export class UnreadableCollector extends S.TaggedError<UnreadableCollector, { re
 }
 
 /**
- * Where Cloudflare sends a stage's traces and logs: nowhere for a stage whose plan names no collector, nowhere when
- * the address is unset, and otherwise the collector's two OTLP paths with the header it asks for, when one is given.
+ * Where a stage's telemetry goes: nowhere for a stage whose plan names no collector, nowhere when the address is
+ * unset, and otherwise the collector with the header it asks for, when one is given. Cloudflare sends the site's own
+ * traces and logs to its two OTLP paths (`traces`, `logs`); the model's Worker sends its own spans, logs and metrics to
+ * the same collector from its base address (`collector`), each signal's path added by its exporter (Benjamin,
+ * 2026-11-26, "Same rule, same collector").
  *
  * @example
  * telemetryFor({ stage: "staging", source: plan.telemetry, address: O.some("https://otel.example.test/"), authorization: O.none() })
- * // Success(Some({ traces: "https://otel.example.test/v1/traces", logs: "https://otel.example.test/v1/logs", ... }))
+ * // Success(Some({ collector: "https://otel.example.test", traces: "https://otel.example.test/v1/traces", ... }))
  *
  * @category rules
  */
@@ -380,7 +383,12 @@ export const telemetryFor = <Secret>(input: {
   readonly address: O.Option<string>
   readonly authorization: O.Option<Secret>
 }): Result.Result<
-  O.Option<{ readonly traces: string; readonly logs: string; readonly authorization: O.Option<Secret> }>,
+  O.Option<{
+    readonly collector: string
+    readonly traces: string
+    readonly logs: string
+    readonly authorization: O.Option<Secret>
+  }>,
   UnreadableCollector
 > => {
   if (input.source.to === "nowhere" || O.isNone(input.address)) return Result.succeed(O.none())
@@ -389,10 +397,33 @@ export const telemetryFor = <Secret>(input: {
     onNone: () => Result.fail(UnreadableCollector.make({ stage: input.stage, variable })),
     onSome: (address) =>
       Result.succeed(
-        O.some({ traces: `${address}/v1/traces`, logs: `${address}/v1/logs`, authorization: input.authorization })
+        O.some({
+          collector: address,
+          traces: `${address}/v1/traces`,
+          logs: `${address}/v1/logs`,
+          authorization: input.authorization
+        })
       )
   })
 }
+
+/**
+ * What the stack hands the model's Worker for its own spans, logs and metrics (host-05): the collector's base address
+ * and header wherever the stage's telemetry goes (`telemetryFor`), and none wherever it goes nowhere, so the Worker
+ * binds no exporter there (Benjamin, 2026-11-26, "Same rule, same collector"). The Worker's own default is none too,
+ * so a stack that handed it nothing would type-check and send nothing: the stack hands it this, and the plan guard's
+ * test reads that it does (`packages/tooling/tool/cli/test/PlanCheck.test.ts`).
+ *
+ * @example
+ * modelCollectorFor(O.some({ collector: "https://otel.example.test", traces: "...", logs: "...", authorization: O.none() }))
+ * // Some({ url: "https://otel.example.test", authorization: None })
+ *
+ * @category rules
+ */
+export const modelCollectorFor = <Secret>(
+  sendsTo: O.Option<{ readonly collector: string; readonly authorization: O.Option<Secret> }>
+): O.Option<{ readonly url: string; readonly authorization: O.Option<Secret> }> =>
+  O.map(sendsTo, ({ collector, authorization }) => ({ url: collector, authorization }))
 
 /**
  * The variable of the Cloudflare token every preview's and staging's deploy job takes: the owner's own account-owned

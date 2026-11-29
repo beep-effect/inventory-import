@@ -1,7 +1,8 @@
 /**
  * `infra plan-check <file>`: reads what `alchemy deploy --dry-run` printed for a stage and refuses a plan that would
- * leave the app on a database with none of its rows. The deploy workflow runs it between the plan and the deploy
- * (`goals/alchemy-uptake`, step 1).
+ * leave the app on a database with none of its rows, or the models with none of their records: the model's Worker
+ * holds them in its Durable Objects, which go with it when it is replaced, deleted or dropped from the state
+ * (host-08). The deploy workflow runs it between the plan and the deploy (`goals/alchemy-uptake`, step 1).
  *
  * Must not break: a plan it cannot read is refused, never passed. A deploy that goes ahead because the printed plan
  * changed its shape is the failure this file exists to stop.
@@ -34,6 +35,16 @@ const $I = $RepoCliId.create("commands/Infra/PlanCheck.rules")
 export const databaseResource = "Database"
 
 /**
+ * The stack's name for the model's Worker (`Cloudflare.Worker<ModelWorker>()("ModelWorker", ...)` in
+ * `apps/model/src/ModelWorker.ts`, which the stack yields): the Worker whose Durable Objects hold every hosted model's
+ * events. The test reads that file, so a rename there fails here. A model's backfill run
+ * (`<Model>.DomainBackfillRun`) is a resource of its own, and the guard lets a plan do anything to it.
+ *
+ * @category rules
+ */
+export const modelWorkerResource = "ModelWorker"
+
+/**
  * What a plan does to one resource, in Alchemy's words.
  *
  * @category schemas
@@ -44,7 +55,9 @@ export const PlanAction = LiteralKit(["create", "update", "adopted", "replace", 
 
 /**
  * The three that end with the Worker on a database that holds nothing: `delete` removes it, `replace` makes a new
- * empty one in its place, and `orphaned` drops it from the state, so the next deploy makes a new empty one.
+ * empty one in its place, and `orphaned` drops it from the state, so the next deploy makes a new empty one. The same
+ * three end with the model's Worker on Durable Objects that hold nothing: a Worker's objects are its own and go with
+ * it.
  */
 const losesRows = S.is(PlanAction.pick(["replace", "delete", "orphaned"]))
 
@@ -60,10 +73,17 @@ export const PlanFinding = S.TaggedUnion({
   LosesDatabase: {
     action: PlanAction.pipe(S.annotateKey({ description: "What the plan does to the database" }))
   },
+  LosesModels: {
+    action: PlanAction.pipe(S.annotateKey({ description: "What the plan does to the model's Worker" }))
+  },
   Unreadable: {
     why: S.String.pipe(S.annotateKey({ description: "What the text lacks that a printed plan has" }))
   }
-}).pipe($I.annoteSchema("PlanFinding", { description: "Whether a printed plan keeps the database's rows" }))
+}).pipe(
+  $I.annoteSchema("PlanFinding", {
+    description: "Whether a printed plan keeps the database's rows and the models' records"
+  })
+)
 
 /**
  * The decoded value of `PlanFinding`.
@@ -95,6 +115,8 @@ const named = (line: string) =>
  * @example
  * planFinding("[18:00:00.000] INFO: Plan: 1 to replace\n[18:00:00.000] INFO: [Database] replace")
  * // LosesDatabase { action: "replace" }
+ * planFinding("[18:00:00.000] INFO: Plan: 1 to delete\n[18:00:00.000] INFO: [ModelWorker] delete")
+ * // LosesModels { action: "delete" }
  *
  * @category rules
  */
@@ -109,11 +131,14 @@ export const planFinding = (printed: string): PlanFinding => {
   if (A.isReadonlyArrayEmpty(resources) && !empty) {
     return PlanFinding.cases.Unreadable.make({ why: "the plan names no resource" })
   }
+  const loses = (name: string) => A.findFirst(resources, (one) => one.resource === name && losesRows(one.action))
   return pipe(
-    A.findFirst(resources, (one) => one.resource === databaseResource && losesRows(one.action)),
+    loses(databaseResource),
+    O.map(({ action }): PlanFinding => PlanFinding.cases.LosesDatabase.make({ action })),
+    O.orElse(() => O.map(loses(modelWorkerResource), ({ action }) => PlanFinding.cases.LosesModels.make({ action }))),
     O.match({
       onNone: () => PlanFinding.cases.Keeps.make({ resources: A.length(resources) }),
-      onSome: ({ action }) => PlanFinding.cases.LosesDatabase.make({ action })
+      onSome: (lost) => lost
     })
   )
 }
@@ -129,6 +154,10 @@ export const planSentence: (finding: PlanFinding) => Line = PlanFinding.match({
   LosesDatabase: ({ action }) =>
     err(
       `infra plan-check REFUSED  the plan would ${action} the database, and the app would then hold none of its rows. Nothing was deployed. If this is meant, take a dump first (docs/operations.md, "A dump of a stage's database") and deploy from a workstation.`
+    ),
+  LosesModels: ({ action }) =>
+    err(
+      `infra plan-check REFUSED  the plan would ${action} the model's Worker, and every record its models keep in its Durable Objects would go with it. Nothing was deployed. If this is meant, deploy from a workstation.`
     ),
   Unreadable: ({ why }) =>
     err(

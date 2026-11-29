@@ -21,6 +21,7 @@ import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
 import { parse } from "yaml"
 import { Repo } from "../src/Repo.service.ts"
+import { backfillWaitSource, modelWorkerSource, workflowsFolder } from "./support/rootSources.ts"
 import { inTree } from "./support/tree.ts"
 
 const here = Repo.layer().pipe(Layer.provide(Digest.layerWebCrypto), Layer.provide(NodeServices.layer))
@@ -59,7 +60,7 @@ const Workflow = S.Struct({
 /** A workflow's text, from the repository's root. */
 const text = Effect.fn("text")(function* (name: string) {
   const repo = yield* Repo
-  return yield* repo.text(repo.join(repo.root, ".github/workflows", name))
+  return yield* repo.text(repo.join(repo.root, workflowsFolder, name))
 })
 
 /** The deploy workflow, parsed. A key the schema does not name is an error, not ignored. */
@@ -77,12 +78,12 @@ const each = <T>(jobs: Readonly<Record<string, typeof Job.Type>>, read: (job: ty
 const deploys = ["preview", "staging", "production"] as const
 
 /**
- * How long a deploy waits for a backfill when the model's Worker names no `backfillTimeout`, in seconds, as a text
- * shaped as `@alchemy.run/domain`'s `Cloudflare/Backfill.ts` states it; none when it states none.
+ * How long a deploy waits for a backfill, in seconds, as the model's Worker states it (`backfillWait` in
+ * `apps/model/src/BackfillWait.ts`, which its platform is given as `backfillTimeout`); none when it states none.
  */
-const defaultWait = (library: string) =>
-  O.flatMap(Str.match(/\(news\.timeoutSeconds \?\? (\d+)\) \* 1000/)(library), (found) =>
-    O.flatMap(O.fromUndefinedOr(found[1]), Num.parse)
+const statedWait = (source: string) =>
+  O.flatMap(Str.match(/export const backfillWait = Duration\.minutes\((\d+)\)/)(source), (found) =>
+    O.map(O.flatMap(O.fromUndefinedOr(found[1]), Num.parse), (minutes) => minutes * 60)
   )
 
 /** For each deploy job, whether its limit is longer than the wait; none for a job not there or a wait not stated. */
@@ -526,21 +527,34 @@ layer(here)("the deploy workflow", (it) => {
           "release-tag": 10,
           production: 45
         })
-        // The wait, read from the library's own code: a job cut off first would end before the library says the fill
-        // is still running. A library whose default reaches the limit, or that no longer states one, fails here; a
-        // lower default passes. The time the job's other steps take beside the wait is not held.
+        // The wait, read from the model Worker's own source (host-08): a job cut off first would end before the
+        // library says the fill is still running. A wait that reaches the limit, or a Worker that states none (and so
+        // leaves it to the library's default), fails here; a shorter one passes. The time the job's other steps take
+        // beside the wait is not held.
         const repo = yield* Repo
-        const library = yield* repo.text(
-          repo.join(repo.root, "node_modules/@alchemy.run/domain/src/Cloudflare/Backfill.ts")
-        )
+        const worker = yield* repo.text(repo.join(repo.root, backfillWaitSource))
+        // The value stated is the one the Worker's platform is given.
+        const platform = yield* repo.text(repo.join(repo.root, modelWorkerSource))
+        expect(Str.includes("backfillTimeout: backfillWait")(platform)).toBe(true)
+        // Whoever reads a deploy that ran out of the wait is told, beside the limits, where the wait is stated and that
+        // the job is run again (INVENTORY host-08).
+        const workflow = yield* text("deploy.yml")
+        expect(
+          A.filter(
+            [backfillWaitSource, "BackfillStillRunning", "is run again"],
+            (words) => !Str.includes(words)(workflow)
+          )
+        ).toEqual([])
         const longer = A.map(deploys, (name) => O.some(`${name}: longer than the wait`))
-        expect(againstTheWait(jobs, defaultWait(library))).toEqual(longer)
-        // The same comparison fails on its own: a wait as long as the limit cuts each job off first, and a text that
+        expect(againstTheWait(jobs, statedWait(worker))).toEqual(longer)
+        // The same comparison fails on its own: a wait as long as the limit cuts each job off first, and a source that
         // states no wait is judged for no job.
-        expect(againstTheWait(jobs, defaultWait("(news.timeoutSeconds ?? 2700) * 1000"))).toEqual(
+        expect(againstTheWait(jobs, statedWait("export const backfillWait = Duration.minutes(45)"))).toEqual(
           A.map(deploys, (name) => O.some(`${name}: cut off first`))
         )
-        expect(againstTheWait(jobs, defaultWait("news.timeoutSeconds * 1000"))).toEqual(A.map(deploys, () => O.none()))
+        expect(againstTheWait(jobs, statedWait("export const backfillWait = undefined"))).toEqual(
+          A.map(deploys, () => O.none())
+        )
       })
   )
 

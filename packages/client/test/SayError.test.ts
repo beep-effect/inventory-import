@@ -7,8 +7,9 @@ import * as HttpApiError from "effect/http-api/HttpApiError"
 import * as A from "effect/Array"
 import * as S from "effect/Schema"
 import { describe, expect, it, vi } from "vitest"
-import { installTroubleSentences, isTransient, sayError } from "@inventory/client/SayError"
-import { CounterIds, CountingApi, CountingHost, judging } from "./Counting.fixture"
+import { installRejectionSentences, installTroubleSentences, isTransient, sayError } from "@inventory/client/SayError"
+import { BelowZero, CounterIds, CountingApi, CountingHost, judging, signing, TooHigh } from "./Counting.fixture"
+import { ConsistencyTimeout } from "@alchemy.run/domain/View"
 import { it as effectIt } from "@effect/vitest"
 import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
@@ -287,7 +288,7 @@ describe("a model's call that failed before its handler answered", () => {
     Effect.scoped(
       Effect.gen(function* () {
         vi.spyOn(console, "error").mockImplementation(() => undefined)
-        const host = yield* Layer.build(Layer.merge(CountingHost, noExpiry.pipe(judging).layer))
+        const host = yield* Layer.build(Layer.mergeAll(CountingHost, noExpiry.pipe(judging).layer, signing(true)))
         const api = yield* CountingApi.clientInProcess.pipe(Effect.provideContext(host))
         const cause = yield* api.Break({ counterId: CounterIds.press }).pipe(Effect.sandbox, Effect.flip)
         const failure = cause.pipe(Cause.squash)
@@ -296,4 +297,56 @@ describe("a model's call that failed before its handler answered", () => {
       })
     )
   )
+})
+
+describe("a model's refusal", () => {
+  // The fixture's web package, as one gives its words at start: its Api's commands' refusals, and its view's.
+  installRejectionSentences(CountingApi.rejections, {
+    BelowZero: ({ total }) => ({ title: "Not enough on the counter", sentence: `It holds ${total}. Take less.` })
+  })
+  installRejectionSentences(TooHigh, {
+    TooHigh: () => ({ title: "This counter is not shown", sentence: "Its total is over a hundred." })
+  })
+  const fallback = sayError(undefined, { fields: {} })
+
+  it("is said in its web package's words, for every refusal of the Api's commands and of every view it serves", () => {
+    // One of each: the commands' (the Api's `rejections`) and the one served view's own.
+    const served = A.flatMap(CountingApi.serves, (entry) => (entry.kind === "View" ? [entry.definition.rejects] : []))
+    expect(served).toEqual([[TooHigh]])
+    const said = A.map([BelowZero.make({ total: 3 }), TooHigh.make()], (refusal) => sayError(refusal, { fields: {} }))
+    expect(said).toEqual([
+      { title: "Not enough on the counter", sentence: "It holds 3. Take less.", problems: [] },
+      { title: "This counter is not shown", sentence: "Its total is over a hundred.", problems: [] }
+    ])
+    for (const one of said) {
+      expect(one).not.toEqual(fallback)
+      expect(`${one.title} ${one.sentence}`).not.toMatch(/BelowZero|TooHigh|Internal server error|\b[45]\d\d\b/)
+    }
+  })
+
+  it("left without words, or given one sentence for all, fails the type-check of the installer itself", () => {
+    // Never run: each call would install words. The type-check is the test (`tsrs -p tsconfig.test.json`).
+    const unchecked = [
+      // @ts-expect-error `TooHigh` has no words.
+      () => installRejectionSentences(S.Union([BelowZero, TooHigh]), { BelowZero: () => fallback }),
+      // @ts-expect-error one function for every refusal is not words for each.
+      () => installRejectionSentences(CountingApi.rejections, () => fallback),
+      // @ts-expect-error words for a refusal the Api does not have.
+      () => installRejectionSentences(TooHigh, { TooHigh: () => fallback, NotOpen: () => fallback })
+    ]
+    expect(unchecked.length).toBe(3)
+  })
+
+  it("a read or a write that waited for its view is said as a server error: it may have gone through", () => {
+    // From a command it was stored and only the view is behind; from a read, the read is behind. The library's own
+    // class, so the shape `sayError` reads is held to it.
+    const behind = ConsistencyTimeout.make({ view: "CounterTotal", key: "c-1", stream: "Counter/c-1", version: 4 })
+    const said = sayError(behind, { fields: {} })
+    expect(said).toEqual({
+      title: "Something went wrong on our side",
+      sentence: "It may not have gone through. Reload the page to see what is stored before trying again.",
+      problems: []
+    })
+    expect(`${said.title} ${said.sentence}`).not.toMatch(/nothing (was|has been) changed|try again,/i)
+  })
 })

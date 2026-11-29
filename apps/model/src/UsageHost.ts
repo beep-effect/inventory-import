@@ -16,11 +16,32 @@ import * as Effect from "effect/Effect"
 import { routeByPrefix } from "./ModelRoutes.ts"
 
 /**
- * The usage model hosted, on the platform provided to it. Its layer options are the library's defaults for now:
- * telemetry (host-05), which views fill lazily (host-11) and whether it takes over a class from before Domain
- * version 0 (host-12) are each an item of their own.
+ * How the Worker hosts the usage model, apart from its handlers:
+ *
+ * - `legacyData: false` (host-12): nothing was hosted before Domain version 0 in this Worker, so the model takes over
+ *   no earlier Durable Object class; its classes are its own (`Usage.AllowanceAggregate`) and claim no former name,
+ *   as decision 37 ("Start empty") says of the data.
+ * - `lazy` (host-11): `AllowanceToday` reads one aggregate, the allowance, and is keyed by it, so each key reads its
+ *   own allowance's history the first time it is read, and a deploy that adds it, or bumps its `version`, waits on no
+ *   backfill for it. A view over several sources or keyed otherwise could not be named here: the model's Layer dies
+ *   with `LazyViewNeedsOneSource` (`@alchemy.run/domain/src/Model.ts`), and the deploy fills such a view.
+ * - `telemetry` (host-05, host-13): a span for every event a view applies, on purpose: the allowance's view applies
+ *   one event a model call. The catalog's views, which apply one event a row of a group act, are the ones to turn off
+ *   when the catalog is hosted (move 3).
  */
-export const UsageHosted = Usage.layer(AllowanceTodayLive)
+export const usageLayerOptions = {
+  legacyData: false,
+  lazy: ["AllowanceToday"],
+  telemetry: { views: true }
+} as const
+
+/**
+ * The usage model hosted, on the platform provided to it, its view's `validate` reading the member record through the
+ * kernel's `SessionLookup` the Worker gives it. Its commands, events and reads are traced and counted by the library
+ * itself (`Domain.send`, `Domain.decide`, `domain.commands` and the rest, `@alchemy.run/domain/src/Telemetry.ts`),
+ * into whatever exporter the Worker is given (`Telemetry.ts`).
+ */
+export const UsageHosted = Usage.layer(AllowanceTodayLive, usageLayerOptions)
 
 /**
  * What the Worker answers for the usage model: its `fetch`, with the member's Api (`AllowanceToday`, no command)

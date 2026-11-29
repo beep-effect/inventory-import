@@ -7,10 +7,12 @@ import { describe, expect, it, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
 import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
 import {
   databaseResource,
+  modelWorkerResource,
   planCheck,
   planFinding,
   PlanFinding,
@@ -18,6 +20,7 @@ import {
 } from "../src/commands/Infra/PlanCheck.rules.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
+import { modelWorkerSource, stackSource } from "./support/rootSources.ts"
 import { inTree } from "./support/tree.ts"
 
 const here = Repo.layer().pipe(Layer.provide(Digest.layerWebCrypto), Layer.provide(NodeServices.layer))
@@ -70,6 +73,54 @@ describe("a printed plan", () => {
     )
   })
 
+  it("is refused when the model's Worker is replaced, deleted or dropped from the state: its objects go with it", () => {
+    expect(
+      A.map(["replace", "delete", "orphaned"], (action) =>
+        planFinding(printed(`Plan: 1 to ${action}`, "[Database] noop", `[ModelWorker] ${action}`, "[Website] update"))
+      )
+    ).toEqual([
+      PlanFinding.cases.LosesModels.make({ action: "replace" }),
+      PlanFinding.cases.LosesModels.make({ action: "delete" }),
+      PlanFinding.cases.LosesModels.make({ action: "orphaned" })
+    ])
+    // The database's loss is named first when a plan loses both.
+    expect(planFinding(printed("Plan: 2 to delete", "[Database] delete", "[ModelWorker] delete"))).toEqual(
+      PlanFinding.cases.LosesDatabase.make({ action: "delete" })
+    )
+  })
+
+  it("keeps the models when the Worker is made, changed in place or left alone, whatever a backfill run does", () => {
+    expect(
+      A.map(
+        [
+          printed(
+            "Plan: 4 to create",
+            "[Database] create",
+            "[ModelWorker] create",
+            "[SignInSecret] create",
+            "[Website] create"
+          ),
+          printed("Plan: 1 to update", "[Database] noop", "[ModelWorker] update", "[Website] noop"),
+          // A model's backfill run is its own resource: made, replaced or removed, it holds no record.
+          printed(
+            "Plan: 1 to replace, 1 to delete",
+            "[ModelWorker] noop",
+            "[Usage.DomainBackfillRun] replace",
+            "[ModelWorker/Usage.DomainBackfillRun] delete"
+          ),
+          // A resource under another whose own name is the Worker's is not the model's Worker.
+          printed("Plan: 1 to delete", "[Other/ModelWorker] delete", "[ModelWorker] noop")
+        ],
+        planFinding
+      )
+    ).toEqual([
+      PlanFinding.cases.Keeps.make({ resources: 4 }),
+      PlanFinding.cases.Keeps.make({ resources: 3 }),
+      PlanFinding.cases.Keeps.make({ resources: 3 }),
+      PlanFinding.cases.Keeps.make({ resources: 2 })
+    ])
+  })
+
   it("is refused when it is no plan: a command that failed, nothing at all, or changes with no resource named", () => {
     expect(A.map(["", "error: the state store was not found", printed("Plan: 1 to replace")], planFinding)).toEqual([
       PlanFinding.cases.Unreadable.make({ why: 'no line says "Plan:"' }),
@@ -80,10 +131,12 @@ describe("a printed plan", () => {
 
   it("fails the command on a loss and on an unreadable plan, and passes one that keeps the rows", () => {
     const failed = (text: string) => render(planSentence)([planFinding(text)]).failed
-    expect(A.map([unchanged, update, first, replaced, deleted, orphaned, ""], failed)).toEqual([
+    const modelsLost = printed("Plan: 1 to replace", "[ModelWorker] replace")
+    expect(A.map([unchanged, update, first, replaced, deleted, orphaned, modelsLost, ""], failed)).toEqual([
       false,
       false,
       false,
+      true,
       true,
       true,
       true,
@@ -105,8 +158,41 @@ layer(here)("the database the guard names", (it) => {
   it.effect("is the stack's own name for it", () =>
     Effect.gen(function* () {
       const repo = yield* Repo
-      const stack = yield* repo.text(repo.join(repo.root, "packages/infra/src/Inventory.stack.ts"))
+      const stack = yield* repo.text(repo.join(repo.root, stackSource))
       expect(Str.includes(`Cloudflare.D1.Database("${databaseResource}"`)(stack)).toBe(true)
+    })
+  )
+})
+
+layer(here)("the model's Worker the guard names", (it) => {
+  it.effect("is the Worker's own name for itself, which the stack yields", () =>
+    Effect.gen(function* () {
+      const repo = yield* Repo
+      const worker = yield* repo.text(repo.join(repo.root, modelWorkerSource))
+      expect(
+        Str.match(/extends Cloudflare\.Worker<\w+>\(\)\(\s*"([^"]+)"/)(worker).pipe(
+          O.flatMap((found) => O.fromUndefinedOr(found[1]))
+        )
+      ).toEqual(O.some(modelWorkerResource))
+      const stack = yield* repo.text(repo.join(repo.root, stackSource))
+      expect(Str.includes("yield* ModelWorker.pipe(")(stack)).toBe(true)
+    })
+  )
+
+  // The Worker's collector defaults to none (`apps/model/src/Telemetry.ts`), so a stack that stopped handing it one
+  // would still type-check and staging and production would send none of the Worker's own telemetry. Which collector
+  // a stage hands is the stage's rule (`modelCollectorFor`, `packages/infra/test/StagePlan.test.ts`); here, that the
+  // stack hands it to the Worker it yields.
+  it.effect("is handed the stage's collector by the stack, by the site's rule", () =>
+    Effect.gen(function* () {
+      const repo = yield* Repo
+      const stack = yield* repo.text(repo.join(repo.root, stackSource))
+      const yielded = Str.match(/yield\* ModelWorker\.pipe\(([\s\S]*?)\n {2}\)\n/)(stack).pipe(
+        O.flatMap((found) => O.fromUndefinedOr(found[1]))
+      )
+      expect(
+        O.map(yielded, Str.includes("Effect.provideService(ModelWorkerCollector, modelCollectorFor(sendsTo))"))
+      ).toEqual(O.some(true))
     })
   )
 })

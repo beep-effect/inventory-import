@@ -149,12 +149,18 @@ A patch never goes the other way: nothing lands on a release branch first.
   name, with what is written for it). The three shell guards are held as whole scripts, and run: main's and the
   release branch's with a branch on the remote whose name only ends as the real one does, and production's also
   with the branch's head as the commit checked and only a tag whose name ends as the release's does on it. What an
-  action does inside is not read. The workflow files are inputs of that test in `turbo.json`, so a change to one always runs it.
+  action does inside is not read. The workflow files are inputs of that test in `turbo.json`, and so are the two
+  sources of the model's Worker it reads (`apps/model/src/ModelWorker.ts`, `apps/model/src/BackfillWait.ts`), so a
+  change to one always runs it (`test/TurboCache.test.ts` holds that each file it reads is one).
   It holds each job's time limit too: 45 minutes for each of the three deploy jobs (Benjamin, 2026-11-26), longer
-  than the 30 minutes a deploy waits for the model's new views to be filled when the model's Worker names no
-  `backfillTimeout`. That default is read from the library's own code (`Cloudflare/Backfill.ts` in
-  `@alchemy.run/domain`), so a library whose default reaches the limit, or that no longer states one, fails the test;
-  a lower default passes. The time the job's other steps take beside the wait is not held.
+  than the 30 minutes a deploy waits for the model's new views to be filled. That wait is the model Worker's own
+  `backfillTimeout`, stated in `apps/model/src/BackfillWait.ts` (the library's default, written out) and read from
+  that file, so a wait that reaches a job's limit, or a Worker that states none, fails the test; a shorter one
+  passes. The time the job's other steps take beside the wait is not held. A deploy that runs out of the wait
+  fails with the library's `BackfillStillRunning`, which says how far each fill has got: run the job again. The fill
+  goes on on Cloudflare meanwhile, and the next deploy waits on the same runs from where they are, so nothing is
+  filled twice (`Cloudflare/Backfill.ts` in `@alchemy.run/domain`; not seen on a real stage). The workflow says the
+  same beside the deploy jobs' limits, and the test holds that it names the error and the file the wait is in.
 - **The repository's stack** (`packages/infra/src/GitHub.stack.ts`): only an admin may create, move or delete a `v*`
   tag, and a `release/*` branch is never force-pushed or deleted (admins may bypass both). The `production`
   environment requires Benjamin's approval and takes only a run whose ref is `main`. A workflow started by another
