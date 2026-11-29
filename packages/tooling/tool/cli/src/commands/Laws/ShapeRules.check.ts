@@ -31,7 +31,7 @@ import { shapesLeftOut } from "./Shapes.check.ts"
 
 /**
  * R1's exceptions: a layer whose service is a value it does not make, so `X.of({ member, … })` has nothing to name.
- * Adding one is Benjamin's decision ("shape rules, round four", "round five" and "round six").
+ * Adding one is Benjamin's decision ("shape rules", rounds four to seven).
  */
 export const serviceShapeExceptions: ReadonlyArray<ListedException> = [
   {
@@ -83,6 +83,27 @@ export const serviceShapeExceptions: ReadonlyArray<ListedException> = [
     file: "apps/model/test/support/binding.ts",
     places: 1,
     reason: "the twin builds the Session RpcMiddleware, whose value is a function with no members"
+  },
+  {
+    file: "apps/inventory/src/server/SameOrigin.layer.ts",
+    places: 1,
+    reason: "the layer builds the SameOrigin HTTP middleware, whose value is a function with no members"
+  },
+  {
+    file: "apps/inventory/src/server/Telemetry.layer.ts",
+    places: 1,
+    reason: "the layer provides Collector, a Context.Reference whose value is an Option of an exporter function"
+  },
+  {
+    file: "apps/inventory/test/server/RequestTelemetry.test.ts",
+    places: 1,
+    reason: "the twin provides Collector, a Context.Reference whose value is an Option of an exporter function"
+  },
+  {
+    file: "apps/inventory/test/web/traceContext.test.ts",
+    places: 1,
+    reason:
+      "the test client is HttpClient.make's value; rebuilding it with X.of would drop the prototype methods get() uses"
   },
   {
     file: "packages/infra/src/InfraStage.service.ts",
