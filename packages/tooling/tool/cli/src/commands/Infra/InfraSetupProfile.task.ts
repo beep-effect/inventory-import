@@ -10,6 +10,7 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 import type { RepoError } from "../../Cli.errors.ts"
+import { updateFound } from "./InfraSetup.schema.ts"
 import type { Account, Found, Role, SetupOptions, SetupStopped } from "./InfraSetup.schema.ts"
 import {
   accountIn,
@@ -283,10 +284,9 @@ const profileAccountChecked: {
         )
       }
     }
-    const checked: Found = {
-      ...found,
+    const checked = updateFound(found, {
       held: role === "preview" ? { ...found.held, preview: held } : { ...found.held, production: held }
-    }
+    })
     yield* workstation.say(
       `Alchemy: profile "${name}" deploys into ${accountSaid(checked, role)}, the account named for ${role === "preview" ? "the previews" : "production"}.`
     )

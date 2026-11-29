@@ -19,7 +19,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import { GitHub } from "./GitHub.service.ts"
+import { bodyUpdate, GitHub, newPullRequest } from "./GitHub.service.ts"
 import { Place, PrNumber } from "./Provenance.schema.ts"
 import type { Role } from "./Provenance.schema.ts"
 import { merged, packetsOf, renderFooter, stamp } from "./Provenance.rules.ts"
@@ -188,7 +188,7 @@ const stampLive = Effect.fn("Pr.stampLive")(function* (target: {
     role: target.role
   })
   const stamped = yield* stamp({ live: target.pr.body, replacement: target.replacement, context }).pipe(Effect.orDie)
-  if (stamped.changed) yield* github.setBody({ number: target.pr.number, body: stamped.body })
+  if (stamped.changed) yield* github.setBody(bodyUpdate({ number: target.pr.number, body: stamped.body }))
   return { changed: stamped.changed, twin: stamped.twin, notes }
 })
 
@@ -223,13 +223,19 @@ const pushed = Effect.fn("Pr.pushed")(function* (branch: string): Effect.fn.Retu
 })
 
 /** What `pr open` is given. */
-export interface OpenRequest {
-  readonly title: O.Option<string>
-  /** The body's file, as given: relative to the folder the command was started in. */
-  readonly bodyFile: O.Option<string>
-  readonly base: string
-  readonly draft: boolean
-}
+class OpenRequest extends S.Opaque<OpenRequest, { readonly brand: unique symbol }>()(
+  S.Struct({
+    title: S.Option(S.String).pipe(S.annotateKey({ description: "Title supplied when opening a pull request" })),
+    bodyFile: S.Option(S.String).pipe(S.annotateKey({ description: "Body file relative to the starting directory" })),
+    base: S.String.pipe(S.annotateKey({ description: "Branch to merge into" })),
+    draft: S.Boolean.pipe(S.annotateKey({ description: "Whether to open the pull request as a draft" }))
+  }).pipe($I.annoteSchema("OpenRequest", { description: "A request to open or stamp a pull request" }))
+) {}
+
+export type { OpenRequest }
+
+/** Builds a request to open or stamp a pull request. */
+export const openRequest = (input: (typeof OpenRequest)["~type.make.in"]) => OpenRequest.make(input)
 
 /** A body file's text. */
 const bodyText = Effect.fn("Pr.bodyText")(function* (file: string): Effect.fn.Return<string, RepoError, Repo> {
@@ -269,13 +275,15 @@ export const openPr = Effect.fn("Pr.open")(function* (
     })
   }
   const body = yield* bodyText(asked.value.bodyFile)
-  const number = yield* github.create({
-    title: asked.value.title,
-    body,
-    base: request.base,
-    head: branch,
-    draft: request.draft
-  })
+  const number = yield* github.create(
+    newPullRequest({
+      title: asked.value.title,
+      body,
+      base: request.base,
+      head: branch,
+      draft: request.draft
+    })
+  )
   const created = yield* github.view(number)
   const result = yield* stampLive({ pr: created, role: "opened", replacement: O.none() })
   return PrOutcome.cases.Opened.make({

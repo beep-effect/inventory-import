@@ -33,6 +33,7 @@ import * as P from "effect/Predicate"
 import { $RepoCliId } from "@beep/identity/packages"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -104,16 +105,25 @@ const EnrolmentList = S.Array(Enrolled)
 
 /** The parts of a `package.json` and a tsconfig that say where a specifier leads. */
 const PackageJson = S.Struct({
-  name: S.optionalKey(S.String),
+  name: S.OptionFromOptionalKey(S.String),
   exports: S.optionalKey(S.Unknown),
   imports: S.optionalKey(S.Unknown)
 })
 const TsConfig = S.Struct({
-  extends: S.optionalKey(S.Union([S.String, S.Array(S.String)])),
-  compilerOptions: S.optionalKey(
+  extends: S.Union([S.String, S.Array(S.String)]).pipe(
+    S.decodeTo(
+      S.Array(S.String),
+      SchemaTransformation.transform({
+        decode: (input) => (P.isString(input) ? [input] : input),
+        encode: (parents) => parents
+      })
+    ),
+    S.withDecodingDefaultKey(Effect.succeed([]))
+  ),
+  compilerOptions: S.OptionFromOptionalKey(
     S.Struct({
-      baseUrl: S.optionalKey(S.String),
-      paths: S.optionalKey(S.Record(S.String, S.Array(S.String)))
+      baseUrl: S.String.pipe(S.withDecodingDefaultKey(Effect.succeed(""))),
+      paths: S.OptionFromOptionalKey(S.Record(S.String, S.Array(S.String)))
     })
   )
 })
@@ -283,7 +293,7 @@ export const ontologyTerms = Effect.fn("OntologyTerms.ontologyTerms")(function* 
       Effect.map(Effect.option(Effect.flatMap(text(file), (json) => decodeJsonc(PackageJson)(file, json))), (decoded) =>
         O.map(decoded, (manifest) => ({
           folder: folderOf(file),
-          name: O.fromUndefinedOr(manifest.name),
+          name: manifest.name,
           exports: P.isString(manifest.exports) ? { ".": [manifest.exports] } : asMap(manifest.exports),
           imports: asMap(manifest.imports)
         }))
@@ -295,17 +305,12 @@ export const ontologyTerms = Effect.fn("OntologyTerms.ontologyTerms")(function* 
       O.map(decoded, (config) => ({
         file,
         // Only a configuration in the repository is followed: one a package ships has no alias of ours.
-        parents: A.map(
-          A.filter(
-            config.extends === undefined ? [] : P.isString(config.extends) ? [config.extends] : config.extends,
-            Str.startsWith(".")
-          ),
-          (parent) => fromRoot(folderOf(file), Str.endsWith(".json")(parent) ? parent : `${parent}.json`)
+        parents: A.map(A.filter(config.extends, Str.startsWith(".")), (parent) =>
+          fromRoot(folderOf(file), Str.endsWith(".json")(parent) ? parent : `${parent}.json`)
         ),
-        own: O.map(O.fromUndefinedOr(config.compilerOptions?.paths), (paths) => ({
-          base: fromRoot(folderOf(file), config.compilerOptions?.baseUrl ?? ""),
-          paths
-        }))
+        own: O.flatMap(config.compilerOptions, ({ baseUrl, paths }) =>
+          O.map(paths, (map) => ({ base: fromRoot(folderOf(file), baseUrl), paths: map }))
+        )
       }))
     )
   const readConfigs = (files: ReadonlyArray<string>) =>

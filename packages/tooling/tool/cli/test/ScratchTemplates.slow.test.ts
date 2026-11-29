@@ -13,6 +13,7 @@
  * @packageDocumentation
  */
 import { describe, expect, it } from "@effect/vitest"
+import { compilerProfileSource } from "./support/rootSources.ts"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
@@ -62,7 +63,7 @@ const templates = proverInstalled
   ? (["probe", "service", "screen", "verify", "served"] as const)
   : (["probe", "service", "screen"] as const)
 
-const copied = ["tsconfig.base.json"]
+const copied = [compilerProfileSource]
 
 /**
  * The scratchpad of the temporary repository, as the CLI keeps it: the root's compiler profile, its package.json and

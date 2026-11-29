@@ -20,6 +20,8 @@ import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import * as S from "effect/Schema"
+import type * as PlatformError from "effect/PlatformError"
+import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
@@ -38,22 +40,33 @@ class Workspace extends S.Opaque<Workspace, { readonly brand: unique symbol }>()
   }).pipe($I.annoteSchema("Workspace", { description: "One workspace folder and its decoded manifest" }))
 ) {}
 
+/** Schema fields for a tool's text streams and exit status. */
+export const toolAnswerFields = {
+  stdout: S.String.pipe(S.annotateKey({ description: "Standard output decoded as text" })),
+  stderr: S.String.pipe(S.annotateKey({ description: "Standard error decoded as text" })),
+  code: S.Int.pipe(S.annotateKey({ description: "The tool’s exit code" }))
+}
+
 /** What a tool answered: its two streams as text and its exit code. */
 class ToolAnswer extends S.Opaque<ToolAnswer, { readonly brand: unique symbol }>()(
   S.Struct({
     bytes: S.Uint8Array.pipe(S.annotateKey({ description: "Standard output as the bytes the tool wrote" })),
-    stdout: S.String,
-    stderr: S.String,
-    code: S.Int
+    ...toolAnswerFields
   }).pipe($I.annoteSchema("ToolAnswer", { description: "A tool’s output and exit code" }))
 ) {}
 
 /** How a tool is run: from which folder (the root), with what on standard input and which variables beside its own. */
 class RunOptions extends S.Opaque<RunOptions, { readonly brand: unique symbol }>()(
   S.Struct({
-    cwd: S.OptionFromOptionalKey(S.String),
-    stdin: S.OptionFromOptionalKey(S.String),
-    env: S.Record(S.String, S.String).pipe(S.OptionFromOptionalKey)
+    cwd: S.String.pipe(
+      S.annotateKey({ description: "Working directory, defaulting to the repository root" }),
+      S.OptionFromOptionalKey
+    ),
+    stdin: S.String.pipe(S.annotateKey({ description: "Text supplied on standard input" }), S.OptionFromOptionalKey),
+    env: S.Record(S.String, S.String).pipe(
+      S.annotateKey({ description: "Environment variables added to the inherited environment" }),
+      S.OptionFromOptionalKey
+    )
   }).pipe($I.annoteSchema("RunOptions", { description: "Settings supplied when starting a tool" }))
 ) {}
 
@@ -279,16 +292,16 @@ export class Repo extends Context.Service<
           concurrency: 1
         }).pipe(Effect.map(A.flatten))
 
-        const start = ({
-          command,
-          args,
-          input
-        }: {
-          readonly command: string
-          readonly args: ReadonlyArray<string>
-          readonly input?: RunOptionsInput
-        }) =>
-          Effect.gen(function* () {
+        const start = Effect.fn("Repo.start")(
+          function* ({
+            command,
+            args,
+            input
+          }: {
+            readonly command: string
+            readonly args: ReadonlyArray<string>
+            readonly input?: RunOptionsInput
+          }): Effect.fn.Return<ToolAnswer, RepoError | PlatformError.PlatformError, Scope.Scope> {
             const runOptions = yield* S.decodeEffect(RunOptions)(input ?? {}).pipe(
               Effect.mapError((cause) => RepoError.make({ path: command, message: cause.message }))
             )
@@ -314,12 +327,13 @@ export class Repo extends Context.Service<
             )
             const bytes = joined(chunks)
             return ToolAnswer.make({ bytes, stdout: decoder.decode(bytes), stderr, code })
-          }).pipe(
-            Effect.scoped,
-            Effect.mapError((cause) =>
+          },
+          Effect.scoped,
+          (effect, { command }) =>
+            Effect.mapError(effect, (cause) =>
               RepoError.make({ path: command, message: `${command} could not be run: ${String(cause)}` })
             )
-          )
+        )
 
         return {
           root,

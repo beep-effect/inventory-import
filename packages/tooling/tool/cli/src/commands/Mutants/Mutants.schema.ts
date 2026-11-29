@@ -9,6 +9,8 @@
  */
 import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import * as A from "effect/Array"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import { RepoFile } from "../../Sync.schema.ts"
@@ -285,3 +287,51 @@ export const TrialClass = LiteralKit(["rule", "proof", "story", "neither", "time
   $I.annoteSchema("TrialClass", { description: "What one run of a mutant found, as a run prints it" })
 )
 export type TrialClass = typeof TrialClass.Type
+
+/** The class a trial prints as. */
+export const classOf: (trial: Trial) => TrialClass = Trial.match({
+  Rule: () => TrialClass.Enum.rule,
+  Proof: () => TrialClass.Enum.proof,
+  Story: () => TrialClass.Enum.story,
+  Neither: () => TrialClass.Enum.neither,
+  TimedOut: () => TrialClass.Enum.timeout,
+  NotApplied: () => TrialClass.Enum.notapplied,
+  NoResult: () => TrialClass.Enum.error
+})
+
+export const whyOf: (trial: Trial) => ReadonlyArray<string> = Trial.match({
+  Rule: (r) => r.why,
+  Proof: (r) => r.why,
+  Story: () => [],
+  Neither: () => [],
+  TimedOut: () => [],
+  NotApplied: () => [],
+  NoResult: () => []
+})
+
+export const storiesOf: (trial: Trial) => ReadonlyArray<string> = Trial.match({
+  Rule: (r) => r.stories,
+  Proof: (r) => r.stories,
+  Story: (r) => r.stories,
+  Neither: () => [],
+  TimedOut: () => [],
+  NotApplied: () => [],
+  NoResult: () => []
+})
+
+/** The notes printed beside a trial. */
+export const noteOf = (trial: Trial): string =>
+  Trial.guards.NotApplied(trial) ? trial.reason : A.join(trial.notes, "; ")
+
+/** The duration of a trial, zero when the mutation could not be applied. */
+export const tookOf = (trial: Trial): Duration.Duration => (Trial.guards.NotApplied(trial) ? Duration.zero : trial.took)
+
+export const rulesOf: (trial: Trial) => ReadonlyArray<string> = Trial.match({
+  Rule: (r) => r.rules,
+  Proof: () => [],
+  Story: () => [],
+  Neither: () => [],
+  TimedOut: () => [],
+  NotApplied: () => [],
+  NoResult: () => []
+})

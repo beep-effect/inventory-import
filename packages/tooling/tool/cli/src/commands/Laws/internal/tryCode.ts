@@ -10,6 +10,9 @@
  *
  * @packageDocumentation
  */
+import { $RepoCliId } from "@beep/identity/packages"
+import { LiteralKit } from "@beep/schema/LiteralKit"
+import * as S from "effect/Schema"
 import * as A from "effect/Array"
 import { identity } from "effect/Function"
 import * as O from "effect/Option"
@@ -39,7 +42,20 @@ export const children = (node: Node): ReadonlyArray<Node> =>
   )
 
 /** What a `try` statement has beside its block: a `catch`, a `finally`, or both. */
-export type TryForm = "catch" | "finally" | "both"
+const TryForm = LiteralKit(["catch", "finally", "both"]).pipe(
+  $RepoCliId
+    .create("commands/Laws/internal/tryCode")
+    .annoteSchema("TryForm", { description: "Which clauses appear beside the try block" })
+)
+type TryForm = typeof TryForm.Type
+export type { TryForm }
+
+/** The scanner's form field carried into rule findings. */
+export const formField = {
+  form: TryForm.pipe(
+    S.annotateKey({ description: "What the statement has beside its block: a catch, a finally, or both" })
+  )
+}
 
 /** One statement a law looks for: its line, from 1, its form, and whether it is in a doc comment's example. */
 export interface StatementAt<Form> {

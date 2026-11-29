@@ -126,9 +126,7 @@ const drift = (
   words: { readonly what: string; readonly found: string; readonly expected: string; readonly text: string }
 ): Drift => Drift.make({ file: at.file, line: lineAt(at.text)(span.start), start: span.start, end: span.end, ...words })
 
-const one = (plan: { readonly drifts?: ReadonlyArray<Drift>; readonly problems?: ReadonlyArray<Problem> }): Plan =>
-  Plan.make({ checked: 1, drifts: plan.drifts ?? [], problems: plan.problems ?? [] })
-const agreed = Plan.make({ checked: 1, drifts: [], problems: [] })
+const agreed = Plan.make({ checked: 1 })
 
 /** Whether a stretch of a file holds a comment, which rewriting the stretch whole would lose. */
 const commentIn = (at: Text, span: { readonly start: number; readonly end: number }): boolean =>
@@ -144,7 +142,8 @@ const blockDrift = (
   words: { readonly what: string; readonly found: string; readonly expected: string; readonly text: string }
 ): Plan =>
   commentIn(at, span)
-    ? one({
+    ? Plan.make({
+        checked: 1,
         problems: [
           Problem.make({
             file: at.file,
@@ -152,8 +151,8 @@ const blockDrift = (
           })
         ]
       })
-    : one({ drifts: [drift(at, span, words)] })
-const nothing = Plan.make({ checked: 0, drifts: [], problems: [] })
+    : Plan.make({ checked: 1, drifts: [drift(at, span, words)] })
+const nothing = Plan.make({ checked: 0 })
 const quoted = (value: string) => `"${value}"`
 const listed = (values: ReadonlyArray<string>) => (A.isReadonlyArrayEmpty(values) ? "nothing" : A.join(values, ", "))
 const inside = (block: FoundBlock) => (found: Found) => found.start > block.start && found.end < block.end
@@ -199,7 +198,8 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* () {
     )
     const block = arrayOf("source")(config.value.text)
     if (O.isNone(block)) {
-      return one({
+      return Plan.make({
+        checked: 1,
         problems: [
           Problem.make({
             file: config.value.file,
@@ -229,7 +229,8 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* () {
       Order.String
     )
     const text = config.value.text
-    const missing = one({
+    const missing = Plan.make({
+      checked: 1,
       problems: [
         Problem.make({
           file: config.value.file,
@@ -289,7 +290,6 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* () {
   const folders = A.map(workspaces, folderOf)
   const coverage = Plan.make({
     checked: folders.length + patterns.length,
-    drifts: [],
     problems: A.appendAll(
       A.map(
         A.filter(folders, (folder) => !A.some(patterns, (pattern) => fits(pattern)(folder))),
@@ -325,7 +325,8 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* () {
     // another file.
     const climbs = Str.startsWith("../")(found.value) || Str.startsWith("node_modules/")(found.value)
     if (!climbs || !(yield* repo.exists(fromRoot))) {
-      return one({
+      return Plan.make({
+        checked: 1,
         problems: [
           Problem.make({
             file: at.file,
@@ -337,7 +338,8 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* () {
       })
     }
     const expected = fromHere(dir, fromRoot)
-    return one({
+    return Plan.make({
+      checked: 1,
       drifts: [
         drift(at, found, { what: `${what}, from the folder's depth`, found: found.value, expected, text: expected })
       ]
@@ -519,7 +521,6 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* () {
       if (O.isNone(block)) {
         return Plan.make({
           checked: wantedScripts.length,
-          drifts: [],
           problems: A.isReadonlyArrayEmpty(missing)
             ? []
             : [
@@ -574,8 +575,7 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* () {
       })
       return Plan.make({
         checked: wantedScripts.length + steps.length,
-        drifts: A.appendAll(adding, completing),
-        problems: []
+        drifts: A.appendAll(adding, completing)
       })
     }),
     { concurrency: 1 }
@@ -678,13 +678,12 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* () {
     )
     const stale = A.filter(written, (pattern) => A.contains(ownCode, pattern))
     if (A.isReadonlyArrayEmpty(missing) && A.isReadonlyArrayEmpty(stale)) {
-      return Plan.make({ checked: wanted.length, drifts: [], problems: [] })
+      return Plan.make({ checked: wanted.length })
     }
     return O.match(block, {
       onNone: () =>
         Plan.make({
           checked: wanted.length,
-          drifts: [],
           problems: [
             Problem.make({
               file: config.value.file,

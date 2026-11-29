@@ -1,4 +1,7 @@
-import { expect, prop } from "@effect/vitest"
+import { expect, it, prop } from "@effect/vitest"
+import * as A from "effect/Array"
+import * as Str from "effect/String"
+import * as O from "effect/Option"
 import * as Arbitrary from "effect/Arbitrary"
 import * as S from "effect/Schema"
 import {
@@ -58,4 +61,13 @@ generates("HintKey", HintKey)
 generates("SchemaIdiomEditHookInput", SchemaIdiomEditHookInput)
 generates("SchemaIdiomHookInput", SchemaIdiomHookInput)
 generates("SchemaIdiomWriteHookInput", SchemaIdiomWriteHookInput)
-generates("SeenHintsJson", SeenHintsJson)
+prop("stored hints generate only SHA-256 digests", [Arbitrary.schema(SeenHintsJson)], ([digests]) => {
+  expect(A.every(digests, (digest) => /^[0-9a-f]{64}$/.test(digest))).toBe(true)
+})
+
+it("filters legacy entries in order and rejects invalid digests on encode", () => {
+  const first = Str.repeat(64)("a")
+  const second = Str.repeat(64)("b")
+  expect(S.decodeOption(SeenHintsJson)(`["legacy","${first}","junk","${second}"]`)).toEqual(O.some([first, second]))
+  expect(S.encodeOption(SeenHintsJson)(["junk"])).toEqual(O.none())
+})

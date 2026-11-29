@@ -30,6 +30,7 @@
  *
  * @packageDocumentation
  */
+import { formField } from "./internal/tryCode.ts"
 import type { TryForm } from "./internal/tryCode.ts"
 import { $RepoCliId } from "@beep/identity/packages"
 import * as A from "effect/Array"
@@ -72,9 +73,7 @@ export const TryFinding = S.TaggedUnion({
   ...statementFindings,
   At: {
     place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" })),
-    form: S.Literals(["catch", "finally", "both"]).pipe(
-      S.annotateKey({ description: "What the statement has beside its block: a catch, a finally, or both" })
-    ),
+    ...formField,
     inExample: S.Boolean.pipe(
       S.annotateKey({ description: "Whether it is in the code example of a doc comment, not in the code" })
     )

@@ -47,7 +47,7 @@ import {
   withReference
 } from "../src/commands/Infra/InfraSetup.task.ts"
 import type { SetupOptions } from "../src/commands/Infra/InfraSetup.task.ts"
-import { Workstation } from "../src/commands/Infra/Workstation.service.ts"
+import { toolAnswer, Workstation } from "../src/commands/Infra/Workstation.service.ts"
 import type { Answer } from "../src/commands/Infra/Workstation.service.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { inTree, json } from "./support/tree.ts"
@@ -162,7 +162,7 @@ const world = (over: Partial<World> = {}): MutableRef.MutableRef<World> =>
     ...over
   })
 
-const answer = (stdout: string, code = 0): Answer => ({ stdout, stderr: code === 0 ? "" : "refused", code })
+const answer = (stdout: string, code = 0): Answer => toolAnswer({ stdout, stderr: code === 0 ? "" : "refused", code })
 
 /** The stand-in workstation: tools that read and change `w`, and a log of everything in order. */
 const standIn = (w: MutableRef.MutableRef<World>): Workstation["Service"] => {
@@ -179,13 +179,13 @@ const standIn = (w: MutableRef.MutableRef<World>): Workstation["Service"] => {
           const asked = line(self, args)
           w.current = { ...w.current, log: [...w.current.log, `ask: ${asked}`] }
           if (self === "op-human" && O.exists(w.current.opDown, (part) => Str.includes(part)(asked))) {
-            return { stdout: "", stderr: `${opDownSaid}\n`, code: 1 }
+            return toolAnswer({ stdout: "", stderr: `${opDownSaid}\n`, code: 1 })
           }
           if (self === "op-human" && O.exists(w.current.opRefuses, (part) => Str.includes(part)(asked))) {
-            return { stdout: "", stderr: `${opRefusedSaid}\n`, code: 1 }
+            return toolAnswer({ stdout: "", stderr: `${opRefusedSaid}\n`, code: 1 })
           }
           if (self === "op-human" && O.exists(w.current.opHeld, (part) => Str.includes(part)(asked))) {
-            return { stdout: "", stderr: `${opHeldSaid}\n`, code: 1 }
+            return toolAnswer({ stdout: "", stderr: `${opHeldSaid}\n`, code: 1 })
           }
           if (Str.includes("/workers/subdomain")(asked)) {
             return O.match(w.current.subdomainError, {
@@ -209,7 +209,8 @@ const standIn = (w: MutableRef.MutableRef<World>): Workstation["Service"] => {
               : answer(json({ authenticated: false, accounts: [] }))
           }
           if (asked === "cf zones list --name beep-effect.com --status active") {
-            if (O.isSome(w.current.zoneFails)) return { stdout: "", stderr: w.current.zoneFails.value, code: 1 }
+            if (O.isSome(w.current.zoneFails))
+              return toolAnswer({ stdout: "", stderr: w.current.zoneFails.value, code: 1 })
             const zones = A.map(A.fromOption(w.current.zone), (id) => ({
               name: "beep-effect.com",
               account: w.current.zoneNamed
@@ -293,7 +294,8 @@ const standIn = (w: MutableRef.MutableRef<World>): Workstation["Service"] => {
             return answer("")
           }
           if (asked === "op-human vault list --format json") {
-            if (O.isSome(w.current.vaultsFail)) return { stdout: "", stderr: w.current.vaultsFail.value, code: 1 }
+            if (O.isSome(w.current.vaultsFail))
+              return toolAnswer({ stdout: "", stderr: w.current.vaultsFail.value, code: 1 })
             return answer(json(w.current.vaults))
           }
           if (Str.startsWith("op-human item list ")(asked)) return answer(json(w.current.items))
@@ -1796,7 +1798,7 @@ describe("infra setup: who did not answer", () => {
   it.effect("cf answering with an error shows cf's words; an answer it cannot read is said as that", () =>
     Effect.gen(function* () {
       const words = "Authentication error [code: 10001]"
-      const refused = world({ verifyRaw: O.some({ stdout: "", stderr: words, code: 1 }) })
+      const refused = world({ verifyRaw: O.some(toolAnswer({ stdout: "", stderr: words, code: 1 })) })
       const first = yield* run(refused, options(), untouched, own)
       expect(O.getOrElse(first.stopped, () => "")).toContain(`\`cf accounts tokens verify\` failed: ${words}`)
       // A verify that failed decides nothing about the token, and says so.
@@ -1804,7 +1806,7 @@ describe("infra setup: who did not answer", () => {
       expect(O.getOrElse(first.stopped, () => "")).toContain("That decides nothing about the token")
       expect(O.getOrElse(first.stopped, () => "")).not.toContain("did not verify")
       expect(O.getOrElse(first.stopped, () => "")).not.toContain("1Password did not answer")
-      const garbled = world({ verifyRaw: O.some({ stdout: "not json", stderr: "", code: 0 }) })
+      const garbled = world({ verifyRaw: O.some(toolAnswer({ stdout: "not json", stderr: "", code: 0 })) })
       const second = yield* run(garbled, options(), untouched, own)
       expect(O.getOrElse(second.stopped, () => "")).toContain(
         "`cf accounts tokens verify` answered something this command cannot read"

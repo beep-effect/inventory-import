@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+import { patchHeader } from "./Patches.schema.ts"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
@@ -94,7 +95,7 @@ export const builtText = (set: PatchSet): string =>
  * @category rules
  */
 export const headerOf = (set: PatchSet): O.Option<PatchHeader> => {
-  const headers = A.getSomes(A.map(set.patches, (patch) => patch.read.header))
+  const headers = A.getSomes(A.map(set.patches, (patch) => patchHeader(patch.read)))
   const first = A.head(headers)
   return O.filter(
     first,
@@ -142,22 +143,21 @@ const failed = (path: string, what: string) => (said: string) =>
  *
  * @category rules
  */
-export const inTempFolder = <Value, E, R>(
+export const inTempFolder = Effect.fn("Patches.inTempFolder")(function* <Value, E, R>(
   use: (dir: string) => Effect.Effect<Value, E, R>
-): Effect.Effect<Value, E | RepoError, R | Repo> =>
-  Effect.gen(function* () {
-    const repo = yield* Repo
-    return yield* Effect.acquireUseRelease(
-      Effect.gen(function* () {
-        const made = yield* repo.run("mktemp", ["-d"])
-        const dir = Str.trim(made.stdout)
-        if (made.code !== 0 || Str.isEmpty(dir)) return yield* failed("mktemp", "no temporary folder")(made.stderr)
-        return dir
-      }),
-      use,
-      (dir) => Effect.ignore(repo.remove(dir))
-    )
-  })
+): Effect.fn.Return<Value, E | RepoError, R | Repo> {
+  const repo = yield* Repo
+  return yield* Effect.acquireUseRelease(
+    Effect.gen(function* () {
+      const made = yield* repo.run("mktemp", ["-d"])
+      const dir = Str.trim(made.stdout)
+      if (made.code !== 0 || Str.isEmpty(dir)) return yield* failed("mktemp", "no temporary folder")(made.stderr)
+      return dir
+    }),
+    use,
+    (dir) => Effect.ignore(repo.remove(dir))
+  )
+})
 
 /**
  * Unpacks a kept file (an npm tarball, whose files are under `package/`) into a folder, as the package's root.

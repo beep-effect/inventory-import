@@ -35,14 +35,19 @@ describe("repository operation call forms", () => {
         const direct = yield* repo.run("git", ["--version"])
         const piped = yield* pipe("git", repo.run(["--version"]))
         const stdin = "repository input\n"
-        const configured = yield* repo.run("cat", [], { stdin })
-        const pipedConfigured = yield* pipe("cat", repo.run([], { stdin }))
+        const cwd = repo.join(repo.root, "tools")
+        yield* repo.write(repo.join(cwd, "README.md"), "fixture")
+        const options = { cwd, stdin, env: { REPO_CLI_TEST_VALUE: "from the caller" } }
+        const args = ["-c", 'printf "%s\\n" "$PWD" "$REPO_CLI_TEST_VALUE"; cat']
+        const configured = yield* repo.run("sh", args, options)
+        const pipedConfigured = yield* pipe("sh", repo.run(args, options))
+        const expected = `${cwd}\nfrom the caller\n${stdin}`
         expect(direct.code).toBe(0)
         expect(piped.stdout).toBe(direct.stdout)
         expect(configured.code).toBe(0)
-        expect(configured.stdout).toBe(stdin)
+        expect(configured.stdout).toBe(expected)
         expect(pipedConfigured.code).toBe(0)
-        expect(pipedConfigured.stdout).toBe(stdin)
+        expect(pipedConfigured.stdout).toBe(expected)
       })
     )
   )

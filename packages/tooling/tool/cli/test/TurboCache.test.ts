@@ -20,7 +20,7 @@ import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
 import { Repo } from "../src/Repo.service.ts"
 import { decodeJsonc } from "../src/Sync.rules.ts"
-import { rootSources } from "./support/rootSources.ts"
+import { compilerProfileSource, rootSources } from "./support/rootSources.ts"
 
 const here = Repo.layer().pipe(Layer.provide(Digest.layerWebCrypto), Layer.provide(NodeServices.layer))
 
@@ -126,8 +126,15 @@ layer(here)("turbo's results, shared between machines", (it) => {
                 O.toArray,
                 A.flatten
               )
-            : []
+            : file === "packages/tooling/tool/cli/turbo.json"
+              ? R.get(decoded.tasks, "test").pipe(
+                  O.flatMap((task) => task.inputs),
+                  O.toArray,
+                  A.flatten
+                )
+              : []
         )
+        expect(inputs).toContain("$TURBO_EXTENDS$")
         // A file is covered by its own path from the root, a folder by every file under it.
         const uncovered = A.filter(
           rootSources,
@@ -135,5 +142,22 @@ layer(here)("turbo's results, shared between machines", (it) => {
         )
         expect(A.map(uncovered, ({ path }) => path)).toEqual([])
       })
+  )
+
+  it.effect("includes the root compiler profile in the CLI slow task and inherits its shared inputs", () =>
+    Effect.gen(function* () {
+      const files = yield* turboFiles
+      const slow = A.flatMap(files, ({ file, decoded }) =>
+        file === "packages/tooling/tool/cli/turbo.json"
+          ? R.get(decoded.tasks, "test:slow").pipe(
+              O.flatMap((task) => task.inputs),
+              O.toArray,
+              A.flatten
+            )
+          : []
+      )
+      expect(slow).toContain(`$TURBO_ROOT$/${compilerProfileSource}`)
+      expect(slow).toContain("$TURBO_EXTENDS$")
+    })
   )
 })

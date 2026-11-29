@@ -70,6 +70,7 @@ import { silencings } from "./internal/directives.ts"
 import { ledgerAgainst, ledgersFolder, readLedger, Standing, standingOf, standingWords } from "./internal/ledger.ts"
 import { oxlintReport } from "./internal/oxlintReport.ts"
 import { readPromises } from "./internal/promiseCode.ts"
+import { useField } from "./internal/promiseCode.ts"
 import type { PromiseUse } from "./internal/promiseCode.ts"
 
 const $I = $RepoCliId.create("commands/Laws/Promises.rules")
@@ -155,9 +156,7 @@ export const PromiseFinding = S.TaggedUnion({
   },
   At: {
     place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" })),
-    use: S.Literals(["async", "await", "new", "static", "type", "chain", "run", "value"]).pipe(
-      S.annotateKey({ description: "What the use of a Promise is" })
-    )
+    ...useField
   },
   Standing: {
     file: S.String.pipe(S.annotateKey({ description: "A listed file whose number of uses moved" })),

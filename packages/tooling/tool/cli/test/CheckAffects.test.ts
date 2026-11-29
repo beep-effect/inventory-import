@@ -11,7 +11,7 @@ import { GitHubLive } from "../src/commands/Pr/GitHub.service.ts"
 import { Vitest } from "../src/commands/Mutants/Vitest.service.ts"
 import { Workstation } from "../src/commands/Infra/Workstation.service.ts"
 import { inTree, json, onMain } from "./support/tree.ts"
-import * as Result from "effect/Result"
+import { assertFailure } from "@effect/vitest/utils"
 import * as TestConsole from "effect/testing/TestConsole"
 import * as Command from "effect/cli/Command"
 import { rootCommand } from "@beep/repo-cli/Root"
@@ -35,7 +35,7 @@ import {
   affectsSentence,
   affectsVerdict
 } from "../src/commands/Check/CheckAffects.schema.ts"
-import type { RepoError } from "../src/Cli.errors.ts"
+import { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 
 const pkg = (name: string, dir: string, dependencies: ReadonlyArray<string> = []) =>
@@ -231,14 +231,60 @@ layer(TestConsole.layer)("check affects through the root command", (it) => {
     )
   )
 
+  it.effect("prints the dependency file changed in a commit after the base", () => {
+    const file = "packages/leaf/tracked.ts"
+    return inTree(
+      { ...commandTree, [file]: "export const before = 1\n" },
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        yield* onMain()
+        const base = yield* repo.run("git", ["update-ref", "refs/remotes/origin/main", "main"])
+        expect(base.code).toBe(0)
+        yield* repo.write(repo.join(repo.root, file), "export const after = 2\n")
+        const committed = yield* repo.run("git", [
+          "-c",
+          "user.name=Test",
+          "-c",
+          "user.email=test@example.test",
+          "-c",
+          "commit.gpgsign=false",
+          "commit",
+          "-qm",
+          "edit tracked dependency",
+          "--",
+          file
+        ])
+        expect(committed.code).toBe(0)
+        const before = yield* TestConsole.logLines
+        yield* runRoot
+        const lines = yield* TestConsole.logLines
+        const logs = A.drop(lines, before.length)
+        expect(A.some(A.map(logs, String), Str.includes(file))).toBe(true)
+        expect(A.last(logs)).toEqual(O.some("run=true"))
+      })
+    )
+  })
+
   it.effect("fails without a base and prints no decision", () =>
     inTree(
       commandTree,
       Effect.gen(function* () {
+        const repo = yield* Repo
         yield* onMain()
+        const head = yield* repo.run("git", ["log", "-1", "--format=%s", "HEAD"])
+        expect([head.code, Str.trim(head.stdout)]).toEqual([0, "main"])
+        const origin = yield* repo.run("git", ["show-ref", "--verify", "--quiet", "refs/remotes/origin/main"])
+        expect(origin.code).toBe(1)
         const before = yield* TestConsole.logLines
         const result = yield* Effect.result(runRoot)
-        expect(Result.isFailure(result)).toBe(true)
+        assertFailure(
+          result,
+          RepoError.make({
+            path: "origin/main",
+            message:
+              "Cannot find a merge base of HEAD with origin/main: fetch it (CI needs fetch-depth: 0), then retry."
+          })
+        )
         const logs = yield* TestConsole.logLines
         expect(A.some(A.map(A.drop(logs, before.length), String), Str.startsWith("run="))).toBe(false)
       })

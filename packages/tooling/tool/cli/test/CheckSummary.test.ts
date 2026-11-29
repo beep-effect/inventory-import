@@ -1,8 +1,9 @@
 import { assertDefined, assertFailure, assertSome } from "@effect/vitest/utils"
-import { describe, expect, it } from "@effect/vitest"
+import { describe, expect, it, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Arbitrary from "effect/Arbitrary"
 import * as S from "effect/Schema"
+import * as TestConsole from "effect/testing/TestConsole"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
@@ -430,6 +431,47 @@ describe("check summary", () => {
           O.some("packages/catalog/domain/src/Words.rules.ts")
         )
         expect(checkSentence(failure).text).toContain("Run without `--check` to fix")
+      })
+    )
+  )
+})
+
+layer(TestConsole.layer)("failing checks report their own run", (it) => {
+  const oldRun = {
+    ".turbo/runs/001.json": record([task("//#older", 1, "", ".turbo/older.log")], 1, 1),
+    ".turbo/older.log": "Error: older diagnostic\n"
+  }
+  it.effect("prints the fresh failing task and preserves the child exit code", () =>
+    inTree(
+      oldRun,
+      Effect.gen(function* () {
+        const result = yield* Effect.result(
+          checkRun([
+            "sh",
+            "-c",
+            'printf "%s" "$1" > .turbo/runs/002.json; printf "%s\n" "Error: fresh diagnostic" > .turbo/fresh.log; exit 7',
+            "runner",
+            record([task("//#fresh", 7, "", ".turbo/fresh.log")], 1, 1)
+          ])
+        )
+        assertFailure(result, CheckRunFailed.make({ code: 7 }))
+        const lines = yield* TestConsole.errorLines
+        const errors = A.join(A.map(lines, String), "\n")
+        expect(errors).toContain("Error: fresh diagnostic")
+        expect(errors).not.toContain("Error: older diagnostic")
+      })
+    )
+  )
+  it.effect("reports the missing fresh record instead of attributing an old failure", () =>
+    inTree(
+      oldRun,
+      Effect.gen(function* () {
+        const result = yield* Effect.result(checkRun(["sh", "-c", "exit 7"]))
+        assertFailure(result, CheckRunFailed.make({ code: 7 }))
+        const lines = yield* TestConsole.errorLines
+        const errors = A.join(A.map(lines, String), "\n")
+        expect(errors).toContain(".turbo/runs (no new record from this run)")
+        expect(errors).not.toContain("Error: older diagnostic")
       })
     )
   )

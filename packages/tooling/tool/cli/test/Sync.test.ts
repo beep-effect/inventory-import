@@ -128,6 +128,18 @@ const keepsOnce = (own: ReadonlyArray<Drift>): boolean => {
   return A.every(kept, (count, i) => count === expected[i])
 }
 
+/** Conflicts share a file and a start, or intersect, unless the replacements are identical. */
+const permitted = (drifts: ReadonlyArray<Drift>): boolean =>
+  A.every(drifts, (left, index) =>
+    A.every(A.drop(drifts, index + 1), (right) => {
+      if (left.file !== right.file) return true
+      const [first, second] = left.start <= right.start ? [left, right] : [right, left]
+      return first.start === second.start
+        ? first.end === second.end && first.text === second.text
+        : first.end <= second.start
+    })
+  )
+
 /**
  * Repairs drawn the way a plan's meet: two files and a dozen offsets, so two repairs of one file often touch the same
  * characters. Each is decoded through `Drift` and the whole through `Plan`, which decide what a plan may hold.
@@ -181,20 +193,27 @@ describe("a plan's repairs, generated from the schema", () => {
     expect(plan(adjacent)).toEqual(O.some(Plan.make({ checked: 1, drifts: [first, adjacent], problems: [] })))
   })
 
-  // Repairs of one file that meet: a plan that holds them keeps every character once all the same, and a plan of
-  // repairs that would write a character twice is refused.
   it.prop(
-    "a plan of repairs that meet in one file is refused unless they keep each character once",
-    [Arbitrary.schema(S.Array(Candidate).check(S.isMaxLength(5)))],
-    ([candidates]) => {
-      // Each candidate a drift may be, and the plan of all of them.
-      const valid = A.filter(candidates, (candidate) => O.isSome(S.decodeOption(Drift)(candidate)))
-      const drifts = A.getSomes(A.map(valid, (candidate) => S.decodeOption(Drift)(candidate)))
-      const plan = S.decodeOption(Plan)({ checked: valid.length, drifts: valid, problems: [] })
-      const byFile = R.toEntries(A.groupBy(drifts, (drift) => drift.file))
-      const writesTwice = A.some(byFile, ([, own]) => !keepsOnce(own))
-      if (writesTwice) expect(O.isNone(plan)).toBe(true)
-      if (O.isSome(plan)) expect(writesTwice).toBe(false)
+    "decodes every compatible list and refuses every conflict",
+    [Arbitrary.schema(S.Array(Candidate).check(S.isMaxLength(5))), Arbitrary.schema(S.Natural)],
+    ([candidates, offset]) => {
+      const valid = A.getSomes(A.map(candidates, (candidate) => S.decodeOption(Drift)(candidate)))
+      const start = offset % 10
+      const at = (start: number, end: number, text: string) =>
+        Drift.make({ file: "a.ts", line: 1, what: "a place", found: "x", expected: "y", start, end, text })
+      for (const drifts of [
+        valid,
+        [at(start, start + 1, "a"), at(start + 2, start + 3, "b"), at(start + 4, start + 5, "c")],
+        [at(start, start, "same"), at(start, start, "same")],
+        [at(start, start, "first"), at(start, start, "second")]
+      ]) {
+        const plan = S.decodeOption(Plan)({ checked: drifts.length, drifts, problems: [] })
+        expect(O.isSome(plan)).toBe(permitted(drifts))
+      }
     }
   )
+
+  it("starts with empty collections when only the checked count is supplied", () => {
+    expect(Plan.make({ checked: 1 })).toMatchObject({ checked: 1, drifts: [], problems: [] })
+  })
 })

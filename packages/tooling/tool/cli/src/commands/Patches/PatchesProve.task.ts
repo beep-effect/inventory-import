@@ -16,6 +16,7 @@
  *
  * @packageDocumentation
  */
+import { patchHeader, patchPreparation } from "./Patches.schema.ts"
 import { $RepoCliId } from "@beep/identity/packages"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -136,13 +137,7 @@ export const withoutPatches = Effect.fn("PatchesProve.withoutPatches")(function*
   return taken.code === 0 ? O.none<string>() : O.some(firstLine(taken.stderr))
 })
 
-/** A package put into a folder with some of its patches left out. */
-export interface Without {
-  /** What stopped the package without any patch from being made, when something did. */
-  readonly said: O.Option<string>
-  /** The patches that were to be applied and did not apply: each was written on top of one that was left out. */
-  readonly refused: ReadonlyArray<PatchFile>
-}
+export type { Without } from "./Patches.schema.ts"
 
 /**
  * Puts a package into a folder with every patch of it applied, in order, but the ones named: the package as it would
@@ -158,7 +153,7 @@ export const withoutSome = Effect.fn("PatchesProve.withoutSome")(function* (
   into: string
 ) {
   const said = yield* withoutPatches(set, name, appliesTo, into)
-  if (O.isSome(said)) return { said, refused: A.empty<PatchFile>() } satisfies Without
+  if (O.isSome(said)) return patchPreparation.Stopped.make({ reason: said.value })
   const refused = yield* Effect.reduce(
     set.patches,
     () => A.empty<PatchFile>(),
@@ -169,7 +164,7 @@ export const withoutSome = Effect.fn("PatchesProve.withoutSome")(function* (
             answer.code === 0 ? refused : A.append(refused, file)
           )
   )
-  return { said, refused } satisfies Without
+  return patchPreparation.Attempted.make({ refused })
 })
 
 /**
@@ -222,7 +217,7 @@ export const patchesProve = Effect.fn("PatchesProve.patchesProve")(function* () 
 
     const proveOne = Effect.fnUntraced(function* (file: PatchFile) {
       const named = O.getOrElse(
-        O.map(file.read.header, (own) => own.test),
+        O.map(patchHeader(file.read), (own) => own.test),
         () => header.test
       )
       const testFile = repo.join(repo.root, patchesFolder, named)
@@ -239,7 +234,7 @@ export const patchesProve = Effect.fn("PatchesProve.patchesProve")(function* () 
         [file.name],
         repo.join(copy, installedAt(header.package))
       )
-      if (O.isSome(left.said)) return notRun(left.said.value)
+      if (patchPreparation.isStopped(left)) return notRun(left.reason)
       const without = yield* runIn(copy, testFile)
       if (O.isNone(without.counts)) return notRun(without.said)
       if (without.counts.value.numFailedTests === 0) {
@@ -260,7 +255,7 @@ export const patchesProve = Effect.fn("PatchesProve.patchesProve")(function* () 
         later,
         repo.join(beside, installedAt(header.package))
       )
-      if (O.isSome(kept.said)) return notRun(kept.said.value)
+      if (patchPreparation.isStopped(kept)) return notRun(kept.reason)
       if (A.isReadonlyArrayNonEmpty(kept.refused)) {
         return notRun(
           `with ${listed(later)} left out, ${listed(A.map(kept.refused, (other) => other.name))} does not apply`

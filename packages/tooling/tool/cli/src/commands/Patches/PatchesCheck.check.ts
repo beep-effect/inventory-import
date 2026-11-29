@@ -16,6 +16,7 @@
  *
  * @packageDocumentation
  */
+import { patchHeader, patchReadGuards } from "./Patches.schema.ts"
 import { $RepoCliId } from "@beep/identity/packages"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -199,18 +200,20 @@ const { cases } = PatchesCheckFinding
 /** What a patch file says of itself: its name, its header and its test. */
 const ofItself = Effect.fn("PatchesCheck.ofItself")(function* (file: PatchFile) {
   const repo = yield* Repo
-  const test = O.map(file.read.header, (header) => `${patchesFolder}/${header.test}`)
+  const test = O.map(patchHeader(file.read), (header) => `${patchesFolder}/${header.test}`)
   const testThere = yield* O.match(test, {
     onNone: () => Effect.succeed(true),
     onSome: (path) => repo.exists(repo.join(repo.root, path))
   })
   return A.flatten([
     named.test(file.name) ? none : one(cases.BadName.make({ patch: file.file })),
-    file.read.hasHeader
-      ? A.map(file.read.missing, (field) => cases.MissingField.make({ patch: file.file, field }))
-      : one(cases.NoHeader.make({ patch: file.file })),
+    patchReadGuards.Absent(file.read)
+      ? one(cases.NoHeader.make({ patch: file.file }))
+      : patchReadGuards.Incomplete(file.read)
+        ? A.map(file.read.missing, (field) => cases.MissingField.make({ patch: file.file, field }))
+        : none,
     A.isReadonlyArrayEmpty(file.read.touched) ? one(cases.NoDiff.make({ patch: file.file })) : none,
-    O.match(file.read.header, {
+    O.match(patchHeader(file.read), {
       onNone: () => none,
       onSome: (header) =>
         header.upstream === notYetReported || address.test(header.upstream)
@@ -383,7 +386,9 @@ export const patchesCheck = Effect.fn("PatchesCheck.patchesCheck")(function* () 
   // A test is one patch's: the first to name it keeps it, and each later one is told whose it is.
   const naming = A.flatMap(sets, (set) =>
     A.flatMap(set.patches, (file) =>
-      O.toArray(O.map(file.read.header, (header) => ({ patch: file.file, test: `${patchesFolder}/${header.test}` })))
+      O.toArray(
+        O.map(patchHeader(file.read), (header) => ({ patch: file.file, test: `${patchesFolder}/${header.test}` }))
+      )
     )
   )
   const shared = A.flatMap(naming, (one, index) =>

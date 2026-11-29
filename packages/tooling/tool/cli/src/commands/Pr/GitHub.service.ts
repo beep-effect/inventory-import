@@ -24,19 +24,33 @@ import { PullRequest } from "./Sources.schema.ts"
 const $I = $RepoCliId.create("commands/Pr/GitHub.service")
 
 /** What `gh pr create` is asked for. */
-export interface NewPullRequest {
-  readonly title: string
-  readonly body: string
-  readonly base: string
-  readonly head: string
-  readonly draft: boolean
-}
+class NewPullRequest extends S.Opaque<NewPullRequest, { readonly brand: unique symbol }>()(
+  S.Struct({
+    title: S.String.pipe(S.annotateKey({ description: "Title of the pull request" })),
+    body: S.String.pipe(S.annotateKey({ description: "Body sent to GitHub" })),
+    base: S.String.pipe(S.annotateKey({ description: "Branch to merge into" })),
+    head: S.String.pipe(S.annotateKey({ description: "Branch to merge from" })),
+    draft: S.Boolean.pipe(S.annotateKey({ description: "Whether the pull request starts as a draft" }))
+  }).pipe($I.annoteSchema("NewPullRequest", { description: "A pull request creation request" }))
+) {}
+
+export type { NewPullRequest }
+
+/** Builds a pull request creation request. */
+export const newPullRequest = (input: (typeof NewPullRequest)["~type.make.in"]) => NewPullRequest.make(input)
 
 /** A pull request's new body. */
-export interface BodyUpdate {
-  readonly number: PrNumber
-  readonly body: string
-}
+class BodyUpdate extends S.Opaque<BodyUpdate, { readonly brand: unique symbol }>()(
+  S.Struct({
+    number: PrNumber.pipe(S.annotateKey({ description: "Number of the pull request" })),
+    body: S.String.pipe(S.annotateKey({ description: "Replacement body" }))
+  }).pipe($I.annoteSchema("BodyUpdate", { description: "A request to replace a pull request body" }))
+) {}
+
+export type { BodyUpdate }
+
+/** Builds a request to replace a pull request body. */
+export const bodyUpdate = (input: (typeof BodyUpdate)["~type.make.in"]) => BodyUpdate.make(input)
 
 /**
  * The repository's pull requests on GitHub.
@@ -69,11 +83,6 @@ class BodyPatch extends S.Opaque<BodyPatch, { readonly brand: unique symbol }>()
     $I.annoteSchema("BodyPatch", { description: "The JSON document that sets a pull request's body" })
   )
 ) {}
-
-const decodeList = S.decodeUnknownEffect(S.fromJsonString(S.Array(PullRequest)))
-const decodeOne = S.decodeUnknownEffect(S.fromJsonString(PullRequest))
-const encodePatch = S.encodeEffect(S.fromJsonString(BodyPatch))
-const decodeNumber = S.decodeUnknownEffect(S.FiniteFromString.pipe(S.decodeTo(PrNumber)))
 
 /**
  * The real GitHub: `gh` started from the repository's root, for the repository its `origin` names.
@@ -112,7 +121,9 @@ export const GitHubLive: Layer.Layer<GitHub, never, Repo> = Layer.effect(
         args: ["pr", "list", "--head", branch, "--state", "open", "--json", FIELDS],
         stdin: ""
       })
-      const found = yield* decodeList(said).pipe(Effect.mapError(undecoded(step)))
+      const found = yield* S.decodeEffect(PullRequest.pipe(S.Array, S.fromJsonString))(said).pipe(
+        Effect.mapError(undecoded(step))
+      )
       return A.head(found)
     })
 
@@ -121,7 +132,7 @@ export const GitHubLive: Layer.Layer<GitHub, never, Repo> = Layer.effect(
     ): Effect.fn.Return<PullRequest, RepoError> {
       const step = `Reading pull request #${number}`
       const said = yield* gh({ step, args: ["pr", "view", `${number}`, "--json", FIELDS], stdin: "" })
-      return yield* decodeOne(said).pipe(Effect.mapError(undecoded(step)))
+      return yield* S.decodeEffect(S.fromJsonString(PullRequest))(said).pipe(Effect.mapError(undecoded(step)))
     })
 
     const create: GitHubShape["create"] = Effect.fn("GitHub.create")(function* (
@@ -149,14 +160,18 @@ export const GitHubLive: Layer.Layer<GitHub, never, Repo> = Layer.effect(
       if (O.isNone(number)) {
         return yield* RepoError.make({ path: "gh", message: `${step}: gh printed no pull request address: ${said}` })
       }
-      return yield* decodeNumber(number.value).pipe(Effect.mapError(undecoded(step)))
+      return yield* S.decodeEffect(S.FiniteFromString.pipe(S.decodeTo(PrNumber)))(number.value).pipe(
+        Effect.mapError(undecoded(step))
+      )
     })
 
     const setBody: GitHubShape["setBody"] = Effect.fn("GitHub.setBody")(function* (
       update: BodyUpdate
     ): Effect.fn.Return<void, RepoError> {
       const step = `Writing the body of pull request #${update.number}`
-      const document = yield* encodePatch(BodyPatch.make({ body: update.body })).pipe(Effect.mapError(undecoded(step)))
+      const document = yield* S.encodeEffect(S.fromJsonString(BodyPatch))(BodyPatch.make({ body: update.body })).pipe(
+        Effect.mapError(undecoded(step))
+      )
       yield* gh({
         step,
         args: ["api", "-X", "PATCH", `repos/{owner}/{repo}/pulls/${update.number}`, "--input", "-", "--silent"],

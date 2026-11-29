@@ -15,7 +15,7 @@ import * as Ref from "effect/Ref"
 import * as Str from "effect/String"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { GitHub } from "../src/commands/Pr/GitHub.service.ts"
-import { openPr, outcomeLines, previewFooter, replaceBody } from "../src/commands/Pr/Pr.task.ts"
+import { openPr, openRequest, outcomeLines, previewFooter, replaceBody } from "../src/commands/Pr/Pr.task.ts"
 import { END_MARKER, START_MARKER } from "../src/commands/Pr/Provenance.rules.ts"
 import { SessionSources } from "../src/commands/Pr/SessionSources.service.ts"
 import type { PullRequest } from "../src/commands/Pr/Sources.schema.ts"
@@ -98,7 +98,12 @@ const withStandIns = <A, E>(
   table: SourceTable = SESSION.table
 ) => standingIn({ open, scenario: () => effect, table })
 
-const request = { title: O.some("feat: the demo"), bodyFile: O.some("body.md"), base: "main", draft: false }
+const request = openRequest({
+  title: O.some("feat: the demo"),
+  bodyFile: O.some("body.md"),
+  base: "main",
+  draft: false
+})
 
 const BODY = "## What changed\n\nThe demo plan.\n\nGenerated with Claude Code\n"
 
@@ -153,7 +158,7 @@ describe("pr open", () => {
             Repo | GitHub | SessionSources
           > {
             yield* openPr(request)
-            return yield* openPr({ ...request, title: O.none(), bodyFile: O.none() })
+            return yield* openPr(openRequest({ ...request, title: O.none(), bodyFile: O.none() }))
           })
         })
         const writes = yield* Ref.get(github.writes)
@@ -201,14 +206,7 @@ describe("pr open", () => {
       {},
       Effect.gen(function* () {
         yield* onBranch({ branch: "feat/demo", pushed: false })
-        const github = yield* standInGitHub([])
-        const sources = yield* standInSources(SESSION.table)
-        const refused = yield* openPr(request).pipe(
-          Effect.provideService(GitHub, github.service),
-          Effect.provideService(SessionSources, sources.service),
-          withEnv(SESSION.env),
-          Effect.flip
-        )
+        const { result: refused, github } = yield* withStandIns([], openPr(request).pipe(Effect.flip))
         const created = yield* Ref.get(github.created)
         expect(refused.message).toBe(
           "pr open: origin has no feat/demo. Push it first: `git push -u origin feat/demo`, then run this again."
@@ -281,7 +279,10 @@ describe("pr open", () => {
       {},
       Effect.gen(function* () {
         yield* onBranch({ branch: "feat/demo", pushed: true })
-        const { result } = yield* withStandIns([], openPr({ ...request, title: O.none() }).pipe(Effect.flip))
+        const { result } = yield* withStandIns(
+          [],
+          openPr(openRequest({ ...request, title: O.none() })).pipe(Effect.flip)
+        )
         expect(result.message).toBe(
           "pr open: no pull request is open for feat/demo; opening one needs --title and --body-file."
         )

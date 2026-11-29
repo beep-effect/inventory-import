@@ -28,6 +28,7 @@
  */
 import * as P from "effect/Predicate"
 import { syncSpan } from "../../Sync.rules.ts"
+import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import { $RepoCliId } from "@beep/identity/packages"
 import * as A from "effect/Array"
@@ -51,6 +52,36 @@ import { versionSyncPlan } from "../VersionSync/VersionSync.task.ts"
 const $I = $RepoCliId.create("commands/Deps/Deps.rules")
 
 /**
+ * A held group's label as its reason and, after " To move: ", what moves it by hand.
+ *
+ * @example
+ * heldBecause("Pinned as one set. To move: `bun run alchemy:repin -- main`")
+ * // { reason: "Pinned as one set.", move: some("`bun run alchemy:repin -- main`") }
+ *
+ * @category rules
+ */
+export const heldBecause = (label: string): { readonly reason: string; readonly move: O.Option<string> } => {
+  const parts = Str.split(" To move: ")(label)
+  return parts.length < 2
+    ? { reason: Str.trim(label), move: O.none() }
+    : { reason: Str.trim(parts[0] ?? ""), move: O.some(Str.trim(A.join(A.drop(parts, 1), " To move: "))) }
+}
+
+const HoldLabel = S.String.pipe(
+  S.decodeTo(
+    S.Struct({ reason: S.String, move: S.Option(S.String) }),
+    SchemaTransformation.transform({
+      decode: heldBecause,
+      encode: ({ reason, move }) =>
+        O.match(move, {
+          onNone: () => reason,
+          onSome: (instruction) => `${reason} To move: ${instruction}`
+        })
+    })
+  )
+)
+
+/**
  * The parts of `.syncpackrc.json` that say which dependencies are held back, and why.
  *
  * @category schemas
@@ -59,9 +90,9 @@ export class SyncpackFile extends S.Class<SyncpackFile, { readonly brand: unique
   {
     updateGroups: S.Array(
       S.Struct({
-        label: S.String.pipe(
+        label: HoldLabel.pipe(
           S.annotateKey({ description: "Why the group is held: shown at each run" }),
-          S.OptionFromOptionalKey
+          S.withDecodingDefaultKey(Effect.succeed("held in .syncpackrc.json, with no reason written"))
         ),
         dependencies: S.String.pipe(
           S.Array,
@@ -91,22 +122,6 @@ class Hold extends S.Opaque<Hold, { readonly brand: unique symbol }>()(
   }).pipe($I.annoteSchema("Hold", { description: "One dependency hold and its reason" }))
 ) {}
 
-/**
- * A held group's label as its reason and, after " To move: ", what moves it by hand.
- *
- * @example
- * heldBecause("Pinned as one set. To move: `bun run alchemy:repin -- main`")
- * // { reason: "Pinned as one set.", move: some("`bun run alchemy:repin -- main`") }
- *
- * @category rules
- */
-export const heldBecause = (label: string): { readonly reason: string; readonly move: O.Option<string> } => {
-  const parts = Str.split(" To move: ")(label)
-  return parts.length < 2
-    ? { reason: Str.trim(label), move: O.none() }
-    : { reason: Str.trim(parts[0] ?? ""), move: O.some(Str.trim(A.join(A.drop(parts, 1), " To move: "))) }
-}
-
 /** One place a package.json asks for a dependency. */
 class Ask extends S.Opaque<Ask, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -118,7 +133,14 @@ class Ask extends S.Opaque<Ask, { readonly brand: unique symbol }>()(
 ) {}
 
 const versionNumber = S.declare(
-  (value): value is number => P.isNumber(value) && value >= 0 && (Number.isInteger(value) || value === Infinity)
+  (value): value is number => P.isNumber(value) && value >= 0 && (Number.isInteger(value) || value === Infinity),
+  {
+    toCodecArbitrary: () =>
+      S.link<number>()(S.Union([S.Natural, S.Finite.check(S.isGreaterThanOrEqualTo(2 ** 53)), S.Null]), {
+        decode: SchemaGetter.transform((value) => (P.isNull(value) ? Infinity : value)),
+        encode: SchemaGetter.forbiddenEncoding
+      })
+  }
 ).pipe(
   $I.annoteSchema("VersionNumber", { description: "An integer from a digit sequence, including numeric overflow" })
 )
@@ -140,7 +162,7 @@ class Version extends S.Opaque<Version, { readonly brand: unique symbol }>()(
  *
  * @category rules
  */
-export const versionOf = (text: string): O.Option<Version> => S.decodeOption(DependencyVersion)(text)
+export const versionOf = (text: string): O.Option<Version> => S.decodeOption(dependencyVersion.fromString)(text)
 
 const versionPattern = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/
 const VersionText = S.String.check(S.isPattern(versionPattern))
@@ -169,6 +191,9 @@ const DependencyVersion = VersionText.pipe(
     })
   )
 )
+
+/** Dependency version codecs for comparable parts and the text accepted in manifests. */
+export const dependencyVersion = { parts: Version, fromString: DependencyVersion }
 
 const numeric = /^\d+$/
 const byIdentifier = Order.make<string>((a, b) => {
@@ -377,7 +402,7 @@ export const depsPlan = (request: Parameters<typeof DepsInput.make>[0]): DepsPla
     const newest = O.flatMap(R.get(input.latest, name), (text) =>
       O.map(versionOf(text), (version) => ({ text, version }))
     )
-    const comparable = A.filter(uses, (use) => O.isSome(writtenAs(use.spec.value)))
+    const comparable = A.getSomes(A.map(uses, (ask) => O.map(writtenAs(ask.spec.value), (now) => ({ ask, now }))))
     if (A.isReadonlyArrayEmpty(comparable)) {
       return {
         name,
@@ -406,12 +431,8 @@ export const depsPlan = (request: Parameters<typeof DepsInput.make>[0]): DepsPla
         )
       }
     }
-    const moves = A.flatMap(comparable, (ask) =>
-      O.match(writtenAs(ask.spec.value), {
-        onNone: () => A.empty<{ readonly ask: Ask; readonly to: string }>(),
-        onSome: (now) =>
-          newerThan(now.version)(newest.value.version) ? [{ ask, to: `${now.lead}${newest.value.text}` }] : []
-      })
+    const moves = A.flatMap(comparable, ({ ask, now }) =>
+      newerThan(now.version)(newest.value.version) ? [{ ask, to: `${now.lead}${newest.value.text}` }] : []
     )
     return {
       name,
@@ -653,7 +674,7 @@ export const depsUpdate = Effect.fn("Deps.depsUpdate")(function* (mode: Mode, pa
       ? A.map(group.dependencies, (pattern) =>
           Hold.make({
             pattern,
-            ...heldBecause(O.getOrElse(group.label, () => "held in .syncpackrc.json, with no reason written")),
+            ...group.label,
             group: index
           })
         )

@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 import * as SchemaTransformation from "effect/SchemaTransformation"
+import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import { $RepoCliId } from "@beep/identity/packages"
 import * as A from "effect/Array"
@@ -104,6 +105,19 @@ const sections: ReadonlyArray<readonly [string, string]> = [
   ["chore", "Upkeep"]
 ]
 
+class NotesRequest extends S.Opaque<NotesRequest, { readonly brand: unique symbol }>()(
+  S.Struct({
+    tag: S.String.pipe(S.annotateKey({ description: "The release tag" })),
+    date: S.String.pipe(S.annotateKey({ description: "The date printed beside the release tag" })),
+    subjects: S.Array(S.String).pipe(S.annotateKey({ description: "Commit subjects included in the release" })),
+    changed: S.Array(S.String).pipe(
+      S.annotateKey({ description: "Commits picked from main with changes" }),
+      S.withConstructorDefault(Effect.succeed([])),
+      S.withDecodingDefaultKey(Effect.succeed([]))
+    )
+  }).pipe($I.annoteSchema("NotesRequest", { description: "The commits and heading for release notes" }))
+) {}
+
 /**
  * The release notes from the subjects of the commits since the last release, grouped by their conventional type. A
  * subject that has none is listed under "Other"; a merge's subject is left out (its commits are listed).
@@ -111,13 +125,8 @@ const sections: ReadonlyArray<readonly [string, string]> = [
  * @example notesOf({ tag: "v0.7.0", date: "2026-11-22", subjects: ["feat: a staging stage", "fix(ui): the key"] })
  * // "## v0.7.0 — 2026-11-22\n\nAdded\n\n- a staging stage\n\nFixed\n\n- the key\n"
  */
-export const notesOf = (input: {
-  readonly tag: string
-  readonly date: string
-  readonly subjects: ReadonlyArray<string>
-  /** Each commit that was picked from main with changes, as the release names it. */
-  readonly changed?: ReadonlyArray<string>
-}): string => {
+export const notesOf = (request: (typeof NotesRequest)["~type.make.in"]): string => {
+  const input = NotesRequest.make(request)
   const kept = A.filter(input.subjects, (subject) => !Str.startsWith("Merge ")(subject))
   const typed = A.map(kept, (subject) =>
     O.match(Str.match(/^([a-z]+)(?:\([^)]*\))?!?: (.+)$/)(subject), {
@@ -144,7 +153,7 @@ export const notesOf = (input: {
         "\n"
       )
     : "Nothing but the version.\n"
-  const changed = input.changed ?? []
+  const changed = input.changed
   const picked = A.isReadonlyArrayNonEmpty(changed)
     ? `\n${pickedTitle}\n\n${A.join(
         A.map(changed, (one) => `- ${one}`),

@@ -388,7 +388,7 @@ export const keysAgainstKinds = ({
       })
     : A.empty<BoundariesFinding>()
 
-const Declared = S.optionalKey(S.Record(S.String, S.String))
+const Declared = S.Record(S.String, S.String).pipe(S.withDecodingDefaultKey(Effect.succeed({})))
 /** The part of the root manifest this rule reads: what it declares for every workspace. */
 const RootDeclared = S.Struct({ dependencies: Declared, devDependencies: Declared })
 
@@ -422,8 +422,8 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* () {
   // What the root declares is there for every workspace: its dependencies for code and tests alike, its
   // devDependencies (the test runner, the type-checker, the build's own tools) for tests only.
   const root = yield* repo.json(RootDeclared)(repo.join(repo.root, "package.json"))
-  const rootForCode = R.keys({ ...root.dependencies })
-  const rootForTests = A.appendAll(rootForCode, R.keys({ ...root.devDependencies }))
+  const rootForCode = R.keys(root.dependencies)
+  const rootForTests = A.appendAll(rootForCode, R.keys(root.devDependencies))
   const sources = Effect.fn("Boundaries.sources")(function* (dir: string) {
     const files = yield* repo.files(dir)
     return A.filter(files, (file) => !Str.includes("/node_modules/")(file) && /\.(m?ts|tsx)$/.test(file))
@@ -433,7 +433,7 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* () {
   const scratchManifest = repo.join(scratchDir, "package.json")
   const hasScratchpad = yield* repo.exists(scratchManifest)
   const scratchName = hasScratchpad
-    ? O.fromUndefinedOr((yield* repo.json(S.Struct({ name: S.optionalKey(S.String) }))(scratchManifest)).name)
+    ? (yield* repo.json(S.Struct({ name: S.OptionFromOptionalKey(S.String) }))(scratchManifest)).name
     : O.none<string>()
   // By its name; by a path from the file; or by an alias that climbs out of its folder into the scratchpad (`@/` and
   // `#` forms, `~/`): such a path names the scratchpad's folder among its parts after a `..`.

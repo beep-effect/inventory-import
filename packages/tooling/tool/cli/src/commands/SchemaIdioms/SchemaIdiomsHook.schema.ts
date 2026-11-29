@@ -84,7 +84,7 @@ const Sha256Hex = S.String.check(S.isPattern(/^[0-9a-f]{64}$/))
 const isSeenDigest = S.is(Sha256Hex)
 
 const SeenHints = S.Array(S.String.pipe(S.annotateKey({ description: "A stored state entry" }))).pipe(
-  S.decodeTo(S.Array(S.String), SchemaTransformation.transform({ decode: A.filter(isSeenDigest), encode: identity })),
+  S.decodeTo(S.Array(Sha256Hex), SchemaTransformation.transform({ decode: A.filter(isSeenDigest), encode: identity })),
   $I.annoteSchema("SeenHints", {
     description: "Entries of the hint state file, oldest first; only SHA-256 digest entries are kept."
   })

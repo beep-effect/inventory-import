@@ -1,15 +1,20 @@
+import { assertSome } from "@effect/vitest/utils"
 import { describe, expect, it } from "@effect/vitest"
+import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import {
   asksIn,
+  dependencyVersion,
   depsSentence,
   depsUpdate,
   heldBecause,
   newerThan,
+  SyncpackFile,
   versionOf,
   writtenAs
 } from "../src/commands/Deps/Deps.task.ts"
@@ -284,6 +289,39 @@ describe("deps update", () => {
       move: O.some("`bun run alchemy:repin -- main`")
     })
     expect(heldBecause("Patched at install")).toEqual({ reason: "Patched at install", move: O.none() })
+  })
+
+  it("decodes missing, blank, and compound hold labels without losing an explicitly empty move", () => {
+    const config = S.decodeOption(SyncpackFile)({
+      updateGroups: [
+        {},
+        { label: " " },
+        { label: " Wait. To move: " },
+        { label: " Wait. To move: first To move: next " }
+      ]
+    })
+    assertSome(
+      O.map(config, (file) => A.map(file.updateGroups, (group) => group.label)),
+      [
+        { reason: "held in .syncpackrc.json, with no reason written", move: O.none() },
+        { reason: "", move: O.none() },
+        { reason: "Wait.", move: O.some("") },
+        { reason: "Wait.", move: O.some("first To move: next") }
+      ]
+    )
+  })
+
+  const { parts: Version } = dependencyVersion
+  it.prop("generates only valid comparable version parts", [Arbitrary.schema(Version)], ([version]) => {
+    expect(S.is(Version)(version)).toBe(true)
+    expect(A.every(version.numbers, (number) => number >= 0 && (Number.isInteger(number) || number === Infinity))).toBe(
+      true
+    )
+  })
+
+  it("preserves leading zeros, prerelease text, and positive overflow in parsed versions", () => {
+    expect(versionOf("001.02.3-beta.04")).toMatchObject(O.some({ numbers: [1, 2, 3], pre: O.some("beta.04") }))
+    expect(versionOf(`${Str.repeat(310)("9")}.0.0`)).toMatchObject(O.some({ numbers: [Infinity, 0, 0], pre: O.none() }))
   })
 
   it("reads how a dependency is written, and which version came later", () => {

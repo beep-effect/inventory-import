@@ -11,6 +11,7 @@ import { assertNone } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import { claudeSettingsSource, prHookSource } from "./support/rootSources.ts"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import { refusalFor } from "../src/commands/Pr/PrHook.rules.ts"
@@ -135,8 +136,8 @@ layer(HookIO.layer, { buildPerTest: true })("the hook program", (it) => {
   )
 })
 
-const SCRIPT = new URL("../../../../../.claude/hooks/gh-pr.sh", import.meta.url).pathname
-const SETTINGS = new URL("../../../../../.claude/settings.json", import.meta.url).pathname
+const SCRIPT = new URL(`../../../../../${prHookSource}`, import.meta.url).pathname
+const SETTINGS = new URL(`../../../../../${claudeSettingsSource}`, import.meta.url).pathname
 
 /** The part of the project's Claude Code settings that registers hooks before a tool runs. */
 const decodeSettings = S.decodeUnknownEffect(

@@ -1,0 +1,16 @@
+{
+  "extends": ["//"],
+  "tasks": {
+    "test": {
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "$TURBO_ROOT$/.claude/hooks/gh-pr.sh",
+        "$TURBO_ROOT$/.claude/settings.json",
+        "$TURBO_ROOT$/.agents/skills/schema-first-development/references/schema-index/**"
+      ]
+    },
+    "test:slow": {
+      "inputs": ["$TURBO_EXTENDS$", "$TURBO_ROOT$/tsconfig.base.json"]
+    }
+  }
+}

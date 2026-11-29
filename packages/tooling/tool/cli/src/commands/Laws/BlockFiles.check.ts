@@ -725,8 +725,8 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* () {
     O.match(
       layerOf({
         dir: repo.relative(workspace.dir, repo.root),
-        family: O.getOrUndefined(O.flatMap(workspace.manifest.beep, (block) => block.family)),
-        layer: O.getOrUndefined(O.flatMap(workspace.manifest.beep, (block) => block.layer))
+        family: O.flatMap(workspace.manifest.beep, (block) => block.family),
+        layer: O.flatMap(workspace.manifest.beep, (block) => block.layer)
       }),
       {
         onNone: () => Result.failVoid,

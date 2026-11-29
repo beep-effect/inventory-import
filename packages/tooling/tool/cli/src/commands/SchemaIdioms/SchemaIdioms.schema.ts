@@ -81,7 +81,9 @@ export class SchemaIndexCombinator extends S.Opaque<SchemaIndexCombinator, { rea
   )
 ) {}
 
-const SchemaIndexEntryKind = LiteralKit(["codec", "check", "combinator"])
+const SchemaIndexEntryKind = LiteralKit(["codec", "check", "combinator"]).pipe(
+  $I.annoteSchema("SchemaIndexEntryKind", { description: "The kinds of entries in the Effect schema index." })
+)
 
 /** A value exported by Effect Schema. */
 export const SchemaIndexEntry = SchemaIndexEntryKind.mapMembers(() =>
@@ -173,11 +175,7 @@ export type SchemaIndexSlice = typeof SchemaIndexSlice.Type
 
 /** The topics accepted by the lookup command. */
 export const SchemaIdiomsLookupTopic = LiteralKit([
-  "string",
-  "number",
-  "bigint",
-  "date",
-  "other",
+  ...SchemaWireType.literals,
   "collections",
   "constructors",
   "getters"

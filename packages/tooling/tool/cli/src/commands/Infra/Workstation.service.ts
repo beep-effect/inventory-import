@@ -21,28 +21,43 @@ import * as Effect from "effect/Effect"
 import type * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import type * as Path from "effect/Path"
+import type * as PlatformError from "effect/PlatformError"
+import type * as Scope from "effect/Scope"
+import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as Terminal from "effect/Terminal"
 import * as Prompt from "effect/cli/Prompt"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import { RepoError } from "../../Cli.errors.ts"
-import { Repo } from "../../Repo.service.ts"
+import { Repo, toolAnswerFields } from "../../Repo.service.ts"
 
 const $I = $RepoCliId.create("commands/Infra/Workstation.service")
 
 /** What a tool answered when its output was read. */
-export interface Answer {
-  readonly stdout: string
-  readonly stderr: string
-  readonly code: number
-}
+class Answer extends S.Opaque<Answer, { readonly brand: unique symbol }>()(
+  S.Struct(toolAnswerFields).pipe(
+    $I.annoteSchema("Answer", { description: "A workstation tool’s text and exit status" })
+  )
+) {}
+
+export type { Answer }
+
+/** Builds a workstation tool answer. */
+export const toolAnswer = (input: (typeof Answer)["~type.make.in"]) => Answer.make(input)
 
 /** One thing he can pick: what he reads and what the command gets. */
-export interface Choice {
-  readonly title: string
-  readonly value: string
-}
+class Choice extends S.Opaque<Choice, { readonly brand: unique symbol }>()(
+  S.Struct({
+    title: S.String.pipe(S.annotateKey({ description: "The title shown in the terminal" })),
+    value: S.String.pipe(S.annotateKey({ description: "The value returned for this choice" }))
+  }).pipe($I.annoteSchema("Choice", { description: "A terminal prompt choice" }))
+) {}
+
+export type { Choice }
+
+/** Builds a terminal prompt choice. */
+export const promptChoice = (input: (typeof Choice)["~type.make.in"]) => Choice.make(input)
 
 /** Variables given to one tool beside the process's own. Names and values that are not secrets. */
 export type Given = Readonly<Record<string, string>>
@@ -96,8 +111,12 @@ export class Workstation extends Context.Service<
       const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
       const prompting = yield* Effect.context<Terminal.Terminal | FileSystem.FileSystem | Path.Path>()
 
-      const hand = (command: string, args: ReadonlyArray<string>, given: Given = {}) =>
-        Effect.gen(function* () {
+      const hand = Effect.fn("Workstation.hand")(
+        function* ([command, args, given = {}]: readonly [string, ReadonlyArray<string>, Given?]): Effect.fn.Return<
+          number,
+          PlatformError.PlatformError,
+          Scope.Scope
+        > {
           const handle = yield* spawner.spawn(
             ChildProcess.make(command, args, {
               cwd: repo.root,
@@ -109,10 +128,17 @@ export class Workstation extends Context.Service<
             })
           )
           return yield* handle.exitCode
-        }).pipe(Effect.scoped, Effect.mapError(notStarted(command)))
+        },
+        Effect.scoped,
+        (effect, [command]) => Effect.mapError(effect, notStarted(command))
+      )
 
-      const quiet = (command: string, args: ReadonlyArray<string>) =>
-        Effect.gen(function* () {
+      const quiet = Effect.fn("Workstation.quiet")(
+        function* ([command, args]: readonly [string, ReadonlyArray<string>]): Effect.fn.Return<
+          Pick<Answer, "stderr" | "code">,
+          PlatformError.PlatformError,
+          Scope.Scope
+        > {
           const handle = yield* spawner.spawn(
             ChildProcess.make(command, args, { cwd: repo.root, stdin: "inherit", stdout: "ignore", extendEnv: true })
           )
@@ -121,10 +147,14 @@ export class Workstation extends Context.Service<
             { concurrency: "unbounded" }
           )
           return { stderr, code }
-        }).pipe(Effect.scoped, Effect.mapError(notStarted(command)))
+        },
+        Effect.scoped,
+        (effect, [command]) => Effect.mapError(effect, notStarted(command))
+      )
 
       const say = (line: string) => Console.log(line)
-      const ask = (command: string, args: ReadonlyArray<string>) => repo.run(command, args, { stdin: "" })
+      const ask = (command: string, args: ReadonlyArray<string>) =>
+        repo.run(command, args, { stdin: "" }).pipe(Effect.map(toolAnswer))
       // A question left with Ctrl-C or Escape is a no. The prompt then ends without its line, so one is written:
       // what the run says next starts on a line of its own, not after "(y/N)".
       const confirm = (question: string) =>
@@ -141,10 +171,11 @@ export class Workstation extends Context.Service<
       return {
         say,
         ask: dual(2, (self: string, args: ReadonlyArray<string>) => ask(self, args)),
-        quiet: dual(2, (self: string, args: ReadonlyArray<string>) => quiet(self, args)),
+        quiet: dual(2, (self: string, args: ReadonlyArray<string>) => quiet([self, args])),
         hand: dual(
           (args) => P.isString(args[0]),
-          (self: string, args: ReadonlyArray<string>, given?: Given) => hand(self, args, given)
+          (self: string, args: ReadonlyArray<string>, given?: Given) =>
+            hand(given === undefined ? [self, args] : [self, args, given])
         ),
         confirm,
         choose: dual(2, (self: string, choices: A.NonEmptyReadonlyArray<Choice>) => choose(self, choices))

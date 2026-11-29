@@ -70,15 +70,30 @@ export class PatchHeader extends S.Class<PatchHeader, { readonly brand: unique s
   $I.annote("PatchHeader", { description: "What a patch applies to, where it is reported, why and until when" })
 ) {}
 
-/** A patch file read: its header when every field is there, the fields that are not, and the files its diff changes. */
-class PatchRead extends S.Opaque<PatchRead, { readonly brand: unique symbol }>()(
-  S.Struct({
-    header: S.Option(PatchHeader).pipe(S.annotateKey({ description: "The complete patch header when available" })),
-    missing: S.Array(S.String).pipe(S.annotateKey({ description: "Missing or blank header fields in order" })),
-    hasHeader: S.Boolean.pipe(S.annotateKey({ description: "Whether any recognized header field appeared" })),
-    touched: S.Array(S.String).pipe(S.annotateKey({ description: "Files changed by the patch, from its package root" }))
-  }).pipe($I.annoteSchema("PatchRead", { description: "The header and file paths read from patch text" }))
-) {}
+const touchedPaths = S.Array(S.String).pipe(
+  S.annotateKey({ description: "Files changed by the patch, from its package root" })
+)
+
+const PatchRead = S.TaggedUnion({
+  Complete: {
+    header: PatchHeader.pipe(S.annotateKey({ description: "The complete patch header" })),
+    touched: touchedPaths
+  },
+  Incomplete: {
+    missing: S.NonEmptyArray(S.String).pipe(S.annotateKey({ description: "Missing or blank header fields in order" })),
+    touched: touchedPaths
+  },
+  Absent: { touched: touchedPaths }
+}).pipe($I.annoteSchema("PatchRead", { description: "The header and file paths read from patch text" }))
+
+type PatchRead = typeof PatchRead.Type
+
+/** Evidence cases for the header read from patch text. */
+export const patchReadGuards = PatchRead.guards
+
+/** The header of a patch whose fields are all present. */
+export const patchHeader = (read: PatchRead): O.Option<PatchHeader> =>
+  PatchRead.guards.Complete(read) ? O.some(read.header) : O.none()
 
 class PatchFile extends S.Opaque<PatchFile, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -89,6 +104,21 @@ class PatchFile extends S.Opaque<PatchFile, { readonly brand: unique symbol }>()
     read: PatchRead
   }).pipe($I.annoteSchema("PatchFile", { description: "A patch file and what its text names" }))
 ) {}
+
+const Without = S.TaggedUnion({
+  Stopped: { reason: S.String.pipe(S.annotateKey({ description: "Why the package could not be prepared" })) },
+  Attempted: { refused: S.Array(PatchFile).pipe(S.annotateKey({ description: "Patches that did not apply" })) }
+}).pipe($I.annoteSchema("Without", { description: "The result of preparing a package with patches left out" }))
+
+type Without = typeof Without.Type
+export type { Without }
+
+/** Constructors and guards for preparing a package with patches left out. */
+export const patchPreparation = {
+  ...Without.cases,
+  isStopped: Without.guards.Stopped,
+  isAttempted: Without.guards.Attempted
+}
 
 class PatchSet extends S.Opaque<PatchSet, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -131,7 +161,7 @@ const diffStart = /^diff --git a\/(\S+) b\//
  *
  * @example
  * readPatch("Package: effect\nApplies-to: 4.1.5\nUpstream: not yet reported\nWhy: a\n  b\nRemove-when: c\nTest: test/x.test.ts\n\ndiff --git a/lib/a.js b/lib/a.js\n")
- * // header: some({ package: "effect", appliesTo: "4.1.5", ..., why: "a b" }), touched: ["lib/a.js"]
+ * // { _tag: "Complete", header: { package: "effect", ..., why: "a b" }, touched: ["lib/a.js"] }
  *
  * @category rules
  */
@@ -151,8 +181,11 @@ export const readPatch = (text: string): PatchRead => {
     }
     return state
   })
-  const valueOf = (name: string) => O.flatMap(R.get(read.fields, name), S.decodeOption(HeaderText))
-  const missing = A.filter(headerFields, (name) => O.isNone(valueOf(name)))
+  const values = R.fromEntries(
+    A.map(headerFields, (name) => [name, O.flatMap(R.get(read.fields, name), S.decodeOption(HeaderText))] as const)
+  )
+  const valueOf = (name: (typeof headerFields)[number]) => O.flatten(R.get(values, name))
+  const touched = A.dedupe(A.flatMap(lines, (line) => O.toArray(O.fromNullishOr(diffStart.exec(line)?.[1]))))
   const header = O.all({
     package: valueOf("Package"),
     appliesTo: valueOf("Applies-to"),
@@ -160,13 +193,14 @@ export const readPatch = (text: string): PatchRead => {
     why: valueOf("Why"),
     removeWhen: valueOf("Remove-when"),
     test: valueOf("Test")
-  }).pipe(O.map((fields) => PatchHeader.make(fields)))
-  return PatchRead.make({
-    header,
-    missing,
-    hasHeader: A.some(headerFields, (name) => R.has(read.fields, name)),
-    touched: A.dedupe(A.flatMap(lines, (line) => O.toArray(O.fromNullishOr(diffStart.exec(line)?.[1]))))
   })
+  if (O.isSome(header)) {
+    return PatchRead.cases.Complete.make({ header: PatchHeader.make(header.value), touched })
+  }
+  const missing = A.filter(headerFields, (name) => O.isNone(valueOf(name)))
+  return A.some(headerFields, (name) => R.has(read.fields, name)) && A.isReadonlyArrayNonEmpty(missing)
+    ? PatchRead.cases.Incomplete.make({ missing, touched })
+    : PatchRead.cases.Absent.make({ touched })
 }
 
 /**

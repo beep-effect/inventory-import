@@ -5,6 +5,11 @@
  *
  * @packageDocumentation
  */
+import { expectTypeOf } from "vitest"
+import type { PromiseUse } from "../src/commands/Laws/internal/promiseCode.ts"
+import type { TryForm } from "../src/commands/Laws/internal/tryCode.ts"
+import type { PromiseFinding } from "../src/commands/Laws/Promises.check.ts"
+import type { TryFinding } from "../src/commands/Laws/Try.check.ts"
 import { describe, expect, it } from "@effect/vitest"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
@@ -473,4 +478,9 @@ members<EffectImportsFinding>("laws effect-imports", EffectImportsFinding, effec
     }),
     `err:   src/a.ts:12  in a comment, re-export from "effect", a barrel. Re-export from the module's own path`
   ]
+})
+
+it("keeps Promise and try finding fields aligned with their scanners", () => {
+  expectTypeOf<Extract<PromiseFinding, { readonly use: PromiseUse }>["use"]>().toEqualTypeOf<PromiseUse>()
+  expectTypeOf<Extract<TryFinding, { readonly form: TryForm }>["form"]>().toEqualTypeOf<TryForm>()
 })

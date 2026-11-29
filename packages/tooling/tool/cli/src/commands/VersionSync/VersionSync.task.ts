@@ -115,7 +115,7 @@ interface PackageText extends Text {
 }
 
 const blocks = ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies", "catalog"] as const
-const nothing = Plan.make({ checked: 0, drifts: [], problems: [] })
+const nothing = Plan.make({ checked: 0 })
 const inside = (block: FoundBlock) => (found: Found) => found.start > block.start && found.end < block.end
 const numbered = (spec: string) => Str.replace(/^[\^~<>=\s]+/, "")(spec)
 const isRegistryVersion = (spec: string) => !Str.startsWith("workspace:")(spec) && !Str.startsWith("catalog:")(spec)
@@ -142,7 +142,6 @@ export const places =
     )
     return Plan.make({
       checked: matches.length,
-      problems: [],
       drifts: A.flatMap(matches, (match) => {
         const found = match[1] ?? ""
         const end = (match.index ?? 0) + match[0].length
@@ -334,7 +333,6 @@ export const versionSyncPlan = Effect.fn("VersionSync.plan")(function* () {
     )
     return Plan.make({
       checked: names.length,
-      problems: [],
       drifts: A.map(beside, ({ at, found, name }) =>
         Drift.make({
           file: at.file,
@@ -356,7 +354,6 @@ export const versionSyncPlan = Effect.fn("VersionSync.plan")(function* () {
     const uses = A.filter(asked(name), (one) => !held || one.block === "catalog")
     return Plan.make({
       checked: uses.length,
-      problems: [],
       drifts: A.flatMap(uses, ({ at, found }) =>
         found.value === spec
           ? []
@@ -465,14 +462,14 @@ export const versionSyncPlan = Effect.fn("VersionSync.plan")(function* () {
     })
     return mergePlans(
       A.flatten([
-        [Plan.make({ checked: pins.length, drifts: [], problems: pinProblems })],
+        [Plan.make({ checked: pins.length, problems: pinProblems })],
         A.map(workflows, (at) =>
           places({ at: at, what: what, expected: same })(/\bnode-version:\s*["']?(\d+(?:\.[\dx]+)*)(?![\w/*])/g)
         ),
         A.map(documents, (at) =>
           places({ at: at, what: what, expected: same })(/\bNode(?:\.js)?\s+(\d+)(?= or newer)/g)
         ),
-        [Plan.make({ checked: types.length, drifts: [], problems: typesProblems })]
+        [Plan.make({ checked: types.length, problems: typesProblems })]
       ])
     )
   })
@@ -481,7 +478,7 @@ export const versionSyncPlan = Effect.fn("VersionSync.plan")(function* () {
   const written = (label: string, name: string, names: ReadonlyArray<string>): Plan => {
     const source = stated(name)
     return O.match(source.spec, {
-      onNone: () => Plan.make({ checked: 0, drifts: [], problems: source.problems }),
+      onNone: () => Plan.make({ checked: 0, problems: source.problems }),
       onSome: (spec) => inDocuments(label, names, numbered(spec), `the \`${name}\` the package.json files state`)
     })
   }
@@ -489,7 +486,7 @@ export const versionSyncPlan = Effect.fn("VersionSync.plan")(function* () {
   // Effect: the packages released with it, the documents, and what `vendor sync` writes.
   const effectPlan = Effect.fn("VersionSync.effect")(function* () {
     const source = stated("effect")
-    if (O.isNone(source.spec)) return Plan.make({ checked: 0, drifts: [], problems: source.problems })
+    if (O.isNone(source.spec)) return Plan.make({ checked: 0, problems: source.problems })
     const spec = source.spec.value
     const family = A.filter(dependencyNames, (name) => Str.startsWith("@effect/")(name) && !A.contains(apart, name))
     const cli = A.findFirst(workspaces, (workspace) => O.contains(workspace.manifest.name, "@beep/repo-cli"))
@@ -506,7 +503,7 @@ export const versionSyncPlan = Effect.fn("VersionSync.plan")(function* () {
           // files before the write, it would lag one run behind.
           const own = movesWithEffect(name) ? { spec: O.some(spec), problems: [] } : stated(name)
           return O.match(own.spec, {
-            onNone: () => Plan.make({ checked: 0, drifts: [], problems: own.problems }),
+            onNone: () => Plan.make({ checked: 0, problems: own.problems }),
             onSome: (ownSpec) =>
               places({
                 at: at,
@@ -522,7 +519,7 @@ export const versionSyncPlan = Effect.fn("VersionSync.plan")(function* () {
       onNone: () => A.empty<Plan>(),
       onSome: (at) => [
         O.match(typeFest.spec, {
-          onNone: () => Plan.make({ checked: 0, drifts: [], problems: typeFest.problems }),
+          onNone: () => Plan.make({ checked: 0, problems: typeFest.problems }),
           onSome: (wanted) =>
             places({
               at,
@@ -548,7 +545,7 @@ export const versionSyncPlan = Effect.fn("VersionSync.plan")(function* () {
     const family = A.filter(dependencyNames, Str.startsWith("@alchemy.run/"))
     if (O.isNone(record)) {
       const source = stated("alchemy")
-      if (O.isNone(source.spec)) return Plan.make({ checked: 0, drifts: [], problems: source.problems })
+      if (O.isNone(source.spec)) return Plan.make({ checked: 0, problems: source.problems })
       const spec = source.spec.value
       return mergePlans(
         A.append(
@@ -575,7 +572,6 @@ export const versionSyncPlan = Effect.fn("VersionSync.plan")(function* () {
           pinned,
           Plan.make({
             checked: overridden.length,
-            problems: [],
             drifts: A.flatMap(overridden, (found) =>
               found.value === file
                 ? []

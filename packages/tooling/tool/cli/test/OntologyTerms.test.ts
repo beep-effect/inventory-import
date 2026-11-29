@@ -703,6 +703,26 @@ describe("rule 7, only the ontology package loads the vocabulary", () => {
     })
   )
 
+  it.effect("inherits omitted paths and honors an explicitly empty paths map", () =>
+    Effect.gen(function* () {
+      const source = 'import { vocabulary } from "@shared"'
+      const parent = json({ compilerOptions: { paths: { "@shared": ["../packages/kernel/src/Terms.vocab.ts"] } } })
+      const inherited = yield* leak(source, {
+        "tooling/vocab.paths.json": parent,
+        "apps/inventory/tsconfig.json": json({ extends: "../../tooling/vocab.paths.json", compilerOptions: {} })
+      })
+      const cleared = yield* leak(source, {
+        "tooling/vocab.paths.json": parent,
+        "apps/inventory/tsconfig.json": json({
+          extends: ["../../tooling/vocab.paths.json"],
+          compilerOptions: { paths: {} }
+        })
+      })
+      expect(inherited).toStrictEqual([`${web}:1 rule 7`])
+      expect(cleared).toStrictEqual([])
+    })
+  )
+
   it.effect("passes an entry whose types alone are the vocabulary's: the file loaded is another", () =>
     Effect.gen(function* () {
       const found = yield* leak('import { other } from "@inventory/kernel/Terms"', {

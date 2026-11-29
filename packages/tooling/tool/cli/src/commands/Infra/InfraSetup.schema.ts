@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+import { dual } from "effect/Function"
 import * as Effect from "effect/Effect"
 import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -273,3 +274,9 @@ export const toolCall = (input: Pick<Call, "command" | "args">) => Call.make(inp
 
 /** The state before the first step, including any account already read using a token. */
 export const initialFound = (input: Pick<Found, "previewByToken" | "previewSubdomain">) => Found.make(input)
+
+/** Reconstructs the discovered state after one setup step. */
+export const updateFound: {
+  (changes: Partial<Found>): (found: Found) => Found
+  (found: Found, changes: Partial<Found>): Found
+} = dual(2, (found: Found, changes: Partial<Found>): Found => Found.make({ ...found, ...changes }))

@@ -7,6 +7,7 @@
  * @packageDocumentation
  */
 import * as A from "effect/Array"
+import { templateFile } from "./ScratchTemplates.data.ts"
 import type { TemplateFile } from "./ScratchTemplates.data.ts"
 
 const lines = (all: ReadonlyArray<string>): string => `${A.join(all, "\n")}\n`
@@ -17,7 +18,7 @@ const lines = (all: ReadonlyArray<string>): string => `${A.join(all, "\n")}\n`
  * @category data
  */
 export const scratchpadFiles: ReadonlyArray<TemplateFile> = [
-  {
+  templateFile({
     name: "package.json",
     text: lines([
       "{",
@@ -36,8 +37,8 @@ export const scratchpadFiles: ReadonlyArray<TemplateFile> = [
       '  "devDependencies": {}',
       "}"
     ])
-  },
-  {
+  }),
+  templateFile({
     name: "tsconfig.json",
     text: lines([
       "{",
@@ -57,8 +58,8 @@ export const scratchpadFiles: ReadonlyArray<TemplateFile> = [
       '  "include": ["experiments", "*.config.ts"]',
       "}"
     ])
-  },
-  {
+  }),
+  templateFile({
     name: "vitest.config.ts",
     text: lines([
       'import { defineConfig } from "vitest/config"',
@@ -77,8 +78,8 @@ export const scratchpadFiles: ReadonlyArray<TemplateFile> = [
       "  }",
       "})"
     ])
-  },
-  {
+  }),
+  templateFile({
     name: "vite.config.ts",
     text: lines([
       'import tailwindcss from "@tailwindcss/vite"',
@@ -95,5 +96,5 @@ export const scratchpadFiles: ReadonlyArray<TemplateFile> = [
       "  server: { port: 5273, strictPort: false }",
       "})"
     ])
-  }
+  })
 ]

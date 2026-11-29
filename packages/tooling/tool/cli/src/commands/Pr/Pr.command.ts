@@ -10,7 +10,7 @@ import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 import * as A from "effect/Array"
-import { openPr, outcomeLines, previewFooter, replaceBody } from "./Pr.task.ts"
+import { openPr, openRequest, outcomeLines, previewFooter, replaceBody } from "./Pr.task.ts"
 
 const printed = (lines: ReadonlyArray<string>) =>
   Effect.forEach(lines, (line) => Console.log(line), { concurrency: 1, discard: true })
@@ -36,7 +36,7 @@ export const prOpenCommand = Command.make(
     draft: Flag.Boolean("draft").pipe(Flag.withDescription("Open it as a draft"), Flag.withDefault(false))
   },
   (args) =>
-    openPr({ title: args.title, bodyFile: args.bodyFile, base: args.base, draft: args.draft }).pipe(
+    openPr(openRequest({ title: args.title, bodyFile: args.bodyFile, base: args.base, draft: args.draft })).pipe(
       Effect.flatMap((outcome) => printed(outcomeLines(outcome)))
     )
 ).pipe(

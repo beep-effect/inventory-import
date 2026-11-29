@@ -11,6 +11,9 @@
  *
  * @packageDocumentation
  */
+import { $RepoCliId } from "@beep/identity/packages"
+import { LiteralKit } from "@beep/schema/LiteralKit"
+import * as S from "effect/Schema"
 import * as Match from "effect/Match"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
@@ -25,7 +28,18 @@ import { isNode, parsedAs } from "./tryCode.ts"
 import type { Node } from "./tryCode.ts"
 
 /** What one use of a Promise is. */
-export type PromiseUse = "async" | "await" | "new" | "static" | "type" | "chain" | "run" | "value"
+const PromiseUse = LiteralKit(["async", "await", "new", "static", "type", "chain", "run", "value"]).pipe(
+  $RepoCliId
+    .create("commands/Laws/internal/promiseCode")
+    .annoteSchema("PromiseUse", { description: "What use of a Promise appeared" })
+)
+type PromiseUse = typeof PromiseUse.Type
+export type { PromiseUse }
+
+/** The scanner's use field carried into rule findings. */
+export const useField = {
+  use: PromiseUse.pipe(S.annotateKey({ description: "What the use of a Promise is" }))
+}
 
 /** One use of a Promise: its line, from 1, and what it is. */
 export interface PromiseAt {

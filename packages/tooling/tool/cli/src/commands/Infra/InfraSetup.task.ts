@@ -31,7 +31,7 @@
  *
  * @packageDocumentation
  */
-import { initialFound, toolCall } from "./InfraSetup.schema.ts"
+import { initialFound, toolCall, updateFound } from "./InfraSetup.schema.ts"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as P from "effect/Predicate"
 import { $RepoCliId } from "@beep/identity/packages"
@@ -89,7 +89,7 @@ import {
   subdomainCall,
   zoneCall
 } from "./InfraSetupSteps.rules.ts"
-import { Workstation } from "./Workstation.service.ts"
+import { promptChoice, Workstation } from "./Workstation.service.ts"
 
 // What the test and the other commands import from this path, which keeps serving them.
 export { CloudflareId, OnePasswordId, type SetupOptions, type SetupSize, Step } from "./InfraSetup.schema.ts"
@@ -285,10 +285,12 @@ const pick = Effect.fn("InfraSetup.pick")(function* (input: {
       workstation
         .choose(
           `Which Cloudflare account is for ${role}?`,
-          A.map(accounts, (account) => ({
-            title: holds(account) ? `${account.name} (holds ${productionZone})` : account.name,
-            value: account.id
-          }))
+          A.map(accounts, (account) =>
+            promptChoice({
+              title: holds(account) ? `${account.name} (holds ${productionZone})` : account.name,
+              value: account.id
+            })
+          )
         )
         .pipe(
           Effect.map((id) =>
@@ -349,7 +351,7 @@ const cloudflare = Effect.fn("InfraSetup.cloudflare")(function* (
             : `Cloudflare: cf could not say which account holds the zone ${productionZone}${failed}.`
       })
     )
-    return { ...found, zoneHolder: holder }
+    return updateFound(found, { zoneHolder: holder })
   }
   const looked = yield* whoAmI
   const first = loggedIn(looked)
@@ -414,7 +416,7 @@ const cloudflare = Effect.fn("InfraSetup.cloudflare")(function* (
         "Stopped: the accounts were not confirmed. Name them with `--production-account` and `--preview-account`."
       )
     }
-    return { ...found, preview: O.some(previews), production: holder, zoneHolder: holder }
+    return updateFound(found, { preview: O.some(previews), production: holder, zoneHolder: holder })
   }
   const preview = A.contains(roles, "preview")
     ? yield* pick({ role: "preview", wanted: options.previewAccount, accounts, holder }).pipe(Effect.asSome)
@@ -437,7 +439,7 @@ const cloudflare = Effect.fn("InfraSetup.cloudflare")(function* (
     )
     if (!yes) return yield* stop("Stopped: the accounts were not confirmed.")
   }
-  return { ...found, preview, production, zoneHolder: holder }
+  return updateFound(found, { preview, production, zoneHolder: holder })
 })
 
 const Verified = S.Struct({ id: CloudflareId, status: S.String }).pipe(
@@ -627,7 +629,7 @@ const previewPassword = Effect.fn("InfraSetup.previewPassword")(function* (optio
       return workstation
         .choose(
           "Which 1Password vault holds the previews' password?",
-          A.map(all, (one) => ({ title: one.name, value: one.id }))
+          A.map(all, (one) => promptChoice({ title: one.name, value: one.id }))
         )
         .pipe(
           Effect.map((id) =>
@@ -719,7 +721,7 @@ const gitHubLogin = Effect.fn("InfraSetup.gitHubLogin")(function* (options: Setu
   yield* workstation.say(
     `GitHub: gh is logged in as ${who.value}. A production deploy will wait for ${approver} to approve it.`
   )
-  return { ...found, approver: O.some(approver) }
+  return updateFound(found, { approver: O.some(approver) })
 })
 
 const deploy = Effect.fn("InfraSetup.deploy")(function* (target: Target, options: SetupOptions, found: Found) {
