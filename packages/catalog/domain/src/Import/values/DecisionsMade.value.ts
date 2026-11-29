@@ -12,6 +12,7 @@ import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/values
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 
 import { Part } from "../../Review/values/Part.value.ts"
+import type { Patch } from "../../Review/values/Patch.value.ts"
 import { Change } from "../../values/Change.value.ts"
 
 // Every decision of one import's review with the matching it was made on: each row's own decision and every act on a
@@ -71,14 +72,7 @@ export declare namespace DecisionsMade {
       readonly undoneAt: number
       readonly madeOn: number
       readonly parts: ReadonlyArray<{
-        readonly patch:
-          | { readonly kind: "accept"; readonly column: string; readonly lift: boolean }
-          | { readonly kind: "edit"; readonly column: string; readonly value: string }
-          | { readonly kind: "leaveOut" }
-          | { readonly kind: "keep" }
-          | { readonly kind: "putBack" }
-          | { readonly kind: "revert"; readonly column: string }
-          | { readonly kind: "stored"; readonly choice: "keep" | "replace" }
+        readonly patch: Patch.Encoded
         readonly rows: ReadonlyArray<string>
       }>
     }>

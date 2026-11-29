@@ -10,6 +10,7 @@
 
 import * as ByteSize from "effect/ByteSize"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableHashSet from "effect/MutableHashSet"
@@ -29,10 +30,13 @@ export const bytesOf = (size: ByteSize.ByteSize): number =>
 /** A finding that stops a read, as the failure of an engine step. */
 export const stop = (finding: XlsxFatal["finding"]): XlsxFatal => XlsxFatal.make({ finding })
 
-const startsWith = (bytes: Uint8Array, prefix: ReadonlyArray<number>): boolean => {
+const startsWith: {
+  (prefix: ReadonlyArray<number>): (bytes: Uint8Array) => boolean
+  (bytes: Uint8Array, prefix: ReadonlyArray<number>): boolean
+} = dual(2, (bytes: Uint8Array, prefix: ReadonlyArray<number>): boolean => {
   for (let i = 0; i < prefix.length; i += 1) if (bytes[i] !== prefix[i]) return false
   return true
-}
+})
 
 /** A name as an OLE directory writes it: UTF-16LE, which read byte for byte puts a NUL after each letter. */
 const wide = (name: string): string => {
@@ -68,7 +72,10 @@ const damaged = (error: Zip.ZipError): XlsxFatal =>
 
 const entriesOf = (bytes: Uint8Array) => Stream.make(bytes).pipe(Stream.pipeThroughChannel(Zip.decode()))
 
-const joined = (chunks: ReadonlyArray<Uint8Array>, length: number): Uint8Array => {
+const joined: {
+  (length: number): (chunks: ReadonlyArray<Uint8Array>) => Uint8Array
+  (chunks: ReadonlyArray<Uint8Array>, length: number): Uint8Array
+} = dual(2, (chunks: ReadonlyArray<Uint8Array>, length: number): Uint8Array => {
   const out = new Uint8Array(length)
   let at = 0
   for (const chunk of chunks) {
@@ -76,7 +83,7 @@ const joined = (chunks: ReadonlyArray<Uint8Array>, length: number): Uint8Array =
     at += chunk.length
   }
   return out
-}
+})
 
 /**
  * The first pass: every part inflated and counted against the caps, every path checked for a repeat, and the parts

@@ -337,12 +337,29 @@ export const applyTrim: {
   })
 )
 
-const count = (maximum: number, fallback: number, description: string) =>
-  S.Int.check(S.isBetween({ minimum: 1, maximum })).pipe(
-    S.annotateKey({ description }),
-    S.withConstructorDefault(Effect.succeed(fallback)),
-    S.withDecodingDefaultTypeKey(Effect.succeed(fallback))
-  )
+const count: {
+  (
+    fallback: number,
+    description: string
+  ): (maximum: number) => S.withDecodingDefaultTypeKey<S.withConstructorDefault<S.Int>, never>
+  (
+    maximum: number,
+    fallback: number,
+    description: string
+  ): S.withDecodingDefaultTypeKey<S.withConstructorDefault<S.Int>, never>
+} = dual(
+  3,
+  (
+    maximum: number,
+    fallback: number,
+    description: string
+  ): S.withDecodingDefaultTypeKey<S.withConstructorDefault<S.Int>, never> =>
+    S.Int.check(S.isBetween({ minimum: 1, maximum })).pipe(
+      S.annotateKey({ description }),
+      S.withConstructorDefault(Effect.succeed(fallback)),
+      S.withDecodingDefaultTypeKey(Effect.succeed(fallback))
+    )
+)
 
 /**
  * Caps that keep a hostile file in the typed channel. Text caps count UTF-16 units; the byte cap is a `ByteSize`.

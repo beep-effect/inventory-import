@@ -129,7 +129,7 @@ None yet.
 - **Fallow's warnings on merged loop work** (the orchestrator session's ask) went in one follow-up, #199: the shared
   fast and slow vitest projects, xlsx's `columnLetters` reused by the catalog, `dateTokens` split (CRAP 224.4 to
   17.6), and the patch tests' prover fixtures left out of the clone report.
-- **ui's browser fixture dropped.** The rounds added `packages/ui/test/browser/`, which no check ran; Fallow failed on
+- **ui's browser fixture dropped.** The rounds added `packages/foundation/ui-system/ui/test/browser/`, which no check ran; Fallow failed on
   it as dead code, so #202 removed it and kept the vitest tests (ui had no `test` script before).
 - **Screens outside a package's scope.** The ui walks noted things on catalog screens (the result names one "Not
   imported" part, not the five outcomes; "Clear the search" in the empty Items table drops focus). They are left for

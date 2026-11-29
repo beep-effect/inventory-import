@@ -272,7 +272,8 @@ const isConfig = (file: string): boolean => /(?:^|\/)[^/]+\.config\.[cm]?[jt]s$/
 
 /** The vendored ui components and hooks, Stage D of the type-check (`docs/laws.md`). */
 const isVendoredUi = (file: string): boolean =>
-  Str.startsWith("packages/ui/src/components/")(file) || Str.startsWith("packages/ui/src/hooks/")(file)
+  Str.startsWith("packages/foundation/ui-system/ui/src/components/")(file) ||
+  Str.startsWith("packages/foundation/ui-system/ui/src/hooks/")(file)
 
 /**
  * Whether a file is one of our own source modules, which must open with a header (I3): not a test, a config file or

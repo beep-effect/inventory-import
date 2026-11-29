@@ -326,7 +326,7 @@ export function List(props: { id: string }) {
 
 /** The workspaces whose exports name modules of hooks: the vendored kit's `src/hooks`, and a `*.hook.ts` file. */
 const hookPackages = {
-  "packages/ui/package.json": json({
+  "packages/foundation/ui-system/ui/package.json": json({
     name: "@x/ui",
     exports: { "./hooks/use-data-table": "./src/hooks/use-data-table.ts", "./Table": "./src/Table.tsx" }
   }),
@@ -516,7 +516,10 @@ describe("laws ref-callbacks", () => {
   // Since the kit's batch 4 (goals/atoms, 2026-11-29) the vendored kit is held like our own screens.
   it.effect("reads the vendored kit too", () =>
     Effect.gen(function* () {
-      const report = yield* inTree({ "packages/ui/src/components/list.tsx": perDraw }, inRepository)
+      const report = yield* inTree(
+        { "packages/foundation/ui-system/ui/src/components/list.tsx": perDraw },
+        inRepository
+      )
       expect(report.failed).toBe(true)
     })
   )

@@ -7,6 +7,7 @@
  */
 
 import * as DateTime from "effect/DateTime"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
@@ -67,8 +68,12 @@ export declare namespace XlsxSerial {
   export type Encoded = number
 }
 
-const field = (minimum: number, maximum: number, description: string) =>
+const field: {
+  (maximum: number, description: string): (minimum: number) => S.Int
+  (minimum: number, maximum: number, description: string): S.Int
+} = dual(3, (minimum: number, maximum: number, description: string): S.Int =>
   S.Int.check(S.isBetween({ minimum, maximum })).pipe(S.annotateKey({ description }))
+)
 
 /**
  * What a serial means on the sheet's calendar. It is not a `DateTime`: serial 60 in the 1900 system is 29 February

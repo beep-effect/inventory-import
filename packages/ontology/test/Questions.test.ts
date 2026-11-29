@@ -87,14 +87,17 @@ const names = Effect.map(threadContext, ({ vocabulary }) => {
 const raviEmail = "test_ravi@example.org"
 
 /** One row of CQ-P06 for Ravi: the person's name and the sign-in email the fixture writes by hand (decisions 133, 134). */
-const raviRow = (person: string, tenant: string, member: string, role: string, email: string) => [
+const raviRow: {
+  (tenant: string, member: string, role: string, email: string): (person: string) => ReadonlyArray<string>
+  (person: string, tenant: string, member: string, role: string, email: string): ReadonlyArray<string>
+} = dual(5, (person: string, tenant: string, member: string, role: string, email: string): ReadonlyArray<string> => [
   tenant,
   person,
   "Ravi Example",
   member,
   email,
   role
-]
+])
 
 /** Section 5.3: exactly these two rows, in this order. One person, twice, with two roles. */
 const expectedMembers = Effect.map(names, (n) => [
@@ -181,15 +184,23 @@ const partyNames = Effect.gen(function* () {
 })
 
 /** `graph` less the triples of `subject` with `predicate`. */
-const dropped = (graph: ReadonlyArray<Triple>, subject: string, predicate: string) =>
+const dropped: {
+  (subject: string, predicate: string): (graph: ReadonlyArray<Triple>) => ReadonlyArray<Triple>
+  (graph: ReadonlyArray<Triple>, subject: string, predicate: string): ReadonlyArray<Triple>
+} = dual(3, (graph: ReadonlyArray<Triple>, subject: string, predicate: string): ReadonlyArray<Triple> =>
   A.filter(graph, (triple) => !(triple.subject === subject && triple.predicate === predicate))
+)
 
 /** The classes `graph` states `subject` is, with no walk: what a must-fail case reads before it trusts its node. */
-const typesOf = (graph: ReadonlyArray<Triple>, subject: string) =>
+const typesOf: {
+  (subject: string): (graph: ReadonlyArray<Triple>) => ReadonlyArray<string>
+  (graph: ReadonlyArray<Triple>, subject: string): ReadonlyArray<string>
+} = dual(2, (graph: ReadonlyArray<Triple>, subject: string): ReadonlyArray<string> =>
   A.map(
     A.filter(graph, (triple) => triple.subject === subject && triple.predicate === type),
     iriOf
   )
+)
 
 describe("gate 8, the questions", () => {
   it.effect("CQ-P06: the two members of the two organizations, each with the role its grant gives", () =>
@@ -337,7 +348,10 @@ const movedDown = (graph: ReadonlyArray<Triple>): ReadonlyArray<Triple> => {
  * Whether a question's rows tie on what its ORDER BY sorts by. The engine fixes no order among rows equal there, so a
  * question whose rows tie is compared as a set, and every other question in the order it gives its rows.
  */
-const ties = (query: string, variables: ReadonlyArray<string>, rows: ReadonlyArray<ReadonlyArray<string>>): boolean => {
+const ties: {
+  (query: string, variables: ReadonlyArray<string>): (rows: ReadonlyArray<ReadonlyArray<string>>) => boolean
+  (rows: ReadonlyArray<ReadonlyArray<string>>, query: string, variables: ReadonlyArray<string>): boolean
+} = dual(3, (rows: ReadonlyArray<ReadonlyArray<string>>, query: string, variables: ReadonlyArray<string>): boolean => {
   const keys = A.flatMap(A.fromOption(O.flatMap(Str.match(/ORDER BY((?:\s+\?\w+)+)/)(query), A.get(1))), (found) =>
     A.map(A.filter(Str.split(/\s+/)(found), Str.startsWith("?")), Str.slice(1))
   )
@@ -355,11 +369,15 @@ const ties = (query: string, variables: ReadonlyArray<string>, rows: ReadonlyArr
     )
   const keyed = A.map(rows, keyOf)
   return A.dedupe(keyed).length < keyed.length
-}
+})
 
 /** A question's rows as they are compared: in code point order when they tie, in the order given when they do not. */
-const inOrder = (tied: boolean, rows: ReadonlyArray<ReadonlyArray<string>>): ReadonlyArray<string> =>
+const inOrder: {
+  (tied: boolean): (rows: ReadonlyArray<ReadonlyArray<string>>) => ReadonlyArray<string>
+  (rows: ReadonlyArray<ReadonlyArray<string>>, tied: boolean): ReadonlyArray<string>
+} = dual(2, (rows: ReadonlyArray<ReadonlyArray<string>>, tied: boolean): ReadonlyArray<string> =>
   tied ? A.sort(A.map(rows, A.join("\t")), byCodePoint) : A.map(rows, A.join("\t"))
+)
 
 describe("gate 8, every question walks the subclasses (decision 27)", () => {
   it.effect("planted: the query written `a inv:Organization` misses the node typed only a Tenant", () =>
@@ -419,25 +437,25 @@ ASK { ?organization ${walk} inv:Organization }`
         const below = yield* asked(moved, query, variables)
         expect(rows).not.toStrictEqual([])
         // Only M5's rows tie on its ORDER BY (two roles for each tenant and member): they alone are compared as a set.
-        const tied = ties(query, variables, rows)
+        const tied = ties(rows, query, variables)
         expect(tied).toBe(query === mutantThroughPerson)
-        expect(inOrder(tied, below)).toStrictEqual(inOrder(tied, rows))
+        expect(inOrder(below, tied)).toStrictEqual(inOrder(rows, tied))
         // Planted: the same question with bare type steps answers the graph as typed, and nothing one class down.
         const bare = bareStep(query)
         expect(bare).not.toContain(walk)
         const bareRows = yield* asked(given, bare, variables)
         const bareBelow = yield* asked(moved, bare, variables)
-        expect(inOrder(tied, bareRows)).toStrictEqual(inOrder(tied, rows))
+        expect(inOrder(bareRows, tied)).toStrictEqual(inOrder(rows, tied))
         expect(bareBelow).toStrictEqual([])
       }
       // Planted: an untied question's rows in another order are refused; M5 sorted on its role too ties no more.
       const tradingRows = yield* asked(tradingGraph, trading.query, tradingVariables)
       expect(tradingRows.length).toBeGreaterThan(1)
-      expect(inOrder(false, A.reverse(tradingRows))).not.toStrictEqual(inOrder(false, tradingRows))
+      expect(inOrder(A.reverse(tradingRows), false)).not.toStrictEqual(inOrder(tradingRows, false))
       const mutantRows = yield* asked(graph, mutantThroughPerson, membersVariables)
       const byRoleToo = Str.replace("ORDER BY ?tenant ?member", "ORDER BY ?tenant ?member ?role")(mutantThroughPerson)
       expect(byRoleToo).not.toBe(mutantThroughPerson)
-      expect(ties(byRoleToo, membersVariables, mutantRows)).toBe(false)
+      expect(ties(mutantRows, byRoleToo, membersVariables)).toBe(false)
     })
   )
 })
@@ -624,11 +642,14 @@ describe("gate 8, the must-fail case of CQ-P11", () => {
 })
 
 /** CQ-P07 as committed with one clause changed: each plant below is checked to change the text. */
-const plantedStewardship = (from: string, to: string) => {
+const plantedStewardship: {
+  (to: string): (from: string) => string
+  (from: string, to: string): string
+} = dual(2, (from: string, to: string): string => {
   const planted = Str.replace(from, to)(stewardship.query)
   expect(planted).not.toBe(stewardship.query)
   return planted
-}
+})
 
 describe("gate 8, CQ-P07 and its must-fail cases", () => {
   // Report 04 section 3.1 with decision 136: a tenant whose only admin is not active and a tenant with no members are
@@ -842,11 +863,14 @@ describe("gate 8, a membership that names a source's workspace (decision 154)", 
 })
 
 /** CQ-P03 as committed with one clause changed: each plant below is checked to change the text. */
-const plantedContacts = (from: string, to: string) => {
+const plantedContacts: {
+  (to: string): (from: string) => string
+  (from: string, to: string): string
+} = dual(2, (from: string, to: string): string => {
   const planted = Str.replace(from, to)(contacts.query)
   expect(planted).not.toBe(contacts.query)
   return planted
-}
+})
 
 /** CQ-P03's purpose clause, read from the assignment itself. */
 const ownPurpose = "OPTIONAL { ?assignment inv:servesPurpose ?purpose }"
@@ -1048,10 +1072,10 @@ const suttonNames = Effect.gen(function* () {
  * member, decision 133), a contact point with no kind or value, and a grant, which no Sutton field places (decision
  * 131). None for the committed file.
  */
-const placementFaults = (
-  graph: ReadonlyArray<Triple>,
-  s: Effect.Success<typeof suttonNames>
-): ReadonlyArray<string> => {
+const placementFaults: {
+  (s: Effect.Success<typeof suttonNames>): (graph: ReadonlyArray<Triple>) => ReadonlyArray<string>
+  (graph: ReadonlyArray<Triple>, s: Effect.Success<typeof suttonNames>): ReadonlyArray<string>
+} = dual(2, (graph: ReadonlyArray<Triple>, s: Effect.Success<typeof suttonNames>): ReadonlyArray<string> => {
   const keys = ["inTenant", "sourceType", "sourceId", "recordOf", "name"]
   const noFlag = ["isCustomer", "isVendor", "sourceSystem"]
   const table: ReadonlyArray<readonly [string, ReadonlyArray<string>, ReadonlyArray<string>]> = [
@@ -1094,7 +1118,7 @@ const placementFaults = (
     ),
     ...A.map(grants, (grant) => `${grant} is a grant, which no Sutton field places`)
   ]
-}
+})
 
 describe("gate 8, sutton-party.ttl: each record states what the coverage table places on it", () => {
   it.effect("near miss: the committed file has no fault", () =>
@@ -1501,8 +1525,12 @@ const pairInForce = Effect.map(partyNames, (n) => [
 ])
 
 /** `graph` less every triple whose subject is one of `subjects`. */
-const withoutSubjects = (graph: ReadonlyArray<Triple>, subjects: ReadonlyArray<string>) =>
+const withoutSubjects: {
+  (subjects: ReadonlyArray<string>): (graph: ReadonlyArray<Triple>) => ReadonlyArray<Triple>
+  (graph: ReadonlyArray<Triple>, subjects: ReadonlyArray<string>): ReadonlyArray<Triple>
+} = dual(2, (graph: ReadonlyArray<Triple>, subjects: ReadonlyArray<string>): ReadonlyArray<Triple> =>
   A.filter(graph, (triple) => !A.contains(subjects, triple.subject))
+)
 
 /** The triples of one identity decision, written in the test: never a fixture's, so a plant adds what it says. */
 const decisionTriples = Effect.fnUntraced(function* (given: {
@@ -1527,7 +1555,10 @@ const decisionTriples = Effect.fnUntraced(function* (given: {
 })
 
 /** The objects `graph` states of `subject` by `predicate`: each an IRI, or a value as written. */
-const objectsOf = (graph: ReadonlyArray<Triple>, subject: string, predicate: string) =>
+const objectsOf: {
+  (subject: string, predicate: string): (graph: ReadonlyArray<Triple>) => ReadonlyArray<string>
+  (graph: ReadonlyArray<Triple>, subject: string, predicate: string): ReadonlyArray<string>
+} = dual(3, (graph: ReadonlyArray<Triple>, subject: string, predicate: string): ReadonlyArray<string> =>
   A.map(
     A.filter(graph, (triple) => triple.subject === subject && triple.predicate === predicate),
     (triple) =>
@@ -1537,20 +1568,28 @@ const objectsOf = (graph: ReadonlyArray<Triple>, subject: string, predicate: str
         text: (node) => node.value
       })
   )
+)
 
 /** The subjects `graph` types as `kind`, with no walk: a fixture states its nodes' own classes. */
-const typedAs = (graph: ReadonlyArray<Triple>, kind: string) =>
+const typedAs: {
+  (kind: string): (graph: ReadonlyArray<Triple>) => ReadonlyArray<string>
+  (graph: ReadonlyArray<Triple>, kind: string): ReadonlyArray<string>
+} = dual(2, (graph: ReadonlyArray<Triple>, kind: string): ReadonlyArray<string> =>
   A.map(
     A.filter(graph, (triple) => triple.predicate === type && iriOf(triple) === kind),
     (triple) => triple.subject
   )
+)
 
 /**
  * What CQ-P04's fixture states beside what the question reads (report 18 section 10), each fault a sentence: every
  * record, piece of evidence and decision typed and stating one tenant, every record its three source keys, every
  * decider a member of the decision's tenant, and every tenant typed. None for the committed fixture.
  */
-const holdingFaults = (graph: ReadonlyArray<Triple>, inv: (local: string) => string): ReadonlyArray<string> => {
+const holdingFaults: {
+  (inv: (local: string) => string): (graph: ReadonlyArray<Triple>) => ReadonlyArray<string>
+  (graph: ReadonlyArray<Triple>, inv: (local: string) => string): ReadonlyArray<string>
+} = dual(2, (graph: ReadonlyArray<Triple>, inv: (local: string) => string): ReadonlyArray<string> => {
   const held = A.flatMap(["SourceRecord", "IdentityEvidence", "IdentityDecision"], (key) => typedAs(graph, inv(key)))
   const members = typedAs(graph, inv("Member"))
   const tenants = typedAs(graph, inv("Tenant"))
@@ -1585,10 +1624,13 @@ const holdingFaults = (graph: ReadonlyArray<Triple>, inv: (local: string) => str
       A.contains(tenants, tenant) ? [] : [`${tenant} is named as a tenant and not typed one`]
     )
   ]
-}
+})
 
 /** The source ids of the records `graph` gives `tenant`, in code point order. */
-const idsHeld = (graph: ReadonlyArray<Triple>, inv: (local: string) => string, tenant: string) => {
+const idsHeld: {
+  (inv: (local: string) => string, tenant: string): (graph: ReadonlyArray<Triple>) => ReadonlyArray<string>
+  (graph: ReadonlyArray<Triple>, inv: (local: string) => string, tenant: string): ReadonlyArray<string>
+} = dual(3, (graph: ReadonlyArray<Triple>, inv: (local: string) => string, tenant: string): ReadonlyArray<string> => {
   const records = A.filter(typedAs(graph, inv("SourceRecord")), (record) =>
     A.contains(objectsOf(graph, record, inv("inTenant")), tenant)
   )
@@ -1596,7 +1638,7 @@ const idsHeld = (graph: ReadonlyArray<Triple>, inv: (local: string) => string, t
     A.flatMap(records, (record: string) => objectsOf(graph, record, inv("sourceId"))),
     byCodePoint
   )
-}
+})
 
 describe("gate 8, CQ-P04: the pairs of a tenant's records decided to be one party", () => {
   it.effect(

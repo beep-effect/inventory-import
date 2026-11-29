@@ -13,6 +13,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
@@ -587,7 +588,10 @@ const malformed =
   (error: S.SchemaError): MarkReading =>
     MalformedMark.make({ key, message: error.message })
 
-const readOne = (key: MarkKey, value: unknown): MarkReading =>
+const readOne: {
+  (key: MarkKey): (value: unknown) => MarkReading
+  (value: unknown, key: MarkKey): MarkReading
+} = dual(2, (value: unknown, key: MarkKey): MarkReading =>
   MarkKey.match(key, {
     term: () =>
       Result.match(S.decodeUnknownResult(MarkedName, strict)(value), {
@@ -605,11 +609,16 @@ const readOne = (key: MarkKey, value: unknown): MarkReading =>
         onSuccess: (noTerm) => NoTermReading.make({ noTerm })
       })
   })
+)
 
 // Effect reads a key set to `undefined` as absent, so the reader does too.
 // The three keys are no name an object's prototype holds, so indexing finds only what was written.
-const valueAt = (store: S.Annotations.Annotations | undefined, key: MarkKey): O.Option<unknown> =>
+const valueAt: {
+  (key: MarkKey): (store: S.Annotations.Annotations | undefined) => O.Option<unknown>
+  (store: S.Annotations.Annotations | undefined, key: MarkKey): O.Option<unknown>
+} = dual(2, (store: S.Annotations.Annotations | undefined, key: MarkKey): O.Option<unknown> =>
   O.flatMap(O.fromUndefinedOr(store), (annotations) => O.fromUndefinedOr(annotations[key]))
+)
 
 const readStore = (store: S.Annotations.Annotations | undefined): MarkReading => {
   const found = A.filter(MarkKey.literals, (key) => O.isSome(valueAt(store, key)))
@@ -622,7 +631,7 @@ const readStore = (store: S.Annotations.Annotations | undefined): MarkReading =>
   }
   return O.match(valueAt(store, first.value), {
     onNone: () => Unmarked.make({}),
-    onSome: (value) => readOne(first.value, value)
+    onSome: (value) => readOne(value, first.value)
   })
 }
 

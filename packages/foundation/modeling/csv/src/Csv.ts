@@ -112,31 +112,46 @@ const prepare: {
 })
 
 /** Runs the machine over the text in pieces, telling `onPiece` how many records and characters are done. */
-const run = (
-  text: string,
-  config: MachineConfig,
-  pieceChars: number,
-  onPiece: (records: number, charsRead: number, charsTotal: number) => void
-): Ran => {
-  const records: Array<RawRecord> = []
-  const diagnostics: Array<CsvDiagnostic> = []
-  const collect = (step: Step): MachineState => {
-    A.forEach(step.records, (record) => records.push(record))
-    A.forEach(step.diagnostics, (diagnostic) => diagnostics.push(diagnostic))
-    return step.state
+const run: {
+  (
+    config: MachineConfig,
+    pieceChars: number,
+    onPiece: (records: number, charsRead: number, charsTotal: number) => void
+  ): (text: string) => Ran
+  (
+    text: string,
+    config: MachineConfig,
+    pieceChars: number,
+    onPiece: (records: number, charsRead: number, charsTotal: number) => void
+  ): Ran
+} = dual(
+  4,
+  (
+    text: string,
+    config: MachineConfig,
+    pieceChars: number,
+    onPiece: (records: number, charsRead: number, charsTotal: number) => void
+  ): Ran => {
+    const records: Array<RawRecord> = []
+    const diagnostics: Array<CsvDiagnostic> = []
+    const collect = (step: Step): MachineState => {
+      A.forEach(step.records, (record) => records.push(record))
+      A.forEach(step.diagnostics, (diagnostic) => diagnostics.push(diagnostic))
+      return step.state
+    }
+    let state = MachineState.initial
+    let at = 0
+    while (at < text.length && !state.stopped) {
+      const next = Math.min(text.length, at + pieceChars)
+      state = collect(push(state, Str.slice(at, next)(text), config))
+      at = next
+      if (at < text.length) onPiece(records.length, at, text.length)
+    }
+    if (!state.stopped) collect(end(state, config))
+    onPiece(records.length, text.length, text.length)
+    return readSchemas.Ran.make({ records, diagnostics })
   }
-  let state = MachineState.initial
-  let at = 0
-  while (at < text.length && !state.stopped) {
-    const next = Math.min(text.length, at + pieceChars)
-    state = collect(push(state, Str.slice(at, next)(text), config))
-    at = next
-    if (at < text.length) onPiece(records.length, at, text.length)
-  }
-  if (!state.stopped) collect(end(state, config))
-  onPiece(records.length, text.length, text.length)
-  return readSchemas.Ran.make({ records, diagnostics })
-}
+)
 
 const isFatal = CsvDiagnostic.isAnyOf(["fatal"])
 const isWarning = CsvDiagnostic.isAnyOf(["warning"])
@@ -146,23 +161,29 @@ const fatalsOf = (diagnostics: ReadonlyArray<CsvDiagnostic>): ReadonlyArray<CsvF
 const warningsOf = (diagnostics: ReadonlyArray<CsvDiagnostic>): ReadonlyArray<CsvWarning> =>
   A.filter(diagnostics, isWarning)
 
-const finish = (
-  prepared: Prepared,
-  ran: Ran,
-  source: (bom: boolean) => CsvRead["source"]
-): Result.Result<CsvRead, CsvParseError> => {
-  const fatals = fatalsOf(ran.diagnostics)
-  if (A.isReadonlyArrayNonEmpty(fatals)) return Result.fail(CsvParseError.make({ diagnostics: fatals }))
-  const warnings = warningsOf(ran.diagnostics)
-  return Result.succeed(
-    CsvRead.make({
-      table: CsvTable.make({ records: A.map(ran.records, RawRecord.textCells) }),
-      delimiter: prepared.delimiter,
-      source: source(prepared.bom),
-      ...(A.isReadonlyArrayNonEmpty(warnings) ? { outcome: CsvNoted.make({ warnings }) } : {})
-    })
-  )
-}
+const finish: {
+  (ran: Ran, source: (bom: boolean) => CsvRead["source"]): (prepared: Prepared) => Result.Result<CsvRead, CsvParseError>
+  (prepared: Prepared, ran: Ran, source: (bom: boolean) => CsvRead["source"]): Result.Result<CsvRead, CsvParseError>
+} = dual(
+  3,
+  (
+    prepared: Prepared,
+    ran: Ran,
+    source: (bom: boolean) => CsvRead["source"]
+  ): Result.Result<CsvRead, CsvParseError> => {
+    const fatals = fatalsOf(ran.diagnostics)
+    if (A.isReadonlyArrayNonEmpty(fatals)) return Result.fail(CsvParseError.make({ diagnostics: fatals }))
+    const warnings = warningsOf(ran.diagnostics)
+    return Result.succeed(
+      CsvRead.make({
+        table: CsvTable.make({ records: A.map(ran.records, RawRecord.textCells) }),
+        delimiter: prepared.delimiter,
+        source: source(prepared.bom),
+        ...(A.isReadonlyArrayNonEmpty(warnings) ? { outcome: CsvNoted.make({ warnings }) } : {})
+      })
+    )
+  }
+)
 
 const noProgress = (): void => {}
 
@@ -170,7 +191,10 @@ const fatal = (finding: InvalidUtf8 | TooManyBytes): CsvParseError =>
   CsvParseError.make({ diagnostics: [CsvFatal.make({ finding })] })
 
 /** Bytes to text: a BOM names the encoding; otherwise valid UTF-8, else Windows-1252 (the old reader's rule). */
-const decodeInput = (bytes: Uint8Array, options: ReadOptions): Result.Result<Decoded, CsvParseError> => {
+const decodeInput: {
+  (options: ReadOptions): (bytes: Uint8Array) => Result.Result<Decoded, CsvParseError>
+  (bytes: Uint8Array, options: ReadOptions): Result.Result<Decoded, CsvParseError>
+} = dual(2, (bytes: Uint8Array, options: ReadOptions): Result.Result<Decoded, CsvParseError> => {
   const size = ByteSize.bytes(BigInt(bytes.length))
   if (ByteSize.isGreaterThan(size, options.limits.maxInputBytes)) {
     return Result.fail(fatal(TooManyBytes.make({ maximum: options.limits.maxInputBytes, actual: size })))
@@ -198,30 +222,62 @@ const decodeInput = (bytes: Uint8Array, options: ReadOptions): Result.Result<Dec
   return Result.succeed(
     readSchemas.Decoded.make({ text: decodeBytes({ bytes, encoding: found.encoding }), encoding: found })
   )
-}
+})
 
-const readText = (
-  text: string,
-  options: ReadOptions,
-  pieceChars: number,
-  onPiece: (records: number, charsRead: number, charsTotal: number) => void
-): Result.Result<CsvRead, CsvParseError> => {
-  const prepared = prepare(text, options)
-  return finish(prepared, run(prepared.text, prepared.config, pieceChars, onPiece), (bom) => CsvFromText.make({ bom }))
-}
-
-const readBytes = (
-  bytes: Uint8Array,
-  options: ReadOptions,
-  pieceChars: number,
-  onPiece: (records: number, charsRead: number, charsTotal: number) => void
-): Result.Result<CsvRead, CsvParseError> =>
-  Result.flatMap(decodeInput(bytes, options), (decoded) => {
-    const prepared = prepare(decoded.text, options)
-    return finish(prepared, run(prepared.text, prepared.config, pieceChars, onPiece), () =>
-      CsvFromBytes.make({ encoding: decoded.encoding, bytes: ByteSize.bytes(BigInt(bytes.length)) })
+const readText: {
+  (
+    options: ReadOptions,
+    pieceChars: number,
+    onPiece: (records: number, charsRead: number, charsTotal: number) => void
+  ): (text: string) => Result.Result<CsvRead, CsvParseError>
+  (
+    text: string,
+    options: ReadOptions,
+    pieceChars: number,
+    onPiece: (records: number, charsRead: number, charsTotal: number) => void
+  ): Result.Result<CsvRead, CsvParseError>
+} = dual(
+  4,
+  (
+    text: string,
+    options: ReadOptions,
+    pieceChars: number,
+    onPiece: (records: number, charsRead: number, charsTotal: number) => void
+  ): Result.Result<CsvRead, CsvParseError> => {
+    const prepared = prepare(text, options)
+    return finish(prepared, run(prepared.text, prepared.config, pieceChars, onPiece), (bom) =>
+      CsvFromText.make({ bom })
     )
-  })
+  }
+)
+
+const readBytes: {
+  (
+    options: ReadOptions,
+    pieceChars: number,
+    onPiece: (records: number, charsRead: number, charsTotal: number) => void
+  ): (bytes: Uint8Array) => Result.Result<CsvRead, CsvParseError>
+  (
+    bytes: Uint8Array,
+    options: ReadOptions,
+    pieceChars: number,
+    onPiece: (records: number, charsRead: number, charsTotal: number) => void
+  ): Result.Result<CsvRead, CsvParseError>
+} = dual(
+  4,
+  (
+    bytes: Uint8Array,
+    options: ReadOptions,
+    pieceChars: number,
+    onPiece: (records: number, charsRead: number, charsTotal: number) => void
+  ): Result.Result<CsvRead, CsvParseError> =>
+    Result.flatMap(decodeInput(bytes, options), (decoded) => {
+      const prepared = prepare(decoded.text, options)
+      return finish(prepared, run(prepared.text, prepared.config, pieceChars, onPiece), () =>
+        CsvFromBytes.make({ encoding: decoded.encoding, bytes: ByteSize.bytes(BigInt(bytes.length)) })
+      )
+    })
+)
 
 const WHOLE = Number.MAX_SAFE_INTEGER
 
