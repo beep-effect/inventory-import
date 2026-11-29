@@ -12,11 +12,12 @@ import type * as M3 from "../src/commands/IdiomHook/IdiomHook.schema.ts"
 import type * as M4 from "../src/commands/IdiomIndex/IdiomIndex.schema.ts"
 import type * as M5 from "../src/commands/Infra/InfraSetup.schema.ts"
 import type * as M6 from "../src/commands/Laws/Encoded.check.ts"
-import type * as M7 from "../src/commands/Laws/Sweep.check.ts"
-import type * as M8 from "../src/commands/Laws/Throw.check.ts"
-import type * as M9 from "../src/commands/Pr/PrHook.schema.ts"
-import type * as M10 from "../src/commands/Pr/Provenance.schema.ts"
-import type * as M11 from "../src/commands/Pr/Sources.schema.ts"
+import type * as M7 from "../src/commands/Laws/FallowProjects.check.ts"
+import type * as M8 from "../src/commands/Laws/Sweep.check.ts"
+import type * as M9 from "../src/commands/Laws/Throw.check.ts"
+import type * as M10 from "../src/commands/Pr/PrHook.schema.ts"
+import type * as M11 from "../src/commands/Pr/Provenance.schema.ts"
+import type * as M12 from "../src/commands/Pr/Sources.schema.ts"
 
 describe("each written-out Encoded", () => {
   it("is its schema's own encoded type", () => {
@@ -56,30 +57,33 @@ describe("each written-out Encoded", () => {
     expectTypeOf<M5.Step.Encoded>().toEqualTypeOf<typeof M5.Step.Encoded>()
     expectTypeOf<M5.Target.Encoded>().toEqualTypeOf<typeof M5.Target.Encoded>()
     expectTypeOf<M6.EncodedFinding.Encoded>().toEqualTypeOf<typeof M6.EncodedFinding.Encoded>()
-    expectTypeOf<M7.SweepFinding.Encoded>().toEqualTypeOf<typeof M7.SweepFinding.Encoded>()
-    expectTypeOf<M8.ThrowFinding.Encoded>().toEqualTypeOf<typeof M8.ThrowFinding.Encoded>()
-    expectTypeOf<M9.PrHookInput.Encoded>().toEqualTypeOf<typeof M9.PrHookInput.Encoded>()
-    expectTypeOf<M10.Footer.Encoded>().toEqualTypeOf<typeof M10.Footer.Encoded>()
-    expectTypeOf<M10.Harness.Encoded>().toEqualTypeOf<typeof M10.Harness.Encoded>()
-    expectTypeOf<M10.Packet.Encoded>().toEqualTypeOf<typeof M10.Packet.Encoded>()
-    expectTypeOf<M10.PacketRoot.Encoded>().toEqualTypeOf<typeof M10.PacketRoot.Encoded>()
-    expectTypeOf<M10.Place.Encoded>().toEqualTypeOf<typeof M10.Place.Encoded>()
-    expectTypeOf<M10.PrNumber.Encoded>().toEqualTypeOf<typeof M10.PrNumber.Encoded>()
-    expectTypeOf<M10.Role.Encoded>().toEqualTypeOf<typeof M10.Role.Encoded>()
-    expectTypeOf<M10.Session.Encoded>().toEqualTypeOf<typeof M10.Session.Encoded>()
-    expectTypeOf<M10.SessionFacts.Encoded>().toEqualTypeOf<typeof M10.SessionFacts.Encoded>()
-    expectTypeOf<M10.SessionKey.Encoded>().toEqualTypeOf<typeof M10.SessionKey.Encoded>()
-    expectTypeOf<M10.Slug.Encoded>().toEqualTypeOf<typeof M10.Slug.Encoded>()
-    expectTypeOf<M10.Title.Encoded>().toEqualTypeOf<typeof M10.Title.Encoded>()
-    expectTypeOf<M10.TitleText.Encoded>().toEqualTypeOf<typeof M10.TitleText.Encoded>()
-    expectTypeOf<M11.ClaudeCustomTitle.Encoded>().toEqualTypeOf<typeof M11.ClaudeCustomTitle.Encoded>()
-    expectTypeOf<M11.ClaudeIndex.Encoded>().toEqualTypeOf<typeof M11.ClaudeIndex.Encoded>()
-    expectTypeOf<M11.ClaudeTranscriptLine.Encoded>().toEqualTypeOf<typeof M11.ClaudeTranscriptLine.Encoded>()
-    expectTypeOf<M11.CodexIndexLine.Encoded>().toEqualTypeOf<typeof M11.CodexIndexLine.Encoded>()
-    expectTypeOf<M11.CodexThreadRow.Encoded>().toEqualTypeOf<typeof M11.CodexThreadRow.Encoded>()
-    expectTypeOf<M11.LookupFailed.Encoded>().toEqualTypeOf<typeof M11.LookupFailed.Encoded>()
-    expectTypeOf<M11.PullRequest.Encoded>().toEqualTypeOf<typeof M11.PullRequest.Encoded>()
-    expectTypeOf<M11.T3Thread.Encoded>().toEqualTypeOf<typeof M11.T3Thread.Encoded>()
-    expectTypeOf<M11.T3ThreadShow.Encoded>().toEqualTypeOf<typeof M11.T3ThreadShow.Encoded>()
+    expectTypeOf<M7.FallowConfig.Encoded>().toEqualTypeOf<typeof M7.FallowConfig.Encoded>()
+    expectTypeOf<M7.FallowProjectsFinding.Encoded>().toEqualTypeOf<typeof M7.FallowProjectsFinding.Encoded>()
+    expectTypeOf<M7.ProjectFiles.Encoded>().toEqualTypeOf<typeof M7.ProjectFiles.Encoded>()
+    expectTypeOf<M8.SweepFinding.Encoded>().toEqualTypeOf<typeof M8.SweepFinding.Encoded>()
+    expectTypeOf<M9.ThrowFinding.Encoded>().toEqualTypeOf<typeof M9.ThrowFinding.Encoded>()
+    expectTypeOf<M10.PrHookInput.Encoded>().toEqualTypeOf<typeof M10.PrHookInput.Encoded>()
+    expectTypeOf<M11.Footer.Encoded>().toEqualTypeOf<typeof M11.Footer.Encoded>()
+    expectTypeOf<M11.Harness.Encoded>().toEqualTypeOf<typeof M11.Harness.Encoded>()
+    expectTypeOf<M11.Packet.Encoded>().toEqualTypeOf<typeof M11.Packet.Encoded>()
+    expectTypeOf<M11.PacketRoot.Encoded>().toEqualTypeOf<typeof M11.PacketRoot.Encoded>()
+    expectTypeOf<M11.Place.Encoded>().toEqualTypeOf<typeof M11.Place.Encoded>()
+    expectTypeOf<M11.PrNumber.Encoded>().toEqualTypeOf<typeof M11.PrNumber.Encoded>()
+    expectTypeOf<M11.Role.Encoded>().toEqualTypeOf<typeof M11.Role.Encoded>()
+    expectTypeOf<M11.Session.Encoded>().toEqualTypeOf<typeof M11.Session.Encoded>()
+    expectTypeOf<M11.SessionFacts.Encoded>().toEqualTypeOf<typeof M11.SessionFacts.Encoded>()
+    expectTypeOf<M11.SessionKey.Encoded>().toEqualTypeOf<typeof M11.SessionKey.Encoded>()
+    expectTypeOf<M11.Slug.Encoded>().toEqualTypeOf<typeof M11.Slug.Encoded>()
+    expectTypeOf<M11.Title.Encoded>().toEqualTypeOf<typeof M11.Title.Encoded>()
+    expectTypeOf<M11.TitleText.Encoded>().toEqualTypeOf<typeof M11.TitleText.Encoded>()
+    expectTypeOf<M12.ClaudeCustomTitle.Encoded>().toEqualTypeOf<typeof M12.ClaudeCustomTitle.Encoded>()
+    expectTypeOf<M12.ClaudeIndex.Encoded>().toEqualTypeOf<typeof M12.ClaudeIndex.Encoded>()
+    expectTypeOf<M12.ClaudeTranscriptLine.Encoded>().toEqualTypeOf<typeof M12.ClaudeTranscriptLine.Encoded>()
+    expectTypeOf<M12.CodexIndexLine.Encoded>().toEqualTypeOf<typeof M12.CodexIndexLine.Encoded>()
+    expectTypeOf<M12.CodexThreadRow.Encoded>().toEqualTypeOf<typeof M12.CodexThreadRow.Encoded>()
+    expectTypeOf<M12.LookupFailed.Encoded>().toEqualTypeOf<typeof M12.LookupFailed.Encoded>()
+    expectTypeOf<M12.PullRequest.Encoded>().toEqualTypeOf<typeof M12.PullRequest.Encoded>()
+    expectTypeOf<M12.T3Thread.Encoded>().toEqualTypeOf<typeof M12.T3Thread.Encoded>()
+    expectTypeOf<M12.T3ThreadShow.Encoded>().toEqualTypeOf<typeof M12.T3ThreadShow.Encoded>()
   })
 })
