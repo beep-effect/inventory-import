@@ -7,6 +7,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 
 import { render } from "../src/Report.schema.ts"
 import {
@@ -26,9 +27,15 @@ import { inTree, onMain, printed } from "./support/tree.ts"
 
 const header = "/**\n * What the module is for.\n *\n * @packageDocumentation\n */\n"
 
-const squashed = (file: string, source: string) => readListed({ file, source }, squashes).found
+const squashed: {
+  (source: string): (file: string) => ReadonlyArray<number>
+  (file: string, source: string): ReadonlyArray<number>
+} = dual(2, (file: string, source: string): ReadonlyArray<number> => readListed({ file, source }, squashes).found)
 
-const stringed = (file: string, source: string) => readListed({ file, source }, causeStrings).found
+const stringed: {
+  (source: string): (file: string) => ReadonlyArray<number>
+  (file: string, source: string): ReadonlyArray<number>
+} = dual(2, (file: string, source: string): ReadonlyArray<number> => readListed({ file, source }, causeStrings).found)
 
 describe("laws squash", () => {
   it("refuses Cause.squash called and passed to a pipe", () => {
@@ -78,7 +85,7 @@ export const c = \`\${count} rows\`
   })
 })
 
-const swallowed = (file: string, source: string) => readListed({ file, source }, swallows).found
+const swallowed = (listed: { readonly file: string; readonly source: string }) => readListed(listed, swallows).found
 
 describe("laws swallow", () => {
   it("refuses a bare Effect.ignore and ignoreCause, called or piped, and a .catch that does nothing", () => {
@@ -92,7 +99,7 @@ export const d = task.pipe(Effect.ignore({ message: "no level" }))
 export const e = sent.catch(() => {})
 export const f = sent.catch(() => undefined)
 `
-    expect(swallowed("packages/x/src/a.ts", source)).toEqual([9, 10, 11, 12, 13, 14])
+    expect(swallowed({ file: "packages/x/src/a.ts", source: source })).toEqual([9, 10, 11, 12, 13, 14])
   })
 
   it("passes a swallow that names its level, a .catch that does something, Effect.catch, and a test", () => {
@@ -108,9 +115,9 @@ export const d = sent.catch((cause: unknown) => {
 })
 export const e = task.pipe(Effect.catch(() => Effect.void))
 `
-    expect(swallowed("packages/x/src/a.ts", source)).toEqual([])
+    expect(swallowed({ file: "packages/x/src/a.ts", source: source })).toEqual([])
     const inTest = `import * as Effect from "effect/Effect"\nexport const a = Effect.fail(1).pipe(Effect.ignore)\n`
-    expect(swallowed("packages/x/test/a.test.ts", inTest)).toEqual([])
+    expect(swallowed({ file: "packages/x/test/a.test.ts", source: inTest })).toEqual([])
   })
 })
 

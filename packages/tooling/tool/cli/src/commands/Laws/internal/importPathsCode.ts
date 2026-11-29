@@ -28,16 +28,14 @@ import {
   isDeclaration as declares,
   editedText,
   isPropertyName as isName,
-  nameOf,
-  nodes,
   parseFile as parse,
   sourceOf,
   specifiersOf,
-  typeIs,
   walkTree as walk
 } from "./effectImportsCode.ts"
 import type { Hit } from "./effectImportsJudge.ts"
 import type { Node } from "./tryCode.ts"
+import { nameOf, nodes, typeIs } from "./tryCode.ts"
 
 /** One workspace package: its name, its folder from the root, and its `exports`. */
 export interface Owner {
@@ -270,7 +268,8 @@ const pathFault = (layout: Layout, file: string, specifier: string): PathFault =
 const specifierNodes = (program: Node): ReadonlyArray<Node> => {
   let found: ReadonlyArray<Node> = []
   walk(program, O.none(), (node) => {
-    if (!typeIs(node, "ImportDeclaration", "ExportNamedDeclaration", "ExportAllDeclaration", "ImportExpression")) return
+    if (!typeIs(node, ["ImportDeclaration", "ExportNamedDeclaration", "ExportAllDeclaration", "ImportExpression"]))
+      return
     const literal = O.filter(
       child(node, "source"),
       (source) => source.type === "Literal" && P.isString(source["value"])
@@ -389,7 +388,7 @@ const seenAs = (
 ): Seen => {
   const name = nameOf(node)
   if (above === undefined) return R.has(scope.renames, name) ? "reference" : "none"
-  if (typeIs(above, "ImportSpecifier", "ImportDefaultSpecifier", "ImportNamespaceSpecifier")) {
+  if (typeIs(above, ["ImportSpecifier", "ImportDefaultSpecifier", "ImportNamespaceSpecifier"])) {
     return importedAs(scope, name, above)
   }
   if (A.contains(scope.used, name) && declares(node, above)) return "clash"
@@ -436,7 +435,7 @@ const reactEdits = (
   const used = A.dedupe(A.map(wrong, (declaration) => reactNames[O.getOrElse(sourceOf(declaration), () => "")] ?? ""))
   let seen: ReadonlyArray<{ readonly node: Node; readonly parent: O.Option<Node>; readonly as: Seen }> = []
   walk(program, O.none(), (node, parent) => {
-    if (!typeIs(node, "Identifier", "JSXIdentifier")) return
+    if (!typeIs(node, ["Identifier", "JSXIdentifier"])) return
     seen = A.append(seen, { node, parent, as: seenAs({ declarations, used, renames }, node, O.getOrUndefined(parent)) })
   })
   const clash = A.some(seen, (one) => one.as === "clash")

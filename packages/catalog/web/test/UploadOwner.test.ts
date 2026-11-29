@@ -367,8 +367,8 @@ const logged = <A, E>(run: Effect.Effect<A, E>) =>
   })
 
 /** The worker stopping, as the browser tells the page: `worker.onerror` with the event it fires. */
-const stops = (reader: { readonly onerror: unknown }, event: Event) => {
-  if (typeof reader.onerror === "function") reader.onerror(event)
+const stops = (stop: { readonly reader: { readonly onerror: unknown }; readonly event: Event }) => {
+  if (typeof stop.reader.onerror === "function") stop.reader.onerror(stop.event)
 }
 
 describe("an upload whose reader failed", () => {
@@ -408,7 +408,7 @@ describe("an upload whose reader failed", () => {
       })
       const lines = yield* logged(
         Effect.gen(function* () {
-          stops(t.reader, stopped)
+          stops({ reader: t.reader, event: stopped })
           yield* settle
         })
       )
@@ -425,7 +425,7 @@ describe("an upload whose reader failed", () => {
       const lines = yield* logged(
         Effect.gen(function* () {
           // A worker whose script the browser could not load fires an error with no message.
-          stops(t.reader, new Event("error"))
+          stops({ reader: t.reader, event: new Event("error") })
           yield* settle
         })
       )
