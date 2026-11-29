@@ -2,10 +2,14 @@
 import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
 import type { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values/ColumnCatalog.value"
 
-const column = (
-  input: Pick<CatalogColumn, "id" | "label" | "type"> &
-    Partial<Pick<CatalogColumn, "sortable" | "hideable" | "operators" | "values">>
-): CatalogColumn => CatalogColumn.make({ sortable: true, hideable: true, operators: [], values: [], ...input })
+const column = (input: Partial<CatalogColumn> & Pick<CatalogColumn, "id" | "label" | "type">): CatalogColumn =>
+  CatalogColumn.make({
+    sortable: true,
+    hideable: true,
+    operators: [],
+    values: [],
+    ...input
+  })
 
 /** The Items table's columns, as the page hands them over. */
 export const items: ColumnCatalog = [

@@ -1,5 +1,3 @@
-import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
-import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 import { assertTrue } from "@effect/vitest/utils"
 // The review's draft against the server's own handler, over the in-memory twins: a save of hers partly written (a part
 // not applied, or one a match took back since) whose answer was lost goes again over what this tab sent, and the server
@@ -12,8 +10,10 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as SecureRandom from "effect/crypto/SecureRandom"
-import { decisionFromFlags, type SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
-import { ImportEvent, type ImportView } from "@inventory/catalog-contract/Import/Import.read"
+import { decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
+import { ImportEvent } from "@inventory/catalog-contract/Import/Import.read"
+import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
@@ -23,8 +23,11 @@ import { catalogMemory } from "@inventory/catalog-model/Catalog.memory"
 import { CurrentActor } from "@inventory/kernel/Actor"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
-import { type Draft, DraftEffect, DraftEvent, emptyDraft, shown, step, waiting } from "../src/Draft.state.ts"
+import { DraftEffect, DraftEvent, emptyDraft, shown, step, waiting } from "../src/Draft.state.ts"
+import type { Draft } from "../src/Draft.state.ts"
 import { keptForm } from "../src/internal/storedWaiting.ts"
+import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
+import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 
 const App = Layer.mergeAll(catalogMemory, SecureRandom.layerWebCrypto)
 

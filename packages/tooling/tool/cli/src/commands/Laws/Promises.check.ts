@@ -14,7 +14,7 @@
  *
  * A law that reads names can be routed round (`globalThis["Prom" + "ise"]`, `const g = globalThis; g.Promise`, a
  * thenable imported from a module), so the law also reads types: every file it would refuse a use in is handed to
- * oxlint with the type-aware rules of `.oxlintrc.promises.json`, on the engine the deprecated-API law runs
+ * oxlint with the type-aware rules of `.oxlintrc.promises.jsonc`, on the engine the deprecated-API law runs
  * (`tsrs-lint`), and each finding is refused the same way:
  *
  * - `typescript/no-floating-promises` (with `void` not excusing one): a Promise-typed value made and left;
@@ -62,12 +62,14 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import { Repo } from "../../Repo.service.ts"
 import { scratchpadFolder } from "../../Repo.schema.ts"
-import { err, type Line, out } from "../../Report.schema.ts"
+import { err, out } from "../../Report.schema.ts"
+import type { Line } from "../../Report.schema.ts"
 import { unreadSentence } from "./internal/budget.ts"
 import { silencings } from "./internal/directives.ts"
 import { ledgerAgainst, ledgersFolder, readLedger, Standing, standingOf, standingWords } from "./internal/ledger.ts"
 import { oxlintReport } from "./internal/oxlintReport.ts"
-import { type PromiseUse, readPromises } from "./internal/promiseCode.ts"
+import { readPromises } from "./internal/promiseCode.ts"
+import type { PromiseUse } from "./internal/promiseCode.ts"
 
 const $I = $RepoCliId.create("commands/Laws/Promises.rules")
 
@@ -98,7 +100,7 @@ const atAnEntry: ReadonlyArray<PromiseUse> = ["run", "type"]
 export const promisesLedger = `${ledgersFolder}/promises.json`
 
 /** The type-aware profile, from the root. */
-export const promisesProfile = ".oxlintrc.promises.json"
+export const promisesProfile = ".oxlintrc.promises.jsonc"
 
 /** The typed rules, each an error; no category, option or exception beside them. */
 const typedRules = [

@@ -6,7 +6,8 @@ import * as Str from "effect/String"
 import * as R from "effect/Record"
 import * as Num from "effect/Number"
 import * as Order from "effect/Order"
-import { type Column, createColumnHelper, type ReactTable } from "@tanstack/react-table"
+import { createColumnHelper } from "@tanstack/react-table"
+import type { Column, ReactTable } from "@tanstack/react-table"
 import { ArrowDownUp, ListFilter } from "lucide-react"
 import { lazy, Suspense } from "react"
 import { Code } from "@inventory/ui/Code"
@@ -35,7 +36,7 @@ import { location, navigate } from "@inventory/ui/Route"
 import { resultOf } from "./internal/result.ts"
 import { hasRole } from "@inventory/kernel/Role"
 import { answerOf, perKey } from "@inventory/client/Api"
-import { type StoredItem } from "@inventory/catalog-contract/Item/Item.read"
+import type { StoredItem } from "@inventory/catalog-contract/Item/Item.read"
 import { discontinuedOn, isActive } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import { itemPageSizes } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import { day, when } from "./internal/format.tsx"
@@ -177,6 +178,10 @@ const quickFilters = ["category", "uom"] as const
 
 const col = createColumnHelper<DataTableFeatures, StoredItem>()
 
+// Built unchecked, as the plain objects these were before their schemas became Opaque classes: a value past a bound
+// is not thrown here, and reaches the checks it reached before.
+const unchecked = { disableChecks: true } as const
+
 // What the table assistant may use of this table: each column's heading, what it holds, and, for a list column, the
 // values the organization has. The comparisons are the ones the server answers for that kind of column.
 const catalogColumn = (
@@ -200,7 +205,7 @@ const catalogColumn = (
       operators: options.filterable ? operatorsFor[type] : [],
       values: options.values
     },
-    { disableChecks: true }
+    unchecked
   )
 type Listed = O.Option<ReadonlyArray<{ readonly value: string }>>
 const valuesOf = (listed: Listed) =>

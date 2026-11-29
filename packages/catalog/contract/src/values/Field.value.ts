@@ -26,9 +26,24 @@ export const Field = S.Literals(fields).annotate({
 })
 /** The decoded value of `Field`: one field of an item that a file column can be matched to. */
 export type Field = typeof Field.Type
-/** `Field` as it is written and sent. */
+/** The encoded value of `Field`, written out. */
 export declare namespace Field {
-  export type Encoded = (typeof fields)[number]
+  export type Encoded =
+    | "sku"
+    | "name"
+    | "description"
+    | "category"
+    | "uom"
+    | "unitCost"
+    | "quantityOnHand"
+    | "reorderPoint"
+    | "isActive"
+    | "lotTracked"
+    | "tags"
+    | "firstReceivedOn"
+    | "discontinuedOn"
+    | "dimensions"
+    | "vendors"
 }
 
 /** The words the screens use for each field. Every reason uses these, never the property name. */

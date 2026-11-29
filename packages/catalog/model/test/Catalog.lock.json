@@ -617,6 +617,70 @@
       "Catalog.ARowsChangeIsOneItsImportGave": {
         "kind": "model invariant",
         "source": "(all) =>\n        everyRowOfItsImport(\n          all,\n          (row, life) =>\n            row.undone.change >= 0 &&\n            row.undone.change <= life.changes &&\n            (!RowState.guards.Decided(row) || (row.change >= 1 && row.change <= life.changes))\n        )"
+      },
+      "Item.ASecondCreateChangesNothing": {
+        "kind": "transition",
+        "source": "({ before, after, command }) =>\n  !ItemCommand.guards.CreateItem(command) ||\n  !ItemState.guards.Stored(before) ||\n  (ItemState.guards.Stored(after) &&\n    after.organizationId === before.organizationId &&\n    after.createdBy === before.createdBy &&\n    after.fields === before.fields &&\n    after.version === before.version)"
+      },
+      "Item.AReplaceIsOnlyOfAStoredItemOnTheVersionItNames": {
+        "kind": "transition",
+        "source": "({ before, after, command }) =>\n  !ItemCommand.guards.ReplaceItem(command) ||\n  (ItemState.guards.Stored(before)\n    ? ItemState.guards.Stored(after) &&\n      ((after.fields === before.fields && after.version === before.version) ||\n        (before.version === command.expect && after.fields === command.fields && after.version === command.version))\n    : after.status === before.status)"
+      },
+      "Item.AReplaceKeepsWhatItPutAside": {
+        "kind": "transition",
+        "source": "({ before, events }) =>\n  A.every(\n    events,\n    (e) =>\n      !ItemEvent.guards.ItemReplaced(e) ||\n      (ItemState.guards.Stored(before) && e.was === before.fields && e.wasVersion === before.version)\n  )"
+      },
+      "Item.ARestoreIsOnlyOfAnUnchangedItemAndExact": {
+        "kind": "transition",
+        "source": "({ before, after, command }) =>\n  !ItemCommand.guards.RestoreItem(command) ||\n  (ItemState.guards.Stored(before)\n    ? ItemState.guards.Stored(after) &&\n      ((after.fields === before.fields && after.version === before.version) ||\n        (before.version === command.after && after.fields === command.fields && after.version === command.version))\n    : after.status === before.status)"
+      },
+      "Item.ARemovalIsOnlyOfAnUnchangedItem": {
+        "kind": "transition",
+        "source": "({ before, after, command }) =>\n  !ItemState.guards.Removed(after) ||\n  ItemState.guards.Removed(before) ||\n  (ItemCommand.guards.RemoveItem(command) && ItemState.guards.Stored(before) && before.version === command.after)"
+      },
+      "Item.OnlyACreateBringsBackARemovedItem": {
+        "kind": "transition",
+        "source": "({ before, after, command }) =>\n  !ItemState.guards.Removed(before) || ItemState.guards.Removed(after) || ItemCommand.guards.CreateItem(command)"
+      },
+      "Item.AnItemKeepsWhoCreatedIt": {
+        "kind": "transition",
+        "source": "({ before, after }) =>\n  !ItemState.guards.Stored(before) || !ItemState.guards.Stored(after) || after.createdBy === before.createdBy"
+      },
+      "Item.AnItemNeverChangesOrganization": {
+        "kind": "transition",
+        "source": "({ before, after }) =>\n  ItemState.guards.Absent(before) || ItemState.guards.Absent(after) || before.organizationId === after.organizationId"
+      },
+      "Item.AnItemIsOfTheOrganizationItsKeyNames": {
+        "kind": "transition",
+        "source": "({ after, command }) =>\n  ItemState.guards.Absent(after) || after.organizationId === command.organizationId"
+      },
+      "Item.OnlyItsOwnOrganizationChangesIt": {
+        "kind": "transition",
+        "source": "Effect.fn(\"Item.OnlyItsOwnOrganizationChangesIt\")(function* ({\n  before\n}): Effect.fn.Return<boolean, never, CurrentActor> {\n  return ItemState.guards.Absent(before) || (yield* CurrentActor).organizationId === before.organizationId\n})"
+      },
+      "Item.AViewerChangesNothing": {
+        "kind": "transition",
+        "source": "Effect.fn(\"Item.AViewerChangesNothing\")(function* (): Effect.fn.Return<\n  boolean,\n  never,\n  CurrentActor\n> {\n  return (yield* CurrentActor).role !== \"viewer\"\n})"
+      },
+      "Catalog.AnItemCanBeCreated": {
+        "kind": "sometimes",
+        "source": "(all) => A.some(all.Item, (item) => A.some(item.events, ItemEvent.guards.ItemCreated))"
+      },
+      "Catalog.AnItemCanBeReplaced": {
+        "kind": "sometimes",
+        "source": "(all) => A.some(all.Item, (item) => A.some(item.events, ItemEvent.guards.ItemReplaced))"
+      },
+      "Catalog.AnItemCanBeRestored": {
+        "kind": "sometimes",
+        "source": "(all) => A.some(all.Item, (item) => A.some(item.events, ItemEvent.guards.ItemRestored))"
+      },
+      "Catalog.AnItemCanBeRemoved": {
+        "kind": "sometimes",
+        "source": "(all) => A.some(all.Item, (item) => A.some(item.events, ItemEvent.guards.ItemRemoved))"
+      },
+      "Item.OnlyACreateRecordsOnAnItemNotStored": {
+        "kind": "transition",
+        "source": "({ before, command, events }) =>\n  ItemState.guards.Stored(before) || ItemCommand.guards.CreateItem(command) || events.length === 0"
       }
     }
   }

@@ -5,7 +5,7 @@
   // batch adds the files it moves in the change that moves them, so a moved file cannot take a hook back; after the
   // last batch the list is the two folders. A file listed here and changed from its registry says so on its first line.
   "$schema": "../../node_modules/@effect/tsgo/oxlint-schema.json",
-  "extends": ["../../.oxlintrc.atoms.json"],
+  "extends": ["../../.oxlintrc.atoms.jsonc"],
   "ignorePatterns": [
     "**/*",
     "!src/",
@@ -44,6 +44,16 @@
     "!src/components/data-grid/data-grid-search.tsx",
     "!src/components/data-grid/data-grid-select-column.tsx",
     "!src/components/data-grid/use-badge-overflow.ts",
+    // Batch 3, the frame and the form pieces.
+    "!src/hooks/use-mobile.ts",
+    "!src/components/sidebar.tsx",
+    "!src/components/sticky-table.tsx",
+    "!src/components/form.tsx",
+    "!src/components/field.tsx",
+    "!src/components/toggle-group.tsx",
+    "!src/components/input-otp.tsx",
+    "!src/components/chart.tsx",
+    "!src/components/carousel.tsx",
     // Batch 4, the stepper, the file upload, the tour and the action bar.
     "!src/components/stepper.tsx",
     "!src/components/file-upload.tsx",

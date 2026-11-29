@@ -10,7 +10,8 @@ import { SuggestionId } from "../values/SuggestionId.id.ts"
 import { maxNameLength } from "../Item/Item.read.ts"
 import { Category } from "../values/Category.value.ts"
 import { Field } from "../values/Field.value.ts"
-import { SuggestionBy, type SuggestionByKind, suggestedByModel, suggestedByRule } from "./values/SuggestionBy.value.ts"
+import { SuggestionBy, suggestedByModel, suggestedByRule } from "./values/SuggestionBy.value.ts"
+import type { SuggestionByKind } from "./values/SuggestionBy.value.ts"
 import { SuggestionKind } from "./values/SuggestionKind.value.ts"
 
 const suggestionId = SuggestionId.pipe(S.annotateKey({ description: "The suggestion's id" }))

@@ -1,4 +1,3 @@
-import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { ItemFacets } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import { unsafeAssert } from "@beep/unsafe-assert"
@@ -17,12 +16,8 @@ import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import * as Effect from "effect/Effect"
 import * as ManagedRuntime from "effect/ManagedRuntime"
-import {
-  type CatalogApiClient,
-  type CatalogBinding,
-  CatalogClient,
-  configureCatalog
-} from "../../src/Catalog.runtime.ts"
+import { CatalogClient, configureCatalog } from "../../src/Catalog.runtime.ts"
+import type { CatalogApiClient, CatalogBinding } from "../../src/Catalog.runtime.ts"
 
 declare const typedClient: CatalogApiClient
 export type SaveAnswer = Effect.Success<ReturnType<typeof typedClient.imports.decide<"decoded-only">>>
@@ -153,7 +148,7 @@ export const emptyTable = StagedTable.make({
   kind: "csv",
   sheet: O.none(),
   headerRowNumber: 1,
-  columns: [StagedColumn.make({ index: 0, letter: "A", label: "SKU" })],
+  columns: [{ index: 0, letter: "A", label: "SKU" }],
   rows: [],
   notes: []
 })

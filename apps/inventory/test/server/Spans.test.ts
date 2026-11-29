@@ -1,4 +1,3 @@
-import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
 import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -12,6 +11,7 @@ import { Member } from "@inventory/kernel/Member"
 import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 import { inMemoryHandlers } from "./support/app.ts"
+import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
 
 // Every service call is a span named Service.method, and inside a request each carries the organization's and the
 // actor's ids (never a name), so a trace says whose request it was without personal data in the telemetry.

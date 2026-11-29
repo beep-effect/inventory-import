@@ -13,7 +13,8 @@ export class ColumnPick extends S.Opaque<ColumnPick, { readonly brand: unique sy
       .pipe(S.annotateKey({ description: "A few values from that column, to check the match by eye" }))
   }).annotate({ identifier: "ColumnPick", description: "A file column that fills a field" })
 ) {}
-/** `ColumnPick` as it is written and sent. */
+
+/** The encoded value of `ColumnPick`, written out. */
 export declare namespace ColumnPick {
   export interface Encoded {
     readonly index: number

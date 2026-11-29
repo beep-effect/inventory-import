@@ -1,6 +1,7 @@
 // The catalog's two Apis in process, through the `Session` middleware every command names, on the memory host: what a
 // member's browser may send (`CatalogMemberApi`) and what only the server sends (`CatalogServerApi`). Each command is
-// on exactly one of the two; a command of the server's is not a call a member's client has; and every command of
+// on exactly one of the two, but the item's four, which neither serves: a saga of the model will send them, with no
+// Api between. A command of the server's is not a call a member's client has; and every command of
 // either, sent by nobody, by a viewer and by a member of another organization, is refused with nothing committed, as
 // `CatalogApi.api.test.ts` shows for the whole model. Said plainly: a test of each served call, not a proof.
 //
@@ -24,7 +25,9 @@ import { Catalog } from "../src/Catalog.model.ts"
 import { CatalogMemberApi } from "../src/CatalogMember.api.ts"
 import { CatalogServerApi } from "../src/CatalogServer.api.ts"
 import { ImportNotFound, NoImportThere, NotPermitted } from "../src/Import/Import.rejection.ts"
+import { Item } from "../src/Item/Item.aggregate.ts"
 import { noLevel } from "../src/values/Level.value.ts"
+import { columnsByHeading, skuInA } from "./columnTexts.ts"
 import { CatalogHandlersAnyone, noSession, sessionAs } from "./session.ts"
 
 const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
@@ -54,7 +57,7 @@ const answer = <A, E>(call: Effect.Effect<A, E>): Effect.Effect<unknown> =>
 
 /** One call of each command a member's browser may send, on the import `ana` staged. */
 const memberCases: Readonly<Record<string, (client: Member) => Effect.Effect<unknown>>> = {
-  MatchColumn: (client) => answer(client.MatchColumn({ importId, columns: "sku: A", saw: 0, opening: 0 })),
+  MatchColumn: (client) => answer(client.MatchColumn({ importId, columns: skuInA, saw: 0, opening: 0 })),
   ReopenImport: (client) => answer(client.ReopenImport({ importId, seen: 0 })),
   DecideRow: (client) =>
     answer(
@@ -108,7 +111,7 @@ const memberCases: Readonly<Record<string, (client: Member) => Effect.Effect<unk
 
 /** One call of each command only the server sends, on the same import. */
 const serverCases: Readonly<Record<string, (client: Server) => Effect.Effect<unknown>>> = {
-  StageImport: (client) => answer(client.StageImport({ importId, rows: 3, columns: "by heading" })),
+  StageImport: (client) => answer(client.StageImport({ importId, rows: 3, columns: columnsByHeading })),
   ConfirmImport: (client) =>
     answer(
       client.ConfirmImport({
@@ -161,7 +164,7 @@ const hosted = Effect.gen(function* () {
 const answersOf = Effect.fnUntraced(function* (caller: Layer.Layer<Session>) {
   const { clientsAs, control } = yield* hosted
   const asAna = yield* clientsAs(sessionAs(ana))
-  yield* asAna.server.StageImport({ importId, rows: 3, columns: "by heading" })
+  yield* asAna.server.StageImport({ importId, rows: 3, columns: columnsByHeading })
   const staged = control.commits.length
   const { member, server } = yield* clientsAs(caller)
   const byMember = yield* Effect.forEach(
@@ -183,11 +186,16 @@ const answersOf = Effect.fnUntraced(function* (caller: Layer.Layer<Session>) {
 }, Effect.scoped)
 
 describe("CatalogMemberApi and CatalogServerApi, served in process through Session", () => {
-  it("each command of the model is on exactly one of the two, and only a member's serves a read", () => {
+  it("each command of the model but the item's is on exactly one of the two, and only a member's serves a read", () => {
     expect(tagsOf(CatalogMemberApi.commands)).toEqual(A.sort(R.keys(memberCases), Order.String))
     expect(tagsOf(CatalogServerApi.commands)).toEqual(A.sort(R.keys(serverCases), Order.String))
     expect(A.intersection(tagsOf(CatalogMemberApi.commands), tagsOf(CatalogServerApi.commands))).toEqual([])
-    expect(tagsOf([...CatalogMemberApi.commands, ...CatalogServerApi.commands])).toEqual(tagsOf(Catalog.commands))
+    // The item's commands are on neither: taken from the aggregate itself, so a fifth joins this list by being its.
+    const served = tagsOf([...CatalogMemberApi.commands, ...CatalogServerApi.commands])
+    expect(A.intersection(served, tagsOf(Item.definition.commands))).toEqual([])
+    expect(tagsOf([...CatalogMemberApi.commands, ...CatalogServerApi.commands, ...Item.definition.commands])).toEqual(
+      tagsOf(Catalog.commands)
+    )
     // The one read is the member's view of an import's status (`ImportStatus.api.test.ts`).
     expect(A.dedupe(A.map(CatalogMemberApi.serves, (served) => served.kind))).toEqual(["Command", "View"])
     expect(A.dedupe(A.map(CatalogServerApi.serves, (served) => served.kind))).toEqual(["Command"])
@@ -211,10 +219,10 @@ describe("CatalogMemberApi and CatalogServerApi, served in process through Sessi
         // @ts-expect-error and a suggestion
         expect(member.RecordSuggestion).toBeUndefined()
         // Through the server's Api the staging is taken, and the session names who acts.
-        yield* server.StageImport({ importId, rows: 3, columns: "by heading" })
+        yield* server.StageImport({ importId, rows: 3, columns: columnsByHeading })
         expect(control.commits).toEqual([{ aggregate: "Import", id: importId, index: 0 }])
         // And a member's own call reaches the same import: the match is taken.
-        const matched = yield* answer(member.MatchColumn({ importId, columns: "sku: A", saw: 0, opening: 0 }))
+        const matched = yield* answer(member.MatchColumn({ importId, columns: skuInA, saw: 0, opening: 0 }))
         expect(matched).toBe("accepted")
         expect(control.commits.length).toBe(2)
       })

@@ -11,9 +11,11 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import { RepoError } from "../src/Cli.errors.ts"
 import { scratchpadFiles } from "../src/commands/Scratch/ScratchFiles.data.ts"
 import {
   bunFiles,
@@ -34,8 +36,19 @@ const Report = S.Struct({
   success: S.Boolean,
   numTotalTests: S.Int,
   numPassedTests: S.Int,
-  testResults: S.Array(S.Struct({ name: S.String, status: S.String, message: S.String }))
+  testResults: S.Array(
+    S.Struct({
+      name: S.String,
+      status: S.String,
+      message: S.String,
+      // A failure vitest has no message for is given as null.
+      assertionResults: S.Array(
+        S.Struct({ title: S.String, status: S.String, failureMessages: S.String.pipe(S.NullOr, S.Array) })
+      )
+    })
+  )
 })
+type Report = typeof Report.Type
 
 const here = new URL("../../../../../", import.meta.url).pathname
 // The Verify template needs the prover, which is installed at the root only once a package asks for it. Until then
@@ -43,10 +56,55 @@ const here = new URL("../../../../../", import.meta.url).pathname
 // Resolved as an import is: the resolver answers where it is, or refuses when nothing is installed.
 const proverInstalled = Result.isSuccess(Result.try(() => import.meta.resolve("@alchemy.run/domain/package.json")))
 const templates = proverInstalled
-  ? (["probe", "service", "screen", "verify"] as const)
+  ? (["probe", "service", "screen", "verify", "served"] as const)
   : (["probe", "service", "screen"] as const)
 
 const copied = ["tsconfig.base.json"]
+
+/**
+ * The scratchpad of the temporary repository, as the CLI keeps it: the root's compiler profile, its package.json and
+ * its three configuration files, and a link to this repository's root install.
+ */
+const aScratchpad = Effect.fnUntraced(function* (): Effect.fn.Return<string, RepoError, Repo> {
+  const repo = yield* Repo
+  yield* Effect.forEach(
+    copied,
+    Effect.fnUntraced(function* (file) {
+      const text = yield* repo.text(repo.join(here, file))
+      yield* repo.write(repo.join(repo.root, file), text)
+    }),
+    { concurrency: 1, discard: true }
+  )
+  yield* Effect.forEach(
+    scratchpadFiles,
+    (file) => repo.write(repo.join(repo.root, "scratchpad", file.name), file.text),
+    { concurrency: 1, discard: true }
+  )
+  yield* repo.run("ln", ["-s", repo.join(here, "node_modules"), repo.join(repo.root, "node_modules")])
+  return repo.join(repo.root, "scratchpad")
+})
+
+/** The experiments' tests, run in the scratchpad by the real test runner, and its JSON report. */
+const testsIn = Effect.fnUntraced(function* (
+  scratch: string
+): Effect.fn.Return<{ readonly code: number; readonly report: Report }, RepoError, Repo> {
+  const repo = yield* Repo
+  const ran = yield* repo.run(
+    "node",
+    // Its own module cache: through the linked `node_modules` vitest would use this repository's, see another
+    // lockfile, and clear it under the other packages' tests running beside this one.
+    [
+      repo.join(here, "node_modules/vitest/vitest.mjs"),
+      "run",
+      "--reporter=json",
+      "--outputFile=report.json",
+      `--fsModuleCachePath=${repo.join(repo.root, ".vitest-cache")}`
+    ],
+    { cwd: scratch }
+  )
+  const report = yield* repo.json(Report)(repo.join(scratch, "report.json"))
+  return { code: ran.code, report }
+})
 
 describe("what scratch:check reads", () => {
   it.effect(
@@ -57,20 +115,7 @@ describe("what scratch:check reads", () => {
           {},
           Effect.gen(function* () {
             const repo = yield* Repo
-            yield* Effect.forEach(
-              copied,
-              Effect.fnUntraced(function* (file) {
-                const text = yield* repo.text(repo.join(here, file))
-                yield* repo.write(repo.join(repo.root, file), text)
-              }),
-              { concurrency: 1, discard: true }
-            )
-            yield* Effect.forEach(
-              scratchpadFiles,
-              (file) => repo.write(repo.join(repo.root, "scratchpad", file.name), file.text),
-              { concurrency: 1, discard: true }
-            )
-            yield* repo.run("ln", ["-s", repo.join(here, "node_modules"), repo.join(repo.root, "node_modules")])
+            yield* aScratchpad()
             yield* scratchNew({ name: "shelf", template: "probe", question: "" })
             const shelf = repo.join(repo.root, "scratchpad/experiments/shelf")
             const off = `// ${diagnosticDirective} floatingEffect:off\nexport const count = 1\n`
@@ -175,50 +220,21 @@ describe("what scratch:check reads", () => {
 describe("the scratchpad's templates", () => {
   it.effect(
     proverInstalled
-      ? "a probe, a service, a screen and a Verify model pass their tests and the type-checker as `scratch new` writes them"
-      : "a probe, a service and a screen pass their tests and the type-checker as `scratch new` writes them (the Verify template is not run: @alchemy.run/domain is not installed at the root)",
+      ? "a probe, a service, a screen, a Verify model and a served model pass their tests and the type-checker as `scratch new` writes them"
+      : "a probe, a service and a screen pass their tests and the type-checker as `scratch new` writes them (the Verify and served templates are not run: @alchemy.run/domain is not installed at the root)",
     () =>
       Effect.gen(function* () {
         const result = yield* inTree(
           {},
           Effect.gen(function* () {
             const repo = yield* Repo
-            yield* Effect.forEach(
-              copied,
-              Effect.fnUntraced(function* (file) {
-                const text = yield* repo.text(repo.join(here, file))
-                yield* repo.write(repo.join(repo.root, file), text)
-              }),
-              { concurrency: 1, discard: true }
-            )
-            // The scratchpad, as the CLI keeps it: its package.json and its three configuration files.
-            yield* Effect.forEach(
-              scratchpadFiles,
-              (file) => repo.write(repo.join(repo.root, "scratchpad", file.name), file.text),
-              { concurrency: 1, discard: true }
-            )
-            yield* repo.run("ln", ["-s", repo.join(here, "node_modules"), repo.join(repo.root, "node_modules")])
+            const scratch = yield* aScratchpad()
             yield* Effect.forEach(
               templates,
               (template) => scratchNew({ name: `try-${template}`, template, question: "" }),
               { concurrency: 1, discard: true }
             )
-            const scratch = repo.join(repo.root, "scratchpad")
-            const ran = yield* repo.run(
-              "node",
-              // Its own module cache: through the linked `node_modules` vitest would use this repository's, see another
-              // lockfile, and clear it under the other packages' tests running beside this one.
-              [
-                repo.join(here, "node_modules/vitest/vitest.mjs"),
-                "run",
-                "--reporter=json",
-                "--outputFile=report.json",
-                `--fsModuleCachePath=${repo.join(repo.root, ".vitest-cache")}`
-              ],
-              { cwd: scratch }
-            )
-            const report = yield* repo.json(Report)(repo.join(scratch, "report.json"))
-            const tests = { code: ran.code, report }
+            const tests = yield* testsIn(scratch)
             const types = yield* repo.run(repo.join(here, "node_modules/.bin/tsrs"), ["-p", "tsconfig.json"], {
               cwd: scratch
             })
@@ -238,14 +254,72 @@ describe("the scratchpad's templates", () => {
         }).toEqual({
           code: 0,
           success: true,
-          files: proverInstalled ? "4 of 4" : "3 of 3",
-          tests: proverInstalled ? "6 of 6" : "4 of 4",
+          files: proverInstalled ? "5 of 5" : "3 of 3",
+          tests: proverInstalled ? "10 of 10" : "4 of 4",
           failed: []
         })
         expect({ code: result.types.code, said: `${result.types.stdout}${result.types.stderr}` }).toEqual({
           code: 0,
           said: ""
         })
+      }),
+    slowLimits.testTimeout
+  )
+
+  // `Verify.aggregate` passes a rule that is only checked, so a test that asked only for its report would go on
+  // passing. Here the shelf's lower bound moves from its invariant into `TheCountRisesByOne`: every sequence the
+  // search runs still keeps the rule, and the prover, which starts from any state the invariants allow (a count of
+  // -1), no longer proves it. The template's own test has to fail, on that rule, by its name.
+  it.effect.skipIf(!proverInstalled)(
+    "the Verify template's test fails on a rule that every sequence keeps and the prover no longer proves, and names it",
+    () =>
+      Effect.gen(function* () {
+        const result = yield* inTree(
+          {},
+          Effect.gen(function* () {
+            const repo = yield* Repo
+            const scratch = yield* aScratchpad()
+            yield* scratchNew({ name: "weakened", template: "verify", question: "" })
+            const file = repo.join(scratch, "experiments/weakened/Weakened.aggregate.ts")
+            const text = yield* repo.text(file)
+            const invariant = "NeverMoreThanTheLimit: (state) => state.counted >= 0 && state.counted <= LIMIT"
+            const transition = "TheCountRisesByOne: ({ before, after }) => after.counted === before.counted + 1"
+            yield* repo.write(
+              file,
+              Str.replace(
+                transition,
+                `${transition} && after.counted > 0`
+              )(Str.replace(invariant, "NeverMoreThanTheLimit: (state) => state.counted <= LIMIT")(text))
+            )
+            const tests = yield* testsIn(scratch)
+            return { found: [Str.includes(invariant)(text), Str.includes(transition)(text)], tests }
+          })
+        )
+        const { code, report } = result.tests
+        const cases = A.flatMap(report.testResults, (file) => file.assertionResults)
+        expect(result.found).toEqual([true, true])
+        expect({
+          code,
+          success: report.success,
+          cases: A.map(cases, (test) => `${test.status}: ${test.title}`)
+        }).toEqual({
+          code: 1,
+          success: false,
+          cases: [
+            "passed: three are counted, and the fourth is refused",
+            "failed: every rule of the shelf is proved, for every state and every input",
+            "passed: the model through its Api: every rule holds, and every command can be taken"
+          ]
+        })
+        // The failure says it in Verify's own words: the rule stands under "Checked", with why it is not proved.
+        expect(
+          A.join(
+            A.flatMap(cases, (test) => A.filter(test.failureMessages, P.isNotNull)),
+            "\n"
+          )
+        ).toContain(
+          "Checked: in every sequence of up to 3 commands on a new instance\n  ✓ TheCountRisesByOne\n      not proved:"
+        )
       }),
     slowLimits.testTimeout
   )

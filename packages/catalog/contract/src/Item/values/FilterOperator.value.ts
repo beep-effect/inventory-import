@@ -19,7 +19,7 @@ export const FilterOperator = LiteralKit([
 ]).annotate({ description: "The comparisons the data table kit can ask for" })
 /** The decoded value of `FilterOperator`: the comparisons the data table kit can ask for. */
 export type FilterOperator = typeof FilterOperator.Type
-/** `FilterOperator` as it is written and sent. */
+/** The encoded value of `FilterOperator`, written out. */
 export declare namespace FilterOperator {
   export type Encoded =
     | "iLike"

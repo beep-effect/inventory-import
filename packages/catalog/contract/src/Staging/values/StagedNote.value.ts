@@ -25,7 +25,8 @@ export class StagedNote extends S.Opaque<StagedNote, { readonly brand: unique sy
     description: "Something the reader did, skipped or noticed, as the sentence it wrote"
   })
 ) {}
-/** `StagedNote` as it is written and sent. */
+
+/** The encoded value of `StagedNote`, written out. */
 export declare namespace StagedNote {
   export interface Encoded {
     readonly kind: string

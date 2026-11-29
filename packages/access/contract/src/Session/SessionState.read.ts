@@ -5,149 +5,16 @@
  * @packageDocumentation
  */
 import { LiteralKit } from "@beep/schema/LiteralKit"
-import { OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
-import { Role } from "@inventory/kernel/Role"
-import { aboutClass, aboutProperty, noTerm } from "@inventory/kernel/TermsPointer"
-import { DisplayName } from "@inventory/kernel/Text"
-import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Tuple from "effect/Tuple"
 import * as S from "effect/Schema"
-import { nullAsNone } from "@inventory/kernel/Wire"
 import { $AccessContractId } from "../internal/identity.ts"
 import { AccountEmail } from "../values/AccountEmail.value.ts"
+import { OrganizationChoice } from "./values/OrganizationChoice.value.ts"
+import { SignInFeatures } from "./values/SignInFeatures.value.ts"
 
 const $I = $AccessContractId.create("Session/SessionState")
-
-/**
- * An organization a test account belongs to, and its role there.
- *
- * It stands for no term (decision 21): it holds no member id, so it names no membership, only what the sign-in page
- * shows of one. Its own annotations say so, and none of its fields carries a mark (gate 5's P15).
- *
- * @category schemas
- */
-export class Membership extends S.Opaque<Membership, { readonly brand: unique symbol }>()(
-  S.Struct({
-    organizationName: DisplayName.pipe(S.annotateKey({ description: "The organization's name" })),
-    role: Role
-  }).pipe(
-    $I.annoteSchema("Membership", {
-      description: "An organization the account belongs to, earliest first, and its role there.",
-      ...noTerm("screen")
-    })
-  )
-) {}
-
-/**
- * A seeded test account the sign-in page offers in one click: who it is, and where it belongs as what.
- *
- * @category schemas
- */
-export class TestAccount extends S.Opaque<TestAccount, { readonly brand: unique symbol }>()(
-  S.Struct({
-    email: AccountEmail.pipe(S.annotateKey({ description: "The email the account signs in with" })),
-    name: DisplayName.pipe(S.annotateKey({ description: "The account's name, as the sign-in page shows it" })),
-    memberships: S.Array(Membership)
-      .check(S.isMaxLength(20))
-      .pipe(S.annotateKey({ description: "Where the account belongs, earliest first" }))
-  }).pipe(
-    $I.annoteSchema("TestAccount", {
-      description: "A local test account: written by `bun run dev`, never in a deployed database."
-    })
-  )
-) {}
-
-/**
- * The test accounts a local copy offers, and the one password they share.
- *
- * @category schemas
- */
-export class TestAccountsOffer extends S.Opaque<TestAccountsOffer, { readonly brand: unique symbol }>()(
-  S.Struct({
-    password: S.String.check(S.isMinLength(1), S.isMaxLength(128)).pipe(
-      S.annotateKey({ description: "The one password every test account shares; it is in the README" })
-    ),
-    accounts: S.Array(TestAccount)
-      .check(S.isMaxLength(50))
-      .pipe(S.annotateKey({ description: "The test accounts this copy's database holds" }))
-  }).pipe($I.annoteSchema("TestAccountsOffer", { description: "The test accounts to offer and their password." }))
-) {}
-
-/**
- * Whether the sign-in page offers making an account: to anyone, to the emails the owner named, or to nobody. Which
- * emails are named is never sent to the browser.
- *
- * @category schemas
- */
-export const SignUpOffer = LiteralKit(["open", "invited", "closed"]).pipe(
-  $I.annoteSchema("SignUpOffer", { description: "Whether making an account is offered, and to whom" })
-)
-
-/**
- * Runtime type of {@link SignUpOffer}.
- *
- * @category models
- */
-export type SignUpOffer = typeof SignUpOffer.Type
-
-/**
- * What the settings turned on that the sign-in page must know before anyone signs in. Everything here is public: the
- * test accounts' one password is in the README, and they exist only in a local database.
- *
- * @category schemas
- */
-export class SignInFeatures extends S.Opaque<SignInFeatures, { readonly brand: unique symbol }>()(
-  S.Struct({
-    testAccounts: TestAccountsOffer.pipe(
-      nullAsNone({
-        description: "TEST_ACCOUNTS: the accounts to offer and their password, or null when it is off."
-      })
-    ),
-    pwnedPasswordCheck: S.Boolean.pipe(
-      S.annotateKey({ description: "PWNED_PASSWORD_CHECK: a new password is checked against known data breaches." })
-    ),
-    signUp: SignUpOffer.pipe(
-      S.annotateKey({
-        description:
-          "SIGN_UP: whether the page offers making an account: open to anyone, to invited emails only, or closed."
-      }),
-      S.withConstructorDefault(Effect.succeed("closed" as const)),
-      S.withDecodingDefaultTypeKey(Effect.succeed("closed" as const))
-    )
-  }).pipe(
-    $I.annoteSchema("SignInFeatures", {
-      description: "Sign-in features the settings turned on or off, as the browser needs to know them."
-    })
-  )
-) {}
-
-/**
- * An organization the signed-in person belongs to, for the switch in the account menu.
- *
- * It points at `inv:Tenant` (report 18 section 7): `id` is the subject's id and `name` the tenant's `name`.
- *
- * @category schemas
- */
-export class OrganizationChoice extends S.Opaque<OrganizationChoice, { readonly brand: unique symbol }>()(
-  S.Struct({
-    // Marked with no description: a description here would change the OpenAPI document, which a mark must not.
-    id: OrganizationId.pipe(S.annotateKey(aboutClass("inv:Tenant"))),
-    name: DisplayName.pipe(
-      S.annotateKey({
-        description: "The organization's name, for the switch",
-        examples: ["Example Works (test)"],
-        ...aboutProperty("inv:name")
-      })
-    )
-  }).pipe(
-    $I.annoteSchema("OrganizationChoice", {
-      description: "One of the person's organizations.",
-      ...aboutClass("inv:Tenant")
-    })
-  )
-) {}
 
 /**
  * The three states a session can be in, as the browser sees it.

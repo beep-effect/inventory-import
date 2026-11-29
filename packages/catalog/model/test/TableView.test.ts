@@ -1,6 +1,5 @@
 // The table assistant's command: what decodes, what the catalog refuses, and what the fixed rules read. The claim
 // that would hurt most if wrong is that an answer naming anything the table does not have is refused whole.
-import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
 import { describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
@@ -10,11 +9,16 @@ import * as Str from "effect/String"
 import * as S from "effect/Schema"
 import { checkCommand, readByRules } from "../src/Assistant/TableView.rules.ts"
 import { ViewChange, ViewCommand } from "@inventory/catalog-contract/Assistant/View.read"
+import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
 import type { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values/ColumnCatalog.value"
-const column = (
-  input: Pick<CatalogColumn, "id" | "label" | "type"> &
-    Partial<Pick<CatalogColumn, "sortable" | "hideable" | "operators" | "values">>
-): CatalogColumn => CatalogColumn.make({ sortable: true, hideable: true, operators: [], values: [], ...input })
+const column = (input: Partial<CatalogColumn> & Pick<CatalogColumn, "id" | "label" | "type">): CatalogColumn =>
+  CatalogColumn.make({
+    sortable: true,
+    hideable: true,
+    operators: [],
+    values: [],
+    ...input
+  })
 
 /** The Items table's columns, as the page hands them over. */
 const items: ColumnCatalog = [

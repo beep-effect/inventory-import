@@ -1,5 +1,6 @@
 import * as DateTime from "effect/DateTime"
-import { ImportResult, RowOutcome } from "@inventory/catalog-contract/Import/Import.read"
+import { ImportResult } from "@inventory/catalog-contract/Import/Import.read"
+import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { assertTrue } from "@effect/vitest/utils"
 // A confirm, wired to the import's read and to the server, without the screen. The machine (`Draft.state.ts`) says
 // when a confirm goes and what it carries; what is held here is that the request is that and nothing more (the
@@ -14,12 +15,12 @@ import * as O from "effect/Option"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as HttpApiError from "effect/http-api/HttpApiError"
 import { vi } from "vitest"
-import {
-  type ConfirmRequest,
-  type DecisionDelta,
-  decisionFromFlags,
-  type SaveRequest,
-  type DecidedSince
+import { decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+import type {
+  ConfirmRequest,
+  DecisionDelta,
+  SaveRequest,
+  DecidedSince
 } from "@inventory/catalog-contract/Import/Decision.payload"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"

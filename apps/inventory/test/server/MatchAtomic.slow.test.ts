@@ -1,5 +1,3 @@
-import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
-import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import { dual } from "effect/Function"
 import { assertTrue } from "@effect/vitest/utils"
 // A match and another person's write that fall into each other, on the real handlers and SQL, a fresh D1. Benjamin's
@@ -25,7 +23,8 @@ import { noItemsRead } from "@inventory/catalog-model/Import/values/ItemsAsRead.
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
-import { decisionFromFlags, type RowDecisionFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+import { decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/Decision.payload"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
@@ -44,6 +43,8 @@ import { Api } from "../../src/api/v1/Api.contract.ts"
 import { as, testAppAround } from "./support/app.ts"
 import { stage } from "./support/files.ts"
 import { upload } from "./support/upload.ts"
+import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
+import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 
 /** What runs around one of the store's next batches: just before it is sent, and just after it answered. */
 type Around = { readonly before: O.Option<Effect.Effect<unknown>>; readonly after: O.Option<Effect.Effect<unknown>> }

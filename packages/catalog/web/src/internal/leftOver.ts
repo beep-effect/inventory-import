@@ -7,25 +7,15 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
-import {
-  decisionFromFlags,
-  editsInFieldOrder,
-  type SavedDecisions
-} from "@inventory/catalog-contract/Import/Decision.payload"
+import { decisionFromFlags, editsInFieldOrder } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
 import { hasKeep, isLeftOut } from "@inventory/catalog-contract/Import/values/RowPlace.value"
 import { StoredChoice } from "@inventory/catalog-contract/Import/values/StoredChoice.value"
 import type { TakenBackKind } from "@inventory/catalog-contract/Import/values/TakenBackKind.value"
 import type { MatchTakeBack } from "@inventory/catalog-contract/Import/Import.read"
 import { fieldLabels } from "@inventory/catalog-contract/values/Field.value"
-import {
-  Keep,
-  type LinePick,
-  type LineShown,
-  type Named,
-  type RowDecision,
-  sameDecision,
-  type Side
-} from "../Draft.state.ts"
+import { Keep, sameDecision } from "../Draft.state.ts"
+import type { LinePick, LineShown, Named, RowDecision, Side } from "../Draft.state.ts"
 
 const label = (field: string): string =>
   O.match(R.get<string, string>(fieldLabels, field), { onNone: () => field, onSome: identity })

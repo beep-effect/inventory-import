@@ -25,7 +25,8 @@ export class StagedColumn extends S.Opaque<StagedColumn, { readonly brand: uniqu
     description: "A column of the file: its position, Excel's letter and the heading as shown"
   })
 ) {}
-/** `StagedColumn` as it is written and sent. */
+
+/** The encoded value of `StagedColumn`, written out. */
 export declare namespace StagedColumn {
   export interface Encoded {
     readonly index: number

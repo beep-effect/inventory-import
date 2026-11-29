@@ -35,15 +35,14 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import type { RepoError } from "../../Cli.errors.ts"
-import { Repo, type Workspace } from "../../Repo.service.ts"
+import { Repo } from "../../Repo.service.ts"
+import type { Workspace } from "../../Repo.service.ts"
 import {
   anchorless,
   blankComments,
   arrayOf,
   decodeJsonc,
   fits,
-  type Found,
-  type FoundBlock,
   isLocalPath,
   lineAt,
   entriesOf,
@@ -54,7 +53,9 @@ import {
   stringsIn,
   stringValues
 } from "../../Sync.rules.ts"
-import { Drift, mergePlans, type Mode, Plan, Problem, settle, SyncFinding } from "../../Sync.schema.ts"
+import type { Found, FoundBlock } from "../../Sync.rules.ts"
+import { Drift, mergePlans, Plan, Problem, settle, SyncFinding } from "../../Sync.schema.ts"
+import type { Mode } from "../../Sync.schema.ts"
 
 const $I = $RepoCliId.create("commands/ConfigSync/ConfigSync.rules")
 

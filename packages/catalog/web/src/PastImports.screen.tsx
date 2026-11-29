@@ -7,8 +7,10 @@ import { pastImports } from "./Imports.atoms.ts"
 // screen and from Activity. Every confirmed import is listed, whatever it changed: a clean file's has a line too.
 // The one thing not to break: the count of items is the server's, read from the stored items, never the confirm's.
 import * as DateTime from "effect/DateTime"
-import { StatusPill, type Tone } from "@inventory/ui/StatusPill"
-import { type ListColumn, ListTable } from "@inventory/ui/ListTable"
+import { StatusPill } from "@inventory/ui/StatusPill"
+import type { Tone } from "@inventory/ui/StatusPill"
+import { ListTable } from "@inventory/ui/ListTable"
+import type { ListColumn } from "@inventory/ui/ListTable"
 import { whenShort } from "@inventory/ui/Dates"
 import { importAddress } from "./internal/route.ts"
 import type { PastImport } from "@inventory/catalog-contract/Import/Import.read"

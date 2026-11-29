@@ -12,8 +12,10 @@ import { keys, keysSentence } from "../src/commands/Laws/Keys.check.ts"
 import { refCallbacks, refCallbacksSentence } from "../src/commands/Laws/RefCallbacks.check.ts"
 import { tags, tagsSentence } from "../src/commands/Laws/Tags.check.ts"
 import { Repo } from "../src/Repo.service.ts"
-import { type Line, render } from "../src/Report.schema.ts"
-import { inTree, printed, type Tree } from "./support/tree.ts"
+import { render } from "../src/Report.schema.ts"
+import type { Line } from "../src/Report.schema.ts"
+import { inTree, printed } from "./support/tree.ts"
+import type { Tree } from "./support/tree.ts"
 
 // git answers "every file git would commit", so the folder is made a repository first.
 const law =

@@ -16,8 +16,6 @@ import {
   leakingLines,
   noCheck,
   programFiles,
-  type Install,
-  type Listing,
   logLine,
   readLogLine,
   readNote,
@@ -29,12 +27,14 @@ import {
   scratchTest,
   uncheckedLines
 } from "../src/commands/Scratch/Scratch.task.ts"
+import type { Install, Listing } from "../src/commands/Scratch/Scratch.task.ts"
 import { scratchpadFiles } from "../src/commands/Scratch/ScratchFiles.data.ts"
 import { diagnosticDirective, typeName } from "../src/commands/Scratch/ScratchTemplates.data.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import { lines } from "./support/sync.ts"
-import { inTree, json, printed, type Tree } from "./support/tree.ts"
+import { inTree, json, printed } from "./support/tree.ts"
+import type { Tree } from "./support/tree.ts"
 
 // An install and a type-check that only leave a mark: nothing is installed, and no compiler runs.
 const marked = (file: string, code = 0, output = ""): Install =>
@@ -156,15 +156,16 @@ describe("scratch", () => {
     })
   )
 
-  it.effect("new refuses a name that is not one, and the verify template until its package is pinned", () =>
+  it.effect("new refuses a name that is not one, and the two model templates until their package is pinned", () =>
     Effect.gen(function* () {
       const result = yield* inTree(
         repository(),
         Effect.gen(function* () {
           const name = yield* Effect.flip(scratchNew({ name: "Stock_Count", template: "probe", question: "" }))
           const verify = yield* Effect.flip(scratchNew({ name: "shelf", template: "verify", question: "" }))
+          const served = yield* Effect.flip(scratchNew({ name: "shelf", template: "served", question: "" }))
           const made = yield* there("scratchpad/experiments/shelf")
-          return { name: name.message, verify: verify.message, made }
+          return { name: name.message, verify: verify.message, served: served.message, made }
         })
       )
       expect(result.name).toBe(
@@ -172,6 +173,9 @@ describe("scratch", () => {
       )
       expect(result.verify).toBe(
         "the verify template needs @alchemy.run/domain, and the root's install does not have it (no package asks for it yet, or `bun install` has not run). Until it does, start from probe, service, screen"
+      )
+      expect(result.served).toBe(
+        "the served template needs @alchemy.run/domain, and the root's install does not have it (no package asks for it yet, or `bun install` has not run). Until it does, start from probe, service, screen"
       )
       expect(result.made).toBe(false)
     })
@@ -338,7 +342,7 @@ describe("scratch", () => {
       const install =
         "an experiment has no install of its own: a library goes in the scratchpad's package.json and is named in the experiment's NOTE.md (`libraries:`). Remove this"
       const noNote =
-        "is missing or does not read as a note: it starts with status: open, started: a day, template: one of probe, service, screen, verify, and libraries: (empty, or names separated by commas), between two lines of ---"
+        "is missing or does not read as a note: it starts with status: open, started: a day, template: one of probe, service, screen, verify, served, and libraries: (empty, or names separated by commas), between two lines of ---"
       expect(report.failed).toBe(true)
       expect(printed(report)).toEqual([
         "err: scratch:check FAIL  10 problems",

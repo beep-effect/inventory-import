@@ -12,7 +12,7 @@ export const StoredChoiceKind = LiteralKit(["undecided", "keep", "replace"]).ann
 })
 /** The decoded value of `StoredChoiceKind`. */
 export type StoredChoiceKind = typeof StoredChoiceKind.Type
-/** `StoredChoiceKind` as it is written and sent. */
+/** The encoded value of `StoredChoiceKind`, written out. */
 export declare namespace StoredChoiceKind {
   export type Encoded = "undecided" | "keep" | "replace"
 }

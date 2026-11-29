@@ -11,7 +11,8 @@ import * as Result from "effect/Result"
 import { ChoicesSaved } from "./values/ChoicesSaved.value.ts"
 import { Confirmed, ConfirmWrite, Decided, ImportStore, Draft, draftTries, TakeBackWrite } from "./ImportStore.port.ts"
 import { DraftStatus } from "./values/DraftStatus.value.ts"
-import { noStoredDecisions, type StoredDecisions } from "./values/StoredDecisions.value.ts"
+import { noStoredDecisions } from "./values/StoredDecisions.value.ts"
+import type { StoredDecisions } from "./values/StoredDecisions.value.ts"
 import { SuggestionStore } from "../Suggestion/SuggestionStore.port.ts"
 import { suggest } from "../Suggestion/Suggestions.handler.ts"
 import { confirmPlan, plannedItems } from "../Confirm/Confirm.rules.ts"
@@ -26,28 +27,25 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as DateTime from "effect/DateTime"
 import { ItemsOfRow } from "../Review/ItemsOfRow.reference.ts"
 import { Member } from "@inventory/kernel/Member"
-import { StagedTable, type StagedHead, StagedHeadJson } from "@inventory/catalog-contract/Staging/Staged.read"
+import { StagedTable, StagedHeadJson } from "@inventory/catalog-contract/Staging/Staged.read"
+import type { StagedHead } from "@inventory/catalog-contract/Staging/Staged.read"
 import { Field, fieldLabels, fields } from "@inventory/catalog-contract/values/Field.value"
-import { type ColumnMove, MappingChoice } from "@inventory/catalog-contract/Import/Mapping.read"
+import { MappingChoice } from "@inventory/catalog-contract/Import/Mapping.read"
+import type { ColumnMove } from "@inventory/catalog-contract/Import/Mapping.read"
 import {
   SavedDecisions,
   rowId,
   DecisionDelta,
   ConfirmRequest,
   RowDecision,
-  SaveRequest,
-  type DecidedSince,
-  type StaleAccept
+  SaveRequest
 } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { DecidedSince, StaleAccept } from "@inventory/catalog-contract/Import/Decision.payload"
 import { review, carryDecisions, ruleFixes, firstDecisions, noHistory } from "../Review/Review.rules.ts"
 import { fieldsOf } from "@inventory/catalog-contract/Item/Item.read"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
-import {
-  ImportView,
-  type MatchTakeBack,
-  openImportsShown,
-  pastImportsShown
-} from "@inventory/catalog-contract/Import/Import.read"
+import { ImportView, openImportsShown, pastImportsShown } from "@inventory/catalog-contract/Import/Import.read"
+import type { MatchTakeBack } from "@inventory/catalog-contract/Import/Import.read"
 import {
   ImportNotFound,
   UploadNotFound,
@@ -62,24 +60,23 @@ import {
 import { UploadStart, UploadChunk, uploadDiscard } from "@inventory/catalog-contract/Staging/Upload.payload"
 import { requireRole, CurrentActor } from "@inventory/kernel/Actor"
 import { chunkProblem } from "../Staging/Upload.rules.ts"
-import { fileProblem } from "@inventory/catalog-contract/Staging/FileProblem.read"
+import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import * as S from "effect/Schema"
 import { stagingProblem } from "../Staging/Staging.rules.ts"
 import {
-  type HeldTries,
   sameDecision,
   heldToTries,
-  type CompareAtMatch,
-  type ComparisonQuestion,
   comparisonQuestions,
   comparisonsChanged,
   withoutStaleDecisions,
   sameColumn
 } from "./Rematch.rules.ts"
+import type { HeldTries, CompareAtMatch, ComparisonQuestion } from "./Rematch.rules.ts"
 import { ItemsAsRead, noItemsRead } from "./values/ItemsAsRead.value.ts"
-import { decidedSince, type Over, overOfSave } from "./Waited.rules.ts"
+import { decidedSince, overOfSave } from "./Waited.rules.ts"
+import type { Over } from "./Waited.rules.ts"
 
 /**
  * What kept changing under a request that gave up busy: its import (a save or a match landed between its read and

@@ -19,11 +19,12 @@ request of its own.
 | 3 | `CLAUDE.md` under 400 lines; the two agent files name folders that exist | half a day | `CLAUDE.md`: moved to [focus-and-friction](../focus-and-friction/PLAN.md), step 4, at 200 lines (2026-11-26); the agent files: done (2026-11-29) |
 | 4 | The prover reads a case's own `status` (a fourth patch) | a day or two | done (2026-11-29) |
 | 5 | The transitions say their claim, if the prover reads a helper | a day, after an experiment | done as "no" (2026-11-29) |
-| 6 | The five longest files split | several days, one file a pull request | todo |
-| 7 | The review a person uses runs on the model | the exploration's moves 2 on: weeks | todo |
+| 6 | The five longest files split | several days, one file a pull request | done: 13 of 14 files split, `Terms.vocab.ts` left whole by his answer (2026-11-29) |
+| 7 | The review a person uses runs on the model | the exploration's moves 2 on: weeks | doing: graduated into [alchemy-domain-uptake](../alchemy-domain-uptake/PLAN.md) on 2026-11-26; closes when that goal is `done` |
 
-**Current blocker:** none. Next is step 6, which opens with its question (is 1,000 lines the line, and does a test
-file count).
+**Current blocker:** none of this goal's own. Step 6 is done: its last files were split in pull requests 115 (eight
+files) and 112. Step 7 is the goal alchemy-domain-uptake, whose move 3 another session is building (pull request 119
+on 2026-11-29); this goal builds nothing of it.
 
 ## What was done before this plan
 
@@ -46,7 +47,7 @@ before anything else, with `/diagnosing-bugs` if it survives one fix.
 **Found.** With `TERMINAL_EMULATOR` set (WebStorm's terminal sets `JetBrains-JediTerm`), oxlint writes each finding's
 `filename` as `file:///<the whole path>` in its JSON report; without it, as a path from the root. Found by taking one
 variable at a time out of the environment and running
-`node_modules/.bin/oxlint -c .oxlintrc.fast-refresh.json -f json apps/inventory/src/web/Root.tsx`: only that variable
+`node_modules/.bin/oxlint -c .oxlintrc.fast-refresh.jsonc -f json apps/inventory/src/web/Root.tsx`: only that variable
 changes the answer (oxlint 1.93.0).
 
 `fast-refresh:check` then matches no finding against its ledger and says of every listed file that it "breaks the
@@ -167,6 +168,14 @@ its own goal (`goals/README.md` and the explorations' README say how), with move
 step when that goal is `done`. The brief's order starts "after he signs and the atoms goal is merged": both are his to
 confirm before move 2 opens.
 
+**Found, 2026-11-29.** The graduation is done. The goal [alchemy-domain-uptake](../alchemy-domain-uptake/SPEC.md) was
+written on 2026-11-26 with the brief's moves as its steps, and he signed the brief that day ("I've approved", the
+exploration's DECISIONS, "The brief is signed"). Its move 1 and move 2 are `done`, move 3 is `doing`, moves 4 to 10
+are `todo`. The atoms goal is not closed: [its plan](../atoms/PLAN.md) has step 11, the kit's batch 4, at `todo`,
+waiting on his answer about pieces no screen uses. Move 2 was built before it closed, so the brief's "and the atoms
+goal is merged" was not held to; nothing recorded says whether he waived it. This step is closed when that goal's
+SPEC says `done`, and nothing in it is built from this goal.
+
 ## His to decide
 
 Each is asked through `AskUserQuestion` when its step opens, and its answer written here.
@@ -184,7 +193,19 @@ openings as written; the agent recommended the same.
 | 4 | If the patch is larger than the third, is it still wanted? | Ask then, with the hour's finding |
 | 5 | The prover reads a helper and the lock does not: do the transitions move into helpers? (asked when found) | Leave them inline: one helper outside the lock would hold part of seven rules |
 | 6 | Is 1,000 lines the line, and does a test file count? | 1,000, tests not counted: a story file is long because the stories are many |
-| 7 | Is the brief signed, and is the atoms goal closed? | His alone |
+| 7 | Is the brief signed, and is the atoms goal closed? | His alone. Signed: his words of 2026-11-26 (step 7, "Found, 2026-11-29"). The atoms goal: not closed, step 11 open |
+
+**Answered, step 6 (2026-11-29).** "1,000, tests not counted": a source file past 1,000 lines is split and a test
+file is left; the agent recommended the same. And of `packages/catalog/web/test/support/draftWorld.ts`, which is
+under `test/` and is no test: "Counts, split it last"; the agent recommended the same.
+
+Of `packages/kernel/src/Terms.vocab.ts`, 1,112 lines and one `as const` literal of the vocabulary's terms: "Leave it
+whole"; the agent recommended the same. It is the one exception to the 1,000 lines: a list of accepted text, which
+the generated Turtle and the ontology-terms law name by this one path.
+
+Of a file that one function keeps past 1,000 lines (`ImportStore.adapter.ts` is one layer of 1,584 lines): "Cut it
+into parts"; the agent recommended the same. The function becomes a short one that calls a factory per section, each
+in `internal/`, bodies moved by line.
 
 ## Choices made along the way
 
@@ -278,3 +299,181 @@ there was the other 21. Nothing was left to fix.
 - **Already so on `main`:** the model's invariants call `inForce` and the five helpers of `Catalog.model.ts`, and the
   lock keeps those calls by name in the same way. Nothing was changed there.
 
+### Step 6 (from 2026-11-29)
+
+**The files, counted on 2026-11-29** with the acceptance command; several were renamed since the plan was written
+(`Draft.machine.ts` is `Draft.state.ts`, `InfraSetup.rules.ts` is `InfraSetup.task.ts`, `ReviewRegion.types.ts` is
+`ReviewRegion.schema.ts`), and most grew. Thirteen source files past 1,000 lines, and the support file he counted:
+
+| File | Lines | Status |
+| --- | --- | --- |
+| `packages/catalog/model/src/Review/Review.rules.ts` | 1,540 | done: 860 |
+| `packages/catalog/host/src/ImportStore.adapter.ts` | 1,781 | done: 353 |
+| `packages/catalog/model/src/Catalog.memory.ts` | 1,950 | done: 500 |
+| `packages/catalog/web/src/Draft.state.ts` | 2,257 | done: 849 |
+| `packages/review/src/internal/ReviewGrid.tsx` | 2,167 | done: 319 |
+| `packages/tooling/tool/cli/src/commands/Infra/InfraSetup.task.ts` | 1,958 | done: 845 |
+| `packages/review/src/ReviewDraft.rules.ts` | 1,706 | done: 833 |
+| `packages/review/src/ReviewRegion.schema.ts` | 1,330 | done: 968 |
+| `packages/tooling/tool/cli/src/commands/Scratch/Scratch.task.ts` | 1,165 | done: 980 |
+| `packages/kernel/src/Terms.vocab.ts` | 1,112 | left whole: his answer, below |
+| `packages/review/src/ReviewRegion.component.tsx` | 1,084 | done: 964 |
+| `packages/tooling/tool/cli/src/commands/Release/Release.task.ts` | 1,079 | done: 935 |
+| `packages/review/src/ReviewRegion.atoms.ts` | 1,069 | done: 602 |
+| `packages/catalog/web/test/support/draftWorld.ts` | 1,880 | done: 654 |
+
+**`Review.rules.ts`.**
+
+- **The cut.** The file keeps what a review is and gives back: its shapes (`Proposal`, `Problem`, `ReviewedRow`,
+  `Review`), `review`, `recheckRow` and the carrying of decisions. Three parts moved to `Review/internal/`, the
+  package's own: `context.ts` (the rows of the file as items and what every rule reads, 150 lines), `proposals.ts`
+  (what is proposed for a cell, 381) and `faults.ts` (the one check of a cell, 216). Not the plan's guess (reading a
+  row, duplicates, outcomes, totals): duplicates, outcomes and totals are all inside `review` itself, one function
+  of 238 lines, and cutting a function is a change to it.
+- **No importer changed and no test.** Every name another file imports stayed in `Review.rules.ts`. The three new
+  files take the shapes they need from it as types only, as `packages/catalog/web/src/internal/` does of
+  `Draft.state.ts`; nothing of theirs is exported from the package.
+- **Moved by line, not retyped.** A script moved each declaration with the comment above it; the old file and the
+  four new ones were then compared line for line. What differs: the imports, each new file's two-line header,
+  `export` on the six names `Review.rules.ts` now imports, lines the formatter wrapped again, and one thing more.
+- **The one thing more.** `fault` and `proposeFor` take three arguments and are now exported, and the type-check
+  refuses an exported function of several arguments with no pipeable form. Each is wrapped in `dual(3, ...)` with
+  both signatures; its body is unchanged and it is still called as before.
+- **Checked:** `env -u TERMINAL_EMULATOR bun run check:full`, 130 of 130 (86 from turbo's cache), with no test file
+  changed. **Not seen on screen:** `items_messy.csv` was not put through Confirm in a browser.
+
+**`packages/review/src/internal/ReviewGrid.tsx`** (2,198 lines on `main` at `8a925f39`, by `wc -l`).
+
+- **The cut.** Not the plan's guess (the grid, its cells and its keyboard): the file holds no keyboard, which is in
+  `ReviewRegion.atoms.ts`. Read through, it is five things, and each became a file of `internal/`, the package's own:
+  `ReviewGrid.tsx` keeps `MatchSelect` and the table's draw (319 lines); `ReviewGrid.atoms.ts` takes the grid's atoms
+  and virtual list: `reasonColumn`, the lines' heights, the kinds of line and `lineMatch`, `Sign`, `Grid`, `makeGrid`,
+  `gridAtom` and `GridScope` (558); `GridWidths.rules.ts` takes the width math, with no JSX (280); `GridRow.tsx` takes
+  `Row` with `Compare` and `nameOf` (799); `GridBands.tsx` takes the lines across the table, `Detail`, `KindRow`,
+  `GroupRow` and `DefaultValue` (319).
+- **Importers.** The test imports `gridAtom` and `reasonColumn` from `ReviewGrid.tsx`, which re-exports them, with
+  the action types `ReviewQueue.tsx` imports. `ReviewRegion.component.tsx` takes `GridScope` from the atoms file, in
+  the same commit. No test changed.
+- **Moved by line, not retyped.** A script moved each declaration with the comment above it, and kept each file's
+  imports to the names its body uses. The old file and the five new ones were then compared line for line. What
+  differs: the imports, each new file's two-line header, `export` on the names another file now takes, the enum
+  guards declared again in each file that uses them (as `parts.tsx` and `ReviewQueue.tsx` already do), lines the
+  formatter wrapped again, and one thing more.
+- **The one thing more.** `cellText`, `xsButton` and `lineMatch` take two arguments and are now exported, and the
+  package stood at its strict ceiling (198 of 198): exported as they were, `lineMatch` made it 199. Each is wrapped in
+  `dual(2, ...)` with both signatures, its body unchanged, and is still called as before. `lineMatch`'s cases became
+  the type `LineCases`, and its signatures state the type it had (`R | Unify<R>`, since `Entry.match` unifies).
+- **Ledgers.** The fast-refresh ledger holds `ReviewGrid.tsx` to 2 (its two re-exports), down from 4: `actionsFit`
+  and `GridScope` now live in `.ts` files. The two new `.tsx` files export components only. The strict count is 198,
+  as on `main`.
+- **Checked:** `env -u TERMINAL_EMULATOR bun run check:full` on the split's commit, 135 of 135 tasks (84 from turbo's
+  cache), with no test file changed; the review package's 144 tests among them.
+- **Seen on screen**, on a fresh database (`bun run db:reset`, then the dev server from this tree on port 5181),
+  signed in as Dana: "Use items_messy.csv" read Needs a decision 24, Cannot import 21, Ready 155, All 200. The SKU
+  kind's heading and its group heading drew above rows 148 and 195; "Accept for the 2 ticked" said "2 fixes accepted".
+  Under Cannot import, row 91's expand button opened its detail (Unit of measure BX, Dimensions
+  `{"length":31.2,"width":41.4,"unit":"cm"}`); "Fix dimensions", 12 typed in Height, Save: Cannot import 20, Ready
+  156, "Import 156, skip 44". Ctrl+Z read "Import 155, skip 45", Ctrl+Y "Import 156, skip 44". Under Date, "Use
+  2024-04-06 (month first)" on row 44: Needs a decision 23, Ready 157. "Import 157, skip 43", then "Import 157 items"
+  in its dialog: the Result read Imported 157, Not imported 43, Already there 0, All 200, each row left out with its
+  reason. No error in the browser's console.
+- **The same view on `main`'s code.** With `main`'s `ReviewGrid.tsx` and `ReviewRegion.component.tsx` put back in
+  the same running server and the same saved review, the Date view's table was the same to the pixel
+  (`magick compare`, 0 pixels differ in the table's area).
+- **Seen, and already so on `main`:** at 1440 px a Guess heading's answers cover the end of its question ("…or
+  2024-06-04 (d"), and a row's two picks are cut with an ellipsis. Not touched here: a split changes no drawing.
+
+**`InfraSetup.task.ts`.**
+
+- **The cut, said before it was made.** The file keeps what `infra setup` runs: `setup`, its steps' Effects and
+  what they ask the tools (`heard`, the answers' schemas). Four parts leave it, each a kind the tool layer holds:
+  `InfraSetup.schema.ts` (the shapes: the sizes, roles, targets and steps, the options, what was found, the stop),
+  `InfraSetup.rules.ts` (the file names and variables, and the reading of the two references files and of the tools'
+  words), `InfraSetupSteps.rules.ts` (the steps as data and what a run and a dry run say of them) and
+  `InfraSetupProfile.task.ts` (the two steps of an Alchemy profile and its state store). The old path keeps
+  exporting every name the test imports, and the two other commands that import from it.
+- **Why the shape laws shape the cut.** A ledger refuses a file main does not list ("a ledger only loses files. Fix
+  the file instead"), so a counted place cannot move with its number: what moves is fixed, and the old file's number
+  falls. Everything counted that does not have to move stays: the answers' schemas (R6), the three `typeof X.Type`
+  of `cloudflare`, `loggedIn` and `subdomainSaid`, and the Effects of every step but the profile's.
+- **Made as said.** `InfraSetup.task.ts` is 845 lines; the new files are 226 (`.schema.ts`), 393 (`.rules.ts`), 445
+  (`InfraSetupSteps.rules.ts`) and 341 (`InfraSetupProfile.task.ts`). No importer changed: the old path re-exports the
+  27 names the test imports, and `SetupSize` and `CloudflareId` for the other two commands.
+- **Moved by line, not retyped**, as `Review.rules.ts` was: a script moved each declaration with the comment above it
+  by its lines, refusing a line placed twice or not at all, and the old file was then compared with the five line for
+  line. What differs: the imports and re-exports, each new file's two-line header, a second `$I` of the same name (so
+  every schema keeps its identifier), `export` on 21 names now imported across files, lines the formatter wrapped
+  again, and the fixes below. No body changed.
+- **The fixes, all types.** The ten exported schemas moved write out their `Encoded` (`CloudflareId` and
+  `OnePasswordId` also their own type line), and `laws encoded --write` added them to the generated
+  `test/Encoded.types.test.ts`, the one test file touched. The four profile steps state `Effect.fn.Return<…>`, as do
+  the two generators inside one, and the four of three values are `dual(3, …)`. Nine helpers now exported with two or
+  three values are `dual` too. Each is still called as before. The ledgers fall: `fn-return` 14 to 8,
+  `dual-generators` 9 to 5, `schema-types` 14 to 4; `opaque-structs` stays at 7.
+
+**`Release.task.ts`.**
+
+- **The cut, said before it was made.** The file keeps `release` and `release verify`: their findings, what they
+  print, and every Effect that asks git. One part leaves it: `ReleaseVersion.rules.ts`, functions that ask for no
+  service, covering a version read and written, the branch of a version and the line of a branch, the notes, the
+  version file and the lockfile, and `git cherry`'s lines read whole. Nothing of it is counted by a shape law, so no
+  ledger moves. `next` stays because it reads `ReleaseKind`, a schema `schema-types` counts here; moving it would mean
+  moving that schema with its `Encoded` written out. The old path keeps exporting every name the test and the
+  command import.
+- **Made as said, but for the order.** `Release.task.ts` is 935 lines and `ReleaseVersion.rules.ts` 180. The order
+  of versions (`byVersion`) stays, and `highest` with it: an exported `Order` is a function of two values, which the
+  type-check refuses without a pipeable form, and wrapping an `Order` is a change to what it is.
+- **Moved by line, not retyped**, by the same script and comparison. What differs: the imports and the re-exports of
+  `comparedOf`, `notesOf` and `versionOf`, the new file's header, `export` on the five names the task file now
+  imports, and `withVersion` and `lockWithVersion`, of two values each, wrapped in `dual(2, …)`, their bodies
+  unchanged. No ledger moved.
+- **Checked:** `bun run check:changed` and `env -u TERMINAL_EMULATOR bun run check:full` (see the pull request), no
+  test file changed.
+
+**Eight more files** (pull request 115, lanes each in its own worktree). `ReviewGrid.tsx` and `InfraSetup.task.ts`
+and `Release.task.ts` were split on `main` by pull requests 109, 111 and 116 meanwhile, and `Scratch.task.ts` is in
+112: those splits stand, and this one's lanes for them were dropped.
+
+- **A file is never added to a ledger**, so code that moved into a new file passes every law there with no ledger
+  line. That made this more than a move: a moved generator states its `Effect.fn.Return`, one of two values or more
+  is wrapped in `dual` with both signatures, and a moved schema writes out its types. Each old file's ledger numbers
+  were lowered as the laws printed. Named structs stayed in their original files, so none became an `S.Opaque` class.
+- **Re-exports.** Where the names other files import are themselves past 1,000 lines (`ReviewDraft.rules.ts`,
+  `ReviewRegion.schema.ts`), whole groups moved and are re-exported by name from the original
+  path, as `packages/access/model/src/Access.memory.ts` does. No importer and no test changed in any of the eight.
+- **Two functions cut**, by his answer: `ImportStoreD1` (eight factories in `packages/catalog/host/src/internal/`)
+  and its twin `ImportStoreMemory` (three in `packages/catalog/model/src/internal/`). In the D1 store the sixteen
+  moved generators of two values or more take their subject first: parameters reordered, not renamed, one call in
+  `matchColumn` changed to match, and fifteen wrappers in `ImportStore.of` that only swapped the order are gone. The
+  SQL text is unchanged. `ItemsGuard` is exported with its types written out, and the host package has its first
+  generated `test/Encoded.types.test.ts`.
+- **The region's lazy phone drawer** is the one `internal/parts.tsx` already had, now exported: the component's
+  split had moved its own lazy import into a new file, where the promises law counts its `.then`.
+- **Left whole, under 1,000 without a cut:** `RegionBody` (784 lines) in `ReviewRegion.component.tsx` and `runIn`
+  (about 500) in the draft world's commands.
+- **Close to the line:** `ReviewRegion.schema.ts` 968 and `ReviewRegion.component.tsx` 964 will pass 1,000 again
+  with little growth.
+- **Checked:** `env -u TERMINAL_EMULATOR bun run check:full` on the branch with `main` at `ad5c0559` merged in, 135
+  of 135, the slow server tests on D1 and on the twin among them. No test file changed but the generated drift tests
+  of `packages/review` and `packages/catalog/host`. **Not seen on screen:** no import was put through Confirm or a
+  take-back in a browser.
+
+**`Scratch.task.ts`.**
+
+- **The cut, said before it was made.** The file keeps the scratch commands (`scratchNew`, `scratchList`,
+  `scratchCheck`, `scratchTest`, `scratchEnd`), their shapes and what they print. Two parts leave it, and neither
+  holds a place a shape law counts, so nothing is fixed and no ledger moves: `ScratchDirectives.rules.ts` (where a
+  file turns a check off: the Effect directive, `@ts-nocheck`, `@ts-ignore`, the two leaking comments, and the parsed
+  comments they are read from) and `ScratchTools.task.ts` (the type-check, the list of the files it reads and the
+  install the commands start). `bunTests` stays: it is an `Effect.fn` the `fn-return` ledger counts. The old path
+  keeps exporting every name the tests and the two commands import.
+- **Not cut:** the shapes and the lines they print. They are six of the file's counted places, and moving them would
+  mean writing out their `Encoded`, as `InfraSetup.task.ts` had to; the file is under the line without it.
+- **Made as said.** `Scratch.task.ts` is 980 lines, `ScratchDirectives.rules.ts` 162 and `ScratchTools.task.ts` 64.
+  980 is close to the line, the imports and re-exports of the two new files taking back part of what left. The next
+  cut, if the file grows, is the shapes and their sentences, with their `Encoded` written out.
+- **Moved by line, not retyped.** By the same script and comparison as `InfraSetup.task.ts`. What differs: the
+  imports and re-exports, the two headers, and `ScratchTools.task.ts`'s own `const scratchpad = scratchpadFolder`.
+  No other line changed, and no ledger did: every counted place stayed.
+- **Checked:** `bun run check:changed` (39 of 39) and `env -u TERMINAL_EMULATOR bun run check:full` (see the pull
+  request), no test file changed.

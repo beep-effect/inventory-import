@@ -2,7 +2,8 @@
 // command it serves is sent by nobody, by a viewer, and by a member of another organization, and each is refused, with
 // nothing committed. Verify assumes the middleware lets every caller in and the stories provide `CurrentActor`
 // themselves, so this is where `Session` runs and where "another organization starts from nothing" is held for every
-// call a client can send. Said plainly: a test of each served call, not a proof.
+// call a client can send. The item's four commands, which name an organization and no import, have their own cases
+// and their own refusal for another organization. Said plainly: a test of each served call, not a proof.
 //
 // The one thing not to break: the cases are the Api's own list. An entry the Api serves with no case here fails by
 // name, so a command served later cannot join untested.
@@ -34,6 +35,8 @@ import {
   NotPermitted,
   ReviewMovedOn
 } from "../src/Import/Import.rejection.ts"
+import { ItemNotFound } from "../src/Item/Item.rejection.ts"
+import { columnsByHeading, skuInA } from "./columnTexts.ts"
 import { CatalogHandlersAnyone, noSession, sessionAs } from "./session.ts"
 import { NotYourStep } from "../src/Review/Review.rejection.ts"
 import { noLevel } from "../src/values/Level.value.ts"
@@ -54,7 +57,7 @@ const told = (refusal: unknown): unknown =>
     ? { refused: refusal._tag, required: refusal.required }
     : S.is(ImportNotFound)(refusal)
       ? { refused: refusal._tag, reason: refusal.reason }
-      : S.is(NotSignedIn)(refusal)
+      : S.is(NotSignedIn)(refusal) || S.is(ItemNotFound)(refusal)
         ? { refused: refusal._tag }
         : refusal
 
@@ -70,8 +73,8 @@ const answer = <A, E>(call: Effect.Effect<A, E>): Effect.Effect<unknown> =>
  * being refused for who sends it fails by name.
  */
 const cases: Readonly<Record<string, (client: Client) => Effect.Effect<unknown>>> = {
-  StageImport: (client) => answer(client.StageImport({ importId, rows: 3, columns: "by heading" })),
-  MatchColumn: (client) => answer(client.MatchColumn({ importId, columns: "sku: A", saw: 0, opening: 0 })),
+  StageImport: (client) => answer(client.StageImport({ importId, rows: 3, columns: columnsByHeading })),
+  MatchColumn: (client) => answer(client.MatchColumn({ importId, columns: skuInA, saw: 0, opening: 0 })),
   RecordSuggestion: (client) => answer(client.RecordSuggestion({ importId })),
   ConfirmImport: (client) =>
     answer(
@@ -140,6 +143,34 @@ const cases: Readonly<Record<string, (client: Client) => Effect.Effect<unknown>>
   UndoGroup: (client) => answer(client.UndoGroup({ importId, step: "g1", undo: 1, opening: 0, seen: 0 }))
 }
 
+/** The item every case below names: one SKU of Prairie's. */
+const bolt = { organizationId: "org_prairie", sku: "BLT-0042" }
+
+/**
+ * One call of each command of the item, sent in this order after the import's cases. From an editor of Prairie each
+ * is taken: the create makes version `v1`, the replace names it and makes `v2`, the restore names `v2` and puts `v1`
+ * back, and the removal names `v1`.
+ */
+const itemCases: Readonly<Record<string, (client: Client) => Effect.Effect<unknown>>> = {
+  CreateItem: (client) =>
+    answer(
+      client.CreateItem({ ...bolt, fields: "{}", version: "v1", importId, confirm: "confirm-1", row: 2, part: 0 })
+    ),
+  ReplaceItem: (client) =>
+    answer(
+      client.ReplaceItem({
+        ...bolt,
+        expect: "v1",
+        fields: '{"name":"Bolt"}',
+        version: "v2",
+        importId,
+        confirm: "confirm-2"
+      })
+    ),
+  RestoreItem: (client) => answer(client.RestoreItem({ ...bolt, after: "v2", fields: "{}", version: "v1", importId })),
+  RemoveItem: (client) => answer(client.RemoveItem({ ...bolt, after: "v1", importId }))
+}
+
 /** The name of an entry an Api serves: a command's tag, a view's, stream's or query's name. */
 const nameOf = (entry: Api.Servable): string => {
   switch (entry.kind) {
@@ -178,7 +209,7 @@ const hosted = Effect.gen(function* () {
 const answersOf = Effect.fnUntraced(function* (caller: Layer.Layer<Session>) {
   const { clientAs, control } = yield* hosted
   const asAna = yield* clientAs(sessionAs(ana))
-  yield* asAna.StageImport({ importId, rows: 3, columns: "by heading" })
+  yield* asAna.StageImport({ importId, rows: 3, columns: columnsByHeading })
   const staged = control.commits.length
   const client = yield* clientAs(caller)
   const answers = yield* Effect.forEach(
@@ -186,7 +217,12 @@ const answersOf = Effect.fnUntraced(function* (caller: Layer.Layer<Session>) {
     ([name, send]) => Effect.map(send(client), (said) => [name, said] as const),
     { concurrency: 1 }
   )
-  return { answers: R.fromEntries(answers), staged, after: control.commits.length }
+  const items = yield* Effect.forEach(
+    R.toEntries(itemCases),
+    ([name, send]) => Effect.map(send(client), (said) => [name, said] as const),
+    { concurrency: 1 }
+  )
+  return { answers: R.fromEntries(answers), items: R.fromEntries(items), staged, after: control.commits.length }
 }, Effect.scoped)
 
 /**
@@ -223,7 +259,7 @@ const readsHeldElsewhere = ["ImportStatus"]
 describe("CatalogApi, served in process through Session", () => {
   it("has a case for every entry it serves, and no case for one it does not", () => {
     expect(A.sort(A.map(CatalogApi.serves, nameOf), Order.String)).toEqual(
-      A.sort([...R.keys(cases), ...readsHeldElsewhere], Order.String)
+      A.sort([...R.keys(cases), ...R.keys(itemCases), ...readsHeldElsewhere], Order.String)
     )
   })
 
@@ -232,7 +268,7 @@ describe("CatalogApi, served in process through Session", () => {
       Effect.gen(function* () {
         const { clientAs, control } = yield* hosted
         const client = yield* clientAs(sessionAs(ana))
-        yield* client.StageImport({ importId, rows: 3, columns: "by heading" })
+        yield* client.StageImport({ importId, rows: 3, columns: columnsByHeading })
         expect(control.commits).toEqual([{ aggregate: "Import", id: importId, index: 0 }])
       })
     )
@@ -242,7 +278,9 @@ describe("CatalogApi, served in process through Session", () => {
   // the three tests after this one say something about the sender and not about the calls.
   it.effect("an editor of Prairie is answered every case by the import's state, never as the sender", () =>
     Effect.gen(function* () {
-      const { answers } = yield* answersOf(sessionAs(ana))
+      const { answers, items } = yield* answersOf(sessionAs(ana))
+      // Each of the item's four is taken, in turn: created, replaced, restored, removed.
+      expect(R.map(items, named)).toEqual(R.map(itemCases, () => "accepted"))
       expect(R.map(answers, named)).toEqual({
         StageImport: "AlreadyStaged",
         MatchColumn: "accepted",
@@ -261,16 +299,18 @@ describe("CatalogApi, served in process through Session", () => {
 
   it.effect("with no session every command is refused NotSignedIn, and nothing is committed", () =>
     Effect.gen(function* () {
-      const { answers, staged, after } = yield* answersOf(noSession)
+      const { answers, items, staged, after } = yield* answersOf(noSession)
       expect(answers).toEqual(R.map(cases, () => ({ refused: "NotSignedIn" })))
+      expect(items).toEqual(R.map(itemCases, () => ({ refused: "NotSignedIn" })))
       expect(after).toBe(staged)
     })
   )
 
   it.effect("a viewer is refused every command NotPermitted, naming the editor role, and nothing is committed", () =>
     Effect.gen(function* () {
-      const { answers, staged, after } = yield* answersOf(sessionAs(priya))
+      const { answers, items, staged, after } = yield* answersOf(sessionAs(priya))
       expect(answers).toEqual(R.map(cases, () => ({ refused: "NotPermitted", required: "editor" })))
+      expect(items).toEqual(R.map(itemCases, () => ({ refused: "NotPermitted", required: "editor" })))
       expect(after).toBe(staged)
     })
   )
@@ -279,8 +319,10 @@ describe("CatalogApi, served in process through Session", () => {
     "a member of another organization is answered every command as for an import that does not exist, and nothing is committed",
     () =>
       Effect.gen(function* () {
-        const { answers, staged, after } = yield* answersOf(sessionAs(elena))
+        const { answers, items, staged, after } = yield* answersOf(sessionAs(elena))
         expect(answers).toEqual(R.map(cases, () => ({ refused: "ImportNotFound", reason: NoImportThere })))
+        // An item of Prairie's is answered as one that is not there, the create included.
+        expect(items).toEqual(R.map(itemCases, () => ({ refused: "ItemNotFound" })))
         expect(after).toBe(staged)
       })
   )

@@ -44,6 +44,7 @@ export class UndoingGroup extends Domain.Decision(
     reads: { life: Import, group: Group },
     keyOf: (cmd: UndoGroup.Command) => ({ life: cmd.importId, group: `${cmd.importId}/${cmd.step}` }),
     decide: UndoGroup.decide,
+    reply: UndoGroup.reply,
     transitions: {
       AGroupsUndoTakesBackOnlyItsSendersOwn,
       AGroupsUndoIsOfThisOpening,

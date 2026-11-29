@@ -1,0 +1,198 @@
+// What each event does to a draft: the one table `step` in `Draft.state.ts` reads.
+// Its package's own: nothing but `Draft.state.ts` imports it.
+import * as A from "effect/Array"
+import { dual } from "effect/Function"
+import * as Eq from "effect/Equal"
+import * as O from "effect/Option"
+import * as R from "effect/Record"
+import {
+  DraftEffect,
+  DraftEvent,
+  Said,
+  notConfirmed,
+  only,
+  sameDecision,
+  shown,
+  thenStep as then
+} from "../Draft.state.ts"
+import type { Draft, Side, Stepped } from "../Draft.state.ts"
+import { partsNamed } from "./draftParts.ts"
+import {
+  changeLatest,
+  decidedAgain,
+  editing,
+  holdsNothing,
+  knownOf,
+  latest,
+  noneLive,
+  putLine,
+  sidesOf
+} from "./draftHolds.ts"
+import { withSides } from "./draftLines.ts"
+import {
+  answering,
+  answeringStray,
+  failing,
+  landingUnknown,
+  notLanded,
+  outWith,
+  sending,
+  withoutSentParts,
+  withoutStray
+} from "./draftSaves.ts"
+import { confirming, holdingBack } from "./draftConfirm.ts"
+import { arriving, closing, letGo } from "./draftPictures.ts"
+import { deciding, picking, takingUpAll } from "./draftPresses.ts"
+
+export const transition: {
+  (draft: Draft, event: DraftEvent): Stepped
+  (event: DraftEvent): (draft: Draft) => Stepped
+} = dual(2, (draft: Draft, event: DraftEvent): Stepped =>
+  DraftEvent.$match(event, {
+    // What this browser kept from before a reload comes back as it was. Nothing is sent here: the picture the step
+    // finds arrives next, and says whether the import can still be decided.
+    Opened: ({ kept }) => {
+      const opened: Draft = { ...draft, onScreen: true }
+      if (!holdsNothing(opened) || O.isNone(kept)) return only(opened)
+      const { confirms, leftOver, lines, rows } = kept.value
+      return only(
+        O.isSome(leftOver) ? { ...opened, leftOver, ended: true } : { ...opened, unsent: rows, lines, confirms }
+      )
+    },
+    Left: () => only(letGo({ ...draft, onScreen: false, matching: false })),
+    TakenUp: ({ here, kept }) => takingUpAll(draft, kept, here === true),
+    LeftOverNamed: () => only(draft.ended ? { ...draft, leftOver: O.none() } : draft),
+    MatchStarted: () => only({ ...draft, matching: true }),
+    MatchEnded: () => only({ ...draft, matching: false }),
+    // The person's rows, the latest over the earliest; sent at once unless a save is out, with whatever waits.
+    Decided: ({ changes }) =>
+      sending(
+        editing(decidedAgain({ ...draft, leftOver: O.none() }, R.keys(changes)), (book) => {
+          for (const [rowId, decision] of R.toEntries(changes)) deciding(draft, book, rowId, decision)
+        })
+      ),
+    // Lines are drawn over a picture: before one is held, a row's own waiting decision is not on its line yet, and a
+    // pick would drop it unseen.
+    Settled: ({ picks }) =>
+      O.isNone(draft.held)
+        ? only(draft)
+        : sending(
+            editing(
+              decidedAgain(
+                draft,
+                A.map(picks, (pick) => pick.rowId)
+              ),
+              (book) => {
+                for (const pick of picks) picking(draft, book, pick)
+              }
+            )
+          ),
+    SaveAgain: () => sending(draft),
+    SaveFailed: ({ id }) => failing(draft, id, Said.NotSaved()),
+    // Nobody signed in: the rows wait as after a failure, and are sent once a save is taken again.
+    SaveSignedOut: ({ id }) => failing(draft, id, Said.SignedOut()),
+    // The screen goes back to the decisions the server holds, and the import is asked again. The rows the refused save
+    // carried stay on their lines with the server's sentence (beside a closed tab's where one is alive: "Keep both, she
+    // picks", Benjamin, 2026-11-21), unless decided again since. The rows behind it, never sent, still wait.
+    SaveRefused: ({ id, reason }) =>
+      O.match(outWith(draft, id), {
+        onNone: () => only(withoutStray(draft, id)),
+        onSome: (rows): Stepped => ({
+          draft: {
+            ...editing(noneLive({ ...draft, flight: O.none() }), (book) => {
+              for (const [rowId, sent] of R.toEntries(rows)) {
+                if (O.isSome(latest(book, rowId))) continue
+                const refused: Side = { ...sent, live: false, refused: O.some(reason) }
+                // The server's word is the newest of the same decision: refused, whichever tab also had it.
+                putLine(
+                  book,
+                  rowId,
+                  A.map(withSides([refused], sidesOf(book, rowId)), (side) =>
+                    sameDecision(side.decision, refused.decision) ? { ...side, refused: refused.refused } : side
+                  )
+                )
+              }
+            }),
+            confirm: "idle"
+          },
+          effects: [DraftEffect.Say({ what: Said.Refused({ reason }) }), DraftEffect.Ask()]
+        })
+      }),
+    SaveAnswered: (answer) =>
+      O.match(outWith(draft, answer.id), {
+        onNone: () => answeringStray(draft, answer),
+        onSome: (sent) => answering(draft, sent, answer)
+      }),
+    ConfirmPressed: () => {
+      // While the newer picture is being read after a confirm that was not made, the button waits for it.
+      if (draft.confirm !== "idle" || O.isNone(draft.held) || O.exists(draft.heldBack, (why) => !why.read)) {
+        return only(draft)
+      }
+      const pressed: Draft = { ...draft, heldBack: O.none(), pressedOn: shown(draft) }
+      // A line asks: said at once, whatever is out.
+      if (!R.isEmptyReadonlyRecord(pressed.lines)) return confirming(pressed)
+      // Their own save is out: the confirm waits for its answer, and goes on the picture that save leaves.
+      if (O.isSome(pressed.flight)) return only({ ...pressed, confirm: "waiting" })
+      // The picture held is known to be behind (somebody else saved before the person's last save): the newer one
+      // is asked for, and the confirm waits for the person to have seen it.
+      if (O.isSome(pressed.landed)) {
+        return {
+          draft: holdingBack(pressed, { until: pressed.landed.value.at, accepts: [] }),
+          effects: [DraftEffect.Ask()]
+        }
+      }
+      return confirming(pressed)
+    },
+    // The draft ends on the picture the confirm answered with: rows the person decided while it was out were not part
+    // of it, and the result names them; the rows it carried are in that picture, and are not.
+    ConfirmDone: ({ decisions, id, revision }) =>
+      O.isNone(outWith(draft, id))
+        ? only(withoutStray(draft, id))
+        : closing({ ...draft, confirm: "idle", flight: O.none() }, { revision, decisions }),
+    // Nothing was written. The newer picture is asked for, and the person's rows are saved as any decision is.
+    ConfirmMoved: ({ id }) =>
+      notConfirmed(draft, id, {
+        back: notLanded,
+        // The server is past the revision the confirm named: the newer picture is one after it, at least.
+        then: (back) =>
+          then(sending(holdingBack(back, { until: draft.confirmOn + 1, accepts: [] })), (after) => ({
+            draft: after,
+            effects: [DraftEffect.Ask()]
+          }))
+      }),
+    // Refused for another reason than a moved draft (the import is closed), or the answer was lost on its way back:
+    // what was written is not known. Nothing is sent and nothing offered as a save: the import is asked for, and a
+    // closed picture names what it does not hold; an open one has the rows sent.
+    ConfirmFailed: ({ id }) =>
+      notConfirmed(draft, id, {
+        back: landingUnknown,
+        then: (back) => ({ draft: { ...back, waitsForPicture: true }, effects: [DraftEffect.Ask()] })
+      }),
+    // Nothing was written. The accepts are taken out of the rows the confirm carried, which are then saved as any
+    // decision is (a row left with only what the server holds is not sent); the person is told which, and confirms
+    // again. The server checked the revision first: it is the one the confirm named, so nothing newer is to be read.
+    ConfirmStale: ({ accepts, id }) =>
+      notConfirmed(draft, id, {
+        back: notLanded,
+        then: (back, rows) => {
+          const gone = partsNamed(accepts)
+          const stripped = editing(back, (book) => {
+            for (const [rowId, sent] of R.toEntries(rows)) {
+              const isGone = gone(rowId)
+              changeLatest(book, rowId, (side) => {
+                const left = withoutSentParts({ side, sent, gone: isGone, judgedAt: 0 })
+                const emptied =
+                  !Eq.equals(left.decision, side.decision) && sameDecision(left.decision, knownOf(back, rowId))
+                return emptied ? O.none() : O.some(left)
+              })
+            }
+          })
+          return then(sending(holdingBack(stripped, { until: draft.confirmOn, accepts })), (after) => ({
+            draft: after,
+            effects: [DraftEffect.Say({ what: Said.AcceptsTakenBack({ accepts }) }), DraftEffect.Ask()]
+          }))
+        }
+      }),
+    ViewArrived: (event) => arriving(draft, event)
+  })
+)

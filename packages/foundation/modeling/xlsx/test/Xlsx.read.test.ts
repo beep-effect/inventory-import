@@ -25,9 +25,9 @@ import {
   strings,
   styles,
   workbook,
-  Recipe,
-  type RecipeInput
+  Recipe
 } from "./support/workbooks.ts"
+import type { RecipeInput } from "./support/workbooks.ts"
 
 const read = (bytes: Uint8Array, options: XlsxReadOptions) =>
   Xlsx.parse(bytes, options).pipe(

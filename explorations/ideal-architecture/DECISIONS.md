@@ -2413,6 +2413,17 @@ atoms lint by one `oxlint-disable-next-line` on its import with the reason. Reje
 changes every caller of those components to hand atoms instead of values. Reverse: make the callers hand atoms, and
 drop the six disable comments.
 
+### 2026-11-29 — atoms, the kit's batch 3: its eleven useContext calls stay
+
+Question: after batch 3 (the frame and the form pieces) eleven `useContext` calls are left in the vendored kit: ten
+carry what a component was drawn with down to the parts drawn in it (`sidebar.tsx` 1, `sticky-table.tsx` 4,
+`form.tsx` 2, `toggle-group.tsx` 1, `chart.tsx` 1, `carousel.tsx` 1), and one, `input-otp.tsx`, reads the input-otp
+library's own context. The same case as the six kept on 2026-11-26. May they stay? Answer: "Yes, keep them
+(Recommended)". I chose; the agent recommended the same. Each stays, read past the atoms lint by one
+`oxlint-disable-next-line` on its import with the reason. Rejected: moving them to atoms, which changes every caller
+to hand atoms instead of values; keeping all but the sidebar's. Reverse: make the callers hand atoms, and drop the
+disable comments.
+
 ### 2026-11-29 — shape rules: services, generators, dual and schema types
 
 Question: how are services, `Effect.fn` generators and schemas written across the repository? Answer: Benjamin set
@@ -2525,6 +2536,184 @@ hint once for a field in a session. That differs from `.claude/hooks/defaults.sh
 Reverse: 1, delete `packages/tooling/tool/cli/src/commands/SchemaIdioms`, its tests and the `schema-index` folder,
 and take `ts-morph` out; 2, remove the `schema-idiom.sh` entry from `.claude/settings.json` and the `[skills]` block
 from `.codex/config.toml`; 3, delete the prompt and its line in `docs/standards/index.md`.
+
+### 2026-11-29 — pull request provenance: a footer naming the owning session
+
+beep-effect's `beep yeet publish` ends every pull request with a provenance footer (workspace, branch, active
+packets, the agents that touched it), spliced between markers and rebuilt from a registry on the workstation
+(`packages/tooling/tool/cli/src/commands/Yeet/internal/Provenance.ts` there). It comes here so a pull request leads
+back to the session that made it, with one addition: the title of the owning session, which is the top-level session
+a person sees in their list, never a sub-agent's. Read on this workstation: a sub-agent's shell inherits its parent's
+`T3CODE_THREAD_ID`, `CLAUDE_CODE_SESSION_ID` and `CLAUDE_PID`, so the owning session is what a script finds first.
+This repository is public.
+
+1. **How much of Yeet comes over?** Answer: "Footer + pr command (Recommended)". I chose; the agent recommended the
+   same. A `pr` group in this repository's CLI: `open` creates the pull request and stamps it, `body` replaces the
+   body and keeps the footer. Schema, detection, render and splice only; `bun run check` stays the agent's own step.
+   Rejected: the registry and `resume` as well, about three times the port; a stamp-only command after a raw
+   `gh pr create`, where a forgotten second step leaves no footer.
+2. **Which string is the owning session's title?** Answer: "Both, labelled". I chose against the recommendation,
+   which was the T3 thread title alone with the harness's name as the fallback. The footer says the T3 thread's
+   title and the harness's own session name, each under its name, when they differ. A sub-agent resolves to its root
+   thread, never to its own task description. Rejected: the harness's name alone, which lags the T3 title and is
+   empty for most Codex threads.
+3. **Which titles may be written to a public pull request?** Answer: "Any title, sanitised (Recommended)". I chose;
+   the agent recommended the same. A generated title and one a person set both publish: escaped, one line, capped in
+   length, with a git config switch that turns titles off for a clone. This departs from beep-effect, which
+   withholds a generated name; there a title would be missing from most pull requests. Rejected: only titles a
+   person or T3 set; a flag the agent passes to approve a generated title on every pull request.
+4. **Where is this recorded and built?** Answer: "Direct change, decisions logged as T9+ (Recommended)". I chose; the
+   agent recommended the same. These entries, then one branch with the command, its tests and the rule text. No
+   packet. Rejected: a new exploration and goal; decisions with no build.
+5. **Where does the list of sessions on a pull request come from?** Answer: "The footer's own JSON twin
+   (Recommended)". I chose; the agent recommended the same. Each stamp decodes the hidden JSON of the footer already
+   there through its schema, adds or refreshes the current session and renders again; a twin that does not decode is
+   replaced by the current session alone. beep-effect refuses this because a body can be edited; here the footer is
+   a bookmark and gates nothing. Rejected: the latest session only, which loses the session that opened the pull
+   request; a registry on the workstation, which loses sessions from another machine.
+6. **Does the footer carry session ids?** Answer: "Ids in the hidden JSON twin (Recommended)". I chose; the agent
+   recommended the same. The visible list shows titles; the JSON also holds the T3 thread id and the harness's
+   session id, so a pull request finds its session after a rename. This departs from beep-effect's ruling that no
+   session id is written to GitHub (its `explorations/session-addressing/DECISIONS.md`, D5); with no registry here
+   the id is the only stable key. Rejected: titles only; ids printed in the visible list.
+7. **What does `pr open` do about pushing, and on a branch that has a pull request?** Answer: "Never pushes;
+   idempotent (Recommended)". I chose; the agent recommended the same. The agent pushes, and `git push` stays a
+   permission that asks. `pr open` refuses when the branch's head is not on origin, creates the pull request when
+   none is open, and otherwise stamps again and leaves the body alone. Rejected: pushing inside the command, which
+   puts a push behind a permission already allowed; a separate `pr stamp`.
+8. **How is the rule kept?** Answer: "Rule text + PreToolUse hook (Recommended)". I chose; the agent recommended the
+   same. `CLAUDE.md` and `docs/commands.md` name the command, and a Claude Code hook on Bash refuses
+   `gh pr create` and `gh pr edit --body*` with the line to write. Other harnesses have the text alone. Rejected:
+   text only; a CI check on the body, which would fail a pull request opened by hand.
+9. **Does the footer name the packets a branch belongs to?** Answer: "Yes, from the diff only (Recommended)". I
+   chose; the agent recommended the same. Each `goals/<slug>` and `explorations/<slug>` the branch's diff against
+   main touches. Rejected: no line; beep-effect's whole detection (branch name, commit messages, trailers, a
+   manifest that marks a packet active), which this repository's packets have no manifest for.
+10. **Which harnesses does the first version read?** Answer: "T3 + Claude + Codex (Recommended)". I chose; the agent
+    recommended the same. Codex reads its thread's `name` at the root of its spawn chain and says "untitled" when
+    there is none, the id still in the twin; its `title` column is the raw prompt and is never published. Any other
+    harness is `unknown` with no title, unless it runs under T3, whose thread title covers it. Rejected: T3 and
+    Claude alone; Cursor, Grok and Junie now, on variables nobody verified.
+11. **What does a session's line say about its part?** Answer: "opened / pushed, newest first (Recommended)". I
+    chose; the agent recommended the same. One line a session, keyed by thread id and otherwise by session id, its
+    title refreshed at each stamp, the newest six with "and N more". A sub-agent never has a line. Rejected: listing
+    sub-agents under their session, which the environment does not tell; the opener alone.
+12. **Does the title go back to beep-effect, and are the markers shared?** Answer: "Own markers here; note for
+    beep-effect (Recommended)". I chose; the agent recommended the same. Markers `pr-provenance:start` and `:end`,
+    and version 1 of this repository's own shape. What to port back is written as a note; changing beep-effect is
+    its own session, since it reverses two of its rulings. Rejected: beep-effect's marker text over a different
+    JSON; changing beep-effect in this work.
+13. **What is the footer's shape?** Answer: "Session-first lines (Recommended)". I chose; the agent recommended the
+    same. Workspace, branch and packets, then one entry a session that leads with its title in bold and says the
+    harness, how it was started, the model and the part on the line under it; the harness's own name is said only
+    when it differs from the thread's title. It sits after the body and the attribution line, and what another tool
+    adds after the end marker is kept. Rejected: beep-effect's one line with the titles last; a table, which a long
+    title makes GitHub wrap.
+14. **What happens when no title can be read?** Answer: "Open anyway, say "untitled" (Recommended)". I chose; the
+    agent recommended the same. Detection never fails a pull request: the line reads "untitled", the ids stay in the
+    twin, the command says which lookup failed, and the next stamp fills the title in. Rejected: refusing until a
+    title resolves; leaving the session out of the visible list.
+15. **Is the design agreed, and what follows?** Answer: "Agreed: build it now (Recommended)". I chose; the agent
+    recommended the same. With it, as said in the question: `pr open` takes `--title`, `--body-file`, `--base` and
+    `--draft`; a title is capped at 80 characters; the switch is `git config beep.provenance.titles off`; and
+    `.agents/skills/quality-review-fix-loop`, which says no pull request unless asked, is corrected to agree with
+    `CLAUDE.md`.
+
+Reverse: delete `packages/tooling/tool/cli/src/commands/Pr` and its tests, take the `gh` hook out of
+`.claude/settings.json` and `.claude/hooks/`, and put `gh pr create` back in `CLAUDE.md`'s pull request rule. A
+footer already on a pull request is text between two markers and can be deleted by hand.
+
+**Choices made while building** (for review; none changes an answer above):
+
+- **Two lines a session.** The title in bold ends with a backslash, Markdown's hard break, so what ran it sits on the
+  line under it inside the same item.
+- **What a title may not do in the list.** HTML characters and Markdown punctuation are entities; `@` and `#` are
+  followed by an empty comment, so a title mentions nobody and links no issue. Inside the twin `<`, `>` and `&` are
+  unicode escapes, so no title closes the comment. A published title is exactly what sanitising leaves (one plain
+  space between words), so the twin reads back the title written; the property test found the case where it did not.
+- **When a line is newest.** `stampedAt` is when the line last changed, not when it was last stamped: a stamp that
+  changes nothing keeps the line's place and time, which is what makes a second run write nothing. A line that
+  changes moves to the front.
+- **What a stamp keeps.** A title or model already on a line stays when this lookup found none, so a failed lookup
+  never blanks a line. `opened` is never turned into `pushed`. `pr body` stamps `pushed`. A diff that cannot be read
+  keeps the twin's packets.
+- **Titles off.** `git config beep.provenance.titles off` strips every title from every line of the footer, old ones
+  too, and no title lookup is made; the T3 walk still runs, for the root thread's id.
+- **The budget.** Each lookup has 3 seconds, and the T3 walk and the harness's lookups run at once, not 2 seconds in
+  all: one `t3` start took about a second on this workstation, and a two-step walk would not fit. A lookup that runs
+  out is a sentence and an untitled line, never a failure.
+- **Codex.** The model is the `threads.model` column, how it was started is its `source` (`codex-tui`, `codex-exec`,
+  `codex-app`, and `t3-code` under T3), and the database is read with the `sqlite3` program, read-only, selecting
+  `id`, `name`, `model` and `source` alone: `bun:sqlite` is not there when the tests run on Node. The model of a
+  session under T3 that its harness does not give is the T3 thread's.
+- **GitHub.** A body goes to `gh` on standard input, never in an argument, and is written with `gh api -X PATCH
+  …/pulls/<n> --input -` from a JSON document, so nothing in it is read as a flag or converted.
+- **The dry run.** `pr footer` prints the footer for the branch with no GitHub, as a pull request with no footer
+  would get it; `pr` is optional in the twin for that reason.
+- **Reading a body.** The footer read is the last start marker on a line of its own with the first end marker after
+  it, and a body's line endings are made `\n` before it is compared, as GitHub hands back a body edited in the
+  browser with `\r\n`.
+- **The hook.** `gh pr create` is refused in any form, `gh pr edit` only with a body flag, and `-R`/`--repo` is read
+  past. What it cannot see is listed in `PrHook.rules.ts`: `bash -c`, `eval`, `ssh`, backticks, aliases, functions,
+  scripts, `xargs`, variables and `gh api`. It fails open: no Bun or no program, and the command runs.
+- **Not done.** `.agents/skills/quality-review-fix-loop`, which answer 15 said would be corrected, is a copy of
+  beep-effect's "as it stands" (`.agents/skills/README.md`), so it is left as it is and still says no pull request
+  unless asked; `CLAUDE.md` wins where they differ. Correcting a copied skill is Benjamin's to decide.
+
+**For beep-effect** (a note for its own session; nothing there is changed by this work):
+
+- **The title.** A session's title is the T3 thread's, read with `t3 thread show <id> --json --messages 0` (the path
+  in `T3CODE_CLI_PATH`), then the harness's own name: Claude Code's index at `~/.claude/sessions/<pid>.json` when its
+  `sessionId` is the session's, else `custom-title.json` in the session's folder; a Codex thread's `name`, never its
+  `title`, else `~/.codex/session_index.jsonl`.
+- **The root thread.** A sub-agent inherits its parent's variables, and a T3 thread made by a tool names its parent:
+  the walk follows `parentThreadId` up to eight steps and names the root, so no sub-agent's task description is
+  published. Codex's spawn chain is walked the same way in `thread_spawn_edges`.
+- **What it reverses there.** Two of beep-effect's rulings: that a generated name is withheld from a pull request
+  (answer 3 here), and that no session id is written to GitHub (its `explorations/session-addressing/DECISIONS.md`,
+  D5; answer 6 here). It also reads the session list back from the footer's own twin, which beep-effect refuses
+  because a body can be edited (answer 5). Porting it is beep-effect's own session, with those rulings asked again.
+
+### 2026-11-29 — idiom rules: emptiness tests and module headers
+
+Question: how does code here test a list or a text for emptiness, and how does a module document itself? Answer:
+Benjamin set three rules, pointing at `packages/access/host/src/PeopleStore.adapter.ts:149`,
+`packages/ui/src/components/data-table/data-table-state.ts:104` and the opening lines of
+`packages/catalog/model/src/Import/Imports.handler.ts`. The goal [idiom-rules](../../goals/idiom-rules/SPEC.md) states
+them as I1 to I3. His words:
+
+- "For many of these cases when they are enforcing some constraint I would prefer the checks be handled at
+  boundaries in the schemas them selves with appropriate effect/Schema .check constraints or primitives like
+  S.NonEmptyArray" (I1).
+- "When it doesn't make sense to use a schema or the schema version isn't relevant I want `effect/Array` predicates
+  like `A.isReadonlyArrayNonEmpty`, `A.isReadonlyArrayEmpty`", and "similarly … for string length checks I want to use
+  effect/String predicates `Str.isNonEmpty`, `Str.isEmpty`" (I2).
+- "Instead of defining module level documentation in `//` comments … I want them to follow the beep-effect pattern
+  using JSDoc comments instead" (I3).
+- He asked for checks that enforce the rules repo-wide and for every violation to be migrated.
+
+Rationale: the agent recommended the same. It proposed a law for I2 and one for I3, and none for I1, because whether
+a test guards a rule on the data takes a reader to judge. Rejected: nothing was put to him as an alternative.
+Reverse: delete a law and its ledger, and take its rule out of the standards. Code already written to a rule stays
+valid.
+
+### 2026-11-29 — idiom rules, round one: which modules need a header, `@since`, comparisons with `""`
+
+Question: three questions the idiom-rules packet raised. Answer: I chose each; the agent recommended the same each
+time.
+
+- Every source module we wrote has a JSDoc header. The 618 `//` headers become JSDoc, and the 101 of our own source
+  modules with none get one written. The 78 vendored ui components, 31 config files and 130 tests with none may stay
+  without one, but if one of them has a header, it is JSDoc. Rejected: converting the existing headers only; a header
+  on every module, tests, configs and vendored components included.
+- A module header carries no `@since`. It is a lead paragraph and `@packageDocumentation`, as the 204 existing JSDoc
+  headers are, so decision 18 of `explorations/module-taxonomy` stands. Rejected: beep-effect's `@since 0.0.0` on
+  every header.
+- A comparison with `""` is an emptiness test under I2 (`Str.isEmpty`, `Str.isNonEmpty`), read by the same law: 219
+  places in 112 files. Rejected: `.length` comparisons only.
+
+Reverse: headers, have `module-headers:check` stop requiring a header where there is none. `@since`, add it to the
+law's form and to every header with a script. `""`, take the literal out of `empty-checks:check`.
 
 ### 2026-11-29 — atoms, the kit's batch 4: Tour and ActionBar moved; three old hooks deleted
 

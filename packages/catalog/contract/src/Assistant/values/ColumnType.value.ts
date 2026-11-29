@@ -7,7 +7,7 @@ export const ColumnType = S.Literals(["text", "number", "boolean", "select"]).an
 })
 /** The decoded value of `ColumnType`. */
 export type ColumnType = typeof ColumnType.Type
-/** `ColumnType` as it is written and sent. */
+/** The encoded value of `ColumnType`, written out. */
 export declare namespace ColumnType {
   export type Encoded = "text" | "number" | "boolean" | "select"
 }

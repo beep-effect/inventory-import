@@ -1,12 +1,27 @@
+// Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 3); no longer as its registry has it.
 "use client"
 
-import * as React from "react"
-import { cva, type VariantProps } from "class-variance-authority"
+import { useAtomMount, useAtomValue } from "@effect/atom-react"
+import * as Atom from "effect/reactivity/Atom"
+import * as O from "effect/Option"
+import {
+  createContext,
+  // The parts read what the provider was drawn with (its `open` prop and handler), as faceted.tsx and sortable.tsx do;
+  // an atom would need them written during the draw or after it, in an effect.
+  // oxlint-disable-next-line no-restricted-imports
+  useContext,
+  useId
+} from "react"
+import type { RefObject } from "react"
+import { cva } from "class-variance-authority"
+import type { VariantProps } from "class-variance-authority"
 import { cn } from "cn"
 import { PanelLeftIcon } from "lucide-react"
 import { Slot } from "radix-ui"
 
-import { useIsMobile } from "@inventory/ui/hooks/use-mobile"
+import { phoneWidth, useIsMobile } from "@inventory/ui/hooks/use-mobile"
+import { keepOne } from "@inventory/ui/components/data-grid/data-grid-state"
+import type { Keep } from "@inventory/ui/components/data-grid/data-grid-state"
 import { Button } from "@inventory/ui/components/button"
 import { Input } from "@inventory/ui/components/input"
 import { Separator } from "@inventory/ui/components/separator"
@@ -31,16 +46,87 @@ type SidebarContextProps = {
   toggleSidebar: () => void
 }
 
-const SidebarContext = React.createContext<SidebarContextProps | null>(null)
+const SidebarContext = createContext<SidebarContextProps | null>(null)
 
 function useSidebar() {
-  const context = React.useContext(SidebarContext)
+  const context = useContext(SidebarContext)
   if (!context) {
     throw new Error("useSidebar must be used within a SidebarProvider.")
   }
 
   return context
 }
+
+/** What one sidebar's provider was last drawn with: what its handlers read when they run. */
+interface SidebarDraw {
+  readonly open: boolean | undefined
+  readonly onOpenChange: ((open: boolean) => void) | undefined
+  readonly defaultOpen: boolean
+}
+
+/** The open state of one sidebar when its caller does not hold it (no `open` prop), made for each provider (its `useId`). */
+const sidebarOwnOpen = Atom.family((_instance: string) => Atom.make<O.Option<boolean>>(O.none()))
+
+/** Whether one sidebar's drawer is open on a phone, made for each provider (its `useId`). */
+const sidebarOpenMobile = Atom.family((_instance: string) => Atom.make(false))
+
+/** One sidebar on screen: what it was last drawn with, its handlers (made once, so the context keeps its identity), and its kept context value. */
+interface SidebarInstance {
+  readonly drawn: RefObject<SidebarDraw>
+  readonly setOpen: (value: boolean | ((open: boolean) => boolean)) => void
+  readonly setOpenMobile: (open: boolean) => void
+  readonly toggleSidebar: () => void
+  readonly keep: Keep<SidebarContextProps>
+}
+
+/**
+ * One sidebar's instance, made for each provider (its `useId`). It outlives a second with nobody reading it, so the one
+ * read in the draw is the one mounted after it (a batch 2 lesson: let go at once, the store made a second).
+ */
+const sidebarInstance = Atom.family((instance: string) =>
+  Atom.readable((get): SidebarInstance => {
+    const registry = get.registry
+    const drawn: RefObject<SidebarDraw> = { current: { open: undefined, onOpenChange: undefined, defaultOpen: true } }
+    const currentOpen = () =>
+      drawn.current.open ?? O.getOrElse(registry.get(sidebarOwnOpen(instance)), () => drawn.current.defaultOpen)
+    const setOpen = (value: boolean | ((open: boolean) => boolean)) => {
+      const openState = typeof value === "function" ? value(currentOpen()) : value
+      const onOpenChange = drawn.current.onOpenChange
+      if (onOpenChange) {
+        onOpenChange(openState)
+      } else {
+        registry.set(sidebarOwnOpen(instance), O.some(openState))
+      }
+
+      // This sets the cookie to keep the sidebar state.
+      document.cookie = `${SIDEBAR_COOKIE_NAME}=${openState}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}`
+    }
+    const setOpenMobile = (open: boolean) => registry.set(sidebarOpenMobile(instance), open)
+    // Helper to toggle the sidebar.
+    const toggleSidebar = () =>
+      registry.get(phoneWidth) ? setOpenMobile(!registry.get(sidebarOpenMobile(instance))) : setOpen((open) => !open)
+    return { drawn, setOpen, setOpenMobile, toggleSidebar, keep: keepOne() }
+  }).pipe(Atom.setIdleTTL("1 second"))
+)
+
+/**
+ * The keyboard shortcut (Ctrl or Cmd + B) toggles one sidebar: the listener is on the window while the provider is on
+ * screen (it mounts this atom), and goes with the atom.
+ */
+const sidebarShortcut = Atom.family((instance: string) =>
+  Atom.readable((get) => {
+    const registry = get.registry
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === SIDEBAR_KEYBOARD_SHORTCUT && (event.metaKey || event.ctrlKey)) {
+        event.preventDefault()
+        registry.get(sidebarInstance(instance)).toggleSidebar()
+      }
+    }
+
+    window.addEventListener("keydown", handleKeyDown)
+    get.addFinalizer(() => window.removeEventListener("keydown", handleKeyDown))
+  })
+)
 
 function SidebarProvider({
   defaultOpen = true,
@@ -55,62 +141,31 @@ function SidebarProvider({
   open?: boolean
   onOpenChange?: (open: boolean) => void
 }) {
+  const id = useId()
   const isMobile = useIsMobile()
-  const [openMobile, setOpenMobile] = React.useState(false)
+  const openMobile = useAtomValue(sidebarOpenMobile(id))
+  const sidebar = useAtomValue(sidebarInstance(id))
+  useAtomMount(sidebarShortcut(id))
 
   // This is the internal state of the sidebar.
   // We use openProp and setOpenProp for control from outside the component.
-  const [_open, _setOpen] = React.useState(defaultOpen)
-  const open = openProp ?? _open
-  const setOpen = React.useCallback(
-    (value: boolean | ((value: boolean) => boolean)) => {
-      const openState = typeof value === "function" ? value(open) : value
-      if (setOpenProp) {
-        setOpenProp(openState)
-      } else {
-        _setOpen(openState)
-      }
-
-      // This sets the cookie to keep the sidebar state.
-      document.cookie = `${SIDEBAR_COOKIE_NAME}=${openState}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}`
-    },
-    [setOpenProp, open]
-  )
-
-  // Helper to toggle the sidebar.
-  const toggleSidebar = React.useCallback(() => {
-    return isMobile ? setOpenMobile((open) => !open) : setOpen((open) => !open)
-  }, [isMobile, setOpen, setOpenMobile])
-
-  // Adds a keyboard shortcut to toggle the sidebar.
-  React.useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === SIDEBAR_KEYBOARD_SHORTCUT && (event.metaKey || event.ctrlKey)) {
-        event.preventDefault()
-        toggleSidebar()
-      }
-    }
-
-    window.addEventListener("keydown", handleKeyDown)
-    return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [toggleSidebar])
+  const ownOpen = useAtomValue(sidebarOwnOpen(id))
+  sidebar.drawn.current = { open: openProp, onOpenChange: setOpenProp, defaultOpen }
+  const open = openProp ?? O.getOrElse(ownOpen, () => defaultOpen)
 
   // We add a state so that we can do data-state="expanded" or "collapsed".
   // This makes it easier to style the sidebar with Tailwind classes.
   const state = open ? "expanded" : "collapsed"
 
-  const contextValue = React.useMemo<SidebarContextProps>(
-    () => ({
-      state,
-      open,
-      setOpen,
-      isMobile,
-      openMobile,
-      setOpenMobile,
-      toggleSidebar
-    }),
-    [state, open, setOpen, isMobile, openMobile, setOpenMobile, toggleSidebar]
-  )
+  const contextValue = sidebar.keep([state, open, isMobile, openMobile], () => ({
+    state,
+    open,
+    setOpen: sidebar.setOpen,
+    isMobile,
+    openMobile,
+    setOpenMobile: sidebar.setOpenMobile,
+    toggleSidebar: sidebar.toggleSidebar
+  }))
 
   return (
     <SidebarContext.Provider value={contextValue}>
@@ -558,6 +613,11 @@ function SidebarMenuBadge({ className, ...props }: React.ComponentProps<"div">) 
   )
 }
 
+/** One skeleton line's random width, made for each skeleton (its `useId`) and kept while it is on screen. */
+const skeletonWidth = Atom.family((_instance: string) =>
+  Atom.make(`${Math.floor(Math.random() * 40) + 50}%`).pipe(Atom.setIdleTTL("1 second"))
+)
+
 function SidebarMenuSkeleton({
   className,
   showIcon = false,
@@ -566,9 +626,7 @@ function SidebarMenuSkeleton({
   showIcon?: boolean
 }) {
   // Random width between 50 to 90%.
-  const width = React.useMemo(() => {
-    return `${Math.floor(Math.random() * 40) + 50}%`
-  }, [])
+  const width = useAtomValue(skeletonWidth(useId()))
 
   return (
     <div

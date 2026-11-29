@@ -11,7 +11,7 @@ export const SuggestionByKind = LiteralKit(["model", "rule"]).annotate({
 })
 /** The decoded value of `SuggestionByKind`. */
 export type SuggestionByKind = typeof SuggestionByKind.Type
-/** `SuggestionByKind` as it is written and sent. */
+/** The encoded value of `SuggestionByKind`, written out. */
 export declare namespace SuggestionByKind {
   export type Encoded = "model" | "rule"
 }

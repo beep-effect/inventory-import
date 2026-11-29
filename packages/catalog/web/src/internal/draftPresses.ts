@@ -1,0 +1,231 @@
+// The person's own presses on a draft: a row decided, a side of a line picked, kept decisions taken up.
+// Its package's own: the events of `Draft.state.ts` (`draftEvents.ts`) take a press through it.
+import * as A from "effect/Array"
+import { dual, identity } from "effect/Function"
+import * as Eq from "effect/Equal"
+import * as O from "effect/Option"
+import * as R from "effect/Record"
+import {
+  DraftEffect,
+  Keep,
+  Said,
+  decisionsIn,
+  eachDecision,
+  hasDecision,
+  only,
+  sameDecision,
+  shown
+} from "../Draft.state.ts"
+import type { Draft, LinePick, RowDecision, Side, Stepped, Waiting } from "../Draft.state.ts"
+import { datesOf } from "./draftParts.ts"
+import {
+  editing,
+  flying,
+  heldAt,
+  isGood,
+  isHeld,
+  known,
+  knownOf,
+  latest,
+  putLine,
+  putUnsent,
+  shownSide,
+  sidesOf
+} from "./draftHolds.ts"
+import type { Book } from "./draftHolds.ts"
+import { withSides } from "./draftLines.ts"
+import { againstImport, joined, leaving, saidByImport } from "./draftNaming.ts"
+import { overBound, sending } from "./draftSaves.ts"
+
+// -- The person's own presses ----------------------------------------------------------------------------------------
+
+/** The person decided one row: it waits, or it is this tab's side of the row's line where a closed tab's still asks. */
+export const deciding: {
+  (draft: Draft, book: Book, rowId: string, decision: O.Option<RowDecision>): void
+  (book: Book, rowId: string, decision: O.Option<RowDecision>): (draft: Draft) => void
+} = dual(4, (draft: Draft, book: Book, rowId: string, decision: O.Option<RowDecision>): void => {
+  const at = heldAt(draft)
+  const theirs = knownOf(draft, rowId)
+  const out = R.get(flying(draft), rowId)
+  const waits = R.get(book.unsent, rowId)
+  // The decision this one rests on: the one the screen showed, where it is hers and not on the server yet.
+  const rests = O.orElse(
+    O.orElse(waits, () => shownSide(draft, rowId)),
+    () => out
+  )
+  // A closed tab's refused decision is decided again by this one: it stays on the line until this one is saved.
+  const rest = A.map(
+    A.filter(sidesOf(book, rowId), (one) => !one.here),
+    (one) => (isGood(one) ? one : { ...one, overtaken: true })
+  )
+  const replaced = A.filter(sidesOf(book, rowId), (one) => one.here)
+  const side: Side = {
+    decision,
+    // Made over one of hers that waits, on the revision that one was made on: a closed tab's may be newer than the
+    // picture this tab holds, and the screen never takes that older picture for news about it.
+    madeOn: O.match(rests, { onNone: () => at, onSome: (one) => one.madeOn }),
+    dates: datesOf(rests, decision, at),
+    // Over what the server was known to hold when she began; where her earlier one was not shown (refused, or decided
+    // since), over what the screen showed instead, and what the earlier one may have left there. Pressed on a screen
+    // that showed what the server holds, it stands over that too: she saw it.
+    // A decision of hers that is out may be on the server by the time this one goes.
+    seen: eachDecision([
+      ...O.match(rests, {
+        onNone: () => [
+          theirs,
+          ...A.flatMap(replaced, (one) => one.seen),
+          ...O.match(R.get(book.sentBefore, rowId), { onNone: A.empty, onSome: identity })
+        ],
+        onSome: (one) => [...one.seen, ...(sameDecision(R.get(shown(draft), rowId), theirs) ? [theirs] : [])]
+      }),
+      ...A.map(A.fromOption(out), (one) => one.decision)
+    ]),
+    // Made over one of hers that waited, it waited too.
+    live: O.match(rests, {
+      onNone: () => O.isSome(draft.held) && O.isNone(draft.landed),
+      onSome: (one) => one.live
+    }),
+    here: true,
+    overtaken: false,
+    refused: O.none()
+  }
+  // Decided back to what the server is known to hold, with nothing sent that says otherwise: there is nothing to send (a
+  // clear would take back a decision somebody else may have made on that row since).
+  const undone = O.isNone(out) && Eq.equals(decision, theirs) && A.every(side.seen, (one) => Eq.equals(one, decision))
+  delete book.sentBefore[rowId]
+  const own = undone ? O.none<Side>() : O.some(side)
+  if (A.some(rest, isGood)) {
+    delete book.unsent[rowId]
+    putLine(book, rowId, [...A.map(A.fromOption(own), (one) => ({ ...one, live: false })), ...rest])
+  } else {
+    putLine(book, rowId, rest)
+    putUnsent(book, rowId, own)
+  }
+})
+
+/**
+ * One line settled by the person's pick; the other answers on it, which it names, are let go. A side is sent as the
+ * person's decision: on the revision it was made on (never re-dated), over what its own tab knows the server may hold
+ * and what the line showed the server to hold. A refused side is never sent: it stays, alone, until it is dismissed or
+ * the row is decided again. A pick the line does not have changes nothing, nor one made while this tab's decision of the
+ * row is on its way.
+ */
+export const picking: {
+  (draft: Draft, book: Book, pick: LinePick): void
+  (book: Book, pick: LinePick): (draft: Draft) => void
+} = dual(3, (draft: Draft, book: Book, { keep, rowId }: LinePick): void => {
+  // This tab's decision of the row is on its way: its answer may change what the server holds, and a pick made now
+  // could be undone by it. The line's picks wait for that answer (`lineWords`), and a press made anyway does nothing.
+  if (R.has(flying(draft), rowId)) return
+  const line = R.get(book.lines, rowId)
+  const sides = sidesOf(book, rowId)
+  // What the sides let go may have put on the server: this tab's, and what a closed tab sent whose fate is not known.
+  const mayHold = (one: Side): ReadonlyArray<O.Option<RowDecision>> =>
+    one.here ? one.seen : hasDecision(one.seen, one.decision) ? [one.decision] : []
+  // What is saved stays: the line goes, and what its sides may have put on the server is remembered.
+  const keepSaved = (): void => {
+    book.sentBefore[rowId] = A.takeRight(
+      eachDecision([
+        ...O.match(R.get(book.sentBefore, rowId), { onNone: A.empty, onSome: identity }),
+        ...A.flatMap(sides, mayHold)
+      ]),
+      overBound
+    )
+    delete book.lines[rowId]
+  }
+  Keep.$match(keep, {
+    Theirs: keepSaved,
+    Side: ({ decision }) =>
+      void O.map(
+        A.findFirst(sides, (side) => sameDecision(side.decision, decision)),
+        (side) => {
+          if (!isGood(side)) {
+            book.lines[rowId] = { sides: [side], theirs: O.none() }
+            return
+          }
+          // This tab's decision the server holds already: picking it keeps what is saved, and sends nothing.
+          if (side.here && isHeld(draft, rowId, side)) return keepSaved()
+          const theirs = knownOf(draft, rowId)
+          const said =
+            O.exists(line, (one) => O.isSome(one.theirs)) || A.some(sides, (one) => sameDecision(one.decision, theirs))
+          delete book.lines[rowId]
+          // Over what its own tab knows the server may hold, what the line showed it to hold, and what the other sides
+          // she lets go may have put there (a closed tab's sent, its fate not known): never what another tab only saw.
+          const others = A.flatMap(
+            A.filter(sides, (one) => one !== side),
+            mayHold
+          )
+          book.unsent[rowId] = {
+            ...side,
+            seen: eachDecision([...side.seen, ...(said ? [theirs] : []), ...others]),
+            // Hers from this tab now, whichever tab made it: this tab sends it.
+            here: true,
+            overtaken: false,
+            live: false
+          }
+        }
+      )
+  })
+})
+
+/**
+ * One row of a tab's entry, taken up, and none of its decisions lost, whatever this tab holds of the row: with nothing
+ * of it here, the row is as it was there; beside a decision or a line of this tab's, each is a side of the row's line,
+ * unless it is the same decision.
+ */
+const takingUp = (
+  draft: Draft,
+  book: Book,
+  row: { readonly rowId: string; readonly kept: Waiting; readonly here: boolean }
+): void => {
+  const { here, kept, rowId } = row
+  const own = latest(book, rowId)
+  const out = R.get(flying(draft), rowId)
+  const line = sidesOf(book, rowId)
+  const asHere = (side: Side): Side => ({ ...side, here: here && side.here && O.isNone(own), live: false })
+  const waits = A.map(A.fromOption(R.get(kept.rows, rowId)), asHere)
+  const sides = A.map(sidesOf(kept, rowId), asHere)
+  if (O.isNone(own) && O.isNone(out) && !A.isReadonlyArrayNonEmpty(line)) {
+    putUnsent(book, rowId, A.head(waits))
+    putLine(book, rowId, sides)
+    return
+  }
+  // Beside this tab's own, which stays what it is until the line asks (`lined`): each is a side of the row's line, the
+  // same decision as this tab's too, so that it is still there if this tab decides the row again.
+  putLine(book, rowId, withSides(line, [...waits, ...sides]))
+}
+
+/** What a tab kept, taken up: never dropped without a word. */
+export const takingUpAll: {
+  (draft: Draft, kept: Waiting, here: boolean): Stepped
+  (kept: Waiting, here: boolean): (draft: Draft) => Stepped
+} = dual(3, (draft: Draft, kept: Waiting, here: boolean): Stepped => {
+  const theirs = decisionsIn(kept)
+  // Into a draft that ended, the rows its closed picture does not hold are left over, named by the result.
+  if (draft.ended) {
+    return only({
+      ...draft,
+      leftOver: leaving(draft, againstImport(theirs, draft.endedOn)),
+      saidByClose: joined([draft.saidByClose, saidByImport(theirs, draft.endedOn)])
+    })
+  }
+  // Rows a closed import left over, or of an import confirmed since, are named and let go: never sent.
+  const outlived =
+    O.isSome(kept.leftOver) || O.exists(kept.confirms, (before) => O.exists(draft.confirms, (now) => now > before))
+  if (outlived) {
+    return {
+      draft,
+      effects: A.map(A.fromOption(againstImport(theirs, known(draft))), (what) =>
+        DraftEffect.Say({ what: Said.Outlived(what) })
+      )
+    }
+  }
+  const taken = editing(draft, (book) => {
+    for (const rowId of A.dedupe([...R.keys(kept.rows), ...R.keys(kept.lines)])) {
+      takingUp(draft, book, { rowId, kept, here })
+    }
+  })
+  const next = { ...taken, confirms: O.orElse(taken.confirms, () => kept.confirms) }
+  // With no picture held yet, the first one sends them.
+  return O.isSome(draft.held) ? sending(next) : only(next)
+})

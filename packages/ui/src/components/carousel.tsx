@@ -1,8 +1,20 @@
+// Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 3); no longer as its registry has it.
 "use client"
 
-import * as React from "react"
+import { useAtomValue } from "@effect/atom-react"
+import * as Atom from "effect/reactivity/Atom"
+import {
+  createContext,
+  // The parts read the carousel's Embla ref and API from the draw, as faceted.tsx and sortable.tsx do; an atom would
+  // need them written during the draw or after it, in an effect.
+  // oxlint-disable-next-line no-restricted-imports
+  useContext,
+  useId
+} from "react"
+import type { RefObject } from "react"
 import { cn } from "cn"
-import useEmblaCarousel, { type UseEmblaCarouselType } from "embla-carousel-react"
+import useEmblaCarousel from "embla-carousel-react"
+import type { UseEmblaCarouselType } from "embla-carousel-react"
 import { ArrowLeft, ArrowRight } from "lucide-react"
 
 import { Button } from "@inventory/ui/components/button"
@@ -11,6 +23,7 @@ type CarouselApi = UseEmblaCarouselType[1]
 type UseCarouselParameters = Parameters<typeof useEmblaCarousel>
 type CarouselOptions = UseCarouselParameters[0]
 type CarouselPlugin = UseCarouselParameters[1]
+type EmblaPluginType = NonNullable<CarouselPlugin>[number]
 
 type CarouselProps = {
   opts?: CarouselOptions
@@ -28,10 +41,10 @@ type CarouselContextProps = {
   canScrollNext: boolean
 } & CarouselProps
 
-const CarouselContext = React.createContext<CarouselContextProps | null>(null)
+const CarouselContext = createContext<CarouselContextProps | null>(null)
 
 function useCarousel() {
-  const context = React.useContext(CarouselContext)
+  const context = useContext(CarouselContext)
 
   if (!context) {
     throw new Error("useCarousel must be used within a <Carousel />")
@@ -39,6 +52,54 @@ function useCarousel() {
 
   return context
 }
+
+/** Whether one carousel can scroll back and on, made for each carousel (its `useId`). */
+const carouselEdges = Atom.family((_instance: string) =>
+  Atom.make<{ readonly canScrollPrev: boolean; readonly canScrollNext: boolean }>({
+    canScrollPrev: false,
+    canScrollNext: false
+  })
+)
+
+/** One carousel on screen: the `setApi` it was last drawn with, and the plugin that follows its Embla API. */
+interface CarouselInstance {
+  readonly setApi: RefObject<((api: CarouselApi) => void) | undefined>
+  readonly follow: EmblaPluginType
+}
+
+/**
+ * One carousel's instance, made for each carousel (its `useId`), outliving a second with nobody reading it so the one
+ * read in the draw is the one mounted. Its plugin is how the carousel follows Embla without an effect: Embla calls
+ * `init` when it makes its API (and again on a new one) and `destroy` when it lets it go, where upstream's two effects
+ * handed the API to `setApi` and listened for "select" and "reInit".
+ */
+const carouselInstance = Atom.family((instance: string) =>
+  Atom.readable((get): CarouselInstance => {
+    const registry = get.registry
+    const setApi: RefObject<((api: CarouselApi) => void) | undefined> = { current: undefined }
+    let following: NonNullable<CarouselApi> | undefined
+    const onSelect = (api: NonNullable<CarouselApi>) => {
+      registry.set(carouselEdges(instance), { canScrollPrev: api.canScrollPrev(), canScrollNext: api.canScrollNext() })
+    }
+    const follow: EmblaPluginType = {
+      name: "carouselEdges",
+      options: {},
+      init: (api) => {
+        following = api
+        setApi.current?.(api)
+        onSelect(api)
+        api.on("reInit", onSelect)
+        api.on("select", onSelect)
+      },
+      destroy: () => {
+        following?.off("reInit", onSelect)
+        following?.off("select", onSelect)
+        following = undefined
+      }
+    }
+    return { setApi, follow }
+  }).pipe(Atom.setIdleTTL("1 second"))
+)
 
 function Carousel({
   orientation = "horizontal",
@@ -49,58 +110,35 @@ function Carousel({
   children,
   ...props
 }: React.ComponentProps<"div"> & CarouselProps) {
+  const id = useId()
+  const carousel = useAtomValue(carouselInstance(id))
   const [carouselRef, api] = useEmblaCarousel(
     {
       ...opts,
       axis: orientation === "horizontal" ? "x" : "y"
     },
-    plugins
+    [...(plugins ?? []), carousel.follow]
   )
-  const [canScrollPrev, setCanScrollPrev] = React.useState(false)
-  const [canScrollNext, setCanScrollNext] = React.useState(false)
+  const { canScrollPrev, canScrollNext } = useAtomValue(carouselEdges(id))
+  carousel.setApi.current = setApi
 
-  const onSelect = React.useCallback((api: CarouselApi) => {
-    if (!api) return
-    setCanScrollPrev(api.canScrollPrev())
-    setCanScrollNext(api.canScrollNext())
-  }, [])
-
-  const scrollPrev = React.useCallback(() => {
+  const scrollPrev = () => {
     api?.scrollPrev()
-  }, [api])
+  }
 
-  const scrollNext = React.useCallback(() => {
+  const scrollNext = () => {
     api?.scrollNext()
-  }, [api])
+  }
 
-  const handleKeyDown = React.useCallback(
-    (event: React.KeyboardEvent<HTMLDivElement>) => {
-      if (event.key === "ArrowLeft") {
-        event.preventDefault()
-        scrollPrev()
-      } else if (event.key === "ArrowRight") {
-        event.preventDefault()
-        scrollNext()
-      }
-    },
-    [scrollPrev, scrollNext]
-  )
-
-  React.useEffect(() => {
-    if (!api || !setApi) return
-    setApi(api)
-  }, [api, setApi])
-
-  React.useEffect(() => {
-    if (!api) return
-    onSelect(api)
-    api.on("reInit", onSelect)
-    api.on("select", onSelect)
-
-    return () => {
-      api?.off("select", onSelect)
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === "ArrowLeft") {
+      event.preventDefault()
+      scrollPrev()
+    } else if (event.key === "ArrowRight") {
+      event.preventDefault()
+      scrollNext()
     }
-  }, [api, onSelect])
+  }
 
   return (
     <CarouselContext.Provider

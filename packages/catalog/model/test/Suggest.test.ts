@@ -1,17 +1,18 @@
 // When the review offers "Suggest fixes": for a row that cannot be imported, and for a heading no field reads while
 // a field still has no column. Never for a file with nothing a suggestion could settle.
-import { ColumnPick } from "@inventory/catalog-contract/Import/values/ColumnPick.value"
-import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
-import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 import { describe, expect, it } from "@effect/vitest"
 import { digest, offersSuggestions, questions } from "@inventory/catalog-model/Suggestion/Suggest.rules"
 import { review, noHistory } from "@inventory/catalog-model/Review/Review.rules"
-import { type StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { fields } from "@inventory/catalog-contract/values/Field.value"
 import { matchedByHeading } from "@inventory/catalog-contract/Import/Mapping.read"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
-import { fiveLines, type Line, tableOf } from "./support.ts"
+import { fiveLines, tableOf } from "./support.ts"
+import type { Line } from "./support.ts"
+import { ColumnPick } from "@inventory/catalog-contract/Import/values/ColumnPick.value"
+import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
+import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 
 const ready: ReadonlyArray<Line> = A.take(fiveLines, 3)
 

@@ -10,7 +10,7 @@ from: explorations/module-taxonomy
 [SPEC](SPEC.md) holds the objective and acceptance. Status is one of `todo`, `doing`, `done`, `closed` (tried, did
 not hold up, with the reason). The packet was written on 2026-11-28 and step 1 built the same day. Steps 16 to 21
 were added on 2026-11-29 with decision 25; they keep the numbers after 15 so no earlier step is renumbered, and step
-15 is still the last one built. Step 22 was added the same day with decision 34.
+15 is still the last one built. Step 22 was added the same day with decision 34, and step 23 with decision 35.
 
 | # | Step | Built on | Needs first | Status |
 | --- | --- | --- | --- | --- |
@@ -28,7 +28,7 @@ were added on 2026-11-29 with decision 25; they keep the numbers after 15 so no 
 | 12 | The other `.rules.ts` files renamed by their group's rule | 41 of the CLI, 9 elsewhere | step 4; step 8 for the CLI | done |
 | 13 | `.value.ts` as a kind of a model and a contract, always in a `values/` folder (decision 25a), a module's or the model's own; `.id.ts` held to one id; the models' `turbo.json` inputs read the ending | `Kinds.schema.ts` (its `schema` row says "value schemas" today), `BlockFiles.check.ts` (`foldered` knows two folders), `packages/*/model/turbo.json` | [research 01](../../explorations/module-taxonomy/research/01-the-values-of-the-models.md) | done |
 | 14 | The models' values and ids in files of their kind: each value a second file reads, one to a file; a single-reader value and a record of fields stay (decision 23) | the 66 values of `packages/catalog/model`, `packages/access/model` and `packages/usage/model` in research 01; `Review/Change.schema.ts` first, until no file of `Import/`, `Row/` or `Group/` imports `Review/` (decision 25d) | step 13; step 11 for a value that sits in a `.rules.ts` file | done |
-| 15 | The registry names no file by its path; `docs/architecture.md`, `docs/laws.md` and `docs/kit.md` say the layout as it is | the docs' "Layout" and "What the type-check enforces" | steps 6 to 14, 16 to 20 and 22 | todo |
+| 15 | The registry names no file by its path; `docs/architecture.md`, `docs/laws.md` and `docs/kit.md` say the layout as it is | the docs' "Layout" and "What the type-check enforces" | steps 6 to 14, 16 to 20 and 22 | done |
 | 16 | A kind's folder whatever the count (decision 25a): `block-files`' count replaced by the folder; `Review/`'s four commands, `Row/`'s and `Group/`'s events with their unions and usage's `Allowance` moved, each model's lock unchanged | `BlockFiles.check.ts` (`foldered`); module-kinds' step 5 | step 2 for `Allowance` | done |
 | 17 | The experiment: a pattern export key per kind on a copy of the catalog's model and contract, read by the type-check, Vite, the Worker's build, Verify, the docs check and the app's two `.mjs` scripts; a NET-NEW report in `explorations/module-taxonomy/research/` | `scratchpad/experiments/kind-registry` (its resolving of an import through `exports`) | nothing | done |
 | 18 | The three models and the three contracts export by a pattern for each kind; every import of them rewritten; a law refuses a key that names one file; `laws boundaries` reads a pattern key, with a test | 113 keys (58, 21, 15, 7, 9, 3) and their imports; `Kinds.schema.ts` (which kinds a layer opens) | step 17, and **Benjamin's** word if a tool did not resolve the key; steps 11, 14 and 16, so each import is rewritten once | done |
@@ -36,6 +36,7 @@ were added on 2026-11-29 with decision 25; they keep the numbers after 15 so no 
 | 20 | `laws block-files` reads a model's tests: a block is read as a namespace there too (decision 25f) | `BlockFiles.check.ts`; the census' count | step 3 | done |
 | 21 | An upstream note for patch `04` and one for patch `05`, listed in `docs/index.md`. Sending either is **Benjamin's** | `docs/upstream-prover-schema-guards.md`, the third patch's note; `packages/patches/alchemy-domain` | nothing | done |
 | 22 | The web layer's `machine`, `controller` and `keys` files renamed and the three rows taken out (decision 34); the client's `SayError.controller.ts` goes with step 7 | 3 `.machine.ts`, 2 `.controller.ts` and 1 `.keys.ts` of `packages/catalog/web`, 1 `.keys.ts` of `packages/access/web`, with their tests | step 5 | done |
+| 23 | The 48 values of [research 04](../../explorations/module-taxonomy/research/04-the-values-read-a-second-time.md) in files of their kind by decision 23 (decision 35a): the 31 parts of the contracts' reads and payloads and the 17 schemas the models' ports take or answer with, each a `.value.ts` in `values/`, written as the shape laws ask, every importer rewritten, each model's lock unchanged | research 04's tables A and B; `opaque-structs.json` and `schema-types.json`; `packages/ontology/enrolment.json` for `Person` | pull request 107 (`feat/item-aggregate`) and [shape-rules](../shape-rules/PLAN.md)' step 4 merged | todo |
 
 Steps 3, 17 and 21 need nothing and can run side by side. Steps 6 to 10 are one pull request each and touch no
 file in common.
@@ -493,16 +494,61 @@ All six tools resolve a pattern key, and no package's `exports` was changed.
 - **Keys**: `"./*.value": "./src/*.value.ts"` in the three contracts; the registry opens `value` to a contract.
   408 named imports rewritten. The ontology's `enrolment.json`, `Enrolled.data.ts` and `Pointers.test.ts` name
   `ModelCallPurpose.value.ts`.
-- **Not among research 01's 87, so not moved**: the catalog's `RowOutcome`, `FileProblem`, `UploadDiscard`, and
-  access's `Membership`, `TestAccount`, `TestAccountsOffer`, `SignInFeatures`, `OrganizationChoice`, which its
-  checker said the reader missed. Whether they move is Benjamin's; `OrganizationChoice` and `Membership` would
-  change the ontology's enrolment paths. `internal/Described.ts` stays under `internal/`, where the law does not
-  look.
+- **The eight research 01's reader missed**, read and moved by decision 23 as Benjamin answered on 2026-11-29:
+  seven took a file. `Import/values/RowOutcome.value.ts` (its five cases, `outcomeReasonOf`, `outcomeOf`,
+  `maxReason`, `outcomeRow`, `outcomeReason`), `Staging/values/FileProblem.value.ts` (with `FileProblemKind`, its
+  makers and titles; `StagingOutcome` stays in `FileProblem.read.ts`), and access's
+  `Session/values/{Membership,TestAccount,TestAccountsOffer,SignInFeatures,OrganizationChoice}.value.ts`,
+  `SignUpOffer` with `SignInFeatures`. The ontology's enrolment names the two new paths. `UploadDiscard` stays: it
+  is the whole answer of the discard endpoint, a record of fields. Placed by the agent, his to overturn.
+  `internal/Described.ts` stays under `internal/`, where the law does not look.
+- **Main's `opaque-structs` and `schema-types` laws met the moved values**: a ledger allows an old place by its
+  file and refuses a new file, so a value that left a listed file was written as the law asks. Ten structs became
+  `S.Opaque` classes, six classes and forty other schemas gained their written-out `Encoded`; the old files' lines
+  were lowered or taken off, none raised, none added. The catalog contract's identifiers stay the literal strings
+  they were (`.annotate({ identifier })`), not `$I.annoteSchema`, so no identifier changed.
+- **An Opaque class is built with `make`**, which runs the schema's checks; a plain object never did. In staging,
+  the vendor and dimensions readers and the Items page's column catalog, `make` is given `{ disableChecks: true }`
+  so what a too-long cell does is what it did before. Whether those four check at construction is Benjamin's.
+  Two tests build their values differently for it (`ReasonLength.property.test.ts`, `ItemImport.test.ts`).
 - **No lock changed.** The generated OpenAPI document was not compared before and after; the contracts' and the
   app's tests pass with only their import lines changed. Verify, the mutants and the slow tests were not run.
 - **Seen on screen**, on a fresh database: "Use items_messy.csv" read Needs a decision 24, Cannot import 21, Ready
   155, All 200; "Import 155, skip 45", then "Import 155 items"; the Result step read Not imported 45, Imported 155,
-  Already there 0, All 200; Items read "155 items".
+  Already there 0, All 200; Items read "155 items". Seen again after the eight values and the shape laws, with
+  the same counts; the first Items row read "Oak Sanding Disc ABA-6174 supplies EA $24.21".
+
+## Choices made in step 15
+
+- **The registry names no file by its path**: `waiting` is out of `Kinds.schema.ts`, with its check in `place` and
+  its three readers in `BlockFiles.check.ts` (the value file's exemption, the folder's, and the refusal of a stale
+  line). `laws block-files` passes on the tree as it is.
+- **Paths other laws name were read, one taken out at a time, and all stay.** Every entry but four fails its law
+  when removed: 36 of Defaults, the three entry points of Promises, Try's `theme-init.js`, FastRefresh's two
+  folders. Four of Defaults pass without their entry today (access host's `internal/authOptions.ts`, the client's
+  `Storage.browser.ts`, the `internal/browser.ts` of catalog/web and of ui). They stay too: each is a place Benjamin
+  named, and whether a named place leaves is his.
+- **`docs/architecture.md`, "Layout"**: what the laws ask now (a command in its aggregate's file is refused, where
+  the page said it was allowed), the module folders of the catalog's model, and three paragraphs under the same
+  heading: the kind of a file, folders and one to a file, how an import names a file. A table by layer of the
+  endings in use and those held but unused, made from the registry and `git ls-files`.
+- **`docs/laws.md`, "What the type-check enforces"**: `block-files` and `boundaries` as their tests show them,
+  with the model's tests read and a key that names one file refused. `docs/building.md` says where a value and an
+  id go and how another package imports a model's file. `docs/kit.md`'s paths are files.
+- **Paths in the standing docs**: a scan of backticked paths and imports found 64 that named no file, 39 after.
+  25 were fixed; 37 of the rest are a library's own paths, beep-effect's, placeholders, or files a release or an
+  install makes. Two are left: `.claude/agents/domain.md` names `Allowance.rules.ts`, deleted when usage's model
+  replaced it, and fixing it rewrites that inventory row.
+- **Three schema identifiers keep an old file name** (`commands/Laws/BlockFiles.rules`, `Boundaries.rules`,
+  `Docs/Okf.rules`): identifiers, not paths, left as they are.
+- **The SPEC's acceptance list is ticked** where there is evidence. Decision 25d's line reads as Benjamin answered
+  it. The two lines that ask research 01's list to be re-run say it was not: steps 14 and 19 moved the list's
+  values, and no second reader went over the tree.
+- **`bun run check`** passes 124 of 124, **`docs:check`** passes, and **`check:full`** was run once: 134 of 135,
+  the app's slow suite failing `Stack.slow.test.ts`' watch-and-sign-out test, which passed alone and with the
+  whole slow suite (138 of 138) run again. No lock changed.
+- **Not looked at on screen**: no file of `packages/catalog`, `packages/client` or an app was renamed. Step 19's
+  import, on the tree this one is built on, read 155 items.
 
 ## Benjamin's
 
@@ -515,8 +561,23 @@ All six tools resolve a pattern key, and no package's `exports` was changed.
   ([DECISIONS](../../explorations/module-taxonomy/DECISIONS.md), "decision 25b after its experiment").
 - Sending the upstream notes of step 21 to the library's authors.
 - Decision 25d after step 14 was answered on 2026-11-29: "Values only".
-- Whether the eight values research 01's reader missed in the contracts move to `values/` (step 19 left them).
-- Which goal moves first on a package where the uptake goal has a branch open, when a step meets one.
+- The eight values research 01's reader missed were answered on 2026-11-29: "Read each, move by decision 23".
+- Decision 35 was answered on 2026-11-29, the recommended option in each: the 48 values of research 04 move (step
+  23); the nine `make` calls stay unchecked; the four Defaults exemptions are taken out and the domain agent's two
+  rows on `Allowance.rules.ts` rewritten, both in the pull request that wrote research 04.
+- Which goal moves first on a package where the uptake goal has a branch open, when a step meets one. For step 23,
+  decision 35a says: pull request 107 first.
+
+## Where the goal stands
+
+Steps 1 to 22 are done. Two Acceptance lines are open: research 01's list was re-run by a second reader on
+2026-11-29 ([research 04](../../explorations/module-taxonomy/research/04-the-values-read-a-second-time.md)), every
+row of it holds, and the same method finds 48 schemas the list never named. Benjamin answered that they move
+(decision 35a), so the lines close with step 23.
+
+**Current blocker:** step 23 waits on pull request 107 (`feat/item-aggregate`, on `packages/catalog/model` and its
+lock) and on the shape-rules goal's step 4 (the worked example over `packages/catalog/host` and
+`packages/catalog/model`), so that no file is rewritten under an open branch.
 
 ## What research 01 found for steps 13 and 14
 

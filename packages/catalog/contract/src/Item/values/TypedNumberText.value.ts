@@ -12,7 +12,7 @@ export const TypedNumberText = S.Trim.annotate({
 })
 /** The decoded value of `TypedNumberText`. */
 export type TypedNumberText = typeof TypedNumberText.Type
-/** `TypedNumberText` as it is written and sent. */
+/** The encoded value of `TypedNumberText`, written out. */
 export declare namespace TypedNumberText {
   export type Encoded = string
 }

@@ -1,11 +1,19 @@
-import * as React from "react"
-import { type VariantProps } from "class-variance-authority"
+// Local change: held to the atoms rule (goals/atoms, "The kit on atoms", batch 3), React's values imported by name and
+// the context kept; no longer as its registry has it.
+import {
+  createContext,
+  // The items read the variant, size and spacing their group was drawn with, as faceted.tsx and sortable.tsx do; an
+  // atom would need them written during the draw or after it, in an effect.
+  // oxlint-disable-next-line no-restricted-imports
+  useContext
+} from "react"
+import type { VariantProps } from "class-variance-authority"
 import { cn } from "cn"
 import { ToggleGroup as ToggleGroupPrimitive } from "radix-ui"
 
 import { toggleVariants } from "@inventory/ui/components/toggle"
 
-const ToggleGroupContext = React.createContext<
+const ToggleGroupContext = createContext<
   VariantProps<typeof toggleVariants> & {
     spacing?: number
   }
@@ -51,7 +59,7 @@ function ToggleGroupItem({
   size,
   ...props
 }: React.ComponentProps<typeof ToggleGroupPrimitive.Item> & VariantProps<typeof toggleVariants>) {
-  const context = React.useContext(ToggleGroupContext)
+  const context = useContext(ToggleGroupContext)
 
   return (
     <ToggleGroupPrimitive.Item

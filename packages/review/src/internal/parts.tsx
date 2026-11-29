@@ -17,7 +17,8 @@ import {
 import { useAtom, useAtomValue } from "@effect/atom-react"
 import * as ScopedAtom from "@effect/atom-react/ScopedAtom"
 import * as Atom from "effect/reactivity/Atom"
-import { lazy, type ReactNode, Suspense, useId, useRef } from "react"
+import { lazy, Suspense, useId, useRef } from "react"
+import type { ReactNode } from "react"
 import { cn } from "cn"
 import { Slot } from "radix-ui"
 import { ProposedChip, SourceMark } from "@inventory/ui/ProposedValue"
@@ -77,7 +78,7 @@ export const regionLayout: Atom.Atom<Layout> = Atom.readable((get) =>
 
 // The phone's bottom sheet (vaul) is its own chunk, fetched when one first opens (and ahead of that on a phone by
 // ReviewRegion), never on a desk.
-const PhoneDrawer = lazy(() => import("./PhoneDrawer.tsx").then((module) => ({ default: module.PhoneDrawer })))
+export const PhoneDrawer = lazy(() => import("./PhoneDrawer.tsx").then((module) => ({ default: module.PhoneDrawer })))
 
 /**
  * What one overlay holds: open when nobody controls it, mounted once opened (so closing slides it away), whether a

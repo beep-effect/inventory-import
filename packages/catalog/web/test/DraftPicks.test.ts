@@ -9,21 +9,11 @@ import * as A from "effect/Array"
 import * as Formatter from "effect/Formatter"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import { decisionFromFlags, type SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
+import { decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
 import { MatchTakeBack } from "@inventory/catalog-contract/Import/Import.read"
-import {
-  type Draft,
-  DraftEffect,
-  DraftEvent,
-  emptyDraft,
-  Keep,
-  type LineShown,
-  linesShown,
-  type Side,
-  type Stepped,
-  step,
-  type Waiting
-} from "../src/Draft.state.ts"
+import { DraftEffect, DraftEvent, emptyDraft, Keep, linesShown, step } from "../src/Draft.state.ts"
+import type { Draft, LineShown, Side, Stepped, Waiting } from "../src/Draft.state.ts"
 import { lineGroups, linesDrawn, lineWords, takeBackLine } from "../src/internal/leftOver.ts"
 import { Notice, noticeWords } from "../src/internal/notices.ts"
 import { waitingFromText } from "../src/internal/storedWaiting.ts"

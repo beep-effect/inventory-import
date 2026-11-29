@@ -1,6 +1,7 @@
 "use client"
 
-import { type Column, type RowData, type SortDirection, type SortingState, Subscribe } from "@tanstack/react-table"
+import { Subscribe } from "@tanstack/react-table"
+import type { Column, RowData, SortDirection, SortingState } from "@tanstack/react-table"
 import { cn } from "cn"
 import * as React from "react"
 

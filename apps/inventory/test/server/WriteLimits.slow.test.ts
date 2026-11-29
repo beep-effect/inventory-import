@@ -1,11 +1,11 @@
-import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 import { assertTrue } from "@effect/vitest/utils"
 // D1 binds at most 100 values to a statement, and a file may have 50,000 rows (`maxStagedRows`). A save, a match and a
 // confirm check, inside their own batch, everything the judgement of a Replace across a re-match read: every SKU of the
 // file, every item stored under them, the import's created rows and its suggestions. None of them may stop working
 // because the file is large: each is done here at that size, on the real SQL and a fresh D1. The rows are written by
 // SQL, so the tests spend their time on the statements they are about.
-import { D1, type Pending } from "@beep/d1/D1"
+import { D1 } from "@beep/d1/D1"
+import type { Pending } from "@beep/d1/D1"
 import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
@@ -19,7 +19,8 @@ import * as Str from "effect/String"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import * as SqlClient from "effect/sql/SqlClient"
 import * as SqlSchema from "effect/sql/SqlSchema"
-import { decisionFromFlags, type RowDecision } from "@inventory/catalog-contract/Import/Decision.payload"
+import { decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { RowDecision } from "@inventory/catalog-contract/Import/Decision.payload"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
@@ -35,6 +36,7 @@ import { ActivityId, MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { Api } from "../../src/api/v1/Api.contract.ts"
 import { as, testAppAround } from "./support/app.ts"
+import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 
 /** The most values a statement of a save, a match or a confirm binds (the store's own arithmetic, beside its lists). */
 const mostBound = 31

@@ -23,13 +23,12 @@ import {
   flip,
   hide,
   limitShift,
-  type Middleware,
   offset,
   arrow as onArrow,
-  type Placement,
   shift,
   useFloating
 } from "@floating-ui/react-dom"
+import type { Middleware, Placement } from "@floating-ui/react-dom"
 import { cn } from "cn"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"

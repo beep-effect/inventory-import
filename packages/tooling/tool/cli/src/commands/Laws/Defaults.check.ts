@@ -52,9 +52,12 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import { Repo } from "../../Repo.service.ts"
 import { scratchpadFolder } from "../../Repo.schema.ts"
-import { err, type Line, out } from "../../Report.schema.ts"
-import { DefaultsKind, type DefaultsPlace, readDefaults, whatIsCounted } from "./internal/defaultsCode.ts"
-import { type AtBase, atBase } from "./internal/ledger.ts"
+import { err, out } from "../../Report.schema.ts"
+import type { Line } from "../../Report.schema.ts"
+import { DefaultsKind, readDefaults, whatIsCounted } from "./internal/defaultsCode.ts"
+import type { DefaultsPlace } from "./internal/defaultsCode.ts"
+import { atBase } from "./internal/ledger.ts"
+import type { AtBase } from "./internal/ledger.ts"
 
 const $I = $RepoCliId.create("commands/Laws/Defaults.rules")
 
@@ -123,11 +126,6 @@ export const exemptions: ReadonlyArray<DefaultsExemption> = [
     file: "packages/ui/test/support/Storage.twin.ts",
     kinds: ["fallback"],
     why: "Browser Storage.getItem returns null for any missing key; this test twin shares that browser API boundary across all test pages (Benjamin, 2026-11-26)"
-  },
-  {
-    file: "packages/access/host/src/internal/authOptions.ts",
-    kinds: ["absence"],
-    why: "Better Auth's own API: its session hook passes a null context and wants undefined back when there is nothing to change (Benjamin, 2026-11-26)"
   },
   {
     file: "packages/access/web/src/Session.atoms.ts",
@@ -230,24 +228,9 @@ export const exemptions: ReadonlyArray<DefaultsExemption> = [
     why: "a reviewed cell's whitespace made visible: the trim tells a value with spaces from one without (Benjamin, 2026-11-26)"
   },
   {
-    file: "packages/client/src/Storage.browser.ts",
-    kinds: ["absence"],
-    why: "the browser's edge for client: Storage, the window and Web Locks hand back null or undefined, read here once and passed on as Options (Benjamin, 2026-11-26)"
-  },
-  {
-    file: "packages/catalog/web/src/internal/browser.ts",
-    kinds: ["absence"],
-    why: "the browser's edge for catalog/web: DOM queries, a ref's current, a dataset, URL parameters and dropped files, read here once and passed on as Options (Benjamin, 2026-11-26)"
-  },
-  {
     file: "packages/review/src/internal/browser.ts",
     kinds: ["absence"],
     why: "the browser's edge for the review region, which may not import client: Storage, IndexedDB and DOM queries, read here once and passed on as Options (Benjamin, 2026-11-26)"
-  },
-  {
-    file: "packages/ui/src/internal/browser.ts",
-    kinds: ["absence"],
-    why: "the browser's edge for ui: whether a dialog owns a keyboard event, read from the DOM here once (Benjamin, 2026-11-26)"
   },
   {
     file: "packages/catalog/contract/src/Item/SkuKey.rules.ts",

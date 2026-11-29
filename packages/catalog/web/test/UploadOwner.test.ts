@@ -1,4 +1,3 @@
-import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 import { uploadDiscard } from "@inventory/catalog-contract/Staging/Upload.payload"
 import * as MutableRef from "effect/MutableRef"
 import { assertTrue } from "@effect/vitest/utils"
@@ -20,11 +19,12 @@ import { vi } from "vitest"
 import { makeApi } from "@inventory/client/ApiRuntime"
 import { leavingApp } from "@inventory/ui/Route"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
-import { FileProblem } from "@inventory/catalog-contract/Staging/FileProblem.read"
+import { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { settledBeforeOwnSwitch } from "@inventory/client/MemberAtoms"
 import type * as Fiber from "effect/Fiber"
 import { CatalogClient, configureCatalog } from "../src/Catalog.runtime.ts"
-import { ReadMessage, type PlainHead } from "../src/internal/protocol.ts"
+import { ReadMessage } from "../src/internal/protocol.ts"
+import type { PlainHead } from "../src/internal/protocol.ts"
 import { UploadState } from "../src/Upload.state.ts"
 import { startUpload, UploadEnd, uploadState } from "../src/Upload.atoms.ts"
 import { catalogClientWith, importId, registryFor, viewAt, registryStart } from "./support/catalog.ts"
@@ -81,7 +81,7 @@ const head = {
   kind: "csv",
   headerRowNumber: 1,
   sheet: null,
-  columns: [StagedColumn.make({ index: 0, letter: "A", label: "SKU" })],
+  columns: [{ index: 0, letter: "A", label: "SKU" }],
   notes: []
 } satisfies PlainHead
 

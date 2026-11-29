@@ -14,7 +14,8 @@ import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import * as A from "effect/Array"
 import * as Str from "effect/String"
-import { type Actor, CurrentActor } from "../src/Actor/Actor.context.ts"
+import { CurrentActor } from "../src/Actor/Actor.context.ts"
+import type { Actor } from "../src/Actor/Actor.context.ts"
 import { Catalog } from "../src/Catalog.model.ts"
 import * as ConfirmImport from "../src/Import/commands/ConfirmImport.command.ts"
 import * as MatchColumn from "../src/Import/commands/MatchColumn.command.ts"
@@ -60,6 +61,7 @@ import { DecidedBeforeTheConfirm, NotYourStep, UndoneSince } from "../src/Review
 import { HistoryEnds, NotWhatWasUnder } from "../src/Review/commands/UndoRowStep.command.ts"
 import { Level, letGo, noLevel, seal } from "../src/values/Level.value.ts"
 import { Row } from "../src/Row/Row.aggregate.ts"
+import { columnsByHand, columnsByHeading, skuInA, skuInB, tagsNone, unitCostListPrice, uomUnit } from "./columnTexts.ts"
 import { CatalogHandlersAnyone } from "./session.ts"
 
 const story = Story.make(Catalog, { layer: CatalogHandlersAnyone })
@@ -78,7 +80,12 @@ const admin: Actor = { organizationId: "org_prairie", memberId: "ada", role: "ad
 const anaViewer: Actor = { ...ana, role: "viewer" }
 // An admin of another organization: a role is no key to an organization's imports.
 const oli: Actor = { organizationId: "org_other", memberId: "oli", role: "admin" }
-const staged = ImportStaged.Event.make({ organizationId: "org_prairie", rows: 200, columns: "by heading", by: "ana" })
+const staged = ImportStaged.Event.make({
+  organizationId: "org_prairie",
+  rows: 200,
+  columns: columnsByHeading,
+  by: "ana"
+})
 const leftOut = '{"out":true}'
 const kept = '{"kept":true}'
 const typed = '{"edits":{"name":"Hex bolt M8"}}'
@@ -310,13 +317,13 @@ const groupCounted = (change: number) =>
 it.effect("a viewer may not stage a file; an editor stages it, once", () =>
   story(
     Story.provide(CurrentActor, anaViewer),
-    Story.when(StageImport.Command.make({ importId: id, rows: 200, columns: "by heading" })),
+    Story.when(StageImport.Command.make({ importId: id, rows: 200, columns: columnsByHeading })),
     Story.rejected(NotPermitted.make({ required: "editor" })),
     Story.provide(CurrentActor, ana),
-    Story.when(StageImport.Command.make({ importId: id, rows: 200, columns: "by heading" })),
+    Story.when(StageImport.Command.make({ importId: id, rows: 200, columns: columnsByHeading })),
     Story.then(life, staged),
     Story.provide(CurrentActor, dana),
-    Story.when(StageImport.Command.make({ importId: id, rows: 12, columns: "sku: A" })),
+    Story.when(StageImport.Command.make({ importId: id, rows: 12, columns: skuInA })),
     Story.rejected(AlreadyStaged.make({}))
   )
 )
@@ -327,8 +334,8 @@ it.effect("a suggestion is recorded as its asker's and changes no number; a view
     Story.when(RecordSuggestion.Command.make({ importId: id })),
     Story.then(life, SuggestionRecorded.Event.make({ by: "dana" })),
     // The next change is still number 1.
-    Story.when(MatchColumn.Command.make({ importId: id, columns: "tags: none", saw: 0, opening: 0 })),
-    Story.then(life, ColumnMatched.Event.make({ change: 1, matching: 1, columns: "tags: none", by: "dana" })),
+    Story.when(MatchColumn.Command.make({ importId: id, columns: tagsNone, saw: 0, opening: 0 })),
+    Story.then(life, ColumnMatched.Event.make({ change: 1, matching: 1, columns: tagsNone, by: "dana" })),
     Story.provide(CurrentActor, anaViewer),
     Story.when(RecordSuggestion.Command.make({ importId: id })),
     Story.rejected(NotPermitted.make({ required: "editor" }))
@@ -344,13 +351,13 @@ it.effect(
       Story.then(life, ImportRemoved.Event.make({ change: 1, by: "ana" })),
       Story.when(RecordSuggestion.Command.make({ importId: id })),
       Story.rejected(NotOpen.make({})),
-      Story.when(MatchColumn.Command.make({ importId: id, columns: "tags: none", saw: 0, opening: 0 })),
+      Story.when(MatchColumn.Command.make({ importId: id, columns: tagsNone, saw: 0, opening: 0 })),
       Story.rejected(NotOpen.make({})),
       Story.when(TakeBackImport.Command.make({ importId: id, seen: 1, kept: 0, keptReplaced: 0 })),
       Story.rejected(NotImported.make({})),
       Story.when(ReopenImport.Command.make({ importId: id, seen: 1 })),
       Story.rejected(NotClosed.make({})),
-      Story.when(StageImport.Command.make({ importId: id, rows: 200, columns: "by heading" })),
+      Story.when(StageImport.Command.make({ importId: id, rows: 200, columns: columnsByHeading })),
       Story.rejected(AlreadyStaged.make({}))
     )
 )
@@ -367,7 +374,7 @@ it.effect("an admin of another organization changes nothing in this one's import
     Story.given(row12, decided({ change: 1, by: "ana", step: "a1", flags: leftOut })),
     Story.given(g1, groupDecided(2)),
     Story.provide(CurrentActor, oli),
-    Story.when(MatchColumn.Command.make({ importId: id, columns: "tags: none", saw: 0, opening: 0 })),
+    Story.when(MatchColumn.Command.make({ importId: id, columns: tagsNone, saw: 0, opening: 0 })),
     Story.rejected(ImportNotFound.make({ reason: NoImportThere })),
     Story.when(RecordSuggestion.Command.make({ importId: id })),
     Story.rejected(ImportNotFound.make({ reason: NoImportThere })),
@@ -400,7 +407,7 @@ it.effect("an admin of another organization neither takes back nor reopens this 
 it.effect("an id no import has, and another organization's import in any state, are answered alike: not found", () =>
   story(
     Story.provide(CurrentActor, ana),
-    Story.when(MatchColumn.Command.make({ importId: id, columns: "tags: none", saw: 0, opening: 0 })),
+    Story.when(MatchColumn.Command.make({ importId: id, columns: tagsNone, saw: 0, opening: 0 })),
     Story.rejected(ImportNotFound.make({ reason: NoImportThere })),
     Story.when(TakeBackImport.Command.make({ importId: id, seen: 0, kept: 0, keptReplaced: 0 })),
     Story.rejected(ImportNotFound.make({ reason: NoImportThere })),
@@ -413,9 +420,9 @@ it.effect("an id no import has, and another organization's import in any state, 
     Story.given(life, staged, ImportRemoved.Event.make({ change: 1, by: "ana" })),
     Story.provide(CurrentActor, oli),
     // Not "staged already", and not "not open": the import is Prairie's, and Northline has none with this id.
-    Story.when(StageImport.Command.make({ importId: id, rows: 200, columns: "by heading" })),
+    Story.when(StageImport.Command.make({ importId: id, rows: 200, columns: columnsByHeading })),
     Story.rejected(ImportNotFound.make({ reason: NoImportThere })),
-    Story.when(MatchColumn.Command.make({ importId: id, columns: "tags: none", saw: 1, opening: 0 })),
+    Story.when(MatchColumn.Command.make({ importId: id, columns: tagsNone, saw: 1, opening: 0 })),
     Story.rejected(ImportNotFound.make({ reason: NoImportThere })),
     Story.when(RemoveImport.Command.make({ importId: id, seen: 1 })),
     Story.rejected(ImportNotFound.make({ reason: NoImportThere })),
@@ -444,7 +451,7 @@ it.effect("a viewer changes nothing: no match, suggestion, confirm, remove, row 
     Story.given(row12, decided({ change: 1, by: "ana", step: "a1", flags: leftOut })),
     Story.given(g1, groupDecided(2)),
     Story.provide(CurrentActor, anaViewer),
-    Story.when(MatchColumn.Command.make({ importId: id, columns: "tags: none", saw: 0, opening: 0 })),
+    Story.when(MatchColumn.Command.make({ importId: id, columns: tagsNone, saw: 0, opening: 0 })),
     Story.rejected(NotPermitted.make({ required: "editor" })),
     Story.when(RecordSuggestion.Command.make({ importId: id })),
     Story.rejected(NotPermitted.make({ required: "editor" })),
@@ -527,7 +534,7 @@ it.effect(
       Story.given(row12, decided({ change: 1, by: "ana", step: "a1", flags: leftOut })),
       Story.given(g1, groupDecided(2)),
       Story.provide(CurrentActor, ana),
-      Story.when(MatchColumn.Command.make({ importId: id, columns: "tags: none", saw: 0, opening: 1 })),
+      Story.when(MatchColumn.Command.make({ importId: id, columns: tagsNone, saw: 0, opening: 1 })),
       Story.rejected(NotOpen.make({})),
       Story.when(RecordSuggestion.Command.make({ importId: id })),
       Story.rejected(NotOpen.make({})),
@@ -808,19 +815,19 @@ it.effect(
       Story.given(life, staged),
       Story.provide(CurrentActor, ana),
       // By hand, what the headings gave already: nothing is taken back.
-      Story.when(MatchColumn.Command.make({ importId: id, columns: "by heading", saw: 0, opening: 0 })),
+      Story.when(MatchColumn.Command.make({ importId: id, columns: columnsByHand, saw: 0, opening: 0 })),
       Story.then(life),
       // None, on purpose, for a column its heading gave: that is a match.
-      Story.when(MatchColumn.Command.make({ importId: id, columns: "tags: none", saw: 0, opening: 0 })),
-      Story.then(life, ColumnMatched.Event.make({ change: 1, matching: 1, columns: "tags: none", by: "ana" })),
+      Story.when(MatchColumn.Command.make({ importId: id, columns: tagsNone, saw: 0, opening: 0 })),
+      Story.then(life, ColumnMatched.Event.make({ change: 1, matching: 1, columns: tagsNone, by: "ana" })),
       Story.provide(CurrentActor, dana),
-      Story.when(MatchColumn.Command.make({ importId: id, columns: "uom: Unit", saw: 0, opening: 0 })),
+      Story.when(MatchColumn.Command.make({ importId: id, columns: uomUnit, saw: 0, opening: 0 })),
       Story.rejected(MatchedSince.make({ matching: 1 }))
     )
 )
 it.effect("an act made on an older matching is refused, whatever it decides", () =>
   story(
-    Story.given(life, staged, ColumnMatched.Event.make({ change: 1, matching: 1, columns: "sku: B", by: "dana" })),
+    Story.given(life, staged, ColumnMatched.Event.make({ change: 1, matching: 1, columns: skuInB, by: "dana" })),
     Story.provide(CurrentActor, ana),
     Story.when(act({ row: "row-12", step: "a1", saw: 0, flags: '{"stored":"replace"}', madeOn: 0 })),
     Story.rejected(MatchedSince.make({ matching: 1 })),
@@ -840,8 +847,8 @@ it.effect(
       Story.when(act({ row: "row-12", step: "a1", saw: 0, flags: kept, madeOn: 0 })),
       ...recorded({ change: 1, by: "ana", step: "a1", flags: kept }, row12, "row-12"),
       Story.provide(CurrentActor, dana),
-      Story.when(MatchColumn.Command.make({ importId: id, columns: "tags: none", saw: 0, opening: 0 })),
-      Story.then(life, ColumnMatched.Event.make({ change: 2, matching: 1, columns: "tags: none", by: "dana" })),
+      Story.when(MatchColumn.Command.make({ importId: id, columns: tagsNone, saw: 0, opening: 0 })),
+      Story.then(life, ColumnMatched.Event.make({ change: 2, matching: 1, columns: tagsNone, by: "dana" })),
       // A screen that has neither the match nor Ana's keep sends the same keep on the matching before: refused with
       // the matching now, not "no change". So is one that has the keep.
       Story.provide(CurrentActor, admin),
@@ -891,13 +898,13 @@ it.effect(
       Story.provide(CurrentActor, ana),
       Story.when(undo({ row: "row-12", undo: 1, step: "u1", opening: 0 })),
       Story.rejected(ConfirmedSince.make({})),
-      Story.when(MatchColumn.Command.make({ importId: id, columns: "unitCost: List price", saw: 0, opening: 0 })),
+      Story.when(MatchColumn.Command.make({ importId: id, columns: unitCostListPrice, saw: 0, opening: 0 })),
       Story.rejected(ConfirmedSince.make({})),
       Story.when(group({ step: "g1", seen: 4, opening: 0 })),
       Story.rejected(ConfirmedSince.make({})),
       // Made in this opening, the match is taken.
-      Story.when(MatchColumn.Command.make({ importId: id, columns: "unitCost: List price", saw: 0, opening: 1 })),
-      Story.then(life, ColumnMatched.Event.make({ change: 5, matching: 1, columns: "unitCost: List price", by: "ana" }))
+      Story.when(MatchColumn.Command.make({ importId: id, columns: unitCostListPrice, saw: 0, opening: 1 })),
+      Story.then(life, ColumnMatched.Event.make({ change: 5, matching: 1, columns: unitCostListPrice, by: "ana" }))
     )
 )
 it.effect(
@@ -1235,8 +1242,8 @@ it.effect(
       Story.when(act({ row: "row-12", step: "d1", saw: 0, flags: kept })),
       ...recorded({ change: 1, by: "dana", step: "d1", flags: kept }, row12, "row-12"),
       Story.provide(CurrentActor, admin),
-      Story.when(MatchColumn.Command.make({ importId: id, columns: "tags: none", saw: 0, opening: 0 })),
-      Story.then(life, ColumnMatched.Event.make({ change: 2, matching: 1, columns: "tags: none", by: "ada" })),
+      Story.when(MatchColumn.Command.make({ importId: id, columns: tagsNone, saw: 0, opening: 0 })),
+      Story.then(life, ColumnMatched.Event.make({ change: 2, matching: 1, columns: tagsNone, by: "ada" })),
       // The answer to Dana's keep was lost and her screen sends the very same press: the row holds it already, as
       // hers, under that step, with that text on the matching it was made on. Nothing more is recorded, and she is
       // not told it was made on an older matching, which would have her screen hold a press that is on the row.
@@ -1298,8 +1305,8 @@ it.effect(
       Story.when(act({ row: "row-12", step: "d1", saw: 1, flags: kept })),
       ...recorded({ change: 2, by: "dana", step: "d1", flags: kept }, row12, "row-12"),
       Story.provide(CurrentActor, admin),
-      Story.when(MatchColumn.Command.make({ importId: id, columns: "tags: none", saw: 0, opening: 0 })),
-      Story.then(life, ColumnMatched.Event.make({ change: 3, matching: 1, columns: "tags: none", by: "ada" })),
+      Story.when(MatchColumn.Command.make({ importId: id, columns: tagsNone, saw: 0, opening: 0 })),
+      Story.then(life, ColumnMatched.Event.make({ change: 3, matching: 1, columns: tagsNone, by: "ada" })),
       // Dana's undo would put Ana's decision back on the row, made on the older matching, from a screen that does
       // not show the match. It is refused with the matching now, as her act on the row would be.
       Story.provide(CurrentActor, dana),

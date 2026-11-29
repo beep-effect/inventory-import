@@ -22,7 +22,7 @@ export const AnsweredBy = S.TaggedUnion({
 }).annotate({ identifier: "AnsweredBy", description: "Which one answered: a model, or the rules when no model could." })
 /** An `AnsweredBy` value. */
 export type AnsweredBy = typeof AnsweredBy.Type
-/** The cases of `AnsweredBy`, and each as it is written and sent. */
+/** The encoded value of `AnsweredBy`, and each of its cases with its own. */
 export declare namespace AnsweredBy {
   export type Model = Extract<AnsweredBy, { readonly _tag: "Model" }>
   export namespace Model {

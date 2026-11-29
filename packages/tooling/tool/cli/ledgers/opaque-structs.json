@@ -29,7 +29,6 @@
   "packages/catalog/contract/src/Import/Mapping.read.ts": 3,
   "packages/catalog/contract/src/Item/Item.read.ts": 3,
   "packages/catalog/contract/src/Item/ItemQuery.payload.ts": 5,
-  "packages/catalog/contract/src/Staging/FileProblem.read.ts": 2,
   "packages/catalog/contract/src/Staging/Staged.read.ts": 4,
   "packages/catalog/contract/src/Staging/Upload.payload.ts": 3,
   "packages/catalog/contract/test/FileProblem.test.ts": 1,

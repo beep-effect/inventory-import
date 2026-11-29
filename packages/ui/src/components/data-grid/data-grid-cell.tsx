@@ -10,7 +10,8 @@ import type { Cell, RowData } from "@tanstack/react-table"
 import { useAtomValue } from "@effect/atom-react"
 import { cn } from "cn"
 import * as Atom from "effect/reactivity/Atom"
-import { type ComponentProps, type CSSProperties, type KeyboardEvent, type Ref, type RefCallback, useId } from "react"
+import { useId } from "react"
+import type { ComponentProps, CSSProperties, KeyboardEvent, Ref, RefCallback } from "react"
 // Local change: `flushSync`, for `typesInPlace` below.
 import { flushSync } from "react-dom"
 

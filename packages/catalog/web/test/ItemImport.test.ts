@@ -11,12 +11,14 @@ import * as R from "effect/Record"
 import * as Str from "effect/String"
 import clean from "./fixtures/samples/items_clean.csv?raw"
 import messy from "./fixtures/samples/items_messy.csv?raw"
-import { Vendor } from "@inventory/catalog-contract/Item/values/Vendor.value"
 import type { ItemFields } from "@inventory/catalog-contract/Item/Item.read"
-import { noHistory, type Review, review } from "@inventory/catalog-model/Review/Review.rules"
-import { decisionFromFlags, type RowDecisionFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+import { Vendor } from "@inventory/catalog-contract/Item/values/Vendor.value"
+import { noHistory, review } from "@inventory/catalog-model/Review/Review.rules"
+import type { Review } from "@inventory/catalog-model/Review/Review.rules"
+import { decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/Decision.payload"
 import { matchedColumn } from "@inventory/catalog-contract/Import/Mapping.read"
-import { type StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { stage } from "./support/files.ts"
 
 // Decisions are written here as the flags a draft stores, and read through `decisionFromFlags`.
@@ -61,6 +63,7 @@ describe("items_clean.csv", () => {
         tags: ["fragile"],
         dimensions: O.some({ length: 78.8, width: 56.9, height: 2.6, unit: "cm" })
       })
+      // Built as the reader builds it: Vendor.make checks the cost, which keeps its normalized form on the value.
       expect(first?.vendors[0]).toEqual(
         Vendor.make({
           vendorName: "Tidewater Fasteners",

@@ -1,20 +1,16 @@
-import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
 import { dual, pipe } from "effect/Function"
 import { assertTrue } from "@effect/vitest/utils"
 // The catalog's endpoints over its in-memory twins: what the screens rely on, with no SQL and no HTTP. The same
 // scenarios run on D1 through HTTP in the app's Imports, TakeBack, Suggestions and Assistant slow tests.
 import { describe, expect, layer } from "@effect/vitest"
 import { assistantEndpoints } from "@inventory/catalog-model/Assistant/Assistant.handler"
-import {
-  Answerer,
-  type AnswerSchema,
-  type ModelAnswered,
-  type ModelQuestion
-} from "@inventory/catalog-model/Answer/Answerer.port"
+import { Answerer } from "@inventory/catalog-model/Answer/Answerer.port"
+import type { AnswerSchema, ModelAnswered, ModelQuestion } from "@inventory/catalog-model/Answer/Answerer.port"
 import { importsEndpoints } from "@inventory/catalog-model/Import/Imports.handler"
 import { itemsEndpoints } from "@inventory/catalog-model/Item/Items.handler"
 import { catalogMemory, catalogMemoryWith, CatalogMemoryRef } from "@inventory/catalog-model/Catalog.memory"
-import { type ConfirmWrite, ImportStore } from "@inventory/catalog-model/Import/ImportStore.port"
+import { ImportStore } from "@inventory/catalog-model/Import/ImportStore.port"
+import type { ConfirmWrite } from "@inventory/catalog-model/Import/ImportStore.port"
 import { noItemsRead } from "@inventory/catalog-model/Import/values/ItemsAsRead.value"
 import { usedUpSentence } from "@inventory/catalog-model/Assistant/Assistant.handler"
 import { memoryUsedUpWords } from "@inventory/catalog-model/Answer/ModelAllowance.port"
@@ -29,7 +25,7 @@ import {
 import { ItemChanged } from "@inventory/catalog-contract/Catalog.contract"
 import { Forbidden } from "@inventory/kernel/AccessError"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
-import { RowOutcome } from "@inventory/catalog-contract/Import/Import.read"
+import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { Suggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
 import type { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values/ColumnCatalog.value"
@@ -45,6 +41,7 @@ import * as Str from "effect/String"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as S from "effect/Schema"
 import { as, dana, elena, fiveLines, marcus, priya, stage, tableOf } from "./support.ts"
+import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
 
 const withCrypto = <A, E>(memory: Layer.Layer<A, E>) => Layer.mergeAll(memory, SecureRandom.layerWebCrypto)
 const App = withCrypto(catalogMemory)
