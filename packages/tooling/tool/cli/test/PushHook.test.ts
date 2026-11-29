@@ -89,8 +89,11 @@ describe("what the push guard refuses", () => {
     assertNone(onFeature(command))
   })
 
-  it("lets a push through when git cannot name the branch it would send", () => {
-    assertNone(refusalOn(O.none())("git push"))
+  it("refuses a push that names no destination when git cannot name the branch, and asks for it by name", () => {
+    const unnamed = refusalOn(O.none())
+    expect(O.getOrThrow(unnamed("git push"))).toContain("Name the branch: `git push origin <branch>`")
+    expect(O.isSome(unnamed('cd "$W" && git push origin HEAD'))).toBe(true)
+    assertNone(unnamed("git push -u origin feat/x"))
   })
 })
 
@@ -163,7 +166,7 @@ describe("the push guard program", () => {
   )
 })
 
-const SCRIPT = new URL("../../../../../.claude/hooks/gh-pr.sh", import.meta.url).pathname
+const SCRIPT = new URL("../../../../../.claude/hooks/bash-guard.sh", import.meta.url).pathname
 
 describe("the hook script, on a real checkout", () => {
   it.effect(

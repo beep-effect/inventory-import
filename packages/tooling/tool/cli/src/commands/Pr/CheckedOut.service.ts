@@ -53,7 +53,7 @@ export const CheckedOutLive: Layer.Layer<CheckedOut, never, Repo> = Layer.effect
 
 /**
  * No folder has a branch: what the hook runs with when the repository cannot be read, so it still refuses what the
- * command's words alone say.
+ * command's words alone say, and a push that names no destination.
  *
  * @category layers
  */

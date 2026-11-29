@@ -1,7 +1,7 @@
 /**
  * The `PreToolUse` hook program on Bash: decode Claude Code's payload from standard input and print the refusal for
  * its command, if it has one: a pull request body written past the footer (`PrHook.rules.ts`) or a push CLAUDE.md
- * keeps for Benjamin (`PushHook.rules.ts`). `.claude/hooks/gh-pr.sh` turns a printed refusal into exit 2 with the
+ * keeps for Benjamin (`PushHook.rules.ts`). `.claude/hooks/bash-guard.sh` turns a printed refusal into exit 2 with the
  * words on standard error, which Claude Code hands back to the agent. A payload that does not decode, or any failure,
  * prints nothing: the hook never stops a command it cannot read.
  *

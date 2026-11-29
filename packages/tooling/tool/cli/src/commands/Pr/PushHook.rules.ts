@@ -14,7 +14,8 @@
  * Not caught, and said so: what the gh hook cannot see (`bash -c`, `eval`, `ssh`, backticks, aliases, functions,
  * scripts, `xargs`, variables), a `cd` into a variable or `-`, a subshell's `cd` that the lexer reads as lasting, a
  * remote's `push` refspecs or `push.default=matching` in git's configuration, and a tag whose name does not start
- * with `v` and a digit. A push whose branch git cannot name (a detached head, a folder that is not a checkout) runs.
+ * with `v` and a digit. A push that names no destination and whose branch the hook cannot name (a folder it cannot
+ * read, a detached head, a folder that is not a checkout) is refused, and the refusal asks for the branch by name.
  *
  * @packageDocumentation
  */
@@ -169,6 +170,9 @@ export const needsBranch = (push: GitPush): boolean => {
   return !A.isReadonlyArrayNonEmpty(refspecs) || A.some(refspecs, (refspec) => O.isNone(destination(refspec)))
 }
 
+const unnamed =
+  "a push that names no destination, from a folder whose branch the hook cannot name (after `cd` into a variable or `-`, a detached head, or a folder that is not a checkout). Name the branch: `git push origin <branch>`"
+
 const why =
   "CLAUDE.md: never push to `main` or a `release/*` branch, force-push or push a tag unless Benjamin asks in that message, and then he runs that push himself."
 
@@ -200,6 +204,7 @@ export const pushRefusal: {
     O.map(forced, (flag) => `a force push (\`${flag}\`)`),
     O.map(plus, (refspec) => `a force push (\`${refspec}\`)`),
     O.map(all, (flag) => `a push of every branch or tag (\`${flag}\`)`),
+    O.isNone(branch) && needsBranch(push) ? O.some(unnamed) : O.none<string>(),
     O.map(target, (what) =>
       A.some(options, deletes) || A.some(refspecs, Str.startsWith(":")) ? `a deletion of ${what}` : `a push to ${what}`
     )

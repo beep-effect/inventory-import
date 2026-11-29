@@ -160,7 +160,7 @@ describe("the hook program", () => {
   )
 })
 
-const SCRIPT = new URL("../../../../../.claude/hooks/gh-pr.sh", import.meta.url).pathname
+const SCRIPT = new URL("../../../../../.claude/hooks/bash-guard.sh", import.meta.url).pathname
 const SETTINGS = new URL("../../../../../.claude/settings.json", import.meta.url).pathname
 
 /** The part of the project's Claude Code settings that registers hooks before a tool runs. */
@@ -206,7 +206,7 @@ describe("the hook script, as Claude Code starts it", () => {
         const settings = yield* decodeSettings(text)
         const bash = A.filter(settings.hooks.PreToolUse, (entry) => entry.matcher === "Bash")
         expect(A.flatMap(bash, (entry) => A.map(entry.hooks, (hook) => hook.command))).toContain(
-          '"$CLAUDE_PROJECT_DIR"/.claude/hooks/gh-pr.sh'
+          '"$CLAUDE_PROJECT_DIR"/.claude/hooks/bash-guard.sh'
         )
       })
     )
