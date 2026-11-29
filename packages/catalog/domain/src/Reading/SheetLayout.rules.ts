@@ -27,6 +27,7 @@ import { WorkbookFormat } from "./values/WorkbookFormat.value.ts"
 import { formulaOf, shownOf } from "./Spreadsheet.rules.ts"
 import { plural } from "../Words.rules.ts"
 import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 /** One row of the grid as read, before the header is known. `cells[i]` is spreadsheet column `i` (0 = A). */
 export interface GridRow {
   readonly rowNumber: number
@@ -187,7 +188,7 @@ const layoutSheet = Effect.fn("SheetLayout.layoutSheet")(function* (input: {
   readonly fileName: string
   readonly sheetName: O.Option<string>
   readonly grid: SheetGrid
-}) {
+}): Effect.fn.Return<Layout, FileProblem> {
   const { grid } = input
   const where = O.match(input.sheetName, { onNone: () => "the file", onSome: (name) => `the sheet "${name}"` })
   const filled = A.filter(grid.rows, (row) => !isBlank(row))
@@ -596,7 +597,7 @@ export const describeCsv = Effect.fn("SheetLayout.describeCsv")(function* (input
   readonly encoding: "utf-8" | "windows-1252"
   readonly grid: SheetGrid
   readonly notes: ReadonlyArray<Note>
-}) {
+}): Effect.fn.Return<SpreadsheetTable, FileProblem> {
   const layout = yield* layoutSheet({ fileName: input.fileName, sheetName: O.none(), grid: input.grid })
   return SpreadsheetTable.make(
     {
@@ -635,7 +636,7 @@ export const describeSheets = Effect.fn("SheetLayout.describeSheets")(function* 
   readonly sheet: O.Option<string>
   readonly notes: ReadonlyArray<Note>
   readonly grid: (index: number) => Effect.Effect<{ readonly grid: SheetGrid; readonly notes: ReadonlyArray<Note> }, E>
-}) {
+}): Effect.fn.Return<SpreadsheetTable, E | FileProblem> {
   // Each sheet with its place and its summary, so a choice among them carries all three.
   const entries = A.map(input.sheets, (sheet, index) => ({
     index,
@@ -737,7 +738,7 @@ export const describeWorkbook = Effect.fn("SheetLayout.describeWorkbook")(functi
   readonly sheets: ReadonlyArray<WorkbookSheet>
   readonly sheet: O.Option<string>
   readonly notes: ReadonlyArray<Note>
-}) {
+}): Effect.fn.Return<SpreadsheetTable, FileProblem> {
   return yield* describeSheets({
     fileName: input.fileName,
     sheets: A.map(input.sheets, (sheet) => ({

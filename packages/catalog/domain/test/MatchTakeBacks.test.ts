@@ -22,6 +22,7 @@ import { AcceptsTakenBack, DraftBusy, RevisionAhead } from "@inventory/catalog-c
 import type {
   AlreadyImported,
   ColumnNotFound,
+  DraftMoved,
   ImportNotFound,
   UploadNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
@@ -40,7 +41,8 @@ import {
   draftTries,
   ImportStore
 } from "@inventory/catalog-domain/Import/ImportStore.port"
-import type { ConfirmWrite } from "@inventory/catalog-domain/Import/ImportStore.port"
+import type { Confirmed, ConfirmWrite, Decided } from "@inventory/catalog-domain/Import/ImportStore.port"
+import type { ChoicesSaved } from "@inventory/catalog-domain/Import/values/ChoicesSaved.value"
 import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
 import { catalogMemory, CatalogMemoryRef } from "@inventory/catalog-domain/Catalog.memory"
 import { ItemsAsRead, noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
@@ -88,7 +90,24 @@ const reviewed = tableOf("reviewed.csv", [
 const flags = (set: Readonly<Record<string, RowDecisionFlags.Encoded>>) => R.map(set, decisionFromFlags)
 
 /** The two items stocked and confirmed, then `table` staged: the import to decide and match on. */
-const seeded = Effect.fn("seeded")(function* (table: StagedTable) {
+const seeded = Effect.fn("seeded")(function* (table: StagedTable): Effect.fn.Return<
+  {
+    readonly imports: Effect.Success<typeof importsEndpoints>
+    readonly view: ImportView
+    readonly params: { readonly id: ImportId }
+  },
+  | AcceptsTakenBack
+  | AlreadyImported
+  | DraftBusy
+  | DraftMoved
+  | FileProblem
+  | Forbidden
+  | ImportNotFound
+  | Cause.NoSuchElementError
+  | RevisionAhead
+  | UploadNotFound,
+  Effect.Services<typeof importsEndpoints>
+> {
   const imports = yield* importsEndpoints
   const first = yield* stage(stocked).pipe(as(marcus))
   yield* imports
@@ -512,7 +531,7 @@ describe("a draft that keeps changing under a request", () => {
             ) => {
               const perform = Effect.fn("overtaken.matchColumn")(function* (
                 ..._args: Parameters<ImportStore["Service"]["matchColumn"]>
-              ) {
+              ): Effect.fn.Return<ChoicesSaved> {
                 return yield* Effect.succeed("busy" as const)
               })
               return perform(self, actor, choice, detail, compare)
@@ -529,7 +548,7 @@ describe("a draft that keeps changing under a request", () => {
             ) => {
               const perform = Effect.fn("overtaken.decide")(function* (
                 ..._args: Parameters<ImportStore["Service"]["decide"]>
-              ) {
+              ): Effect.fn.Return<Decided> {
                 MutableRef.update(tried, (n) => n + 1)
                 return yield* Effect.succeed(decisionsRematched)
               })
@@ -586,13 +605,13 @@ describe("a draft that keeps changing under a request", () => {
             ) => {
               const perform = Effect.fn("overtaken.decide")(function* (
                 ..._args: Parameters<ImportStore["Service"]["decide"]>
-              ) {
+              ): Effect.fn.Return<Decided> {
                 return yield* Effect.succeed(decisionsItemsChanged)
               })
               return perform(self, actor, delta, read, expected)
             }
           ),
-          commit: Effect.fn("overtaken.commit")(function* () {
+          commit: Effect.fn("overtaken.commit")(function* (): Effect.fn.Return<Confirmed> {
             return yield* Effect.succeed(confirmItemsChanged)
           })
         })
@@ -840,14 +859,14 @@ describe("what changes between a judgement of the decisions and its write", () =
           ) => {
             const perform = Effect.fn("windowed.decide")(function* (
               ...args: Parameters<ImportStore["Service"]["decide"]>
-            ) {
+            ): Effect.fn.Return<Decided> {
               if (step === "decide") yield* once
               return yield* inner.decide(...args)
             })
             return perform(self, actor, delta, read, expected)
           }
         ),
-        commit: Effect.fn("windowed.commit")(function* (write: ConfirmWrite) {
+        commit: Effect.fn("windowed.commit")(function* (write: ConfirmWrite): Effect.fn.Return<Confirmed> {
           if (step === "commit") yield* once
           return yield* inner.commit(write)
         })

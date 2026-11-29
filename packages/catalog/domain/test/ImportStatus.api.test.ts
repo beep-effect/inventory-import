@@ -1,15 +1,11 @@
-/**
- * `ImportStatus` in process, through the `Session` middleware and the member's Api, on the memory host: a member reads
- * where an import is and how far its review has come, and a watch receives the next change without asking again. Who
- * may read is the view's `validate`: every member of the import's organization, a viewer included, while the member
- * record still holds them, and no one else. Another organization's member, a member removed since, and whoever names
- * an import no file was staged for all read the same "No import with that id in your organization." Said plainly: a
- * test of each read, not a proof. The one thing not to break: a story runs no middleware and Verify reads none, so
- * only this test shows who is let in.
- *
- * @packageDocumentation
- */
-import type { Servable } from "@alchemy.run/domain/Api"
+// `ImportStatus` in process, through the `Session` middleware and the member's Api, on the memory host: a member reads
+// where an import is and how far its review has come, and a watch receives the next change without asking again. Who
+// may read is the view's `validate`: every member of the import's organization, a viewer included, while the member
+// record still holds them, and no one else. Another organization's member, a member removed since, and whoever names
+// an import no file was staged for all read the same "No import with that id in your organization." Said plainly: a
+// test of each read, not a proof. The one thing not to break: a story runs no middleware and Verify reads none, so
+// only this test shows who is let in.
+import type { ClientOf, Servable } from "@alchemy.run/domain/Api"
 import * as InMemory from "@alchemy.run/domain/InMemory"
 import { describe, expect, it } from "@effect/vitest"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -23,6 +19,7 @@ import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
+import type * as Scope from "effect/Scope"
 import * as O from "effect/Option"
 import * as Queue from "effect/Queue"
 import * as Ref from "effect/Ref"
@@ -62,6 +59,12 @@ const answer = <A, E>(read: Effect.Effect<A, E>): Effect.Effect<unknown> =>
 /** The one answer for an import that is not there for the person asking. */
 const notThere = { refused: "ImportNotFound", reason: NoImportThere }
 
+/** A client of each Api, as one session sends through it. */
+type Clients = {
+  readonly member: ClientOf<typeof CatalogMemberApi>
+  readonly server: ClientOf<typeof CatalogServerApi>
+}
+
 /**
  * The model on a memory host of its own, its guarded read over a member record the test keeps, in which a person can
  * be removed. `clientsAs` builds a client of each Api whose every call runs through `session`, as a Worker builds one
@@ -100,7 +103,9 @@ const hosted = Effect.gen(function* () {
       Layer.provide(itemRowsMemory)
     )
   )
-  const clientsAs = Effect.fnUntraced(function* (session: Layer.Layer<Session>) {
+  const clientsAs = Effect.fnUntraced(function* (
+    session: Layer.Layer<Session>
+  ): Effect.fn.Return<Clients, never, Scope.Scope> {
     const over = Layer.merge(session, Layer.succeedContext(model))
     const member = yield* Layer.build(CatalogMemberApi.layerClientInProcess.pipe(Layer.provide(over)))
     const server = yield* Layer.build(CatalogServerApi.layerClientInProcess.pipe(Layer.provide(over)))

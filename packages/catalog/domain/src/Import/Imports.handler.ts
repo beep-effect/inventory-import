@@ -83,6 +83,10 @@ import {
   RevisionAhead
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import { UploadStart, UploadChunk, uploadDiscard } from "@inventory/catalog-contract/Staging/Upload.payload"
+import type { UploadDiscard } from "@inventory/catalog-contract/Staging/Upload.payload"
+import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+import type { Forbidden } from "@inventory/kernel/AccessError"
+import type { ChangeRecord } from "@inventory/catalog-contract/Import/Import.read"
 import { requireRole, CurrentActor } from "@inventory/kernel/Actor"
 import { chunkProblem } from "../Staging/Upload.rules.ts"
 import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
@@ -409,7 +413,7 @@ export const importsEndpoints = Effect.gen(function* () {
     2,
     Effect.fnUntraced(function* (head: StagedHead, compare: CompareAtMatch): Effect.fn.Return<CompareAtMatch> {
       const earlier = yield* Ref.make<O.Option<HeldTries>>(O.none())
-      const held: CompareAtMatch = Effect.fnUntraced(function* (asked) {
+      const held: CompareAtMatch = Effect.fnUntraced(function* (asked): Effect.fn.Return<Compared> {
         const answer = yield* compare(asked)
         const kept = heldToTries({
           earlier: yield* Ref.get(earlier),
@@ -879,7 +883,11 @@ export const importsEndpoints = Effect.gen(function* () {
         : `${draft.fileName} was confirmed, so it stays with the items and results it wrote. Nothing was removed.`
     })
 
-  const beginUpload = Effect.fn("imports.beginUpload")(function* ({ payload }: { readonly payload: UploadStart }) {
+  const beginUpload = Effect.fn("imports.beginUpload")(function* ({
+    payload
+  }: {
+    readonly payload: UploadStart
+  }): Effect.fn.Return<Result.Result<{ readonly id: ImportId }, FileProblem>, Forbidden, CurrentActor> {
     const actor = yield* requireRole("editor")
     const { key, head, rowCount, chunkCount } = payload
     // A problem with the file is the answer, as data (200): the screen says what is wrong and what to do.
@@ -896,7 +904,11 @@ export const importsEndpoints = Effect.gen(function* () {
   }: {
     readonly params: { readonly id: ImportId }
     readonly payload: UploadChunk
-  }) {
+  }): Effect.fn.Return<
+    Result.Result<{ readonly seq: number; readonly rows: number }, FileProblem>,
+    Forbidden | UploadNotFound,
+    CurrentActor
+  > {
     const actor = yield* requireRole("editor")
     const upload = yield* findUpload(actor, params.id)
     if (payload.seq >= upload.chunkCount) {
@@ -910,7 +922,7 @@ export const importsEndpoints = Effect.gen(function* () {
     params
   }: {
     readonly params: { readonly id: ImportId }
-  }) {
+  }): Effect.fn.Return<Result.Result<ImportView, FileProblem>, Forbidden | UploadNotFound, CurrentActor> {
     const actor = yield* requireRole("editor")
     // Finished already (a retry whose first answer was lost): the import has the upload's id.
     const finished = yield* imports.find(params.id, actor.organizationId)
@@ -954,7 +966,7 @@ export const importsEndpoints = Effect.gen(function* () {
     params
   }: {
     readonly params: { readonly id: ImportId }
-  }) {
+  }): Effect.fn.Return<UploadDiscard, Forbidden, CurrentActor> {
     const actor = yield* requireRole("editor")
     const deleted = yield* imports.discardUpload(params.id, actor)
     return uploadDiscard(deleted)
@@ -966,7 +978,11 @@ export const importsEndpoints = Effect.gen(function* () {
   }: {
     readonly params: { readonly id: ImportId }
     readonly payload: { readonly field: Field; readonly column: O.Option<number> }
-  }) {
+  }): Effect.fn.Return<
+    ImportView,
+    AlreadyImported | ColumnNotFound | DraftBusy | Forbidden | ImportNotFound,
+    CurrentActor
+  > {
     const actor = yield* requireRole("editor")
     const draft = yield* find(actor, params.id)
     if (!DraftStatus.is.open(draft.status)) return yield* closed(draft)
@@ -1007,19 +1023,27 @@ export const importsEndpoints = Effect.gen(function* () {
     return yield* viewOf(actor, after)
   })
 
-  const get = Effect.fn("imports.get")(function* ({ params }: { readonly params: { readonly id: ImportId } }) {
+  const get = Effect.fn("imports.get")(function* ({
+    params
+  }: {
+    readonly params: { readonly id: ImportId }
+  }): Effect.fn.Return<ImportView, ImportNotFound, CurrentActor> {
     const actor = yield* CurrentActor
     const draft = yield* find(actor, params.id)
     return yield* viewOf(actor, draft)
   })
 
-  const table = Effect.fn("imports.table")(function* ({ params }: { readonly params: { readonly id: ImportId } }) {
+  const table = Effect.fn("imports.table")(function* ({
+    params
+  }: {
+    readonly params: { readonly id: ImportId }
+  }): Effect.fn.Return<StagedTable, ImportNotFound, CurrentActor> {
     const actor = yield* CurrentActor
     const draft = yield* find(actor, params.id)
     return yield* imports.table(draft, actor.organizationId)
   })
 
-  const open = Effect.fn("imports.open")(function* () {
+  const open = Effect.fn("imports.open")(function* (): Effect.fn.Return<OpenImports, never, CurrentActor> {
     const actor = yield* CurrentActor
     const { drafts, total } = yield* imports.listOpen(
       ImportListQuery.make({
@@ -1031,7 +1055,7 @@ export const importsEndpoints = Effect.gen(function* () {
     return OpenImports.make({ views, older: Math.max(0, total - views.length) })
   })
 
-  const past = Effect.fn("imports.past")(function* () {
+  const past = Effect.fn("imports.past")(function* (): Effect.fn.Return<PastImports, never, CurrentActor> {
     const actor = yield* CurrentActor
     const { imports: listed, total } = yield* imports.listPast(
       ImportListQuery.make({
@@ -1042,7 +1066,11 @@ export const importsEndpoints = Effect.gen(function* () {
     return PastImports.make({ imports: listed, older: Math.max(0, total - listed.length) })
   })
 
-  const changes = Effect.fn("imports.changes")(function* () {
+  const changes = Effect.fn("imports.changes")(function* (): Effect.fn.Return<
+    ReadonlyArray<ChangeRecord>,
+    never,
+    CurrentActor
+  > {
     const actor = yield* CurrentActor
     return yield* imports.changes(actor.organizationId)
   })
@@ -1062,7 +1090,11 @@ export const importsEndpoints = Effect.gen(function* () {
     changes,
     // Asks for suggestions where the rules have none. It stores proposals only: no decision and no item changes,
     // and the review the person sees next shows each one waiting on its row.
-    suggest: Effect.fn("imports.suggest")(function* ({ params }: { readonly params: { readonly id: ImportId } }) {
+    suggest: Effect.fn("imports.suggest")(function* ({
+      params
+    }: {
+      readonly params: { readonly id: ImportId }
+    }): Effect.fn.Return<SuggestOutcome, AlreadyImported | Forbidden | ImportNotFound, CurrentActor> {
       const actor = yield* requireRole("editor")
       const draft = yield* find(actor, params.id)
       if (!DraftStatus.is.open(draft.status)) return yield* closed(draft)
@@ -1086,7 +1118,11 @@ export const importsEndpoints = Effect.gen(function* () {
     }: {
       readonly params: { readonly id: ImportId }
       readonly payload: SaveRequest
-    }) {
+    }): Effect.fn.Return<
+      Saved,
+      AlreadyImported | DraftBusy | Forbidden | ImportNotFound | RevisionAhead,
+      CurrentActor
+    > {
       const actor = yield* requireRole("editor")
       const { set, clear } = payload
       const over = overOfSave(payload)
@@ -1103,7 +1139,11 @@ export const importsEndpoints = Effect.gen(function* () {
     }: {
       readonly params: { readonly id: ImportId }
       readonly payload: ConfirmRequest
-    }) {
+    }): Effect.fn.Return<
+      ImportView,
+      AcceptsTakenBack | AlreadyImported | DraftBusy | DraftMoved | Forbidden | ImportNotFound | RevisionAhead,
+      CurrentActor
+    > {
       const actor = yield* requireRole("editor")
       const draft = yield* confirmChecked(actor, params.id, payload, draftTries, O.none())
       const after = yield* find(actor, draft.id)
@@ -1117,7 +1157,7 @@ export const importsEndpoints = Effect.gen(function* () {
     }: {
       readonly params: { readonly id: ImportId }
       readonly payload: { readonly confirms: ReadonlyArray<ConfirmId> }
-    }) {
+    }): Effect.fn.Return<ImportView, Forbidden | ImportNotFound, CurrentActor> {
       const actor = yield* requireRole("editor")
       const draft = yield* find(actor, params.id)
       const takeBack = yield* random.uuidV4()
@@ -1128,14 +1168,22 @@ export const importsEndpoints = Effect.gen(function* () {
       const after = yield* find(actor, draft.id)
       return yield* viewOf(actor, after)
     }),
-    reopen: Effect.fn("imports.reopen")(function* ({ params }: { readonly params: { readonly id: ImportId } }) {
+    reopen: Effect.fn("imports.reopen")(function* ({
+      params
+    }: {
+      readonly params: { readonly id: ImportId }
+    }): Effect.fn.Return<ImportView, Forbidden | ImportNotFound, CurrentActor> {
       const actor = yield* requireRole("editor")
       const draft = yield* find(actor, params.id)
       if (!DraftStatus.is.open(draft.status)) yield* imports.reopen(draft, actor)
       const after = yield* find(actor, draft.id)
       return yield* viewOf(actor, after)
     }),
-    remove: Effect.fn("imports.remove")(function* ({ params }: { readonly params: { readonly id: ImportId } }) {
+    remove: Effect.fn("imports.remove")(function* ({
+      params
+    }: {
+      readonly params: { readonly id: ImportId }
+    }): Effect.fn.Return<void, Forbidden | ImportKept | ImportNotFound, CurrentActor> {
       const actor = yield* requireRole("editor")
       const draft = yield* find(actor, params.id)
       if (!DraftStatus.is.open(draft.status)) return yield* kept(draft)

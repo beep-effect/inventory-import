@@ -1189,6 +1189,17 @@ export const withTakeBacks = (input: {
   readonly added: ReadonlyArray<MatchTakeBack>
 }): ReadonlyArray<MatchTakeBack> => [...input.kept, ...input.added]
 
+/** What one match writes: its revision, the columns and moves after it, the decisions it rewrites and takes back. */
+type MatchPlan = {
+  readonly at: number
+  readonly choices: ReadonlyArray<MappingChoice>
+  readonly moves: ReadonlyArray<ColumnMove>
+  readonly rewrites: Readonly<Record<string, RowDecision>>
+  readonly notApplied: ReadonlyArray<StaleAccept>
+  readonly reads: (moved: Field) => boolean
+  readonly read: O.Option<ItemsAsRead>
+}
+
 /**
  * One match worked out from a draft as it is stored: the choices it leaves, the moves it adds, and the stored decisions
  * it takes back, each judged as made on the revision before the match: the rows whose decision changes (`rewrites`), and
@@ -1216,7 +1227,7 @@ export const planMatch = Effect.fnUntraced(function* (input: {
   readonly choice: { readonly field: Field; readonly column: O.Option<number> }
   readonly revision: number
   readonly compare: CompareAtMatch
-}) {
+}): Effect.fn.Return<MatchPlan> {
   const { field, column } = input.choice
   const at = input.revision + 1
   const leaving = (stamp: number): ReadonlyArray<MappingChoice> => [

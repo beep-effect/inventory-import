@@ -103,7 +103,14 @@ type Reads = {
  * @category behavior
  * @since 0.0.0
  */
-export const decide = Effect.fn("DecidingGroup.decide")(function* ({ life, group }: Reads, cmd: Command) {
+export const decide = Effect.fn("DecidingGroup.decide")(function* (
+  { life, group }: Reads,
+  cmd: Command
+): Effect.fn.Return<
+  ReadonlyArray<Domain.Decision.Recorded<GroupDecided.Event> | Domain.Decision.Recorded<GroupCounted.Event>>,
+  ConfirmedSince | ImportNotFound | MatchedSince | NotOpen | NotPermitted | ReviewMovedOn | StepTaken,
+  CurrentActor
+> {
   const actor = yield* CurrentActor
   if (actor.role === "viewer") return yield* NotPermitted.make({ required: "editor" })
   if (ImportState.guards.Unstaged(life.state) || actor.organizationId !== life.state.organizationId) {

@@ -10,6 +10,8 @@ import * as Prove from "@alchemy.run/domain/Prove"
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
 import * as Effect from "effect/Effect"
+import type * as FileSystem from "effect/FileSystem"
+import type * as Path from "effect/Path"
 import * as Str from "effect/String"
 import { Import } from "../src/Import/Import.aggregate.ts"
 import { aggregateFailures, whatBroke } from "./proving.ts"
@@ -17,7 +19,7 @@ import { aggregateFailures, whatBroke } from "./proving.ts"
 layer(NodeServices.layer)("Import", (it) => {
   it.effect(
     "each of its commands keeps every rule, for every state and every input",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Prove.ProveError, FileSystem.FileSystem | Path.Path> {
       const report = yield* Prove.report(Import, {
         source: new URL("../src/Import/Import.aggregate.ts", import.meta.url)
       })

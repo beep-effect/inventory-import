@@ -1,16 +1,13 @@
-/**
- * The catalog's two Apis in process, through the `Session` middleware every command names, on the memory host: what a
- * member's browser may send (`CatalogMemberApi`) and what only the server sends (`CatalogServerApi`). Each command is
- * on exactly one of the two, but the item's four, which neither serves: a saga of the model will send them, with no
- * Api between. A command of the server's is not a call a member's client has; and every command of
- * either, sent by nobody, by a viewer and by a member of another organization, is refused with nothing committed, as
- * `CatalogApi.api.test.ts` shows for the whole model. Said plainly: a test of each served call, not a proof.
- *
- * The one thing not to break: the cases are the Apis' own lists. A command either Api serves with no case here fails
- * by name, and so does a command of the model that neither serves or both do.
- *
- * @packageDocumentation
- */
+// The catalog's two Apis in process, through the `Session` middleware every command names, on the memory host: what a
+// member's browser may send (`CatalogMemberApi`) and what only the server sends (`CatalogServerApi`). Each command is
+// on exactly one of the two, but the item's four, which neither serves: a saga of the model will send them, with no
+// Api between. A command of the server's is not a call a member's client has; and every command of
+// either, sent by nobody, by a viewer and by a member of another organization, is refused with nothing committed, as
+// `CatalogApi.api.test.ts` shows for the whole model. Said plainly: a test of each served call, not a proof.
+//
+// The one thing not to break: the cases are the Apis' own lists. A command either Api serves with no case here fails
+// by name, and so does a command of the model that neither serves or both do.
+import type * as Api from "@alchemy.run/domain/Api"
 import * as InMemory from "@alchemy.run/domain/InMemory"
 import { describe, expect, it } from "@effect/vitest"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -20,6 +17,7 @@ import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import type * as Scope from "effect/Scope"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
@@ -142,6 +140,12 @@ const tagsOf = (commands: ReadonlyArray<{ readonly tag: string }>): ReadonlyArra
     Order.String
   )
 
+/** A client of each Api, as one session sends through it. */
+type Clients = {
+  readonly member: Api.ClientOf<typeof CatalogMemberApi>
+  readonly server: Api.ClientOf<typeof CatalogServerApi>
+}
+
 /**
  * The model on a memory host of its own, and the record of every event a command committed. `clientsAs` builds a
  * client of each Api over it whose every call runs through `session`, as a Worker builds one per request.
@@ -149,7 +153,9 @@ const tagsOf = (commands: ReadonlyArray<{ readonly tag: string }>): ReadonlyArra
 const hosted = Effect.gen(function* () {
   const memory = InMemory.make()
   const model = yield* Layer.build(Catalog.layer(CatalogHandlersAnyone).pipe(Layer.provide(memory.layer)))
-  const clientsAs = Effect.fnUntraced(function* (session: Layer.Layer<Session>) {
+  const clientsAs = Effect.fnUntraced(function* (
+    session: Layer.Layer<Session>
+  ): Effect.fn.Return<Clients, never, Scope.Scope> {
     const over = Layer.merge(session, Layer.succeedContext(model))
     const member = yield* Layer.build(CatalogMemberApi.layerClientInProcess.pipe(Layer.provide(over)))
     const server = yield* Layer.build(CatalogServerApi.layerClientInProcess.pipe(Layer.provide(over)))
@@ -165,7 +171,16 @@ const hosted = Effect.gen(function* () {
  * Sends every case as `caller`, each through the Api that serves it, after the server staged the import as `ana`, and
  * gives each one's answer and how many events were committed once it was staged and once every case had been sent.
  */
-const answersOf = Effect.fnUntraced(function* (caller: Layer.Layer<Session>) {
+const answersOf = Effect.fnUntraced(function* (caller: Layer.Layer<Session>): Effect.fn.Return<
+  {
+    readonly member: Record<string, unknown>
+    readonly server: Record<string, unknown>
+    readonly staged: number
+    readonly after: number
+  },
+  Effect.Error<ReturnType<Api.ClientOf<typeof CatalogServerApi>["StageImport"]>>,
+  Scope.Scope
+> {
   const { clientsAs, control } = yield* hosted
   const asAna = yield* clientsAs(sessionAs(ana))
   yield* asAna.server.StageImport({ importId, rows: 3, columns: columnsByHeading })

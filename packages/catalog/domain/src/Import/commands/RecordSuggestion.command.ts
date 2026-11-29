@@ -38,7 +38,9 @@ export class Command extends Domain.Command(
  * @category behavior
  * @since 0.0.0
  */
-export const decide = Effect.fn("Import.RecordSuggestion")(function* (s: ImportState.State) {
+export const decide = Effect.fn("Import.RecordSuggestion")(function* (
+  s: ImportState.State
+): Effect.fn.Return<ReadonlyArray<SuggestionRecorded.Event>, ImportNotFound | NotOpen | NotPermitted, CurrentActor> {
   const actor = yield* CurrentActor
   if (actor.role === "viewer") return yield* NotPermitted.make({ required: "editor" })
   if (ImportState.guards.Unstaged(s) || actor.organizationId !== s.organizationId) {

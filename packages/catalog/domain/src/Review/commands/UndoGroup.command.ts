@@ -88,7 +88,21 @@ type Reads = {
  * @category behavior
  * @since 0.0.0
  */
-export const decide = Effect.fn("UndoingGroup.decide")(function* ({ life, group }: Reads, cmd: Command) {
+export const decide = Effect.fn("UndoingGroup.decide")(function* (
+  { life, group }: Reads,
+  cmd: Command
+): Effect.fn.Return<
+  ReadonlyArray<Domain.Decision.Recorded<GroupUndone.Event> | Domain.Decision.Recorded<GroupCounted.Event>>,
+  | ConfirmedSince
+  | DecidedBeforeTheConfirm
+  | GroupedAfter
+  | ImportNotFound
+  | NotOpen
+  | NotPermitted
+  | NotYourStep
+  | ReviewMovedOn,
+  CurrentActor
+> {
   const actor = yield* CurrentActor
   if (actor.role === "viewer") return yield* NotPermitted.make({ required: "editor" })
   if (ImportState.guards.Unstaged(life.state) || actor.organizationId !== life.state.organizationId) {

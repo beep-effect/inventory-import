@@ -21,6 +21,7 @@ import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import type * as Scope from "effect/Scope"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -210,7 +211,16 @@ const hosted = Effect.gen(function* () {
  * Sends every case as `caller`, after `ana` staged the import, and gives each one's answer and how many events were
  * committed once `ana` had staged and once every case had been sent.
  */
-const answersOf = Effect.fnUntraced(function* (caller: Layer.Layer<Session>) {
+const answersOf = Effect.fnUntraced(function* (caller: Layer.Layer<Session>): Effect.fn.Return<
+  {
+    readonly answers: Record<string, unknown>
+    readonly items: Record<string, unknown>
+    readonly staged: number
+    readonly after: number
+  },
+  Effect.Error<ReturnType<Client["StageImport"]>>,
+  Scope.Scope
+> {
   const { clientAs, control } = yield* hosted
   const asAna = yield* clientAs(sessionAs(ana))
   yield* asAna.StageImport({ importId, rows: 3, columns: columnsByHeading })

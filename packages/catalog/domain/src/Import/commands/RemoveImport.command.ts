@@ -64,7 +64,14 @@ export class Command extends Domain.Command(
  * @category behavior
  * @since 0.0.0
  */
-export const decide = Effect.fn("Import.RemoveImport")(function* (s: ImportState.State, cmd: Command) {
+export const decide = Effect.fn("Import.RemoveImport")(function* (
+  s: ImportState.State,
+  cmd: Command
+): Effect.fn.Return<
+  ReadonlyArray<ImportRemoved.Event>,
+  HasItemsInForce | ImportNotFound | NotOpen | NotPermitted | ReviewMovedOn,
+  CurrentActor
+> {
   const actor = yield* CurrentActor
   if (actor.role === "viewer") return yield* NotPermitted.make({ required: "editor" })
   if (ImportState.guards.Unstaged(s) || actor.organizationId !== s.organizationId) {

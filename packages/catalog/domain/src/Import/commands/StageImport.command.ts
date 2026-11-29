@@ -58,7 +58,10 @@ export class Command extends Domain.Command(
  * @category behavior
  * @since 0.0.0
  */
-export const decide = Effect.fn("Import.StageImport")(function* (s: ImportState.State, cmd: Command) {
+export const decide = Effect.fn("Import.StageImport")(function* (
+  s: ImportState.State,
+  cmd: Command
+): Effect.fn.Return<ReadonlyArray<ImportStaged.Event>, AlreadyStaged | ImportNotFound | NotPermitted, CurrentActor> {
   const actor = yield* CurrentActor
   if (actor.role === "viewer") return yield* NotPermitted.make({ required: "editor" })
   // Another organization's id is answered as one this organization has none of, not as taken.
