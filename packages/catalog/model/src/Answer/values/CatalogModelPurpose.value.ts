@@ -1,4 +1,8 @@
-// What the catalog takes a model call for, as the allowance counts it.
+/**
+ * What the catalog takes a model call for, as the allowance counts it.
+ *
+ * @packageDocumentation
+ */
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 /** What the catalog takes a model call for: reading a table request, or suggesting for an import. */

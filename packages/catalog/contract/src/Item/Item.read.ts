@@ -1,8 +1,12 @@
-// THE INVENTORY ITEM. What the import brings in and the Items page lists: a SKU (the key a second import is matched
-// by), a name, a category and a unit of measure from fixed lists, a unit cost in US dollars, stock numbers, two
-// switches, tags, two dates, and two nested values (dimensions and up to three vendors). The one thing not to break:
-// every value is read from the text as written (a cost from its digits as a decimal string, never through a float; a
-// date only when it has one reading), never through a guess.
+/**
+ * THE INVENTORY ITEM. What the import brings in and the Items page lists: a SKU (the key a second import is matched
+ * by), a name, a category and a unit of measure from fixed lists, a unit cost in US dollars, stock numbers, two
+ * switches, tags, two dates, and two nested values (dimensions and up to three vendors). The one thing not to break:
+ * every value is read from the text as written (a cost from its digits as a decimal string, never through a float; a
+ * date only when it has one reading), never through a guess.
+ *
+ * @packageDocumentation
+ */
 import * as S from "effect/Schema"
 import { personName } from "../internal/Described.ts"
 import { ItemId } from "../values/ItemId.id.ts"

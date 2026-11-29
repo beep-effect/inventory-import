@@ -1,3 +1,15 @@
+/**
+ * THE COARSE LIMIT. One counter for each visitor address over sign-in, sign-up and the model's endpoints: 30 in 60
+ * seconds (the binding's own numbers, in the stack and in wrangler.jsonc), then a 429 before Better Auth or the model
+ * is reached. It is the outer fence only. The exact limits stay behind it: Better Auth's 10 sign-ins and 5 sign-ups a
+ * minute, kept in D1, and the organization's 40 model calls a day. Cloudflare counts per location and approximately,
+ * so "30" is "about 30", and never a number shown to a person.
+ *
+ * The one thing not to break: when the counter itself fails, the request goes on (decision of 2026-11-26). A broken
+ * binding must never lock everyone out of signing in.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
@@ -9,15 +21,6 @@ import * as HttpRouter from "effect/http/HttpRouter"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
 import { TooManyRequests } from "@inventory/kernel/AccessError"
-
-// THE COARSE LIMIT. One counter for each visitor address over sign-in, sign-up and the model's endpoints: 30 in 60
-// seconds (the binding's own numbers, in the stack and in wrangler.jsonc), then a 429 before Better Auth or the model
-// is reached. It is the outer fence only. The exact limits stay behind it: Better Auth's 10 sign-ins and 5 sign-ups a
-// minute, kept in D1, and the organization's 40 model calls a day. Cloudflare counts per location and approximately,
-// so "30" is "about 30", and never a number shown to a person.
-//
-// The one thing not to break: when the counter itself fails, the request goes on (decision of 2026-11-26). A broken
-// binding must never lock everyone out of signing in.
 
 /** How many counted requests one address may send in `windowSeconds`. The binding holds the same two numbers. */
 export const addressLimit = 30

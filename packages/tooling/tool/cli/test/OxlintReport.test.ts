@@ -1,5 +1,9 @@
-// The one reader of oxlint's JSON report: a finding's file is a path from the root, whether oxlint wrote it so, as
-// an absolute path or as a `file://` address (what it writes in a JetBrains terminal).
+/**
+ * The one reader of oxlint's JSON report: a finding's file is a path from the root, whether oxlint wrote it so, as
+ * an absolute path or as a `file://` address (what it writes in a JetBrains terminal).
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"

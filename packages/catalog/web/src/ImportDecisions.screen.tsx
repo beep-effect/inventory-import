@@ -1,4 +1,8 @@
-// The Activity page's "Decisions" list: every value an import wrote that differs from its file, what it was, what it
+/**
+ * The Activity page's "Decisions" list: every value an import wrote that differs from its file, what it was, what it
+ *
+ * @packageDocumentation
+ */
 import * as Atom from "effect/reactivity/Atom"
 import { answerOf } from "@inventory/client/Api"
 // became, who proposed it and who accepted or typed it. The app's Activity page shows it beside the audit trail.

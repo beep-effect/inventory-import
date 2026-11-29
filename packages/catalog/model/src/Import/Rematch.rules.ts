@@ -1,8 +1,12 @@
-// Which decisions a re-match of a column takes back (Benjamin, 2026-11-20: "Server refuses, says so" for an accept, an
-// undone fix, and for a SKU re-match a Replace, a Keep-stored and a keep-one-of-two; "Refuse if it changes the row" for
-// a Replace or a Keep-stored across a re-match of another column). The one thing not to break: the match, the save and
-// the confirm judge every decision by these functions, so a decision a match dropped is never applied by a save or a
-// confirm that was on its way, and the two stores agree.
+/**
+ * Which decisions a re-match of a column takes back (Benjamin, 2026-11-20: "Server refuses, says so" for an accept, an
+ * undone fix, and for a SKU re-match a Replace, a Keep-stored and a keep-one-of-two; "Refuse if it changes the row" for
+ * a Replace or a Keep-stored across a re-match of another column). The one thing not to break: the match, the save and
+ * the confirm judge every decision by these functions, so a decision a match dropped is never applied by a save or a
+ * confirm that was on its way, and the two stores agree.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual, identity } from "effect/Function"

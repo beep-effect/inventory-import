@@ -1,9 +1,13 @@
-// What a law that follows names may spend on one file, and what it refuses to read at all. Before the parser is handed
-// a file, a scan refuses one too large, or nested deeper than the parser survives (the parser dies on it, natively,
-// past any catch). While a law reads, it counts its steps (at most a multiple of the file's length plus a base, never
-// past a ceiling), the judgements it makes inside one another by following names, and its reads inside one another of
-// any kind, far below what overflows the stack. A file past any of these is refused with one finding in words that
-// say why, at the place the law was reading: never read without end, never thrown on, never passed in silence.
+/**
+ * What a law that follows names may spend on one file, and what it refuses to read at all. Before the parser is handed
+ * a file, a scan refuses one too large, or nested deeper than the parser survives (the parser dies on it, natively,
+ * past any catch). While a law reads, it counts its steps (at most a multiple of the file's length plus a base, never
+ * past a ceiling), the judgements it makes inside one another by following names, and its reads inside one another of
+ * any kind, far below what overflows the stack. A file past any of these is refused with one finding in words that
+ * say why, at the place the law was reading: never read without end, never thrown on, never passed in silence.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import * as Data from "effect/Data"
 import * as Str from "effect/String"

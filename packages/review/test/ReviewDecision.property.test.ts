@@ -1,4 +1,8 @@
-// Every schema the package exports generates only values it accepts (SF-7), and every stored form round-trips.
+/**
+ * Every schema the package exports generates only values it accepts (SF-7), and every stored form round-trips.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import * as ByteSize from "effect/ByteSize"
 import * as Effect from "effect/Effect"

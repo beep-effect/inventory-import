@@ -1,4 +1,8 @@
-// One command of the import, and what the import decides of it; it returns no rejection of its own.
+/**
+ * One command of the import, and what the import decides of it; it returns no rejection of its own.
+ *
+ * @packageDocumentation
+ */
 import * as Domain from "@alchemy.run/domain"
 import * as Effect from "effect/Effect"
 import { CurrentActor } from "../../Actor/Actor.context.ts"

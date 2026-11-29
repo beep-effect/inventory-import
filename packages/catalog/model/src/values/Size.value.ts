@@ -1,4 +1,8 @@
-// How many rows one act on a group covers: a value the group's state, its event and the command that decides it share.
+/**
+ * How many rows one act on a group covers: a value the group's state, its event and the command that decides it share.
+ *
+ * @packageDocumentation
+ */
 import * as S from "effect/Schema"
 
 /**

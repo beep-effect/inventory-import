@@ -1,7 +1,11 @@
-// The reader worker hands the page each chunk of rows by postMessage, a structured clone, which keeps an Option's
-// fields and loses what makes it an Option. The rule that would hurt if wrong: every upload fails with "The file was
-// not saved". So a chunk crosses in the wire's form and the page decodes it; this holds that the round trip gives the
-// rows back, and that a decoded chunk sent as it is does not survive.
+/**
+ * The reader worker hands the page each chunk of rows by postMessage, a structured clone, which keeps an Option's
+ * fields and loses what makes it an Option. The rule that would hurt if wrong: every upload fails with "The file was
+ * not saved". So a chunk crosses in the wire's form and the page decodes it; this holds that the round trip gives the
+ * rows back, and that a decoded chunk sent as it is does not survive.
+ *
+ * @packageDocumentation
+ */
 import { assertSome, deepStrictEqual } from "@effect/vitest/utils"
 import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"

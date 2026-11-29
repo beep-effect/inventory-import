@@ -1,6 +1,10 @@
-// A suggestion for something the fixed rules cannot settle: a name, a category, or a file column for a field. It
-// never applies itself; the person accepts or rejects it. Its table's columns are read and written by the two
-// mappers here, so the stored rows keep their shape.
+/**
+ * A suggestion for something the fixed rules cannot settle: a name, a category, or a file column for a field. It
+ * never applies itself; the person accepts or rejects it. Its table's columns are read and written by the two
+ * mappers here, so the stored rows keep their shape.
+ *
+ * @packageDocumentation
+ */
 import * as O from "effect/Option"
 import * as Tuple from "effect/Tuple"
 import * as S from "effect/Schema"

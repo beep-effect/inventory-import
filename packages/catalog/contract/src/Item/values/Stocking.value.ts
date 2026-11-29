@@ -1,5 +1,9 @@
-// Whether an item is in use: active, not active, or discontinued on a day. A union and its cases are one value, with
-// its constructors and readers.
+/**
+ * Whether an item is in use: active, not active, or discontinued on a day. A union and its cases are one value, with
+ * its constructors and readers.
+ *
+ * @packageDocumentation
+ */
 import * as O from "effect/Option"
 import * as Tuple from "effect/Tuple"
 import * as S from "effect/Schema"

@@ -1,6 +1,10 @@
-// The review's draft as atoms, with no screen in it: what the Review step holds for one import besides the server's
-// view, the decisions it shows, how it follows the draft while it is open, and what a decision does. The rule this
-// file protects: the screen never shows, and never sends, less than the person and the others have decided.
+/**
+ * The review's draft as atoms, with no screen in it: what the Review step holds for one import besides the server's
+ * view, the decisions it shows, how it follows the draft while it is open, and what a decision does. The rule this
+ * file protects: the screen never shows, and never sends, less than the person and the others have decided.
+ *
+ * @packageDocumentation
+ */
 import * as Cause from "effect/Cause"
 import * as DateTime from "effect/DateTime"
 import * as Eq from "effect/Equal"

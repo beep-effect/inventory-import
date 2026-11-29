@@ -1,3 +1,14 @@
+/**
+ * ONE QUESTION ABOUT THE ITEMS: which page, in what order, and narrowed how. The table on the Items page asks
+ * it and the server answers it in SQL, so a list of 50,000 items is never sent to the browser to be sorted there. The
+ * shape is the data table kit's own query (page, page size, sorting, filters, how the filters join), so what the
+ * table holds is what the server reads.
+ *
+ * The one thing not to break: a column is named only by an id from the lists below. The server turns an id into a
+ * column through a fixed table and a value into a bound parameter; nothing the browser sends is ever SQL.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as BigDecimal from "effect/BigDecimal"
@@ -16,14 +27,6 @@ import { ItemSortColumn } from "./values/ItemSortColumn.value.ts"
 import { UnitCost } from "./values/UnitCost.value.ts"
 import { Uom, uoms } from "./values/Uom.value.ts"
 import { nullAsNone } from "@inventory/kernel/Wire"
-
-// ONE QUESTION ABOUT THE ITEMS: which page, in what order, and narrowed how. The table on the Items page asks
-// it and the server answers it in SQL, so a list of 50,000 items is never sent to the browser to be sorted there. The
-// shape is the data table kit's own query (page, page size, sorting, filters, how the filters join), so what the
-// table holds is what the server reads.
-//
-// The one thing not to break: a column is named only by an id from the lists below. The server turns an id into a
-// column through a fixed table and a value into a bound parameter; nothing the browser sends is ever SQL.
 
 /**
  * How each column that can be filtered is compared: `text` is searched, `select` is one of a fixed list, and

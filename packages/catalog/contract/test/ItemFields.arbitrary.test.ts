@@ -1,7 +1,11 @@
-// An item's values are generated for every test that needs an item, a plan or a stored row, so each schema of an
-// item draws only values it accepts: a generator that throws most draws away runs out before a property sees a cost,
-// a discontinued item or a received date. Each schema here draws 100 values with no discard at all, and what it draws
-// is what an item may hold, read off the value itself.
+/**
+ * An item's values are generated for every test that needs an item, a plan or a stored row, so each schema of an
+ * item draws only values it accepts: a generator that throws most draws away runs out before a property sees a cost,
+ * a discontinued item or a received date. Each schema here draws 100 values with no discard at all, and what it draws
+ * is what an item may hold, read off the value itself.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import { ItemFields } from "@inventory/catalog-contract/Item/Item.read"
 import { calendarDayPattern, isoDate } from "@inventory/catalog-contract/Item/values/IsoDate.value"

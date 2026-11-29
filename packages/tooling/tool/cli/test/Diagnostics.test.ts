@@ -1,6 +1,10 @@
-// The ban on Effect diagnostic suppression directives: each is refused where it stands, and each listed file is held at its
-// number of directives against its ledger and against main's. A directive is put together here, never written out,
-// since the checker reads one in a string too.
+/**
+ * The ban on Effect diagnostic suppression directives: each is refused where it stands, and each listed file is held at its
+ * number of directives against its ledger and against main's. A directive is put together here, never written out,
+ * since the checker reads one in a string too.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import { vi } from "vitest"
 import * as A from "effect/Array"

@@ -1,7 +1,11 @@
-// A law in the shape of the bans that came with a list of today's files: every code file git would commit is read,
-// but the folders it leaves out; each place it refuses is said with what to write instead; a listed file is passed
-// at the number of places it breaks the rule, which may only fall, against the files there are and against main
-// (`ledger.ts`). The bans differ in what they read and in their words, which a `ListedSpec` gives.
+/**
+ * A law in the shape of the bans that came with a list of today's files: every code file git would commit is read,
+ * but the folders it leaves out; each place it refuses is said with what to write instead; a listed file is passed
+ * at the number of places it breaks the rule, which may only fall, against the files there are and against main
+ * (`ledger.ts`). The bans differ in what they read and in their words, which a `ListedSpec` gives.
+ *
+ * @packageDocumentation
+ */
 import { $RepoCliId } from "@beep/identity/packages"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"

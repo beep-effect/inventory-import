@@ -1,4 +1,8 @@
-// The browser's settings: the public `VITE_*` flags, decoded once, here and nowhere else.
+/**
+ * The browser's settings: the public `VITE_*` flags, decoded once, here and nowhere else.
+ *
+ * @packageDocumentation
+ */
 import * as Context from "effect/Context"
 import * as Layer from "effect/Layer"
 import * as Config from "effect/Config"

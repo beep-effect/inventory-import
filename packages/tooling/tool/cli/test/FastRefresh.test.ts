@@ -1,5 +1,9 @@
-// The fast-refresh ban: a file of screens that exports more than components is refused, the registry's components
-// and hooks are not read, a listed file is held at its number against main's, and nothing turns the rule off.
+/**
+ * The fast-refresh ban: a file of screens that exports more than components is refused, the registry's components
+ * and hooks are not read, a listed file is held at its number against main's, and nothing turns the rule off.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"

@@ -1,5 +1,9 @@
-// A meter whose state leaves its status, its reading and its unit to their constructor defaults: `evolve` names only
-// what the event gives, and a place held inside the state leaves its floor to a default too.
+/**
+ * A meter whose state leaves its status, its reading and its unit to their constructor defaults: `evolve` names only
+ * what the event gives, and a place held inside the state leaves its floor to a default too.
+ *
+ * @packageDocumentation
+ */
 import * as Domain from "@alchemy.run/domain"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"

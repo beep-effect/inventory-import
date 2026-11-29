@@ -1,6 +1,10 @@
-// The item row as SQLite stores it reads into an item, and its two stocking columns into one value. The first row
-// below is the `item` row the local database held after an import and an edit (captured, not written by hand); the
-// second is the same row as a discontinued item is stored.
+/**
+ * The item row as SQLite stores it reads into an item, and its two stocking columns into one value. The first row
+ * below is the `item` row the local database held after an import and an edit (captured, not written by hand); the
+ * second is the same row as a discontinued item is stored.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import { costDigits } from "@inventory/catalog-contract/Item/values/UnitCost.value"
 import { ItemRow, storedItem } from "@inventory/catalog-host/ItemRow"

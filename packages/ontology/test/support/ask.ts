@@ -1,9 +1,13 @@
-// A question asked of a graph in memory: the graph is loaded into a fresh Oxigraph store as N-Triples and the query
-// runs. A SELECT comes back as the values of the variables asked for, in the order the query gives them (`ask`); an
-// ASK comes back as its boolean (`askWhether`). Each runner refuses what the other answers, so a SELECT is never read
-// as a yes and an ASK never as an empty table. Oxigraph does no reasoning, so a question answers only from the
-// triples it is given: a type a subclass gives is found only by a query that walks `rdfs:subClassOf*` over a graph
-// that holds the OWL file (decision 27).
+/**
+ * A question asked of a graph in memory: the graph is loaded into a fresh Oxigraph store as N-Triples and the query
+ * runs. A SELECT comes back as the values of the variables asked for, in the order the query gives them (`ask`); an
+ * ASK comes back as its boolean (`askWhether`). Each runner refuses what the other answers, so a SELECT is never read
+ * as a yes and an ASK never as an empty table. Oxigraph does no reasoning, so a question answers only from the
+ * triples it is given: a type a subclass gives is found only by a query that walks `rdfs:subClassOf*` over a graph
+ * that holds the OWL file (decision 27).
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"

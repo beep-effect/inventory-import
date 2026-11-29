@@ -1,4 +1,8 @@
-// Hostile input fails typed, with its finding and position, never as a defect or a stack overflow.
+/**
+ * Hostile input fails typed, with its finding and position, never as a defect or a stack overflow.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as Result from "effect/Result"

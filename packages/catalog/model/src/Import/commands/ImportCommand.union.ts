@@ -1,4 +1,8 @@
-// Every command the import itself decides, as one union told by its `_tag`.
+/**
+ * Every command the import itself decides, as one union told by its `_tag`.
+ *
+ * @packageDocumentation
+ */
 import * as S from "effect/Schema"
 import * as ConfirmImport from "./ConfirmImport.command.ts"
 import * as MatchColumn from "./MatchColumn.command.ts"

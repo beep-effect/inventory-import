@@ -1,4 +1,8 @@
-// What an act is called on screen, kept with the act for the history, and what an undo is called.
+/**
+ * What an act is called on screen, kept with the act for the history, and what an undo is called.
+ *
+ * @packageDocumentation
+ */
 import * as S from "effect/Schema"
 
 /** What an act is called on screen, kept with the act for the history: at most 200 characters. */

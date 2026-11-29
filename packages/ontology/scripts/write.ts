@@ -1,7 +1,11 @@
-// `bun run ontology:write`: writes the three generated files of report 14 section 8 into this package, from the
-// kernel's vocabulary and the thread's graph. Everything that decides a byte is in `src/Generated.data.ts`; this script
-// only puts the texts on disk, through Bun's file system service. Gate 1 fails until what it wrote is committed. It
-// reads no clock and no environment.
+/**
+ * `bun run ontology:write`: writes the three generated files of report 14 section 8 into this package, from the
+ * kernel's vocabulary and the thread's graph. Everything that decides a byte is in `src/Generated.data.ts`; this script
+ * only puts the texts on disk, through Bun's file system service. Gate 1 fails until what it wrote is committed. It
+ * reads no clock and no environment.
+ *
+ * @packageDocumentation
+ */
 import * as BunRuntime from "@effect/platform-bun/BunRuntime"
 import * as BunServices from "@effect/platform-bun/BunServices"
 import * as Console from "effect/Console"

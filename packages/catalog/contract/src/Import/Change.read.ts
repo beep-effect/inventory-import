@@ -1,5 +1,9 @@
-// A value an import wrote that differs from its file: by a rule, by a proposal the person accepted, or typed. The
-// stored columns are read and written by the two mappers here.
+/**
+ * A value an import wrote that differs from its file: by a rule, by a proposal the person accepted, or typed. The
+ * stored columns are read and written by the two mappers here.
+ *
+ * @packageDocumentation
+ */
 import { identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as Tuple from "effect/Tuple"

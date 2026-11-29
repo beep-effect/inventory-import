@@ -1,4 +1,8 @@
-// Every event an act on a group folds, as one union told by its `_tag`.
+/**
+ * Every event an act on a group folds, as one union told by its `_tag`.
+ *
+ * @packageDocumentation
+ */
 import * as S from "effect/Schema"
 import * as GroupDecided from "./GroupDecided.event.ts"
 import * as GroupUndone from "./GroupUndone.event.ts"

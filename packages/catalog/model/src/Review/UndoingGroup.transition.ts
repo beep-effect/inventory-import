@@ -1,5 +1,9 @@
-// The rules of every step `UndoingGroup` takes. Each is written as it was in the decision's file, with its type on its
-// name: the lock keeps a rule's text, and this is that text.
+/**
+ * The rules of every step `UndoingGroup` takes. Each is written as it was in the decision's file, with its type on its
+ * name: the lock keeps a rule's text, and this is that text.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { CurrentActor } from "../Actor/Actor.context.ts"

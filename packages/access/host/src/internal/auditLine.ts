@@ -1,5 +1,9 @@
-// The audit line of a change, as the one INSERT every access write sends beside it: written only when `guard` holds,
-// which is the same condition as the change it records, so a refused change leaves no line.
+/**
+ * The audit line of a change, as the one INSERT every access write sends beside it: written only when `guard` holds,
+ * which is the same condition as the change it records, so a refused change leaves no line.
+ *
+ * @packageDocumentation
+ */
 import { D1, NoRows } from "@beep/d1/D1"
 import { Activity } from "@inventory/kernel/Activity"
 import { MemberId } from "@inventory/kernel/Ids"

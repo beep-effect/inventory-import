@@ -1,6 +1,10 @@
-// What is stored keeps its bytes. Each value below is a column as the local database held it after the messy sample
-// was imported (captured, not written by hand): decoded through today's schema and encoded again, it is the same
-// text, so no stored row needs rewriting.
+/**
+ * What is stored keeps its bytes. Each value below is a column as the local database held it after the messy sample
+ * was imported (captured, not written by hand): decoded through today's schema and encoded again, it is the same
+ * text, so no stored row needs rewriting.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import { RowDecision } from "@inventory/catalog-contract/Import/Decision.payload"
 import { discontinuedOn, isActive, Stocking, stockingOf } from "@inventory/catalog-contract/Item/values/Stocking.value"

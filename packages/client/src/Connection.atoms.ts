@@ -1,7 +1,11 @@
-// The connection coming back, as the page can tell: the browser says it is online, or the server answers any request;
-// and, while nothing else does, every half minute. A read that could not be made is then asked again by itself, with
-// nothing for the person to press. The one thing not to break: only a failure that may pass is asked again here, and
-// never in a loop: at once only on something else's answer, otherwise not before `askAgainEvery` has passed.
+/**
+ * The connection coming back, as the page can tell: the browser says it is online, or the server answers any request;
+ * and, while nothing else does, every half minute. A read that could not be made is then asked again by itself, with
+ * nothing for the person to press. The one thing not to break: only a failure that may pass is asked again here, and
+ * never in a loop: at once only on something else's answer, otherwise not before `askAgainEvery` has passed.
+ *
+ * @packageDocumentation
+ */
 import * as O from "effect/Option"
 import { browserWindow } from "@inventory/client/Storage"
 import * as Cause from "effect/Cause"

@@ -1,6 +1,10 @@
-// The rules of every step of an item: what a command may make of the state before it. Each is one comparison the
-// prover reads, and the lock keeps its text. A step that records nothing (a second create, a restore or a removal of
-// an item that is not stored or was changed since) is a step too, and every rule holds of it.
+/**
+ * The rules of every step of an item: what a command may make of the state before it. Each is one comparison the
+ * prover reads, and the lock keeps its text. A step that records nothing (a second create, a restore or a removal of
+ * an item that is not stored or was changed since) is a step too, and every rule holds of it.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { CurrentActor } from "../Actor/Actor.context.ts"

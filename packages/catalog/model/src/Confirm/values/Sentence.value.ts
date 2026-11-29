@@ -1,5 +1,9 @@
-// One sentence of a reason a confirm's plan gives: never blank, so a row that is left out or skipped always says
-// why, in the result and in the download.
+/**
+ * One sentence of a reason a confirm's plan gives: never blank, so a row that is left out or skipped always says
+ * why, in the result and in the download.
+ *
+ * @packageDocumentation
+ */
 import * as S from "effect/Schema"
 
 /** One sentence of a reason: at least one character that is not a space. */

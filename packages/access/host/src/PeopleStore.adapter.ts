@@ -14,6 +14,7 @@ import type { PeopleStoreShape } from "@inventory/access-model/People/PeopleStor
 import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Role } from "@inventory/kernel/Role"
 import { DisplayName, Instant } from "@inventory/kernel/Text"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
@@ -154,7 +155,7 @@ export const PeopleStoreD1: Layer.Layer<PeopleStore, never, SqlClient.SqlClient 
         }),
         addedLine({ line: write.audit, member: write.member })
       ]).pipe(Effect.orDie)
-      if (inserted.length === 0) {
+      if (A.isReadonlyArrayEmpty(inserted)) {
         const existing = yield* findMembership({ org, userId: write.account.userId }).pipe(Effect.orDie)
         return AddWrite.cases.alreadyMember.make({ existing })
       }
@@ -174,7 +175,7 @@ export const PeopleStoreD1: Layer.Layer<PeopleStore, never, SqlClient.SqlClient 
         ]).pipe(Effect.orDie)
         const person = yield* find({ organization: org, member: write.member })
         if (O.isNone(person)) return RoleWrite.cases.missing.make({})
-        return updated.length === 0
+        return A.isReadonlyArrayEmpty(updated)
           ? RoleWrite.cases.lastAdmin.make({})
           : RoleWrite.cases.changed.make({ person: person.value })
       }
@@ -189,7 +190,7 @@ export const PeopleStoreD1: Layer.Layer<PeopleStore, never, SqlClient.SqlClient 
           // ends their access at once; the stamp keeps them out of every list.
           unlinkMember({ org, member: write.member, at: write.audit.createdAt })
         ]).pipe(Effect.orDie)
-        if (unlinked.length > 0) return RemoveWrite.cases.removed.make({})
+        if (A.isReadonlyArrayNonEmpty(unlinked)) return RemoveWrite.cases.removed.make({})
         const still = yield* find({ organization: org, member: write.member })
         return O.isSome(still) ? RemoveWrite.cases.lastAdmin.make({}) : RemoveWrite.cases.missing.make({})
       }

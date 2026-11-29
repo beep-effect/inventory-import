@@ -1,6 +1,10 @@
-// What is left of the day's calls, as the server and a screen will read it from `AllowanceToday`: forty less what the
-// state's day took when that day is today, and all forty on any other day, so after midnight UTC the count reads full
-// before anyone takes a call. And the day number `dayOf` gives is the one the allowance counts against.
+/**
+ * What is left of the day's calls, as the server and a screen will read it from `AllowanceToday`: forty less what the
+ * state's day took when that day is today, and all forty on any other day, so after midnight UTC the count reads full
+ * before anyone takes a call. And the day number `dayOf` gives is the one the allowance counts against.
+ *
+ * @packageDocumentation
+ */
 import { Story } from "@alchemy.run/domain/Story"
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"

@@ -1,6 +1,10 @@
-// A tab whose storage the browser refuses (a private window refuses even to hand it over; blocked site data refuses
-// every call) still has an id of its own: only a reload of it counts as another tab. The rule that would hurt if
-// wrong: without an id, nothing the tab keeps or sends is told apart from another tab's.
+/**
+ * A tab whose storage the browser refuses (a private window refuses even to hand it over; blocked site data refuses
+ * every call) still has an id of its own: only a reload of it counts as another tab. The rule that would hurt if
+ * wrong: without an id, nothing the tab keeps or sends is told apart from another tab's.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import * as O from "effect/Option"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"

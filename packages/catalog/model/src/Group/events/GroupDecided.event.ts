@@ -1,4 +1,8 @@
-// One event of an act on a group, and what it makes of a group.
+/**
+ * One event of an act on a group, and what it makes of a group.
+ *
+ * @packageDocumentation
+ */
 import * as Domain from "@alchemy.run/domain"
 import { dual } from "effect/Function"
 import { Change } from "../../values/Change.value.ts"

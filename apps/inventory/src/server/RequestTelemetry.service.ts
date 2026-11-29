@@ -1,3 +1,23 @@
+/**
+ * SPANS OUT OF THE WORKER, ONE REQUEST AT A TIME. The Workers runtime refuses to let one request's I/O be awaited from
+ * another: a client built once for the isolate keeps a connection, a batching fiber and timers that belong to the
+ * first request, and after that request has answered they never run again. So each request gets its own: its
+ * handler runs with their tracer (the context handed to the router's web handler, App.layer.ts `toServe`), and once it has
+ * answered and its last span has ended, `done` closes their scope under `waitUntil`, inside the same request, which
+ * sends what they hold.
+ *
+ * Measured on local workerd (`bun run dev`), 2026-11-17, with a stand-in DevTools server counting what arrived:
+ * - one Effect DevTools client for the isolate: connected during the first request, then delivered nothing
+ *   (0 spans of 8 requests and of 6 in two runs; in a third it stopped after 4 of 7);
+ * - one client per request, as here: 8 requests of 8 each delivered every span (12 or 16 span messages, a start and
+ *   an end for each, then a metrics snapshot), answering in 0.03 to 0.06 s after a first one of 0.15 s. With nothing
+ *   listening the client's build waits up to a second for the connection (the first request took 1.08 s), so one
+ *   such miss turns it off for thirty seconds (`devToolsMissedAt`): the next requests took 0.03 to 0.07 s.
+ *
+ * Off, the default, nothing here runs: no client is built, no request waits.
+ *
+ * @packageDocumentation
+ */
 import * as Clock from "effect/Clock"
 import * as Context from "effect/Context"
 import * as Deferred from "effect/Deferred"
@@ -11,23 +31,6 @@ import * as Scope from "effect/Scope"
 import * as Tracer from "effect/Tracer"
 import * as DevTools from "effect/devtools/DevTools"
 import { devToolsSettings } from "./Settings.config.ts"
-
-// SPANS OUT OF THE WORKER, ONE REQUEST AT A TIME. The Workers runtime refuses to let one request's I/O be awaited from
-// another: a client built once for the isolate keeps a connection, a batching fiber and timers that belong to the
-// first request, and after that request has answered they never run again. So each request gets its own: its
-// handler runs with their tracer (the context handed to the router's web handler, App.layer.ts `toServe`), and once it has
-// answered and its last span has ended, `done` closes their scope under `waitUntil`, inside the same request, which
-// sends what they hold.
-//
-// Measured on local workerd (`bun run dev`), 2026-11-17, with a stand-in DevTools server counting what arrived:
-// - one Effect DevTools client for the isolate: connected during the first request, then delivered nothing
-//   (0 spans of 8 requests and of 6 in two runs; in a third it stopped after 4 of 7);
-// - one client per request, as here: 8 requests of 8 each delivered every span (12 or 16 span messages, a start and
-//   an end for each, then a metrics snapshot), answering in 0.03 to 0.06 s after a first one of 0.15 s. With nothing
-//   listening the client's build waits up to a second for the connection (the first request took 1.08 s), so one
-//   such miss turns it off for thirty seconds (`devToolsMissedAt`): the next requests took 0.03 to 0.07 s.
-//
-// Off, the default, nothing here runs: no client is built, no request waits.
 
 /** One request's tracing: the context its handler runs in, and what to run once it has answered. */
 export type RequestScope = {

@@ -1,5 +1,9 @@
-// The two rules the kernel decides with: who may write (`requireRole`, with an agent's cap) and which requests may
-// write at all (`RequestSource.allows`), and how the audit line's `agent` is stored.
+/**
+ * The two rules the kernel decides with: who may write (`requireRole`, with an agent's cap) and which requests may
+ * write at all (`RequestSource.allows`), and how the audit line's `agent` is stored.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"

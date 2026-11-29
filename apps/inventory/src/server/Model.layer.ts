@@ -1,8 +1,12 @@
-// THE MODEL. One structured answer at a time from OpenRouter, through @beep/openrouter: the key, the one retry policy
-// and the five troubles are the driver's. This file is where the app meets it: the settings it is built from, and the
-// contract's words for what will answer (`AiStatus`). Asking, who answered and the rules' answer when no model could
-// are the catalog host's (`@inventory/catalog-host/Model`).
-// The day's allowance is not here: every feature takes a call from it (the access context's `ModelAllowanceGateway`) before it asks.
+/**
+ * THE MODEL. One structured answer at a time from OpenRouter, through @beep/openrouter: the key, the one retry policy
+ * and the five troubles are the driver's. This file is where the app meets it: the settings it is built from, and the
+ * contract's words for what will answer (`AiStatus`). Asking, who answered and the rules' answer when no model could
+ * are the catalog host's (`@inventory/catalog-host/Model`).
+ * The day's allowance is not here: every feature takes a call from it (the access context's `ModelAllowanceGateway`) before it asks.
+ *
+ * @packageDocumentation
+ */
 import { OpenRouter } from "@beep/openrouter/OpenRouter"
 import { ModelPolicy, OpenRouterSettings } from "@beep/openrouter/OpenRouterConfig"
 import { ModelId, ModelStatus, OffReason } from "@beep/openrouter/OpenRouterModel"

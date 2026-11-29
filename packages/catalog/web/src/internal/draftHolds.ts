@@ -1,5 +1,9 @@
-// What a draft holds and knows of the server: the rows out and landed, each row's sides, and the book they change in.
-// Its package's own: every transition of `Draft.state.ts` reads and changes a draft through it.
+/**
+ * What a draft holds and knows of the server: the rows out and landed, each row's sides, and the book they change in.
+ * Its package's own: every transition of `Draft.state.ts` reads and changes a draft through it.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"

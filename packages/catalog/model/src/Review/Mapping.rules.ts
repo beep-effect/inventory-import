@@ -1,5 +1,9 @@
-// Which file column fills which field: by its heading, ignoring case, spaces and punctuation, or as a person chose.
-// The one thing not to break: a heading is matched by name only, never by what the column holds.
+/**
+ * Which file column fills which field: by its heading, ignoring case, spaces and punctuation, or as a person chose.
+ * The one thing not to break: a heading is matched by name only, never by what the column holds.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"

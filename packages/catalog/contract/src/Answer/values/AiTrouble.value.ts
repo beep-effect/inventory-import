@@ -1,5 +1,9 @@
-// Why no model answered: the five troubles the screens have words for. Plain values first, so the browser can take
-// them without the schema.
+/**
+ * Why no model answered: the five troubles the screens have words for. Plain values first, so the browser can take
+ * them without the schema.
+ *
+ * @packageDocumentation
+ */
 import * as S from "effect/Schema"
 
 export const aiTroubles = ["noKey", "refused", "busy", "badAnswer", "down"] as const

@@ -1,4 +1,8 @@
-// A small file of items and three members, for the tests over the in-memory twins: no sample file, no database.
+/**
+ * A small file of items and three members, for the tests over the in-memory twins: no sample file, no database.
+ *
+ * @packageDocumentation
+ */
 import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import { StagedTable, UploadHead } from "@inventory/catalog-contract/Staging/Staged.read"
 import { importsEndpoints } from "@inventory/catalog-model/Import/Imports.handler"

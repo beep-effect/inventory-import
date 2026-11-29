@@ -1,7 +1,11 @@
-// Proves the import's 27 rules for each of its seven commands, for every state and every input. The import also folds
-// `ActCounted` and `GroupCounted`, which only the four decisions record: what they do to these rules is proved in
-// their own tests, and this test says that those two are the only events left to them. It also says that some state
-// lets each command record, and that the code did what the prover read. Seconds, in `prove`.
+/**
+ * Proves the import's 27 rules for each of its seven commands, for every state and every input. The import also folds
+ * `ActCounted` and `GroupCounted`, which only the four decisions record: what they do to these rules is proved in
+ * their own tests, and this test says that those two are the only events left to them. It also says that some state
+ * lets each command record, and that the code did what the prover read. Seconds, in `prove`.
+ *
+ * @packageDocumentation
+ */
 import * as Prove from "@alchemy.run/domain/Prove"
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"

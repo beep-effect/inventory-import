@@ -1,5 +1,9 @@
-// Who made a suggestion: a language model, named, or a fixed rule. A union and its cases are one value, with its
-// constructors.
+/**
+ * Who made a suggestion: a language model, named, or a fixed rule. A union and its cases are one value, with its
+ * constructors.
+ *
+ * @packageDocumentation
+ */
 import * as Tuple from "effect/Tuple"
 import * as S from "effect/Schema"
 import { LiteralKit } from "@beep/schema/LiteralKit"

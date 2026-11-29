@@ -1,7 +1,11 @@
-// What one item of one organization holds. Read as a namespace named `ItemState`: `ItemState.State`,
-// `ItemState.Stored`, `ItemState.guards.Stored`. The record is one text and the version is the id of the change that
-// made it. The item keeps no history: what a replace put over is carried by the event of the replace, and brought
-// back by a restore.
+/**
+ * What one item of one organization holds. Read as a namespace named `ItemState`: `ItemState.State`,
+ * `ItemState.Stored`, `ItemState.guards.Stored`. The record is one text and the version is the id of the change that
+ * made it. The item keeps no history: what a replace put over is carried by the event of the replace, and brought
+ * back by a restore.
+ *
+ * @packageDocumentation
+ */
 import * as S from "effect/Schema"
 import { Fields, Version } from "./ItemText.schema.ts"
 

@@ -1,7 +1,11 @@
-// THE TABLE ASSISTANT. A person types what they want to see; a model (or the fixed rules) answers with changes to
-// their own view of a table, each checked against the catalog the request carried. The one thing not to break: it
-// changes a view, never stored data, and an answer that names a column the table does not have is refused whole.
-// One call is taken from the organization's allowance before the model is asked.
+/**
+ * THE TABLE ASSISTANT. A person types what they want to see; a model (or the fixed rules) answers with changes to
+ * their own view of a table, each checked against the catalog the request carried. The one thing not to break: it
+ * changes a view, never stored data, and an answer that names a column the table does not have is refused whole.
+ * One call is taken from the organization's allowance before the model is asked.
+ *
+ * @packageDocumentation
+ */
 /** What an answer says when there is no key; the panel says once what the rules read (`rulesRead`). */
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { ViewRequest } from "@inventory/catalog-contract/Assistant/View.payload"

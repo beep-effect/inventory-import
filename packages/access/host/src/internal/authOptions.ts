@@ -1,3 +1,13 @@
+/**
+ * Better Auth's configuration, in one place for the Worker (SignIn.route.ts), the schema script
+ * (scripts/auth-schema.mjs) and the tests, so the tables the migration creates are the tables this config needs.
+ *
+ * The one thing not to break: the organisation plugin shares the app's `organization` and `member` tables, and
+ * its roles are exactly the app's three. `member.role` has a CHECK constraint, so a fourth role is refused by the
+ * database before any handler sees it.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -12,13 +22,6 @@ import { organization } from "better-auth/plugins/organization"
 import { memberAc, ownerAc } from "better-auth/plugins/organization/access"
 import { SignUpEmail } from "@inventory/access-model/Session/values/SignUpEmail.value"
 import { signUpClosedMessage } from "@inventory/access-model/Session/SignUp.rules"
-
-// Better Auth's configuration, in one place for the Worker (SignIn.route.ts), the schema script
-// (scripts/auth-schema.mjs) and the tests, so the tables the migration creates are the tables this config needs.
-//
-// The one thing not to break: the organisation plugin shares the app's `organization` and `member` tables, and
-// its roles are exactly the app's three. `member.role` has a CHECK constraint, so a fourth role is refused by the
-// database before any handler sees it.
 
 /**
  * The app's roles as organisation-plugin roles. An admin holds every plugin permission (the plugin's owner), so

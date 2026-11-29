@@ -1,25 +1,29 @@
-// The stack test (goals/alchemy-uptake, step 4): the app's own stack, as `bun run dev:alchemy` declares it, deployed
-// on Alchemy's local providers by its test harness, then used over HTTP as a person would: a test account signs in
-// with its cookie, imports items_clean.csv through the same upload and confirm the screen sends, and reads its 25
-// items back. The one thing not to break: the sign-in secret the stack mints is in no file the run writes. The state
-// is in memory; the local runtime still writes its databases under `.alchemy/local` here, so the run's own database
-// is removed when it ends (it holds the test accounts' password hashes and the run's sessions).
-//
-// Beside it, the harness test of the model's Worker (Benjamin, 2026-11-26, "Beside the stack test"; host-03, access-01,
-// access-02), sent to the local address `alchemy dev` gives that Worker (localhost:1338, "Restate for dev:alchemy",
-// 2026-11-27), as the site's Worker will send it over the binding: a `TakeCall` sent with the cookie the site handed
-// at sign-in is decided as that member, one with no cookie is refused `NotSignedIn`; and a `watch` opened with the
-// cookie is closed once its verdict runs out after a sign-out ("One minute at most"; about ten seconds later than
-// that under `alchemy dev`, said where it is checked), its reconnect refused `NotSignedIn`. It holds
-// what no fast test can: the binding names the stack hands the Worker, the Secure-cookie setting, the D1 database
-// both Workers read and the Durable Objects host.
-//
-// And the harness test of the hosted half (tests-13, host-06's check): one list of calls, sent to the model's Worker
-// on Durable Objects and to the same composition in memory (`modelsOn` on `Domain.InMemory`, judged over the site's
-// own sessions), answers the same, refusal by refusal; the site's forwarding route (host-04) reads the view the calls
-// made, over HTTP and as a live read at the member's own address, refuses a live read at somebody else's address with
-// the lookup's sentence, and refuses a call from another site. What it does not hold: a deployed stage's Secure
-// cookie, and a page in a browser (the headless look on `bun run dev` holds that).
+/**
+ * The stack test (goals/alchemy-uptake, step 4): the app's own stack, as `bun run dev:alchemy` declares it, deployed
+ * on Alchemy's local providers by its test harness, then used over HTTP as a person would: a test account signs in
+ * with its cookie, imports items_clean.csv through the same upload and confirm the screen sends, and reads its 25
+ * items back. The one thing not to break: the sign-in secret the stack mints is in no file the run writes. The state
+ * is in memory; the local runtime still writes its databases under `.alchemy/local` here, so the run's own database
+ * is removed when it ends (it holds the test accounts' password hashes and the run's sessions).
+ *
+ * Beside it, the harness test of the model's Worker (Benjamin, 2026-11-26, "Beside the stack test"; host-03, access-01,
+ * access-02), sent to the local address `alchemy dev` gives that Worker (localhost:1338, "Restate for dev:alchemy",
+ * 2026-11-27), as the site's Worker will send it over the binding: a `TakeCall` sent with the cookie the site handed
+ * at sign-in is decided as that member, one with no cookie is refused `NotSignedIn`; and a `watch` opened with the
+ * cookie is closed once its verdict runs out after a sign-out ("One minute at most"; about ten seconds later than
+ * that under `alchemy dev`, said where it is checked), its reconnect refused `NotSignedIn`. It holds
+ * what no fast test can: the binding names the stack hands the Worker, the Secure-cookie setting, the D1 database
+ * both Workers read and the Durable Objects host.
+ *
+ * And the harness test of the hosted half (tests-13, host-06's check): one list of calls, sent to the model's Worker
+ * on Durable Objects and to the same composition in memory (`modelsOn` on `Domain.InMemory`, judged over the site's
+ * own sessions), answers the same, refusal by refusal; the site's forwarding route (host-04) reads the view the calls
+ * made, over HTTP and as a live read at the member's own address, refuses a live read at somebody else's address with
+ * the lookup's sentence, and refuses a call from another site. What it does not hold: a deployed stage's Secure
+ * cookie, and a page in a browser (the headless look on `bun run dev` holds that).
+ *
+ * @packageDocumentation
+ */
 import * as Cloudflare from "@alchemy.run/cloudflare"
 import * as Test from "@alchemy.run/test/Vitest"
 import InventoryDev, { localStackState } from "@beep/infra/InventoryDev"

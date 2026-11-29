@@ -1,3 +1,17 @@
+/**
+ * THE PAGE'S TRACE CONTEXT. A request gets a span, and sends its trace context (`traceparent`), only once the
+ * exporters are plugged in (./Telemetry.layer.ts). The first requests of a page leave before they are: their spans would
+ * never be sent, and the Worker's spans for them would name a parent no collector receives. Measured on 2026-11-17,
+ * 38 of 96 traces in Tempo were such orphans. With DevTools on in development the page keeps its spans from the
+ * start, so DevTools sees every request; those first requests' Worker spans can then name a parent that is not sent.
+ *
+ * It is read from the runtime by every client the page runs there, the API client's own included, so no client needs
+ * to be built differently. A model's client is the exception: its protocol (Effect RPC) puts the caller's span in
+ * every call it sends and in a live read's address, past the HTTP client's switch, so its protocol is given the same
+ * switch (`traceContextHeld`).
+ *
+ * @packageDocumentation
+ */
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Match from "effect/Match"
@@ -6,17 +20,6 @@ import * as HttpClient from "effect/http/HttpClient"
 import * as RpcClient from "effect/rpc/RpcClient"
 import type * as RpcMessage from "effect/rpc/RpcMessage"
 import { BrowserSettings, publicSettings } from "./Settings.config.ts"
-
-// THE PAGE'S TRACE CONTEXT. A request gets a span, and sends its trace context (`traceparent`), only once the
-// exporters are plugged in (./Telemetry.layer.ts). The first requests of a page leave before they are: their spans would
-// never be sent, and the Worker's spans for them would name a parent no collector receives. Measured on 2026-11-17,
-// 38 of 96 traces in Tempo were such orphans. With DevTools on in development the page keeps its spans from the
-// start, so DevTools sees every request; those first requests' Worker spans can then name a parent that is not sent.
-//
-// It is read from the runtime by every client the page runs there, the API client's own included, so no client needs
-// to be built differently. A model's client is the exception: its protocol (Effect RPC) puts the caller's span in
-// every call it sends and in a live read's address, past the HTTP client's switch, so its protocol is given the same
-// switch (`traceContextHeld`).
 
 let sending = false
 

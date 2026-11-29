@@ -1,14 +1,18 @@
-// Who is signed in, as atoms, read through the browser HTTP boundary: this module is in the sign-in screen's first
-// download, without the API client or contract. The answer is decoded by a module of its own
-// (./internal/Session.decode.ts), asked for as this module loads, beside the first session request. The rule this file
-// protects: the session is asked for once per page load and shared; it is asked again after signing in, creating an
-// organization, switching organization, and when the server says this page's idea of who is signed in is out of date.
-// One page is one member's: asked again, the page keeps the member it had, and an answer that is somebody else, another
-// organization or nobody leaves the page (a full page load, as signing out is), so nothing a person typed, chose or
-// read is there for whoever is next. Only the person's own switch of organization goes on without one, as Benjamin
-// decided (2026-11-19, "atoms, the reads after a sign-out or a switch"): a switch back shows the rows at once. Every tab
-// of the browser shares one session cookie, so each sign-in, sign-out, switch and session found ended is said to the
-// other tabs (`changedKey` in localStorage), and each of them asks again at once, as it does when it is shown again.
+/**
+ * Who is signed in, as atoms, read through the browser HTTP boundary: this module is in the sign-in screen's first
+ * download, without the API client or contract. The answer is decoded by a module of its own
+ * (./internal/Session.decode.ts), asked for as this module loads, beside the first session request. The rule this file
+ * protects: the session is asked for once per page load and shared; it is asked again after signing in, creating an
+ * organization, switching organization, and when the server says this page's idea of who is signed in is out of date.
+ * One page is one member's: asked again, the page keeps the member it had, and an answer that is somebody else, another
+ * organization or nobody leaves the page (a full page load, as signing out is), so nothing a person typed, chose or
+ * read is there for whoever is next. Only the person's own switch of organization goes on without one, as Benjamin
+ * decided (2026-11-19, "atoms, the reads after a sign-out or a switch"): a switch back shows the rows at once. Every tab
+ * of the browser shares one session cookie, so each sign-in, sign-out, switch and session found ended is said to the
+ * other tabs (`changedKey` in localStorage), and each of them asks again at once, as it does when it is shown again.
+ *
+ * @packageDocumentation
+ */
 import { betterAuthClient } from "@beep/better-auth/Client"
 import { Credentials } from "@beep/better-auth/ClientSchema"
 import type { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
@@ -137,7 +141,7 @@ const takeEnded = (who: O.Option<Member>): O.Option<string> => {
     const parts = Str.split(text, "\n")
     return O.flatMap(O.all({ of: A.get(parts, 0), at: A.get(parts, 1) }), ({ of, at }) => {
       const here = Str.startsWith("/")(at) && !Str.startsWith("//")(at)
-      return of !== "" && of === keyOfMember(who) && here ? O.some(at) : O.none()
+      return Str.isNonEmpty(of) && of === keyOfMember(who) && here ? O.some(at) : O.none()
     })
   })
 }

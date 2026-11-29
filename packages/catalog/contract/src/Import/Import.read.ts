@@ -1,6 +1,10 @@
-// An import as the screens read it: its view, its result row by row, its history of confirms and take-backs, what
-// a take-back would do, the open and the past imports, and the changed values the activity view lists. Every number
-// here is read back from what is stored.
+/**
+ * An import as the screens read it: its view, its result row by row, its history of confirms and take-backs, what
+ * a take-back would do, the open and the past imports, and the changed values the activity view lists. Every number
+ * here is read back from what is stored.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"

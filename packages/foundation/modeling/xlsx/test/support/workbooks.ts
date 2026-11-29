@@ -1,5 +1,9 @@
-// Workbooks built from hand-written parts, each named for what it holds. A test asks for one by name and gets its
-// bytes; nothing binary is committed, so what a fixture holds can be read here.
+/**
+ * Workbooks built from hand-written parts, each named for what it holds. A test asks for one by name and gets its
+ * bytes; nothing binary is committed, so what a fixture holds can be read here.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"

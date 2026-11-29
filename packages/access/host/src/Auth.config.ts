@@ -9,6 +9,7 @@ import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 
 import * as S from "effect/Schema"
+import * as P from "effect/Predicate"
 import { PublicUrl } from "@beep/better-auth/BetterAuthConfig"
 import { SignUpSetting } from "@inventory/access-model/Session/values/SignUpSetting.value"
 import { SignUpInvited, SignUpOpen } from "@inventory/access-model/Session/values/SignUpRule.value"
@@ -18,7 +19,7 @@ import { testAccountPassword } from "./internal/TestAccounts.ts"
 const optionalUrl = (name: string) =>
   Config.schema(S.Union([S.Literal(""), PublicUrl]), name).pipe(
     Config.withDefault(""),
-    Config.map((url) => (url === "" ? O.none() : O.some(url)))
+    Config.map((url) => (P.isString(url) ? O.none() : O.some(url)))
   )
 
 /**

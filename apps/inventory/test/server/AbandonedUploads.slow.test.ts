@@ -1,6 +1,10 @@
-// A begin deletes the organization's uploads left unfinished for over an hour, in SQL, by comparing the stored moment
-// with a cut-off. On a fresh D1, at any two moments: an upload begun earlier is still there after a second begin
-// exactly when it began less than an hour before it.
+/**
+ * A begin deletes the organization's uploads left unfinished for over an hour, in SQL, by comparing the stored moment
+ * with a cut-off. On a fresh D1, at any two moments: an upload begun earlier is still there after a second begin
+ * exactly when it began less than an hour before it.
+ *
+ * @packageDocumentation
+ */
 import { expect, layer } from "@effect/vitest"
 import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import { StagedHead } from "@inventory/catalog-contract/Staging/Staged.read"

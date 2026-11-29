@@ -1,7 +1,11 @@
-// The vocabulary literal decodes strictly through `Vocabulary`, and gate 4's rules find nothing in it when the
-// exception list holds `Role` (decision 97) and `Party` (decision 176) and the decision log answers 97, 111 and 176.
-// Gate 4's own test reads the real log and the committed list; this test holds the literal itself: the thread's terms
-// with the party slice's steps 9 to 12 (goals/party-slice PLAN), at version 0.2.0 (decision 144).
+/**
+ * The vocabulary literal decodes strictly through `Vocabulary`, and gate 4's rules find nothing in it when the
+ * exception list holds `Role` (decision 97) and `Party` (decision 176) and the decision log answers 97, 111 and 176.
+ * Gate 4's own test reads the real log and the committed list; this test holds the literal itself: the thread's terms
+ * with the party slice's steps 9 to 12 (goals/party-slice PLAN), at version 0.2.0 (decision 144).
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import { Vocabulary } from "@beep/vocabulary/Model"
 import { coherenceFindings, ExceptionList } from "@beep/vocabulary/Rules"

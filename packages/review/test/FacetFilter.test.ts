@@ -1,6 +1,10 @@
-// The filter control of one facet, drawn on a table that holds rows. The rule a wrong result breaks without a word:
-// the column handed to the control must keep its table. When it lost it (a spread of the column drops `table`, which
-// is not an own property), the control threw as it was drawn and the Review step showed nothing.
+/**
+ * The filter control of one facet, drawn on a table that holds rows. The rule a wrong result breaks without a word:
+ * the column handed to the control must keep its table. When it lost it (a spread of the column drops `table`, which
+ * is not an own property), the control threw as it was drawn and the Review step showed nothing.
+ *
+ * @packageDocumentation
+ */
 import { assertDefined } from "@effect/vitest/utils"
 import { constructTable } from "@tanstack/react-table"
 import type { ColumnDef } from "@tanstack/react-table"

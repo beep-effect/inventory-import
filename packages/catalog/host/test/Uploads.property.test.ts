@@ -1,6 +1,10 @@
-// What an upload's statements bind. A begin drops the organization's uploads begun before a cut-off, in SQL, by
-// comparing the stored text with the bound one. The property reads the text as it is bound, so it holds for what SQL
-// really sees.
+/**
+ * What an upload's statements bind. A begin drops the organization's uploads begun before a cut-off, in SQL, by
+ * comparing the stored text with the bound one. The property reads the text as it is bound, so it holds for what SQL
+ * really sees.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import { AbandonedBefore, UploadInsert } from "@inventory/catalog-host/ImportRows"

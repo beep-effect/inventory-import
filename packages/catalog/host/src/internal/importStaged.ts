@@ -1,4 +1,8 @@
-// The staged file and the decisions saved with its draft, as read back: a part of `ImportStore.adapter.ts`.
+/**
+ * The staged file and the decisions saved with its draft, as read back: a part of `ImportStore.adapter.ts`.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"

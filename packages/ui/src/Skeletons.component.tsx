@@ -1,3 +1,10 @@
+/**
+ * Skeletons of what is on its way, each drawn in the same boxes as the real thing (the same frame, header row and
+ * 36px rows; the same page header; the review's own bands), so nothing on the screen moves when the data arrives.
+ * Kept free of the table and review code, so a page whose code is still loading can show one.
+ *
+ * @packageDocumentation
+ */
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Effect from "effect/Effect"
@@ -18,10 +25,6 @@ import {
 } from "@inventory/ui/components/sticky-table"
 import { useAtomValue } from "@effect/atom-react"
 import { isNarrow } from "@inventory/ui/ContentWidth"
-
-// Skeletons of what is on its way, each drawn in the same boxes as the real thing (the same frame, header row and
-// 36px rows; the same page header; the review's own bands), so nothing on the screen moves when the data arrives.
-// Kept free of the table and review code, so a page whose code is still loading can show one.
 
 /** One grey bar of a cell, in one of three widths so the rows do not look stamped; at the right in a number column. */
 function Bar(props: { readonly seed: number; readonly right?: boolean | undefined }) {

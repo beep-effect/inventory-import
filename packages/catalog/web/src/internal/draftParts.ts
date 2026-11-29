@@ -1,5 +1,9 @@
-// The parts of a row's decision that rest on a column, and the revision each was made on: what a match takes back.
-// Its package's own: `Draft.state.ts` and the files beside this one read a decision's parts through it.
+/**
+ * The parts of a row's decision that rest on a column, and the revision each was made on: what a match takes back.
+ * Its package's own: `Draft.state.ts` and the files beside this one read a decision's parts through it.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"

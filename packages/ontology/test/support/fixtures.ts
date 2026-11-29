@@ -1,8 +1,12 @@
-// What gate 8 reads besides the lift: every hand-written fixture text, each by its file's name, the party slice's
-// questions, and the committed OWL file every question walks over (decision 27). The party slice's fixtures and
-// queries live in the packet (`explorations/erp-ontology/assets/requirements/cq/`, decision 36 and PLAN "Choices
-// made"); the thread's stay in the package. A hand-written fixture is added here when it is committed, or guard 3 does
-// not read it.
+/**
+ * What gate 8 reads besides the lift: every hand-written fixture text, each by its file's name, the party slice's
+ * questions, and the committed OWL file every question walks over (decision 27). The party slice's fixtures and
+ * queries live in the packet (`explorations/erp-ontology/assets/requirements/cq/`, decision 36 and PLAN "Choices
+ * made"); the thread's stay in the package. A hand-written fixture is added here when it is committed, or guard 3 does
+ * not read it.
+ *
+ * @packageDocumentation
+ */
 import bareTypeFixture from "../../../../explorations/erp-ontology/assets/requirements/cq/bare-type.fixture.ttl?raw"
 import bareTypePlanted from "../../../../explorations/erp-ontology/assets/requirements/cq/bare-type.planted.rq?raw"
 import tradingFixture from "../../../../explorations/erp-ontology/assets/requirements/cq/CQ-P01.fixture.ttl?raw"

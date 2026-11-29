@@ -1,7 +1,11 @@
-// Where the app meets the model (src/server/Model.layer.ts): the settings decide what will answer and the status says so in
-// the contract's words; a model's answer names who gave it; every failure reaches the screen as one of the five
-// sentences, never the provider's own words; and with no model the feature's rules answer. The driver's own rules
-// (retries, timeouts, a bad answer asked once) are tested in packages/drivers/openrouter.
+/**
+ * Where the app meets the model (src/server/Model.layer.ts): the settings decide what will answer and the status says so in
+ * the contract's words; a model's answer names who gave it; every failure reaches the screen as one of the five
+ * sentences, never the provider's own words; and with no model the feature's rules answer. The driver's own rules
+ * (retries, timeouts, a bad answer asked once) are tested in packages/drivers/openrouter.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, layer } from "@effect/vitest"
 import { OpenRouter } from "@beep/openrouter/OpenRouter"
 import * as A from "effect/Array"

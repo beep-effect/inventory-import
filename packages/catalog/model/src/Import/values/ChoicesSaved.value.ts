@@ -1,4 +1,8 @@
-// What saving an import's column choices did.
+/**
+ * What saving an import's column choices did.
+ *
+ * @packageDocumentation
+ */
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 /**

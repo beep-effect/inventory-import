@@ -1,5 +1,9 @@
-// The catalog's HTTP contract: imports, items and the table assistant. The app adds these groups to its `Api`,
-// which gives them the `/api/v1` prefix, the same-origin rule and the problem documents.
+/**
+ * The catalog's HTTP contract: imports, items and the table assistant. The app adds these groups to its `Api`,
+ * which gives them the `/api/v1` prefix, the same-origin rule and the problem documents.
+ *
+ * @packageDocumentation
+ */
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint"

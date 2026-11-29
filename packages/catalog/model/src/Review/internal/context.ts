@@ -1,5 +1,9 @@
-// What every rule of the review reads: the rows of the file as items, what is stored, and the decisions in force.
-// Its package's own: `Review.rules.ts` builds one for each review and hands it to the rules.
+/**
+ * What every rule of the review reads: the rows of the file as items, what is stored, and the decisions in force.
+ * Its package's own: `Review.rules.ts` builds one for each review and hands it to the rules.
+ *
+ * @packageDocumentation
+ */
 import { Field, fields, fieldLabels } from "@inventory/catalog-contract/values/Field.value"
 import { StagedRow, StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"

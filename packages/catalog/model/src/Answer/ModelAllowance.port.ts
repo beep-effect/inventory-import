@@ -1,6 +1,10 @@
-// The day's allowance of model calls, as the catalog needs it: one call taken before a model is asked. The allowance
-// is the usage context's to keep; the host translates (`ModelAllowanceViaUsage`), so nothing here knows how many
-// calls a day there are or where they are counted.
+/**
+ * The day's allowance of model calls, as the catalog needs it: one call taken before a model is asked. The allowance
+ * is the usage context's to keep; the host translates (`ModelAllowanceViaUsage`), so nothing here knows how many
+ * calls a day there are or where they are counted.
+ *
+ * @packageDocumentation
+ */
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { CurrentActor } from "@inventory/kernel/Actor"
 import * as Context from "effect/Context"

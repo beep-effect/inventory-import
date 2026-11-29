@@ -1,5 +1,9 @@
-// A file handed to the person from the page: its text is made when they ask for it, never kept in a link while they
-// do not.
+/**
+ * A file handed to the person from the page: its text is made when they ask for it, never kept in a link while they
+ * do not.
+ *
+ * @packageDocumentation
+ */
 
 /**
  * Saves text as a CSV file from the browser, under the name given. The text is made by the caller at the press, so a

@@ -1,6 +1,10 @@
-// Removing an import while the address names it (its own Upload step, or its review in another tab of the same page):
-// the page leaves that address first, or it would go on asking the server for an import that is gone. An address that
-// names another import, or none, is left as it is.
+/**
+ * Removing an import while the address names it (its own Upload step, or its review in another tab of the same page):
+ * the page leaves that address first, or it would go on asking the server for an import that is gone. An address that
+ * names another import, or none, is left as it is.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"

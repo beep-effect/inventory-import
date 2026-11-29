@@ -1,6 +1,10 @@
-// A moment the server recorded travels as ISO text, and the text is what a store compares (`createdAt < before`) and
-// what a list is sorted by. So the text of any two moments the schema accepts sorts exactly as the moments do, and a
-// moment whose ISO text would not (a year past 9999 is written `+010000-…`, a year before 0 `-000001-…`) is refused.
+/**
+ * A moment the server recorded travels as ISO text, and the text is what a store compares (`createdAt < before`) and
+ * what a list is sorted by. So the text of any two moments the schema accepts sorts exactly as the moments do, and a
+ * moment whose ISO text would not (a year past 9999 is written `+010000-…`, a year before 0 `-000001-…`) is refused.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import { Instant } from "@inventory/kernel/Text"
 import * as Arbitrary from "effect/Arbitrary"

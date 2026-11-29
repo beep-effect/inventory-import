@@ -1,5 +1,9 @@
-// When the review offers "Suggest fixes": for a row that cannot be imported, and for a heading no field reads while
-// a field still has no column. Never for a file with nothing a suggestion could settle.
+/**
+ * When the review offers "Suggest fixes": for a row that cannot be imported, and for a heading no field reads while
+ * a field still has no column. Never for a file with nothing a suggestion could settle.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import { digest, offersSuggestions, questions } from "@inventory/catalog-model/Suggestion/Suggest.rules"
 import { review, noHistory } from "@inventory/catalog-model/Review/Review.rules"

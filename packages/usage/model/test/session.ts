@@ -1,8 +1,12 @@
-// The session the Api tests run behind: the server half of `Session`, which in a test reads who is signed in from one
-// header naming a person below, and refuses a call with none or with a name it does not know. The hosted half is the
-// kernel's session port, implemented once in the access context's host (Benjamin, 2026-11-26, "A port in the kernel").
-// And the usage model in memory, with its view's `validate` over a member record the test keeps, in which a person can
-// be removed.
+/**
+ * The session the Api tests run behind: the server half of `Session`, which in a test reads who is signed in from one
+ * header naming a person below, and refuses a call with none or with a name it does not know. The hosted half is the
+ * kernel's session port, implemented once in the access context's host (Benjamin, 2026-11-26, "A port in the kernel").
+ * And the usage model in memory, with its view's `validate` over a member record the test keeps, in which a person can
+ * be removed.
+ *
+ * @packageDocumentation
+ */
 import * as Domain from "@alchemy.run/domain"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"

@@ -1,4 +1,8 @@
-// The item editor's complete state and the form it opens: a closed editor holds no optional pieces.
+/**
+ * The item editor's complete state and the form it opens: a closed editor holds no optional pieces.
+ *
+ * @packageDocumentation
+ */
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"

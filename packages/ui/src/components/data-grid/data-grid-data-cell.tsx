@@ -1,8 +1,12 @@
-// Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 2); no longer as its registry has it.
-// Whether a cell is drawn as a preview while the grid scrolls is worked out by the cell's own atom (upstream kept it in
-// state set during the draw); a written cell writes its value through a ref callback that subscribes to the table's
-// cell and lets go when the node goes (upstream's layout effect); a custom cell is drawn again on each update of its
-// cell by an atom that subscribes (upstream's reducer and effect). The `memo` compare functions are upstream's.
+/**
+ * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 2); no longer as its registry has it.
+ * Whether a cell is drawn as a preview while the grid scrolls is worked out by the cell's own atom (upstream kept it in
+ * state set during the draw); a written cell writes its value through a ref callback that subscribes to the table's
+ * cell and lets go when the node goes (upstream's layout effect); a custom cell is drawn again on each update of its
+ * cell by an atom that subscribes (upstream's reducer and effect). The `memo` compare functions are upstream's.
+ *
+ * @packageDocumentation
+ */
 "use client"
 
 import { flexRender } from "@tanstack/react-table"

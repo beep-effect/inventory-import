@@ -1,9 +1,13 @@
-// A cell can hold 32,767 characters, and a reason quotes the cell it is about. A row with a long cell and a second
-// problem is left out with a reason that names both, and the confirm and the Result answer: the write takes the plan's
-// reason as it is, and a reason longer than the result reads (a version that quoted whole cells) is read with its long
-// quoted values shortened, so every problem still reads. A SKU and a name a full cell long are stored and read back whole:
-// the outcome's place has no bound of its own, and the pieces it travels in are cut by their bytes. On the real handlers
-// and SQL, a fresh D1.
+/**
+ * A cell can hold 32,767 characters, and a reason quotes the cell it is about. A row with a long cell and a second
+ * problem is left out with a reason that names both, and the confirm and the Result answer: the write takes the plan's
+ * reason as it is, and a reason longer than the result reads (a version that quoted whole cells) is read with its long
+ * quoted values shortened, so every problem still reads. A SKU and a name a full cell long are stored and read back whole:
+ * the outcome's place has no bound of its own, and the pieces it travels in are cut by their bytes. On the real handlers
+ * and SQL, a fresh D1.
+ *
+ * @packageDocumentation
+ */
 import { layer } from "@effect/vitest"
 import { assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"

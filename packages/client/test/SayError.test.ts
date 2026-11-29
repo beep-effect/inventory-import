@@ -1,5 +1,9 @@
-// What the person reads when something fails. The rule that would hurt if wrong: no status code, URL, stack or
-// provider text ever reaches the screen, and a request refused for several fields names every one of them at once.
+/**
+ * What the person reads when something fails. The rule that would hurt if wrong: no status code, URL, stack or
+ * provider text ever reaches the screen, and a request refused for several fields names every one of them at once.
+ *
+ * @packageDocumentation
+ */
 import * as HttpClientError from "effect/http/HttpClientError"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"

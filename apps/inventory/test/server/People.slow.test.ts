@@ -1,6 +1,10 @@
-// Who may add, promote and remove people, checked through the real handlers and SQL. The users are written
-// straight into the `user` table the way sign-up would, because this file is about membership, not passwords
-// (those are in Auth.http.test.ts).
+/**
+ * Who may add, promote and remove people, checked through the real handlers and SQL. The users are written
+ * straight into the `user` table the way sign-up would, because this file is about membership, not passwords
+ * (those are in Auth.http.test.ts).
+ *
+ * @packageDocumentation
+ */
 import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"

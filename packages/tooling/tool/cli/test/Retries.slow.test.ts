@@ -1,8 +1,12 @@
-// The retries are said aloud, and a hang is never passed by one: the real test runner over two small tests, with the
-// repository's own `realTime` and reporter (vitest.shared.ts, vitest.retries.ts). Slow, because it starts vitest.
-//
-// Vitest shows a retry condition only the last error of a try. A hook that fails after a test ran out of time is
-// that last error, so vitest tries the test again and it can pass: the reporter is what fails the run.
+/**
+ * The retries are said aloud, and a hang is never passed by one: the real test runner over two small tests, with the
+ * repository's own `realTime` and reporter (vitest.shared.ts, vitest.retries.ts). Slow, because it starts vitest.
+ *
+ * Vitest shows a retry condition only the last error of a try. A hook that fails after a test ran out of time is
+ * that last error, so vitest tries the test again and it can pass: the reporter is what fails the run.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"

@@ -1,7 +1,11 @@
-// A ticket that is new, then open, then closed, with every case told the way a schema tells it: the union's own
-// `guards`, `isAnyOf`, `match` and `matchOrElse`, `Schema.is`, and `constTrue` and `constFalse`
-// as the answers. That reading is what the patch is about. Each function decides one rule that holds and one that is
-// broken on purpose, so a prover that read the function as anything else would lose one of the two.
+/**
+ * A ticket that is new, then open, then closed, with every case told the way a schema tells it: the union's own
+ * `guards`, `isAnyOf`, `match` and `matchOrElse`, `Schema.is`, and `constTrue` and `constFalse`
+ * as the answers. That reading is what the patch is about. Each function decides one rule that holds and one that is
+ * broken on purpose, so a prover that read the function as anything else would lose one of the two.
+ *
+ * @packageDocumentation
+ */
 import * as Domain from "@alchemy.run/domain"
 import { constFalse, constTrue } from "effect/Function"
 import * as S from "effect/Schema"

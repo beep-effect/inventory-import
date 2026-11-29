@@ -1,6 +1,10 @@
-// "Suggest what the rules cannot" through the real handlers and SQL, with no key: the rules answer, the suggestions
-// are stored once however often they are asked for, nothing about the rows changes until the person accepts one,
-// and a viewer cannot ask.
+/**
+ * "Suggest what the rules cannot" through the real handlers and SQL, with no key: the rules answer, the suggestions
+ * are stored once however often they are asked for, nothing about the rows changes until the person accepts one,
+ * and a viewer cannot ask.
+ *
+ * @packageDocumentation
+ */
 import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"

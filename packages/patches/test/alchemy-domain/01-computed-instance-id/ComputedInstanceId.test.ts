@@ -1,6 +1,10 @@
-// The test of `alchemy-domain/01-computed-instance-id.patch`. Without the patch the rule below is "not proved", with
-// the sentence "the real code keeps Card.ACardKeepsItsAuthor on it" and no state: the prover replays the solver's
-// answer on the stream `Card/`, and the real `keyOf` reads `Card//`.
+/**
+ * The test of `alchemy-domain/01-computed-instance-id.patch`. Without the patch the rule below is "not proved", with
+ * the sentence "the real code keeps Card.ACardKeepsItsAuthor on it" and no state: the prover replays the solver's
+ * answer on the stream `Card/`, and the real `keyOf` reads `Card//`.
+ *
+ * @packageDocumentation
+ */
 import * as Prove from "@alchemy.run/domain/Prove"
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"

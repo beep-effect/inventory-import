@@ -1,6 +1,10 @@
-// The one command of an allowance: the rejections only it returns, and what the allowance decides of it. No command
-// starts a day and nothing is scheduled: the first call of a later day counts 1 against that day (decision 25: "the
-// 40 come back together at 00:00 UTC").
+/**
+ * The one command of an allowance: the rejections only it returns, and what the allowance decides of it. No command
+ * starts a day and nothing is scheduled: the first call of a later day counts 1 against that day (decision 25: "the
+ * 40 come back together at 00:00 UTC").
+ *
+ * @packageDocumentation
+ */
 import * as Domain from "@alchemy.run/domain"
 import { Role } from "@inventory/kernel/Role"
 import { dailyModelCalls } from "@inventory/usage-contract/Allowance/ModelCall.payload"

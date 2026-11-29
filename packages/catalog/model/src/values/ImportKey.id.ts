@@ -1,4 +1,8 @@
-// An import's id as every block of the review's model takes it: the import, its rows and its groups are keyed by it.
+/**
+ * An import's id as every block of the review's model takes it: the import, its rows and its groups are keyed by it.
+ *
+ * @packageDocumentation
+ */
 import * as S from "effect/Schema"
 
 /**

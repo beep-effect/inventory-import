@@ -1,3 +1,12 @@
+/**
+ * WHAT THE TABLE ASSISTANT MAY ASK OF A TABLE, AND NOTHING MORE. A person types what they want to see; a model (or the
+ * fixed rules) answers with a `ViewCommand`: sort, filter, search, show or hide a column, clear. The command changes
+ * the person's own view of a table, never stored data. The one thing not to break: every column and operator in an
+ * answer is checked against the catalog the request carried (`checkCommand`), and an answer that names anything else
+ * is refused whole, with a sentence, never applied in part.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
@@ -16,12 +25,6 @@ import {
 import { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values/ColumnCatalog.value"
 import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
 import { dual } from "effect/Function"
-// WHAT THE TABLE ASSISTANT MAY ASK OF A TABLE, AND NOTHING MORE. A person types what they want to see; a model (or the
-// fixed rules) answers with a `ViewCommand`: sort, filter, search, show or hide a column, clear. The command changes
-// the person's own view of a table, never stored data. The one thing not to break: every column and operator in an
-// answer is checked against the catalog the request carried (`checkCommand`), and an answer that names anything else
-// is refused whole, with a sentence, never applied in part.
-
 const nothing = "so nothing was changed."
 const quoted = (text: string) => `“${text}”`
 

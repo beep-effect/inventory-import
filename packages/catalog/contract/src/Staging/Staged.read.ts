@@ -1,5 +1,9 @@
-// A file as it is staged for review: the fields of an item a column can fill, and the table of typed cells, its
-// columns and its notes. The one thing not to break: a staged cell is what the file said, never a corrected value.
+/**
+ * A file as it is staged for review: the fields of an item a column can fill, and the table of typed cells, its
+ * columns and its notes. The one thing not to break: a staged cell is what the file said, never a corrected value.
+ *
+ * @packageDocumentation
+ */
 import * as S from "effect/Schema"
 import { nullAsNone } from "@inventory/kernel/Wire"
 import { RowNumber } from "../values/RowNumber.value.ts"

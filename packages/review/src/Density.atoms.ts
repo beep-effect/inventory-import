@@ -1,4 +1,8 @@
-// The table's row height, kept in this browser. Its own file, with no screen in it, so the rule is tested without one.
+/**
+ * The table's row height, kept in this browser. Its own file, with no screen in it, so the rule is tested without one.
+ *
+ * @packageDocumentation
+ */
 import * as S from "effect/Schema"
 import * as Atom from "effect/reactivity/Atom"
 import { keptRuntime } from "./internal/keptStore.ts"

@@ -1,5 +1,9 @@
-// The Effect imports of one source file, read from its syntax tree: what is wrong with them, and the file written the
-// house way. The tree is the parser's plain data, read here as records of unknown values.
+/**
+ * The Effect imports of one source file, read from its syntax tree: what is wrong with them, and the file written the
+ * house way. The tree is the parser's plain data, read here as records of unknown values.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"

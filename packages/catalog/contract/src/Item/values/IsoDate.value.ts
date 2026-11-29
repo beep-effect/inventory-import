@@ -1,5 +1,9 @@
-// A day on the calendar, written year-month-day, as a pattern and as the import's own reading of a year, a month and
-// a day.
+/**
+ * A day on the calendar, written year-month-day, as a pattern and as the import's own reading of a year, a month and
+ * a day.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Str from "effect/String"

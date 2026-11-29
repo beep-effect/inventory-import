@@ -1,10 +1,14 @@
-// What the person has done so far on a screen, kept in this browser so a hard refresh or a closed tab never makes
-// them repeat it: the step they were on, the file they chose, and their decisions with the undo history behind them.
-// The rules this file protects: progress belongs to one person in one organization (another member, or the same person
-// in another organization, never sees it); what is read back is decoded, so a draft from an older version is never
-// shown half (it reads as none, and the next write replaces it); and Confirm clears it. The decisions are small and
-// go to localStorage through an atom per key (`SavedProgress.hook.ts`); the file itself is a Blob in IndexedDB,
-// written once when it is chosen and read again by the worker on return.
+/**
+ * What the person has done so far on a screen, kept in this browser so a hard refresh or a closed tab never makes
+ * them repeat it: the step they were on, the file they chose, and their decisions with the undo history behind them.
+ * The rules this file protects: progress belongs to one person in one organization (another member, or the same person
+ * in another organization, never sees it); what is read back is decoded, so a draft from an older version is never
+ * shown half (it reads as none, and the next write replaces it); and Confirm clears it. The decisions are small and
+ * go to localStorage through an atom per key (`SavedProgress.hook.ts`); the file itself is a Blob in IndexedDB,
+ * written once when it is chosen and read again by the worker on return.
+ *
+ * @packageDocumentation
+ */
 import * as S from "effect/Schema"
 import * as A from "effect/Array"
 import type * as DateTime from "effect/DateTime"

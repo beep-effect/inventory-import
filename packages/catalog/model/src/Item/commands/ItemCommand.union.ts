@@ -1,4 +1,8 @@
-// Every command the item decides, as one union told by its `_tag`.
+/**
+ * Every command the item decides, as one union told by its `_tag`.
+ *
+ * @packageDocumentation
+ */
 import * as S from "effect/Schema"
 import type { ConfirmKey, Fields, OrganizationKey, SkuKey, SourcePart, SourceRow, Version } from "../ItemText.schema.ts"
 import * as CreateItem from "./CreateItem.command.ts"

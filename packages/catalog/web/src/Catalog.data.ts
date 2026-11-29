@@ -1,6 +1,10 @@
-// The reactivity keys of the catalog screens' reads (`@inventory/client/Api`). The rule this file protects: every key
-// a catalog write makes stale is named here, so a write asks again exactly what it changed. A read asks again when any
-// one of its keys is said to have changed, so two reads share a key only where one change makes both stale.
+/**
+ * The reactivity keys of the catalog screens' reads (`@inventory/client/Api`). The rule this file protects: every key
+ * a catalog write makes stale is named here, so a write asks again exactly what it changed. A read asks again when any
+ * one of its keys is said to have changed, so two reads share a key only where one change makes both stale.
+ *
+ * @packageDocumentation
+ */
 
 /**
  * The keys the catalog screens cache under. A confirm changes the items, the changed values, the activity and the

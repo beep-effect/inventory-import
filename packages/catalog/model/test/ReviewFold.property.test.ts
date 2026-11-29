@@ -1,9 +1,13 @@
-// The fold that reads a row through its groups (`Review/ReviewFold.rules.ts`), on the contract's `RowDecision`: one
-// example for each rule of the fold and each kind of patch, then properties over any instances. What these hold: a
-// group taken back gives no row anything, a row decided after a group keeps its whole decision, groups are laid by
-// their number and not by how they are listed, the whole fold is each row's own reading, and a group's two texts
-// carry its parts there and back. That the fold equals what the screen's `act` holds is the fold test of the web
-// package (`packages/catalog/web/test/ReviewModelFold.fold.test.ts`), which reads this same module.
+/**
+ * The fold that reads a row through its groups (`Review/ReviewFold.rules.ts`), on the contract's `RowDecision`: one
+ * example for each rule of the fold and each kind of patch, then properties over any instances. What these hold: a
+ * group taken back gives no row anything, a row decided after a group keeps its whole decision, groups are laid by
+ * their number and not by how they are listed, the whole fold is each row's own reading, and a group's two texts
+ * carry its parts there and back. That the fold equals what the screen's `act` holds is the fold test of the web
+ * package (`packages/catalog/web/test/ReviewModelFold.fold.test.ts`), which reads this same module.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import { decisionOf, RowDecision } from "@inventory/catalog-contract/Import/Decision.payload"
 import { placeKept, placeLeftOut } from "@inventory/catalog-contract/Import/values/RowPlace.value"

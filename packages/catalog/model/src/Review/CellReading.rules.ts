@@ -1,6 +1,10 @@
-// How one cell of a file is read: a cost, a count, a day, a size, the vendors, the tags, and the other readings a
-// cell may have. These keep their trims and case changes on purpose: here a trimmed or re-cased value is a proposal
-// the person sees as before and after, never a silent decode.
+/**
+ * How one cell of a file is read: a cost, a count, a day, a size, the vendors, the tags, and the other readings a
+ * cell may have. These keep their trims and case changes on purpose: here a trimmed or re-cased value is a proposal
+ * the person sees as before and after, never a silent decode.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
 import * as Data from "effect/Data"

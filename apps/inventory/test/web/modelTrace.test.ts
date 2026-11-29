@@ -1,11 +1,15 @@
-// The page's trace context on a model's calls (web-08, src/web/lib/TraceContext.layer.ts `traceContextHeld`). Until the
-// page's exporters are plugged in, a call and a live read of the usage model reach the model without the page's span,
-// so the model's spans name no parent that no collector received, and the page sends no span for them; once they are,
-// each carries the page's span, and the model's span for it is a child of a span the page sent. The usage model's
-// member client is the page's own (`usageClientOver`), over the protocol in process instead of the socket, to the
-// model hosted in memory behind the model Worker's own session (`modelsOn`). In process the model's spans are made by
-// the caller's tracer, so the page's recorder sees them too, and what reached the model is read where the protocol
-// hands it over.
+/**
+ * The page's trace context on a model's calls (web-08, src/web/lib/TraceContext.layer.ts `traceContextHeld`). Until the
+ * page's exporters are plugged in, a call and a live read of the usage model reach the model without the page's span,
+ * so the model's spans name no parent that no collector received, and the page sends no span for them; once they are,
+ * each carries the page's span, and the model's span for it is a child of a span the page sent. The usage model's
+ * member client is the page's own (`usageClientOver`), over the protocol in process instead of the socket, to the
+ * model hosted in memory behind the model Worker's own session (`modelsOn`). In process the model's spans are made by
+ * the caller's tracer, so the page's recorder sees them too, and what reached the model is read where the protocol
+ * hands it over.
+ *
+ * @packageDocumentation
+ */
 import { expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
