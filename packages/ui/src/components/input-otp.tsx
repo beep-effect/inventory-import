@@ -1,6 +1,12 @@
+// Local change: held to the atoms rule (goals/atoms, "The kit on atoms", batch 3), React's values imported by name and
+// the library's context kept; no longer as its registry has it.
 "use client"
 
-import * as React from "react"
+import {
+  // input-otp's own context: the library hands each slot its character, caret and focus through it.
+  // oxlint-disable-next-line no-restricted-imports
+  useContext
+} from "react"
 import { cn } from "cn"
 import { OTPInput, OTPInputContext } from "input-otp"
 import { MinusIcon } from "lucide-react"
@@ -33,7 +39,7 @@ function InputOTPSlot({
 }: React.ComponentProps<"div"> & {
   index: number
 }) {
-  const inputOTPContext = React.useContext(OTPInputContext)
+  const inputOTPContext = useContext(OTPInputContext)
   const { char, hasFakeCaret, isActive } = inputOTPContext?.slots[index] ?? {}
 
   return (

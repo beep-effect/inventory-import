@@ -1,4 +1,5 @@
-import { useMemo } from "react"
+// Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 3); no longer as its registry has it.
+import * as A from "effect/Array"
 import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "cn"
 
@@ -172,7 +173,8 @@ function FieldError({
 }: React.ComponentProps<"div"> & {
   errors?: Array<{ message?: string } | undefined>
 }) {
-  const content = useMemo(() => {
+  // A plain value (local change): it was a memo of the children and errors, which are new in each draw of a caller.
+  const content = (() => {
     if (children) {
       return children
     }
@@ -181,7 +183,8 @@ function FieldError({
       return null
     }
 
-    const uniqueErrors = [...new Map(errors.map((error) => [error?.message, error])).values()]
+    // One per message, in the order first said (local change: was a native Map, which kept the last of each).
+    const uniqueErrors = A.dedupeWith(errors, (a, b) => a?.message === b?.message)
 
     if (uniqueErrors?.length == 1) {
       return uniqueErrors[0]?.message
@@ -192,7 +195,7 @@ function FieldError({
         {uniqueErrors.map((error, index) => error?.message && <li key={index}>{error.message}</li>)}
       </ul>
     )
-  }, [children, errors])
+  })()
 
   if (!content) {
     return null
