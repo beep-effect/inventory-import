@@ -92,7 +92,11 @@ What stopped a project, and what was done:
    has a configuration error of its own (TS5096, `allowImportingTsExtensions` without `noEmit`), which is blocking.
    Which projects were checked also changed with the files asked about. Fixed in `.fallowrc.jsonc`:
    `typeAware.projects` names the 64 tsconfig files that compile files (all but the root's and the app's, which only
-   reference others). A new tsconfig is added there; a candidate in no listed project reports `no-project`.
+   reference others). fallow takes the list as paths, not globs, and a candidate in no listed project only counts
+   as `no-project`, which fails nothing, so the list is held by a law: `bun run fallow-projects:check` (`beep laws
+   fallow-projects`, in `bun run check`) fails when a tsconfig git would commit compiles files and is not named, and
+   when a named path is no such tsconfig. A profile (`tsconfig.base.json`), a tsconfig that only references others
+   (`"files": []` and no `include`) and one in a folder of fallow's `ignorePatterns` (the scratchpad) are left out.
 2. **A type the Cloudflare SDK declares twice.** cloudflare 5.2.0, which wrangler pins, declares
    `FileFromPathOptions` twice in `_shims/index.d.ts` (TS2300, twice). `skipLibCheck` hides it from the type-check,
    but fallow counts every binding diagnostic, so it blocked the five projects that reach wrangler's types:

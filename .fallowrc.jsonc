@@ -32,8 +32,10 @@
   // The TypeScript projects `--type-aware` checks (decision 9): every tsconfig that compiles files, so a symbol is
   // looked for in every project that can use it. Named, because without a list fallow asks TypeScript for each file's
   // project, and for the tests of most packages TypeScript gives an inferred project of its own: the nearest
-  // tsconfig.json leaves out test/, and the test projects the root's tsconfig.json references are not found. A new
-  // tsconfig is added here; a candidate in a file no project here holds is reported as `no-project`.
+  // tsconfig.json leaves out test/, and the test projects the root's tsconfig.json references are not found. fallow
+  // takes paths, not globs, and only counts a candidate in a file no project here holds as `no-project`, so
+  // `bun run fallow-projects:check` (part of `bun run check`) fails until a new tsconfig that compiles files is added
+  // here, and when a path here names none.
   "typeAware": {
     "projects": [
       "apps/inventory/scripts/tsconfig.json",
