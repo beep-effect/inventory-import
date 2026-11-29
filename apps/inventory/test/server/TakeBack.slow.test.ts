@@ -14,11 +14,12 @@ import clean from "../../public/samples/items_clean.csv?raw"
 import messy from "../../public/samples/items_messy.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
 import { noHistory, review } from "@inventory/catalog-domain/Review/Review.rules"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+import { decisionFromFlags, ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import { ImportEvent } from "@inventory/catalog-contract/Import/Import.read"
 import { as, TypedApp } from "./support/app.ts"
 import { stage } from "./support/files.ts"
 import { upload } from "./support/upload.ts"
+import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 
 layer(TypedApp)("a take-back after two confirms", (it) => {
   it.effect("says every item it removed, in its event and in the audit trail, and Items is empty", () =>
@@ -29,7 +30,13 @@ layer(TypedApp)("a take-back after two confirms", (it) => {
       const staged = yield* upload({ client, table }).pipe(marcus)
       const params = { id: staged.id }
       const first = yield* client.imports
-        .commit({ params, payload: { revision: staged.revision, madeOn: {}, set: {}, clear: [] } })
+        .commit({
+          params,
+          payload: ConfirmRequest.make(
+            { revision: staged.revision, madeOn: {}, set: {}, clear: [] },
+            { disableChecks: true }
+          )
+        })
         .pipe(marcus)
       const firstResultOption = first.result
       assertTrue(O.isSome(firstResultOption), "expected firstResult to be present")
@@ -45,12 +52,15 @@ layer(TypedApp)("a take-back after two confirms", (it) => {
       const second = yield* client.imports
         .commit({
           params,
-          payload: {
-            revision: reopened.revision,
-            madeOn: { "row-55": reopened.revision },
-            set: { "row-55": decisionFromFlags({ accepted: ["unitCost"] }) },
-            clear: []
-          }
+          payload: ConfirmRequest.make(
+            {
+              revision: reopened.revision,
+              madeOn: { "row-55": reopened.revision },
+              set: { "row-55": decisionFromFlags({ accepted: ["unitCost"] }) },
+              clear: []
+            },
+            { disableChecks: true }
+          )
         })
         .pipe(marcus)
       expect([second.takeBack.confirms.length, second.takeBack.removable]).toEqual([2, 156])
@@ -99,7 +109,10 @@ const replaceRow2 = Effect.fn("test.replaceRow2")(function* () {
   yield* client.imports
     .commit({
       params: { id: first.id },
-      payload: { revision: first.revision, madeOn: {}, set: {}, clear: [] }
+      payload: ConfirmRequest.make(
+        { revision: first.revision, madeOn: {}, set: {}, clear: [] },
+        { disableChecks: true }
+      )
     })
     .pipe(marcus)
   const copy = Str.replace(
@@ -111,12 +124,15 @@ const replaceRow2 = Effect.fn("test.replaceRow2")(function* () {
   const replaced = yield* client.imports
     .commit({
       params: { id: second.id },
-      payload: {
-        revision: second.revision,
-        madeOn: { "row-2": second.revision },
-        set: { "row-2": decisionFromFlags({ stored: "replace" }) },
-        clear: []
-      }
+      payload: ConfirmRequest.make(
+        {
+          revision: second.revision,
+          madeOn: { "row-2": second.revision },
+          set: { "row-2": decisionFromFlags({ stored: "replace" }) },
+          clear: []
+        },
+        { disableChecks: true }
+      )
     })
     .pipe(marcus)
   const replacedResultOption = replaced.result
@@ -184,7 +200,7 @@ layer(TypedApp)("a take-back of an import whose replaced item was edited since",
       yield* client.items
         .edit({
           params: { id: insert.id },
-          payload: {
+          payload: ItemEdit.make({
             revision: insert.revision,
             name: "Oak Foam Insert, edited",
             description: insert.description,
@@ -196,7 +212,7 @@ layer(TypedApp)("a take-back of an import whose replaced item was edited since",
             stocking: insert.stocking,
             lotTracked: insert.lotTracked,
             firstReceivedOn: insert.firstReceivedOn
-          }
+          })
         })
         .pipe(marcus)
       const before = yield* client.imports.get({ params: { id: second.id } }).pipe(marcus)

@@ -5,7 +5,7 @@
  * @packageDocumentation
  */
 import { describe, expect, it } from "@effect/vitest"
-import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { maxSaid, said } from "@inventory/catalog-domain/Review/CellReading.rules"
@@ -38,19 +38,23 @@ const headings = [
   "Vendors (JSON)"
 ] as const
 
-const tableOf = (lines: ReadonlyArray<ReadonlyArray<string>>): StagedTable => ({
-  fileName: "long.csv",
-  kind: "csv",
-  sheet: O.none(),
-  headerRowNumber: 1,
-  columns: A.map(headings, (label, index) => StagedColumn.make({ index, letter: "A", label })),
-  notes: [],
-  rows: A.map(lines, (line, index) => ({
-    rowNumber: index + 2,
-    // Unchecked, as the literal it replaced was: a cell past the bound by one (`${at}${full}` for two-digit `at`) stays one.
-    cells: A.map(line, (text) => StagedCell.make({ text, shown: O.none() }, { disableChecks: true }))
-  }))
-})
+const tableOf = (lines: ReadonlyArray<ReadonlyArray<string>>): StagedTable =>
+  StagedTable.make(
+    {
+      fileName: "long.csv",
+      kind: "csv",
+      sheet: O.none(),
+      headerRowNumber: 1,
+      columns: A.map(headings, (label, index) => StagedColumn.make({ index, letter: "A", label })),
+      notes: [],
+      rows: A.map(lines, (line, index) => ({
+        rowNumber: index + 2,
+        // Unchecked, as the literal it replaced was: a cell past the bound by one (`${at}${full}` for two-digit `at`) stays one.
+        cells: A.map(line, (text) => StagedCell.make({ text, shown: O.none() }, { disableChecks: true }))
+      }))
+    },
+    { disableChecks: true }
+  )
 
 const draft = ImportId.make("00000000-0000-4000-8000-000000000001")
 

@@ -18,38 +18,45 @@ import { AccessMemoryRef } from "../internal/memory.ts"
 const $I = $AccessDomainId.create("Activity/AuditTrailStore")
 
 /**
+ * What the audit trail's read side does: an organization's recent lines, and how many it has.
+ *
+ * @category ports
+ */
+export interface AuditTrailStoreShape {
+  /** The organization's newest 500 lines, newest first. */
+  readonly recent: (organization: OrganizationId) => Effect.Effect<ReadonlyArray<Activity>>
+  /** How many lines the organization has: the status endpoint's proof that the database answers for this tenant. */
+  readonly count: (organization: OrganizationId) => Effect.Effect<number>
+}
+
+/**
  * Reads of one organization's audit trail.
  *
  * @category ports
  */
-export class AuditTrailStore extends Context.Service<
-  AuditTrailStore,
-  {
-    /** The organization's newest 500 lines, newest first. */
-    readonly recent: (organization: OrganizationId) => Effect.Effect<ReadonlyArray<Activity>>
-    /** How many lines the organization has: the status endpoint's proof that the database answers for this tenant. */
-    readonly count: (organization: OrganizationId) => Effect.Effect<number>
-  }
->()($I`AuditTrailStore`) {
+export class AuditTrailStore extends Context.Service<AuditTrailStore, AuditTrailStoreShape>()($I`AuditTrailStore`) {
   /** The audit trail over the shared in-memory state. */
   static readonly memory: Layer.Layer<AuditTrailStore, never, AccessMemoryRef> = Layer.effect(
     AuditTrailStore,
     Effect.gen(function* () {
       const ref = yield* AccessMemoryRef
-      const of = Effect.fnUntraced(function* (organization: OrganizationId) {
+      const of = Effect.fnUntraced(function* (organization: OrganizationId): Effect.fn.Return<ReadonlyArray<Activity>> {
         const state = yield* Ref.get(ref)
         return A.filter(state.lines, (line) => line.organizationId === organization)
       })
-      return AuditTrailStore.of({
-        recent: Effect.fn("Activities.recent")(function* (organization: OrganizationId) {
-          const lines = yield* of(organization)
-          return A.take(A.reverse(lines), 500)
-        }),
-        count: Effect.fn("Activities.count")(function* (organization: OrganizationId) {
-          const lines = yield* of(organization)
-          return lines.length
-        })
+      const recent: AuditTrailStoreShape["recent"] = Effect.fn("Activities.recent")(function* (
+        organization: OrganizationId
+      ): Effect.fn.Return<ReadonlyArray<Activity>> {
+        const lines = yield* of(organization)
+        return A.take(A.reverse(lines), 500)
       })
+      const count: AuditTrailStoreShape["count"] = Effect.fn("Activities.count")(function* (
+        organization: OrganizationId
+      ): Effect.fn.Return<number> {
+        const lines = yield* of(organization)
+        return lines.length
+      })
+      return AuditTrailStore.of({ recent, count })
     })
   )
 }

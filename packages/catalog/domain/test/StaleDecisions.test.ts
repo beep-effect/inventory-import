@@ -7,11 +7,11 @@ import { dual } from "effect/Function"
 // match itself (a stored decision dropped in its write), over the in-memory twins. The same scenarios run on D1 in the
 // app's Rematch slow test.
 import { describe, expect, it, layer } from "@effect/vitest"
-import { ColumnMove } from "@inventory/catalog-contract/Import/Mapping.read"
-import type { MappingChoice } from "@inventory/catalog-contract/Import/Mapping.read"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+import { ColumnMove, MappingChoice } from "@inventory/catalog-contract/Import/Mapping.read"
+import { decisionFromFlags, ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/Decision.payload"
 import { AcceptsTakenBack } from "@inventory/catalog-contract/Import/Import.rejection"
+import { StagedHead } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
@@ -109,7 +109,13 @@ const seeded = Effect.gen(function* () {
   const imports = yield* importsEndpoints
   const first = yield* stage(stocked).pipe(as(marcus))
   yield* imports
-    .commit({ params: { id: first.id }, payload: { revision: first.revision, madeOn: {}, set: {}, clear: [] } })
+    .commit({
+      params: { id: first.id },
+      payload: ConfirmRequest.make(
+        { revision: first.revision, madeOn: {}, set: {}, clear: [] },
+        { disableChecks: true }
+      )
+    })
     .pipe(as(marcus))
   const saving = yield* stage(reviewed).pipe(as(marcus))
   const matching = yield* stage(reviewed).pipe(as(marcus))
@@ -141,12 +147,18 @@ const scenario = Effect.fn("scenario")(function* (input: {
     )
   yield* rematch(saving.id)
   const saved = yield* imports
-    .decide({ params: { id: saving.id }, payload: { over: {}, madeOn, set, clear: [] } })
+    .decide({
+      params: { id: saving.id },
+      payload: SaveRequest.make({ over: {}, madeOn, set, clear: [] }, { disableChecks: true })
+    })
     .pipe(as(marcus))
   const afterSave = yield* imports.get({ params: { id: saving.id } }).pipe(as(marcus))
   const refused = yield* Effect.flip(
     imports
-      .commit({ params: { id: saving.id }, payload: { revision: afterSave.revision, madeOn, set, clear: [] } })
+      .commit({
+        params: { id: saving.id },
+        payload: ConfirmRequest.make({ revision: afterSave.revision, madeOn, set, clear: [] }, { disableChecks: true })
+      })
       .pipe(as(marcus))
   )
   const stillOpen = yield* imports.get({ params: { id: saving.id } }).pipe(as(marcus))
@@ -154,7 +166,10 @@ const scenario = Effect.fn("scenario")(function* (input: {
   yield* imports
     .decide({
       params: { id: matching.id },
-      payload: { over: {}, madeOn: R.map(set, () => matching.revision), set, clear: [] }
+      payload: SaveRequest.make(
+        { over: {}, madeOn: R.map(set, () => matching.revision), set, clear: [] },
+        { disableChecks: true }
+      )
     })
     .pipe(as(marcus))
   yield* rematch(matching.id)
@@ -202,21 +217,24 @@ describe("a request's earlier tries, held", () => {
     then: replace,
     now: replace
   }
-  const { rows: _rows, ...head } = reviewed
+  const { rows: _rows, ...fromTable } = reviewed
+  const head = StagedHead.make(fromTable)
   const net = column("Net cost")
-  const choice = (index: number, at: number): MappingChoice => ({
-    field: "unitCost",
-    column: O.some(index),
-    by: "person",
-    at
-  })
-  const move = (was: number, index: number, at: number): ColumnMove => ({
-    field: "unitCost",
-    at,
-    was: O.some(was),
-    column: O.some(index),
-    knownFrom: O.none()
-  })
+  const choice = (index: number, at: number): MappingChoice =>
+    MappingChoice.make({
+      field: "unitCost",
+      column: O.some(index),
+      by: "person",
+      at
+    })
+  const move = (was: number, index: number, at: number): ColumnMove =>
+    ColumnMove.make({
+      field: "unitCost",
+      at,
+      was: O.some(was),
+      column: O.some(index),
+      knownFrom: O.none()
+    })
   // A match of unit cost to "Net cost", asked of a draft at revision 4.
   const firstTry = heldToTries({
     earlier: O.none(),
@@ -262,7 +280,7 @@ describe("a request's earlier tries, held", () => {
   })
 
   it("hold it down across another person's pick of the column a field already reads, which changes none", () => {
-    const pinned: MappingChoice = { field: "name", column: O.some(column("name")), by: "person", at: 0 }
+    const pinned = MappingChoice.make({ field: "name", column: O.some(column("name")), by: "person", at: 0 })
     expect(later({ choices: [pinned, choice(net, 6)], moves: [move(column("unit_cost"), net, 6)], made: 5 })).toEqual(
       []
     )
@@ -285,10 +303,13 @@ describe("a request's earlier tries, held", () => {
 })
 
 describe("the column a field read at a past revision, and when it moved", () => {
-  const { rows: _rows, ...staged } = reviewed
+  const { rows: _rows, ...fromTable } = reviewed
+  const staged = StagedHead.make(fromTable)
   it("a field moved off its column by another field's match moves too, stamped with the same revision", () => {
     // Name takes the column headed "uom": the unit has no other heading, so it reads no column from then on.
-    const after: ReadonlyArray<MappingChoice> = [{ field: "name", column: O.some(column("uom")), by: "person", at: 4 }]
+    const after: ReadonlyArray<MappingChoice> = [
+      MappingChoice.make({ field: "name", column: O.some(column("uom")), by: "person", at: 4 })
+    ]
     expect(movesOfMatch({ head: staged, before: [], after, kept: [], at: 4 })).toEqual([
       { field: "name", at: 4, was: O.some(column("name")), column: O.some(column("uom")), knownFrom: O.none() },
       { field: "uom", at: 4, was: O.some(column("uom")), column: O.none(), knownFrom: O.none() }
@@ -296,16 +317,18 @@ describe("the column a field read at a past revision, and when it moved", () => 
   })
 
   it("a field matched by hand to the column it already reads does not move", () => {
-    const after: ReadonlyArray<MappingChoice> = [{ field: "name", column: O.some(column("name")), by: "person", at: 4 }]
+    const after: ReadonlyArray<MappingChoice> = [
+      MappingChoice.make({ field: "name", column: O.some(column("name")), by: "person", at: 4 })
+    ]
     expect(movesOfMatch({ head: staged, before: [], after, kept: [], at: 4 })).toEqual([])
   })
 
   it("the first move of a field matched before moves were kept says from which revision its `was` is known", () => {
     const before: ReadonlyArray<MappingChoice> = [
-      { field: "unitCost", column: O.some(column("List cost")), by: "person", at: 4 }
+      MappingChoice.make({ field: "unitCost", column: O.some(column("List cost")), by: "person", at: 4 })
     ]
     const choices: ReadonlyArray<MappingChoice> = [
-      { field: "unitCost", column: O.some(column("Net cost")), by: "person", at: 9 }
+      MappingChoice.make({ field: "unitCost", column: O.some(column("Net cost")), by: "person", at: 9 })
     ]
     const moves = movesOfMatch({ head: staged, before, after: choices, kept: [], at: 9 })
     expect(moves).toEqual([
@@ -327,7 +350,7 @@ describe("the column a field read at a past revision, and when it moved", () => 
     ])
     // The next one is known as any move is.
     const next: ReadonlyArray<MappingChoice> = [
-      { field: "unitCost", column: O.some(column("unit_cost")), by: "person", at: 11 }
+      MappingChoice.make({ field: "unitCost", column: O.some(column("unit_cost")), by: "person", at: 11 })
     ]
     expect(movesOfMatch({ head: staged, before: choices, after: next, kept: moves, at: 11 })).toEqual([
       {
@@ -342,23 +365,23 @@ describe("the column a field read at a past revision, and when it moved", () => 
 
   it("is exact after several re-matches: the `was` of the first move after the revision, else the column now", () => {
     const choices: ReadonlyArray<MappingChoice> = [
-      { field: "unitCost", column: O.some(column("Net cost")), by: "person", at: 7 }
+      MappingChoice.make({ field: "unitCost", column: O.some(column("Net cost")), by: "person", at: 7 })
     ]
     const moves: ReadonlyArray<ColumnMove> = [
-      {
+      ColumnMove.make({
         field: "unitCost",
         at: 4,
         was: O.some(column("unit_cost")),
         column: O.some(column("List cost")),
         knownFrom: O.none()
-      },
-      {
+      }),
+      ColumnMove.make({
         field: "unitCost",
         at: 7,
         was: O.some(column("List cost")),
         column: O.some(column("Net cost")),
         knownFrom: O.none()
-      }
+      })
     ]
     const at = columnAt({ choices, moves, now: columnsOf({ head: staged, choices }) })
     expect([at("unitCost", 3), at("unitCost", 4), at("unitCost", 6), at("unitCost", 7), at("name", 0)]).toEqual([
@@ -380,12 +403,12 @@ describe("the column a field read at a past revision, and when it moved", () => 
 describe("accepts made before their field's column was matched again, as the save and the confirm judge them", () => {
   // Unit cost matched by hand at 12, the unit at 3; each match kept its move, as the stores write them.
   const choices: ReadonlyArray<MappingChoice> = [
-    { field: "unitCost", column: O.some(7), by: "person", at: 12 },
-    { field: "uom", column: O.some(4), by: "person", at: 3 }
+    MappingChoice.make({ field: "unitCost", column: O.some(7), by: "person", at: 12 }),
+    MappingChoice.make({ field: "uom", column: O.some(4), by: "person", at: 3 })
   ]
   const moves: ReadonlyArray<ColumnMove> = [
-    { field: "uom", at: 3, was: O.some(10), column: O.some(4), knownFrom: O.none() },
-    { field: "unitCost", at: 12, was: O.some(5), column: O.some(7), knownFrom: O.none() }
+    ColumnMove.make({ field: "uom", at: 3, was: O.some(10), column: O.some(4), knownFrom: O.none() }),
+    ColumnMove.make({ field: "unitCost", at: 12, was: O.some(5), column: O.some(7), knownFrom: O.none() })
   ]
   const set = flags({
     "row-55": { accepted: ["unitCost", "uom"], edits: { name: "Steel Tube 1in" } },
@@ -430,10 +453,10 @@ describe("accepts made before their field's column was matched again, as the sav
 
   it("are stale too when their field only moved off its column (another field took it), with no choice of its own", () => {
     const made = withoutStaleDecisions({
-      choices: [{ field: "name", column: O.some(4), by: "person", at: 6 }],
+      choices: [MappingChoice.make({ field: "name", column: O.some(4), by: "person", at: 6 })],
       moves: [
-        { field: "name", at: 6, was: O.some(1), column: O.some(4), knownFrom: O.none() },
-        { field: "uom", at: 6, was: O.some(4), column: O.none(), knownFrom: O.none() }
+        ColumnMove.make({ field: "name", at: 6, was: O.some(1), column: O.some(4), knownFrom: O.none() }),
+        ColumnMove.make({ field: "uom", at: 6, was: O.some(4), column: O.none(), knownFrom: O.none() })
       ],
       madeOn: { "row-55": 5 },
       set: flags({ "row-55": { accepted: ["uom"] } }),
@@ -444,7 +467,9 @@ describe("accepts made before their field's column was matched again, as the sav
 })
 
 describe("each kind of decision judged on its row's revision", () => {
-  const choices: ReadonlyArray<MappingChoice> = [{ field: "sku", column: O.some(7), by: "person", at: 5 }]
+  const choices: ReadonlyArray<MappingChoice> = [
+    MappingChoice.make({ field: "sku", column: O.some(7), by: "person", at: 5 })
+  ]
   const set = flags({
     "row-2": { stored: "replace", accepted: ["name"], reverted: ["uom"] },
     "row-4": { kept: true },
@@ -471,7 +496,7 @@ describe("each kind of decision judged on its row's revision", () => {
 
   it("after another field's re-match: a Replace only where `changed` names its row, with that field", () => {
     const moved: ReadonlyArray<ColumnMove> = [
-      { field: "unitCost", at: 5, was: O.some(5), column: O.some(8), knownFrom: O.none() }
+      ColumnMove.make({ field: "unitCost", at: 5, was: O.some(5), column: O.some(8), knownFrom: O.none() })
     ]
     const both = flags({ "row-2": { stored: "replace" }, "row-3": { stored: "keep" } })
     const made = withoutStaleDecisions({
@@ -555,11 +580,23 @@ describe("a Replace or Keep-stored across a re-match of another column", () => {
         const replace = flags({ "row-3": { stored: "replace" } })
         // Made while the cost read "unit_cost" (9.00, as "Net cost" reads): the comparison is the same, it stands.
         const before = yield* imports
-          .decide({ params, payload: { over: {}, madeOn: { "row-3": saving.revision }, set: replace, clear: [] } })
+          .decide({
+            params,
+            payload: SaveRequest.make(
+              { over: {}, madeOn: { "row-3": saving.revision }, set: replace, clear: [] },
+              { disableChecks: true }
+            )
+          })
           .pipe(as(marcus))
         // Made while it read "List cost" (3, the stored cost): the comparison changed, it is taken back.
         const between = yield* imports
-          .decide({ params, payload: { over: {}, madeOn: { "row-3": once.revision }, set: replace, clear: [] } })
+          .decide({
+            params,
+            payload: SaveRequest.make(
+              { over: {}, madeOn: { "row-3": once.revision }, set: replace, clear: [] },
+              { disableChecks: true }
+            )
+          })
           .pipe(as(marcus))
         expect([before.notApplied, between.notApplied]).toEqual([
           [],
@@ -575,7 +612,13 @@ describe("a Replace or Keep-stored across a re-match of another column", () => {
           const imports = yield* importsEndpoints
           const first = yield* stage(stocked).pipe(as(marcus))
           yield* imports
-            .commit({ params: { id: first.id }, payload: { revision: first.revision, madeOn: {}, set: {}, clear: [] } })
+            .commit({
+              params: { id: first.id },
+              payload: ConfirmRequest.make(
+                { revision: first.revision, madeOn: {}, set: {}, clear: [] },
+                { disableChecks: true }
+              )
+            })
             .pipe(as(marcus))
           // Each row's cost reads the same under "Net cost" as under "unit_cost", and its unit "EA" under "uom" as "ea"
           // under "Pack unit", which a rule writes in capitals: neither re-match changes how a row compares. Row 2
@@ -592,24 +635,24 @@ describe("a Replace or Keep-stored across a re-match of another column", () => {
           })
           // Both fields matched again after the rows were decided on revision 1.
           const choices: ReadonlyArray<MappingChoice> = [
-            { field: "unitCost", column: O.some(column("Net cost")), by: "person", at: 2 },
-            { field: "uom", column: O.some(column("Pack unit")), by: "person", at: 3 }
+            MappingChoice.make({ field: "unitCost", column: O.some(column("Net cost")), by: "person", at: 2 }),
+            MappingChoice.make({ field: "uom", column: O.some(column("Pack unit")), by: "person", at: 3 })
           ]
           const moves = [
-            {
+            ColumnMove.make({
               field: "unitCost" as const,
               at: 2,
               was: O.some(column("unit_cost")),
               column: O.some(column("Net cost")),
               knownFrom: O.none()
-            },
-            {
+            }),
+            ColumnMove.make({
               field: "uom" as const,
               at: 3,
               was: O.some(column("uom")),
               column: O.some(column("Pack unit")),
               knownFrom: O.none()
-            }
+            })
           ]
           const madeOn = { "row-2": 1, "row-3": 1 }
           const changed = comparisonsChanged({
@@ -636,24 +679,24 @@ describe("a Replace or Keep-stored across a re-match of another column", () => {
         ])
         const view = yield* stage(table).pipe(as(marcus))
         const choices: ReadonlyArray<MappingChoice> = [
-          { field: "uom", column: O.some(column("Pack unit")), by: "person", at: 2 },
-          { field: "unitCost", column: O.some(column("Net cost")), by: "person", at: 3 }
+          MappingChoice.make({ field: "uom", column: O.some(column("Pack unit")), by: "person", at: 2 }),
+          MappingChoice.make({ field: "unitCost", column: O.some(column("Net cost")), by: "person", at: 3 })
         ]
         const moves = [
-          {
+          ColumnMove.make({
             field: "uom" as const,
             at: 2,
             was: O.some(column("uom")),
             column: O.some(column("Pack unit")),
             knownFrom: O.none()
-          },
-          {
+          }),
+          ColumnMove.make({
             field: "unitCost" as const,
             at: 3,
             was: O.some(column("unit_cost")),
             column: O.some(column("Net cost")),
             knownFrom: O.none()
-          }
+          })
         ]
         const questions = comparisonQuestions({
           choices,
@@ -764,7 +807,13 @@ describe("a field matched by hand to the column it already reads", () => {
           const { imports, matching } = yield* seeded
           const params = { id: matching.id }
           yield* imports
-            .decide({ params, payload: { over: {}, madeOn: R.map(set, () => matching.revision), set, clear: [] } })
+            .decide({
+              params,
+              payload: SaveRequest.make(
+                { over: {}, madeOn: R.map(set, () => matching.revision), set, clear: [] },
+                { disableChecks: true }
+              )
+            })
             .pipe(as(marcus))
           yield* picked(matching.id)
           const after = yield* imports.get({ params }).pipe(as(marcus))
@@ -801,12 +850,17 @@ describe("a field matched by hand to the column it already reads", () => {
         const params = { id: saving.id }
         const madeOn = R.map(set, () => saving.revision)
         yield* picked(saving.id)
-        const saved = yield* imports.decide({ params, payload: { over: {}, madeOn, set, clear: [] } }).pipe(as(marcus))
+        const saved = yield* imports
+          .decide({ params, payload: SaveRequest.make({ over: {}, madeOn, set, clear: [] }, { disableChecks: true }) })
+          .pipe(as(marcus))
         expect(saved.notApplied).toEqual([])
         const after = yield* imports.get({ params }).pipe(as(marcus))
         expect(decided(after.decisions, rows)).toEqual(A.map(rows, (row) => R.get(set, row)))
         const confirmed = yield* imports
-          .commit({ params, payload: { revision: after.revision, madeOn, set, clear: [] } })
+          .commit({
+            params,
+            payload: ConfirmRequest.make({ revision: after.revision, madeOn, set, clear: [] }, { disableChecks: true })
+          })
           .pipe(as(marcus))
         expect(confirmed.status).toBe("imported")
       })
@@ -823,7 +877,13 @@ describe("a field matched by hand to the column it already reads", () => {
         const again = yield* match
         expect([again.revision, again.choices]).toEqual([once.revision, once.choices])
         const saved = yield* imports
-          .decide({ params, payload: { over: {}, madeOn: R.map(set, () => once.revision), set, clear: [] } })
+          .decide({
+            params,
+            payload: SaveRequest.make(
+              { over: {}, madeOn: R.map(set, () => once.revision), set, clear: [] },
+              { disableChecks: true }
+            )
+          })
           .pipe(as(marcus))
         expect(saved.notApplied).toEqual([])
       })
@@ -837,12 +897,15 @@ describe("a field matched by hand to the column it already reads", () => {
         const saved = yield* imports
           .decide({
             params,
-            payload: {
-              over: {},
-              madeOn: { "row-2": saving.revision },
-              set: flags({ "row-2": { accepted: ["tags"], reverted: ["tags"] } }),
-              clear: []
-            }
+            payload: SaveRequest.make(
+              {
+                over: {},
+                madeOn: { "row-2": saving.revision },
+                set: flags({ "row-2": { accepted: ["tags"], reverted: ["tags"] } }),
+                clear: []
+              },
+              { disableChecks: true }
+            )
           })
           .pipe(as(marcus))
         expect(saved.notApplied).toEqual([])
@@ -935,15 +998,31 @@ describe("a Replace or Keep-stored on an import matched before moves were kept",
           .match({ params, payload: { field: "unitCost", column: O.some(column("List cost")) } })
           .pipe(as(dana))
         expect([again.revision, again.takenBack]).toEqual([saving.revision + 1, []])
-        const saved = yield* imports.decide({ params, payload: { over: {}, madeOn, set, clear: [] } }).pipe(as(marcus))
+        const saved = yield* imports
+          .decide({ params, payload: SaveRequest.make({ over: {}, madeOn, set, clear: [] }, { disableChecks: true }) })
+          .pipe(as(marcus))
         expect(saved.notApplied).toEqual(named)
         const refused = yield* Effect.flip(
-          imports.commit({ params, payload: { revision: saved.revision, madeOn, set, clear: [] } }).pipe(as(marcus))
+          imports
+            .commit({
+              params,
+              payload: ConfirmRequest.make(
+                { revision: saved.revision, madeOn, set, clear: [] },
+                { disableChecks: true }
+              )
+            })
+            .pipe(as(marcus))
         )
         expect(S.is(AcceptsTakenBack)(refused) ? refused.accepts : refused).toEqual(named)
         // Decided on the revision that match made, the column is known: both stand.
         const since = yield* imports
-          .decide({ params, payload: { over: {}, madeOn: R.map(set, () => saving.revision + 1), set, clear: [] } })
+          .decide({
+            params,
+            payload: SaveRequest.make(
+              { over: {}, madeOn: R.map(set, () => saving.revision + 1), set, clear: [] },
+              { disableChecks: true }
+            )
+          })
           .pipe(as(marcus))
         expect(since.notApplied).toEqual([])
       })
@@ -954,7 +1033,9 @@ describe("a Replace or Keep-stored on an import matched before moves were kept",
         const { imports, matching } = yield* seeded
         const params = { id: matching.id }
         const madeOn = R.map(set, () => matching.revision)
-        yield* imports.decide({ params, payload: { over: {}, madeOn, set, clear: [] } }).pipe(as(marcus))
+        yield* imports
+          .decide({ params, payload: SaveRequest.make({ over: {}, madeOn, set, clear: [] }, { disableChecks: true }) })
+          .pipe(as(marcus))
         yield* matchedLongAgo(matching.id)
         const long = yield* imports.get({ params }).pipe(as(marcus))
         const further = yield* imports
@@ -965,12 +1046,20 @@ describe("a Replace or Keep-stored on an import matched before moves were kept",
           ["unitCost", "stored", ["row-2", "row-3"]]
         ])
         // Made before the match that kept no move: named, though the further match's own move is kept.
-        const before = yield* imports.decide({ params, payload: { over: {}, madeOn, set, clear: [] } }).pipe(as(marcus))
+        const before = yield* imports
+          .decide({ params, payload: SaveRequest.make({ over: {}, madeOn, set, clear: [] }, { disableChecks: true }) })
+          .pipe(as(marcus))
         expect(before.notApplied).toEqual(named)
         // Made since that match, on "List cost": the column is known, and row 2 compares the same under "Net cost".
         const replace = flags({ "row-2": { stored: "replace" } })
         const since = yield* imports
-          .decide({ params, payload: { over: {}, madeOn: { "row-2": long.revision }, set: replace, clear: [] } })
+          .decide({
+            params,
+            payload: SaveRequest.make(
+              { over: {}, madeOn: { "row-2": long.revision }, set: replace, clear: [] },
+              { disableChecks: true }
+            )
+          })
           .pipe(as(marcus))
         expect(since.notApplied).toEqual([])
         // Its moves are kept from here on: a match that changes nothing of row 2 leaves its Replace.
@@ -992,7 +1081,13 @@ describe("a Replace or Keep-stored on an import matched before moves were kept",
           // Decided on "List cost", which the import reads since: row 2 reads 99.00 in every cost column.
           const replace = flags({ "row-2": { stored: "replace" } })
           const saved = yield* imports
-            .decide({ params, payload: { over: {}, madeOn: { "row-2": long.revision }, set: replace, clear: [] } })
+            .decide({
+              params,
+              payload: SaveRequest.make(
+                { over: {}, madeOn: { "row-2": long.revision }, set: replace, clear: [] },
+                { disableChecks: true }
+              )
+            })
             .pipe(as(marcus))
           expect(saved.notApplied).toEqual([])
           const further = yield* imports
@@ -1025,7 +1120,13 @@ describe("a Replace or Keep-stored on an import matched before moves were kept",
           const long = yield* imports.get({ params }).pipe(as(marcus))
           const replace = flags({ "row-2": { stored: "replace" } })
           yield* imports
-            .decide({ params, payload: { over: {}, madeOn: { "row-2": long.revision }, set: replace, clear: [] } })
+            .decide({
+              params,
+              payload: SaveRequest.make(
+                { over: {}, madeOn: { "row-2": long.revision }, set: replace, clear: [] },
+                { disableChecks: true }
+              )
+            })
             .pipe(as(marcus))
           // Description moves to "Pack unit", empty on row 2 as its own column is: the cost was not matched again.
           const other = yield* imports
@@ -1037,7 +1138,13 @@ describe("a Replace or Keep-stored on an import matched before moves were kept",
           ])
           // The confirm carries nothing of its own: the stored Replace is imported as made, not judged again.
           const confirmed = yield* imports
-            .commit({ params, payload: { revision: other.revision, madeOn: {}, set: {}, clear: [] } })
+            .commit({
+              params,
+              payload: ConfirmRequest.make(
+                { revision: other.revision, madeOn: {}, set: {}, clear: [] },
+                { disableChecks: true }
+              )
+            })
             .pipe(as(marcus))
           const result = O.getOrThrow(confirmed.result)
           expect(result.updated).toEqual(1)
@@ -1092,7 +1199,13 @@ describe("a match worked out again because something changed between two tries",
         ).pipe(as(marcus))
         const params = { id: view.id }
         yield* plain
-          .decide({ params, payload: { over: {}, madeOn: { "row-2": view.revision }, set: replace, clear: [] } })
+          .decide({
+            params,
+            payload: SaveRequest.make(
+              { over: {}, madeOn: { "row-2": view.revision }, set: replace, clear: [] },
+              { disableChecks: true }
+            )
+          })
           .pipe(as(marcus))
         const { imports, asked } = yield* interrupted(
           Effect.all(
@@ -1100,13 +1213,19 @@ describe("a match worked out again because something changed between two tries",
               plain
                 .commit({
                   params: { id: first.id },
-                  payload: { revision: first.revision, madeOn: {}, set: {}, clear: [] }
+                  payload: ConfirmRequest.make(
+                    { revision: first.revision, madeOn: {}, set: {}, clear: [] },
+                    { disableChecks: true }
+                  )
                 })
                 .pipe(as(marcus)),
               plain
                 .decide({
                   params,
-                  payload: { over: {}, madeOn: {}, set: flags({ "row-3": { out: true } }), clear: [] }
+                  payload: SaveRequest.make(
+                    { over: {}, madeOn: {}, set: flags({ "row-3": { out: true } }), clear: [] },
+                    { disableChecks: true }
+                  )
                 })
                 .pipe(as(marcus))
             ],
@@ -1141,7 +1260,13 @@ describe("a match worked out again because something changed between two tries",
         const params = { id: view.id }
         const both = flags({ "row-2": { stored: "replace" }, "row-3": { stored: "replace" } })
         yield* plain
-          .decide({ params, payload: { over: {}, madeOn: R.map(both, () => view.revision), set: both, clear: [] } })
+          .decide({
+            params,
+            payload: SaveRequest.make(
+              { over: {}, madeOn: R.map(both, () => view.revision), set: both, clear: [] },
+              { disableChecks: true }
+            )
+          })
           .pipe(as(marcus))
         // Marcus sees the stocked items and presses row 2's Replace again, by way of Keep: the same decision, made again.
         const pressed = (stored: "keep" | "replace") =>
@@ -1149,13 +1274,27 @@ describe("a match worked out again because something changed between two tries",
             plain
               .decide({
                 params,
-                payload: { over: {}, madeOn: { "row-2": now.revision }, set: flags({ "row-2": { stored } }), clear: [] }
+                payload: SaveRequest.make(
+                  {
+                    over: {},
+                    madeOn: { "row-2": now.revision },
+                    set: flags({ "row-2": { stored } }),
+                    clear: []
+                  },
+                  { disableChecks: true }
+                )
               })
               .pipe(as(marcus))
           )
         const { imports, asked } = yield* interrupted(
           plain
-            .commit({ params: { id: first.id }, payload: { revision: first.revision, madeOn: {}, set: {}, clear: [] } })
+            .commit({
+              params: { id: first.id },
+              payload: ConfirmRequest.make(
+                { revision: first.revision, madeOn: {}, set: {}, clear: [] },
+                { disableChecks: true }
+              )
+            })
             .pipe(as(marcus), Effect.andThen(pressed("keep")), Effect.andThen(pressed("replace")), Effect.orDie)
         )
         const matched = yield* imports
@@ -1180,7 +1319,13 @@ describe("a match worked out again because something changed between two tries",
         const plain = yield* importsEndpoints
         const first = yield* stage(stocked).pipe(as(marcus))
         yield* plain
-          .commit({ params: { id: first.id }, payload: { revision: first.revision, madeOn: {}, set: {}, clear: [] } })
+          .commit({
+            params: { id: first.id },
+            payload: ConfirmRequest.make(
+              { revision: first.revision, madeOn: {}, set: {}, clear: [] },
+              { disableChecks: true }
+            )
+          })
           .pipe(as(marcus))
         // Row 2 compares the same under "unit_cost" and "Net cost"; "List cost" says otherwise.
         const view = yield* stage(
@@ -1191,7 +1336,13 @@ describe("a match worked out again because something changed between two tries",
         const params = { id: view.id }
         const decideReplace = Effect.flatMap(plain.get({ params }).pipe(as(marcus)), (now) =>
           plain
-            .decide({ params, payload: { over: {}, madeOn: { "row-2": now.revision }, set: replace, clear: [] } })
+            .decide({
+              params,
+              payload: SaveRequest.make(
+                { over: {}, madeOn: { "row-2": now.revision }, set: replace, clear: [] },
+                { disableChecks: true }
+              )
+            })
             .pipe(as(marcus))
         )
         yield* decideReplace
@@ -1224,7 +1375,13 @@ describe("a save worked out again because something it read changed, and a colum
         const inner = yield* ImportStore
         const first = yield* stage(stocked).pipe(as(marcus))
         yield* plain
-          .commit({ params: { id: first.id }, payload: { revision: first.revision, madeOn: {}, set: {}, clear: [] } })
+          .commit({
+            params: { id: first.id },
+            payload: ConfirmRequest.make(
+              { revision: first.revision, madeOn: {}, set: {}, clear: [] },
+              { disableChecks: true }
+            )
+          })
           .pipe(as(marcus))
         // Row 2 compares the same under "unit_cost" and "List cost"; "Net cost" says otherwise.
         const view = yield* stage(
@@ -1262,7 +1419,13 @@ describe("a save worked out again because something it read changed, and a colum
         })
         const imports = yield* importsEndpoints.pipe(Effect.provideService(ImportStore, stepped))
         const saved = yield* imports
-          .decide({ params, payload: { over: {}, madeOn: { "row-2": view.revision }, set: replace, clear: [] } })
+          .decide({
+            params,
+            payload: SaveRequest.make(
+              { over: {}, madeOn: { "row-2": view.revision }, set: replace, clear: [] },
+              { disableChecks: true }
+            )
+          })
           .pipe(as(marcus))
         expect([MutableRef.get(tries), saved.notApplied]).toEqual([
           2,

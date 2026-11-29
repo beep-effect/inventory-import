@@ -12,7 +12,9 @@ import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import type * as FileSystem from "effect/FileSystem"
 import * as Match from "effect/Match"
+import type * as Path from "effect/Path"
 import { Allowance } from "../src/Allowance/Allowance.aggregate.ts"
 
 /** How a rule stands after its proof, in the report's own words. Only "proved" is a proof for every state and input. */
@@ -30,7 +32,7 @@ const standingOf = (verdict: Prove.Verdict): string =>
 layer(NodeServices.layer)("Allowance", (it) => {
   it.effect(
     "its command keeps every rule, for every state and every input",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Prove.ProveError, FileSystem.FileSystem | Path.Path> {
       const report = yield* Prove.report(Allowance, {
         source: new URL("../src/Allowance/Allowance.aggregate.ts", import.meta.url)
       })

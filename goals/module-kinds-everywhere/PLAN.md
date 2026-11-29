@@ -38,6 +38,11 @@ were added on 2026-11-29 with decision 25; they keep the numbers after 15 so no 
 | 22 | The web layer's `machine`, `controller` and `keys` files renamed and the three rows taken out (decision 34); the client's `SayError.controller.ts` goes with step 7 | 3 `.machine.ts`, 2 `.controller.ts` and 1 `.keys.ts` of `packages/catalog/web`, 1 `.keys.ts` of `packages/access/web`, with their tests | step 5 | done |
 | 23 | The 48 values of [research 04](../../explorations/module-taxonomy/research/04-the-values-read-a-second-time.md) in files of their kind by decision 23 (decision 35a): the 31 parts of the contracts' reads and payloads and the 17 schemas the models' ports take or answer with, each a `.value.ts` in `values/`, written as the shape laws ask, every importer rewritten, each model's lock unchanged | research 04's tables A and B; `opaque-structs.json` and `schema-types.json`; `packages/ontology/enrolment.json` for `Person` | pull request 107 (`feat/item-aggregate`) and [shape-rules](../shape-rules/PLAN.md)' step 4 merged | todo |
 
+**After the goal is done** (decision 36 of the module taxonomy): a session ends the scratchpad's four open
+experiments, `kind-registry` by `scratch:graduate` to `Kinds.schema.ts` and `catalog-model`, `pattern-keys` and
+`agent-context` by `scratch:drop`, each `--learned` line naming where its finding lives and the commit whose history
+holds the files. The scratchpad itself stays; dated records that link to the folders stay as written.
+
 Steps 3, 17 and 21 need nothing and can run side by side. Steps 6 to 10 are one pull request each and touch no
 file in common.
 

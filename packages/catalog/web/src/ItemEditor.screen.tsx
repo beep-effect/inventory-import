@@ -40,7 +40,8 @@ import { keptOfMember, memberKey } from "@inventory/client/MemberAtoms"
 import { optimisticChange, optimisticWrite } from "@inventory/client/OptimisticAtoms"
 import { catalogApi } from "./Catalog.runtime.ts"
 import { itemsPage } from "./ItemsPage.screen.tsx"
-import type { ItemEdit, StoredItem } from "@inventory/catalog-contract/Item/Item.read"
+import { StoredItem } from "@inventory/catalog-contract/Item/Item.read"
+import type { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import { categories, Category } from "@inventory/catalog-contract/values/Category.value"
 import { Uom, uoms } from "@inventory/catalog-contract/Item/values/Uom.value"
 import type { ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
@@ -54,7 +55,7 @@ import type { ItemForm, ItemFormProblems } from "@inventory/catalog-domain/Item/
 /** The item with an edit's values in it: what the table shows the moment the person saves. */
 const withEdit = (item: StoredItem, edit: ItemEdit): StoredItem => {
   const { revision: _revision, ...values } = edit
-  return { ...item, ...values }
+  return StoredItem.make({ ...item, ...values }, { disableChecks: true })
 }
 
 /** Every fetched page of items, with `item` in place of the row that has its id. */

@@ -203,6 +203,7 @@
         "oxlint": "catalog:",
         "tsrs": "catalog:",
         "typescript": "catalog:",
+        "vitest": "catalog:",
       },
       "peerDependencies": {
         "react": "catalog:",

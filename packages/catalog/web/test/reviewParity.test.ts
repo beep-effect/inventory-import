@@ -40,7 +40,7 @@ import {
   waitingGroups
 } from "@inventory/review/ReviewDraft"
 import type { ReviewRow, ReviewState } from "@inventory/review/ReviewTypes"
-import type { ItemFields } from "@inventory/catalog-contract/Item/Item.read"
+import { ItemFields } from "@inventory/catalog-contract/Item/Item.read"
 import { active } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import {
   regionKinds,
@@ -483,7 +483,7 @@ describe("what the review screen is handed for a pick, for spaces and for a stor
   it.effect("a stored item that differs waits for keep or replace, and either answer reaches the server", () =>
     Effect.gen(function* () {
       const table = yield* stage(new File([`${heading}\nABC-0001,One,packaging,EA,2.00\n`], "items.csv"))
-      const stored: ItemFields = {
+      const stored = ItemFields.make({
         sku: "ABC-0001",
         name: "One",
         description: O.none(),
@@ -498,7 +498,7 @@ describe("what the review screen is handed for a pick, for spaces and for a stor
         firstReceivedOn: O.none(),
         dimensions: O.none(),
         vendors: []
-      }
+      })
       for (const answer of ["keep", "replace"] as const) {
         const s = screen(table, "apply", [stored])
         const opened = s.agree()

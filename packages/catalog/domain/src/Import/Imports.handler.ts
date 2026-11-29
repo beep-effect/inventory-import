@@ -32,8 +32,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as DateTime from "effect/DateTime"
 import { ItemsOfRow } from "../Review/ItemsOfRow.reference.ts"
 import { Member } from "@inventory/kernel/Member"
-import { StagedTable, StagedHeadJson } from "@inventory/catalog-contract/Staging/Staged.read"
-import type { StagedHead } from "@inventory/catalog-contract/Staging/Staged.read"
+import { StagedTable, StagedHead, StagedHeadJson } from "@inventory/catalog-contract/Staging/Staged.read"
 import { Field, fieldLabels, fields } from "@inventory/catalog-contract/values/Field.value"
 import { MappingChoice } from "@inventory/catalog-contract/Import/Mapping.read"
 import type { ColumnMove } from "@inventory/catalog-contract/Import/Mapping.read"
@@ -49,7 +48,14 @@ import type { DecidedSince, StaleAccept } from "@inventory/catalog-contract/Impo
 import { review, carryDecisions, ruleFixes, firstDecisions, noHistory } from "../Review/Review.rules.ts"
 import { fieldsOf } from "@inventory/catalog-contract/Item/Item.read"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
-import { ImportView, openImportsShown, pastImportsShown } from "@inventory/catalog-contract/Import/Import.read"
+import {
+  ImportView,
+  openImportsShown,
+  pastImportsShown,
+  OpenImports,
+  PastImports,
+  SuggestOutcome
+} from "@inventory/catalog-contract/Import/Import.read"
 import type { MatchTakeBack } from "@inventory/catalog-contract/Import/Import.read"
 import {
   ImportNotFound,
@@ -527,10 +533,14 @@ export const importsEndpoints = Effect.gen(function* () {
     const done = yield* imports.decide(
       draft,
       actor,
-      {
-        set: R.filter(applied, (_decision, row) => !HashSet.has(notWritten, row)),
-        clear: A.filter(payload.clear, (row) => !HashSet.has(notWritten, row))
-      },
+      // Rows of the payload, decoded where it came in: not checked again.
+      DecisionDelta.make(
+        {
+          set: R.filter(applied, (_decision, row) => !HashSet.has(notWritten, row)),
+          clear: A.filter(payload.clear, (row) => !HashSet.has(notWritten, row))
+        },
+        { disableChecks: true }
+      ),
       read,
       waiting ? O.some({ revision: draft.revision, saves: stored.saves }) : O.none()
     )
@@ -591,7 +601,11 @@ export const importsEndpoints = Effect.gen(function* () {
     }
     // Decisions made a moment before the confirm, not saved yet, are the person's own: the review counts them, and
     // the store saves them in the confirm's own write.
-    const unsaved: DecisionDelta = { set: payload.set, clear: payload.clear }
+    // Rows of the payload, decoded where it came in: not checked again.
+    const unsaved: DecisionDelta = DecisionDelta.make(
+      { set: payload.set, clear: payload.clear },
+      { disableChecks: true }
+    )
     const table = yield* imports.table(draft, actor.organizationId)
     const { current, authors } = yield* reviewOf(actor, draft, table, O.some(unsaved))
     const plan = confirmPlan({ draft: draft.id, review: current, authors })
@@ -683,7 +697,7 @@ export const importsEndpoints = Effect.gen(function* () {
     const problem = stagingProblem({ fileName: head.fileName, rowCount, columnCount: head.columns.length })
     if (O.isSome(problem)) return Result.fail(problem.value)
     // Pieces that cannot carry the rows never reach here: `UploadStart` refuses that start when it is decoded.
-    const begun = yield* imports.beginUpload(head, actor, key, { rowCount, chunkCount })
+    const begun = yield* imports.beginUpload(StagedHead.make(head), actor, key, { rowCount, chunkCount })
     return Result.map(begun, (id) => ({ id }))
   })
 
@@ -715,7 +729,11 @@ export const importsEndpoints = Effect.gen(function* () {
     const upload = yield* findUpload(actor, params.id)
     const head = yield* S.decodeEffect(StagedHeadJson)(upload.headJson).pipe(Effect.orDie)
     const chunks = yield* imports.uploadChunks(upload, actor)
-    const table: StagedTable = { ...head, rows: A.flatMap(chunks, (chunk) => chunk.rows) }
+    // Put together before `chunkProblem` reads it, so its bounds are that check's to refuse, in words.
+    const table: StagedTable = StagedTable.make(
+      { ...head, rows: A.flatMap(chunks, (chunk) => chunk.rows) },
+      { disableChecks: true }
+    )
     const problem = O.orElse(
       chunkProblem({
         fileName: upload.fileName,
@@ -782,7 +800,7 @@ export const importsEndpoints = Effect.gen(function* () {
     // kept with the draft by field and kind for every screen to name; and the audit line, with what it took back
     // counted. Nothing can fall between them. The answer is the view, which names what this match took back.
     const label = fieldLabels[payload.field]
-    const compare = yield* heldAcrossTries(table, compareFor(actor, draft, table))
+    const compare = yield* heldAcrossTries(StagedHead.make(table), compareFor(actor, draft, table))
     const saved = yield* imports.matchColumn(
       draft,
       actor,
@@ -819,7 +837,7 @@ export const importsEndpoints = Effect.gen(function* () {
       limit: openImportsShown
     })
     const views = yield* Effect.forEach(drafts, (draft) => viewOf(actor, draft), { concurrency: 1 })
-    return { views, older: Math.max(0, total - views.length) }
+    return OpenImports.make({ views, older: Math.max(0, total - views.length) })
   })
 
   const past = Effect.fn("imports.past")(function* () {
@@ -828,7 +846,7 @@ export const importsEndpoints = Effect.gen(function* () {
       organizationId: actor.organizationId,
       limit: pastImportsShown
     })
-    return { imports: listed, older: Math.max(0, total - listed.length) }
+    return PastImports.make({ imports: listed, older: Math.max(0, total - listed.length) })
   })
 
   const changes = Effect.fn("imports.changes")(function* () {
@@ -862,12 +880,12 @@ export const importsEndpoints = Effect.gen(function* () {
         fileName: draft.fileName,
         source: { table, review: current, suggestions }
       }).pipe(Effect.provideContext(asking))
-      return {
+      return SuggestOutcome.make({
         made: done.made,
         suggestions: yield* suggestionStore.list(draft.id, actor.organizationId),
         answeredBy: done.answeredBy,
         lines: done.lines
-      }
+      })
     }),
     decide: Effect.fn("imports.decide")(function* ({
       params,

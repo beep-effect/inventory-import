@@ -16,7 +16,7 @@
  */
 import * as Domain from "@alchemy.run/domain"
 import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
-import { CurrentActor } from "@inventory/usage-domain/Actor/Actor.context"
+import { Actor, CurrentActor } from "@inventory/usage-domain/Actor/Actor.context"
 import { Session } from "@inventory/usage-domain/Actor/Session.middleware"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -53,11 +53,14 @@ export const asSessionMember = Effect.fn("Usage.Session")(function* <A, E, R>(
   const who = SessionVerdict.annotations(verdict)
   yield* Effect.annotateCurrentSpan(who)
   return yield* effect.pipe(
-    Effect.provideService(CurrentActor, {
-      organizationId: verdict.member.organizationId,
-      memberId: verdict.member.id,
-      role: verdict.member.role
-    }),
+    Effect.provideService(
+      CurrentActor,
+      Actor.make({
+        organizationId: verdict.member.organizationId,
+        memberId: verdict.member.id,
+        role: verdict.member.role
+      })
+    ),
     Effect.annotateSpans(who),
     Effect.annotateLogs(who)
   )

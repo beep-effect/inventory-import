@@ -24,6 +24,7 @@ import { DisplayName } from "@inventory/kernel/Text"
 import { ItemEdit, StoredItem } from "@inventory/catalog-contract/Item/Item.read"
 import { active } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import { ItemChanged } from "@inventory/catalog-contract/Catalog.contract"
+import { ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import { Forbidden } from "@inventory/kernel/AccessError"
 import type { ItemForm } from "@inventory/catalog-domain/Item/ItemEdit.rules"
 import { editItem, itemEditor, saveOut } from "../src/ItemEditor.screen.tsx"
@@ -130,7 +131,7 @@ const world = () => {
           answers.push(answer)
           return Deferred.await(answer)
         },
-        page: () => Effect.succeed({ data: [], total: 0, pageCount: 0 }),
+        page: () => Effect.succeed(ItemPage.make({ data: [], total: 0, pageCount: 0 })),
         facets: () => Effect.succeed(emptyFacets)
       }
     },
@@ -245,7 +246,7 @@ describe("an item edited again after its save has answered, before the table is 
       // at once; every read after it (the one a save asks for) answers when the test says.
       const server = { stored: item, reads: 0 }
       const late = Deferred.makeUnsafe<void>()
-      const pageOf = (row: StoredItem) => ({ data: [row], total: 1, pageCount: 1 })
+      const pageOf = (row: StoredItem) => ItemPage.make({ data: [row], total: 1, pageCount: 1 })
       const registry = registryFor({
         ...registryStart,
         endpoints: {
@@ -256,7 +257,11 @@ describe("an item edited again after its save has answered, before the table is 
                   request.payload.revision === server.stored.revision
                     ? Effect.sync(() => {
                         const { revision: _revision, ...values } = request.payload
-                        server.stored = { ...server.stored, ...values, revision: server.stored.revision + 1 }
+                        server.stored = StoredItem.make({
+                          ...server.stored,
+                          ...values,
+                          revision: server.stored.revision + 1
+                        })
                         return server.stored
                       })
                     : Effect.fail(
@@ -315,7 +320,7 @@ describe("an item edited again after its save has answered, before the table is 
         Open: (editor) => Effect.succeed(editor.base)
       })
       const again = ItemEdit.make({ ...base, name: "Hex bolt M6 × 20", revision: base.revision })
-      registry.set(editItem(itemId), { base, edit: again, form: typed })
+      registry.set(editItem(itemId), { base: StoredItem.make(base), edit: again, form: typed })
       yield* Effect.sleep("20 millis")
 
       // Nobody else touched the item: the second save is kept, on the revision the first one made.
@@ -351,7 +356,7 @@ describe("an open editor and the server's answers to the item saves", () => {
           endpoints: {
             items: {
               edit: () => Effect.succeed({ ...item, revision: 4 }),
-              page: () => Effect.succeed({ data: [], total: 0, pageCount: 0 }),
+              page: () => Effect.succeed(ItemPage.make({ data: [], total: 0, pageCount: 0 })),
               facets: () => Effect.succeed(emptyFacets)
             }
           },
@@ -410,7 +415,7 @@ describe("an open editor and the server's answers to the item saves", () => {
               Effect.fail(
                 Forbidden.make({ reason: "Your role is viewer, and saving an item needs editor.", required: "editor" })
               ),
-            page: () => Effect.succeed({ data: [], total: 0, pageCount: 0 }),
+            page: () => Effect.succeed(ItemPage.make({ data: [], total: 0, pageCount: 0 })),
             facets: () => Effect.succeed(emptyFacets)
           }
         },
@@ -454,7 +459,7 @@ describe("the answer of an item's last save", () => {
         endpoints: {
           items: {
             edit: () => Effect.succeed({ ...item, revision: 4 }),
-            page: () => Effect.succeed({ data: [], total: 0, pageCount: 0 }),
+            page: () => Effect.succeed(ItemPage.make({ data: [], total: 0, pageCount: 0 })),
             facets: () => Effect.succeed(emptyFacets)
           }
         },

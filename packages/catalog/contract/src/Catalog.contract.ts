@@ -260,41 +260,52 @@ export class ImportsApi extends HttpApiGroup.make("imports")
  * JSON text, the way the data table kit writes them into a query string
  * (`?page=2&perPage=20&sort=[{"id":"name","desc":false}]&filters=[]&joinOperator=and`).
  */
-export const ItemQueryParams = S.Struct({
-  // Described on the wire side (`annotateEncoded`): the document shows what travels, and there these are text.
-  page: S.FiniteFromString.pipe(
-    S.decodeTo(ItemQuery.fields.page),
-    S.annotateEncoded({ description: "The page, as digits: a whole number from 1 to 100000", examples: ["1"] })
-  ),
-  perPage: S.FiniteFromString.pipe(
-    S.decodeTo(ItemQuery.fields.perPage),
-    S.annotateEncoded({
-      description: "Rows on a page, as digits: a whole number from 1 to 50. The table offers 10, 20, 30, 40 and 50",
-      examples: ["20"]
-    })
-  ),
-  sort: S.fromJsonString(ItemQuery.fields.sorting).pipe(
-    S.annotateEncoded({
-      description:
-        "The order, as JSON text: at most 5 columns, first entry first. `[]` means by SKU, or best match first while searching",
-      examples: ['[{"id":"name","desc":false}]']
-    })
-  ),
-  filters: S.fromJsonString(ItemQuery.fields.filters).pipe(
-    S.annotateEncoded({
-      description: "The filters, as JSON text: at most 20. `[]` for none",
-      examples: ["[]"]
-    })
-  ),
-  joinOperator: ItemQuery.fields.joinOperator,
-  // Optional in the address, so a client written before the search box keeps working: left out, nothing is searched.
-  search: ItemQuery.fields.search.pipe(S.withDecodingDefaultKey(Effect.succeed("")))
-}).annotate({
-  description:
-    '`ItemQuery` as it travels in the address of a GET: the two numbers as digits, the sorting and the filters as JSON text, the way the data table kit writes them into a query string (`?page=2&perPage=20&sort=[{"id":"name","desc":false}]&filters=[]&joinOperator=and&search=steel bracket`), and the search as typed, left out for none'
-})
-/** The decoded value of `ItemQueryParams`: `ItemQuery` as it travels in the address of a GET. */
-export type ItemQueryParams = typeof ItemQueryParams.Type
+export class ItemQueryParams extends S.Opaque<ItemQueryParams, { readonly brand: unique symbol }>()(
+  S.Struct({
+    // Described on the wire side (`annotateEncoded`): the document shows what travels, and there these are text.
+    page: S.FiniteFromString.pipe(
+      S.decodeTo(ItemQuery.fields.page),
+      S.annotateEncoded({ description: "The page, as digits: a whole number from 1 to 100000", examples: ["1"] })
+    ),
+    perPage: S.FiniteFromString.pipe(
+      S.decodeTo(ItemQuery.fields.perPage),
+      S.annotateEncoded({
+        description: "Rows on a page, as digits: a whole number from 1 to 50. The table offers 10, 20, 30, 40 and 50",
+        examples: ["20"]
+      })
+    ),
+    sort: S.fromJsonString(ItemQuery.fields.sorting).pipe(
+      S.annotateEncoded({
+        description:
+          "The order, as JSON text: at most 5 columns, first entry first. `[]` means by SKU, or best match first while searching",
+        examples: ['[{"id":"name","desc":false}]']
+      })
+    ),
+    filters: S.fromJsonString(ItemQuery.fields.filters).pipe(
+      S.annotateEncoded({
+        description: "The filters, as JSON text: at most 20. `[]` for none",
+        examples: ["[]"]
+      })
+    ),
+    joinOperator: ItemQuery.fields.joinOperator,
+    // Optional in the address, so a client written before the search box keeps working: left out, nothing is searched.
+    search: ItemQuery.fields.search.pipe(S.withDecodingDefaultKey(Effect.succeed("")))
+  }).annotate({
+    description:
+      '`ItemQuery` as it travels in the address of a GET: the two numbers as digits, the sorting and the filters as JSON text, the way the data table kit writes them into a query string (`?page=2&perPage=20&sort=[{"id":"name","desc":false}]&filters=[]&joinOperator=and&search=steel bracket`), and the search as typed, left out for none'
+  })
+) {}
+/** `ItemQueryParams` on the wire. */
+export declare namespace ItemQueryParams {
+  export interface Encoded {
+    readonly page: string
+    readonly perPage: string
+    readonly sort: string
+    readonly filters: string
+    readonly joinOperator: "and" | "or"
+    readonly search?: string
+  }
+}
 
 /** The item id in the address matches no item of the caller's organization: never there, or taken back. */
 export class ItemNotFound extends S.TaggedError<ItemNotFound, { readonly brand: unique symbol }>()(
@@ -306,6 +317,13 @@ export class ItemNotFound extends S.TaggedError<ItemNotFound, { readonly brand: 
     httpApiStatus: 404
   }
 ) {}
+/** `ItemNotFound` on the wire. */
+export declare namespace ItemNotFound {
+  export interface Encoded {
+    readonly _tag: "ItemNotFound"
+    readonly reason: string
+  }
+}
 
 /**
  * The edit was made on an older revision of the item and says something else than what is stored now: someone
@@ -320,6 +338,14 @@ export class ItemChanged extends S.TaggedError<ItemChanged, { readonly brand: un
     httpApiStatus: 409
   }
 ) {}
+/** `ItemChanged` on the wire. */
+export declare namespace ItemChanged {
+  export interface Encoded {
+    readonly _tag: "ItemChanged"
+    readonly reason: string
+    readonly item: StoredItem.Encoded
+  }
+}
 
 /**
  * The items an organization has. Items are created by confirming an import; an editor can change one afterwards,

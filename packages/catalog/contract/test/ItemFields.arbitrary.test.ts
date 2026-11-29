@@ -45,24 +45,28 @@ const onTheCalendar = (day: string): boolean => {
 
 // A year, a month and a day of the month up to 31: about one in twenty is no day (the 31st of a 30-day month, the 29th
 // of February outside a leap year), which is the case the pattern must refuse.
-const DayParts = S.Struct({
-  year: S.Int.check(S.isBetween({ minimum: 1000, maximum: 9999 })),
-  month: S.Int.check(S.isBetween({ minimum: 1, maximum: 12 })),
-  day: S.Int.check(S.isBetween({ minimum: 1, maximum: 31 }))
-})
+class DayParts extends S.Opaque<DayParts, { readonly brand: unique symbol }>()(
+  S.Struct({
+    year: S.Int.check(S.isBetween({ minimum: 1000, maximum: 9999 })),
+    month: S.Int.check(S.isBetween({ minimum: 1, maximum: 12 })),
+    day: S.Int.check(S.isBetween({ minimum: 1, maximum: 31 }))
+  })
+) {}
 
 // The 29th of February is a day in a year that divides by 4, except a century that does not divide by 400. A year drawn
 // from 1000 to 9999 is a century one time in a hundred, so these years are drawn on purpose: a century, a year that
 // divides by 400, one that divides by 4, and any year.
-const LeapYears = S.Struct({
-  century: S.Int.check(S.isBetween({ minimum: 10, maximum: 99 })),
-  fourCenturies: S.Int.check(S.isBetween({ minimum: 3, maximum: 24 })),
-  fourYears: S.Int.check(S.isBetween({ minimum: 250, maximum: 2499 })),
-  year: DayParts.fields.year
-})
+class LeapYears extends S.Opaque<LeapYears, { readonly brand: unique symbol }>()(
+  S.Struct({
+    century: S.Int.check(S.isBetween({ minimum: 10, maximum: 99 })),
+    fourCenturies: S.Int.check(S.isBetween({ minimum: 3, maximum: 24 })),
+    fourYears: S.Int.check(S.isBetween({ minimum: 250, maximum: 2499 })),
+    year: DayParts.fields.year
+  })
+) {}
 
 /** Whether the pattern accepts a day exactly when the clock's calendar has it and the import's reading does. */
-const agrees = (parts: typeof DayParts.Type): void => {
+const agrees = (parts: DayParts): void => {
   const text = `${parts.year}-${twoDigits(`${parts.month}`)}-${twoDigits(`${parts.day}`)}`
   // The clock's calendar rolls the 31st of April over into May: the day it lands on is the day only on the calendar.
   const landsOn = DateTime.getPartUtc(DateTime.makeUnsafe(parts), "day")
@@ -100,7 +104,7 @@ describe("an item's values", () => {
     [Arbitrary.schema(LeapYears)],
     ([drawn]) => {
       const years = [100 * drawn.century, 400 * drawn.fourCenturies, 4 * drawn.fourYears, drawn.year]
-      for (const year of years) agrees({ year, month: 2, day: 29 })
+      for (const year of years) agrees(DayParts.make({ year, month: 2, day: 29 }))
       // A century is a leap year exactly when it divides by 400: 2000 is, 1900 is not.
       expect(calendarDayPattern.test(`${100 * drawn.century}-02-29`)).toBe(drawn.century % 4 === 0)
       expect(calendarDayPattern.test(`${400 * drawn.fourCenturies}-02-29`)).toBe(true)

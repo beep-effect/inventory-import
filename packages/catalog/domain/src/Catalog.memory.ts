@@ -17,13 +17,8 @@ import { discontinuedOn, isActive, Stocking } from "@inventory/catalog-contract/
 import { FilterOperator } from "@inventory/catalog-contract/Item/values/FilterOperator.value"
 import { ItemFilterColumn } from "@inventory/catalog-contract/Item/values/ItemFilterColumn.value"
 import { ItemSortColumn } from "@inventory/catalog-contract/Item/values/ItemSortColumn.value"
-import type {
-  ItemFacets,
-  ItemFilter,
-  ItemPage,
-  ItemQuery,
-  ItemSort
-} from "@inventory/catalog-contract/Item/ItemQuery.payload"
+import { ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
+import type { ItemFacets, ItemFilter, ItemQuery, ItemSort } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import { Suggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
 import { Activity } from "@inventory/kernel/Activity"
 import type { OrganizationId } from "@inventory/kernel/Ids"
@@ -250,11 +245,15 @@ const pageOf: {
   })
   const sorted = A.sort(narrowed, Order.make(compareBy(query.sorting)))
   const from = (query.page - 1) * query.perPage
-  return {
-    data: A.take(A.drop(sorted, from), query.perPage),
-    pageCount: Math.ceil(sorted.length / query.perPage),
-    total: sorted.length
-  }
+  // Stored items, already checked: not checked again.
+  return ItemPage.make(
+    {
+      data: A.take(A.drop(sorted, from), query.perPage),
+      pageCount: Math.ceil(sorted.length / query.perPage),
+      total: sorted.length
+    },
+    { disableChecks: true }
+  )
 })
 
 const facetsOf = (items: ReadonlyArray<StoredItem>): ItemFacets => {

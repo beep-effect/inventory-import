@@ -65,7 +65,7 @@ const read = ({ file, sheet }: ReadRequest) =>
       if (O.isSome(problem)) return refuse(problem.value)
       // Keep the staging refusals above ahead of encoding, as for chunks below.
       // The complete head crosses in its schema's encoded form, just as the chunks do.
-      const encodedHead = encodeHead(stagedHead)
+      const encodedHead = encodeHead(StagedHead.make(stagedHead, { disableChecks: true }))
       if (O.isNone(encodedHead)) return post(crashed(file))
       const head = encodedHead.value
       const encoded = O.all(A.map(uploadChunks({ rows }), (chunk) => encodeChunk(chunk)))

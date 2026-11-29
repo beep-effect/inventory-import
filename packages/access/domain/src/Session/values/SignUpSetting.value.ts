@@ -43,3 +43,10 @@ export const SignUpSetting = SignUpWords.pipe(
   ),
   $I.annoteSchema("SignUpSetting", { description: "The SIGN_UP setting decoded into an account admission rule" })
 )
+
+/** The decoded value of `SignUpSetting`: a `SignUpRule`. */
+export type SignUpSetting = typeof SignUpSetting.Type
+/** The encoded value of `SignUpSetting`, written out: the setting's words as it holds them. */
+export declare namespace SignUpSetting {
+  export type Encoded = string
+}

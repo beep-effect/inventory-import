@@ -11,7 +11,7 @@ import * as Str from "effect/String"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import messy from "../../public/samples/items_messy.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+import { decisionFromFlags, ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import { ImportEvent } from "@inventory/catalog-contract/Import/Import.read"
 import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
@@ -21,6 +21,8 @@ import { digits } from "../support/cost.ts"
 import { inMemoryHandlers } from "./support/app.ts"
 import { stage } from "./support/files.ts"
 import { upload } from "./support/upload.ts"
+import { ItemFilter, ItemSort } from "@inventory/catalog-contract/Item/ItemQuery.payload"
+import { ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
 
 const marcus = Member.make({
   id: MemberId.make("mem_marcus"),
@@ -51,19 +53,25 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("noKey", ModelId
         const params = { id: staged.id }
         const saved = yield* client.imports.decide({
           params,
-          payload: {
-            over: {},
-            madeOn: { "row-55": staged.revision, "row-18": staged.revision },
-            set: {
-              "row-55": decisionFromFlags({ accepted: ["unitCost"] }),
-              "row-18": decisionFromFlags({ reverted: ["uom"] })
+          payload: SaveRequest.make(
+            {
+              over: {},
+              madeOn: { "row-55": staged.revision, "row-18": staged.revision },
+              set: {
+                "row-55": decisionFromFlags({ accepted: ["unitCost"] }),
+                "row-18": decisionFromFlags({ reverted: ["uom"] })
+              },
+              clear: []
             },
-            clear: []
-          }
+            { disableChecks: true }
+          )
         })
         const confirmed = yield* client.imports.commit({
           params,
-          payload: { revision: saved.revision, madeOn: {}, set: {}, clear: [] }
+          payload: ConfirmRequest.make(
+            { revision: saved.revision, madeOn: {}, set: {}, clear: [] },
+            { disableChecks: true }
+          )
         })
         const resultOption = confirmed.result
         assertTrue(O.isSome(resultOption), "expected result to be present")
@@ -91,14 +99,16 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("noKey", ModelId
         const facets = yield* client.items.facets()
         expect([facets.total, A.reduce(facets.uom, 0, (n, row) => n + row.count)]).toEqual([155, 155])
         const page = yield* client.items.page({
-          query: {
+          query: ItemQueryParams.make({
             page: 1,
             perPage: 10,
-            sort: [{ id: "unitCost", desc: true }],
-            filters: [{ id: "category", value: ["finished-goods"], variant: "select", operator: "inArray" }],
+            sort: [ItemSort.make({ id: "unitCost", desc: true })],
+            filters: [
+              ItemFilter.make({ id: "category", value: ["finished-goods"], variant: "select", operator: "inArray" })
+            ],
             joinOperator: "and",
             search: "oak"
-          }
+          })
         })
         expect(page.total).toBeGreaterThan(0)
         expect(A.every(page.data, (item) => item.category === "finished-goods" && Str.includes("Oak")(item.name))).toBe(
@@ -111,7 +121,10 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("noKey", ModelId
         expect(again.progress).toMatchObject({ ready: 1, needs: 44 })
         const second = yield* client.imports.commit({
           params: { id: again.id },
-          payload: { revision: again.revision, madeOn: {}, set: {}, clear: [] }
+          payload: ConfirmRequest.make(
+            { revision: again.revision, madeOn: {}, set: {}, clear: [] },
+            { disableChecks: true }
+          )
         })
         const secondResultOption = second.result
         assertTrue(O.isSome(secondResultOption), "expected secondResult to be present")

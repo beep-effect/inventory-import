@@ -3,7 +3,8 @@
  *
  * @packageDocumentation
  */
-import type { AccessSeed, MemoryMembership } from "@inventory/access-domain/Access.memory"
+import { MemoryMembership } from "@inventory/access-domain/Access.memory"
+import type { AccessSeed } from "@inventory/access-domain/Access.memory"
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
 import { CurrentActor } from "@inventory/kernel/Actor"
@@ -23,18 +24,19 @@ const membership = (
   role: Role,
   organization: readonly [string, string],
   user: O.Option<string>
-): MemoryMembership => ({
-  member: Member.make({
-    id: MemberId.make(id),
-    name,
-    role,
-    organizationId: OrganizationId.make(organization[0]),
-    organizationName: organization[1]
-  }),
-  userId: O.map(user, (userId) => UserId.make(userId)),
-  joinedAt: O.some(joined),
-  removed: false
-})
+): MemoryMembership =>
+  MemoryMembership.make({
+    member: Member.make({
+      id: MemberId.make(id),
+      name,
+      role,
+      organizationId: OrganizationId.make(organization[0]),
+      organizationName: organization[1]
+    }),
+    userId: O.map(user, (userId) => UserId.make(userId)),
+    joinedAt: O.some(joined),
+    removed: false
+  })
 
 const works = ["org_prairie", "Example Works (test)"] as const
 const supply = ["org_northline", "Sample Supply Co. (test)"] as const

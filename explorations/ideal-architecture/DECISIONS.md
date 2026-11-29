@@ -2757,26 +2757,23 @@ Reverse: numbering, renumber SF-6 to SF-9 and every reference to them. Scope, ad
 exceptions in `packages/tooling/tool/cli/src/commands/Laws/internal/idiomsCode.ts` and to ID-2 in
 `docs/standards/idioms.md`.
 
-### 2026-11-29 — slice layers: `model` becomes `domain`
+### 2026-11-29 — shape rules, round five: middleware services, the usage lock, `InfraStage`
 
-Question: are a context's four packages still named contract, model, host and web, or do they take beep-effect's earlier
-names (contract, server, client, domain, web or ui)? Answer: contract, domain, host and web. Benjamin, after the agent's
-comparison: "I like it". The agent recommended the same.
+Question: eight places from the package lanes that cannot follow R1 or R2 without changing what the code does.
+Answer: I chose each; the agent recommended the same each time.
 
-- `model` becomes `domain`: `packages/<context>/model` is now `packages/<context>/domain`, `@inventory/<context>-model`
-  is now `@inventory/<context>-domain`, and the layer in `beep.layer` and the laws is `domain`. Rationale: "model"
-  already means the library's `Domain.Model`, the app's model service (OpenRouter), Effect's `Model.Class` and the
-  model's Worker (`apps/model`); "domain" means one thing here, and `@alchemy.run/domain`'s own example names its package
-  `domain`. The `.model.ts` file kind, the review's model and `apps/model` keep their names: each is a model.
-- `host` stays. Rejected: `server`, which already names a caller (`CatalogServer.api.ts` beside `CatalogMember.api.ts`,
-  the model Worker's `/server` route) and the app's Worker (`apps/inventory/src/server`), while a host's adapters also
-  run on the model Worker's Durable Objects.
-- `web` stays. Rejected: `ui`, which is `@inventory/ui`, the shared component kit.
-- No `client` package in a context. The browser's atoms and runtime stay in its web package until something other
-  than React needs them; `@inventory/client` is the shared browser seam already. Rejected: a fifth package with one
-  importer.
-- Dated records keep the names they were written with: research, goals, the QA log, the scratchpad and the decisions
-  above. Where one names `packages/<context>/model` or `@inventory/<context>-model`, read `domain`.
+- The four layers that build an HTTP or RPC middleware service, whose value is one function with no members, are R1
+  exceptions: access host's `Identity` (`SessionIdentity.adapter.ts` and its twin in `AccessTest.test-layer.ts`) and
+  usage model's `Session` twins (`test/session.ts`, `test/inProcess.ts`), as `Counting.fixture.ts`'s two are.
+  Rejected: teaching `service-shape:check` to skip every middleware by its class, so a future one passes unread;
+  leaving them in the ledger, which could then never be deleted.
+- The three rules of `packages/usage/model/src/Allowance/Allowance.transition.ts` whose source text
+  `test/Usage.lock.json` stores are R2 exceptions: the proved rules and their lock stay as they are. Rejected:
+  writing their return types and locking them again, which Verify would read as three changed rules; leaving them in
+  the ledger.
+- `InfraStage` (`packages/infra/src/InfraStage.service.ts`), whose value is the stage's plan, a tagged union of five
+  plan classes, is an R1 exception: no interface can extend a union. Rejected: wrapping the plan as
+  `{ readonly plan: StagePlan }`, a change to every stack that nothing would deploy or plan to check.
 
-Reverse: rename the three folders back, `domain` to `model` in each package's name and `beep.layer`, and the layer in
-`packages/tooling/tool/cli/src/commands/Laws/Kinds.schema.ts` and the checks that compare it.
+Reverse: middleware, delete the four entries and teach the law to read the middleware's class. Lock, write the three
+return types and run the lock's write. `InfraStage`, wrap the plan and change each reader.

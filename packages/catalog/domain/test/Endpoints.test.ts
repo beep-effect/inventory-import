@@ -14,7 +14,12 @@ import type { ConfirmWrite } from "@inventory/catalog-domain/Import/ImportStore.
 import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
 import { usedUpSentence } from "@inventory/catalog-domain/Assistant/Assistant.handler"
 import { memoryUsedUpWords } from "@inventory/catalog-domain/Answer/ModelAllowance.port"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+import {
+  decisionFromFlags,
+  ConfirmRequest,
+  DecisionDelta,
+  SaveRequest
+} from "@inventory/catalog-contract/Import/Decision.payload"
 import {
   AcceptsTakenBack,
   AlreadyImported,
@@ -42,6 +47,8 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as S from "effect/Schema"
 import { as, dana, elena, fiveLines, marcus, priya, stage, tableOf } from "./support.ts"
 import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
+import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
+import { ViewRequest } from "@inventory/catalog-contract/Assistant/View.payload"
 
 const withCrypto = <A, E>(memory: Layer.Layer<A, E>) => Layer.mergeAll(memory, SecureRandom.layerWebCrypto)
 const App = withCrypto(catalogMemory)
@@ -79,7 +86,10 @@ describe("an import, over the twins", () => {
           const open = yield* imports.open().pipe(as(marcus))
           const { id, revision } = O.getOrThrow(A.head(open.views))
           const confirmed = yield* imports
-            .commit({ params: { id }, payload: { ...none, revision, madeOn: {} } })
+            .commit({
+              params: { id },
+              payload: ConfirmRequest.make({ ...none, revision, madeOn: {} }, { disableChecks: true })
+            })
             .pipe(as(marcus))
           const result = O.getOrThrow(confirmed.result)
           expect([confirmed.status, result.created, result.updated, result.already, result.notImported]).toEqual([
@@ -108,7 +118,12 @@ describe("an import, over the twins", () => {
           const got12 = yield* items.list().pipe(as(elena))
           expect(got12.length).toBe(0)
           yield* refusedAs(
-            imports.commit({ params: { id }, payload: { ...none, revision, madeOn: {} } }).pipe(as(marcus)),
+            imports
+              .commit({
+                params: { id },
+                payload: ConfirmRequest.make({ ...none, revision, madeOn: {} }, { disableChecks: true })
+              })
+              .pipe(as(marcus)),
             AlreadyImported
           )
           const got13 = yield* items.list().pipe(as(marcus))
@@ -123,7 +138,7 @@ describe("an import, over the twins", () => {
         const items = yield* itemsEndpoints
         const stored = yield* items.list().pipe(as(marcus))
         const crate = O.getOrThrow(A.findFirst(stored, (item) => item.sku === "AAA-0001"))
-        const edit = {
+        const edit = ItemEdit.make({
           revision: crate.revision,
           name: "Oak Crate, large",
           description: crate.description,
@@ -135,14 +150,16 @@ describe("an import, over the twins", () => {
           stocking: crate.stocking,
           lotTracked: crate.lotTracked,
           firstReceivedOn: crate.firstReceivedOn
-        }
+        })
         yield* refusedAs(items.edit({ params: { id: crate.id }, payload: edit }).pipe(as(priya)), Forbidden)
         const edited = yield* items.edit({ params: { id: crate.id }, payload: edit }).pipe(as(dana))
         expect([edited.name, edited.revision]).toEqual(["Oak Crate, large", 2])
         const same = yield* items.edit({ params: { id: crate.id }, payload: edit }).pipe(as(dana))
         expect(same.revision).toBe(2)
         yield* refusedAs(
-          items.edit({ params: { id: crate.id }, payload: { ...edit, name: "Oak Crate, small" } }).pipe(as(dana)),
+          items
+            .edit({ params: { id: crate.id }, payload: ItemEdit.make({ ...edit, name: "Oak Crate, small" }) })
+            .pipe(as(dana)),
           ItemChanged
         )
         const got2 = yield* said("Edited an item")
@@ -189,10 +206,22 @@ describe("an import, over the twins", () => {
           const params = { id: view.id }
           const set = { "row-2": decisionFromFlags({ out: true }) }
           const first = yield* imports
-            .decide({ params, payload: { over: {}, madeOn: R.map(set, () => view.revision), set, clear: [] } })
+            .decide({
+              params,
+              payload: SaveRequest.make(
+                { over: {}, madeOn: R.map(set, () => view.revision), set, clear: [] },
+                { disableChecks: true }
+              )
+            })
             .pipe(as(marcus))
           const second = yield* imports
-            .decide({ params, payload: { over: {}, madeOn: R.map(set, () => view.revision), set, clear: [] } })
+            .decide({
+              params,
+              payload: SaveRequest.make(
+                { over: {}, madeOn: R.map(set, () => view.revision), set, clear: [] },
+                { disableChecks: true }
+              )
+            })
             .pipe(as(marcus))
           expect(second.revision).toBe(first.revision)
           // The answer says which save moved the draft: the first did, the same one again did not.
@@ -200,7 +229,10 @@ describe("an import, over the twins", () => {
           const after = yield* imports.get({ params }).pipe(as(marcus))
           expect(after.progress.ready).toBe(2)
           const cleared = yield* imports
-            .decide({ params, payload: { over: {}, madeOn: {}, set: {}, clear: ["row-2"] } })
+            .decide({
+              params,
+              payload: SaveRequest.make({ over: {}, madeOn: {}, set: {}, clear: ["row-2"] }, { disableChecks: true })
+            })
             .pipe(as(marcus))
           expect(cleared.revision).toBe(first.revision + 1)
           expect(cleared.changed).toBe(true)
@@ -224,12 +256,15 @@ describe("an import, over the twins", () => {
           const theirs = yield* imports
             .decide({
               params,
-              payload: {
-                over: {},
-                madeOn: { "row-2": view.revision },
-                set: { "row-2": decisionFromFlags({ out: true }) },
-                clear: []
-              }
+              payload: SaveRequest.make(
+                {
+                  over: {},
+                  madeOn: { "row-2": view.revision },
+                  set: { "row-2": decisionFromFlags({ out: true }) },
+                  clear: []
+                },
+                { disableChecks: true }
+              )
             })
             .pipe(as(dana))
           const mine = { "row-3": decisionFromFlags({ out: true }) }
@@ -237,12 +272,15 @@ describe("an import, over the twins", () => {
             imports
               .commit({
                 params,
-                payload: {
-                  revision: view.revision,
-                  madeOn: R.map(mine, () => view.revision),
-                  set: mine,
-                  clear: ["row-2"]
-                }
+                payload: ConfirmRequest.make(
+                  {
+                    revision: view.revision,
+                    madeOn: R.map(mine, () => view.revision),
+                    set: mine,
+                    clear: ["row-2"]
+                  },
+                  { disableChecks: true }
+                )
               })
               .pipe(as(marcus))
           )
@@ -259,7 +297,15 @@ describe("an import, over the twins", () => {
           const confirmed = yield* imports
             .commit({
               params,
-              payload: { revision: still.revision, madeOn: R.map(mine, () => still.revision), set: mine, clear: [] }
+              payload: ConfirmRequest.make(
+                {
+                  revision: still.revision,
+                  madeOn: R.map(mine, () => still.revision),
+                  set: mine,
+                  clear: []
+                },
+                { disableChecks: true }
+              )
             })
             .pipe(as(marcus))
           const result = O.getOrThrow(confirmed.result)
@@ -327,7 +373,9 @@ const columns: ColumnCatalog = [
     values: ["EA", "KG"]
   })
 ]
-const request = (prompt: string) => ({ payload: { prompt, table: "Items", columns, searchable: false } })
+const request = (prompt: string) => ({
+  payload: ViewRequest.make({ prompt, table: "Items", columns, searchable: false })
+})
 
 // A model that counts how often it is asked, and answers one sort.
 const sortByName: unknown = { changes: [{ kind: "sort", column: "name", direction: "desc" }], cannot: "" }
@@ -396,7 +444,10 @@ const danaSavesDuringTheConfirm = Layer.effect(
           yield* inner.decide(
             O.getOrThrow(found),
             dana,
-            { set: { "row-2": decisionFromFlags({ out: true }) }, clear: [] },
+            DecisionDelta.make(
+              { set: { "row-2": decisionFromFlags({ out: true }) }, clear: [] },
+              { disableChecks: true }
+            ),
             noItemsRead,
             O.none()
           )
@@ -416,7 +467,12 @@ describe("a confirm another save overtakes after the handler checked its revisio
         const view = yield* stage(tableOf({ fileName: "five.csv", lines: fiveLines })).pipe(as(marcus))
         const params = { id: view.id }
         const refused = yield* Effect.flip(
-          imports.commit({ params, payload: { ...none, revision: view.revision, madeOn: {} } }).pipe(as(marcus))
+          imports
+            .commit({
+              params,
+              payload: ConfirmRequest.make({ ...none, revision: view.revision, madeOn: {} }, { disableChecks: true })
+            })
+            .pipe(as(marcus))
         )
         expect(S.is(DraftMoved)(refused) ? refused.revision : refused).toBe(view.revision + 1)
         // Nothing of the confirm: no item, the import still open with Dana's decision, no line for an import.
@@ -447,12 +503,24 @@ describe("a revision the draft has not reached", () => {
           const accept = { "row-2": decisionFromFlags({ out: true }) }
           const save = yield* Effect.flip(
             imports
-              .decide({ params, payload: { over: {}, madeOn: { "row-2": view.revision + 1 }, set: accept, clear: [] } })
+              .decide({
+                params,
+                payload: SaveRequest.make(
+                  { over: {}, madeOn: { "row-2": view.revision + 1 }, set: accept, clear: [] },
+                  { disableChecks: true }
+                )
+              })
               .pipe(as(marcus))
           )
           const confirm = yield* Effect.flip(
             imports
-              .commit({ params, payload: { revision: view.revision + 1, madeOn: {}, set: {}, clear: [] } })
+              .commit({
+                params,
+                payload: ConfirmRequest.make(
+                  { revision: view.revision + 1, madeOn: {}, set: {}, clear: [] },
+                  { disableChecks: true }
+                )
+              })
               .pipe(as(marcus))
           )
           expect([S.is(RevisionAhead)(save), S.is(RevisionAhead)(confirm)]).toEqual([true, true])
@@ -481,7 +549,13 @@ describe("an accept made before its column was matched again, over the twins", (
           expect(matched.revision).toBe(view.revision + 1)
           const accept = { "row-2": decisionFromFlags({ accepted: ["unitCost"] }) }
           const saved = yield* imports
-            .decide({ params, payload: { over: {}, madeOn: { "row-2": view.revision }, set: accept, clear: [] } })
+            .decide({
+              params,
+              payload: SaveRequest.make(
+                { over: {}, madeOn: { "row-2": view.revision }, set: accept, clear: [] },
+                { disableChecks: true }
+              )
+            })
             .pipe(as(marcus))
           expect(saved.notApplied).toEqual([{ rowId: "row-2", field: "unitCost", kind: "accept" }])
           const after = yield* imports.get({ params }).pipe(as(marcus))
@@ -490,7 +564,15 @@ describe("an accept made before its column was matched again, over the twins", (
             imports
               .commit({
                 params,
-                payload: { revision: after.revision, madeOn: { "row-2": view.revision }, set: accept, clear: [] }
+                payload: ConfirmRequest.make(
+                  {
+                    revision: after.revision,
+                    madeOn: { "row-2": view.revision },
+                    set: accept,
+                    clear: []
+                  },
+                  { disableChecks: true }
+                )
               })
               .pipe(as(marcus))
           )

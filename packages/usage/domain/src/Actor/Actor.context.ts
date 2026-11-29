@@ -17,13 +17,21 @@ import { IdText } from "../values/IdText.value.ts"
  * The person a command or a read acts as. The ids are the texts of the kernel's `OrganizationId` and `MemberId`: the
  * model compares them and never reads inside them.
  */
-export const Actor = S.Struct({
-  organizationId: IdText.pipe(S.annotateKey({ description: "The organization the person acts in" })),
-  memberId: IdText.pipe(S.annotateKey({ description: "Who this is: people are told apart by this id" })),
-  role: Role.pipe(S.annotateKey({ description: "What they may do there: a viewer takes only the assistant's call" }))
-}).annotate({ description: "The person a command or a read of the usage model acts as" })
-/** The decoded value of `Actor`. */
-export type Actor = typeof Actor.Type
+export class Actor extends S.Opaque<Actor, { readonly brand: unique symbol }>()(
+  S.Struct({
+    organizationId: IdText.pipe(S.annotateKey({ description: "The organization the person acts in" })),
+    memberId: IdText.pipe(S.annotateKey({ description: "Who this is: people are told apart by this id" })),
+    role: Role.pipe(S.annotateKey({ description: "What they may do there: a viewer takes only the assistant's call" }))
+  }).annotate({ description: "The person a command or a read of the usage model acts as" })
+) {}
+/** `Actor` on the wire. */
+export declare namespace Actor {
+  export interface Encoded {
+    readonly organizationId: IdText.Encoded
+    readonly memberId: IdText.Encoded
+    readonly role: Role.Encoded
+  }
+}
 
 /** The person asking, provided around every command and read by the session, and in a story by `Story.provide`. */
 export class CurrentActor extends Domain.RequestContext<CurrentActor>()(

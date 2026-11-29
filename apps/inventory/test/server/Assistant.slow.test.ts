@@ -21,8 +21,12 @@ import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 import { usedUpSentence } from "@inventory/catalog-domain/Assistant/Assistant.handler"
 import { items } from "./support/columns.ts"
 import { as, TypedApp as TestApp, testAppWith } from "./support/app.ts"
+import { ViewRequest } from "@inventory/catalog-contract/Assistant/View.payload"
 
-const request = (prompt: string) => ({ payload: { prompt, table: "Items", columns: items, searchable: false } })
+// A request as a client sends it, words and all: what the server refuses is the server's to refuse.
+const request = (prompt: string) => ({
+  payload: ViewRequest.make({ prompt, table: "Items", columns: items, searchable: false }, { disableChecks: true })
+})
 /** Who read a request, in a word: the rules or a model. */
 const who = (answer: { readonly answeredBy: AnsweredBy }): "rules" | "model" =>
   AnsweredBy.match(answer.answeredBy, { Rules: () => "rules" as const, Model: () => "model" as const })
@@ -142,7 +146,9 @@ layer(
 
 // The Items table has a search box: the request says so, and a search change is then allowed, from the rules or a
 // model. A table that says it has none still refuses one.
-const searchable = (prompt: string) => ({ payload: { ...request(prompt).payload, searchable: true } })
+const searchable = (prompt: string) => ({
+  payload: ViewRequest.make({ ...request(prompt).payload, searchable: true }, { disableChecks: true })
+})
 
 layer(TestApp)("the table assistant filling a table's search box, with no AI key", (it) => {
   it.effect("the rules put the words after find into the search box, and only where there is one", () =>
