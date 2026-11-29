@@ -4,6 +4,7 @@
  * @packageDocumentation
  */
 import * as Domain from "@alchemy.run/domain"
+import * as Str from "effect/String"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
@@ -247,7 +248,7 @@ export const decide: {
     if (row.state.under.change === -1) return yield* HistoryEnds.make({})
     // What goes under the decision put back must be what was under it, to the letter; nothing, when nothing was, and
     // a level let go when the rest was let go.
-    const kept = row.state.below !== "" && row.state.below !== CUT
+    const kept = Str.isNonEmpty(row.state.below) && row.state.below !== CUT
     if (kept && (!sizesAreTrue(cmd.next) || seal({ level: cmd.next, below: cmd.below }) !== row.state.below)) {
       return yield* NotWhatWasUnder.make({})
     }

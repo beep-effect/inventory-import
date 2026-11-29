@@ -130,14 +130,14 @@ export const canonicalTags = (text: string): string =>
     A.dedupe(
       A.filter(
         A.map(Str.split("|")(text), (tag) => Str.toLowerCase(Str.trim(tag))),
-        (tag) => tag !== ""
+        Str.isNonEmpty
       )
     ),
     "|"
   )
 
 /** The tags a cell lists, split at "|", the empty ones dropped. */
-export const tagsOf = (text: string): ReadonlyArray<string> => A.filter(Str.split("|")(text), (tag) => tag !== "")
+export const tagsOf = (text: string): ReadonlyArray<string> => A.filter(Str.split("|")(text), Str.isNonEmpty)
 
 // The dimensions cell as the file writes it: JSON with the brief's own keys. Each measurement may be missing here, an
 // Option once decoded, so the review can say which one is, instead of only "not readable".
@@ -247,7 +247,7 @@ export const named = (value: string): string => {
  * @example readDimensions('{"length":31.2,"width":41.4,"unit":"cm"}') // bad: "Dimensions has no height. ..."
  */
 export const readDimensions = (text: string): Read<O.Option<Dimensions>> => {
-  if (Str.trim(text) === "") return ok(O.none())
+  if (Str.isEmpty(Str.trim(text))) return ok(O.none())
   const cell = decodeDimensions(text)
   if (O.isNone(cell)) {
     return bad("Dimensions cannot be read: the cell is cut off or is not length, width, height and unit.")
@@ -277,7 +277,7 @@ export const readDimensions = (text: string): Read<O.Option<Dimensions>> => {
  * sentence. More than one preferred vendor is read here and asked about by the review (`preferredCount`).
  */
 export const readVendors = (text: string): Read<ReadonlyArray<Vendor>> => {
-  if (Str.trim(text) === "") return ok([])
+  if (Str.isEmpty(Str.trim(text))) return ok([])
   const cell = decodeVendors(text)
   if (O.isNone(cell)) return bad("Vendors cannot be read: the cell is cut off or is not a list of vendors.")
   if (cell.value.length > 3) return bad(`Vendors lists ${cell.value.length} vendors. An item has at most 3.`)
@@ -355,25 +355,24 @@ export const itemText = (item: ItemFields): Readonly<Record<Field, string>> => (
       })
     )
   ),
-  vendors:
-    item.vendors.length === 0
-      ? emptyText
-      : asCellText(
-          encodeVendors(
-            A.map(item.vendors, (vendor) =>
-              VendorCell.make(
-                {
-                  vendor_name: O.some(vendor.vendorName),
-                  vendor_sku: vendor.vendorSku,
-                  unit_cost: O.some(Number(costDigits(vendor.unitCost))),
-                  lead_time_days: vendor.leadTimeDays,
-                  is_preferred: O.some(vendor.isPreferred)
-                },
-                { disableChecks: true }
-              )
+  vendors: A.isReadonlyArrayEmpty(item.vendors)
+    ? emptyText
+    : asCellText(
+        encodeVendors(
+          A.map(item.vendors, (vendor) =>
+            VendorCell.make(
+              {
+                vendor_name: O.some(vendor.vendorName),
+                vendor_sku: vendor.vendorSku,
+                unit_cost: O.some(Number(costDigits(vendor.unitCost))),
+                lead_time_days: vendor.leadTimeDays,
+                is_preferred: O.some(vendor.isPreferred)
+              },
+              { disableChecks: true }
             )
           )
         )
+      )
 })
 
 const monthNames = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]

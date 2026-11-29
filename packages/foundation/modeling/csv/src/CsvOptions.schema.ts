@@ -1,4 +1,3 @@
-import { CsvText } from "./internal/cellText.ts"
 /**
  * How a CSV is read and written. A choice that carries data (the delimiter, the encoding) is a tagged union; a choice
  * between plain modes is a `LiteralKit`, and the behaviour that depends on it sits beside it. Every field has its
@@ -6,6 +5,7 @@ import { CsvText } from "./internal/cellText.ts"
  *
  * @packageDocumentation
  */
+import { CsvText } from "./internal/cellText.ts"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import * as ByteSize from "effect/ByteSize"
 import * as Effect from "effect/Effect"

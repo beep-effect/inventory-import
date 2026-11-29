@@ -11,6 +11,7 @@ import { CsvRead } from "@beep/csv/CsvRead"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
+import * as Str from "effect/String"
 import { describeCsv, describeRows } from "@inventory/catalog-domain/Reading/SheetLayout.rules"
 import type { GridRow } from "@inventory/catalog-domain/Reading/SheetLayout.rules"
 import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
@@ -20,7 +21,7 @@ import { rowsAbout } from "@inventory/catalog-domain/Staging/Upload.rules"
 import type { ReadProgress } from "./read.ts"
 
 const textCell = (text: string): Cell =>
-  text === ""
+  Str.isEmpty(text)
     ? Cell.make({ type: "empty", text: "" }, { disableChecks: true })
     : Cell.make({ type: "text", text }, { disableChecks: true })
 
@@ -89,7 +90,7 @@ export const readCsv = Effect.fn("readCsv")(function* (input: {
           level: "warning",
           message:
             'The file is not UTF-8, so it was read as Windows-1252, the encoding Excel uses for "CSV (Comma delimited)". ' +
-            (rows.length === 0
+            (A.isReadonlyArrayEmpty(rows)
               ? "No accented letters or symbols were found."
               : `Check accented letters and symbols in ${describeRows(rows)}. Saving as "CSV UTF-8" avoids this.`),
           rows
@@ -103,7 +104,7 @@ export const readCsv = Effect.fn("readCsv")(function* (input: {
   const stray = A.filterMap(CsvRead.warnings(read), (warning) =>
     warning.finding.kind === "TextAfterClosingQuote" ? Result.succeed(warning.finding.record + 1) : Result.failVoid
   )
-  if (stray.length > 0) {
+  if (A.isReadonlyArrayNonEmpty(stray)) {
     notes.push(
       Note.make(
         {

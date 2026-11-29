@@ -1,6 +1,7 @@
 import { cycle } from "./cycle.ts"
 import { ReviewText } from "../../src/internal/ReviewText.rules.ts"
 import { identity } from "effect/Function"
+import * as Str from "effect/String"
 /**
  * Made-up stock for a small fabrication shop, for the review gallery and its tests. Development only: nothing in
  * the app imports this. The shape of the mess is fixed per block of 178 rows: 136 ready (17 of them with a
@@ -561,7 +562,7 @@ export function makeRows(input: {
     const onHand = ((position * 37) % 23) * (family.unit === "pcs" ? 50 : 5) + (family.unit === "pcs" ? 100 : 10)
     const cells: StockCells = {
       name: `${family.name} ${size[0]}${suffix}`,
-      sku: `${family.code}-${size[1]}${suffix === "" ? "" : `-${suffix.slice(3)}`}`,
+      sku: `${family.code}-${size[1]}${Str.isEmpty(suffix) ? "" : `-${suffix.slice(3)}`}`,
       category: family.category,
       unit: family.unit,
       onHand: whole.format(onHand),
@@ -649,14 +650,14 @@ export function makeRows(input: {
       (fix) => O.contains(fix.group, "unit:length")
     )
   )
-  if (guessed.length > 0) {
+  if (A.isReadonlyArrayNonEmpty(guessed)) {
     const categories = A.dedupe(guessed.map((row) => row.cells.category))
     const tally = { m: 0, pcs: 0 }
     for (const row of rows) {
       O.match(row.problem, {
         onNone: () => {
           const unit = row.cells.unit
-          if (row.applied.length > 0) return
+          if (A.isReadonlyArrayNonEmpty(row.applied)) return
           if (!categories.includes(row.cells.category) || (unit !== "m" && unit !== "pcs")) return
           tally[unit] += 1
         },
@@ -706,7 +707,7 @@ export function recheck(input: {
   readonly cells: Readonly<Record<string, string>>
 }): O.Option<Problem> {
   const { cells } = input
-  if (O.match(R.get(cells, "name"), { onNone: () => true, onSome: (name) => ReviewText.comparison(name) === "" }))
+  if (O.match(R.get(cells, "name"), { onNone: () => true, onSome: (name) => Str.isEmpty(ReviewText.comparison(name)) }))
     return Problem.makeOption({ kind: "name", column: O.some("name") })
   if (!O.exists(R.get(cells, "unit"), (unit) => A.some(units, (known) => known === unit)))
     return Problem.makeOption({ kind: "unit", column: O.some("unit") })

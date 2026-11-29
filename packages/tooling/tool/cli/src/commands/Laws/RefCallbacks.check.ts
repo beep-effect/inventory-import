@@ -35,7 +35,8 @@
  * What it does not see: a ref among spread props (`{...first}`); a steady callback on an element whose `key` changes
  * (React makes the element anew, and calls the callback, whenever the key does: an effect on the key); a hook that
  * hands back a new function on each draw; and a prop's name shared by two unrelated components, which is judged as
- * one. The vendored kit keeps its own, and the scratchpad (`scratchpad/`) is left out by name: an experiment's
+ * one. The vendored kit is read like our own screens since its batch 4 (goals/atoms, 2026-11-29); the scratchpad
+ * (`scratchpad/`) is left out by name: an experiment's
  * screen is tried there under the type-checker only, and this law applies to it when it graduates into a package
  * (decision "the scratchpad", 2026-11-22).
  *
@@ -64,17 +65,10 @@ import type { Handed } from "./internal/refCallbacksCode.ts"
 const $I = $RepoCliId.create("commands/Laws/RefCallbacks.rules")
 
 /**
- * Our own screens: every .tsx git would commit, the vendored kit and the agents' skills left out, and the scratchpad:
+ * Our own screens and the vendored kit: every .tsx git would commit, the agents' skills left out, and the scratchpad:
  * an experiment's screen is held to this when it graduates into a package, not while it is tried.
  */
-const screens = [
-  "--",
-  "*.tsx",
-  ":!packages/ui/src/components",
-  ":!packages/ui/src/hooks",
-  ":!.agents",
-  `:!${scratchpadFolder}`
-]
+const screens = ["--", "*.tsx", ":!.agents", `:!${scratchpadFolder}`]
 
 /**
  * What `laws ref-callbacks` finds: nothing, or a refusal and each `ref` that is not steady, with why.
@@ -155,7 +149,7 @@ export const refCallbacks = Effect.fn("RefCallbacks.refCallbacks")(function* () 
     )
   }
   const files = yield* Effect.filter(
-    A.filter(Str.split("\n")(listed.stdout), (file) => file !== ""),
+    A.filter(Str.split("\n")(listed.stdout), Str.isNonEmpty),
     (file) => repo.exists(repo.join(repo.root, file)),
     { concurrency: 1 }
   )

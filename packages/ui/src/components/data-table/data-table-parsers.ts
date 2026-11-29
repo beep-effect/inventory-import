@@ -1,6 +1,7 @@
 import { createParser, parseAsNativeArrayOf } from "@inventory/ui/components/data-table/data-table-state"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
 import type {
   ColumnFilterItem,
@@ -224,10 +225,10 @@ function parseListValue(rawValue: string, operator: FilterOperator) {
       item += char
     }
   }
-  if (rawValue !== "") items.push(wasQuoted ? item : item.trim())
+  if (Str.isNonEmpty(rawValue)) items.push(wasQuoted ? item : item.trim())
 
   if (operator === "isBetween") return [items[0] ?? "", items[1] ?? ""]
-  return items.filter((value) => value !== "")
+  return items.filter(Str.isNonEmpty)
 }
 
 function joinListValue(values: string[]) {

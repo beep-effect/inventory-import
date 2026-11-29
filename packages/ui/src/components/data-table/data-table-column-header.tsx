@@ -3,7 +3,6 @@
 import { Subscribe } from "@tanstack/react-table"
 import type { Column, RowData, SortDirection, SortingState } from "@tanstack/react-table"
 import { cn } from "cn"
-import * as React from "react"
 
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 

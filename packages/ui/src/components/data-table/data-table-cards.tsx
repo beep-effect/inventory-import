@@ -1,8 +1,8 @@
 "use client"
 
+import * as A from "effect/Array"
 import { FlexRender } from "@tanstack/react-table"
 import type { ReactTable, RowData } from "@tanstack/react-table"
-import * as React from "react"
 
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 
@@ -54,7 +54,7 @@ export function DataTableCards<TData extends RowData>({
             tabIndex={0}
             className="relative min-h-0 flex-1 overflow-y-auto border-y"
           >
-            {rows.length === 0 ? (
+            {A.isReadonlyArrayEmpty(rows) ? (
               <p className="px-4 py-8 text-center text-sm text-muted-foreground">{empty}</p>
             ) : (
               <ul className="flex flex-col">

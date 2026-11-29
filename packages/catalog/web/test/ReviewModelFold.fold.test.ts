@@ -328,8 +328,8 @@ const story = Story.make(Catalog, {
   layer: CatalogHandlers.pipe(Layer.provide(NobodyAsked), Layer.provide(itemRowsMemory))
 })
 type Step = Parameters<typeof story>[number]
-const dana: Actor = Actor.make({ organizationId: "org_prairie", memberId: "mem_dana", role: "editor" })
-const ana: Actor = Actor.make({ organizationId: "org_prairie", memberId: "mem_ana", role: "editor" })
+const dana: Actor = Actor.make({ organizationId: "org_prairie", memberId: "mem_dana", role: "editor", agent: O.none() })
+const ana: Actor = Actor.make({ organizationId: "org_prairie", memberId: "mem_ana", role: "editor", agent: O.none() })
 
 /** Every decided row's decision as the text the model holds: the flags the contract's `RowDecision` is stored as. */
 const Texts = S.Record(S.String, S.fromJsonString(RowDecision))

@@ -1,4 +1,3 @@
-import { ReviewText } from "./internal/ReviewText.rules.ts"
 /**
  * The review region's rules as pure functions, so they can be tested without a browser: how a row stands after the
  * person's decisions, the counts that must add up, what one accept may touch, and what the import button says.
@@ -7,7 +6,10 @@ import { ReviewText } from "./internal/ReviewText.rules.ts"
  * Collections are Effect's: `HashMap` and `HashSet` for what a step hands on (the decisions, an undo step, the
  * counts), `MutableHashMap` and `MutableHashSet` for what one function fills and reads. One `WeakMap` stays, where an
  * entry must go when its key does (the view of an untouched row): Effect has no weak collection.
+ *
+ * @packageDocumentation
  */
+import { ReviewText } from "./internal/ReviewText.rules.ts"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { isLeftOut, kept, putBack, ReviewDecision } from "@inventory/review/ReviewDecision"
 import * as Data from "effect/Data"

@@ -4,7 +4,8 @@
  * that cell on screen, made for its `useId`; the pause before a long text is saved and the time an error shows are
  * `oneTimer`s (batch 1), cleared when the cell leaves the screen. What upstream did in an effect when the editing
  * started (focus the editor, select its value or put the caret after it, remember the value Escape puts back) is a ref
- * callback, kept by the cell's own atom, that changes exactly when that effect ran again. The handlers are plain
+ * callback, an atom's value for the cell on screen and what the callback was made from (`drawnRefs`), that changes
+ * exactly when that effect ran again. The handlers are plain
  * functions: every one goes to an element or a Radix part, none to a memo that compares it.
  * The rule this file protects: typing on a focused cell opens its editor and keeps the key that opened it, and what was
  * typed is what is stored (`bun run grid:keys` in apps/inventory types on each editor and reads what is stored).
@@ -18,6 +19,8 @@ import type { ExternalToast } from "sonner"
 
 import { useAtom, useAtomValue } from "@effect/atom-react"
 import { cn } from "cn"
+import * as A from "effect/Array"
+import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
 import { useId, useRef } from "react"
 import type {
@@ -76,6 +79,7 @@ import {
 // Local change: `Result`, for the same.
 import * as Result from "effect/Result"
 import { DataGridCell, useCellValue } from "@inventory/ui/components/data-grid/data-grid-cell"
+import { drawnRefs, refKey } from "@inventory/ui/components/data-grid/data-grid-state"
 import { Badge } from "@inventory/ui/components/badge"
 import { Button } from "@inventory/ui/components/button"
 import { Calendar } from "@inventory/ui/components/calendar"
@@ -120,15 +124,18 @@ export function LongTextCell<TData extends RowData>(props: DataGridCellProps<TDa
   })
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const containerRef = useRef<HTMLDivElement>(null)
-  const kept = useAtomValue(editorKept(useId()))
+  const instance = useId()
+  const kept = useAtomValue(editorKept(instance))
   const saveTimer = useAtomValue(oneTimer(useId()))
 
   const { table } = cell
   const rowId = cell.row.id
   const columnId = cell.column.id
   // Local change: the text box is drawn only while the popover is open, so it comes when the editing starts. The value
-  // then is what Escape puts back, and a new editing is not being cancelled: upstream's effect on `isEditing`.
-  const textareaRefCallback = kept.ref([table, rowId, columnId], () => (textarea: HTMLTextAreaElement | null) => {
+  // then is what Escape puts back, and a new editing is not being cancelled: upstream's effect on `isEditing`. The
+  // callback is the same function while the table, the row and the column are.
+  const textareaRefCallback = useAtomValue(textareaRefs(refKey([instance, table, rowId, columnId])))
+  textareaRefCallback.draw((textarea) => {
     textareaRef.current = textarea
     if (textarea === null) return
     kept.setStartValue(getTextCellValue(table.getRowModel().rowsById[rowId]?.getValue(columnId)))
@@ -217,7 +224,7 @@ export function LongTextCell<TData extends RowData>(props: DataGridCellProps<TDa
           aria-label={getColumnLabel(cell.column)}
           placeholder="Enter text..."
           className="max-h-75 min-h-37.5 resize-none overflow-y-auto rounded-none border-0 px-2 pt-1.75 shadow-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset dark:bg-transparent"
-          ref={textareaRefCallback}
+          ref={textareaRefCallback.ref}
           value={value}
           onBlur={onBlur}
           onChange={onChange}
@@ -239,7 +246,9 @@ export function NumberCell<TData extends RowData>(props: DataGridCellProps<TData
     enabled: isEditing
   })
   const inputRef = useRef<HTMLInputElement>(null)
-  const kept = useAtomValue(editorKept(useId()))
+  const instance = useId()
+  const kept = useAtomValue(editorKept(instance))
+  const inputRefCallback = useAtomValue(numberInputRefs(refKey([instance, cell.table])))
 
   const numberMeta = getColumnVariantOptions(cell.column, "number")
   const min = numberMeta?.min
@@ -255,7 +264,7 @@ export function NumberCell<TData extends RowData>(props: DataGridCellProps<TData
       : undefined
 
   const onSave = (options?: StopEditingOptions) => {
-    const numValue = value === "" ? null : Number(value)
+    const numValue = Str.isEmpty(value) ? null : Number(value)
     if (!readOnly && numValue !== initialValue) {
       cell.setValue(numValue)
     }
@@ -286,8 +295,8 @@ export function NumberCell<TData extends RowData>(props: DataGridCellProps<TData
   // Local change: the input is drawn only while the cell is edited, so it comes when the editing starts: it takes the
   // focus, and a new editing is not being cancelled (upstream's effect on `isEditing`). The browser types the key over
   // the selection (see `typesInPlace` in data-grid-cell.tsx). Upstream's list also held `setDraftValue`, which its
-  // fallback called.
-  const inputRefCallback = kept.ref([cell.table], () => (input: HTMLInputElement | null) => {
+  // fallback called. The callback is the same function while the table is.
+  inputRefCallback.draw((input) => {
     inputRef.current = input
     if (input === null) return
     kept.setCancelling(false)
@@ -305,7 +314,7 @@ export function NumberCell<TData extends RowData>(props: DataGridCellProps<TData
           aria-label={getColumnLabel(cell.column)}
           type="number"
           inputMode={inputMode}
-          ref={inputRefCallback}
+          ref={inputRefCallback.ref}
           min={min}
           max={max}
           step={step}
@@ -605,9 +614,9 @@ export function MultiSelectCell<TData extends RowData>(props: DataGridCellProps<
   }
 
   const onInputKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === "Backspace" && searchValue === "") {
+    if (event.key === "Backspace" && Str.isEmpty(searchValue)) {
       event.preventDefault()
-      if (selectedValues.length > 0) {
+      if (A.isReadonlyArrayNonEmpty(selectedValues)) {
         commitValues(selectedValues.slice(0, -1))
       } else {
         queueMicrotask(() => inputRef.current?.focus())
@@ -673,7 +682,7 @@ export function MultiSelectCell<TData extends RowData>(props: DataGridCellProps<
                 value={searchValue}
                 onValueChange={onSearchValueChange}
                 onKeyDown={onInputKeyDown}
-                placeholder={selectedValues.length > 0 ? undefined : "Search..."}
+                placeholder={A.isReadonlyArrayNonEmpty(selectedValues) ? undefined : "Search..."}
                 className="p-0! placeholder:text-muted-foreground pointer-coarse:text-base"
               />
             </div>
@@ -695,7 +704,7 @@ export function MultiSelectCell<TData extends RowData>(props: DataGridCellProps<
                   )
                 })}
               </CommandGroup>
-              {selectedValues.length > 0 && (
+              {A.isReadonlyArrayNonEmpty(selectedValues) && (
                 <>
                   <CommandSeparator />
                   <CommandGroup className="p-1.5">
@@ -709,7 +718,7 @@ export function MultiSelectCell<TData extends RowData>(props: DataGridCellProps<
           </Command>
         </CellEditorPopover>
       ) : null}
-      {displayLabels.length > 0 ? (
+      {A.isReadonlyArrayNonEmpty(displayLabels) ? (
         <div className="flex flex-wrap items-center gap-x-1 overflow-hidden">
           {visibleLabels.map((label, index) => (
             <Badge
@@ -737,7 +746,7 @@ export function DateCell<TData extends RowData>(props: DataGridCellProps<TData>)
   const { cell, rowHeight, isEditing, readOnly } = props
   const value = getDateCellValue(useCellValue(cell))
   const containerRef = useRef<HTMLDivElement>(null)
-  const isInvalidDate = value !== "" && !parseLocalDate(value)
+  const isInvalidDate = Str.isNonEmpty(value) && !parseLocalDate(value)
 
   const selectedDate = value ? (parseLocalDate(value) ?? undefined) : undefined
 
@@ -826,7 +835,7 @@ export function FileCell<TData extends RowData>(props: DataGridCellProps<TData>)
   }
 
   const addFiles = async (newFiles: File[]) => {
-    if (readOnly || isPending || newFiles.length === 0) return
+    if (readOnly || isPending || A.isReadonlyArrayEmpty(newFiles)) return
     clearError()
 
     if (maxFiles && cellValue.length + newFiles.length > maxFiles) {
@@ -868,7 +877,7 @@ export function FileCell<TData extends RowData>(props: DataGridCellProps<TData>)
       })
     }
 
-    if (accepted.length === 0) return
+    if (A.isReadonlyArrayEmpty(accepted)) return
 
     setUploadingFiles(accepted.map(({ data }) => data))
 
@@ -913,7 +922,7 @@ export function FileCell<TData extends RowData>(props: DataGridCellProps<TData>)
     clearError()
 
     const filesToDelete = cellValue.filter((file) => fileIds.includes(file.id))
-    if (filesToDelete.length === 0) return
+    if (A.isReadonlyArrayEmpty(filesToDelete)) return
 
     const idsToDelete = new Set(filesToDelete.map((file) => file.id))
     setDeletingIds(idsToDelete)
@@ -1076,7 +1085,7 @@ export function FileCell<TData extends RowData>(props: DataGridCellProps<TData>)
               ref={fileInputRef}
               onChange={onFileInputChange}
             />
-            {files.length > 0 && (
+            {A.isReadonlyArrayNonEmpty(files) && (
               <div className="flex flex-col gap-2">
                 <div className="flex items-center justify-between">
                   <p className="text-xs font-medium text-muted-foreground">
@@ -1141,7 +1150,7 @@ export function FileCell<TData extends RowData>(props: DataGridCellProps<TData>)
           <Upload className="size-4" />
           <span>Drop files here</span>
         </div>
-      ) : files.length > 0 ? (
+      ) : A.isReadonlyArrayNonEmpty(files) ? (
         <div className="flex flex-wrap items-center gap-x-1 overflow-hidden">
           {visibleFiles.map((file) => {
             const isUploading = uploadingIds.has(file.id)
@@ -1430,6 +1439,12 @@ const editorKept = Atom.family((_instance: string) =>
   }).pipe(Atom.setIdleTTL(0))
 )
 
+/** The long text editor's ref callbacks, one for each editor on screen and the cell it edits. */
+const textareaRefs = drawnRefs<HTMLTextAreaElement>(0)
+
+/** The number editor's ref callbacks, one for each editor on screen and its table. */
+const numberInputRefs = drawnRefs<HTMLInputElement>(0)
+
 /** A draft typed into one cell: its value holds only while the cell's value it was typed over (its key) is the same. */
 interface CellDraft<TValue> {
   readonly key: unknown
@@ -1595,7 +1610,7 @@ function useFileDropTarget(onDropFiles: (files: File[]) => void) {
     setIsDragActive(false)
 
     const droppedFiles = Array.from(event.dataTransfer.files)
-    if (droppedFiles.length > 0) {
+    if (A.isReadonlyArrayNonEmpty(droppedFiles)) {
       onDropFiles(droppedFiles)
     }
   }

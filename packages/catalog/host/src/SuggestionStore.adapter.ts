@@ -1,6 +1,11 @@
+/**
+ * Where an import's suggestions are stored: the `importSuggestion` table, read and written through the two mappers
+ * of the contract, so the stored rows keep their shape. The one thing a reader must not break: each write
+ * shares a batch with its audit line.
+ *
+ * @packageDocumentation
+ */
 import { dual } from "effect/Function"
-// Where an import's suggestions are stored: the `importSuggestion` table, read and written through the two mappers
-// of the contract, so the stored rows keep their shape. A write is one batch with its audit line.
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
@@ -19,6 +24,7 @@ import { Field } from "@inventory/catalog-contract/values/Field.value"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as Str from "effect/String"
 import { SuggestionStore, StoreSuggestions } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
 import * as SqlClient from "effect/sql/SqlClient"
 import * as SqlSchema from "effect/sql/SqlSchema"
@@ -35,7 +41,7 @@ const Stored = S.Struct({
   kind: SuggestionKind,
   rowId: S.Union([RowId, S.Literal("")]).pipe(
     S.decodeTo(RowId.pipe(S.toType, S.Option), {
-      decode: SchemaGetter.transform((id) => (id === "" ? O.none() : O.some(id))),
+      decode: SchemaGetter.transform((id) => (Str.isEmpty(id) ? O.none() : O.some(id))),
       encode: SchemaGetter.transform(O.match({ onNone: () => noRowId, onSome: identity }))
     })
   ),

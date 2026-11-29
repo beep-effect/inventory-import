@@ -339,7 +339,7 @@ const cloudflare = Effect.fn("InfraSetup.cloudflare")(function* (
         onSome: (account) =>
           `Cloudflare: cf says "${account.name}" (${account.id}) holds the zone ${productionZone}: that one is production's account.`,
         onNone: () =>
-          failed === ""
+          Str.isEmpty(failed)
             ? `Cloudflare: cf is not logged in to an account that holds the zone ${productionZone}, so it cannot say which account is production's.`
             : `Cloudflare: cf could not say which account holds the zone ${productionZone}${failed}.`
       })
@@ -631,7 +631,7 @@ const previewPassword = Effect.fn("InfraSetup.previewPassword")(function* (optio
       `1Password: the vault "${vault.name}" holds ${before.value.length} items titled "${previewPasswordItem}". Keep one, and run this again. Nothing was written.`
     )
   }
-  if (before.value.length === 0) {
+  if (A.isReadonlyArrayEmpty(before.value)) {
     yield* workstation.say(
       `1Password: no such item in the vault "${vault.name}". Making it with a password 1Password generates; this command never sees it.`
     )

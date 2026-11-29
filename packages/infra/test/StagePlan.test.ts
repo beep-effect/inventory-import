@@ -280,7 +280,7 @@ describe("the plan of a stage", () => {
     const others = A.map(["pr-1", "pr-999", "staging", "test_a", "dev_a"], plan)
     expect(A.every(others, (other) => other.address.at === "workersDev")).toBe(true)
     expect(A.every(others, (other) => other.modelKey.from === "nowhere")).toBe(true)
-    expect(A.every(others, (other) => other.seeds.length > 0)).toBe(true)
+    expect(A.every(others, (other) => A.isReadonlyArrayNonEmpty(other.seeds))).toBe(true)
   })
 
   it("refuses a name that is no stage of this app, and says which names are", () => {

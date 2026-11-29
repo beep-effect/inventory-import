@@ -1,13 +1,14 @@
+/**
+ * This module reads a file in a worker and sends its chunks to the server, with one upload per tab that
+ * survives navigation. Cancel stops the worker and requests and waits for the server to delete what reached it
+ * before reporting cancellation. An upload belongs to one member, pauses while identity is checked and ends on
+ * a change of person. On the member's own organization switch, stop and clean up a transfer still sending or
+ * let server preparation finish, report the outcome and keep the chosen file where it was opened.
+ *
+ * @packageDocumentation
+ */
 import { request } from "@inventory/client/Http"
 import * as SecureRandom from "effect/crypto/SecureRandom"
-// One file on its way in: read in a worker, sent to the server in chunks, turned into an import. The upload lives in
-// this module, not in a component, so it carries on while the person opens another page, and there is one per tab.
-// The one thing not to break: Cancel stops everything (the worker, every request in flight) and then deletes what
-// reached the server, and the screen says it was cancelled only once the server has answered. And an upload is one
-// member's: nothing of it is sent while who is signed in is being asked again, nor ever as anybody else. A page left for
-// another person's ends it. The person's own switch of organization waits for it (`beforeOwnSwitch`): an upload still
-// sending is stopped and what reached the server deleted, one being prepared is let finish, and either is said where
-// the person is next, with its true reason; the chosen file stays kept where it was chosen, to be continued there.
 import * as Cause from "effect/Cause"
 import * as Data from "effect/Data"
 import * as Deferred from "effect/Deferred"

@@ -13,6 +13,7 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as A from "effect/Array"
 import { createColumnHelper } from "@tanstack/react-table"
 import type { ColumnDef, FilterFn, RowData } from "@tanstack/react-table"
+import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
 import type { ReactNode } from "react"
 import { TableSearch } from "@inventory/ui/TableSearch"
@@ -81,9 +82,9 @@ const readSearchKey = S.decodeOption(SearchKey)
 const everyWord = <Row extends RowData>(...args: Parameters<FilterFn<DataTableFeatures, Row>>): boolean => {
   const [row, _columnId, filterValue] = args
   const words = O.map(readSearchKey(typeof filterValue === "string" ? filterValue : ""), (text) =>
-    text.split(/\s+/).filter((word) => word !== "")
+    text.split(/\s+/).filter(Str.isNonEmpty)
   )
-  if (O.exists(words, (words) => words.length === 0)) return true
+  if (O.exists(words, A.isReadonlyArrayEmpty)) return true
   // The row's text is put together each time it is asked for, and nothing of it is kept: these lists are held whole
   // and are short (the server sends at most a few thousand rows), and the table keeps each cell's value itself.
   const found = readSearchKey(
@@ -108,7 +109,7 @@ const optionsOf = <Row,>(rows: ReadonlyArray<Row>, value: (row: Row) => string |
   }
   return Object.entries(counts)
     .sort(([a], [b]) => a.localeCompare(b))
-    .map(([text, count]) => ({ label: text === "" ? "Not set" : text, value: text, count }))
+    .map(([text, count]) => ({ label: Str.isEmpty(text) ? "Not set" : text, value: text, count }))
 }
 
 type ListInput<Row extends RowData> = {
@@ -298,41 +299,39 @@ function ListBody<Row extends RowData>(props: ListTableProps<Row>) {
     table.resetGlobalFilter(true)
   }
   // A list with rows that a search or a filter emptied keeps its table; one row says so and offers the way back.
-  const empty =
-    rows.length === 0 ? (
-      props.empty
-    ) : (
-      <span>
-        Nothing matches {searched === "" ? "these filters" : `“${searched}”`}.{" "}
-        <Button variant="link" size="sm" onClick={showAll}>
-          Show all
-        </Button>
-      </span>
-    )
+  const empty = A.isReadonlyArrayEmpty(rows) ? (
+    props.empty
+  ) : (
+    <span>
+      Nothing matches {Str.isEmpty(searched) ? "these filters" : `“${searched}”`}.{" "}
+      <Button variant="link" size="sm" onClick={showAll}>
+        Show all
+      </Button>
+    </span>
+  )
   const paged = rows.length > pageSizes[0]
-  const toolbar =
-    rows.length === 0 ? null : (
-      <DataTableToolbar
-        table={table}
-        quick={columns.filter((column) => column.facet === true).map((column) => column.id)}
-        search={
-          <TableSearch
-            table={table}
-            placeholder={props.searchLabel}
-            working={props.updating === true}
-            maxLength={maxSearch}
-            shortcutHint={!narrow}
-            className={narrow ? "w-auto min-w-0 flex-1" : "w-80"}
-          />
-        }
-      />
-    )
+  const toolbar = A.isReadonlyArrayEmpty(rows) ? null : (
+    <DataTableToolbar
+      table={table}
+      quick={columns.filter((column) => column.facet === true).map((column) => column.id)}
+      search={
+        <TableSearch
+          table={table}
+          placeholder={props.searchLabel}
+          working={props.updating === true}
+          maxLength={maxSearch}
+          shortcutHint={!narrow}
+          className={narrow ? "w-auto min-w-0 flex-1" : "w-80"}
+        />
+      }
+    />
+  )
 
   if (narrow) {
     const blanks = Object.fromEntries(columns.map((column) => [column.id, column.blank]))
     return (
       <div className="flex min-h-0 flex-1 flex-col">
-        {rows.length === 0 ? null : <div className="px-3 pb-2">{toolbar}</div>}
+        {A.isReadonlyArrayEmpty(rows) ? null : <div className="px-3 pb-2">{toolbar}</div>}
         <DataTableCards
           table={table}
           label={props.caption}

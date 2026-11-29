@@ -90,7 +90,7 @@ export const readPatches = Effect.fn("Patches.readPatches")(function* () {
     { concurrency: 1 }
   )
   return {
-    sets: A.filter(sets, (set) => set.patches.length > 0),
+    sets: A.filter(sets, (set) => A.isReadonlyArrayNonEmpty(set.patches)),
     builtFiles: A.map(
       A.sort(
         A.filter(entries, (entry) => !entry.directory && isPatch(entry.name)),
@@ -176,7 +176,7 @@ export const inTempFolder = <Value, E, R>(
       Effect.gen(function* () {
         const made = yield* repo.run("mktemp", ["-d"])
         const dir = Str.trim(made.stdout)
-        if (made.code !== 0 || dir === "") return yield* failed("mktemp", "no temporary folder")(made.stderr)
+        if (made.code !== 0 || Str.isEmpty(dir)) return yield* failed("mktemp", "no temporary folder")(made.stderr)
         return dir
       }),
       use,

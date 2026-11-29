@@ -139,7 +139,7 @@ const numberOf: {
 const listOf = (value: ItemFilter["value"]): ReadonlyArray<string> => (P.isString(value) ? [value] : value)
 
 const asNumber = (text: string): O.Option<number> =>
-  Str.trim(text) === "" || !Number.isFinite(Number(text)) ? O.none() : O.some(Number(text))
+  Str.isEmpty(Str.trim(text)) || !Number.isFinite(Number(text)) ? O.none() : O.some(Number(text))
 
 /**
  * The text a value an item leaves out is compared as: empty, as the adapter's `IS NULL OR ... NOT LIKE` and
@@ -165,9 +165,9 @@ const passes: {
       iLike: () => O.map(typed, (first) => Str.includes(Str.toLowerCase(first))(text)),
       notILike: () => O.map(typed, (first) => !Str.includes(Str.toLowerCase(first))(text)),
       inArray: () =>
-        values.length === 0 ? O.none() : O.some(A.some(values, (value) => Str.toLowerCase(value) === text)),
+        A.isReadonlyArrayEmpty(values) ? O.none() : O.some(A.some(values, (value) => Str.toLowerCase(value) === text)),
       notInArray: () =>
-        values.length === 0 ? O.none() : O.some(!A.some(values, (value) => Str.toLowerCase(value) === text))
+        A.isReadonlyArrayEmpty(values) ? O.none() : O.some(!A.some(values, (value) => Str.toLowerCase(value) === text))
     },
     (operator) => {
       const number = numberOf(item, filter.id)
@@ -246,7 +246,7 @@ const pageOf: {
   const searched = A.filter(items, (item) => A.every(words, (word) => Str.includes(word)(haystack(item))))
   const narrowed = A.filter(searched, (item) => {
     const verdicts = A.getSomes(A.map(query.filters, (filter) => passes(item, filter)))
-    if (verdicts.length === 0) return true
+    if (A.isReadonlyArrayEmpty(verdicts)) return true
     return query.joinOperator === "and" ? A.every(verdicts, (ok) => ok) : A.some(verdicts, (ok) => ok)
   })
   const sorted = A.sort(narrowed, Order.make(compareBy(query.sorting)))

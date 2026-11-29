@@ -5,6 +5,8 @@
  * a request error. A server step that stages a file answers 200 with a `StagingOutcome`, what it made or a
  * `FileProblem`; request errors stay for what is not the person's file (not signed in, not allowed, an upload that is
  * gone, the server broke).
+ *
+ * @packageDocumentation
  */
 import * as S from "effect/Schema"
 import { FileProblem } from "./values/FileProblem.value.ts"

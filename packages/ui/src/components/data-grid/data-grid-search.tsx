@@ -3,7 +3,7 @@
  * The search box is drawn only while the search is open, so what upstream's two effects did when it opened and closed
  * is done by ref callbacks on the box itself, each the same function across draws: the input's (`searchBox`, one per
  * search on screen) focuses it as it appears and, as it goes, forgets the composition and that anything was typed; the
- * box's (`closeOnEscape`, one per table) holds the document's Escape listener while the box is there. Whether
+ * box's (`escapeRefs`, one per table) holds the document's Escape listener while the box is there. Whether
  * something was typed is an atom of the instance; the pause before a search is `oneTimer` (batch 1).
  *
  * @packageDocumentation
@@ -13,11 +13,13 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import type { ReactTable, RowData } from "@tanstack/react-table"
 
+import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
 import { memo, useId } from "react"
 import type { ChangeEvent, CompositionEvent, KeyboardEvent as ReactKeyboardEvent, PointerEvent } from "react"
 
 import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
+import { drawnRefs, refKey } from "@inventory/ui/components/data-grid/data-grid-state"
 
 import { oneTimer } from "@inventory/ui/components/data-table/data-table-state"
 import { Button } from "@inventory/ui/components/button"
@@ -73,13 +75,12 @@ const searchBox = Atom.family((instance: string) =>
 
 type EscapeRef = (node: HTMLDivElement | null) => (() => void) | undefined
 
-const escapeRefs = new WeakMap<object, EscapeRef>()
+/** The search box's ref callbacks, one for each table: the same function while a search of that table is on screen. */
+const escapeRefs = drawnRefs<HTMLDivElement>(0)
 
-/** The search box's ref for one table: Escape anywhere in the document closes the search while the box is there. */
+/** What the search box's ref does for one table: Escape anywhere in the document closes the search while it is there. */
 function closeOnEscape<TData extends RowData>(table: ReactTable<DataGridFeatures, TData, unknown>): EscapeRef {
-  const kept = escapeRefs.get(table)
-  if (kept !== undefined) return kept
-  const ref: EscapeRef = (node) => {
+  return (node) => {
     if (node === null) return undefined
 
     function onEscape(event: KeyboardEvent) {
@@ -92,8 +93,6 @@ function closeOnEscape<TData extends RowData>(table: ReactTable<DataGridFeatures
     document.addEventListener("keydown", onEscape)
     return () => document.removeEventListener("keydown", onEscape)
   }
-  escapeRefs.set(table, ref)
-  return ref
 }
 
 interface DataGridSearchProps<TData extends RowData> {
@@ -141,9 +140,11 @@ function DataGridSearchContentImpl<TData extends RowData>({
   const id = useId()
   const box = useAtomValue(searchBox(id))
   const typed = useAtomValue(searchHasQuery(id))
-  const hasQuery = typed ?? searchQuery.length > 0
+  const hasQuery = typed ?? Str.isNonEmpty(searchQuery)
   const setHasQuery = useAtomSet(searchHasQuery(id))
   const timer = useAtomValue(oneTimer(id))
+  const escape = useAtomValue(escapeRefs(refKey([table])))
+  escape.draw(closeOnEscape(table))
 
   function debouncedSearch(query: string) {
     timer.start(() => table.setSearchQuery(query), SEARCH_DELAY_MS)
@@ -156,7 +157,7 @@ function DataGridSearchContentImpl<TData extends RowData>({
   function onCompositionEnd(event: CompositionEvent<HTMLInputElement>) {
     box.setComposing(false)
     const value = event.currentTarget.value
-    setHasQuery(value.length > 0)
+    setHasQuery(Str.isNonEmpty(value))
     debouncedSearch(value)
   }
 
@@ -177,7 +178,7 @@ function DataGridSearchContentImpl<TData extends RowData>({
   function onChange(event: ChangeEvent<HTMLInputElement>) {
     if (box.isComposing()) return
     const value = event.target.value
-    setHasQuery(value.length > 0)
+    setHasQuery(Str.isNonEmpty(value))
     debouncedSearch(value)
   }
 
@@ -197,7 +198,7 @@ function DataGridSearchContentImpl<TData extends RowData>({
 
   return (
     <div
-      ref={closeOnEscape(table)}
+      ref={escape.ref}
       role="search"
       data-slot="data-grid-search"
       className="absolute inset-e-4 top-4 z-50 flex animate-in flex-col gap-2 rounded-lg border bg-background p-2 shadow-lg fade-in-0 slide-in-from-top-2"

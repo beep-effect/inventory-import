@@ -78,7 +78,7 @@ layer(here)("turbo's results, shared between machines", (it) => {
       )
       // The app's build is one of them: were the list empty, the rule would hold nothing.
       expect(A.map(storing, (one) => one.task)).toContain("turbo.json build")
-      expect(A.filter(storing, (one) => one.missing.length > 0)).toEqual([])
+      expect(A.filter(storing, (one) => A.isReadonlyArrayNonEmpty(one.missing))).toEqual([])
     })
   )
 

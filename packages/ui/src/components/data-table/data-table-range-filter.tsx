@@ -5,6 +5,7 @@
  */
 "use client"
 
+import * as Str from "effect/String"
 import { useAtom, useAtomValue } from "@effect/atom-react"
 import type { Column, RowData } from "@tanstack/react-table"
 
@@ -147,5 +148,5 @@ function getRangeFilterValues(value: string | string[]): [string, string] {
 }
 
 function getInputValue(value: string) {
-  return value === "" || Number.isNaN(Number(value)) ? "" : value
+  return Str.isEmpty(value) || Number.isNaN(Number(value)) ? "" : value
 }

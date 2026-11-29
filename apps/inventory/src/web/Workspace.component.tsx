@@ -1,3 +1,9 @@
+/**
+ * Draws the signed-in shell and loads the current page.
+ * The one thing a reader must not break: keep the matching page skeleton in place while its code loads.
+ *
+ * @packageDocumentation
+ */
 import { lazy, Suspense } from "react"
 import { AppShell } from "@/components/app/AppShell.component"
 import { appPages, AppSidebar } from "@/components/app/AppSidebar.component"
