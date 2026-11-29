@@ -2837,6 +2837,148 @@ tour and nobody passes `onStepLeave`. Fix it in this batch? Answer: "Leave it, n
 agent recommended the same. The batch changes no behaviour; the bug is commented in `tour.tsx` and named in
 `docs/kit.md`. Reverse: call `onStepLeave` with the step left.
 
+### 2026-11-29 — import organization, round one: the order, the header, tests and a package's own name
+
+Question: how the import block of every file is ordered and grouped, how a module's header survives the sort, how a
+test imports the code it tests, and whether a package's `src` may import itself by its own name. Measured on `main`
+(1cf3bb4d): nothing sorts imports; tests import the code under test by a relative `../src/` path 881 times against
+about 150 by package name (beep-effect: 0 against 6,801); a package's `src` imports itself by its own name in
+`@inventory/review` (23 files), `@inventory/client` (8), `@inventory/kernel` (6) and others.
+Answer: I chose each; the agent recommended the same each time.
+
+- Imports are sorted by oxfmt's `sortImports`, in layers with a blank line between them: Node and the platform
+  (`node:`, `cloudflare:`, `bun:`), Effect (`effect`, `effect/*`, `@effect/*`), other packages, the `@beep` kit, the
+  `@inventory` contexts, the app's `@/`, then relative paths. A type import sits beside the value import of the same
+  module. Case counts, so an Effect module (`effect/Schema`) comes before a folder of modules (`effect/sql/...`).
+  The order is the dependency direction `laws boundaries` holds, read top to bottom. Rejected: beep-effect's Biome
+  order (every value import, then every type import, by path, no blank lines), where the layers do not show and a
+  type import sits far from its module; the same layers with no blank line between them.
+- A module's header is followed by a blank line before its first import, and `laws module-headers` requires it:
+  oxfmt carries a comment with the import it sits on, so a header with no blank line moved down with its first import
+  in 332 files of a trial. Rejected: `partitionByComment`, under which a commented import block would never be sorted;
+  sorting below the header and putting it back by hand.
+- A test imports what its package exports by the package's name (`@inventory/catalog-model/Import/...`), so it
+  proves the exports a consumer reads. A test of a file the package does not export (`src/**/internal/`, 61 of the
+  881) keeps its relative path. Rejected: the package's name always, which would export the internals; relative
+  always, which proves no export.
+- Inside a package's own `src`, a file reaches another of the same package by a relative path; its name is for its
+  consumers and its tests. The shadcn registry components of `@inventory/ui` (`src/components/`, `src/hooks/`) keep
+  the aliases `components.json` writes. Rejected: allowing both; the name always, which needs an export for every
+  file reached.
+
+Reverse: order, drop `sortImports` from `.oxfmtrc.json` and run the formatter. Header, drop the blank-line rule from
+`laws module-headers`. Tests and a package's own name, drop their rules from the check that holds them.
+
+### 2026-11-29 — import organization, round two: paths out of a package, React, `@/`, the names in braces
+
+Question: what a relative path may reach, how React is imported, when the app uses `@/`, and whether the names
+inside an import's braces are sorted. Measured on `main`: the dev-only gallery screens import
+`packages/review/test/fixtures/{fabrication,jobs}.ts` by a relative path climbing five and six folders (3 imports),
+which `laws boundaries` does not read; React is imported whole 58 times and by name 45, and its types by name 48
+times and whole 4; the app's `@/` is used 13 times in 6 files beside 13 relative `../` imports, and
+`apps/inventory/components.json` makes shadcn write `@/components` and `@/lib`.
+Answer: I chose each; the agent recommended the same each time.
+
+- `@inventory/review` exports the fixtures its gallery uses under one subpath, and the screens import them by name.
+  `laws boundaries` refuses a relative path that climbs out of its own package. Rejected: copying the fixtures into
+  the app, where they would drift from review's tests; allowing the three as dev-only, which leaves the law blind.
+- React is imported whole: `import * as React from "react"`, `import type * as React from "react"`, written
+  `React.ReactNode`, `React.lazy`. One module, one name, as EI-1 holds for Effect and as the shadcn components
+  already write it. Rejected: named picks, which would leave the vendored components the other way; no rule.
+- In the app's web code an import that leaves its own folder uses `@/`, as shadcn writes; a file beside it is `./`.
+  Rejected: relative everywhere, which every shadcn add would undo; no rule.
+- The names inside braces are sorted, case first as the lines are, by oxlint's `sort-imports` with
+  `ignoreDeclarationSort` (the lines stay oxfmt's), held by its own `.oxlintrc` and repaired by `--fix`. Rejected:
+  leaving them as typed.
+
+Reverse: fixtures, drop the export and the law's relative-path rule. React, `@/` and the names, drop their rules
+from the checks that hold them.
+
+### 2026-11-29 — import organization, round three: how it lands and where the rules live
+
+Question: how a change that touches most files lands while eight pull requests are open (#130, the model packages
+named domain, 443 files; #139, the idiom sweep, 271), and where the rules of rounds one and two are written.
+Answer: I chose each; the agent recommended the same each time.
+
+- A goal, `goals/import-organization`, in two pull requests. The first holds the rules, their checks and the
+  rewrites made by hand or by a check's `--write` (tests by name, a package's own name, React, `@/`, the fixtures
+  export). The second holds `sortImports`, the blank line after a header and the sorted names, opened once #130 and
+  #139 are merged; a branch it conflicts with is repaired by running `bun run format`, since that diff is only the
+  formatter's. Rejected: one pull request after those two, where the rules are lost in a reformat of most files; one
+  pull request now, which every open branch would rebase across.
+- The rules are a standard of their own, `docs/standards/imports.md` (IM-1 onwards), beside `effect-imports.md`,
+  whose EI-1 to EI-5 stay as they are; its "Order of imports" row points to the new page, and `CLAUDE.md` names it
+  beside the Effect imports. Rejected: folding both into one renamed page, which moves every link to
+  `effect-imports.md`.
+
+Reverse: rollout, nothing to reverse once both are merged. The standard, fold IM-* into `effect-imports.md` and move
+the links.
+
+### 2026-11-29 — import organization, round four: one law, the 55 lead comments, the fixtures, no ledger
+
+Question: where the import checks live, what happens to the files whose `//` lead comment the sort brings to the top,
+the shape of `@inventory/review`'s fixtures export, and whether the checks start with a ledger. Measured on `main`:
+`imports:check` runs `laws effect-imports`; 55 files, mostly `*.slow.test.ts`, open with an import above a `//`
+comment, pass `laws module-headers` today and fail it once sorted, so goal idiom-rules never names them (the goal's
+SPEC said it did; corrected); `packages/review/test/fixtures/jobs.ts` (435 lines) and `fabrication.ts` (762) serve
+review's tests and the dev-only gallery.
+Answer: I chose each; the agent recommended the same each time.
+
+- `laws effect-imports` becomes `laws imports` and holds EI-1 to EI-5 and IM-4, IM-5, IM-7 and IM-8: one parse of
+  every file, one failure format ending in the line to write; `imports:check` and `imports:fix` keep their names.
+  IM-6 stays in `laws boundaries`, IM-2 in `laws module-headers`, IM-3 in oxlint. Rejected: a second law parsing the
+  same imports; oxlint where it can, which cannot say "its own package's name" or "an exported file".
+- In pull request 2 a script turns each of the 55 `//` lead comments into a JSDoc header of ID-2's form followed by a
+  blank line; the words stay. Rejected: moving the comment below the imports; letting a test open with a `//`
+  comment, which undoes part of ID-2.
+- `@inventory/review` exports `"./fixtures/*": "./test/fixtures/*.ts"`; the files stay beside the tests that use
+  them, and the gallery, compiled out of a production build, imports `@inventory/review/fixtures/jobs`. Rejected:
+  moving them into `src`, test data in shipped code; a test-kit package for two files.
+- No ledger: each check lands in pull request 1 with the rewrites that leave the tree clean. Rejected: a ledger that
+  only falls, with rewrites in later lanes.
+
+Reverse: law, split IM-* into a law of its own. Lead comments, turn the headers back into comments. Fixtures, drop
+the export entry. Ledger, nothing to reverse.
+
+### 2026-11-29 — import organization, round five: `@alchemy.run`, react-dom, re-exports, merging the rules
+
+Question: whether `@alchemy.run/domain` (205 files) gets a layer of its own, whether IM-7 covers react-dom (6
+imports by name), whether the 98 `export … from` lines are ordered, and when #141 merges.
+Answer: I chose each; the agent recommended the same each time.
+
+- `@alchemy.run` stays among the other packages; Effect has its layer because EI-1 to EI-5 govern it. Rejected: a
+  layer of its own, one more group to remember and configure.
+- IM-7 covers react-dom: `import * as ReactDOM from "react-dom"`, and its paths whole under `ReactDOMClient`,
+  `ReactDOMServer`, `ReactDOMStatic`. Rejected: React alone.
+- `export … from` lines get no rule: a package's public surface, grouped on purpose. Rejected: ordering them in
+  `laws imports`.
+- #141 merges now, by itself once its checks pass; pull request 1 branches from `main`. Rejected: holding it for
+  pull request 1's commits; leaving the merge to me.
+
+Reverse: `@alchemy.run`, add its custom group. react-dom, drop it from IM-7's check. Re-exports, nothing to reverse.
+
+### 2026-11-29 — import organization, round six: after #130, the edit hook, `@/` paths, oxfmt pinned
+
+Question: when pull request 1 starts, given #130 (449 files) moves `packages/{catalog,access,usage}/model` to
+`domain` and touches 128 test files whose imports pull request 1 rewrites; whether an agent's edit is formatted at
+once; whether an `@/` import names its file's extension (15 of 15 do not, as shadcn writes them; 3,503 of 3,608
+relative imports do); and whether oxfmt, `^0.80.0` in the root `package.json`, is pinned.
+Answer: I chose each; the agent recommended the same each time.
+
+- `laws imports` and its tests are built now, without rewrites; its `--write` runs once #130 is on `main`, so the
+  test imports are written once under the `domain` names. Rejected: rewriting now and renaming again on whichever
+  rebases second; folding the rewrites into #130, which another session owns.
+- The Edit/Write hook runs oxfmt on the `.ts` or `.tsx` file it was given, from pull request 2 on, when
+  `sortImports` turns on. Rejected: leaving the order to `format:check` before each commit.
+- An `@/` import has no extension, as a package path and as shadcn writes it (`@/lib/Api.runtime`); a relative path
+  keeps its own. The 13 `../` imports IM-8 converts drop theirs. Rejected: an extension on every path to a file,
+  which each shadcn add would undo.
+- oxfmt is pinned exactly in the catalog, as oxlint is; an upgrade is its own pull request that runs
+  `bun run format` and shows the reorder. Rejected: the caret, under which a lockfile refresh can bring a reorder.
+
+Reverse: timing, nothing to reverse. Hook, drop oxfmt from it. `@/`, add the extension and teach the law. Pin, put
+the caret back.
+
 ### 2026-11-29 — idiom rules, round three: the places step 6 left
 
 Question: the step 6 sweep (#139) left six emptiness tests it could not change on its own. Four are inside rule
