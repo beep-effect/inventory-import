@@ -9,7 +9,7 @@ Read "Decisions by dialog" in `CLAUDE.md` and use `grilling` to ask Benjamin thr
 
 ## Read before asking
 
-- For product behavior, read the root `DECISIONS.md` and the import rules in `CLAUDE.md`. For an exploration, read `explorations/<packet>/DECISIONS.md`, its brief and the relevant research. `explorations/ideal-architecture/DECISIONS.md` is the binding architecture log. Each other packet's decisions bind its own goals.
+- For product behavior, read the root `DECISIONS.md` and `decisions/`, and the import rules in `CLAUDE.md`. For an exploration, read `explorations/<packet>/DECISIONS.md` and its `decisions/` folder, its brief and the relevant research. A packet's decisions are its frozen `DECISIONS.md` (to 2026-11-29) and the files of its `decisions/` folder (since). The ideal-architecture packet's decisions are the binding architecture log. Each other packet's decisions bind its own goals.
 - For goal work, read `goals/<goal>/SPEC.md` for scope, acceptance checks and decision links, and `goals/<goal>/PLAN.md` for steps, status and blockers. Follow `from:` and the decision links to find the owning log.
 - Read `docs/architecture.md` for the package layout and import boundaries, the relevant rule in `docs/standards/` for how work should be built, and `docs/laws.md` for what the checks enforce.
 
@@ -23,8 +23,9 @@ Do the work that settled answers already allow. Hold work that depends on an ope
 
 ## Record each answer
 
-- Write product decisions in the root `DECISIONS.md` in Benjamin's voice ("I chose; the agent recommended the same" or "I chose against the recommendation").
-- Write architecture decisions in the owning exploration's `DECISIONS.md`. Use the ideal-architecture log for repository-wide decisions. Follow the packet's format for the question, answer, rationale, rejected options and how to reverse the decision.
+- Write each answer as its own file, `<date>-<slug>.md`, never a line added to a `DECISIONS.md` (those are frozen, and `bun run check` refuses an edit).
+- Write product decisions in the root `decisions/` in Benjamin's voice ("I chose; the agent recommended the same" or "I chose against the recommendation").
+- Write architecture decisions in the owning exploration's `decisions/`. Use the ideal-architecture packet for repository-wide decisions. Follow the packet's format for the question, answer, rationale, rejected options and how to reverse the decision.
 - Update any affected rule in `docs/standards/` and its enforcement description in `docs/laws.md` when the ruling changes them. Update `docs/architecture.md` when the documented layout or boundaries change.
 - If an answer changes a goal's scope or proof, update its `SPEC.md` and link to the decision. Keep its `PLAN.md` current as steps or blockers change.
 
