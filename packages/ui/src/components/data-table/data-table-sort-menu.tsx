@@ -9,6 +9,7 @@ import { useAtom, useAtomMount, useAtomSet } from "@effect/atom-react"
 import { Subscribe } from "@tanstack/react-table"
 import type { ColumnSort, ReactTable, RowData, SortDirection, SortingState } from "@tanstack/react-table"
 import { cn } from "cn"
+import * as A from "effect/Array"
 import * as Atom from "effect/reactivity/Atom"
 import { useId } from "react"
 import type { ComponentProps, KeyboardEvent as ReactKeyboardEvent } from "react"
@@ -164,7 +165,7 @@ function DataTableSortMenuContent<TData extends RowData>({
   }
 
   function onTriggerKeyDown(event: ReactKeyboardEvent<HTMLButtonElement>) {
-    if (REMOVE_SORT_SHORTCUTS.includes(event.key.toLowerCase()) && sorting.length > 0) {
+    if (REMOVE_SORT_SHORTCUTS.includes(event.key.toLowerCase()) && A.isReadonlyArrayNonEmpty(sorting)) {
       event.preventDefault()
       onSortingReset()
     }
@@ -177,7 +178,7 @@ function DataTableSortMenuContent<TData extends RowData>({
           <Button variant="outline" ref={setTrigger} onKeyDown={onTriggerKeyDown} disabled={disabled}>
             <ArrowDownUp className="text-muted-foreground" />
             Sort
-            {sorting.length > 0 && (
+            {A.isReadonlyArrayNonEmpty(sorting) && (
               <Badge variant="secondary" className="h-[18.24px] px-[5.12px] font-mono text-[10.4px]">
                 {sorting.length}
               </Badge>
@@ -196,13 +197,18 @@ function DataTableSortMenuContent<TData extends RowData>({
         >
           <div className="flex flex-col gap-1">
             <h4 id={labelId} className="leading-none font-medium">
-              {sorting.length > 0 ? "Sort by" : "No sorting applied"}
+              {A.isReadonlyArrayNonEmpty(sorting) ? "Sort by" : "No sorting applied"}
             </h4>
-            <p id={descriptionId} className={cn("text-sm text-muted-foreground", sorting.length > 0 && "sr-only")}>
-              {sorting.length > 0 ? "Modify sorting to organize your rows." : "Add sorting to organize your rows."}
+            <p
+              id={descriptionId}
+              className={cn("text-sm text-muted-foreground", A.isReadonlyArrayNonEmpty(sorting) && "sr-only")}
+            >
+              {A.isReadonlyArrayNonEmpty(sorting)
+                ? "Modify sorting to organize your rows."
+                : "Add sorting to organize your rows."}
             </p>
           </div>
-          {sorting.length > 0 && (
+          {A.isReadonlyArrayNonEmpty(sorting) && (
             <SortableContent asChild>
               <div role="list" className="flex max-h-75 flex-col gap-2 overflow-y-auto p-1">
                 {sorting.map((sort) => (
@@ -220,10 +226,10 @@ function DataTableSortMenuContent<TData extends RowData>({
             </SortableContent>
           )}
           <div className="flex w-full items-center gap-2">
-            <Button onClick={onSortAdd} disabled={columns.length === 0}>
+            <Button onClick={onSortAdd} disabled={A.isReadonlyArrayEmpty(columns)}>
               Add sort
             </Button>
-            {sorting.length > 0 && (
+            {A.isReadonlyArrayNonEmpty(sorting) && (
               <Button variant="outline" onClick={onSortingReset}>
                 Reset sorting
               </Button>

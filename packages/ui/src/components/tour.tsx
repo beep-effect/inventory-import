@@ -1,5 +1,6 @@
 "use client"
 
+import * as A from "effect/Array"
 import {
   autoUpdate,
   flip,
@@ -227,7 +228,7 @@ function useFocusTrap(
 
     if (!openAutoFocusEvent.defaultPrevented) {
       const tabbableCandidates = getTabbableCandidates()
-      if (tabbableCandidates.length > 0) {
+      if (A.isReadonlyArrayNonEmpty(tabbableCandidates)) {
         tabbableCandidates[0]?.focus({ preventScroll: true })
       } else {
         container.focus({ preventScroll: true })
@@ -590,13 +591,13 @@ function Tour(props: TourProps) {
           propsRef.current.onOpenChange?.(value)
 
           if (value) {
-            if (stateRef.current.steps.length > 0) {
+            if (A.isReadonlyArrayNonEmpty(stateRef.current.steps)) {
               if (stateRef.current.value >= stateRef.current.steps.length) {
                 store.setState("value", 0)
               }
             }
           } else {
-            if (stateRef.current.value < (stateRef.current.steps.length || 0) - 1) {
+            if (stateRef.current.value < stateRef.current.steps.length - 1) {
               propsRef.current.onSkip?.()
             }
           }
@@ -909,7 +910,7 @@ function TourStep(props: TourStepProps) {
       : stepData.collisionBoundary
         ? [stepData.collisionBoundary]
         : []
-    const hasExplicitBoundaries = boundary.length > 0
+    const hasExplicitBoundaries = A.isReadonlyArrayNonEmpty(boundary)
 
     const detectOverflowOptions = {
       padding,

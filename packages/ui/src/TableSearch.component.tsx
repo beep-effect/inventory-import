@@ -1,3 +1,9 @@
+/**
+ * A table search box that keeps the typed text visible and sends trimmed text after a pause.
+ * When another control or a link changes the table search, discard the pending ask and show the new search.
+ *
+ * @packageDocumentation
+ */
 import * as S from "effect/Schema"
 import { dual } from "effect/Function"
 import * as SchemaTransformation from "effect/SchemaTransformation"
@@ -8,6 +14,7 @@ import type { RowData, Table } from "@tanstack/react-table"
 import { useAtomMount, useAtomValue } from "@effect/atom-react"
 import * as ScopedAtom from "@effect/atom-react/ScopedAtom"
 import * as O from "effect/Option"
+import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { useId } from "react"
@@ -217,7 +224,7 @@ const makeBox: {
           typed: O.some({ text: "", search: "", over: heldNow() }),
           asked: O.none()
         }))
-        if (asked !== "") ask("")
+        if (Str.isNonEmpty(asked)) ask("")
         else registry.update(box, (now) => ({ ...now, waiting: false }))
         field()?.focus()
       }
@@ -297,7 +304,7 @@ function SearchBox<Row extends RowData>(props: TableSearchProps<Row> & { readonl
         onChange={(event) => box.type(event.target.value)}
         onKeyDown={(event) => {
           if (event.key === "Enter") box.askNow()
-          if (event.key === "Escape" && draft !== "") {
+          if (event.key === "Escape" && Str.isNonEmpty(draft)) {
             event.preventDefault()
             box.clear()
           }
@@ -305,7 +312,7 @@ function SearchBox<Row extends RowData>(props: TableSearchProps<Row> & { readonl
       />
       <InputGroupAddon align="inline-end">
         {busy ? <Spinner aria-label={waiting ? "Searching" : "Updating"} /> : null}
-        {draft === "" ? (
+        {Str.isEmpty(draft) ? (
           props.shortcutHint ? (
             <Kbd aria-hidden>/</Kbd>
           ) : null

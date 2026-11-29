@@ -1,3 +1,9 @@
+/**
+ * A small status label with optional icon and a tone from the theme.
+ * Keep the status in words so it can be read without colour.
+ *
+ * @packageDocumentation
+ */
 import type { ReactNode } from "react"
 import { cn } from "cn"
 

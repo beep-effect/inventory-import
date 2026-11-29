@@ -12,6 +12,7 @@
  */
 "use client"
 
+import * as Str from "effect/String"
 import type { VirtualItem } from "@tanstack/react-virtual"
 
 import { flexRender, Subscribe } from "@tanstack/react-table"
@@ -276,7 +277,7 @@ function DataGridRowContent<TData extends RowData>({
 
         const isCellFocused = focusedColumnId === columnId
         const isCellEditing = editingColumnId === columnId
-        const isCellSelected = cellSelectionKey !== "" && cell.getIsSelected()
+        const isCellSelected = Str.isNonEmpty(cellSelectionKey) && cell.getIsSelected()
         const isUtilityCell = !getIsDataColumn(cell.column)
 
         const isSearchMatch = searchMatchColumns?.has(columnId) ?? false

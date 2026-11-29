@@ -47,7 +47,9 @@ import type { SortableContextProps } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
 import { useAtom } from "@effect/atom-react"
 import { cn } from "cn"
+import * as P from "effect/Predicate"
 import * as Atom from "effect/reactivity/Atom"
+import * as Str from "effect/String"
 import { Slot as SlotPrimitive } from "radix-ui"
 import {
   createContext,
@@ -408,7 +410,7 @@ function SortableItem(props: SortableItemProps) {
     throw new Error(`\`${ITEM_NAME}\` must be used within \`${CONTENT_NAME}\` or \`${OVERLAY_NAME}\``)
   }
 
-  if (value === "") {
+  if (P.isString(value) && Str.isEmpty(value)) {
     throw new Error(`\`${ITEM_NAME}\` value cannot be an empty string`)
   }
 

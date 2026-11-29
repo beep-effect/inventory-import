@@ -20,6 +20,7 @@ import type { Column, HeaderGroup, RowData, TableState } from "@tanstack/react-t
 import { defaultRangeExtractor, useVirtualizer } from "@tanstack/react-virtual"
 import type { Range, Virtualizer } from "@tanstack/react-virtual"
 import { cn } from "cn"
+import * as A from "effect/Array"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { memo, useDeferredValue, useId } from "react"
@@ -621,7 +622,7 @@ function getColumnWindowKey(params: {
 }) {
   const { virtualizer, startCount, centerCount, centerStart, centerEnd } = params
   const items = virtualizer.getVirtualItems()
-  if (centerCount > 0 && items.length === 0) return ""
+  if (centerCount > 0 && A.isReadonlyArrayEmpty(items)) return ""
   let key = `${startCount}|${centerCount}|${centerStart}|${centerEnd}|`
   for (const item of items) {
     key += `${item.index}:${item.start}:${item.end},`

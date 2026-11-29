@@ -30,6 +30,7 @@ import type {
   TableState,
   Updater
 } from "@tanstack/react-table"
+import * as A from "effect/Array"
 import * as Match from "effect/Match"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
@@ -901,7 +902,7 @@ function gridHandlers<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" 
     if ((key === "Delete" || key === "Backspace") && !isCtrlPressed && !isUtilityCellFocused && !gridProps?.readOnly) {
       const cellsToClear = currentTable.getSelectedCells()
 
-      if (cellsToClear.length > 0) {
+      if (A.isReadonlyArrayNonEmpty(cellsToClear)) {
         event.preventDefault()
 
         currentTable.clearCells(cellsToClear)
@@ -910,7 +911,7 @@ function gridHandlers<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" 
           currentTable.clearSelection()
         }
 
-        if (currentTable.getCutCellGrid().length) {
+        if (A.isReadonlyArrayNonEmpty(currentTable.getCutCellGrid())) {
           currentTable.resetCutCellGrid(true)
         }
       }
@@ -1113,8 +1114,15 @@ function listenOnScreen<TData extends RowData>(
     cancelAnimationFrame(autoFocusFrame)
     const draw = grid.rendered.current
     const autoFocus = draw?.props.autoFocus
-    if (!draw || !autoFocus || draw.data.length === 0 || draw.columns.length === 0 || getFocusedCell()) return
-    if (getNavigableColumnIds().length === 0) return
+    if (
+      !draw ||
+      !autoFocus ||
+      A.isReadonlyArrayEmpty(draw.data) ||
+      A.isReadonlyArrayEmpty(draw.columns) ||
+      getFocusedCell()
+    )
+      return
+    if (A.isReadonlyArrayEmpty(getNavigableColumnIds())) return
     autoFocusFrame = requestAnimationFrame(() => {
       const firstRowId = tableRef.current?.getRowModel().rows[0]?.id
 
@@ -1494,7 +1502,7 @@ function autoScrollWhileDragging<TData extends RowData>(
     // Local change: the row height is read from the table here, where upstream read the one its last commit drew.
     const rh = tbl.getRowSize()
     const columnIds = handlers.getColumnIds()
-    if (columnIds.length === 0) {
+    if (A.isReadonlyArrayEmpty(columnIds)) {
       rafId = requestAnimationFrame(tick)
       return
     }

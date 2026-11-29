@@ -5,6 +5,7 @@ import { Direction as DirectionPrimitive, Slot as SlotPrimitive } from "radix-ui
 import * as React from "react"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import * as A from "effect/Array"
 import * as S from "effect/Schema"
 // Local change: `Result`, for the `try` statement upstream has here (none in this repository).
 import * as Result from "effect/Result"
@@ -412,7 +413,7 @@ function FileUpload(props: FileUploadProps) {
   React.useEffect(() => {
     if (isControlled) {
       store.dispatch({ type: "SET_FILES", files: value })
-    } else if (defaultValue && defaultValue.length > 0 && !store.getState().files.size) {
+    } else if (defaultValue && A.isReadonlyArrayNonEmpty(defaultValue) && !store.getState().files.size) {
       store.dispatch({ type: "SET_FILES", files: defaultValue })
     }
   }, [value, defaultValue, isControlled, store])
@@ -566,7 +567,7 @@ function FileUpload(props: FileUploadProps) {
         }, 2000)
       }
 
-      if (acceptedFiles.length > 0) {
+      if (A.isReadonlyArrayNonEmpty(acceptedFiles)) {
         store.dispatch({ type: "ADD_FILES", files: acceptedFiles })
 
         if (isControlled && propsRef.current.onValueChange) {
@@ -794,7 +795,7 @@ function FileUploadDropzone(props: FileUploadDropzoneProps) {
         }
       }
 
-      if (files.length === 0) return
+      if (A.isReadonlyArrayEmpty(files)) return
 
       const inputElement = context.inputRef.current
       if (!inputElement) return
