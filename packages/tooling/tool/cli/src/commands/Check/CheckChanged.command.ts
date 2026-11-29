@@ -7,6 +7,8 @@ import * as A from "effect/Array"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import type * as PlatformError from "effect/PlatformError"
+import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -16,9 +18,16 @@ import { Repo } from "../../Repo.service.ts"
 import { ChangedCheckInput, CheckPackage, TurboPackages, changedCheckPlan } from "./CheckChanged.schema.ts"
 import { installChanged } from "./CheckProfile.schema.ts"
 import { checkRun } from "./CheckRunner.task.ts"
+import type { CheckRunFailed } from "./CheckSummary.schema.ts"
 
 /** Resolves changed packages against origin/main, including dirty and untracked files, before running turbo. */
-export const checkChanged = Effect.fn("Check.changed")(function* (args: ReadonlyArray<string>) {
+export const checkChanged = Effect.fn("Check.changed")(function* (
+  args: ReadonlyArray<string>
+): Effect.fn.Return<
+  void,
+  RepoError | CheckRunFailed | PlatformError.PlatformError,
+  Repo | ChildProcessSpawner.ChildProcessSpawner
+> {
   const repo = yield* Repo
   const main = yield* repo.run("git", ["rev-parse", "--verify", "origin/main^{commit}"])
   if (main.code !== 0)

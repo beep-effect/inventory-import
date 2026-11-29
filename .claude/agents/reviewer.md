@@ -35,5 +35,6 @@ Report at most ten findings, most harmful first, each as:
 
 Then one line: which finding you would fix first, and which you would write down as known and leave. If you found nothing worth reporting, say so in one line instead. Do not pad the list.
 
-End with one line the main agent passes on unchanged: "Needs the person: <a product call only Benjamin can make>" or
-"Needs the person: nothing".
+End, for a product call only Benjamin can make, with a **Needs Benjamin** block: each question with 2 to 4 options,
+the recommended one first with its reason, for the main agent to ask him with its ask tool. Otherwise end with the
+line "Nothing needs Benjamin."

@@ -16,6 +16,7 @@ import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
@@ -24,45 +25,52 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
 import { parse } from "yaml"
+import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { backfillWaitSource, modelWorkerSource, workflowsFolder } from "./support/rootSources.ts"
 import { inTree } from "./support/tree.ts"
 
 const here = Repo.layer().pipe(Layer.provide(Digest.layerWebCrypto), Layer.provide(NodeServices.layer))
 
-const Step = S.Struct({
-  name: S.optionalKey(S.String),
-  id: S.optionalKey(S.String),
-  if: S.optionalKey(S.String),
-  uses: S.optionalKey(S.String),
-  run: S.optionalKey(S.String),
-  with: S.optionalKey(S.Record(S.String, S.Unknown)),
-  env: S.optionalKey(S.Record(S.String, S.String))
-})
+class Step extends S.Opaque<Step, { readonly brand: unique symbol }>()(
+  S.Struct({
+    name: S.optionalKey(S.String),
+    id: S.optionalKey(S.String),
+    if: S.optionalKey(S.String),
+    uses: S.optionalKey(S.String),
+    run: S.optionalKey(S.String),
+    with: S.optionalKey(S.Record(S.String, S.Unknown)),
+    env: S.optionalKey(S.Record(S.String, S.String))
+  })
+) {}
 
-const Job = S.Struct({
-  name: S.String,
-  if: S.String,
-  needs: S.optionalKey(S.String),
-  "runs-on": S.String,
-  "timeout-minutes": S.Int,
-  environment: S.optionalKey(S.String),
-  outputs: S.optionalKey(S.Record(S.String, S.String)),
-  concurrency: S.optionalKey(S.Struct({ group: S.String, "cancel-in-progress": S.Boolean })),
-  env: S.optionalKey(S.Record(S.String, S.String)),
-  steps: S.Array(Step)
-})
+class Job extends S.Opaque<Job, { readonly brand: unique symbol }>()(
+  S.Struct({
+    name: S.String,
+    if: S.String,
+    needs: S.optionalKey(S.String),
+    "runs-on": S.String,
+    "timeout-minutes": S.Int,
+    environment: S.optionalKey(S.String),
+    outputs: S.optionalKey(S.Record(S.String, S.String)),
+    concurrency: S.optionalKey(S.Struct({ group: S.String, "cancel-in-progress": S.Boolean })),
+    env: S.optionalKey(S.Record(S.String, S.String)),
+    steps: S.Array(Step)
+  })
+) {}
 
 /** Every key a workflow of ours has: one more (a `concurrency` for the whole workflow, say) fails the decode. */
-const Workflow = S.Struct({
-  name: S.String,
-  on: S.Unknown,
-  permissions: S.Unknown,
-  jobs: S.Record(S.String, Job)
-})
+class Workflow extends S.Opaque<Workflow, { readonly brand: unique symbol }>()(
+  S.Struct({
+    name: S.String,
+    on: S.Unknown,
+    permissions: S.Unknown,
+    jobs: S.Record(S.String, Job)
+  })
+) {}
 
 /** A workflow's text, from the repository's root. */
-const text = Effect.fn("text")(function* (name: string) {
+const text = Effect.fn("text")(function* (name: string): Effect.fn.Return<string, RepoError, Repo> {
   const repo = yield* Repo
   return yield* repo.text(repo.join(repo.root, workflowsFolder, name))
 })
@@ -75,8 +83,7 @@ const deploy = Effect.gen(function* () {
 })
 
 /** One fact about each job, by the job's name. */
-const each = <T>(jobs: Readonly<Record<string, typeof Job.Type>>, read: (job: typeof Job.Type) => T) =>
-  R.map(jobs, read)
+const each = <T>(jobs: Readonly<Record<string, Job>>, read: (job: Job) => T) => R.map(jobs, read)
 
 /** The three jobs that deploy, each of which waits for the model's new views to be filled. */
 const deploys = ["preview", "staging", "production"] as const
@@ -91,7 +98,7 @@ const statedWait = (source: string) =>
   )
 
 /** For each deploy job, whether its limit is longer than the wait; none for a job not there or a wait not stated. */
-const againstTheWait = (jobs: Readonly<Record<string, typeof Job.Type>>, wait: O.Option<number>) =>
+const againstTheWait = (jobs: Readonly<Record<string, Job>>, wait: O.Option<number>) =>
   A.map(deploys, (name) =>
     O.map(
       O.zipWith(R.get(jobs, name), wait, (job, seconds) => job["timeout-minutes"] * 60 > seconds),
@@ -203,7 +210,7 @@ layer(here)("the deploy workflow", (it) => {
           production: "production"
         })
         // Every secret and variable a job reads, in its own settings or a step's.
-        const read = (job: typeof Job.Type) =>
+        const read = (job: Job) =>
           A.sort(Str.Order)(
             A.dedupe(
               A.flatMap([job.env ?? {}, ...A.map(job.steps, (step) => step.env ?? {})], (settings) =>
@@ -257,7 +264,7 @@ layer(here)("the deploy workflow", (it) => {
       Effect.gen(function* () {
         const { jobs } = yield* deploy
         // A step's command as one line each, so the two guards' scripts are named here and run below.
-        const commands = (job: typeof Job.Type) =>
+        const commands = (job: Job) =>
           A.flatMap(job.steps, (step) =>
             step.run === undefined ? [] : [step.name === undefined ? step.run : `(${step.name})`]
           )
@@ -306,7 +313,7 @@ layer(here)("the deploy workflow", (it) => {
           production: "bunx alchemy deploy --stage prod --yes"
         })
         // The stage a preview's two jobs name is the pull request's, and nothing else sets a stage.
-        const stages = (job: typeof Job.Type) =>
+        const stages = (job: Job) =>
           A.flatMap([job.env ?? {}, ...A.map(job.steps, (step) => step.env ?? {})], (settings) =>
             A.fromOption(R.get(settings, "STAGE"))
           )
@@ -325,7 +332,7 @@ layer(here)("the deploy workflow", (it) => {
     () =>
       Effect.gen(function* () {
         const { jobs } = yield* deploy
-        const checkout = (job: typeof Job.Type) =>
+        const checkout = (job: Job) =>
           A.flatMap(job.steps, (step) => (step.uses === "actions/checkout@v4" ? [step.with ?? {}] : []))
         expect(each(jobs, checkout)).toEqual({
           preview: [{}],
@@ -383,7 +390,7 @@ layer(here)("the deploy workflow", (it) => {
         const { jobs } = yield* deploy
         // An action is told by its `uses`, whatever it is named, so a name cannot stand in for one; a command is its
         // whole text, so a name cannot stand in for a script either.
-        const steps = (job: typeof Job.Type) =>
+        const steps = (job: Job) =>
           A.map(job.steps, (step) => ({
             does: step.uses ?? step.run,
             named: step.name ?? "",
@@ -504,7 +511,7 @@ layer(here)("the deploy workflow", (it) => {
     () =>
       Effect.gen(function* () {
         const { jobs } = yield* deploy
-        const group = (job: typeof Job.Type) =>
+        const group = (job: Job) =>
           job.concurrency === undefined
             ? "none"
             : `${flat(job.concurrency.group)}${job.concurrency["cancel-in-progress"] ? ", cancelling" : ""}`
@@ -573,15 +580,21 @@ layer(here)("the deploy workflow", (it) => {
 })
 
 /** A named step's script, from the file. */
-const script = Effect.fn("script")(function* (job: string, name: string) {
-  const { jobs } = yield* deploy
-  return yield* O.flatMap(R.get(jobs, job), (one) =>
-    O.flatMap(
-      A.findFirst(one.steps, (step) => step.name === name),
-      (step) => O.fromUndefinedOr(step.run)
-    )
-  ).pipe(Effect.fromOption, Effect.orDie)
-})
+const script: {
+  (name: string): (job: string) => Effect.Effect<string, RepoError | S.SchemaError, Repo>
+  (job: string, name: string): Effect.Effect<string, RepoError | S.SchemaError, Repo>
+} = dual(
+  2,
+  Effect.fn("script")(function* (job: string, name: string): Effect.fn.Return<string, RepoError | S.SchemaError, Repo> {
+    const { jobs } = yield* deploy
+    return yield* O.flatMap(R.get(jobs, job), (one) =>
+      O.flatMap(
+        A.findFirst(one.steps, (step) => step.name === name),
+        (step) => O.fromUndefinedOr(step.run)
+      )
+    ).pipe(Effect.fromOption, Effect.orDie)
+  })
+)
 
 layer(here)("the deploy workflow's three shell guards and its plan step, run", (it) => {
   it.effect(
@@ -597,7 +610,9 @@ layer(here)("the deploy workflow's three shell guards and its plan step, run", (
             const repo = yield* Repo
             yield* repo.run("chmod", ["+x", repo.join(repo.root, "bin/bunx")])
             const path = yield* Effect.orDie(Config.String("PATH"))
-            const ran = Effect.fn("ran")(function* (code: string) {
+            const ran = Effect.fn("ran")(function* (
+              code: string
+            ): Effect.fn.Return<{ readonly code: number; readonly log: string; readonly file: string }, RepoError> {
               const answer = yield* repo.run("bash", ["-e", "-c", step], {
                 env: {
                   PATH: `${repo.join(repo.root, "bin")}:${path}`,
@@ -692,7 +707,7 @@ layer(here)("the deploy workflow's three shell guards and its plan step, run", (
             yield* git("remote", "add", "origin", ".git/origin.git")
             yield* git("push", "-q", "origin", "main")
             const output = repo.join(repo.root, ".git/output")
-            const asked = Effect.fn("asked")(function* (checked: string) {
+            const asked = Effect.fn("asked")(function* (checked: string): Effect.fn.Return<string, RepoError> {
               yield* repo.write(output, "")
               const ran = yield* repo.run("bash", ["-e", "-c", step], {
                 env: { CHECKED: checked, GITHUB_OUTPUT: output }

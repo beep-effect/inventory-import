@@ -81,6 +81,121 @@ export const VendorCheckFinding = S.TaggedUnion({
  * @category models
  */
 export type VendorCheckFinding = typeof VendorCheckFinding.Type
+/** `VendorCheckFinding` on the wire. */
+export declare namespace VendorCheckFinding {
+  export type Matched = Extract<VendorCheckFinding, { readonly _tag: "Matched" }>
+  export namespace Matched {
+    export interface Encoded {
+      readonly _tag: "Matched"
+      readonly files: number
+      readonly packages: number
+      readonly againstSource: boolean
+    }
+  }
+  export type Patched = Extract<VendorCheckFinding, { readonly _tag: "Patched" }>
+  export namespace Patched {
+    export interface Encoded {
+      readonly _tag: "Patched"
+      readonly file: string
+      readonly patches: number
+      readonly commit: string
+    }
+  }
+  export type Missing = Extract<VendorCheckFinding, { readonly _tag: "Missing" }>
+  export namespace Missing {
+    export interface Encoded {
+      readonly _tag: "Missing"
+      readonly file: string
+    }
+  }
+  export type NoProvenance = Extract<VendorCheckFinding, { readonly _tag: "NoProvenance" }>
+  export namespace NoProvenance {
+    export interface Encoded {
+      readonly _tag: "NoProvenance"
+      readonly file: string
+      readonly expected: string
+    }
+  }
+  export type Changed = Extract<VendorCheckFinding, { readonly _tag: "Changed" }>
+  export namespace Changed {
+    export interface Encoded {
+      readonly _tag: "Changed"
+      readonly file: string
+      readonly sha256: string
+    }
+  }
+  export type HashDiffers = Extract<VendorCheckFinding, { readonly _tag: "HashDiffers" }>
+  export namespace HashDiffers {
+    export interface Encoded {
+      readonly _tag: "HashDiffers"
+      readonly file: string
+    }
+  }
+  export type PatchEqualsUpstream = Extract<VendorCheckFinding, { readonly _tag: "PatchEqualsUpstream" }>
+  export namespace PatchEqualsUpstream {
+    export interface Encoded {
+      readonly _tag: "PatchEqualsUpstream"
+      readonly file: string
+    }
+  }
+  export type PatchWithoutReason = Extract<VendorCheckFinding, { readonly _tag: "PatchWithoutReason" }>
+  export namespace PatchWithoutReason {
+    export interface Encoded {
+      readonly _tag: "PatchWithoutReason"
+      readonly file: string
+    }
+  }
+  export type PatchUnsaid = Extract<VendorCheckFinding, { readonly _tag: "PatchUnsaid" }>
+  export namespace PatchUnsaid {
+    export interface Encoded {
+      readonly _tag: "PatchUnsaid"
+      readonly file: string
+    }
+  }
+  export type SourceHashWrong = Extract<VendorCheckFinding, { readonly _tag: "SourceHashWrong" }>
+  export namespace SourceHashWrong {
+    export interface Encoded {
+      readonly _tag: "SourceHashWrong"
+      readonly file: string
+      readonly commit: string
+    }
+  }
+  export type Stray = Extract<VendorCheckFinding, { readonly _tag: "Stray" }>
+  export namespace Stray {
+    export interface Encoded {
+      readonly _tag: "Stray"
+      readonly file: string
+    }
+  }
+  export type ExportsDiffer = Extract<VendorCheckFinding, { readonly _tag: "ExportsDiffer" }>
+  export namespace ExportsDiffer {
+    export interface Encoded {
+      readonly _tag: "ExportsDiffer"
+      readonly where: string
+    }
+  }
+  export type Failed = Extract<VendorCheckFinding, { readonly _tag: "Failed" }>
+  export namespace Failed {
+    export interface Encoded {
+      readonly _tag: "Failed"
+      readonly problems: number
+    }
+  }
+  export type Encoded =
+    | Matched.Encoded
+    | Patched.Encoded
+    | Missing.Encoded
+    | NoProvenance.Encoded
+    | Changed.Encoded
+    | HashDiffers.Encoded
+    | PatchEqualsUpstream.Encoded
+    | PatchWithoutReason.Encoded
+    | PatchUnsaid.Encoded
+    | SourceHashWrong.Encoded
+    | Stray.Encoded
+    | ExportsDiffer.Encoded
+    | Failed.Encoded
+}
 
 /**
  * The line each finding prints.
@@ -132,11 +247,13 @@ const merge = (all: ReadonlyArray<Checked>): Checked => ({
  *
  * @category rules
  */
-export const vendorCheck = Effect.fn("VendorCheck.vendorCheck")(function* (source: O.Option<string>) {
+export const vendorCheck = Effect.fn("VendorCheck.vendorCheck")(function* (
+  source: O.Option<string>
+): Effect.fn.Return<ReadonlyArray<VendorCheckFinding>, RepoError, Repo> {
   const repo = yield* Repo
   const manifestsUnder: (dir: string) => Effect.Effect<ReadonlyArray<string>, RepoError> = Effect.fn(
     "VendorCheck.manifestsUnder"
-  )(function* (dir: string) {
+  )(function* (dir: string): Effect.fn.Return<ReadonlyArray<string>, RepoError> {
     const entries = yield* repo.entries(dir)
     const nested = yield* Effect.forEach(
       A.filter(entries, (entry) => entry.name !== "node_modules" && !Str.startsWith(".")(entry.name)),
@@ -152,7 +269,7 @@ export const vendorCheck = Effect.fn("VendorCheck.vendorCheck")(function* (sourc
 
   const perPackage = yield* Effect.forEach(
     manifests,
-    Effect.fnUntraced(function* (manifestPath) {
+    Effect.fnUntraced(function* (manifestPath): Effect.fn.Return<Checked, RepoError> {
       const dir = repo.dirname(manifestPath)
       const where = repo.relative(dir, repo.root)
       const manifest = yield* repo.json(VendorRecord)(manifestPath)
@@ -163,7 +280,7 @@ export const vendorCheck = Effect.fn("VendorCheck.vendorCheck")(function* (sourc
         manifest.local
       )
 
-      const checkFile = Effect.fnUntraced(function* (entry: VendorFile) {
+      const checkFile = Effect.fnUntraced(function* (entry: VendorFile): Effect.fn.Return<Checked, RepoError> {
         const name = `${where}/${entry.path}`
         const file = repo.join(dir, entry.path)
         if (!(yield* repo.exists(file))) return problem(VendorCheckFinding.cases.Missing.make({ file: name }))

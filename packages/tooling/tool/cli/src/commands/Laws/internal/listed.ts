@@ -94,12 +94,12 @@ export const exceptedIn =
     )
 
 /**
- * What a law of this shape finds.
+ * The fields of the cases every law with a ledger answers with, whatever it reads: that it refused, that git could
+ * not list the files, and what the ledger says. A law's own finding spreads them beside its own cases.
  *
  * @category schemas
  */
-export const ListedFinding = S.TaggedUnion({
-  Clean: {},
+export const ledgerLawCases = {
   Refused: {
     broken: S.Boolean.pipe(
       S.annotateKey({ description: "Whether a place breaks the rule, or only the ledger or what it reads fails" })
@@ -108,6 +108,19 @@ export const ListedFinding = S.TaggedUnion({
   Unlisted: {
     why: S.String.pipe(S.annotateKey({ description: "What git said when it could not list the files" }))
   },
+  Ledger: {
+    said: S.String.pipe(S.annotateKey({ description: "What the ledger says against the files and against main" }))
+  }
+}
+
+/**
+ * What a law of this shape finds.
+ *
+ * @category schemas
+ */
+export const ListedFinding = S.TaggedUnion({
+  Clean: {},
+  ...ledgerLawCases,
   At: {
     place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" }))
   },
@@ -117,9 +130,6 @@ export const ListedFinding = S.TaggedUnion({
       S.annotateKey({ description: "Whether its number rose above the ledger's, which is code that breaks the rule" })
     ),
     words: S.String.pipe(S.annotateKey({ description: "How it moved, and what to do" }))
-  },
-  Ledger: {
-    said: S.String.pipe(S.annotateKey({ description: "What the ledger says against the files and against main" }))
   },
   Unread: {
     place: S.String.pipe(S.annotateKey({ description: "The file and line the law stopped at, as file:line" })),
@@ -133,6 +143,69 @@ export const ListedFinding = S.TaggedUnion({
  * @category models
  */
 export type ListedFinding = typeof ListedFinding.Type
+
+/** The encoded value of `ListedFinding`, written out, and each of its cases. */
+export declare namespace ListedFinding {
+  export type Clean = Extract<ListedFinding, { readonly _tag: "Clean" }>
+  export namespace Clean {
+    export interface Encoded {
+      readonly _tag: "Clean"
+    }
+  }
+  export type Refused = Extract<ListedFinding, { readonly _tag: "Refused" }>
+  export namespace Refused {
+    export interface Encoded {
+      readonly _tag: "Refused"
+      readonly broken: boolean
+    }
+  }
+  export type Unlisted = Extract<ListedFinding, { readonly _tag: "Unlisted" }>
+  export namespace Unlisted {
+    export interface Encoded {
+      readonly _tag: "Unlisted"
+      readonly why: string
+    }
+  }
+  export type At = Extract<ListedFinding, { readonly _tag: "At" }>
+  export namespace At {
+    export interface Encoded {
+      readonly _tag: "At"
+      readonly place: string
+    }
+  }
+  export type Standing = Extract<ListedFinding, { readonly _tag: "Standing" }>
+  export namespace Standing {
+    export interface Encoded {
+      readonly _tag: "Standing"
+      readonly file: string
+      readonly grew: boolean
+      readonly words: string
+    }
+  }
+  export type Ledger = Extract<ListedFinding, { readonly _tag: "Ledger" }>
+  export namespace Ledger {
+    export interface Encoded {
+      readonly _tag: "Ledger"
+      readonly said: string
+    }
+  }
+  export type Unread = Extract<ListedFinding, { readonly _tag: "Unread" }>
+  export namespace Unread {
+    export interface Encoded {
+      readonly _tag: "Unread"
+      readonly place: string
+      readonly why: string
+    }
+  }
+  export type Encoded =
+    | Clean.Encoded
+    | Refused.Encoded
+    | Unlisted.Encoded
+    | At.Encoded
+    | Standing.Encoded
+    | Ledger.Encoded
+    | Unread.Encoded
+}
 
 const isCode = (file: string) => Str.match(/\.[cm]?[jt]sx?$/)(file).pipe(O.isSome)
 
@@ -246,7 +319,7 @@ export const listedFiles = Effect.fn("listed.listedFiles")(function* (
 export const listedLawOf = Effect.fn("listed.listedLawOf")(function* (law: {
   readonly spec: ListedSpec
   readonly only: ReadonlyArray<string>
-}) {
+}): Effect.fn.Return<ReadonlyArray<ListedFinding>, RepoError, Repo> {
   const { spec, only } = law
   const repo = yield* Repo
   const refused = (problems: ReadonlyArray<ListedFinding>) =>

@@ -25,6 +25,7 @@ import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { err, out } from "../../Report.schema.ts"
 import type { Line } from "../../Report.schema.ts"
@@ -124,6 +125,69 @@ export const FastRefreshFinding = S.TaggedUnion({
  */
 export type FastRefreshFinding = typeof FastRefreshFinding.Type
 
+/** The encoded value of `FastRefreshFinding`, written out, and each of its cases. */
+export declare namespace FastRefreshFinding {
+  export type Clean = Extract<FastRefreshFinding, { readonly _tag: "Clean" }>
+  export namespace Clean {
+    export interface Encoded {
+      readonly _tag: "Clean"
+    }
+  }
+  export type Refused = Extract<FastRefreshFinding, { readonly _tag: "Refused" }>
+  export namespace Refused {
+    export interface Encoded {
+      readonly _tag: "Refused"
+      readonly broken: boolean
+    }
+  }
+  export type Unreadable = Extract<FastRefreshFinding, { readonly _tag: "Unreadable" }>
+  export namespace Unreadable {
+    export interface Encoded {
+      readonly _tag: "Unreadable"
+      readonly why: string
+    }
+  }
+  export type At = Extract<FastRefreshFinding, { readonly _tag: "At" }>
+  export namespace At {
+    export interface Encoded {
+      readonly _tag: "At"
+      readonly place: string
+    }
+  }
+  export type Standing = Extract<FastRefreshFinding, { readonly _tag: "Standing" }>
+  export namespace Standing {
+    export interface Encoded {
+      readonly _tag: "Standing"
+      readonly file: string
+      readonly grew: boolean
+      readonly words: string
+    }
+  }
+  export type Ledger = Extract<FastRefreshFinding, { readonly _tag: "Ledger" }>
+  export namespace Ledger {
+    export interface Encoded {
+      readonly _tag: "Ledger"
+      readonly said: string
+    }
+  }
+  export type Silenced = Extract<FastRefreshFinding, { readonly _tag: "Silenced" }>
+  export namespace Silenced {
+    export interface Encoded {
+      readonly _tag: "Silenced"
+      readonly place: string
+      readonly directive: string
+    }
+  }
+  export type Encoded =
+    | Clean.Encoded
+    | Refused.Encoded
+    | Unreadable.Encoded
+    | At.Encoded
+    | Standing.Encoded
+    | Ledger.Encoded
+    | Silenced.Encoded
+}
+
 const read = `${A.join(screenFolders, ", ")} are read but ${A.join(fastRefreshLeftOut, " and ")}; the files in ${fastRefreshLedger} are listed`
 
 /**
@@ -151,7 +215,13 @@ export const fastRefreshSentence: (finding: FastRefreshFinding) => Line = FastRe
 })
 
 /** Where oxlint finds the rule broken in `files`, or why its report could not be read. */
-const placesIn = Effect.fn("FastRefresh.placesIn")(function* (files: ReadonlyArray<string>) {
+const placesIn = Effect.fn("FastRefresh.placesIn")(function* (
+  files: ReadonlyArray<string>
+): Effect.fn.Return<
+  Result.Result<ReadonlyArray<{ readonly file: string; readonly line: number }>, string>,
+  RepoError,
+  Repo
+> {
   const repo = yield* Repo
   const oxlint = repo.join(repo.root, "node_modules", ".bin", "oxlint")
   const answer = yield* repo.run(oxlint, [
@@ -186,7 +256,11 @@ const placesIn = Effect.fn("FastRefresh.placesIn")(function* (files: ReadonlyArr
  *
  * @category rules
  */
-export const fastRefresh = Effect.fn("FastRefresh.fastRefresh")(function* () {
+export const fastRefresh = Effect.fn("FastRefresh.fastRefresh")(function* (): Effect.fn.Return<
+  ReadonlyArray<FastRefreshFinding>,
+  RepoError,
+  Repo
+> {
   const repo = yield* Repo
   const refused = (problems: ReadonlyArray<FastRefreshFinding>) =>
     A.prepend<FastRefreshFinding, FastRefreshFinding>(
