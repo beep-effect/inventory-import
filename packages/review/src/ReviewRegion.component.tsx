@@ -20,8 +20,7 @@ import * as A from "effect/Array"
 import * as O from "effect/Option"
 import { useAtomMount, useAtomSet, useAtomSubscribe, useAtomValue } from "@effect/atom-react"
 import * as Atom from "effect/reactivity/Atom"
-import { lazy, type ReactNode, Suspense, useId, useRef } from "react"
-import { AgentRun } from "@inventory/ui/AgentRun"
+import { type ReactNode, Suspense, useId, useRef } from "react"
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
 import {
   AlertDialog,
@@ -68,7 +67,10 @@ import {
   type RegionUi,
   TableScope
 } from "./ReviewRegion.atoms.ts"
-import { FilterId, type Activity, type ReviewRegionProps, type RowView } from "@inventory/review/ReviewTypes"
+import { FilterId, type ReviewRegionProps, type RowView } from "@inventory/review/ReviewTypes"
+import { PhoneDrawer } from "./internal/region/lazyPhoneDrawer.ts"
+import { ActivityPanel } from "./internal/region/ActivityPanel.tsx"
+import { ToolButton } from "./internal/region/ToolButton.tsx"
 
 // Each union's own guard, made once: these run for every row and every cell.
 const isColumnMatchUnmatched = ColumnMatch.guards.unmatched
@@ -76,133 +78,11 @@ const isPrimaryImport = Primary.$is("Import")
 const isPrimaryIdle = Primary.$is("Idle")
 const isPrimaryDone = Primary.$is("Done")
 
-// The phone's drawers (vaul) are their own chunk: fetched on a phone once the review is drawn, never on a desk.
-const PhoneDrawer = lazy(() => import("./internal/PhoneDrawer.tsx").then((module) => ({ default: module.PhoneDrawer })))
-
 const whole = new Intl.NumberFormat("en-US")
 /** The keys for undo and redo as the person's keyboard says them: Command on a Mac, Ctrl elsewhere. */
 const onMac = O.exists(platform(), (platform) => /Mac|iPhone|iPad/.test(platform))
 const undoKeys = onMac ? "\u2318Z" : "Ctrl+Z"
 const redoKeys = onMac ? "\u21e7\u2318Z" : "Ctrl+Shift+Z"
-const stepTag = { read: "Read", rule: "Rule", model: "Model" } as const
-/** What the run did, behind one button: steps tagged Read, Rule or Model, what it was allowed to do, and what it cost. */
-function ActivityPanel(props: {
-  readonly activity: Activity
-  readonly open: boolean
-  readonly onOpenChange: (open: boolean) => void
-  readonly narrow: boolean
-  readonly returnFocus: React.RefObject<HTMLButtonElement | null>
-}) {
-  const body = (
-    <div className="flex flex-col gap-5 overflow-y-auto px-4 pb-6 text-sm">
-      <AgentRun
-        title="Steps"
-        producer=""
-        steps={props.activity.steps.map((step) => ({
-          id: step.id,
-          label: step.label,
-          status: "done" as const,
-          tag: O.some(stepTag[step.by]),
-          input: O.none(),
-          output: step.detail
-        }))}
-      />
-      <section aria-label="Allowed to" className="flex flex-col gap-2">
-        <h2 className="text-sm font-semibold">Allowed to</h2>
-        <ul className="flex flex-col gap-1 text-muted-foreground">
-          {props.activity.allowed.map((line) => (
-            <li key={line} className="flex items-start gap-2">
-              <CheckIcon aria-hidden className="mt-1 size-3.5 shrink-0" />
-              {line}
-            </li>
-          ))}
-        </ul>
-      </section>
-      <dl className="grid grid-cols-2 gap-x-6 gap-y-1.5 border-t pt-4">
-        {props.activity.facts.map((fact) => (
-          <div key={fact.label} className="contents">
-            <dt className="text-muted-foreground">{fact.label}</dt>
-            <dd className="text-right tabular-nums">{fact.value}</dd>
-          </div>
-        ))}
-      </dl>
-    </div>
-  )
-  // Opened from a plain button, so the panel has no trigger of its own to give focus back to.
-  const giveBack = (event: Event) => {
-    event.preventDefault()
-    props.returnFocus.current?.focus()
-  }
-  if (props.narrow) {
-    return (
-      <Suspense fallback={null}>
-        <PhoneDrawer
-          open={props.open}
-          onOpenChange={props.onOpenChange}
-          onCloseAutoFocus={giveBack}
-          title="Activity"
-          description="What the review did before you saw it"
-          quietDescription
-        >
-          {body}
-        </PhoneDrawer>
-      </Suspense>
-    )
-  }
-  return (
-    <Sheet open={props.open} onOpenChange={props.onOpenChange}>
-      <SheetContent onCloseAutoFocus={giveBack}>
-        <SheetHeader>
-          <SheetTitle>Activity</SheetTitle>
-          <SheetDescription className="sr-only">What the review did before you saw it</SheetDescription>
-        </SheetHeader>
-        {body}
-      </SheetContent>
-    </Sheet>
-  )
-}
-
-/**
- * An icon button in the table's toolbar: the icon alone, its words in a tooltip and for a screen reader. `disabled`
- * keeps it in the tab order (`aria-disabled`) so its tooltip can still say why nothing happens.
- */
-function ToolButton({
-  label,
-  tip = label,
-  narrow,
-  disabled,
-  variant = "ghost",
-  onClick,
-  children,
-  ...rest
-}: Omit<React.ComponentProps<typeof Button>, "variant" | "size"> & {
-  readonly label: string
-  /** The tooltip, when it says more than the label (a shortcut, the step it would undo). */
-  readonly tip?: string
-  readonly narrow: boolean
-  readonly variant?: "ghost" | "attention"
-}) {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button
-          variant={variant}
-          size={narrow ? "icon-touch" : "icon-sm"}
-          aria-label={label}
-          aria-disabled={disabled === true ? true : undefined}
-          onClick={(event) => {
-            if (disabled !== true) onClick?.(event)
-          }}
-          {...rest}
-        >
-          {children}
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent>{tip}</TooltipContent>
-    </Tooltip>
-  )
-}
-
 /** No keys while the region is only looking. */
 const noKeys: Atom.Atom<void> = Atom.readable(() => undefined)
 
