@@ -15,7 +15,7 @@ not hold up, with the reason). The packet was written on 2026-11-28 and step 1 b
 | 1 | The uptake goal aligned: its SPEC's constraint, the domain agent's instructions, the domain brief's "Homes" note, the renamed paths rewritten across the inventory | `goals/alchemy-domain-uptake`, `.claude/agents/domain.md`, `explorations/alchemy-domain/BRIEF.md` | nothing | done |
 | 2 | `Allowance` of the usage model in files of its kind; `block-files`' allowance for an inline event or command taken out | `packages/usage/model/src/Allowance/Allowance.aggregate.ts`; module-kinds' steps 8 and 9; `BlockFiles.rules.ts` | nothing | done |
 | 3 | The census: every code file of every package by layer and kind, the `.rules.ts` files read one by one, each unknown ending with its proposal | `scratchpad/experiments/kind-registry/KindRegistry.test.ts`, widened; NET-NEW report in `explorations/module-taxonomy/research/` | nothing | done |
-| 4 | **Benjamin's**: the new kinds the census asks for, one batch for each family; one rule for each group of `.rules.ts` files | the census | step 3 | todo |
+| 4 | **Benjamin's**: the new kinds the census asks for, one batch for each family; one rule for each group of `.rules.ts` files | the census | step 3 | done |
 | 5 | The registry's layers for every package, a library's layer among them; `block-files` asks every package | `Kinds.schema.ts` (its `Layer`), `BlockFiles.rules.ts` | step 4 for the kinds; the layers can land first with each package's unknown files listed by path | todo |
 | 6 | Kernel and the three drivers renamed | `packages/kernel`, `packages/drivers/*` | step 5 | todo |
 | 7 | Client and review renamed | `packages/client`, `packages/review` | step 5 | todo |
@@ -104,8 +104,8 @@ common.
 
 ## Benjamin's
 
-- Step 4: the census is in ([research 02](../../explorations/module-taxonomy/research/02-the-census.md), "What step 4
-  asks").
+- Step 4 was answered on 2026-11-29: decisions 25 to 32
+  ([DECISIONS](../../explorations/module-taxonomy/DECISIONS.md)), the recommended option in each.
 - The contracts' 87 values: how a value is reached once it leaves the file an export key names (decision 23b). No
   contract's value moves before he answers; research 01 has what each option meets.
 - Which goal moves first on a package where the uptake goal has a branch open, when a step meets one.

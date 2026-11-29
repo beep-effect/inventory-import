@@ -391,4 +391,8 @@ rest of 6, and 7, are open.
   file, the models' values move first, an id keeps `.id.ts` one to a file, a record of fields is no value.
 - 2026-11-29: [research 02](research/02-the-census.md) counted every code file of the 31 packages by layer and kind,
   read the 74 `.rules.ts` files into three groups, and proposed a kind for each of the 19 endings the registry does
-  not know. Its proposals are step 4 of the second goal, his to answer.
+  not know.
+- 2026-11-29: he answered decisions 25 to 32 from it, the recommended option in each: ten new kinds (`service`,
+  `errors`, `stack`, `browser`, `hook`, `data`, `component`, `vocab`, `layer`, `main`), a library's file named for its
+  module and a vendored one not asked, the CLI's checks as `.check.ts` and its commands' bodies as `.task.ts`,
+  `.rules.ts` as functions that ask for no service, and six barrels removed.
