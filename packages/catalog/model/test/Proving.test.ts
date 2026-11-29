@@ -50,7 +50,7 @@ describe("what a decision must say of whose act it records", () => {
     ])
   })
   it("finds in the table of docs/verify.md the lock's own counts, by whose rule each is", () => {
-    // The first seven add up, with the two relations, to the rules that must stay proved (`Catalog.verify.test.ts`).
+    // The first eight add up, with the two relations, to the rules that must stay proved (`Catalog.verify.test.ts`).
     // A rule's name starts with whose it is; the model's own start with its name, and are told by their kind.
     const owners = A.map(R.toEntries(lock.rules.Catalog), ([name, rule]) => {
       const owner = A.headNonEmpty(Str.split(".")(name))
@@ -72,6 +72,7 @@ describe("what a decision must say of whose act it records", () => {
       `The import's own (\`Import\`): ${count("Import")}`,
       `The row's own (\`Row\`): ${count("Row")}`,
       `An act on a group's own (\`Group\`): ${count("Group")}`,
+      `The item's own (\`Item\`): ${count("Item")}`,
       `An act on a row (\`DecideRow\`): ${count("DecideRow")}`,
       `Its undo (\`UndoRowStep\`): ${count("UndoRowStep")}`,
       `An act on a group (\`DecideGroup\`): ${count("DecideGroup")}`,
@@ -87,6 +88,7 @@ describe("what a decision must say of whose act it records", () => {
           "Import",
           "Row",
           "Group",
+          "Item",
           "DecideRow",
           "UndoRowStep",
           "DecideGroup",

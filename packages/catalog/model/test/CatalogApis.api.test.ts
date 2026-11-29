@@ -1,6 +1,7 @@
 // The catalog's two Apis in process, through the `Session` middleware every command names, on the memory host: what a
 // member's browser may send (`CatalogMemberApi`) and what only the server sends (`CatalogServerApi`). Each command is
-// on exactly one of the two; a command of the server's is not a call a member's client has; and every command of
+// on exactly one of the two, but the item's four, which neither serves: a saga of the model will send them, with no
+// Api between. A command of the server's is not a call a member's client has; and every command of
 // either, sent by nobody, by a viewer and by a member of another organization, is refused with nothing committed, as
 // `CatalogApi.api.test.ts` shows for the whole model. Said plainly: a test of each served call, not a proof.
 //
@@ -24,6 +25,7 @@ import { Catalog } from "../src/Catalog.model.ts"
 import { CatalogMemberApi } from "../src/CatalogMember.api.ts"
 import { CatalogServerApi } from "../src/CatalogServer.api.ts"
 import { ImportNotFound, NoImportThere, NotPermitted } from "../src/Import/Import.rejection.ts"
+import { Item } from "../src/Item/Item.aggregate.ts"
 import { noLevel } from "../src/values/Level.value.ts"
 import { CatalogHandlersAnyone, noSession, sessionAs } from "./session.ts"
 
@@ -183,11 +185,16 @@ const answersOf = Effect.fnUntraced(function* (caller: Layer.Layer<Session>) {
 }, Effect.scoped)
 
 describe("CatalogMemberApi and CatalogServerApi, served in process through Session", () => {
-  it("each command of the model is on exactly one of the two, and only a member's serves a read", () => {
+  it("each command of the model but the item's is on exactly one of the two, and only a member's serves a read", () => {
     expect(tagsOf(CatalogMemberApi.commands)).toEqual(A.sort(R.keys(memberCases), Order.String))
     expect(tagsOf(CatalogServerApi.commands)).toEqual(A.sort(R.keys(serverCases), Order.String))
     expect(A.intersection(tagsOf(CatalogMemberApi.commands), tagsOf(CatalogServerApi.commands))).toEqual([])
-    expect(tagsOf([...CatalogMemberApi.commands, ...CatalogServerApi.commands])).toEqual(tagsOf(Catalog.commands))
+    // The item's commands are on neither: taken from the aggregate itself, so a fifth joins this list by being its.
+    const served = tagsOf([...CatalogMemberApi.commands, ...CatalogServerApi.commands])
+    expect(A.intersection(served, tagsOf(Item.definition.commands))).toEqual([])
+    expect(tagsOf([...CatalogMemberApi.commands, ...CatalogServerApi.commands, ...Item.definition.commands])).toEqual(
+      tagsOf(Catalog.commands)
+    )
     // The one read is the member's view of an import's status (`ImportStatus.api.test.ts`).
     expect(A.dedupe(A.map(CatalogMemberApi.serves, (served) => served.kind))).toEqual(["Command", "View"])
     expect(A.dedupe(A.map(CatalogServerApi.serves, (served) => served.kind))).toEqual(["Command"])
