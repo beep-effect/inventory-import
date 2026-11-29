@@ -10,9 +10,12 @@ import * as S from "effect/Schema"
 
 /** A reading, with where it starts worked out when asked. */
 export const Reading = S.Struct({
-  reading: S.Int.pipe(S.withConstructorDefault(Effect.suspend(() => Effect.succeed(0)))),
-  steps: S.Int
-})
+  reading: S.Int.pipe(
+    S.annotateKey({ description: "The meter reading" }),
+    S.withConstructorDefault(Effect.suspend(() => Effect.succeed(0)))
+  ),
+  steps: S.Int.pipe(S.annotateKey({ description: "The steps used to start the meter" }))
+}).annotate({ identifier: "Reading", description: "The meter reading and the starting steps" })
 /** A reading, as code holds it. */
 export type Reading = typeof Reading.Type
 /** `Reading` on the wire. */
@@ -30,7 +33,7 @@ export class Clock extends Domain.Command("Clock", { input: { meterId: S.String,
 export class ClockedMeter extends Domain.Aggregate("ClockedMeter", {
   id: S.String,
   state: Reading,
-  initial: { reading: 0, steps: 0 },
+  initial: Reading.make({ steps: 0 }),
   transitions: {
     AClockedMeterReadsZero: ({ after }) => after.reading === 0
   },
@@ -38,4 +41,31 @@ export class ClockedMeter extends Domain.Aggregate("ClockedMeter", {
   keyOf: (cmd) => cmd.meterId,
   decide: { Clock: (_meter, cmd) => [Clocked.make({ steps: cmd.steps })] },
   evolve: { Clocked: (_meter, event) => Reading.make({ steps: event.steps }) }
+}) {}
+
+/** A meter enclosure with a reading nested inside it. */
+export class Enclosure extends S.Opaque<Enclosure, { readonly brand: unique symbol }>()(
+  S.Struct({
+    meter: Reading.pipe(S.annotateKey({ description: "The reading and starting steps of the enclosed meter" }))
+  }).annotate({ identifier: "Enclosure", description: "A meter enclosure with its reading" })
+) {}
+/** `Enclosure` on the wire. */
+export declare namespace Enclosure {
+  export interface Encoded {
+    readonly meter: Reading.Encoded
+  }
+}
+
+/** A clocked meter whose reading is supplied inside an outer struct. */
+export class EnclosedMeter extends Domain.Aggregate("EnclosedMeter", {
+  id: S.String,
+  state: Enclosure,
+  initial: Enclosure.make({ meter: { steps: 0 } }),
+  transitions: {
+    AnEnclosedMeterReadsZero: ({ after }) => after.meter.reading === 0
+  },
+  commands: [Clock],
+  keyOf: (cmd) => cmd.meterId,
+  decide: { Clock: (_meter, cmd) => [Clocked.make({ steps: cmd.steps })] },
+  evolve: { Clocked: (_meter, event) => Enclosure.make({ meter: { steps: event.steps } }) }
 }) {}

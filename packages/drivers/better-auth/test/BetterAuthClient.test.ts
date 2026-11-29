@@ -1,91 +1,128 @@
 /**
- * The browser's five calls against a real Better Auth (in memory, its handler in place of the network): what it did is
- * an Effect that ends, and what it refused is a `BetterAuthRefused` carrying its status and its own sentence.
+ * Browser adapter requests and refusals through the SDK's fetch boundary.
  *
  * @packageDocumentation
  */
-import { describe, it } from "@effect/vitest"
-import { assertNone, assertSome } from "@effect/vitest/utils"
 import { makeBetterAuthClient } from "@beep/better-auth/Client"
-import { Credentials, NewAccount, NewOrganization } from "@beep/better-auth/ClientSchema"
-import { betterAuth } from "better-auth"
-import { memoryAdapter } from "better-auth/adapters/memory"
-import { organization } from "better-auth/plugins/organization"
-import * as Effect from "effect/Effect"
-import { makeBrowserClient } from "../src/internal/browserClient.ts"
+import type { BetterAuthClient } from "@beep/better-auth/Client"
+import { BetterAuthError } from "@beep/better-auth/BetterAuthError"
+import { ClientAnswer, Credentials, NewAccount, NewOrganization } from "@beep/better-auth/ClientSchema"
 import { throwInTest } from "@beep/test-throw"
+import { describe, expect, it } from "@effect/vitest"
+import { assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+import { vi } from "vitest"
+import { makeBrowserClient } from "../src/internal/browserClient.ts"
+import { authServer, browser, origin } from "./support/browser.ts"
 
-const origin = "http://localhost"
+const clientWithFetch = (customFetchImpl: typeof fetch) =>
+  makeBetterAuthClient(Effect.sync(() => makeBrowserClient({ baseURL: origin, fetchOptions: { customFetchImpl } })))
 
-/** A page's client whose requests go straight to a fresh Better Auth: no network, and no cookie jar. */
-const page = () => {
-  const auth = betterAuth({
-    baseURL: origin,
-    secret: "a-test-secret-long-enough-for-better-auth",
-    database: memoryAdapter({ user: [], session: [], account: [], verification: [], member: [], organization: [] }),
-    emailAndPassword: { enabled: true, minPasswordLength: 12 },
-    rateLimit: { enabled: false },
-    plugins: [organization()]
-  })
-  return makeBetterAuthClient(
-    Effect.sync(() =>
-      makeBrowserClient({
-        baseURL: origin,
-        fetchOptions: { customFetchImpl: (input, init) => auth.handler(new Request(input, init)) }
+const clientWithResponse = (response: Response) => clientWithFetch(vi.fn<typeof fetch>().mockResolvedValue(response))
+
+describe("Better Auth's browser client requests", () => {
+  const credentials = Credentials.make({ email: "dana@example-works.test", password: "  a-long-password  " })
+  const account = NewAccount.make({ ...credentials, name: "Dana" })
+
+  it.effect.each([
+    {
+      operation: "sign-in",
+      path: "/sign-in/email",
+      send: (client: BetterAuthClient) => client.signIn(credentials),
+      decode: S.decodeEffect(S.fromJsonString(Credentials))
+    },
+    {
+      operation: "sign-up",
+      path: "/sign-up/email",
+      send: (client: BetterAuthClient) => client.signUp(account),
+      decode: S.decodeEffect(S.fromJsonString(NewAccount))
+    }
+  ])("sends the $operation password exactly as typed", ({ path, send, decode }) =>
+    Effect.gen(function* () {
+      const requestFetch = vi.fn<typeof fetch>().mockResolvedValue(Response.json({}))
+      yield* send(clientWithFetch(requestFetch))
+      expect(requestFetch).toHaveBeenCalledTimes(1)
+      const call = A.head(requestFetch.mock.calls)
+      assertTrue(O.isSome(call), "The SDK should send the credentials through fetch")
+      const request = new Request(...call.value)
+      expect(request.method).toBe("POST")
+      expect(new URL(request.url).pathname).toBe(`/api/auth${path}`)
+      const body = yield* Effect.tryPromise({
+        try: () => request.text(),
+        catch: (cause) => BetterAuthError.make({ operation: "handle", cause })
       })
-    )
-  )
-}
-
-const dana = NewAccount.make({ name: "Dana", email: "dana@example-works.test", password: "a-long-password" })
-
-describe("Better Auth's browser client as Effects", () => {
-  it.effect("makes an account and signs it in again", () =>
-    Effect.gen(function* () {
-      const auth = page()
-      yield* auth.preload
-      yield* auth.signUp(dana)
-      yield* auth.signIn(Credentials.make({ email: dana.email, password: dana.password }))
+      const sent = yield* decode(body)
+      expect(sent.password).toBe(credentials.password)
     })
   )
+})
 
-  it.effect("fails a wrong password with Better Auth's status and sentence", () =>
-    Effect.gen(function* () {
-      const auth = page()
-      yield* auth.signUp(dana)
-      const refused = yield* Effect.flip(auth.signIn(Credentials.make({ email: dana.email, password: "not-the-one" })))
-      assertSome(refused.status, 401)
-      assertSome(refused.sentence, "Invalid email or password")
-    })
-  )
-
+describe("Better Auth's browser client refusals", () => {
   it.effect("fails what needs a session when the browser sends none", () =>
     Effect.gen(function* () {
-      const auth = page()
+      const { client } = browser(authServer())
       const made = yield* Effect.flip(
-        auth.createOrganization(NewOrganization.make({ name: "Example Works", slug: "example-works" }))
+        client.createOrganization(NewOrganization.make({ name: "Example Works", slug: "example-works" }))
       )
       assertSome(made.status, 401)
-      const chosen = yield* Effect.flip(auth.setActiveOrganization("org_prairie"))
+      const chosen = yield* Effect.flip(client.setActiveOrganization("org_prairie"))
       assertSome(chosen.status, 401)
     })
   )
 
   it.effect("fails with no status when no answer comes", () =>
     Effect.gen(function* () {
-      const auth = makeBetterAuthClient(
-        Effect.sync(() =>
-          makeBrowserClient({
-            baseURL: origin,
-            fetchOptions: {
-              customFetchImpl: () => throwInTest(new TypeError("Failed to fetch"))
-            }
-          })
-        )
-      )
-      const refused = yield* Effect.flip(auth.signOut)
+      const client = clientWithFetch(() => throwInTest(new TypeError("Failed to fetch")))
+      const refused = yield* Effect.flip(client.signOut)
       assertNone(refused.status)
       assertNone(refused.sentence)
+    })
+  )
+
+  it.effect("fails without a status or sentence when the answer is malformed", () =>
+    Effect.gen(function* () {
+      const client = clientWithResponse(Response.json({ message: null }, { status: 400 }))
+      const refused = yield* Effect.flip(client.signOut)
+      assertNone(refused.status)
+      assertNone(refused.sentence)
+    })
+  )
+
+  it.effect("retains a rate-limit status when the server gives no sentence", () =>
+    Effect.gen(function* () {
+      const client = clientWithResponse(Response.json({}, { status: 429 }))
+      const refused = yield* Effect.flip(client.signOut)
+      assertSome(refused.status, 429)
+      assertNone(refused.sentence)
+    })
+  )
+})
+
+describe("the SDK's message field", () => {
+  const decode = S.decodeUnknownEffect(ClientAnswer)
+
+  it.effect("accepts omission and explicit undefined, and encodes None as omission", () =>
+    Effect.gen(function* () {
+      const omitted = yield* decode({ error: { status: 429 } })
+      const explicit = yield* decode({ error: { status: 429, message: undefined } })
+      assertSome(omitted.error, { status: 429, message: O.none() })
+      assertSome(explicit.error, omitted.error.value)
+      const encoded = yield* S.encodeEffect(ClientAnswer)(explicit)
+      expect(encoded).toStrictEqual({ error: { status: 429 } })
+    })
+  )
+
+  it.effect("retains both empty and non-empty strings and rejects null", () =>
+    Effect.gen(function* () {
+      const empty = yield* decode({ error: { status: 429, message: "" } })
+      const text = yield* decode({ error: { status: 429, message: "Try again." } })
+      assertSome(empty.error, { status: 429, message: O.some("") })
+      assertSome(text.error, { status: 429, message: O.some("Try again.") })
+      const issue = yield* Effect.flip(decode({ error: { status: 429, message: null } }))
+      expect(issue.message).toContain('["error"]["message"]')
     })
   )
 })

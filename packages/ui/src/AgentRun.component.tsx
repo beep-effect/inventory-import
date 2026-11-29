@@ -7,8 +7,8 @@
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import { CheckIcon, ChevronRightIcon, CircleAlertIcon, LoaderIcon } from "lucide-react"
-import type { ReactNode } from "react"
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@inventory/ui/components/collapsible"
+import type * as React from "react"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "./components/collapsible.tsx"
 
 /** One thing the agent (or the rules, without a key) did: a past-tense line, and what it read and returned. */
 export interface RunStep {
@@ -17,9 +17,9 @@ export interface RunStep {
   readonly label: string
   readonly status: "running" | "done" | "failed"
   /** Tool name and arguments, shown when the person opens the step. */
-  readonly input: O.Option<ReactNode>
+  readonly input: O.Option<React.ReactNode>
   /** What the step returned or decided. */
-  readonly output: O.Option<ReactNode>
+  readonly output: O.Option<React.ReactNode>
   /** Who did the step, in one word ("Read", "Rule", "Model"), shown at the end of the line. */
   readonly tag: O.Option<string>
 }

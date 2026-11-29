@@ -3,7 +3,7 @@
  *
  * @packageDocumentation
  */
-import type { ComponentProps } from "react"
+import type * as React from "react"
 import { cn } from "cn"
 import { Slider as SliderPrimitive } from "radix-ui"
 
@@ -14,7 +14,7 @@ function Slider({
   min = 0,
   max = 100,
   ...props
-}: ComponentProps<typeof SliderPrimitive.Root>) {
+}: React.ComponentProps<typeof SliderPrimitive.Root>) {
   // Only its length is read (one thumb per value), so it is worked out in each draw.
   const _values = Array.isArray(value) ? value : Array.isArray(defaultValue) ? defaultValue : [min, max]
 

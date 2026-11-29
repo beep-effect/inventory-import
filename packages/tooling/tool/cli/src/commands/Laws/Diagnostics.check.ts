@@ -27,12 +27,14 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import { diagnosticDirective } from "../Scratch/ScratchTemplates.data.ts"
+import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { scratchpadFolder } from "../../Repo.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import type { Line } from "../../Report.schema.ts"
 import { ledgerAgainst, ledgersFolder, readLedger, Standing, standingOf, standingWords } from "./internal/ledger.ts"
 import { linesOf } from "./internal/lines.ts"
+import { committedFiles } from "./internal/listed.ts"
 
 const $I = $RepoCliId.create("commands/Laws/Diagnostics.rules")
 
@@ -110,6 +112,60 @@ export const DiagnosticsFinding = S.TaggedUnion({
  */
 export type DiagnosticsFinding = typeof DiagnosticsFinding.Type
 
+/** The encoded value of `DiagnosticsFinding`, written out, and each of its cases. */
+export declare namespace DiagnosticsFinding {
+  export type Clean = Extract<DiagnosticsFinding, { readonly _tag: "Clean" }>
+  export namespace Clean {
+    export interface Encoded {
+      readonly _tag: "Clean"
+    }
+  }
+  export type Refused = Extract<DiagnosticsFinding, { readonly _tag: "Refused" }>
+  export namespace Refused {
+    export interface Encoded {
+      readonly _tag: "Refused"
+      readonly directive: boolean
+    }
+  }
+  export type Unlisted = Extract<DiagnosticsFinding, { readonly _tag: "Unlisted" }>
+  export namespace Unlisted {
+    export interface Encoded {
+      readonly _tag: "Unlisted"
+      readonly why: string
+    }
+  }
+  export type At = Extract<DiagnosticsFinding, { readonly _tag: "At" }>
+  export namespace At {
+    export interface Encoded {
+      readonly _tag: "At"
+      readonly place: string
+    }
+  }
+  export type Standing = Extract<DiagnosticsFinding, { readonly _tag: "Standing" }>
+  export namespace Standing {
+    export interface Encoded {
+      readonly _tag: "Standing"
+      readonly file: string
+      readonly grew: boolean
+      readonly words: string
+    }
+  }
+  export type Ledger = Extract<DiagnosticsFinding, { readonly _tag: "Ledger" }>
+  export namespace Ledger {
+    export interface Encoded {
+      readonly _tag: "Ledger"
+      readonly said: string
+    }
+  }
+  export type Encoded =
+    | Clean.Encoded
+    | Refused.Encoded
+    | Unlisted.Encoded
+    | At.Encoded
+    | Standing.Encoded
+    | Ledger.Encoded
+}
+
 /**
  * The line each finding prints.
  *
@@ -135,7 +191,11 @@ export const diagnosticsSentence: (finding: DiagnosticsFinding) => Line = Diagno
  *
  * @category rules
  */
-export const diagnostics = Effect.fn("Diagnostics.diagnostics")(function* () {
+export const diagnostics = Effect.fn("Diagnostics.diagnostics")(function* (): Effect.fn.Return<
+  ReadonlyArray<DiagnosticsFinding>,
+  RepoError,
+  Repo
+> {
   const repo = yield* Repo
   const ledger = yield* readLedger(diagnosticsLedger)
   if (Result.isFailure(ledger)) {
@@ -144,25 +204,14 @@ export const diagnostics = Effect.fn("Diagnostics.diagnostics")(function* () {
       DiagnosticsFinding.cases.Ledger.make({ said: ledger.failure })
     )
   }
-  const listed = yield* repo.run("git", [
-    "ls-files",
-    "-z",
-    "--cached",
-    "--others",
-    "--exclude-standard",
-    "--deduplicate"
-  ])
-  if (listed.code !== 0) {
+  const listed = yield* committedFiles((file) => isCode(file) && !isLeftOut(file))
+  if (Result.isFailure(listed)) {
     return A.make<[DiagnosticsFinding, DiagnosticsFinding]>(
       DiagnosticsFinding.cases.Refused.make({ directive: false }),
-      DiagnosticsFinding.cases.Unlisted.make({ why: Str.trim(listed.stderr) })
+      DiagnosticsFinding.cases.Unlisted.make({ why: listed.failure })
     )
   }
-  const files = yield* Effect.filter(
-    A.filter(Str.split("\0")(listed.stdout), (file) => isCode(file) && !isLeftOut(file)),
-    (file) => repo.exists(repo.join(repo.root, file)),
-    { concurrency: 1 }
-  )
+  const files = listed.success
   const found = yield* Effect.forEach(
     files,
     (file) =>

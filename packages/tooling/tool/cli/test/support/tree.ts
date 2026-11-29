@@ -80,7 +80,7 @@ export const printed = (report: { readonly lines: ReadonlyArray<{ readonly to: s
  * Makes the repository a git repository whose `main` holds everything written so far, and moves to a branch of its
  * own, as a ban's ledger is compared with where the branch left main: what a test writes after this is its change.
  */
-export const onMain = Effect.fn("onMain")(function* () {
+export const onMain = Effect.fn("onMain")(function* (): Effect.fn.Return<void, RepoError, Repo> {
   const repo = yield* Repo
   yield* repo.run("git", ["init", "-q", "-b", "main"])
   yield* repo.run("git", ["add", "--all"])

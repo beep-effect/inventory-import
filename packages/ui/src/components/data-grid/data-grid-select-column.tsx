@@ -10,8 +10,7 @@
 import { Subscribe } from "@tanstack/react-table"
 import type { CellContext, ColumnDef, HeaderContext, RowData, TableState } from "@tanstack/react-table"
 import { cn } from "cn"
-import { useId } from "react"
-import type { ComponentProps, MouseEvent, ReactNode } from "react"
+import * as React from "react"
 
 import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
 
@@ -112,7 +111,7 @@ function selectSelectAllState(state: TableState<DataGridFeatures>) {
   }
 }
 
-interface DataGridSelectCheckboxProps extends Omit<ComponentProps<typeof Checkbox>, "id"> {
+interface DataGridSelectCheckboxProps extends Omit<React.ComponentProps<typeof Checkbox>, "id"> {
   rowNumber?: number | undefined
   hitboxSize?: HitboxSize | undefined
   debug?: boolean | undefined
@@ -126,7 +125,7 @@ function DataGridSelectCheckbox({
   className,
   ...props
 }: DataGridSelectCheckboxProps) {
-  const id = useId()
+  const id = React.useId()
 
   if (rowNumber !== undefined) {
     return (
@@ -172,7 +171,7 @@ interface DataGridSelectHitboxProps {
   htmlFor: string
   size?: HitboxSize | undefined
   debug?: boolean | undefined
-  children: ReactNode
+  children: React.ReactNode
 }
 
 function DataGridSelectHitbox({ htmlFor, size, debug, children }: DataGridSelectHitboxProps) {
@@ -230,7 +229,7 @@ function DataGridSelectCell<TData extends RowData>({
     onToggle(value, false)
   }
 
-  function onClick(event: MouseEvent<HTMLButtonElement>) {
+  function onClick(event: React.MouseEvent<HTMLButtonElement>) {
     if (!event.shiftKey) return
     event.preventDefault()
     onToggle(!row.getIsSelected(), true)

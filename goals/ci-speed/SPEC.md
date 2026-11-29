@@ -33,7 +33,8 @@ Three things carry it, in this order of return:
   decision below.
 - No change to what a ledger law compares with, and no caching of the laws that read git.
 - No prebuilt CLI binary, no single process for the laws, no job that skips checks for documentation-only changes
-  (AUDIT, "Looked at and set aside").
+  (AUDIT, "Looked at and set aside"). Superseded for documentation-only changes on 2026-11-29 by
+  [change-classification](../change-classification/SPEC.md).
 - No pull request's CI ever writes to the cache: main's CI and the workstation write, pull requests read, a fork
   gets nothing.
 - No use of beep-effect's own team or its tokens.

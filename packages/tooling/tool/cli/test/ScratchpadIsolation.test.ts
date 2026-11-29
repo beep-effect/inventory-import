@@ -79,20 +79,20 @@ describe("the scratchpad and the laws", () => {
   it.effect("an import from the barrel is refused in a package and left alone in an experiment, even when named", () =>
     Effect.gen(function* () {
       const inPackage = yield* law(
-        effectImports(false, []),
+        effectImports([], false),
         effectImportsSentence
       )({
         ...installed,
         "packages/web/src/a.ts": fromBarrel
       })
       const inExperiment = yield* law(
-        effectImports(false, []),
+        effectImports([], false),
         effectImportsSentence
       )({
         "scratchpad/experiments/idea/a.ts": fromBarrel
       })
       const named = yield* law(
-        effectImports(true, ["scratchpad/experiments/idea/a.ts"]),
+        effectImports(["scratchpad/experiments/idea/a.ts"], true),
         effectImportsSentence
       )({ ...installed, "scratchpad/experiments/idea/a.ts": fromBarrel })
       expect(inPackage.failed).toBe(true)

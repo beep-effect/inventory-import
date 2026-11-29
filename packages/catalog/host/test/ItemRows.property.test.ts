@@ -24,11 +24,13 @@ const runs = { arbitrary: { runs: 200 } }
 const anItem = Arbitrary.schema(ItemInsert)
 
 /** A row as the item table holds one: a SKU, the key it is compared by, and a count on hand. */
-const TableRow = S.Struct({
-  sku: S.String,
-  skuKey: S.String,
-  quantityOnHand: S.Int.check(S.isGreaterThanOrEqualTo(0))
-})
+class TableRow extends S.Opaque<TableRow, { readonly brand: unique symbol }>()(
+  S.Struct({
+    sku: S.String,
+    skuKey: S.String,
+    quantityOnHand: S.Int.check(S.isGreaterThanOrEqualTo(0))
+  })
+) {}
 
 /** The bound text as json_each reads it: the rows of a JSON array, or none when it is not one the table can hold. */
 const rowsOf = S.decodeOption(S.fromJsonString(S.NonEmptyArray(TableRow)))
@@ -37,16 +39,17 @@ const rowsOf = S.decodeOption(S.fromJsonString(S.NonEmptyArray(TableRow)))
  * Text long enough to reach a piece's limit, written as one character repeated: its bytes as JSON are known from the
  * character alone, with no encoder. A quote is escaped (two bytes), "é" is two bytes of UTF-8 and "€" three.
  */
-const LongText = S.Struct({
-  size: S.Union([
-    S.Int.check(S.isBetween({ minimum: 1, maximum: 1000 })),
-    S.Int.check(S.isBetween({ minimum: 333_320, maximum: 333_350 })),
-    S.Int.check(S.isBetween({ minimum: 499_990, maximum: 500_010 })),
-    S.Int.check(S.isBetween({ minimum: 999_990, maximum: 1_000_010 }))
-  ]),
-  char: S.Literals(["a", "é", '"', "€"])
-})
-type LongText = typeof LongText.Type
+class LongText extends S.Opaque<LongText, { readonly brand: unique symbol }>()(
+  S.Struct({
+    size: S.Union([
+      S.Int.check(S.isBetween({ minimum: 1, maximum: 1000 })),
+      S.Int.check(S.isBetween({ minimum: 333_320, maximum: 333_350 })),
+      S.Int.check(S.isBetween({ minimum: 499_990, maximum: 500_010 })),
+      S.Int.check(S.isBetween({ minimum: 999_990, maximum: 1_000_010 }))
+    ]),
+    char: S.Literals(["a", "é", '"', "€"])
+  })
+) {}
 
 const bytesPerChar: Readonly<Record<LongText["char"], number>> = { a: 1, é: 2, '"': 2, "€": 3 }
 
@@ -54,21 +57,23 @@ const bytesPerChar: Readonly<Record<LongText["char"], number>> = { a: 1, é: 2, 
  * A piece drawn to land on the edge: one to three values of up to 100,000 characters, then a last value of "a"s sized
  * so the piece of them all has exactly `offset` bytes more than a piece may hold.
  */
-const AtTheEdge = S.Struct({
-  before: S.NonEmptyArray(
-    S.Struct({
-      size: S.Int.check(S.isBetween({ minimum: 1, maximum: 100_000 })),
-      char: LongText.fields.char
-    })
-  ).check(S.isMaxLength(3)),
-  offset: S.Int.check(S.isBetween({ minimum: -2, maximum: 2 }))
-})
+class AtTheEdge extends S.Opaque<AtTheEdge, { readonly brand: unique symbol }>()(
+  S.Struct({
+    before: S.NonEmptyArray(
+      S.Struct({
+        size: S.Int.check(S.isBetween({ minimum: 1, maximum: 100_000 })),
+        char: LongText.fields.char
+      })
+    ).check(S.isMaxLength(3)),
+    offset: S.Int.check(S.isBetween({ minimum: -2, maximum: 2 }))
+  })
+) {}
 
 /** The bytes of a value's JSON: its characters, and the two quotes around it. */
-const jsonBytes = (long: LongText): number => 2 + long.size * bytesPerChar[long.char]
+const jsonBytes = (long: Pick<LongText, "size" | "char">): number => 2 + long.size * bytesPerChar[long.char]
 
 /** The bytes of a piece's JSON: its brackets, its values, and a comma between each two. */
-const pieceSize = (values: ReadonlyArray<LongText>): number =>
+const pieceSize = (values: ReadonlyArray<Pick<LongText, "size" | "char">>): number =>
   2 + A.reduce(values, 0, (sum, long) => sum + jsonBytes(long)) + Math.max(0, values.length - 1)
 
 describe("the items a confirm writes", () => {
@@ -148,7 +153,10 @@ describe("the items a confirm writes", () => {
     ([edge]) =>
       Effect.gen(function* () {
         // Brackets, the values before, a comma and the last value's quotes: the rest of the limit is its "a"s.
-        const last: LongText = { size: pieceBytes + edge.offset - pieceSize(edge.before) - 3, char: "a" }
+        const last = LongText.make(
+          { size: pieceBytes + edge.offset - pieceSize(edge.before) - 3, char: "a" },
+          { disableChecks: true }
+        )
         const longs = A.append(edge.before, last)
         const texts = A.map(longs, (long) => Str.repeat(long.size)(long.char))
         expect(pieceSize(longs)).toBe(pieceBytes + edge.offset)

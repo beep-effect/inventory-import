@@ -26,10 +26,11 @@ import * as Str from "effect/String"
 import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { dateText, describeSheets, emptyCell, numberText } from "@inventory/catalog-domain/Reading/SheetLayout.rules"
-import type { GridRow, MergedRange } from "@inventory/catalog-domain/Reading/SheetLayout.rules"
+import type { GridRow, MergedRange, SheetGrid } from "@inventory/catalog-domain/Reading/SheetLayout.rules"
 import { maxFileBytes, maxWorkbookInflatedBytes } from "@inventory/catalog-domain/Reading/Spreadsheet.rules"
 import { Cell } from "@inventory/catalog-domain/Reading/values/Cell.value"
 import { Note } from "@inventory/catalog-domain/Reading/values/Note.value"
+import type { SpreadsheetTable } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
 import type { ReadProgress } from "./read.ts"
 
 const options = XlsxReadOptions.make({
@@ -110,6 +111,17 @@ const plural = (n: number, one: string, many: string): string => `${n} ${n === 1
 const listed = (items: ReadonlyArray<string>, limit: number): string =>
   items.length <= limit ? A.join(items, ", ") : `${A.join(A.take(items, limit), ", ")} and ${items.length - limit} more`
 
+const unreadableNote = (unreadable: A.NonEmptyReadonlyArray<string>, unreadableRows: ReadonlyArray<number>): Note =>
+  Note.make(
+    {
+      kind: "unreadableCells",
+      level: "warning",
+      message: `${plural(unreadable.length, "cell", "cells")} could not be read and ${unreadable.length === 1 ? "was" : "were"} left empty: ${listed(unreadable, 5)}. The file itself holds no usable value there; open it in Excel and retype ${unreadable.length === 1 ? "it" : "them"} if ${unreadable.length === 1 ? "it matters" : "they matter"}.`,
+      rows: unreadableRows
+    },
+    { disableChecks: true }
+  )
+
 /** Reads a workbook the person chose into a table from one sheet (`sheet`, or the one with the most data). */
 export const readXlsx = Effect.fn("readXlsx")(function* (input: {
   readonly fileName: string
@@ -117,7 +129,7 @@ export const readXlsx = Effect.fn("readXlsx")(function* (input: {
   readonly sheet: O.Option<string>
   readonly notes: ReadonlyArray<Note>
   readonly onProgress: (progress: ReadProgress) => void
-}) {
+}): Effect.fn.Return<SpreadsheetTable, FileProblem> {
   const { fileName, bytes } = input
   const failed = (error: XlsxParseError): FileProblem => problemOf(error, fileName, bytes.length)
   const outline = yield* Effect.mapError(Xlsx.outline(bytes, options), failed)
@@ -132,7 +144,9 @@ export const readXlsx = Effect.fn("readXlsx")(function* (input: {
     })),
     sheet: input.sheet,
     notes: input.notes,
-    grid: Effect.fnUntraced(function* (index: number) {
+    grid: Effect.fnUntraced(function* (
+      index: number
+    ): Effect.fn.Return<{ readonly grid: SheetGrid; readonly notes: ReadonlyArray<Note> }, FileProblem> {
       const sheet = yield* O.match(A.get(outline.sheets, index), {
         onNone: () => Effect.die("sheet index out of range"),
         onSome: Effect.succeed
@@ -165,9 +179,7 @@ export const readXlsx = Effect.fn("readXlsx")(function* (input: {
       const unreadable: Array<string> = []
       const unreadableRows: Array<number> = []
       const notShown = MutableHashMap.empty<string, number>()
-      for (const row of kept) {
-        if (row.number > lastRow || MutableHashMap.has(filled, row.number)) continue
-        MutableHashMap.set(filled, row.number, true)
+      const readRow = (row: XlsxRow): Array<Cell> => {
         const cells = blank()
         for (const cell of row.cells) {
           cells[cell.column] = toCell(cell, system)
@@ -186,22 +198,15 @@ export const readXlsx = Effect.fn("readXlsx")(function* (input: {
             })
           }
         }
-        rows[row.number - 1] = { rowNumber: row.number, cells, hidden: row.hidden }
+        return cells
+      }
+      for (const row of kept) {
+        if (row.number > lastRow || MutableHashMap.has(filled, row.number)) continue
+        MutableHashMap.set(filled, row.number, true)
+        rows[row.number - 1] = { rowNumber: row.number, cells: readRow(row), hidden: row.hidden }
       }
       const notes: Array<Note> = []
-      if (A.isReadonlyArrayNonEmpty(unreadable)) {
-        notes.push(
-          Note.make(
-            {
-              kind: "unreadableCells",
-              level: "warning",
-              message: `${plural(unreadable.length, "cell", "cells")} could not be read and ${unreadable.length === 1 ? "was" : "were"} left empty: ${listed(unreadable, 5)}. The file itself holds no usable value there; open it in Excel and retype ${unreadable.length === 1 ? "it" : "them"} if ${unreadable.length === 1 ? "it matters" : "they matter"}.`,
-              rows: unreadableRows
-            },
-            { disableChecks: true }
-          )
-        )
-      }
+      if (A.isReadonlyArrayNonEmpty(unreadable)) notes.push(unreadableNote(unreadable, unreadableRows))
       for (const [code, cells] of notShown) {
         notes.push(
           Note.make(

@@ -7,14 +7,14 @@
  * @packageDocumentation
  */
 import * as O from "effect/Option"
-import { browserWindow } from "@inventory/client/Storage"
+import { browserWindow } from "./Storage.browser.ts"
 import * as Cause from "effect/Cause"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
-import { apiRuntime } from "@inventory/client/Api"
+import { apiRuntime } from "./Api.atoms.ts"
 
 /** The event the page sends itself when the server has answered a request. */
 const answered = "inventory:server-answered"

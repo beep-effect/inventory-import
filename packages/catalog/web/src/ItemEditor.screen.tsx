@@ -6,7 +6,7 @@
  */
 import { query } from "./internal/browser.ts"
 import * as Match from "effect/Match"
-import { EditorState, formOf } from "./ItemEditor.state.ts"
+import { EditorForm, EditorState, formOf } from "./ItemEditor.state.ts"
 import type { OpenEditor } from "./ItemEditor.state.ts"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -20,7 +20,7 @@ import * as HashMap from "effect/HashMap"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
-import { useId } from "react"
+import * as React from "react"
 import { toast } from "sonner"
 import { navigate } from "@inventory/ui/Route"
 import { Code } from "@inventory/ui/Code"
@@ -45,6 +45,7 @@ import { invalidate } from "@inventory/client/Api"
 import { keptOfMember, memberKey } from "@inventory/client/MemberAtoms"
 import { optimisticChange, optimisticWrite } from "@inventory/client/OptimisticAtoms"
 import { catalogApi } from "./Catalog.runtime.ts"
+import type { CatalogClient, Client } from "./Catalog.runtime.ts"
 import { itemsPage } from "./Items.atoms.ts"
 import { StoredItem } from "@inventory/catalog-contract/Item/Item.read"
 import type { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
@@ -187,7 +188,7 @@ export const saveOut = Atom.family((id: string) => Atom.map(savesOut, HashMap.ha
 export interface ItemSave {
   readonly base: StoredItem
   readonly edit: ItemEdit
-  readonly form: ItemForm
+  readonly form: EditorForm
 }
 
 /** Where the Items table is, and how its address names a search. */
@@ -230,7 +231,13 @@ const editAgain = (input: {
 
 /** The request that saves one item, counted as out from when it is sent until it has answered or failed. */
 const sendEdit = (id: StoredItem["id"]) =>
-  Effect.fnUntraced(function* (save: ItemSave) {
+  Effect.fnUntraced(function* (
+    save: ItemSave
+  ): Effect.fn.Return<
+    StoredItem,
+    Effect.Error<ReturnType<Client["items"]["edit"]>>,
+    AtomRegistry.AtomRegistry | CatalogClient
+  > {
     const registry = yield* AtomRegistry.AtomRegistry
     const count = (by: number) =>
       registry.update(savesOut, (out) => {
@@ -307,17 +314,17 @@ export function ItemEditor(props: {
   readonly trigger: "icon" | "button"
 }) {
   const ids = {
-    name: useId(),
-    description: useId(),
-    category: useId(),
-    uom: useId(),
-    unitCost: useId(),
-    quantityOnHand: useId(),
-    reorderPoint: useId(),
-    isActive: useId(),
-    lotTracked: useId(),
-    firstReceivedOn: useId(),
-    discontinuedOn: useId()
+    name: React.useId(),
+    description: React.useId(),
+    category: React.useId(),
+    uom: React.useId(),
+    unitCost: React.useId(),
+    quantityOnHand: React.useId(),
+    reorderPoint: React.useId(),
+    isActive: React.useId(),
+    lotTracked: React.useId(),
+    firstReceivedOn: React.useId(),
+    discontinuedOn: React.useId()
   }
   const itemId = props.item.id
   const [editor, setEditor] = useAtom(itemEditor(itemId))
@@ -334,7 +341,11 @@ export function ItemEditor(props: {
       setEditor((now) =>
         EditorState.match(now, {
           Closed: () => now,
-          Open: (current) => EditorState.cases.Open.make({ ...current, form: { ...current.form, [key]: value } })
+          Open: (current) =>
+            EditorState.cases.Open.make({
+              ...current,
+              form: EditorForm.make({ ...current.form, [key]: value }, { disableChecks: true })
+            })
         })
       )
     const submit = () => {

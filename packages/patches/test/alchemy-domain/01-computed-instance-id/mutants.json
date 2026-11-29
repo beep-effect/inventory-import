@@ -1,0 +1,12 @@
+{
+  "package": "@alchemy.run/domain",
+  "mutants": [
+    {
+      "key": "computed-id-first-slot-only",
+      "file": "lib/Prove/internal/Check.js",
+      "old": "for (const slot of step.slots)\n        computed(slot.id, ids);",
+      "new": "for (const slot of step.slots.slice(0, 1))\n        computed(slot.id, ids);",
+      "why": "a decision replay that reads a computed ID back only for its first slot"
+    }
+  ]
+}

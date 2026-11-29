@@ -6,15 +6,18 @@
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import type * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import { flow } from "effect/Function"
 import * as O from "effect/Option"
 import type * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 import * as Tuple from "effect/Tuple"
 import type { BetterAuthSettings } from "./BetterAuth.config.ts"
 import { BetterAuthConfigError } from "./BetterAuth.errors.ts"
+import { minimumSecretLength } from "./internal/signingSecret.ts"
 import { $BetterAuthId } from "./internal/identity.ts"
 
 const $I = $BetterAuthId.create("BetterAuthSession")
@@ -150,7 +153,7 @@ export const AuthSessionAnswer = S.OptionFromNullOr(
   S.Struct({
     session: S.Struct({
       userId: AuthUserId,
-      activeOrganizationId: AuthOrganizationId.pipe(S.OptionFromOptionalNullOr),
+      activeOrganizationId: AuthSession.fields.activeOrganizationId,
       expiresAt: S.DateTimeUtcFromDate
     }),
     user: S.Struct({ email: AuthEmail })
@@ -200,13 +203,15 @@ export const authSessionOf = (answer: unknown) =>
     )
   )
 
+const maximumEndpointLength = 200
+
 /**
  * The endpoint a Better Auth request is for, relative to its base path (`/sign-in/email`): the one request detail a
  * span carries. Never its query or body.
  *
  * @category schemas
  */
-export const AuthEndpoint = S.String.check(S.isMinLength(1), S.isMaxLength(200)).pipe(
+export const AuthEndpoint = S.String.check(S.isMinLength(1), S.isMaxLength(maximumEndpointLength)).pipe(
   $I.annoteSchema("AuthEndpoint", { description: "The Better Auth endpoint a request is for, under the base path" })
 )
 
@@ -226,45 +231,26 @@ export declare namespace AuthEndpoint {
   export type Encoded = string
 }
 
-/**
- * The endpoint `url` names under `basePath`, cut to the schema's bound.
- *
- * **Example** (A sign-in)
- *
- * ```ts
- * import { authEndpointOf } from "@beep/better-auth/BetterAuthSession"
- *
- * authEndpointOf({ url: "https://app.example/api/auth/sign-in/email?x=1", basePath: "/api/auth" }) // "/sign-in/email"
- * ```
- *
- * @category behaviour
- */
-export const authEndpointOf = (request: { readonly url: string; readonly basePath: string }): string => {
-  const basePath = request.basePath
-  const path = new URL(request.url).pathname
-  const endpoint = Str.startsWith(basePath)(path) ? Str.slice(basePath.length)(path) : path
-  return Str.isEmpty(endpoint) ? "/" : Str.slice(0, 200)(endpoint)
-}
-
-/** The shortest secret accepted: Better Auth's own warning threshold. */
-const minimumSecretLength = 32
-
 /** A secret long enough to sign sessions with: 32 characters or more. */
-const SigningSecret = S.String.check(S.isMinLength(minimumSecretLength)).annotate({
-  description: "A secret of 32 characters or more"
-})
+const SigningSecret = S.String.check(S.isMinLength(minimumSecretLength)).pipe(
+  $I.annoteSchema("SigningSecret", { description: `A secret of ${minimumSecretLength} characters or more` })
+)
+
+const AuthSecretKind = LiteralKit(["configured", "ephemeral"]).pipe(
+  $I.annoteSchema("AuthSecretKind", { description: "Whether the signing secret is configured or ephemeral" })
+)
 
 class ConfiguredSecret extends S.Opaque<ConfiguredSecret, { readonly brand: unique symbol }>()(
   S.Struct({
-    kind: S.tag("configured"),
+    kind: S.tag(AuthSecretKind.Enum.configured),
     secret: S.Redacted(SigningSecret).pipe(
-      S.annotateKey({ description: "The configured secret, 32 characters or more" })
+      S.annotateKey({ description: `The configured secret, ${minimumSecretLength} characters or more` })
     )
   }).pipe($I.annoteSchema("ConfiguredSecret", { description: "Sessions are signed with the configured secret" }))
 ) {}
 
 class EphemeralSecret extends S.Opaque<EphemeralSecret, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("ephemeral") }).pipe(
+  S.Struct({ kind: S.tag(AuthSecretKind.Enum.ephemeral) }).pipe(
     $I.annoteSchema("EphemeralSecret", {
       description: "Development only: a random secret for this process, so sessions end when it restarts"
     })
@@ -277,9 +263,10 @@ class EphemeralSecret extends S.Opaque<EphemeralSecret, { readonly brand: unique
  *
  * @category schemas
  */
-export const AuthSecret = LiteralKit(["configured", "ephemeral"])
-  .mapMembers(() => Tuple.make(ConfiguredSecret, EphemeralSecret))
-  .pipe(S.toTaggedUnion("kind"), $I.annoteSchema("AuthSecret", { description: "How sessions are signed" }))
+export const AuthSecret = AuthSecretKind.mapMembers(() => Tuple.make(ConfiguredSecret, EphemeralSecret)).pipe(
+  S.toTaggedUnion("kind"),
+  $I.annoteSchema("AuthSecret", { description: "How sessions are signed" })
+)
 
 /**
  * The decoded value of `AuthSecret`.
@@ -321,32 +308,60 @@ export declare namespace AuthSecret {
 export const resolveAuthSecret = (
   settings: Pick<BetterAuthSettings, "secret" | "production">
 ): Result.Result<AuthSecret, BetterAuthConfigError> => {
-  const configured = O.flatMap(settings.secret, (secret) => ConfiguredSecret.makeOption({ kind: "configured", secret }))
+  const configured = O.flatMap(settings.secret, (secret) => ConfiguredSecret.makeOption({ secret }))
   if (O.isSome(configured)) return Result.succeed(configured.value)
   if (settings.production) {
     return Result.fail(
       BetterAuthConfigError.make({ problem: O.isNone(settings.secret) ? "missingSecret" : "shortSecret" })
     )
   }
-  return Result.succeed(EphemeralSecret.make({ kind: "ephemeral" }))
+  return Result.succeed(EphemeralSecret.make({}))
 }
 
-/** The library's resolved options read by this driver.
+const defaultBasePath = Effect.succeed("/api/auth")
+const defaultSkipTrailingSlashes = Effect.succeed(false)
+
+const AuthBasePath = S.String.check(S.isPattern(/^(?:\/[\s\S]*[^/])?$/u)).pipe(
+  $I.annoteSchema("AuthBasePath", { description: "An empty root or a slash-prefixed path without trailing slashes" })
+)
+
+const AuthBasePathFromOptions = S.NullishOr(S.String).pipe(
+  S.annotateKey({ description: "The path under which Better Auth serves its endpoints" }),
+  S.optionalKey,
+  S.decodeTo(AuthBasePath, {
+    decode: SchemaGetter.transformOptional<string, string | null | undefined>(
+      flow(O.flatMap(O.fromNullishOr), O.map(flow(Str.replace(/\/+$/, ""), Str.replace(/^(?=[^/])/, "/"))))
+    ).pipe(SchemaGetter.compose(SchemaGetter.withDefault(defaultBasePath))),
+    encode: SchemaGetter.passthrough()
+  })
+)
+
+/** The library's resolved options for route tracing.
  * @category schemas
  */
 export class AuthDriverOptions extends S.Opaque<AuthDriverOptions, { readonly brand: unique symbol }>()(
   S.Struct({
-    basePath: S.NullishOr(S.String).pipe(
-      S.annotateKey({ description: "The path under which Better Auth serves its endpoints" }),
-      S.decodeTo(S.String, {
-        decode: SchemaGetter.transformOptional<string, string | null | undefined>(O.flatMap(O.fromNullishOr)).pipe(
-          SchemaGetter.compose(SchemaGetter.withDefault(Effect.succeed("/api/auth")))
-        ),
-        encode: SchemaGetter.passthrough()
+    basePath: AuthBasePathFromOptions,
+    advanced: S.Struct({
+      skipTrailingSlashes: S.Boolean.pipe(
+        S.annotateKey({ description: "Whether the SDK allows either trailing-slash form" }),
+        S.optional
+      )
+    }).pipe(S.annotateKey({ description: "The SDK's advanced routing options" }), S.optional)
+  }).pipe(
+    S.decodeTo(
+      S.Struct({
+        basePath: AuthBasePath.pipe(S.withConstructorDefault(defaultBasePath)),
+        skipTrailingSlashes: S.Boolean.pipe(S.withConstructorDefault(defaultSkipTrailingSlashes))
       }),
-      S.withDecodingDefaultType(Effect.succeed("/api/auth"))
-    )
-  }).pipe($I.annoteSchema("AuthDriverOptions", { description: "Better Auth options read by the driver" }))
+      SchemaTransformation.transform({
+        decode: ({ basePath, advanced }) => ({ basePath, skipTrailingSlashes: advanced?.skipTrailingSlashes === true }),
+        encode: ({ basePath, skipTrailingSlashes }) =>
+          skipTrailingSlashes ? { basePath, advanced: { skipTrailingSlashes } } : { basePath }
+      })
+    ),
+    $I.annoteSchema("AuthDriverOptions", { description: "Better Auth options read by the driver" })
+  )
 ) {}
 
 /**
@@ -357,5 +372,6 @@ export class AuthDriverOptions extends S.Opaque<AuthDriverOptions, { readonly br
 export declare namespace AuthDriverOptions {
   export interface Encoded {
     readonly basePath?: string | null | undefined
+    readonly advanced?: { readonly skipTrailingSlashes?: boolean | undefined } | undefined
   }
 }
