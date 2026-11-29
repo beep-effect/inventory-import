@@ -19,7 +19,7 @@ Step 1 is on branch `goal/commands-only`, cut from `main` at `3ce824d9`. Each la
 | --- | --- | --- | --- |
 | 0 | Decisions, two rounds (2026-11-29), in the decision log | Benjamin | done |
 | 1 | This packet, the standard, and the law: `beep laws scripts` with today's ledger, its tests, `//#scripts:check` in the three check lines, and the `Write` hook that refuses a new script | agent | doing |
-| 2 | The app's CLI (`apps/inventory/cli`, `bin.main.ts`, its `package.json` lines) and the eleven small ports of wave 2; the two imported modules become `.ts` | agent | doing |
+| 2 | The app's CLI (`apps/inventory/cli`, `bin.main.ts`, its `package.json` lines) and the eleven small ports of wave 2; the two imported modules become `.ts` | agent | done |
 | 3 | The two browser journeys (`grid:keys`, `two-reviewers`); CI's job calls the command; `apps/inventory/scripts/` deleted | agent | todo |
 | 4 | The five hooks as `beep hook <name>`; `.claude/settings.json` calls them; `.claude/hooks/` deleted; each hook seen refusing in a session | agent | todo |
 | 5 | The ontology's `bin.main.ts` with `write` and `reason`; `packages/ontology/scripts/` deleted | agent | todo |
@@ -34,9 +34,9 @@ except 3 on 2 (the app's CLI must exist); Python is last because it is the large
 
 ## Current blocker
 
-Step 2's last module, `reachable-sources.mjs`, waits for Benjamin (see "Step 2, as built"): as a `.ts` module it
-either reads files through Effect, which Vite's `transform` can only await (a Promise entry point the law does not
-list), or imports `node:fs`, which `nodeBuiltinImport` refuses. The eleven ports are done.
+None. Step 2's last module, `reachable-sources.mjs`, waited for Benjamin; he chose to make `vite.config.ts` a Promise
+entry point (decisions/2026-11-29-commands-only-vite-config-is-a-promise-entry-point.md in
+`explorations/ideal-architecture`), and step 2 is done.
 
 ## Choices made along the way
 
@@ -75,7 +75,7 @@ app may not depend on `@beep/repo-cli` ("nothing depends on tooling"), so the re
 are not reused. The ten scripts and the `node -e` of `db:reset` are deleted, each in the commit that moved its
 callers; the `package.json` names are the same. The production identity markers are a typed module,
 `src/build/ProductionIdentity.rules.ts` (its `.d.mts` deleted, the existing test passes against it). The ledger falls
-from 64 places in 35 files to 39 in 23 (the app's `package.json` from 15 to 2: `grid:keys` and `two-reviewers`, step
+from 64 places in 35 files to 37 in 21 (the app's `package.json` from 15 to 2: `grid:keys` and `two-reviewers`, step
 3's), and the Promise ledger from 212 places in 53 files to 204 in 50 (`auth-schema.mjs`, `dev-accounts.mjs` and
 `telemetry.mjs` gone).
 
@@ -119,10 +119,38 @@ Choices the laws made:
   decision of what to apply (a stand-in wrangler), `auth schema` on planted migrations, `build identity` on a planted
   `dist/`, `build report` on a small visualizer file, and `dev https`'s words and certificate. One records a bug the
   script had and the port kept: `BETTER_AUTH_SECRET=` with a line after it reads as a secret with a value.
-- **`reachable-sources.mjs` is not ported.** A typed walk over Effect's `FileSystem` was written and proved equal to the
-  script (the real entry, 228 files; a missing local file; a specifier its package does not export), but Vite's
-  `transform` would have to await it, and `vite.config.ts` is not one of the Promise law's entry points. It waits for
-  Benjamin; the module is not committed.
+- **The stylesheet's walk is an Effect, and `vite.config.ts` a Promise entry point** (Benjamin's decision,
+  2026-11-29). `reachable-sources.mjs` and its `.d.mts` became `src/build/ReachableSources.service.ts`, a service over
+  Effect's `FileSystem` (with main's pattern exports, `"./fixtures/*"`, ported); `vite.config.ts`'s `transform` runs it
+  as a Promise at the hook's edge, the row `"apps/inventory/vite.config.ts": "Vite's plugin hooks, which it calls and
+  awaits"` in `promiseEntryPoints`. A walk that cannot follow an import fails with `SourcesUnreachable`, which the hook
+  turns into Rollup's `this.error`. `scripts/tsconfig.json` no longer names a file in `files`.
+  `test/server/ReachableSources.test.ts` runs the service: main's two cases (a pattern export, a specifier not
+  exported) and a local file that is not there.
+- **`Status` in `Scratch.task.ts` keeps its `export`.** After the merge of main the audit no longer reports it
+  (`dead code 0`), so nothing was changed there.
+- **The xlsx parity test imports the reader by its export** (`@inventory/catalog-web/SpreadsheetXlsx`, IM-4): the
+  import law reads a file this branch touched (its header names the command), and asked for it.
+
+The walk was run old (the `.mjs` as main last had it, recovered from git) against new, on this tree after each merge
+of main:
+
+| Case | Old | New |
+| --- | --- | --- |
+| The real entry, `web.main.tsx` with the four screen packages and the grid's page left out | 228 files (231 after #202) | the same files, in the same order |
+| The gallery's `JobsReview.screen.tsx`, `@inventory/review`'s `"./fixtures/*"` | 108 files (109 after #202) | the same |
+| `@inventory/review` pointed at `packages/ui` | `"@inventory/review/ReviewRegion" is not an export of @inventory/review` | the same words |
+| A local file that is not there | `a.tsx imports "./missing", which was not found` | the same words |
+| A package specifier its package does not export | `"@inventory/ui/NotAnExport" is not an export of @inventory/ui` | the same words |
+
+The built stylesheet is the same file before and after: `dist/client/assets/index-BEYTYBD8.css`, 126,103 bytes, byte
+for byte equal (`cmp`), built with the `.mjs` and with the service, on the tree before and after the merge of #202.
+A planted import only the walk reads (`// import "./planted-missing"` in `web.main.tsx`) stopped `vite build` with
+exit 1 and `[plugin inventory:used-sources] .../src/web/index.css`, `web.main.tsx imports "./planted-missing", which
+was not found`; the plant was removed.
+
+Step 2's commits carry Opus's co-author line (`Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`); the merges
+of main are git's own.
 
 ## What was not checked
 
@@ -131,6 +159,7 @@ Choices the laws made:
 
 - playwright-core under bun for the two browser journeys: they run under `node` today. Step 3 finds out.
 - Whether `beep hook` starts fast enough to sit on every edit: the five hooks already start bun once each.
+- Step 2: the walk under `bun run dev`: the plugin is `apply: "build"`, so development never runs it.
 - Step 2: `telemetry up` when the stack never answers (the two-minute limit) was not provoked; `lighthouse` whose
   preview cannot start was not run (by their code, the script and the command both wait for ever for its page); `db migrate`
   under `pregrid:keys` and `two-reviewers.mjs`'s changed line were not run, since step 3 owns those journeys.
