@@ -8,6 +8,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
@@ -16,10 +17,11 @@ import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import { err, out } from "../../Report.schema.ts"
 import type { Line } from "../../Report.schema.ts"
+import { err, out } from "../../Report.schema.ts"
 import { baseName, field, isDecisionFile, isLog, isNamed, logNames } from "./Decisions.rules.ts"
 import { DecisionState, DecisionsFinding, Frozen } from "./Decisions.schema.ts"
 

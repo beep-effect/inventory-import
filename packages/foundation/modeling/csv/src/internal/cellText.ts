@@ -4,9 +4,10 @@
  *
  * @packageDocumentation
  */
-import * as S from "effect/Schema"
-import * as Result from "effect/Result"
+
 import { identity } from "effect/Function"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
 
 const cell = S.decodeResult(S.Trim)
 /** CsvTrimRule selects this parser transformation; a typed string always decodes successfully. */

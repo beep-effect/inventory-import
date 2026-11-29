@@ -5,12 +5,15 @@
  *
  * @packageDocumentation
  */
-import { $RepoCliId } from "@beep/identity/packages"
-import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import * as A from "effect/Array"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
+
+import { $RepoCliId } from "@beep/identity/packages"
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import { CheckFailed } from "./Cli.errors.ts"
 
 const $I = $RepoCliId.create("Report.schema")

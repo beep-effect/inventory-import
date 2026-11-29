@@ -8,9 +8,13 @@
  *
  * @packageDocumentation
  */
-import * as Domain from "@alchemy.run/domain"
-import { Role } from "@inventory/kernel/Role"
+
 import * as S from "effect/Schema"
+
+import * as Domain from "@alchemy.run/domain"
+
+import { Role } from "@inventory/kernel/Role"
+
 import { IdText } from "../values/IdText.value.ts"
 
 /**

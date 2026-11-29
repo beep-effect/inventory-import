@@ -6,6 +6,7 @@
  *
  * @packageDocumentation
  */
+
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { describe, expect, it, layer } from "@effect/vitest"
 import * as A from "effect/Array"
@@ -14,16 +15,17 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
+
+import { Repo } from "../src/Repo.service.ts"
+import { render } from "../src/Report.schema.ts"
 import {
+  PlanFinding,
   databaseResource,
   modelWorkerResource,
   planCheck,
   planFinding,
-  PlanFinding,
   planSentence
 } from "../src/commands/Infra/PlanCheck.check.ts"
-import { Repo } from "../src/Repo.service.ts"
-import { render } from "../src/Report.schema.ts"
 import { modelWorkerSource, stackSource } from "./support/rootSources.ts"
 import { inTree } from "./support/tree.ts"
 

@@ -1,14 +1,17 @@
-import { assertDefined, assertTrue } from "@effect/vitest/utils"
 import { expect, layer } from "@effect/vitest"
+import { assertDefined, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
-import * as O from "effect/Option"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import * as Str from "effect/String"
-import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
-import { Member } from "@inventory/kernel/Member"
+
 import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
-import { inMemoryApp, send, TestFetch, noNetwork, testSettings } from "./support/app.ts"
+
+import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import { Member } from "@inventory/kernel/Member"
+
+import { TestFetch, inMemoryApp, noNetwork, send, testSettings } from "./support/app.ts"
 
 // The API reference page a development build serves at /api/v1/docs: Scalar, from the bundled script (no CDN), under
 // a content security policy that allows exactly the page's two inline scripts by hash and nothing from elsewhere.

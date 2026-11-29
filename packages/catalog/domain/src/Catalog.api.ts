@@ -6,7 +6,9 @@
  *
  * @packageDocumentation
  */
+
 import * as Domain from "@alchemy.run/domain"
+
 import { Catalog } from "./Catalog.model.ts"
 
 /**

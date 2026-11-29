@@ -19,9 +19,8 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
-import { ClassTerm, IdentityCriterion, Vocabulary } from "@beep/vocabulary/Model"
-import { RdfVocab } from "@beep/vocabulary/Rdf"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
@@ -29,6 +28,12 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import { ClassTerm, IdentityCriterion, Vocabulary } from "@beep/vocabulary/Model"
+import { RdfVocab } from "@beep/vocabulary/Rdf"
+
+import { vocabulary as kernelVocabulary } from "@inventory/kernel/Terms"
+
 import unescaped from "../fixtures/negative/gate2-unescaped.ttl?raw"
 import hasKey from "../fixtures/negative/gate3-hasKey.ttl?raw"
 import host from "../fixtures/negative/gate3-host.ttl?raw"
@@ -39,18 +44,17 @@ import restriction from "../fixtures/negative/gate3-type.ttl?raw"
 import committedGraph from "../generated/fixtures/CQ-P06.graph.ttl?raw"
 import committedOwl from "../generated/inventory.owl.ttl?raw"
 import committedSkos from "../generated/inventory.skos.ttl?raw"
-import { constructFindings, differenceSentence, firstDifference, reparse } from "../src/Constructs.rules.ts"
 import type { ConstructFinding, FileKind } from "../src/Constructs.rules.ts"
+import { constructFindings, differenceSentence, firstDifference, reparse } from "../src/Constructs.rules.ts"
 import { generatedFiles } from "../src/Generated.data.ts"
-import { byCodePoint, Iri, lineOf, link, literal, objectLine, TextNode } from "../src/Graph.schema.ts"
 import type { Triple } from "../src/Graph.schema.ts"
-import { graphProjection, owlProjection, skosProjection, triplesOf } from "../src/Project.rules.ts"
+import { Iri, TextNode, byCodePoint, lineOf, link, literal, objectLine } from "../src/Graph.schema.ts"
 import type { ProjectContext } from "../src/Project.rules.ts"
+import { graphProjection, owlProjection, skosProjection, triplesOf } from "../src/Project.rules.ts"
 import { threadContext } from "../src/Thread.rules.ts"
-import { parseTurtle, readTurtle } from "../src/Turtle.rules.ts"
 import type { TurtleRefused } from "../src/Turtle.rules.ts"
+import { parseTurtle, readTurtle } from "../src/Turtle.rules.ts"
 import { writeTurtle } from "../src/Write.rules.ts"
-import { vocabulary as kernelVocabulary } from "@inventory/kernel/Terms"
 import { constructsVocabulary } from "./support/constructs.ts"
 
 const committed: Readonly<Record<FileKind, string>> = { owl: committedOwl, skos: committedSkos, graph: committedGraph }

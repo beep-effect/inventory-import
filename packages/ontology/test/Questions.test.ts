@@ -16,29 +16,33 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
-import { RdfVocab } from "@beep/vocabulary/Rdf"
-import { Member } from "@inventory/kernel/Member"
-import { Role } from "@inventory/kernel/Role"
-import { aboutClass, aboutPath, noTerm } from "@inventory/kernel/TermsPointer"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import { RdfVocab } from "@beep/vocabulary/Rdf"
+
+import { Member } from "@inventory/kernel/Member"
+import { Role } from "@inventory/kernel/Role"
+import { aboutClass, aboutPath, noTerm } from "@inventory/kernel/TermsPointer"
+
 import mutantThroughPerson from "../fixtures/cq/CQ-P06.M5.rq?raw"
 import membersAndRoles from "../fixtures/cq/CQ-P06.rq?raw"
 import rolesAtScope from "../fixtures/cq/CQ-P11.rq?raw"
 import { overreach, unshown } from "../src/Fixture.rules.ts"
-import { byCodePoint, linesOf, link, literal, ObjectNode, without } from "../src/Graph.schema.ts"
 import type { Triple } from "../src/Graph.schema.ts"
+import { ObjectNode, byCodePoint, linesOf, link, literal, without } from "../src/Graph.schema.ts"
 import { lift } from "../src/Lift.rules.ts"
 import { graphOf, threadContext, threadGraph, threadHandWritten, threadRows } from "../src/Thread.rules.ts"
-import { readTurtle } from "../src/Turtle.rules.ts"
 import type { TurtleRefused } from "../src/Turtle.rules.ts"
-import { ask, askWhether } from "./support/ask.ts"
+import { readTurtle } from "../src/Turtle.rules.ts"
 import type { NotAsked } from "./support/ask.ts"
+import { ask, askWhether } from "./support/ask.ts"
 import {
   bareType,
   bareTypeQuery,

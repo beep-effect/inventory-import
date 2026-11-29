@@ -11,9 +11,12 @@
  *
  * @packageDocumentation
  */
-import type { SessionLookup } from "@inventory/kernel/SessionLookup"
+
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+
+import type { SessionLookup } from "@inventory/kernel/SessionLookup"
+
 import { UsageSession } from "./Session.layer.ts"
 import { UsageHosted, usageWorker } from "./Usage.host.ts"
 

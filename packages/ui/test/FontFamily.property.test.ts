@@ -3,7 +3,9 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
 import { expect, it } from "vitest"
+
 import { fontFamilyWithDefault } from "../src/internal/FontFamily.codec.ts"
 
 const family = fontFamilyWithDefault("sans-serif")

@@ -8,7 +8,9 @@
  *
  * @packageDocumentation
  */
+
 import * as Domain from "@alchemy.run/domain"
+
 import { Catalog } from "./Catalog.model.ts"
 
 /** The server's Api over the catalog's model: staging, confirm, take-back, removal and a suggestion, and no read. */

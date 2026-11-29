@@ -8,6 +8,7 @@
  *
  * @packageDocumentation
  */
+
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
@@ -15,9 +16,10 @@ import type * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import type * as Headers from "effect/http/Headers"
+
 import type { NotSignedIn } from "./AccessError.errors.ts"
-import { $KernelId } from "./internal/identity.ts"
 import { Member } from "./Member.schema.ts"
+import { $KernelId } from "./internal/identity.ts"
 
 const $I = $KernelId.create("SessionLookup")
 

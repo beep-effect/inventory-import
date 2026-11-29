@@ -14,11 +14,13 @@
  *
  * @packageDocumentation
  */
+
 import * as O from "effect/Option"
-import { causeStrings, squashes } from "./internal/failuresCode.ts"
-import { listedLawOf, listedSentence } from "./internal/listed.ts"
-import type { ListedSpec } from "./internal/listed.ts"
+
 import { shapesLeftOut } from "./Shapes.check.ts"
+import { causeStrings, squashes } from "./internal/failuresCode.ts"
+import type { ListedSpec } from "./internal/listed.ts"
+import { listedLawOf, listedSentence } from "./internal/listed.ts"
 
 /** What the squashed-cause law is. */
 export const squashSpec: ListedSpec = {

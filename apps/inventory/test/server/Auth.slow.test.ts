@@ -1,20 +1,23 @@
-import { assertExitFailure, assertTrue } from "@effect/vitest/utils"
-import * as O from "effect/Option"
 import { expect, layer } from "@effect/vitest"
+import { assertExitFailure, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
-import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
-import { ViewOutcome } from "@inventory/catalog-contract/Assistant/View.read"
-import { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
+
+import { D1Binding } from "@beep/d1/D1"
+
 import { signIn } from "@inventory/access-host/SignIn"
 import { testAccountPassword } from "@inventory/access-host/TestAccounts"
-import { D1Binding } from "@beep/d1/D1"
-import { browser, settingsLayer, signInApp, TestDatabase, testSettings, signInStart } from "./support/app.ts"
+import { ViewOutcome } from "@inventory/catalog-contract/Assistant/View.read"
+import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
+import { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
+
+import { TestDatabase, browser, settingsLayer, signInApp, signInStart, testSettings } from "./support/app.ts"
 
 // Sign-in end to end: real requests through the Worker's own composition (`makeApp`, the session identity, Better
 // Auth's routes beside the HttpApi) on a real D1 database in workerd, with the migrations and the local test accounts

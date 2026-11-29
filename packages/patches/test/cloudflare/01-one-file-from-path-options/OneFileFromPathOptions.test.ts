@@ -6,7 +6,9 @@
  *
  * @packageDocumentation
  */
+
 import { createRequire } from "node:module"
+
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
 import { assertDefined } from "@effect/vitest/utils"
@@ -17,6 +19,7 @@ import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+
 import { API } from "typescript/unstable/sync"
 
 /** TypeScript's code for a name declared twice in one scope. */

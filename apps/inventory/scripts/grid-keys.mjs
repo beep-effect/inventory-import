@@ -17,14 +17,17 @@
  *
  * @packageDocumentation
  */
-import * as Formatter from "effect/Formatter"
-import * as A from "effect/Array"
+
 import { spawn } from "node:child_process"
 import { existsSync } from "node:fs"
 import { createServer } from "node:net"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
+
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Formatter from "effect/Formatter"
+
 import { chromium } from "playwright-core"
 
 const nbsp = " "

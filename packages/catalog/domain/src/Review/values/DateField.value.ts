@@ -3,6 +3,7 @@
  *
  * @packageDocumentation
  */
+
 import { Field } from "@inventory/catalog-contract/values/Field.value"
 
 /** The two date fields: a cell of either reads as a day, written year-month-day once it is stored. */

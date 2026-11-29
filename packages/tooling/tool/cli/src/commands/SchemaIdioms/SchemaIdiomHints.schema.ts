@@ -1,8 +1,11 @@
 /** Schemas for name tells and the scan that reports them. @packageDocumentation */
-import { $RepoCliId } from "@beep/identity/packages"
-import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import type * as O from "effect/Option"
 import * as S from "effect/Schema"
+
+import { $RepoCliId } from "@beep/identity/packages"
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import { SchemaWireType } from "./SchemaIdioms.schema.ts"
 
 const $I = $RepoCliId.create("commands/SchemaIdioms/SchemaIdiomHints.schema")

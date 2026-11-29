@@ -8,6 +8,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as MutableRef from "effect/MutableRef"
@@ -15,9 +16,11 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
+
 import { parseSync } from "oxc-parser"
-import { budgetOf, parseFailure, refsStepsPerCharacter, Unread, unreadable } from "./budget.ts"
+
 import type { Stopped } from "./budget.ts"
+import { Unread, budgetOf, parseFailure, refsStepsPerCharacter, unreadable } from "./budget.ts"
 import { linesOf } from "./lines.ts"
 
 /** A node of the syntax tree. */

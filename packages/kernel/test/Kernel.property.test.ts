@@ -4,17 +4,19 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
-import * as A from "effect/Array"
 import * as Arbitrary from "effect/Arbitrary"
+import * as A from "effect/Array"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
 import { Activity } from "@inventory/kernel/Activity"
 import { AgentRun } from "@inventory/kernel/AgentRun"
 import { ActivityId, MemberId, OrganizationId, RequestId, UserId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
-import { hasRole, Role } from "@inventory/kernel/Role"
+import { Role, hasRole } from "@inventory/kernel/Role"
 import { RequestSource } from "@inventory/kernel/SameOrigin"
 import { SessionVerdict } from "@inventory/kernel/SessionLookup"
 import { DisplayName, Instant, Sentence } from "@inventory/kernel/Text"

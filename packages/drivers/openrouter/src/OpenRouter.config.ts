@@ -3,11 +3,13 @@
  *
  * @packageDocumentation
  */
+
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import type * as Redacted from "effect/Redacted"
 import * as Schedule from "effect/Schedule"
 import * as S from "effect/Schema"
+
 import { ModelId } from "./OpenRouter.schema.ts"
 import { $OpenrouterId } from "./internal/identity.ts"
 

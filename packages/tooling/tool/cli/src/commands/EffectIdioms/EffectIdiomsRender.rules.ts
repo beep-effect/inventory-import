@@ -10,10 +10,11 @@ import { flow } from "effect/Function"
 import * as O from "effect/Option"
 import * as SemVer from "effect/SemVer"
 import * as Str from "effect/String"
+
 import { IdiomIndexFile } from "../IdiomIndex/IdiomIndex.schema.ts"
+import type { EffectModuleEntry, EffectModuleExclusion, EffectModuleIndex } from "./EffectIdioms.schema.ts"
 import { EffectNeed } from "./EffectIdioms.schema.ts"
 import { EFFECT_NEED_TITLES } from "./EffectModuleNeeds.data.ts"
-import type { EffectModuleEntry, EffectModuleExclusion, EffectModuleIndex } from "./EffectIdioms.schema.ts"
 
 /**
  * Directory, relative to the repository root, that holds the generated

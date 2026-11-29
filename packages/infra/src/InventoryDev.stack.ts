@@ -11,8 +11,11 @@
  *
  * @packageDocumentation
  */
-import * as Alchemy from "alchemy"
+
 import * as Effect from "effect/Effect"
+
+import * as Alchemy from "alchemy"
+
 import { InfraStage } from "./InfraStage.service.ts"
 import { inventory, stackProviders } from "./Inventory.stack.ts"
 

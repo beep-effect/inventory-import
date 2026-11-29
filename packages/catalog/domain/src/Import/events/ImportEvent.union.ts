@@ -3,7 +3,9 @@
  *
  * @packageDocumentation
  */
+
 import * as S from "effect/Schema"
+
 import type { Change } from "../../values/Change.value.ts"
 import type { Label } from "../../values/Label.value.ts"
 import type { RowKey } from "../../values/RowKey.id.ts"

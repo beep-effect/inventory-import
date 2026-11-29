@@ -3,6 +3,7 @@
  *
  * @packageDocumentation
  */
+
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 /** Why the reader took the sheet it took: the only one with data, the one with the most, or the person's choice. */

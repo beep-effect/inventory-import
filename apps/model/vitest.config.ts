@@ -1,4 +1,5 @@
 import { defineConfig } from "vitest/config"
+
 import { fastAndSlow } from "../../vitest.shared.ts"
 
 // Two projects (../../vitest.shared.ts, `fastAndSlow`). "fast" is what `test` runs: the model's Worker in process, on

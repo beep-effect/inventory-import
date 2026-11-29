@@ -17,16 +17,19 @@
  *
  * @packageDocumentation
  */
-import { Deprecation, GistProperty, ParentLink, RangeTarget } from "@beep/vocabulary/Model"
-import type { Vocabulary } from "@beep/vocabulary/Model"
-import { RdfVocab } from "@beep/vocabulary/Rdf"
+
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
-import { byCodePoint, link, literal, text } from "./Graph.schema.ts"
+
+import type { Vocabulary } from "@beep/vocabulary/Model"
+import { Deprecation, GistProperty, ParentLink, RangeTarget } from "@beep/vocabulary/Model"
+import { RdfVocab } from "@beep/vocabulary/Rdf"
+
 import type { Iri, Triple } from "./Graph.schema.ts"
+import { byCodePoint, link, literal, text } from "./Graph.schema.ts"
 
 /** The namespaces of the W3C vocabularies a generated file may name, by prefix, from the one registry. */
 export const w3 = {

@@ -4,20 +4,23 @@
  *
  * @packageDocumentation
  */
+
+import * as A from "effect/Array"
+import * as Match from "effect/Match"
+import * as O from "effect/Option"
+
+import { StagedTable, maxColumns, maxNotes, maxStagedRows } from "@inventory/catalog-contract/Staging/Staged.read"
+import { FileProblem, fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
+import { StagedNote } from "@inventory/catalog-contract/Staging/values/StagedNote.value"
+import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+
+import { shownOf } from "../Reading/Spreadsheet.rules.ts"
 /**
  * Trims the reader's table to what the server stages. Nothing is coerced: each cell keeps its stored text, and
  * what Excel displays when that differs.
  */
 import { SpreadsheetTable } from "../values/SpreadsheetTable.value.ts"
-import { shownOf } from "../Reading/Spreadsheet.rules.ts"
-import { StagedTable, maxColumns, maxNotes, maxStagedRows } from "@inventory/catalog-contract/Staging/Staged.read"
-import * as A from "effect/Array"
-import * as Match from "effect/Match"
-import * as O from "effect/Option"
-import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
-import { StagedNote } from "@inventory/catalog-contract/Staging/values/StagedNote.value"
-import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
-import { FileProblem, fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 
 // Built unchecked, as the plain objects these were before their schemas became Opaque classes: a value past a bound
 // is not thrown here, and reaches the checks it reached before.

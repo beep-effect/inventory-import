@@ -10,17 +10,19 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
-import { categories } from "@inventory/catalog-contract/values/Category.value"
-import { maxCount } from "@inventory/catalog-contract/Item/values/Count.value"
-import { uoms } from "@inventory/catalog-contract/Item/values/Uom.value"
-import { ItemFacets } from "@inventory/catalog-contract/Item/ItemQuery.payload"
-import * as A from "effect/Array"
 import * as Arbitrary from "effect/Arbitrary"
+import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as S from "effect/Schema"
+
+import { ItemFacets } from "@inventory/catalog-contract/Item/ItemQuery.payload"
+import { maxCount } from "@inventory/catalog-contract/Item/values/Count.value"
+import { uoms } from "@inventory/catalog-contract/Item/values/Uom.value"
+import { categories } from "@inventory/catalog-contract/values/Category.value"
 
 const runs = { arbitrary: { runs: 200 } }
 

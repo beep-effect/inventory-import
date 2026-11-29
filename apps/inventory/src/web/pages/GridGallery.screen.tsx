@@ -6,11 +6,14 @@
  *
  * @packageDocumentation
  */
+
 import { useAtom } from "@effect/atom-react"
-import { createColumnHelper } from "@tanstack/react-table"
 import * as A from "effect/Array"
 import * as R from "effect/Record"
 import * as Atom from "effect/reactivity/Atom"
+
+import { createColumnHelper } from "@tanstack/react-table"
+
 import { DataGrid } from "@inventory/ui/components/data-grid/data-grid"
 import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
 import { useDataGrid } from "@inventory/ui/components/data-grid/use-data-grid"

@@ -4,15 +4,18 @@
  *
  * @packageDocumentation
  */
-import * as O from "effect/Option"
-import * as Tuple from "effect/Tuple"
+
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as Tuple from "effect/Tuple"
+
+import { absentAsNone, nullAsNone } from "@inventory/kernel/Wire"
+
 import { Field } from "../values/Field.value.ts"
 import { StagedColumn } from "../values/StagedColumn.value.ts"
 import { ColumnPick } from "./values/ColumnPick.value.ts"
 import { MatchHow } from "./values/MatchHow.value.ts"
-import { absentAsNone, nullAsNone } from "@inventory/kernel/Wire"
 
 /** A column the person chose for a field. `column` none (null on the wire) means none, on purpose. */
 export class MappingChoice extends S.Opaque<MappingChoice, { readonly brand: unique symbol }>()(

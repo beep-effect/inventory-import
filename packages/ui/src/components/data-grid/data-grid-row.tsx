@@ -11,18 +11,17 @@
  *
  * @packageDocumentation
  */
+
 "use client"
 
+import { useAtomValue } from "@effect/atom-react"
 import { identity } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
-import { useAtomValue } from "@effect/atom-react"
-import type { VirtualItem } from "@tanstack/react-virtual"
 
-import { flexRender, Subscribe } from "@tanstack/react-table"
 import type {
   Cell,
   CellSelectionBounds,
@@ -33,13 +32,15 @@ import type {
   Table,
   TableState
 } from "@tanstack/react-table"
+import { Subscribe, flexRender } from "@tanstack/react-table"
+import type { VirtualItem } from "@tanstack/react-virtual"
 import { cn } from "cn"
 import * as React from "react"
 
+import { DataGridDataCell } from "@inventory/ui/components/data-grid/data-grid-data-cell"
 import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
-import type { CellPresence, ColumnWindow, RowHeightValue } from "@inventory/ui/components/data-grid/data-grid-types"
 import { drawnRefs, refKey } from "@inventory/ui/components/data-grid/data-grid-state"
-
+import type { CellPresence, ColumnWindow, RowHeightValue } from "@inventory/ui/components/data-grid/data-grid-types"
 import {
   CELL_TINTS,
   getCellLayoutStyle,
@@ -50,7 +51,6 @@ import {
   getRowHeightValue,
   getWindowedColumns
 } from "@inventory/ui/components/data-grid/data-grid-utils"
-import { DataGridDataCell } from "@inventory/ui/components/data-grid/data-grid-data-cell"
 
 const EMPTY_CELL_SELECTION_BOUNDS: CellSelectionBounds[] = []
 

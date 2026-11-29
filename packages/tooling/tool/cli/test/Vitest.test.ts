@@ -6,13 +6,15 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
-import { Vitest } from "../src/commands/Mutants/Vitest.service.ts"
+
 import { Repo } from "../src/Repo.service.ts"
+import { Vitest } from "../src/commands/Mutants/Vitest.service.ts"
 import { inTree } from "./support/tree.ts"
 
 // The stand-in: the files it is given are its tests, `--root` its folder; a file named `hang` never ends.

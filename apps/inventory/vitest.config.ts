@@ -1,5 +1,7 @@
 import { fileURLToPath } from "node:url"
+
 import { configDefaults, defineConfig } from "vitest/config"
+
 import { limits, realTime, saidAloud, slowLimits } from "../../vitest.shared.ts"
 
 // Unit tests run in Node, without the Cloudflare plugin: they cover the domain and
