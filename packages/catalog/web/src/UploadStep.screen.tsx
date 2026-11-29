@@ -12,7 +12,7 @@ import * as O from "effect/Option"
 import { request } from "@inventory/client/Http"
 import { useAtom, useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as Atom from "effect/reactivity/Atom"
-import { useRef } from "react"
+import * as React from "react"
 import { PageHeader } from "@inventory/ui/PageHeader"
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
 import { leftToDecide } from "./internal/format.tsx"
@@ -331,7 +331,7 @@ export function UploadStep(props: { readonly canImport: boolean; readonly viewOn
     catalogRuntime()
   )
   const [problem, setProblem] = useAtom(uploadProblem)
-  const picker = useRef<HTMLDivElement>(null)
+  const picker = React.useRef<HTMLDivElement>(null)
   // Every file somebody loaded and has not confirmed, each on its own: coming back resumes one or removes it.
   const openRead = useAtomValue(openImportsRead)
   const openImports = resultOf(openRead)

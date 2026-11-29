@@ -20,7 +20,7 @@ import * as O from "effect/Option"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import * as Str from "effect/String"
-import { useId } from "react"
+import * as React from "react"
 
 import { stringify } from "@inventory/ui/Json"
 import { location, navigate } from "@inventory/ui/Route"
@@ -348,7 +348,7 @@ export function useTableStates<P extends Record<string, AnyParser>>(
   options: { urlKeys?: Partial<Record<string, string>> | undefined } = {}
 ) {
   const { urlKeys } = options
-  const local = localTableState(useId())
+  const local = localTableState(React.useId())
   const registry = useAtomValue(atomRegistry)
   const [kept, setKept] = useAtom(local)
   const { params } = useAtomValue(location)

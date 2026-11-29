@@ -4,7 +4,7 @@
  *
  * @packageDocumentation
  */
-import { lazy, Suspense } from "react"
+import * as React from "react"
 import { AppShell } from "@/components/app/AppShell.component"
 import { SignedIn } from "@/components/app/SignedIn.component"
 import { Skeleton } from "@inventory/ui/components/skeleton"
@@ -17,34 +17,34 @@ import { workspace } from "./Preload.browser.ts"
 // The first download is the sign-in screen and what it needs: React, the atoms, the session request and the
 // sign-in page. Everything a signed-in member sees (the shell's sidebar, the API client and every page) is the
 // workspace's chunk, fetched once someone is signed in (Preload.browser.ts, started by @/lib/actor on a hint or the answer).
-const Workspace = lazy(workspace)
+const Workspace = React.lazy(workspace)
 
 // Development only: the review region's gallery at /gallery/review. In a production build the condition is a
 // constant false, so the page and its made-up data are not in the bundle.
-const ReviewGallery = import.meta.env.DEV ? O.some(lazy(() => import("@/pages/ReviewGallery.screen"))) : O.none()
+const ReviewGallery = import.meta.env.DEV ? O.some(React.lazy(() => import("@/pages/ReviewGallery.screen"))) : O.none()
 // Development only too: the data grid's typing page at /gallery/grid, which `bun run grid:keys` drives in a browser.
-const GridGallery = import.meta.env.DEV ? O.some(lazy(() => import("@/pages/GridGallery.screen"))) : O.none()
+const GridGallery = import.meta.env.DEV ? O.some(React.lazy(() => import("@/pages/GridGallery.screen"))) : O.none()
 
 /** The app: the sign-in screen for anyone not signed in, the workspace for a member of an organization. */
 export default function App() {
   const { path } = useAtomValue(location)
   if (O.isSome(ReviewGallery) && Str.startsWith("/gallery/review")(path)) {
     return (
-      <Suspense fallback={null}>
+      <React.Suspense fallback={null}>
         <ReviewGallery.value />
-      </Suspense>
+      </React.Suspense>
     )
   }
   if (O.isSome(GridGallery) && Str.startsWith("/gallery/grid")(path)) {
     return (
-      <Suspense fallback={null}>
+      <React.Suspense fallback={null}>
         <GridGallery.value />
-      </Suspense>
+      </React.Suspense>
     )
   }
   return (
     <SignedIn title="Inventory import">
-      <Suspense
+      <React.Suspense
         fallback={
           // The workspace's code is on its way: the shell's frame with a page-sized placeholder, nothing that moves.
           <AppShell title="Inventory import">
@@ -53,7 +53,7 @@ export default function App() {
         }
       >
         <Workspace />
-      </Suspense>
+      </React.Suspense>
     </SignedIn>
   )
 }

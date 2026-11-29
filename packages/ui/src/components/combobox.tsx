@@ -1,4 +1,4 @@
-import { useRef } from "react"
+import * as React from "react"
 import { Combobox as ComboboxPrimitive } from "@base-ui/react"
 import { cn } from "cn"
 import { CheckIcon, ChevronDownIcon, XIcon } from "lucide-react"
@@ -242,7 +242,7 @@ function ComboboxChipsInput({ className, children: _children, ...props }: Combob
 }
 
 function useComboboxAnchor() {
-  return useRef<HTMLDivElement | null>(null)
+  return React.useRef<HTMLDivElement | null>(null)
 }
 
 export {

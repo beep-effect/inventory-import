@@ -11,7 +11,7 @@ import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
-import { apiPrefixOf, call, CatalogUnbound, catalogRuntime, fork, runExit } from "../src/Catalog.runtime.ts"
+import { apiPrefixOf, call, CatalogUnbound, catalogRuntime, fork, runExit } from "@inventory/catalog-web/Catalog"
 
 const isUnbound = S.is(CatalogUnbound)
 
