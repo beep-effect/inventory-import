@@ -10,7 +10,7 @@ tags: [ui, components, import]
 What is ready for an import screen and a list of records, and when to use each piece. Each was checked in the
 production build under the content security policy, in both themes, at 1440, 768 and 390 px, with the keyboard, and
 with Lighthouse (Accessibility 100). `docs/ui.md` "UI" and [patterns](patterns.md) section 8 still win over anything here.
-Nothing here is product logic: what a row means and which rule applies are written in `packages/catalog/model/src/Review/Review.rules.ts`,
+Nothing here is product logic: what a row means and which rule applies are written in `packages/catalog/domain/src/Review/Review.rules.ts`,
 and the decisions behind them in `DECISIONS.md`.
 
 | Need | Use | File |
@@ -267,7 +267,7 @@ return (
   toolbar opens a panel where a person types what they want to see ("sort by quantity descending and only
   Kilogram"); the answer is a change to the table's own sort, filters, search and columns, listed one by one, each
   removable, each request undoable. The page hands it a catalog of its columns (`itemsCatalog` in
-  `ItemsPage.screen.tsx`); the server checks every answer against that catalog (`checkCommand` in `packages/catalog/model/src/Assistant/TableView.rules.ts`).
+  `ItemsPage.screen.tsx`); the server checks every answer against that catalog (`checkCommand` in `packages/catalog/domain/src/Assistant/TableView.rules.ts`).
   With no key the fixed rules answer "find", "sort by", "hide", "show", "only" and "clear" and the panel says so; a
   model's call comes from the day's allowance (`ModelAllowanceGateway`, `@inventory/usage-contract/Allowance/ModelAllowance.port`), and once that is used up the rules answer
   and the panel says why.

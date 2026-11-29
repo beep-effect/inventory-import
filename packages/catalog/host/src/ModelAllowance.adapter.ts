@@ -6,8 +6,8 @@
  */
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import { AllowanceAnswer, ModelAllowance, taken, usedUp } from "@inventory/catalog-model/Answer/ModelAllowance.port"
-import type { CatalogModelPurpose } from "@inventory/catalog-model/Answer/values/CatalogModelPurpose.value"
+import { AllowanceAnswer, ModelAllowance, taken, usedUp } from "@inventory/catalog-domain/Answer/ModelAllowance.port"
+import type { CatalogModelPurpose } from "@inventory/catalog-domain/Answer/values/CatalogModelPurpose.value"
 import { ModelAllowanceGateway, usedUpWords } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
 
 /**

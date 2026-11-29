@@ -5,7 +5,7 @@ name: Fallow
 # candidates in a sticky comment of their own, which this workflow writes because the Action posts none for
 # `security`. The gate is switched on by the goal's second pull request. A push to main writes the health badge to the
 # `badges` branch (decision 7), since the rule on main takes no commit but a pull request's. Each night, and on
-# request, fallow's mutation testing samples the two model packages (decision 5; `beep-cli mutants` stays the gate)
+# request, fallow's mutation testing samples the two domain packages (decision 5; `beep-cli mutants` stays the gate)
 # and similar-code discovery runs over the repository (decision 6). Both keep their JSON as an artifact and never
 # fail. The fallow version is the one the root's catalog pins, for the Action and for `bunx` alike. Telemetry is off
 # everywhere.
@@ -126,7 +126,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        package: [packages/catalog/model, packages/usage/model]
+        package: [packages/catalog/domain, packages/usage/domain]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

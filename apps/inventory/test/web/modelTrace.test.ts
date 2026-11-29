@@ -91,7 +91,7 @@ it.live("a model's call and live read carry the page's trace only once its expor
         Effect.promise(() => import("@inventory/kernel/SessionLookup")),
         Effect.promise(() => import("@inventory/kernel/Member")),
         Effect.promise(() => import("@inventory/kernel/Ids")),
-        Effect.promise(() => import("@inventory/usage-model/UsageMember.api")),
+        Effect.promise(() => import("@inventory/usage-domain/UsageMember.api")),
         Effect.promise(() => import("@alchemy.run/domain"))
       ],
       { concurrency: "unbounded" }

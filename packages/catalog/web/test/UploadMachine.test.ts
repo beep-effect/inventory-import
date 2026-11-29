@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from "@effect/vitest"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { rowsAbout, savedRows } from "@inventory/catalog-model/Staging/Upload.rules"
+import { rowsAbout, savedRows } from "@inventory/catalog-domain/Staging/Upload.rules"
 import { progressOf, rowsOf, UploadState } from "@inventory/catalog-web/UploadMachine"
 import * as A from "effect/Array"
 import * as O from "effect/Option"

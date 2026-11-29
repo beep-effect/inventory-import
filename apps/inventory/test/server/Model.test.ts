@@ -20,7 +20,7 @@ import * as HttpClientResponse from "effect/http/HttpClientResponse"
 import { AiUnavailable, modelSentences } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { askModel } from "@inventory/catalog-host/Model"
-import { answeredByRules } from "@inventory/catalog-model/Answer/Answerer.port"
+import { answeredByRules } from "@inventory/catalog-domain/Answer/Answerer.port"
 import { aiStatusOf, modelLayer } from "../../src/server/Model.layer.ts"
 import { settingsLayer } from "./support/app.ts"
 

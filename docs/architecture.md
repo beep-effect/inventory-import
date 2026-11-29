@@ -137,7 +137,7 @@ whole, and then becomes an `importDraft` with the same id.
 
 ## 2. One row through the import
 
-From `packages/catalog/model/src/Review/Review.rules.ts` (`RowOutcome`, `Proposal.confidence`, `RowDecision`), `packages/catalog/host/src/ImportStore.adapter.ts` and the
+From `packages/catalog/domain/src/Review/Review.rules.ts` (`RowOutcome`, `Proposal.confidence`, `RowDecision`), `packages/catalog/host/src/ImportStore.adapter.ts` and the
 words in `packages/review/src/ReviewWords.data.ts` and `packages/catalog/web/src/internal/format.tsx`.
 
 ```mermaid
@@ -214,8 +214,8 @@ force. Reopening puts it back in Review, where rows an earlier confirm created c
 
 ## 4. How the parts depend on each other
 
-From the imports in `src/`, `src/server/Models.service.ts`, `packages/catalog/model/src/Assistant/Assistant.handler.ts` and the two callers of `review`
-(`packages/catalog/web/src/ReviewStep.screen.tsx`, `packages/catalog/model/src/Import/Imports.handler.ts`).
+From the imports in `src/`, `src/server/Models.service.ts`, `packages/catalog/domain/src/Assistant/Assistant.handler.ts` and the two callers of `review`
+(`packages/catalog/web/src/ReviewStep.screen.tsx`, `packages/catalog/domain/src/Import/Imports.handler.ts`).
 
 ```mermaid
 flowchart LR
@@ -227,7 +227,7 @@ flowchart LR
     ai["Ai<br/>the one model service"]
   end
   api["catalog-contract, access-contract and src/api/v1<br/>the HTTP contract"]
-  domain["catalog-model<br/>pure rules, ports and what each endpoint does<br/>review"]
+  domain["catalog-domain<br/>pure rules, ports and what each endpoint does<br/>review"]
   d1[("D1 (SQLite)")]
   web -->|imports| api
   server -->|imports| api
@@ -276,13 +276,13 @@ sign-in secret into `.dev.vars` the first time).
   | Review | `ReviewStep.screen.tsx`, `ImportReview.rules.ts` | The review region (`@inventory/review`, `packages/review`) on the rows: accept a proposal for a row or a group, pick one of two readings, type a value, keep one of two rows, leave a row out, undo and redo; the confirm button says what it will import |
   | Result | `ResultStep.screen.tsx` | What the confirm did, counted from what is stored, the rows not imported downloadable with their reasons, and the take-back (a changed record is kept and named) |
 
-  The server stages the file and runs the same pure `review` (`packages/catalog/model/src/Review/Review.rules.ts`) at the confirm
-  (`packages/catalog/host/src/ImportStore.adapter.ts`, and `packages/catalog/model/src/Import/Imports.handler.ts`). Loading the same file again creates nothing: its rows are "Already
+  The server stages the file and runs the same pure `review` (`packages/catalog/domain/src/Review/Review.rules.ts`) at the confirm
+  (`packages/catalog/host/src/ImportStore.adapter.ts`, and `packages/catalog/domain/src/Import/Imports.handler.ts`). Loading the same file again creates nothing: its rows are "Already
   there", counted from the stored SKU keys.
 - **The Items page** (`packages/catalog/web/src/ItemsPage.screen.tsx`): the data table paged, sorted and filtered by the server
   (`packages/catalog/host/src/ItemStore.adapter.ts`), one search box that finds every word in any order and forgives one wrong letter (a
-  full-text index in the migration, `packages/catalog/model/src/Item/ItemSearch.rules.ts`), the table assistant (a request in words becomes a
-  checked change to the view: `packages/catalog/web/src/TableAssistant.screen.tsx`, `packages/catalog/model/src/Assistant/Assistant.handler.ts`), and an
+  full-text index in the migration, `packages/catalog/domain/src/Item/ItemSearch.rules.ts`), the table assistant (a request in words becomes a
+  checked change to the view: `packages/catalog/web/src/TableAssistant.screen.tsx`, `packages/catalog/domain/src/Assistant/Assistant.handler.ts`), and an
   editor for one item (`ItemEditor.screen.tsx`, editors and admins). With no key the assistant's fixed rules answer and
   it says so.
 - **Activity** (`src/web/pages/ActivityPage.screen.tsx`): every value an import wrote that differs from its file, who decided
@@ -328,13 +328,13 @@ packages/client/         @inventory/client: the browser's seam to the API with n
                         writes and optimistic writes bound to a client; who is signed in, as an atom; `sayError`; the
                         early requests).
 packages/access/         The access context (who may do what), as four packages: contract/ (the session, people and
-                        audit-trail schemas and their API groups), model/ (rules, ports,
+                        audit-trail schemas and their API groups), domain/ (rules, ports,
                         in-memory twins, handlers: no SQL, no HTTP), host/ (the D1 adapters, sign-in, the session
                         identity, the endpoints) and web/ (the session controller, sign-in, People, the audit events).
                         `bun run beep laws boundaries` holds which of them may import which.
 packages/catalog/        The catalog context (items and the imports that write them), as four packages: contract/ (the
                         schemas of items, staged files, decisions, changes, suggestions and results, and the imports,
-                        items and assistant groups), model/ (the pure rules the screen and the server both run: the
+                        items and assistant groups), domain/ (the pure rules the screen and the server both run: the
                         review, suggestions, the table view's checks, sheet layout, upload pieces; the six ports, their
                         in-memory twins and what each endpoint does: no SQL, no HTTP; and the review as a model of
                         `@alchemy.run/domain`, in memory only: the `Import`, `Row` and `Group` aggregates, the four
@@ -345,7 +345,7 @@ packages/catalog/        The catalog context (items and the imports that write t
                         the editor, the assistant, the upload).
 packages/usage/          The usage context (the day's model calls), as two packages: contract/ (what the rest of the app
                         may know: an organization's calls in a UTC day, what a call is for and the allowance's gateway)
-                        and model/ (the
+                        and domain/ (the
                         allowance as a model of `@alchemy.run/domain`: its aggregate, view, Apis, proof, stories and
                         mutants, hosted by apps/model).
 packages/kernel/, packages/drivers/   @inventory/kernel and the @beep drivers (d1, better-auth, openrouter). The kernel
@@ -390,7 +390,7 @@ explorations/           Questions being shaped: research, decisions, briefs.
 goals/                  Work with a definition of done: SPEC.md and PLAN.md.
 packages/tooling/tool/cli/  @beep/repo-cli: the repository's own rules as commands (`bun run beep <group> <command>`):
                         `laws` (boundaries: which package may import which, which kind of file of a context's package
-                        a layer may load, and that a model and a contract export by one pattern key for each kind they
+                        a layer may load, and that a domain and a contract export by one pattern key for each kind they
                         open, `"./*.event": "./src/*.event.ts"`, never a key for one file; screens: every package with
                         screens in both stylesheet lists; block-files: every file of every package outside
                         `internal/` ending in a kind its layer holds, from the registry of kinds
@@ -411,9 +411,9 @@ packages/tooling/tool/cli/  @beep/repo-cli: the repository's own rules as comman
                         which copies the kit from a beep-effect checkout); `deps update`, `version-sync` and
                         `config-sync`, which move dependencies and keep repeated versions and derived configuration in
                         step (`docs/sync-commands.md`); `patches` (check, installed, prove, build, and carry, which a
-                        re-pin runs: `docs/patches.md`); `mutants <package>` (a model package's mutants, from its
+                        re-pin runs: `docs/patches.md`); `mutants <package>` (a domain package's mutants, from its
                         `mutants/mutants.json`: `--all`, `--sample`, `--list`, `--only`;
-                        `packages/catalog/model/mutants/README.md`); and `scratch` (new, list, check, graduate, drop). Nothing
+                        `packages/catalog/domain/mutants/README.md`); and `scratch` (new, list, check, graduate, drop). Nothing
                         imports it.
 scratchpad/             A folder beside the workspaces, not one of them, where an idea is tried in a folder of its own
                         (experiments/<name>/: a NOTE.md, code and a test), importing every package from the root's
@@ -445,7 +445,7 @@ each package's `src`, tests, `internal/` and vendored files left out:
 | Layer | Packages | Endings its files have today, with their count | Held, no file yet |
 | --- | --- | --- | --- |
 | contract | 3 | `value` 43, `read` 11, `id` 6, `payload` 6, `rejection` 3, `contract` 2, `port` 1, `rules` 1 | `command`, `external`, `schema` |
-| model | 3 | `value` 41, `rules` 24, `event` 14, `command` 12, `port` 9, `transition` 8, `handler` 7, `api` 5, `aggregate` 4, `decision` 4, `state` 4, `union` 4, `rejection` 3, `context` 2, `handlers` 2, `id` 2, `memory` 2, `middleware` 2, `model` 2, `ports` 2, `view` 2, `reference` 1 | `compaction`, `external`, `policy`, `projection`, `query`, `rewrite`, `saga`, `schema`, `sealed`, `stream` |
+| domain | 3 | `value` 41, `rules` 24, `event` 14, `command` 12, `port` 9, `transition` 8, `handler` 7, `api` 5, `aggregate` 4, `decision` 4, `state` 4, `union` 4, `rejection` 3, `context` 2, `handlers` 2, `id` 2, `memory` 2, `middleware` 2, `model` 2, `ports` 2, `view` 2, `reference` 1 | `compaction`, `external`, `policy`, `projection`, `query`, `rewrite`, `saga`, `schema`, `sealed`, `stream` |
 | host | 2 | `adapter` 11, `host` 2, `http` 2, `test-layer` 2, `config` 1, `route` 1 | `cli`, `cron`, `mcp`, `singleton`, `toolkit` |
 | web | 2 | `screen` 14, `atoms` 6, `state` 4, `data` 2, `runtime` 2, `rules` 1 | none |
 | kernel | 1 | `schema` 6, `context` 2, `middleware` 2, `errors` 1, `id` 1, `port` 1, `rules` 1, `vocab` 1 | `service` |
@@ -466,7 +466,7 @@ explorations/module-taxonomy): a screen's state machine is `.state.ts` (`Upload.
 `.atoms.ts` (`Upload.atoms.ts`) and its functions `.rules.ts` (`ImportReview.rules.ts`), a table of keys `.data.ts`
 (`Catalog.data.ts`).
 
-**Folders, and one to a file.** In a model and a contract a module is a folder (`Import/`, `Row/`, `Item/`). A
+**Folders, and one to a file.** In a domain and a contract a module is a folder (`Import/`, `Row/`, `Item/`). A
 module's commands sit in its `commands/` and its events in its `events/`, whatever their count, with the union that
 joins them (`Row/events/RowEvent.union.ts`). A value and an id sit in `values/`: the module's, when one module reads
 it, or the package's `src/values/`, when two do. Each is one to a file named for it, with what is worked out of it
@@ -475,15 +475,15 @@ reads stays in that file. A command's file is read as a namespace named for its 
 model, `decide`; an event's exports `Event` and `evolve`. So a reader writes `DecideRow.Command`, never
 `import { Command }`.
 
-**How an import names a file.** A model and a contract export by one pattern key for each kind another package
+**How an import names a file.** A domain and a contract export by one pattern key for each kind another package
 reads, `"./*.command": "./src/*.command.ts"`, beside `./package.json`. An import names the file by its path under
-`src` and its kind, with no extension: `@inventory/catalog-model/Review/commands/DecideRow.command`,
+`src` and its kind, with no extension: `@inventory/catalog-domain/Review/commands/DecideRow.command`,
 `@inventory/catalog-contract/Item/values/Uom.value`. Which kinds a layer may open is the registry's (`exportedBy`):
 a model aggregate, api, command, context, event, handler, handlers, memory, middleware, model, port, ports,
 reference, rejection, rules, state, value and view; a contract contract, id, payload, port, read, rejection, rules
 and value. A package opens only the kinds another package reads, so the catalog's model has 14 pattern keys, its
 contract 7, access's model 7 and contract 5, usage's model 9 and contract 3. `bun run beep laws boundaries` refuses
-in a model or a contract a key that names one file (`"./ItemStore": "./src/Item/ItemStore.port.ts"`) and a pattern
+in a domain or a contract a key that names one file (`"./ItemStore": "./src/Item/ItemStore.port.ts"`) and a pattern
 of a kind the registry does not open to that layer. It resolves each import of a context's package, by the key as
 written or by the pattern, to its file, and the file's ending is its kind: a port, a handler, an in-memory twin, a
 policy or a saga is never loaded by a screen. Every other package keeps a key for each file it exports
@@ -493,5 +493,5 @@ A package with screens is named in two lists, or its classes are missing from th
 wrong: an `@source` line in `src/web/index.css` (development) and `screenPackages` in `vite.config.ts` (the build).
 `bun run check` holds both (`bun run beep laws screens`).
 
-Dependencies point one way: a context's `web -> model -> contract` and `host -> model -> contract`, and the app composes
+Dependencies point one way: a context's `web -> domain -> contract` and `host -> domain -> contract`, and the app composes
 them (`src/web -> src/api`, `src/server -> src/api`). `bun run check` holds it (`bun run beep laws boundaries`).

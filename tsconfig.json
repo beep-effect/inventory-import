@@ -9,10 +9,10 @@
     { "path": "./tsconfig.config.json" },
     { "path": "./packages/access/contract/tsconfig.test.json" },
     { "path": "./packages/access/host/tsconfig.test.json" },
-    { "path": "./packages/access/model/tsconfig.test.json" },
+    { "path": "./packages/access/domain/tsconfig.test.json" },
     { "path": "./packages/catalog/contract/tsconfig.test.json" },
     { "path": "./packages/catalog/host/tsconfig.test.json" },
-    { "path": "./packages/catalog/model/tsconfig.test.json" },
+    { "path": "./packages/catalog/domain/tsconfig.test.json" },
     { "path": "./packages/catalog/web/tsconfig.test.json" },
     { "path": "./packages/client/tsconfig.test.json" },
     { "path": "./packages/drivers/better-auth/tsconfig.test.json" },
@@ -31,7 +31,7 @@
     { "path": "./packages/patches/tsconfig.test.json" },
     { "path": "./packages/foundation/modeling/vocabulary/tsconfig.test.json" },
     { "path": "./packages/ontology/tsconfig.test.json" },
-    { "path": "./packages/usage/model/tsconfig.test.json" },
+    { "path": "./packages/usage/domain/tsconfig.test.json" },
     { "path": "./packages/usage/contract/tsconfig.test.json" },
     { "path": "./apps/model/tsconfig.test.json" }
   ]
