@@ -20,7 +20,7 @@ import {
   type SaveRequest,
   decisionFromFlags
 } from "@inventory/catalog-contract/Import/Decision.payload"
-import { ImportId } from "@inventory/catalog-contract/Catalog.id"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { draftOf } from "../src/Draft.atoms.ts"
 import { DraftEvent } from "../src/Draft.state.ts"

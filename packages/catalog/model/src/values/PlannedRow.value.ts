@@ -1,9 +1,11 @@
 // What a confirm does with one item of a file, by `status`, worked out before anything is written. A row is
 // planned as ready only where the review made an item for it, so the store is never handed an item the screen refused.
 import { Change } from "@inventory/catalog-contract/Import/Change.read"
-import { DecidedBy, maxReason } from "@inventory/catalog-contract/Import/Import.read"
+import { maxReason } from "@inventory/catalog-contract/Import/Import.read"
+import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { ItemFields } from "@inventory/catalog-contract/Item/Item.read"
-import { maxPart, RowNumber } from "@inventory/catalog-contract/Staging/Staged.read"
+import { maxPart } from "@inventory/catalog-contract/Staging/Staged.read"
+import { RowNumber } from "@inventory/catalog-contract/values/RowNumber.value"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import * as Tuple from "effect/Tuple"
 import * as S from "effect/Schema"

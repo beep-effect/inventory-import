@@ -21,7 +21,7 @@ import {
   StepperTitle,
   StepperTrigger
 } from "@inventory/ui/components/stepper"
-import type { ImportId } from "@inventory/catalog-contract/Catalog.id"
+import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import { perKey } from "@inventory/client/Api"
 import { askedAgainWhenBack } from "@inventory/client/ConnectionAtoms"

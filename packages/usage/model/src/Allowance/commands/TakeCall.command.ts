@@ -3,7 +3,8 @@
 // 40 come back together at 00:00 UTC").
 import * as Domain from "@alchemy.run/domain"
 import { Role } from "@inventory/kernel/Role"
-import { dailyModelCalls, ModelCallPurpose } from "@inventory/usage-contract/Allowance/ModelCall.payload"
+import { dailyModelCalls } from "@inventory/usage-contract/Allowance/ModelCall.payload"
+import { ModelCallPurpose } from "@inventory/usage-contract/Allowance/values/ModelCallPurpose.value"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"

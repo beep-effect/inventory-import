@@ -9,27 +9,28 @@
  *
  * Each rule is one kind of problem (`problemKinds`), one check (`fault`) and at most one proposal (`proposeFor`).
  */
-import { Field, StagedRow, StagedTable, fields, fieldLabels } from "@inventory/catalog-contract/Staging/Staged.read"
-import {
-  Confidence,
-  Change,
-  typedChange,
-  acceptedProposal,
-  appliedByRule
-} from "@inventory/catalog-contract/Import/Change.read"
-import { RowId } from "@inventory/catalog-contract/Catalog.id"
-import {
-  ItemFields,
-  skuPattern,
-  maxNameLength,
-  categories,
-  uoms,
-  stockingOf,
-  unitsToDecimal,
-  decimalUnits
-} from "@inventory/catalog-contract/Item/Item.read"
+import { Field, fields, fieldLabels } from "@inventory/catalog-contract/values/Field.value"
+import { StagedRow, StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import { Confidence } from "@inventory/catalog-contract/Import/values/Confidence.value"
+import { Change, typedChange, acceptedProposal, appliedByRule } from "@inventory/catalog-contract/Import/Change.read"
+import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+import { ItemFields, skuPattern, maxNameLength } from "@inventory/catalog-contract/Item/Item.read"
+import { categories } from "@inventory/catalog-contract/values/Category.value"
+import { uoms } from "@inventory/catalog-contract/Item/values/Uom.value"
+import { stockingOf } from "@inventory/catalog-contract/Item/values/Stocking.value"
+import { unitsToDecimal, decimalUnits } from "@inventory/catalog-contract/Item/values/UnitCost.value"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import { ColumnMatch, UnusedColumn, MappingChoice } from "@inventory/catalog-contract/Import/Mapping.read"
+import { Suggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
+import type { SuggestionByKind } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
+import {
+  RowDecision,
+  decisionOf,
+  nothingDecided,
+  SavedDecisions
+} from "@inventory/catalog-contract/Import/Decision.payload"
+import { isLeftOut, hasKeep } from "@inventory/catalog-contract/Import/values/RowPlace.value"
+import { StoredChoice } from "@inventory/catalog-contract/Import/values/StoredChoice.value"
 import * as A from "effect/Array"
 import { identity } from "effect/Function"
 import * as HashSet from "effect/HashSet"
@@ -50,20 +51,10 @@ import {
   tagsOf,
   wasRead
 } from "./CellReading.rules.ts"
-import { Suggestion, type SuggestionByKind } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
 import { canonical, cellValue, hasSpacesRound, inCapitals, isBlank, sameValues } from "./CellRules.rules.ts"
 import { DateField } from "./values/DateField.value.ts"
 import { keepSome } from "./Mapping.rules.ts"
 import { plural } from "../Words.rules.ts"
-import {
-  RowDecision,
-  decisionOf,
-  nothingDecided,
-  SavedDecisions,
-  isLeftOut,
-  hasKeep,
-  StoredChoice
-} from "@inventory/catalog-contract/Import/Decision.payload"
 import { RowStatus } from "../values/RowStatus.value.ts"
 import { preferredOf, ofEachField, type FileRow, type Context, makeContext } from "./internal/context.ts"
 import { proposeFor } from "./internal/proposals.ts"

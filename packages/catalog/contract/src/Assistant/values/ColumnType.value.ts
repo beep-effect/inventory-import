@@ -1,0 +1,9 @@
+// What kind of value a column of a table holds, as the table assistant reads it.
+import * as S from "effect/Schema"
+
+/** What kind of value a column holds, which decides the comparisons it allows. */
+export const ColumnType = S.Literals(["text", "number", "boolean", "select"]).annotate({
+  description: "text is searched, number compared, boolean yes or no, select one of a fixed list of values"
+})
+/** The decoded value of `ColumnType`. */
+export type ColumnType = typeof ColumnType.Type

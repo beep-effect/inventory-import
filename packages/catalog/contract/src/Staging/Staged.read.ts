@@ -1,80 +1,11 @@
 // A file as it is staged for review: the fields of an item a column can fill, and the table of typed cells, its
 // columns and its notes. The one thing not to break: a staged cell is what the file said, never a corrected value.
-import { identity } from "effect/Function"
-import * as O from "effect/Option"
 import * as S from "effect/Schema"
-import { absentAsNone, nullAsNone } from "@inventory/kernel/Wire"
-import { MAX_COLUMN } from "@beep/xlsx/XlsxAddress"
-
-/** The fields of an item, in the order the screens list them. */
-export const fields = [
-  "sku",
-  "name",
-  "description",
-  "category",
-  "uom",
-  "unitCost",
-  "quantityOnHand",
-  "reorderPoint",
-  "isActive",
-  "lotTracked",
-  "tags",
-  "firstReceivedOn",
-  "discontinuedOn",
-  "dimensions",
-  "vendors"
-] as const
-
-/** One field of an item that a file column can be matched to. */
-export const Field = S.Literals(fields).annotate({
-  description: "One field of an item that a file column can be matched to"
-})
-/** The decoded value of `Field`: one field of an item that a file column can be matched to. */
-export type Field = typeof Field.Type
-
-/** The words the screens use for each field. Every reason uses these, never the property name. */
-export const fieldLabels: Readonly<Record<Field, string>> = {
-  sku: "SKU",
-  name: "Name",
-  description: "Description",
-  category: "Category",
-  uom: "Unit of measure",
-  unitCost: "Unit cost",
-  quantityOnHand: "Quantity on hand",
-  reorderPoint: "Reorder point",
-  isActive: "Active",
-  lotTracked: "Lot tracked",
-  tags: "Tags",
-  firstReceivedOn: "First received",
-  discontinuedOn: "Discontinued on",
-  dimensions: "Dimensions",
-  vendors: "Vendors"
-}
-
-/**
- * Each field as a sentence names it after its first word ("Type the unit of measure", "quantity on hand is a whole
- * number"): `fieldLabels` in lower case, written out so no code changes a label's case. SKU keeps its capitals.
- */
-export const fieldWords: Readonly<Record<Field, string>> = {
-  sku: "SKU",
-  name: "name",
-  description: "description",
-  category: "category",
-  uom: "unit of measure",
-  unitCost: "unit cost",
-  quantityOnHand: "quantity on hand",
-  reorderPoint: "reorder point",
-  isActive: "active",
-  lotTracked: "lot tracked",
-  tags: "tags",
-  firstReceivedOn: "first received",
-  discontinuedOn: "discontinued on",
-  dimensions: "dimensions",
-  vendors: "vendors"
-}
-
-/** Fields an item must have. A file with no column for one of these cannot produce a ready row. */
-export const requiredFields: ReadonlyArray<Field> = ["sku", "name", "category", "uom", "unitCost"]
+import { nullAsNone } from "@inventory/kernel/Wire"
+import { RowNumber } from "../values/RowNumber.value.ts"
+import { StagedColumn } from "../values/StagedColumn.value.ts"
+import { StagedCell } from "./values/StagedCell.value.ts"
+import { StagedNote } from "./values/StagedNote.value.ts"
 
 const bounded = (max: number) => S.String.check(S.isMaxLength(max))
 
@@ -91,9 +22,6 @@ export const maxStagedRows = 50000
  */
 export const maxColumns = 200
 
-/** Excel's last column, XFD, from 0: a column's place in a file is never past it. The workbook reader's own bound. */
-export const lastColumnIndex = MAX_COLUMN
-
 /**
  * The most notes an upload may send with its file (`UploadHead`). A reader writes a few notes about the file and one
  * for each number format it could not show, which a workbook built to do so can have thousands of: staging keeps the
@@ -103,51 +31,10 @@ export const lastColumnIndex = MAX_COLUMN
 export const maxNotes = 1000
 
 /**
- * The highest row number a row id can carry (`row-9999999`): a staged row numbered past it could not be named by
- * the review, so it is refused as the request it is instead of failing the review later.
- */
-export const maxRowNumber = 9_999_999
-
-/**
- * A row of the file as Excel numbers it: from 1, and no higher than a row id can carry. Row 0 does not exist in a
- * spreadsheet, and a row id of it would be refused (`RowId`), so it is refused here.
- */
-export const RowNumber = S.Int.check(S.isBetween({ minimum: 1, maximum: maxRowNumber })).annotate({
-  identifier: "RowNumber",
-  description: "A row of the file as Excel numbers it: from 1",
-  examples: [7]
-})
-/** The decoded value of `RowNumber`: a row of the file as Excel numbers it. */
-export type RowNumber = typeof RowNumber.Type
-
-/**
  * The most items one row of a file can hold, and so the highest part a row id can carry (`row-7.9999`): the result
  * and the plan of a confirm number a row's items no higher.
  */
 export const maxPart = 9_999
-
-/** One cell as the reader found it: `text` with nothing coerced, and `shown` when Excel displays it differently. */
-export const StagedCell = S.Struct({
-  text: bounded(32767).annotateKey({ description: "The cell's value as text, nothing coerced", examples: ["120"] }),
-  shown: bounded(32767).pipe(
-    absentAsNone({ description: "What Excel displays, when that differs from the value; left out otherwise" })
-  )
-}).annotate({
-  identifier: "StagedCell",
-  description:
-    "One cell as the reader found it: `text` with nothing coerced, and `shown` when Excel displays it differently"
-})
-/** The decoded value of `StagedCell`: one cell as the reader found it. */
-export type StagedCell = typeof StagedCell.Type
-
-/**
- * What a cell shows the person: what Excel displays when that differs from its value, else its value. A CSV cell has
- * no display of its own, so it shows its text.
- *
- * @example shownText({ text: "45306", shown: O.some("2024-01-15") }) // "2024-01-15"
- */
-export const shownText = (cell: StagedCell): string =>
-  O.match(cell.shown, { onNone: () => cell.text, onSome: identity })
 
 /**
  * One data row of the file. `rowNumber` is the row the person sees in Excel: a row's identity, and, with its part,
@@ -161,48 +48,6 @@ export const StagedRow = S.Struct({
 }).annotate({ identifier: "StagedRow", description: "One data row of the file" })
 /** The decoded value of `StagedRow`: one data row of the file. */
 export type StagedRow = typeof StagedRow.Type
-
-/** A column of the file: its position, Excel's letter and the heading as shown. */
-export const StagedColumn = S.Struct({
-  index: S.Int.check(S.isBetween({ minimum: 0, maximum: lastColumnIndex })).annotateKey({
-    description: "The column's position in the file, from 0; never past Excel's last column, XFD",
-    examples: [3]
-  }),
-  letter: S.String.check(S.isPattern(/^[A-Z]{1,3}$/)).annotateKey({
-    description: "The column's letter in Excel: A, B, AA, one to three capitals",
-    examples: ["D"]
-  }),
-  label: bounded(32767).annotateKey({ description: "The heading as the file shows it", examples: ["Unit"] })
-}).annotate({
-  identifier: "StagedColumn",
-  description: "A column of the file: its position, Excel's letter and the heading as shown"
-})
-/** The decoded value of `StagedColumn`: a column of the file. */
-export type StagedColumn = typeof StagedColumn.Type
-
-/** Something the reader did, skipped or noticed, as the sentence it wrote. */
-export const StagedNote = S.Struct({
-  kind: S.String.check(S.isPattern(/^[a-z][A-Za-z0-9]{0,39}$/)).annotateKey({
-    description:
-      "What kind of note it is, as the reader names it: one word in camel case (blankRows). Not a closed list, so a note a later reader writes still stages",
-    examples: ["blankRows"]
-  }),
-  level: S.Literals(["info", "warning"]).annotateKey({ description: "warning: something the person should look at" }),
-  message: S.String.check(S.isMinLength(1), S.isMaxLength(4000)).annotateKey({
-    description: "The sentence the reader wrote: never empty"
-  }),
-  // A note names rows of the file, not only rows of data: blank rows, a second table, a merge down the sheet. Each is
-  // named once, so the list is never longer than a file can number rows, however few of them are data.
-  rows: S.Array(RowNumber).check(S.isMaxLength(maxRowNumber)).annotateKey({
-    description:
-      "The rows of the file it is about, each once, as Excel numbers them, data or not; empty when it is about the whole file"
-  })
-}).annotate({
-  identifier: "StagedNote",
-  description: "Something the reader did, skipped or noticed, as the sentence it wrote"
-})
-/** The decoded value of `StagedNote`: something the reader did, skipped or noticed, as the sentence it wrote. */
-export type StagedNote = typeof StagedNote.Type
 
 /**
  * An uploaded file as the server keeps it until the person confirms: the reader's table, trimmed to what the

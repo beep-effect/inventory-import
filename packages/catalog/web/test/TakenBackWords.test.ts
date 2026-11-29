@@ -1,4 +1,4 @@
-import { RowId } from "@inventory/catalog-contract/Catalog.id"
+import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { assertTrue } from "@effect/vitest/utils"
 // A Replace or a Keep-stored the server took back on an import matched before moves were kept (Benjamin, 2026-11-21,
 // "Take it back, say so"): the screen names it with the field that was matched again, which is not the SKU, in each place
@@ -17,7 +17,7 @@ import {
   type SaveRequest,
   type DecidedSince
 } from "@inventory/catalog-contract/Import/Decision.payload"
-import { ImportId } from "@inventory/catalog-contract/Catalog.id"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { type ImportView, MatchTakeBack } from "@inventory/catalog-contract/Import/Import.read"
 import { AcceptsTakenBack } from "@inventory/catalog-contract/Import/Import.rejection"
 import { DraftEvent } from "../src/Draft.state.ts"

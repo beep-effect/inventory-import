@@ -1,7 +1,9 @@
 import type { SuggestAnswer } from "./support/catalog.ts"
-import { Suggestion, suggestedByRule } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
-import { SuggestionId, RowId } from "@inventory/catalog-contract/Catalog.id"
-import { AnsweredBy } from "@inventory/catalog-contract/Answer/AnsweredBy.read"
+import { Suggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
+import { suggestedByRule } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
+import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
+import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import * as A from "effect/Array"
 import { assertTrue } from "@effect/vitest/utils"
 // An answer put into the import's view (suggestions, a match) must change only its own part of what the view holds

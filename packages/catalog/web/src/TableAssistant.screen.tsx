@@ -34,9 +34,10 @@ import {
   writeConversation
 } from "./Conversation.state.ts"
 import { applyAll, describe, overtaken, takeBack, ViewFilter, type ViewState } from "./internal/view.ts"
-import { AnsweredBy } from "@inventory/catalog-contract/Answer/AnsweredBy.read"
+import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { rulesRead } from "@inventory/catalog-model/Assistant/TableView.rules"
-import { type ColumnCatalog, maxPrompt } from "@inventory/catalog-contract/Assistant/View.read"
+import { maxPrompt } from "@inventory/catalog-contract/Assistant/View.read"
+import type { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values/ColumnCatalog.value"
 /** What a submitted table request says after its surrounding spaces are removed. */
 const TablePrompt = S.Trim.check(S.isMinLength(1)).annotate({
   description: "Words asking for a table view, with no surrounding spaces"

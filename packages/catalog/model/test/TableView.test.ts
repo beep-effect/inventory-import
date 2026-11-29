@@ -8,12 +8,9 @@ import * as Result from "effect/Result"
 import * as Str from "effect/String"
 import * as S from "effect/Schema"
 import { checkCommand, readByRules } from "../src/Assistant/TableView.rules.ts"
-import {
-  type CatalogColumn,
-  type ColumnCatalog,
-  ViewChange,
-  ViewCommand
-} from "@inventory/catalog-contract/Assistant/View.read"
+import { ViewChange, ViewCommand } from "@inventory/catalog-contract/Assistant/View.read"
+import type { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
+import type { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values/ColumnCatalog.value"
 const column = (input: Partial<CatalogColumn> & Pick<CatalogColumn, "id" | "label" | "type">): CatalogColumn => ({
   sortable: true,
   hideable: true,

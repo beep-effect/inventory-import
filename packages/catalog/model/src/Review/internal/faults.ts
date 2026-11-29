@@ -1,7 +1,9 @@
 // What is wrong with one cell of a row, if anything: the one check behind every kind of problem.
 // Its package's own: `Review.rules.ts` asks `fault` for each field of each row.
-import { Field, fieldLabels, fieldWords, requiredFields } from "@inventory/catalog-contract/Staging/Staged.read"
-import { skuPattern, maxNameLength, categories, uoms } from "@inventory/catalog-contract/Item/Item.read"
+import { Field, fieldLabels, fieldWords, requiredFields } from "@inventory/catalog-contract/values/Field.value"
+import { skuPattern, maxNameLength } from "@inventory/catalog-contract/Item/Item.read"
+import { categories } from "@inventory/catalog-contract/values/Category.value"
+import { uoms } from "@inventory/catalog-contract/Item/values/Uom.value"
 import { matchedColumn } from "@inventory/catalog-contract/Import/Mapping.read"
 import * as A from "effect/Array"
 import * as O from "effect/Option"

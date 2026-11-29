@@ -20,19 +20,14 @@ import { Answerer } from "../Answer/Answerer.port.ts"
 import { ModelAllowance } from "../Answer/ModelAllowance.port.ts"
 import { Activity } from "@inventory/kernel/Activity"
 import { ActivityId } from "@inventory/kernel/Ids"
-import { ConfirmId as ConfirmIdSchema, ItemId } from "@inventory/catalog-contract/Catalog.id"
+import { ConfirmId as ConfirmIdSchema } from "@inventory/catalog-contract/values/ConfirmId.id"
+import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as DateTime from "effect/DateTime"
 import { ItemsOfRow } from "../Review/ItemsOfRow.reference.ts"
 import { Member } from "@inventory/kernel/Member"
-import {
-  StagedTable,
-  type StagedHead,
-  StagedHeadJson,
-  Field,
-  fieldLabels,
-  fields
-} from "@inventory/catalog-contract/Staging/Staged.read"
+import { StagedTable, type StagedHead, StagedHeadJson } from "@inventory/catalog-contract/Staging/Staged.read"
+import { Field, fieldLabels, fields } from "@inventory/catalog-contract/values/Field.value"
 import { type ColumnMove, MappingChoice } from "@inventory/catalog-contract/Import/Mapping.read"
 import {
   SavedDecisions,
@@ -68,7 +63,8 @@ import { UploadStart, UploadChunk, uploadDiscard } from "@inventory/catalog-cont
 import { requireRole, CurrentActor } from "@inventory/kernel/Actor"
 import { chunkProblem } from "../Staging/Upload.rules.ts"
 import { fileProblem } from "@inventory/catalog-contract/Staging/FileProblem.read"
-import { ImportId, ConfirmId } from "@inventory/catalog-contract/Catalog.id"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import * as S from "effect/Schema"
 import { stagingProblem } from "../Staging/Staging.rules.ts"
 import {

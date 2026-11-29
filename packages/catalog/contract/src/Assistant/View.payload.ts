@@ -1,7 +1,8 @@
 // What the table assistant is sent: the person's request in words and the table's columns, which every answer is
 // checked against.
 import * as S from "effect/Schema"
-import { ColumnCatalog, maxPrompt } from "./View.read.ts"
+import { maxPrompt } from "./View.read.ts"
+import { ColumnCatalog } from "./values/ColumnCatalog.value.ts"
 
 // The table assistant: a request typed in words becomes a checked change to the person's own view of a table. Any
 // signed-in member may use it, because it changes nothing stored; it is still a POST under the identity middleware,

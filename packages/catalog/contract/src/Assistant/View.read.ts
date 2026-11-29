@@ -1,5 +1,8 @@
 import * as S from "effect/Schema"
-import { AnsweredBy } from "../Answer/AnsweredBy.read.ts"
+import { AnsweredBy } from "../values/AnsweredBy.value.ts"
+import { ColumnId } from "./values/ColumnId.value.ts"
+import type { ColumnType } from "./values/ColumnType.value.ts"
+import { ViewOperator } from "./values/ViewOperator.value.ts"
 import { nullAsNone } from "@inventory/kernel/Wire"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import * as Tuple from "effect/Tuple"
@@ -15,39 +18,6 @@ const Text = (max: number) => S.String.check(S.isMaxLength(max))
 /** The longest request a person can type, in characters. */
 export const maxPrompt = 300
 
-/** A column's id as the table names it, for example "unit". Checked against the request's catalog before use. */
-export const ColumnId = S.String.check(S.isMinLength(1), S.isMaxLength(64)).annotate({
-  description: "A column's id, exactly as the catalog names it"
-})
-
-/** What kind of value a column holds, which decides the comparisons it allows. */
-export const ColumnType = S.Literals(["text", "number", "boolean", "select"]).annotate({
-  description: "text is searched, number compared, boolean yes or no, select one of a fixed list of values"
-})
-/** The decoded value of `ColumnType`. */
-export type ColumnType = typeof ColumnType.Type
-
-/** Every comparison a filter may use. Which of them a column allows is `operatorsFor` its type. */
-export const ViewOperator = S.Literals([
-  "iLike",
-  "notILike",
-  "eq",
-  "ne",
-  "inArray",
-  "notInArray",
-  "lt",
-  "lte",
-  "gt",
-  "gte",
-  "isEmpty",
-  "isNotEmpty"
-]).annotate({
-  description:
-    "iLike: contains the text. notILike: does not contain it. eq/ne: is or is not. inArray/notInArray: is one of, or none of, the values. lt/lte/gt/gte: below, at most, above, at least. isEmpty/isNotEmpty: has no value, or has one"
-})
-/** The decoded value of `ViewOperator`. */
-export type ViewOperator = typeof ViewOperator.Type
-
 /**
  * The closed set of comparisons per type of column. A catalog may allow fewer for a column, never more: a boolean is
  * only ever "is yes" or "is no", and a list column is compared only with its own values.
@@ -58,32 +28,6 @@ export const operatorsFor: Readonly<Record<ColumnType, ReadonlyArray<ViewOperato
   boolean: ["eq"],
   select: ["inArray", "notInArray"]
 }
-
-/** One column of a table as the assistant may use it: what it is called, what it holds and what it allows. */
-export const CatalogColumn = S.Struct({
-  id: ColumnId,
-  label: S.String.check(S.isMinLength(1), S.isMaxLength(80)).annotateKey({
-    description: "The column's heading as the person reads it"
-  }),
-  type: ColumnType,
-  sortable: S.Boolean.annotateKey({ description: "The table can be ordered by this column" }),
-  hideable: S.Boolean.annotateKey({ description: "The person may hide this column" }),
-  operators: S.Array(ViewOperator)
-    .check(S.isMaxLength(12))
-    .annotateKey({ description: "The comparisons a filter on this column may use; empty when it cannot be filtered" }),
-  values: S.Array(Text(80))
-    .check(S.isMaxLength(100))
-    .annotateKey({ description: "For a select column, every value it can hold; empty otherwise" })
-}).annotate({ identifier: "CatalogColumn", description: "One column of a table as the assistant may use it" })
-/** The decoded value of `CatalogColumn`. */
-export type CatalogColumn = typeof CatalogColumn.Type
-
-/** Every column of one table the assistant may use. A second table adopts the assistant by giving its own. */
-export const ColumnCatalog = S.Array(CatalogColumn)
-  .check(S.isMinLength(1), S.isMaxLength(40))
-  .annotate({ description: "Every column of the table the assistant may use" })
-/** The decoded value of `ColumnCatalog`. */
-export type ColumnCatalog = typeof ColumnCatalog.Type
 
 /** Order the table by one column. It replaces the order the table had. */
 export const SortChange = S.Struct({

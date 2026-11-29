@@ -12,13 +12,9 @@ import { Row } from "../src/Reading/values/Row.value.ts"
 // of which is a total row naming generated rows. The counts are drawn anywhere, at the file's bound with every tier
 // there or with only one, or at the warnings' bound. The oracle is the three lists, compared whole.
 import { describe, expect, it } from "@effect/vitest"
-import {
-  maxNotes,
-  maxRowNumber,
-  StagedNote,
-  StagedTable,
-  UploadHead
-} from "@inventory/catalog-contract/Staging/Staged.read"
+import { maxNotes, StagedTable, UploadHead } from "@inventory/catalog-contract/Staging/Staged.read"
+import { maxRowNumber } from "@inventory/catalog-contract/values/RowNumber.value"
+import { StagedNote } from "@inventory/catalog-contract/Staging/values/StagedNote.value"
 import { Note } from "@inventory/catalog-model/Reading/values/Note.value"
 import { NoteKind } from "@inventory/catalog-model/Reading/values/NoteKind.value"
 import { SpreadsheetTable } from "@inventory/catalog-model/values/SpreadsheetTable.value"

@@ -5,7 +5,8 @@
 // no `rejected` names and on an event no `then` names, so a refused act is shown to record nothing.
 import { Story } from "@alchemy.run/domain/Story"
 import { it } from "@effect/vitest"
-import { ImportId, RowId } from "@inventory/catalog-contract/Catalog.id"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import * as A from "effect/Array"
 import { type Actor, CurrentActor } from "../src/Actor/Actor.context.ts"
 import { Catalog } from "../src/Catalog.model.ts"

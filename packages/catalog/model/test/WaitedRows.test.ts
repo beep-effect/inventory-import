@@ -10,14 +10,15 @@ import {
   decisionFromFlags,
   RowDecisionFlags
 } from "@inventory/catalog-contract/Import/Decision.payload"
-import type { ImportId } from "@inventory/catalog-contract/Catalog.id"
+import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import {
   AlreadyImported,
   DraftBusy,
   ImportNotFound,
   RevisionAhead
 } from "@inventory/catalog-contract/Import/Import.rejection"
-import type { Field, StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import type { Field } from "@inventory/catalog-contract/values/Field.value"
 import { MatchTakeBack, takenBackRowsNamed } from "@inventory/catalog-contract/Import/Import.read"
 import { decisionsMoved, draftTries, ImportStore } from "@inventory/catalog-model/Import/ImportStore.port"
 import { noItemsRead } from "@inventory/catalog-model/Import/values/ItemsAsRead.value"

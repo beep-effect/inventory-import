@@ -2,7 +2,7 @@
 // the session lookup and by the session answer the browser asks for, so both start from the same user. And the
 // request's headers as Better Auth reads them, the Fetch API's `Headers`.
 import type { AuthSession } from "@beep/better-auth/BetterAuthSession"
-import { AccountEmail } from "@inventory/access-contract/Session/SessionState.read"
+import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { SignedInUser } from "@inventory/access-model/Session/MemberDirectory.port"
 import { OrganizationId, UserId } from "@inventory/kernel/Ids"
 import * as O from "effect/Option"

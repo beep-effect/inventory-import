@@ -1,8 +1,10 @@
 // What every rule of the review reads: the rows of the file as items, what is stored, and the decisions in force.
 // Its package's own: `Review.rules.ts` builds one for each review and hands it to the rules.
-import { Field, StagedRow, StagedTable, fields, fieldLabels } from "@inventory/catalog-contract/Staging/Staged.read"
-import { RowId } from "@inventory/catalog-contract/Catalog.id"
-import { ItemFields, Vendor } from "@inventory/catalog-contract/Item/Item.read"
+import { Field, fields, fieldLabels } from "@inventory/catalog-contract/values/Field.value"
+import { StagedRow, StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+import { ItemFields } from "@inventory/catalog-contract/Item/Item.read"
+import { Vendor } from "@inventory/catalog-contract/Item/values/Vendor.value"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import {
   ColumnMatch,
@@ -10,17 +12,17 @@ import {
   MappingChoice,
   matchedColumn
 } from "@inventory/catalog-contract/Import/Mapping.read"
+import { Suggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
+import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
 import * as A from "effect/Array"
 import { identity } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import { dateReadings } from "../CellReading.rules.ts"
-import { Suggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
 import { cellAt, cellValue, filledAt, reviewText } from "../CellRules.rules.ts"
 import { DateField } from "../values/DateField.value.ts"
 import { keepSome, matchColumns, totalRowNumbers } from "../Mapping.rules.ts"
-import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { RowPart, RowItem, ItemsOfRow } from "../Review.rules.ts"
 
 export const preferredOf = (vendors: ReadonlyArray<Vendor>): ReadonlyArray<Vendor> =>

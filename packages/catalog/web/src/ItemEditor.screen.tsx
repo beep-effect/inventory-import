@@ -39,14 +39,9 @@ import { keptOfMember, memberKey } from "@inventory/client/MemberAtoms"
 import { optimisticChange, optimisticWrite } from "@inventory/client/OptimisticAtoms"
 import { catalogApi } from "./Catalog.runtime.ts"
 import { itemsPage } from "./ItemsPage.screen.tsx"
-import {
-  categories,
-  Category,
-  Uom,
-  type ItemEdit,
-  type StoredItem,
-  uoms
-} from "@inventory/catalog-contract/Item/Item.read"
+import { type ItemEdit, type StoredItem } from "@inventory/catalog-contract/Item/Item.read"
+import { categories, Category } from "@inventory/catalog-contract/values/Category.value"
+import { Uom, uoms } from "@inventory/catalog-contract/Item/values/Uom.value"
 import type { ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import { ItemChanged } from "@inventory/catalog-contract/Catalog.contract"
 import { sayError } from "@inventory/client/SayError"

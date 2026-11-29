@@ -1,7 +1,13 @@
 // What the review proposes for a cell that could be read another way: a stored suggestion, or a rule's one reading.
 // Its package's own: `Review.rules.ts` asks `proposeFor`, and `review` decides what a proposal does to a row.
-import { Field, fieldWords } from "@inventory/catalog-contract/Staging/Staged.read"
-import { skuPattern, categories } from "@inventory/catalog-contract/Item/Item.read"
+import { Field, fieldWords } from "@inventory/catalog-contract/values/Field.value"
+import { skuPattern } from "@inventory/catalog-contract/Item/Item.read"
+import { categories } from "@inventory/catalog-contract/values/Category.value"
+import {
+  Suggestion,
+  suggestionField as suggestionFieldOf,
+  suggestionFits
+} from "@inventory/catalog-contract/Suggestion/Suggestion.read"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
@@ -20,11 +26,6 @@ import {
   wasRead,
   withPreferred
 } from "../CellReading.rules.ts"
-import {
-  Suggestion,
-  suggestionField as suggestionFieldOf,
-  suggestionFits
-} from "@inventory/catalog-contract/Suggestion/Suggestion.read"
 import {
   cellValue,
   discontinuedYetActive,

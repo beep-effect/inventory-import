@@ -17,7 +17,7 @@ import {
   changeHowWords,
   changeSource
 } from "@inventory/catalog-contract/Import/Change.read"
-import { fieldLabels } from "@inventory/catalog-contract/Staging/Staged.read"
+import { fieldLabels } from "@inventory/catalog-contract/values/Field.value"
 import { catalogApi } from "./Catalog.runtime.ts"
 import { catalogKeys } from "./Catalog.data.ts"
 import { importAddress } from "./internal/route.ts"

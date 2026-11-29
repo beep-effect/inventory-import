@@ -16,7 +16,7 @@
     "as": "record"
   },
   {
-    "file": "packages/usage/contract/src/Allowance/ModelCall.payload.ts",
+    "file": "packages/usage/contract/src/Allowance/values/ModelCallPurpose.value.ts",
     "export": "ModelCallPurpose",
     "as": "scheme"
   },

@@ -1,0 +1,23 @@
+// Every comparison a filter of the table assistant may use.
+import * as S from "effect/Schema"
+
+/** Every comparison a filter may use. Which of them a column allows is `operatorsFor` its type. */
+export const ViewOperator = S.Literals([
+  "iLike",
+  "notILike",
+  "eq",
+  "ne",
+  "inArray",
+  "notInArray",
+  "lt",
+  "lte",
+  "gt",
+  "gte",
+  "isEmpty",
+  "isNotEmpty"
+]).annotate({
+  description:
+    "iLike: contains the text. notILike: does not contain it. eq/ne: is or is not. inArray/notInArray: is one of, or none of, the values. lt/lte/gt/gte: below, at most, above, at least. isEmpty/isNotEmpty: has no value, or has one"
+})
+/** The decoded value of `ViewOperator`. */
+export type ViewOperator = typeof ViewOperator.Type

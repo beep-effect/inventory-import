@@ -7,7 +7,7 @@
 // story of that part, in this file. The one thing not to break: a part's test is never deleted to make the check pass.
 import { Story } from "@alchemy.run/domain/Story"
 import { expect, it } from "@effect/vitest"
-import { ImportId } from "@inventory/catalog-contract/Catalog.id"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { type Actor, CurrentActor } from "../src/Actor/Actor.context.ts"

@@ -10,14 +10,13 @@ import * as Str from "effect/String"
 import {
   decisionFromFlags,
   editsInFieldOrder,
-  hasKeep,
-  isLeftOut,
-  type SavedDecisions,
-  StoredChoice,
-  type TakenBackKind
+  type SavedDecisions
 } from "@inventory/catalog-contract/Import/Decision.payload"
+import { hasKeep, isLeftOut } from "@inventory/catalog-contract/Import/values/RowPlace.value"
+import { StoredChoice } from "@inventory/catalog-contract/Import/values/StoredChoice.value"
+import type { TakenBackKind } from "@inventory/catalog-contract/Import/values/TakenBackKind.value"
 import type { MatchTakeBack } from "@inventory/catalog-contract/Import/Import.read"
-import { fieldLabels } from "@inventory/catalog-contract/Staging/Staged.read"
+import { fieldLabels } from "@inventory/catalog-contract/values/Field.value"
 import {
   Keep,
   type LinePick,

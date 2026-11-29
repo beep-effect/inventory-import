@@ -5,54 +5,13 @@ import * as O from "effect/Option"
 import * as Tuple from "effect/Tuple"
 import * as S from "effect/Schema"
 import { LiteralKit } from "@beep/schema/LiteralKit"
-import { RowId, SuggestionId } from "../Catalog.id.ts"
-import { Category, maxNameLength } from "../Item/Item.read.ts"
-import { Field } from "../Staging/Staged.read.ts"
-
-/** Who made a suggestion: a language model, or a fixed rule. */
-export const SuggestionByKind = LiteralKit(["model", "rule"]).annotate({
-  identifier: "SuggestionByKind",
-  description: "Who suggested it: a language model, or a rule"
-})
-/** The decoded value of `SuggestionByKind`. */
-export type SuggestionByKind = typeof SuggestionByKind.Type
-
-class SuggestedByModel extends S.Opaque<SuggestedByModel, { readonly brand: unique symbol }>()(
-  S.Struct({
-    kind: S.tag("model"),
-    model: S.String.check(S.isMinLength(1), S.isMaxLength(200)).pipe(
-      S.annotateKey({ description: "The model that suggested it, as the provider reported it" })
-    )
-  }).annotate({ identifier: "SuggestedByModel", description: "A language model suggested it" })
-) {}
-
-class SuggestedByRule extends S.Opaque<SuggestedByRule, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("rule") }).annotate({
-    identifier: "SuggestedByRule",
-    description: "A fixed rule suggested it"
-  })
-) {}
-
-/** Who made a suggestion: a model, named, or a rule. */
-export const SuggestionBy = SuggestionByKind.mapMembers(() => Tuple.make(SuggestedByModel, SuggestedByRule)).pipe(
-  S.annotate({ identifier: "SuggestionBy", description: "Who suggested it: a model, named, or a rule" }),
-  S.toTaggedUnion("kind")
-)
-/** The decoded value of `SuggestionBy`. */
-export type SuggestionBy = typeof SuggestionBy.Type
-
-/** Suggested by `model`. */
-export const suggestedByModel = (model: string): SuggestionBy => SuggestedByModel.make({ model })
-/** Suggested by a rule. */
-export const suggestedByRule: SuggestionBy = SuggestedByRule.make({})
-
-/** The three things a suggestion can be for. */
-export const SuggestionKind = LiteralKit(["name", "category", "column"]).annotate({
-  identifier: "SuggestionKind",
-  description: "A name for a row with none, a category for a row whose category is not listed, or a column for a field"
-})
-/** The decoded value of `SuggestionKind`. */
-export type SuggestionKind = typeof SuggestionKind.Type
+import { RowId } from "../values/RowId.id.ts"
+import { SuggestionId } from "../values/SuggestionId.id.ts"
+import { maxNameLength } from "../Item/Item.read.ts"
+import { Category } from "../values/Category.value.ts"
+import { Field } from "../values/Field.value.ts"
+import { SuggestionBy, type SuggestionByKind, suggestedByModel, suggestedByRule } from "./values/SuggestionBy.value.ts"
+import { SuggestionKind } from "./values/SuggestionKind.value.ts"
 
 const suggestionId = SuggestionId.pipe(S.annotateKey({ description: "The suggestion's id" }))
 const suggestionConfidence = LiteralKit(["medium", "low"]).pipe(

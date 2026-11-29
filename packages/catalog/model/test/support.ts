@@ -1,5 +1,5 @@
 // A small file of items and three members, for the tests over the in-memory twins: no sample file, no database.
-import { UploadKey } from "@inventory/catalog-contract/Catalog.id"
+import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { importsEndpoints } from "@inventory/catalog-model/Import/Imports.handler"
 import { CurrentActor } from "@inventory/kernel/Actor"
