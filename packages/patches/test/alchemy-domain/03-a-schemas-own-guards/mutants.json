@@ -217,6 +217,27 @@
       "old": "        ? \"true\"\n        : \"false\"\n      : decides(held, signature.type, run);",
       "new": "        ? \"false\"\n        : \"false\"\n      : decides(held, signature.type, run);",
       "why": "an absent optional field refused by a guard"
+    },
+    {
+      "key": "present-optional-key-unchecked",
+      "file": "lib/Prove/internal/Symbolic.js",
+      "old": ": decides(held, signature.type, run);",
+      "new": ": isOptional(signature.type) ? \"true\" : decides(held, signature.type, run);",
+      "why": "a present optional key accepted without checking its value"
+    },
+    {
+      "key": "short-tuple-allowed",
+      "file": "lib/Prove/internal/Symbolic.js",
+      "old": "if (list.items.length < ast.elements.length) return \"false\";",
+      "new": "",
+      "why": "a tuple accepted even when a required element is missing"
+    },
+    {
+      "key": "tuple-elements-unchecked",
+      "file": "lib/Prove/internal/Symbolic.js",
+      "old": "return member === undefined ? \"true\" : decides(item, member, run);",
+      "new": "return \"true\";",
+      "why": "a tuple accepted without checking the types of its elements"
     }
   ]
 }

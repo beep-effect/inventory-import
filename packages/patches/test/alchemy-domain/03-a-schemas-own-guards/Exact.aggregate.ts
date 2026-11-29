@@ -178,19 +178,31 @@ export class AskOptionalPair extends Domain.Command("AskOptionalPair", {
   rejects: [NotMarked]
 }) {}
 
-/** Records whether a guard accepts omission of an optional key. */
+/** Ask the same guard of a pair whose optional second part is a number. */
+export class AskNumericSecond extends Domain.Command("AskNumericSecond", {
+  input: { markId: S.String, first: S.Int },
+  events: [Marked],
+  rejects: [NotMarked]
+}) {}
+
+/** Records whether a guard accepts omission or a numeric value for an optional key. */
 export class OptionalKey extends Domain.Aggregate("OptionalKey", {
   id: S.String,
   state: S.Struct({ which: S.String }),
   initial: { which: "" },
   invariants: {
-    NothingIsMarkedByItsOptionalPair: (mark) => mark.which !== "optional pair"
+    NothingIsMarkedByItsOptionalPair: (mark) => mark.which !== "optional pair",
+    NothingIsMarkedByItsNumericSecond: (mark) => mark.which !== "numeric second"
   },
-  commands: [AskOptionalPair],
+  commands: [AskOptionalPair, AskNumericSecond],
   keyOf: (cmd) => cmd.markId,
   decide: {
     AskOptionalPair: (_mark, cmd) =>
-      S.is(OptionalPair)({ first: cmd.first }) ? [Marked.make({ which: "optional pair" })] : NotMarked.make({})
+      S.is(OptionalPair)({ first: cmd.first }) ? [Marked.make({ which: "optional pair" })] : NotMarked.make({}),
+    AskNumericSecond: (_mark, cmd) =>
+      S.is(OptionalPair)({ first: cmd.first, second: 2 })
+        ? [Marked.make({ which: "numeric second" })]
+        : NotMarked.make({})
   },
   evolve: {
     Marked: (_mark, event) => ({ which: event.which })

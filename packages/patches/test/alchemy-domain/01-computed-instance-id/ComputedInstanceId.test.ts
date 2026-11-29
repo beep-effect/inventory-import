@@ -18,6 +18,7 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import { Card, CardWritten } from "./Card.aggregate.ts"
 import { WriteCard, WritingCard } from "./WritingCard.decision.ts"
+import { WritingSecondCard } from "./WritingSecondCard.decision.ts"
 
 layer(NodeServices.layer)("a rule a decision breaks, where keyOf builds the id from two fields", (it) => {
   it.effect(
@@ -46,6 +47,38 @@ layer(NodeServices.layer)("a rule a decision breaks, where keyOf builds the id f
       expect(state.card.by).not.toBe("")
       expect(after.card.by).toBe(command.by)
       expect(after.card.by).not.toBe(state.card.by)
+    }),
+    120_000
+  )
+
+  it.effect(
+    "replays the second read with its computed stream ID and shows its overwritten author",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Prove.ProveError, FileSystem.FileSystem | Path.Path> {
+      const report = yield* Prove.decisionReport(WritingSecondCard, {
+        source: new URL("./WritingSecondCard.decision.ts", import.meta.url)
+      })
+      expect(report.reads).toEqual([
+        { name: "spare", aggregate: "Card" },
+        { name: "card", aggregate: "Card" }
+      ])
+      const rule = A.findFirst(report.rules, ({ name }) => name === "Card.ACardKeepsItsAuthor")
+      assertTrue(O.isSome(rule), "expected the card author rule in the report")
+      const witness = Match.value(rule.value.verdict).pipe(
+        Match.tag("Violated", ({ counterexample }) => counterexample),
+        Match.option
+      )
+      assertTrue(O.isSome(witness), Prove.renderDecision(report))
+
+      const { state, command, events, after } = witness.value
+      const snapshot = S.is(S.Struct({ spare: Card.definition.state, card: Card.definition.state }))
+      assertTrue(snapshot(state), "expected the prior state of both cards")
+      assertTrue(snapshot(after), "expected the resulting state of both cards")
+      assertTrue(S.is(WriteCard)(command), "expected a WriteCard command in the counterexample")
+      expect(state.card.by).not.toBe("")
+      expect(state.card.by).not.toBe(command.by)
+      expect(events).toEqual([CardWritten.make({ by: command.by })])
+      expect(after.card.by).toBe(command.by)
+      expect(after.spare).toEqual(state.spare)
     }),
     120_000
   )

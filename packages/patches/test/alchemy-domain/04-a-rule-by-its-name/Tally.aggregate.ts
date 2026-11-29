@@ -18,7 +18,7 @@ export class CountOne extends Domain.Command("CountOne", { input: { tallyId: S.S
 export class Tally extends Domain.Aggregate("Tally", {
   id: S.String,
   state: TallyRules.TallyState,
-  initial: TallyRules.TallyState.make({ count: 0 }),
+  initial: TallyRules.TallyState.make({}),
   invariants: { ACountIsNeverNegative: TallyRules.ACountIsNeverNegative },
   transitions: { ACountNeverFalls: ACountNeverFalls },
   commands: [CountOne],

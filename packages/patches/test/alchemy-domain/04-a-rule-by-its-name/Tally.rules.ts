@@ -3,11 +3,14 @@
  *
  * @packageDocumentation
  */
+import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
 /** The count held by a tally. */
 export class TallyState extends S.Opaque<TallyState, { readonly brand: unique symbol }>()(
-  S.Struct({ count: S.Int }).annotate({ identifier: "TallyState", description: "The count held by a tally" })
+  S.Struct({
+    count: S.Int.pipe(S.annotateKey({ description: "The current count" }), S.withConstructorDefault(Effect.succeed(0)))
+  }).annotate({ identifier: "TallyState", description: "The count held by a tally" })
 ) {}
 /** `TallyState` on the wire. */
 export declare namespace TallyState {

@@ -16,6 +16,7 @@ import type * as Path from "effect/Path"
 import { Code } from "./Code.aggregate.ts"
 import { Exact, OptionalKey } from "./Exact.aggregate.ts"
 import { Ticket } from "./Ticket.aggregate.ts"
+import { TupleGuard } from "./TupleGuard.aggregate.ts"
 import { Mark } from "./Unread.aggregate.ts"
 
 const proved = (rule: string): RegExp =>
@@ -156,13 +157,36 @@ layer(NodeServices.layer)("a schema's own guards", (it) => {
   )
 
   it.effect(
-    "accept an omitted optional key and record the accepted command",
+    "accept an omitted optional key and refuse a number supplied for it",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Prove.ProveError, FileSystem.FileSystem | Path.Path> {
       const report = yield* Prove.report(OptionalKey, { source: new URL("./Exact.aggregate.ts", import.meta.url) })
       const said = Prove.render(report)
       expect(said).toMatch(
-        /✗ NothingIsMarkedByItsOptionalPair\n\s+✓ holds on the initial state\n\s+✗ AskOptionalPair: violated\n[\s\S]*?events\s+Marked \{ which: "optional pair" \}/
+        /✗ NothingIsMarkedByItsOptionalPair\n\s+✓ holds on the initial state\n\s+✓ proved for AskNumericSecond\n\s+✗ AskOptionalPair: violated\n[\s\S]*?events\s+Marked \{ which: "optional pair" \}/
       )
+      expect(said).toMatch(
+        /✓ NothingIsMarkedByItsNumericSecond\n\s+✓ holds on the initial state\n\s+✓ proved for AskOptionalPair, AskNumericSecond\n/
+      )
+      expect(report.agreement, said).toMatchObject({ compared: 2, uncompared: 0, differs: [] })
+    }),
+    120_000
+  )
+
+  it.effect(
+    "accept a two-integer tuple, refuse a short tuple, and refuse a tuple with a text element",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Prove.ProveError, FileSystem.FileSystem | Path.Path> {
+      const report = yield* Prove.report(TupleGuard, { source: new URL("./TupleGuard.aggregate.ts", import.meta.url) })
+      const said = Prove.render(report)
+      expect(said).toMatch(
+        /✗ NothingIsMarkedByItsTuple\n\s+✓ holds on the initial state\n\s+✓ proved for AskShortTuple, AskTextTuple\n\s+✗ AskTuple: violated\n[\s\S]*?events\s+Marked \{ which: "integer tuple" \}/
+      )
+      expect(said).toMatch(
+        /✓ NothingIsMarkedByItsShortTuple\n\s+✓ holds on the initial state\n\s+✓ proved for AskTuple, AskShortTuple, AskTextTuple\n/
+      )
+      expect(said).toMatch(
+        /✓ NothingIsMarkedByItsTextTuple\n\s+✓ holds on the initial state\n\s+✓ proved for AskTuple, AskShortTuple, AskTextTuple\n/
+      )
+      expect(report.agreement, said).toMatchObject({ compared: 3, uncompared: 0, differs: [] })
     }),
     120_000
   )

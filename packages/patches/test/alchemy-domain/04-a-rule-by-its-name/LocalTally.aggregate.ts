@@ -17,7 +17,7 @@ const CountNeverFalls: (step: { readonly before: TallyState; readonly after: Tal
 export class LocalTally extends Domain.Aggregate("LocalTally", {
   id: S.String,
   state: TallyState,
-  initial: TallyState.make({ count: 0 }),
+  initial: TallyState.make({}),
   commands: [CountOne],
   keyOf: (cmd) => cmd.tallyId,
   decide: { CountOne: (tally) => [Counted.make({ count: tally.count + 1 })] },

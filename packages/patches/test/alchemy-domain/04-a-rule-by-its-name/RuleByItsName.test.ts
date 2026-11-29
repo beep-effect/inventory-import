@@ -11,8 +11,8 @@ import { expect, layer } from "@effect/vitest"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import * as FileSystem from "effect/FileSystem"
-import * as Path from "effect/Path"
+import type * as FileSystem from "effect/FileSystem"
+import type * as Path from "effect/Path"
 import { CounterApi, Counters, RelaxedCounterApi, RelaxedCounters } from "./Counter.model.ts"
 import { LocalTally } from "./LocalTally.aggregate.ts"
 import { Loosened } from "./Loosened.aggregate.ts"
@@ -61,32 +61,10 @@ layer(services)("a rule an aggregate lists by name, held to a lock", (it) => {
       Verify.VerifyError | Verify.AggregateNotVerified,
       FileSystem.FileSystem | Path.Path
     > {
-      const fs = yield* FileSystem.FileSystem
-      const path = yield* Path.Path
-      const lock = new URL("./LocalTally.lock.json", import.meta.url)
-      const lockPath = yield* path.fromFileUrl(lock).pipe(Effect.orDie)
-      const kept = `{
-        "version": 1,
-        "rules": {
-          "LocalTally": {
-            "CountNeverFalls": {
-              "kind": "transition",
-              "source": "({ before, after }) => after.count >= before.count"
-            }
-          }
-        }
-      }`
       const report = yield* Verify.aggregate(LocalTally, {
         source: new URL("./LocalTally.aggregate.ts", import.meta.url),
-        lock
-      }).pipe(
-        Effect.provideService(FileSystem.FileSystem, {
-          ...fs,
-          exists: (file) => (file === lockPath ? Effect.succeed(true) : fs.exists(file)),
-          readFileString: (file, encoding) =>
-            file === lockPath ? Effect.succeed(kept) : fs.readFileString(file, encoding)
-        })
-      )
+        lock: new URL("./LocalTally.lock.json", import.meta.url)
+      })
       expect(report.relocked).toEqual([])
     }),
     120_000

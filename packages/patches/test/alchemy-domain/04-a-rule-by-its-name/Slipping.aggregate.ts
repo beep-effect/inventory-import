@@ -18,7 +18,7 @@ export class SlipOne extends Domain.Command("SlipOne", { input: { tallyId: S.Str
 export class Slipping extends Domain.Aggregate("Slipping", {
   id: S.String,
   state: TallyRules.TallyState,
-  initial: TallyRules.TallyState.make({ count: 0 }),
+  initial: TallyRules.TallyState.make({}),
   invariants: { ACountIsNeverNegative: TallyRules.ACountIsNeverNegative },
   transitions: { ACountNeverFalls },
   commands: [SlipOne],

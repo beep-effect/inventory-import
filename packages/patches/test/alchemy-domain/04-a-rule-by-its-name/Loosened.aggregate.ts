@@ -18,7 +18,7 @@ export class LooseOne extends Domain.Command("LooseOne", { input: { tallyId: S.S
 export class Loosened extends Domain.Aggregate("Loosened", {
   id: S.String,
   state: TallyRules.TallyState,
-  initial: TallyRules.TallyState.make({ count: 0 }),
+  initial: TallyRules.TallyState.make({}),
   invariants: { ACountIsNeverNegative: TallyRules.ACountIsNeverBelowMinusOne },
   transitions: { ACountNeverFalls: ACountNeverFalls },
   commands: [LooseOne],

@@ -3,12 +3,14 @@ import { expect, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as S from "effect/Schema"
 import { Capitals } from "./03-a-schemas-own-guards/Code.aggregate.ts"
-import { MarkEvent, OptionalPair, Pair, Whole } from "./03-a-schemas-own-guards/Exact.aggregate.ts"
+import { MarkEvent, OptionalPair, Pair, Whatever, Whole } from "./03-a-schemas-own-guards/Exact.aggregate.ts"
 import { Name, TicketCommand, TicketEvent, TicketState } from "./03-a-schemas-own-guards/Ticket.aggregate.ts"
-import { Anything, JustBelowOne, WholeOrOne } from "./03-a-schemas-own-guards/Unread.aggregate.ts"
+import { IntegerTuple } from "./03-a-schemas-own-guards/TupleGuard.aggregate.ts"
+import { Anything, JustBelowOne, Sized, WholeOrOne } from "./03-a-schemas-own-guards/Unread.aggregate.ts"
 import { CounterState } from "./04-a-rule-by-its-name/Counter.model.ts"
 import { TallyState } from "./04-a-rule-by-its-name/Tally.rules.ts"
 import { Enclosure } from "./05-a-structs-defaults/Clocked.aggregate.ts"
+import { Marks } from "./05-a-structs-defaults/Listed.aggregate.ts"
 import { MeterState } from "./05-a-structs-defaults/Meter.aggregate.ts"
 
 it.prop("generated ticket states satisfy their schema", [Arbitrary.schema(TicketState)], ([ticket]) => {
@@ -73,6 +75,22 @@ it.prop("generated Anything values satisfy their schema", [Arbitrary.schema(Anyt
 
 it.prop("generated CounterState values satisfy their schema", [Arbitrary.schema(CounterState)], ([value]) => {
   expect(S.is(CounterState)(value)).toBe(true)
+})
+
+it.prop("generated Sized values satisfy their schema", [Arbitrary.schema(Sized)], ([value]) => {
+  expect(S.is(Sized)(value)).toBe(true)
+})
+
+it.prop("generated Whatever values satisfy their schema", [Arbitrary.schema(Whatever)], ([value]) => {
+  expect(S.is(Whatever)(value)).toBe(true)
+})
+
+it.prop("generated Marks values satisfy their schema", [Arbitrary.schema(Marks)], ([value]) => {
+  expect(S.is(Marks)(value)).toBe(true)
+})
+
+it.prop("generated IntegerTuple values satisfy their schema", [Arbitrary.schema(IntegerTuple)], ([value]) => {
+  expect(S.is(IntegerTuple)(value)).toBe(true)
 })
 
 it("describes the person who closed a ticket", () => {
