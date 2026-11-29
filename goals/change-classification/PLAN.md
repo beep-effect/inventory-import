@@ -32,6 +32,12 @@ documents-only pull request is the first run to read; SPEC's acceptance list say
   because both required gates would have to tell a wanted `skipped` from an unwanted one.
 - **`two-reviewers`' step is the pattern**: `check profile` is `check affects` with the documents rule and the
   job's subjects moved out of the workflow into the CLI.
+- **The base a job asks with is `HEAD^1`** (2026-11-29, after the goal's closing note): the first parent of the
+  merge commit the run checks out, which is the main the merge was made on. Before, each step passed the event's
+  `base.sha`. On #220, a documents-only pull request, that was `354917c4` while the merge was made on `c21eff2a`,
+  two merges later, so fallow's profile said "runs: 263 changed files since 354917c4 hold code" and the audit ran
+  over main's own files. A stale base only ever ran more, never less. Not seen on CI yet: the pull request that
+  makes this change touches the workflows, so its own run runs everything.
 
 ## Step 1
 
