@@ -185,18 +185,21 @@ export const waitsSentence = (exceptions: ReadonlyArray<WaitsException>): ((find
   })
 
 /** A refusal and its problems, or a clean answer, with how many files the ledger lists, when there are none. */
-const answered = (problems: ReadonlyArray<WaitsFinding>, listed: number): ReadonlyArray<WaitsFinding> =>
-  A.isReadonlyArrayNonEmpty(problems)
+const answered = (input: {
+  readonly problems: ReadonlyArray<WaitsFinding>
+  readonly listed: number
+}): ReadonlyArray<WaitsFinding> =>
+  A.isReadonlyArrayNonEmpty(input.problems)
     ? A.prepend(
-        problems,
+        input.problems,
         WaitsFinding.cases.Refused.make({
           broken: A.some(
-            problems,
+            input.problems,
             (problem) => WaitsFinding.guards.At(problem) || (WaitsFinding.guards.Standing(problem) && problem.grew)
           )
         })
       )
-    : A.of(WaitsFinding.cases.Clean.make({ listed }))
+    : A.of(WaitsFinding.cases.Clean.make({ listed: input.listed }))
 
 /** What one file's places say against the ledger: its places when it is not listed, else how its number moved. */
 const againstLedger =
@@ -278,14 +281,14 @@ export const waits = Effect.fn("Waits.waits")(function* (
     A.some(places, WaitsFinding.guards.Unread) ? places : againstLedger(ledger.success)({ file, found: places })
   )
   const against = yield* ledgerAgainst({ path: waitsLedger, now: ledger.success, files: read })
-  return answered(
-    A.appendAll(
+  return answered({
+    problems: A.appendAll(
       A.appendAll(
         stale,
         A.map(against, (said) => WaitsFinding.cases.Ledger.make({ said }))
       ),
       held
     ),
-    A.length(ledgerFiles(ledger.success))
-  )
+    listed: A.length(ledgerFiles(ledger.success))
+  })
 })

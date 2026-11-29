@@ -107,22 +107,34 @@ const propertyOf = (member: Node): O.Option<string> => {
 }
 
 /** Whether a node is `object.property`, its object one of `objects` by name. */
-const isMemberOf = (node: unknown, objects: ReadonlyArray<string>, property: string): boolean =>
-  isNode(node) &&
-  node.type === "MemberExpression" &&
-  O.exists(nameOf(bare(node["object"])), (name) => A.contains(objects, name)) &&
-  O.exists(propertyOf(node), (name) => name === property)
+const isMemberOf = (input: {
+  readonly node: unknown
+  readonly objects: ReadonlyArray<string>
+  readonly property: string
+}): boolean => {
+  const { node, objects, property } = input
+  return (
+    isNode(node) &&
+    node.type === "MemberExpression" &&
+    O.exists(nameOf(bare(node["object"])), (name) => A.contains(objects, name)) &&
+    O.exists(propertyOf(node), (name) => name === property)
+  )
+}
 
 /** Whether a call's callee is `setTimeout`: bare, or a member of the global object. */
 const callsSetTimeout = (call: Node): boolean => {
   const callee = bare(call["callee"])
-  return O.exists(nameOf(callee), (name) => name === "setTimeout") || isMemberOf(callee, globalObjects, "setTimeout")
+  return (
+    O.exists(nameOf(callee), (name) => name === "setTimeout") ||
+    isMemberOf({ node: callee, objects: globalObjects, property: "setTimeout" })
+  )
 }
 
 /** What a node is, as a place, in a test or in source. */
-const kindOf = (node: Node, test: boolean): O.Option<WaitKind> => {
-  if (!test) return isMemberOf(node, ["DateTime"], "nowUnsafe") ? O.some("wall-clock") : O.none()
-  if (isMemberOf(node, ["Effect"], "sleep")) return O.some("sleep")
+const kindOf = (input: { readonly node: Node; readonly test: boolean }): O.Option<WaitKind> => {
+  const { node, test } = input
+  if (!test) return isMemberOf({ node, objects: ["DateTime"], property: "nowUnsafe" }) ? O.some("wall-clock") : O.none()
+  if (isMemberOf({ node, objects: ["Effect"], property: "sleep" })) return O.some("sleep")
   return node.type === "CallExpression" && callsSetTimeout(node) ? O.some("timer") : O.none()
 }
 
@@ -149,7 +161,7 @@ export const readWaits = (input: { readonly file: string; readonly source: strin
   if (O.isNone(whole.program)) return unreadAt({ at: 0, unread: Unread.Unparsed({ message: "no program" }) })
   const test = isTest(file)
   const found = A.flatMap(nodesOf(whole.program.value), (node): ReadonlyArray<WaitAt> =>
-    O.match(kindOf(node, test), {
+    O.match(kindOf({ node, test }), {
       onNone: () => [],
       onSome: (kind) => [{ line: lineAt(node.start), kind }]
     })
