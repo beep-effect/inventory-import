@@ -88,6 +88,14 @@ export class UnreadablePage extends S.TaggedError<UnreadablePage, { readonly bra
   { cause: S.Defect() }
 ) {}
 
+/** The encoded form of `UnreadablePage`. */
+export declare namespace UnreadablePage {
+  export interface Encoded {
+    readonly _tag: "UnreadablePage"
+    readonly cause: S.Json
+  }
+}
+
 /**
  * The API response with the headers above set, replacing any the handler chose. The API reference page, which only a
  * development build serves, gets its own content security policy instead of the API's, from the hashes of its inline

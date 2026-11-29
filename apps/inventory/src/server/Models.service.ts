@@ -92,6 +92,14 @@ export class ModelsUnreachable extends S.TaggedError<ModelsUnreachable, { readon
   { cause: S.Defect() }
 ) {}
 
+/** The encoded form of `ModelsUnreachable`. */
+export declare namespace ModelsUnreachable {
+  export interface Encoded {
+    readonly _tag: "ModelsUnreachable"
+    readonly cause: S.Json
+  }
+}
+
 /**
  * The app's models as the site's Worker reaches them: the server Api's client, built for one call (in a Worker, a
  * client's connection may not outlive the request it was made in), and a member's request handed to the member Api,

@@ -32,6 +32,14 @@ export class CounterFailed extends S.TaggedError<CounterFailed, { readonly brand
   cause: S.Defect()
 }) {}
 
+/** The encoded form of `CounterFailed`. */
+export declare namespace CounterFailed {
+  export interface Encoded {
+    readonly _tag: "CounterFailed"
+    readonly cause: S.Json
+  }
+}
+
 /** The coarse limit's counter: whether one more request from `key` is within the minute's limit. */
 export class AddressLimit extends Context.Service<
   AddressLimit,
