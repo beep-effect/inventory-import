@@ -35,7 +35,7 @@ export const pwnedPasswordMessage =
 /**
  * The full Better Auth configuration for this app. `database` is the D1 binding in the Worker and an in-memory
  * SQLite database in the schema script and the fast tests. The rest comes from the settings (`authSettings` in
- * Settings.ts) through `signIn` (SignIn.ts).
+ * Settings.config.ts) through `signIn` (SignIn.layer.ts).
  */
 type AuthOptionsInput = {
   readonly database: NonNullable<BetterAuthOptions["database"]>
@@ -61,7 +61,7 @@ type AuthOptionsInput = {
 
 /**
  * The choices both constructions of Better Auth are made from, with no database and no secret: the site's
- * (`authOptions`, below) and the model Worker's on Alchemy's package (`apps/model/src/SignIn.ts`), which is given its
+ * (`authOptions`, below) and the model Worker's on Alchemy's package (`apps/model/src/SignIn.layer.ts`), which is given its
  * database by a layer and the site's secret in its own field. One module, so both read the same tables, sign and read
  * the same cookie, and keep the same sessions.
  */

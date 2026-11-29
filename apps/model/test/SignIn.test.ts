@@ -14,7 +14,7 @@ import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
-import { ModelSignIn } from "../src/SignIn.ts"
+import { ModelSignIn } from "../src/SignIn.layer.ts"
 import type { MemoryDB } from "better-auth/adapters/memory"
 import { authStore, signedInMember, siteAuth, siteSecret, withWorkerSettings } from "./support/signIn.ts"
 

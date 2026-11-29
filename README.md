@@ -181,11 +181,11 @@ end to end. Storage is Cloudflare D1.
 
 Effect runs the server because it gives a lot for little code. Every request and every function written with
 `Effect.fn` is a span, and log lines carry who acted: the identity middleware stamps them, and one short file sets
-the log format (`src/server/Observability.ts`). In development Effect DevTools can show the spans, the browser's and the
+the log format (`src/server/Observability.layer.ts`). In development Effect DevTools can show the spans, the browser's and the
 Worker's (`.dev.vars.example`), and `bun run telemetry` sends them to a local Grafana. Errors a caller can act on
 are part of each function's type, so a missing case fails the type-check, not a request. One contract serves the
-server and the browser. Start with `src/api/v1/Api.ts`, then `packages/catalog/host/src/ItemStore.adapter.ts`, then
-`src/server/handlers.ts` (all under `apps/inventory/`).
+server and the browser. Start with `src/api/v1/Api.contract.ts`, then `packages/catalog/host/src/ItemStore.adapter.ts`, then
+`src/server/App.handlers.ts` (all under `apps/inventory/`).
 
 ## Secrets and security
 
@@ -195,12 +195,12 @@ server and the browser. Start with `src/api/v1/Api.ts`, then `packages/catalog/h
   private key, appears in any file git would commit (`bun run beep laws keys`).
 - **Security headers** are set for every response in the production build: a content security policy with no inline
   scripts, HSTS, `nosniff`, no framing, a strict referrer policy, same-origin opener and resource policies and
-  `Cross-Origin-Embedder-Policy: require-corp` (`public/_headers` for the app, `src/server/security.ts` for the API).
+  `Cross-Origin-Embedder-Policy: require-corp` (`public/_headers` for the app, `src/server/Security.rules.ts` for the API).
   The Vite dev server does not send the app's, because hot reload needs inline scripts; `bun run preview` serves the
   production build with them. A write sent from another site is refused, and no other origin may read the API.
 - **Observability**: every request and every named Effect is a span, and log lines written inside a handler carry
   the actor and organization (the per-request access line does not). Logs are JSON in production for Cloudflare's
-  Workers Logs. Spans leave the Worker one request at a time, after the answer (`src/server/RequestTelemetry.ts`):
+  Workers Logs. Spans leave the Worker one request at a time, after the answer (`src/server/RequestTelemetry.service.ts`):
   a client built once for the isolate goes silent after the first request. With `OTEL_EXPORTER_OTLP_ENDPOINT` set,
   traces, metrics and logs go to that collector, the browser's through `/api/otlp` on the app's own origin.
 - **Identity** comes from the session cookie only (HttpOnly, SameSite=Lax, Secure in production). Permissions and

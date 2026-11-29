@@ -3,7 +3,7 @@
  * names a user and their active organization, their membership there is the member, and the header a page names its
  * member in (`pageMemberHeader`) can only refuse, when the session's member is somebody else by then. The `/api/v1`
  * `Identity` middleware (`SessionIdentityLive`) rests on it, and so does every model's `Session` middleware (the usage
- * model's on the model's Worker first, `apps/model/src/Session.ts`), so who acts is decided by one rule (Benjamin,
+ * model's on the model's Worker first, `apps/model/src/Session.layer.ts`), so who acts is decided by one rule (Benjamin,
  * 2026-11-26, "A port in the kernel").
  * The one thing not to break: nothing in a header or a payload names who acts.
  *

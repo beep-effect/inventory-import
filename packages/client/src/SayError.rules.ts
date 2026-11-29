@@ -65,7 +65,7 @@ let rejectionSayers: ReadonlyArray<(error: unknown) => O.Option<Said>> = []
 
 /**
  * The sentences a model's refusals are said in, given once per web package at start, as `installTroubleSentences`
- * is (the app's main.tsx): `rejections` is the schema of an Api's refusals (`SomeApi.rejections`, which holds its
+ * is (the app's web.main.tsx): `rejections` is the schema of an Api's refusals (`SomeApi.rejections`, which holds its
  * commands' only), or of a served view's, stream's or query's own, and `words` has one entry per refusal of it, by
  * tag, so a refusal left without words fails the type-check here, whoever calls it. `sayError` reads them before its
  * fallbacks, so a refusal given words never reads "Something went wrong".

@@ -17,7 +17,7 @@ import { decisionFromFlags, RowDecisionFlags } from "@inventory/catalog-contract
 import { ImportNotFound } from "@inventory/catalog-contract/ImportRejection"
 import type { Field, StagedTable } from "@inventory/catalog-contract/Staged"
 import { Forbidden } from "@inventory/kernel/AccessError"
-import { Api } from "../../src/api/v1/Api.ts"
+import { Api } from "../../src/api/v1/Api.contract.ts"
 import { as, TypedApp } from "./support/app.ts"
 import { upload } from "./support/upload.ts"
 

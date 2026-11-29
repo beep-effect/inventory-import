@@ -1,7 +1,7 @@
 {
-  "apps/inventory/src/web/Root.tsx": 1,
-  "apps/inventory/src/web/components/app/AppSidebar.tsx": 2,
-  "apps/inventory/src/web/pages/ActivityPage.tsx": 1,
+  "apps/inventory/src/web/Root.component.tsx": 1,
+  "apps/inventory/src/web/components/app/AppSidebar.component.tsx": 2,
+  "apps/inventory/src/web/pages/ActivityPage.screen.tsx": 1,
   "packages/access/web/src/AuditEvents.screen.tsx": 3,
   "packages/access/web/src/People.screen.tsx": 3,
   "packages/catalog/web/src/ImportDecisions.screen.tsx": 3,

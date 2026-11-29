@@ -473,8 +473,8 @@ describe("laws tags", () => {
           "packages/ui/src/components/table.tsx": byHand,
           "packages/foundation/modeling/schema/vendor.json": "{}",
           "packages/foundation/modeling/schema/test/Schema.test.ts": byHand,
-          "apps/inventory/src/server/App.ts": byHand,
-          "apps/inventory/src/web/App.tsx": byHand
+          "apps/inventory/src/server/App.layer.ts": byHand,
+          "apps/inventory/src/web/App.component.tsx": byHand
         },
         inRepository
       )
@@ -483,8 +483,8 @@ describe("laws tags", () => {
         A.map(A.drop(printed(report), 1), (line) => A.headNonEmpty(Str.split(":")(Str.slice(5)(line))))
       )
       expect(files).toEqual([
-        "apps/inventory/src/server/App.ts",
-        "apps/inventory/src/web/App.tsx",
+        "apps/inventory/src/server/App.layer.ts",
+        "apps/inventory/src/web/App.component.tsx",
         "apps/inventory/test/server/App.test.ts",
         "packages/catalog/model/src/Rules.ts",
         "packages/catalog/model/test/Rules.test.ts"

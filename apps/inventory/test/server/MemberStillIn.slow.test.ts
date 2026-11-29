@@ -14,7 +14,7 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
-import { Api } from "../../src/api/v1/Api.ts"
+import { Api } from "../../src/api/v1/Api.contract.ts"
 import { as, TestDatabase, TypedApp } from "./support/app.ts"
 
 const prairie = OrganizationId.make("org_prairie")

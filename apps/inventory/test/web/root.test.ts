@@ -1,11 +1,11 @@
 // The page is drawn in one atom registry, and it is the root's: what `rootRegistry` holds to its rules (the tests of
-// session.test.ts) is what the page has. `main.tsx` makes no registry of its own.
+// session.test.ts) is what the page has. `web.main.tsx` makes no registry of its own.
 import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as Str from "effect/String"
 import { isValidElement } from "react"
 import { vi } from "vitest"
-import mainSource from "../../src/web/main.tsx?raw"
+import mainSource from "../../src/web/web.main.tsx?raw"
 import { openPage, signedInAs, pageStart } from "./support/page.ts"
 
 vi.mock("sonner", () => ({
@@ -23,7 +23,7 @@ describe("the page's registry", () => {
       vi.resetModules()
       const [root, member] = yield* Effect.all(
         [
-          Effect.promise(() => import("../../src/web/Root.tsx")),
+          Effect.promise(() => import("../../src/web/Root.component.tsx")),
           Effect.promise(() => import("@inventory/client/MemberAtoms"))
         ],
         { concurrency: "unbounded" }
@@ -42,7 +42,7 @@ describe("the page's registry", () => {
       // The first screen's code, which the answer started, has loaded before the test ends.
       yield* Effect.all(
         [
-          Effect.promise(() => import("../../src/web/Workspace.tsx")),
+          Effect.promise(() => import("../../src/web/Workspace.component.tsx")),
           Effect.promise(() => import("@inventory/catalog-web/ImportPage"))
         ],
         { concurrency: "unbounded" }

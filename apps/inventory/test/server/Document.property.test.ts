@@ -13,7 +13,7 @@ import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
-import { describeDocument } from "../../src/api/v1/Document.ts"
+import { describeDocument } from "../../src/api/v1/Document.rules.ts"
 
 /** A part of a document as drawn: a JSON value, or one a generator may leave that JSON cannot hold. */
 type Drawn =

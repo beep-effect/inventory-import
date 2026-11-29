@@ -24,7 +24,7 @@ status: draft
   development. Check: `rg "console\." src/server` finds nothing.
 - **The level and format are settings**: `LOG_LEVEL` and `LOG_FORMAT`, read through `Config.LogLevel` and
   `Config.Literals`, with a comment beside them that lists the valid values (`All`, `Fatal`, `Error`, `Warn`,
-  `Info`, `Debug`, `Trace`, `None`; `pretty`, `json`, `logfmt`, `structured`), in `src/server/Settings.ts` and
+  `Info`, `Debug`, `Trace`, `None`; `pretty`, `json`, `logfmt`, `structured`), in `src/server/Settings.config.ts` and
   `.dev.vars.example`. Check: `LOG_LEVEL=Debug` shows debug lines and
   `LOG_LEVEL=Warn` hides info lines.
 - **A log names who acted and what failed, never what is secret**: no key, cookie, token or row content beyond ids.

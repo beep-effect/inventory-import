@@ -39,10 +39,10 @@ import { type Member } from "@inventory/kernel/Member"
 import { OpenRouter } from "@beep/openrouter/OpenRouter"
 import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
-import { AddressLimit } from "../../../src/server/AddressLimit.ts"
-import { makeApp, makeRoutes, servicesWith, toServe } from "../../../src/server/App.ts"
+import { AddressLimit } from "../../../src/server/AddressLimit.service.ts"
+import { makeApp, makeRoutes, servicesWith, toServe } from "../../../src/server/App.layer.ts"
 import { BetterAuthTest } from "@beep/better-auth/BetterAuthTest"
-import { Handlers } from "../../../src/server/handlers.ts"
+import { Handlers } from "../../../src/server/App.handlers.ts"
 import { AnswererOpenRouter } from "@inventory/catalog-host/Model"
 import {
   AssistantLogMemory,
@@ -57,9 +57,9 @@ import type * as SqlClient from "effect/sql/SqlClient"
 
 /** What a stand-in store may build on: the real store, or the test database itself (a store of its own on it). */
 type StoreNeeds = ImportStore | D1 | SqlClient.SqlClient
-import * as Observability from "../../../src/server/Observability.ts"
-import { SameOriginLive } from "../../../src/server/SameOrigin.ts"
-import { ModelAllowanceOverUsage, Models } from "../../../src/server/Models.ts"
+import * as Observability from "../../../src/server/Observability.layer.ts"
+import { SameOriginLive } from "../../../src/server/SameOrigin.layer.ts"
+import { ModelAllowanceOverUsage, Models } from "../../../src/server/Models.service.ts"
 import { testAccountPassword } from "@inventory/access-host/TestAccounts"
 
 const migrations = new URL("../../../migrations/", import.meta.url)
@@ -73,13 +73,13 @@ export const testSettings = {
   BETTER_AUTH_SECRET: "a-test-secret-that-is-at-least-32-characters"
 } as const
 
-/** A ConfigProvider over plain values: what worker.ts builds from `env`, for a test. */
+/** A ConfigProvider over plain values: what worker.main.ts builds from `env`, for a test. */
 export const settingsLayer = (values: Record<string, string>) =>
   ConfigProvider.layer(ConfigProvider.fromUnknown(values))
 
 /**
  * Effect DevTools for the Node test runtime, where it works (the Worker cannot hold the connection: see
- * src/server/Observability.ts). Off unless EFFECT_DEVTOOLS_URL is set, for example
+ * src/server/Observability.layer.ts). Off unless EFFECT_DEVTOOLS_URL is set, for example
  * `EFFECT_DEVTOOLS_URL=ws://localhost:34437 bun run test -- test/server` with the DevTools panel listening.
  */
 export const DevToolsWhenAsked = Layer.unwrap(
@@ -227,7 +227,7 @@ export const inMemoryAppLimited = <E, R>({
   member,
   settings
 }: {
-  /** The coarse limit's counter (src/server/AddressLimit.ts): a test about the limit supplies its own. */
+  /** The coarse limit's counter (src/server/AddressLimit.service.ts): a test about the limit supplies its own. */
   readonly limit: Layer.Layer<AddressLimit>
   readonly member: Member
   readonly ai: Layer.Layer<OpenRouter, E, R>

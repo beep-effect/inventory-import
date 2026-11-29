@@ -300,7 +300,7 @@ not installed until move 2).
 | A model call behind `ModelAllowanceGateway.take`; a driver in `packages/drivers`; `Answerer.port.ts` | ExternalSystem, with `TakeCall` as a command | `docs/building.md`, "AI features" |
 | An upload's `expiresAt` and its sweep on the next request | A scheduled command (`ExpireUpload`, with the `eventually` rule `EveryUploadEnds`; move 5) | Only a command with no rejections can be scheduled; `decide` answers `[]` when it no longer applies |
 | A sweep of rows no instance owns (unused confirm plans) | Open: decision 56 (a workflow on the Worker that has D1, or only the sagas) | Name 56 under "Blocked by" |
-| `servicesWith` in `App.ts`, group Layers in `handlers.ts` | `Model.layer(handlers)` and the platform Layer | Decisions 27, 29 |
+| `servicesWith` in `App.layer.ts`, group Layers in `App.handlers.ts` | `Model.layer(handlers)` and the platform Layer | Decisions 27, 29 |
 | A stack with one Worker and one D1 (`Inventory.stack.ts`, `InventoryDev.stack.ts`) | A second, Effect-native Worker with `layerDurableObjects` and `providers()`; a backfill as a resource of the stack | Decisions 27, 29, 30; an object class is `Model.Name`; hosting is his |
 | A read asked again when the connection returns, a request started early (`Connection.atoms.ts`, `Early.browser.ts`), the contract-derived client (`Api.atoms.ts`) | `Api.client` with `protocolWebSocket` (8 reconnects) and a view's `watch` | Decision 31; `sayError` keeps the words |
 | `send(...)` test support, `*.slow.test.ts` for a rule | Story; `clientInProcess` on `Domain.InMemory` | A D1 rule stays a slow test |
@@ -313,7 +313,7 @@ not installed until move 2).
 | Spans and metrics written by hand | `Domain.Telemetry` | One exporter in the Worker |
 | A script that calls the API with curl, or SQL by hand | `toCli` over `AdminApi` | Move 9 |
 
-Not a block, list them under what you found nothing in: the address limit (`src/server/AddressLimit.ts`), `SameOrigin`
+Not a block, list them under what you found nothing in: the address limit (`src/server/AddressLimit.service.ts`), `SameOrigin`
 and the security headers, Better Auth's own rate limits, a file's problem answered as data (`FileProblem`,
 `StagingOutcome`: a command's `reply`, never a Rejection), the readers of `@beep/csv` and `@beep/xlsx`, the ERP
 vocabulary.

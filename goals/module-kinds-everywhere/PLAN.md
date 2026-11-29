@@ -22,7 +22,7 @@ were added on 2026-11-29 with decision 25; they keep the numbers after 15 so no 
 | 6 | Kernel and the three drivers renamed | `packages/kernel`, `packages/drivers/*` | step 5 | done |
 | 7 | Client and review renamed | `packages/client`, `packages/review` | step 5 | done |
 | 8 | Infra, ontology and the CLI renamed | `packages/infra`, `packages/ontology`, `packages/tooling/tool/cli` | step 5 | done |
-| 9 | The two apps' files given endings | `apps/inventory/src`, `apps/model/src` | step 5; no uptake branch open on the app | todo |
+| 9 | The two apps' files given endings | `apps/inventory/src`, `apps/model/src` | step 5; no uptake branch open on the app | done |
 | 10 | Foundation and `ui`: a file is named for its module or carries a kind; an ending the registry does not know is renamed | `packages/foundation/*`, `packages/ui` | step 5 | todo |
 | 11 | The models' `.rules.ts` files renamed by their group's rule, each model's lock unchanged | 17 of catalog's model, 5 of access's, 1 of usage's, 1 of catalog's contract | step 4 | done |
 | 12 | The other `.rules.ts` files renamed by their group's rule | 41 of the CLI, 9 elsewhere | step 4; step 8 for the CLI | done |
@@ -253,3 +253,32 @@ file in common.
   whether any should be closed by moving it under `internal/`, is for step 18 to list before it rewrites a key.
 - The count of tests that pick a block by name was one `grep` for a one-line import, and found none. The census
   read every import of every test file, across lines: still none.
+
+## Choices made in step 9
+
+- **54 files renamed, 37 of the app and 12 of the model app among them**; the map is the diff's rename list. Each
+  placement is the agent's reading of what the file holds, and Benjamin's to overturn:
+  - `.layer.ts` for a file whose export is a Layer (`App`, `Model`, `Observability`, `SameOrigin`, `Telemetry`,
+    `Database`, `Session`, `SignIn`, and the browser's `DevTools`, `Otlp`, `Telemetry`, `TraceContext`).
+  - `.service.ts` for a file that declares a `Context.Service` with its Layer (`AddressLimit`, `Models`,
+    `RequestTelemetry`); `.host.ts` for the model app's `Models` and `Usage`, which build a model's host.
+  - `.route.ts` for both forwarding routes, now `Model.route.ts` in each app; `.handlers.ts` for `App.handlers.ts`.
+  - `.contract.ts` for `api/v1/Api`; `.config.ts` for both `Settings`; `.rules.ts` for functions that ask for no
+    service (`Document`, `Security`, `Bindings`, `Form`, `OfThisPage`); `.data.ts` for constants (`Version`,
+    `Address`, `BackfillWait`, `Retention`).
+  - `.runtime.ts` for the browser's `Api`, `Models` and `Browser`; `.atoms.ts` for `Actor` and `Root`;
+    `.browser.ts` for `Preload` (the row is held by the client and an app now); `.component.tsx` for the frame's
+    components and `.screen.tsx` for the four pages.
+- **The three entries keep `.main.ts`** and the two a config file names keep a lower-case stem: `worker.main.ts`
+  (`wrangler.jsonc`, the stack's `main`), `web.main.tsx` (`index.html`, `vite.config.ts`), `ModelWorker.main.ts`
+  (the model app's `./Worker` export, whose key is unchanged).
+- **Five service keys follow their files**, as the deterministic-keys check asks: `AddressLimit`, `Models`,
+  `RequestTelemetry`, `ApiClient`, `BrowserSettings`. They are in-process keys; nothing stored or sent carries one.
+- **A file's stem takes a capital where it had none** (`api.ts` to `Api.runtime.ts`, `security.ts` to
+  `Security.rules.ts`), so the `@/lib/...` imports changed with them. No test file is renamed: the law asks
+  nothing of a test.
+- **The library's own `Api.ts` and `Model.ts` keep their names in the documents.** A bare `Api.ts` in the uptake
+  inventory's dated "Checked" lines may be the app's old file or the library's; those lines are left as written.
+- **Seen on screen**, fresh database, port 5179: "Use items_messy.csv" read Ready 155, Needs a decision 24, Cannot
+  import 21, All 200; "Import 155, skip 45" then "Import 155 items" read Imported 155, Not imported 45, Already
+  there 0, All 200; Items read "155 items".

@@ -10,7 +10,7 @@ import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
-import { safeRedirectPath } from "../../src/server/security.ts"
+import { safeRedirectPath } from "../../src/server/Security.rules.ts"
 import { inMemoryApp, send, TestFetch, noNetwork, testSettings } from "./support/app.ts"
 
 // What the Worker sends back over HTTP, through the same `fetch` it exports: headers, the cross-origin policy, the
@@ -34,7 +34,7 @@ const App = TestFetch.layer(
   })
 )
 
-// The parts of the OpenAPI document the document's own corrections (src/api/v1/Document.ts) change.
+// The parts of the OpenAPI document the document's own corrections (src/api/v1/Document.rules.ts) change.
 const Operation = S.Struct({
   responses: S.Record(S.String, S.Unknown),
   security: S.Array(S.Record(S.String, S.Array(S.String)))

@@ -152,7 +152,7 @@ export const d = go
 
   it.effect("an entry point may run an Effect as a Promise and name its type, and nothing else", () =>
     Effect.gen(function* () {
-      const entry = "apps/inventory/src/web/main.tsx"
+      const entry = "apps/inventory/src/web/web.main.tsx"
       const ran = `import * as Effect from "effect/Effect"\nexport const p: Promise<number> = Effect.runPromise(Effect.succeed(1))\n`
       const said1 = yield* inTree({ [entry]: ran }, inRepository)
 

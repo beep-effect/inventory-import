@@ -731,7 +731,7 @@ describe("laws block-files", () => {
         "err:   packages/drivers/sql/src/Sql.stack.ts ends .stack.ts, a kind a driver does not hold: give it the ending of what it is: the registry holds .stack.ts for the infrastructure (Kinds.schema.ts)",
         "err:   packages/foundation/modeling/text/src/Text.codec.ts ends .codec.ts, which is no kind in the registry: give it the ending of a kind a library holds, or add the kind to the registry (Kinds.schema.ts)",
         "err:   packages/tooling/tool/lint/src/Lint.rules.thing.ts ends .thing.ts, which is no kind in the registry: give it the ending of a kind a tool holds, or add the kind to the registry (Kinds.schema.ts)",
-        "err:   packages/widgets/src/Clipboard.browser.ts ends .browser.ts, a kind a library does not hold: give it the ending of what it is: the registry holds .browser.ts for the client (Kinds.schema.ts)"
+        "err:   packages/widgets/src/Clipboard.browser.ts ends .browser.ts, a kind a library does not hold: give it the ending of what it is: the registry holds .browser.ts for the client, an app (Kinds.schema.ts)"
       ])
     })
   )
