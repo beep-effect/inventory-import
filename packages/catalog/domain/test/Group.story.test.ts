@@ -12,8 +12,7 @@ import { it } from "@effect/vitest"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import * as A from "effect/Array"
-import { CurrentActor } from "../src/Actor/Actor.context.ts"
-import type { Actor } from "../src/Actor/Actor.context.ts"
+import { Actor, CurrentActor } from "../src/Actor/Actor.context.ts"
 import { Catalog } from "../src/Catalog.model.ts"
 import * as ConfirmImport from "../src/Import/commands/ConfirmImport.command.ts"
 import * as MatchColumn from "../src/Import/commands/MatchColumn.command.ts"
@@ -59,9 +58,9 @@ const row3 = Row.ref(`${id}/row-3`)
 const row12 = Row.ref(`${id}/row-12`)
 const row14 = Row.ref(`${id}/row-14`)
 
-const ana: Actor = { organizationId: "org_prairie", memberId: "ana", role: "editor" }
-const dana: Actor = { organizationId: "org_prairie", memberId: "dana", role: "editor" }
-const carl: Actor = { organizationId: "org_prairie", memberId: "carl", role: "editor" }
+const ana: Actor = Actor.make({ organizationId: "org_prairie", memberId: "ana", role: "editor" })
+const dana: Actor = Actor.make({ organizationId: "org_prairie", memberId: "dana", role: "editor" })
+const carl: Actor = Actor.make({ organizationId: "org_prairie", memberId: "carl", role: "editor" })
 const staged = ImportStaged.Event.make({
   organizationId: "org_prairie",
   rows: 50_000,

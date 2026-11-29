@@ -14,8 +14,7 @@
 import { Story } from "@alchemy.run/domain/Story"
 import { it } from "@effect/vitest"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { CurrentActor } from "../src/Actor/Actor.context.ts"
-import type { Actor } from "../src/Actor/Actor.context.ts"
+import { Actor, CurrentActor } from "../src/Actor/Actor.context.ts"
 import { Catalog } from "../src/Catalog.model.ts"
 import { NotPermitted } from "../src/Import/Import.rejection.ts"
 import * as CreateItem from "../src/Item/commands/CreateItem.command.ts"
@@ -34,11 +33,11 @@ import { CatalogHandlersAnyone } from "./session.ts"
 
 const story = Story.make(Catalog, { layer: CatalogHandlersAnyone })
 
-const ana: Actor = { organizationId: "org_prairie", memberId: "ana", role: "editor" }
-const dana: Actor = { organizationId: "org_prairie", memberId: "dana", role: "admin" }
-const priya: Actor = { organizationId: "org_prairie", memberId: "priya", role: "viewer" }
+const ana: Actor = Actor.make({ organizationId: "org_prairie", memberId: "ana", role: "editor" })
+const dana: Actor = Actor.make({ organizationId: "org_prairie", memberId: "dana", role: "admin" })
+const priya: Actor = Actor.make({ organizationId: "org_prairie", memberId: "priya", role: "viewer" })
 // An admin of the second organization: a role is no key to another organization's items.
-const elena: Actor = { organizationId: "org_northline", memberId: "elena", role: "admin" }
+const elena: Actor = Actor.make({ organizationId: "org_northline", memberId: "elena", role: "admin" })
 
 // Two imports of Prairie: the first creates the bolt, the second replaces it.
 const first = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")

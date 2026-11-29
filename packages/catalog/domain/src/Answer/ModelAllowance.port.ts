@@ -20,6 +20,12 @@ export const AllowanceAnswerKind = LiteralKit(["taken", "usedUp"]).annotate({
   identifier: "CatalogAllowanceAnswerKind",
   description: "A call was taken, or the day's calls are used"
 })
+/** The decoded value of `AllowanceAnswerKind`. */
+export type AllowanceAnswerKind = typeof AllowanceAnswerKind.Type
+/** `AllowanceAnswerKind` on the wire. */
+export declare namespace AllowanceAnswerKind {
+  export type Encoded = "taken" | "usedUp"
+}
 
 class Taken extends S.Opaque<Taken, { readonly brand: unique symbol }>()(
   S.Struct({ kind: S.tag("taken") }).annotate({

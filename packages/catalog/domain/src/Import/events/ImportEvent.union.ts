@@ -4,6 +4,11 @@
  * @packageDocumentation
  */
 import * as S from "effect/Schema"
+import type { Change } from "../../values/Change.value.ts"
+import type { Label } from "../../values/Label.value.ts"
+import type { RowKey } from "../../values/RowKey.id.ts"
+import type { Step } from "../../values/Step.value.ts"
+import type { Columns } from "../values/Columns.value.ts"
 import * as ActCounted from "./ActCounted.event.ts"
 import * as ColumnMatched from "./ColumnMatched.event.ts"
 import * as GroupCounted from "./GroupCounted.event.ts"
@@ -68,3 +73,63 @@ export const ImportEvent = S.Union([
  * @since 0.0.0
  */
 export type ImportEvent = typeof ImportEvent.Type
+/** `ImportEvent` on the wire. */
+export declare namespace ImportEvent {
+  export type Encoded =
+    | {
+        readonly _tag: "ImportStaged"
+        readonly organizationId: string
+        readonly rows: number
+        readonly columns: Columns.Encoded
+        readonly by: string
+      }
+    | {
+        readonly _tag: "ColumnMatched"
+        readonly change: Change.Encoded
+        readonly matching: number
+        readonly columns: Columns.Encoded
+        readonly by: string
+      }
+    | {
+        readonly _tag: "ActCounted"
+        readonly change: Change.Encoded
+        readonly step: Step.Encoded
+        readonly row: RowKey.Encoded
+        readonly label: Label.Encoded
+        readonly holds: Change.Encoded
+        readonly by: string
+        readonly actor: string
+        readonly flags: string
+        readonly madeOn: number
+      }
+    | {
+        readonly _tag: "GroupCounted"
+        readonly change: Change.Encoded
+        readonly step: Step.Encoded
+        readonly rows: number
+        readonly label: Label.Encoded
+        readonly by: string
+        readonly top: Change.Encoded
+      }
+    | { readonly _tag: "SuggestionRecorded"; readonly by: string }
+    | {
+        readonly _tag: "ImportConfirmed"
+        readonly change: Change.Encoded
+        readonly created: number
+        readonly updated: number
+        readonly already: number
+        readonly notImported: number
+        readonly by: string
+      }
+    | {
+        readonly _tag: "ImportTakenBack"
+        readonly change: Change.Encoded
+        readonly removed: number
+        readonly kept: number
+        readonly restored: number
+        readonly keptReplaced: number
+        readonly by: string
+      }
+    | { readonly _tag: "ImportReopened"; readonly change: Change.Encoded; readonly by: string }
+    | { readonly _tag: "ImportRemoved"; readonly change: Change.Encoded; readonly by: string }
+}

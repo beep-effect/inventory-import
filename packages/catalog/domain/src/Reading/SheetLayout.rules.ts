@@ -12,17 +12,17 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
-import type { Cell } from "./values/Cell.value.ts"
+import { Cell } from "./values/Cell.value.ts"
 import { CellType } from "./values/CellType.value.ts"
-import type { Column } from "./values/Column.value.ts"
+import { Column } from "./values/Column.value.ts"
 import { CsvFormat } from "./values/CsvFormat.value.ts"
-import type { ExtraCell } from "./values/ExtraCell.value.ts"
-import type { Note } from "./values/Note.value.ts"
+import { ExtraCell } from "./values/ExtraCell.value.ts"
+import { Note } from "./values/Note.value.ts"
 import type { NoteKind } from "./values/NoteKind.value.ts"
 import { Row } from "./values/Row.value.ts"
 import { SheetChoiceReason } from "./values/SheetChoiceReason.value.ts"
-import type { SheetSummary } from "./values/SheetSummary.value.ts"
-import type { SpreadsheetTable } from "../values/SpreadsheetTable.value.ts"
+import { SheetSummary } from "./values/SheetSummary.value.ts"
+import { SpreadsheetTable } from "../values/SpreadsheetTable.value.ts"
 import { WorkbookFormat } from "./values/WorkbookFormat.value.ts"
 import { formulaOf, shownOf } from "./Spreadsheet.rules.ts"
 import { plural } from "../Words.rules.ts"
@@ -63,7 +63,7 @@ export interface WorkbookSheet {
 export const headerSearchRows = 20
 
 /** The empty cell, shared by every blank position: a 50,000-row sheet has many, and one object serves them all. */
-export const emptyCell: Cell = { type: "empty", text: "" }
+export const emptyCell: Cell = Cell.make({ type: "empty", text: "" })
 
 const plainNumber = new Intl.NumberFormat("en-US", { useGrouping: false, maximumSignificantDigits: 15 })
 
@@ -162,12 +162,8 @@ const listOf = (items: ReadonlyArray<string>): string => listUpTo(items, shownIn
 /** The rows a note about a column, a sheet or the whole file names: none. */
 const noRows: ReadonlyArray<number> = []
 
-const note = (kind: NoteKind, level: Note["level"], message: string, rows: ReadonlyArray<number>): Note => ({
-  kind,
-  level,
-  message,
-  rows
-})
+const note = (kind: NoteKind, level: Note["level"], message: string, rows: ReadonlyArray<number>): Note =>
+  Note.make({ kind, level, message, rows }, { disableChecks: true })
 
 /** How much of a cell a message quotes before it cuts the text. */
 const quotedLength = 60
@@ -248,7 +244,7 @@ const layoutSheet = Effect.fn("SheetLayout.layoutSheet")(function* (input: {
       seen[key] = i
     }
     if (trimmed !== "" && trimmed !== text) spaced.push(quote(text))
-    columns.push({ index: offset, letter, header: text, label })
+    columns.push(Column.make({ index: offset, letter, header: text, label }, { disableChecks: true }))
   })
   if (duplicates.length > 0) {
     notes.push(
@@ -373,7 +369,7 @@ const layoutSheet = Effect.fn("SheetLayout.layoutSheet")(function* (input: {
     const extra: Array<ExtraCell> = []
     A.forEach(row.cells, (cell, c) => {
       if ((c < firstColumn || c > lastColumn) && !CellType.is.empty(cell.type)) {
-        extra.push({ letter: columnLetter(c), cell })
+        extra.push(ExtraCell.make({ letter: columnLetter(c), cell }, { disableChecks: true }))
       }
     })
     if (row.cells.length < lastColumn + 1) short.push(row.rowNumber)
@@ -602,15 +598,18 @@ export const describeCsv = Effect.fn("SheetLayout.describeCsv")(function* (input
   readonly notes: ReadonlyArray<Note>
 }) {
   const layout = yield* layoutSheet({ fileName: input.fileName, sheetName: O.none(), grid: input.grid })
-  return {
-    fileName: input.fileName,
-    kind: "csv",
-    format: CsvFormat.make({ delimiter: input.delimiter, encoding: input.encoding }),
-    headerRowNumber: layout.headerRowNumber,
-    columns: layout.columns,
-    rows: layout.rows,
-    notes: [...input.notes, ...layout.notes]
-  } satisfies SpreadsheetTable
+  return SpreadsheetTable.make(
+    {
+      fileName: input.fileName,
+      kind: "csv",
+      format: CsvFormat.make({ delimiter: input.delimiter, encoding: input.encoding }),
+      headerRowNumber: layout.headerRowNumber,
+      columns: layout.columns,
+      rows: layout.rows,
+      notes: [...input.notes, ...layout.notes]
+    },
+    { disableChecks: true }
+  )
 })
 
 const filledCells = (grid: SheetGrid): number => A.reduce(grid.rows, 0, (n, row) => n + filledCount(row))
@@ -641,12 +640,15 @@ export const describeSheets = Effect.fn("SheetLayout.describeSheets")(function* 
   const entries = A.map(input.sheets, (sheet, index) => ({
     index,
     sheet,
-    summary: {
-      name: sheet.name,
-      position: index + 1,
-      visibility: sheet.visibility,
-      rowCount: sheet.rowCount
-    } satisfies SheetSummary
+    summary: SheetSummary.make(
+      {
+        name: sheet.name,
+        position: index + 1,
+        visibility: sheet.visibility,
+        rowCount: sheet.rowCount
+      },
+      { disableChecks: true }
+    )
   }))
   type Entry = (typeof entries)[number]
   const summaries: Array<SheetSummary> = A.map(entries, (entry) => entry.summary)
@@ -703,24 +705,27 @@ export const describeSheets = Effect.fn("SheetLayout.describeSheets")(function* 
       )
     )
   }
-  return {
-    fileName: input.fileName,
-    kind: "xlsx",
-    format: WorkbookFormat.make({
-      sheets: summaries,
-      chosen: {
-        name: sheet.name,
-        position: index + 1,
-        sheetCount: input.sheets.length,
-        reason,
-        explanation
-      }
-    }),
-    headerRowNumber: layout.headerRowNumber,
-    columns: layout.columns,
-    rows: layout.rows,
-    notes: [...notes, ...layout.notes]
-  } satisfies SpreadsheetTable
+  return SpreadsheetTable.make(
+    {
+      fileName: input.fileName,
+      kind: "xlsx",
+      format: WorkbookFormat.make({
+        sheets: summaries,
+        chosen: {
+          name: sheet.name,
+          position: index + 1,
+          sheetCount: input.sheets.length,
+          reason,
+          explanation
+        }
+      }),
+      headerRowNumber: layout.headerRowNumber,
+      columns: layout.columns,
+      rows: layout.rows,
+      notes: [...notes, ...layout.notes]
+    },
+    { disableChecks: true }
+  )
 })
 
 /**

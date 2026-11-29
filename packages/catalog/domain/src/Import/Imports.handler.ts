@@ -14,10 +14,18 @@ import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
 import { ChoicesSaved } from "./values/ChoicesSaved.value.ts"
-import { Confirmed, ConfirmWrite, Decided, ImportStore, Draft, draftTries, TakeBackWrite } from "./ImportStore.port.ts"
+import {
+  Confirmed,
+  ConfirmWrite,
+  Decided,
+  ImportStore,
+  Draft,
+  draftTries,
+  ImportListQuery,
+  TakeBackWrite
+} from "./ImportStore.port.ts"
 import { DraftStatus } from "./values/DraftStatus.value.ts"
-import { noStoredDecisions } from "./values/StoredDecisions.value.ts"
-import type { StoredDecisions } from "./values/StoredDecisions.value.ts"
+import { noStoredDecisions, StoredDecisions } from "./values/StoredDecisions.value.ts"
 import { SuggestionStore } from "../Suggestion/SuggestionStore.port.ts"
 import { suggest } from "../Suggestion/Suggestions.handler.ts"
 import { confirmPlan, plannedItems } from "../Confirm/Confirm.rules.ts"
@@ -172,15 +180,18 @@ const withUnsaved = (
     (decision, id) => !O.exists(R.get(stored.decisions, id), (old) => sameDecision(old, decision))
   )
   const cleared = (_: unknown, id: string): boolean => !A.contains(unsaved.delta.clear, id)
-  return {
-    decisions: R.filter({ ...stored.decisions, ...unsaved.delta.set }, cleared),
-    authors: R.filter({ ...stored.authors, ...R.map(changed, () => unsaved.author) }, cleared),
-    deciders: R.filter({ ...stored.deciders, ...R.map(changed, () => unsaved.authorId) }, cleared),
-    savedAt: R.filter(stored.savedAt, cleared),
-    lastSavedBy: R.filter({ ...stored.lastSavedBy, ...R.map(unsaved.delta.set, () => unsaved.authorId) }, cleared),
-    lastSavedOn: R.filter(stored.lastSavedOn, cleared),
-    saves: stored.saves
-  }
+  return StoredDecisions.make(
+    {
+      decisions: R.filter({ ...stored.decisions, ...unsaved.delta.set }, cleared),
+      authors: R.filter({ ...stored.authors, ...R.map(changed, () => unsaved.author) }, cleared),
+      deciders: R.filter({ ...stored.deciders, ...R.map(changed, () => unsaved.authorId) }, cleared),
+      savedAt: R.filter(stored.savedAt, cleared),
+      lastSavedBy: R.filter({ ...stored.lastSavedBy, ...R.map(unsaved.delta.set, () => unsaved.authorId) }, cleared),
+      lastSavedOn: R.filter(stored.lastSavedOn, cleared),
+      saves: stored.saves
+    },
+    { disableChecks: true }
+  )
 }
 
 /**
@@ -832,20 +843,24 @@ export const importsEndpoints = Effect.gen(function* () {
 
   const open = Effect.fn("imports.open")(function* () {
     const actor = yield* CurrentActor
-    const { drafts, total } = yield* imports.listOpen({
-      organizationId: actor.organizationId,
-      limit: openImportsShown
-    })
+    const { drafts, total } = yield* imports.listOpen(
+      ImportListQuery.make({
+        organizationId: actor.organizationId,
+        limit: openImportsShown
+      })
+    )
     const views = yield* Effect.forEach(drafts, (draft) => viewOf(actor, draft), { concurrency: 1 })
     return OpenImports.make({ views, older: Math.max(0, total - views.length) })
   })
 
   const past = Effect.fn("imports.past")(function* () {
     const actor = yield* CurrentActor
-    const { imports: listed, total } = yield* imports.listPast({
-      organizationId: actor.organizationId,
-      limit: pastImportsShown
-    })
+    const { imports: listed, total } = yield* imports.listPast(
+      ImportListQuery.make({
+        organizationId: actor.organizationId,
+        limit: pastImportsShown
+      })
+    )
     return PastImports.make({ imports: listed, older: Math.max(0, total - listed.length) })
   })
 

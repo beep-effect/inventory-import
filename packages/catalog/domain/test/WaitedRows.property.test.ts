@@ -62,25 +62,26 @@ const picks = {
   both: { stored: "replace", accepted: ["unitCost"] }
 } satisfies Record<string, RowDecisionFlags.Encoded>
 
-const Step = S.Struct({
-  kind: S.Literals([
-    "save",
-    "live",
-    "read",
-    "matchCost",
-    "matchCostBack",
-    "matchSku",
-    "matchSkuBack",
-    "stock",
-    "unstock",
-    "confirm"
-  ]),
-  who: S.Literals(["dana", "marcus"]),
-  row: S.Literals(["row-2", "row-3"]),
-  pick: S.Literals(["replaceSack", "keepSack", "sack", "out", "nothing", "replace", "keep", "both"]),
-  lost: S.Boolean
-})
-type Step = typeof Step.Type
+class Step extends S.Opaque<Step, { readonly brand: unique symbol }>()(
+  S.Struct({
+    kind: S.Literals([
+      "save",
+      "live",
+      "read",
+      "matchCost",
+      "matchCostBack",
+      "matchSku",
+      "matchSkuBack",
+      "stock",
+      "unstock",
+      "confirm"
+    ]),
+    who: S.Literals(["dana", "marcus"]),
+    row: S.Literals(["row-2", "row-3"]),
+    pick: S.Literals(["replaceSack", "keepSack", "sack", "out", "nothing", "replace", "keep", "both"]),
+    lost: S.Boolean
+  })
+) {}
 
 const same = S.toEquivalence(RowDecision)
 const nothingSaid = decisionFromFlags({})

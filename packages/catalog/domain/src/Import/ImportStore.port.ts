@@ -42,44 +42,71 @@ import { StoredDecisions } from "./values/StoredDecisions.value.ts"
  * Which of an organization's imports a list asks for: whose they are and how many at most. One named argument, not
  * two in a row: a list has no value it acts on, so `limit` is never mistaken for one.
  */
-export const ImportListQuery = S.Struct({
-  organizationId: OrganizationId.pipe(S.annotateKey({ description: "The organization whose imports are listed" })),
-  limit: S.Int.pipe(S.annotateKey({ description: "The most imports the list returns" }))
-}).annotate({
-  identifier: "ImportListQuery",
-  description: "Which of an organization's imports a list asks for, and how many at most"
-})
-/** {@link ImportListQuery}, as a list is asked. */
-export type ImportListQuery = typeof ImportListQuery.Type
+export class ImportListQuery extends S.Opaque<ImportListQuery, { readonly brand: unique symbol }>()(
+  S.Struct({
+    organizationId: OrganizationId.pipe(S.annotateKey({ description: "The organization whose imports are listed" })),
+    limit: S.Int.pipe(S.annotateKey({ description: "The most imports the list returns" }))
+  }).annotate({
+    identifier: "ImportListQuery",
+    description: "Which of an organization's imports a list asks for, and how many at most"
+  })
+) {}
+/** {@link ImportListQuery} on the wire. */
+export declare namespace ImportListQuery {
+  export interface Encoded {
+    readonly organizationId: OrganizationId.Encoded
+    readonly limit: number
+  }
+}
 
 /** An import as stored, without its rows. */
-export const Draft = S.Struct({
-  id: ImportId,
-  fileName: S.String,
-  headJson: S.String,
-  rowCount: S.Int,
-  status: DraftStatus,
-  actorName: S.String,
-  createdAt: Instant,
-  importedBy: S.OptionFromNullOr(S.String),
-  importedAt: S.OptionFromNullOr(Instant),
-  revision: S.Int,
-  needsAtStart: S.Int,
-  choicesJson: S.String,
-  movesJson: S.String.annotateKey({
-    description: "Every field that began to read another column at a match, oldest first: `ColumnMove`s as JSON"
-  }),
-  takenBackJson: S.String.annotateKey({
-    description:
-      "What each match of the open import took back from the stored decisions, oldest first: `MatchTakeBack`s as JSON; '[]' once it is confirmed"
-  }),
-  takenBackFrom: S.Int.annotateKey({
-    description:
-      "The revision from which `takenBackJson` holds what every match took back: 0 for an import created since it was kept, the confirm's revision after a confirm let them go. A match at or before it took back what no entry says"
-  })
-}).annotate({ description: "An import as stored, without its rows" })
-/** The decoded value of `Draft`: an import as stored, without its rows. */
-export type Draft = typeof Draft.Type
+export class Draft extends S.Opaque<Draft, { readonly brand: unique symbol }>()(
+  S.Struct({
+    id: ImportId,
+    fileName: S.String,
+    headJson: S.String,
+    rowCount: S.Int,
+    status: DraftStatus,
+    actorName: S.String,
+    createdAt: Instant,
+    importedBy: S.OptionFromNullOr(S.String),
+    importedAt: S.OptionFromNullOr(Instant),
+    revision: S.Int,
+    needsAtStart: S.Int,
+    choicesJson: S.String,
+    movesJson: S.String.annotateKey({
+      description: "Every field that began to read another column at a match, oldest first: `ColumnMove`s as JSON"
+    }),
+    takenBackJson: S.String.annotateKey({
+      description:
+        "What each match of the open import took back from the stored decisions, oldest first: `MatchTakeBack`s as JSON; '[]' once it is confirmed"
+    }),
+    takenBackFrom: S.Int.annotateKey({
+      description:
+        "The revision from which `takenBackJson` holds what every match took back: 0 for an import created since it was kept, the confirm's revision after a confirm let them go. A match at or before it took back what no entry says"
+    })
+  }).annotate({ description: "An import as stored, without its rows" })
+) {}
+/** `Draft` on the wire: an import as stored, without its rows. */
+export declare namespace Draft {
+  export interface Encoded {
+    readonly id: string
+    readonly fileName: string
+    readonly headJson: string
+    readonly rowCount: number
+    readonly status: DraftStatus.Encoded
+    readonly actorName: string
+    readonly createdAt: Instant.Encoded
+    readonly importedBy: string | null
+    readonly importedAt: Instant.Encoded | null
+    readonly revision: number
+    readonly needsAtStart: number
+    readonly choicesJson: string
+    readonly movesJson: string
+    readonly takenBackJson: string
+    readonly takenBackFrom: number
+  }
+}
 
 /** One confirm, as it is written: its plan, the ids its new items take, and its audit line, in one atomic batch. */
 export class ConfirmWrite extends S.Opaque<ConfirmWrite, { readonly brand: unique symbol }>()(
@@ -120,6 +147,29 @@ export class ConfirmWrite extends S.Opaque<ConfirmWrite, { readonly brand: uniqu
     )
     .annotate({ identifier: "ConfirmWrite", description: "One confirm of an import, as it is written" })
 ) {}
+/** `ConfirmWrite` on the wire. */
+export declare namespace ConfirmWrite {
+  export interface Encoded {
+    readonly draft: string
+    readonly fileName: string
+    readonly confirm: string
+    readonly expected: number
+    readonly unsaved: DecisionDelta.Encoded
+    readonly read: ItemsAsRead.Encoded
+    readonly plan: ConfirmPlan.Encoded
+    readonly itemIds: ReadonlyArray<string>
+    readonly audit: {
+      readonly id: string
+      readonly organizationId: string
+      readonly actorId: string
+      readonly actorName: string
+      readonly action: string
+      readonly detail: string
+      readonly agent: string | null
+      readonly createdAt: string
+    }
+  }
+}
 
 /** What a confirm's write did. */
 export const ConfirmedKind = LiteralKit(["confirmed", "closed", "moved", "itemsChanged"]).annotate({
@@ -127,6 +177,12 @@ export const ConfirmedKind = LiteralKit(["confirmed", "closed", "moved", "itemsC
   description:
     "The confirm was written; or nothing was, because the import was no longer open, because its draft had moved on from the revision the confirm was made on, or because a stored item its judgement read changed since"
 })
+/** The decoded value of `ConfirmedKind`. */
+export type ConfirmedKind = typeof ConfirmedKind.Type
+/** `ConfirmedKind` on the wire. */
+export declare namespace ConfirmedKind {
+  export type Encoded = "confirmed" | "closed" | "moved" | "itemsChanged"
+}
 
 class ConfirmWritten extends S.Opaque<ConfirmWritten, { readonly brand: unique symbol }>()(
   S.Struct({ kind: S.tag("confirmed") }).annotate({
@@ -195,12 +251,37 @@ export class TakeBackWrite extends S.Opaque<TakeBackWrite, { readonly brand: uni
     )
   }).annotate({ identifier: "TakeBackWrite", description: "One take-back of an import, as it is written" })
 ) {}
+/** `TakeBackWrite` on the wire. */
+export declare namespace TakeBackWrite {
+  export interface Encoded {
+    readonly draft: string
+    readonly fileName: string
+    readonly takeBack: string
+    readonly confirms: ReadonlyArray<string>
+    readonly audit: {
+      readonly id: string
+      readonly organizationId: string
+      readonly actorId: string
+      readonly actorName: string
+      readonly action: string
+      readonly detail: string
+      readonly agent: string | null
+      readonly createdAt: string
+    }
+  }
+}
 
 /** What a take-back's write did. */
 export const TookBackKind = LiteralKit(["tookBack", "nothingInForce"]).annotate({
   identifier: "TookBackKind",
   description: "Confirms were taken back, or none of those named was in force any more"
 })
+/** The decoded value of `TookBackKind`. */
+export type TookBackKind = typeof TookBackKind.Type
+/** `TookBackKind` on the wire. */
+export declare namespace TookBackKind {
+  export type Encoded = "tookBack" | "nothingInForce"
+}
 
 class TakenBack extends S.Opaque<TakenBack, { readonly brand: unique symbol }>()(
   S.Struct({ kind: S.tag("tookBack") }).annotate({
@@ -234,6 +315,12 @@ export const DecidedKind = LiteralKit(["saved", "closed", "rematched", "moved", 
   description:
     "The save was written; or nothing was, because the import was no longer open, because a column was matched again since the choices its decisions were judged against, because the draft moved on from the revision its rows that waited were compared at, or because a stored item that judgement read changed since"
 })
+/** The decoded value of `DecidedKind`. */
+export type DecidedKind = typeof DecidedKind.Type
+/** `DecidedKind` on the wire. */
+export declare namespace DecidedKind {
+  export type Encoded = "saved" | "closed" | "rematched" | "moved" | "itemsChanged"
+}
 
 class DecisionsSaved extends S.Opaque<DecisionsSaved, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -314,15 +401,25 @@ export type ComparedAt = { readonly revision: number; readonly saves: number }
 export const draftTries = 6
 
 /** An upload that has not finished: who started it, what file, and how many rows in how many pieces will follow. */
-export const Upload = S.Struct({
-  id: ImportId,
-  fileName: S.String,
-  headJson: S.String,
-  rowCount: S.Int,
-  chunkCount: S.Int
-}).annotate({ description: "An unfinished upload, without its pieces" })
-/** The decoded value of `Upload`: an upload that has not finished. */
-export type Upload = typeof Upload.Type
+export class Upload extends S.Opaque<Upload, { readonly brand: unique symbol }>()(
+  S.Struct({
+    id: ImportId,
+    fileName: S.String,
+    headJson: S.String,
+    rowCount: S.Int,
+    chunkCount: S.Int
+  }).annotate({ description: "An unfinished upload, without its pieces" })
+) {}
+/** `Upload` on the wire: an upload that has not finished. */
+export declare namespace Upload {
+  export interface Encoded {
+    readonly id: string
+    readonly fileName: string
+    readonly headJson: string
+    readonly rowCount: number
+    readonly chunkCount: number
+  }
+}
 
 /** Data access for imports and the items they create. */
 export class ImportStore extends Context.Service<

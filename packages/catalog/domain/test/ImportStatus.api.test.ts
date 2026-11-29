@@ -27,7 +27,7 @@ import * as Queue from "effect/Queue"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
-import type { Actor } from "../src/Actor/Actor.context.ts"
+import { Actor } from "../src/Actor/Actor.context.ts"
 import type { Session } from "../src/Actor/Session.middleware.ts"
 import { Catalog, CatalogHandlers } from "../src/Catalog.model.ts"
 import { CatalogMemberApi } from "../src/CatalogMember.api.ts"
@@ -41,10 +41,10 @@ import { noSession, sessionAs } from "./session.ts"
 
 const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c58")
 const neverStaged = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c59")
-const ana: Actor = { organizationId: "org_prairie", memberId: "ana", role: "editor" }
-const priya: Actor = { organizationId: "org_prairie", memberId: "priya", role: "viewer" }
+const ana: Actor = Actor.make({ organizationId: "org_prairie", memberId: "ana", role: "editor" })
+const priya: Actor = Actor.make({ organizationId: "org_prairie", memberId: "priya", role: "viewer" })
 // An admin of the second organization: a role is no key to another organization's imports.
-const elena: Actor = { organizationId: "org_northline", memberId: "elena", role: "admin" }
+const elena: Actor = Actor.make({ organizationId: "org_northline", memberId: "elena", role: "admin" })
 
 /** What a refusal says, as plain data a test compares; anything else is left as it came, so a diff shows it whole. */
 const told = (refusal: unknown): unknown =>

@@ -91,14 +91,15 @@ type Imports = Effect.Success<typeof importsEndpoints>
 // A save of rows as a screen sends it: what it sets and clears, the revision they were made on, and what they waited
 // over. A part the test leaves out is empty.
 const Written = S.toEncoded(RowDecisionFlags)
-const Save = S.Struct({
-  on: S.Int,
-  set: S.Record(S.String, Written).pipe(S.withConstructorDefault(Effect.succeed({}))),
-  clear: S.Array(S.String).pipe(S.withConstructorDefault(Effect.succeed([]))),
-  over: S.Record(S.String, Written.pipe(S.Option, S.Array)).pipe(S.withConstructorDefault(Effect.succeed({})))
-})
-type Save = (typeof Save)["~type.make.in"]
-const request = (input: Save) => {
+class Save extends S.Opaque<Save, { readonly brand: unique symbol }>()(
+  S.Struct({
+    on: S.Int,
+    set: S.Record(S.String, Written).pipe(S.withConstructorDefault(Effect.succeed({}))),
+    clear: S.Array(S.String).pipe(S.withConstructorDefault(Effect.succeed([]))),
+    over: S.Record(S.String, Written.pipe(S.Option, S.Array)).pipe(S.withConstructorDefault(Effect.succeed({})))
+  })
+) {}
+const request = (input: (typeof Save)["~type.make.in"]) => {
   const save = Save.make(input)
   const set = flags(save.set)
   const { clear } = save
@@ -117,12 +118,13 @@ const people = (imports: Imports, id: ImportId) => {
   return {
     params,
     /** Marcus saves live, on whatever the draft is at: the colleague. */
-    marcusSaves: Effect.fnUntraced(function* (save: Omit<Save, "on">) {
+    marcusSaves: Effect.fnUntraced(function* (save: Omit<(typeof Save)["~type.make.in"], "on">) {
       const now = yield* imports.get({ params }).pipe(as(marcus))
       return yield* imports.decide({ params, payload: request({ ...save, on: now.revision }) }).pipe(as(marcus))
     }),
     /** Dana's save, with the rows that waited. */
-    danaSaves: (save: Save) => imports.decide({ params, payload: request(save) }).pipe(as(dana)),
+    danaSaves: (save: (typeof Save)["~type.make.in"]) =>
+      imports.decide({ params, payload: request(save) }).pipe(as(dana)),
     matched: (field: Field, heading: (typeof headings)[number]) =>
       imports.match({ params, payload: { field, column: O.some(column(heading)) } }).pipe(as(marcus)),
     stored: (rows: ReadonlyArray<string>) =>
@@ -226,7 +228,7 @@ describe("a row that waited", () => {
     it.effect("sent twice (the answer was lost): the second changes nothing and names nothing", () =>
       Effect.gen(function* () {
         const { view, danaSaves, stored } = yield* seeded
-        const save: Save = {
+        const save: (typeof Save)["~type.make.in"] = {
           on: view.revision,
           set: { "row-4": { out: true }, "row-2": { stored: "replace" } },
           over: { "row-4": [O.none()], "row-2": [O.none()] }
@@ -246,7 +248,7 @@ describe("a row that waited", () => {
       Effect.gen(function* () {
         const { view, marcusSaves, danaSaves, stored } = yield* seeded
         yield* marcusSaves({ set: { "row-4": { out: true } } })
-        const mine: Save = {
+        const mine: (typeof Save)["~type.make.in"] = {
           on: view.revision,
           set: { "row-4": { edits: { name: "Rope" } } },
           over: { "row-4": [O.none()] }
@@ -882,7 +884,7 @@ describe("what lands between a save's comparison and its write", () => {
     const imports = yield* importsEndpoints.pipe(Effect.provideService(ImportStore, store))
     return { imports, tries }
   })
-  const waiting = (on: number): Save => ({
+  const waiting = (on: number): (typeof Save)["~type.make.in"] => ({
     on,
     set: { "row-4": { edits: { name: "Rope" } } },
     over: { "row-4": [O.none()] }
@@ -1182,9 +1184,10 @@ describe("a row that waited, and who last saved what is stored", () => {
     yield* stockSack
     const seeded = yield* seededSacks
     const { imports, view, params } = seeded
-    const sends = (who: Member) => (save: Save) => imports.decide({ params, payload: request(save) }).pipe(as(who))
+    const sends = (who: Member) => (save: (typeof Save)["~type.make.in"]) =>
+      imports.decide({ params, payload: request(save) }).pipe(as(who))
     const presses = (who: Member) =>
-      Effect.fnUntraced(function* (save: Omit<Save, "on">) {
+      Effect.fnUntraced(function* (save: Omit<(typeof Save)["~type.make.in"], "on">) {
         const now = yield* imports.get({ params }).pipe(as(who))
         return yield* sends(who)({ ...save, on: now.revision })
       })
@@ -1200,7 +1203,7 @@ describe("a row that waited, and who last saved what is stored", () => {
     })
     return { ...seeded, sends, presses, credit }
   })
-  const outOverMine = (on: number): Save => ({
+  const outOverMine = (on: number): (typeof Save)["~type.make.in"] => ({
     on,
     set: { "row-2": { out: true } },
     over: { "row-2": [O.none(), O.some(mine)] }

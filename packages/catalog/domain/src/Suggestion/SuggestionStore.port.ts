@@ -23,6 +23,23 @@ export class StoreSuggestions extends S.Opaque<StoreSuggestions, { readonly bran
     audit: Activity.pipe(S.annotateKey({ description: '"Asked for suggestions", written in the same batch' }))
   }).annotate({ identifier: "StoreSuggestions", description: "New suggestions for an import, with their audit line" })
 ) {}
+/** `StoreSuggestions` on the wire. */
+export declare namespace StoreSuggestions {
+  export interface Encoded {
+    readonly draft: string
+    readonly suggestions: ReadonlyArray<Suggestion.Encoded>
+    readonly audit: {
+      readonly id: string
+      readonly organizationId: string
+      readonly actorId: string
+      readonly actorName: string
+      readonly action: string
+      readonly detail: string
+      readonly agent: string | null
+      readonly createdAt: string
+    }
+  }
+}
 
 /** The suggestions of an import, as stored. */
 export class SuggestionStore extends Context.Service<

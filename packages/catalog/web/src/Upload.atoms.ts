@@ -43,6 +43,7 @@ import { matchedColumn } from "@inventory/catalog-contract/Import/Mapping.read"
 import { StagedHead, StagedRow, StagedTable, UploadHead } from "@inventory/catalog-contract/Staging/Staged.read"
 import { requiredFields } from "@inventory/catalog-contract/values/Field.value"
 import { savedRows } from "@inventory/catalog-domain/Staging/Upload.rules"
+import { SheetChoice } from "@inventory/catalog-domain/Reading/values/SheetChoice.value"
 import { UploadChunk } from "@inventory/catalog-contract/Staging/Upload.payload"
 import { rowsOf, UploadState } from "./Upload.state.ts"
 import { fork, runExit, apiPrefixOf } from "./Catalog.runtime.ts"
@@ -354,7 +355,10 @@ const arrive = (input: {
   invalidate(catalogKeys.openImports)
   invalidate(catalogKeys.activity)
   O.map(workbook, (workbook) =>
-    registry.set(openWorkbook(view.id), O.some({ file: input.file, sheets: workbook.sheets, chosen: workbook.chosen }))
+    registry.set(
+      openWorkbook(view.id),
+      O.some({ file: input.file, sheets: workbook.sheets, chosen: SheetChoice.make(workbook.chosen) })
+    )
   )
   // Straight to the review when every required field found its column by heading; to Match when one did not.
   const unmatched = view.mapping.some((entry) => O.isNone(matchedColumn(entry)) && requiredFields.includes(entry.field))

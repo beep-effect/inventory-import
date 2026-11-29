@@ -17,7 +17,7 @@ import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import type { Actor } from "../src/Actor/Actor.context.ts"
+import { Actor } from "../src/Actor/Actor.context.ts"
 import { Catalog } from "../src/Catalog.model.ts"
 import { CatalogMemberApi } from "../src/CatalogMember.api.ts"
 import { CatalogServerApi } from "../src/CatalogServer.api.ts"
@@ -28,7 +28,7 @@ import { CatalogHandlersAnyone, sessionAs } from "./session.ts"
 
 const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
 const row = RowId.make("row-2")
-const ana: Actor = { organizationId: "org_prairie", memberId: "ana", role: "editor" }
+const ana: Actor = Actor.make({ organizationId: "org_prairie", memberId: "ana", role: "editor" })
 
 /** Ana's press on row 2, drawn on a screen that shows no decision there. */
 const press = {

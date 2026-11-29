@@ -19,8 +19,7 @@ import * as Order from "effect/Order"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
-import { ImportStore } from "../Import/ImportStore.port.ts"
-import type { Upload } from "../Import/ImportStore.port.ts"
+import { Draft, ImportStore, Upload } from "../Import/ImportStore.port.ts"
 import { abandonedAfterMinutes } from "../Staging/Upload.rules.ts"
 import type { CatalogState } from "../Catalog.memory.ts"
 import type { MemDraft, MemUpload } from "./memoryRows.ts"
@@ -40,13 +39,17 @@ export const memoryUploads = ({
       (upload) => upload.organizationId === actor.organizationId && upload.actorId === actor.id && upload.id === id
     )
 
-  const asUpload = (upload: MemUpload): Upload => ({
-    id: upload.id,
-    fileName: upload.head.fileName,
-    headJson: upload.headJson,
-    rowCount: upload.rowCount,
-    chunkCount: upload.chunkCount
-  })
+  const asUpload = (upload: MemUpload): Upload =>
+    Upload.make(
+      {
+        id: upload.id,
+        fileName: upload.head.fileName,
+        headJson: upload.headJson,
+        rowCount: upload.rowCount,
+        chunkCount: upload.chunkCount
+      },
+      { disableChecks: true }
+    )
 
   const beginUpload: {
     (
@@ -156,23 +159,26 @@ export const memoryUploads = ({
         const staged = found.value
         const draft: MemDraft = {
           organizationId: actor.organizationId,
-          draft: {
-            id: staged.id,
-            fileName: staged.head.fileName,
-            headJson: staged.headJson,
-            rowCount: staged.rowCount,
-            status: "open",
-            actorName: staged.actorName,
-            createdAt: at,
-            importedBy: O.none(),
-            importedAt: O.none(),
-            revision: 0,
-            needsAtStart,
-            choicesJson: "[]",
-            movesJson: "[]",
-            takenBackJson: "[]",
-            takenBackFrom: 0
-          },
+          draft: Draft.make(
+            {
+              id: staged.id,
+              fileName: staged.head.fileName,
+              headJson: staged.headJson,
+              rowCount: staged.rowCount,
+              status: "open",
+              actorName: staged.actorName,
+              createdAt: at,
+              importedBy: O.none(),
+              importedAt: O.none(),
+              revision: 0,
+              needsAtStart,
+              choicesJson: "[]",
+              movesJson: "[]",
+              takenBackJson: "[]",
+              takenBackFrom: 0
+            },
+            { disableChecks: true }
+          ),
           rows: A.flatMap(
             A.sort(
               staged.chunks,
