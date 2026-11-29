@@ -5,6 +5,7 @@
  *
  * @packageDocumentation
  */
+import * as Str from "effect/String"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
@@ -21,7 +22,7 @@ const textOf = (value: unknown): string => (typeof value === "number" || typeof 
 
 /** A number as JSON writes it, or the typed text itself when it is no number (the reader then says what is wrong). */
 export const numberOrText = (text: string): number | string => {
-  const trimmed = text.trim()
+  const trimmed = Str.trim(text)
   return trimmed !== "" && Number.isFinite(Number(trimmed)) ? Number(trimmed) : trimmed
 }
 
@@ -147,8 +148,8 @@ export const vendorsDraft = (text: string): ReadonlyArray<VendorDraft> => {
     {
       onSome: (values) => A.map(A.filter(values, isObject), vendorDraft),
       onNone: () =>
-        A.map(A.drop(text.split("{"), 1), (piece) =>
-          O.match(O.filter(parsed(`{${piece.replace(/[\],\s]*$/, "")}`), isObject), {
+        A.map(A.drop(Str.split(text, "{"), 1), (piece) =>
+          O.match(O.filter(parsed(`{${Str.replace(/[\],\s]*$/, "")(piece)}`), isObject), {
             onNone: () => vendorFound(piece),
             onSome: vendorDraft
           })
@@ -159,6 +160,6 @@ export const vendorsDraft = (text: string): ReadonlyArray<VendorDraft> => {
     A.filter(entries, (vendor) => vendor.name !== "" || vendor.sku !== ""),
     3
   )
-  const preferred = vendors.findIndex((vendor) => vendor.preferred)
-  return vendors.map((vendor, index) => ({ ...vendor, preferred: index === preferred }))
+  const preferred = A.findFirstIndex(vendors, (vendor) => vendor.preferred)
+  return A.map(vendors, (vendor, index) => ({ ...vendor, preferred: O.contains(preferred, index) }))
 }

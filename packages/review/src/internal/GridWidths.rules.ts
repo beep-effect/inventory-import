@@ -138,7 +138,7 @@ export const measureNeeds = (input: {
   readonly expandable: boolean
 }): ReadonlyArray<number> => {
   const { columns, views } = input
-  return columns.map((column, index) => {
+  return A.map(columns, (column, index) => {
     const mono = column.code === true
     const header =
       Math.max(
@@ -157,7 +157,7 @@ export const measureNeeds = (input: {
     if (column.size === "fill") return Math.max(least, index === 0 ? 0 : 0)
     let widest = 0
     for (const value of longest(
-      views.map((view) =>
+      A.map(views, (view) =>
         cellText(view.cells, column.id) === "" && O.isSome(column.byDefault)
           ? `${shownWith(column, column.byDefault.value, view.cells)}, default`
           : shownWith(column, cellText(view.cells, column.id), view.cells)
@@ -219,7 +219,9 @@ export const actionsFit = (input: {
 }): number => {
   if (input.readOnly) return actionsQuiet
   // A row left out for a kept row offers that row and a new value: two answers, in the least width.
-  if (!input.entries.some((entry) => !isEntryRow(entry) || entry.view.status === "needs" || O.isSome(entry.view.rival)))
+  if (
+    !A.some(input.entries, (entry) => !isEntryRow(entry) || entry.view.status === "needs" || O.isSome(entry.view.rival))
+  )
     return actionsQuiet
   let widest = 0
   for (const entry of input.entries) {
@@ -234,10 +236,13 @@ export const actionsFit = (input: {
     const label = O.match(subject, {
       onNone: () => "",
       onSome: (subject) =>
-        O.match(O.fromUndefinedOr(input.columns.find((column) => column.id === subject)), {
-          onNone: () => subject,
-          onSome: (column) => column.label
-        })
+        O.match(
+          A.findFirst(input.columns, (column) => column.id === subject),
+          {
+            onNone: () => subject,
+            onSome: (column) => column.label
+          }
+        )
     })
     const only = O.flatMap(
       O.filter(problem.choices, (picks) => picks.length === 1),
@@ -264,14 +269,15 @@ export const actionsFit = (input: {
                 onSome: () => 128
               }),
             onSome: (present) =>
-              present.reduce(
+              A.reduce(
+                present,
+                0,
                 (total, choice) =>
                   total +
                   xsButton(
                     `Use ${O.match(fix, { onNone: () => choice, onSome: (present) => valueWords(present, choice) })}`,
                     false
-                  ),
-                0
+                  )
               )
           })
     const after = xsButton(

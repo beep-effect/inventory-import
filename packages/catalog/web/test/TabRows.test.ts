@@ -127,9 +127,16 @@ const browser = vi.hoisted(() => {
               const lock = { name, mode }
               held.push(lock)
               return callback(lock).then((answer) => {
-                const index = held.indexOf(lock)
-                if (index >= 0) held.splice(index, 1)
-                for (const waits of [...queued]) if (waits.tryNow()) queued.splice(queued.indexOf(waits), 1)
+                const index = A.findFirstIndex(held, (entry) => entry === lock)
+                O.map(index, (index) => held.splice(index, 1))
+                for (const waits of [...queued]) {
+                  if (!waits.tryNow()) continue
+                  const waiting = A.findFirstIndex(queued, (entry) => entry === waits)
+                  O.match(waiting, {
+                    onNone: () => queued.splice(-1, 1),
+                    onSome: (index) => queued.splice(index, 1)
+                  })
+                }
                 return answer
               })
             }

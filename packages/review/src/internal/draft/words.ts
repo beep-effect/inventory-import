@@ -6,6 +6,7 @@
  * @packageDocumentation
  */
 import { ReviewText } from "../ReviewText.rules.ts"
+import * as Str from "effect/String"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import type {
@@ -19,7 +20,7 @@ import type {
 } from "@inventory/review/ReviewTypes"
 import * as A from "effect/Array"
 import * as R from "effect/Record"
-import { identity } from "effect/Function"
+import { dual, identity } from "effect/Function"
 import { rowName } from "./standing.ts"
 import { TotalCells } from "./totalCells.ts"
 
@@ -38,18 +39,21 @@ export function importSummary(
           tally[decided] += 1
         }
       })
-  return [
-    { label: "With a fix you accepted", count: tally.accepted },
-    { label: "Kept over a row with the same key", count: tally.kept },
-    { label: "With a value you typed or chose", count: tally.edited },
-    { label: "Fixed by a rule", count: tally.auto },
-    { label: "Unchanged from the file", count: tally.plain }
-  ].filter((line) => line.count > 0)
+  return A.filter(
+    [
+      { label: "With a fix you accepted", count: tally.accepted },
+      { label: "Kept over a row with the same key", count: tally.kept },
+      { label: "With a value you typed or chose", count: tally.edited },
+      { label: "Fixed by a rule", count: tally.auto },
+      { label: "Unchanged from the file", count: tally.plain }
+    ],
+    (line) => line.count > 0
+  )
 }
 
 /** The caller's kinds by id. */
 export const kindsOf = (kinds: ReadonlyArray<ProblemKind>): HashMap.HashMap<string, ProblemKind> =>
-  HashMap.fromIterable(kinds.map((kind) => [kind.id, kind] as const))
+  HashMap.fromIterable(A.map(kinds, (kind) => [kind.id, kind] as const))
 
 /**
  * Why a row is where it is, in one sentence for the person: the caller's reason for a row with a problem (whatever
@@ -80,7 +84,7 @@ export const reasonOf = (input: {
   })
 }
 
-const csvField = (text: string): string => (/[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text)
+const csvField = (text: string): string => (/[",\n]/.test(text) ? `"${Str.replace(/"/g, '""')(text)}"` : text)
 
 /** The rows that will not be imported, as CSV with the reason for each, for the person to fix elsewhere. */
 export function heldCsv(input: {
@@ -90,19 +94,22 @@ export function heldCsv(input: {
   readonly words: ReviewWords
 }): string {
   const kinds = kindsOf(input.problemKinds)
-  const lines = [["Row", "Reason", ...input.columns.map((column) => column.label)]]
+  const lines = [["Row", "Reason", ...A.map(input.columns, (column) => column.label)]]
   for (const view of input.views) {
     if (view.status === "ready") continue
     const reason = reasonOf({ view, kinds, words: input.words })
     lines.push([
       rowName(view.row),
       reason,
-      ...input.columns.map((column) =>
+      ...A.map(input.columns, (column) =>
         O.match(TotalCells.text(view.original, column.id), { onNone: () => "", onSome: identity })
       )
     ])
   }
-  return lines.map((line) => line.map(csvField).join(",")).join("\n")
+  return A.join(
+    A.map(lines, (line) => A.join(A.map(line, csvField), ",")),
+    "\n"
+  )
 }
 
 /**
@@ -129,39 +136,56 @@ export const choicesOf = (fix: {
   )
 
 /** What a button that takes `value` says for it: the fix's own words for the value (`why.labels`), else the value. */
-export const valueWords = (
-  fix: {
+export const valueWords = dual<
+  (
+    value: string
+  ) => (fix: {
     readonly to: string
     readonly why: { readonly alternatives: ReadonlyArray<string>; readonly labels: ReadonlyArray<string> }
-  },
-  value: string
-): string => {
+  }) => string,
+  (
+    fix: {
+      readonly to: string
+      readonly why: { readonly alternatives: ReadonlyArray<string>; readonly labels: ReadonlyArray<string> }
+    },
+    value: string
+  ) => string
+>(2, (fix, value) => {
   const at = A.findFirstIndex([fix.to, ...fix.why.alternatives], (candidate) => candidate === value)
   return O.match(
     O.flatMap(at, (at) => A.get(fix.why.labels, at)),
     { onNone: () => value, onSome: (label) => label }
   )
-}
+})
 
 /**
  * The column a pick of `value` writes: the fix's own column, or the one its `why.targets` names for that value.
  *
  * @example columnFor({ column: "isActive", to: "false", why: { alternatives: [""], targets: ["isActive", "discontinuedOn"] } }, "") // "discontinuedOn"
  */
-export const columnFor = (
-  fix: {
+export const columnFor = dual<
+  (
+    value: string
+  ) => (fix: {
     readonly column: string
     readonly to: string
     readonly why: { readonly alternatives: ReadonlyArray<string>; readonly targets: ReadonlyArray<string> }
-  },
-  value: string
-): string => {
+  }) => string,
+  (
+    fix: {
+      readonly column: string
+      readonly to: string
+      readonly why: { readonly alternatives: ReadonlyArray<string>; readonly targets: ReadonlyArray<string> }
+    },
+    value: string
+  ) => string
+>(2, (fix, value) => {
   const at = A.findFirstIndex([fix.to, ...fix.why.alternatives], (candidate) => candidate === value)
   return O.match(
     O.flatMap(at, (at) => A.get(fix.why.targets, at)),
     { onNone: () => fix.column, onSome: (column) => column }
   )
-}
+})
 
 /**
  * A cell's text as its column draws it: through `display`, then with the row's unit after a plain number when the
@@ -169,11 +193,17 @@ export const columnFor = (
  *
  * @example shownWith({ id: "quantityOnHand", label: "On hand", unitFrom: "uom" }, "120", { uom: "EA" }) // "120 EA"
  */
-export const shownWith = (
-  column: { readonly display: ReviewColumn["display"]; readonly unitFrom: ReviewColumn["unitFrom"] },
-  text: string,
-  cells: TotalCells
-): string => {
+export const shownWith = dual<
+  (
+    text: string,
+    cells: TotalCells
+  ) => (column: { readonly display: ReviewColumn["display"]; readonly unitFrom: ReviewColumn["unitFrom"] }) => string,
+  (
+    column: { readonly display: ReviewColumn["display"]; readonly unitFrom: ReviewColumn["unitFrom"] },
+    text: string,
+    cells: TotalCells
+  ) => string
+>(3, (column, text, cells) => {
   if (text === "") return text
   const shown = column.display(text)
   return O.match(column.unitFrom, {
@@ -187,11 +217,11 @@ export const shownWith = (
         }
       })
   })
-}
+})
 
 /** Words in a "Why?" answer, heading excluded. The region's budget is 25. */
 export const whyWords = (why: { readonly basis: Why["basis"]; readonly detail: Why["detail"] }): number => {
-  const count = (text: string) => A.length(A.filter(text.split(/\s+/), (word) => word !== ""))
+  const count = (text: string) => A.length(A.filter(Str.split(text, /\s+/), (word) => word !== ""))
   return count(why.basis) + O.match(why.detail, { onNone: () => 0, onSome: count })
 }
 

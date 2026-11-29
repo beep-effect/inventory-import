@@ -4,6 +4,8 @@
  *
  * @packageDocumentation
  */
+import * as Str from "effect/String"
+import { dual } from "effect/Function"
 import * as A from "effect/Array"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
@@ -47,12 +49,14 @@ type Sniffed = Data.TaggedEnum<{
 const Sniffed = Data.taggedEnum<Sniffed>()
 
 const startsWith = (bytes: Uint8Array, prefix: ReadonlyArray<number>): boolean =>
-  prefix.every((byte, i) => bytes[i] === byte)
+  A.every(prefix, (byte, i) => bytes[i] === byte)
 
 /** True when `bytes` contain `text` as ASCII (a zip entry's name). */
 const contains = (bytes: Uint8Array, text: "[Content_Types].xml"): boolean => {
-  const needle = [...text].map((ch) => ch.charCodeAt(0))
-  const first = text.charCodeAt(0)
+  const needle = new TextEncoder().encode(text)
+  const leading = O.fromUndefinedOr(needle[0])
+  if (O.isNone(leading)) return false
+  const first = leading.value
   outer: for (
     let i = bytes.indexOf(first);
     i !== -1 && i <= bytes.length - needle.length;
@@ -100,12 +104,19 @@ const readPlainTextHeading = S.decodeOption(PlainTextHeading)
  * The file's real format from its first bytes: text to read as CSV, a file that is plainly something else, or an
  * archive (a zip file or an older Office file), which the workbook reader looks inside.
  */
-export const sniff = (fileName: string, bytes: Uint8Array): Sniffed => {
+export const sniff: {
+  (bytes: Uint8Array): (fileName: string) => Sniffed
+  (fileName: string, bytes: Uint8Array): Sniffed
+} = dual(2, (fileName: string, bytes: Uint8Array): Sniffed => {
   if (startsWith(bytes, zip) || startsWith(bytes, ole)) return Sniffed.Archive()
   for (const [magic, what] of others) if (startsWith(bytes, magic)) return refuse(fileName, what, O.none())
   const head = readHeader(new TextDecoder("utf-8").decode(bytes.subarray(0, 512)))
   if (
-    O.exists(head, (head) => head.startsWith("<!doctype html") || head.startsWith("<html") || head.startsWith("<table"))
+    O.exists(
+      head,
+      (head) =>
+        Str.startsWith("<!doctype html")(head) || Str.startsWith("<html")(head) || Str.startsWith("<table")(head)
+    )
   )
     return refuse(
       fileName,
@@ -114,7 +125,7 @@ export const sniff = (fileName: string, bytes: Uint8Array): Sniffed => {
     )
   if (bytes.subarray(0, 4096).includes(0)) return refuse(fileName, "a binary file", O.none())
   return Sniffed.Csv()
-}
+})
 
 /** What an archive is to the person: a workbook to read, or the sentence that says what it is instead. */
 const archiveKind = (fileName: string, bytes: Uint8Array, container: XlsxContainer): Sniffed => {
@@ -176,7 +187,7 @@ const looksLikeTable = (table: SpreadsheetTable): boolean => {
   if (A.some(table.columns, (column) => O.isNone(readPlainTextHeading(column.label)))) return false
   // Rows come padded to the heading's width; the reader's notes name the ones that were short or too long.
   const ragged = A.dedupe(
-    table.notes.filter((note) => note.kind === "shortRows" || note.kind === "extraCells").flatMap((note) => note.rows)
+    A.flatMap(table.notes, (note) => (note.kind === "shortRows" || note.kind === "extraCells" ? note.rows : []))
   )
   return (table.rows.length - ragged.length) * 2 > table.rows.length
 }

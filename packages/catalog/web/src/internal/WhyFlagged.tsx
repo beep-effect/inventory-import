@@ -6,6 +6,8 @@
  *
  * @packageDocumentation
  */
+import * as Str from "effect/String"
+import * as Order from "effect/Order"
 import { Code } from "@inventory/ui/Code"
 import type { ReviewRow } from "@inventory/review/ReviewTypes"
 import * as A from "effect/Array"
@@ -29,7 +31,10 @@ const proposalWords = (proposal: Proposal): string => {
     O.match(A.get(proposal.labels, at), { onNone: () => value, onSome: (label) => label })
   )
   return proposal.confidence === "low"
-    ? `${who} asks: ${values.map((value) => (value === "" ? "empty" : value)).join(" or ")}?`
+    ? `${who} asks: ${A.join(
+        A.map(values, (value) => (value === "" ? "empty" : value)),
+        " or "
+      )}?`
     : `${who} proposes ${values[0] === "" ? "empty" : values[0]} (${proposal.confidence} confidence).`
 }
 
@@ -41,7 +46,8 @@ export function WhyFlagged(props: { readonly rows: ReadonlyArray<ReviewRow>; rea
         A.findFirst(props.current.rows, (candidate) => candidate.id === row.id),
         (reviewed) => {
           // A form-only fix already in force is not a reason the row waits: it is listed under the row's changes.
-          const open = reviewed.problems.filter(
+          const open = A.filter(
+            reviewed.problems,
             (problem) =>
               !O.exists(
                 problem.proposal,
@@ -66,19 +72,25 @@ export function WhyFlagged(props: { readonly rows: ReadonlyArray<ReviewRow>; rea
     <div className="flex flex-col gap-4 text-sm">
       <p>
         {byKind.format(found.length)} {found.length === 1 ? "row" : "rows"}:{" "}
-        {Object.entries(counts)
-          .sort((a, b) => b[1] - a[1])
-          .map(([kind, n]) => `${kindLabel(kind)} ${byKind.format(n)}`)
-          .join(" · ")}
+        {A.join(
+          A.map(
+            A.sort(
+              R.toEntries(counts),
+              Order.mapInput(Order.flip(Order.Number), ([, count]: [string, number]) => count)
+            ),
+            ([kind, n]) => `${kindLabel(kind)} ${byKind.format(n)}`
+          ),
+          " · "
+        )}
       </p>
       <ol className="flex flex-col gap-3">
-        {found.slice(0, listed).map((row) => (
+        {A.map(A.take(found, listed), (row) => (
           <li key={row.id} className="flex flex-col gap-1 border-b pb-3 last:border-b-0">
             <span className="font-medium">
               Row {rowPlace({ rowNumber: row.rowNumber, label: O.map(row.part, (part) => part.label) })}
               {" · "}
-              {row.file.name.trim() === "" ? <span className="text-muted-foreground">no name</span> : row.file.name}
-              {row.file.sku.trim() === "" ? null : (
+              {Str.trim(row.file.name) === "" ? <span className="text-muted-foreground">no name</span> : row.file.name}
+              {Str.trim(row.file.sku) === "" ? null : (
                 <>
                   {" · "}
                   <Code>{row.file.sku}</Code>
@@ -86,7 +98,7 @@ export function WhyFlagged(props: { readonly rows: ReadonlyArray<ReviewRow>; rea
               )}
             </span>
             <ul className="flex flex-col gap-1.5 pl-4">
-              {row.problems.map((problem, at) => (
+              {A.map(row.problems, (problem, at) => (
                 <li
                   key={O.match(problem.field, {
                     onNone: () => `${problem.kind}::${at}`,

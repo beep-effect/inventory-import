@@ -1,4 +1,6 @@
+import * as Str from "effect/String"
 import * as A from "effect/Array"
+import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
@@ -28,14 +30,14 @@ const amountParts = S.decodeUnknownOption(AmountParts)
  * @example costText("TBD") // "TBD"
  */
 export const costText = (text: string): string => {
-  const parts = amountParts(/^(\d+)(?:\.(\d{1,4}))?$/.exec(text.trim()))
+  const parts = amountParts(/^(\d+)(?:\.(\d{1,4}))?$/.exec(Str.trim(text)))
   return O.match(parts, {
     onNone: () => text,
     onSome: ([, whole, fractional]) => {
-      const dollars = whole.replace(/^0+(?=\d)/, "").replace(/\B(?=(\d{3})+$)/g, ",")
+      const dollars = pipe(whole, Str.replace(/^0+(?=\d)/, ""), Str.replace(/\B(?=(\d{3})+$)/g, ","))
       return O.match(fractional, {
         onNone: () => `$${dollars}.00`,
-        onSome: (digits) => `$${dollars}.${digits.replace(/0+$/, "").padEnd(2, "0")}`
+        onSome: (digits) => `$${dollars}.${Str.padEnd(2, "0")(Str.replace(/0+$/, "")(digits))}`
       })
     }
   })
@@ -58,13 +60,12 @@ export const costOf = (cost: UnitCost): string => {
  * @example countText("3911") // "3,911"
  * @example countText("12.5") // "12.5"
  */
-export const countText = (text: string): string =>
-  /^\d+$/.test(text.trim())
-    ? text
-        .trim()
-        .replace(/^0+(?=\d)/, "")
-        .replace(/\B(?=(\d{3})+$)/g, ",")
+export const countText = (text: string): string => {
+  const trimmed = Str.trim(text)
+  return /^\d+$/.test(trimmed)
+    ? pipe(trimmed, Str.replace(/^0+(?=\d)/, ""), Str.replace(/\B(?=(\d{3})+$)/g, ","))
     : text
+}
 
 /**
  * A sum of money to the cent, rounded half up from its digits and never through a float: a stock value, which is a
@@ -73,19 +74,19 @@ export const countText = (text: string): string =>
  * @example totalText("40259038.2675") // "$40,259,038.27"
  */
 export const totalText = (text: string): string => {
-  const parts = amountParts(/^(\d+)(?:\.(\d+))?$/.exec(text.trim()))
+  const parts = amountParts(/^(\d+)(?:\.(\d+))?$/.exec(Str.trim(text)))
   return O.match(parts, {
     onNone: () => text,
     onSome: ([, whole, fractional]) => {
       const cents = O.match(fractional, {
         onNone: () => BigInt(whole) * 100n,
         onSome: (fractional) => {
-          const decimals = fractional.padEnd(3, "0")
-          return BigInt(`${whole}${decimals.slice(0, 2)}`) + (Number(decimals[2]) >= 5 ? 1n : 0n)
+          const decimals = Str.padEnd(3, "0")(fractional)
+          return BigInt(`${whole}${Str.slice(0, 2)(decimals)}`) + (Number(decimals[2]) >= 5 ? 1n : 0n)
         }
       })
-      const digits = cents.toString().padStart(3, "0")
-      return `$${digits.slice(0, -2).replace(/\B(?=(\d{3})+$)/g, ",")}.${digits.slice(-2)}`
+      const digits = Str.padStart(3, "0")(cents.toString())
+      return `$${Str.replace(/\B(?=(\d{3})+$)/g, ",")(Str.slice(0, -2)(digits))}.${Str.slice(-2)(digits)}`
     }
   })
 }
@@ -124,9 +125,17 @@ export const vendorsText = (vendors: ReadonlyArray<VendorShown>): string => {
     A.filter(vendors, (vendor) => vendor.preferred),
     (vendor) => vendor.name
   )
-  const names =
-    preferred.length <= 2 ? preferred.join(" and ") : `${preferred.slice(0, -1).join(", ")} and ${preferred.at(-1)}`
-  return `${vendors.length} · ${preferred.length === 0 ? "none preferred" : `${names} preferred`}`
+  const line = A.match(preferred, {
+    onEmpty: () => "none preferred",
+    onNonEmpty: (names) => {
+      const named =
+        names.length <= 2
+          ? A.join(names, " and ")
+          : `${A.join(A.dropRight(names, 1), ", ")} and ${A.lastNonEmpty(names)}`
+      return `${named} preferred`
+    }
+  })
+  return `${vendors.length} · ${line}`
 }
 
 /** The cell's JSON, or nothing where it is not JSON: the cell then stays as the file has it. */
@@ -163,9 +172,11 @@ export const vendorsCellText = (text: string): string =>
     {
       onNone: () => {
         const names = A.getSomes(
-          A.map(A.fromIterable(text.matchAll(/"vendor_name"\s*:\s*"([^"]+)"/g)), (found) => O.fromUndefinedOr(found[1]))
+          A.map(A.fromIterable(Str.matchAll(/"vendor_name"\s*:\s*"([^"]+)"/g)(text)), (found) =>
+            O.fromUndefinedOr(found[1])
+          )
         )
-        return text.trimStart().startsWith("[") && names.length > 0 ? `Cut off · ${names.join(", ")}` : text
+        return Str.startsWith("[")(Str.trimStart(text)) && names.length > 0 ? `Cut off · ${A.join(names, ", ")}` : text
       },
       onSome: (values) => {
         const vendors: Array<VendorShown> = []
@@ -184,8 +195,4 @@ export const vendorsCellText = (text: string): string =>
  * @example tagsCellText("fragile|oversize") // "fragile, oversize"
  */
 export const tagsCellText = (text: string): string =>
-  text
-    .split("|")
-    .map((tag) => tag.trim())
-    .filter((tag) => tag !== "")
-    .join(", ")
+  pipe(Str.split(text, "|"), A.map(Str.trim), A.filter(Str.isNonEmpty), A.join(", "))

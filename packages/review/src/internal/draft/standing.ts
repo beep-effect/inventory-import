@@ -62,13 +62,16 @@ const allFixable: Fixable = () => true
 
 /** The kinds nothing on this screen can settle, as a test on a kind's id. */
 export const fixableBy = (kinds: ReadonlyArray<ProblemKind>): Fixable => {
-  const not = kinds.filter((kind) => kind.fixable === false).map((kind) => kind.id)
-  return not.length === 0 ? allFixable : (kind) => !not.includes(kind)
+  const not = A.map(
+    A.filter(kinds, (kind) => kind.fixable === false),
+    (kind) => kind.id
+  )
+  return A.isReadonlyArrayEmpty(not) ? allFixable : (kind) => !A.contains(not, kind)
 }
 
 /** Whether the person has said anything about this row. Proposals and group actions leave such rows alone. */
 export const decidedByPerson = (decision: O.Option<RowDecision>): boolean =>
-  O.exists(decision, (d) => isLeftOut(d.place) || keptFlag(d) || Object.keys(d.edits).length > 0)
+  O.exists(decision, (d) => isLeftOut(d.place) || keptFlag(d) || A.isReadonlyArrayNonEmpty(R.keys(d.edits)))
 
 // ---------------------------------------------------------------------------------------------------------------
 // How a row stands
@@ -175,7 +178,7 @@ function build(
   const reverted = O.isSome(decision) ? decision.value.reverted : noColumns
   // Where a fix the person undid or rejected stays rejected (`rejects`), its problem is left without the proposal:
   // the file's value stands and the row waits for a typed value.
-  const gone = (fix: O.Option<Fix>): boolean => rejects && O.exists(fix, (fix) => reverted.includes(fix.column))
+  const gone = (fix: O.Option<Fix>): boolean => rejects && O.exists(fix, (fix) => A.contains(reverted, fix.column))
   const open: Array<Problem> = A.map(O.toArray(row.problem), (problem) =>
     gone(problem.fix) ? withoutFix(problem) : problem
   )
@@ -188,7 +191,7 @@ function build(
   let took = false
 
   for (const fix of row.applied) {
-    if (reverted.includes(fix.column))
+    if (A.contains(reverted, fix.column))
       open.push(
         Problem.make({
           kind: fix.kind,
@@ -198,7 +201,7 @@ function build(
         })
       )
     else {
-      if (accepted.includes(fix.column)) took = true
+      if (A.contains(accepted, fix.column)) took = true
       else auto = true
       marks[fix.column] = {
         state: "applied" as const,
@@ -206,7 +209,7 @@ function build(
         to: fix.to,
         by: sourceOf(fix),
         fix: O.some(fix),
-        accepted: accepted.includes(fix.column)
+        accepted: A.contains(accepted, fix.column)
       }
       cells[fix.column] = fix.to
     }
@@ -221,8 +224,8 @@ function build(
   const own = decidedByPerson(decision)
   for (const candidate of open) {
     const column = candidate.column
-    if (O.exists(column, (column) => Object.hasOwn(edits, column))) continue
-    if (O.isSome(candidate.fix) && accepted.includes(candidate.fix.value.column)) {
+    if (O.exists(column, (column) => R.has(edits, column))) continue
+    if (O.isSome(candidate.fix) && A.contains(accepted, candidate.fix.value.column)) {
       const fix = candidate.fix.value
       marks[fix.column] = {
         state: "applied" as const,
@@ -379,7 +382,7 @@ export function viewRows(input: {
   // Read once into a record, then looked up per row: at 50,000 rows a HashMap lookup per row (twice per decision
   // press, once in `act` and once for the screen) made a press measurably slower. Row ids are the region's own. Each
   // decision is wrapped once here, so a row with none is the one shared `none` and no row allocates on its lookup.
-  const byRow: Readonly<Record<string, O.Option<RowDecision>>> = Object.fromEntries(
+  const byRow: Readonly<Record<string, O.Option<RowDecision>>> = R.fromEntries(
     HashMap.map(decisions, (decision) => O.some(decision))
   )
   // Missing decisions remain None; existing wrapped decisions are reused without copying.
@@ -403,7 +406,7 @@ export function viewRows(input: {
     const decision = decisionOf(rowId)
     if (O.isNone(decision)) return "undecided"
     if (isLeftOut(decision.value.place)) return "gone"
-    if (O.exists(column, (column) => Object.hasOwn(decision.value.edits, column))) return "gone"
+    if (O.exists(column, (column) => R.has(decision.value.edits, column))) return "gone"
     return isKept(decision.value.place) ? "kept" : decidedByPerson(decision) ? "decided" : "undecided"
   }
   const keptOver = MutableHashMap.empty<string, string>()
@@ -438,7 +441,7 @@ export function viewRows(input: {
     keeps: (rowId) => MutableHashSet.has(keeping, rowId),
     name: (rowId) => O.match(MutableHashMap.get(indexed(), rowId), { onNone: () => rowId, onSome: rowName })
   }
-  return input.rows.map((row) => {
+  return A.map(input.rows, (row) => {
     const decision = none ? noDecision : decisionOf(row.id)
     if (
       O.isNone(decision) &&

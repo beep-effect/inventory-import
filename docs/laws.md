@@ -1,7 +1,7 @@
 ---
 type: Standard
 title: "What the type-check and the laws enforce"
-description: "The one compiler profile, its two recorded exceptions, and what fails `bun run check`: absence and defaults, optional properties, indexing, assertions, typed failures, Workers, numbers, Effect 4 only and Effect's collections."
+description: "The one compiler profile, its one recorded exception, and what fails `bun run check`: absence and defaults, optional properties, indexing, assertions, typed failures, Workers, numbers, Effect 4 only and Effect's collections."
 ---
 
 # What the type-check and the laws enforce
@@ -14,19 +14,19 @@ Each law's command and what it refuses are in [Commands](commands.md), the row f
 
 One profile for the whole repository: the root `tsconfig.base.json`, beep-effect's compiler flags and Effect
 language-service severities copied verbatim (the source commit is in its header comment). Every Effect diagnostic is
-an error and suggestions fail the exit code too. Everything new starts on it with no exception. Two recorded
-exceptions exist, and nothing else may:
+an error and suggestions fail the exit code too. Everything new starts on it with no exception. One recorded
+exception exists, and nothing else may:
 
-- **Stage C, own code with screens** (the app's `src/web`; `@inventory/ui`'s own pieces; `@inventory/review`, its
-  gallery fixtures included): `preferEffectArray`, `preferEffectString`, `preferEffectRecord` and
-  `missingPipeableSignature` are off, in each package's `tsconfig.base.json`. Each package counts them against the
-  ceiling in its `strict-ceiling.json` (`bun run beep quality strict`, part of its `check`), which fails when the count
-  is above it, and when it is below it until the ceiling is lowered; `bun run beep quality ceilings` keeps the sum at
-  most 678. The numbers only fall. Write new web code the Effect way anyway.
 - **Stage D, the vendored components and hooks** (`packages/ui/src/components`, `packages/ui/src/hooks`): every rule
   off, permanently.
 
-The same `check` fails if a package's plugin block drifts from the root's outside `overrides`. Server, api, domain and
+Stage C, the screens' own code with `preferEffectArray`, `preferEffectString`, `preferEffectRecord` and
+`missingPipeableSignature` off and counted against ceilings, ended on 2026-11-29 (Benjamin, "native array and string
+methods" in `explorations/ideal-architecture/DECISIONS.md`): its findings were fixed and the packages extend the root
+profile. Only `@inventory/ui` keeps a `tsconfig.base.json`, for stage D, and a `strict-ceiling.json` at 0
+(`bun run beep quality strict`, part of its `check`); `bun run beep quality ceilings` keeps every ceiling's sum at 0.
+
+Its `check` fails if its plugin block drifts from the root's outside `overrides`. Server, api, domain and
 test code have no exception at all, and neither have the packages under `packages/`: the vendored kit passes the full
 profile, its copied tests included, with no override.
 
@@ -98,7 +98,10 @@ profile, its copied tests included, with no override.
   emptiness test is `A.isReadonlyArrayEmpty`, `A.isReadonlyArrayNonEmpty`, `Str.isEmpty` or `Str.isNonEmpty`, never a
   `.length` against zero or one, a `.length` as a condition or a comparison with `""` (`empty-checks:check`); and every
   module opens with a JSDoc header closed by `@packageDocumentation`, never a `//` comment, every source module with
-  one (`module-headers:check`). Both read the vendored ui components too. Each ledger only falls, compared with main's;
+  one (`module-headers:check`). Both read the vendored ui components too. And every list method the type-check's
+  `preferEffectArray` leaves alone (`.includes`, `.slice`, `.at`, `.indexOf`, `.lastIndexOf`, `.sort`, `.reverse`,
+  `.concat`, and `Array.from`/`Array.of`) is an `effect/Array` call (`native-arrays:check`, ID-3), outside the vendored
+  ui components and the `.mjs` scripts, with three byte-reading files named as its exceptions. Each ledger only falls, compared with main's;
   goals/idiom-rules empties them. Given files (`bun run beep laws empty-checks <file>…`), each reads only those and
   refuses only a new place, and in a Claude Code session both read each file as it is edited and name the new line
   and what to write (`.claude/hooks/idioms.sh`, beside `defaults.sh`).

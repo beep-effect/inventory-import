@@ -9,7 +9,7 @@ import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
-import { identity } from "effect/Function"
+import { identity, pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
@@ -45,10 +45,7 @@ const OrganizationSlugStem = S.String.pipe(
     S.String,
     SchemaTransformation.transform({
       decode: (name) => {
-        const stem = name
-          .replace(/[^a-z0-9]+/g, "-")
-          .replace(/^-|-$/g, "")
-          .slice(0, 40)
+        const stem = pipe(name, Str.replace(/[^a-z0-9]+/g, "-"), Str.replace(/^-|-$/g, ""), Str.slice(0, 40))
         return Str.isEmpty(stem) ? "organization" : stem
       },
       encode: identity
@@ -60,7 +57,7 @@ const OrganizationSlugStem = S.String.pipe(
 const slugFor = (name: string) =>
   S.decodeEffect(OrganizationSlugStem)(name).pipe(
     Effect.orDie,
-    Effect.map((stem) => `${stem}-${SecureRandom.uuidV4Unsafe().slice(0, 6)}`)
+    Effect.map((stem) => `${stem}-${Str.takeLeft(SecureRandom.uuidV4Unsafe(), 6)}`)
   )
 
 const roleWord = { admin: "Admin", editor: "Editor", viewer: "Viewer" } as const

@@ -1,3 +1,4 @@
+import * as Str from "effect/String"
 import * as A from "effect/Array"
 import { NotSet } from "@inventory/ui/NotSet"
 import { StatusPill } from "@inventory/ui/StatusPill"
@@ -6,7 +7,7 @@ import type { ReviewWords } from "@inventory/review/ReviewTypes"
 
 /** A cell's text, or "Not set" in grey when the file left it empty. */
 export function Text(props: { readonly value: string }) {
-  return props.value.trim() === "" ? <NotSet /> : <>{props.value}</>
+  return Str.trim(props.value) === "" ? <NotSet /> : <>{props.value}</>
 }
 
 /**

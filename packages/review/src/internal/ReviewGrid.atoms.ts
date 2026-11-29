@@ -256,7 +256,7 @@ const makeGrid: {
     Atom.readable((get) => {
       const visibility = get(table.visibility)
       return HashSet.union(
-        HashSet.fromIterable(Object.keys(visibility).filter((id) => visibility[id] === true)),
+        HashSet.fromIterable(A.filter(R.keys(visibility), (id) => visibility[id] === true)),
         get(region.subjects)
       )
     }),
@@ -270,7 +270,9 @@ const makeGrid: {
   const shownColumns = Atom.readable((get): ReadonlyArray<ReviewColumn> => {
     const visibility = get(table.visibility)
     const columns = A.filter(get(region.input.columns), (column) => visibility[column.id] !== false)
-    return get(reasons) && columns.length > 0 ? [...columns.slice(0, 1), reasonColumn, ...columns.slice(1)] : columns
+    return get(reasons) && A.isReadonlyArrayNonEmpty(columns)
+      ? [A.headNonEmpty(columns), reasonColumn, ...A.drop(columns, 1)]
+      : columns
   })
   // Group headings are drawn in this view: a row under one has no "Why?" of its own.
   const bands = Atom.readable((get) => get(banding) && A.some(get(table.lines), isEntryGroup))
@@ -287,7 +289,7 @@ const makeGrid: {
       const kept = get(keep)
       const fixed = get(statusWidth) + get(actionsWidth)
       const room = get(region.gridRoom)
-      const sized = columns.map((column, index) => ({
+      const sized = A.map(columns, (column, index) => ({
         id: column.id,
         size: column.size,
         need: O.match(A.get(measured, index), {
@@ -298,14 +300,21 @@ const makeGrid: {
         keep: index === 0 || column.id === reasonColumn.id || HashSet.has(kept, column.id)
       }))
       const first = planColumns({ columns: sized, fixed, room })
-      const detailed = first.folded.some((id) => columns.find((column) => column.id === id)?.under !== true)
+      const detailed = A.some(
+        first.folded,
+        (id) =>
+          !O.exists(
+            A.findFirst(columns, (column) => column.id === id),
+            (column) => column.under === true
+          )
+      )
       // Rows with a detail carry a button before their number: a first column sized to its values makes room for it.
       return O.match(
         O.filter(A.head(sized), (head) => detailed && head.size === "fit"),
         {
           onNone: () => first,
           onSome: (head) =>
-            planColumns({ columns: [{ ...head, need: head.need + expander }, ...sized.slice(1)], fixed, room })
+            planColumns({ columns: [{ ...head, need: head.need + expander }, ...A.drop(sized, 1)], fixed, room })
         }
       )
     }),
@@ -330,7 +339,7 @@ const makeGrid: {
     const open = get(expanded)
     return get(parts).folded.length === 0 || HashSet.size(open) === 0
       ? lines
-      : lines.flatMap((entry): ReadonlyArray<Line> =>
+      : A.flatMap(lines, (entry): ReadonlyArray<Line> =>
           isEntryRow(entry) && HashSet.has(open, entry.view.row.id)
             ? [entry, Opened.Detail({ view: entry.view })]
             : [entry]

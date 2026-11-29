@@ -1,5 +1,6 @@
 import { ReviewText } from "./ReviewText.rules.ts"
 import { refCallback } from "./browser.ts"
+import * as A from "effect/Array"
 import { identity } from "effect/Function"
 import { CellMark } from "@inventory/review/ReviewTypes"
 import * as O from "effect/Option"
@@ -571,7 +572,15 @@ export function GroupChange(props: {
             ) : (
               <ProposedChip>{O.match(group.label, { onNone: () => group.to, onSome: (label) => label })}</ProposedChip>
             ),
-          onSome: (present) => <span>{present.map((choice) => valueWords(group, choice)).join(" or ")}?</span>
+          onSome: (present) => (
+            <span>
+              {A.join(
+                A.map(present, (choice) => valueWords(group, choice)),
+                " or "
+              )}
+              ?
+            </span>
+          )
         })
       )}
     </span>
@@ -631,7 +640,7 @@ export function WhyBody(props: {
             Undo this fix
           </Button>
         ) : O.isSome(choices) && props.onPick !== undefined ? (
-          choices.value.map((value) => (
+          A.map(choices.value, (value) => (
             <Button
               key={value}
               variant="secondary"

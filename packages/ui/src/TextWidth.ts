@@ -7,6 +7,8 @@
  * @packageDocumentation
  */
 
+import { dual } from "effect/Function"
+import * as Str from "effect/String"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 
@@ -32,20 +34,14 @@ const fontFamilies = (): FontFamilies =>
     onNone: () => {
       const style = getComputedStyle(document.documentElement)
       const read = {
-        sans: O.match(
-          O.liftPredicate(style.getPropertyValue("--font-sans"), (value) => value.length > 0),
-          {
-            onNone: () => "sans-serif",
-            onSome: (value) => value
-          }
-        ),
-        mono: O.match(
-          O.liftPredicate(style.getPropertyValue("--font-mono"), (value) => value.length > 0),
-          {
-            onNone: () => "monospace",
-            onSome: (value) => value
-          }
-        )
+        sans: O.match(O.liftPredicate(style.getPropertyValue("--font-sans"), Str.isNonEmpty), {
+          onNone: () => "sans-serif",
+          onSome: (value) => value
+        }),
+        mono: O.match(O.liftPredicate(style.getPropertyValue("--font-mono"), Str.isNonEmpty), {
+          onNone: () => "monospace",
+          onSome: (value) => value
+        })
       }
       families = O.some(read)
       return read
@@ -56,11 +52,16 @@ const cache = MutableHashMap.empty<string, number>()
 /** The table's text size (`--text-table` in `index.css`), in pixels. */
 const tableTextSize = 13
 
+type TextWidthOptions = { readonly medium: boolean; readonly mono: boolean }
+
 /**
  * The width of `text` in the table's face: the text face, or the mono face a SKU is set in; `medium` is the weight
  * a proposed value's chip uses. The same text is measured once.
  */
-export const textWidth = (text: string, options: { readonly medium: boolean; readonly mono: boolean }): number => {
+export const textWidth: {
+  (options: TextWidthOptions): (text: string) => number
+  (text: string, options: TextWidthOptions): number
+} = dual(2, (text: string, options: TextWidthOptions): number => {
   const medium = options.medium
   const mono = options.mono
   const key = `${medium ? "m" : "r"}${mono ? "c" : "t"}${text}`
@@ -78,4 +79,4 @@ export const textWidth = (text: string, options: { readonly medium: boolean; rea
         }
       })
   })
-}
+})

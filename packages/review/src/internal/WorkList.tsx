@@ -1,4 +1,5 @@
 import { viewport, firstChild } from "./browser.ts"
+import * as A from "effect/Array"
 import * as O from "effect/Option"
 import { CheckIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react"
 import { useAtomValue } from "@effect/atom-react"
@@ -23,7 +24,7 @@ export function WorkList(props: {
   readonly onPick: (kindId: string) => void
   readonly mode: "rail" | "chips"
 }) {
-  const items = props.items.map((item) => (
+  const items = A.map(props.items, (item) => (
     <ToggleGroupItem
       key={item.kind.id}
       value={item.kind.id}

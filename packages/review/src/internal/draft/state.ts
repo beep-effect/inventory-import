@@ -5,6 +5,8 @@
  * @packageDocumentation
  */
 import { ReviewDecision } from "@inventory/review/ReviewDecision"
+import * as A from "effect/Array"
+import * as R from "effect/Record"
 import * as HashMap from "effect/HashMap"
 import { DraftStep, ReviewDraft } from "@inventory/review/ReviewTypes"
 import type { ReviewRow, ReviewState, RowDecision, SavedDecisions, UndoStep } from "@inventory/review/ReviewTypes"
@@ -19,18 +21,18 @@ export function proposing(rows: ReadonlyArray<ReviewRow>): ReviewState {
   const decisions: Array<readonly [string, RowDecision]> = []
   for (const row of rows) {
     if (row.applied.length > 0) {
-      decisions.push([row.id, ReviewDecision.make({ reverted: row.applied.map((fix) => fix.column) })])
+      decisions.push([row.id, ReviewDecision.make({ reverted: A.map(row.applied, (fix) => fix.column) })])
     }
   }
   return { decisions: HashMap.fromIterable(decisions), undo: [], redo: [] }
 }
 
 /** The decisions as plain data, for whoever keeps them: the state's decisions and nothing of its undo history. */
-export const saved = (state: ReviewState): SavedDecisions => Object.fromEntries(state.decisions)
+export const saved = (state: ReviewState): SavedDecisions => R.fromEntries(state.decisions)
 
 /** A review started from decisions kept as plain data: the same decisions, and a new undo history. */
 export const restored = (decisions: SavedDecisions): ReviewState => ({
-  decisions: HashMap.fromIterable(Object.entries(decisions)),
+  decisions: HashMap.fromIterable(R.toEntries(decisions)),
   undo: [],
   redo: []
 })
@@ -38,13 +40,13 @@ export const restored = (decisions: SavedDecisions): ReviewState => ({
 const toDraftStep = (step: UndoStep): DraftStep =>
   DraftStep.make({
     label: step.label,
-    before: [...step.before].map(([rowId, decision]) => [rowId, decision] as const),
+    before: A.map(A.fromIterable(step.before), ([rowId, decision]) => [rowId, decision] as const),
     focus: step.focus
   })
 
 const fromDraftStep = (step: DraftStep): UndoStep => ({
   label: step.label,
-  before: HashMap.fromIterable(step.before.map(([rowId, decision]) => [rowId, decision] as const)),
+  before: HashMap.fromIterable(A.map(step.before, ([rowId, decision]) => [rowId, decision] as const)),
   focus: step.focus
 })
 
@@ -55,8 +57,8 @@ const fromDraftStep = (step: DraftStep): UndoStep => ({
 export const toDraft = (state: ReviewState): ReviewDraft =>
   ReviewDraft.make({
     decisions: saved(state),
-    undo: state.undo.map(toDraftStep),
-    redo: state.redo.map(toDraftStep)
+    undo: A.map(state.undo, toDraftStep),
+    redo: A.map(state.redo, toDraftStep)
   })
 
 /**
@@ -64,7 +66,7 @@ export const toDraft = (state: ReviewState): ReviewDraft =>
  * the last step taken before it.
  */
 export const fromDraft = (draft: ReviewDraft): ReviewState => ({
-  decisions: HashMap.fromIterable(Object.entries(draft.decisions)),
-  undo: draft.undo.map(fromDraftStep),
-  redo: draft.redo.map(fromDraftStep)
+  decisions: HashMap.fromIterable(R.toEntries(draft.decisions)),
+  undo: A.map(draft.undo, fromDraftStep),
+  redo: A.map(draft.redo, fromDraftStep)
 })

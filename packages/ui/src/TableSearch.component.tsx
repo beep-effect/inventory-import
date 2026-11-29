@@ -1,3 +1,4 @@
+import * as A from "effect/Array"
 import * as S from "effect/Schema"
 import { dual } from "effect/Function"
 import * as SchemaTransformation from "effect/SchemaTransformation"
@@ -35,7 +36,7 @@ const typingPause = 300
 // Whether a key pressed here belongs to a field the person is typing in, where "/" is a character.
 const typingIn = (target: EventTarget | null) =>
   target instanceof HTMLElement &&
-  (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))
+  (target.isContentEditable || A.contains(["INPUT", "TEXTAREA", "SELECT"], target.tagName))
 
 /** What the person typed, and the search the table held when they typed it. */
 interface Typed {

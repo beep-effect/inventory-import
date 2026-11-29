@@ -1,3 +1,4 @@
+import * as A from "effect/Array"
 import { Dom } from "./internal/dom.adapter.ts"
 import { parameter } from "./internal/browser.ts"
 import { useAtomMount, useAtomSet, useAtomValue } from "@effect/atom-react"
@@ -213,7 +214,7 @@ export function ImportPage() {
     <>
       <div className="min-w-0 flex-1">
         <StepperList id="import-steps">
-          {steps.map((entry) => (
+          {A.map(steps, (entry) => (
             <StepperItem key={entry.value} value={entry.value} disabled={!reachable(entry.value)}>
               {/* Only the current step shows its name: the others are a number with the name for a screen
                   reader and on hover, because every word here counts against the screen's budget. */}
@@ -231,7 +232,10 @@ export function ImportPage() {
     </>
   )
   // Keyed by which steps can be reached: the stepper renumbers a step whose `disabled` changes after mount.
-  const stepsKey = steps.map((entry) => reachable(entry.value)).join()
+  const stepsKey = A.join(
+    A.map(steps, (entry) => `${reachable(entry.value)}`),
+    ","
+  )
 
   return (
     <Stepper value={step} onValueChange={go} aria-label="Import steps" className="flex h-full flex-col">

@@ -13,6 +13,7 @@ import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 import * as HttpClientError from "effect/http/HttpClientError"
 import * as HttpApiError from "effect/http-api/HttpApiError"
 import * as RpcClientError from "effect/rpc/RpcClientError"
@@ -110,9 +111,7 @@ const reasonOf = (error: unknown): O.Option<string> =>
   P.hasProperty(error, "reason") ? O.liftPredicate(error.reason, S.is(NonblankReason)) : O.none()
 
 const FieldWords = S.String.pipe(
-  S.decode(
-    SchemaTransformation.transform({ decode: (key) => key.replace(/([a-z])([A-Z])/g, "$1 $2"), encode: (key) => key })
-  ),
+  S.decode(SchemaTransformation.transform({ decode: Str.replace(/([a-z])([A-Z])/g, "$1 $2"), encode: (key) => key })),
   S.decode(SchemaTransformation.toLowerCase())
 ).annotate({ description: "A request field key in readable words." })
 const ProblemSentence = S.String.pipe(
@@ -129,10 +128,6 @@ const ProblemSentence = S.String.pipe(
 const readFieldWords = S.decodeOption(FieldWords)
 const readProblemSentence = S.decodeOption(ProblemSentence)
 
-/** A request field's last path segment, made readable. */
-const fieldWords = (path: ReadonlyArray<string | number>): O.Option<string> =>
-  O.flatMap(A.findLast(path, P.isString), readFieldWords)
-
 /**
  * Every problem of a refused request, one sentence each, all at once. `fields` names the screen's fields in its own
  * words (`{ action: "Action" }`); a field it does not name is said from its key.
@@ -141,20 +136,19 @@ const requestProblems: {
   (fields: Readonly<Record<string, string>>): (error: unknown) => ReadonlyArray<string>
   (error: unknown, fields: Readonly<Record<string, string>>): ReadonlyArray<string>
 } = dual(2, (error: unknown, fields: Readonly<Record<string, string>>): ReadonlyArray<string> => {
-  if (!P.hasProperty(error, "errors") || !Array.isArray(error.errors)) return []
+  if (!P.hasProperty(error, "errors") || !A.isArray(error.errors)) return []
   const seen: Array<string> = []
   for (const issue of error.errors) {
-    if (!P.hasProperty(issue, "path") || !Array.isArray(issue.path)) continue
-    const path = issue.path.filter((segment): segment is string | number => typeof segment !== "object")
-    const key = A.findLast(path, P.isString)
+    if (!P.hasProperty(issue, "path") || !A.isArray(issue.path)) continue
+    const key = A.findLast(issue.path, P.isString)
     const label = O.orElse(O.match(key, { onNone: () => R.get(fields, ""), onSome: (key) => R.get(fields, key) }), () =>
-      fieldWords(path)
+      O.flatMap(key, readFieldWords)
     )
     const sentence = O.match(O.flatMap(label, readProblemSentence), {
       onNone: () => "A value was not accepted. Check it and try again.",
       onSome: (sentence) => sentence
     })
-    if (!seen.includes(sentence)) seen.push(sentence)
+    if (!A.contains(seen, sentence)) seen.push(sentence)
   }
   return seen
 })

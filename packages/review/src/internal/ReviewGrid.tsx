@@ -61,9 +61,9 @@ function MatchSelect(props: {
         <NativeSelectOption value="" disabled>
           Match {props.column.label}
         </NativeSelectOption>
-        {match.candidates.map((candidate) => (
+        {A.map(match.candidates, (candidate) => (
           <NativeSelectOption key={candidate.source} value={candidate.source}>
-            {candidate.source} ({candidate.samples.join(", ")})
+            {candidate.source} ({A.join(candidate.samples, ", ")})
           </NativeSelectOption>
         ))}
       </NativeSelect>
@@ -129,11 +129,19 @@ export function ReviewGrid(props: GridProps) {
   const span = columns.length + (showStatus ? 2 : 1)
   // The flex column is drawn without a width and takes what the others leave, so rounding never opens a gap.
   const widthOf = (id: string): number | undefined =>
-    O.contains(plan.flex, id) ? undefined : plan.shown.find((shown) => shown.id === id)?.width
+    O.contains(plan.flex, id)
+      ? undefined
+      : O.match(
+          A.findFirst(plan.shown, (shown) => shown.id === id),
+          {
+            onNone: () => undefined,
+            onSome: (shown) => shown.width
+          }
+        )
   const widths = [
     O.match(A.head(columns), { onNone: () => widthOf(""), onSome: (column) => widthOf(column.id) }),
     ...(showStatus ? [statusWidth] : []),
-    ...columns.slice(1).map((column) => widthOf(column.id)),
+    ...A.map(A.drop(columns, 1), (column) => widthOf(column.id)),
     actionsWidth
   ]
   return (
@@ -147,7 +155,7 @@ export function ReviewGrid(props: GridProps) {
       >
         <StickyTableHeader>
           <StickyTableRow aria-rowindex={1}>
-            {columns.map((column, index) => {
+            {A.map(columns, (column, index) => {
               const sortable = column.id === reasonColumn.id ? O.none() : TanStackTable.column(props.table, column.id)
               return (
                 <Fragment key={column.id}>
@@ -194,9 +202,9 @@ export function ReviewGrid(props: GridProps) {
         </StickyTableHeader>
         <StickyTableBody>
           {props.loading ? (
-            Array.from({ length: 14 }, (_, index) => (
+            A.makeBy(14, (index) => (
               <StickyTableRow key={index}>
-                {Array.from({ length: span }, (_, at) => (
+                {A.makeBy(span, (at) => (
                   <StickyTableCell key={at}>
                     {at === span - 1 ? null : (
                       <Skeleton
@@ -218,7 +226,7 @@ export function ReviewGrid(props: GridProps) {
           ) : (
             <>
               {padTop > 0 ? <StickyTableFill span={span} height={padTop} /> : null}
-              {items.map((item) => {
+              {A.map(items, (item) => {
                 const entry = TanStackVirtual.entry(entries, item.index)
                 if (O.isNone(entry)) return null
                 return lineMatch<ReactNode>(entry.value, {
@@ -255,7 +263,13 @@ export function ReviewGrid(props: GridProps) {
                     <GroupRow
                       key={`group:${heading.id}`}
                       group={heading}
-                      display={allColumns.find((column) => column.id === heading.column)?.display}
+                      display={O.match(
+                        A.findFirst(allColumns, (column) => column.id === heading.column),
+                        {
+                          onNone: () => undefined,
+                          onSome: (column) => column.display
+                        }
+                      )}
                       applied={applied}
                       span={span}
                       index={item.index}

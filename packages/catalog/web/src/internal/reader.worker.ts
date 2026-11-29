@@ -76,7 +76,7 @@ const read = ({ file, sheet }: ReadRequest) =>
       if (stringify(head).length > maxChunkChars) {
         return refuse(fileProblem.tooLong({ fileName: head.fileName, part: "headings" }))
       }
-      if (chunks.some((chunk) => stringify(chunk).length > maxChunkChars)) {
+      if (A.some(chunks, (chunk) => stringify(chunk).length > maxChunkChars)) {
         return refuse(fileProblem.tooLong({ fileName: head.fileName, part: "cells" }))
       }
       post(
@@ -89,7 +89,7 @@ const read = ({ file, sheet }: ReadRequest) =>
           })
         })
       )
-      chunks.forEach((chunk, seq) => post(ReadMessage.Chunk({ seq, rows: chunk })))
+      A.forEach(chunks, (chunk, seq) => post(ReadMessage.Chunk({ seq, rows: chunk })))
       post(ReadMessage.Done())
     })
   )

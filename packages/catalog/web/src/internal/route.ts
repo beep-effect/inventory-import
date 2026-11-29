@@ -3,6 +3,7 @@
  *
  * @packageDocumentation
  */
+import { dual } from "effect/Function"
 import { parameter } from "./browser.ts"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
@@ -21,4 +22,7 @@ export const importInAddress = (
 }
 
 /** The address of an import's step ("/?import=…&step=review"). */
-export const importAddress = (id: string, step: string): string => `/?import=${encodeURIComponent(id)}&step=${step}`
+export const importAddress: {
+  (step: string): (id: string) => string
+  (id: string, step: string): string
+} = dual(2, (id: string, step: string): string => `/?import=${encodeURIComponent(id)}&step=${step}`)

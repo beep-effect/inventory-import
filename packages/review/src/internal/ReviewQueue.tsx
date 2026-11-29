@@ -108,7 +108,7 @@ const makeQueue = (region: Region): Queue => {
     place,
     decisions,
     labels: Atom.map(region.input.columns, (columns) =>
-      HashMap.fromIterable(columns.map((column) => [column.id, column.label] as const))
+      HashMap.fromIterable(A.map(columns, (column) => [column.id, column.label] as const))
     ),
     card: Atom.readable((get): Card => {
       const list = get(decisions)
@@ -165,16 +165,22 @@ const nameOf = (view: RowView, first: O.Option<ReviewColumn>): string => {
 
 /** One line of context under the name: the columns the caller marked, with their labels; a code in its own face. */
 const contextOf = (view: RowView, columns: ReadonlyArray<ReviewColumn>, skip: string | undefined): ReactNode =>
-  columns
-    .filter((column) => column.context === true && column.id !== skip && cellText(view.cells, column.id) !== "")
-    .slice(0, 3)
-    .map((column, at) => (
+  A.map(
+    A.take(
+      A.filter(
+        columns,
+        (column) => column.context === true && column.id !== skip && cellText(view.cells, column.id) !== ""
+      ),
+      3
+    ),
+    (column, at) => (
       <Fragment key={column.id}>
         {at === 0 ? "" : " · "}
         {column.label}{" "}
         <ColumnText column={column}>{shownWith(column, cellText(view.cells, column.id), view.cells)}</ColumnText>
       </Fragment>
-    ))
+    )
+  )
 
 const first = { "data-first-action": "" }
 
@@ -231,8 +237,14 @@ const cardKey = Entry.match({
 
 function GroupCard(props: CardProps & { readonly group: FixGroup }) {
   const { group, actions, groupActions } = props
-  const columnOf = (id: string | undefined) => props.columns.find((column) => column.id === id)
-  const n = group.rowIds.filter((rowId) => !HashSet.has(props.excluded, rowId)).length
+  const column = O.match(
+    A.findFirst(props.columns, (column) => column.id === group.column),
+    {
+      onNone: () => undefined,
+      onSome: (column) => column
+    }
+  )
+  const n = A.filter(group.rowIds, (rowId) => !HashSet.has(props.excluded, rowId)).length
   const choices = choicesOf(group)
   return (
     <Item variant="outline" className="w-full min-w-0">
@@ -242,7 +254,7 @@ function GroupCard(props: CardProps & { readonly group: FixGroup }) {
       </ItemHeader>
       <ItemContent className="min-w-0">
         <ItemTitle>
-          <GroupChange group={group} display={columnOf(group.column)?.display} />
+          <GroupChange group={group} display={column?.display} />
         </ItemTitle>
         <WhySheet title="Why this change?" about="What the proposal is based on">
           <p>
@@ -265,7 +277,7 @@ function GroupCard(props: CardProps & { readonly group: FixGroup }) {
             ),
             onSome: (present) => (
               <ButtonGroup aria-label={`Choose for ${n === 1 ? "the row" : `all ${n} rows`}`} className="w-full">
-                {present.map((choice, at) => (
+                {A.map(present, (choice, at) => (
                   <Button
                     key={choice}
                     variant="outline"
@@ -294,7 +306,7 @@ function GroupCard(props: CardProps & { readonly group: FixGroup }) {
             </Button>
           </div>
           <ul className="flex min-w-0 flex-col border-t pt-1">
-            {group.rowIds.map((rowId) =>
+            {A.map(group.rowIds, (rowId) =>
               O.match(actions.peek(rowId), {
                 onNone: () => null,
                 onSome: (view) => {
@@ -316,10 +328,7 @@ function GroupCard(props: CardProps & { readonly group: FixGroup }) {
                           </span>
                         </span>
                         <span className="flex-none font-normal text-muted-foreground">
-                          <ColumnText column={columnOf(group.column)}>
-                            {cellText(view.original, group.column)}
-                          </ColumnText>{" "}
-                          →{" "}
+                          <ColumnText column={column}>{cellText(view.original, group.column)}</ColumnText> →{" "}
                           {/* Each row's own new value: under a `label` the rows of one group end in different values. */}
                           {O.match(choices, {
                             onNone: () =>
@@ -345,11 +354,17 @@ function GroupCard(props: CardProps & { readonly group: FixGroup }) {
 
 function RowCard(props: CardProps & { readonly view: RowView }) {
   const { view, actions, labels } = props
-  const columnOf = (id: string | undefined) => props.columns.find((column) => column.id === id)
   const nameColumn = props.columns[0]
   const name = nameOf(view, A.head(props.columns))
   const problem = view.problem
   const subject = O.flatMap(problem, (problem) => problem.column)
+  const column = O.match(
+    O.flatMap(subject, (id) => A.findFirst(props.columns, (column) => column.id === id)),
+    {
+      onNone: () => undefined,
+      onSome: (column) => column
+    }
+  )
   const mark = O.flatMap(subject, (column) => R.get(view.marks, column))
   const fix = O.map(O.filter(mark, isCellMarkProposed), (mark) => mark.fix)
   const choices = O.flatMap(fix, choicesOf)
@@ -375,7 +390,7 @@ function RowCard(props: CardProps & { readonly view: RowView }) {
   if (O.isSome(picks) && O.isSome(subject)) {
     // A pick with no default: every choice is the same outline button; a suggestion says so in words.
     main = O.some(
-      picks.value.map((pick, at) => (
+      A.map(picks.value, (pick, at) => (
         <Button
           key={pick.value}
           variant="outline"
@@ -391,7 +406,7 @@ function RowCard(props: CardProps & { readonly view: RowView }) {
   } else if (O.isSome(fix) && O.isSome(choices) && !weakGuess(fix.value)) {
     main = O.some(
       <ButtonGroup aria-label={`${label} for ${name}`} className="w-full">
-        {choices.value.map((choice, at) => (
+        {A.map(choices.value, (choice, at) => (
           <Button
             key={choice}
             variant="outline"
@@ -505,10 +520,10 @@ function RowCard(props: CardProps & { readonly view: RowView }) {
         {O.isNone(subject) || O.contains(subject, nameColumn?.id) ? null : (
           <p className="flex flex-wrap items-center gap-x-2 text-sm">
             <span className="text-muted-foreground">{label}</span>
-            <ColumnText column={columnOf(subject.value)}>
+            <ColumnText column={column}>
               <CellValue
                 value={cellText(view.cells, subject.value)}
-                display={columnOf(subject.value)?.display}
+                display={column?.display}
                 mark={mark}
                 empty={<span className="text-destructive">Empty</span>}
               />
@@ -559,7 +574,7 @@ function RowCard(props: CardProps & { readonly view: RowView }) {
             </Button>
           ) : (
             // The caller's own answer for the row: each answer in full words, as on a desk.
-            others.value.map((answer) =>
+            A.map(others.value, (answer) =>
               OtherAnswer.$match(answer, {
                 Type: () =>
                   O.match(subject, {
@@ -678,7 +693,7 @@ function QueueBody(props: QueueProps & { readonly region: Region }) {
   }
 
   if (!props.deciding || readOnly) {
-    const rows = list.slice(0, shown)
+    const rows = A.take(list, shown)
     return (
       <div
         role="region"
@@ -690,7 +705,7 @@ function QueueBody(props: QueueProps & { readonly region: Region }) {
           <div className="py-10 text-center text-sm text-muted-foreground">{props.empty}</div>
         ) : (
           <ItemGroup>
-            {rows.map((view) => (
+            {A.map(rows, (view) => (
               <Item key={view.row.id} size="sm" data-row-id={view.row.id}>
                 <ItemContent className="min-w-0">
                   <ItemTitle>{nameOf(view, A.head(columns))}</ItemTitle>

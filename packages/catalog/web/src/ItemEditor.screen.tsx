@@ -77,7 +77,7 @@ function FromTheFile(props: { readonly item: StoredItem }) {
     <dl className="flex flex-col gap-2 text-sm">
       <div className="flex gap-2">
         <dt className="w-24 shrink-0 text-muted-foreground">Tags</dt>
-        <dd>{item.tags.length === 0 ? <NotSet /> : item.tags.join(", ")}</dd>
+        <dd>{item.tags.length === 0 ? <NotSet /> : A.join(item.tags, ", ")}</dd>
       </div>
       <div className="flex gap-2">
         <dt className="w-24 shrink-0 text-muted-foreground">Dimensions</dt>
@@ -92,7 +92,7 @@ function FromTheFile(props: { readonly item: StoredItem }) {
             <NotSet />
           ) : (
             <ul className="flex flex-col gap-1">
-              {item.vendors.map((vendor, index) => (
+              {A.map(item.vendors, (vendor, index) => (
                 <li key={`${vendor.vendorName}:${index}`}>
                   <span className="font-medium">{vendor.vendorName}</span>
                   {vendor.isPreferred ? " · preferred" : ""}
@@ -396,7 +396,7 @@ export function ItemEditor(props: {
                     O.map(S.decodeUnknownOption(Category)(event.target.value), (category) => set("category", category))
                   }}
                 >
-                  {categories.map((category) => (
+                  {A.map(categories, (category) => (
                     <NativeSelectOption key={category} value={category}>
                       {category}
                     </NativeSelectOption>
@@ -412,7 +412,7 @@ export function ItemEditor(props: {
                     O.map(S.decodeUnknownOption(Uom)(event.target.value), (uom) => set("uom", uom))
                   }}
                 >
-                  {uoms.map((uom) => (
+                  {A.map(uoms, (uom) => (
                     <NativeSelectOption key={uom} value={uom}>
                       {uom}
                     </NativeSelectOption>
