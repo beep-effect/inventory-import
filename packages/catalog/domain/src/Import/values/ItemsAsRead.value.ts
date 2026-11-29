@@ -88,17 +88,6 @@ export declare namespace ItemsAsRead {
   }
 }
 
-/** `ItemsAsRead` as it is encoded. */
-export declare namespace ItemsAsRead {
-  export interface Encoded {
-    readonly asked: boolean
-    readonly keys: ReadonlyArray<string>
-    readonly items: ReadonlyArray<{ readonly id: string; readonly revision: number }>
-    readonly created: ReadonlyArray<{ readonly rowNumber: number; readonly part: number }>
-    readonly suggestions: ReadonlyArray<string>
-  }
-}
-
 /** A judgement that did not ask the file's review: it read nothing, so nothing can overtake it. */
 export const noItemsRead: ItemsAsRead = ItemsAsRead.make({
   asked: false,
