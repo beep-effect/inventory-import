@@ -305,6 +305,31 @@ describe("displayed text", () => {
     expect(XlsxCell.shown(date(46_085, '"";yyyy'), "1900")).toEqual(O.some(""))
   })
 
+  it("reads date literals, skips fill characters and ignores non-elapsed bracket blocks", () => {
+    expect(XlsxCell.shown(date(61, 'yyyy "day; hour"\\d_0*x[Blue]f'), "1900")).toEqual(O.some("1900 day; hourd f"))
+    expect(XlsxCell.shown(date(61, 'yyyy" open'), "1900")).toEqual(O.some("1900 open"))
+    expect(XlsxCell.shown(date(61, "yyyy\\"), "1900")).toEqual(O.some("1900"))
+    expect(XlsxCell.shown(date(61, "yyyy[Blue"), "1900")).toEqual(O.some("1900"))
+  })
+
+  it("renders either meridiem spelling and shows a bare A as text", () => {
+    const morning = 61 + 2 / 24
+    const afternoon = 61 + 14 / 24
+    expect(XlsxCell.shown(date(morning, "h am/pm"), "1900")).toEqual(O.some("2 AM"))
+    expect(XlsxCell.shown(date(afternoon, "h am/pm"), "1900")).toEqual(O.some("2 PM"))
+    expect(XlsxCell.shown(date(morning, "h a/P"), "1900")).toEqual(O.some("2 a"))
+    expect(XlsxCell.shown(date(afternoon, "h A/p"), "1900")).toEqual(O.some("2 p"))
+    expect(XlsxCell.shown(date(afternoon, "h A mm"), "1900")).toEqual(O.some("14 A 03"))
+  })
+
+  it("reads a month run as minutes after hours or before seconds", () => {
+    const serial = 61 + (14 * 3_600 + 34 * 60 + 56) / 86_400
+    expect(XlsxCell.shown(date(serial, "MM/DD hH:mm:ss"), "1900")).toEqual(O.some("03/01 14:34:56"))
+    expect(XlsxCell.shown(date(serial, 'mm ":" mm:ss'), "1900")).toEqual(O.some("34 : 34:56"))
+    expect(XlsxCell.shown(date(serial, 'mm "at" AM/PM:ss'), "1900")).toEqual(O.some("34 at PM:56"))
+    expect(XlsxCell.shown(date(serial, "mm/dd ss"), "1900")).toEqual(O.some("03/01 56"))
+  })
+
   it("leaves serial zero without a date display when the format has a zero section", () => {
     const code = 'yyyy-mm-dd;yyyy-mm-dd;"zero"'
     expect(XlsxCell.shown(date(0, code), "1900")).toEqual(O.none())
@@ -316,6 +341,7 @@ describe("displayed text", () => {
     expect(XlsxCell.shown(number(1200, "0.00E+00"), "1900")).toEqual(O.none())
     expect(XlsxCell.shown(number(-5, "#,##0 ;(#,##0)"), "1900")).toEqual(O.none())
     expect(XlsxCell.shown(date(1.5, "[h]:mm:ss"), "1900")).toEqual(O.none())
+    expect(XlsxCell.shown(date(61, "yyyy@"), "1900")).toEqual(O.none())
     expect(XlsxCell.shown(XlsxCell.make({ column: 0, value: XlsxText.make({ text: "a" }) }), "1900")).toEqual(O.none())
   })
   it("knows Excel's built-in formats by id", () => {
