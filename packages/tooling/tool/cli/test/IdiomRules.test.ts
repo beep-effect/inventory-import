@@ -12,9 +12,17 @@ import {
   emptyChecksSpec,
   moduleHeaders,
   moduleHeadersSentence,
-  moduleHeadersSpec
+  moduleHeadersSpec,
+  nativeArrays,
+  nativeArraysSentence,
+  nativeArraysSpec
 } from "../src/commands/Laws/IdiomRules.check.ts"
-import { emptinessTests, headersBroken, isSourceModule } from "../src/commands/Laws/internal/idiomsCode.ts"
+import {
+  emptinessTests,
+  headersBroken,
+  isSourceModule,
+  nativeArrayCalls
+} from "../src/commands/Laws/internal/idiomsCode.ts"
 import { readListed } from "../src/commands/Laws/internal/listed.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
@@ -33,6 +41,8 @@ const header = "/**\n * What the module is for.\n *\n * @packageDocumentation\n 
 const empties = (source: string) => readListed({ file: "packages/x/src/a.ts", source }, emptinessTests).found
 
 const headers = (file: string, source: string) => readListed({ file, source }, headersBroken).found
+
+const natives = (file: string, source: string) => readListed({ file, source }, nativeArrayCalls).found
 
 describe("laws empty-checks (I2)", () => {
   it("refuses a .length compared with zero or one, either way round, and through an optional chain", () => {
@@ -124,26 +134,70 @@ describe("laws module-headers (I3)", () => {
   })
 })
 
+describe("laws native-arrays (ID-3)", () => {
+  it("refuses each array method preferEffectArray leaves alone, Array.from and Array.of, through an optional chain", () => {
+    const source = `${header}declare const xs: Array<number>
+declare const ys: ReadonlyArray<number> | undefined
+export const a = xs.includes(1)
+export const b = xs.slice(1)
+export const c = xs.at(-1)
+export const d = xs.indexOf(1) + xs.lastIndexOf(1)
+export const e = xs.sort((l, r) => l - r)
+export const f = xs.reverse()
+export const g = xs.concat([1])
+export const h = Array.from(xs)
+export const i = Array.of(1)
+export const j = ys?.includes(1)
+`
+    expect(natives("packages/x/src/a.ts", source)).toEqual([8, 9, 10, 11, 11, 12, 13, 14, 15, 16, 17])
+  })
+
+  it("passes a namespace import's functions, a tagged union's guards, a computed member and a plain script", () => {
+    const source = `${header}import * as A from "effect/Array"
+import * as Str from "effect/String"
+declare const xs: ReadonlyArray<number>
+declare const s: string
+declare const View: { readonly guards: { readonly sort: (u: unknown) => boolean } }
+export const a = A.sort(xs, (l: number, r: number) => (l < r ? -1 : l > r ? 1 : 0))
+export const b = Str.slice(1)(s) + Str.includes("a")(s)
+export const c = View.guards.sort(xs)
+export const d = xs["at"](0)
+`
+    expect(natives("packages/x/src/a.ts", source)).toEqual([])
+    expect(natives("apps/x/scripts/a.mjs", "const a = [1].includes(1)\n")).toEqual([])
+  })
+})
+
 describe("the idiom-rules laws over a repository", () => {
   it.effect("refuses a file their ledgers do not name, and names the line with what to write", () =>
     Effect.gen(function* () {
       const said = yield* inTree(
         {
-          "packages/x/src/a.ts": "// The module.\nexport const empty = (xs: ReadonlyArray<number>) => xs.length === 0\n"
+          "packages/x/src/a.ts":
+            "// The module.\nexport const empty = (xs: ReadonlyArray<number>) => xs.length === 0\n",
+          "packages/x/src/b.ts": `${header}export const has = (xs: ReadonlyArray<number>) => xs.includes(1)\n`,
+          "packages/ui/src/components/c.tsx": `${header}export const has = (xs: ReadonlyArray<number>) => xs.includes(1)\n`
         },
         Effect.gen(function* () {
           const repo = yield* Repo
-          for (const spec of [emptyChecksSpec, moduleHeadersSpec]) {
+          for (const spec of [emptyChecksSpec, moduleHeadersSpec, nativeArraysSpec]) {
             yield* repo.write(repo.join(repo.root, spec.ledger), json({}))
           }
           yield* onMain()
           const empty = yield* emptyChecks([])
           const headed = yield* moduleHeaders([])
-          return [printed(render(emptyChecksSentence)(empty)), printed(render(moduleHeadersSentence)(headed))]
+          const native = yield* nativeArrays([])
+          return {
+            empty: printed(render(emptyChecksSentence)(empty)),
+            headed: printed(render(moduleHeadersSentence)(headed)),
+            native: printed(render(nativeArraysSentence)(native))
+          }
         })
       )
-      expect(said[0]).toContain(`err: packages/x/src/a.ts:2  ${emptyChecksSpec.instead}`)
-      expect(said[1]).toContain(`err: packages/x/src/a.ts:1  ${moduleHeadersSpec.instead}`)
+      expect(said.empty).toContain(`err: packages/x/src/a.ts:2  ${emptyChecksSpec.instead}`)
+      expect(said.headed).toContain(`err: packages/x/src/a.ts:1  ${moduleHeadersSpec.instead}`)
+      expect(said.native).toContain(`err: packages/x/src/b.ts:6  ${nativeArraysSpec.instead}`)
+      expect(A.join(said.native, "\n")).not.toContain("packages/ui/src/components/c.tsx")
     })
   )
 

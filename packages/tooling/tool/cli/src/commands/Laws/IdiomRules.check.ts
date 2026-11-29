@@ -9,12 +9,17 @@
  *   made a schema's check, has no law: a reader cannot tell a rule on data from a branch on a result.
  * - `module-headers:check` (I3): a module opens with a JSDoc header closed by `@packageDocumentation`, never a `//`
  *   comment, and every source module has one.
+ * - `native-arrays:check` (ID-3): an array method `@effect/tsgo`'s `preferEffectArray` does not flag (`.includes`,
+ *   `.slice`, `.at`, `.indexOf`, `.lastIndexOf`, `.sort`, `.reverse`, `.concat`) and `Array.from`/`Array.of` are
+ *   `effect/Array` calls (Benjamin, 2026-11-29, "native array and string methods"). Its ledger started empty: the
+ *   sweep that brought it in left no place.
  *
  * What neither reads is what the shapes laws leave out (`shapesLeftOut`), the kit's hashed files among it.
  *
  * @packageDocumentation
  */
-import { emptinessTests, headersBroken } from "./internal/idiomsCode.ts"
+import * as A from "effect/Array"
+import { emptinessTests, headersBroken, nativeArrayCalls } from "./internal/idiomsCode.ts"
 import { ledgersFolder } from "./internal/ledger.ts"
 import { listedLawOf, listedSentence } from "./internal/listed.ts"
 import type { ListedSpec } from "./internal/listed.ts"
@@ -46,12 +51,52 @@ export const moduleHeadersSpec: ListedSpec = {
   exceptions: []
 }
 
+/** The vendored ui components and hooks, stage D of the type-check, which keep their upstream code (`docs/laws.md`). */
+const vendoredUi: ReadonlyArray<string> = ["packages/ui/src/components/", "packages/ui/src/hooks/"]
+
+/** What the native-array law is (ID-3). */
+export const nativeArraysSpec: ListedSpec = {
+  check: "native-arrays:check",
+  rule: "every array method the type-check's preferEffectArray leaves alone is an effect/Array call",
+  instead:
+    "a native array method on a list (on a text, the type-check names the Str function instead): write A.contains(xs, x) for .includes, A.take / A.drop / A.takeRight / A.dropRight for .slice, A.get(xs, i) or A.last(xs) for .at, A.findFirstIndex / A.findLastIndex for .indexOf / .lastIndexOf, A.sort(xs, order) for .sort (a copy: never rely on the sort in place), A.reverse(xs) for .reverse, A.appendAll(xs, ys) for .concat, A.fromIterable(it) or A.makeBy(n, f) for Array.from and A.make(…) for Array.of; a typed array or a class of its own with these methods is an exception, named with its reason",
+  ledger: `${ledgersFolder}/native-arrays.json`,
+  leftOut: A.appendAll(shapesLeftOut, vendoredUi),
+  leavesHashedKit: true,
+  offsets: nativeArrayCalls,
+  exceptions: [
+    {
+      file: "packages/catalog/web/src/internal/spreadsheet/read.ts",
+      places: 3,
+      reason:
+        "a Uint8Array of a file's bytes, which effect/Array does not cover; copying it into a list would slow every read (Benjamin, 2026-11-29)"
+    },
+    {
+      file: "packages/foundation/modeling/csv/src/Csv.ts",
+      places: 3,
+      reason:
+        "a Uint8Array of a file's bytes, which effect/Array does not cover; copying it into a list would slow every read (Benjamin, 2026-11-29)"
+    },
+    {
+      file: "packages/tooling/tool/cli/src/commands/Vendor/VendorCheck.check.ts",
+      places: 1,
+      reason:
+        "a Uint8Array of a file's bytes, which effect/Array does not cover; copying it into a list would slow every read (Benjamin, 2026-11-29)"
+    }
+  ]
+}
+
 /** `laws empty-checks [file...]`: over the files named, or every file when none is. */
 export const emptyChecks = (only: ReadonlyArray<string>) => listedLawOf({ spec: emptyChecksSpec, only })
 /** `laws module-headers [file...]`: over the files named, or every file when none is. */
 export const moduleHeaders = (only: ReadonlyArray<string>) => listedLawOf({ spec: moduleHeadersSpec, only })
 
+/** `laws native-arrays [file...]`: over the files named, or every file when none is. */
+export const nativeArrays = (only: ReadonlyArray<string>) => listedLawOf({ spec: nativeArraysSpec, only })
+
 /** The lines `laws empty-checks` prints. */
 export const emptyChecksSentence = listedSentence(emptyChecksSpec)
 /** The lines `laws module-headers` prints. */
 export const moduleHeadersSentence = listedSentence(moduleHeadersSpec)
+/** The lines `laws native-arrays` prints. */
+export const nativeArraysSentence = listedSentence(nativeArraysSpec)
