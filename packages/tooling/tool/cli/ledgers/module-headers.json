@@ -10,7 +10,6 @@
   "apps/inventory/src/web/components/app/AppSidebar.component.tsx": 1,
   "apps/inventory/src/web/components/app/ThemeToggle.component.tsx": 1,
   "apps/inventory/src/web/lib/Api.runtime.ts": 1,
-  "apps/inventory/src/web/lib/Browser.runtime.ts": 1,
   "apps/inventory/src/web/lib/DevTools.layer.ts": 1,
   "apps/inventory/src/web/pages/ActivityPage.screen.tsx": 1,
   "apps/inventory/src/web/pages/ReviewGallery.screen.tsx": 1,
