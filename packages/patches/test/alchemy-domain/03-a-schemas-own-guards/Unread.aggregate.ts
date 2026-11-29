@@ -7,11 +7,16 @@
 
 import { constFalse, constTrue } from "effect/Function"
 import * as S from "effect/Schema"
+import * as Tuple from "effect/Tuple"
 
 import * as Domain from "@alchemy.run/domain"
 
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 /** A whole number, said as a check on a union: a check the prover applies to a number only, not to a union. */
-export const WholeOrOne = S.Union([S.Finite, S.Literal(1)]).check(S.isInt())
+export const WholeOrOne = S.Union([S.Finite, S.Literal(1)])
+  .check(S.isInt())
+  .annotate({ identifier: "WholeOrOne", description: "A numeric union with an integer check on the union itself" })
 /** A whole number, as code holds it. */
 export type WholeOrOne = typeof WholeOrOne.Type
 /** `WholeOrOne` on the wire. */
@@ -19,11 +24,15 @@ export declare namespace WholeOrOne {
   export type Encoded = number
 }
 
+const Size = LiteralKit([1, 2]).annotate({ identifier: "Size", description: "The numeric size discriminator" })
+
 /** A union told by a number. The library finds a case by the text the number turns into; the prover reads text only. */
-export const Sized = S.Union([
-  S.Struct({ size: S.Literal(1), held: S.Int }),
-  S.Struct({ size: S.Literal(2), held: S.Int })
-]).pipe(S.toTaggedUnion("size"))
+export const Sized = Size.mapMembers(([one, two]) =>
+  Tuple.make(S.Struct({ size: one, held: S.Int }), S.Struct({ size: two, held: S.Int }))
+).pipe(
+  S.annotate({ identifier: "Sized", description: "A held value with a numeric size discriminator" }),
+  S.toTaggedUnion("size")
+)
 /** A union told by a number, as code holds it. */
 export type Sized = typeof Sized.Type
 /** Each case of `Sized`, and `Sized` on the wire. */
@@ -40,7 +49,10 @@ export declare namespace Sized {
 }
 
 /** The largest number below one. A division JavaScript rounds can be it where the exact quotient is not. */
-export const JustBelowOne = S.Literal(0.9999999999999999)
+export const JustBelowOne = S.Literal(0.9999999999999999).annotate({
+  identifier: "JustBelowOne",
+  description: "The largest number below one"
+})
 /** The largest number below one, as code holds it. */
 export type JustBelowOne = typeof JustBelowOne.Type
 /** `JustBelowOne` on the wire. */
@@ -49,7 +61,7 @@ export declare namespace JustBelowOne {
 }
 
 /** A struct with no key: it allows a list, as it allows everything but `null` and `undefined`. */
-export const Anything = S.Struct({})
+export const Anything = S.Struct({}).annotate({ identifier: "Anything", description: "A struct with no required keys" })
 /** Anything but `null` and `undefined`, as code holds it. */
 export type Anything = typeof Anything.Type
 /** `Anything` on the wire. */
@@ -72,14 +84,14 @@ export class AskUnion extends Domain.Command("AskUnion", {
 
 /** Asks a union told by a number which case a value is. */
 export class AskSize extends Domain.Command("AskSize", {
-  input: { markId: S.String, size: S.Literals([1, 2]) },
+  input: { markId: S.String, size: Size },
   events: [Marked],
   rejects: [NotMarked]
 }) {}
 
 /** Asks a union told by a number whether a value is one of some cases. */
 export class AskEither extends Domain.Command("AskEither", {
-  input: { markId: S.String, size: S.Literals([1, 2]) },
+  input: { markId: S.String, size: Size },
   events: [Marked],
   rejects: [NotMarked]
 }) {}

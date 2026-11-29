@@ -9,28 +9,34 @@ import * as Arbitrary from "effect/Arbitrary"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
-import { CsvDiagnostic } from "@beep/csv/CsvDiagnostic"
-import { CsvCodecOptions, CsvReadOptions, CsvWriteOptions } from "@beep/csv/CsvOptions"
-import { CsvByteOffset, CsvIndex, CsvTextSpan } from "@beep/csv/CsvPosition"
-import { CsvRead } from "@beep/csv/CsvRead"
-import { CsvRecordSlice, CsvTable } from "@beep/csv/CsvTable"
+import * as CsvFacade from "@beep/csv/Csv"
+import * as Diagnostics from "@beep/csv/CsvDiagnostic"
+import * as Errors from "@beep/csv/CsvError"
+import * as Options from "@beep/csv/CsvOptions"
+import * as Position from "@beep/csv/CsvPosition"
+import * as Read from "@beep/csv/CsvRead"
+import * as Table from "@beep/csv/CsvTable"
 
-import { MachineState } from "../src/internal/machine.ts"
+import { formulaSchemas } from "../src/internal/formula.ts"
+import { headerSchemas } from "../src/internal/header.ts"
+import * as Machine from "../src/internal/machine.ts"
+import { readSchemas } from "../src/internal/read.ts"
 
 const runs = { arbitrary: { runs: 50 } }
-const schemas: Record<string, S.Top> = {
-  CsvIndex,
-  CsvByteOffset,
-  CsvTextSpan,
-  CsvTable,
-  CsvRecordSlice,
-  CsvDiagnostic,
-  CsvReadOptions,
-  CsvWriteOptions,
-  CsvCodecOptions,
-  CsvRead,
-  MachineState
+const exportsByName: Readonly<Record<string, unknown>> = {
+  ...CsvFacade,
+  ...Diagnostics,
+  ...Errors,
+  ...Options,
+  ...Position,
+  ...Read,
+  ...Table,
+  ...formulaSchemas,
+  ...headerSchemas,
+  ...readSchemas,
+  ...Machine
 }
+const schemas = R.filter(exportsByName, S.isSchema)
 
 describe("every schema generates only valid values", () => {
   for (const [name, schema] of R.toEntries(schemas)) {

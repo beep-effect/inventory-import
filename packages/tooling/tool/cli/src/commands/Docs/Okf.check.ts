@@ -12,7 +12,8 @@
  * and an exploration have their own statuses, and the README of each folder names them (`goals/README.md`,
  * `explorations/README.md`: the words in backticks after `status`). In those two bundles the rule reads them from
  * there: a status the README names is not warned about, and one it does not name is refused. `docs/` keeps the
- * format's three and the validator's warning.
+ * format's three and the validator's warning. A file of a `decisions/` folder is not warned about for having no
+ * `description`: its title is the decision in one line.
  *
  * @packageDocumentation
  */
@@ -305,7 +306,10 @@ export const okf = Effect.fn("Okf.okf")(function* (
         }
       }
     }
-    const own = (line: string) => A.contains(withOwnStatuses, bundle) && O.isSome(unknownStatus(line))
+    // A decision file's title is its one line: the description the format recommends would say it twice.
+    const titled = (line: string) =>
+      /W\d*: \S*(^|\/)decisions\/\S+ — missing recommended 'description' field/.test(line)
+    const own = (line: string) => (A.contains(withOwnStatuses, bundle) && O.isSome(unknownStatus(line))) || titled(line)
     const shown: ReadonlyArray<OkfFinding> = verbose
       ? [OkfFinding.cases.Printed.make({ text: report })]
       : A.map(

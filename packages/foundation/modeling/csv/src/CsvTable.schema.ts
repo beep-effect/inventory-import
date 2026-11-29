@@ -8,6 +8,7 @@
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -130,7 +131,9 @@ export class CsvTable extends S.Opaque<CsvTable, { readonly brand: unique symbol
     O.match(CsvTable.width(table), {
       onNone: () => [],
       onSome: (width) =>
-        A.getSomes(A.map(table.records, (record, index) => (record.length === width ? O.none() : O.some(index))))
+        A.filterMap(table.records, (record, index) =>
+          record.length === width ? Result.failVoid : Result.succeed(index)
+        )
     })
 }
 

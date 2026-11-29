@@ -64,6 +64,7 @@ import type { DefaultsPlace } from "./internal/defaultsCode.ts"
 import { DefaultsKind, readDefaults, whatIsCounted } from "./internal/defaultsCode.ts"
 import type { AtBase } from "./internal/ledger.ts"
 import { atBase } from "./internal/ledger.ts"
+import { listedWithVendor } from "./internal/listed.ts"
 
 const $I = $RepoCliId.create("commands/Laws/Defaults.rules")
 
@@ -765,19 +766,15 @@ export const defaults: {
     { write, exempt }: { readonly write: boolean; readonly exempt: ReadonlyArray<DefaultsExemption> }
   ): Effect.fn.Return<ReadonlyArray<DefaultsFinding>, RepoError | S.SchemaError, Repo> {
     const repo = yield* Repo
-    const git = (pathspec: ReadonlyArray<string>) =>
-      repo.run("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard", ...pathspec], { cwd: repo.root })
-    const listed = yield* git(["--", ...ownCode])
-    const vendored = yield* git(["--", ":(glob)packages/**/vendor.json"])
-    // A list git could not give is not an empty list: nothing was checked, and the law says so.
-    if (listed.code !== 0 || vendored.code !== 0) {
+    const listed = yield* listedWithVendor({ code: ownCode, zeroTerminated: true })
+    if (Result.isFailure(listed)) {
       return A.make<[DefaultsFinding, DefaultsFinding]>(
         DefaultsFinding.cases.Refused.make({ broken: false }),
-        DefaultsFinding.cases.Unlisted.make({ why: Str.trim(listed.code !== 0 ? listed.stderr : vendored.stderr) })
+        DefaultsFinding.cases.Unlisted.make({ why: listed.failure })
       )
     }
     if (write && A.isReadonlyArrayNonEmpty(only)) return A.of<DefaultsFinding>(DefaultsFinding.cases.NoWrite.make({}))
-    const inScope = scopeOf(Str.split("\0")(listed.stdout), Str.split("\0")(vendored.stdout))
+    const inScope = scopeOf(Str.split("\0")(listed.success.code), Str.split("\0")(listed.success.vendor))
     // A named file is read as the caller wrote it: from the root, from the folder the command runs in, or in full.
     const asked = A.map(only, (file) => repo.relative(repo.resolve(repo.cwd, file), repo.root))
     const present = yield* Effect.filter(inScope, (file) => repo.exists(repo.join(repo.root, file)), { concurrency: 1 })

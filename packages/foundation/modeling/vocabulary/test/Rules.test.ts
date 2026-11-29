@@ -10,18 +10,29 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertSome } from "@effect/vitest/utils"
+import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as Exit from "effect/Exit"
-import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
+
+import { expectTypeOf } from "vitest"
 
 import { IdentityCriterion, Vocabulary } from "@beep/vocabulary/Model"
-import { ExceptionList, coherenceFindings, decisionHeadings } from "@beep/vocabulary/Rules"
+import {
+  ExceptionList,
+  Finding,
+  ParentException,
+  RuleId,
+  TermKind,
+  coherenceFindings,
+  decisionHeadings
+} from "@beep/vocabulary/Rules"
 
 const strict = { onExcessProperty: "error", errors: "all" } as const
 const decodeVocabulary = S.decodeUnknownEffect(Vocabulary, strict)
@@ -170,27 +181,26 @@ const valid = {
 
 const exceptions = [{ class: "Genre", reason: genreReason, ratification: { decision: 2 } }] as const
 
-/** The rule and key of each finding the gate reports for a copy of the vocabulary and an exception list. */
-const findingsWith: {
-  (list: unknown): (vocabulary: unknown) => Effect.Effect<ReadonlyArray<ReadonlyArray<string>>, S.SchemaError>
-  (vocabulary: unknown, list: unknown): Effect.Effect<ReadonlyArray<ReadonlyArray<string>>, S.SchemaError>
-} = dual(
-  2,
-  Effect.fn("findingsWith")(function* (
-    vocabulary: unknown,
-    list: unknown
-  ): Effect.fn.Return<ReadonlyArray<ReadonlyArray<string>>, S.SchemaError> {
-    const decoded = yield* decodeVocabulary(vocabulary)
-    const entries = yield* decodeExceptions(list)
-    return A.map(
-      coherenceFindings({ vocabulary: decoded, exceptions: entries, decisions: decisionHeadings(log) }),
-      (finding) => [finding.rule, finding.kind, finding.key]
-    )
-  })
-)
+/** The gate's full findings and their rule, kind and key for the shorter assertions. */
+const findingsWith = Effect.fn("findingsWith")(function* ({
+  vocabulary,
+  list
+}: {
+  readonly vocabulary: unknown
+  readonly list: unknown
+}): Effect.fn.Return<
+  { readonly findings: ReadonlyArray<Finding>; readonly keys: ReadonlyArray<ReadonlyArray<string>> },
+  S.SchemaError
+> {
+  const decoded = yield* decodeVocabulary(vocabulary)
+  const entries = yield* decodeExceptions(list)
+  const findings = coherenceFindings({ vocabulary: decoded, exceptions: entries, decisions: decisionHeadings(log) })
+  return { findings, keys: A.map(findings, ({ rule, kind, key }) => [rule, kind, key]) }
+})
 
-/** The same, with the library's own exception list. */
-const findingsOf = (vocabulary: unknown) => findingsWith(vocabulary, exceptions)
+/** The finding keys for a copy of the library with its own exception list. */
+const findingsOf = (vocabulary: unknown) =>
+  Effect.map(findingsWith({ vocabulary, list: exceptions }), ({ keys }) => keys)
 
 const withClasses = (classes: object): unknown => ({ ...valid, classes: { ...valid.classes, ...classes } })
 
@@ -202,6 +212,11 @@ describe("decisionHeadings", () => {
   it("does not match a combined heading, a deeper heading, an indented one or one with no space after the dot", () => {
     const text = A.join(["### 39 and 43. Both", "#### 5. Deeper", " ### 6. Indented", "### 7.No space", "### 8."], "\n")
     expect(HashSet.size(decisionHeadings(text))).toBe(0)
+  })
+
+  it("reads positive decision numbers without leading zeros", () => {
+    const text = "### 0. Zero\n### 03. Padded\n### 12. Accepted"
+    expect(A.fromIterable(decisionHeadings(text))).toEqual([12])
   })
 
   it("reads a heading on a line ended by a carriage return", () => {
@@ -232,6 +247,51 @@ describe("coherenceFindings", () => {
     })
   )
 
+  it.effect("C1: reports all collisions in table and key order among disjoint properties", () =>
+    Effect.gen(function* () {
+      const vocabulary = {
+        ...valid,
+        classes: { ...valid.classes, GenreScheme: library, LoanStatusScheme: loan },
+        objectProperties: {
+          ...valid.objectProperties,
+          ...R.fromEntries(A.makeBy(1_024, (index) => [`relation${index}`, loanOf] as const))
+        },
+        datatypeProperties: {
+          ...R.fromEntries(A.makeBy(1_024, (index) => [`attribute${index}`, publishedAt] as const)),
+          loanStatus: publishedAt,
+          loanOf: publishedAt
+        }
+      }
+      const { findings } = yield* findingsWith({ vocabulary, list: exceptions })
+      expect(findings).toEqual([
+        Finding.make({
+          rule: "C1",
+          kind: "datatypeProperty",
+          key: "loanStatus",
+          detail: "The key loanStatus is used by more than one term."
+        }),
+        Finding.make({
+          rule: "C1",
+          kind: "datatypeProperty",
+          key: "loanOf",
+          detail: "The key loanOf is used by more than one term."
+        }),
+        Finding.make({
+          rule: "C1",
+          kind: "scheme",
+          key: "LoanStatusScheme",
+          detail: "The key LoanStatusScheme is used by more than one term."
+        }),
+        Finding.make({
+          rule: "C1",
+          kind: "scheme",
+          key: "GenreScheme",
+          detail: "The key GenreScheme is used by more than one term."
+        })
+      ])
+    })
+  )
+
   it.effect("C3: a gist parent not on the gist list", () =>
     Effect.gen(function* () {
       const copy = withClasses({ Book: { ...book, parent: { kind: "gist", name: "Event" } } })
@@ -248,14 +308,40 @@ describe("coherenceFindings", () => {
     })
   )
 
-  it.effect("C3: two classes that are each other's parent", () =>
+  it.effect("C3: reports only the two cycle members when another class leads into the cycle", () =>
     Effect.gen(function* () {
       const shelf = { ...library, prefLabel: "Shelf", parent: { kind: "local", key: "Branch" } }
-      const copy = withClasses({ Branch: { ...branch, parent: { kind: "local", key: "Shelf" } }, Shelf: shelf })
+      const annex = { ...branch, prefLabel: "Annex", parent: { kind: "local", key: "Branch" } }
+      const copy = withClasses({
+        Branch: { ...branch, parent: { kind: "local", key: "Shelf" } },
+        Shelf: shelf,
+        Annex: annex
+      })
       const found = yield* findingsOf(copy)
       expect(found).toEqual([
         ["C3", "class", "Branch"],
         ["C3", "class", "Shelf"]
+      ])
+    })
+  )
+
+  it.effect("C3: a cycle through a category parent and a local parent", () =>
+    Effect.gen(function* () {
+      const found = yield* findingsOf(
+        withClasses({
+          Book: { ...book, categoryParents: ["Shelfable"] },
+          Shelfable: {
+            prefLabel: "Shelfable",
+            definition: "Anything that can be placed on a shelf.",
+            tag: "category",
+            parent: { kind: "local", key: "Book" },
+            ratification: accepted
+          }
+        })
+      )
+      expect(found).toEqual([
+        ["C3", "class", "Book"],
+        ["C3", "class", "Shelfable"]
       ])
     })
   )
@@ -278,11 +364,66 @@ describe("coherenceFindings", () => {
 
   it.effect("C4: an entry for a class that has a parent, and an entry written twice", () =>
     Effect.gen(function* () {
-      const list = [...exceptions, { class: "Book", reason: genreReason, ratification: { decision: 2 } }, ...exceptions]
-      const found = yield* findingsWith(valid, list)
-      expect(found).toEqual([
-        ["C4", "exception", "Book"],
-        ["C4", "exception", "Genre"]
+      const list = [
+        ...exceptions,
+        { class: "Book", reason: genreReason, ratification: { decision: 2 } },
+        { ...exceptions[0], ratification: accepted }
+      ]
+      const { findings } = yield* findingsWith({ vocabulary: valid, list })
+      expect(findings).toEqual([
+        Finding.make({
+          rule: "C4",
+          kind: "exception",
+          key: "Book",
+          detail: "The exception list names a class that has a parent or does not exist."
+        }),
+        Finding.make({
+          rule: "C4",
+          kind: "exception",
+          key: "Genre",
+          detail: "The exception list names this class twice."
+        })
+      ])
+    })
+  )
+
+  it.effect("C4: an exception for a class absent from the vocabulary", () =>
+    Effect.gen(function* () {
+      const list = [...exceptions, { class: "Periodical", reason: genreReason, ratification: accepted }]
+      const { findings } = yield* findingsWith({ vocabulary: valid, list })
+      expect(findings).toEqual([
+        Finding.make({
+          rule: "C4",
+          kind: "exception",
+          key: "Periodical",
+          detail: "The exception list names a class that has a parent or does not exist."
+        })
+      ])
+    })
+  )
+
+  it.effect("C4: the first exception supplies the reason and every repeat is reported in order", () =>
+    Effect.gen(function* () {
+      const missing = { class: "Periodical", reason: genreReason, ratification: accepted }
+      const list = [...exceptions, missing, { ...exceptions[0], reason: "A different reason." }, exceptions[0], missing]
+      const { findings } = yield* findingsWith({
+        vocabulary: withClasses({ Loan: { ...loan, parent: genre.parent } }),
+        list
+      })
+      const duplicate = "The exception list names this class twice."
+      const absent = "The exception list names a class that has a parent or does not exist."
+      expect(findings).toEqual([
+        Finding.make({
+          rule: "C4",
+          kind: "class",
+          key: "Loan",
+          detail: "It has no parent and no entry on the exception list."
+        }),
+        Finding.make({ rule: "C4", kind: "exception", key: "Periodical", detail: absent }),
+        Finding.make({ rule: "C4", kind: "exception", key: "Genre", detail: duplicate }),
+        Finding.make({ rule: "C4", kind: "exception", key: "Genre", detail: duplicate }),
+        Finding.make({ rule: "C4", kind: "exception", key: "Periodical", detail: duplicate }),
+        Finding.make({ rule: "C4", kind: "exception", key: "Periodical", detail: absent })
       ])
     })
   )
@@ -311,9 +452,14 @@ describe("coherenceFindings", () => {
     })
   )
 
-  it.effect("C5: two gist classes that are each other's gist parent", () =>
+  it.effect("C5: only the cycle members are reported when another class leads into the cycle", () =>
     Effect.gen(function* () {
-      const classes = { ...gist.classes, Person: { parent: "LivingThing" }, LivingThing: { parent: "Person" } }
+      const classes = {
+        ...gist.classes,
+        Member: { parent: "Person" },
+        Person: { parent: "LivingThing" },
+        LivingThing: { parent: "Person" }
+      }
       const found = yield* findingsOf({ ...valid, gist: { ...gist, classes } })
       expect(found).toEqual([
         ["C5", "gist", "Person"],
@@ -330,6 +476,14 @@ describe("coherenceFindings", () => {
     })
   )
 
+  it.effect("C6: a disjoint pair repeated in the same order", () =>
+    Effect.gen(function* () {
+      const copy = { ...valid, gist: { ...gist, disjointPairs: [...gist.disjointPairs, ["Organization", "Content"]] } }
+      const found = yield* findingsOf(copy)
+      expect(found).toEqual([["C6", "gist", "Organization"]])
+    })
+  )
+
   it.effect("C6: a disjoint pair repeated in reverse", () =>
     Effect.gen(function* () {
       const copy = { ...valid, gist: { ...gist, disjointPairs: [...gist.disjointPairs, ["Content", "Organization"]] } }
@@ -338,10 +492,58 @@ describe("coherenceFindings", () => {
     })
   )
 
+  it.effect("C6: both repeats retain the pair's authored order", () =>
+    Effect.gen(function* () {
+      const { findings } = yield* findingsWith({
+        vocabulary: {
+          ...valid,
+          gist: {
+            ...gist,
+            disjointPairs: [...gist.disjointPairs, ["Organization", "Content"], ["Content", "Organization"]]
+          }
+        },
+        list: exceptions
+      })
+      expect(findings).toEqual([
+        Finding.make({
+          rule: "C6",
+          kind: "gist",
+          key: "Organization",
+          detail: "The disjoint pair of Organization and Content is stated twice."
+        }),
+        Finding.make({
+          rule: "C6",
+          kind: "gist",
+          key: "Content",
+          detail: "The disjoint pair of Content and Organization is stated twice."
+        })
+      ])
+    })
+  )
+
   it.effect("C7: an inherited identity with a gist parent", () =>
     Effect.gen(function* () {
-      const found = yield* findingsOf(withClasses({ Book: { ...book, identity: { kind: "inherited" } } }))
-      expect(found).toEqual([["C7", "class", "Book"]])
+      const vocabulary = withClasses({ Book: { ...book, identity: { kind: "inherited" } } })
+      const { findings } = yield* findingsWith({ vocabulary, list: exceptions })
+      expect(findings).toEqual([
+        Finding.make({
+          rule: "C7",
+          kind: "class",
+          key: "Book",
+          detail: "It is tagged kind, so its identity criterion is stated, not inherited."
+        })
+      ])
+    })
+  )
+
+  it.effect("C8: an object property with a missing domain and a valid range", () =>
+    Effect.gen(function* () {
+      const copy = {
+        ...valid,
+        objectProperties: { ...valid.objectProperties, loanOf: { ...loanOf, domain: "Periodical" } }
+      }
+      const found = yield* findingsOf(copy)
+      expect(found).toEqual([["C8", "objectProperty", "loanOf"]])
     })
   )
 
@@ -392,8 +594,15 @@ describe("coherenceFindings", () => {
       const copy = withClasses({
         Branch: { ...branch, parent: { kind: "gist", name: "Organization" }, identity: library.identity }
       })
-      const found = yield* findingsOf(copy)
-      expect(found).toEqual([["C11", "class", "Branch"]])
+      const { findings } = yield* findingsWith({ vocabulary: copy, list: exceptions })
+      expect(findings).toEqual([
+        Finding.make({
+          rule: "C11",
+          kind: "class",
+          key: "Branch",
+          detail: "It is tagged role but has no parent in the vocabulary."
+        })
+      ])
     })
   )
 
@@ -436,7 +645,7 @@ describe("coherenceFindings", () => {
         }
       }
       const list = [{ ...exceptions[0], ratification: { decision: 43 } }]
-      const found = yield* findingsWith(copy, list)
+      const { keys: found } = yield* findingsWith({ vocabulary: copy, list })
       expect(found).toEqual([
         ["C12", "concept", "GenreScheme-fiction"],
         ["C12", "exception", "Genre"]
@@ -444,19 +653,58 @@ describe("coherenceFindings", () => {
     })
   )
 
-  it.effect("C13: a third number before publication, and a pre-release part", () =>
+  it.effect("C13: a patch before publication, a prerelease, or build metadata", () =>
     Effect.gen(function* () {
-      const patched = yield* findingsOf({ ...valid, version: "0.1.1" })
-      expect(patched).toEqual([["C13", "vocabulary", "https://example.org/library/ontology/"]])
-      const prerelease = yield* findingsOf({ ...valid, version: "0.2.0-rc.1" })
-      expect(prerelease).toEqual([["C13", "vocabulary", "https://example.org/library/ontology/"]])
-      const published = yield* findingsOf({ ...valid, version: "1.0.3" })
-      expect(published).toEqual([])
+      const extraPart = Finding.make({
+        rule: "C13",
+        kind: "vocabulary",
+        key: valid.namespace,
+        detail: "Its version has more than three numbers."
+      })
+      const patch = Finding.make({
+        rule: "C13",
+        kind: "vocabulary",
+        key: valid.namespace,
+        detail: "Before publication its version is 0.y.0."
+      })
+      const patched = yield* findingsWith({ vocabulary: { ...valid, version: "0.1.1" }, list: exceptions })
+      expect(patched.findings).toEqual([patch])
+      const prerelease = yield* findingsWith({ vocabulary: { ...valid, version: "0.2.0-rc.1" }, list: exceptions })
+      expect(prerelease.findings).toEqual([extraPart])
+      const build = yield* findingsWith({ vocabulary: { ...valid, version: "0.2.0+library.1" }, list: exceptions })
+      expect(build.findings).toEqual([extraPart])
+      const both = yield* findingsWith({ vocabulary: { ...valid, version: "0.1.1+library.1" }, list: exceptions })
+      expect(both.findings).toEqual([extraPart, patch])
+      const plain = yield* findingsWith({ vocabulary: { ...valid, version: "0.2.0" }, list: exceptions })
+      expect(plain.findings).toEqual([])
+      const published = yield* findingsWith({ vocabulary: { ...valid, version: "1.0.3" }, list: exceptions })
+      expect(published.findings).toEqual([])
     })
   )
 })
 
 describe("what the decode holds before any rule runs", () => {
+  it.effect("requires a safe concept notation as the scheme's record key", () =>
+    Effect.gen(function* () {
+      const vocabulary = yield* decodeVocabulary(valid)
+      assertSome(
+        O.flatMap(R.get(vocabulary.schemes, "LoanStatusScheme"), (scheme) => R.get(scheme.concepts, "on-loan")).pipe(
+          O.map((term) => term.prefLabel)
+        ),
+        "on loan"
+      )
+      const invalid = {
+        ...valid,
+        schemes: {
+          ...valid.schemes,
+          LoanStatusScheme: { ...loanStatusScheme, concepts: { "on/loan": loanStatusScheme.concepts["on-loan"] } }
+        }
+      }
+      const refusal = yield* Effect.flip(decodeVocabulary(invalid))
+      expect(refusal.message).toContain('["schemes"]["LoanStatusScheme"]["concepts"]["on/loan"]')
+    })
+  )
+
   it.effect("refuses a scheme key that does not end in Scheme (C1)", () =>
     Effect.gen(function* () {
       const refusal = yield* Effect.flip(decodeVocabulary({ ...valid, schemes: { Genres: genreScheme } }))
@@ -533,7 +781,13 @@ const lenderExceptions = [...exceptions, { class: "Lender", reason: lenderReason
 
 /** The findings of a copy of the library with the category, its exception entry beside the library's own. */
 const findingsWithLender = (classes: object) =>
-  findingsWith({ ...withLender, classes: { ...withLender.classes, ...classes } }, lenderExceptions)
+  Effect.map(
+    findingsWith({
+      vocabulary: { ...withLender, classes: { ...withLender.classes, ...classes } },
+      list: lenderExceptions
+    }),
+    ({ keys }) => keys
+  )
 
 describe("a category and its category parents", () => {
   it.effect("near miss: a category with no criterion, under which a class with its own gist parent falls, passes", () =>
@@ -573,8 +827,19 @@ describe("a category and its category parents", () => {
 
   it.effect("C7: a category that states an identity criterion", () =>
     Effect.gen(function* () {
-      const found = yield* findingsWithLender({ Lender: { ...lender, identity: library.identity } })
-      expect(found).toEqual([["C7", "class", "Lender"]])
+      const vocabulary = {
+        ...withLender,
+        classes: { ...withLender.classes, Lender: { ...lender, identity: library.identity } }
+      }
+      const { findings } = yield* findingsWith({ vocabulary, list: lenderExceptions })
+      expect(findings).toEqual([
+        Finding.make({
+          rule: "C7",
+          kind: "class",
+          key: "Lender",
+          detail: "It is tagged category, so its identity criterion is absent, not stated."
+        })
+      ])
     })
   )
 
@@ -587,23 +852,71 @@ describe("a category and its category parents", () => {
         parent: book.parent,
         ratification: accepted
       }
-      const found = yield* findingsOf(withClasses({ Book: noCriterion }))
-      expect(found).toEqual([["C7", "class", "Book"]])
+      const { findings } = yield* findingsWith({ vocabulary: withClasses({ Book: noCriterion }), list: exceptions })
+      expect(findings).toEqual([
+        Finding.make({
+          rule: "C7",
+          kind: "class",
+          key: "Book",
+          detail: "It is tagged kind, so its identity criterion is stated, not absent."
+        })
+      ])
+    })
+  )
+
+  it.effect("C7: a relator and an information class without stated identity criteria", () =>
+    Effect.gen(function* () {
+      const vocabulary = withClasses({ Loan: Struct.omit(loan, ["identity"]), Genre: Struct.omit(genre, ["identity"]) })
+      const { findings } = yield* findingsWith({ vocabulary, list: exceptions })
+      expect(findings).toEqual([
+        Finding.make({
+          rule: "C7",
+          kind: "class",
+          key: "Loan",
+          detail: "It is tagged relator, so its identity criterion is stated, not absent."
+        }),
+        Finding.make({
+          rule: "C7",
+          kind: "class",
+          key: "Genre",
+          detail: "It is tagged information, so its identity criterion is stated, not absent."
+        })
+      ])
     })
   )
 
   it.effect("C7: a subkind that inherits its criterion but has a gist parent, not a local one", () =>
     Effect.gen(function* () {
       const paperback = { ...book, prefLabel: "Paperback", tag: "subkind", identity: { kind: "inherited" } }
-      const found = yield* findingsOf(withClasses({ Paperback: paperback }))
-      expect(found).toEqual([["C7", "class", "Paperback"]])
+      const { findings } = yield* findingsWith({
+        vocabulary: withClasses({ Paperback: paperback }),
+        list: exceptions
+      })
+      expect(findings).toEqual([
+        Finding.make({
+          rule: "C7",
+          kind: "class",
+          key: "Paperback",
+          detail: "It inherits its identity criterion but has no parent in the vocabulary."
+        })
+      ])
     })
   )
 
   it.effect("C7: a role under a local parent that states its own criterion instead of inheriting it", () =>
     Effect.gen(function* () {
-      const found = yield* findingsOf(withClasses({ Branch: { ...branch, identity: library.identity } }))
-      expect(found).toEqual([["C7", "class", "Branch"]])
+      const { findings } = yield* findingsWith({
+        vocabulary: withClasses({ Branch: { ...branch, identity: library.identity } }),
+        list: exceptions
+      })
+      expect(findings).toEqual([
+        Finding.make({
+          rule: "C7",
+          kind: "class",
+          key: "Branch",
+          detail: "It is tagged role, so its identity criterion is inherited, not stated."
+        })
+      ])
     })
   )
 
@@ -643,6 +956,28 @@ describe("a category and its category parents", () => {
     Effect.gen(function* () {
       const found = yield* findingsWithLender({ Library: { ...library, categoryParents: ["Lender", "Lender"] } })
       expect(found).toEqual([["C14", "class", "Library"]])
+    })
+  )
+
+  it.effect("C14: each repeated non-category parent is reported after its tag finding", () =>
+    Effect.gen(function* () {
+      const { findings } = yield* findingsWith({
+        vocabulary: withClasses({ Library: { ...library, categoryParents: ["Book", "Book", "Book"] } }),
+        list: exceptions
+      })
+      const tag = Finding.make({
+        rule: "C14",
+        kind: "class",
+        key: "Library",
+        detail: "Its category parent Book is not tagged category."
+      })
+      const duplicate = Finding.make({
+        rule: "C14",
+        kind: "class",
+        key: "Library",
+        detail: "It names the category parent Book twice."
+      })
+      expect(findings).toEqual([tag, tag, duplicate, tag, duplicate])
     })
   )
 
@@ -720,6 +1055,46 @@ describe("a retired term", () => {
       expect(found).toEqual([["C15", "concept", "LoanStatusScheme-lent"]])
       const crossed = yield* findingsOf(withClasses({ Genre: { ...genre, deprecation: replaced("loanOf", "0.1.0") } }))
       expect(crossed).toEqual([["C15", "class", "Genre"]])
+    })
+  )
+
+  it.effect("C15: a retired concept cannot name a successor in another scheme", () =>
+    Effect.gen(function* () {
+      const vocabulary = withStatuses({ lent: { ...concept("lent"), deprecation: replaced("fiction", "0.1.0") } })
+      const { findings } = yield* findingsWith({ vocabulary, list: exceptions })
+      expect(findings).toEqual([
+        Finding.make({
+          rule: "C15",
+          kind: "concept",
+          key: "LoanStatusScheme-lent",
+          detail: "Its successor fiction is not a term of the same table."
+        })
+      ])
+    })
+  )
+
+  it.effect("C15: retired properties and a scheme need successors in their own tables", () =>
+    Effect.gen(function* () {
+      const copy = {
+        ...valid,
+        objectProperties: {
+          ...valid.objectProperties,
+          loanOf: { ...loanOf, deprecation: replaced("lentTo", "0.1.0") }
+        },
+        datatypeProperties: {
+          publishedAt: { ...publishedAt, deprecation: replaced("issuedAt", "0.1.0") }
+        },
+        schemes: {
+          ...valid.schemes,
+          GenreScheme: { ...genreScheme, deprecation: replaced("SubjectScheme", "0.1.0") }
+        }
+      }
+      const found = yield* findingsOf(copy)
+      expect(found).toEqual([
+        ["C15", "objectProperty", "loanOf"],
+        ["C15", "datatypeProperty", "publishedAt"],
+        ["C15", "scheme", "GenreScheme"]
+      ])
     })
   )
 
@@ -885,6 +1260,33 @@ describe("a property under a gist property", () => {
     })
   )
 
+  it.effect("C9: a class range reaches its gist range through local and gist ancestors", () =>
+    Effect.gen(function* () {
+      const paperback = {
+        ...book,
+        prefLabel: "Paperback",
+        tag: "subkind",
+        parent: { kind: "local", key: "Book" },
+        identity: { kind: "inherited" }
+      }
+      const copy = {
+        ...valid,
+        classes: { ...valid.classes, Paperback: paperback },
+        gist: {
+          ...gist,
+          classes: { ...gist.classes, Content: { parent: "Thing" }, Thing: {} },
+          properties: { occursIn: { kind: "object", range: "Thing" } }
+        },
+        objectProperties: {
+          ...valid.objectProperties,
+          loanOf: { ...loanOf, ...gistParent("occursIn"), range: { kind: "class", key: "Paperback" } }
+        }
+      }
+      const found = yield* findingsOf(copy)
+      expect(found).toEqual([])
+    })
+  )
+
   it.effect("C9: a datatype property whose domain does not fall under its gist attribute's", () =>
     Effect.gen(function* () {
       const found = yield* findingsOf(
@@ -993,8 +1395,11 @@ describe("what the decode holds for the party slice's constructs", () => {
   it.effect("decodes each of decision 18's nine tags and refuses a tenth", () =>
     Effect.gen(function* () {
       for (const tag of ["kind", "subkind", "role", "phase", "relator", "event", "information", "category", "value"]) {
-        const decoded = yield* Effect.exit(decodeVocabulary(withClasses({ Book: { ...book, tag } })))
-        expect(Exit.isSuccess(decoded)).toBe(true)
+        const decoded = yield* decodeVocabulary(withClasses({ Book: { ...book, tag } }))
+        assertSome(
+          O.map(R.get(decoded.classes, "Book"), (term) => term.tag),
+          tag
+        )
       }
       const refusal = yield* Effect.flip(decodeVocabulary(withClasses({ Book: { ...book, tag: "mixin" } })))
       expect(refusal.message).toContain("tag")
@@ -1070,15 +1475,50 @@ describe("what an identity criterion rests on", () => {
 
   it.effect("C16: a library told apart by its name, as report 04's CQ-I08 plants it", () =>
     Effect.gen(function* () {
-      const found = yield* findingsWithBases({ Library: restingOn(library, ["registrationNumber", "libraryName"]) })
-      expect(found).toEqual([["C16", "class", "Library"]])
+      const vocabulary = {
+        ...withBases,
+        classes: { ...withBases.classes, Library: restingOn(library, ["registrationNumber", "libraryName"]) }
+      }
+      const { findings } = yield* findingsWith({ vocabulary, list: exceptions })
+      expect(findings).toEqual([
+        Finding.make({
+          rule: "C16",
+          kind: "class",
+          key: "Library",
+          detail: "Its identity criterion rests on libraryName, whose values are a name, which tells nothing apart."
+        })
+      ])
     })
   )
 
   it.effect("C16: a library told apart by its email address", () =>
     Effect.gen(function* () {
-      const found = yield* findingsWithBases({ Library: restingOn(library, ["libraryEmail"]) })
-      expect(found).toEqual([["C16", "class", "Library"]])
+      const vocabulary = {
+        ...withBases,
+        classes: { ...withBases.classes, Library: restingOn(library, ["libraryEmail"]) }
+      }
+      const { findings } = yield* findingsWith({ vocabulary, list: exceptions })
+      expect(findings).toEqual([
+        Finding.make({
+          rule: "C16",
+          kind: "class",
+          key: "Library",
+          detail:
+            "Its identity criterion rests on libraryEmail, whose values are an email address, which tells nothing apart."
+        })
+      ])
+    })
+  )
+
+  it.effect("C16: a loan whose identity rests on a designated relation", () =>
+    Effect.gen(function* () {
+      const copy = {
+        ...withBases,
+        classes: { ...withBases.classes, Loan: restingOn(loan, ["loanOf"]) },
+        objectProperties: { ...withBases.objectProperties, loanOf: { ...loanOf, designation: "name" } }
+      }
+      const found = yield* findingsOf(copy)
+      expect(found).toEqual([["C16", "class", "Loan"]])
     })
   )
 
@@ -1096,7 +1536,7 @@ describe("what an identity criterion rests on", () => {
         O.flatMap(R.get(decoded.classes, "Library"), (term) => term.identity),
         (identity) => (IdentityCriterion.guards.stated(identity) ? O.some(identity.restsOn) : O.none())
       )
-      expect(basis).toEqual(O.some([]))
+      assertSome(basis, [])
       const inherited = { ...branch, identity: { kind: "inherited", restsOn: ["registrationNumber"] } }
       const refusal = yield* Effect.flip(
         decodeVocabulary({ ...withBases, classes: { ...withBases.classes, Branch: inherited } })
@@ -1150,7 +1590,7 @@ describe("a property under a gist property that declares no domain and no range"
 
   it.effect("C9: the same names under a gist name that declares a domain and a datatype they miss", () =>
     Effect.gen(function* () {
-      const found = yield* findingsOf({
+      const vocabulary = {
         ...withBases,
         gist: { ...gistAsPinned, properties: { name: { kind: "datatype", domain: "Content", range: "xsd:dateTime" } } },
         datatypeProperties: {
@@ -1158,13 +1598,34 @@ describe("a property under a gist property that declares no domain and no range"
           libraryName: { ...libraryName, ...gistParent("name") },
           knownAs: { ...knownAs, ...gistParent("name") }
         }
-      })
-      expect(found).toEqual([
-        ["C9", "datatypeProperty", "libraryName"],
-        ["C9", "datatypeProperty", "libraryName"],
-        ["C9", "datatypeProperty", "knownAs"],
-        ["C9", "datatypeProperty", "knownAs"]
+      }
+      const { findings } = yield* findingsWith({ vocabulary, list: exceptions })
+      const domain = "Its domain does not fall under the domain of the gist property it sits under."
+      const datatype = "Its datatype is not the datatype of its gist parent name."
+      expect(findings).toEqual([
+        Finding.make({ rule: "C9", kind: "datatypeProperty", key: "libraryName", detail: domain }),
+        Finding.make({ rule: "C9", kind: "datatypeProperty", key: "libraryName", detail: datatype }),
+        Finding.make({ rule: "C9", kind: "datatypeProperty", key: "knownAs", detail: domain }),
+        Finding.make({ rule: "C9", kind: "datatypeProperty", key: "knownAs", detail: datatype })
       ])
     })
   )
+})
+
+it("keeps the nominal type of each decoded parent exception", () => {
+  expectTypeOf<ExceptionList[number]>().toEqualTypeOf<ParentException>()
+})
+
+describe("every rule schema generates only valid values", () => {
+  const schemas = { ExceptionList, Finding, ParentException, RuleId, TermKind }
+  for (const [name, schema] of R.toEntries(schemas)) {
+    it.prop(
+      name,
+      [Arbitrary.schema(schema)],
+      ([value]) => {
+        expect(S.is(schema)(value)).toBe(true)
+      },
+      { arbitrary: { runs: 30 } }
+    )
+  }
 })

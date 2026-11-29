@@ -27,6 +27,7 @@ import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { blankComments } from "../../Sync.rules.ts"
 import { silencings } from "./internal/directives.ts"
+import type { AtBase } from "./internal/ledger.ts"
 import { atBase, ledgerAgainst, ledgersFolder, readLedger, standingOf, standingWords } from "./internal/ledger.ts"
 import type { Node } from "./internal/tryCode.ts"
 import { children, isNode, parsedAs } from "./internal/tryCode.ts"
@@ -447,11 +448,14 @@ export const assertions = Effect.fn("Assertions.assertions")(function* (
   const listed = A.flatten(A.take(lists, 2))
   // Each listed file at its number of assertions, which only falls; a file in one of the two and not the other is
   // refused, since then nothing holds it.
+  const countFile = Effect.fnUntraced(function* (file: string): Effect.fn.Return<number, RepoError> {
+    const path = repo.join(repo.root, file)
+    return (yield* repo.exists(path)) ? countAssertions({ file, source: yield* repo.text(path) }) : 0
+  })
   const standings = yield* Effect.forEach(
     listed,
     Effect.fnUntraced(function* (file): Effect.fn.Return<ReadonlyArray<AssertionsFinding>, RepoError> {
-      const path = repo.join(repo.root, file)
-      const now = (yield* repo.exists(path)) ? countAssertions({ file, source: yield* repo.text(path) }) : 0
+      const now = yield* countFile(file)
       return O.match(standingOf(ledger.success, { file, now }), {
         onNone: () => A.of<AssertionsFinding>(AssertionsFinding.cases.Uncounted.make({ file })),
         onSome: (standing) =>
@@ -466,8 +470,7 @@ export const assertions = Effect.fn("Assertions.assertions")(function* (
   const counted = yield* Effect.forEach(
     A.filter(R.keys(ledger.success), (file) => !A.contains(listed, file)),
     Effect.fnUntraced(function* (file): Effect.fn.Return<ReadonlyArray<AssertionsFinding>, RepoError> {
-      const path = repo.join(repo.root, file)
-      const now = (yield* repo.exists(path)) ? countAssertions({ file, source: yield* repo.text(path) }) : 0
+      const now = yield* countFile(file)
       return now === 0 ? [] : [AssertionsFinding.cases.Uncounted.make({ file })]
     }),
     { concurrency: 1 }
@@ -519,6 +522,50 @@ export const assertions = Effect.fn("Assertions.assertions")(function* (
     : A.of<AssertionsFinding>(AssertionsFinding.cases.Clean.make({ listed: listed.length + 1 }))
 })
 
+const unsafeBaseProblems = ({
+  base,
+  ledger
+}: {
+  readonly base: AtBase
+  readonly ledger: Readonly<Record<string, Readonly<Record<string, number>>>>
+}): ReadonlyArray<string> => {
+  const problems: Array<string> = []
+  if (O.isSome(base.problem)) problems.push(base.problem.value)
+  if (O.isNone(base.text)) return problems
+  const before = S.decodeOption(UnsafeLedger)(base.text.value)
+  if (O.isNone(before)) return A.append(problems, `${unsafeAssertionsLedger} at base could not be read`)
+  for (const [file, reasons] of R.toEntries(ledger)) {
+    const was = O.getOrElse(R.get(base.renamed, file), () => file)
+    const held = O.getOrElse(R.get(before.value, was), () => ({}))
+    for (const [reason, count] of R.toEntries(reasons)) {
+      if (count > O.getOrElse(R.get(held, reason), () => 0))
+        problems.push(
+          `${file} unsafeAssert reason ${reason} adds an approval or raises its count against base: approvals only decrease`
+        )
+    }
+  }
+  return problems
+}
+
+const unsafeCallCounts = ({
+  file,
+  calls
+}: {
+  readonly file: string
+  readonly calls: ReturnType<typeof unsafeCalls>
+}): { readonly counts: Record<string, number>; readonly invalid: ReadonlyArray<string> } => {
+  const invalid: Array<string> = []
+  let counts: Record<string, number> = {}
+  for (const call of calls) {
+    if (!call.literal)
+      invalid.push(
+        `${file} unsafeAssert requires a direct call with a nonempty string-literal reason; helper values cannot be aliased or re-exported`
+      )
+    else counts = { ...counts, [call.reason]: O.getOrElse(R.get(counts, call.reason), () => 0) + 1 }
+  }
+  return { counts, invalid }
+}
+
 /** Holds each exact reason against source and the base ledger; approvals cannot grow in the same change. */
 const unsafeLedgerProblems = Effect.fn("Assertions.unsafeLedgerProblems")(function* (
   files: ReadonlyArray<string>
@@ -531,20 +578,14 @@ const unsafeLedgerProblems = Effect.fn("Assertions.unsafeLedgerProblems")(functi
   if (O.isNone(decoded)) return [`${unsafeAssertionsLedger} must hold file -> string-literal reason -> positive count`]
   const ledger = decoded.value
   const actual: Record<string, Record<string, number>> = {}
-  const problems: Array<string> = []
+  let problems: Array<string> = []
   let total = 0
   for (const file of files) {
     const calls = unsafeCalls({ file, source: yield* repo.text(repo.join(repo.root, file)) })
     if (A.isReadonlyArrayEmpty(calls)) continue
-    let counts: Record<string, number> = {}
-    for (const call of calls) {
-      total += 1
-      if (!call.literal)
-        problems.push(
-          `${file} unsafeAssert requires a direct call with a nonempty string-literal reason; helper values cannot be aliased or re-exported`
-        )
-      else counts = { ...counts, [call.reason]: O.getOrElse(R.get(counts, call.reason), () => 0) + 1 }
-    }
+    const { counts, invalid } = unsafeCallCounts({ file, calls })
+    total += calls.length
+    problems = A.appendAll(problems, invalid)
     actual[file] = counts
   }
   if (total >= 15) problems.push(`unsafeAssert has ${total} calls: fewer than 15 are allowed`)
@@ -562,21 +603,5 @@ const unsafeLedgerProblems = Effect.fn("Assertions.unsafeLedgerProblems")(functi
     }
   }
   const base = yield* atBase(unsafeAssertionsLedger, files)
-  if (O.isSome(base.problem)) problems.push(base.problem.value)
-  if (O.isSome(base.text)) {
-    const before = S.decodeOption(UnsafeLedger)(base.text.value)
-    if (O.isNone(before)) problems.push(`${unsafeAssertionsLedger} at base could not be read`)
-    else
-      for (const [file, reasons] of R.toEntries(ledger)) {
-        const was = O.getOrElse(R.get(base.renamed, file), () => file)
-        const held = O.getOrElse(R.get(before.value, was), () => ({}))
-        for (const [reason, count] of R.toEntries(reasons)) {
-          if (count > O.getOrElse(R.get(held, reason), () => 0))
-            problems.push(
-              `${file} unsafeAssert reason ${reason} adds an approval or raises its count against base: approvals only decrease`
-            )
-        }
-      }
-  }
-  return problems
+  return A.appendAll(problems, unsafeBaseProblems({ base, ledger }))
 })

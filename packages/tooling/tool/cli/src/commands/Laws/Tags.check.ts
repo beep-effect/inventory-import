@@ -44,6 +44,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -55,6 +56,7 @@ import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { unreadSentence } from "./internal/budget.ts"
+import { listedWithVendor } from "./internal/listed.ts"
 import { readTags } from "./internal/tagsCode.ts"
 
 const $I = $RepoCliId.create("commands/Laws/Tags.rules")
@@ -202,25 +204,21 @@ export const tagsSentence: (finding: TagsFinding) => Line = TagsFinding.match({
  */
 export const tags = Effect.fn("Tags.tags")(function* (): Effect.fn.Return<ReadonlyArray<TagsFinding>, RepoError, Repo> {
   const repo = yield* Repo
-  const git = (pathspec: ReadonlyArray<string>) =>
-    repo.run("git", ["ls-files", "--cached", "--others", "--exclude-standard", ...pathspec])
-  const listed = yield* git(["--", ...ownCode])
-  const vendored = yield* git(["--", ":(glob)packages/**/vendor.json"])
-  // A list git could not give is not an empty list: nothing was checked, and the law says so.
-  if (listed.code !== 0 || vendored.code !== 0) {
+  const listed = yield* listedWithVendor({ code: ownCode, zeroTerminated: false })
+  if (Result.isFailure(listed)) {
     return A.make<[TagsFinding, TagsFinding]>(
       TagsFinding.cases.Refused.make({}),
-      TagsFinding.cases.Unlisted.make({ why: Str.trim(listed.code !== 0 ? listed.stderr : vendored.stderr) })
+      TagsFinding.cases.Unlisted.make({ why: listed.failure })
     )
   }
   // A package the kit is copied into keeps beep-effect's code as it is: its folder, from the root, with a slash.
-  const kit = A.map(A.filter(Str.split("\n")(vendored.stdout), Str.isNonEmpty), (file) =>
+  const kit = A.map(A.filter(Str.split("\n")(listed.success.vendor), Str.isNonEmpty), (file) =>
     Str.slice(0, file.length - "vendor.json".length)(file)
   )
   const files = yield* Effect.filter(
     A.dedupe(
       A.filter(
-        Str.split("\n")(listed.stdout),
+        Str.split("\n")(listed.success.code),
         (file) =>
           Str.isNonEmpty(file) && !Str.endsWith(".d.ts")(file) && !A.some(kit, (folder) => Str.startsWith(folder)(file))
       )

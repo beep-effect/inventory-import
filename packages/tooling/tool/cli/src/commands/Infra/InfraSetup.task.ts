@@ -780,6 +780,29 @@ const gitHubLogin: {
   })
 )
 
+const deployModelKey = Effect.fnUntraced(function* (
+  target: Target
+): Effect.fn.Return<ReturnType<typeof referenceGiven>["state"], RepoError | SetupStopped, Workstation | Repo> {
+  const workstation = yield* Workstation
+  const repo = yield* Repo
+  const committed = target === "test-stage" ? "" : yield* repo.text(repo.join(repo.root, opEnvFile))
+  const own = target === "test-stage" ? "" : yield* ownText
+  const key = referenceGiven({ committed, own, name: modelKeyName })
+  const modelKey = key.state
+  if (target !== "test-stage") {
+    yield* workstation.say(
+      modelKey === "reference"
+        ? `Model key: ${key.file} names a reference for ${modelKeyName}. The stack asks 1Password for it at the deploy, and the app asks you to authorize; this command never reads it.`
+        : `Model key: ${key.file} names none, so this deploys with DEPLOY_WITHOUT_MODEL_KEY=true: production runs without a model and its rules answer. To use a model, write a reference for ${modelKeyName} there and run this again.`
+    )
+    const password = referenceGiven({ committed, own, name: previewPasswordName })
+    if (target === "repository" && password.state !== "reference") {
+      return yield* stop(`${password.file} names no reference for ${previewPasswordName}.`)
+    }
+  }
+  return modelKey
+})
+
 const deploy: {
   (
     options: SetupOptions,
@@ -798,23 +821,8 @@ const deploy: {
     found: Found
   ): Effect.fn.Return<Found, RepoError | SetupStopped, Workstation | Repo> {
     const workstation = yield* Workstation
-    const repo = yield* Repo
     const stage = stageOf(options, target)
-    const committed = target === "test-stage" ? "" : yield* repo.text(repo.join(repo.root, opEnvFile))
-    const own = target === "test-stage" ? "" : yield* ownText
-    const key = referenceGiven({ committed, own, name: modelKeyName })
-    const modelKey = key.state
-    if (target !== "test-stage") {
-      yield* workstation.say(
-        modelKey === "reference"
-          ? `Model key: ${key.file} names a reference for ${modelKeyName}. The stack asks 1Password for it at the deploy, and the app asks you to authorize; this command never reads it.`
-          : `Model key: ${key.file} names none, so this deploys with DEPLOY_WITHOUT_MODEL_KEY=true: production runs without a model and its rules answer. To use a model, write a reference for ${modelKeyName} there and run this again.`
-      )
-      const password = referenceGiven({ committed, own, name: previewPasswordName })
-      if (target === "repository" && password.state !== "reference") {
-        return yield* stop(`${password.file} names no reference for ${previewPasswordName}.`)
-      }
-    }
+    const modelKey = yield* deployModelKey(target)
     const given = givenFor({ target, found, options, modelKey })
     const what = Target.match(target, {
       "test-stage": () => `your test stage ${stage}`,

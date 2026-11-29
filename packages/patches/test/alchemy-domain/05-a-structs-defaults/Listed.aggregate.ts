@@ -13,9 +13,12 @@ import * as Domain from "@alchemy.run/domain"
 
 /** The marks a meter holds, none to begin with. */
 export const Marks = S.Struct({
-  marks: S.Array(S.Int).pipe(S.withConstructorDefault(Effect.succeed([]))),
-  steps: S.Int
-})
+  marks: S.Array(S.Int).pipe(
+    S.annotateKey({ description: "The marks recorded by the meter" }),
+    S.withConstructorDefault(Effect.succeed([]))
+  ),
+  steps: S.Int.pipe(S.annotateKey({ description: "The steps used to start the meter" }))
+}).annotate({ identifier: "Marks", description: "The marks recorded by the meter and the starting steps" })
 /** The marks a meter holds, as code holds them. */
 export type Marks = typeof Marks.Type
 /** `Marks` on the wire. */
@@ -33,7 +36,7 @@ export class List extends Domain.Command("List", { input: { meterId: S.String, s
 export class ListedMeter extends Domain.Aggregate("ListedMeter", {
   id: S.String,
   state: Marks,
-  initial: { marks: [], steps: 0 },
+  initial: Marks.make({ steps: 0 }),
   transitions: {
     AListedMeterHoldsNoMark: ({ after }) => A.isReadonlyArrayEmpty(after.marks)
   },

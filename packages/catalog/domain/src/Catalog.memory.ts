@@ -11,11 +11,9 @@
  */
 
 import * as A from "effect/Array"
-import * as BigDecimal from "effect/BigDecimal"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
-import * as Eq from "effect/Equal"
 import { dual } from "effect/Function"
 import { identity } from "effect/Function"
 import * as Layer from "effect/Layer"
@@ -24,7 +22,6 @@ import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
@@ -34,7 +31,7 @@ import { ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import { FilterOperator } from "@inventory/catalog-contract/Item/values/FilterOperator.value"
 import { ItemFilterColumn } from "@inventory/catalog-contract/Item/values/ItemFilterColumn.value"
 import { ItemSortColumn } from "@inventory/catalog-contract/Item/values/ItemSortColumn.value"
-import { Stocking, discontinuedOn, isActive } from "@inventory/catalog-contract/Item/values/Stocking.value"
+import { isActive } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import { costDigits } from "@inventory/catalog-contract/Item/values/UnitCost.value"
 import { Suggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -52,6 +49,7 @@ import { ImportStore } from "./Import/ImportStore.port.ts"
 import { searchWords } from "./Item/ItemSearch.rules.ts"
 import type { ItemStoreShape } from "./Item/ItemStore.port.ts"
 import { EditOutcome, ItemStore } from "./Item/ItemStore.port.ts"
+import { sameAsEdit } from "./Item/StoredItemEdit.rules.ts"
 import type { StoreSuggestions, SuggestionStoreShape } from "./Suggestion/SuggestionStore.port.ts"
 import { SuggestionStore } from "./Suggestion/SuggestionStore.port.ts"
 import { memoryConfirms } from "./internal/memoryConfirms.ts"
@@ -105,9 +103,6 @@ export class CatalogMemoryRef extends Context.Service<CatalogMemoryRef, CatalogM
   /** An empty catalog. */
   static readonly layer: Layer.Layer<CatalogMemoryRef> = Layer.effect(CatalogMemoryRef, Ref.make(empty))
 }
-
-// Whether two stockings say the same: the same case, and the same day for a discontinued one.
-const sameStocking = S.toEquivalence(Stocking)
 
 // -- Items: the page's questions, answered over a list --------------------------------------------------------
 
@@ -290,25 +285,6 @@ const facetsOf = (items: ReadonlyArray<StoredItem>): ItemFacets => {
     unitCost: range((item) => Number(costDigits(item.unitCost)))
   }
 }
-
-const sameAsEdit: {
-  (item: StoredItem, edit: ItemEdit): boolean
-  (edit: ItemEdit): (item: StoredItem) => boolean
-} = dual(
-  2,
-  (item: StoredItem, edit: ItemEdit): boolean =>
-    item.name === edit.name &&
-    Eq.equals(item.description, edit.description) &&
-    item.category === edit.category &&
-    item.uom === edit.uom &&
-    BigDecimal.equals(item.unitCost, edit.unitCost) &&
-    item.quantityOnHand === edit.quantityOnHand &&
-    Eq.equals(item.reorderPoint, edit.reorderPoint) &&
-    sameStocking(item.stocking, edit.stocking) &&
-    Eq.equals(discontinuedOn(item.stocking), discontinuedOn(edit.stocking)) &&
-    item.lotTracked === edit.lotTracked &&
-    Eq.equals(item.firstReceivedOn, edit.firstReceivedOn)
-)
 
 // -- The twins ------------------------------------------------------------------------------------------------------
 

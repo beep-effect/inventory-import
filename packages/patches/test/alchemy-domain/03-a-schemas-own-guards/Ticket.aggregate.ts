@@ -23,7 +23,10 @@ export class Noted extends Domain.Event("Noted", {}) {}
 export class Closed extends Domain.Event("Closed", { by: S.String }) {}
 
 /** Every event of a ticket, told by its `_tag`. */
-export const TicketEvent = S.Union([Opened, Noted, Closed]).pipe(S.toTaggedUnion("_tag"))
+export const TicketEvent = S.Union([Opened, Noted, Closed]).pipe(
+  S.annotate({ identifier: "TicketEvent", description: "An event recorded on a ticket" }),
+  S.toTaggedUnion("_tag")
+)
 /** An event of a ticket. */
 export type TicketEvent = typeof TicketEvent.Type
 /** `TicketEvent` on the wire. */
@@ -62,7 +65,7 @@ export class Close extends Domain.Command("Close", {
 }) {}
 
 /** Who closed a ticket: a name, never the empty text. */
-export const Name = S.String.check(S.isMinLength(1))
+export const Name = S.String.check(S.isMinLength(1)).annotate({ identifier: "Name", description: "A nonempty name" })
 /** A name, as code holds it. */
 export type Name = typeof Name.Type
 /** `Name` on the wire. */
@@ -71,7 +74,10 @@ export declare namespace Name {
 }
 
 /** Every command of a ticket, told by its `_tag`. */
-export const TicketCommand = S.Union([Open, Note, Close]).pipe(S.toTaggedUnion("_tag"))
+export const TicketCommand = S.Union([Open, Note, Close]).pipe(
+  S.annotate({ identifier: "TicketCommand", description: "A command sent to a ticket" }),
+  S.toTaggedUnion("_tag")
+)
 /** A command of a ticket. */
 export type TicketCommand = typeof TicketCommand.Type
 /** `TicketCommand` on the wire. */
@@ -83,14 +89,30 @@ export declare namespace TicketCommand {
 }
 
 const Title = S.String.check(S.isMaxLength(20))
+  .annotate({ identifier: "Title", description: "A ticket title of at most twenty characters" })
+  .pipe(S.annotateKey({ description: "The title under which the ticket was opened" }))
 const Notes = S.Int.check(S.isBetween({ minimum: 0, maximum: 3 }))
+  .annotate({ identifier: "Notes", description: "The number of notes on a ticket" })
+  .pipe(S.annotateKey({ description: "The number of notes added to the ticket" }))
 
 /** What a ticket is: new, open under a title of at most 20 characters with at most 3 notes, or closed. */
 export const TicketState = S.Union([
-  S.Struct({ status: S.Literal("New") }),
-  S.Struct({ status: S.Literal("Open"), title: Title, notes: Notes }),
-  S.Struct({ status: S.Literal("Closed"), title: Title, notes: Notes, by: S.String })
-]).pipe(S.toTaggedUnion("status"))
+  S.Struct({ status: S.Literal("New").pipe(S.annotateKey({ description: "The ticket has yet to open" })) }),
+  S.Struct({
+    status: S.Literal("Open").pipe(S.annotateKey({ description: "The ticket is open" })),
+    title: Title,
+    notes: Notes
+  }),
+  S.Struct({
+    status: S.Literal("Closed").pipe(S.annotateKey({ description: "The ticket is closed" })),
+    title: Title,
+    notes: Notes,
+    by: S.String.pipe(S.annotateKey({ description: "The person who closed the ticket" }))
+  })
+]).pipe(
+  S.annotate({ identifier: "TicketState", description: "A new, open, or closed ticket" }),
+  S.toTaggedUnion("status")
+)
 /** What a ticket is, as code holds it. */
 export type TicketState = typeof TicketState.Type
 /** Each case of `TicketState`, and `TicketState` on the wire. */
@@ -115,7 +137,6 @@ export declare namespace TicketState {
   }
 }
 
-const isOpened = S.is(Opened)
 const notesOf = TicketState.match({ New: () => 0, Open: (open) => open.notes, Closed: (closed) => closed.notes })
 const isLive = TicketState.isAnyOf(["New", "Open"])
 
@@ -172,7 +193,7 @@ export class Ticket extends Domain.Aggregate("Ticket", {
   evolve: {
     // `Schema.is` of an event's class, and the event union's own guard: each says yes to its own event only.
     Opened: (ticket, event): TicketState =>
-      isOpened(event) && TicketEvent.guards.Opened(event) && !TicketEvent.guards.Closed(event)
+      S.is(Opened)(event) && TicketEvent.guards.Opened(event) && !TicketEvent.guards.Closed(event)
         ? { status: "Open", title: event.title, notes: 0 }
         : ticket,
     Noted: (ticket, event): TicketState =>

@@ -71,6 +71,7 @@ import { err, out } from "../../Report.schema.ts"
 import { unreadSentence } from "./internal/budget.ts"
 import { silencings } from "./internal/directives.ts"
 import { Standing, ledgerAgainst, ledgersFolder, readLedger, standingOf, standingWords } from "./internal/ledger.ts"
+import { committedFiles, ledgerLawCases, standingFindingFields, unreadFindingCase } from "./internal/listed.ts"
 import { oxlintReport } from "./internal/oxlintReport.ts"
 import type { PromiseUse } from "./internal/promiseCode.ts"
 import { readPromises } from "./internal/promiseCode.ts"
@@ -150,14 +151,7 @@ const PromiseUseSchema = S.Literals(["async", "await", "new", "static", "type", 
  */
 export const PromiseFinding = S.TaggedUnion({
   Clean: {},
-  Refused: {
-    broken: S.Boolean.pipe(
-      S.annotateKey({ description: "Whether a place breaks the rule, or only the ledger or what it reads fails" })
-    )
-  },
-  Unlisted: {
-    why: S.String.pipe(S.annotateKey({ description: "What git said when it could not list the files" }))
-  },
+  ...ledgerLawCases,
   At: {
     place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" })),
     use: PromiseUseSchema.pipe(S.annotateKey({ description: "What the use of a Promise is" }))
@@ -167,7 +161,7 @@ export const PromiseFinding = S.TaggedUnion({
     grew: S.Boolean.pipe(
       S.annotateKey({ description: "Whether its number rose above the ledger's, which is code that breaks the rule" })
     ),
-    words: S.String.pipe(S.annotateKey({ description: "How it moved, and what to do" }))
+    ...standingFindingFields()
   },
   Typed: {
     place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" })),
@@ -184,13 +178,7 @@ export const PromiseFinding = S.TaggedUnion({
     handed: S.Int.pipe(S.annotateKey({ description: "How many files oxlint was handed" })),
     read: S.Int.pipe(S.annotateKey({ description: "How many of them it read" }))
   },
-  Ledger: {
-    said: S.String.pipe(S.annotateKey({ description: "What the ledger says against the files and against main" }))
-  },
-  Unread: {
-    place: S.String.pipe(S.annotateKey({ description: "The file and line the law stopped at, as file:line" })),
-    why: S.String.pipe(S.annotateKey({ description: "Why the law did not read the file, in words" }))
-  }
+  Unread: unreadFindingCase()
 }).pipe(
   $I.annoteSchema("PromiseFinding", {
     description: "No Promise is written, or a refusal and each place one is, or why that could not be told"
@@ -437,25 +425,14 @@ export const promises = Effect.fn("Promises.promises")(function* (): Effect.fn.R
       PromiseFinding.cases.Ledger.make({ said: ledger.failure })
     )
   }
-  const listed = yield* repo.run("git", [
-    "ls-files",
-    "-z",
-    "--cached",
-    "--others",
-    "--exclude-standard",
-    "--deduplicate"
-  ])
-  if (listed.code !== 0) {
+  const listed = yield* committedFiles((file) => isCode(file) && !isLeftOut(file))
+  if (Result.isFailure(listed)) {
     return A.make<[PromiseFinding, PromiseFinding]>(
       PromiseFinding.cases.Refused.make({ broken: false }),
-      PromiseFinding.cases.Unlisted.make({ why: Str.trim(listed.stderr) })
+      PromiseFinding.cases.Unlisted.make({ why: listed.failure })
     )
   }
-  const files = yield* Effect.filter(
-    A.filter(Str.split("\0")(listed.stdout), (file) => isCode(file) && !isLeftOut(file)),
-    (file) => repo.exists(repo.join(repo.root, file)),
-    { concurrency: 1 }
-  )
+  const files = listed.success
   // The typed half over every file: a listed file is read too, so it comes off the list only when neither half finds a
   // use in it; an entry point too, where only the line that runs an Effect as a Promise is passed over.
   const typed = yield* typedUses(files)

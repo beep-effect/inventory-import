@@ -26,6 +26,7 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -37,6 +38,7 @@ import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { silencedBy, silencings } from "./internal/directives.ts"
+import { committedFiles } from "./internal/listed.ts"
 import { oxlintReport } from "./internal/oxlintReport.ts"
 
 const $I = $RepoCliId.create("commands/Laws/DeprecatedApis.rules")
@@ -259,26 +261,13 @@ export const deprecatedApis = Effect.fn("DeprecatedApis.deprecatedApis")(functio
   }
   // Every file, each ended by a zero byte: with no `-z` git quotes a name that has a letter outside ASCII, and a
   // quoted name is no file. No pathspec either: a code file in a folder nobody thought of is still listed.
-  const listed = yield* repo.run("git", [
-    "ls-files",
-    "-z",
-    "--cached",
-    "--others",
-    "--exclude-standard",
-    "--deduplicate"
-  ])
-  // A list git could not give is not an empty list: nothing was checked, and the law says so.
-  if (listed.code !== 0) {
-    return A.of<DeprecatedApisFinding>(DeprecatedApisFinding.cases.Unlisted.make({ why: Str.trim(listed.stderr) }))
-  }
-  const files = yield* Effect.filter(
-    A.filter(
-      Str.split("\0")(listed.stdout),
-      (file) => isCode(file) && !A.some(leftOut, (folder) => Str.startsWith(folder)(file))
-    ),
-    (file) => repo.exists(repo.join(repo.root, file)),
-    { concurrency: 1 }
+  const listed = yield* committedFiles(
+    (file) => isCode(file) && !A.some(leftOut, (folder) => Str.startsWith(folder)(file))
   )
+  if (Result.isFailure(listed)) {
+    return A.of<DeprecatedApisFinding>(DeprecatedApisFinding.cases.Unlisted.make({ why: listed.failure }))
+  }
+  const files = listed.success
   const tool = (name: string) => repo.join(repo.root, "node_modules", ".bin", name)
   const owners = tool("tsgolint")
 

@@ -577,6 +577,21 @@ const beyondMain: {
   })
 )
 
+const mainReleaseSubjects = Effect.fnUntraced(function* (
+  last: O.Option<string>
+): Effect.fn.Return<ReadonlyArray<string>, RepoError | ReleaseStopped, Repo> {
+  const compared = O.isSome(last)
+    ? yield* cherryOf("list what the last release does not carry", [last.value, "HEAD"])
+    : []
+  const fresh = A.reverse(A.filter(compared, (one) => !one.held))
+  const listed = O.isNone(last)
+    ? yield* git("read the commits", ["log", "--no-merges", "--format=%s", "HEAD"])
+    : A.isReadonlyArrayNonEmpty(fresh)
+      ? yield* git("read the commits", ["log", "--no-walk=unsorted", "--format=%s", ...A.map(fresh, (one) => one.sha)])
+      : ""
+  return linesOf(listed)
+})
+
 /** A major or a minor release, from `main`: the next version after the highest anywhere, on a new branch. */
 const fromMain: {
   (
@@ -620,21 +635,7 @@ const fromMain: {
     // is on main under another hash, so the commits are compared by their change: a fix that release carries as it
     // landed is not listed again. One it carries with changes, or one an older line released later, is.
     const last = O.map(highest(A.map(tags, (one) => one.version)), (one) => `v${written(one)}`)
-    const compared = O.isSome(last)
-      ? yield* cherryOf("list what the last release does not carry", [last.value, "HEAD"])
-      : []
-    const fresh = A.reverse(A.filter(compared, (one) => !one.held))
-    const listed = O.isNone(last)
-      ? yield* git("read the commits", ["log", "--no-merges", "--format=%s", "HEAD"])
-      : A.isReadonlyArrayNonEmpty(fresh)
-        ? yield* git("read the commits", [
-            "log",
-            "--no-walk=unsorted",
-            "--format=%s",
-            ...A.map(fresh, (one) => one.sha)
-          ])
-        : ""
-    const subjects = linesOf(listed)
+    const subjects = yield* mainReleaseSubjects(last)
     const repo = yield* Repo
     const kept = O.isSome(last) ? yield* repo.run("git", ["show", `${last.value}:${notesFile}`]) : undefined
     const planned: Planned = {
@@ -1072,6 +1073,134 @@ const inTreeOf: {
   })
 )
 
+const cannotReadTag =
+  (tag: string) =>
+  (step: string, said: string): TagFinding =>
+    TagFinding.cases.CannotTell.make({ tag, said: `git could not ${step}: ${said}` })
+
+const notReleaseCommit =
+  (tag: string) =>
+  (why: string): TagFinding =>
+    TagFinding.cases.NotAReleaseCommit.make({ tag, why })
+
+const tagPathProblem = Effect.fnUntraced(function* ({
+  tag,
+  under,
+  commit
+}: {
+  readonly tag: string
+  readonly under: string
+  readonly commit: string
+}): Effect.fn.Return<O.Option<TagFinding>, RepoError, Repo> {
+  // Every path it changes, with renames told as what they are (a removal and an addition) and each record ended by
+  // a NUL, so no file name can be read as another. Only the three files `release` writes, each still a plain file.
+  const changes = yield* asked(["diff", "--no-renames", "--raw", "--no-abbrev", "-z", under, commit])
+  if (changes.code !== 0) return O.some(cannotReadTag(tag)("read what the commit changes", changes.said))
+  const records = A.chunksOf(A.filter(Str.split("\0")(changes.raw), Str.isNonEmpty), 2)
+  const read = A.map(records, ([meta, path]) =>
+    O.zipWith(
+      Str.match(/^:\d{6} (\d{6}) [0-9a-f]+ [0-9a-f]+ ([A-Z])$/)(meta),
+      O.fromNullishOr(path),
+      (found, name) => ({ mode: `${found[1]}`, status: `${found[2]}`, path: name })
+    )
+  )
+  if (A.some(read, O.isNone))
+    return O.some(cannotReadTag(tag)("read what the commit changes", "a line of its answer is no change"))
+  const changed = A.getSomes(read)
+  const others = A.filter(changed, (one) => !A.contains([versionFile, notesFile, lockFile], one.path))
+  if (A.isReadonlyArrayNonEmpty(others)) {
+    return O.some(
+      notReleaseCommit(tag)(
+        `its commit changes more than the version and the notes: ${A.join(
+          A.map(others, (one) => one.path),
+          ", "
+        )}`
+      )
+    )
+  }
+  const odd = A.filter(
+    changed,
+    (one) => one.mode !== "100644" || !(one.status === "M" || (one.status === "A" && one.path === notesFile))
+  )
+  if (A.isReadonlyArrayNonEmpty(odd)) {
+    return O.some(
+      notReleaseCommit(tag)(
+        `a release commit edits ${versionFile} and ${lockFile} and edits or adds ${notesFile}, each a plain file, and this one does otherwise to ${A.join(
+          A.map(odd, (one) => one.path),
+          ", "
+        )}`
+      )
+    )
+  }
+  return O.none()
+})
+
+interface TaggedCommit {
+  readonly tag: string
+  readonly under: string
+  readonly commit: string
+  readonly version: Version
+}
+
+const tagLockProblem = Effect.fnUntraced(function* ({
+  tag,
+  under,
+  commit,
+  version
+}: TaggedCommit): Effect.fn.Return<O.Option<TagFinding>, RepoError, Repo> {
+  const lockWas = yield* inTreeOf(under, lockFile)
+  const lockIs = yield* inTreeOf(commit, lockFile)
+  if (O.isNone(lockWas) || O.isNone(lockIs))
+    return O.some(cannotReadTag(tag)(`look for ${lockFile}`, "git ls-tree failed"))
+  if (lockWas.value !== lockIs.value)
+    return O.some(notReleaseCommit(tag)(`${lockFile} is there on one side of the commit only`))
+  if (lockIs.value) {
+    const before = yield* asked(["show", `${under}:${lockFile}`])
+    const after = yield* asked(["show", `${commit}:${lockFile}`])
+    if (before.code !== 0 || after.code !== 0)
+      return O.some(cannotReadTag(tag)(`read ${lockFile}`, `${before.said}${after.said}`))
+    if (lockWithVersion(before.raw, version) !== after.raw) {
+      return O.some(notReleaseCommit(tag)(`${lockFile} there differs from its parent's in more than the app's version`))
+    }
+  }
+
+  return O.none()
+})
+
+const tagCommitProblem = Effect.fnUntraced(function* ({
+  tag,
+  under,
+  commit,
+  version
+}: TaggedCommit): Effect.fn.Return<O.Option<TagFinding>, RepoError, Repo> {
+  // The commit itself: what `release` commits, and nothing more.
+  const parents = yield* asked(["rev-list", "--parents", "-n", "1", commit])
+  if (parents.code !== 0) return O.some(cannotReadTag(tag)("read the commit's parents", parents.said))
+  if (A.length(Str.split(" ")(parents.printed)) !== 2) {
+    return O.some(notReleaseCommit(tag)("its commit is a merge or has no parent, and a release commit has exactly one"))
+  }
+  const file = yield* asked(["show", `${commit}:${versionFile}`])
+  if (file.code !== 0) return O.some(cannotReadTag(tag)(`read ${versionFile} at the tag`, file.said))
+  const says = versionInFile(file.printed)
+  if (!O.exists(says, (one) => written(one) === written(version))) {
+    return O.some(
+      notReleaseCommit(tag)(
+        `${versionFile} there says ${O.match(says, { onNone: () => "no version", onSome: written })}, not ${written(version)}`
+      )
+    )
+  }
+  const changedPaths = yield* tagPathProblem({ tag, under, commit })
+  if (O.isSome(changedPaths)) return changedPaths
+  // The two files an install and a build read are, byte for byte, their parent's with the version moved: what
+  // `release` writes. A dependency, a script or a resolution that rode in beside the version is refused here.
+  const was = yield* asked(["show", `${under}:${versionFile}`])
+  if (was.code !== 0) return O.some(cannotReadTag(tag)(`read ${versionFile} under the tag`, was.said))
+  if (withVersion(was.raw, version) !== file.raw) {
+    return O.some(notReleaseCommit(tag)(`${versionFile} there differs from its parent's in more than the version`))
+  }
+  return yield* tagLockProblem({ tag, under, commit, version })
+})
+
 /**
  * One tag judged against the release before it: what `verifyTag` finds, and, for a patch that may deploy, the tag it
  * stands on, which `verifyTag` judges next.
@@ -1086,9 +1215,8 @@ const judgedTag = Effect.fn("Release.judgedTag")(function* (
   const only = (finding: TagFinding) => ({ findings: A.of(finding), before: O.none<string>() })
   const version = versionOf(tag)
   if (O.isNone(version) || !Str.startsWith("v")(tag)) return only(TagFinding.cases.NotAVersion.make({ tag }))
-  const cannotTell = (step: string, said: string) =>
-    only(TagFinding.cases.CannotTell.make({ tag, said: `git could not ${step}: ${said}` }))
-  const notRelease = (why: string) => only(TagFinding.cases.NotAReleaseCommit.make({ tag, why }))
+  const cannotTell = (step: string, said: string) => only(cannotReadTag(tag)(step, said))
+  const notRelease = (why: string) => only(notReleaseCommit(tag)(why))
   const branch = branchOf(version.value)
   const commit = `refs/tags/${tag}^{commit}`
   const kind = yield* asked(["cat-file", "-t", `refs/tags/${tag}`])
@@ -1100,75 +1228,9 @@ const judgedTag = Effect.fn("Release.judgedTag")(function* (
   if (onMain.code === 0) return only(TagFinding.cases.OnMain.make({ tag }))
   if (onMain.code !== 1) return cannotTell("look for the commit on origin/main", onMain.said)
 
-  // The commit itself: what `release` commits, and nothing more.
-  const parents = yield* asked(["rev-list", "--parents", "-n", "1", commit])
-  if (parents.code !== 0) return cannotTell("read the commit's parents", parents.said)
-  if (A.length(Str.split(" ")(parents.printed)) !== 2) {
-    return notRelease("its commit is a merge or has no parent, and a release commit has exactly one")
-  }
   const under = `${commit}~1`
-  const file = yield* asked(["show", `${commit}:${versionFile}`])
-  if (file.code !== 0) return cannotTell(`read ${versionFile} at the tag`, file.said)
-  const says = versionInFile(file.printed)
-  if (!O.exists(says, (one) => written(one) === written(version.value))) {
-    return notRelease(
-      `${versionFile} there says ${O.match(says, { onNone: () => "no version", onSome: written })}, not ${written(version.value)}`
-    )
-  }
-  // Every path it changes, with renames told as what they are (a removal and an addition) and each record ended by
-  // a NUL, so no file name can be read as another. Only the three files `release` writes, each still a plain file.
-  const changes = yield* asked(["diff", "--no-renames", "--raw", "--no-abbrev", "-z", under, commit])
-  if (changes.code !== 0) return cannotTell("read what the commit changes", changes.said)
-  const records = A.chunksOf(A.filter(Str.split("\0")(changes.raw), Str.isNonEmpty), 2)
-  const read = A.map(records, ([meta, path]) =>
-    O.zipWith(
-      Str.match(/^:\d{6} (\d{6}) [0-9a-f]+ [0-9a-f]+ ([A-Z])$/)(meta),
-      O.fromNullishOr(path),
-      (found, name) => ({ mode: `${found[1]}`, status: `${found[2]}`, path: name })
-    )
-  )
-  if (A.some(read, O.isNone)) return cannotTell("read what the commit changes", "a line of its answer is no change")
-  const changed = A.getSomes(read)
-  const others = A.filter(changed, (one) => !A.contains([versionFile, notesFile, lockFile], one.path))
-  if (A.isReadonlyArrayNonEmpty(others)) {
-    return notRelease(
-      `its commit changes more than the version and the notes: ${A.join(
-        A.map(others, (one) => one.path),
-        ", "
-      )}`
-    )
-  }
-  const odd = A.filter(
-    changed,
-    (one) => one.mode !== "100644" || !(one.status === "M" || (one.status === "A" && one.path === notesFile))
-  )
-  if (A.isReadonlyArrayNonEmpty(odd)) {
-    return notRelease(
-      `a release commit edits ${versionFile} and ${lockFile} and edits or adds ${notesFile}, each a plain file, and this one does otherwise to ${A.join(
-        A.map(odd, (one) => one.path),
-        ", "
-      )}`
-    )
-  }
-  // The two files an install and a build read are, byte for byte, their parent's with the version moved: what
-  // `release` writes. A dependency, a script or a resolution that rode in beside the version is refused here.
-  const was = yield* asked(["show", `${under}:${versionFile}`])
-  if (was.code !== 0) return cannotTell(`read ${versionFile} under the tag`, was.said)
-  if (withVersion(was.raw, version.value) !== file.raw) {
-    return notRelease(`${versionFile} there differs from its parent's in more than the version`)
-  }
-  const lockWas = yield* inTreeOf(under, lockFile)
-  const lockIs = yield* inTreeOf(commit, lockFile)
-  if (O.isNone(lockWas) || O.isNone(lockIs)) return cannotTell(`look for ${lockFile}`, "git ls-tree failed")
-  if (lockWas.value !== lockIs.value) return notRelease(`${lockFile} is there on one side of the commit only`)
-  if (lockIs.value) {
-    const before = yield* asked(["show", `${under}:${lockFile}`])
-    const after = yield* asked(["show", `${commit}:${lockFile}`])
-    if (before.code !== 0 || after.code !== 0) return cannotTell(`read ${lockFile}`, `${before.said}${after.said}`)
-    if (lockWithVersion(before.raw, version.value) !== after.raw) {
-      return notRelease(`${lockFile} there differs from its parent's in more than the app's version`)
-    }
-  }
+  const commitProblem = yield* tagCommitProblem({ tag, under, commit, version: version.value })
+  if (O.isSome(commitProblem)) return only(commitProblem.value)
 
   // What is under it: only what landed on main.
   const rest = Effect.gen(function* () {

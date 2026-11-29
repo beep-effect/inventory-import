@@ -29,6 +29,7 @@ import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportSt
 import type { TakeBackWrite } from "@inventory/catalog-domain/Import/ImportStore.port"
 import type { TookBack } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { nothingInForce, tookBack } from "@inventory/catalog-domain/Import/ImportStore.port"
+import { takeBackCounts } from "@inventory/catalog-domain/Import/TakeBackHistory.rules"
 import type { OrganizationId } from "@inventory/kernel/Ids"
 
 import type { ImportStoreKit } from "../ImportStore.adapter.ts"
@@ -221,9 +222,7 @@ export const takeBackOf = (deps: ImportStoreKit & Pick<ImportReads, "findBatches
                 batchId: row.id,
                 by: row.takenBackByName.value,
                 at: row.takenBackAt.value,
-                removed: A.reduce(sameTakeBack(row), 0, (total, other) => total + other.removed),
-                restored: A.reduce(sameTakeBack(row), 0, (total, other) => total + other.restored),
-                kept: A.reduce(sameTakeBack(row), 0, (total, other) => total + other.kept)
+                ...takeBackCounts(sameTakeBack(row))
               })
             ])
       ])

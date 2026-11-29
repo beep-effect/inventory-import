@@ -53,6 +53,19 @@ const indexDirectory = Effect.fn("SchemaIdioms.indexDirectory")(function* (
   return path.join(repoRoot, SCHEMA_INDEX_DIRECTORY)
 })
 
+const indexLocation = Effect.fnUntraced(function* (
+  repoRoot: string
+): Effect.fn.Return<
+  { readonly fs: FileSystem.FileSystem; readonly path: Path.Path; readonly directory: string },
+  never,
+  FileSystem.FileSystem | Path.Path
+> {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const directory = yield* indexDirectory(repoRoot)
+  return { fs, path, directory }
+})
+
 const committedMarkdown = Effect.fn("SchemaIdioms.committedMarkdown")(function* (
   directory: string
 ): Effect.fn.Return<ReadonlyArray<string>, RepoError, FileSystem.FileSystem> {
@@ -87,9 +100,7 @@ export const diffSchemaIndexFiles: {
     repoRoot: string,
     files: ReadonlyArray<SchemaIndexFile>
   ): Effect.fn.Return<ReadonlyArray<SchemaIndexDrift>, RepoError, FileSystem.FileSystem | Path.Path> {
-    const fs = yield* FileSystem.FileSystem
-    const path = yield* Path.Path
-    const directory = yield* indexDirectory(repoRoot)
+    const { fs, path, directory } = yield* indexLocation(repoRoot)
     const committed = yield* committedMarkdown(directory)
     const generatedNames = HashSet.fromIterable(A.map(files, (file) => file.file))
     const generatedDrift = yield* Effect.forEach(
@@ -138,9 +149,7 @@ export const writeSchemaIndexFiles: {
     repoRoot: string,
     files: ReadonlyArray<SchemaIndexFile>
   ): Effect.fn.Return<ReadonlyArray<SchemaIndexDrift>, RepoError, FileSystem.FileSystem | Path.Path> {
-    const fs = yield* FileSystem.FileSystem
-    const path = yield* Path.Path
-    const directory = yield* indexDirectory(repoRoot)
+    const { fs, path, directory } = yield* indexLocation(repoRoot)
     const drift = yield* diffSchemaIndexFiles(repoRoot, files)
     yield* fs
       .makeDirectory(directory, { recursive: true })

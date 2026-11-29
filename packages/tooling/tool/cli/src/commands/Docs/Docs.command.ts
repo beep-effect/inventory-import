@@ -9,6 +9,7 @@ import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 
 import { emit } from "../../Report.schema.ts"
+import { decisions, decisionsSentence } from "../Decisions/Decisions.check.ts"
 import { okf, okfSentence } from "./Okf.check.ts"
 
 const verbose = Flag.Boolean("verbose").pipe(
@@ -16,9 +17,14 @@ const verbose = Flag.Boolean("verbose").pipe(
   Flag.withDefault(false)
 )
 
-/** `docs check`: `docs/`, `explorations/` and `goals/` are each a conformant OKF bundle. */
+/**
+ * `docs check`: the frozen logs are unchanged and each decision file is whole, then `docs/`, `explorations/` and
+ * `goals/` are each a conformant OKF bundle.
+ */
 export const docsCheckCommand = Command.make("check", { verbose }, (flags) =>
-  Effect.flatMap(okf(flags.verbose), emit(okfSentence))
+  Effect.flatMap(decisions(), emit(decisionsSentence)).pipe(
+    Effect.andThen(Effect.flatMap(okf(flags.verbose), emit(okfSentence)))
+  )
 ).pipe(Command.withDescription("docs/, explorations/ and goals/ are each a conformant OKF v0.2 bundle"))
 
 /** The `docs` group. */

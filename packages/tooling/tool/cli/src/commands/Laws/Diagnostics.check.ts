@@ -37,6 +37,7 @@ import { err, out } from "../../Report.schema.ts"
 import { diagnosticDirective } from "../Scratch/ScratchTemplates.data.ts"
 import { Standing, ledgerAgainst, ledgersFolder, readLedger, standingOf, standingWords } from "./internal/ledger.ts"
 import { linesOf } from "./internal/lines.ts"
+import { committedFiles } from "./internal/listed.ts"
 
 const $I = $RepoCliId.create("commands/Laws/Diagnostics.rules")
 
@@ -206,25 +207,14 @@ export const diagnostics = Effect.fn("Diagnostics.diagnostics")(function* (): Ef
       DiagnosticsFinding.cases.Ledger.make({ said: ledger.failure })
     )
   }
-  const listed = yield* repo.run("git", [
-    "ls-files",
-    "-z",
-    "--cached",
-    "--others",
-    "--exclude-standard",
-    "--deduplicate"
-  ])
-  if (listed.code !== 0) {
+  const listed = yield* committedFiles((file) => isCode(file) && !isLeftOut(file))
+  if (Result.isFailure(listed)) {
     return A.make<[DiagnosticsFinding, DiagnosticsFinding]>(
       DiagnosticsFinding.cases.Refused.make({ directive: false }),
-      DiagnosticsFinding.cases.Unlisted.make({ why: Str.trim(listed.stderr) })
+      DiagnosticsFinding.cases.Unlisted.make({ why: listed.failure })
     )
   }
-  const files = yield* Effect.filter(
-    A.filter(Str.split("\0")(listed.stdout), (file) => isCode(file) && !isLeftOut(file)),
-    (file) => repo.exists(repo.join(repo.root, file)),
-    { concurrency: 1 }
-  )
+  const files = listed.success
   const found = yield* Effect.forEach(
     files,
     (file) =>

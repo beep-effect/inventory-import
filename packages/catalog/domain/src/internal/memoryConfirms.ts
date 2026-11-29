@@ -37,6 +37,7 @@ import type { OrganizationId } from "@inventory/kernel/Ids"
 import type { CatalogState } from "../Catalog.memory.ts"
 import type { ImportListQuery } from "../Import/ImportStore.port.ts"
 import type { ConfirmWrite, Confirmed, ImportStoreShape, TakeBackWrite, TookBack } from "../Import/ImportStore.port.ts"
+import { takeBackCounts } from "../Import/TakeBackHistory.rules.ts"
 import type { MemConfirm, MemItem, MemOutcome, MemReplaced } from "./memoryRows.ts"
 import type { TwinParts } from "./memoryState.ts"
 import { DecisionJson, inForce, sameDraft } from "./memoryState.ts"
@@ -109,9 +110,7 @@ export const memoryConfirms = ({
                     batchId: row.id,
                     by: taken.byName,
                     at: taken.at,
-                    removed: A.reduce(sameTakeBack(row), 0, (total, other) => total + other.removed),
-                    restored: A.reduce(sameTakeBack(row), 0, (total, other) => total + other.restored),
-                    kept: A.reduce(sameTakeBack(row), 0, (total, other) => total + other.kept)
+                    ...takeBackCounts(sameTakeBack(row))
                   })
                 ]
               : []

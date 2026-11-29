@@ -56,7 +56,7 @@ import {
   standingOf,
   standingWords
 } from "./internal/ledger.ts"
-import { committedFiles, ledgerLawCases } from "./internal/listed.ts"
+import { committedFiles, ledgerLawCases, standingFindingFields } from "./internal/listed.ts"
 import { ScriptsKind, runLinesAllowed, scriptFileKind, scriptLines, workflowPlaces } from "./internal/scriptsCode.ts"
 
 const $I = $RepoCliId.create("commands/Laws/Scripts.rules")
@@ -116,7 +116,7 @@ export const ScriptsFinding = S.TaggedUnion({
     grew: S.Boolean.pipe(
       S.annotateKey({ description: "Whether its number rose above the ledger's, which is a new place" })
     ),
-    words: S.String.pipe(S.annotateKey({ description: "How it moved, and what to do" }))
+    ...standingFindingFields()
   },
   Unread: {
     place: S.String.pipe(S.annotateKey({ description: "The file the law could not read, or an exception's path" })),

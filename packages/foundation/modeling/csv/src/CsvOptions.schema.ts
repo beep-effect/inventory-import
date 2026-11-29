@@ -16,9 +16,10 @@ import * as Tuple from "effect/Tuple"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { CsvDiagnostic, RaggedRecord, StrayQuote, TextAfterClosingQuote } from "./CsvDiagnostic.schema.ts"
-import { MAX_TEXT_UNITS } from "./CsvPosition.schema.ts"
+import { CsvRecordEnd, MAX_TEXT_UNITS } from "./CsvPosition.schema.ts"
 import { MAX_FIELDS } from "./CsvTable.schema.ts"
 import { CsvText } from "./internal/cellText.ts"
+import { formulaSchemas } from "./internal/formula.ts"
 import { $CsvId } from "./internal/identity.ts"
 
 const $I = $CsvId.create("CsvOptions")
@@ -461,7 +462,7 @@ export declare namespace CsvReadOptions {
  *
  * @category schemas
  */
-export const CsvTerminator = LiteralKit(["CRLF", "LF"]).pipe(
+export const CsvTerminator = CsvRecordEnd.pick(["CRLF", "LF"]).pipe(
   $I.annoteSchema("CsvTerminator", { description: "The line break written after each record" })
 )
 
@@ -519,7 +520,7 @@ export declare namespace CsvFormulaGuard {
   export type Encoded = "none" | "apostrophe"
 }
 
-const formulaStart = /^[=+\-@\t\r]/
+const isFormulaCell = S.is(formulaSchemas.CsvFormulaCell)
 
 /**
  * A cell after the formula guard: `apostrophe` prefixes `'` to a cell starting with `=`, `+`, `-`, `@`, tab or
@@ -533,7 +534,7 @@ export const applyFormulaGuard: {
 } = dual(2, (guard: CsvFormulaGuard, cell: string): string =>
   CsvFormulaGuard.match(guard, {
     none: () => cell,
-    apostrophe: () => (formulaStart.test(cell) ? `'${cell}` : cell)
+    apostrophe: () => (isFormulaCell(cell) ? `'${cell}` : cell)
   })
 )
 

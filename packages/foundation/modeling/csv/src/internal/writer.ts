@@ -10,18 +10,17 @@ import * as A from "effect/Array"
 import * as Str from "effect/String"
 
 import type { CsvCodecOptions } from "../CsvOptions.schema.ts"
-import { CsvTerminator, applyFormulaGuard } from "../CsvOptions.schema.ts"
+import { applyFormulaGuard } from "../CsvOptions.schema.ts"
 
 type WriteOptions = CsvCodecOptions["write"]
+import { recordEndText } from "../CsvPosition.schema.ts"
 import type { CsvRecord } from "../CsvTable.schema.ts"
-import { needsQuotes } from "../CsvTable.schema.ts"
-
-const terminatorText = CsvTerminator.match({ CRLF: () => "\r\n", LF: () => "\n" })
+import { isBlankRecord, needsQuotes } from "../CsvTable.schema.ts"
 
 const quote = (cell: string): string => `"${Str.replaceAll('"', '""')(cell)}"`
 
 const writeRecord = (record: CsvRecord, options: WriteOptions): string => {
-  if (record.length === 1 && Str.isEmpty(record[0])) return '""'
+  if (isBlankRecord(record)) return '""'
   return A.join(
     A.map(record, (raw) => {
       const cell = applyFormulaGuard(options.formulaGuard, raw)
@@ -37,7 +36,7 @@ export const writeTable = (input: {
   readonly options: WriteOptions
 }): string => {
   const { table, options } = input
-  const terminator = terminatorText(options.terminator)
+  const terminator = recordEndText(options.terminator)
   const body = A.join(
     A.map(table.records, (record) => writeRecord(record, options)),
     terminator
