@@ -1,12 +1,16 @@
-// The browser's seam to a model's Api (`@alchemy.run/domain`) as atoms, with no model in it: a web package passes the
-// key of the client the app's layer provides (`UsageApi.Client`), as it passes its HTTP client's key to `makeApiAtoms`,
-// and gets back that kit's reads and writes over it plus the two a model adds. The rules this file protects: one press
-// is one command, with one command id made at the press and sent again unchanged on every resend of it, so a resend
-// after a lost answer is given the first receipt and decides nothing twice (node_modules/@alchemy.run/domain/src/Api.ts,
-// `CommandOptions.commandId`); and a watched key is one member's: it is opened on a client made for the page's member
-// alone (`LiveReads`), which the app builds with the member's id in the socket's address, and closed the moment the
-// page's member changes, so no socket stays open for an account the page left and the new member starts from nothing
-// instead of seeing the last one's state. Its pushed changes reach the screen with nothing asked again.
+/**
+ * The browser's seam to a model's Api (`@alchemy.run/domain`) as atoms, with no model in it: a web package passes the
+ * key of the client the app's layer provides (`UsageApi.Client`), as it passes its HTTP client's key to `makeApiAtoms`,
+ * and gets back that kit's reads and writes over it plus the two a model adds. The rules this file protects: one press
+ * is one command, with one command id made at the press and sent again unchanged on every resend of it, so a resend
+ * after a lost answer is given the first receipt and decides nothing twice (node_modules/@alchemy.run/domain/src/Api.ts,
+ * `CommandOptions.commandId`); and a watched key is one member's: it is opened on a client made for the page's member
+ * alone (`LiveReads`), which the app builds with the member's id in the socket's address, and closed the moment the
+ * page's member changes, so no socket stays open for an account the page left and the new member starts from nothing
+ * instead of seeing the last one's state. Its pushed changes reach the screen with nothing asked again.
+ *
+ * @packageDocumentation
+ */
 import type * as Cause from "effect/Cause"
 import * as A from "effect/Array"
 import type * as Context from "effect/Context"

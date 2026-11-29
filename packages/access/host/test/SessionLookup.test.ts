@@ -1,6 +1,10 @@
-// The one session lookup every model's `Session` middleware is to rest on, over the in-memory twins and Better Auth's
-// stand-ins: who a session acts as, the page that names somebody else, the minute a verdict is trusted for, and
-// whether a member is still in the organization a guarded read asks about.
+/**
+ * The one session lookup every model's `Session` middleware is to rest on, over the in-memory twins and Better Auth's
+ * stand-ins: who a session acts as, the page that names somebody else, the minute a verdict is trusted for, and
+ * whether a member is still in the organization a guarded read asks about.
+ *
+ * @packageDocumentation
+ */
 import type { BetterAuth } from "@beep/better-auth/BetterAuth"
 import { AuthEmail, AuthOrganizationId, AuthSession, AuthUserId } from "@beep/better-auth/BetterAuthSession"
 import { BetterAuthTest } from "@beep/better-auth/BetterAuthTest"

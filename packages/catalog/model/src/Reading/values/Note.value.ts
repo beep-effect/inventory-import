@@ -1,4 +1,8 @@
-// Something the reader did, skipped or noticed, in a sentence the person can act on, never a console line.
+/**
+ * Something the reader did, skipped or noticed, in a sentence the person can act on, never a console line.
+ *
+ * @packageDocumentation
+ */
 import * as S from "effect/Schema"
 import { NoteKind } from "./NoteKind.value.ts"
 

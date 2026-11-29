@@ -1,4 +1,8 @@
-// A column of a staged file: its position, Excel's letter and the heading as shown.
+/**
+ * A column of a staged file: its position, Excel's letter and the heading as shown.
+ *
+ * @packageDocumentation
+ */
 import * as S from "effect/Schema"
 import { MAX_COLUMN } from "@beep/xlsx/XlsxAddress"
 

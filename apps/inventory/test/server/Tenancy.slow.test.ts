@@ -1,8 +1,12 @@
-// Tenancy held by SQL itself, under the application's checks: every table of customer data has organizationId, its
-// indexes start with it, and it names its parent by (organizationId, id), so a row of one organization that points at
-// another organization's member, import, confirm or item is refused by the database, whatever a handler forgot.
-// Checked against the real migration with statements written by hand, the way a bug in a service would write them.
-// A new table joins the first test by itself: it reads the schema, not a list.
+/**
+ * Tenancy held by SQL itself, under the application's checks: every table of customer data has organizationId, its
+ * indexes start with it, and it names its parent by (organizationId, id), so a row of one organization that points at
+ * another organization's member, import, confirm or item is refused by the database, whatever a handler forgot.
+ * Checked against the real migration with statements written by hand, the way a bug in a service would write them.
+ * A new table joins the first test by itself: it reads the schema, not a list.
+ *
+ * @packageDocumentation
+ */
 import * as D1Client from "@effect/sql-d1/D1Client"
 import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"

@@ -1,9 +1,13 @@
-// Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 2); no longer as its registry has it.
-// A cell's value is followed by an atom that subscribes to the table's cell and lets go with its finalizer (upstream
-// read it with `useSyncExternalStore`). The focus a cell takes when it becomes the focused one is a ref callback that
-// changes only when that does (upstream's layout effect on `isFocused` and `isEditing`): an atom's value for the cell
-// on screen, the caller's ref and whether it takes the focus (`cellRefs`).
-// The rule this file protects: typing on a focused cell opens its editor and keeps the key that opened it.
+/**
+ * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 2); no longer as its registry has it.
+ * A cell's value is followed by an atom that subscribes to the table's cell and lets go with its finalizer (upstream
+ * read it with `useSyncExternalStore`). The focus a cell takes when it becomes the focused one is a ref callback that
+ * changes only when that does (upstream's layout effect on `isFocused` and `isEditing`): an atom's value for the cell
+ * on screen, the caller's ref and whether it takes the focus (`cellRefs`).
+ * The rule this file protects: typing on a focused cell opens its editor and keeps the key that opened it.
+ *
+ * @packageDocumentation
+ */
 "use client"
 
 import type { Cell, RowData } from "@tanstack/react-table"

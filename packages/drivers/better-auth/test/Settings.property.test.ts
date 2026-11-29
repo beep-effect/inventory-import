@@ -1,7 +1,11 @@
-// Which secret signs the sessions: a set one exactly when it has 32 characters, so none anyone could guess in a few
-// tries; otherwise production stops and development makes its own. Which addresses the service trusts is held where
-// they are read (packages/access/host/test/AuthSettings.property.test.ts), and both schemas' arbitraries in
-// BetterAuth.test.ts.
+/**
+ * Which secret signs the sessions: a set one exactly when it has 32 characters, so none anyone could guess in a few
+ * tries; otherwise production stops and development makes its own. Which addresses the service trusts is held where
+ * they are read (packages/access/host/test/AuthSettings.property.test.ts), and both schemas' arbitraries in
+ * BetterAuth.test.ts.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import { resolveAuthSecret } from "@beep/better-auth/BetterAuthSession"
 import * as Arbitrary from "effect/Arbitrary"

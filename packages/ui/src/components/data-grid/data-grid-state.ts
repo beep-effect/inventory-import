@@ -1,14 +1,18 @@
-// Local change: not part of the upstream component (goals/atoms, "The kit on atoms", batch 2). What the grid's core
-// (`use-data-grid.ts`, `data-grid.tsx`) uses in place of React's memo and effect hooks: a value kept while what it was
-// worked out from is the same, and a call after each commit of the component that holds the table.
-//
-// The ref callbacks the grid's elements are handed are atoms' values too (`drawnRefs`), one for each component on screen
-// and what its callback was made from, so React sees the same function exactly while upstream's `useCallback` kept it.
-//
-// The rule this file protects: a kept value keeps its identity exactly while its inputs do (the rows and the header
-// are `React.memo` with identity compares, and the table compares its options), and the call after a commit runs
-// where upstream's layout effects ran: in the commit of the component that called `useTable`, after the table has
-// published its state.
+/**
+ * Local change: not part of the upstream component (goals/atoms, "The kit on atoms", batch 2). What the grid's core
+ * (`use-data-grid.ts`, `data-grid.tsx`) uses in place of React's memo and effect hooks: a value kept while what it was
+ * worked out from is the same, and a call after each commit of the component that holds the table.
+ *
+ * The ref callbacks the grid's elements are handed are atoms' values too (`drawnRefs`), one for each component on screen
+ * and what its callback was made from, so React sees the same function exactly while upstream's `useCallback` kept it.
+ *
+ * The rule this file protects: a kept value keeps its identity exactly while its inputs do (the rows and the header
+ * are `React.memo` with identity compares, and the table compares its options), and the call after a commit runs
+ * where upstream's layout effects ran: in the commit of the component that called `useTable`, after the table has
+ * published its state.
+ *
+ * @packageDocumentation
+ */
 import type { RowData, Table } from "@tanstack/react-table"
 import * as A from "effect/Array"
 import type * as Duration from "effect/Duration"

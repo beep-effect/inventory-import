@@ -1,5 +1,9 @@
-// An uploaded spreadsheet (.csv or .xlsx) read into one table: what the review and staging take, whatever the
-// format. Nothing in a file is coerced on the way in.
+/**
+ * An uploaded spreadsheet (.csv or .xlsx) read into one table: what the review and staging take, whatever the
+ * format. Nothing in a file is coerced on the way in.
+ *
+ * @packageDocumentation
+ */
 import * as S from "effect/Schema"
 import { Column } from "../Reading/values/Column.value.ts"
 import { CsvFormat } from "../Reading/values/CsvFormat.value.ts"

@@ -1,5 +1,9 @@
-// A form says every problem at once. The rule that would hurt if wrong: a press on a form with several mistakes lists
-// every one of them, in the form's order, and nothing for a field that is fine.
+/**
+ * A form says every problem at once. The rule that would hurt if wrong: a press on a form with several mistakes lists
+ * every one of them, in the form's order, and nothing for a field that is fine.
+ *
+ * @packageDocumentation
+ */
 import { it } from "@effect/vitest"
 import * as A from "effect/Array"
 import { pipe } from "effect/Function"

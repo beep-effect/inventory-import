@@ -1,10 +1,14 @@
-// The forwarding route (host-04) through the app's own `fetch`, its models a recording stand-in and its session
-// lookup one that counts: a call (a POST) and a live read (a WebSocket upgrade) from another site are refused
-// `CrossSiteRequest` (403) before any session is read and never reach the models; the app's own are handed to the
-// member Api, and to nothing else; a live read whose address names somebody else than the session goes on with the
-// page's member header naming the address's member, so the model's session refuses it. What it does not hold: a 101
-// coming back with its socket (Node's `Response` takes no 101), which the harness test beside the stack test and the
-// browser hold, and the model's own refusal, which `apps/model/test` holds.
+/**
+ * The forwarding route (host-04) through the app's own `fetch`, its models a recording stand-in and its session
+ * lookup one that counts: a call (a POST) and a live read (a WebSocket upgrade) from another site are refused
+ * `CrossSiteRequest` (403) before any session is read and never reach the models; the app's own are handed to the
+ * member Api, and to nothing else; a live read whose address names somebody else than the session goes on with the
+ * page's member header naming the address's member, so the model's session refuses it. What it does not hold: a 101
+ * coming back with its socket (Node's `Response` takes no 101), which the harness test beside the stack test and the
+ * browser hold, and the model's own refusal, which `apps/model/test` holds.
+ *
+ * @packageDocumentation
+ */
 import { expect, layer } from "@effect/vitest"
 import { CrossSiteRequest } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"

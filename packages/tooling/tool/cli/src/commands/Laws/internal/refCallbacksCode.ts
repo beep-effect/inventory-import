@@ -1,9 +1,13 @@
-// The refs of one screen, read from its syntax tree: each `ref` an element is given, each function handed to
-// `useAtomSubscribe`, and whether it is the same value on every draw. The tree is the parser's plain data, read here as
-// records of unknown values. A name is judged by where the file binds it, never by how its line is written. Every
-// node walked, judgement, name followed and path compared spends the file's budget (`budget.ts`); the walks of the
-// tree keep their own list, so no file nests them past the stack; a file that needs more is refused at the place
-// being read, with the verdicts it would have had left unsaid, and so is one the scan or the parser refuses.
+/**
+ * The refs of one screen, read from its syntax tree: each `ref` an element is given, each function handed to
+ * `useAtomSubscribe`, and whether it is the same value on every draw. The tree is the parser's plain data, read here as
+ * records of unknown values. A name is judged by where the file binds it, never by how its line is written. Every
+ * node walked, judgement, name followed and path compared spends the file's budget (`budget.ts`); the walks of the
+ * tree keep their own list, so no file nests them past the stack; a file that needs more is refused at the place
+ * being read, with the verdicts it would have had left unsaid, and so is one the scan or the parser refuses.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as MutableRef from "effect/MutableRef"

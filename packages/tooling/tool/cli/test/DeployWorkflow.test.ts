@@ -1,12 +1,16 @@
-// The deploy workflow as decided ("releases and deploys", docs/releasing.md), read from the file GitHub runs and
-// parsed as YAML, so a line that is commented out is not there and a job is found by its name whatever its name is.
-// It holds what starts the workflow, which job runs on which event, in which environment, with which secrets, and
-// every step of every job in order: each action with its version and what it is given, each command and each guard's
-// whole script word for word, and each step's own condition. A step added, moved, swapped or switched off in any job fails here. The three shell
-// guards in it, and the step that shows a deploy's plan (the refusal of every stage but a preview, staging's "only main's head", and production's "still the
-// release branch's head" after the approval) are run, not only read. What an action does is not read: its name and
-// version are.
-// No runner is started: `release verify-head`'s own tests hold the guard that the release-tag job runs.
+/**
+ * The deploy workflow as decided ("releases and deploys", docs/releasing.md), read from the file GitHub runs and
+ * parsed as YAML, so a line that is commented out is not there and a job is found by its name whatever its name is.
+ * It holds what starts the workflow, which job runs on which event, in which environment, with which secrets, and
+ * every step of every job in order: each action with its version and what it is given, each command and each guard's
+ * whole script word for word, and each step's own condition. A step added, moved, swapped or switched off in any job fails here. The three shell
+ * guards in it, and the step that shows a deploy's plan (the refusal of every stage but a preview, staging's "only main's head", and production's "still the
+ * release branch's head" after the approval) are run, not only read. What an action does is not read: its name and
+ * version are.
+ * No runner is started: `release verify-head`'s own tests hold the guard that the release-tag job runs.
+ *
+ * @packageDocumentation
+ */
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"

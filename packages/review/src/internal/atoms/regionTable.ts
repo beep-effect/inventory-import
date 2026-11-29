@@ -1,5 +1,9 @@
-// What a region has once its table exists: the table's order as an atom, the lines drawn, the stops of "Next
-// problem", and the person's actions. The review package's own: `ReviewRegion.atoms.ts` makes it into an atom.
+/**
+ * What a region has once its table exists: the table's order as an atom, the lines drawn, the stops of "Next
+ * problem", and the person's actions. The review package's own: `ReviewRegion.atoms.ts` makes it into an atom.
+ *
+ * @packageDocumentation
+ */
 import { AtomContext } from "../atomContext.adapter.ts"
 import { query, closest, data } from "../browser.ts"
 import { regionLayout } from "../parts.tsx"

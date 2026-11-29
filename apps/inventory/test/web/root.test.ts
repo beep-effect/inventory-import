@@ -1,5 +1,9 @@
-// The page is drawn in one atom registry, and it is the root's: what `rootRegistry` holds to its rules (the tests of
-// session.test.ts) is what the page has. `web.main.tsx` makes no registry of its own.
+/**
+ * The page is drawn in one atom registry, and it is the root's: what `rootRegistry` holds to its rules (the tests of
+ * session.test.ts) is what the page has. `web.main.tsx` makes no registry of its own.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as Str from "effect/String"

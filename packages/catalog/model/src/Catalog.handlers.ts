@@ -1,6 +1,10 @@
-// Every handler of the catalog context, registered through `handlersOf`: this is where a handler that reaches past
-// the ports stops compiling. The three `...Endpoints` resolve the ports once and answer what each endpoint of a
-// group does; the host hands them on and the app builds the group Layers.
+/**
+ * Every handler of the catalog context, registered through `handlersOf`: this is where a handler that reaches past
+ * the ports stops compiling. The three `...Endpoints` resolve the ports once and answer what each endpoint of a
+ * group does; the host hands them on and the app builds the group Layers.
+ *
+ * @packageDocumentation
+ */
 import { assistantEndpoints, view } from "./Assistant/Assistant.handler.ts"
 import { handlersOf } from "./Catalog.ports.ts"
 import { importsEndpoints } from "./Import/Imports.handler.ts"

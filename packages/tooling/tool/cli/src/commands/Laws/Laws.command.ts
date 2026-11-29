@@ -21,6 +21,7 @@ import { encodedSentence, encodedTests } from "./Encoded.check.ts"
 import { effectImports } from "./EffectImports.check.ts"
 import { effectImportsSentence } from "./EffectImports.schema.ts"
 import { exactExports, exportsSentence } from "./Exports.check.ts"
+import { emptyChecks, emptyChecksSentence, moduleHeaders, moduleHeadersSentence } from "./IdiomRules.check.ts"
 import { fastRefresh, fastRefreshSentence } from "./FastRefresh.check.ts"
 import { keys, keysSentence } from "./Keys.check.ts"
 import { modelInputs, modelInputsSentence } from "./ModelInputs.check.ts"
@@ -159,6 +160,24 @@ export const encodedCommand = Command.make(
   (flags) => Effect.flatMap(encodedTests(flags.write), emit(encodedSentence))
 ).pipe(Command.withDescription("Each schema's written-out Encoded is compared with its own by a generated type test"))
 
+/** `laws empty-checks`: every emptiness test is a predicate of effect/Array or effect/String (I2). */
+export const emptyChecksCommand = Command.make("empty-checks", {}, () =>
+  Effect.flatMap(emptyChecks, emit(emptyChecksSentence))
+).pipe(
+  Command.withDescription(
+    'Every emptiness test is a predicate of effect/Array or effect/String, never .length against zero or ""'
+  )
+)
+
+/** `laws module-headers`: every module opens with a JSDoc header, and every source module has one (I3). */
+export const moduleHeadersCommand = Command.make("module-headers", {}, () =>
+  Effect.flatMap(moduleHeaders, emit(moduleHeadersSentence))
+).pipe(
+  Command.withDescription(
+    "Every module opens with a JSDoc header closed by @packageDocumentation, and every source module has one"
+  )
+)
+
 /** `laws service-shape`: a service's shape is a named interface, and its layers name each member (R1). */
 export const serviceShapeCommand = Command.make("service-shape", {}, () =>
   Effect.flatMap(serviceShapes, emit(serviceShapeSentence))
@@ -242,12 +261,14 @@ export const lawsCommand = Command.make("laws").pipe(
     diagnosticsCommand,
     dualCommand,
     effectImportsCommand,
+    emptyChecksCommand,
     encodedCommand,
     exportsCommand,
     fastRefreshCommand,
     fnReturnCommand,
     keysCommand,
     modelInputsCommand,
+    moduleHeadersCommand,
     ontologyTermsCommand,
     opaqueStructsCommand,
     privatePathsCommand,

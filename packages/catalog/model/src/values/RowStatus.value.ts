@@ -1,4 +1,8 @@
-// Where a row of the review stands, as the review gives it and a confirm's plan reads it.
+/**
+ * Where a row of the review stands, as the review gives it and a confirm's plan reads it.
+ *
+ * @packageDocumentation
+ */
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 /** Where a row stands. The four counts add up to the rows of the file. `needs` splits into decision and cannot (`RowOutcome`). */

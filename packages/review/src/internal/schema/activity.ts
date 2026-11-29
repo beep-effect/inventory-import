@@ -1,5 +1,9 @@
-// What the run did and was allowed to do, for the Activity drawer.
-// The review package's own: `ReviewRegion.schema.ts` hands these on under its own path.
+/**
+ * What the run did and was allowed to do, for the Activity drawer.
+ * The review package's own: `ReviewRegion.schema.ts` hands these on under its own path.
+ *
+ * @packageDocumentation
+ */
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"

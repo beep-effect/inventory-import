@@ -1,9 +1,13 @@
-// What turbo's results rest on once they are shared between the workstation and CI (goals/ci-speed), read from the
-// files turbo reads. A result stored on one machine is replayed on another, so each line here is one where a wrong
-// setting shares a secret or replays a result that is no longer true, and nothing else in the check would say so:
-// a build's stored files never hold the workstation's `.dev.vars`; the root depends on no workspace, which would put
-// that workspace's source into every task's hash; the one Node every task runs under is in every hash; and every file
-// of another package the CLI's own tests read is an input of their task, so a change there runs them again.
+/**
+ * What turbo's results rest on once they are shared between the workstation and CI (goals/ci-speed), read from the
+ * files turbo reads. A result stored on one machine is replayed on another, so each line here is one where a wrong
+ * setting shares a secret or replays a result that is no longer true, and nothing else in the check would say so:
+ * a build's stored files never hold the workstation's `.dev.vars`; the root depends on no workspace, which would put
+ * that workspace's source into every task's hash; the one Node every task runs under is in every hash; and every file
+ * of another package the CLI's own tests read is an input of their task, so a change there runs them again.
+ *
+ * @packageDocumentation
+ */
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"

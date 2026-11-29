@@ -1,5 +1,9 @@
-// The person's own presses on a draft: a row decided, a side of a line picked, kept decisions taken up.
-// Its package's own: the events of `Draft.state.ts` (`draftEvents.ts`) take a press through it.
+/**
+ * The person's own presses on a draft: a row decided, a side of a line picked, kept decisions taken up.
+ * Its package's own: the events of `Draft.state.ts` (`draftEvents.ts`) take a press through it.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import { dual, identity } from "effect/Function"
 import * as Eq from "effect/Equal"
@@ -68,16 +72,15 @@ export const deciding: {
     // Over what the server was known to hold when she began; where her earlier one was not shown (refused, or decided
     // since), over what the screen showed instead, and what the earlier one may have left there. Pressed on a screen
     // that showed what the server holds, it stands over that too: she saw it.
-    // A decision of hers that is out may be on the server by the time this one goes.
+    // A decision of hers that is out may be on the server by the time this one goes. What this tab sent of the row
+    // before, and may be on the server, is carried over whatever this one rests on (a closed tab's taken up included):
+    // it is let go below, and her earlier write is never said as somebody else's.
     seen: eachDecision([
       ...O.match(rests, {
-        onNone: () => [
-          theirs,
-          ...A.flatMap(replaced, (one) => one.seen),
-          ...O.match(R.get(book.sentBefore, rowId), { onNone: A.empty, onSome: identity })
-        ],
+        onNone: () => [theirs, ...A.flatMap(replaced, (one) => one.seen)],
         onSome: (one) => [...one.seen, ...(sameDecision(R.get(shown(draft), rowId), theirs) ? [theirs] : [])]
       }),
+      ...O.match(R.get(book.sentBefore, rowId), { onNone: A.empty, onSome: identity }),
       ...A.map(A.fromOption(out), (one) => one.decision)
     ]),
     // Made over one of hers that waited, it waited too.

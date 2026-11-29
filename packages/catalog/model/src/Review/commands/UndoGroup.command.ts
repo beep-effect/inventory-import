@@ -1,5 +1,9 @@
-// One command of the review, what its decision decides of it and what it answers; it returns no rejection of its
-// own.
+/**
+ * One command of the review, what its decision decides of it and what it answers; it returns no rejection of its
+ * own.
+ *
+ * @packageDocumentation
+ */
 import * as Domain from "@alchemy.run/domain"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"

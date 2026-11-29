@@ -1,4 +1,8 @@
-// A cell past the named columns, kept so nothing in the file is lost.
+/**
+ * A cell past the named columns, kept so nothing in the file is lost.
+ *
+ * @packageDocumentation
+ */
 import * as S from "effect/Schema"
 import { Cell } from "./Cell.value.ts"
 

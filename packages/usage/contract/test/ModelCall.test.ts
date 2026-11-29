@@ -1,5 +1,9 @@
-// The usage contract's one schema generates only values it accepts (schema-first rule SF-7), and holds exactly the
-// three purposes of `inv:ModelCallPurposeScheme`.
+/**
+ * The usage contract's one schema generates only values it accepts (schema-first rule SF-7), and holds exactly the
+ * three purposes of `inv:ModelCallPurposeScheme`.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import { dailyModelCalls } from "@inventory/usage-contract/Allowance/ModelCall.payload"
 import { ModelCallPurpose } from "@inventory/usage-contract/Allowance/values/ModelCallPurpose.value"

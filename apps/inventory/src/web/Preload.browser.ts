@@ -1,7 +1,11 @@
-// What a signed-in member's first screen needs, started at once: the workspace's code, the current page's code and,
-// for an open import, its view and rows. Asked for on a hint (someone was signed in here last time, or the session's
-// answer says so before it is decoded); what is drawn still waits for the decoded session. A wrong hint only fetches
-// code nobody runs.
+/**
+ * What a signed-in member's first screen needs, started at once: the workspace's code, the current page's code and,
+ * for an open import, its view and rows. Asked for on a hint (someone was signed in here last time, or the session's
+ * answer says so before it is decoded); what is drawn still waits for the decoded session. A wrong hint only fetches
+ * code nobody runs.
+ *
+ * @packageDocumentation
+ */
 import { apiPrefix } from "../api/v1/Version.data.ts"
 import * as O from "effect/Option"
 import * as UrlParams from "effect/http/UrlParams"

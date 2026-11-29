@@ -1,4 +1,8 @@
-// An item's size: three measurements together, each above zero, and their unit.
+/**
+ * An item's size: three measurements together, each above zero, and their unit.
+ *
+ * @packageDocumentation
+ */
 import * as S from "effect/Schema"
 
 const Measure = S.Finite.check(S.isGreaterThan(0))

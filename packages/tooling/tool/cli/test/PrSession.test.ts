@@ -1,6 +1,10 @@
-// Which session the footer names, under each combination of the harness variables, with stand-ins for every
-// source; then the real sources on temporary folders: a fake $HOME holding Claude Code's and Codex's files, and
-// T3 CLIs that are small scripts answering, failing or hanging. No real t3, gh, network or $HOME is read.
+/**
+ * Which session the footer names, under each combination of the harness variables, with stand-ins for every
+ * source; then the real sources on temporary folders: a fake $HOME holding Claude Code's and Codex's files, and
+ * T3 CLIs that are small scripts answering, failing or hanging. No real t3, gh, network or $HOME is read.
+ *
+ * @packageDocumentation
+ */
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { describe, expect, it } from "@effect/vitest"
 import { assertNone, assertSome } from "@effect/vitest/utils"

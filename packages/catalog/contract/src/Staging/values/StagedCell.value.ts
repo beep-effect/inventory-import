@@ -1,4 +1,8 @@
-// One cell of a staged file as the reader found it, and what it shows the person.
+/**
+ * One cell of a staged file as the reader found it, and what it shows the person.
+ *
+ * @packageDocumentation
+ */
 import { identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"

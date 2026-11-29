@@ -1,9 +1,13 @@
-// Where one organization's allowance of model calls is. Read as a namespace named `AllowanceState`:
-// `AllowanceState.State`, `AllowanceState.Counting`, `AllowanceState.guards.Counting`. The day is held as a whole
-// number of days since 1970-01-01 UTC, never its date text: the prover has no order on text (trial 9 of research 07).
-//
-// The file reads itself under that name, so the invariant below is written as the lock keeps it
-// (`AllowanceState.guards.Fresh(s)`): the lock holds a rule's text, and this is that text.
+/**
+ * Where one organization's allowance of model calls is. Read as a namespace named `AllowanceState`:
+ * `AllowanceState.State`, `AllowanceState.Counting`, `AllowanceState.guards.Counting`. The day is held as a whole
+ * number of days since 1970-01-01 UTC, never its date text: the prover has no order on text (trial 9 of research 07).
+ *
+ * The file reads itself under that name, so the invariant below is written as the lock keeps it
+ * (`AllowanceState.guards.Fresh(s)`): the lock holds a rule's text, and this is that text.
+ *
+ * @packageDocumentation
+ */
 import { dailyModelCalls } from "@inventory/usage-contract/Allowance/ModelCall.payload"
 import * as S from "effect/Schema"
 import { IdText } from "../values/IdText.value.ts"

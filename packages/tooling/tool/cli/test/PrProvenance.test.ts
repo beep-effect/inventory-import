@@ -1,6 +1,10 @@
-// The footer's rules on their own: what a pull request shows (golden text), what a title becomes before it may be
-// shown, where the footer goes in a body and what is kept around it, the JSON twin read back, and how a stamp merges
-// the current session into the sessions already there.
+/**
+ * The footer's rules on their own: what a pull request shows (golden text), what a title becomes before it may be
+ * shown, where the footer goes in a body and what is kept around it, the JSON twin read back, and how a stamp merges
+ * the current session into the sessions already there.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"

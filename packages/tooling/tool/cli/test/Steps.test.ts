@@ -1,21 +1,25 @@
-// What the tests below show of the budget (budget.ts), for both laws. Every shape here, at its sizes and at ten times
-// them (ten times the length for a shape of the tags law whose length grows with the square of its size; such a shape
-// of the refs law only to 60), ends within the steps its length allows, judged or refused in words at a line. The
-// shapes an ordinary file is made of are judged at 4, 10 and 30; names given the one before at a hundred and a
-// thousand, and refused at ten thousand (half a million characters). Eight long shapes (a call chain, a member chain,
-// two concatenations, an else-if chain, nested JSX and a ternary chain, at 300, and a choice among 250) get the
-// verdicts both laws gave before they had a budget (the tags law's call chain, which it took minutes on, as its chain
-// of ten). The scan refuses, before parsing, twenty-one shapes the parser dies on (six of them statements nested
-// without braces), each from the size written beside it
-// and not one smaller, at most half the size the parser dies at; a closing bracket in a string, a block comment, a
-// template's text or a regular expression, in the forms tried here, hides no nesting after it (text inside an element
-// can: PLAN.md names what the scan misreads); a file longer than `maxFileSize` is refused, and
-// so is one the parser reads with errors. Reads nested past `maxNesting`, on shapes that overflow node's stack without
-// it, are refused and never thrown, and judgements that follow names past `maxDepth`. No file is given more than
-// `maxSteps`, and five of the heaviest shapes at about a million characters end within it. Steps are counted, not
-// timed: the only clocks here are the tests' time limits. The shapes are in support/shapes.ts; the two tests at
-// scale (names given the one before from a hundred to ten thousand, and the heaviest shapes at a million
-// characters) are in Steps.slow.test.ts, with the slow tests.
+/**
+ * What the tests below show of the budget (budget.ts), for both laws. Every shape here, at its sizes and at ten times
+ * them (ten times the length for a shape of the tags law whose length grows with the square of its size; such a shape
+ * of the refs law only to 60), ends within the steps its length allows, judged or refused in words at a line. The
+ * shapes an ordinary file is made of are judged at 4, 10 and 30; names given the one before at a hundred and a
+ * thousand, and refused at ten thousand (half a million characters). Eight long shapes (a call chain, a member chain,
+ * two concatenations, an else-if chain, nested JSX and a ternary chain, at 300, and a choice among 250) get the
+ * verdicts both laws gave before they had a budget (the tags law's call chain, which it took minutes on, as its chain
+ * of ten). The scan refuses, before parsing, twenty-one shapes the parser dies on (six of them statements nested
+ * without braces), each from the size written beside it
+ * and not one smaller, at most half the size the parser dies at; a closing bracket in a string, a block comment, a
+ * template's text or a regular expression, in the forms tried here, hides no nesting after it (text inside an element
+ * can: PLAN.md names what the scan misreads); a file longer than `maxFileSize` is refused, and
+ * so is one the parser reads with errors. Reads nested past `maxNesting`, on shapes that overflow node's stack without
+ * it, are refused and never thrown, and judgements that follow names past `maxDepth`. No file is given more than
+ * `maxSteps`, and five of the heaviest shapes at about a million characters end within it. Steps are counted, not
+ * timed: the only clocks here are the tests' time limits. The shapes are in support/shapes.ts; the two tests at
+ * scale (names given the one before from a hundred to ten thousand, and the heaviest shapes at a million
+ * characters) are in Steps.slow.test.ts, with the slow tests.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"

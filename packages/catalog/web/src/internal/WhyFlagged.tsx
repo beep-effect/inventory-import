@@ -1,7 +1,11 @@
-// "Why flagged?" for the rows on screen: each row named, with every reason it has (not only the first the table
-// shows), and what is proposed for it with its evidence. Answered by the same rules the review and the confirm run,
-// so it works with no model, and says so. The one thing not to break: every sentence here is the domain's own
-// (`Problem.message`, `Proposal.basis`); nothing is reworded or guessed.
+/**
+ * "Why flagged?" for the rows on screen: each row named, with every reason it has (not only the first the table
+ * shows), and what is proposed for it with its evidence. Answered by the same rules the review and the confirm run,
+ * so it works with no model, and says so. The one thing not to break: every sentence here is the domain's own
+ * (`Problem.message`, `Proposal.basis`); nothing is reworded or guessed.
+ *
+ * @packageDocumentation
+ */
 import { Code } from "@inventory/ui/Code"
 import type { ReviewRow } from "@inventory/review/ReviewTypes"
 import * as A from "effect/Array"

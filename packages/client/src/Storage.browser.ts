@@ -1,8 +1,12 @@
-// The browser's two storages (the one every tab shares, and the tab's own) as calls that answer an Option instead of
-// throwing. The one thing a reader must not break: the browser may refuse any of them at any time, so no caller may
-// count on one: a private window refuses even to hand over the storage, a full disk (the quota) refuses a write, and
-// site data blocked by the person refuses everything. A refusal is none, and each caller decides what it means for the
-// person (usually: what was to be kept lasts as long as the page).
+/**
+ * The browser's two storages (the one every tab shares, and the tab's own) as calls that answer an Option instead of
+ * throwing. The one thing a reader must not break: the browser may refuse any of them at any time, so no caller may
+ * count on one: a private window refuses even to hand over the storage, a full disk (the quota) refuses a write, and
+ * site data blocked by the person refuses everything. A refusal is none, and each caller decides what it means for the
+ * person (usually: what was to be kept lasts as long as the page).
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 

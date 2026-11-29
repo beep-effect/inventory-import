@@ -1,7 +1,11 @@
-// How a long list travels to D1: as JSON arrays, each one bound value that a statement reads with json_each. D1 holds
-// at most 2 MB in a value and counts it in bytes of UTF-8, of the JSON as it is bound: an "é" is two bytes, a quote in a
-// decision (JSON inside JSON) is escaped twice and is four. The one thing not to break: a piece is cut by the bytes it
-// really has, measured on the text that is bound, never by the length of what went into it.
+/**
+ * How a long list travels to D1: as JSON arrays, each one bound value that a statement reads with json_each. D1 holds
+ * at most 2 MB in a value and counts it in bytes of UTF-8, of the JSON as it is bound: an "é" is two bytes, a quote in a
+ * decision (JSON inside JSON) is escaped twice and is four. The one thing not to break: a piece is cut by the bytes it
+ * really has, measured on the text that is bound, never by the length of what went into it.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"

@@ -1,5 +1,9 @@
-// The id of one item of a file: its row's number, and its part when the row holds several. Branded, so no other id
-// can stand in for it, and checked against its form, so a request cannot send an id no row could have.
+/**
+ * The id of one item of a file: its row's number, and its part when the row holds several. Branded, so no other id
+ * can stand in for it, and checked against its form, so a request cannot send an id no row could have.
+ *
+ * @packageDocumentation
+ */
 import * as S from "effect/Schema"
 
 /** A row id's form: `row-` and the row's number, then `.` and the part when the row holds several items. */

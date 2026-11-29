@@ -1,4 +1,8 @@
-// One data row of a read file, numbered as the person sees it in Excel.
+/**
+ * One data row of a read file, numbered as the person sees it in Excel.
+ *
+ * @packageDocumentation
+ */
 import { emptyWhenLeftOut } from "@inventory/kernel/Wire"
 import * as A from "effect/Array"
 import * as S from "effect/Schema"

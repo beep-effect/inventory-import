@@ -1,4 +1,8 @@
-// How a column of the Items table is compared: the variants its own columns have.
+/**
+ * How a column of the Items table is compared: the variants its own columns have.
+ *
+ * @packageDocumentation
+ */
 import { FilterVariant } from "./FilterVariant.value.ts"
 
 /** The variants the Items table's own columns have (`itemFilterVariants`): it has no date and no boolean column. */

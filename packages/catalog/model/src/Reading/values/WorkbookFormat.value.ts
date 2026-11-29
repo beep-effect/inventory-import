@@ -1,4 +1,8 @@
-// How a workbook was read: its sheets, and the one the table came from.
+/**
+ * How a workbook was read: its sheets, and the one the table came from.
+ *
+ * @packageDocumentation
+ */
 import * as S from "effect/Schema"
 import { SheetChoice } from "./SheetChoice.value.ts"
 import { SheetSummary } from "./SheetSummary.value.ts"

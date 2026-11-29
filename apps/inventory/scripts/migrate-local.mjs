@@ -1,6 +1,10 @@
-// Applies D1 migrations to the local database (a SQLite file under .wrangler/).
-// Runs before `bun run dev` and `bun run test` so a fresh checkout needs no manual step.
-// Runs the project's own wrangler with this same Node, so it works the same however it is started.
+/**
+ * Applies D1 migrations to the local database (a SQLite file under .wrangler/).
+ * Runs before `bun run dev` and `bun run test` so a fresh checkout needs no manual step.
+ * Runs the project's own wrangler with this same Node, so it works the same however it is started.
+ *
+ * @packageDocumentation
+ */
 import { spawnSync } from "node:child_process"
 import { randomBytes } from "node:crypto"
 import { existsSync, readFileSync, writeFileSync } from "node:fs"

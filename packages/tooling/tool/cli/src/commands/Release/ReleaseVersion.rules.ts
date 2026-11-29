@@ -1,5 +1,9 @@
-// What a release reads and writes, as functions that ask for no service: a version, the branch of a version and
-// the line of a branch, the notes, the version file and the lockfile, and `git cherry`'s answer.
+/**
+ * What a release reads and writes, as functions that ask for no service: a version, the branch of a version and
+ * the line of a branch, the notes, the version file and the lockfile, and `git cherry`'s answer.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"

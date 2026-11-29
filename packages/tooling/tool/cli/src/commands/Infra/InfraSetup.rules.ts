@@ -1,5 +1,9 @@
-// What `infra setup` reads: the files and variables it looks at, the two references files, and the words of op and
-// Alchemy. Functions that ask for no service; `InfraSetup.task.ts` runs them.
+/**
+ * What `infra setup` reads: the files and variables it looks at, the two references files, and the words of op and
+ * Alchemy. Functions that ask for no service; `InfraSetup.task.ts` runs them.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"

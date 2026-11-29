@@ -1,5 +1,9 @@
-// The laws: a table written and read back is the same table; canonical text read and written back is the same text;
-// and reading in pieces, split anywhere, gives what reading at once gives.
+/**
+ * The laws: a table written and read back is the same table; canonical text read and written back is the same text;
+ * and reading in pieces, split anywhere, gives what reading at once gives.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"

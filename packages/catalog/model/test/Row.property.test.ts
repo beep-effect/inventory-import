@@ -1,5 +1,9 @@
-// What the model cannot say of `seal`: that it can be read back, so no two levels whose sizes are true share a seal.
-// The row's rules compare seals and never read them; this is why comparing them is enough.
+/**
+ * What the model cannot say of `seal`: that it can be read back, so no two levels whose sizes are true share a seal.
+ * The row's rules compare seals and never read them; this is why comparing them is enough.
+ *
+ * @packageDocumentation
+ */
 import { expect, it } from "@effect/vitest"
 import * as S from "effect/Schema"
 import * as O from "effect/Option"

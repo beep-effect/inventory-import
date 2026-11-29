@@ -1,5 +1,9 @@
-// The pieces a file travels in: each row in exactly one piece, in order, and a set of pieces that cannot carry the
-// rows refused before anything is stored.
+/**
+ * The pieces a file travels in: each row in exactly one piece, in order, and a set of pieces that cannot carry the
+ * rows refused before anything is stored.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as O from "effect/Option"

@@ -1,6 +1,10 @@
-// Guards the prover answers exactly where it once answered wrongly: a class told by its name, a whole number no
-// further from nought than 2^53 - 1, a key that must be written, and `Schema.Void`. Every event and rejection here
-// is built with `make`, which the prover reads as it reads `new`.
+/**
+ * Guards the prover answers exactly where it once answered wrongly: a class told by its name, a whole number no
+ * further from nought than 2^53 - 1, a key that must be written, and `Schema.Void`. Every event and rejection here
+ * is built with `make`, which the prover reads as it reads `new`.
+ *
+ * @packageDocumentation
+ */
 import * as Domain from "@alchemy.run/domain"
 import * as S from "effect/Schema"
 

@@ -1,5 +1,9 @@
-// The last undo a row took, which it keeps whatever is decided there afterwards, and the undo a row holds until it
-// takes one.
+/**
+ * The last undo a row took, which it keeps whatever is decided there afterwards, and the undo a row holds until it
+ * takes one.
+ *
+ * @packageDocumentation
+ */
 import * as S from "effect/Schema"
 import { Change } from "../../values/Change.value.ts"
 

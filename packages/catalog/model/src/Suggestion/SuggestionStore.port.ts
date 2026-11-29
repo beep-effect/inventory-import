@@ -1,5 +1,9 @@
-// Where an import's suggestions are kept, as the suggestions handler asks for it: the stored ones, and storing new
-// ones with their audit line, all or nothing. Who suggested is the handler's; this only keeps them.
+/**
+ * Where an import's suggestions are kept, as the suggestions handler asks for it: the stored ones, and storing new
+ * ones with their audit line, all or nothing. Who suggested is the handler's; this only keeps them.
+ *
+ * @packageDocumentation
+ */
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { Suggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
 import { Activity } from "@inventory/kernel/Activity"

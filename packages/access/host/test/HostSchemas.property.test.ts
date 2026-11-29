@@ -1,4 +1,8 @@
-// The host's own schemas generate only values they accept (docs/standards/schema-first.md, SF-7).
+/**
+ * The host's own schemas generate only values they accept (docs/standards/schema-first.md, SF-7).
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import { StagePassword } from "@inventory/access-host/Config"
 import * as Arbitrary from "effect/Arbitrary"

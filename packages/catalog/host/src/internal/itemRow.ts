@@ -1,4 +1,8 @@
-// An item row as SQLite stores it, and its reading into an item: shared by the two stores of this host.
+/**
+ * An item row as SQLite stores it, and its reading into an item: shared by the two stores of this host.
+ *
+ * @packageDocumentation
+ */
 import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 import { StoredItem } from "@inventory/catalog-contract/Item/Item.read"

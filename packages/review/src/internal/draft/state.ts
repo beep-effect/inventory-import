@@ -1,5 +1,9 @@
-// Where a review starts, and its decisions as plain data: what is kept, and what comes back after a refresh.
-// The review package's own: `ReviewDraft.rules.ts` hands these on under its own path.
+/**
+ * Where a review starts, and its decisions as plain data: what is kept, and what comes back after a refresh.
+ * The review package's own: `ReviewDraft.rules.ts` hands these on under its own path.
+ *
+ * @packageDocumentation
+ */
 import { ReviewDecision } from "@inventory/review/ReviewDecision"
 import * as HashMap from "effect/HashMap"
 import { DraftStep, ReviewDraft } from "@inventory/review/ReviewTypes"

@@ -1,19 +1,23 @@
-// Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 4); no longer as its registry has it.
-// Each bar on screen is one instance, made for its `useId` (`actionBarInstance`): a box holding what the latest draw was
-// handed for Escape (upstream's `useValueAsRef`) and the caller's ref, and the root's ref callback, which adds the
-// document's Escape listener when React hands it the bar's element (only while the bar is open, since only then is it
-// drawn) and removes it when React takes the element back, where upstream had an effect on `open`. Each group is one too
-// (`focusGroup`, for the group's `useId`): its roving tab stop, whether Shift+Tab is leaving it and how many items can
-// take the focus are atoms of that group, and each item is a part of it made for the item's `useId` (`itemOf`), whose
-// ref callback files the item with its group while its element is on screen, where upstream had a layout effect. Every
-// ref is one function for as long as its part is on screen, a member of what `useAtomValue` gave: what it needs from the
-// latest draw (the item's `disabled`, the caller's ref) is in the part's box, which the draw writes; a draw that changes
-// one asks for a microtask that re-reads the boxes (the group's count) and moves the element to a caller's ref handed
-// anew. This stands in place of Radix's internal `useComposedRefs`.
-// `ActionBarContext` stays React context, read with `useContext` in one place: it carries what the bar was drawn with
-// (and, under a group, which group the parts are drawn in) down to its parts, which an atom could hold only if written
-// during that draw or after it (batch 1, `faceted.tsx`). Upstream's second context, the group's focus state, is gone:
-// the group hands its id down the same context and the items read the group's atoms.
+/**
+ * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 4); no longer as its registry has it.
+ * Each bar on screen is one instance, made for its `useId` (`actionBarInstance`): a box holding what the latest draw was
+ * handed for Escape (upstream's `useValueAsRef`) and the caller's ref, and the root's ref callback, which adds the
+ * document's Escape listener when React hands it the bar's element (only while the bar is open, since only then is it
+ * drawn) and removes it when React takes the element back, where upstream had an effect on `open`. Each group is one too
+ * (`focusGroup`, for the group's `useId`): its roving tab stop, whether Shift+Tab is leaving it and how many items can
+ * take the focus are atoms of that group, and each item is a part of it made for the item's `useId` (`itemOf`), whose
+ * ref callback files the item with its group while its element is on screen, where upstream had a layout effect. Every
+ * ref is one function for as long as its part is on screen, a member of what `useAtomValue` gave: what it needs from the
+ * latest draw (the item's `disabled`, the caller's ref) is in the part's box, which the draw writes; a draw that changes
+ * one asks for a microtask that re-reads the boxes (the group's count) and moves the element to a caller's ref handed
+ * anew. This stands in place of Radix's internal `useComposedRefs`.
+ * `ActionBarContext` stays React context, read with `useContext` in one place: it carries what the bar was drawn with
+ * (and, under a group, which group the parts are drawn in) down to its parts, which an atom could hold only if written
+ * during that draw or after it (batch 1, `faceted.tsx`). Upstream's second context, the group's focus state, is gone:
+ * the group hands its id down the same context and the items read the group's atoms.
+ *
+ * @packageDocumentation
+ */
 "use client"
 
 import { useAtomValue } from "@effect/atom-react"

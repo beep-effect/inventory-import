@@ -1,5 +1,9 @@
-// What the twins and their steps read of the catalog's state in memory: a draft by its id, a confirm in force, an
-// audit line. Its package's own: `Catalog.memory.ts` and the parts of its import store use them.
+/**
+ * What the twins and their steps read of the catalog's state in memory: a draft by its id, a confirm in force, an
+ * audit line. Its package's own: `Catalog.memory.ts` and the parts of its import store use them.
+ *
+ * @packageDocumentation
+ */
 import { RowDecision } from "@inventory/catalog-contract/Import/Decision.payload"
 import { MatchTakeBack } from "@inventory/catalog-contract/Import/Import.read"
 import { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKind.value"

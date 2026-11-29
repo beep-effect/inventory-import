@@ -1,5 +1,9 @@
-// Hostile files, made here and never committed. Each one stops the read with its finding and the part it happened
-// in: never a defect, a stack overflow or a hang.
+/**
+ * Hostile files, made here and never committed. Each one stops the read with its finding and the part it happened
+ * in: never a defect, a stack overflow or a hang.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import { assertDefined } from "@effect/vitest/utils"
 import * as A from "effect/Array"

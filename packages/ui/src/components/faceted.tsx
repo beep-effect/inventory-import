@@ -1,7 +1,11 @@
-// Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 1); no longer as its registry has it.
-// Whether the list is open and the value chosen, when the caller does not hold them, are atoms of each `Faceted` on
-// screen. Upstream kept a store that a layout effect filled from the props after each draw; here the parts read what
-// `Faceted` was drawn with from a React context, the one hook left in this file (goals/atoms PLAN, "The kit on atoms").
+/**
+ * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 1); no longer as its registry has it.
+ * Whether the list is open and the value chosen, when the caller does not hold them, are atoms of each `Faceted` on
+ * screen. Upstream kept a store that a layout effect filled from the props after each draw; here the parts read what
+ * `Faceted` was drawn with from a React context, the one hook left in this file (goals/atoms PLAN, "The kit on atoms").
+ *
+ * @packageDocumentation
+ */
 "use client"
 
 import { useAtom, useAtomValue } from "@effect/atom-react"

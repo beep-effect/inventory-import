@@ -1,11 +1,15 @@
-// What the four acts of the review answer, in process through the `Session` middleware and the member's Api, on the
-// memory host: the change that recorded the press, or 0 when nothing was recorded. A client's receipt holds no events
-// and names every instance the decision read whether or not it recorded on it (`@alchemy.run/domain/src/Api.ts`, the
-// command's handler; `Decision.ts`, `Receipt.commits`), so the reply is the one place a browser reads "no change".
-// Said plainly: a test of each served answer, not a proof; the prover does not read a `reply`.
-//
-// The one thing not to break: a press that records nothing answers 0 and leaves the import's `changes` as it was, and
-// the same `commandId` sent again answers what the first sending answered, with nothing more committed.
+/**
+ * What the four acts of the review answer, in process through the `Session` middleware and the member's Api, on the
+ * memory host: the change that recorded the press, or 0 when nothing was recorded. A client's receipt holds no events
+ * and names every instance the decision read whether or not it recorded on it (`@alchemy.run/domain/src/Api.ts`, the
+ * command's handler; `Decision.ts`, `Receipt.commits`), so the reply is the one place a browser reads "no change".
+ * Said plainly: a test of each served answer, not a proof; the prover does not read a `reply`.
+ *
+ * The one thing not to break: a press that records nothing answers 0 and leaves the import's `changes` as it was, and
+ * the same `commandId` sent again answers what the first sending answered, with nothing more committed.
+ *
+ * @packageDocumentation
+ */
 import * as InMemory from "@alchemy.run/domain/InMemory"
 import { describe, expect, it } from "@effect/vitest"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"

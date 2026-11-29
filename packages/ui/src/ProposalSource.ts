@@ -1,9 +1,12 @@
+/**
+ * Who is behind a proposed value, in words the person reads. The one thing a reader must not break: nothing here says
+ * "model" unless the caller said a model made the suggestion. A suggestion whose source the caller did not name is
+ * called a suggestion, never a guess by anyone in particular.
+ *
+ * @packageDocumentation
+ */
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
-// Who is behind a proposed value, in words the person reads. The one thing a reader must not break: nothing here says
-// "model" unless the caller said a model made the suggestion. A suggestion whose source the caller did not name is
-// called a suggestion, never a guess by anyone in particular.
-
 /** Who prepared a change: a fixed rule, a model, or the person. `undefined` when the caller did not say. */
 export type ProposalSource = "rule" | "model" | "person"
 

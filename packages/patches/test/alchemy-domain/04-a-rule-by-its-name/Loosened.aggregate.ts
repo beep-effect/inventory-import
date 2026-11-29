@@ -1,4 +1,8 @@
-// The same tally with its invariant saying less where it is declared, under the lock the first was kept in.
+/**
+ * The same tally with its invariant saying less where it is declared, under the lock the first was kept in.
+ *
+ * @packageDocumentation
+ */
 import * as Domain from "@alchemy.run/domain"
 import * as S from "effect/Schema"
 import * as TallyRules from "./Tally.rules.ts"

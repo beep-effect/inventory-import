@@ -1,5 +1,9 @@
-// One command of the item: what the item decides of it, and what it answers. Only the server sends it, when an
-// import that replaced the item is taken back.
+/**
+ * One command of the item: what the item decides of it, and what it answers. Only the server sends it, when an
+ * import that replaced the item is taken back.
+ *
+ * @packageDocumentation
+ */
 import * as Domain from "@alchemy.run/domain"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import * as A from "effect/Array"

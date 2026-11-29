@@ -1,3 +1,11 @@
+/**
+ * Development only, at /gallery/grid: the data grid with each editor that takes typing (text, number, url, long text),
+ * once as a plain column and once as a column with its own `cell`, which shows that cell until the person edits.
+ * `bun run grid:keys` (scripts/grid-keys.mjs) types on every one of them in a real browser and reads what the grid
+ * stored from the list under it. No screen uses the grid today; this page is what holds its typing to what is typed.
+ *
+ * @packageDocumentation
+ */
 import { useAtom } from "@effect/atom-react"
 import { createColumnHelper } from "@tanstack/react-table"
 import * as A from "effect/Array"
@@ -6,11 +14,6 @@ import * as Atom from "effect/reactivity/Atom"
 import { DataGrid } from "@inventory/ui/components/data-grid/data-grid"
 import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
 import { useDataGrid } from "@inventory/ui/components/data-grid/use-data-grid"
-
-// Development only, at /gallery/grid: the data grid with each editor that takes typing (text, number, url, long text),
-// once as a plain column and once as a column with its own `cell`, which shows that cell until the person edits.
-// `bun run grid:keys` (scripts/grid-keys.mjs) types on every one of them in a real browser and reads what the grid
-// stored from the list under it. No screen uses the grid today; this page is what holds its typing to what is typed.
 
 /** One row: the same four values twice, the second set for the columns with their own `cell`. */
 interface GridRow {

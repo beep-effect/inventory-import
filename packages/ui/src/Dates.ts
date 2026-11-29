@@ -1,8 +1,11 @@
+/**
+ * Dates as the person reads them. A module of its own, with nothing else in it, so a screen that shows one date (the
+ * upload screen's "Continue" card) does not load the table code that the other formatting helpers bring in.
+ *
+ * @packageDocumentation
+ */
 import * as DateTime from "effect/DateTime"
 import * as O from "effect/Option"
-// Dates as the person reads them. A module of its own, with nothing else in it, so a screen that shows one date (the
-// upload screen's "Continue" card) does not load the table code that the other formatting helpers bring in.
-
 const dateTime = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" })
 
 /** A moment from the server (an instant, or its ISO text) as the person's own date and time. */

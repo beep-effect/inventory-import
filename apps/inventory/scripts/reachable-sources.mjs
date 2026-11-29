@@ -1,8 +1,12 @@
-// The browser's source files the app can load, found by following imports from its entry: what the production
-// stylesheet scans for Tailwind classes (vite.config.ts, `usedSourcesOnly`). Every shadcn component is installed and
-// most are not used; scanning them all put 81 kB of classes nothing draws into every page's stylesheet. Following the
-// imports keeps it true without a list kept by hand: a component someone starts to use is found by the same walk.
-// An import that names a local file which cannot be found stops the build: a file missed here would lose its styles.
+/**
+ * The browser's source files the app can load, found by following imports from its entry: what the production
+ * stylesheet scans for Tailwind classes (vite.config.ts, `usedSourcesOnly`). Every shadcn component is installed and
+ * most are not used; scanning them all put 81 kB of classes nothing draws into every page's stylesheet. Following the
+ * imports keeps it true without a list kept by hand: a component someone starts to use is found by the same walk.
+ * An import that names a local file which cannot be found stops the build: a file missed here would lose its styles.
+ *
+ * @packageDocumentation
+ */
 import { existsSync, readFileSync, statSync } from "node:fs"
 import { dirname, join, relative, resolve } from "node:path"
 

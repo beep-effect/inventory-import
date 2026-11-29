@@ -1,9 +1,13 @@
-// Better Auth on the model's Worker (host-03): the second construction from the site's one options module, on
-// Alchemy's package. What it holds: a person who signed in on the site's construction is read on the model's from the
-// cookie alone, on the same tables, with the site's secret, the session's end included; a cookie signed with another
-// secret reads nobody; no secret is a fault of the Worker, not of the request; a read here renews no session, so the
-// site's next read still renews the browser's cookie; and the construction answers no sign-in request of its own. What it does not hold: the D1 database (the store is in memory, as both constructions'
-// tests have it), a Secure cookie (a deployed stage's), and the cookie the site's Worker forwards on a deploy.
+/**
+ * Better Auth on the model's Worker (host-03): the second construction from the site's one options module, on
+ * Alchemy's package. What it holds: a person who signed in on the site's construction is read on the model's from the
+ * cookie alone, on the same tables, with the site's secret, the session's end included; a cookie signed with another
+ * secret reads nobody; no secret is a fault of the Worker, not of the request; a read here renews no session, so the
+ * site's next read still renews the browser's cookie; and the construction answers no sign-in request of its own. What it does not hold: the D1 database (the store is in memory, as both constructions'
+ * tests have it), a Secure cookie (a deployed stage's), and the cookie the site's Worker forwards on a deploy.
+ *
+ * @packageDocumentation
+ */
 import { Memory } from "@alchemy.run/better-auth/Memory"
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
 import { describe, expect, it, vi } from "@effect/vitest"

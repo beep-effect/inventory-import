@@ -1,4 +1,8 @@
-// Two organizations and five people, as the app's seed has them, for the tests over the in-memory twins.
+/**
+ * Two organizations and five people, as the app's seed has them, for the tests over the in-memory twins.
+ *
+ * @packageDocumentation
+ */
 import type { AccessSeed, MemoryMembership } from "@inventory/access-model/Access.memory"
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { MemberDirectory } from "@inventory/access-model/Session/MemberDirectory.port"

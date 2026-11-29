@@ -1,5 +1,9 @@
-// A meter whose marks start from a default that is a list. The prover reads a default that is a number, a text, a
-// truth or `null`, and has to say so of any other: a rule that rests on it is not proved.
+/**
+ * A meter whose marks start from a default that is a list. The prover reads a default that is a number, a text, a
+ * truth or `null`, and has to say so of any other: a rule that rests on it is not proved.
+ *
+ * @packageDocumentation
+ */
 import * as Domain from "@alchemy.run/domain"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"

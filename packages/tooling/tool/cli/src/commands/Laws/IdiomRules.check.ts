@@ -1,0 +1,55 @@
+/**
+ * Benjamin's idiom rules of 2026-11-29 (goals/idiom-rules, I2 and I3), each held by a law with a list of today's
+ * files that may only shrink (`internal/listed.ts`), as the shape-rules laws are (`ShapeRules.check.ts`). The one
+ * thing a reader must not break: each reads syntax only, so its words name both fixes and the type-check settles
+ * which one fits.
+ *
+ * - `empty-checks:check` (I2): every emptiness test is a predicate of `effect/Array` or `effect/String`, never a
+ *   `.length` against zero or one, a `.length` as a condition, or a comparison with `""`. I1, an emptiness rule on data
+ *   made a schema's check, has no law: a reader cannot tell a rule on data from a branch on a result.
+ * - `module-headers:check` (I3): a module opens with a JSDoc header closed by `@packageDocumentation`, never a `//`
+ *   comment, and every source module has one.
+ *
+ * What neither reads is what the shapes laws leave out (`shapesLeftOut`), the kit's hashed files among it.
+ *
+ * @packageDocumentation
+ */
+import { emptinessTests, headersBroken } from "./internal/idiomsCode.ts"
+import { ledgersFolder } from "./internal/ledger.ts"
+import { listedLaw, listedSentence } from "./internal/listed.ts"
+import type { ListedSpec } from "./internal/listed.ts"
+import { shapesLeftOut } from "./Shapes.check.ts"
+
+/** What the emptiness-test law is (I2). */
+export const emptyChecksSpec: ListedSpec = {
+  check: "empty-checks:check",
+  rule: "every emptiness test is a predicate of effect/Array or effect/String",
+  instead:
+    'an emptiness test by .length or by "": first, if the data must not be empty, say so in the schema where it comes in (S.NonEmptyArray, S.NonEmptyString, .check(S.isNonEmpty())) and delete the test; otherwise write A.isReadonlyArrayEmpty(xs) or A.isReadonlyArrayNonEmpty(xs) for a list, Str.isEmpty(s) or Str.isNonEmpty(s) for a text',
+  ledger: `${ledgersFolder}/empty-checks.json`,
+  leftOut: shapesLeftOut,
+  leavesHashedKit: true,
+  offsets: emptinessTests
+}
+
+/** What the module-header law is (I3). */
+export const moduleHeadersSpec: ListedSpec = {
+  check: "module-headers:check",
+  rule: "every module opens with a JSDoc header closed by @packageDocumentation, and every source module has one",
+  instead:
+    'a header that is not JSDoc, a source module with none, or a header after "use client": open the file with /** a lead on what the module is for and the one thing a reader must not break, then a line @packageDocumentation */, with no @since; only a hashbang or a tool\'s directive comment (// @ts-…, /// <reference …>, // oxlint-…) comes before it, and "use client" after it',
+  ledger: `${ledgersFolder}/module-headers.json`,
+  leftOut: shapesLeftOut,
+  leavesHashedKit: true,
+  offsets: headersBroken
+}
+
+/** `laws empty-checks`. */
+export const emptyChecks = listedLaw(emptyChecksSpec)
+/** `laws module-headers`. */
+export const moduleHeaders = listedLaw(moduleHeadersSpec)
+
+/** The lines `laws empty-checks` prints. */
+export const emptyChecksSentence = listedSentence(emptyChecksSpec)
+/** The lines `laws module-headers` prints. */
+export const moduleHeadersSentence = listedSentence(moduleHeadersSpec)

@@ -1,7 +1,11 @@
-// The imports as atoms: one import's view and its staged rows, the open and past imports, and removing one. The rule
-// this file protects: what one screen learned (a staged file's view and rows, a draft's new revision) is put in place
-// for the next screen, which then does not wait on a request; and a staged file's rows, which never change, are asked
-// for once and kept for the page.
+/**
+ * The imports as atoms: one import's view and its staged rows, the open and past imports, and removing one. The rule
+ * this file protects: what one screen learned (a staged file's view and rows, a draft's new revision) is put in place
+ * for the next screen, which then does not wait on a request; and a staged file's rows, which never change, are asked
+ * for once and kept for the page.
+ *
+ * @packageDocumentation
+ */
 import { forgetDraft, removedHere } from "./Draft.atoms.ts"
 import { optimisticChange, optimisticWrite, shown } from "@inventory/client/OptimisticAtoms"
 import { apiRuntime, invalidate, perKey } from "@inventory/client/Api"

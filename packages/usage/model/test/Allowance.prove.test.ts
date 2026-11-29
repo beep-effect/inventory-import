@@ -1,8 +1,12 @@
-// Proves the allowance's eight rules for its one command, for every state and every input: never more than forty
-// calls in a UTC day, a day's count rising by one and a new day starting at one, a day moving only forward, the
-// organization kept, only its own organization and only an editor or an admin (a viewer for the assistant's call)
-// taking one, and every call saying who asked and for what. It also says that some state lets the command record,
-// that no event is left to anything but the command, and that the code did what the prover read. Seconds, in `prove`.
+/**
+ * Proves the allowance's eight rules for its one command, for every state and every input: never more than forty
+ * calls in a UTC day, a day's count rising by one and a new day starting at one, a day moving only forward, the
+ * organization kept, only its own organization and only an editor or an admin (a viewer for the assistant's call)
+ * taking one, and every call saying who asked and for what. It also says that some state lets the command record,
+ * that no event is left to anything but the command, and that the code did what the prover read. Seconds, in `prove`.
+ *
+ * @packageDocumentation
+ */
 import * as Prove from "@alchemy.run/domain/Prove"
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"

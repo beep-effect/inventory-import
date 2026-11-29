@@ -1,5 +1,9 @@
-// The shared cache's settings, as the repository's stack takes them: all three or none, never a part. A part would
-// leave CI holding a cache that refuses it, and every run would say so in a warning nobody reads.
+/**
+ * The shared cache's settings, as the repository's stack takes them: all three or none, never a part. A part would
+ * leave CI holding a cache that refuses it, and every run would say so in a warning nobody reads.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as O from "effect/Option"

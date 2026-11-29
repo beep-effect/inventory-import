@@ -1,5 +1,9 @@
-// What the Prove tests share: a report as one line a rule, how it stands and its name, so a failure names the rule;
-// the report itself, with the counterexample the solver found, is the message printed beside it.
+/**
+ * What the Prove tests share: a report as one line a rule, how it stands and its name, so a failure names the rule;
+ * the report itself, with the counterexample the solver found, is the message printed beside it.
+ *
+ * @packageDocumentation
+ */
 import type * as Prove from "@alchemy.run/domain/Prove"
 import * as A from "effect/Array"
 import * as Match from "effect/Match"

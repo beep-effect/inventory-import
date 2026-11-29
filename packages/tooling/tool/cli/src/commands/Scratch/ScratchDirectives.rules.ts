@@ -1,5 +1,9 @@
-// Where a file of the scratchpad turns a check off: the Effect directive, `@ts-nocheck`, `@ts-ignore` and the two
-// comments that silence `leakingRequirements`, read from the comments a parser finds. `scratch check` refuses each.
+/**
+ * Where a file of the scratchpad turns a check off: the Effect directive, `@ts-nocheck`, `@ts-ignore` and the two
+ * comments that silence `leakingRequirements`, read from the comments a parser finds. `scratch check` refuses each.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Str from "effect/String"

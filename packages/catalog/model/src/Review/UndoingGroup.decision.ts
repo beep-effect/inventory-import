@@ -1,12 +1,16 @@
-// The undo of one act on a group of rows, decided across the import and the group: one act too, whatever the number of
-// rows. Only its maker takes it back, once, and only while it is the last group still in force (Benjamin, 2026-11-22:
-// "Only the last group act"): a later group was drawn on a screen that had this one. Taking the last one back makes
-// the one that was under it the last in force again, so the groups are taken back in the order they were laid, one by
-// one. It does not reach past a confirm that stands, nor into another opening of the import, and it is taken only from
-// a screen that has every change of the import: a row decided since on a screen the sender has not received keeps
-// that person's whole decision when the group goes, and the sender is shown it first (2026-11-22, by the rule on a
-// press from a screen that is behind). The one thing not to break: every check in `UndoGroup.decide`
-// (`UndoGroup.command.ts`) that refuses an undo has its rule in `UndoingGroup.transition.ts`.
+/**
+ * The undo of one act on a group of rows, decided across the import and the group: one act too, whatever the number of
+ * rows. Only its maker takes it back, once, and only while it is the last group still in force (Benjamin, 2026-11-22:
+ * "Only the last group act"): a later group was drawn on a screen that had this one. Taking the last one back makes
+ * the one that was under it the last in force again, so the groups are taken back in the order they were laid, one by
+ * one. It does not reach past a confirm that stands, nor into another opening of the import, and it is taken only from
+ * a screen that has every change of the import: a row decided since on a screen the sender has not received keeps
+ * that person's whole decision when the group goes, and the sender is shown it first (2026-11-22, by the rule on a
+ * press from a screen that is behind). The one thing not to break: every check in `UndoGroup.decide`
+ * (`UndoGroup.command.ts`) that refuses an undo has its rule in `UndoingGroup.transition.ts`.
+ *
+ * @packageDocumentation
+ */
 import * as Domain from "@alchemy.run/domain"
 import { Group } from "../Group/Group.aggregate.ts"
 import { Import } from "../Import/Import.aggregate.ts"

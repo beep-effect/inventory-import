@@ -1,10 +1,14 @@
-// Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 2); no longer as its registry has it.
-// A row's ref callback, which files its element by index for the grid, composed with a caller's own ref in place of
-// Radix's internal `useComposedRefs`, is an atom's value for each grid's map, index and caller's ref while a row with
-// them is on screen (`rowRefs`), so React sees the same function across draws and calls it anew only when the row's
-// index or the caller's ref changes, as upstream's `useCallback` and `useComposedRefs` did. The utility cell's focus handler goes to a plain element, so it is a plain
-// function. `DataGridRowContext` stays React context, read with `useContext`: it carries what the grid was drawn with
-// down to its rows, which an atom could hold only if written during that draw or after it (batch 1, `faceted.tsx`).
+/**
+ * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 2); no longer as its registry has it.
+ * A row's ref callback, which files its element by index for the grid, composed with a caller's own ref in place of
+ * Radix's internal `useComposedRefs`, is an atom's value for each grid's map, index and caller's ref while a row with
+ * them is on screen (`rowRefs`), so React sees the same function across draws and calls it anew only when the row's
+ * index or the caller's ref changes, as upstream's `useCallback` and `useComposedRefs` did. The utility cell's focus handler goes to a plain element, so it is a plain
+ * function. `DataGridRowContext` stays React context, read with `useContext`: it carries what the grid was drawn with
+ * down to its rows, which an atom could hold only if written during that draw or after it (batch 1, `faceted.tsx`).
+ *
+ * @packageDocumentation
+ */
 "use client"
 
 import { useAtomValue } from "@effect/atom-react"
