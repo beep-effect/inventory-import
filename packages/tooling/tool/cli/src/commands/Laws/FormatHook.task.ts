@@ -18,6 +18,7 @@ import * as Str from "effect/String"
 
 import { $RepoCliId } from "@beep/identity/packages"
 
+import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { checkoutOf } from "./Scripts.check.ts"
 
@@ -58,7 +59,7 @@ const formatted = /\.(?:[cm]?[jt]sx?|jsonc?|css)$/
  * @category use-cases
  */
 export const formatHook = Effect.fn("FormatHook.formatHook")(
-  function* (stdin: string): Effect.fn.Return<boolean, never, Repo> {
+  function* (stdin: string): Effect.fn.Return<boolean, RepoError, Repo> {
     const payload = decodeHookInput(stdin)
     if (O.isNone(payload)) return false
     const repo = yield* Repo
