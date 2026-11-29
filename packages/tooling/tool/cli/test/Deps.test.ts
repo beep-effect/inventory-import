@@ -10,14 +10,15 @@ import {
   depsUpdate,
   heldBecause,
   newerThan,
-  type PackageManager,
   versionOf,
   writtenAs
 } from "../src/commands/Deps/Deps.task.ts"
+import type { PackageManager } from "../src/commands/Deps/Deps.task.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import { lines } from "./support/sync.ts"
-import { inTree, json, printed, type Tree } from "./support/tree.ts"
+import { inTree, json, printed } from "./support/tree.ts"
+import type { Tree } from "./support/tree.ts"
 
 // A registry that answers from a table, and an install that writes a lockfile from every package.json of the
 // workspaces as it is when the install runs, as bun does: no network, nothing installed. A test then sees in

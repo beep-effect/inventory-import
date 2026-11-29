@@ -1,4 +1,4 @@
-import { type ImportListQuery } from "@inventory/catalog-model/Import/ImportStore.port"
+import type { ImportListQuery } from "@inventory/catalog-model/Import/ImportStore.port"
 import { StoredDecisions } from "@inventory/catalog-model/Import/values/StoredDecisions.value"
 // Storage for imports: the staged file, what each confirm did with each row, the items it created, and taking a
 // confirm back. SQL lives here only; every statement filters on the organization, and goes through a Schema both ways
@@ -45,7 +45,6 @@ import {
   draftTries,
   Upload,
   ConfirmWrite,
-  type ComparedAt,
   confirmWritten,
   confirmClosed,
   confirmMoved,
@@ -59,6 +58,7 @@ import {
   decisionsMoved,
   decisionsItemsChanged
 } from "@inventory/catalog-model/Import/ImportStore.port"
+import type { ComparedAt } from "@inventory/catalog-model/Import/ImportStore.port"
 import type { ChoicesSaved } from "@inventory/catalog-model/Import/values/ChoicesSaved.value"
 import * as SqlClient from "effect/sql/SqlClient"
 import * as SqlSchema from "effect/sql/SqlSchema"
@@ -86,14 +86,15 @@ import { D1Instant } from "@beep/d1/D1Instant"
 import { plannedItems } from "@inventory/catalog-model/Confirm/Confirm.rules"
 import { PlannedRow } from "@inventory/catalog-model/values/PlannedRow.value"
 import {
-  type CompareAtMatch,
   planMatch,
   takenBackOfMatch,
   takenBackWords,
   withTakeBacks,
   sameColumn
 } from "@inventory/catalog-model/Import/Rematch.rules"
-import { type ItemsAsRead, noItemsRead } from "@inventory/catalog-model/Import/values/ItemsAsRead.value"
+import type { CompareAtMatch } from "@inventory/catalog-model/Import/Rematch.rules"
+import { noItemsRead } from "@inventory/catalog-model/Import/values/ItemsAsRead.value"
+import type { ItemsAsRead } from "@inventory/catalog-model/Import/values/ItemsAsRead.value"
 
 const RowsJson = StagedRow.pipe(S.Array, S.fromJsonString)
 const DecisionJson = S.fromJsonString(RowDecision)

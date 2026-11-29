@@ -9,7 +9,8 @@ import * as Result from "effect/Result"
 import * as Str from "effect/String"
 import { Xlsx } from "@beep/xlsx/Xlsx"
 import { XlsxLimits, XlsxReadOptions } from "@beep/xlsx/XlsxOptions"
-import { archive, partsOf, recipeStart, sheet, workbook, type RecipeInput } from "./support/workbooks.ts"
+import { archive, partsOf, recipeStart, sheet, workbook } from "./support/workbooks.ts"
+import type { RecipeInput } from "./support/workbooks.ts"
 
 const big = { maxInputBytes: ByteSize.mebibytes(64) }
 const findingOf = (bytes: Uint8Array, limits: Parameters<typeof XlsxLimits.make>[0]) =>

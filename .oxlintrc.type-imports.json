@@ -1,0 +1,33 @@
+{
+  // A type-only import stands on its own line (Benjamin, 2026-11-29): `import type { A, B } from "x"` beside
+  // `import { c } from "x"`, never `import { type A, type B, c } from "x"`. Run from the root over every package
+  // (`type-imports:check`); `oxlint --fix -c .oxlintrc.type-imports.json .` then `bun run format` repairs code.
+  // The vendored packages are copied byte for byte and keep their upstream's imports.
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["import"],
+  "categories": {
+    "correctness": "off",
+    "suspicious": "off",
+    "perf": "off",
+    "style": "off",
+    "pedantic": "off",
+    "restriction": "off",
+    "nursery": "off"
+  },
+  "rules": { "import/consistent-type-specifier-style": ["error", "prefer-top-level"] },
+  "ignorePatterns": [
+    ".agents/**",
+    ".codex/**",
+    ".claude/**",
+    "scratchpad/**",
+    "vendor/**",
+    "packages/foundation/primitive/types/**",
+    "packages/foundation/modeling/identity/**",
+    "packages/foundation/modeling/schema/**",
+    "packages/foundation/modeling/utils/**",
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/.wrangler/**",
+    "**/.turbo/**"
+  ]
+}

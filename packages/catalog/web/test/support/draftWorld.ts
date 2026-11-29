@@ -16,33 +16,32 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import { decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { DecisionDelta, SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
 import {
-  type DecisionDelta,
-  decisionFromFlags,
-  type SavedDecisions
-} from "@inventory/catalog-contract/Import/Decision.payload"
-import {
-  type Draft,
   DraftEffect,
   DraftEvent,
   decisionsIn,
   emptyDraft,
   Keep,
-  type LinePick,
   linesShown,
-  type MadeOn,
-  type Named,
   over,
-  type Picture,
-  type RowChanges,
   Said,
   sameDecision,
-  type Several,
   shown,
-  type Side,
   step,
-  type Waiting,
   waiting
+} from "../../src/Draft.state.ts"
+import type {
+  Draft,
+  LinePick,
+  MadeOn,
+  Named,
+  Picture,
+  RowChanges,
+  Several,
+  Side,
+  Waiting
 } from "../../src/Draft.state.ts"
 import { lineGroups, lineWords } from "../../src/internal/leftOver.ts"
 import { keptForm } from "../../src/internal/storedWaiting.ts"

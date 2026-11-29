@@ -11,7 +11,8 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 import { XlsxColumn } from "./XlsxAddress.schema.ts"
-import { MAX_SERIAL, XlsxSerial, type XlsxDateSystem } from "./XlsxSerial.schema.ts"
+import { MAX_SERIAL, XlsxSerial } from "./XlsxSerial.schema.ts"
+import type { XlsxDateSystem } from "./XlsxSerial.schema.ts"
 import { $XlsxId } from "./internal/identity.ts"
 import {
   builtinFormats,

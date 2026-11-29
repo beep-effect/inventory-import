@@ -30,12 +30,11 @@ import * as Eq from "effect/Equal"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import {
-  type DecisionDelta,
   RowDecision as DecisionValue,
   decisionFromFlags,
-  type SavedDecisions,
   StaleAccept
 } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { DecisionDelta, SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
 import { hasKeep, isLeftOut, placeLeftOut, placeOpen } from "@inventory/catalog-contract/Import/values/RowPlace.value"
 import { StoredChoice, storedUndecided } from "@inventory/catalog-contract/Import/values/StoredChoice.value"
 import type { TakenBackKind } from "@inventory/catalog-contract/Import/values/TakenBackKind.value"

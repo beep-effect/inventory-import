@@ -44,7 +44,8 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import { type Given, Workstation } from "./Workstation.service.ts"
+import { Workstation } from "./Workstation.service.ts"
+import type { Given } from "./Workstation.service.ts"
 
 const $I = $RepoCliId.create("commands/Infra/InfraSetup.rules")
 

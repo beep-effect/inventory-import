@@ -1,6 +1,7 @@
 import * as A from "effect/Array"
 import { NotSet } from "@inventory/ui/NotSet"
-import { StatusPill, type Tone } from "@inventory/ui/StatusPill"
+import { StatusPill } from "@inventory/ui/StatusPill"
+import type { Tone } from "@inventory/ui/StatusPill"
 import type { ReviewWords } from "@inventory/review/ReviewTypes"
 
 /** A cell's text, or "Not set" in grey when the file left it empty. */

@@ -37,7 +37,6 @@ import {
   onePasswordUnreachable,
   shellQuoted,
   stateStoreFailed,
-  type SetupOptions,
   runMap,
   setup,
   Step,
@@ -46,7 +45,9 @@ import {
   strayLines,
   withReference
 } from "../src/commands/Infra/InfraSetup.task.ts"
-import { type Answer, Workstation } from "../src/commands/Infra/Workstation.service.ts"
+import type { SetupOptions } from "../src/commands/Infra/InfraSetup.task.ts"
+import { Workstation } from "../src/commands/Infra/Workstation.service.ts"
+import type { Answer } from "../src/commands/Infra/Workstation.service.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { inTree, json } from "./support/tree.ts"
 

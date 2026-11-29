@@ -1,5 +1,5 @@
 import { dual } from "effect/Function"
-import { type ImportListQuery } from "./Import/ImportStore.port.ts"
+import type { ImportListQuery } from "./Import/ImportStore.port.ts"
 import { StoredDecisions } from "./Import/values/StoredDecisions.value.ts"
 // The catalog's ports in memory: the twins a test runs the handlers on. One state holds what the tables hold, and
 // each write is one pure step from a state to the next, as each write on D1 is one atomic batch. The one thing not
@@ -9,7 +9,8 @@ import { StoredDecisions } from "./Import/values/StoredDecisions.value.ts"
 // Two things a twin does not imitate, and a test of them belongs on D1: the size limits of a stored value, and the
 // search's forgiveness of one wrong letter (the twin finds a word only as it is typed).
 import { Change, changeDecidedBy } from "@inventory/catalog-contract/Import/Change.read"
-import { RowDecision, type DecisionDelta } from "@inventory/catalog-contract/Import/Decision.payload"
+import { RowDecision } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { DecisionDelta } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import type { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -17,17 +18,17 @@ import type { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import type { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import {
   ChangedItem,
-  type ChangeRecord,
   changedItemsShown,
   ImportEvent,
-  MatchTakeBack,
-  type PastImport,
-  type TakeBackState
+  MatchTakeBack
 } from "@inventory/catalog-contract/Import/Import.read"
-import { outcomeOf, type RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
-import { type DecidedBy, decidedByNobody } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
+import type { ChangeRecord, PastImport, TakeBackState } from "@inventory/catalog-contract/Import/Import.read"
+import { outcomeOf } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
+import type { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
+import { decidedByNobody } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
+import type { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKind.value"
-import { type ItemEdit, type ItemFields, type StoredItem } from "@inventory/catalog-contract/Item/Item.read"
+import type { ItemEdit, ItemFields, StoredItem } from "@inventory/catalog-contract/Item/Item.read"
 import { costDigits } from "@inventory/catalog-contract/Item/values/UnitCost.value"
 import { discontinuedOn, isActive, Stocking } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
@@ -42,16 +43,13 @@ import type {
   ItemSort
 } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import { ColumnMove, MappingChoice } from "@inventory/catalog-contract/Import/Mapping.read"
-import {
-  type StagedHead,
-  StagedHeadJson,
-  type StagedRow,
-  type StagedTable
-} from "@inventory/catalog-contract/Staging/Staged.read"
+import { StagedHeadJson } from "@inventory/catalog-contract/Staging/Staged.read"
+import type { StagedHead, StagedRow, StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { Field } from "@inventory/catalog-contract/values/Field.value"
 import { Suggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
 import { Activity } from "@inventory/kernel/Activity"
-import { ActivityId, type MemberId, type OrganizationId } from "@inventory/kernel/Ids"
+import { ActivityId } from "@inventory/kernel/Ids"
+import type { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
@@ -79,32 +77,33 @@ import { PlannedRow } from "./values/PlannedRow.value.ts"
 import type { ChoicesSaved } from "./Import/values/ChoicesSaved.value.ts"
 import {
   confirmClosed,
-  type Confirmed,
   confirmItemsChanged,
   confirmMoved,
-  type ComparedAt,
   confirmWritten,
-  type ConfirmWrite,
-  type Decided,
   decisionsClosed,
   decisionsItemsChanged,
   decisionsMoved,
   decisionsRematched,
   decisionsSaved,
-  type Draft,
   draftTries,
   ImportStore,
   nothingInForce,
-  type TakeBackWrite,
-  tookBack,
-  type TookBack,
-  type Upload
+  tookBack
+} from "./Import/ImportStore.port.ts"
+import type {
+  Confirmed,
+  ComparedAt,
+  ConfirmWrite,
+  Decided,
+  Draft,
+  TakeBackWrite,
+  TookBack,
+  Upload
 } from "./Import/ImportStore.port.ts"
 import { DraftStatus } from "./Import/values/DraftStatus.value.ts"
 import { EditOutcome, ItemStore } from "./Item/ItemStore.port.ts"
 import { abandonedAfterMinutes } from "./Staging/Upload.rules.ts"
 import {
-  type CompareAtMatch,
   stillAsRead,
   planMatch,
   takenBackOfMatch,
@@ -112,8 +111,10 @@ import {
   withTakeBacks,
   sameColumn
 } from "./Import/Rematch.rules.ts"
+import type { CompareAtMatch } from "./Import/Rematch.rules.ts"
 import type { ItemsAsRead } from "./Import/values/ItemsAsRead.value.ts"
-import { type StoreSuggestions, SuggestionStore } from "./Suggestion/SuggestionStore.port.ts"
+import { SuggestionStore } from "./Suggestion/SuggestionStore.port.ts"
+import type { StoreSuggestions } from "./Suggestion/SuggestionStore.port.ts"
 import { searchWords } from "./Item/ItemSearch.rules.ts"
 import { plural } from "./Words.rules.ts"
 

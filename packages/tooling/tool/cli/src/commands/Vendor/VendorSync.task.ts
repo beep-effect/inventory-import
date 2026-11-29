@@ -25,18 +25,11 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import { type Line, out } from "../../Report.schema.ts"
+import { out } from "../../Report.schema.ts"
+import type { Line } from "../../Report.schema.ts"
 import { entriesOf, objectOf } from "../../Sync.rules.ts"
-import {
-  allowedOutside,
-  entries,
-  fcRuns,
-  type KitPackage,
-  packages,
-  sourcePatches,
-  testRewrites,
-  tests
-} from "./VendorSubset.data.ts"
+import { allowedOutside, entries, fcRuns, packages, sourcePatches, testRewrites, tests } from "./VendorSubset.data.ts"
+import type { KitPackage } from "./VendorSubset.data.ts"
 
 const $I = $RepoCliId.create("commands/Vendor/VendorSync.rules")
 

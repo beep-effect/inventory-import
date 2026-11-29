@@ -20,7 +20,8 @@ import { CellMark, Entry, Step } from "@inventory/review/ReviewTypes"
 import type { Act } from "@inventory/review/ReviewTypes"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as ScopedAtom from "@effect/atom-react/ScopedAtom"
-import { createColumnHelper, type Table } from "@tanstack/react-table"
+import { createColumnHelper } from "@tanstack/react-table"
+import type { Table } from "@tanstack/react-table"
 import { table_setOptions } from "@tanstack/react-table/static-functions"
 import * as A from "effect/Array"
 import * as Data from "effect/Data"
@@ -70,7 +71,8 @@ import type {
 import type { RowAction } from "@inventory/review/ReviewTypes"
 import { reviewWords } from "@inventory/review/ReviewWords"
 import { Density, density } from "./Density.atoms.ts"
-import { type Layout, regionLayout } from "./internal/parts.tsx"
+import { regionLayout } from "./internal/parts.tsx"
+import type { Layout } from "./internal/parts.tsx"
 
 // Each enum's own guard, made once: these run for every row and every cell.
 const isCellMarkApplied = CellMark.guards.applied

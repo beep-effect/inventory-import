@@ -35,11 +35,9 @@ import {
   IdentityCriterion,
   ParentLink,
   Ratification,
-  RangeTarget,
-  type ClassTerm,
-  type KindTag,
-  type Vocabulary
+  RangeTarget
 } from "./Model.schema.ts"
+import type { ClassTerm, KindTag, Vocabulary } from "./Model.schema.ts"
 
 const $I = $VocabularyId.create("Rules")
 
