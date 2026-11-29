@@ -273,7 +273,7 @@ sign-in secret into `.dev.vars` the first time).
   | --- | --- | --- |
   | Upload | `UploadStep.screen.tsx` | A .csv or .xlsx read in a worker and sent up in pieces, with progress and Cancel (the upload's atoms, `@inventory/catalog-web/Upload`); "Use items_messy.csv" (each sample its own button) and a download link; the open imports with Continue and Remove |
   | Match | `MatchStep.screen.tsx` | Which file column fills which field, by heading, changed by hand; shown when a required field found no column. Review waits until every required field has a column and names the ones left |
-  | Review | `ReviewStep.screen.tsx`, `ImportReview.controller.ts` | The review region (`@inventory/review`, `packages/review`) on the rows: accept a proposal for a row or a group, pick one of two readings, type a value, keep one of two rows, leave a row out, undo and redo; the confirm button says what it will import |
+  | Review | `ReviewStep.screen.tsx`, `ImportReview.rules.ts` | The review region (`@inventory/review`, `packages/review`) on the rows: accept a proposal for a row or a group, pick one of two readings, type a value, keep one of two rows, leave a row out, undo and redo; the confirm button says what it will import |
   | Result | `ResultStep.screen.tsx` | What the confirm did, counted from what is stored, the rows not imported downloadable with their reasons, and the take-back (a changed record is kept and named) |
 
   The server stages the file and runs the same pure `review` (`packages/catalog/model/src/Review/Review.rules.ts`) at the confirm
@@ -397,7 +397,7 @@ packages/tooling/tool/cli/  @beep/repo-cli: the repository's own rules as comman
                         host and web ending in a kind its layer holds, from the registry of kinds
                         (`commands/Laws/Kinds.schema.ts`), an event's and a command's file named for its tag and
                         exporting `Event` with `evolve` or `Command` with `decide`, never imported by name, and a
-                        module's commands or events in a folder once they are more than five; model-inputs: every file a model, an Api, an aggregate or a decision imports an input of
+                        module's commands or events in a folder named for the kind, whatever their count; model-inputs: every file a model, an Api, an aggregate or a decision imports an input of
                         each of its package's tasks that reads it (verify, the mutants, prove), the mutants' tasks also walking from each `mutants/mutants.json` and every file it names; ref-callbacks: no ref callback made on each draw; tags: no `_tag` compared or built by hand in any src or test folder; defaults: absence, starting values and clean-ups are a schema's, counted per file against a baseline that only falls; exports; keys; private-paths: no home path or private folder in the scratchpad; ontology-terms: a record is pointed at the vocabulary through the typed helpers only, and only the ontology package loads the vocabulary as a value; deprecated-apis: no deprecated API used, in any code file git would commit outside `.agents` and `scratchpad`; effect-imports: every Effect import from its own path
                         under its one name; and the six bans, each with a ledger in `ledgers/` of today's files whose
                         numbers only fall against the branch's base (where it left main; on a push, the last push whose

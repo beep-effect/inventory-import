@@ -6,8 +6,8 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { CurrentActor } from "../Actor/Actor.context.ts"
 import * as AllowanceState from "./Allowance.state.ts"
-import type * as CallTaken from "./CallTaken.event.ts"
-import type * as TakeCall from "./TakeCall.command.ts"
+import type * as CallTaken from "./events/CallTaken.event.ts"
+import type * as TakeCall from "./commands/TakeCall.command.ts"
 
 /** One step of an allowance: the states around a command, and the events it recorded. */
 type Transition = {

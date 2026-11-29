@@ -24,7 +24,7 @@ import {
   step,
   type Waiting,
   waiting
-} from "../src/Draft.machine.ts"
+} from "../src/Draft.state.ts"
 import { lineGroups, linesAsk, lineWords } from "../src/internal/leftOver.ts"
 import { keptForm, waitingFromText } from "../src/internal/storedWaiting.ts"
 

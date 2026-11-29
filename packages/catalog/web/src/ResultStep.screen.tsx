@@ -42,7 +42,7 @@ import { rowId } from "@inventory/catalog-contract/Decision"
 import { type StagedTable } from "@inventory/catalog-contract/Staged"
 import { download, importWords, notImportedColumn, OutcomePill, Text, when } from "./internal/format.tsx"
 import { toastError } from "@inventory/client/SayError"
-import { catalogKeys } from "./Catalog.keys.ts"
+import { catalogKeys } from "./Catalog.data.ts"
 import { notImportedCsv } from "@inventory/catalog-model/NotImported"
 
 type Filter = "all" | RowOutcome["outcome"]

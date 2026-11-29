@@ -4,11 +4,11 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { CurrentActor } from "../Actor/Actor.context.ts"
 import * as GroupState from "../Group/Group.state.ts"
-import * as GroupUndone from "../Group/GroupUndone.event.ts"
+import * as GroupUndone from "../Group/events/GroupUndone.event.ts"
 import * as GroupCounted from "../Import/events/GroupCounted.event.ts"
 import * as ImportState from "../Import/Import.state.ts"
 import { ImportEvent } from "../Import/events/ImportEvent.union.ts"
-import * as UndoGroup from "./UndoGroup.command.ts"
+import * as UndoGroup from "./commands/UndoGroup.command.ts"
 
 /** What `UndoingGroup` reads, before a step or after it: the import, and the group. */
 type States = { readonly life: ImportState.State; readonly group: GroupState.State }

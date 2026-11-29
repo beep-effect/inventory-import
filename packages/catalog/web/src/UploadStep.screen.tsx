@@ -36,10 +36,10 @@ import { importAddress } from "./internal/route.ts"
 import { StoredFile } from "@inventory/review/SavedProgress"
 import { useSavedProgress } from "@inventory/review/SavedProgressHook"
 import { catalogRuntime } from "./Catalog.runtime.ts"
-import { cancelUpload, startUpload, UploadEnd, uploadState } from "./Upload.controller.ts"
+import { cancelUpload, startUpload, UploadEnd, uploadState } from "./Upload.atoms.ts"
 import type { ImportView } from "@inventory/catalog-contract/Import"
 import { fileProblemTitle } from "@inventory/catalog-contract/FileProblem"
-import { fileNameOf, isBusy, isStoppable, progressOf, UploadState } from "./Upload.machine.ts"
+import { fileNameOf, isBusy, isStoppable, progressOf, UploadState } from "./Upload.state.ts"
 import { sayError } from "@inventory/client/SayError"
 
 /**

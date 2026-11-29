@@ -9,7 +9,7 @@
 import * as Domain from "@alchemy.run/domain"
 import { Row } from "../Row/Row.aggregate.ts"
 import { Import } from "../Import/Import.aggregate.ts"
-import * as UndoRowStep from "./UndoRowStep.command.ts"
+import * as UndoRowStep from "./commands/UndoRowStep.command.ts"
 import {
   AndNoneWhenNoneWas,
   AndTheStepItWasPressedIn,

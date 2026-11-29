@@ -2,7 +2,7 @@
 // break: every row is named, with the decision where it was let go and not only moved.
 import * as O from "effect/Option"
 import * as Effect from "effect/Effect"
-import { Named } from "../Draft.machine.ts"
+import { Named } from "../Draft.state.ts"
 import * as S from "effect/Schema"
 import { RowDecision } from "@inventory/catalog-contract/Decision"
 import { namedWords, rowsWords } from "./leftOver.ts"

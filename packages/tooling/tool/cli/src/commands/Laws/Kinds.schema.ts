@@ -111,7 +111,9 @@ export class Kind extends S.Opaque<Kind, { readonly brand: unique symbol }>()(
       S.withDecodingDefaultTypeKey(Effect.succeed(false))
     ),
     folder: S.String.pipe(
-      S.annotateKey({ description: "The folder a module's files of the kind take when it has more than five" }),
+      S.annotateKey({
+        description: "The folder a module's files of the kind take, whatever their count (decision 25a)"
+      }),
       S.OptionFromOptionalKey,
       S.withConstructorDefault(Effect.succeedNone)
     ),
@@ -179,8 +181,26 @@ const itsRejections = ["rejection"]
  */
 export const kinds: Readonly<Record<string, Kind>> = {
   // Words: what both sides of the wire name.
-  id: Kind.make({ declares: "branded id schemas", heldBy: [...words, "kernel"], importedBy: everyone }),
-  schema: Kind.make({ declares: "value schemas", heldBy: plain, importedBy: everyone }),
+  // One id to a file named for it in a model and a contract, in `values/` (decisions 23c and 25a); the kernel's file of
+  // ids is not asked.
+  id: Kind.make({
+    declares: "one branded id, the file named for it; in the kernel, its ids",
+    heldBy: [...words, "kernel"],
+    importedBy: everyone,
+    folder: O.some("values")
+  }),
+  // A value object: one to a file named for it, with what is worked out of it (decision 22).
+  value: Kind.make({
+    declares: "one value object, the file named for it, with what is worked out of it",
+    heldBy: words,
+    importedBy: everyone,
+    folder: O.some("values")
+  }),
+  schema: Kind.make({
+    declares: "a schema that is no value object: a wire shape, a tool's input, a registry",
+    heldBy: plain,
+    importedBy: everyone
+  }),
   read: Kind.make({ declares: "what an endpoint answers", heldBy: ["contract"], importedBy: everyone }),
   payload: Kind.make({ declares: "what an endpoint takes", heldBy: ["contract"], importedBy: everyone }),
   contract: Kind.make({
@@ -228,7 +248,12 @@ export const kinds: Readonly<Record<string, Kind>> = {
   // Deciders: pure, run by the screen and the server alike.
   // An Effect that needs nothing provided, and a tagged error beside the function that returns it, are both a rule's
   // (decision 32).
-  rules: Kind.make({ declares: "functions that ask for no service", heldBy: plain, importedBy: everyone }),
+  // The web layer holds it too since decision 34b: a screen's functions that ask for no service.
+  rules: Kind.make({
+    declares: "functions that ask for no service",
+    heldBy: [...plain, "web"],
+    importedBy: everyone
+  }),
   aggregate: Kind.make({
     declares: "one Domain.Aggregate",
     heldBy: ["model"],
@@ -337,10 +362,6 @@ export const kinds: Readonly<Record<string, Kind>> = {
     heldBy: ["web", "client", "review", "app", "library"],
     importedBy: screens
   }),
-  // Going by decision 34b: the two of catalog/web are renamed at step 22, and the row goes with them.
-  controller: Kind.make({ declares: "a screen's controller", heldBy: ["web"], importedBy: screens }),
-  machine: Kind.make({ declares: "a state machine", heldBy: ["web"], importedBy: screens }),
-  keys: Kind.make({ declares: "reactivity keys", heldBy: ["web"], importedBy: screens }),
   runtime: Kind.make({
     declares: "the context's atom runtime; in the client and an app, the runtime every context's is built on",
     heldBy: ["web", "client", "app"],
@@ -371,7 +392,7 @@ export const kinds: Readonly<Record<string, Kind>> = {
   stack: Kind.make({ declares: "one Alchemy stack, or an entry of one", heldBy: ["infra"], importedBy: everyone }),
   data: Kind.make({
     declares: "a table of constants",
-    heldBy: ["review", "ontology", "tool", "app"],
+    heldBy: ["web", "review", "ontology", "tool", "app"],
     importedBy: everyone
   }),
   vocab: Kind.make({
@@ -463,7 +484,9 @@ export const isVendored = (source: string): boolean => Str.startsWith("// Vendor
  *
  * @category constants
  */
-export const waiting: Readonly<Record<string, string>> = {}
+export const waiting: Readonly<Record<string, string>> = {
+  "packages/catalog/contract/src/Catalog.id.ts": "step 19"
+}
 
 /**
  * What the registry says of one file a layer holds.

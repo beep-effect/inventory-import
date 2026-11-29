@@ -12,7 +12,7 @@ import { provideMember } from "@inventory/client/MemberAtoms"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
-import { conversationKey, emptyConversation, writeConversation } from "../src/Conversation.machine.ts"
+import { conversationKey, emptyConversation, writeConversation } from "../src/Conversation.state.ts"
 import { keptColumns } from "../src/ItemsPage.screen.tsx"
 import {
   askingFrom,

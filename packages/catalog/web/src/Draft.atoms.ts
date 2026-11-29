@@ -1,5 +1,5 @@
 // Where one import's draft is held in the tab, and what of it this browser keeps: the machine's state
-// (`Draft.machine.ts`), one per import; the member it belongs to; the person's waiting rows, kept under the key of
+// (`Draft.state.ts`), one per import; the member it belongs to; the person's waiting rows, kept under the key of
 // whoever decided them; and the question the browser asks before the page is left while rows wait. A file of its own so
 // that what removes an import can empty its draft and erase its kept rows without knowing how the Review step runs it.
 //
@@ -39,7 +39,7 @@ import {
   startAgain,
   type Waiting,
   waiting
-} from "./Draft.machine.ts"
+} from "./Draft.state.ts"
 import { fileNameOf, StoredWaiting, storedFromText, toStored, toWaiting } from "./internal/storedWaiting.ts"
 import { leaveRemoved, leaveTakenUp } from "./Notices.atoms.ts"
 

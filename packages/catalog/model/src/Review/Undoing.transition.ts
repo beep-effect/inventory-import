@@ -8,8 +8,8 @@ import * as ImportState from "../Import/Import.state.ts"
 import { ImportEvent } from "../Import/events/ImportEvent.union.ts"
 import { CUT, seal } from "../Row/Level.schema.ts"
 import * as RowState from "../Row/Row.state.ts"
-import * as StepUndone from "../Row/StepUndone.event.ts"
-import * as UndoRowStep from "./UndoRowStep.command.ts"
+import * as StepUndone from "../Row/events/StepUndone.event.ts"
+import * as UndoRowStep from "./commands/UndoRowStep.command.ts"
 
 /** What `Undoing` reads, before a step or after it: the import, and the row. */
 type States = { readonly life: ImportState.State; readonly row: RowState.State }

@@ -26,7 +26,7 @@ and the decisions behind them in `DECISIONS.md`.
 | Something on its way | `PageHeaderSkeleton`, `TableSkeleton`, `TablePageSkeleton`, `ReviewSkeleton`, `UploadSkeleton`, `StepsSkeleton` in the real boxes | `@inventory/ui/Skeletons` (`packages/ui/src/Skeletons.component.tsx`) |
 | A failure, in words | `sayError(error)`: title, sentence and every problem; `toastError`; `answeredByLine` for which path answered | `@inventory/client/SayError`; `answeredByLine` in `lib/answeredBy.ts` |
 | Every problem of a form at once | `formProblems` and `problemOf`, shown with `FieldError` under each field (the record editor reads its form with `readRecordForm` from the domain instead) | `lib/Form.rules.ts`, `pages/ItemEditor.tsx` |
-| Reading and writing the API | `makeApiAtoms(tag)`: `query` (a read as an atom), `write`, `ask`, `send`; `invalidate(keys)`; `optimisticWrite`; each package's keys | `@inventory/client/Api`, `@inventory/client/OptimisticAtoms`; `packages/catalog/web/src/Catalog.keys.ts`, `packages/access/web/src/Access.keys.ts` |
+| Reading and writing the API | `makeApiAtoms(tag)`: `query` (a read as an atom), `write`, `ask`, `send`; `invalidate(keys)`; `optimisticWrite`; each package's keys | `@inventory/client/Api`, `@inventory/client/OptimisticAtoms`; `packages/catalog/web/src/Catalog.data.ts`, `packages/access/web/src/Access.data.ts` |
 | Act on selected rows or cells | `ActionBar`, passed to `DataGrid` as `actionBar` | `packages/ui/src/components/action-bar.tsx` |
 | A change before it happens | `ProposedValue`: `<del>` and `<ins>` with hidden "was" and "now" | `packages/ui/src/ProposedValue.component.tsx` |
 | What a run did | `AgentRun`: past-tense steps that open to show what each read and returned | `packages/ui/src/AgentRun.component.tsx` |
@@ -263,7 +263,7 @@ return (
   same table instance) between the toolbar and `DataTablePagination`: a table wider than the screen fails the phone
   standard. `DataTable` takes `empty` (what an empty body says) and `withPagination` as local changes.
 
-- **The table assistant** (`packages/catalog/web/src/TableAssistant.screen.tsx`, `Conversation.machine.ts`, `internal/view.ts`): a sparkle button in the
+- **The table assistant** (`packages/catalog/web/src/TableAssistant.screen.tsx`, `Conversation.state.ts`, `internal/view.ts`): a sparkle button in the
   toolbar opens a panel where a person types what they want to see ("sort by quantity descending and only
   Kilogram"); the answer is a change to the table's own sort, filters, search and columns, listed one by one, each
   removable, each request undoable. The page hands it a catalog of its columns (`recordsCatalog` in
@@ -344,7 +344,7 @@ const save = useAtomSet(saveRecord)
   remount shows it at once and asks again behind it; one more try only for a failure that may pass (`isTransient`: the
   network, a server error, "too many requests"), never for a refusal. A read is kept per member and organization, so
   nothing of the last organization shows even for a moment; the session is asked once, never again on its own.
-- **A write** says exactly what it changed, with the keys named in the package's `*.keys.ts` (`catalogKeys.items`, the
+- **A write** says exactly what it changed, with the keys named in the package's record of keys (`Catalog.data.ts`, `Access.data.ts`) (`catalogKeys.items`, the
   import's view, `catalogKeys.activity` for its audit line), never everything: `reactivityKeys` on the write, or
   `invalidate(keys)`. Its button is disabled while the request is out. A write whose outcome the screen can show
   before the server answers is optimistic (`optimisticWrite` from `@inventory/client/OptimisticAtoms`); one only the

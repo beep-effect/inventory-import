@@ -5,7 +5,7 @@
     // The proof of the allowance. A proof reads the model's own blocks (the aggregate, its command, event, state,
     // transitions and rejections, who is asking and the middleware that provides it), named by their endings: every
     // file ending `.command.ts`, `.event.ts`, `.state.ts`, `.transition.ts`, `.union.ts`, `.rejection.ts`,
-    // `.context.ts`, `.middleware.ts` or `.schema.ts` is read. `bun run beep laws model-inputs` walks the relative
+    // `.context.ts`, `.middleware.ts`, `.schema.ts`, `.value.ts` or `.id.ts` is read. `bun run beep laws model-inputs` walks the relative
     // imports of the aggregate, and of every code file of the package these inputs read (the proof,
     // `vitest.config.ts`), and fails on a file no input here reads. A proof also reads the kernel and the usage
     // contract the blocks import from (the limit and the purposes), how the code is compiled, and the pinned library;
@@ -27,6 +27,8 @@
         "src/**/*.context.ts",
         "src/**/*.middleware.ts",
         "src/**/*.schema.ts",
+        "src/**/*.value.ts",
+        "src/**/*.id.ts",
         "test/**/*.prove.test.ts",
         "$TURBO_ROOT$/packages/kernel/package.json",
         "$TURBO_ROOT$/packages/kernel/src/**",

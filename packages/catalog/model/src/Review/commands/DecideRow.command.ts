@@ -3,10 +3,10 @@
 import * as Domain from "@alchemy.run/domain"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
-import { CurrentActor } from "../Actor/Actor.context.ts"
-import { Session } from "../Actor/Session.middleware.ts"
-import * as ActCounted from "../Import/events/ActCounted.event.ts"
-import { Import } from "../Import/Import.aggregate.ts"
+import { CurrentActor } from "../../Actor/Actor.context.ts"
+import { Session } from "../../Actor/Session.middleware.ts"
+import * as ActCounted from "../../Import/events/ActCounted.event.ts"
+import { Import } from "../../Import/Import.aggregate.ts"
 import {
   ConfirmedSince,
   ImportNotFound,
@@ -14,13 +14,13 @@ import {
   NoImportThere,
   NotOpen,
   NotPermitted
-} from "../Import/Import.rejection.ts"
-import * as ImportState from "../Import/Import.state.ts"
-import { Row } from "../Row/Row.aggregate.ts"
-import * as RowState from "../Row/Row.state.ts"
-import * as RowDecided from "../Row/RowDecided.event.ts"
-import { Change, Flags, ImportKey, Label, RowKey, Step } from "./Change.schema.ts"
-import { GroupedSince, UndoneSince, whose } from "./Review.rejection.ts"
+} from "../../Import/Import.rejection.ts"
+import * as ImportState from "../../Import/Import.state.ts"
+import { Row } from "../../Row/Row.aggregate.ts"
+import * as RowState from "../../Row/Row.state.ts"
+import * as RowDecided from "../../Row/events/RowDecided.event.ts"
+import { Change, Flags, ImportKey, Label, RowKey, Step } from "../Change.schema.ts"
+import { GroupedSince, UndoneSince, whose } from "../Review.rejection.ts"
 
 /**
  * **Details**
@@ -117,9 +117,9 @@ export class Command extends Domain.Command(
  * **Example** (The row's own text, and the sender's word)
  *
  * ```ts
- * import * as Change from "./Change.schema.ts"
- * import * as Level from "../Row/Level.schema.ts"
- * import * as RowState from "../Row/Row.state.ts"
+ * import * as Change from "../Change.schema.ts"
+ * import * as Level from "../../Row/Level.schema.ts"
+ * import * as RowState from "../../Row/Row.state.ts"
  * import * as DecideRow from "./DecideRow.command.ts"
  *
  * const row = RowState.Decided.make({

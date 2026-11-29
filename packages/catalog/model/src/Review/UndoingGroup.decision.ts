@@ -10,7 +10,7 @@
 import * as Domain from "@alchemy.run/domain"
 import { Group } from "../Group/Group.aggregate.ts"
 import { Import } from "../Import/Import.aggregate.ts"
-import * as UndoGroup from "./UndoGroup.command.ts"
+import * as UndoGroup from "./commands/UndoGroup.command.ts"
 import {
   AGroupIsTakenBackOnce,
   AGroupsUndoDoesNotReachPastAConfirm,

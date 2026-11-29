@@ -9,7 +9,7 @@ import type * as HttpApiClient from "effect/http-api/HttpApiClient"
 import type * as HttpApiMiddleware from "effect/http-api/HttpApiMiddleware"
 import { $AccessWebId } from "./internal/identity.ts"
 
-export { accessKeys } from "./Access.keys.ts"
+export { accessKeys } from "./Access.data.ts"
 
 const $I = $AccessWebId.create("Access")
 

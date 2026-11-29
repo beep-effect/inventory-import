@@ -2,9 +2,9 @@
 import * as Domain from "@alchemy.run/domain"
 import { dual } from "effect/Function"
 import * as S from "effect/Schema"
-import { Change, Flags, ImportKey, Label, Step } from "../Review/Change.schema.ts"
-import { CUT, Level, MOST_BELOW, noLevel, seal } from "./Level.schema.ts"
-import * as RowState from "./Row.state.ts"
+import { Change, Flags, ImportKey, Label, Step } from "../../Review/Change.schema.ts"
+import { CUT, Level, MOST_BELOW, noLevel, seal } from "../Level.schema.ts"
+import * as RowState from "../Row.state.ts"
 
 /**
  * **Details**
@@ -41,8 +41,8 @@ export class Event extends Domain.Event(
  * **Example** (A second decision keeps the first under it)
  *
  * ```ts
- * import * as Change from "../Review/Change.schema.ts"
- * import * as RowState from "./Row.state.ts"
+ * import * as Change from "../../Review/Change.schema.ts"
+ * import * as RowState from "../Row.state.ts"
  * import * as RowDecided from "./RowDecided.event.ts"
  *
  * const decided = (change: number, by: string, step: string) =>

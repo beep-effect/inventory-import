@@ -30,7 +30,7 @@ import { ImportId } from "@inventory/catalog-contract/Ids"
 import { type ImportView, MatchTakeBack } from "@inventory/catalog-contract/Import"
 import { DraftBusy, ImportNotFound } from "@inventory/catalog-contract/ImportRejection"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
-import { DraftEvent } from "../src/Draft.machine.ts"
+import { DraftEvent } from "../src/Draft.state.ts"
 import { askBeforeLeaving, importView, importViewShown, removeImport } from "../src/Imports.atoms.ts"
 import {
   dismissTakeBack,

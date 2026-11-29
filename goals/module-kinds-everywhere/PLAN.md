@@ -26,16 +26,16 @@ were added on 2026-11-29 with decision 25; they keep the numbers after 15 so no 
 | 10 | Foundation and `ui`: a file is named for its module or carries a kind; an ending the registry does not know is renamed | `packages/foundation/*`, `packages/ui` | step 5 | done |
 | 11 | The models' `.rules.ts` files renamed by their group's rule, each model's lock unchanged | 17 of catalog's model, 5 of access's, 1 of usage's, 1 of catalog's contract | step 4 | done |
 | 12 | The other `.rules.ts` files renamed by their group's rule | 41 of the CLI, 9 elsewhere | step 4; step 8 for the CLI | done |
-| 13 | `.value.ts` as a kind of a model and a contract, always in a `values/` folder (decision 25a), a module's or the model's own; `.id.ts` held to one id; the models' `turbo.json` inputs read the ending | `Kinds.schema.ts` (its `schema` row says "value schemas" today), `BlockFiles.check.ts` (`foldered` knows two folders), `packages/*/model/turbo.json` | [research 01](../../explorations/module-taxonomy/research/01-the-values-of-the-models.md) | todo |
+| 13 | `.value.ts` as a kind of a model and a contract, always in a `values/` folder (decision 25a), a module's or the model's own; `.id.ts` held to one id; the models' `turbo.json` inputs read the ending | `Kinds.schema.ts` (its `schema` row says "value schemas" today), `BlockFiles.check.ts` (`foldered` knows two folders), `packages/*/model/turbo.json` | [research 01](../../explorations/module-taxonomy/research/01-the-values-of-the-models.md) | done |
 | 14 | The models' values and ids in files of their kind: each value a second file reads, one to a file; a single-reader value and a record of fields stay (decision 23) | the 66 values of `packages/catalog/model`, `packages/access/model` and `packages/usage/model` in research 01; `Review/Change.schema.ts` first, until no file of `Import/`, `Row/` or `Group/` imports `Review/` (decision 25d) | step 13; step 11 for a value that sits in a `.rules.ts` file | todo |
 | 15 | The registry names no file by its path; `docs/architecture.md`, `docs/laws.md` and `docs/kit.md` say the layout as it is | the docs' "Layout" and "What the type-check enforces" | steps 6 to 14, 16 to 20 and 22 | todo |
-| 16 | A kind's folder whatever the count (decision 25a): `block-files`' count replaced by the folder; `Review/`'s four commands, `Row/`'s and `Group/`'s events with their unions and usage's `Allowance` moved, each model's lock unchanged | `BlockFiles.check.ts` (`foldered`); module-kinds' step 5 | step 2 for `Allowance` | todo |
-| 17 | The experiment: a pattern export key per kind on a copy of the catalog's model and contract, read by the type-check, Vite, the Worker's build, Verify, the docs check and the app's two `.mjs` scripts; a NET-NEW report in `explorations/module-taxonomy/research/` | `scratchpad/experiments/kind-registry` (its resolving of an import through `exports`) | nothing | todo |
-| 18 | The three models and the three contracts export by a pattern for each kind; every import of them rewritten; a law refuses a key that names one file | 113 keys (58, 21, 15, 7, 9, 3) and their imports; `Kinds.schema.ts` (which kinds a layer opens) | step 17, and **Benjamin's** word if a tool did not resolve the key; steps 11, 14 and 16, so each import is rewritten once | todo |
+| 16 | A kind's folder whatever the count (decision 25a): `block-files`' count replaced by the folder; `Review/`'s four commands, `Row/`'s and `Group/`'s events with their unions and usage's `Allowance` moved, each model's lock unchanged | `BlockFiles.check.ts` (`foldered`); module-kinds' step 5 | step 2 for `Allowance` | done |
+| 17 | The experiment: a pattern export key per kind on a copy of the catalog's model and contract, read by the type-check, Vite, the Worker's build, Verify, the docs check and the app's two `.mjs` scripts; a NET-NEW report in `explorations/module-taxonomy/research/` | `scratchpad/experiments/kind-registry` (its resolving of an import through `exports`) | nothing | done |
+| 18 | The three models and the three contracts export by a pattern for each kind; every import of them rewritten; a law refuses a key that names one file; `laws boundaries` reads a pattern key, with a test | 113 keys (58, 21, 15, 7, 9, 3) and their imports; `Kinds.schema.ts` (which kinds a layer opens) | step 17, and **Benjamin's** word if a tool did not resolve the key; steps 11, 14 and 16, so each import is rewritten once | todo |
 | 19 | The contracts' values and ids in files of their kind, as step 14 did the models' | the 87 values of the three contracts in research 01 | steps 13 and 18 | todo |
 | 20 | `laws block-files` reads a model's tests: a block is read as a namespace there too (decision 25f) | `BlockFiles.check.ts`; the census' count | step 3 | todo |
-| 21 | An upstream note for patch `04` and one for patch `05`, listed in `docs/index.md`. Sending either is **Benjamin's** | `docs/upstream-prover-schema-guards.md`, the third patch's note; `packages/patches/alchemy-domain` | nothing | todo |
-| 22 | The web layer's `machine`, `controller` and `keys` files renamed and the three rows taken out (decision 34); the client's `SayError.controller.ts` goes with step 7 | 3 `.machine.ts`, 2 `.controller.ts` and 1 `.keys.ts` of `packages/catalog/web`, 1 `.keys.ts` of `packages/access/web`, with their tests | step 5 | todo |
+| 21 | An upstream note for patch `04` and one for patch `05`, listed in `docs/index.md`. Sending either is **Benjamin's** | `docs/upstream-prover-schema-guards.md`, the third patch's note; `packages/patches/alchemy-domain` | nothing | done |
+| 22 | The web layer's `machine`, `controller` and `keys` files renamed and the three rows taken out (decision 34); the client's `SayError.controller.ts` goes with step 7 | 3 `.machine.ts`, 2 `.controller.ts` and 1 `.keys.ts` of `packages/catalog/web`, 1 `.keys.ts` of `packages/access/web`, with their tests | step 5 | done |
 
 Steps 3, 17 and 21 need nothing and can run side by side. Steps 6 to 10 are one pull request each and touch no
 file in common.
@@ -219,40 +219,47 @@ file in common.
 - **Two checks can also write** (`EffectImports` behind `imports:fix`, `Defaults`' ledger); they are checks by what
   they export, as research 02 read them.
 
-## Benjamin's
+## Choices made in step 17
 
-- Step 4 was answered on 2026-11-29: decisions 26 to 33, and 34 for the three kinds decision 25e found
-  ([DECISIONS](../../explorations/module-taxonomy/DECISIONS.md)), the recommended option in each.
-- Step 18's go-ahead, if step 17 finds a tool that does not resolve a pattern key. Where every tool does, the
-  step goes ahead on decision 25b.
-- Sending the upstream notes of step 21 to the library's authors.
-- Which goal moves first on a package where the uptake goal has a branch open, when a step meets one.
+[Research 03](../../explorations/module-taxonomy/research/03-a-pattern-export-key-in-six-tools.md) is the report.
+All six tools resolve a pattern key, and no package's `exports` was changed.
 
-## What research 01 found for steps 13 and 14
+- **The copy was a second worktree, not a folder of the scratchpad.** An experiment may hold no `package.json`
+  (`docs/scratchpad.md`, "No install of its own"), and every tool finds a package through the root's install. So
+  `scratchpad/experiments/pattern-keys` holds the plan and a script, `apply.ts`, that writes it onto a copy of the
+  repository and refuses the checkout it is in; the tools ran in `.claude/worktrees/pattern-keys-trial`, removed
+  afterwards.
+- **A kind is open when a file outside the package's `src` reads it**, the package's own tests among them: they read
+  the package by its name, and a closed kind would fail them. That opens `ports` and `reference` in the catalog's
+  model for one test each. Step 18 may close both by having the test import the file by its path.
+- **A key with no kind was kept as written**: the contract's `./Described`, a file under `internal/` that nothing
+  imports.
+- **Each tool was also asked for what it must refuse**: a kind with no key and a file that does not exist. The
+  type-check, Vite in each environment, node and bun refuse both.
+- **`laws boundaries` does not read a pattern key, and nothing was changed for it.** Its rule that a screen never
+  loads a port looks the import up in `exports` by the key as written, finds nothing, and passes: on the copy a file
+  of `packages/catalog/web` that loads a port passed the law, and on the unchanged checkout it is refused. It is not
+  one of the six tools, so step 18 is not gated by decision 25b's words; it is his to hear all the same, since step
+  18 as written would open that door with no check failing.
+- **The whole `bun run check` was run on the copy** beyond the six: two tasks of 119 failed, the formatter on 27
+  files with a longer import (`bunx oxfmt` repairs them) and one CLI test whose expected sentence names the old
+  specifier.
+- **Not run**: the dev server, an import seen on screen, the fold, the mutants, the reasoner, a deploy, CI, and
+  access's and usage's packages. The report lists each.
 
-- Half of the catalog model's values sit in `.rules.ts` files (31 of 62), so step 14 meets step 11 on the same
-  files: a group's rule from step 4 says what the rest of each file becomes.
-- The Defaults law names `Reading/Spreadsheet.rules.ts` by path for `Cell`; the exemption moves with the value.
-- Other packages reach the models' values through export keys (`./Level`, `./Change`, `./Spreadsheet`), two `.mjs`
-  scripts of the app among them, which no type-check reads. Until step 18, a key names the value at its new path;
-  step 17 tries the two scripts against a pattern key for that reason.
-- No lock, mutant or service key names a value's file.
+## What step 17 found for step 18
 
-## What the first count left unchecked
-
-- The table in the SPEC was counted by file name alone. The census replaced it on 2026-11-29: its "A known ending
-  that holds another thing" lists the files whose ending says one thing and whose text another.
-- `packages/patches` and the tests of every package are counted in the census; the laws do not read tests today,
-  and step 20 puts a model's under `block-files`.
-
-## What decision 25 left unchecked
-
-- Whether a pattern key resolves in each tool was not tried; step 17 is that trial, and nothing before it says it
-  works.
-- A pattern key opens every file of a kind, where a hand-written key opened one. Which files that newly opens, and
-  whether any should be closed by moving it under `internal/`, is for step 18 to list before it rewrites a key.
-- The count of tests that pick a block by name was one `grep` for a one-line import, and found none. The census
-  read every import of every test file, across lines: still none.
+- `laws boundaries` must read a pattern key in the same change that writes the first one
+  (`Boundaries.check.ts`, where it reads `other.manifest.exports`). Under a pattern the kind is the specifier's own
+  ending.
+- A pattern opens 17 files of the catalog's model that no key named, and none of the contract; the report lists
+  them. None is under `internal/`.
+- Seven keys of the catalog's model are read by no file outside its `src` (`./Api`, `./Handlers`, `./Session` and the
+  four decisions), so their four kinds get no key.
+- The rewrite leaves 27 files for the formatter, 23 mentions in 16 markdown files, and the expected sentence of
+  `test/Findings.test.ts` (`ClosedKind`) for a hand.
+- A model's `package.json` is an input of `prove` and `verify`: each model's proofs and search run once more.
+- `laws exports` refuses any key with a `*`. Only `packages/ui` runs it today.
 
 ## Choices made in step 9
 
@@ -298,3 +305,108 @@ file in common.
   what was planned then.
 - **Not looked at on screen**: no file of `packages/catalog`, `packages/client` or an app was renamed; `ui`'s six
   kept their export keys, and the type-check and the screens' tests pass.
+
+## Choices made in step 22
+
+- **Seven files renamed as decision 34 says**: `Upload.machine.ts`, `Conversation.machine.ts` and `Draft.machine.ts`
+  are `.state.ts`; `Upload.controller.ts` is `Upload.atoms.ts` and `ImportReview.controller.ts` is
+  `ImportReview.rules.ts`; `Catalog.keys.ts` and `Access.keys.ts` are `.data.ts`. One test follows its file
+  (`Draft.state.test.ts`); `UploadMachine.test.ts` keeps the name of its export key.
+- **The rows `machine`, `controller` and `keys` are out of the registry.** The web layer holds `.rules.ts` and
+  `.data.ts` now; a host still holds neither.
+- **No export key changed**: `./UploadMachine`, `./Upload`, `./ImportReview`, `./Conversation` and `./Keys` point at
+  the renamed files. Step 18 gives them their pattern keys.
+- **A refusal that names three layers reads "the contract, the model or the web package"**: the law joined every
+  name with "or" before.
+- **Seen on screen**, fresh database, port 5179: "Use items_messy.csv" read Ready 155, Needs a decision 24, Cannot
+  import 21, All 200; "Import 155, skip 45" then "Import 155 items" read Imported 155, Not imported 45, Already
+  there 0, All 200; Items read "155 items".
+
+## Choices made in step 16
+
+- **The law asks for the folder whatever the count** (decision 25a): a module's `.command.ts` files sit in
+  `commands/` and its `.event.ts` files in `events/`; one file beside its module is refused, and the rule of five
+  is gone from `BlockFiles.check.ts`, the registry's description and `docs/architecture.md`.
+- **Twelve files moved**: `Review/`'s four commands into `Review/commands/`; `Row/`'s and `Group/`'s two events
+  each, with `RowEvent.union.ts` and `GroupEvent.union.ts`, into `events/`; usage's `TakeCall.command.ts` into
+  `Allowance/commands/` and `CallTaken.event.ts` into `Allowance/events/`. `Review/` has no union of its commands,
+  so none moved.
+- **No lock changed**, and no export key's name: the keys of the catalog's model and of usage's point at the new paths,
+  and the two `mutants.json` name them.
+- **The law's advice names the folder**: a command found in a `.rules.ts` file is sent to
+  `commands/Open.command.ts`, and a port found in a command's file to `../Prices.port.ts`, where it said "beside
+  this file" before.
+- **A contract's files are held to the same rule**; no contract has a `.command.ts` or `.event.ts` outside a
+  folder today.
+- **Seen on screen**, fresh database, port 5179: "Use items_messy.csv" read Ready 155, Needs a decision 24, Cannot
+  import 21, All 200; "Import 155, skip 45" then "Import 155 items" read Imported 155, Not imported 45, Already
+  there 0, All 200; Items read "155 items".
+
+## Choices made in step 13
+
+- **The registry holds `value`** for a model and a contract, with the folder `values/`; `id` takes the same folder
+  there, and `schema` now says what it is left with: a schema that is no value object.
+- **What the law asks of a `.value.ts` and of a model's or a contract's `.id.ts`**: the file exports the name it is
+  named for, and it sits in `values/`, a module's or the package's own. An id's file exports no second name written
+  with a capital, so `LineId.id.ts` may hold `LineId` and `lineIdPattern`, never `CartId`. Read from the names the
+  file exports, in its syntax tree.
+- **What the law does not ask**: that a `.value.ts` holds one value. A union and its cases are one value (decision
+  23, "placed by the agent"), so a second capitalised export is allowed there; nothing in a file's syntax tells a
+  case from a second value. Whether a `.schema.ts` of a model should be a value is not asked either: step 14 moves
+  them by research 01's list.
+- **The kernel's `Ids.id.ts` is not asked**: it is outside a context, and holds the ids every context shares.
+- **`Catalog.id.ts` of the catalog's contract waits for step 19** in the registry's `waiting` table: six ids in one
+  file, outside `values/`.
+- **The models' `prove` and `verify` inputs read `src/**/*.value.ts` and `src/**/*.id.ts`** beside
+  `src/**/*.schema.ts` (the catalog's and usage's `turbo.json`; access's names no ending). No file has either
+  ending in a model yet, and `laws model-inputs` passes.
+- **Not looked at on screen**: no file of `packages/catalog`, `packages/client` or an app was renamed.
+
+## Choices made in step 21
+
+- **Two notes**, each listed in `docs/index.md`: `docs/upstream-lock-rule-by-its-name.md` for patch `04` and
+  `docs/upstream-prover-struct-defaults.md` for patch `05`, in the shape of the third patch's note: what happens
+  today, what the patch adds, what it still does not read, how it was tested.
+- **Both patches already carry an upstream address**: issues 3859 and 3861 of the library's repository, open since
+  2026-11-29. Each note names its issue and says the issue's text was not compared with the page. Whether the notes
+  are sent, as a comment there or otherwise, is Benjamin's.
+- **Written from the patches, their headers and their tests**, and from `docs/patches.md`. The code example in the
+  fifth patch's note is an example, not the test's fixture, and says so.
+
+## Benjamin's
+
+- Step 4 was answered on 2026-11-29: decisions 26 to 33, and 34 for the three kinds decision 25e found
+  ([DECISIONS](../../explorations/module-taxonomy/DECISIONS.md)), the recommended option in each.
+- Step 18's go-ahead, if step 17 finds a tool that does not resolve a pattern key. Where every tool does, the
+  step goes ahead on decision 25b.
+  Step 17 found that all six do, and that `laws boundaries` does not read one. He answered on 2026-11-29: "Yes, go
+  ahead", with the law taught to read a pattern key in the same change that writes the first one
+  ([DECISIONS](../../explorations/module-taxonomy/DECISIONS.md), "decision 25b after its experiment").
+- Sending the upstream notes of step 21 to the library's authors.
+- Which goal moves first on a package where the uptake goal has a branch open, when a step meets one.
+
+## What research 01 found for steps 13 and 14
+
+- Half of the catalog model's values sit in `.rules.ts` files (31 of 62), so step 14 meets step 11 on the same
+  files: a group's rule from step 4 says what the rest of each file becomes.
+- The Defaults law names `Reading/Spreadsheet.rules.ts` by path for `Cell`; the exemption moves with the value.
+- Other packages reach the models' values through export keys (`./Level`, `./Change`, `./Spreadsheet`), two `.mjs`
+  scripts of the app among them, which no type-check reads. Until step 18, a key names the value at its new path;
+  step 17 tries the two scripts against a pattern key for that reason.
+- No lock, mutant or service key names a value's file.
+
+## What the first count left unchecked
+
+- The table in the SPEC was counted by file name alone. The census replaced it on 2026-11-29: its "A known ending
+  that holds another thing" lists the files whose ending says one thing and whose text another.
+- `packages/patches` and the tests of every package are counted in the census; the laws do not read tests today,
+  and step 20 puts a model's under `block-files`.
+
+## What decision 25 left unchecked
+
+- Whether a pattern key resolves in each tool was not tried; step 17 is that trial, and nothing before it says it
+  works.
+- A pattern key opens every file of a kind, where a hand-written key opened one. Which files that newly opens, and
+  whether any should be closed by moving it under `internal/`, is for step 18 to list before it rewrites a key.
+- The count of tests that pick a block by name was one `grep` for a one-line import, and found none. The census
+  read every import of every test file, across lines: still none.

@@ -19,7 +19,7 @@
 import * as Domain from "@alchemy.run/domain"
 import { Row } from "../Row/Row.aggregate.ts"
 import { Import } from "../Import/Import.aggregate.ts"
-import * as DecideRow from "./DecideRow.command.ts"
+import * as DecideRow from "./commands/DecideRow.command.ts"
 import {
   ADecisionIsMadeOnAScreenThatHasTheRowsLastUndo,
   ADecisionIsReplacedOnlyByAnActThatSawIt,

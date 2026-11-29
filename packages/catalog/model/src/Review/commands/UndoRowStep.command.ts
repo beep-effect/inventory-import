@@ -2,10 +2,10 @@
 import * as Domain from "@alchemy.run/domain"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
-import { CurrentActor } from "../Actor/Actor.context.ts"
-import { Session } from "../Actor/Session.middleware.ts"
-import * as ActCounted from "../Import/events/ActCounted.event.ts"
-import { Import } from "../Import/Import.aggregate.ts"
+import { CurrentActor } from "../../Actor/Actor.context.ts"
+import { Session } from "../../Actor/Session.middleware.ts"
+import * as ActCounted from "../../Import/events/ActCounted.event.ts"
+import { Import } from "../../Import/Import.aggregate.ts"
 import {
   ConfirmedSince,
   ImportNotFound,
@@ -13,14 +13,14 @@ import {
   NoImportThere,
   NotOpen,
   NotPermitted
-} from "../Import/Import.rejection.ts"
-import * as ImportState from "../Import/Import.state.ts"
-import { Below, CUT, letGo, Level, noLevel, seal, sizesAreTrue } from "../Row/Level.schema.ts"
-import { Row } from "../Row/Row.aggregate.ts"
-import * as RowState from "../Row/Row.state.ts"
-import * as StepUndone from "../Row/StepUndone.event.ts"
-import { Change, ImportKey, RowKey, Step, UNDO_LABEL } from "./Change.schema.ts"
-import { DecidedBeforeTheConfirm, GroupedAfter, GroupedSince, NotYourStep, UndoneSince } from "./Review.rejection.ts"
+} from "../../Import/Import.rejection.ts"
+import * as ImportState from "../../Import/Import.state.ts"
+import { Below, CUT, letGo, Level, noLevel, seal, sizesAreTrue } from "../../Row/Level.schema.ts"
+import { Row } from "../../Row/Row.aggregate.ts"
+import * as RowState from "../../Row/Row.state.ts"
+import * as StepUndone from "../../Row/events/StepUndone.event.ts"
+import { Change, ImportKey, RowKey, Step, UNDO_LABEL } from "../Change.schema.ts"
+import { DecidedBeforeTheConfirm, GroupedAfter, GroupedSince, NotYourStep, UndoneSince } from "../Review.rejection.ts"
 
 /**
  * **Details**
