@@ -10,8 +10,8 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import { vi } from "vitest"
-import { importView } from "../src/Imports.atoms.ts"
-import { shownRows } from "../src/ResultStep.screen.tsx"
+import { importView } from "@inventory/catalog-web/Imports"
+import { shownRows } from "@inventory/catalog-web/ResultStep"
 import { importId, registryWith, viewAt } from "./support/catalog.ts"
 
 // The step's module asks how wide the window is when it is first read: a desk-wide page with no sidebar cookie.

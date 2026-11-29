@@ -21,8 +21,7 @@ import * as S from "effect/Schema"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
-import { useId } from "react"
-import type { ReactNode } from "react"
+import * as React from "react"
 import { toast } from "sonner"
 import { PageHeader } from "@inventory/ui/PageHeader"
 import { TableSkeleton } from "@inventory/ui/Skeletons"
@@ -156,8 +155,8 @@ const addPerson = accessApi.write<{ readonly email: string; readonly role: Role 
  * beside the email so it can be corrected in place.
  */
 function AddPerson() {
-  const emailId = useId()
-  const roleId = useId()
+  const emailId = React.useId()
+  const roleId = React.useId()
   const [open, setOpen] = useAtom(addOpen)
   const [email, setEmail] = useAtom(addEmail)
   const [role, setRole] = useAtom(addRole)
@@ -306,7 +305,7 @@ const peopleColumns = Atom.readable((get): ReadonlyArray<ListColumn<PersonRow>> 
       label: "Email",
       value: O.some((person) => O.match(person.email, { onNone: () => "", onSome: identity })),
       cell: O.some((person) =>
-        O.match(person.email, { onNone: (): ReactNode => <NotSet />, onSome: (email) => email })
+        O.match(person.email, { onNone: (): React.ReactNode => <NotSet />, onSome: (email) => email })
       ),
       title: O.some((person) => O.match(person.email, { onNone: () => "Not set", onSome: identity })),
       blank: (person) => O.isNone(person.email)
@@ -350,7 +349,7 @@ const peopleColumns = Atom.readable((get): ReadonlyArray<ListColumn<PersonRow>> 
       // Sorted by the moment itself, as ISO text.
       value: O.some((person) => O.match(person.joinedAt, { onNone: () => "", onSome: DateTime.formatIso })),
       searchable: false,
-      cell: O.some((person) => O.match(person.joinedAt, { onNone: (): ReactNode => <NotSet />, onSome: when })),
+      cell: O.some((person) => O.match(person.joinedAt, { onNone: (): React.ReactNode => <NotSet />, onSome: when })),
       title: O.some((person) => O.match(person.joinedAt, { onNone: () => "Not set", onSome: when })),
       blank: (person) => O.isNone(person.joinedAt)
     },

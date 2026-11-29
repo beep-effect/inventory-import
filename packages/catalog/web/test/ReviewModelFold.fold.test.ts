@@ -1900,6 +1900,13 @@ const walk: {
     let groupedAfter = 0
     let notYourStep = 0
     const refused: Array<string> = []
+    const countAnswer = ({ kind, answer, undid }: Pick<Pressed, "kind" | "answer" | "undid">): void => {
+      // One person's history is walked back in order: every undo and redo has an answer, and none is refused.
+      if (people === "one" && (!answer || undid !== "taken")) refused.push(`${kind}: answer ${answer}, ${undid}`)
+      if (!answer && undid === "taken") noAnswer += 1
+      if (undid === "GroupedAfter") groupedAfter += 1
+      if (undid === "NotYourStep") notYourStep += 1
+    }
     // The rows the other person's last press wrote or took back: with two people, two numbers in five press on one of
     // them when they press on one row, so presses meet on the same rows (a row act under a group just made, a group
     // taken back behind it, a press from a screen behind an act on its row).
@@ -1916,11 +1923,7 @@ const walk: {
             how: howFor(pick, people)
           })
           if (A.isReadonlyArrayNonEmpty(rows)) last = { by: actor.memberId, rows }
-          // One person's history is walked back in order: every undo and redo has an answer, and none is refused.
-          if (people === "one" && (!answer || undid !== "taken")) refused.push(`${kind}: answer ${answer}, ${undid}`)
-          if (!answer && undid === "taken") noAnswer += 1
-          if (undid === "GroupedAfter") groupedAfter += 1
-          if (undid === "NotYourStep") notYourStep += 1
+          countAnswer({ kind, answer, undid })
           if (undid !== "taken") return
           if (kind === "redo") redos += 1
           Sent.$match(sent, {

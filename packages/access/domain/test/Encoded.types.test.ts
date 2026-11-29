@@ -5,14 +5,14 @@
  * @packageDocumentation
  */
 import { describe, expectTypeOf, it } from "vitest"
-import type * as M0 from "../src/People/values/Account.value.ts"
-import type * as M1 from "../src/People/values/AddWrite.value.ts"
-import type * as M2 from "../src/People/values/RemoveWrite.value.ts"
-import type * as M3 from "../src/People/values/RoleWrite.value.ts"
-import type * as M4 from "../src/Session/values/SignUpEmail.value.ts"
-import type * as M5 from "../src/Session/values/SignUpRule.value.ts"
-import type * as M6 from "../src/Session/values/SignUpSetting.value.ts"
-import type * as M7 from "../src/Session/values/SignedInUser.value.ts"
+import type * as M0 from "@inventory/access-domain/People/values/Account.value"
+import type * as M1 from "@inventory/access-domain/People/values/AddWrite.value"
+import type * as M2 from "@inventory/access-domain/People/values/RemoveWrite.value"
+import type * as M3 from "@inventory/access-domain/People/values/RoleWrite.value"
+import type * as M4 from "@inventory/access-domain/Session/values/SignUpEmail.value"
+import type * as M5 from "@inventory/access-domain/Session/values/SignUpRule.value"
+import type * as M6 from "@inventory/access-domain/Session/values/SignUpSetting.value"
+import type * as M7 from "@inventory/access-domain/Session/values/SignedInUser.value"
 import type * as M8 from "../src/internal/memory.ts"
 
 describe("each written-out Encoded", () => {

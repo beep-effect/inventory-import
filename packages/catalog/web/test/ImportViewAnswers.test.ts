@@ -17,7 +17,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { SuggestOutcome } from "@inventory/catalog-contract/Import/Import.read"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
-import { importView, matchColumn, suggestFixes } from "../src/Imports.atoms.ts"
+import { importView, matchColumn, suggestFixes } from "@inventory/catalog-web/Imports"
 import { importId, registryWith, viewAt } from "./support/catalog.ts"
 
 const settle = Effect.sleep("10 millis")

@@ -26,7 +26,7 @@ import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/S
 import type { SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
-import { importView, importViewShown } from "../src/Imports.atoms.ts"
+import { importView, importViewShown } from "@inventory/catalog-web/Imports"
 import { followDraft, reviewLocal, reviewState } from "../src/ReviewDraft.atoms.ts"
 import { importNo, registryFor, viewAt, registryStart } from "./support/catalog.ts"
 

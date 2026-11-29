@@ -35,7 +35,7 @@ import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { DraftBusy, ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { DraftEvent } from "../src/Draft.state.ts"
-import { askBeforeLeaving, importView, importViewShown, removeImport } from "../src/Imports.atoms.ts"
+import { askBeforeLeaving, importView, importViewShown, removeImport } from "@inventory/catalog-web/Imports"
 import {
   dismissTakeBack,
   takeBacksNamed,

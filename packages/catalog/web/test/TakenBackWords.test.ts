@@ -21,8 +21,8 @@ import { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTa
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { AcceptsTakenBack } from "@inventory/catalog-contract/Import/Import.rejection"
 import { DraftEvent } from "../src/Draft.state.ts"
-import { importView, importViewShown } from "../src/Imports.atoms.ts"
-import { heldBackSentence } from "../src/internal/format.tsx"
+import { importView, importViewShown } from "@inventory/catalog-web/Imports"
+import { heldBackSentence } from "@inventory/catalog-web/ImportWords"
 import { takeBackWords } from "../src/internal/leftOver.ts"
 import {
   acceptsWords,

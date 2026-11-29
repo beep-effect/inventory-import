@@ -16,7 +16,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Path from "effect/Path"
-import { Item } from "../src/Item/Item.aggregate.ts"
+import { Item } from "@inventory/catalog-domain/Item/Item.aggregate"
 import { aggregateFailures, whatBroke } from "./proving.ts"
 
 layer(NodeServices.layer)("Item", (it) => {

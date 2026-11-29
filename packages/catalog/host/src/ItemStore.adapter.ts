@@ -21,13 +21,12 @@ import { ItemFilterVariant } from "@inventory/catalog-contract/Item/values/ItemF
 import { TypedNumberText } from "@inventory/catalog-contract/Item/values/TypedNumberText.value"
 import { ItemRow, itemColumns, storedItem } from "./internal/itemRow.ts"
 import * as A from "effect/Array"
-import * as BigDecimal from "effect/BigDecimal"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
-import * as Eq from "effect/Equal"
 import * as Layer from "effect/Layer"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Str from "effect/String"
 import type * as Statement from "effect/sql/Statement"
 import * as SqlClient from "effect/sql/SqlClient"
@@ -36,11 +35,9 @@ import * as SqlSchema from "effect/sql/SqlSchema"
 import * as S from "effect/Schema"
 import { OrganizationId, MemberId } from "@inventory/kernel/Ids"
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
-import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
-import { Stocking, discontinuedOn } from "@inventory/catalog-contract/Item/values/Stocking.value"
+import { Stocking } from "@inventory/catalog-contract/Item/values/Stocking.value"
 
-// Whether two stockings say the same: the same case, and the same day for a discontinued one.
-const sameStocking = S.toEquivalence(Stocking)
+import { sameAsEdit } from "@inventory/catalog-domain/Item/StoredItemEdit.rules"
 import { ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
 import type { ItemStoreShape } from "@inventory/catalog-domain/Item/ItemStore.port"
 import { EditOutcome } from "@inventory/catalog-domain/Item/values/EditOutcome.value"
@@ -348,6 +345,33 @@ export const ItemStoreD1 = Layer.effect(
       )
     }
 
+    const selectTextCondition = (
+      column: Statement.Fragment,
+      operator: "eq" | "ne",
+      value: ItemFilter["value"]
+    ): O.Option<Statement.Fragment> => {
+      if (typeof value !== "string" || Str.isEmpty(value)) return O.none()
+      return O.some(operator === "eq" ? sql`(${column} = ${value})` : sql`(${column} <> ${value})`)
+    }
+
+    const selectListCondition = (
+      column: Statement.Fragment,
+      operator: "inArray" | "notInArray",
+      value: ItemFilter["value"]
+    ): Effect.Effect<O.Option<Statement.Fragment>> => {
+      if (typeof value === "string" || !A.isReadonlyArrayNonEmpty(value)) return Effect.succeedNone
+      return S.encodeEffect(StringList)(value).pipe(
+        Effect.orDie,
+        Effect.map((json) =>
+          O.some(
+            operator === "inArray"
+              ? sql`(${column} IN (SELECT value FROM json_each(${json})))`
+              : sql`(${column} NOT IN (SELECT value FROM json_each(${json})))`
+          )
+        )
+      )
+    }
+
     // Category and unit. A list is one JSON parameter read with json_each, so fifty units are one bound value of
     // D1's hundred, however many filters there are.
     const selectCondition: {
@@ -366,18 +390,9 @@ export const ItemStoreD1 = Layer.effect(
       ): Effect.fn.Return<O.Option<Statement.Fragment>, never> {
         const { operator, value } = filter
         if (operator === "isEmpty" || operator === "isNotEmpty") return emptyCondition(column, operator)
-        if (operator === "eq" || operator === "ne") {
-          if (typeof value !== "string" || Str.isEmpty(value)) return O.none()
-          return O.some(operator === "eq" ? sql`(${column} = ${value})` : sql`(${column} <> ${value})`)
-        }
+        if (operator === "eq" || operator === "ne") return selectTextCondition(column, operator, value)
         if (operator !== "inArray" && operator !== "notInArray") return O.none()
-        if (typeof value === "string" || !A.isReadonlyArrayNonEmpty(value)) return O.none()
-        const json = yield* S.encodeEffect(StringList)(value).pipe(Effect.orDie)
-        return O.some(
-          operator === "inArray"
-            ? sql`(${column} IN (SELECT value FROM json_each(${json})))`
-            : sql`(${column} NOT IN (SELECT value FROM json_each(${json})))`
-        )
+        return yield* selectListCondition(column, operator, value)
       })
     )
 
@@ -591,18 +606,25 @@ export const ItemStoreD1 = Layer.effect(
       Result: ItemRow,
       execute: ({ org, id }) => sql`SELECT ${itemColumns(sql)} FROM item WHERE organizationId = ${org} AND id = ${id}`
     })
-    // The edit's stocking as the two columns that store it: the active bit, and the discontinued day or NULL.
-    const activeBit = (edit: ItemEdit.Encoded): number => (Stocking.guards.active(edit.stocking) ? 1 : 0)
-    const discontinuedDay = (edit: ItemEdit.Encoded): string | null =>
-      Stocking.guards.discontinued(edit.stocking) ? edit.stocking.on : null
+    // Use the same bound values when comparing the edited columns and when writing them.
+    const editColumns = (edit: ItemEdit.Encoded) =>
+      R.toEntries({
+        name: edit.name,
+        description: edit.description,
+        category: edit.category,
+        uom: edit.uom,
+        unitCost: edit.unitCost,
+        quantityOnHand: edit.quantityOnHand,
+        reorderPoint: edit.reorderPoint,
+        isActive: Stocking.guards.active(edit.stocking) ? 1 : 0,
+        lotTracked: edit.lotTracked ? 1 : 0,
+        firstReceivedOn: edit.firstReceivedOn,
+        discontinuedOn: Stocking.guards.discontinued(edit.stocking) ? edit.stocking.on : null
+      } satisfies Partial<Record<keyof ItemRow, string | number | null>>)
     // True while the item is at the revision the edit was made on and holds something other than the edit says.
     const editable = (r: EditRequest.Encoded) => sql`EXISTS (SELECT 1 FROM item
       WHERE organizationId = ${r.org} AND id = ${r.id} AND revision = ${r.edit.revision}
-        AND (name IS NOT ${r.edit.name} OR description IS NOT ${r.edit.description}
-          OR category IS NOT ${r.edit.category} OR uom IS NOT ${r.edit.uom} OR unitCost IS NOT ${r.edit.unitCost}
-          OR quantityOnHand IS NOT ${r.edit.quantityOnHand} OR reorderPoint IS NOT ${r.edit.reorderPoint}
-          OR isActive IS NOT ${activeBit(r.edit)} OR lotTracked IS NOT ${r.edit.lotTracked ? 1 : 0}
-          OR firstReceivedOn IS NOT ${r.edit.firstReceivedOn} OR discontinuedOn IS NOT ${discontinuedDay(r.edit)}))`
+        AND ${sql.or(A.map(editColumns(r.edit), ([column, value]) => sql`${sql(column)} IS NOT ${value}`))})`
     // The audit line first, while the condition can still be true, then the change under the same condition.
     const editedLine = D1.statement({
       Request: EditRequest,
@@ -615,29 +637,12 @@ export const ItemStoreD1 = Layer.effect(
     const editItem = D1.statement({
       Request: EditRequest,
       Result: S.Array(ItemRow),
-      execute: (r) => sql`UPDATE item SET name = ${r.edit.name}, description = ${r.edit.description},
-          category = ${r.edit.category}, uom = ${r.edit.uom}, unitCost = ${r.edit.unitCost},
-          quantityOnHand = ${r.edit.quantityOnHand}, reorderPoint = ${r.edit.reorderPoint},
-          isActive = ${activeBit(r.edit)}, lotTracked = ${r.edit.lotTracked ? 1 : 0},
-          firstReceivedOn = ${r.edit.firstReceivedOn}, discontinuedOn = ${discontinuedDay(r.edit)},
+      execute: (r) => sql`UPDATE item SET
+          ${sql.join(", ", false)(A.map(editColumns(r.edit), ([column, value]) => sql`${sql(column)} = ${value}`))},
           revision = revision + 1, updatedById = ${r.actor}, updatedBy = ${r.name}, updatedAt = ${r.at}
         WHERE organizationId = ${r.org} AND id = ${r.id} AND ${editable(r)}
         RETURNING ${itemColumns(sql)}`
     })
-    const same = (item: StoredItem, edit: ItemEdit): boolean =>
-      item.name === edit.name &&
-      // An optional value is an Option: compared by what it holds, never by identity.
-      Eq.equals(item.description, edit.description) &&
-      item.category === edit.category &&
-      item.uom === edit.uom &&
-      BigDecimal.equals(item.unitCost, edit.unitCost) &&
-      item.quantityOnHand === edit.quantityOnHand &&
-      Eq.equals(item.reorderPoint, edit.reorderPoint) &&
-      sameStocking(item.stocking, edit.stocking) &&
-      Eq.equals(discontinuedOn(item.stocking), discontinuedOn(edit.stocking)) &&
-      item.lotTracked === edit.lotTracked &&
-      Eq.equals(item.firstReceivedOn, edit.firstReceivedOn)
-
     const editHandler: {
       (options: { readonly actor: Member; readonly change: ItemEdit }): (self: string) => Effect.Effect<EditOutcome>
       (self: string, options: { readonly actor: Member; readonly change: ItemEdit }): Effect.Effect<EditOutcome>
@@ -661,7 +666,7 @@ export const ItemStoreD1 = Layer.effect(
         const now = yield* findItem({ org: actor.organizationId, id: self })
         if (O.isNone(now)) return EditOutcome.cases.Missing.make({})
         const stored = storedItem(now.value)
-        return same(stored, change)
+        return sameAsEdit(stored, change)
           ? EditOutcome.cases.Same.make({ item: stored })
           : EditOutcome.cases.Changed.make({ item: stored })
       }, Effect.orDie)

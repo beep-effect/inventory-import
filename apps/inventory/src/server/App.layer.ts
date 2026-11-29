@@ -230,7 +230,7 @@ export const toTracedServe = <E, TE>(options: {
   const memoMap = Layer.makeMemoMapUnsafe()
   const { dispose, handler } = HttpRouter.toWebHandler(options.app, { memoMap })
   const edge = ManagedRuntime.make(Layer.merge(options.telemetry, Digest.layerWebCrypto), { memoMap })
-  const answer = Effect.fnUntraced(function* (request: Request) {
+  const answer = Effect.fnUntraced(function* (request: Request): Effect.fn.Return<Response, never, RequestTelemetry> {
     const telemetry = yield* RequestTelemetry
     const scope = yield* telemetry.begin
     const response = yield* Effect.promise(() => handler(request, scope.context))

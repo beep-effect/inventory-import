@@ -26,7 +26,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { ToolAnswer } from "../../Repo.service.ts"
+import type { RepoShape, ToolAnswer } from "../../Repo.service.ts"
 import { out } from "../../Report.schema.ts"
 import type { Line } from "../../Report.schema.ts"
 import { entriesOf, objectOf } from "../../Sync.rules.ts"
@@ -143,6 +143,73 @@ const importsOf = (text: string): ReadonlyArray<string> =>
 
 const byLocale = Order.make<readonly [string, string]>((a, b) => Str.localeCompare(b[0])(a[0]))
 
+const upstreamManifests = Effect.fnUntraced(function* ({
+  show,
+  commit
+}: {
+  readonly show: (file: string) => Effect.Effect<Uint8Array, RepoError>
+  readonly commit: string
+}): Effect.fn.Return<Record<string, unknown>, RepoError> {
+  const manifestEntries = yield* Effect.forEach(
+    packages,
+    (pkg) =>
+      show(`${pkg.dir}/package.json`).pipe(
+        Effect.flatMap((bytes) => fromJson(decoder.decode(bytes))),
+        Effect.mapBoth({
+          onFailure: (cause) => stop(`${pkg.dir}/package.json at ${commit} could not be read: ${String(cause)}`),
+          onSuccess: (manifest): readonly [string, unknown] => [pkg.name, manifest]
+        })
+      ),
+    { concurrency: 1 }
+  )
+  return R.fromEntries(manifestEntries)
+})
+
+const resolveImport =
+  (repo: RepoShape, resolveSpecifier: (specifier: string) => Effect.Effect<O.Option<Chosen>, RepoError>) =>
+  (from: Chosen, specifier: string): Effect.Effect<O.Option<Chosen>, RepoError> => {
+    if (Str.startsWith(".")(specifier)) {
+      return Effect.succeedSome({ pkg: from.pkg, file: repo.normalize(repo.join(repo.dirname(from.file), specifier)) })
+    }
+    return Str.startsWith("@beep/")(specifier) ? resolveSpecifier(specifier) : Effect.succeedNone
+  }
+
+/** Follow the selected upstream imports and refuse a dependency the vendored subset cannot supply. */
+const vendorClosure = Effect.fnUntraced(function* ({
+  show,
+  byName,
+  resolveSpecifier
+}: {
+  readonly show: (file: string) => Effect.Effect<Uint8Array, RepoError>
+  readonly byName: Readonly<Record<string, KitPackage>>
+  readonly resolveSpecifier: (specifier: string) => Effect.Effect<O.Option<Chosen>, RepoError>
+}): Effect.fn.Return<ReadonlyArray<Chosen>, RepoError, Repo> {
+  const repo = yield* Repo
+  const resolve = resolveImport(repo, resolveSpecifier)
+  const first = yield* Effect.forEach(entries, resolveSpecifier, { concurrency: 1 })
+  let queue: ReadonlyArray<Chosen> = A.getSomes(first)
+  let chosen: ReadonlyArray<Chosen> = []
+  let outside: ReadonlyArray<string> = []
+  const isChosen = (pkg: string, file: string) => A.some(chosen, (one) => one.pkg === pkg && one.file === file)
+  while (A.isReadonlyArrayNonEmpty(queue)) {
+    const next = A.lastNonEmpty(queue)
+    queue = A.initNonEmpty(queue)
+    if (isChosen(next.pkg, next.file)) continue
+    chosen = A.append(chosen, next)
+    const dir = byName[next.pkg]?.dir ?? ""
+    const bytes = yield* show(`${dir}/${next.file}`)
+    for (const specifier of importsOf(decoder.decode(bytes))) {
+      if (Str.startsWith("effect")(specifier)) continue
+      const resolved = yield* resolve(next, specifier)
+      if (O.isSome(resolved)) queue = A.append(queue, resolved.value)
+      else outside = A.append(outside, specifier)
+    }
+  }
+  const stray = A.findFirst(A.dedupe(outside), (specifier) => !A.contains(allowedOutside, specifier))
+  if (O.isSome(stray)) return yield* stop(`the closure reaches ${stray.value}, which is not vendored`)
+  return chosen
+})
+
 /**
  * Vendors the subset from the checkout at `from`, at `commit` (its `HEAD` when none is given).
  *
@@ -183,19 +250,7 @@ export const vendorSync: {
       `// Vendored from beep-effect ${short}:${pkgDir}/${file} (MIT, see LICENSE). ${patched ? "Patched on purpose: the patch and its reason are in vendor.json (patches) and in the patches bun run beep vendor sync applies (sourcePatches). " : ""}Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.\n`
 
     // ── Resolution against the upstream export maps ───────────────────────────────────────────────────────────────
-    const manifestEntries = yield* Effect.forEach(
-      packages,
-      (pkg) =>
-        show(`${pkg.dir}/package.json`).pipe(
-          Effect.flatMap((bytes) => fromJson(decoder.decode(bytes))),
-          Effect.mapBoth({
-            onFailure: (cause) => stop(`${pkg.dir}/package.json at ${commit} could not be read: ${String(cause)}`),
-            onSuccess: (manifest) => [pkg.name, manifest] as const
-          })
-        ),
-      { concurrency: 1 }
-    )
-    const manifests = R.fromEntries(manifestEntries)
+    const manifests = yield* upstreamManifests({ show, commit })
     const byName = R.fromEntries(A.map(packages, (pkg) => [pkg.name, pkg] as const))
     const exportsOf = (pkgName: string): Record<string, unknown> => record(field(manifests[pkgName], "exports"))
 
@@ -244,34 +299,8 @@ export const vendorSync: {
       })
     }
 
-    // ── The closure ───────────────────────────────────────────────────────────────────────────────────────────────
-    const first = yield* Effect.forEach(entries, resolveSpecifier, { concurrency: 1 })
-    let queue: ReadonlyArray<Chosen> = A.getSomes(first)
-    let chosen: ReadonlyArray<Chosen> = []
-    let outside: ReadonlyArray<string> = []
+    const chosen = yield* vendorClosure({ show, byName, resolveSpecifier })
     const isChosen = (pkg: string, file: string) => A.some(chosen, (one) => one.pkg === pkg && one.file === file)
-    while (A.isReadonlyArrayNonEmpty(queue)) {
-      const next = A.lastNonEmpty(queue)
-      queue = A.initNonEmpty(queue)
-      if (isChosen(next.pkg, next.file)) continue
-      chosen = A.append(chosen, next)
-      const dir = byName[next.pkg]?.dir ?? ""
-      const bytes = yield* show(`${dir}/${next.file}`)
-      for (const specifier of importsOf(decoder.decode(bytes))) {
-        if (Str.startsWith(".")(specifier)) {
-          queue = A.append(queue, {
-            pkg: next.pkg,
-            file: repo.normalize(repo.join(posixDir(next.file), specifier))
-          })
-        } else if (Str.startsWith("@beep/")(specifier)) {
-          const resolved = yield* resolveSpecifier(specifier)
-          if (O.isNone(resolved)) outside = A.append(outside, specifier)
-          else queue = A.append(queue, resolved.value)
-        } else if (!Str.startsWith("effect")(specifier)) outside = A.append(outside, specifier)
-      }
-    }
-    const stray = A.findFirst(A.dedupe(outside), (specifier) => !A.contains(allowedOutside, specifier))
-    if (O.isSome(stray)) return yield* stop(`the closure reaches ${stray.value}, which is not vendored`)
     const sourcesOf = (pkgName: string): ReadonlyArray<string> =>
       A.sort(
         A.map(

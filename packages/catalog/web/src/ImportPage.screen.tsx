@@ -12,8 +12,8 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
-import { lazy, Suspense } from "react"
-import { createPortal } from "react-dom"
+import * as React from "react"
+import * as ReactDOM from "react-dom"
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
 import { Button } from "@inventory/ui/components/button"
 import { ReviewSkeleton, someColumns, TablePageSkeleton } from "@inventory/ui/Skeletons"
@@ -45,9 +45,13 @@ import { isTransient, sayError } from "@inventory/client/SayError"
 
 // The steps after Upload are separate chunks: the first screen does not wait for the review table's code. While one
 // is on its way the person sees a skeleton of that step, in its own boxes.
-const MatchStep = lazy(() => import("./MatchStep.screen.tsx").then((module) => ({ default: module.MatchStep })))
-const ReviewStep = lazy(() => import("./ReviewStep.screen.tsx").then((module) => ({ default: module.ReviewStep })))
-const ResultStep = lazy(() => import("./ResultStep.screen.tsx").then((module) => ({ default: module.ResultStep })))
+const MatchStep = React.lazy(() => import("./MatchStep.screen.tsx").then((module) => ({ default: module.MatchStep })))
+const ReviewStep = React.lazy(() =>
+  import("./ReviewStep.screen.tsx").then((module) => ({ default: module.ReviewStep }))
+)
+const ResultStep = React.lazy(() =>
+  import("./ResultStep.screen.tsx").then((module) => ({ default: module.ResultStep }))
+)
 
 const steps = [
   { value: "upload", title: "Upload" },
@@ -211,7 +215,7 @@ export function ImportPage() {
           <NotReadAgain importId={importId.value} error={behind.value} />
         ) : null}
         <div className="min-h-0 flex-1">
-          <Suspense fallback={skeleton}>{render()}</Suspense>
+          <React.Suspense fallback={skeleton}>{render()}</React.Suspense>
         </div>
       </div>
     )
@@ -248,7 +252,7 @@ export function ImportPage() {
       {O.isSome(barSlot) && !narrow ? (
         // On a desk the steps sit in the shell's top bar, beside the breadcrumb: one bar, and the review table
         // gets the band's height.
-        createPortal(stepNav, barSlot.value, stepsKey)
+        ReactDOM.createPortal(stepNav, barSlot.value, stepsKey)
       ) : (
         // On a phone, a band of their own. One height whatever the step puts beside it (the sheet button),
         // so the step below never moves when that button arrives.

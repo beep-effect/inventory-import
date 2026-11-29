@@ -20,6 +20,7 @@ import { ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/
 import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { AcceptsTakenBack } from "@inventory/catalog-contract/Import/Import.rejection"
+import type { DraftMoved } from "@inventory/catalog-contract/Import/Import.rejection"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { Field } from "@inventory/catalog-contract/values/Field.value"
 import { itemsOfRow, review } from "@inventory/catalog-domain/Review/Review.rules"
@@ -28,6 +29,10 @@ import { as, TypedApp } from "./support/app.ts"
 import { upload } from "./support/upload.ts"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+import type * as SqlError from "effect/sql/SqlError"
+import type { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
+import type { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import type { TestApiNeeds, TestClient } from "./support/app.ts"
 
 const headings = [
   "sku",
@@ -143,6 +148,15 @@ const seeded = Effect.gen(function* () {
 
 const flags = (set: Readonly<Record<string, RowDecisionFlags.Encoded>>) => R.map(set, decisionFromFlags)
 
+interface RematchOutcome {
+  readonly notApplied: ReadonlyArray<StaleAccept>
+  readonly saved: Readonly<Record<string, RowDecision>>
+  readonly refused: ReadonlyArray<StaleAccept>
+  readonly confirm: ReadonlyArray<ImportView["status"] | boolean | number>
+  readonly matched: Readonly<Record<string, RowDecision>>
+  readonly matchedView: ImportView
+}
+
 /**
  * One rule end to end: `rematch` on the first import, a save of `set` made before it (what it names, and the decisions
  * stored after), a confirm carrying the same (refused, naming the same, nothing imported); then on the second import
@@ -153,7 +167,16 @@ const scenario = Effect.fn("scenario")(function* (input: {
   readonly set: Readonly<Record<string, RowDecisionFlags.Encoded>>
   /** What else is stored for the import saved on, before anything is decided. */
   readonly before: O.Option<(id: string) => Effect.Effect<void, never, SqlClient.SqlClient>>
-}) {
+}): Effect.fn.Return<
+  RematchOutcome,
+  | Effect.Error<ReturnType<typeof upload>>
+  | Effect.Error<ReturnType<TestClient["imports"]["match" | "get" | "decide"]>>
+  | Effect.Error<ReturnType<TestClient["items"]["list"]>>
+  | AcceptsTakenBack
+  | DraftMoved
+  | ImportView,
+  TestApiNeeds<"imports" | "items" | "activity"> | SqlClient.SqlClient
+> {
   const { client, saving, matching } = yield* seeded
   yield* O.match(input.before, { onNone: () => Effect.void, onSome: (before) => before(saving.id) })
   const set = flags(input.set)
@@ -256,7 +279,9 @@ layer(TypedApp)("a Replace or Keep-stored across a re-match of the SKU column", 
 })
 
 /** A name suggestion with no row, stored for the import `id`: the reader never shows such a row. */
-const brokenSuggestion = Effect.fn("brokenSuggestion")(function* (id: string) {
+const brokenSuggestion = Effect.fn("brokenSuggestion")(function* (
+  id: string
+): Effect.fn.Return<void, SqlError.SqlError, SqlClient.SqlClient> {
   const sql = yield* SqlClient.SqlClient
   yield* sql`INSERT INTO importSuggestion (id, organizationId, importId, kind, rowId, rowNumber, field,
               fromValue, toValue, columnIndex, madeBy, model, confidence, basis, askedById, createdAt)
@@ -680,7 +705,9 @@ layer(TypedApp)("a field matched to another column and back to the one it read",
 })
 
 /** The import as a match of its cost to "List cost" left it before moves were kept: a choice, and no move. */
-const matchedLongAgo = Effect.fn("matchedLongAgo")(function* (id: string) {
+const matchedLongAgo = Effect.fn("matchedLongAgo")(function* (
+  id: string
+): Effect.fn.Return<void, SqlError.SqlError, SqlClient.SqlClient> {
   const sql = yield* SqlClient.SqlClient
   yield* sql`UPDATE importDraft SET revision = revision + 1, movesJson = '[]',
       choicesJson = json_array(json_object('field', 'unitCost', 'column', ${column("List cost")}, 'by', 'person',

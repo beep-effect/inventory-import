@@ -44,7 +44,11 @@ const Gap = S.Union([
   S.Int.check(S.isBetween({ minimum: 0, maximum: 2 * hour })),
   S.Int.check(S.isBetween({ minimum: hour - 2, maximum: hour + 2 }))
 ])
-const TwoBegins = S.Struct({ first: D1Instant, gap: Gap, firstKey: UploadKey, secondKey: UploadKey, head: StagedHead })
+class TwoBegins extends S.Opaque<TwoBegins, { readonly brand: unique symbol }>()(
+  S.Struct({ first: D1Instant, gap: Gap, firstKey: UploadKey, secondKey: UploadKey, head: StagedHead }).annotate({
+    description: "Two upload starts and the time between them."
+  })
+) {}
 // Both begins at moments D1 stores, the first with its own cut-off one too (no server's clock reads the first hour of
 // year 0), and two keys: a second begin with the first's key is a retry of it, not another upload.
 const twoBegins = Arbitrary.filter(
