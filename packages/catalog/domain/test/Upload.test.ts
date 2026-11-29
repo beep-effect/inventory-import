@@ -31,7 +31,7 @@ describe("pieces", () => {
         })
       )
       const pieces = uploadChunks({ rows: file })
-      expect(A.every(pieces, (piece) => piece.length >= 1 && piece.length <= chunkRows)).toBe(true)
+      expect(A.every(pieces, (piece) => A.isReadonlyArrayNonEmpty(piece) && piece.length <= chunkRows)).toBe(true)
       expect(A.flatten(pieces)).toEqual(file)
       expect(piecesCarry({ rowCount: count, chunkCount: pieces.length })).toBe(true)
       const chunks = A.map(pieces, (piece, seq) => ({ seq, rows: piece }))

@@ -1,3 +1,9 @@
+/**
+ * These notices tell the person what happened to unsaved import decisions while the tab was away.
+ * Keep each notice above the current page until the person dismisses it.
+ *
+ * @packageDocumentation
+ */
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import { TriangleAlertIcon } from "lucide-react"

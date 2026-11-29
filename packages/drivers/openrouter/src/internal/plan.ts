@@ -54,7 +54,7 @@ const costMicroUsd = (content: ReadonlyArray<{ readonly type: string }>): O.Opti
 const answeredModel = (content: ReadonlyArray<{ readonly type: string }>): O.Option<string> =>
   A.findFirst(content, (part) => part.type === "response-metadata").pipe(
     O.flatMap((part) => (P.hasProperty(part, "modelId") && P.isString(part.modelId) ? O.some(part.modelId) : O.none())),
-    O.filter((name) => name.length > 0 && name.length <= 200)
+    O.filter((name) => Str.isNonEmpty(name) && name.length <= 200)
   )
 
 /**

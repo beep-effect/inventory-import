@@ -42,7 +42,7 @@ const widthsWith = (
     at += PIECE
   }
   if (widths.length < PREVIEW && !state.stopped) {
-    const endsAtBoundary = !state.content && !state.held && sample.length > 0
+    const endsAtBoundary = !state.content && !state.held && Str.isNonEmpty(sample)
     const last = end(state, config)
     for (const record of last.records) widths.push(record.cells.length)
     if (endsAtBoundary) widths.push(1)

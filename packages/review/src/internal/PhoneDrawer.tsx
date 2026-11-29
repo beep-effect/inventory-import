@@ -1,3 +1,9 @@
+/**
+ * The bottom drawer for review activity and confirmation on a phone. Keep the drawer in its own module so the
+ * desktop review can load without fetching it.
+ *
+ * @packageDocumentation
+ */
 import type { ReactNode } from "react"
 import {
   Drawer,

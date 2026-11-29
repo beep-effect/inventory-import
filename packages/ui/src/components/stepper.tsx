@@ -23,6 +23,7 @@
  */
 "use client"
 
+import * as A from "effect/Array"
 import { useAtomMount, useAtomValue } from "@effect/atom-react"
 import { cn } from "cn"
 import * as MutableHashMap from "effect/MutableHashMap"
@@ -1019,7 +1020,7 @@ function StepperTrigger(props: ButtonProps) {
         candidates = loop ? wrapArray(candidates, currentIndex + 1) : candidates.slice(currentIndex + 1)
       }
 
-      if (store.hasValidation() && candidates.length > 0) {
+      if (store.hasValidation() && A.isReadonlyArrayNonEmpty(candidates)) {
         const nextElement = candidates[0]
         const nextItem = items.find((item) => item.element === nextElement)
 

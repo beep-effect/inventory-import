@@ -357,7 +357,7 @@ export const takeBackStep: {
     inForce(confirm) &&
     A.contains(write.confirms, confirm.id)
   const marked = A.map(A.filter(state.confirms, mine), (confirm) => confirm.id)
-  if (marked.length === 0) return [nothingInForce, state]
+  if (A.isReadonlyArrayEmpty(marked)) return [nothingInForce, state]
   const isMarked = (confirm: ConfirmId): boolean => A.contains(marked, confirm)
 
   // One pass marks the copies it will use, then writes them; a second pass reaches an item two confirms of this

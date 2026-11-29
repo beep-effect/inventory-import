@@ -311,7 +311,7 @@ export const confirmOf = (
       dropLists(lists)
     ])
     // Only the confirm's own row and the close answer one, and only when this batch confirmed the import.
-    if (A.flatten(answers).length > 0) return confirmWritten
+    if (A.isReadonlyArrayNonEmpty(A.flatten(answers))) return confirmWritten
     // Nothing was written. Still open at another revision: the draft moved on. Still open at the revision the confirm
     // was made on: a stored item its judgement read changed (revisions only go up, so the draft never came back).
     const open = yield* run(openRevision({ org: audit.org, id: write.draft }))

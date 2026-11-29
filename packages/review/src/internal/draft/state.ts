@@ -6,6 +6,7 @@
  */
 import { ReviewDecision } from "@inventory/review/ReviewDecision"
 import * as HashMap from "effect/HashMap"
+import * as A from "effect/Array"
 import { DraftStep, ReviewDraft } from "@inventory/review/ReviewTypes"
 import type { ReviewRow, ReviewState, RowDecision, SavedDecisions, UndoStep } from "@inventory/review/ReviewTypes"
 
@@ -18,7 +19,7 @@ export const emptyState: ReviewState = { decisions: HashMap.empty(), undo: [], r
 export function proposing(rows: ReadonlyArray<ReviewRow>): ReviewState {
   const decisions: Array<readonly [string, RowDecision]> = []
   for (const row of rows) {
-    if (row.applied.length > 0) {
+    if (A.isReadonlyArrayNonEmpty(row.applied)) {
       decisions.push([row.id, ReviewDecision.make({ reverted: row.applied.map((fix) => fix.column) })])
     }
   }

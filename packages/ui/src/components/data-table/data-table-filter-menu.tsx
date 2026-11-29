@@ -9,6 +9,7 @@ import { useAtom, useAtomMount, useAtomSet } from "@effect/atom-react"
 import type { Column, ReactTable, RowData } from "@tanstack/react-table"
 
 import { cn } from "cn"
+import * as A from "effect/Array"
 import * as Atom from "effect/reactivity/Atom"
 import { useId, useRef } from "react"
 import type { ComponentProps, KeyboardEvent as ReactKeyboardEvent } from "react"
@@ -161,7 +162,7 @@ function DataTableFilterMenuContent<TData extends RowData>({
   // never kept anything.
   const columns = table.getAllLeafColumns().filter((column) => column.getCanFilter())
 
-  const hasFilters = filters.length > 0
+  const hasFilters = A.isReadonlyArrayNonEmpty(filters)
 
   function onFilterAdd() {
     const column = columns[0]

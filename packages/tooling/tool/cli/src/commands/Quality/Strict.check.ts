@@ -242,14 +242,13 @@ export const strict = Effect.fn("Strict.strict")(function* (ceilingFile: O.Optio
     "--lspconfig",
     lspconfig
   ])
-  const report =
-    Str.trim(answer.stdout) === ""
-      ? { diagnostics: A.empty<Finding>() }
-      : yield* S.decodeEffect(S.fromJsonString(Diagnostics))(answer.stdout).pipe(
-          Effect.mapError((cause) =>
-            RepoError.make({ path: tsgo, message: `the diagnostics report could not be read: ${cause.message}` })
-          )
+  const report = Str.isEmpty(Str.trim(answer.stdout))
+    ? { diagnostics: A.empty<Finding>() }
+    : yield* S.decodeEffect(S.fromJsonString(Diagnostics))(answer.stdout).pipe(
+        Effect.mapError((cause) =>
+          RepoError.make({ path: tsgo, message: `the diagnostics report could not be read: ${cause.message}` })
         )
+      )
   const inOwn = (finding: Finding): boolean => {
     const path = repo.relative(finding.file, repo.cwd)
     return (

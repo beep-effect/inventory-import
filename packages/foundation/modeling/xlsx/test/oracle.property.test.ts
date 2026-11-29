@@ -12,7 +12,9 @@ import * as A from "effect/Array"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 import { read, SSF, utils, write } from "xlsx/dist/xlsx.mini.min.js"
 import type { CellObject, WorkSheet } from "xlsx/dist/xlsx.mini.min.js"
 import { Xlsx } from "@beep/xlsx/Xlsx"
@@ -104,7 +106,7 @@ const asSheetJs = (cell: XlsxWorkbook["sheets"][number]["rows"][number]["cells"]
   return XlsxValue.matchOrElse(
     cell.value,
     {
-      Text: ({ text }) => (text === "" ? O.none() : O.some(["s", text, formula, O.none()])),
+      Text: ({ text }) => (Str.isEmpty(text) ? O.none() : O.some(["s", text, formula, O.none()])),
       Number: ({ value }) =>
         O.some(["n", value, formula, O.liftPredicate(cell.format.code, (code) => code !== "General")]),
       Date: ({ serial }) => O.some(["n", serial, formula, O.some(cell.format.code)]),
@@ -140,7 +142,7 @@ const errorNumbers: { readonly [code in XlsxErrorCode]: number } = {
 /** One SheetJS cell in the same four parts. */
 const fromSheetJs = (input: CellObject | undefined) =>
   O.flatMap(O.fromUndefinedOr(input), (cell) => {
-    if (cell.t === "z" || (cell.t === "s" && cell.v === "")) return O.none()
+    if (cell.t === "z" || (cell.t === "s" && P.isString(cell.v) && Str.isEmpty(cell.v))) return O.none()
     const format = O.liftPredicate(cell.z, (value): value is string => typeof value === "string" && value !== "General")
     return O.some([
       cell.t,
@@ -194,9 +196,9 @@ describe("SheetJS reads what the package writes", () => {
         for (const sheet of workbook.sheets) {
           const expected = A.filter(
             A.map(sheet.rows, (row) => A.getSomes(A.map(row.cells, asSheetJs))),
-            (row) => row.length > 0
+            A.isReadonlyArrayNonEmpty
           )
-          expect(A.filter(gridOf(theirs.Sheets[sheet.info.name]), (row) => row.length > 0)).toEqual(expected)
+          expect(A.filter(gridOf(theirs.Sheets[sheet.info.name]), A.isReadonlyArrayNonEmpty)).toEqual(expected)
         }
       }),
     runs
@@ -245,9 +247,9 @@ describe("the package reads what SheetJS writes", () => {
         for (const sheet of found.workbook.sheets) {
           const mine = A.filter(
             A.map(sheet.rows, (row) => A.getSomes(A.map(row.cells, asSheetJs))),
-            (row) => row.length > 0
+            A.isReadonlyArrayNonEmpty
           )
-          expect(mine).toEqual(A.filter(gridOf(again.Sheets[sheet.info.name]), (row) => row.length > 0))
+          expect(mine).toEqual(A.filter(gridOf(again.Sheets[sheet.info.name]), A.isReadonlyArrayNonEmpty))
         }
       }),
     runs

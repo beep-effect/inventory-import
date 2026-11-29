@@ -138,7 +138,7 @@ export const patchesCarry = Effect.fn("PatchesCarry.patchesCarry")(function* () 
   const stopped = A.some(said, (finding) => !PatchesCarryFinding.guards.Carried(finding))
   if (stopped) return A.filter(said, (finding) => !PatchesCarryFinding.guards.Carried(finding))
   const moving = A.flatMap(judged, (one) => O.toArray(O.map(one.move, (move) => ({ set: one.set, move }))))
-  if (moving.length === 0) return A.of<PatchesCarryFinding>(cases.Nothing.make({}))
+  if (A.isReadonlyArrayEmpty(moving)) return A.of<PatchesCarryFinding>(cases.Nothing.make({}))
 
   yield* Effect.forEach(
     moving,

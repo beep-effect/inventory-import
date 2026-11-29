@@ -1,3 +1,9 @@
+/**
+ * Starting values for the review's counts and facet spelling groups. Both construction and decoding start at zero,
+ * and each new group starts with its own empty spelling record.
+ *
+ * @packageDocumentation
+ */
 import * as S from "effect/Schema"
 import * as Effect from "effect/Effect"
 import { $ReviewId } from "./identity.ts"

@@ -1,5 +1,3 @@
-import { $CsvId } from "./internal/identity.ts"
-const $I = $CsvId.create("Csv.codec")
 /**
  * The `Csv` facade: reading text or bytes into one table model, leniently by default and strictly on request,
  * writing it back canonically, the whole round trip as one `effect/Schema` codec, and the same through streaming
@@ -12,6 +10,8 @@ const $I = $CsvId.create("Csv.codec")
  *
  * @packageDocumentation
  */
+import { $CsvId } from "./internal/identity.ts"
+const $I = $CsvId.create("Csv.codec")
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as ByteSize from "effect/ByteSize"
@@ -432,7 +432,7 @@ const utf8Step = (carry: Uint8Array, at: number, chunk: Uint8Array): readonly [B
   const text = decodeBytes({ bytes: whole, encoding: "utf-8" })
   return [
     { phase: "utf8", carry: bytes.slice(bytes.length - keep), at: at + whole.length },
-    text.length > 0 ? [text] : []
+    Str.isNonEmpty(text) ? [text] : []
   ]
 }
 
@@ -484,7 +484,7 @@ const haltBytes = (pending: BytesPending, options: ReadOptions): ReadonlyArray<T
   BytesPending.match(pending, {
     fixed: (pending): ReadonlyArray<Text> => [pending.decoder.decode()],
     utf8: (pending): ReadonlyArray<Text> =>
-      pending.carry.length > 0 ? [fatal(InvalidUtf8.make({ byteOffset: pending.at }))] : [],
+      pending.carry.byteLength > 0 ? [fatal(InvalidUtf8.make({ byteOffset: pending.at }))] : [],
     window: (pending): ReadonlyArray<Text> => {
       const [next, texts] = stepBytes({ phase: "window", bytes: new Uint8Array(0) }, pending.bytes, {
         ...options,
@@ -692,7 +692,7 @@ export class Csv {
             )
             return Effect.succeed(
               writeTable({
-                table: CsvTable.make({ records: rows.length === 0 ? [] : records }),
+                table: CsvTable.make({ records: A.isReadonlyArrayEmpty(rows) ? [] : records }),
                 options: options.write
               })
             )

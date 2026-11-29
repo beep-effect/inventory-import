@@ -1,11 +1,14 @@
+/**
+ * This list links to the result of every confirmed import, even one that changed nothing.
+ * Read item counts from the server's stored items so each line reflects what was actually written.
+ *
+ * @packageDocumentation
+ */
 import * as O from "effect/Option"
 import * as A from "effect/Array"
-// The imports that were confirmed, as the columns of a list: the way back to a past import's result, from the first
 import * as Atom from "effect/reactivity/Atom"
 import { answerOf } from "@inventory/client/Api"
 import { pastImports } from "./Imports.atoms.ts"
-// screen and from Activity. Every confirmed import is listed, whatever it changed: a clean file's has a line too.
-// The one thing not to break: the count of items is the server's, read from the stored items, never the confirm's.
 import * as DateTime from "effect/DateTime"
 import { StatusPill } from "@inventory/ui/StatusPill"
 import type { Tone } from "@inventory/ui/StatusPill"

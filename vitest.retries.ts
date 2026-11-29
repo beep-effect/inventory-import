@@ -88,7 +88,7 @@ export class RetriedTests implements Reporter {
         )
       }
     }
-    if (testCase.result().state !== "passed" || failed.length === 0) return
+    if (testCase.result().state !== "passed" || A.isReadonlyArrayEmpty(failed)) return
     const found: Retried = {
       file: fromRoot(testCase.module.moduleId),
       line: testCase.location?.line ?? 1,

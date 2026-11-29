@@ -7,6 +7,7 @@
 import { CountStart } from "../CountStart.schema.ts"
 import { ReviewText } from "../ReviewText.rules.ts"
 import * as HashMap from "effect/HashMap"
+import * as Str from "effect/String"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import type { Counts, FilterId, Fix, FixGroup, RowView } from "@inventory/review/ReviewTypes"
@@ -127,7 +128,9 @@ export function waitingGroups(input: {
 /** "ea (6) · each (3)": the spellings in a group with their row counts. */
 export const variantsText = (group: FixGroup, display: (value: string) => string): string =>
   group.variants
-    .map((variant) => `${variant.from === "" ? spellingOf(variant.from) : display(variant.from)} (${variant.count})`)
+    .map(
+      (variant) => `${Str.isEmpty(variant.from) ? spellingOf(variant.from) : display(variant.from)} (${variant.count})`
+    )
     .join(" · ")
 
 /**
@@ -135,4 +138,4 @@ export const variantsText = (group: FixGroup, display: (value: string) => string
  * with spaces at its ends, because `Foot ` beside `Foot` otherwise reads as no change at all.
  */
 export const spellingOf = (from: string): string =>
-  from === "" ? "empty" : from !== ReviewText.comparison(from) ? `“${from}”` : from
+  Str.isEmpty(from) ? "empty" : from !== ReviewText.comparison(from) ? `“${from}”` : from

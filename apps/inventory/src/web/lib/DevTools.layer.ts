@@ -1,14 +1,21 @@
+/**
+ * Connects the browser runtime to Effect DevTools when asked.
+ * The one thing a reader must not break: keep the connection opt-in and keep its code out of production builds.
+ *
+ * `VITE_EFFECT_DEVTOOLS=true` sends each span the browser runtime makes to the editor's listener on
+ * ws://localhost:34437. Set `VITE_EFFECT_DEVTOOLS_URL` for another address. Settings.config.ts reads both flags.
+ *
+ * - A production build has none of it: `import.meta.env.DEV` is the constant false there, so the bundler drops the
+ *   layer and the `effect/devtools` module with it (checked by searching the built assets, `docs/kit.md`).
+ * - Silent unless asked for. The browser prints an error to the console for every refused WebSocket, and the client
+ *   tries again every second, so connecting by default would print one a second whenever the listener is closed.
+ *   Measured in headless Chrome: one refused connection is one console error.
+ *
+ * @packageDocumentation
+ */
 import * as Effect from "effect/Effect"
-// Effect DevTools for the browser, in development only, switched on with `VITE_EFFECT_DEVTOOLS=true` (and
-// `VITE_EFFECT_DEVTOOLS_URL` for another address, both read in ./Settings.config.ts). The layer sends every span the browser's
-// runtime makes (each API call, each file read) to the Effect DevTools listener in the editor, on
-// ws://localhost:34437. Two rules this file protects:
-// - A production build has none of it: `import.meta.env.DEV` is the constant false there, so the bundler drops the
-//   layer and the `effect/devtools` module with it (checked by searching the built assets, `docs/kit.md`).
-// - Silent unless asked for. The browser prints an error to the console for every refused WebSocket, and the client
-//   tries again every second, so connecting by default would print one a second whenever the listener is closed.
-//   Measured in headless Chrome: one refused connection is one console error.
 import * as Layer from "effect/Layer"
+import * as Str from "effect/String"
 import * as DevTools from "effect/devtools/DevTools"
 import { BrowserSettings, publicSettings } from "./Settings.config.ts"
 
@@ -21,7 +28,7 @@ import { BrowserSettings, publicSettings } from "./Settings.config.ts"
 export const devToolsLayer: Layer.Layer<never> = Layer.unwrap(
   Effect.map(BrowserSettings, (settings) =>
     import.meta.env.DEV && settings.effectDevTools
-      ? DevTools.layer(settings.effectDevToolsUrl === "" ? "ws://localhost:34437" : settings.effectDevToolsUrl)
+      ? DevTools.layer(Str.isEmpty(settings.effectDevToolsUrl) ? "ws://localhost:34437" : settings.effectDevToolsUrl)
       : Layer.empty
   )
 ).pipe(Layer.provide(publicSettings))

@@ -1,3 +1,9 @@
+/**
+ * Finds the original TanStack table behind the hook's copy and reads its columns by id. When there are no leaf
+ * columns to find the original through, keep the table the caller gave us.
+ *
+ * @packageDocumentation
+ */
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 import type { Table, Column, RowData } from "@tanstack/react-table"
 import * as O from "effect/Option"

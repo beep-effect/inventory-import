@@ -17,7 +17,7 @@ const everyWord = (text: string): ReadonlyArray<string> => {
   const spaced = Str.replace(/\p{Cc}+/gu, " ")(plain)
   const words = A.filter(
     A.map(Str.split(/\s+/)(Str.trim(spaced)), (word) => Str.replace(edges, "")(word)),
-    (word) => word !== ""
+    Str.isNonEmpty
   )
   return A.dedupe(words)
 }

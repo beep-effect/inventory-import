@@ -7,6 +7,7 @@
  *
  * @packageDocumentation
  */
+import * as A from "effect/Array"
 import { existsSync, readFileSync, statSync } from "node:fs"
 import { dirname, join, relative, resolve } from "node:path"
 
@@ -42,7 +43,7 @@ export function reachableSources(input) {
   const inside = (path) => path.startsWith(root) || Object.values(packages).some((dir) => path.startsWith(`${dir}/`))
   const seen = new Set()
   const pending = [resolve(entry)]
-  while (pending.length > 0) {
+  while (A.isReadonlyArrayNonEmpty(pending)) {
     const file = pending.pop()
     if (file === undefined || seen.has(file)) continue
     seen.add(file)

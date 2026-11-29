@@ -6,6 +6,7 @@
  *
  * @packageDocumentation
  */
+import * as Str from "effect/String"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as HttpClient from "effect/http/HttpClient"
@@ -32,7 +33,7 @@ const named = (request: HttpClientRequest.HttpClientRequest) =>
       onNone: () => request,
       onSome: (one) => {
         const key = one.get(memberKey)
-        return key === "" ? request : HttpClientRequest.setHeader(request, pageMemberHeader, key)
+        return Str.isEmpty(key) ? request : HttpClientRequest.setHeader(request, pageMemberHeader, key)
       }
     })
   )
@@ -75,7 +76,7 @@ const answeredFor = <E>(input: {
   const { registry, answer, request } = input
   if (answer.status !== 401) return Effect.succeed(answer)
   if (!registry.get(whoIsSignedInAsked)) askWhoIsSignedIn(registry)
-  const sentFor = O.filter(Headers.get(request.headers, pageMemberHeader), (key) => key !== "")
+  const sentFor = O.filter(Headers.get(request.headers, pageMemberHeader), Str.isNonEmpty)
   // Sent for nobody (the sign-in page): its answer is the page's to say.
   return O.match(sentFor, {
     onNone: () => Effect.succeed(answer),

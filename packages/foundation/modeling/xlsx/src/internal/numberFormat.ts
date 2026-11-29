@@ -139,7 +139,7 @@ const literalFrom = (code: string, at: number): readonly [text: string, next: nu
 
 /** What a format code is. A code with sections, colours, conditions, fractions or exponents is `Other`. */
 export const classify = (code: string): RawFormatKind => {
-  if (code === "" || Str.toLowerCase(code) === "general") return { kind: "General" }
+  if (Str.isEmpty(code) || Str.toLowerCase(code) === "general") return { kind: "General" }
   if (isDateFormat(code)) return { kind: "Date" }
   if (zeroPadded.test(code)) return { kind: "ZeroPadded", width: code.length }
   const [prefix, start] = literalFrom(code, 0)
