@@ -75,6 +75,18 @@ const attemptError = (reason: AiError.AiError["reason"]) =>
 const busy = () => attemptError(AiError.RateLimitError.make({}))
 const refused = () => attemptError(AiError.AuthenticationError.make({ kind: "InvalidKey" }))
 
+const captureWarnings = () => {
+  const warnings = MutableRef.make<ReadonlyArray<ReturnType<typeof Logger.formatStructured.log>>>([])
+  const logger = Logger.layer([
+    Logger.make((entry) => {
+      if (entry.logLevel === "Warn") {
+        MutableRef.update(warnings, (all) => [...all, Logger.formatStructured.log(entry)])
+      }
+    })
+  ])
+  return { warnings, logger }
+}
+
 const greet = OpenRouter.pipe(Effect.flatMap((openRouter) => pipe(prompt, openRouter.generateObject(Greeting))))
 const failure = greet.pipe(Effect.flip)
 
@@ -219,6 +231,39 @@ describe("a scripted model", () => {
   }
 
   {
+    const unsupported = AiError.UnsupportedSchemaError.make({ description: "Unsupported test schema" })
+    const run = OpenRouterTest.scripted([attemptError(unsupported), hello], { model, fallbackModels: [], policy: fast })
+    layer(run.layer)("an unsupported caller schema", (it) => {
+      it.effect("reports a nonretryable bad answer after one attempt", () =>
+        Effect.gen(function* () {
+          const error = yield* failure
+          expect(error).toMatchObject({ trouble: "badAnswer", retryable: false })
+          expect(run.calls()).toBe(1)
+        })
+      )
+    })
+  }
+
+  {
+    const reason = AiError.AuthenticationError.make({ kind: "InvalidKey", http: {} })
+    const run = OpenRouterTest.scripted([attemptError(reason)], { model, fallbackModels: [], policy: fast })
+    const { warnings, logger } = captureWarnings()
+    layer(Layer.merge(run.layer, logger))("an HTTP error without a response or body", (it) => {
+      it.effect("logs only the error tag as its detail", () =>
+        Effect.gen(function* () {
+          yield* failure
+          const entries = MutableRef.get(warnings)
+          expect(entries).toHaveLength(1)
+          expect(entries[0]).toMatchObject({
+            message: "Model call failed",
+            annotations: { "ai.detail": "AuthenticationError" }
+          })
+        })
+      )
+    })
+  }
+
+  {
     const run = OpenRouterTest.scripted([refused(), hello], { model, fallbackModels: [], policy: fast })
     const calls = run.calls
     layer(run.layer)("a refused key", (it) => {
@@ -243,6 +288,17 @@ describe("a scripted model", () => {
           const answer = yield* greet
           expect(answer.value.greeting).toBe("Hello")
           expect(run.calls()).toBe(2)
+        })
+      )
+    })
+
+    const exhausted = OpenRouterTest.scripted([attemptError(reason)], { model, fallbackModels: [], policy: fast })
+    layer(exhausted.layer)(`${name} on every attempt`, (it) => {
+      it.effect("gives up after the policy's retries, as down", () =>
+        Effect.gen(function* () {
+          const error = yield* failure
+          expect(error).toMatchObject({ trouble: "down", retryable: true })
+          expect(exhausted.calls()).toBe(3)
         })
       )
     })
@@ -275,7 +331,8 @@ describe("a scripted model", () => {
       nextDoubleUnsafe: () => 0.25,
       nextIntUnsafe: () => 0
     })
-    layer(Layer.merge(run.layer, random))("positive retry backoff", (it) => {
+    const { warnings, logger } = captureWarnings()
+    layer(Layer.mergeAll(run.layer, random, logger))("positive retry backoff", (it) => {
       it.effect("doubles the jittered delay between attempts", () =>
         Effect.gen(function* () {
           const fiber = yield* Effect.forkChild(greet)
@@ -289,6 +346,12 @@ describe("a scripted model", () => {
           expect(run.calls()).toBe(3)
           const answer = yield* Fiber.join(fiber)
           expect(answer.value.greeting).toBe("Hello")
+          const entries = MutableRef.get(warnings)
+          const failedAttempt = expect.objectContaining({
+            message: "Model call failed",
+            annotations: expect.objectContaining({ "ai.model": model })
+          })
+          expect(entries).toEqual([failedAttempt, failedAttempt])
         })
       )
     })
@@ -386,7 +449,11 @@ describe("over OpenRouter's real client", () => {
   })
   const json = { status: 200, headers: { "content-type": "application/json" } }
   const reportedModel = "google/gemini-3.8-flash-2026"
-  const answer = (costFields: { readonly cost?: number | null }) =>
+  const choices = [{ index: 0, finish_reason: "stop", message: { role: "assistant", content: hello.text } }]
+  const completion = (
+    costFields: { readonly cost?: number | null },
+    reportedChoices: ReadonlyArray<(typeof choices)[number]>
+  ) =>
     Response.json(
       {
         id: "gen-test",
@@ -394,11 +461,12 @@ describe("over OpenRouter's real client", () => {
         created: 1,
         model: reportedModel,
         system_fingerprint: null,
-        choices: [{ index: 0, finish_reason: "stop", message: { role: "assistant", content: hello.text } }],
+        choices: reportedChoices,
         usage: { prompt_tokens: 12, completion_tokens: 5, total_tokens: 17, ...costFields }
       },
       json
     )
+  const answer = (costFields: { readonly cost?: number | null }) => completion(costFields, choices)
   const requests = MutableRef.make<ReadonlyArray<{ readonly headers: Headers.Headers; readonly body: string }>>([])
 
   layer(
@@ -461,6 +529,32 @@ describe("over OpenRouter's real client", () => {
     )
   })
 
+  {
+    const requestBody = MutableRef.make("")
+    layer(
+      OpenRouterTest.overHttp(
+        settings,
+        (request) => {
+          if (request.body instanceof HttpBody.Uint8Array) {
+            MutableRef.set(requestBody, new TextDecoder().decode(request.body.body))
+          }
+          return answer({})
+        },
+        fast
+      )
+    )("a prompt without optional settings", (it) => {
+      it.effect("sends only the user message and leaves the output uncapped", () =>
+        Effect.gen(function* () {
+          yield* greet
+          const request = MutableRef.get(requestBody)
+          const body = yield* S.decodeEffect(S.fromJsonString(S.Unknown))(request)
+          expect(body).toHaveProperty("messages", [{ role: "user", content: "Say hello." }])
+          expect(body).not.toHaveProperty("max_tokens")
+        })
+      )
+    })
+  }
+
   for (const [name, fields, expected] of [
     ["missing", {}, O.none()],
     ["null", { cost: null }, O.none()],
@@ -490,14 +584,7 @@ describe("over OpenRouter's real client", () => {
     ["metadata with a long key", `synthetic-long-key-${Str.repeat(500)("x")}`, "", "synthetic-long-key-"]
   ] as const) {
     const refusedCalls = MutableRef.make(0)
-    const warnings = MutableRef.make<ReadonlyArray<ReturnType<typeof Logger.formatStructured.log>>>([])
-    const logger = Logger.layer([
-      Logger.make((entry) => {
-        if (entry.logLevel === "Warn") {
-          MutableRef.update(warnings, (all) => [...all, Logger.formatStructured.log(entry)])
-        }
-      })
-    ])
+    const { warnings, logger } = captureWarnings()
     layer(
       OpenRouterTest.overHttp(
         OpenRouterSettings.make({ ...settings, apiKey: O.some(Redacted.make(key)) }),
@@ -538,18 +625,21 @@ describe("over OpenRouter's real client", () => {
     })
   }
 
-  {
+  for (const [name, respond] of [
+    ["a malformed HTTP 200 completion", () => Response.json({ choices: [] }, json)],
+    ["an HTTP 200 completion without choices", () => completion({}, [])]
+  ] as const) {
     const malformedRequests = MutableRef.make(0)
     layer(
       OpenRouterTest.overHttp(
         settings,
         () => {
           MutableRef.increment(malformedRequests)
-          return Response.json({ choices: [] }, json)
+          return respond()
         },
         fast
       )
-    )("a malformed HTTP 200 completion", (it) => {
+    )(name, (it) => {
       it.effect("reports a nonretryable bad answer after one request", () =>
         Effect.gen(function* () {
           const error = yield* failure
@@ -678,8 +768,21 @@ describe("over OpenRouter's real client", () => {
   }
 })
 
-it("ModelPolicy's defaults are today's policy", () => {
-  expect(Duration.toMillis(ModelPolicy.default.attemptTimeout)).toBe(15_000)
-  expect(ModelPolicy.default.retries).toBe(2)
-  expect(Duration.toMillis(ModelPolicy.default.deadline)).toBe(40_000)
-})
+it.effect("ModelPolicy's defaults are today's policy", () =>
+  Effect.gen(function* () {
+    const decoded = yield* S.decodeEffect(ModelPolicy)({})
+    expect(decoded).toEqual(ModelPolicy.make({}))
+    expect(Duration.toMillis(ModelPolicy.default.attemptTimeout)).toBe(15_000)
+    expect(ModelPolicy.default.retries).toBe(2)
+    expect(Duration.toMillis(ModelPolicy.default.backoff)).toBe(500)
+    expect(Duration.toMillis(ModelPolicy.default.deadline)).toBe(40_000)
+  })
+)
+
+it.effect("settings enable the model and leave fallbacks empty by default", () =>
+  Effect.gen(function* () {
+    const decoded = yield* S.decodeEffect(OpenRouterSettings)({ model })
+    expect(decoded).toEqual(OpenRouterSettings.make({ model }))
+    expect(decoded).toMatchObject({ enabled: true, fallbackModels: [] })
+  })
+)

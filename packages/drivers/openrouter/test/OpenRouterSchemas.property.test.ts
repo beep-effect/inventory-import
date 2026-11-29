@@ -3,6 +3,7 @@
  *
  * @packageDocumentation
  */
+import { assertNone } from "@effect/vitest/utils"
 import { describe, expect, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
@@ -27,6 +28,9 @@ import {
   ReportedTokenTotals
 } from "@beep/openrouter/OpenRouterModel"
 
+import { expectTypeOf } from "vitest"
+import { providerCodecs } from "../src/internal/plan.ts"
+
 const runs = { arbitrary: { runs: 50 } }
 
 /** `schema` generates only values it accepts. */
@@ -49,6 +53,8 @@ describe("every schema generates only valid values", () => {
   generatesOnlyValid("ModelStatus", ModelStatus)
   generatesOnlyValid("ModelTrouble", ModelTrouble)
   generatesOnlyValid("ModelPrompt", ModelPrompt)
+  generatesOnlyValid("ProviderCostUsd", providerCodecs.costUsd)
+  generatesOnlyValid("ProviderErrorBody", providerCodecs.errorBody)
   generatesOnlyValid("ReportedTokenCount", ReportedTokenCount)
   generatesOnlyValid("ReportedTokenTotals", ReportedTokenTotals)
   generatesOnlyValid("ModelUsage", ModelUsage)
@@ -71,15 +77,77 @@ describe("provider token totals", () => {
         (input) => S.decodeEffect(ReportedTokenTotals)(input),
         { concurrency: 1 }
       )
-      expect(totals).toEqual([
+      const encoded = yield* Effect.forEach(totals, (total) => S.encodeEffect(ReportedTokenTotals)(total), {
+        concurrency: 1
+      })
+      const expected = [
         { inputTokens: 0, outputTokens: 0 },
         { inputTokens: 0, outputTokens: 0 },
         { inputTokens: 0, outputTokens: 0 },
         { inputTokens: 0, outputTokens: 0 },
         { inputTokens: 12, outputTokens: 5 }
-      ])
+      ]
+      expect(totals).toEqual(expected)
+      expect(encoded).toEqual(expected)
+      const decode = S.decodeUnknownOption(ReportedTokenTotals)
+      assertNone(decode({ inputTokens: -1 }))
+      assertNone(decode({ outputTokens: -1 }))
     })
   )
+
+  it("describes both token totals in the JSON Schema", () => {
+    const document = S.toJsonSchemaDocument(ReportedTokenTotals)
+    expect(document.definitions["@beep/openrouter/OpenRouterModel/ReportedTokenTotals"]).toMatchObject({
+      properties: {
+        inputTokens: { allOf: [{ description: "Tokens sent, zero when not reported" }] },
+        outputTokens: { allOf: [{ description: "Tokens answered, zero when not reported" }] }
+      }
+    })
+  })
+})
+
+describe("answered model usage", () => {
+  it("keeps the ModelUsage type and describes the key in JSON Schema", () => {
+    expectTypeOf<ModelAnswered["usage"]>().toEqualTypeOf<ModelUsage>()
+    const document = S.toJsonSchemaDocument(ModelAnswered)
+    expect(document.definitions["@beep/openrouter/OpenRouterModel/ModelAnswered"]).toMatchObject({
+      properties: {
+        usage: { allOf: expect.arrayContaining([{ description: "What the call used" }]) }
+      }
+    })
+  })
+
+  it.effect("round-trips an answer with or without reported cost", () =>
+    Effect.gen(function* () {
+      const usage = { inputTokens: 12, outputTokens: 5 }
+      for (const [wire, cost] of [
+        [usage, O.none()],
+        [{ ...usage, costMicroUsd: 42 }, O.some(42)]
+      ] as const) {
+        const input = { model: "test/primary", fallback: false, usage: wire }
+        const decoded = yield* S.decodeEffect(ModelAnswered)(input)
+        expect(decoded.usage.costMicroUsd).toEqual(cost)
+        const encoded = yield* S.encodeEffect(ModelAnswered)(decoded)
+        expect(encoded).toEqual(input)
+      }
+    })
+  )
+})
+
+it("describes the fallback list and its elements in each enabled case", () => {
+  for (const field of [ModelAccess.cases.on.fields.fallbackModels, ModelStatus.cases.on.fields.fallbackModels]) {
+    expect(S.resolveAnnotationsKey(field)?.description).toBe("OpenRouter's in-call fallback list")
+    expect(S.resolveAnnotationsKey(field.value)?.description).toBe("One fallback vendor/model id")
+  }
+})
+
+it("requires each access and status discriminator on the wire", () => {
+  const model = "test/primary"
+  const fallbackModels = ["test/fallback"]
+  assertNone(S.decodeUnknownOption(ModelAccess.cases.on)({ model, fallbackModels, apiKey: Redacted.make("test-key") }))
+  assertNone(S.decodeUnknownOption(ModelAccess.cases.off)({ model, why: "noKey" }))
+  assertNone(S.decodeUnknownOption(ModelStatus.cases.on)({ model, fallbackModels }))
+  assertNone(S.decodeUnknownOption(ModelStatus.cases.off)({ model, why: "noKey" }))
 })
 
 it("projects access to status with the same models and off reasons", () => {

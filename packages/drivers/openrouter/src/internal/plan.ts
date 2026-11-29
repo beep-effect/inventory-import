@@ -54,17 +54,17 @@ class ProviderErrorBody extends S.Opaque<ProviderErrorBody, { readonly brand: un
   ).pipe($I.annoteSchema("ProviderErrorBody", { description: "An OpenRouter error response with a usable message" }))
 ) {}
 
+/** Codecs for the provider's cost and HTTP error body. */
+export const providerCodecs = { costUsd: ProviderCostUsd, errorBody: ProviderErrorBody }
+
 const warningDetail = (reason: AiError.AiError["reason"]): string => {
   if ("http" in reason) {
     const { _tag: tag, http } = reason
-    return O.match(S.decodeUnknownOption(ProviderErrorBody)(http?.body), {
-      onSome: ({ error }) => `${tag}: ${error.message}`,
-      onNone: () =>
-        O.match(O.fromNullishOr(http?.response), {
-          onSome: ({ status }) => `${tag}: HTTP ${status}`,
-          onNone: () => tag
-        })
-    })
+    return S.decodeUnknownOption(ProviderErrorBody)(http?.body).pipe(
+      O.map(({ error }) => error.message),
+      O.orElse(() => O.map(O.fromNullishOr(http?.response), ({ status }) => `HTTP ${status}`)),
+      O.match({ onNone: () => tag, onSome: (detail) => `${tag}: ${detail}` })
+    )
   }
   return `${reason._tag}: ${reason.message}`
 }

@@ -78,7 +78,6 @@ export class OpenRouterTest {
         const cursor = MutableRef.make(0)
         const { fallbackModels, policy } = options
         const status: OpenRouterShape["status"] = Status.cases.on.make({
-          kind: "on",
           model: options.model,
           fallbackModels
         })

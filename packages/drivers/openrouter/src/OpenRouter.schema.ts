@@ -100,7 +100,9 @@ const AccessKind = LiteralKit(["on", "off"]).pipe(
 
 const onModelFields = {
   model: ModelId.pipe(S.annotateKey({ description: "The model asked first" })),
-  fallbackModels: S.Array(ModelId).pipe(S.annotateKey({ description: "OpenRouter's in-call fallback list" }))
+  fallbackModels: S.Array(ModelId.pipe(S.annotateKey({ description: "One fallback vendor/model id" }))).pipe(
+    S.annotateKey({ description: "OpenRouter's in-call fallback list" })
+  )
 }
 
 const offFields = {
@@ -172,11 +174,11 @@ export declare namespace ModelAccess {
  * @category behaviour
  */
 export const modelAccessOf = (settings: OpenRouterSettings): ModelAccess => {
-  if (!settings.enabled) return AccessOff.make({ kind: "off", why: "disabled", model: settings.model })
+  if (!settings.enabled) return AccessOff.make({ why: "disabled", model: settings.model })
   return O.match(settings.apiKey, {
-    onNone: () => AccessOff.make({ kind: "off", why: "noKey", model: settings.model }),
+    onNone: () => AccessOff.make({ why: "noKey", model: settings.model }),
     onSome: (apiKey: Redacted.Redacted<string>) =>
-      AccessOn.make({ kind: "on", apiKey, model: settings.model, fallbackModels: settings.fallbackModels })
+      AccessOn.make({ apiKey, model: settings.model, fallbackModels: settings.fallbackModels })
   })
 }
 
@@ -242,8 +244,8 @@ export declare namespace ModelStatus {
  */
 export const modelStatusOf = (access: ModelAccess): ModelStatus =>
   ModelAccess.match(access, {
-    on: ({ model, fallbackModels }): ModelStatus => StatusOn.make({ kind: "on", model, fallbackModels }),
-    off: ({ why, model }): ModelStatus => StatusOff.make({ kind: "off", why, model })
+    on: ({ model, fallbackModels }): ModelStatus => StatusOn.make({ model, fallbackModels }),
+    off: ({ why, model }): ModelStatus => StatusOff.make({ why, model })
   })
 
 /**
@@ -358,17 +360,25 @@ export declare namespace ModelPrompt {
 
 const TokenCount = S.Int.check(S.isGreaterThanOrEqualTo(0))
 
+const reportedTokenCount = (annotations: S.Annotations.Key<number | null | undefined>) =>
+  S.NullishOr(S.Natural).pipe(
+    S.annotateKey(annotations),
+    S.optionalKey,
+    S.decodeTo(S.Natural, {
+      decode: SchemaGetter.transformOptional((input: O.Option<number | null | undefined>) =>
+        input.pipe(
+          O.flatMap(O.fromNullishOr),
+          O.orElseSome(() => 0)
+        )
+      ),
+      encode: SchemaGetter.passthroughSubtype<number | null | undefined, number>()
+    })
+  )
+
 /** A provider's absent or NULL token total retains the driver's existing zero fallback.
  * @category schemas
  */
-export const ReportedTokenCount = S.NullishOr(TokenCount).pipe(
-  S.decodeTo(TokenCount, {
-    decode: SchemaGetter.transformOptional<number, number | null | undefined>(O.flatMap(O.fromNullishOr)).pipe(
-      SchemaGetter.compose(SchemaGetter.withDefault(Effect.succeed(0)))
-    ),
-    encode: SchemaGetter.passthrough()
-  }),
-  S.withDecodingDefaultType(Effect.succeed(0)),
+export const ReportedTokenCount = reportedTokenCount({}).pipe(
   $I.annoteSchema("ReportedTokenCount", { description: "A provider token total, zero when not reported" })
 )
 
@@ -391,8 +401,8 @@ export declare namespace ReportedTokenCount {
  */
 export class ReportedTokenTotals extends S.Opaque<ReportedTokenTotals, { readonly brand: unique symbol }>()(
   S.Struct({
-    inputTokens: ReportedTokenCount.pipe(S.annotateKey({ description: "Tokens sent, zero when not reported" })),
-    outputTokens: ReportedTokenCount.pipe(S.annotateKey({ description: "Tokens answered, zero when not reported" }))
+    inputTokens: reportedTokenCount({ description: "Tokens sent, zero when not reported" }),
+    outputTokens: reportedTokenCount({ description: "Tokens answered, zero when not reported" })
   }).pipe($I.annoteSchema("ReportedTokenTotals", { description: "A provider's input and output token totals" }))
 ) {}
 
@@ -446,7 +456,7 @@ export class ModelAnswered extends S.Opaque<ModelAnswered, { readonly brand: uni
   S.Struct({
     model: ModelName.pipe(S.annotateKey({ description: "The model that answered, as the provider reported it" })),
     fallback: S.Boolean.pipe(S.annotateKey({ description: "True when a fallback model answered" })),
-    usage: ModelUsage.pipe(S.annotateKey({ description: "What the call used" }))
+    usage: S.toEncoded(ModelUsage).pipe(S.annotateKey({ description: "What the call used" }), S.decodeTo(ModelUsage))
   }).pipe($I.annoteSchema("ModelAnswered", { description: "Which model answered, and what the call used" }))
 ) {}
 
