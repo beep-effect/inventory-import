@@ -19,17 +19,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
-import type { DecidedSince, StaleAccept } from "@inventory/catalog-contract/Import/Decision.payload"
-import {
-  ConfirmRequest,
-  DecisionDelta,
-  RowDecision,
-  SaveRequest,
-  SavedDecisions,
-  rowId
-} from "@inventory/catalog-contract/Import/Decision.payload"
-import type { MatchTakeBack } from "@inventory/catalog-contract/Import/Import.read"
-import type { ChangeRecord } from "@inventory/catalog-contract/Import/Import.read"
+import { ConfirmRequest, SaveRequest, rowId } from "@inventory/catalog-contract/Import/Decision.payload"
 import {
   ImportView,
   OpenImports,
@@ -49,17 +39,27 @@ import {
   RevisionAhead,
   UploadNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
-import type { ColumnMove } from "@inventory/catalog-contract/Import/Mapping.read"
-import { MappingChoice } from "@inventory/catalog-contract/Import/Mapping.read"
-import type { ItemFields, StoredItem } from "@inventory/catalog-contract/Item/Item.read"
-import { fieldsOf } from "@inventory/catalog-contract/Item/Item.read"
+import type { ChangeRecord } from "@inventory/catalog-contract/Import/values/ChangeRecord.value"
+import type { ColumnMove } from "@inventory/catalog-contract/Import/values/ColumnMove.value"
+import type { DecidedSince } from "@inventory/catalog-contract/Import/values/DecidedSince.value"
+import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
+import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
+import type { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
+import type { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
-import { StagedHead, StagedHeadJson, StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import type { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
+import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import { fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { UploadDiscard } from "@inventory/catalog-contract/Staging/Upload.payload"
 import { UploadChunk, UploadStart, uploadDiscard } from "@inventory/catalog-contract/Staging/Upload.payload"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
-import type { Suggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
+import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
+import { StagedHeadJson } from "@inventory/catalog-contract/Staging/values/StagedHeadJson.value"
+import type { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { ConfirmId as ConfirmIdSchema } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { Field, fieldLabels, fields } from "@inventory/catalog-contract/values/Field.value"
@@ -83,17 +83,7 @@ import { chunkProblem } from "../Staging/Upload.rules.ts"
 import { SuggestionStore } from "../Suggestion/SuggestionStore.port.ts"
 import { suggest as suggestFor } from "../Suggestion/Suggestions.handler.ts"
 import { PlannedRow } from "../values/PlannedRow.value.ts"
-import type { Upload } from "./ImportStore.port.ts"
-import {
-  ConfirmWrite,
-  Confirmed,
-  Decided,
-  Draft,
-  ImportListQuery,
-  ImportStore,
-  TakeBackWrite,
-  draftTries
-} from "./ImportStore.port.ts"
+import { ImportStore, draftTries } from "./ImportStore.port.ts"
 import type { CompareAtMatch, Compared, ComparisonQuestion, HeldTries } from "./Rematch.rules.ts"
 import {
   comparisonQuestions,
@@ -106,9 +96,16 @@ import {
 import type { Over } from "./Waited.rules.ts"
 import { decidedSince, overOfSave } from "./Waited.rules.ts"
 import { ChoicesSaved } from "./values/ChoicesSaved.value.ts"
+import { ConfirmWrite } from "./values/ConfirmWrite.value.ts"
+import { Confirmed } from "./values/Confirmed.value.ts"
+import { Decided } from "./values/Decided.value.ts"
+import { Draft } from "./values/Draft.value.ts"
 import { DraftStatus } from "./values/DraftStatus.value.ts"
+import { ImportListQuery } from "./values/ImportListQuery.value.ts"
 import { ItemsAsRead, noItemsRead } from "./values/ItemsAsRead.value.ts"
 import { StoredDecisions, noStoredDecisions } from "./values/StoredDecisions.value.ts"
+import { TakeBackWrite } from "./values/TakeBackWrite.value.ts"
+import type { Upload } from "./values/Upload.value.ts"
 
 /**
  * What kept changing under a request that gave up busy: its import (a save or a match landed between its read and
