@@ -27,12 +27,16 @@ An exploration is a question being shaped before anyone builds. Each lives in `e
   `party-slice`, which is being closed, and the slices after it are not specified.
 - [alchemy-domain](alchemy-domain/README.md): everything `@alchemy.run/domain` and what plugs into it offers, concept
   by concept, with how this app would use each. Research, seven rounds of trials, and a brief whose decisions 1 to 40
-  he has answered but for 21a (9 fell away, 24 stands on an earlier answer); it awaits his word that it matches.
+  he has answered but for 21a (9 fell away, 24 stands on an earlier answer). He signed the brief on 2026-11-26.
+  Graduated to the goal `alchemy-domain-uptake`, which is being built.
 - [module-taxonomy](module-taxonomy/README.md): whether the per-unit module shape tried on RPCs in beep-effect gives
   the library's blocks, and the rest of this repository, one consistent structure. A reading, two scratch
   experiments, the whole catalog model tried in the shape, and twenty-five decisions, all answered. Graduated to the
   goal `module-kinds` (2026-11-27), done on 2026-11-29, and to `module-kinds-everywhere` (2026-11-28), which
   takes the structure to every package.
+
+An exploration that has graduated stays here, with its research and its decisions: the goals link to them, and
+nothing is deleted (Benjamin, 2026-11-29). `rg '^status:' explorations/*/README.md` lists where each stands.
 
 ## Graduation
 

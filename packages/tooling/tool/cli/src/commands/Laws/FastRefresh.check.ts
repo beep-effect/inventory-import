@@ -29,6 +29,7 @@ import { Repo } from "../../Repo.service.ts"
 import { err, type Line, out } from "../../Report.schema.ts"
 import { silencings } from "./internal/directives.ts"
 import { ledgerAgainst, ledgersFolder, readLedger, Standing, standingOf, standingWords } from "./internal/ledger.ts"
+import { oxlintReport } from "./internal/oxlintReport.ts"
 
 const $I = $RepoCliId.create("commands/Laws/FastRefresh.rules")
 
@@ -69,16 +70,6 @@ const Profile = S.fromJsonString(
       S.annotateKey({ description: "The one rule, an error" })
     )
   }).pipe($I.annoteSchema("FastRefreshProfile", { description: "The fast-refresh ban's profile, as it must be" }))
-)
-
-/** oxlint's JSON report, as far as the law reads it: each finding's file and line, and how many files it read. */
-const Report = S.fromJsonString(
-  S.Struct({
-    diagnostics: S.Array(
-      S.Struct({ filename: S.String, labels: S.Array(S.Struct({ span: S.Struct({ line: S.Int }) })) })
-    ),
-    number_of_files: S.Int
-  }).pipe($I.annoteSchema("FastRefreshReport", { description: "What oxlint found with the fast-refresh rule" }))
 )
 
 /** Whether a directive turns the rule off: it names it, under either plugin's spelling, or names none. */
@@ -170,7 +161,7 @@ const placesIn = Effect.fn("FastRefresh.placesIn")(function* (files: ReadonlyArr
     "json",
     ...files
   ])
-  return O.match(S.decodeOption(Report)(answer.stdout), {
+  return O.match(S.decodeOption(oxlintReport(repo.root))(answer.stdout), {
     onNone: () =>
       Result.fail(
         `oxlint gave no report (exit ${answer.code}): ${Str.takeLeft(400)(Str.trim(`${answer.stdout}${answer.stderr}`))}`

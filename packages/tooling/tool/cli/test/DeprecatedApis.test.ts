@@ -8,6 +8,7 @@ import * as Effect from "effect/Effect"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
+import { vi } from "vitest"
 import { deprecatedApis, deprecatedApisSentence } from "../src/commands/Laws/DeprecatedApis.check.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
@@ -149,6 +150,18 @@ export const still = old
           "err: packages/use/src/Use.tsx:15:22  `old` is deprecated. use next"
         ])
       }),
+    patience
+  )
+
+  // In a JetBrains terminal oxlint names each file by a `file://` address; the place printed is still from the root.
+  it.effect(
+    "names a deprecated use by its path from the root when oxlint's report holds file:// addresses",
+    () =>
+      Effect.gen(function* () {
+        vi.stubEnv("TERMINAL_EMULATOR", "JetBrains-JediTerm")
+        const lines = yield* saidOf('import { old } from "@x/lib/Lib"\nexport const still = old\n')
+        expect(lines).toEqual([refused, "err: packages/use/src/Use.tsx:2:22  `old` is deprecated. use next"])
+      }).pipe(Effect.ensuring(Effect.sync(() => vi.unstubAllEnvs()))),
     patience
   )
 

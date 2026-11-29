@@ -33,6 +33,7 @@ import { Repo } from "../../Repo.service.ts"
 import { scratchpadFolder } from "../../Repo.schema.ts"
 import { err, type Line, out } from "../../Report.schema.ts"
 import { silencings } from "./internal/directives.ts"
+import { oxlintReport } from "./internal/oxlintReport.ts"
 
 const $I = $RepoCliId.create("commands/Laws/DeprecatedApis.rules")
 
@@ -145,21 +146,6 @@ export const deprecatedApisSentence: (finding: DeprecatedApisFinding) => Line = 
     fail(`${place} turns the rule off (${written}): no comment does. Move to what the note names`)
 })
 
-/** oxlint's JSON report: what it found, and how many files it read. */
-const OxlintReport = S.Struct({
-  diagnostics: S.Struct({
-    message: S.String.pipe(S.annotateKey({ description: "The finding in words" })),
-    filename: S.String.pipe(S.annotateKey({ description: "The file, from the root" })),
-    labels: S.Struct({
-      span: S.Struct({
-        line: S.Int.pipe(S.annotateKey({ description: "The line, from 1" })),
-        column: S.Int.pipe(S.annotateKey({ description: "The column, from 1" }))
-      }).pipe(S.annotateKey({ description: "Where it starts" }))
-    }).pipe(S.Array, S.annotateKey({ description: "The places it names: none for a finding on a whole file" }))
-  }).pipe(S.Array, S.annotateKey({ description: "Every finding" })),
-  number_of_files: S.Int.pipe(S.annotateKey({ description: "How many files were read" }))
-}).pipe($I.annoteSchema("OxlintReport", { description: "oxlint's report in its JSON format" }))
-
 /** What `tsgolint` is asked: these files, with these rules. With no rule it only finds each file's project. */
 const OwnersRequest = S.Struct({
   version: S.Literal(2).pipe(S.annotateKey({ description: "The version of its protocol" })),
@@ -170,7 +156,6 @@ const OwnersRequest = S.Struct({
 }).pipe($I.annoteSchema("OwnersRequest", { description: "A request to tsgolint in its headless mode" }))
 
 const asRequest = S.encodeEffect(S.fromJsonString(OwnersRequest))
-const readReport = S.decodeEffect(S.fromJsonString(OxlintReport))
 
 /** A note as one line: its own line breaks and double spaces are the source comment's. */
 const oneLine = (note: string) => Str.trim(Str.replace(/\s+/g, " ")(note))
@@ -246,7 +231,7 @@ export const deprecatedApis = Effect.fn("DeprecatedApis.deprecatedApis")(functio
       ["--config", repo.join(repo.root, profile), "--disable-nested-config", "--format", "json", ...files],
       { env: { OXLINT_TSGOLINT_PATH: tool("tsrs-lint"), TSRS_FAST: "0" } }
     )
-    return yield* readReport(answer.stdout).pipe(
+    return yield* S.decodeEffect(oxlintReport(repo.root))(answer.stdout).pipe(
       Effect.mapError(() =>
         RepoError.make({
           path: oxlint,

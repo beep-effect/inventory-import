@@ -332,6 +332,19 @@ members<OkfFinding>("docs check", OkfFinding, okfSentence, {
     "err: docs:check FAIL  there are no markdown files under docs/."
   ],
   Printed: [OkfFinding.cases.Printed.make({ text: "W1: a warning" }), "out: W1: a warning"],
+  StatusesUnnamed: [
+    OkfFinding.cases.StatusesUnnamed.make({ bundle: "goals" }),
+    'err: docs:check FAIL  goals/README.md does not say which statuses a file here may have: write them in backticks after `status`, as "`status` (`active`, `done` or `dropped`)".'
+  ],
+  UnknownStatus: [
+    OkfFinding.cases.UnknownStatus.make({
+      bundle: "goals",
+      file: "x/SPEC.md",
+      status: "finished",
+      named: ["active", "done", "dropped"]
+    }),
+    "err: docs:check FAIL  goals/x/SPEC.md has the status 'finished', which goals/README.md does not name: it is one of active, done, dropped."
+  ],
   NotConformant: [
     OkfFinding.cases.NotConformant.make({ bundle: "goals" }),
     "err: docs:check FAIL  goals/ is not a conformant OKF bundle. Fix each E line above: a file outside index.md and log.md starts on\n" +
