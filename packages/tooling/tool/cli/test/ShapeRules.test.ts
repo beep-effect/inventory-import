@@ -90,6 +90,50 @@ export const memory = Layer.succeed(Named, { ready: true })
 `
     expect(lines(source, servicesUnshaped)).toEqual([4, 6, 9, 9, 11])
   })
+
+  it("passes a member-building helper and an endpoint group that name each member", () => {
+    const source = `import * as Effect from "effect/Effect"
+interface StoreShape { readonly a: Effect.Effect<number>; readonly b: Effect.Effect<number> }
+export const part = (): Pick<StoreShape, "a"> => {
+  const a: StoreShape["a"] = Effect.succeed(1)
+  return { a }
+}
+export const itemsEndpoints = Effect.gen(function* () {
+  const list = Effect.fn("x.list")(function* (): Effect.fn.Return<number> {
+    return 1
+  })
+  return { list }
+})
+`
+    expect(lines(source, servicesUnshaped)).toEqual([])
+  })
+
+  it("refuses a helper's inline or untyped member and an endpoint written inline, returned or handed to handleAll", () => {
+    const source = `import * as Effect from "effect/Effect"
+interface StoreShape { readonly a: Effect.Effect<number>; readonly b: Effect.Effect<number> }
+export const part = (): Pick<StoreShape, "a" | "b"> => {
+  const a = Effect.succeed(1)
+  return { a, b: Effect.succeed(2) }
+}
+export const itemsEndpoints = Effect.gen(function* () {
+  return { list: Effect.fn("x.list")(function* (): Effect.fn.Return<number> { return 1 }) }
+})
+export const group = (handlers: { handleAll: (o: object) => void }) =>
+  handlers.handleAll({ me: Effect.fnUntraced(function* (): Effect.fn.Return<number> { return 1 }) })
+`
+    expect(lines(source, servicesUnshaped)).toEqual([5, 5, 8, 11])
+  })
+
+  it("leaves a function that returns a data type named Shape, and an Effect.gen that is not an endpoint group", () => {
+    const source = `import * as Effect from "effect/Effect"
+type FacetsShape = { readonly total: number }
+export const facetsOf = (total: number): FacetsShape => ({ total: total + 1 })
+export const fixture = Effect.gen(function* () {
+  return { save: Effect.fn("save")(function* (): Effect.fn.Return<number> { return 1 }) }
+})
+`
+    expect(lines(source, servicesUnshaped)).toEqual([])
+  })
 })
 
 describe("laws fn-return (R2)", () => {
