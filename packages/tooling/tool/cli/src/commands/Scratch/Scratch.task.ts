@@ -78,6 +78,11 @@ export const largeAfterFiles = 200
 export const Status = LiteralKit(["open", "graduated", "dropped"]).pipe(
   $I.annoteSchema("Status", { description: "Open, graduated into a package, or dropped" })
 )
+export type Status = typeof Status.Type
+/** `Status` on the wire. */
+export declare namespace Status {
+  export type Encoded = "open" | "graduated" | "dropped"
+}
 
 const day = S.String.pipe(
   S.check(S.isPattern(/^\d{4}-\d{2}-\d{2}$/)),
@@ -102,6 +107,15 @@ export class Note extends S.Class<Note, { readonly brand: unique symbol }>($I`No
   },
   $I.annote("Note", { description: "What an experiment is, when it started and the libraries only it needs" })
 ) {}
+/** `Note` on the wire. */
+export declare namespace Note {
+  export interface Encoded {
+    readonly status: "open"
+    readonly started: string
+    readonly template: Template.Encoded
+    readonly libraries: ReadonlyArray<string>
+  }
+}
 
 /**
  * How an experiment ended.
@@ -119,6 +133,23 @@ export const Ending = S.TaggedUnion({
  * @category models
  */
 export type Ending = typeof Ending.Type
+/** `Ending` on the wire. */
+export declare namespace Ending {
+  export type Graduated = Extract<Ending, { readonly _tag: "Graduated" }>
+  export namespace Graduated {
+    export interface Encoded {
+      readonly _tag: "Graduated"
+      readonly to: string
+    }
+  }
+  export type Dropped = Extract<Ending, { readonly _tag: "Dropped" }>
+  export namespace Dropped {
+    export interface Encoded {
+      readonly _tag: "Dropped"
+    }
+  }
+  export type Encoded = Graduated.Encoded | Dropped.Encoded
+}
 
 /**
  * One line of the log: an experiment that ended, and what was learned.
@@ -134,6 +165,15 @@ export class Ended extends S.Class<Ended, { readonly brand: unique symbol }>($I`
   },
   $I.annote("Ended", { description: "An experiment that ended, how, and what was learned" })
 ) {}
+/** `Ended` on the wire. */
+export declare namespace Ended {
+  export interface Encoded {
+    readonly day: string
+    readonly name: string
+    readonly ending: Ending.Encoded
+    readonly learned: string
+  }
+}
 
 /**
  * The parts of the scratchpad's `package.json` its rules read.
@@ -154,6 +194,14 @@ export class ScratchPackage extends S.Class<ScratchPackage, { readonly brand: un
   },
   $I.annote("ScratchPackage", { description: "The scratchpad's name and what it depends on" })
 ) {}
+/** `ScratchPackage` on the wire. */
+export declare namespace ScratchPackage {
+  export interface Encoded {
+    readonly name: string
+    readonly dependencies?: { readonly [key: string]: string }
+    readonly devDependencies?: { readonly [key: string]: string }
+  }
+}
 
 const name = S.String.pipe(S.annotateKey({ description: "The experiment's name" }))
 
@@ -209,6 +257,134 @@ export const ScratchFinding = S.TaggedUnion({
  * @category models
  */
 export type ScratchFinding = typeof ScratchFinding.Type
+/** `ScratchFinding` on the wire. */
+export declare namespace ScratchFinding {
+  export type Created = Extract<ScratchFinding, { readonly _tag: "Created" }>
+  export namespace Created {
+    export interface Encoded {
+      readonly _tag: "Created"
+      readonly name: string
+      readonly template: Template.Encoded
+      readonly files: ReadonlyArray<string>
+    }
+  }
+  export type Next = Extract<ScratchFinding, { readonly _tag: "Next" }>
+  export namespace Next {
+    export interface Encoded {
+      readonly _tag: "Next"
+      readonly text: string
+    }
+  }
+  export type None = Extract<ScratchFinding, { readonly _tag: "None" }>
+  export namespace None {
+    export interface Encoded {
+      readonly _tag: "None"
+    }
+  }
+  export type Listed = Extract<ScratchFinding, { readonly _tag: "Listed" }>
+  export namespace Listed {
+    export interface Encoded {
+      readonly _tag: "Listed"
+      readonly open: number
+    }
+  }
+  export type Open = Extract<ScratchFinding, { readonly _tag: "Open" }>
+  export namespace Open {
+    export interface Encoded {
+      readonly _tag: "Open"
+      readonly name: string
+      readonly template: Template.Encoded
+      readonly started: string
+      readonly days: number
+      readonly files: number
+    }
+  }
+  export type Warned = Extract<ScratchFinding, { readonly _tag: "Warned" }>
+  export namespace Warned {
+    export interface Encoded {
+      readonly _tag: "Warned"
+      readonly name: string
+      readonly why: string
+    }
+  }
+  export type Learned = Extract<ScratchFinding, { readonly _tag: "Learned" }>
+  export namespace Learned {
+    export interface Encoded {
+      readonly _tag: "Learned"
+      readonly ended: Ended.Encoded
+    }
+  }
+  export type Kept = Extract<ScratchFinding, { readonly _tag: "Kept" }>
+  export namespace Kept {
+    export interface Encoded {
+      readonly _tag: "Kept"
+      readonly experiments: number
+      readonly dependencies: number
+    }
+  }
+  export type Refused = Extract<ScratchFinding, { readonly _tag: "Refused" }>
+  export namespace Refused {
+    export interface Encoded {
+      readonly _tag: "Refused"
+      readonly problems: number
+    }
+  }
+  export type Problem = Extract<ScratchFinding, { readonly _tag: "Problem" }>
+  export namespace Problem {
+    export interface Encoded {
+      readonly _tag: "Problem"
+      readonly where: string
+      readonly message: string
+    }
+  }
+  export type Typed = Extract<ScratchFinding, { readonly _tag: "Typed" }>
+  export namespace Typed {
+    export interface Encoded {
+      readonly _tag: "Typed"
+      readonly experiments: number
+    }
+  }
+  export type Tested = Extract<ScratchFinding, { readonly _tag: "Tested" }>
+  export namespace Tested {
+    export interface Encoded {
+      readonly _tag: "Tested"
+      readonly name: string
+      readonly code: number
+      readonly output: string
+    }
+  }
+  export type TypeErrors = Extract<ScratchFinding, { readonly _tag: "TypeErrors" }>
+  export namespace TypeErrors {
+    export interface Encoded {
+      readonly _tag: "TypeErrors"
+      readonly output: string
+    }
+  }
+  export type Over = Extract<ScratchFinding, { readonly _tag: "Over" }>
+  export namespace Over {
+    export interface Encoded {
+      readonly _tag: "Over"
+      readonly ended: Ended.Encoded
+      readonly files: number
+      readonly libraries: ReadonlyArray<string>
+    }
+  }
+  export type Encoded =
+    | Created.Encoded
+    | Next.Encoded
+    | None.Encoded
+    | Listed.Encoded
+    | Open.Encoded
+    | Warned.Encoded
+    | Learned.Encoded
+    | Kept.Encoded
+    | Refused.Encoded
+    | Problem.Encoded
+    | Typed.Encoded
+    | Tested.Encoded
+    | TypeErrors.Encoded
+    | Over.Encoded
+}
 
 const endingWords: (ending: Ending) => string = Ending.match({
   Graduated: ({ to }) => `graduated to ${to}`,
@@ -353,7 +529,9 @@ export const noteText = (options: { readonly name: string; readonly note: Note; 
   )
 
 /** The part of a tsconfig file the scan reads. */
-const Included = S.Struct({ include: S.String.pipe(S.Array, S.optionalKey) })
+class Included extends S.Opaque<Included, { readonly brand: unique symbol }>()(
+  S.Struct({ include: S.String.pipe(S.Array, S.optionalKey) })
+) {}
 
 // What the projects of one workspace read: the `include` of every tsconfig file in its folder, each entry absolute. A
 // folder ends in a slash and stands for everything under it (`src`, and `src/**/*.ts` cut at its first `*`); a file

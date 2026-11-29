@@ -79,6 +79,14 @@ export class PackageFile extends S.Class<PackageFile, { readonly brand: unique s
   },
   $I.annote("PackageFile", { description: "A package.json's name, workspace patterns and scripts" })
 ) {}
+/** `PackageFile` on the wire. */
+export declare namespace PackageFile {
+  export interface Encoded {
+    readonly name?: string
+    readonly workspaces?: ReadonlyArray<string>
+    readonly scripts?: { readonly [key: string]: string }
+  }
+}
 
 /**
  * The parts of a `tsconfig` file the references follow from.
@@ -100,6 +108,13 @@ export class TsconfigFile extends S.Class<TsconfigFile, { readonly brand: unique
   },
   $I.annote("TsconfigFile", { description: "A tsconfig's file list and project references" })
 ) {}
+/** `TsconfigFile` on the wire. */
+export declare namespace TsconfigFile {
+  export interface Encoded {
+    readonly references?: ReadonlyArray<{ readonly path: string }>
+    readonly files?: ReadonlyArray<string>
+  }
+}
 
 /**
  * The parts of `turbo.json` the root scripts follow from.
@@ -112,6 +127,12 @@ export class TurboFile extends S.Class<TurboFile, { readonly brand: unique symbo
   },
   $I.annote("TurboFile", { description: "The task names turbo.json defines" })
 ) {}
+/** `TurboFile` on the wire. */
+export declare namespace TurboFile {
+  export interface Encoded {
+    readonly tasks: { readonly [key: string]: unknown }
+  }
+}
 
 /** A file's text with where it is, from the root and on disk. */
 interface Text {

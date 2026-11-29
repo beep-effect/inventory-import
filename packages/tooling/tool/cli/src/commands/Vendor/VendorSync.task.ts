@@ -55,6 +55,26 @@ export const VendorSyncFinding = S.TaggedUnion({
  * @category models
  */
 export type VendorSyncFinding = typeof VendorSyncFinding.Type
+/** `VendorSyncFinding` on the wire. */
+export declare namespace VendorSyncFinding {
+  export type Vendored = Extract<VendorSyncFinding, { readonly _tag: "Vendored" }>
+  export namespace Vendored {
+    export interface Encoded {
+      readonly _tag: "Vendored"
+      readonly name: string
+      readonly sources: number
+      readonly tests: number
+    }
+  }
+  export type From = Extract<VendorSyncFinding, { readonly _tag: "From" }>
+  export namespace From {
+    export interface Encoded {
+      readonly _tag: "From"
+      readonly commit: string
+    }
+  }
+  export type Encoded = Vendored.Encoded | From.Encoded
+}
 
 /**
  * The line each finding prints.

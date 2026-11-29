@@ -48,6 +48,15 @@ export class Finding extends S.Class<Finding, { readonly brand: unique symbol }>
   },
   $I.annote("Finding", { description: "One finding of the Effect diagnostics: where, and which rule" })
 ) {}
+/** `Finding` on the wire. */
+export declare namespace Finding {
+  export interface Encoded {
+    readonly file: string
+    readonly line: number
+    readonly column: number
+    readonly name: string
+  }
+}
 
 /**
  * What `quality strict` finds: the ledger's counts by rule with where each finding is, and the total against the
@@ -93,6 +102,94 @@ export const StrictFinding = S.TaggedUnion({
  * @category models
  */
 export type StrictFinding = typeof StrictFinding.Type
+/** `StrictFinding` on the wire. */
+export declare namespace StrictFinding {
+  export type NoPlugin = Extract<StrictFinding, { readonly _tag: "NoPlugin" }>
+  export namespace NoPlugin {
+    export interface Encoded {
+      readonly _tag: "NoPlugin"
+    }
+  }
+  export type Drift = Extract<StrictFinding, { readonly _tag: "Drift" }>
+  export namespace Drift {
+    export interface Encoded {
+      readonly _tag: "Drift"
+    }
+  }
+  export type NoCeilingFile = Extract<StrictFinding, { readonly _tag: "NoCeilingFile" }>
+  export namespace NoCeilingFile {
+    export interface Encoded {
+      readonly _tag: "NoCeilingFile"
+    }
+  }
+  export type Ledger = Extract<StrictFinding, { readonly _tag: "Ledger" }>
+  export namespace Ledger {
+    export interface Encoded {
+      readonly _tag: "Ledger"
+      readonly rules: ReadonlyArray<string>
+      readonly own: ReadonlyArray<string>
+    }
+  }
+  export type RuleCount = Extract<StrictFinding, { readonly _tag: "RuleCount" }>
+  export namespace RuleCount {
+    export interface Encoded {
+      readonly _tag: "RuleCount"
+      readonly rule: string
+      readonly count: number
+    }
+  }
+  export type At = Extract<StrictFinding, { readonly _tag: "At" }>
+  export namespace At {
+    export interface Encoded {
+      readonly _tag: "At"
+      readonly file: string
+      readonly line: number
+      readonly column: number
+    }
+  }
+  export type More = Extract<StrictFinding, { readonly _tag: "More" }>
+  export namespace More {
+    export interface Encoded {
+      readonly _tag: "More"
+      readonly count: number
+    }
+  }
+  export type Total = Extract<StrictFinding, { readonly _tag: "Total" }>
+  export namespace Total {
+    export interface Encoded {
+      readonly _tag: "Total"
+      readonly total: number
+      readonly ceiling: number
+      readonly seconds: string
+    }
+  }
+  export type Above = Extract<StrictFinding, { readonly _tag: "Above" }>
+  export namespace Above {
+    export interface Encoded {
+      readonly _tag: "Above"
+      readonly by: number
+    }
+  }
+  export type Below = Extract<StrictFinding, { readonly _tag: "Below" }>
+  export namespace Below {
+    export interface Encoded {
+      readonly _tag: "Below"
+      readonly total: number
+      readonly ceilingFile: string
+    }
+  }
+  export type Encoded =
+    | NoPlugin.Encoded
+    | Drift.Encoded
+    | NoCeilingFile.Encoded
+    | Ledger.Encoded
+    | RuleCount.Encoded
+    | At.Encoded
+    | More.Encoded
+    | Total.Encoded
+    | Above.Encoded
+    | Below.Encoded
+}
 
 const fail = (message: string): Line => err(`check:strict FAIL  ${message}`)
 
@@ -115,9 +212,11 @@ export const strictSentence: (finding: StrictFinding) => Line = StrictFinding.ma
   Below: ({ total, ceilingFile }) => fail(`the count fell to ${total}: set "ceiling" to ${total} in ${ceilingFile}`)
 })
 
-const Diagnostics = S.Struct({
-  diagnostics: S.Array(Finding).pipe(S.annotateKey({ description: "Every finding in the project" }))
-}).pipe($I.annoteSchema("Diagnostics", { description: "The type-checker's diagnostics report" }))
+class Diagnostics extends S.Opaque<Diagnostics, { readonly brand: unique symbol }>()(
+  S.Struct({
+    diagnostics: S.Array(Finding).pipe(S.annotateKey({ description: "Every finding in the project" }))
+  }).pipe($I.annoteSchema("Diagnostics", { description: "The type-checker's diagnostics report" }))
+) {}
 
 /**
  * JSON with comments and trailing commas (a tsconfig) as plain JSON text. Strings are kept as they are.

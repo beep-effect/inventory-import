@@ -68,6 +68,19 @@ export class VersionedPackage extends S.Class<VersionedPackage, { readonly brand
   },
   $I.annote("VersionedPackage", { description: "A package.json's own version, its Node and the versions it asks for" })
 ) {}
+/** `VersionedPackage` on the wire. */
+export declare namespace VersionedPackage {
+  export interface Encoded {
+    readonly catalog?: { readonly [key: string]: string }
+    readonly version?: string
+    readonly name?: string
+    readonly engines?: { readonly node?: string }
+    readonly dependencies?: { readonly [key: string]: string }
+    readonly devDependencies?: { readonly [key: string]: string }
+    readonly peerDependencies?: { readonly [key: string]: string }
+    readonly optionalDependencies?: { readonly [key: string]: string }
+  }
+}
 
 /**
  * The record of the Alchemy packages kept as files: the commit they were built from, and each package's version and
@@ -88,6 +101,13 @@ export class KeptPackages extends S.Class<KeptPackages, { readonly brand: unique
   },
   $I.annote("KeptPackages", { description: "The commit and files the Alchemy packages are pinned to" })
 ) {}
+/** `KeptPackages` on the wire. */
+export declare namespace KeptPackages {
+  export interface Encoded {
+    readonly commit: string
+    readonly packages: ReadonlyArray<{ readonly package: string; readonly version: string; readonly file: string }>
+  }
+}
 
 /** A file's text with where it is, from the root and on disk. */
 interface Text {

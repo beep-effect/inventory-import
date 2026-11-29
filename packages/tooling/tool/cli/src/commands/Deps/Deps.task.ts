@@ -69,6 +69,16 @@ export class SyncpackFile extends S.Class<SyncpackFile, { readonly brand: unique
   },
   $I.annote("SyncpackFile", { description: "The dependencies .syncpackrc.json holds back, each group with its reason" })
 ) {}
+/** `SyncpackFile` on the wire. */
+export declare namespace SyncpackFile {
+  export interface Encoded {
+    readonly updateGroups?: ReadonlyArray<{
+      readonly label?: string
+      readonly dependencies?: ReadonlyArray<string>
+      readonly isIgnored?: boolean
+    }>
+  }
+}
 
 /** A dependency held back: the pattern its name fits and the reason written beside it. */
 export interface Hold {
@@ -234,6 +244,123 @@ export const DepsFinding = S.TaggedUnion({
  * @category models
  */
 export type DepsFinding = typeof DepsFinding.Type
+/** `DepsFinding` on the wire. */
+export declare namespace DepsFinding {
+  export type Summary = Extract<DepsFinding, { readonly _tag: "Summary" }>
+  export namespace Summary {
+    export interface Encoded {
+      readonly _tag: "Summary"
+      readonly packages: number
+      readonly dependencies: number
+      readonly moving: number
+      readonly held: number
+      readonly skipped: number
+      readonly written: boolean
+    }
+  }
+  export type Held = Extract<DepsFinding, { readonly _tag: "Held" }>
+  export namespace Held {
+    export interface Encoded {
+      readonly _tag: "Held"
+      readonly name: string
+      readonly spec: string
+      readonly latest?: string
+    }
+  }
+  export type HeldBecause = Extract<DepsFinding, { readonly _tag: "HeldBecause" }>
+  export namespace HeldBecause {
+    export interface Encoded {
+      readonly _tag: "HeldBecause"
+      readonly reason: string
+    }
+  }
+  export type HeldMoves = Extract<DepsFinding, { readonly _tag: "HeldMoves" }>
+  export namespace HeldMoves {
+    export interface Encoded {
+      readonly _tag: "HeldMoves"
+      readonly how: string
+    }
+  }
+  export type Skipped = Extract<DepsFinding, { readonly _tag: "Skipped" }>
+  export namespace Skipped {
+    export interface Encoded {
+      readonly _tag: "Skipped"
+      readonly name: string
+      readonly spec: string
+      readonly why: string
+    }
+  }
+  export type Together = Extract<DepsFinding, { readonly _tag: "Together" }>
+  export namespace Together {
+    export interface Encoded {
+      readonly _tag: "Together"
+      readonly family: string
+      readonly versions: ReadonlyArray<string>
+    }
+  }
+  export type Move = Extract<DepsFinding, { readonly _tag: "Move" }>
+  export namespace Move {
+    export interface Encoded {
+      readonly _tag: "Move"
+      readonly name: string
+      readonly from: string
+      readonly to: string
+      readonly files: number
+      readonly written: boolean
+    }
+  }
+  export type Patched = Extract<DepsFinding, { readonly _tag: "Patched" }>
+  export namespace Patched {
+    export interface Encoded {
+      readonly _tag: "Patched"
+      readonly name: string
+      readonly to: string
+      readonly appliesTo: string
+      readonly folder: string
+    }
+  }
+  export type PatchesUnread = Extract<DepsFinding, { readonly _tag: "PatchesUnread" }>
+  export namespace PatchesUnread {
+    export interface Encoded {
+      readonly _tag: "PatchesUnread"
+      readonly folder: string
+    }
+  }
+  export type Installed = Extract<DepsFinding, { readonly _tag: "Installed" }>
+  export namespace Installed {
+    export interface Encoded {
+      readonly _tag: "Installed"
+    }
+  }
+  export type InstallFailed = Extract<DepsFinding, { readonly _tag: "InstallFailed" }>
+  export namespace InstallFailed {
+    export interface Encoded {
+      readonly _tag: "InstallFailed"
+      readonly files: number
+      readonly output: string
+    }
+  }
+  export type Synced = Extract<DepsFinding, { readonly _tag: "Synced" }>
+  export namespace Synced {
+    export interface Encoded {
+      readonly _tag: "Synced"
+      readonly line: { readonly to: "out" | "err"; readonly text: string }
+    }
+  }
+  export type Encoded =
+    | Summary.Encoded
+    | Held.Encoded
+    | HeldBecause.Encoded
+    | HeldMoves.Encoded
+    | Skipped.Encoded
+    | Together.Encoded
+    | Move.Encoded
+    | Patched.Encoded
+    | PatchesUnread.Encoded
+    | Installed.Encoded
+    | InstallFailed.Encoded
+    | Synced.Encoded
+}
 
 /** A dependency the repository patches: the version its patches were made for, and where they are. */
 export interface PatchedDependency {

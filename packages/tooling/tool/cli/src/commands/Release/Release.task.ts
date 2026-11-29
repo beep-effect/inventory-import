@@ -75,6 +75,10 @@ export const ReleaseKind = LiteralKit(["major", "minor", "patch"]).pipe(
  * @category models
  */
 export type ReleaseKind = typeof ReleaseKind.Type
+/** `ReleaseKind` on the wire. */
+export declare namespace ReleaseKind {
+  export type Encoded = "major" | "minor" | "patch"
+}
 
 /** The order of versions, lowest first. */
 const byVersion: Order.Order<Version> = Order.combineAll([
@@ -160,6 +164,123 @@ export const ReleaseFinding = S.TaggedUnion({
  * @category models
  */
 export type ReleaseFinding = typeof ReleaseFinding.Type
+/** `ReleaseFinding` on the wire. */
+export declare namespace ReleaseFinding {
+  export type Released = Extract<ReleaseFinding, { readonly _tag: "Released" }>
+  export namespace Released {
+    export interface Encoded {
+      readonly _tag: "Released"
+      readonly tag: string
+      readonly branch: string
+      readonly cut: boolean
+      readonly changed: ReadonlyArray<string>
+    }
+  }
+  export type Dirty = Extract<ReleaseFinding, { readonly _tag: "Dirty" }>
+  export namespace Dirty {
+    export interface Encoded {
+      readonly _tag: "Dirty"
+      readonly files: ReadonlyArray<string>
+    }
+  }
+  export type WrongBranch = Extract<ReleaseFinding, { readonly _tag: "WrongBranch" }>
+  export namespace WrongBranch {
+    export interface Encoded {
+      readonly _tag: "WrongBranch"
+      readonly branch: string
+      readonly kind: ReleaseKind.Encoded
+    }
+  }
+  export type NotHigher = Extract<ReleaseFinding, { readonly _tag: "NotHigher" }>
+  export namespace NotHigher {
+    export interface Encoded {
+      readonly _tag: "NotHigher"
+      readonly version: string
+      readonly highest: string
+    }
+  }
+  export type NoPatchBase = Extract<ReleaseFinding, { readonly _tag: "NoPatchBase" }>
+  export namespace NoPatchBase {
+    export interface Encoded {
+      readonly _tag: "NoPatchBase"
+      readonly branch: string
+    }
+  }
+  export type NothingNew = Extract<ReleaseFinding, { readonly _tag: "NothingNew" }>
+  export namespace NothingNew {
+    export interface Encoded {
+      readonly _tag: "NothingNew"
+      readonly tag: string
+    }
+  }
+  export type NotOnMain = Extract<ReleaseFinding, { readonly _tag: "NotOnMain" }>
+  export namespace NotOnMain {
+    export interface Encoded {
+      readonly _tag: "NotOnMain"
+      readonly commits: ReadonlyArray<string>
+    }
+  }
+  export type Merged = Extract<ReleaseFinding, { readonly _tag: "Merged" }>
+  export namespace Merged {
+    export interface Encoded {
+      readonly _tag: "Merged"
+      readonly commits: ReadonlyArray<string>
+    }
+  }
+  export type NotOriginMain = Extract<ReleaseFinding, { readonly _tag: "NotOriginMain" }>
+  export namespace NotOriginMain {
+    export interface Encoded {
+      readonly _tag: "NotOriginMain"
+      readonly here: string
+      readonly there: string
+    }
+  }
+  export type Behind = Extract<ReleaseFinding, { readonly _tag: "Behind" }>
+  export namespace Behind {
+    export interface Encoded {
+      readonly _tag: "Behind"
+      readonly branch: string
+      readonly tag: string
+    }
+  }
+  export type CheckFailed = Extract<ReleaseFinding, { readonly _tag: "CheckFailed" }>
+  export namespace CheckFailed {
+    export interface Encoded {
+      readonly _tag: "CheckFailed"
+      readonly code: number
+    }
+  }
+  export type BaseRefused = Extract<ReleaseFinding, { readonly _tag: "BaseRefused" }>
+  export namespace BaseRefused {
+    export interface Encoded {
+      readonly _tag: "BaseRefused"
+      readonly tag: string
+      readonly why: ReadonlyArray<string>
+    }
+  }
+  export type GitFailed = Extract<ReleaseFinding, { readonly _tag: "GitFailed" }>
+  export namespace GitFailed {
+    export interface Encoded {
+      readonly _tag: "GitFailed"
+      readonly step: string
+      readonly said: string
+    }
+  }
+  export type Encoded =
+    | Released.Encoded
+    | Dirty.Encoded
+    | WrongBranch.Encoded
+    | NotHigher.Encoded
+    | NoPatchBase.Encoded
+    | NothingNew.Encoded
+    | NotOnMain.Encoded
+    | Merged.Encoded
+    | NotOriginMain.Encoded
+    | Behind.Encoded
+    | CheckFailed.Encoded
+    | BaseRefused.Encoded
+    | GitFailed.Encoded
+}
 
 const refused = (lines: ReadonlyArray<string>): Line =>
   err(
@@ -283,6 +404,13 @@ export class ReleaseStopped extends S.TaggedError<ReleaseStopped, { readonly bra
   { finding: ReleaseFinding.pipe(S.annotateKey({ description: "Why the release stopped" })) },
   $I.annoteError<ReleaseStopped>("ReleaseStopped", { description: "A release that a guard stopped" })
 ) {}
+/** `ReleaseStopped` on the wire. */
+export declare namespace ReleaseStopped {
+  export interface Encoded {
+    readonly _tag: "ReleaseStopped"
+    readonly finding: ReleaseFinding.Encoded
+  }
+}
 
 const stop = (finding: ReleaseFinding) => Effect.fail(ReleaseStopped.make({ finding }))
 
@@ -649,6 +777,133 @@ export const TagFinding = S.TaggedUnion({
  * @category models
  */
 export type TagFinding = typeof TagFinding.Type
+/** `TagFinding` on the wire. */
+export declare namespace TagFinding {
+  export type MayDeploy = Extract<TagFinding, { readonly _tag: "MayDeploy" }>
+  export namespace MayDeploy {
+    export interface Encoded {
+      readonly _tag: "MayDeploy"
+      readonly tag: string
+      readonly branch: string
+      readonly changed: ReadonlyArray<string>
+    }
+  }
+  export type NoTag = Extract<TagFinding, { readonly _tag: "NoTag" }>
+  export namespace NoTag {
+    export interface Encoded {
+      readonly _tag: "NoTag"
+      readonly branch: string
+      readonly commit: string
+    }
+  }
+  export type Moved = Extract<TagFinding, { readonly _tag: "Moved" }>
+  export namespace Moved {
+    export interface Encoded {
+      readonly _tag: "Moved"
+      readonly branch: string
+      readonly commit: string
+    }
+  }
+  export type NotAReleaseBranch = Extract<TagFinding, { readonly _tag: "NotAReleaseBranch" }>
+  export namespace NotAReleaseBranch {
+    export interface Encoded {
+      readonly _tag: "NotAReleaseBranch"
+      readonly branch: string
+    }
+  }
+  export type SeveralTags = Extract<TagFinding, { readonly _tag: "SeveralTags" }>
+  export namespace SeveralTags {
+    export interface Encoded {
+      readonly _tag: "SeveralTags"
+      readonly commit: string
+      readonly tags: ReadonlyArray<string>
+    }
+  }
+  export type NotAVersion = Extract<TagFinding, { readonly _tag: "NotAVersion" }>
+  export namespace NotAVersion {
+    export interface Encoded {
+      readonly _tag: "NotAVersion"
+      readonly tag: string
+    }
+  }
+  export type NotAnnotated = Extract<TagFinding, { readonly _tag: "NotAnnotated" }>
+  export namespace NotAnnotated {
+    export interface Encoded {
+      readonly _tag: "NotAnnotated"
+      readonly tag: string
+    }
+  }
+  export type NotOnBranch = Extract<TagFinding, { readonly _tag: "NotOnBranch" }>
+  export namespace NotOnBranch {
+    export interface Encoded {
+      readonly _tag: "NotOnBranch"
+      readonly tag: string
+      readonly branch: string
+    }
+  }
+  export type OnMain = Extract<TagFinding, { readonly _tag: "OnMain" }>
+  export namespace OnMain {
+    export interface Encoded {
+      readonly _tag: "OnMain"
+      readonly tag: string
+    }
+  }
+  export type NotAReleaseCommit = Extract<TagFinding, { readonly _tag: "NotAReleaseCommit" }>
+  export namespace NotAReleaseCommit {
+    export interface Encoded {
+      readonly _tag: "NotAReleaseCommit"
+      readonly tag: string
+      readonly why: string
+    }
+  }
+  export type OtherLine = Extract<TagFinding, { readonly _tag: "OtherLine" }>
+  export namespace OtherLine {
+    export interface Encoded {
+      readonly _tag: "OtherLine"
+      readonly tag: string
+      readonly branch: string
+    }
+  }
+  export type CarriesMore = Extract<TagFinding, { readonly _tag: "CarriesMore" }>
+  export namespace CarriesMore {
+    export interface Encoded {
+      readonly _tag: "CarriesMore"
+      readonly tag: string
+      readonly commits: ReadonlyArray<string>
+    }
+  }
+  export type UnderRefused = Extract<TagFinding, { readonly _tag: "UnderRefused" }>
+  export namespace UnderRefused {
+    export interface Encoded {
+      readonly _tag: "UnderRefused"
+      readonly tag: string
+      readonly before: string
+    }
+  }
+  export type CannotTell = Extract<TagFinding, { readonly _tag: "CannotTell" }>
+  export namespace CannotTell {
+    export interface Encoded {
+      readonly _tag: "CannotTell"
+      readonly tag: string
+      readonly said: string
+    }
+  }
+  export type Encoded =
+    | MayDeploy.Encoded
+    | NoTag.Encoded
+    | Moved.Encoded
+    | NotAReleaseBranch.Encoded
+    | SeveralTags.Encoded
+    | NotAVersion.Encoded
+    | NotAnnotated.Encoded
+    | NotOnBranch.Encoded
+    | OnMain.Encoded
+    | NotAReleaseCommit.Encoded
+    | OtherLine.Encoded
+    | CarriesMore.Encoded
+    | UnderRefused.Encoded
+    | CannotTell.Encoded
+}
 
 /**
  * What each tag finding prints.

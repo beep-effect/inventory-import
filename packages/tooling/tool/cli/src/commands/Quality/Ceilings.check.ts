@@ -48,6 +48,34 @@ export const CeilingsFinding = S.TaggedUnion({
  * @category models
  */
 export type CeilingsFinding = typeof CeilingsFinding.Type
+/** `CeilingsFinding` on the wire. */
+export declare namespace CeilingsFinding {
+  export type Ceiling = Extract<CeilingsFinding, { readonly _tag: "Ceiling" }>
+  export namespace Ceiling {
+    export interface Encoded {
+      readonly _tag: "Ceiling"
+      readonly where: string
+      readonly ceiling: number
+    }
+  }
+  export type Sum = Extract<CeilingsFinding, { readonly _tag: "Sum" }>
+  export namespace Sum {
+    export interface Encoded {
+      readonly _tag: "Sum"
+      readonly sum: number
+      readonly cap: number
+    }
+  }
+  export type AboveCap = Extract<CeilingsFinding, { readonly _tag: "AboveCap" }>
+  export namespace AboveCap {
+    export interface Encoded {
+      readonly _tag: "AboveCap"
+      readonly sum: number
+      readonly cap: number
+    }
+  }
+  export type Encoded = Ceiling.Encoded | Sum.Encoded | AboveCap.Encoded
+}
 
 /**
  * The line each finding prints.
