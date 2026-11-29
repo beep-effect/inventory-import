@@ -14,12 +14,8 @@ import * as HttpApiError from "effect/http-api/HttpApiError"
 import { vi } from "vitest"
 import { act, saved } from "@inventory/review/ReviewDraft"
 import { ReviewRow } from "@inventory/review/ReviewTypes"
-import {
-  type DecisionDelta,
-  type SavedDecisions,
-  type SaveRequest,
-  decisionFromFlags
-} from "@inventory/catalog-contract/Import/Decision.payload"
+import { decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { DecisionDelta, SavedDecisions, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { draftOf } from "../src/Draft.atoms.ts"

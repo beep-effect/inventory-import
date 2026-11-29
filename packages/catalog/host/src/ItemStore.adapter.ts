@@ -36,7 +36,8 @@ import { D1Instant } from "@beep/d1/D1Instant"
 import { D1, NoRows } from "@beep/d1/D1"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import { Member } from "@inventory/kernel/Member"
-import { type WordMatch, wordsToCheck, plan, phrase, searchWords } from "@inventory/catalog-model/Item/ItemSearch.rules"
+import { wordsToCheck, plan, phrase, searchWords } from "@inventory/catalog-model/Item/ItemSearch.rules"
+import type { WordMatch } from "@inventory/catalog-model/Item/ItemSearch.rules"
 
 // The stored column behind each id the table may send. Typed as a field of a stored item, so a column that does not
 // exist is a type error here rather than a query that fails, or matches nothing, at run time.

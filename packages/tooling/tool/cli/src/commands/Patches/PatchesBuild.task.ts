@@ -9,7 +9,8 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import { Repo } from "../../Repo.service.ts"
-import { type Line, out } from "../../Report.schema.ts"
+import { out } from "../../Report.schema.ts"
+import type { Line } from "../../Report.schema.ts"
 import { builtText, readPatches } from "./PatchesRead.task.ts"
 
 const $I = $RepoCliId.create("commands/Patches/PatchesBuild.rules")

@@ -5,12 +5,8 @@
 // the list of row ids that got each one, in the same order. The fold judges no row: `review` stays the one function
 // that does, and is run on what the fold gives. The one thing not to break: every reader of a group (a screen, the
 // projection that writes a group's rows) lays the same patch, this one.
-import {
-  decisionOf,
-  nothingDecided,
-  RowDecision,
-  type SavedDecisions
-} from "@inventory/catalog-contract/Import/Decision.payload"
+import { decisionOf, nothingDecided, RowDecision } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
 import {
   hasKeep,
   placeKept,
@@ -88,6 +84,17 @@ export const GroupPatches = Patch.pipe(S.Array, S.fromJsonString).annotate({
 export const GroupRows = S.String.pipe(S.Array, S.Array, S.fromJsonString).annotate({
   description: "The rows that got each of a group's patches, as the text the group holds"
 })
+
+/**
+ * The rows one patch of a group names, as its text holds them: each once, in the order of their ids' text. A press
+ * hands its rows on in the order it wrote them; written through this, the same rows in any order, named any number of
+ * times, are the same text. The order of a group's patches is not touched: a row two of them name gets them in that
+ * order.
+ *
+ * @example rowsOf(["row-9", "row-12", "row-9"]) // ["row-12", "row-9"]
+ */
+export const rowsOf = (rows: ReadonlyArray<string>): ReadonlyArray<string> =>
+  A.dedupeAdjacent(A.sort(rows, Order.String))
 
 /** A row's own decision and the change that recorded it. */
 export const Own = S.Struct({

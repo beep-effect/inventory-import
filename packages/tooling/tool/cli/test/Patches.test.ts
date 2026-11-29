@@ -25,7 +25,8 @@ import { readPatches, resolutionsOf } from "../src/commands/Patches/PatchesRead.
 import { readPatch, withAppliesTo } from "../src/commands/Patches/Patches.schema.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
-import { inTree, json, printed, type Tree } from "./support/tree.ts"
+import { inTree, json, printed } from "./support/tree.ts"
+import type { Tree } from "./support/tree.ts"
 
 const header = (appliesTo: string, fields: Readonly<Record<string, string>> = {}) =>
   A.join(

@@ -5,7 +5,8 @@
 // 2026-11-26). Nothing here is the model's: what the model reads, it reads with its own construction.
 import { authOptions } from "@inventory/access-host/AuthOptions"
 import { betterAuth } from "better-auth"
-import { type MemoryDB, memoryAdapter } from "better-auth/adapters/memory"
+import { memoryAdapter } from "better-auth/adapters/memory"
+import type { MemoryDB } from "better-auth/adapters/memory"
 import * as A from "effect/Array"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as DateTime from "effect/DateTime"

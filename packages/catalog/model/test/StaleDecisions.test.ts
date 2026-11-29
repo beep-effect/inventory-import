@@ -7,8 +7,10 @@ import { dual } from "effect/Function"
 // match itself (a stored decision dropped in its write), over the in-memory twins. The same scenarios run on D1 in the
 // app's Rematch slow test.
 import { describe, expect, it, layer } from "@effect/vitest"
-import { ColumnMove, type MappingChoice } from "@inventory/catalog-contract/Import/Mapping.read"
-import { decisionFromFlags, type RowDecisionFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+import { ColumnMove } from "@inventory/catalog-contract/Import/Mapping.read"
+import type { MappingChoice } from "@inventory/catalog-contract/Import/Mapping.read"
+import { decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/Decision.payload"
 import { AcceptsTakenBack } from "@inventory/catalog-contract/Import/Import.rejection"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"

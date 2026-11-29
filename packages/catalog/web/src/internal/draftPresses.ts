@@ -6,15 +6,9 @@ import * as Eq from "effect/Equal"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import {
-  type Draft,
   DraftEffect,
   Keep,
-  type LinePick,
-  type RowDecision,
   Said,
-  type Side,
-  type Stepped,
-  type Waiting,
   decisionsIn,
   eachDecision,
   hasDecision,
@@ -22,9 +16,9 @@ import {
   sameDecision,
   shown
 } from "../Draft.state.ts"
+import type { Draft, LinePick, RowDecision, Side, Stepped, Waiting } from "../Draft.state.ts"
 import { datesOf } from "./draftParts.ts"
 import {
-  type Book,
   editing,
   flying,
   heldAt,
@@ -38,6 +32,7 @@ import {
   shownSide,
   sidesOf
 } from "./draftHolds.ts"
+import type { Book } from "./draftHolds.ts"
 import { withSides } from "./draftLines.ts"
 import { againstImport, joined, leaving, saidByImport } from "./draftNaming.ts"
 import { overBound, sending } from "./draftSaves.ts"

@@ -8,7 +8,8 @@ import compression from "compression"
 import * as A from "effect/Array"
 import * as Str from "effect/String"
 import { visualizer } from "rollup-plugin-visualizer"
-import { type Connect, defineConfig, loadEnv, type Plugin, type PluginOption } from "vite"
+import { defineConfig, loadEnv } from "vite"
+import type { Connect, Plugin, PluginOption } from "vite"
 import { reachableSources } from "./scripts/reachable-sources.mjs"
 
 // One dev server: Vite serves the React app, and the Cloudflare plugin runs

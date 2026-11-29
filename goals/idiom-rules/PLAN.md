@@ -55,7 +55,9 @@ The ledgers, as the laws first counted them on `0845825a` with `main` at `3c16d1
 
 Of the 810 header files, 691 open with a `//` comment, 102 source modules have none, 15 open with a JSDoc block that
 has no `@packageDocumentation`, 1 with a `/* */` block, and 1 vendored component has its `//` header after
-`"use client"` (`data-grid.tsx`). These agree with SPEC's counts on `62379396` within what main gained since.
+`"use client"` (`data-grid.tsx`). These agree with SPEC's counts on `62379396` within what main gained since. The
+six files main gained after that count (by #112 and #119, merged in at `e3ab24c9`) are not ledgered: each had a `//`
+header, now the same words as JSDoc with `@packageDocumentation`, so no new file starts in a ledger.
 
 Checked: each law's test (`packages/tooling/tool/cli/test/IdiomRules.test.ts`) refuses a broken case and passes a
 good one, for each case the acceptance names (a `.length` compared with zero, negated and used as a condition,

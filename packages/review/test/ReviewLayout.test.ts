@@ -12,7 +12,6 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import {
   act,
-  type Action,
   askFor,
   count,
   decisionsLeft,
@@ -24,7 +23,9 @@ import {
   visible,
   workList
 } from "@inventory/review/ReviewDraft"
-import { planColumns, priorityOf, type SizedColumn } from "../src/internal/sizing.ts"
+import type { Action } from "@inventory/review/ReviewDraft"
+import { planColumns, priorityOf } from "../src/internal/sizing.ts"
+import type { SizedColumn } from "../src/internal/sizing.ts"
 import { ReviewRow } from "@inventory/review/ReviewTypes"
 import type { ReviewState } from "@inventory/review/ReviewTypes"
 import { defaultReviewWords } from "@inventory/review/ReviewWords"

@@ -21,7 +21,8 @@ import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
-import { err, type Line, out } from "../../Report.schema.ts"
+import { err, out } from "../../Report.schema.ts"
+import type { Line } from "../../Report.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 
 const $I = $RepoCliId.create("commands/Infra/PlanCheck.rules")

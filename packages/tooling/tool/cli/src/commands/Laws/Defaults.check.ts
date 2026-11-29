@@ -52,9 +52,12 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import { Repo } from "../../Repo.service.ts"
 import { scratchpadFolder } from "../../Repo.schema.ts"
-import { err, type Line, out } from "../../Report.schema.ts"
-import { DefaultsKind, type DefaultsPlace, readDefaults, whatIsCounted } from "./internal/defaultsCode.ts"
-import { type AtBase, atBase } from "./internal/ledger.ts"
+import { err, out } from "../../Report.schema.ts"
+import type { Line } from "../../Report.schema.ts"
+import { DefaultsKind, readDefaults, whatIsCounted } from "./internal/defaultsCode.ts"
+import type { DefaultsPlace } from "./internal/defaultsCode.ts"
+import { atBase } from "./internal/ledger.ts"
+import type { AtBase } from "./internal/ledger.ts"
 
 const $I = $RepoCliId.create("commands/Laws/Defaults.rules")
 

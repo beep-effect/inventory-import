@@ -15,12 +15,12 @@ import * as O from "effect/Option"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as HttpApiError from "effect/http-api/HttpApiError"
 import { vi } from "vitest"
-import {
-  type ConfirmRequest,
-  type DecisionDelta,
-  decisionFromFlags,
-  type SaveRequest,
-  type DecidedSince
+import { decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+import type {
+  ConfirmRequest,
+  DecisionDelta,
+  SaveRequest,
+  DecidedSince
 } from "@inventory/catalog-contract/Import/Decision.payload"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"

@@ -27,15 +27,13 @@ import {
   production,
   ProductionPlan,
   ProductionStageName,
-  type SettingSource,
   StageKind,
-  type StagePlan,
   StagingPlan,
   StagingStageName,
   TestPlan,
-  TestStageName,
-  type TestPassword
+  TestStageName
 } from "./Stage.schema.ts"
+import type { SettingSource, StagePlan, TestPassword } from "./Stage.schema.ts"
 import { $InfraId } from "./internal/identity.ts"
 
 const $I = $InfraId.create("StagePlan")
