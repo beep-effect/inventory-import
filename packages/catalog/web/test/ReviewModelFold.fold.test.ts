@@ -46,6 +46,7 @@ import { Catalog, CatalogHandlers } from "@inventory/catalog-domain/Catalog.mode
 import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import * as ReviewFold from "@inventory/catalog-domain/Review/ReviewFold.rules"
+import { GroupRows } from "@inventory/catalog-domain/Review/values/GroupRows.value"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import {
@@ -93,7 +94,7 @@ const reviewColumns: ReadonlyArray<ReviewColumn> = []
 type Patch = ReviewFold.Patch
 type Part = ReviewFold.Part
 type GroupUnit = ReviewFold.GroupUnit
-const { Patch, GroupPatches, GroupRows } = ReviewFold
+const { Patch, GroupPatches } = ReviewFold
 const samePatch = S.toEquivalence(Patch)
 
 const undecided = ReviewDecision.make({})

@@ -26,7 +26,7 @@ import * as GroupState from "../src/Group/Group.state.ts"
 import * as RowState from "../src/Row/Row.state.ts"
 import { Level } from "../src/values/Level.value.ts"
 import { ItemRowWrite } from "../src/Item/ItemRowStore.port.ts"
-import { DraftWrite } from "../src/Draft/DraftStore.port.ts"
+import { DraftWrite } from "../src/Draft/values/DraftWrite.value.ts"
 
 describe("generates only valid values", () => {
   it.prop("Step", [Arbitrary.schema(Step)], ([value]) => {

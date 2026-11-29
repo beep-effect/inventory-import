@@ -49,19 +49,19 @@ import { ColumnsText } from "../Import/values/FieldColumns.value.ts"
 import type { OutOfForce } from "../Import/values/OutOfForce.value.ts"
 import { TakenBack } from "../Import/values/TakenBack.value.ts"
 import { itemsOfRow } from "../Review/Review.rules.ts"
-import { GroupPatches, GroupRows } from "../Review/ReviewFold.rules.ts"
+import { GroupPatches } from "../Review/ReviewFold.rules.ts"
 import type { Part } from "../Review/ReviewFold.rules.ts"
+import { GroupRows } from "../Review/values/GroupRows.value.ts"
 import { RowKey } from "../values/RowKey.id.ts"
-import type { DraftCompared, DraftStanding } from "./DraftStore.port.ts"
-import {
-  DecisionRow,
-  DraftFact,
-  DraftPlace,
-  DraftStore,
-  DraftWrite,
-  HistoryRow,
-  InputPlace
-} from "./DraftStore.port.ts"
+import type { DraftCompared } from "./DraftStore.port.ts"
+import { DraftStore } from "./DraftStore.port.ts"
+import { DecisionRow } from "./values/DecisionRow.value.ts"
+import { DraftFact } from "./values/DraftFact.value.ts"
+import { DraftPlace } from "./values/DraftPlace.value.ts"
+import type { DraftStanding } from "./values/DraftStanding.value.ts"
+import { DraftWrite } from "./values/DraftWrite.value.ts"
+import { HistoryRow } from "./values/HistoryRow.value.ts"
+import { InputPlace } from "./values/InputPlace.value.ts"
 
 /**
  * **Details**

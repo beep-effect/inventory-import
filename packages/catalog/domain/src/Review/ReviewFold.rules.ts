@@ -84,11 +84,6 @@ export const GroupPatches = Patch.pipe(S.Array, S.fromJsonString).annotate({
   description: "A group's distinct patches, as the text the group holds"
 })
 
-/** A group's `rows` text: the rows that got each patch, in the order of `GroupPatches`, as JSON. */
-export const GroupRows = S.String.pipe(S.Array, S.Array, S.fromJsonString).annotate({
-  description: "The rows that got each of a group's patches, as the text the group holds"
-})
-
 /**
  * The rows one patch of a group names, as its text holds them: each once, in the order of their ids' text. A press
  * hands its rows on in the order it wrote them; written through this, the same rows in any order, named any number of

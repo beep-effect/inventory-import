@@ -18,11 +18,11 @@ import {
   fold,
   foldRow,
   GroupPatches,
-  GroupRows,
   Patch,
   patchesOver
 } from "@inventory/catalog-domain/Review/ReviewFold.rules"
 import type { GroupUnit, Instances, Part } from "@inventory/catalog-domain/Review/ReviewFold.rules"
+import { GroupRows } from "@inventory/catalog-domain/Review/values/GroupRows.value"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"

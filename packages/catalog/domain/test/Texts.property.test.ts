@@ -32,7 +32,8 @@ import {
   NoneOnPurpose,
   NotMatched
 } from "../src/Import/values/FieldColumns.value.ts"
-import { GroupPatches, GroupRows, Patch, rowsOf } from "../src/Review/ReviewFold.rules.ts"
+import { GroupPatches, Patch, rowsOf } from "../src/Review/ReviewFold.rules.ts"
+import { GroupRows } from "../src/Review/values/GroupRows.value.ts"
 import { NO_DECISION } from "../src/Row/Row.state.ts"
 import { Flags } from "../src/values/Flags.value.ts"
 import { Patch as PatchText } from "../src/values/Patch.value.ts"
