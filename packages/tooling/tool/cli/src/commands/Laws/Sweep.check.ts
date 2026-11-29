@@ -27,6 +27,7 @@ import { exceptedIn, listedFiles, readListed } from "./internal/listed.ts"
 import type { ListedSpec } from "./internal/listed.ts"
 import {
   dualGeneratorsSpec,
+  dualPlainSpec,
   fnReturnSpec,
   opaqueStructsSpec,
   schemaTypesSpec,
@@ -38,12 +39,16 @@ const $I = $RepoCliId.create("commands/Laws/Sweep.check")
 
 const pretty = S.encodeEffect(S.fromJsonString(S.Unknown, { space: 2 }))
 
-/** The laws the sweep reads; each ledger it emptied is deleted, and the law then allows only its exceptions. */
+/**
+ * The laws the sweep reads; each ledger it emptied is deleted, and the law then allows only its exceptions. The
+ * widened dual law's ledger is the one still held (goals/dual-everywhere), so `laws lower` lowers it.
+ */
 export const sweptSpecs: ReadonlyArray<ListedSpec> = [
   serviceShapeSpec,
   fnReturnSpec,
   dualSpec,
   dualGeneratorsSpec,
+  dualPlainSpec,
   schemaTypesSpec,
   opaqueStructsSpec
 ]

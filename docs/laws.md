@@ -89,7 +89,9 @@ profile, its copied tests included, with no override.
   service's shape is a named `XShape` interface and each layer names its members, `const member: XShape["member"] = …`
   then `return X.of({ member, … })` (`service-shape:check`); every `Effect.fn` and `Effect.fnUntraced` generator
   states `Effect.fn.Return<A, E, R>` (`fn-return:check`); every named generator of two values or more is `dual`, its
-  subject first (`dual:check`, beside its older rule on helpers that name their subject); every exported schema
+  subject first, and so is every plain function named at module scope but a React hook (`dual:check`, beside its
+  older rule on helpers that name their subject; the plain functions' ledger, `ledgers/dual.json`, only falls until
+  goals/dual-everywhere deletes it); every exported schema
   exports its type and a written-out `Encoded` under its own name, and no code writes `typeof X.Type` or
   `typeof X.Encoded` but R4's own line and the drift test (`schema-types:check`); no named `S.Struct` or
   `S.TaggedStruct`, each an `S.Opaque` class (`opaque-structs:check`); and each package whose schemas write `Encoded`
@@ -139,8 +141,8 @@ profile, its copied tests included, with no override.
 (`{ concurrency: 1 }` keeps them sequential); no `yield*` inside a call's arguments (yield, then call); time from
 `Clock` or `DateTime`, randomness from `Random`, ids from `effect/crypto/SecureRandom`, logs through `Effect.log`, never
 `console`; service keys that follow the package and path (`"@inventory/app/server/Activities"`, as the
-`deterministicKeys` rule derives it); a two-argument exported helper is dual (data-first and pipeable, `dual` from
-`effect/Function`; see `hasRole`). Schema classes carry a brand and are built with `.make`.
+`deterministicKeys` rule derives it); a function named at module scope of two values or more is dual (data-first and pipeable, `dual` from
+`effect/Function`; see `hasRole`; `dual:check`). Schema classes carry a brand and are built with `.make`.
 
 **Where a file sits and how it is read**, two laws over the registry of kinds
 (`packages/tooling/tool/cli/src/commands/Laws/Kinds.schema.ts`; the layers and the endings each holds are in
