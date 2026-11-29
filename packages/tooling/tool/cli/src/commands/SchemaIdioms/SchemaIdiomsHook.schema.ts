@@ -23,6 +23,15 @@ export class SchemaIdiomEditHookInput extends S.Opaque<SchemaIdiomEditHookInput,
   )
 ) {}
 
+/** `SchemaIdiomEditHookInput` as it is written. */
+export declare namespace SchemaIdiomEditHookInput {
+  export interface Encoded {
+    readonly session_id: string
+    readonly tool_name: "Edit"
+    readonly tool_input: { readonly file_path: string; readonly new_string: string }
+  }
+}
+
 /** The fields the hook reads from a Write payload. */
 export class SchemaIdiomWriteHookInput extends S.Opaque<SchemaIdiomWriteHookInput, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -38,6 +47,15 @@ export class SchemaIdiomWriteHookInput extends S.Opaque<SchemaIdiomWriteHookInpu
     })
   )
 ) {}
+
+/** `SchemaIdiomWriteHookInput` as it is written. */
+export declare namespace SchemaIdiomWriteHookInput {
+  export interface Encoded {
+    readonly session_id: string
+    readonly tool_name: "Write"
+    readonly tool_input: { readonly file_path: string; readonly content: string }
+  }
+}
 
 const HookToolName = LiteralKit(["Edit", "Write"])
 
@@ -59,6 +77,11 @@ export const SchemaIdiomHookInput = HookToolName.mapMembers(() =>
  */
 export type SchemaIdiomHookInput = typeof SchemaIdiomHookInput.Type
 
+/** `SchemaIdiomHookInput` as it is written. */
+export declare namespace SchemaIdiomHookInput {
+  export type Encoded = SchemaIdiomEditHookInput.Encoded | SchemaIdiomWriteHookInput.Encoded
+}
+
 /** The advisory context sent to Claude Code. */
 export class SchemaIdiomHookOutput extends S.Opaque<SchemaIdiomHookOutput, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -75,13 +98,31 @@ export class SchemaIdiomHookOutput extends S.Opaque<SchemaIdiomHookOutput, { rea
   )
 ) {}
 
+/** `SchemaIdiomHookOutput` as it is written. */
+export declare namespace SchemaIdiomHookOutput {
+  export interface Encoded {
+    readonly hookSpecificOutput: { readonly hookEventName: "PostToolUse"; readonly additionalContext: string }
+  }
+}
+
 const SeenHints = S.Array(S.String.pipe(S.annotateKey({ description: "A stored state entry" }))).pipe(
   $I.annoteSchema("SeenHints", {
     description: "Entries of the hint state file, oldest first; only SHA-256 digest entries are kept."
   })
 )
 
+/** The hint state file's entries, read from and written as JSON text. */
 export const SeenHintsJson = S.fromJsonString(SeenHints)
+
+/**
+ * @category models
+ */
+export type SeenHintsJson = typeof SeenHintsJson.Type
+
+/** `SeenHintsJson` as it is written. */
+export declare namespace SeenHintsJson {
+  export type Encoded = string
+}
 
 export const HintKey = S.Tuple([
   S.String.pipe(S.annotateKey({ description: "The Claude Code session" })),
@@ -93,6 +134,16 @@ export const HintKey = S.Tuple([
     description: "The (session, file, field, kind) tuple a shown hint is remembered by, before it is digested."
   })
 )
+
+/**
+ * @category models
+ */
+export type HintKey = typeof HintKey.Type
+
+/** `HintKey` as it is written. */
+export declare namespace HintKey {
+  export type Encoded = readonly [string, string, string, SchemaIdiomKind.Encoded]
+}
 
 const Sha256Hex = S.String.check(S.isPattern(/^[0-9a-f]{64}$/))
 

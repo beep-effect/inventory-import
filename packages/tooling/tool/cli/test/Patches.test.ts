@@ -8,6 +8,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
@@ -31,6 +32,7 @@ import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 import type { Tree } from "./support/tree.ts"
+import type { RepoError } from "../src/Cli.errors.ts"
 
 const header = (appliesTo: string, fields: Readonly<Record<string, string>> = {}) =>
   A.join(
@@ -92,18 +94,29 @@ const kept = (commits: Readonly<Record<string, string>>, files: Tree = {}): Tree
 })
 
 /** Packs each staged folder into its kept file, then runs the rule. */
-const packed = Effect.fnUntraced(function* <Value, E>(
-  commits: ReadonlyArray<string>,
-  rule: Effect.Effect<Value, E, Repo>
-) {
-  const repo = yield* Repo
-  yield* Effect.forEach(
-    commits,
-    (commit) => repo.run("tar", ["-czf", `vendor/left-${commit}.tgz`, "-C", `stage/${commit}`, "package"]),
-    { concurrency: 1, discard: true }
-  )
-  return yield* rule
-})
+const packed: {
+  <Value, E>(
+    rule: Effect.Effect<Value, E, Repo>
+  ): (commits: ReadonlyArray<string>) => Effect.Effect<Value, RepoError | E, Repo>
+  <Value, E>(
+    commits: ReadonlyArray<string>,
+    rule: Effect.Effect<Value, E, Repo>
+  ): Effect.Effect<Value, RepoError | E, Repo>
+} = dual(
+  2,
+  Effect.fnUntraced(function* <Value, E>(
+    commits: ReadonlyArray<string>,
+    rule: Effect.Effect<Value, E, Repo>
+  ): Effect.fn.Return<Value, RepoError | E, Repo> {
+    const repo = yield* Repo
+    yield* Effect.forEach(
+      commits,
+      (commit) => repo.run("tar", ["-czf", `vendor/left-${commit}.tgz`, "-C", `stage/${commit}`, "package"]),
+      { concurrency: 1, discard: true }
+    )
+    return yield* rule
+  })
+)
 
 const checked = Effect.map(patchesCheck(), (findings) => printed(render(patchesCheckSentence)(findings)))
 
@@ -520,7 +533,9 @@ describe("patches prove", () => {
 
 describe("a package with one patch left out, for a proof", () => {
   const second = header("vendor/left-aaa.tgz") + otherDiff("x", "y")
-  const without = Effect.fnUntraced(function* (out: string) {
+  const without = Effect.fnUntraced(function* (
+    out: string
+  ): Effect.fn.Return<readonly [string, string, ReadonlyArray<string>], RepoError, Repo> {
     const repo = yield* Repo
     const { sets } = yield* readPatches()
     const into = repo.join(repo.root, "proof/node_modules/left")
@@ -556,7 +571,9 @@ describe("a package with one patch left out, for a proof", () => {
 })
 
 describe("a package without its patches, for a proof", () => {
-  const unpatched = Effect.fnUntraced(function* (appliesTo: string) {
+  const unpatched = Effect.fnUntraced(function* (
+    appliesTo: string
+  ): Effect.fn.Return<readonly [boolean, string], RepoError, Repo> {
     const repo = yield* Repo
     const { sets } = yield* readPatches()
     const into = repo.join(repo.root, "proof/node_modules/left")
