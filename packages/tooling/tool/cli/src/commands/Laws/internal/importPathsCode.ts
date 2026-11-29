@@ -15,7 +15,6 @@
  */
 import * as A from "effect/Array"
 import * as HashSet from "effect/HashSet"
-import * as Order from "effect/Order"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
@@ -24,6 +23,7 @@ import { ImportFault, RepairLeft } from "../EffectImports.schema.ts"
 import { resolveExport } from "../Boundaries.check.ts"
 import {
   childOf as child,
+  editedText,
   isDeclaration as declares,
   isPropertyName as isName,
   nameOf,
@@ -34,7 +34,7 @@ import {
   typeIs,
   walkTree as walk
 } from "./effectImportsCode.ts"
-import type { Node } from "./effectImportsCode.ts"
+import type { Node } from "./tryCode.ts"
 import type { Hit } from "./effectImportsJudge.ts"
 
 /** One workspace package: its name, its folder from the root, and its `exports`. */
@@ -43,6 +43,18 @@ export interface Owner {
   readonly dir: string
   readonly exports: Readonly<Record<string, unknown>>
 }
+
+/**
+ * A workspace as an `Owner`, when its `package.json` names it: its folder from the root (`dir`, as given) and its
+ * exports. One with no name owns its files but no name to be imported by.
+ */
+export const asOwner = (workspace: {
+  readonly dir: string
+  readonly manifest: { readonly name?: unknown; readonly exports?: Readonly<Record<string, unknown>> | undefined }
+}): ReadonlyArray<Owner> =>
+  workspace.manifest.name === undefined
+    ? []
+    : [{ name: String(workspace.manifest.name), dir: workspace.dir, exports: { ...workspace.manifest.exports } }]
 
 /** What the rules read besides the file: the packages, the files there are, and the app's web code. */
 export interface Layout {
@@ -184,59 +196,73 @@ const fileOfName = (owner: Owner, specifier: string): O.Option<string> =>
 const isOwnName = (owner: Owner, specifier: string): boolean =>
   specifier === owner.name || Str.startsWith(`${owner.name}/`)(specifier)
 
-/** The specifier one import should name instead, by IM-4, IM-5 or IM-8, as a fault and its replacement. */
-const pathFault = (layout: Layout, file: string, specifier: string): O.Option<readonly [ImportFault, string]> => {
-  const owner = ownerOf(layout, file)
-  if (O.isNone(owner)) return O.none()
-  const { dir } = owner.value
-  // An app's files are reached by their paths: what it exports is for other apps' tests and builds (IM-4, IM-5).
-  const aPackage = Str.startsWith("packages/")(dir)
-  // IM-4: a test into its package's src, at a file the package exports.
-  if (aPackage && Str.startsWith(`${dir}/test/`)(file) && isRelative(specifier)) {
-    return O.flatMap(O.filter(fileOf(layout, file, specifier), Str.startsWith(`${dir}/src/`)), (target) =>
-      O.map(
-        exportedAs(owner.value, target),
-        (name) => [ImportFault.cases.TestRelative.make({ source: specifier, write: name }), name] as const
+type PathFault = O.Option<readonly [ImportFault, string]>
+
+/** IM-4: a package's test into its own src, at a file the package exports, by the name it exports it under. */
+const testFault = (layout: Layout, owner: Owner, file: string, specifier: string): PathFault =>
+  Str.startsWith(`${owner.dir}/test/`)(file) && isRelative(specifier)
+    ? O.flatMap(O.filter(fileOf(layout, file, specifier), Str.startsWith(`${owner.dir}/src/`)), (target) =>
+        O.map(
+          exportedAs(owner, target),
+          (name) => [ImportFault.cases.TestRelative.make({ source: specifier, write: name }), name] as const
+        )
       )
-    )
-  }
-  // IM-5: the package's src by its own name.
-  if (
-    aPackage &&
-    Str.startsWith(`${dir}/src/`)(file) &&
-    isOwnName(owner.value, specifier) &&
-    !A.some(layout.aliased, (folder) => Str.startsWith(folder)(file))
-  ) {
-    const write = O.getOrElse(
-      O.map(fileOfName(owner.value, specifier), (target) => relativeTo(dirOf(file), target)),
-      () => ""
-    )
-    return O.some([ImportFault.cases.OwnName.make({ source: specifier, write }), write] as const)
-  }
-  // IM-8: the app's web code.
-  if (Str.startsWith(`${layout.web}/`)(file)) {
-    const target = Str.startsWith("@/")(specifier)
+    : O.none()
+
+/** IM-5: a package's src by the package's own name, outside the shadcn components' aliased folders. */
+const ownNameFault = (layout: Layout, owner: Owner, file: string, specifier: string): PathFault => {
+  if (!Str.startsWith(`${owner.dir}/src/`)(file) || !isOwnName(owner, specifier)) return O.none()
+  if (A.some(layout.aliased, (folder) => Str.startsWith(folder)(file))) return O.none()
+  const write = O.getOrElse(
+    O.map(fileOfName(owner, specifier), (target) => relativeTo(dirOf(file), target)),
+    () => ""
+  )
+  return O.some([ImportFault.cases.OwnName.make({ source: specifier, write }), write] as const)
+}
+
+/** The file an import of the app's web code reaches inside that code, by `@/` or by a relative path. */
+const webTarget = (layout: Layout, file: string, specifier: string): O.Option<string> =>
+  O.filter(
+    Str.startsWith("@/")(specifier)
       ? fileOf(layout, `${layout.web}/x`, `./${Str.slice(2)(specifier)}`)
       : isRelative(specifier)
         ? fileOf(layout, file, specifier)
-        : O.none()
-    return O.flatMap(
-      O.filter(target, Str.startsWith(`${layout.web}/`)),
-      (found): O.Option<readonly [ImportFault, string]> => {
-        const write =
-          dirOf(found) === dirOf(file)
-            ? `./${Str.slice(dirOf(found).length + 1)(found)}`
-            : Str.startsWith("../")(specifier) || Str.startsWith("@/")(specifier)
-              ? `@/${Str.replace(/\.(m?ts|tsx)$/, "")(Str.slice(layout.web.length + 1)(found))}`
-              : specifier
-        return write === specifier
-          ? O.none()
-          : O.some([ImportFault.cases.AppPath.make({ source: specifier, write }), write] as const)
-      }
-    )
-  }
-  return O.none()
+        : O.none(),
+    Str.startsWith(`${layout.web}/`)
+  )
+
+/** What IM-8 writes for an import of `found`: `./` with the extension beside, else `@/` without it. */
+const webWrite = (layout: Layout, file: string, specifier: string, found: string): string => {
+  if (dirOf(found) === dirOf(file)) return `./${Str.slice(dirOf(found).length + 1)(found)}`
+  const leaves = Str.startsWith("../")(specifier) || Str.startsWith("@/")(specifier)
+  return leaves ? `@/${Str.replace(/\.(m?ts|tsx)$/, "")(Str.slice(layout.web.length + 1)(found))}` : specifier
 }
+
+/** IM-8: the app's web code, `@/` without the extension when an import leaves its folder, `./` with it beside. */
+const appFault = (layout: Layout, file: string, specifier: string): PathFault => {
+  if (!Str.startsWith(`${layout.web}/`)(file)) return O.none()
+  return O.flatMap(webTarget(layout, file, specifier), (found): PathFault => {
+    const write = webWrite(layout, file, specifier, found)
+    return write === specifier
+      ? O.none()
+      : O.some([ImportFault.cases.AppPath.make({ source: specifier, write }), write] as const)
+  })
+}
+
+/**
+ * The specifier one import should name instead, by IM-4, IM-5 or IM-8, as a fault and its replacement. An app's files
+ * are reached by their paths: what it exports is for other apps' tests and builds, so IM-4 and IM-5 read packages only.
+ */
+const pathFault = (layout: Layout, file: string, specifier: string): PathFault =>
+  O.match(ownerOf(layout, file), {
+    onNone: () => O.none(),
+    onSome: (owner) =>
+      Str.startsWith("packages/")(owner.dir)
+        ? O.orElse(testFault(layout, owner, file, specifier), () =>
+            O.orElse(ownNameFault(layout, owner, file, specifier), () => appFault(layout, file, specifier))
+          )
+        : appFault(layout, file, specifier)
+  })
 
 /** The string node each import, re-export or `import(…)` of the file names its module by. */
 const specifierNodes = (program: Node): ReadonlyArray<Node> => {
@@ -322,12 +348,50 @@ export const judgePaths =
     return A.appendAll(paths, reactFaults(program))
   }
 
-const latestFirst = Order.mapInput(Order.flip(Order.Number), (edit: { readonly start: number }) => edit.start)
-
 interface Edit {
   readonly start: number
   readonly end: number
   readonly replacement: string
+}
+
+/**
+ * What one identifier is to the React repair: a module's name bound by something other than its own imports
+ * (`clash`), a picked name declared again (`shadowed`), a use to write through the module (`reference`), or none.
+ */
+type Seen = "clash" | "shadowed" | "reference" | "none"
+
+/** A picked name met under a parent: its own name in a property is none, a declaration of it is shadowed. */
+const renamedAs = (node: Node, above: Node): Seen => {
+  if (isName(node, above)) return "none"
+  return declares(node, above) || above.type === "ExportSpecifier" ? "shadowed" : "reference"
+}
+
+/** A name an import binds: a clash when it is a module's name and the import is not one the repair rewrites. */
+const importedAs = (
+  scope: { readonly declarations: ReadonlyArray<Node>; readonly used: ReadonlyArray<string> },
+  name: string,
+  specifier: Node
+): Seen =>
+  A.contains(scope.used, name) && !A.some(scope.declarations, (one) => A.contains(nodes(one["specifiers"]), specifier))
+    ? "clash"
+    : "none"
+
+const seenAs = (
+  scope: {
+    readonly declarations: ReadonlyArray<Node>
+    readonly used: ReadonlyArray<string>
+    readonly renames: Readonly<Record<string, string>>
+  },
+  node: Node,
+  above: Node | undefined
+): Seen => {
+  const name = nameOf(node)
+  if (above === undefined) return R.has(scope.renames, name) ? "reference" : "none"
+  if (typeIs(above, "ImportSpecifier", "ImportDefaultSpecifier", "ImportNamespaceSpecifier")) {
+    return importedAs(scope, name, above)
+  }
+  if (A.contains(scope.used, name) && declares(node, above)) return "clash"
+  return R.has(scope.renames, name) ? renamedAs(node, above) : "none"
 }
 
 /** Each React import made whole, and each name it brought written through the module's name. */
@@ -368,24 +432,17 @@ const reactEdits = (
   )
   // A module's name must be free: bound by nothing but its own imports.
   const used = A.dedupe(A.map(wrong, (declaration) => reactNames[O.getOrElse(sourceOf(declaration), () => "")] ?? ""))
-  let clash = false
-  let shadowed: ReadonlyArray<string> = []
-  let references: ReadonlyArray<{ readonly node: Node; readonly parent: O.Option<Node> }> = []
+  let seen: ReadonlyArray<{ readonly node: Node; readonly parent: O.Option<Node>; readonly as: Seen }> = []
   walk(program, O.none(), (node, parent) => {
-    const above = O.getOrUndefined(parent)
     if (!typeIs(node, "Identifier", "JSXIdentifier")) return
-    if (above !== undefined && typeIs(above, "ImportSpecifier", "ImportDefaultSpecifier", "ImportNamespaceSpecifier")) {
-      const declaration = A.findFirst(declarations, (one) => A.contains(nodes(one["specifiers"]), above))
-      if (A.contains(used, nameOf(node)) && O.isNone(declaration)) clash = true
-      return
-    }
-    if (above !== undefined && A.contains(used, nameOf(node)) && declares(node, above)) clash = true
-    if (!R.has(renames, nameOf(node))) return
-    if (above !== undefined && isName(node, above)) return
-    if (above !== undefined && (declares(node, above) || above.type === "ExportSpecifier")) {
-      shadowed = A.append(shadowed, nameOf(node))
-    } else references = A.append(references, { node, parent })
+    seen = A.append(seen, { node, parent, as: seenAs({ declarations, used, renames }, node, O.getOrUndefined(parent)) })
   })
+  const clash = A.some(seen, (one) => one.as === "clash")
+  const shadowed = A.map(
+    A.filter(seen, (one) => one.as === "shadowed"),
+    (one) => nameOf(one.node)
+  )
+  const references = A.filter(seen, (one) => one.as === "reference")
   if (clash) return { edits: [], left: [RepairLeft.cases.SharedName.make({})] }
   if (A.isReadonlyArrayNonEmpty(shadowed)) {
     return {
@@ -449,16 +506,8 @@ export const repairPaths =
       })
     )
     const react = reactEdits(program, source)
-    const sorted = A.sort(A.appendAll(pathEdits, react.edits), latestFirst)
-    const overlapping = A.some(sorted, (edit, index) => {
-      const before = sorted[index - 1]
-      return index > 0 && before !== undefined && edit.end > before.start
+    return O.match(editedText(source, A.appendAll(pathEdits, react.edits)), {
+      onNone: () => ({ text: source, left: [RepairLeft.cases.Overlap.make({})] }),
+      onSome: (text) => ({ text, left: react.left })
     })
-    if (overlapping) return { text: source, left: [RepairLeft.cases.Overlap.make({})] }
-    const text = A.reduce(
-      sorted,
-      source,
-      (so, edit) => Str.slice(0, edit.start)(so) + edit.replacement + Str.slice(edit.end)(so)
-    )
-    return { text, left: react.left }
   }

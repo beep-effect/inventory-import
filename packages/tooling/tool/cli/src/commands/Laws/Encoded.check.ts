@@ -21,8 +21,7 @@ import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { err, out } from "../../Report.schema.ts"
 import type { Line } from "../../Report.schema.ts"
-import { exportName } from "./internal/importPathsCode.ts"
-import type { Owner } from "./internal/importPathsCode.ts"
+import { asOwner, exportName } from "./internal/importPathsCode.ts"
 import { hashedKitFiles } from "./internal/kit.ts"
 import { writtenEncodeds } from "./internal/shapesCode.ts"
 import { parsedAs } from "./internal/tryCode.ts"
@@ -175,16 +174,8 @@ export const encodedTests = Effect.fn("Encoded.encodedTests")(function* (
     A.last(A.filter(packages, (folder) => Str.startsWith(`${folder}/`)(file)))
   // What each package exports: a test imports an exported file by the package's name (imports.md, IM-4).
   const workspaces = yield* repo.workspaces
-  const owners = A.flatMap(workspaces, (workspace): ReadonlyArray<Owner> =>
-    workspace.manifest.name === undefined
-      ? []
-      : [
-          {
-            name: String(workspace.manifest.name),
-            dir: repo.relative(workspace.dir, repo.root),
-            exports: { ...workspace.manifest.exports }
-          }
-        ]
+  const owners = A.flatMap(workspaces, (workspace) =>
+    asOwner({ dir: repo.relative(workspace.dir, repo.root), manifest: workspace.manifest })
   )
   const found = yield* Effect.forEach(
     packages,

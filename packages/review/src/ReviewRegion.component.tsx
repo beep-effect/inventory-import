@@ -389,7 +389,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
       // On a phone the tabs stand apart and wrap onto a second line: every one is on screen, none past its edge.
       {...(narrow ? { spacing: 1, className: "w-full flex-wrap" } : {})}
     >
-      {filters.map((entry) =>
+      {A.map(filters, (entry) =>
         narrow ? (
           // On a phone the count goes under its words. A tab is never narrower than its words ("Needs a decision"
           // is read whole); the tabs of a line share its width.
@@ -411,7 +411,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
 
   // Which columns show: the data table's own column toggle, on the review's one table instance. Which file column
   // fed each field is the Match step's to say: the button beside it goes there, amber while a field has no column.
-  const unmatched = columns.filter((column) => O.exists(column.match, isColumnMatchUnmatched)).length
+  const unmatched = A.filter(columns, (column) => O.exists(column.match, isColumnMatchUnmatched)).length
   const matchButton =
     props.onShowMatching === undefined ? null : (
       <ToolButton
@@ -440,7 +440,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
   // region's own atom (`shown`), not by the table.
   const filterMenu = A.isReadonlyArrayEmpty(facets) ? null : (
     <>
-      {facets.map((facet) =>
+      {A.map(facets, (facet) =>
         O.match(O.fromUndefinedOr(table.getColumn(facet.column.id)), {
           onNone: () => null,
           onSome: (column) => (
@@ -453,13 +453,17 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
                 pick: (next: unknown) =>
                   setFacetPicked((before) => ({
                     ...before,
-                    [facet.column.id]: Array.isArray(next)
+                    [facet.column.id]: A.isArray(next)
                       ? A.filter(next, (value): value is string => typeof value === "string")
                       : []
                   }))
               })}
               title={facet.column.label}
-              options={facet.options.map((option) => ({ label: option.label, value: option.key, count: option.n }))}
+              options={A.map(facet.options, (option) => ({
+                label: option.label,
+                value: option.key,
+                count: option.n
+              }))}
               multiple
             />
           )
@@ -600,7 +604,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
   const facts = A.isReadonlyArrayNonEmpty(props.summary) ? props.summary : [`${whole.format(counts.total)} rows`]
   const titleLine = (
     <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-muted-foreground">
-      <span className="min-w-0">{facts.join(" · ")}</span>
+      <span className="min-w-0">{A.join(facts, " · ")}</span>
       {counts.applied === 0 ? null : (
         <Button
           variant="quiet"
@@ -627,41 +631,48 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
       ? props.readOnlyNote
       : embedded
         ? ""
-        : [
-            heldLine(counts, words),
-            // The caller's sums are of the rows it will import, so they are said as that.
-            // With nothing to import there is nothing to add up.
-            ...(A.isReadonlyArrayEmpty(totals) || counts.ready === 0
-              ? []
-              : [
-                  `${whole.format(counts.ready)} to import: ${totals.map((total) => `${total.label} ${total.value}`).join(", ")}`
-                ])
-          ]
-            .filter(Str.isNonEmpty)
-            .join(" · ")
+        : A.join(
+            A.filter(
+              [
+                heldLine(counts, words),
+                // The caller's sums are of the rows it will import, so they are said as that.
+                // With nothing to import there is nothing to add up.
+                ...(A.isReadonlyArrayEmpty(totals) || counts.ready === 0
+                  ? []
+                  : [
+                      `${whole.format(counts.ready)} to import: ${A.join(
+                        A.map(totals, (total) => `${total.label} ${total.value}`),
+                        ", "
+                      )}`
+                    ])
+              ],
+              Str.isNonEmpty
+            ),
+            " · "
+          )
 
   // The confirm step's body: what the import carries, by how each row got ready, and the rows it leaves behind as a file.
   const summary = confirmOpen ? (
     <div className="flex flex-col gap-3 text-sm">
       <div className="flex flex-wrap gap-2">
-        {(
+        {A.map(
           [
             ["needs", counts.needs],
             ["cannot", counts.cannot],
             ["out", counts.out],
             ["stored", counts.stored],
             ["ready", counts.ready]
-          ] as const
-        ).map(([id, n]) =>
-          n === 0 ? null : (
-            <Button key={id} variant="outline" size={narrow ? "touch" : "sm"} onClick={() => lookAt(id)}>
-              Show {words[id]} {whole.format(n)}
-            </Button>
-          )
+          ] as const,
+          ([id, n]) =>
+            n === 0 ? null : (
+              <Button key={id} variant="outline" size={narrow ? "touch" : "sm"} onClick={() => lookAt(id)}>
+                Show {words[id]} {whole.format(n)}
+              </Button>
+            )
         )}
       </div>
       <ul className="flex flex-col gap-1">
-        {importSummary(views).map((line) => (
+        {A.map(importSummary(views), (line) => (
           <li key={line.label} className="flex justify-between gap-6">
             <span className="text-muted-foreground">{line.label}</span>
             <span className="tabular-nums">{whole.format(line.count)}</span>

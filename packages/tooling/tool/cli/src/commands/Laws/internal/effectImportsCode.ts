@@ -25,17 +25,9 @@ import {
   shapeOf
 } from "./effectImportsJudge.ts"
 import type { Hit, Installed, Specifier } from "./effectImportsJudge.ts"
+import { isNode } from "./tryCode.ts"
+import type { Node } from "./tryCode.ts"
 
-/** A node of the syntax tree. */
-export type Node = Readonly<Record<string, unknown>> & {
-  readonly type: string
-  readonly start: number
-  readonly end: number
-}
-
-/** Whether a value of the tree is a node, with its place in the text. */
-export const isNode = (value: unknown): value is Node =>
-  P.isObject(value) && P.isString(value["type"]) && P.isNumber(value["start"]) && P.isNumber(value["end"])
 /** The nodes of a list in the tree. */
 export const nodes = (value: unknown): ReadonlyArray<Node> => (A.isArray(value) ? A.filter(value, isNode) : [])
 /** The node under one key. */
@@ -389,18 +381,10 @@ export const repairCode =
         })
       : []
 
-    const sorted = A.sort(A.flatten([importEdits, referenceEdits, commentEdits]), latestFirst)
     // A reference inside a comment that was rewritten whole cannot happen; overlapping edits would be a bug.
-    const overlapping = A.some(sorted, (edit, index) => {
-      const before = sorted[index - 1]
-      return index > 0 && before !== undefined && edit.end > before.start
-    })
-    if (overlapping) return { text: source, left: [RepairLeft.cases.Overlap.make({})] }
-    const edited = A.reduce(
-      sorted,
-      source,
-      (so, edit) => Str.slice(0, edit.start)(so) + edit.replacement + Str.slice(edit.end)(so)
-    )
+    const applied = editedText(source, A.flatten([importEdits, referenceEdits, commentEdits]))
+    if (O.isNone(applied)) return { text: source, left: [RepairLeft.cases.Overlap.make({})] }
+    const edited = applied.value
     // Import statements inside comments.
     const again = parse(path, edited)
     const next = A.reduce(A.sort(again.comments, latestFirst), edited, (so, comment) => {
@@ -460,3 +444,29 @@ export const isDeclaration: {
   (parent: Node): (node: Node) => boolean
   (node: Node, parent: Node): boolean
 } = dual(2, declares)
+
+/**
+ * `source` with `edits` written in, the latest first so each place is read before the text moves; none when two
+ * edits overlap, which would be a bug of the repair that made them.
+ *
+ * @example editedText("ab", [{ start: 0, end: 1, replacement: "x" }]) // O.some("xb")
+ */
+export const editedText: {
+  (edits: ReadonlyArray<Edit>): (source: string) => O.Option<string>
+  (source: string, edits: ReadonlyArray<Edit>): O.Option<string>
+} = dual(2, (source: string, edits: ReadonlyArray<Edit>): O.Option<string> => {
+  const sorted = A.sort(edits, latestFirst)
+  const overlapping = A.some(sorted, (edit, index) => {
+    const before = sorted[index - 1]
+    return index > 0 && before !== undefined && edit.end > before.start
+  })
+  return overlapping
+    ? O.none()
+    : O.some(
+        A.reduce(
+          sorted,
+          source,
+          (so, edit) => Str.slice(0, edit.start)(so) + edit.replacement + Str.slice(edit.end)(so)
+        )
+      )
+})

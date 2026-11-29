@@ -9,6 +9,7 @@
  *
  * @packageDocumentation
  */
+import * as Str from "effect/String"
 import * as S from "effect/Schema"
 import * as A from "effect/Array"
 import type * as DateTime from "effect/DateTime"
@@ -39,7 +40,7 @@ export const progressKey = (scope: ProgressScope): string =>
 
 // Only the separator and the escape character are escaped: injective, and unlike encodeURIComponent it never throws
 // (a lone surrogate in an id made it throw; the property test found it).
-const escapePart = (part: string): string => part.replaceAll("%", "%25").replaceAll(":", "%3A")
+const escapePart = (part: string): string => Str.replaceAll(":", "%3A")(Str.replaceAll("%", "%25")(part))
 
 const $I = $ReviewId.create("SavedProgress")
 

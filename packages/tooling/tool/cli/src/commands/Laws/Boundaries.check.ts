@@ -649,6 +649,22 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* () {
               const testOnly = (imported: string): boolean => code && !A.contains(forCode, imported)
               const testOnlyFinding = (imported: string) =>
                 A.of(BoundariesFinding.cases.TestOnly.make({ where, imported, name }))
+              // What a path alone breaks: into the scratchpad, into an app from outside one, or into another
+              // workspace. A file no package owns (the root's config, docs/, explorations/) has no name to be
+              // imported by, and keeps its path (decision "import organization, round seven").
+              const pathFinding = (specifier: string): O.Option<BoundariesFinding> => {
+                if (intoScratchpad(file, specifier)) {
+                  return O.some(BoundariesFinding.cases.IntoScratchpad.make({ where, specifier }))
+                }
+                if (!Str.startsWith(".")(specifier)) return O.none()
+                if (kind.family !== "app" && Str.includes("apps/")(specifier)) {
+                  return O.some(BoundariesFinding.cases.IntoApps.make({ where, specifier }))
+                }
+                const reached = ownerOf(repo.resolve(repo.dirname(file), Str.replace(/\?.*$/, "")(specifier)))
+                return O.isSome(reached) && reached.value !== workspace.dir
+                  ? O.some(BoundariesFinding.cases.OutOfPackage.make({ where, specifier }))
+                  : O.none()
+              }
               const globbed = A.map(
                 A.filter(named(file, text), (specifier) => intoScratchpad(file, specifier)),
                 (specifier) => BoundariesFinding.cases.IntoScratchpad.make({ where, specifier })
@@ -656,18 +672,8 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* () {
               return A.appendAll(
                 globbed,
                 A.flatMap(readWrittenImports({ file, source: text }), ({ specifier, typeOnly }) => {
-                  if (intoScratchpad(file, specifier)) {
-                    return A.of(BoundariesFinding.cases.IntoScratchpad.make({ where, specifier }))
-                  }
-                  if (kind.family !== "app" && Str.startsWith(".")(specifier) && Str.includes("apps/")(specifier)) {
-                    return A.of(BoundariesFinding.cases.IntoApps.make({ where, specifier }))
-                  }
-                  // Into another workspace; a file no package owns (the root's config, docs/, explorations/) has no
-                  // name to be imported by, and keeps its path (decision "import organization, round seven").
-                  const reached = ownerOf(repo.resolve(repo.dirname(file), Str.replace(/\?.*$/, "")(specifier)))
-                  if (Str.startsWith(".")(specifier) && O.isSome(reached) && reached.value !== workspace.dir) {
-                    return A.of(BoundariesFinding.cases.OutOfPackage.make({ where, specifier }))
-                  }
+                  const byPath = pathFinding(specifier)
+                  if (O.isSome(byPath)) return A.of(byPath.value)
                   const imported = packageOf(specifier)
                   if (imported === name) return A.empty<BoundariesFinding>()
                   if (!R.has(byName, imported)) {

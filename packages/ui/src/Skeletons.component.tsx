@@ -70,22 +70,24 @@ export function PageHeaderSkeleton(props: {
 function CardsSkeleton(props: { readonly lines: number }) {
   return (
     <div aria-hidden className="relative min-h-0 flex-1 overflow-hidden border-y">
-      {Array.from({ length: 6 }, (_, card) => (
+      {A.makeBy(6, (card) => (
         <div key={card} className="flex flex-col gap-1 border-b px-4 py-3">
           <div className="flex h-6 items-center">
             <Skeleton className={card % 2 === 0 ? "h-4 w-2/3" : "h-4 w-1/2"} />
           </div>
           <div className="grid grid-cols-label-value items-center gap-x-3 gap-y-1">
-            {Array.from({ length: props.lines }, (_, line) => (
-              <div key={line} className="contents">
-                <div className="flex h-5 items-center">
-                  <Skeleton className="h-3 w-16" />
-                </div>
-                <div className="flex h-5 items-center">
-                  <Bar seed={card + line} />
-                </div>
-              </div>
-            ))}
+            {props.lines >= 1
+              ? A.makeBy(props.lines, (line) => (
+                  <div key={line} className="contents">
+                    <div className="flex h-5 items-center">
+                      <Skeleton className="h-3 w-16" />
+                    </div>
+                    <div className="flex h-5 items-center">
+                      <Bar seed={card + line} />
+                    </div>
+                  </div>
+                ))
+              : null}
           </div>
         </div>
       ))}
@@ -107,7 +109,7 @@ export function TableSkeleton(props: {
   return (
     <DataTableFrameSkeleton
       caption={props.caption}
-      columns={props.columns.map(({ label, ...column }) => ({ ...column, ...R.getSomes({ label }) }))}
+      columns={A.map(props.columns, ({ label, ...column }) => ({ ...column, ...R.getSomes({ label }) }))}
       {...(props.rows === undefined ? {} : { rows: props.rows })}
     />
   )
@@ -163,21 +165,23 @@ function GridSkeleton({
           </StickyTableRow>
         </StickyTableHeader>
         <StickyTableBody>
-          {Array.from({ length: rows }, (_, row) => (
-            <StickyTableRow key={row} aria-hidden>
-              {A.map(columns, (column, index) =>
-                index === 0 ? (
-                  <StickyTableRowHeader key={index}>
-                    <Bar seed={row + index} />
-                  </StickyTableRowHeader>
-                ) : (
-                  <StickyTableCell key={index} align={column.align}>
-                    <Bar seed={row + index} right={column.align === "right"} />
-                  </StickyTableCell>
-                )
-              )}
-            </StickyTableRow>
-          ))}
+          {rows >= 1
+            ? A.makeBy(rows, (row) => (
+                <StickyTableRow key={row} aria-hidden>
+                  {A.map(columns, (column, index) =>
+                    index === 0 ? (
+                      <StickyTableRowHeader key={index}>
+                        <Bar seed={row + index} />
+                      </StickyTableRowHeader>
+                    ) : (
+                      <StickyTableCell key={index} align={column.align}>
+                        <Bar seed={row + index} right={column.align === "right"} />
+                      </StickyTableCell>
+                    )
+                  )}
+                </StickyTableRow>
+              ))
+            : null}
         </StickyTableBody>
       </StickyTable>
     </StickyTableFrame>
@@ -210,19 +214,19 @@ export function TablePageSkeleton(props: {
 export function ViewsSkeleton(props: { readonly count: number }) {
   return (
     <div className="flex flex-wrap gap-1 px-4 pb-2 sm:px-8">
-      {Array.from({ length: props.count }, (_, index) => (
-        <Skeleton key={index} className="h-8 w-24" />
-      ))}
+      {props.count >= 1 ? A.makeBy(props.count, (index) => <Skeleton key={index} className="h-8 w-24" />) : null}
     </div>
   )
 }
 
 /** Columns for a table whose page has not loaded yet: widths only, as many as such a table usually has. */
 export const someColumns = (count: number): ReadonlyArray<SkeletonColumn> =>
-  Array.from({ length: count }, (_, index) => ({
-    label: O.none(),
-    ...(index === count - 1 ? {} : { width: index === 0 ? 240 : 120 })
-  }))
+  count >= 1
+    ? A.makeBy(count, (index) => ({
+        label: O.none(),
+        ...(index === count - 1 ? {} : { width: index === 0 ? 240 : 120 })
+      }))
+    : []
 
 /**
  * The review while its code or its rows are on their way, in the review's own bands: the title row, the filter row,

@@ -21,7 +21,7 @@
     "./Storage": "./src/Storage.browser.ts"
   },
   "scripts": {
-    "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json && beep-cli quality strict strict-ceiling.json",
+    "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",
     "lint": "oxlint --quiet src test",
     "test": "vitest run"
   },

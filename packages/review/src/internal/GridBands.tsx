@@ -10,8 +10,8 @@ import { CircleHelpIcon, SparklesIcon } from "lucide-react"
 import type * as React from "react"
 import type { GroupActions } from "../ReviewRegion.atoms.ts"
 import { cn } from "cn"
-import * as HashMap from "effect/HashMap"
 import * as A from "effect/Array"
+import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -47,7 +47,7 @@ export function Detail(props: { readonly view: RowView; readonly columns: Readon
   return (
     // Lined up with the row's name: past the expand button and the row number.
     <dl className="flex flex-wrap gap-x-8 gap-y-1.5 py-2 pl-16">
-      {props.columns.map((column) => (
+      {A.map(props.columns, (column) => (
         <div key={column.id} className="flex min-w-0 flex-col">
           <dt className="text-xs text-muted-foreground">
             {column.label}
@@ -136,7 +136,7 @@ export function GroupRow(props: {
   readonly display?: ((value: string) => string) | undefined
 }) {
   const { group } = props
-  const rowIds = group.rowIds.filter((rowId) => !HashSet.has(props.excluded, rowId))
+  const rowIds = A.filter(group.rowIds, (rowId) => !HashSet.has(props.excluded, rowId))
   const n = rowIds.length
   const choices = choicesOf(group)
   const column = O.match(HashMap.get(props.labels, group.column), {
@@ -183,7 +183,7 @@ export function GroupRow(props: {
             aria-label={`Choose for the ${n} ticked rows`}
             orientation={present.length > 2 ? "vertical" : "horizontal"}
           >
-            {present.map((choice) => (
+            {A.map(present, (choice) => (
               <Button
                 key={choice}
                 variant="outline"
@@ -291,7 +291,11 @@ export function GroupRow(props: {
                       group.mixed === true
                         ? "Why this change?"
                         : `Why ${O.match(group.label, { onNone: () => valueWords(group, group.to), onSome: (label) => label })}?`,
-                    onSome: (present) => `Why ${present.map((choice) => valueWords(group, choice)).join(" or ")}?`
+                    onSome: (present) =>
+                      `Why ${A.join(
+                        A.map(present, (choice) => valueWords(group, choice)),
+                        " or "
+                      )}?`
                   })}
                   card
                   about="What the proposal is based on"

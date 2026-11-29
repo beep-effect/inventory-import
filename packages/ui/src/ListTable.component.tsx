@@ -11,9 +11,10 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as A from "effect/Array"
+import * as Order from "effect/Order"
+import * as Str from "effect/String"
 import { createColumnHelper } from "@tanstack/react-table"
 import type { ColumnDef, FilterFn, RowData } from "@tanstack/react-table"
-import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
 import type * as React from "react"
 import { TableSearch } from "./TableSearch.component.tsx"
@@ -82,22 +83,24 @@ const readSearchKey = S.decodeOption(SearchKey)
 const everyWord = <Row extends RowData>(...args: Parameters<FilterFn<DataTableFeatures, Row>>): boolean => {
   const [row, _columnId, filterValue] = args
   const words = O.map(readSearchKey(typeof filterValue === "string" ? filterValue : ""), (text) =>
-    text.split(/\s+/).filter(Str.isNonEmpty)
+    A.filter(Str.split(/\s+/)(text), Str.isNonEmpty)
   )
   if (O.exists(words, A.isReadonlyArrayEmpty)) return true
   // The row's text is put together each time it is asked for, and nothing of it is kept: these lists are held whole
   // and are short (the server sends at most a few thousand rows), and the table keeps each cell's value itself.
   const found = readSearchKey(
-    row.table
-      .getVisibleLeafColumns()
-      .filter((column) => column.getCanGlobalFilter())
-      .map((column) => {
-        const value = row.getValue(column.id)
-        return typeof value === "string" || typeof value === "number" ? String(value) : ""
-      })
-      .join(" ")
+    A.join(
+      A.map(
+        A.filter(row.table.getVisibleLeafColumns(), (column) => column.getCanGlobalFilter()),
+        (column) => {
+          const value = row.getValue(column.id)
+          return typeof value === "string" || typeof value === "number" ? String(value) : ""
+        }
+      ),
+      " "
+    )
   )
-  return O.exists(words, (words) => O.exists(found, (found) => words.every((word) => found.includes(word))))
+  return O.exists(words, (words) => O.exists(found, (found) => A.every(words, (word) => Str.includes(word)(found))))
 }
 
 /** Every value a column has in these rows, with how many rows have it, for its quick filter. */
@@ -107,9 +110,15 @@ const optionsOf = <Row,>(rows: ReadonlyArray<Row>, value: (row: Row) => string |
     const text = String(value(row))
     counts[text] = O.match(R.get(counts, text), { onNone: () => 1, onSome: (count) => count + 1 })
   }
-  return Object.entries(counts)
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([text, count]) => ({ label: Str.isEmpty(text) ? "Not set" : text, value: text, count }))
+  const byLabel = Order.mapInput(
+    Order.make<string>((a, b) => Str.localeCompare(b)(a)),
+    ([text]: [string, number]) => text
+  )
+  return A.map(A.sort(R.toEntries(counts), byLabel), ([text, count]) => ({
+    label: Str.isEmpty(text) ? "Not set" : text,
+    value: text,
+    count
+  }))
 }
 
 type ListInput<Row extends RowData> = {
@@ -137,7 +146,7 @@ const makeList = <Row extends RowData>(input: ListInput<Row>) => {
   // follow the page's state) keep the table's order, its filters and its page.
   const shape = Atom.withEquality(
     Atom.map(input.columns, (columns) =>
-      columns.map((column) => ({
+      A.map(columns, (column) => ({
         id: column.id,
         sorts: O.isSome(column.value) && column.sortable !== false,
         facet: O.isSome(column.value) && column.facet === true
@@ -145,15 +154,15 @@ const makeList = <Row extends RowData>(input: ListInput<Row>) => {
     ),
     (before, next) =>
       before.length === next.length &&
-      before.every((entry, index) => {
+      A.every(before, (entry, index) => {
         const other = next[index]
         return entry.id === other?.id && entry.sorts === other.sorts && entry.facet === other.facet
       })
   )
   const config = Atom.map(shape, (columns) =>
     createDataTableConfig({
-      columns: Object.fromEntries(
-        columns.map((column) => [
+      columns: R.fromEntries(
+        A.map(columns, (column) => [
           column.id,
           {
             ...(column.sorts ? {} : { enableSorting: false }),
@@ -281,7 +290,10 @@ function ListBody<Row extends RowData>(props: ListTableProps<Row>) {
     "ListScope was created from this ListTable<Row> columns; React context erases the shared row generic."
   )
   const pinnedStart = A.map(A.take(columns, 1), (column) => column.id)
-  const ends = columns.filter((column) => column.end === true).map((column) => column.id)
+  const ends = A.map(
+    A.filter(columns, (column) => column.end === true),
+    (column) => column.id
+  )
   const { table } = useDataTable({
     mode: "client",
     data: A.fromIterable(rows),
@@ -313,7 +325,10 @@ function ListBody<Row extends RowData>(props: ListTableProps<Row>) {
   const toolbar = A.isReadonlyArrayEmpty(rows) ? null : (
     <DataTableToolbar
       table={table}
-      quick={columns.filter((column) => column.facet === true).map((column) => column.id)}
+      quick={A.map(
+        A.filter(columns, (column) => column.facet === true),
+        (column) => column.id
+      )}
       search={
         <TableSearch
           table={table}
@@ -328,7 +343,7 @@ function ListBody<Row extends RowData>(props: ListTableProps<Row>) {
   )
 
   if (narrow) {
-    const blanks = Object.fromEntries(columns.map((column) => [column.id, column.blank]))
+    const blanks = R.fromEntries(A.map(columns, (column) => [column.id, column.blank]))
     return (
       <div className="flex min-h-0 flex-1 flex-col">
         {A.isReadonlyArrayEmpty(rows) ? null : <div className="px-3 pb-2">{toolbar}</div>}
@@ -336,7 +351,7 @@ function ListBody<Row extends RowData>(props: ListTableProps<Row>) {
           table={table}
           label={props.caption}
           empty={empty}
-          blank={(columnId, row) => (Object.hasOwn(blanks, columnId) ? blanks[columnId]?.(row) === true : false)}
+          blank={(columnId, row) => (R.has(blanks, columnId) ? blanks[columnId]?.(row) === true : false)}
         />
         {paged ? (
           <div className="px-4 py-2">

@@ -26,7 +26,7 @@ import lines are sorted once, and a branch it conflicts with is repaired by `bun
 
 ## Current blocker
 
-None for steps 2 and 3 (#130 merged 2026-11-29). Step 4 waits on #139.
+None for steps 2 and 3 (#130 merged 2026-11-29), nor for step 4 (#139 merged 2026-11-29).
 
 ## Steps 2 and 3, where they stand
 

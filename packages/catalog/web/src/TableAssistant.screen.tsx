@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+import { dual } from "effect/Function"
 import { stringify } from "@inventory/ui/Json"
 import { ArrowUp, ChevronRight, MessageSquarePlus, Sparkles, Undo2, X } from "lucide-react"
 import { useAtom, useAtomMount, useAtomSet, useAtomSubscribe } from "@effect/atom-react"
@@ -80,41 +81,57 @@ export type AssistedTable = {
   setGlobalFilter(next: string): void
 }
 
-/** Reads and writes the parts of a table's view the assistant may change. */
-export function useTableView(table: AssistedTable, searchable: boolean) {
-  return {
-    read: (): ViewState => {
-      const search = table.atoms.globalFilter?.get()
-      const filters = A.filter(table.atoms.columnFilters.get(), (filter): filter is ViewFilter =>
-        S.is(ViewFilter)(filter)
-      )
-      return {
-        sorting: table.atoms.sorting.get(),
-        filters,
-        visibility: table.atoms.columnVisibility.get(),
-        search: typeof search === "string" ? search : ""
-      }
-    },
-    write: (before: ViewState, next: ViewState) => {
-      if (stringify(before.sorting) !== stringify(next.sorting)) table.setSorting([...next.sorting])
-      if (stringify(before.filters) !== stringify(next.filters)) {
-        table.setColumnFilters(next.filters.map((filter) => ({ ...filter })))
-      }
-      if (stringify(before.visibility) !== stringify(next.visibility)) {
-        table.setColumnVisibility({ ...next.visibility })
-      }
-      if (searchable && before.search !== next.search) table.setGlobalFilter(next.search)
-    }
-  }
+type TableView = {
+  read(): ViewState
+  write(before: ViewState, next: ViewState): void
 }
 
+/** Reads and writes the parts of a table's view the assistant may change. */
+export const useTableView: {
+  (searchable: boolean): (table: AssistedTable) => TableView
+  (table: AssistedTable, searchable: boolean): TableView
+} = dual(2, (table: AssistedTable, searchable: boolean): TableView => ({
+  read: (): ViewState => {
+    const search = table.atoms.globalFilter?.get()
+    const filters = A.filter(table.atoms.columnFilters.get(), (filter): filter is ViewFilter =>
+      S.is(ViewFilter)(filter)
+    )
+    return {
+      sorting: table.atoms.sorting.get(),
+      filters,
+      visibility: table.atoms.columnVisibility.get(),
+      search: typeof search === "string" ? search : ""
+    }
+  },
+  write: (before: ViewState, next: ViewState) => {
+    if (stringify(before.sorting) !== stringify(next.sorting)) table.setSorting([...next.sorting])
+    if (stringify(before.filters) !== stringify(next.filters)) {
+      table.setColumnFilters(A.map(next.filters, (filter) => ({ ...filter })))
+    }
+    if (stringify(before.visibility) !== stringify(next.visibility)) {
+      table.setColumnVisibility({ ...next.visibility })
+    }
+    if (searchable && before.search !== next.search) table.setGlobalFilter(next.search)
+  }
+}))
+
 /** The columns the assistant has hidden or shown, kept from before a refresh, for the table's first state. */
-export function keptVisibility(
-  table: string,
-  scope: O.Option<{ readonly organizationId: string; readonly memberId: string }>
-): O.Option<Readonly<Record<string, boolean>>> {
-  return O.map(scope, (scope) => readConversation(conversationKey(scope, table)).visibility)
-}
+export const keptVisibility: {
+  (
+    scope: O.Option<{ readonly organizationId: string; readonly memberId: string }>
+  ): (table: string) => O.Option<Readonly<Record<string, boolean>>>
+  (
+    table: string,
+    scope: O.Option<{ readonly organizationId: string; readonly memberId: string }>
+  ): O.Option<Readonly<Record<string, boolean>>>
+} = dual(
+  2,
+  (
+    table: string,
+    scope: O.Option<{ readonly organizationId: string; readonly memberId: string }>
+  ): O.Option<Readonly<Record<string, boolean>>> =>
+    O.map(scope, (scope) => readConversation(conversationKey(scope, table)).visibility)
+)
 
 const suggestionsFor = (columns: ColumnCatalog): ReadonlyArray<string> => [
   ...O.match(
@@ -200,10 +217,13 @@ export interface AskedFrom {
 }
 
 /** Where a request asked now would be asked from. */
-export const askingFrom = (registry: AtomRegistry.AtomRegistry, table: string): AskedFrom => ({
+export const askingFrom: {
+  (table: string): (registry: AtomRegistry.AtomRegistry) => AskedFrom
+  (registry: AtomRegistry.AtomRegistry, table: string): AskedFrom
+} = dual(2, (registry: AtomRegistry.AtomRegistry, table: string): AskedFrom => ({
   member: registry.get(memberKey),
   screen: registry.get(assistantScreen(table))
-})
+}))
 
 /**
  * True when an answer may still change the table: the same person is signed in to the same organization, and the
@@ -421,7 +441,7 @@ export function TableAssistant(props: {
   ) => {
     const now = view.read()
     let next = now
-    const entries = conversation.entries.map((entry) => {
+    const entries = A.map(conversation.entries, (entry) => {
       if (entry.id !== id) return entry
       const done = change(entry, now)
       next = done.next
@@ -433,18 +453,21 @@ export function TableAssistant(props: {
 
   // The changes still in force after a given one, across every later request, in order.
   const laterThan = (id: string, index: number) => {
-    const at = conversation.entries.findIndex((entry) => entry.id === id)
-    return conversation.entries.flatMap((entry, e) =>
-      entry.applied.flatMap((applied, i) =>
-        !applied.removed && (e > at || (e === at && i > index)) ? [applied.change] : []
+    const at = A.findFirstIndex(conversation.entries, (entry) => entry.id === id)
+    return A.flatMap(conversation.entries, (entry, e) =>
+      A.flatMap(entry.applied, (applied, i) =>
+        !applied.removed && (O.isNone(at) || e > at.value || (e === at.value && i > index)) ? [applied.change] : []
       )
     )
   }
 
   // Every change before a given one, removed or not, in order.
   const earlierThan = (id: string, index: number) => {
-    const at = conversation.entries.findIndex((entry) => entry.id === id)
-    return conversation.entries.flatMap((entry, e) => entry.applied.filter((_, i) => e < at || (e === at && i < index)))
+    const at = A.findFirstIndex(conversation.entries, (entry) => entry.id === id)
+    if (O.isNone(at)) return []
+    return A.flatMap(conversation.entries, (entry, e) =>
+      A.filter(entry.applied, (_, i) => e < at.value || (e === at.value && i < index))
+    )
   }
 
   // A change a later one has overtaken is only marked removed: taking it back would undo the later change too.
@@ -472,11 +495,11 @@ export function TableAssistant(props: {
     update(id, (entry, now) => {
       const after = laterThan(id, entry.applied.length)
       let next = now
-      const applied = entry.applied.map((a) => ({ ...a }))
+      const applied = A.map(entry.applied, (a) => ({ ...a }))
       for (const { one, i } of A.reverse(A.map(applied, (one, i) => ({ one, i })))) {
         if (one.removed) continue
         if (!overtaken(one.change, after)) {
-          next = takeBack(next, one, [...earlierThan(id, 0), ...applied.slice(0, i)])
+          next = takeBack(next, one, [...earlierThan(id, 0), ...A.take(applied, i)])
         }
         applied[i] = { ...one, removed: true }
       }
@@ -542,7 +565,7 @@ export function TableAssistant(props: {
             </p>
           ) : null}
           <ol className="flex flex-col gap-3">
-            {conversation.entries.map((entry, index) => (
+            {A.map(conversation.entries, (entry, index) => (
               <li key={entry.id} className="flex flex-col gap-1">
                 <p className="text-sm font-medium">{entry.prompt}</p>
                 {O.match(entry.answeredBy, {
@@ -571,7 +594,7 @@ export function TableAssistant(props: {
                           Applied changes
                         </Button>
                       </CollapsibleTrigger>
-                      {entry.undone || entry.applied.every((applied) => applied.removed) ? (
+                      {entry.undone || A.every(entry.applied, (applied) => applied.removed) ? (
                         <span className="ml-auto text-xs text-muted-foreground">
                           {entry.undone ? "Undone" : "All removed"}
                         </span>
@@ -584,7 +607,7 @@ export function TableAssistant(props: {
                     </div>
                     <CollapsibleContent>
                       <ul className="flex flex-col">
-                        {entry.applied.map((applied, index) => (
+                        {A.map(entry.applied, (applied, index) => (
                           <li key={`${entry.id}-${index}`} className="flex items-center gap-2 py-0.5 text-sm">
                             <span className={applied.removed ? "flex-1 text-muted-foreground line-through" : "flex-1"}>
                               {applied.label}
@@ -651,7 +674,7 @@ export function TableAssistant(props: {
             <p className="text-xs text-muted-foreground">{rulesRead}</p>
           ) : null}
           <div className="flex flex-wrap gap-1.5">
-            {suggestions.map((words) => (
+            {A.map(suggestions, (words) => (
               <Button key={words} variant="outline" size="xs" disabled={O.isSome(pending)} onClick={() => send(words)}>
                 {words}
               </Button>

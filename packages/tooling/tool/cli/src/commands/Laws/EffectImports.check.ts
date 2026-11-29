@@ -39,7 +39,7 @@ import { EffectImportsFinding } from "./EffectImports.schema.ts"
 import { judgeCode, repairCode } from "./internal/effectImportsCode.ts"
 import { judgeText, lineOf } from "./internal/effectImportsJudge.ts"
 import type { Installed } from "./internal/effectImportsJudge.ts"
-import { judgePaths, repairPaths } from "./internal/importPathsCode.ts"
+import { asOwner, judgePaths, repairPaths } from "./internal/importPathsCode.ts"
 import type { Layout } from "./internal/importPathsCode.ts"
 
 /** The standard shows wrong imports on purpose. */
@@ -130,15 +130,7 @@ export const imports = Effect.fn("EffectImports.imports")(function* (write: bool
   const workspaces = yield* repo.workspaces
   const layout: Layout = {
     packages: A.flatMap(workspaces, (workspace) =>
-      workspace.manifest.name === undefined
-        ? []
-        : [
-            {
-              name: String(workspace.manifest.name),
-              dir: repo.relative(workspace.dir, repo.root),
-              exports: { ...workspace.manifest.exports }
-            }
-          ]
+      asOwner({ dir: repo.relative(workspace.dir, repo.root), manifest: workspace.manifest })
     ),
     files: HashSet.fromIterable(inRoots),
     web,

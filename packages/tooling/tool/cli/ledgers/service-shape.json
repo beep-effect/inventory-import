@@ -17,8 +17,6 @@
   "apps/inventory/test/stack/Stack.slow.test.ts": 2,
   "apps/inventory/test/web/session.test.ts": 4,
   "apps/inventory/test/web/traceContext.test.ts": 2,
-  "apps/model/src/Session.layer.ts": 1,
-  "apps/model/test/support/binding.ts": 1,
   "packages/catalog/domain/src/Answer/ModelAllowance.port.ts": 2,
   "packages/catalog/domain/src/Assistant/AssistantLog.port.ts": 1,
   "packages/catalog/domain/src/Catalog.memory.ts": 10,

@@ -5,9 +5,11 @@
  * @packageDocumentation
  */
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as ManagedRuntime from "effect/ManagedRuntime"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
@@ -30,25 +32,35 @@ export const modelHttpClient: Layer.Layer<HttpClient.HttpClient> = Layer.effect(
   Effect.map(Effect.service(HttpClient.HttpClient), HttpClient.filterStatusOk)
 ).pipe(Layer.provide(FetchHttpClient.layer))
 
+/** The browser's own fetch, whose call `request` stands in for. */
+type Fetch = typeof globalThis.fetch
+
 /** Browser HTTP at Promise boundaries, retaining native response bodies and fetch options. */
-export const request: typeof globalThis.fetch = (input, init) => {
-  const native = new Request(typeof input === "string" ? new URL(input, globalThis.location.href) : input, init)
-  const sent = HttpClient.execute(HttpClientRequest.fromWeb(native)).pipe(
-    Effect.tap((response) => Effect.sync(() => serverAnswered(response.status))),
-    Effect.flatMap((response) =>
-      O.match(HttpClientResponse.toWeb(response), {
-        onNone: () => Effect.die("The fetch client returned a response without its native body"),
-        onSome: Effect.succeed
-      })
-    ),
-    Effect.provideService(HttpClient.TracerDisabledWhen, () => true)
-  )
-  // A failure rejects the promise as the squashed cause (`runPromise`), as fetch rejects: the transport error itself.
-  return runtime.runPromise(
-    O.match(O.fromUndefinedOr(init), {
-      onNone: () => sent,
-      onSome: (init) => sent.pipe(Effect.provideService(FetchHttpClient.RequestInit, init))
-    }),
-    { signal: native.signal }
-  )
-}
+export const request: {
+  (input: RequestInfo | URL, init?: RequestInit): ReturnType<Fetch>
+  (init?: RequestInit): (input: RequestInfo | URL) => ReturnType<Fetch>
+} = dual(
+  // Request and URL can come from another window, so distinguish them from RequestInit by their URL property.
+  (args) => args.length > 1 || P.isString(args[0]) || P.hasProperty(args[0], "url") || P.hasProperty(args[0], "href"),
+  (input: RequestInfo | URL, init?: RequestInit): ReturnType<Fetch> => {
+    const native = new Request(P.isString(input) ? new URL(input, globalThis.location.href) : input, init)
+    const sent = HttpClient.execute(HttpClientRequest.fromWeb(native)).pipe(
+      Effect.tap((response) => Effect.sync(() => serverAnswered(response.status))),
+      Effect.flatMap((response) =>
+        O.match(HttpClientResponse.toWeb(response), {
+          onNone: () => Effect.die("The fetch client returned a response without its native body"),
+          onSome: Effect.succeed
+        })
+      ),
+      Effect.provideService(HttpClient.TracerDisabledWhen, () => true)
+    )
+    // A failure rejects the promise as the squashed cause (`runPromise`), as fetch rejects: the transport error itself.
+    return runtime.runPromise(
+      O.match(O.fromUndefinedOr(init), {
+        onNone: () => sent,
+        onSome: (init) => sent.pipe(Effect.provideService(FetchHttpClient.RequestInit, init))
+      }),
+      { signal: native.signal }
+    )
+  }
+)

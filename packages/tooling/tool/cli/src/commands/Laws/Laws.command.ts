@@ -22,7 +22,14 @@ import { imports } from "./EffectImports.check.ts"
 import { effectImportsSentence } from "./EffectImports.schema.ts"
 import { exactExports, exportsSentence } from "./Exports.check.ts"
 import { collections, collectionsSentence } from "./Collections.check.ts"
-import { emptyChecks, emptyChecksSentence, moduleHeaders, moduleHeadersSentence } from "./IdiomRules.check.ts"
+import {
+  emptyChecks,
+  emptyChecksSentence,
+  moduleHeaders,
+  moduleHeadersSentence,
+  nativeArrays,
+  nativeArraysSentence
+} from "./IdiomRules.check.ts"
 import { fastRefresh, fastRefreshSentence } from "./FastRefresh.check.ts"
 import { keys, keysSentence } from "./Keys.check.ts"
 import { modelInputs, modelInputsSentence } from "./ModelInputs.check.ts"
@@ -235,6 +242,18 @@ export const moduleHeadersCommand = Command.make("module-headers", { files }, (f
   )
 )
 
+/**
+ * `laws native-arrays [file...]`: every array method the type-check's preferEffectArray leaves alone is an
+ * effect/Array call (ID-3). Given files it reads only those, which is how an edit is answered at once.
+ */
+export const nativeArraysCommand = Command.make("native-arrays", { files }, (flags) =>
+  Effect.flatMap(nativeArrays(flags.files), emit(nativeArraysSentence))
+).pipe(
+  Command.withDescription(
+    "Every .includes, .slice, .at, .indexOf, .lastIndexOf, .sort, .reverse, .concat and Array.from is an effect/Array call"
+  )
+)
+
 /** `laws service-shape`: a service's shape is a named interface, and its layers name each member (R1). */
 export const serviceShapeCommand = Command.make("service-shape", {}, () =>
   Effect.flatMap(serviceShapes, emit(serviceShapeSentence))
@@ -323,6 +342,7 @@ export const lawsCommand = Command.make("laws").pipe(
     lowerCommand,
     modelInputsCommand,
     moduleHeadersCommand,
+    nativeArraysCommand,
     ontologyTermsCommand,
     placesCommand,
     shapesCommand,

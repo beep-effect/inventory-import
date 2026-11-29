@@ -291,9 +291,13 @@ const labels: Record<ColumnId, string> = {
   createdAt: "Added"
 }
 
-const skeletonColumns = columnIds
-  .filter((id) => O.isNone(widths[id][1]) || id === "reorderPoint" || id === "isActive" || id === "vendors")
-  .map((id) => ({ id, label: O.some(labels[id]), width: widths[id][0] }))
+const skeletonColumns = A.map(
+  A.filter(
+    columnIds,
+    (id) => O.isNone(widths[id][1]) || id === "reorderPoint" || id === "isActive" || id === "vendors"
+  ),
+  (id) => ({ id, label: O.some(labels[id]), width: widths[id][0] })
+)
 
 const yesNo = (value: boolean) => (value ? "Yes" : "No")
 /** A number of a range filter's ends, from the lowest and highest value there is. */
@@ -356,8 +360,8 @@ const TagsCell = ({ row }: CellProps) =>
   A.isReadonlyArrayEmpty(row.original.tags) ? (
     <NotSet />
   ) : (
-    <span className="block truncate" title={row.original.tags.join(", ")}>
-      {row.original.tags.join(", ")}
+    <span className="block truncate" title={A.join(row.original.tags, ", ")}>
+      {A.join(row.original.tags, ", ")}
     </span>
   )
 const FirstReceivedCell = ({ row }: CellProps) =>
@@ -377,10 +381,16 @@ const DimensionsCell = ({ row }: CellProps) =>
   })
 // How many, and the preferred one by name; every vendor with its cost and lead time is in the editor.
 const VendorsCell = ({ row }: CellProps) => {
-  const vendors = row.original.vendors.map((vendor) => ({ name: vendor.vendorName, preferred: vendor.isPreferred }))
+  const vendors = A.map(row.original.vendors, (vendor) => ({ name: vendor.vendorName, preferred: vendor.isPreferred }))
   if (A.isReadonlyArrayEmpty(vendors)) return <NotSet />
   return (
-    <span className="block truncate" title={vendors.map((vendor) => vendor.name).join(", ")}>
+    <span
+      className="block truncate"
+      title={A.join(
+        A.map(vendors, (vendor) => vendor.name),
+        ", "
+      )}
+    >
       {vendorsText(vendors)}
     </span>
   )
@@ -468,7 +478,7 @@ const buildColumns = (canImport: boolean) => {
       meta: { label: labels.lotTracked },
       size: widths.lotTracked[0]
     }),
-    col.accessor((item) => item.tags.join(", "), {
+    col.accessor((item) => A.join(item.tags, ", "), {
       id: "tags",
       header: labels.tags,
       cell: TagsCell,
@@ -547,7 +557,7 @@ const correctAddress = (asked: ItemsQuestion["query"], pageCount: O.Option<numbe
   if (window.location.pathname !== "/items") return
   const next = new URLSearchParams(window.location.search)
   const before = next.toString()
-  if (!itemPageSizes.some((size) => size === asked.perPage)) next.delete("perPage")
+  if (!A.some(itemPageSizes, (size) => size === asked.perPage)) next.delete("perPage")
   O.map(
     O.filter(pageCount, (pageCount) => asked.page > Math.max(1, pageCount)),
     (pageCount) => {
