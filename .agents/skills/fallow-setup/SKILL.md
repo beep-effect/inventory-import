@@ -13,3 +13,10 @@ This pointer skill was written by `fallow agent install`. The complete, version-
 - `node_modules/fallow/skills/fallow-setup/references/` (tooling detection, configuration and install, CI gate)
 
 Read that `SKILL.md` before running fallow. Resolve current flags from `fallow --help` and `fallow <command> --help`, never from memory.
+
+## This repository
+
+fallow is already installed and configured by hand here (explorations/fallow/DECISIONS.md, decision 4). Skip the
+upstream skill's install and agent-install steps: never run `fallow agent install`, and add no commit or push hook and
+no `AGENTS.md` block. A setup change is an edit of `.fallowrc.jsonc` or `.github/workflows/fallow.yml`, checked with
+`bunx fallow doctor`.

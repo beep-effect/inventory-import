@@ -2,8 +2,17 @@
 // sections 2 and 9; the decisions it carries out are in explorations/fallow/DECISIONS.md.
 {
   "$schema": "./node_modules/fallow/schema.json",
-  // Not source: scratch areas, other sessions' worktrees, the vendored library and the files Vite serves by URL.
-  "ignorePatterns": ["scratchpad/**", ".scratch/**", ".claude/worktrees/**", "vendor/**", "apps/inventory/public/**"],
+  // Not source: scratch areas, other sessions' worktrees and the files Vite serves by URL. The two package.json
+  // entries name no file: `packages/*` in the root's workspaces also matches the folders packages/foundation and
+  // packages/tooling, which hold workspaces but are none, and these silence fallow's warning about them.
+  "ignorePatterns": [
+    "scratchpad/**",
+    ".scratch/**",
+    ".claude/worktrees/**",
+    "apps/inventory/public/**",
+    "packages/foundation/package.json",
+    "packages/tooling/package.json"
+  ],
   // The root has no alchemy dependency, so fallow's alchemy plugin does not read the root stack file as an entry.
   "supportEntry": ["alchemy.run.ts", "apps/inventory/scripts/*.mjs"],
   // The kernel's type tests are read by the type-check, not imported; the catalog's handlers are checked at compile time.
@@ -13,9 +22,9 @@
   // @shadcn/lint is an oxlint plugin, loaded by name from .oxlintrc.shadcn.jsonc; fallow-similar-code is the companion
   // fallow itself loads for `fallow similar-code` (decision 6).
   "ignoreDependencies": ["@shadcn/lint", "fallow-similar-code"],
+  // An export read in its own file is not dead: `laws schema-types` requires the `typeof X.Type` companion of every
+  // exported schema, and the companion reads it there.
   "ignoreExportsUsedInFile": true,
-  // `laws schema-types` requires the `typeof X.Type` companion of every exported schema; they are not dead types.
-  "effect": { "schemaExportsAsTypes": true },
   "circularDependencies": {
     // Decision 3: Telemetry loads Otlp with import() into its own chunk, and Otlp imports `plugIn` back. Lazy, by design.
     "allow": [["apps/inventory/src/web/lib/Otlp.layer.ts", "apps/inventory/src/web/lib/Telemetry.layer.ts"]]

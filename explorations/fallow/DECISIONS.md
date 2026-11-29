@@ -69,10 +69,14 @@ Answer: `beep-cli mutants` stays the curated gate. fallow's mutation testing run
 on changed lines locally. Nothing runs on pull requests until the nightly runtime is measured. "I chose; the agent
 recommended the same."
 
+Where it runs: the brief he signed (decision 13) says "in `proofs-nightly.yml` or beside it", and it was built beside
+it, as the `mutation` job of `.github/workflows/fallow.yml`. `proofs-nightly.yml` opens an issue when a job fails, and
+this sweep is advisory.
+
 Rationale: rejected were also running it on every pull request's changed lines (runtime unmeasured, the test suite
 runs once per mutant) and retiring `beep-cli mutants` (loses the curated mutants aimed at the proofs and stories).
 
-Reverse: remove the nightly step.
+Reverse: remove the `mutation` job from `.github/workflows/fallow.yml`.
 
 ### 6. Where similar-code discovery runs (2026-11-29)
 
@@ -84,7 +88,9 @@ agent recommended the same."
 Rationale: rejected were local only and nightly only. fallow itself keeps similar code out of `audit`, SARIF and the
 Action.
 
-Reverse: remove the nightly job and clear the cache with `fallow similar-code cache clear --yes`.
+Reverse: remove the nightly `similar-code` job; run `fallow similar-code cache clear --yes` (the vectors); delete the
+model folder `~/.cache/fallow/similar-code/models` on DankStation; and delete the `fallow-similar-code-model-*` entries
+of the Actions cache.
 
 ### 7. Where the health badge lives (2026-11-29)
 

@@ -47,7 +47,13 @@
       "Bash(npx wrangler secret:*)",
       "Read(.dev.vars)",
       "mcp__fallow__fix_apply",
-      "mcp__fallow__submit_feedback"
+      "mcp__fallow__submit_feedback",
+      "Bash(bunx fallow fix:*)",
+      "Bash(npx fallow fix:*)",
+      "Bash(fallow fix:*)",
+      "Bash(bunx fallow watch:*)",
+      "Bash(npx fallow watch:*)",
+      "Bash(fallow watch:*)"
     ]
   },
   "enabledMcpjsonServers": [

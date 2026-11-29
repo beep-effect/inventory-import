@@ -36,3 +36,13 @@ Read that `SKILL.md` before running fallow. Resolve current flags from `fallow -
 | surface security candidates | `fallow security` |
 | understand a finding | `fallow explain <issue-type>` |
 | scope a monorepo | `--workspace <glob> / --changed-workspaces <ref>` (global flags, prefix any command) |
+
+## This repository
+
+These rules win over the upstream skill (explorations/fallow/DECISIONS.md):
+
+- Never run `fallow fix`, `fallow watch` or the MCP `fix_apply`. Delete a file, export or dependency by hand, after
+  `bunx fallow dead-code --trace <file>:<export>` or `--trace-dependency <name>` shows nothing uses it (decision 11).
+- fallow's boundary rules stay off: `laws boundaries` owns which package may import which (decision 1).
+- Ask Benjamin before a mutation run longer than a sample; `beep-cli mutants` is the mutation gate (decision 5).
+- Telemetry stays off (`FALLOW_TELEMETRY_DISABLED=1`).

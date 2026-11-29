@@ -26,7 +26,8 @@ the type-aware sidecar stops on 18 of 26 projects. If either runs past two days,
 1. `fallow@3.51.0` is pinned in the root catalog as a dev dependency. `fallow-similar-code@3.51.0` is pinned beside
    it.
 2. A root `.fallowrc.jsonc` is built from the draft in research 01 §9, but without the two `packages/foundation` and
-   `packages/tooling` ignores, which were not needed (the re-measured numbers are in the goal's PLAN.md). The config turns on security candidates and keeps fallow's boundary rules off.
+   `packages/tooling` ignores, which were not needed (the re-measured numbers are in the goal's PLAN.md). The config keeps fallow's boundary rules off. Security candidates come from running `fallow security`, which the
+   workflow does; the config does not scope them.
    `laws boundaries` owns those (decision 1).
 3. The agent kit, installed by hand (decision 4):
    - the `fallow` and `fallow-setup` skills in `.agents/skills/` with `.claude/skills` links;
@@ -77,7 +78,7 @@ the type-aware sidecar stops on 18 of 26 projects. If either runs past two days,
 
 ## Map
 
-Goal `fallow`. Its first slice is PR 1, steps 1 to 4. Each part:
+Goal `fallow`. Its first slice is PR 1, steps 1 to 6. Each part:
 
 | Part | Existing code or NET-NEW |
 | --- | --- |
@@ -87,6 +88,6 @@ Goal `fallow`. Its first slice is PR 1, steps 1 to 4. Each part:
 | MCP server | `.mcp.json`, as `shadcn@4.23.0` is pinned there |
 | Agent guidance | `docs/agents.md`, the skills table |
 | PR workflow | NET-NEW `.github/workflows/fallow.yml` (the Action, by SHA) |
-| Nightly mutation and similar code | `.github/workflows/proofs-nightly.yml` |
+| Nightly mutation and similar code | NET-NEW jobs in `.github/workflows/fallow.yml`, beside `proofs-nightly.yml` |
 | Badge | NET-NEW job and orphan `badges` branch; the README |
 | Sweep, cycles, type-aware, gate | catalog-web `Draft.state.ts` and `internal/draft*`; review `ReviewDraft` and `ReviewRegion.schema`; `fallow.yml` |

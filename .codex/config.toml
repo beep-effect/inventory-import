@@ -13,10 +13,12 @@ args = ["@playwright/mcp@0.0.85", "--headless", "--isolated", "--viewport-size",
 [mcp_servers.better-auth]
 url = "https://mcp.better-auth.com/mcp"
 
-# fallow's MCP server (goals/fallow), the binary of the version the root catalog pins. fix_apply edits source and
-# submit_feedback opens a public issue, so both are off.
+# fallow's MCP server (goals/fallow), the binary of the version the root catalog pins, started from the repository's
+# root so a session in a subfolder finds it. fix_apply edits source and submit_feedback opens a public issue, so both
+# are off.
 [mcp_servers.fallow]
-command = "node_modules/.bin/fallow-mcp"
+command = "sh"
+args = ["-c", "cd \"$(git rev-parse --show-toplevel)\" && exec node_modules/.bin/fallow-mcp"]
 env = { FALLOW_TELEMETRY_DISABLED = "1", FALLOW_UPDATE_CHECK = "off" }
 disabled_tools = ["fix_apply", "submit_feedback"]
 

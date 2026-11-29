@@ -38,8 +38,7 @@ Pull request 1:
 
 - [ ] `bun run check` passes with `fallow@3.51.0` pinned in the root catalog and a root `.fallowrc.jsonc`. No ignore
       takes a whole package out; the re-measured counts are written in PLAN.md.
-- [ ] `fallow doctor` resolves `.fallowrc.jsonc`; its one warning is that `packages/*` also matches the folders
-      `packages/foundation` and `packages/tooling`, which hold workspaces but are none themselves.
+- [ ] `fallow doctor` resolves `.fallowrc.jsonc` and reports `Status: ready`, with no warning.
 - [ ] `.agents/skills/fallow` and `.agents/skills/fallow-setup` exist with `.claude/skills` links. The `fallow` MCP
       server is listed in `.mcp.json` and answers `tools/list` with `fix_apply` and `submit_feedback` denied.
 - [ ] `.github/workflows/fallow.yml` posts its comment and check run on pull request 1 itself, and does not fail it.

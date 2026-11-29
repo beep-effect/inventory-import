@@ -1,8 +1,9 @@
 name: Fallow
 
 # fallow's reports (goals/fallow; the decisions are explorations/fallow/DECISIONS.md). Nothing here fails a pull
-# request yet (decision 2): the audit and the security candidates are reported in two sticky comments and a check run,
-# and the gate is switched on by the goal's second pull request. A push to main writes the health badge to the
+# request yet (decision 2): the audit is reported in fallow's sticky comment and check run, and the security
+# candidates in a sticky comment of their own, which this workflow writes because the Action posts none for
+# `security`. The gate is switched on by the goal's second pull request. A push to main writes the health badge to the
 # `badges` branch (decision 7), since the rule on main takes no commit but a pull request's. Each night, and on
 # request, fallow's mutation testing samples the two model packages (decision 5; `beep-cli mutants` stays the gate)
 # and similar-code discovery runs over the repository (decision 6). Both keep their JSON as an artifact and never
@@ -45,6 +46,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: .tool-versions
+      # fallow finds unlisted binaries only in an installed tree, and the security step below runs the pinned CLI.
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
       # What the pull request adds in dead code, dependencies, cycles, complexity and clones, against its base.
       - uses: fallow-rs/fallow@5b990f232d59e88033221c8e50e077970d9f03fd # v3.51.0
         with:
@@ -54,19 +60,34 @@ jobs:
           comment: true
           annotations: true
           branded-token: false
-      # Security candidates for a person or an agent to check, in a comment of their own; never in the Security tab
-      # (decision 8).
-      - uses: fallow-rs/fallow@5b990f232d59e88033221c8e50e077970d9f03fd # v3.51.0
-        with:
-          command: security
-          config: .fallowrc.jsonc
-          auto-changed-since: true
-          fail-on-issues: false
-          comment: true
-          comment-id: fallow-security
-          annotations: false
-          sarif: false
-          branded-token: false
+      # Security candidates on the lines the pull request changed, for a person or an agent to check, in a sticky
+      # comment of their own and never in the Security tab (decision 8). The Action posts no comment for `security`
+      # (its comment steps skip that command), so this step writes it.
+      - name: Security candidates
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          bunx fallow security --changed-since "$BASE" --format json --quiet > "$RUNNER_TEMP/security.json" || true
+          marker='<!-- fallow-security -->'
+          jq -r --arg marker "$marker" '
+            (.security_findings // []) as $f
+            | "\($marker)\n### fallow: security candidates on changed lines\n\n"
+              + (if ($f | length) == 0 then "None."
+                 else "Candidates to verify, not vulnerabilities. Advisory; nothing here fails the run.\n\n"
+                   + "| Severity | Category | Where | Evidence |\n| --- | --- | --- | --- |\n"
+                   + ($f | map("| \(.severity) | \(.category) | `\(.path):\(.line)` | \(.evidence | gsub("\\|"; "\\\\|") | gsub("\n"; " ")) |") | join("\n"))
+                 end)
+          ' "$RUNNER_TEMP/security.json" > "$RUNNER_TEMP/security.md"
+          cat "$RUNNER_TEMP/security.md" >> "$GITHUB_STEP_SUMMARY"
+          id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
+            --jq ".[] | select(.body | startswith(\"$marker\")) | .id" | head -n 1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F body=@"$RUNNER_TEMP/security.md" > /dev/null
+          else
+            gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -F body=@"$RUNNER_TEMP/security.md" > /dev/null
+          fi
 
   badge:
     name: Fallow health badge
@@ -115,14 +136,30 @@ jobs:
         with:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
-      # A sample, not the whole: on the workstation 20 mutants of the catalog's model took 406 s, of which the
-      # suite's first run was most (goals/fallow, PLAN, "Measured"). Only the "fast" project, never the proofs.
+      # fallow keeps each mutant's result and the suite's dry run under the package's .fallow/mutation; kept between
+      # nights, a run skips the mutants already answered for unchanged code and goes on to the next ones.
+      - uses: actions/cache/restore@v6
+        with:
+          path: |
+            ${{ matrix.package }}/.fallow/mutation/results.json
+            ${{ matrix.package }}/.fallow/mutation/dry-runs.json
+          key: fallow-mutation-${{ matrix.package }}-${{ hashFiles('bun.lock') }}-${{ github.run_id }}
+          restore-keys: fallow-mutation-${{ matrix.package }}-${{ hashFiles('bun.lock') }}-
+      # A slice a night, bounded by time: on the workstation 20 mutants of the catalog's model took 406 s, most of it
+      # the suite's first run (goals/fallow, PLAN, "Measured"). Only the "fast" project, never the proofs.
       - name: Mutants of ${{ matrix.package }}
         continue-on-error: true
         run: >
           bunx fallow mutation --root ${{ matrix.package }} --all --runner-project fast --reach-selection on
-          --max-mutants 150 --setup-timeout 15m --time-budget 55m --format json --quiet
+          --setup-timeout 15m --time-budget 55m --format json --quiet
           > "$RUNNER_TEMP/mutation.json"
+      - uses: actions/cache/save@v6
+        if: always()
+        with:
+          path: |
+            ${{ matrix.package }}/.fallow/mutation/results.json
+            ${{ matrix.package }}/.fallow/mutation/dry-runs.json
+          key: fallow-mutation-${{ matrix.package }}-${{ hashFiles('bun.lock') }}-${{ github.run_id }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
