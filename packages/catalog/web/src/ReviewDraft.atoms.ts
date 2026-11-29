@@ -19,6 +19,7 @@ import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { hasRole } from "@inventory/kernel/Role"
 import { askWhoIsSignedIn, member, whoIsSignedInAsked } from "@inventory/client/MemberAtoms"
 import { isTransient, sayError, toastError } from "@inventory/client/SayError"
+import { ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { TakenBackKind } from "@inventory/catalog-contract/Import/values/TakenBackKind.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -242,7 +243,8 @@ const perform = (input: {
     Send: ({ delta, id: sent, madeOn, over }) =>
       onceSignedInKnown(registry, () => {
         if (!signedInAs({ registry, owner })) return happened(DraftEvent.SaveSignedOut({ id: sent }))
-        const payload = { madeOn, over, ...delta }
+        // Its bounds are checked as the save is encoded, as before.
+        const payload = SaveRequest.make({ madeOn, over, ...delta }, { disableChecks: true })
         void callWrite((api) => api.imports.decide({ params: { id }, payload })).then(
           ({ changed, decidedSince, notApplied, revision }) => {
             answered(registry, id)
@@ -379,7 +381,13 @@ const perform = (input: {
           })
           return happened(DraftEvent.ConfirmFailed({ id: sent }))
         }
-        return void call((api) => api.imports.commit({ params: { id }, payload: { revision, madeOn, ...delta } })).then(
+        return void call((api) =>
+          api.imports.commit({
+            params: { id },
+            // Its bounds are checked as the confirm is encoded, as before.
+            payload: ConfirmRequest.make({ revision, madeOn, ...delta }, { disableChecks: true })
+          })
+        ).then(
           (view) => {
             answered(registry, id)
             const onScreen = registry.get(draftOf(id)).onScreen

@@ -19,21 +19,30 @@ import { AccessMemoryRef, AccessMemoryState } from "./internal/memory.ts"
 import { PeopleStore } from "./People/PeopleStore.port.ts"
 import { MemberDirectory } from "./Session/MemberDirectory.port.ts"
 
-export type { AccessMemoryState, MemoryAccount, MemoryMembership } from "./internal/memory.ts"
+export { AccessMemoryState, MemoryAccount, MemoryMembership } from "./internal/memory.ts"
 export { AccessMemoryRef } from "./internal/memory.ts"
 
-/** What the twins start with: accounts, memberships (earliest first) and audit lines (oldest first). */
-export type AccessSeed = Partial<Omit<AccessMemoryState, "accounts">> & {
-  readonly accounts?: ReadonlyArray<Omit<MemoryAccount, "emailKey">>
+/**
+ * What the twins start with: accounts, memberships (earliest first) and audit lines (oldest first), as the seed
+ * boundary decodes them.
+ */
+export type AccessSeed = Partial<Omit<AccessMemoryState.Encoded, "accounts">> & {
+  readonly accounts?: ReadonlyArray<Omit<MemoryAccount.Encoded, "emailKey">>
 }
 
-const SeedAccount = S.Struct({ userId: UserId, name: DisplayName, email: AccountEmail }).pipe(
-  S.decodeTo(
-    MemoryAccount.pipe(S.toType),
+// The same schema as `S.Struct({ userId, name, email }).pipe(S.decodeTo(MemoryAccount.pipe(S.toType), …))`, written
+// from the account's side, since `S.encodeTo(to, t)(from)` is `to.pipe(S.decodeTo(from, t))`.
+const SeedAccount = MemoryAccount.pipe(
+  S.toType,
+  S.encodeTo(
+    S.Struct({ userId: UserId, name: DisplayName, email: AccountEmail }),
     SchemaTransformation.transformEffect({
       decode: (account) =>
         S.decodeEffect(EmailToFind)(account.email).pipe(
-          Effect.mapBoth({ onSuccess: (emailKey) => ({ ...account, emailKey }), onFailure: (error) => error.issue })
+          Effect.mapBoth({
+            onSuccess: (emailKey) => MemoryAccount.make({ ...account, emailKey }, { disableChecks: true }),
+            onFailure: (error) => error.issue
+          })
         ),
       encode: (account) => Effect.succeed({ userId: account.userId, name: account.name, email: account.email })
     })
@@ -41,10 +50,12 @@ const SeedAccount = S.Struct({ userId: UserId, name: DisplayName, email: Account
   S.annotate({ description: "A seeded account, preserving its email and deriving its normalized lookup key" })
 )
 
-const AccessSeedInput = S.Struct({
-  ...AccessMemoryState.fields,
-  accounts: S.Array(SeedAccount).pipe(S.withDecodingDefaultTypeKey(Effect.succeed([])))
-}).annotate({ description: "The twin seed boundary, normalizing account keys and filling absent tables" })
+class AccessSeedInput extends S.Opaque<AccessSeedInput, { readonly brand: unique symbol }>()(
+  S.Struct({
+    ...AccessMemoryState.fields,
+    accounts: S.Array(SeedAccount).pipe(S.withDecodingDefaultTypeKey(Effect.succeed([])))
+  }).annotate({ description: "The twin seed boundary, normalizing account keys and filling absent tables" })
+) {}
 
 /**
  * The three ports in memory, starting from `seed`. Also provides the state itself, so a test can read what was
@@ -57,7 +68,7 @@ export const accessMemory = (seed?: AccessSeed): Layer.Layer<AccessPorts | Acces
     Layer.provideMerge(
       Layer.unwrap(
         S.decodeEffect(AccessSeedInput)({ ...seed }).pipe(
-          Effect.map((state) => AccessMemoryRef.layer(state)),
+          Effect.map((state) => AccessMemoryRef.layer(AccessMemoryState.make(state))),
           Effect.orDie
         )
       )

@@ -13,9 +13,14 @@ import * as S from "effect/Schema"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import * as SqlClient from "effect/sql/SqlClient"
 import * as SqlSchema from "effect/sql/SqlSchema"
-import { decisionFromFlags, RowDecisionFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+import {
+  decisionFromFlags,
+  RowDecisionFlags,
+  ConfirmRequest,
+  SaveRequest
+} from "@inventory/catalog-contract/Import/Decision.payload"
 import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
-import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { Field } from "@inventory/catalog-contract/values/Field.value"
 import { Forbidden } from "@inventory/kernel/AccessError"
 import { Api } from "../../src/api/v1/Api.contract.ts"
@@ -33,18 +38,19 @@ const column = (heading: (typeof headings)[number]): number => {
   const value = valueOption.value
   return value
 }
-const tableOf = (fileName: string, lines: ReadonlyArray<Line>): StagedTable => ({
-  fileName,
-  kind: "csv",
-  sheet: O.none(),
-  headerRowNumber: 1,
-  columns: A.map(A.zip(headings, letters), ([label, letter], index) => StagedColumn.make({ index, letter, label })),
-  notes: [],
-  rows: A.map(lines, (line, index) => ({
-    rowNumber: index + 2,
-    cells: A.map(headings, (heading) => StagedCell.make({ text: line[heading], shown: O.none() }))
-  }))
-})
+const tableOf = (fileName: string, lines: ReadonlyArray<Line>): StagedTable =>
+  StagedTable.make({
+    fileName,
+    kind: "csv",
+    sheet: O.none(),
+    headerRowNumber: 1,
+    columns: A.map(A.zip(headings, letters), ([label, letter], index) => StagedColumn.make({ index, letter, label })),
+    notes: [],
+    rows: A.map(lines, (line, index) => ({
+      rowNumber: index + 2,
+      cells: A.map(headings, (heading) => StagedCell.make({ text: line[heading], shown: O.none() }))
+    }))
+  })
 const item = {
   sku: "",
   name: "",
@@ -85,12 +91,15 @@ const request = (input: Save) => {
   const save = Save.make(input)
   const set = flags(save.set)
   const { clear } = save
-  return {
-    madeOn: R.fromEntries(A.map([...R.keys(set), ...clear], (row) => [row, save.on] as const)),
-    set,
-    clear,
-    over: R.map(save.over, A.map(O.map(decisionFromFlags)))
-  }
+  return SaveRequest.make(
+    {
+      madeOn: R.fromEntries(A.map([...R.keys(set), ...clear], (row) => [row, save.on] as const)),
+      set,
+      clear,
+      over: R.map(save.over, A.map(O.map(decisionFromFlags)))
+    },
+    { disableChecks: true }
+  )
 }
 
 /** The two items stocked, then the reviewed file staged; and what people do with it, each as themselves. */
@@ -98,7 +107,13 @@ const seeded = Effect.gen(function* () {
   const client = yield* HttpApiTest.groups(Api, ["imports"])
   const first = yield* upload({ client, table: stocked }).pipe(marcus)
   yield* client.imports
-    .commit({ params: { id: first.id }, payload: { revision: first.revision, madeOn: {}, set: {}, clear: [] } })
+    .commit({
+      params: { id: first.id },
+      payload: ConfirmRequest.make(
+        { revision: first.revision, madeOn: {}, set: {}, clear: [] },
+        { disableChecks: true }
+      )
+    })
     .pipe(marcus)
   const view = yield* upload({ client, table: reviewed }).pipe(marcus)
   const params = { id: view.id }
@@ -267,7 +282,13 @@ const seededSacks = Effect.gen(function* () {
     const staged = yield* upload({ client, table: sackStock }).pipe(marcus)
     const at = { id: staged.id }
     yield* client.imports
-      .commit({ params: at, payload: { revision: staged.revision, madeOn: {}, set: {}, clear: [] } })
+      .commit({
+        params: at,
+        payload: ConfirmRequest.make(
+          { revision: staged.revision, madeOn: {}, set: {}, clear: [] },
+          { disableChecks: true }
+        )
+      })
       .pipe(marcus)
     const done = yield* client.imports.get({ params: at }).pipe(marcus)
     return {
@@ -401,7 +422,13 @@ layer(TypedApp)("a row that waited across a match whose take-backs a confirm let
       const { client, params, waited, stored, danaSaves } = yield* takenAndStanding
       const before = yield* client.imports.get({ params }).pipe(marcus)
       yield* client.imports
-        .commit({ params, payload: { revision: before.revision, madeOn: {}, set: {}, clear: [] } })
+        .commit({
+          params,
+          payload: ConfirmRequest.make(
+            { revision: before.revision, madeOn: {}, set: {}, clear: [] },
+            { disableChecks: true }
+          )
+        })
         .pipe(marcus)
       yield* client.imports.reopen({ params }).pipe(marcus)
       const saved = yield* danaSaves(waited)

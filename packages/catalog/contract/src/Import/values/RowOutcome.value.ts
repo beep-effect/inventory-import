@@ -89,6 +89,45 @@ export const RowOutcome = OutcomeKind.mapMembers(() =>
 )
 /** The decoded value of `RowOutcome`: what the confirms did with one row of the file. */
 export type RowOutcome = typeof RowOutcome.Type
+/** `RowOutcome` on the wire. */
+export declare namespace RowOutcome {
+  export type Encoded = Created.Encoded | Updated.Encoded | Already.Encoded | NotImported.Encoded | TakenBack.Encoded
+  /** What every outcome says of its row. */
+  export interface Row {
+    readonly rowNumber: number
+    readonly part?: number
+    readonly sku: string
+    readonly name: string
+  }
+  export namespace Created {
+    export interface Encoded extends Row {
+      readonly outcome: "created"
+    }
+  }
+  export namespace Updated {
+    export interface Encoded extends Row {
+      readonly outcome: "updated"
+    }
+  }
+  export namespace Already {
+    export interface Encoded extends Row {
+      readonly outcome: "already"
+      readonly reason: string
+    }
+  }
+  export namespace NotImported {
+    export interface Encoded extends Row {
+      readonly outcome: "notImported"
+      readonly reason: string
+      readonly decidedBy: DecidedBy.Encoded
+    }
+  }
+  export namespace TakenBack {
+    export interface Encoded extends Row {
+      readonly outcome: "takenBack"
+    }
+  }
+}
 
 /** The row's reason, for the two outcomes that have one. */
 export const outcomeReasonOf = (row: RowOutcome): O.Option<string> =>

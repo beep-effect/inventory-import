@@ -15,20 +15,29 @@ import { MatchHow } from "./values/MatchHow.value.ts"
 import { absentAsNone, nullAsNone } from "@inventory/kernel/Wire"
 
 /** A column the person chose for a field. `column` none (null on the wire) means none, on purpose. */
-export const MappingChoice = S.Struct({
-  field: Field,
-  column: S.Int.pipe(nullAsNone({ description: "The file column's position, from 0; null for none, on purpose" })),
-  by: S.Literals(["person"]).annotateKey({ description: "Who chose it: always a person" }),
-  at: S.Int.pipe(S.withDecodingDefaultKey(Effect.succeed(0))).annotateKey({
-    description:
-      "The first revision of the draft on which the field read this column by a person's choice: a decision made on an earlier revision was made before the field read this column, so a decision that rests on the field's column (an accept, an undone fix, and for the SKU a Replace, a Keep-stored or a keep-one-of-two) is not applied. Choosing the column the field already reads changes nothing: the choice keeps the revision it had, 0 when the field read the column by its heading"
+export class MappingChoice extends S.Opaque<MappingChoice, { readonly brand: unique symbol }>()(
+  S.Struct({
+    field: Field,
+    column: S.Int.pipe(nullAsNone({ description: "The file column's position, from 0; null for none, on purpose" })),
+    by: S.Literals(["person"]).annotateKey({ description: "Who chose it: always a person" }),
+    at: S.Int.pipe(S.withDecodingDefaultKey(Effect.succeed(0))).annotateKey({
+      description:
+        "The first revision of the draft on which the field read this column by a person's choice: a decision made on an earlier revision was made before the field read this column, so a decision that rests on the field's column (an accept, an undone fix, and for the SKU a Replace, a Keep-stored or a keep-one-of-two) is not applied. Choosing the column the field already reads changes nothing: the choice keeps the revision it had, 0 when the field read the column by its heading"
+    })
+  }).annotate({
+    identifier: "MappingChoice",
+    description: "A column the person chose for a field; column null means none, on purpose"
   })
-}).annotate({
-  identifier: "MappingChoice",
-  description: "A column the person chose for a field; column null means none, on purpose"
-})
-/** The decoded value of `MappingChoice`: the column chosen for a field, or none. */
-export type MappingChoice = typeof MappingChoice.Type
+) {}
+/** `MappingChoice` on the wire. */
+export declare namespace MappingChoice {
+  export interface Encoded {
+    readonly field: Field.Encoded
+    readonly column: number | null
+    readonly by: "person"
+    readonly at?: number
+  }
+}
 
 const ColumnIndex = S.Int.check(S.isGreaterThanOrEqualTo(0))
 
@@ -45,25 +54,35 @@ const ColumnIndex = S.Int.check(S.isGreaterThanOrEqualTo(0))
  * // Unit cost read column 5 ("Cost") until revision 12, when a person matched it to column 7 ("Price").
  * { field: "unitCost", at: 12, was: 5, column: 7 }
  */
-export const ColumnMove = S.Struct({
-  field: Field.annotateKey({ description: "The field that moved" }),
-  at: S.Int.check(S.isGreaterThanOrEqualTo(1)).annotateKey({
-    description: "The revision the match moved the draft to: the first revision on which the field reads `column`"
-  }),
-  was: ColumnIndex.pipe(nullAsNone({ description: "The column the field read before the match; null for none" })),
-  column: ColumnIndex.pipe(nullAsNone({ description: "The column the field reads from `at` on; null for none" })),
-  knownFrom: S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(
-    absentAsNone({
-      description:
-        "Only on the first move of a field matched before moves were kept: the revision of that match, the first one `was` is known for. Absent when `was` is known for every revision since the move before"
-    })
-  )
-}).annotate({
-  identifier: "ColumnMove",
-  description: "A field that began to read another column at a match, and the column it read before"
-})
-/** The decoded value of `ColumnMove`. */
-export type ColumnMove = typeof ColumnMove.Type
+export class ColumnMove extends S.Opaque<ColumnMove, { readonly brand: unique symbol }>()(
+  S.Struct({
+    field: Field.annotateKey({ description: "The field that moved" }),
+    at: S.Int.check(S.isGreaterThanOrEqualTo(1)).annotateKey({
+      description: "The revision the match moved the draft to: the first revision on which the field reads `column`"
+    }),
+    was: ColumnIndex.pipe(nullAsNone({ description: "The column the field read before the match; null for none" })),
+    column: ColumnIndex.pipe(nullAsNone({ description: "The column the field reads from `at` on; null for none" })),
+    knownFrom: S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(
+      absentAsNone({
+        description:
+          "Only on the first move of a field matched before moves were kept: the revision of that match, the first one `was` is known for. Absent when `was` is known for every revision since the move before"
+      })
+    )
+  }).annotate({
+    identifier: "ColumnMove",
+    description: "A field that began to read another column at a match, and the column it read before"
+  })
+) {}
+/** `ColumnMove` on the wire. */
+export declare namespace ColumnMove {
+  export interface Encoded {
+    readonly field: Field.Encoded
+    readonly at: number
+    readonly was: number | null
+    readonly column: number | null
+    readonly knownFrom?: number
+  }
+}
 
 class MatchedByHeading extends S.Opaque<MatchedByHeading, { readonly brand: unique symbol }>()(
   S.Struct({ how: S.tag("heading"), field: Field, column: ColumnPick }).annotate({
@@ -103,6 +122,13 @@ export const ColumnMatch = MatchHow.mapMembers(() => Tuple.make(MatchedByHeading
 )
 /** The decoded value of `ColumnMatch`: how one field is filled. */
 export type ColumnMatch = typeof ColumnMatch.Type
+/** `ColumnMatch` on the wire. */
+export declare namespace ColumnMatch {
+  export type Encoded =
+    | { readonly how: "heading"; readonly field: Field.Encoded; readonly column: ColumnPick.Encoded }
+    | { readonly how: "person"; readonly field: Field.Encoded; readonly column: ColumnPick.Encoded | null }
+    | { readonly how: "none"; readonly field: Field.Encoded }
+}
 
 /**
  * The file column that fills the field, when one does, however it was settled.
@@ -117,15 +143,24 @@ export const matchedColumn = (match: ColumnMatch): O.Option<ColumnPick> =>
   })
 
 /** A file column no field reads, and how many rows hold a value in it: said on screen, never stored. */
-export const UnusedColumn = S.Struct({
-  ...StagedColumn.fields,
-  filled: S.Int.annotateKey({ description: "How many rows of the file hold a value in this column", examples: [20] })
-}).annotate({
-  identifier: "UnusedColumn",
-  description: "A file column no field reads, and how many rows hold a value in it"
-})
-/** The decoded value of `UnusedColumn`. */
-export type UnusedColumn = typeof UnusedColumn.Type
+export class UnusedColumn extends S.Opaque<UnusedColumn, { readonly brand: unique symbol }>()(
+  S.Struct({
+    ...StagedColumn.fields,
+    filled: S.Int.annotateKey({ description: "How many rows of the file hold a value in this column", examples: [20] })
+  }).annotate({
+    identifier: "UnusedColumn",
+    description: "A file column no field reads, and how many rows hold a value in it"
+  })
+) {}
+/** `UnusedColumn` on the wire. */
+export declare namespace UnusedColumn {
+  export interface Encoded {
+    readonly index: number
+    readonly letter: string
+    readonly label: string
+    readonly filled: number
+  }
+}
 
 /** A field filled by the column whose heading names it. */
 export const matchedByHeading = (match: { readonly field: Field; readonly column: ColumnPick }): ColumnMatch =>

@@ -123,11 +123,13 @@ describe("undo and redo", () => {
   const ready = A.filter(rows, (row) => O.isNone(row.problem))
   const needing = A.filter(rows, (row) => O.isSome(row.problem))
   const PickKind = LiteralKit(["leaveOut", "edit", "accept", "undo", "redo"])
-  const Pick = S.Struct({
-    kind: PickKind,
-    at: S.Int.check(S.isBetween({ minimum: 0, maximum: 40 }))
-  })
-  const actionOf = (pick: typeof Pick.Type): Action => {
+  class Pick extends S.Opaque<Pick, { readonly brand: unique symbol }>()(
+    S.Struct({
+      kind: PickKind,
+      at: S.Int.check(S.isBetween({ minimum: 0, maximum: 40 }))
+    })
+  ) {}
+  const actionOf = (pick: Pick): Action => {
     const one = ready[pick.at % ready.length]
     assertDefined(one)
     const open = needing[pick.at % needing.length]
@@ -148,7 +150,7 @@ describe("undo and redo", () => {
       redo: (): Action => ({ type: "redo" })
     })
   }
-  const play = (picks: ReadonlyArray<typeof Pick.Type>): ReviewState =>
+  const play = (picks: ReadonlyArray<Pick>): ReviewState =>
     A.reduce(
       picks,
       emptyState,

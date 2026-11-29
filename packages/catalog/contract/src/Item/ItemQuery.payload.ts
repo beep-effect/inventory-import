@@ -48,70 +48,106 @@ export const itemFilterVariants = {
 const FilterText = S.String.check(S.isMaxLength(200))
 
 /** One column of the order: its id, and whether it runs from high to low. */
-export const ItemSort = S.Struct({
-  id: ItemSortColumn,
-  desc: S.Boolean.annotateKey({ description: "True: from high to low, Z to A" })
-}).annotate({
-  identifier: "ItemSort",
-  description: "One column of the order: its id, and whether it runs from high to low"
-})
-/** The decoded value of `ItemSort`: one column of the order. */
-export type ItemSort = typeof ItemSort.Type
+export class ItemSort extends S.Opaque<ItemSort, { readonly brand: unique symbol }>()(
+  S.Struct({
+    id: ItemSortColumn,
+    desc: S.Boolean.annotateKey({ description: "True: from high to low, Z to A" })
+  }).annotate({
+    identifier: "ItemSort",
+    description: "One column of the order: its id, and whether it runs from high to low"
+  })
+) {}
+/** `ItemSort` on the wire. */
+export declare namespace ItemSort {
+  export interface Encoded {
+    readonly id: ItemSortColumn.Encoded
+    readonly desc: boolean
+  }
+}
 
 /**
  * One filter as the data table kit holds it. `value` is one text, or a list for "any of these" and for a range
  * (two entries, either of which may be empty for an open end). A filter whose operator does not suit its column is
  * ignored, never an error: the table can hold a half-typed filter.
  */
-export const ItemFilter = S.Struct({
-  id: ItemFilterColumn,
-  value: S.Union([FilterText, S.Array(FilterText).check(S.isMaxLength(50))]).annotateKey({
-    description: "One text, or a list: any of these, or the two ends of a range (either may be empty for an open end)"
-  }),
-  variant: FilterVariant,
-  operator: FilterOperator,
-  filterId: S.optional(S.String.check(S.isMaxLength(64))).annotateKey({
-    description: "The table's own name for this filter. The server does not read it"
-  })
-}).annotate({ identifier: "ItemFilter", description: "One filter as the data table kit holds it" })
-/** The decoded value of `ItemFilter`: one filter as the data table kit holds it. */
-export type ItemFilter = typeof ItemFilter.Type
+export class ItemFilter extends S.Opaque<ItemFilter, { readonly brand: unique symbol }>()(
+  S.Struct({
+    id: ItemFilterColumn,
+    value: S.Union([FilterText, S.Array(FilterText).check(S.isMaxLength(50))]).annotateKey({
+      description: "One text, or a list: any of these, or the two ends of a range (either may be empty for an open end)"
+    }),
+    variant: FilterVariant,
+    operator: FilterOperator,
+    filterId: S.optional(S.String.check(S.isMaxLength(64))).annotateKey({
+      description: "The table's own name for this filter. The server does not read it"
+    })
+  }).annotate({ identifier: "ItemFilter", description: "One filter as the data table kit holds it" })
+) {}
+/** `ItemFilter` on the wire. */
+export declare namespace ItemFilter {
+  export interface Encoded {
+    readonly id: ItemFilterColumn.Encoded
+    readonly value: string | ReadonlyArray<string>
+    readonly variant: FilterVariant.Encoded
+    readonly operator: FilterOperator.Encoded
+    readonly filterId?: string | undefined
+  }
+}
 
 /** The page sizes the table offers. The largest is the most rows one answer carries. */
 export const itemPageSizes = [10, 20, 30, 40, 50] as const
 
 /** Which page of the items, in what order, narrowed how. */
-export const ItemQuery = S.Struct({
-  page: S.Int.check(S.isBetween({ minimum: 1, maximum: 100000 })).annotateKey({
-    description: "Counted from 1"
-  }),
-  perPage: S.Int.check(S.isBetween({ minimum: 1, maximum: 50 })),
-  sorting: S.Array(ItemSort).check(S.isMaxLength(5)).annotate({
-    description: "First entry first. Empty means by SKU, as the full list is, or best match first while searching"
-  }),
-  filters: S.Array(ItemFilter).check(S.isMaxLength(20)),
-  joinOperator: S.Literals(["and", "or"]).annotateKey({
-    description: "Whether a row must pass every filter or any one of them"
-  }),
-  search: ItemSearchText.annotateKey({
-    description:
-      "Words every item shown must hold in its name, SKU or description, in any order, whatever the filters' join. With no order chosen, the best matches come first"
-  })
-}).annotate({ description: "Which page of the items, in what order, narrowed how" })
-/** The decoded value of `ItemQuery`: which page of the items, in what order, narrowed how. */
-export type ItemQuery = typeof ItemQuery.Type
+export class ItemQuery extends S.Opaque<ItemQuery, { readonly brand: unique symbol }>()(
+  S.Struct({
+    page: S.Int.check(S.isBetween({ minimum: 1, maximum: 100000 })).annotateKey({
+      description: "Counted from 1"
+    }),
+    perPage: S.Int.check(S.isBetween({ minimum: 1, maximum: 50 })),
+    sorting: S.Array(ItemSort).check(S.isMaxLength(5)).annotate({
+      description: "First entry first. Empty means by SKU, as the full list is, or best match first while searching"
+    }),
+    filters: S.Array(ItemFilter).check(S.isMaxLength(20)),
+    joinOperator: S.Literals(["and", "or"]).annotateKey({
+      description: "Whether a row must pass every filter or any one of them"
+    }),
+    search: ItemSearchText.annotateKey({
+      description:
+        "Words every item shown must hold in its name, SKU or description, in any order, whatever the filters' join. With no order chosen, the best matches come first"
+    })
+  }).annotate({ description: "Which page of the items, in what order, narrowed how" })
+) {}
+/** `ItemQuery` on the wire. */
+export declare namespace ItemQuery {
+  export interface Encoded {
+    readonly page: number
+    readonly perPage: number
+    readonly sorting: ReadonlyArray<ItemSort.Encoded>
+    readonly filters: ReadonlyArray<ItemFilter.Encoded>
+    readonly joinOperator: "and" | "or"
+    readonly search: string
+  }
+}
 
 /** One page of items, and how many pages and items the same filters give in all. */
-export const ItemPage = S.Struct({
-  data: S.Array(StoredItem).annotateKey({ description: "The items on this page, in the order asked for" }),
-  pageCount: S.Int.annotateKey({ description: "How many pages the same filters give at this page size" }),
-  total: S.Int.annotateKey({ description: "Items that pass the filters, on every page together" })
-}).annotate({
-  identifier: "ItemPage",
-  description: "One page of items, and how many pages and items the same filters give in all"
-})
-/** The decoded value of `ItemPage`: one page of items, and how many pages and items the same filters give in all. */
-export type ItemPage = typeof ItemPage.Type
+export class ItemPage extends S.Opaque<ItemPage, { readonly brand: unique symbol }>()(
+  S.Struct({
+    data: S.Array(StoredItem).annotateKey({ description: "The items on this page, in the order asked for" }),
+    pageCount: S.Int.annotateKey({ description: "How many pages the same filters give at this page size" }),
+    total: S.Int.annotateKey({ description: "Items that pass the filters, on every page together" })
+  }).annotate({
+    identifier: "ItemPage",
+    description: "One page of items, and how many pages and items the same filters give in all"
+  })
+) {}
+/** `ItemPage` on the wire. */
+export declare namespace ItemPage {
+  export interface Encoded {
+    readonly data: ReadonlyArray<StoredItem.Encoded>
+    readonly pageCount: number
+    readonly total: number
+  }
+}
 
 // One value a facet offers: only a value an item can have. The type stays text, the form the host reads from SQL;
 // the check holds it to the list, and generates from it.
@@ -159,28 +195,31 @@ const range: {
 const costEnd = S.Finite.check(S.isBetween({ minimum: 0, maximum: 1_000_000_000_000 }))
 const quantityEnd = S.Int.check(S.isBetween({ minimum: 0, maximum: maxCount }))
 
-const ItemFacetsWire = S.Struct({
-  total: S.Int.check(S.isBetween({ minimum: 0, maximum: maxCount })).annotateKey({
-    description: "How many items the organization has, unfiltered"
-  }),
-  category: facetCounts(categories, "Each category in use, and how many items have it"),
-  uom: facetCounts(uoms, "Each unit of measure in use, and how many items have it"),
-  isActive: facetCounts(
-    switchValues,
-    'How many items are active ("true") and how many are not ("false"); a value no item has is left out'
-  ),
-  lotTracked: facetCounts(
-    switchValues,
-    'How many items are lot tracked ("true") and how many are not ("false"); a value no item has is left out'
-  ),
-  quantityOnHand: range(quantityEnd, "The lowest and highest quantity on hand; null with no items"),
-  unitCost: range(costEnd, "The lowest and highest unit cost, in dollars; null with no items")
-})
-type ItemFacetsShape = typeof ItemFacetsWire.Type
+class ItemFacetsWire extends S.Opaque<ItemFacetsWire, { readonly brand: unique symbol }>()(
+  S.Struct({
+    total: S.Int.check(S.isBetween({ minimum: 0, maximum: maxCount })).annotateKey({
+      description: "How many items the organization has, unfiltered"
+    }),
+    category: facetCounts(categories, "Each category in use, and how many items have it"),
+    uom: facetCounts(uoms, "Each unit of measure in use, and how many items have it"),
+    isActive: facetCounts(
+      switchValues,
+      'How many items are active ("true") and how many are not ("false"); a value no item has is left out'
+    ),
+    lotTracked: facetCounts(
+      switchValues,
+      'How many items are lot tracked ("true") and how many are not ("false"); a value no item has is left out'
+    ),
+    quantityOnHand: range(quantityEnd, "The lowest and highest quantity on hand; null with no items"),
+    unitCost: range(costEnd, "The lowest and highest unit cost, in dollars; null with no items")
+  })
+) {}
+// The facets as plain values, not the wire class: what `ItemFacets` decodes to, so a store builds them as they are.
+type ItemFacetsShape = S.Struct.Type<typeof ItemFacetsWire.fields>
 type Listed = ItemFacetsShape["category"]
 type Range = ItemFacetsShape["unitCost"]
 
-const isFacetsWire = S.is(ItemFacetsWire)
+const isFacetsWire: (input: unknown) => input is ItemFacetsShape = S.is(ItemFacetsWire)
 
 /** True when the list counts every one of `total` items once, each value once. */
 const countsAll: {
@@ -223,7 +262,8 @@ const FacetItems = S.Array(
     unitCost: UnitCost
   })
 )
-type FacetItem = (typeof FacetItems.Type)[number]
+type FacetItems = typeof FacetItems.Type
+type FacetItem = FacetItems[number]
 
 /** Each value the items have, with how many have it: a value no item has is not listed. */
 const countsOf: {
@@ -280,3 +320,15 @@ export const ItemFacets = ItemFacetsWire.pipe(S.decodeTo(CountedFacets)).annotat
 })
 /** The decoded value of `ItemFacets`: what the filters can offer for this organization's items. */
 export type ItemFacets = typeof ItemFacets.Type
+/** `ItemFacets` on the wire. */
+export declare namespace ItemFacets {
+  export interface Encoded {
+    readonly total: number
+    readonly category: ReadonlyArray<{ readonly value: string; readonly count: number }>
+    readonly uom: ReadonlyArray<{ readonly value: string; readonly count: number }>
+    readonly isActive: ReadonlyArray<{ readonly value: string; readonly count: number }>
+    readonly lotTracked: ReadonlyArray<{ readonly value: string; readonly count: number }>
+    readonly quantityOnHand: { readonly min: number | null; readonly max: number | null }
+    readonly unitCost: { readonly min: number | null; readonly max: number | null }
+  }
+}

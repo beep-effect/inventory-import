@@ -112,7 +112,7 @@ describe("a staged head's notes", () => {
     [Arbitrary.schema(UploadHead), Arbitrary.schema(StagedNote)],
     ([head, note]) =>
       Effect.gen(function* () {
-        const stored = { ...head, notes: [...head.notes, ...copies(maxNotes + 1, note)] }
+        const stored = StagedHead.make({ ...head, notes: [...head.notes, ...copies(maxNotes + 1, note)] })
         const json = yield* S.encodeEffect(StagedHeadJson)(stored)
         const read = yield* S.decodeEffect(StagedHeadJson)(json)
         expect(read.notes.length).toBe(head.notes.length + 1001)

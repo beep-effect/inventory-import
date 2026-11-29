@@ -26,6 +26,13 @@ export class PersonNotFound extends S.TaggedError<PersonNotFound, { readonly bra
     httpApiStatus: 404
   })
 ) {}
+/** The encoded value of `PersonNotFound`, written out. */
+export declare namespace PersonNotFound {
+  export interface Encoded {
+    readonly _tag: "PersonNotFound"
+    readonly reason: Sentence.Encoded
+  }
+}
 
 /**
  * The change would leave the organization with no admin, so nobody could manage it afterwards.
@@ -40,3 +47,10 @@ export class LastAdmin extends S.TaggedError<LastAdmin, { readonly brand: unique
     httpApiStatus: 409
   })
 ) {}
+/** The encoded value of `LastAdmin`, written out. */
+export declare namespace LastAdmin {
+  export interface Encoded {
+    readonly _tag: "LastAdmin"
+    readonly reason: Sentence.Encoded
+  }
+}
