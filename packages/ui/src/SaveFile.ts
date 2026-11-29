@@ -8,7 +8,7 @@ import * as Cause from "effect/Cause"
 import * as Exit from "effect/Exit"
 import * as Result from "effect/Result"
 import * as Effect from "effect/Effect"
-import { dual } from "effect/Function"
+import { dual, identity } from "effect/Function"
 
 /**
  * Saves text as a CSV file from the browser, under the name given. The text is made by the caller at the press, so a
@@ -33,5 +33,9 @@ export const saveCsv: {
       (url) => Effect.sync(() => URL.revokeObjectURL(url))
     )
   )
-  if (Exit.isFailure(exit)) Result.getOrThrowWith(Result.fail(exit.cause), Cause.squash)
+  // The browser's own error reaches the caller as it was thrown; a cause with no defect (an interrupt) as its words.
+  if (Exit.isFailure(exit))
+    Result.getOrThrowWith(Result.fail(exit.cause), (cause) =>
+      Result.match(Cause.findDefect(cause), { onSuccess: identity, onFailure: Cause.pretty })
+    )
 })

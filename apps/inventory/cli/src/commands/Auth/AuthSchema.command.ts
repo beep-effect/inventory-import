@@ -25,6 +25,7 @@ import * as Order from "effect/Order"
 import * as Str from "effect/String"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
+import * as Formatter from "effect/Formatter"
 
 import { getMigrations } from "better-auth/db/migration"
 
@@ -54,7 +55,8 @@ const migrated = Effect.fn("auth.migrated")(function* (): Effect.fn.Return<
       const sql = yield* fs.readFileString(app.file("migrations", name)).pipe(Effect.mapError(unreadable))
       yield* Effect.try({
         try: () => db.exec(sql),
-        catch: (cause) => CommandFailed.make({ message: `migrations/${name} could not be applied: ${String(cause)}` })
+        catch: (cause) =>
+          CommandFailed.make({ message: `migrations/${name} could not be applied: ${Formatter.format(cause)}` })
       })
     }),
     { concurrency: 1, discard: true }
@@ -78,7 +80,7 @@ const planned = Effect.fn("auth.planned")(function* (
     secret: Str.repeat(32)("x")
   })
   const failed = (cause: unknown) =>
-    CommandFailed.make({ message: `Better Auth could not plan its migrations: ${String(cause)}` })
+    CommandFailed.make({ message: `Better Auth could not plan its migrations: ${Formatter.format(cause)}` })
   const plan = yield* Effect.tryPromise({ try: () => getMigrations(options, { throwOnUnsafe: false }), catch: failed })
   const sql = yield* Effect.tryPromise({ try: () => plan.compileMigrations(), catch: failed })
   return {

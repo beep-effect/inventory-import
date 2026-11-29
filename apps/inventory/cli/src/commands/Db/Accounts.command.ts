@@ -14,6 +14,7 @@ import * as A from "effect/Array"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as Command from "effect/cli/Command"
+import * as Formatter from "effect/Formatter"
 
 import { hashPassword } from "better-auth/crypto"
 
@@ -33,7 +34,8 @@ export const accounts = Effect.fn("db.accounts")(function* (): Effect.fn.Return<
     (account) =>
       Effect.tryPromise({
         try: () => hashPassword(testAccountPassword),
-        catch: (cause) => CommandFailed.make({ message: `The test password could not be hashed: ${String(cause)}` })
+        catch: (cause) =>
+          CommandFailed.make({ message: `The test password could not be hashed: ${Formatter.format(cause)}` })
       }).pipe(Effect.map((hash) => ({ account, hash }))),
     { concurrency: 1 }
   )

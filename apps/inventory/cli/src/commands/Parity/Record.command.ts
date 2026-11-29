@@ -17,6 +17,7 @@ import * as Path from "effect/Path"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Command from "effect/cli/Command"
+import * as Formatter from "effect/Formatter"
 import type * as PlatformError from "effect/PlatformError"
 
 import { SpreadsheetTable } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
@@ -35,7 +36,8 @@ const fixtures = Effect.gen(function* () {
   const path = yield* Path.Path
   const corpus = yield* Effect.try({
     try: () => import.meta.resolve("@inventory/catalog-web/CsvCorpus"),
-    catch: (cause) => CommandFailed.make({ message: `@inventory/catalog-web could not be found: ${String(cause)}` })
+    catch: (cause) =>
+      CommandFailed.make({ message: `@inventory/catalog-web could not be found: ${Formatter.format(cause)}` })
   })
   return yield* path
     .fromFileUrl(new URL("./fixtures/", corpus))
