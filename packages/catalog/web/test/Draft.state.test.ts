@@ -10,24 +10,14 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import { DecisionDelta, decisionFromFlags, StaleAccept } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
-import { DraftEffect, DraftEvent, emptyDraft, Keep, notSaved, Said, shown, step, waiting } from "../src/Draft.state.ts"
+import { DraftEffect, DraftEvent, emptyDraft, Keep, notSaved, Said } from "../src/Draft.state.ts"
 import type { Draft, Side, Waiting } from "../src/Draft.state.ts"
-import {
-  accepted,
-  broken,
-  Choices,
-  Command,
-  dispatch,
-  holds,
-  kept,
-  opened,
-  out,
-  play,
-  quiet,
-  regionShows,
-  run
-} from "./support/draftWorld.ts"
+import { step } from "../src/Draft.rules.ts"
+import { shown } from "../src/internal/draftHolds.ts"
+import { waiting } from "../src/internal/draftSends.ts"
+import { accepted, Choices, Command, kept, out, regionShows } from "./support/draftWorld.ts"
 import type { World } from "./support/draftWorld.ts"
+import { broken, dispatch, holds, opened, play, quiet, run } from "./support/draftWorldPlay.ts"
 
 const sentRows = (delta: DecisionDelta): ReadonlyArray<string> => [...R.keys(delta.set), ...delta.clear]
 

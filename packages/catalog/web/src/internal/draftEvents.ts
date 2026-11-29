@@ -1,6 +1,6 @@
 /**
- * What each event does to a draft: the one table `step` in `Draft.state.ts` reads.
- * Its package's own: nothing but `Draft.state.ts` imports it.
+ * What each event does to a draft: the one table `step` in `Draft.rules.ts` reads.
+ * Its package's own: nothing but `Draft.rules.ts` imports it.
  *
  * @packageDocumentation
  */
@@ -9,17 +9,8 @@ import { dual } from "effect/Function"
 import * as Eq from "effect/Equal"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import {
-  DraftEffect,
-  DraftEvent,
-  Said,
-  notConfirmed,
-  only,
-  sameDecision,
-  shown,
-  thenStep as then
-} from "../Draft.state.ts"
-import type { Draft, Side, Stepped } from "../Draft.state.ts"
+import { DraftEffect, DraftEvent, Said, only, sameDecision, thenStep as then } from "../Draft.state.ts"
+import type { Draft, Side, Sides, Stepped } from "../Draft.state.ts"
 import { partsNamed } from "./draftParts.ts"
 import {
   changeLatest,
@@ -30,23 +21,51 @@ import {
   latest,
   noneLive,
   putLine,
+  shown,
   sidesOf
 } from "./draftHolds.ts"
 import { withSides } from "./draftLines.ts"
-import {
-  answering,
-  answeringStray,
-  failing,
-  landingUnknown,
-  notLanded,
-  outWith,
-  sending,
-  withoutSentParts,
-  withoutStray
-} from "./draftSaves.ts"
+import { landingUnknown, notLanded, outWith, sending, withoutStray } from "./draftSends.ts"
+import { answering, answeringStray, failing, withoutSentParts } from "./draftSaves.ts"
 import { confirming, holdingBack } from "./draftConfirm.ts"
 import { arriving, closing, letGo } from "./draftPictures.ts"
 import { deciding, picking, takingUpAll } from "./draftPresses.ts"
+
+/** The confirm of this id was not made: its rows go back, and the draft ends where a picture said so meanwhile. */
+const notConfirmed: {
+  (
+    draft: Draft,
+    id: number,
+    by: {
+      readonly back: (draft: Draft, rows: Sides) => Draft
+      readonly next: (back: Draft, rows: Sides) => Stepped
+    }
+  ): Stepped
+  (
+    id: number,
+    by: {
+      readonly back: (draft: Draft, rows: Sides) => Draft
+      readonly next: (back: Draft, rows: Sides) => Stepped
+    }
+  ): (draft: Draft) => Stepped
+} = dual(
+  3,
+  (
+    draft: Draft,
+    id: number,
+    by: {
+      readonly back: (draft: Draft, rows: Sides) => Draft
+      readonly next: (back: Draft, rows: Sides) => Stepped
+    }
+  ): Stepped =>
+    O.match(outWith(draft, id), {
+      onNone: () => only(withoutStray(draft, id)),
+      onSome: (rows) => {
+        const back: Draft = { ...by.back(draft, rows), confirm: "idle" }
+        return O.match(draft.closedSeen, { onNone: () => by.next(back, rows), onSome: (seen) => closing(back, seen) })
+      }
+    })
+)
 
 export const transition: {
   (draft: Draft, event: DraftEvent): Stepped
@@ -158,7 +177,7 @@ export const transition: {
       notConfirmed(draft, id, {
         back: notLanded,
         // The server is past the revision the confirm named: the newer picture is one after it, at least.
-        then: (back) =>
+        next: (back) =>
           then(sending(holdingBack(back, { until: draft.confirmOn + 1, accepts: [] })), (after) => ({
             draft: after,
             effects: [DraftEffect.Ask()]
@@ -170,7 +189,7 @@ export const transition: {
     ConfirmFailed: ({ id }) =>
       notConfirmed(draft, id, {
         back: landingUnknown,
-        then: (back) => ({ draft: { ...back, waitsForPicture: true }, effects: [DraftEffect.Ask()] })
+        next: (back) => ({ draft: { ...back, waitsForPicture: true }, effects: [DraftEffect.Ask()] })
       }),
     // Nothing was written. The accepts are taken out of the rows the confirm carried, which are then saved as any
     // decision is (a row left with only what the server holds is not sent); the person is told which, and confirms
@@ -178,7 +197,7 @@ export const transition: {
     ConfirmStale: ({ accepts, id }) =>
       notConfirmed(draft, id, {
         back: notLanded,
-        then: (back, rows) => {
+        next: (back, rows) => {
           const gone = partsNamed(accepts)
           const stripped = editing(back, (book) => {
             for (const [rowId, sent] of R.toEntries(rows)) {
