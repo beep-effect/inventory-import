@@ -1,0 +1,363 @@
+/**
+ * The checker's half of the Promise ban: every expression of a file whose type is a Promise, read by TypeScript's own
+ * checker (the repository's `typescript`, version 7, through its `unstable/async` API, over each file's own project),
+ * whatever its name. The names and oxlint's typed rules miss a Promise that no name says and nothing leaves floating:
+ * a function of ours that returns one (`export const ask = (input) => locks.request(…)`), one bound to a name, passed
+ * on, or returned by an arrow's `void` body. This half finds each of them, by the type alone.
+ *
+ * What passes: a Promise a function returns into a slot whose own type asks for one, a callback whose contextual type
+ * returns a Promise (`Effect.tryPromise({ try: () => fetch(…) })`, `Effect.promise(() => …)`, `React.lazy(() =>
+ * import(…))`, Better Auth's hooks, a test of vitest's). Such a slot's type says Promise, which only a library, an
+ * entry point or a ledgered file may write, so the edge stays where the law puts it. A type is a Promise when its own
+ * name is `Promise` or `PromiseLike`, or it is a union of them and nothing but `null`, `undefined` or `void`
+ * (`Awaitable<void>` is one; React 19's `ReactNode`, which holds a Promise among much else, is not).
+ *
+ * What stays open: a slot typed by a generic parameter takes the function's own type, so `identity(() => fetch(…))`
+ * passes; and a type that is a Promise under another name (a class of a library that extends one) passes.
+ *
+ * TypeScript 7.0's server fails on a tuple type (an empty array literal's, `[]`): "not *checker.TupleType". A tuple is
+ * no Promise, so no array literal is asked about, and a failure with those words is read as "not a Promise" for the
+ * one node or union it is about, found by halving the batch; any other failure is said, never passed over. Nor is an
+ * expression whose syntax says it is no Promise (`neverPromises`), nor what a call calls: on this repository that
+ * halves what is asked.
+ *
+ * @packageDocumentation
+ */
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as Formatter from "effect/Formatter"
+import * as MutableHashMap from "effect/MutableHashMap"
+import * as O from "effect/Option"
+import type * as Scope from "effect/Scope"
+import * as Str from "effect/String"
+import { API, SignatureKind, TypeFlags } from "typescript/unstable/async"
+import type { Checker, Project, Type } from "typescript/unstable/async"
+import { SyntaxKind } from "typescript/unstable/ast"
+import type { Node, SourceFile } from "typescript/unstable/ast"
+import {
+  isArrowFunction,
+  isCallExpression,
+  isExpression,
+  isFunctionExpression,
+  isIdentifier,
+  isNewExpression,
+  isOuterExpression,
+  isPropertyAccessExpression,
+  isReturnStatement
+} from "typescript/unstable/ast/is"
+import { RepoError } from "../../../Cli.errors.ts"
+
+/** One place the checker reads a Promise that no slot asks for: its file, from the root, its line, and the code. */
+export interface CheckedPlace {
+  readonly file: string
+  readonly line: number
+  readonly code: string
+}
+
+/** A file the checker could not read, and why. */
+export interface CheckedUnread {
+  readonly file: string
+  readonly why: string
+}
+
+/** What the checker read: each place, and each file it could not read. */
+export interface CheckedRead {
+  readonly places: ReadonlyArray<CheckedPlace>
+  readonly unread: ReadonlyArray<CheckedUnread>
+}
+
+/** What a call of the checker's API hands back, as `Effect.promise` takes it. */
+type Asked<A> = Parameters<typeof Effect.promise<A>>[0]
+
+/** The words of TypeScript 7.0's failure on a tuple type, which is no Promise. */
+const tupleFailure = "not *checker.TupleType"
+
+/** One call of the checker's API, its failure a `RepoError` that names what was asked. */
+const ask = <A>(input: { readonly what: string; readonly call: Asked<A> }): Effect.Effect<A, RepoError> =>
+  Effect.tryPromise({
+    try: input.call,
+    catch: (cause) =>
+      RepoError.make({
+        path: "typescript",
+        message: `TypeScript's checker could not ${input.what}: ${Formatter.format(cause)}`
+      })
+  })
+
+/** Whether a failure is TypeScript 7.0's on a tuple type. */
+const onTuple = (error: RepoError): boolean => Str.includes(tupleFailure)(error.message)
+
+/** The types no Promise is, by their flags alone: asked nothing more. */
+const plain =
+  TypeFlags.Any |
+  TypeFlags.Unknown |
+  TypeFlags.String |
+  TypeFlags.Number |
+  TypeFlags.Boolean |
+  TypeFlags.BigInt |
+  TypeFlags.ESSymbol |
+  TypeFlags.UniqueESSymbol |
+  TypeFlags.Void |
+  TypeFlags.Undefined |
+  TypeFlags.Null |
+  TypeFlags.Never |
+  TypeFlags.StringLiteral |
+  TypeFlags.NumberLiteral |
+  TypeFlags.BigIntLiteral |
+  TypeFlags.BooleanLiteral |
+  TypeFlags.EnumLiteral |
+  TypeFlags.TemplateLiteral
+
+/** The members of a union a Promise may stand beside and the union still be one. */
+const nullish = TypeFlags.Null | TypeFlags.Undefined | TypeFlags.Void
+
+/** What reading one project asks: its checker, and what it already told of each type, by the type's id. */
+interface Reading {
+  readonly checker: Checker
+  readonly told: MutableHashMap.MutableHashMap<number, boolean>
+}
+
+/** Whether a type is a Promise: named `Promise` or `PromiseLike`, or a union of them beside nothing but nullish. */
+const isPromise = Effect.fnUntraced(function* (input: {
+  readonly reading: Reading
+  readonly type: O.Option<Type>
+}): Effect.fn.Return<boolean, RepoError> {
+  if (O.isNone(input.type)) return false
+  const type = input.type.value
+  const told = MutableHashMap.get(input.reading.told, type.id)
+  if (O.isSome(told)) return told.value
+  const answer = yield* promiseType({ reading: input.reading, type })
+  MutableHashMap.set(input.reading.told, type.id, answer)
+  return answer
+})
+
+const promiseType = Effect.fnUntraced(function* (input: {
+  readonly reading: Reading
+  readonly type: Type
+}): Effect.fn.Return<boolean, RepoError> {
+  const { type } = input
+  if ((type.flags & plain) !== 0) return false
+  if (type.isUnionType()) {
+    const members = yield* ask({ what: "list a union's members", call: () => type.getTypes() }).pipe(
+      Effect.asSome,
+      Effect.catchIf(onTuple, () => Effect.succeedNone)
+    )
+    if (O.isNone(members)) return false
+    const kept = A.filter(members.value, (member) => (member.flags & nullish) === 0)
+    if (A.isReadonlyArrayEmpty(kept)) return false
+    for (const member of kept) {
+      if (!(yield* isPromise({ reading: input.reading, type: O.some(member) }))) return false
+    }
+    return true
+  }
+  const symbol = yield* ask({ what: "name a type", call: () => type.getSymbol() })
+  return O.exists(O.fromUndefinedOr(symbol), (named) => named.name === "Promise" || named.name === "PromiseLike")
+})
+
+/**
+ * The kinds of expression no Promise is, by their syntax alone: a literal, `this`, a function, a class, an object or
+ * array literal (an empty one is also what TypeScript 7.0 fails on), a JSX element, and an operator whose answer is a
+ * boolean, a number, a string or `undefined`. What is inside one is still asked about.
+ */
+const neverPromises: ReadonlyArray<SyntaxKind> = [
+  SyntaxKind.StringLiteral,
+  SyntaxKind.NumericLiteral,
+  SyntaxKind.BigIntLiteral,
+  SyntaxKind.NoSubstitutionTemplateLiteral,
+  SyntaxKind.TemplateExpression,
+  SyntaxKind.RegularExpressionLiteral,
+  SyntaxKind.TrueKeyword,
+  SyntaxKind.FalseKeyword,
+  SyntaxKind.NullKeyword,
+  SyntaxKind.ThisKeyword,
+  SyntaxKind.SuperKeyword,
+  SyntaxKind.ArrowFunction,
+  SyntaxKind.FunctionExpression,
+  SyntaxKind.ClassExpression,
+  SyntaxKind.ObjectLiteralExpression,
+  SyntaxKind.ArrayLiteralExpression,
+  SyntaxKind.JsxElement,
+  SyntaxKind.JsxSelfClosingElement,
+  SyntaxKind.JsxFragment,
+  SyntaxKind.TypeOfExpression,
+  SyntaxKind.VoidExpression,
+  SyntaxKind.DeleteExpression,
+  SyntaxKind.PrefixUnaryExpression,
+  SyntaxKind.PostfixUnaryExpression
+]
+
+/** Whether a node is what a call or a `new` calls: a function or a class, never a Promise. */
+const isCalled = (node: Node): boolean =>
+  (isCallExpression(node.parent) || isNewExpression(node.parent)) && node.parent.expression === node
+
+/** The nodes asked about: every expression but a name after a dot (its access is asked), and those `neverPromises` holds. */
+const askedNodes = (file: SourceFile): ReadonlyArray<Node> => {
+  const found: Array<Node> = []
+  const visit = (node: Node): undefined => {
+    if (node.kind >= SyntaxKind.FirstTypeNode && node.kind <= SyntaxKind.LastTypeNode) return undefined
+    const named =
+      isIdentifier(node) &&
+      (!isExpression(node.parent) || (isPropertyAccessExpression(node.parent) && node.parent.name === node))
+    if (isExpression(node) && !named && !isCalled(node) && !A.contains(neverPromises, node.kind)) found.push(node)
+    node.forEachChild(visit)
+    return undefined
+  }
+  file.forEachChild(visit)
+  return found
+}
+
+/** The types of `nodes`, in order; a node TypeScript 7.0 fails on as a tuple is none, found by halving the batch. */
+const typesOf = Effect.fnUntraced(function* (input: {
+  readonly checker: Checker
+  readonly nodes: ReadonlyArray<Node>
+}): Effect.fn.Return<ReadonlyArray<O.Option<Type>>, RepoError> {
+  const { checker, nodes } = input
+  const asked = yield* ask({ what: "type a file's expressions", call: () => checker.getTypeAtLocation(nodes) }).pipe(
+    Effect.map((types) => O.some(A.map(types, O.fromUndefinedOr))),
+    Effect.catchIf(onTuple, () => Effect.succeedNone)
+  )
+  if (O.isSome(asked)) return asked.value
+  if (A.length(nodes) === 1) return [O.none()]
+  const half = Math.floor(A.length(nodes) / 2)
+  const first = yield* typesOf({ checker, nodes: A.take(nodes, half) })
+  const rest = yield* typesOf({ checker, nodes: A.drop(nodes, half) })
+  return A.appendAll(first, rest)
+})
+
+/** The function a node is what it returns, through brackets and `as`: an arrow's body, or a `return`'s value. */
+const returnedFrom = (node: Node): O.Option<Node> => {
+  let at = node
+  while (isOuterExpression(at.parent)) at = at.parent
+  const parent = at.parent
+  if ((isArrowFunction(parent) || isFunctionExpression(parent)) && parent.body === at) return O.some(parent)
+  if (!isReturnStatement(parent)) return O.none()
+  let around: Node = parent
+  while (!(isArrowFunction(around) || isFunctionExpression(around) || around.kind === SyntaxKind.SourceFile)) {
+    if (around.kind === SyntaxKind.FunctionDeclaration || around.kind === SyntaxKind.MethodDeclaration) return O.none()
+    around = around.parent
+  }
+  return around.kind === SyntaxKind.SourceFile ? O.none() : O.some(around)
+}
+
+/** Whether the slot a function is handed to asks for one that returns a Promise: its contextual type says so. */
+const slotAsks = Effect.fnUntraced(function* (input: {
+  readonly reading: Reading
+  readonly handed: Node
+}): Effect.fn.Return<boolean, RepoError> {
+  const { checker } = input.reading
+  const handed = input.handed
+  if (!isExpression(handed)) return false
+  const slot = yield* ask({ what: "find a function's slot", call: () => checker.getContextualType(handed) })
+  if (slot === undefined) return false
+  const parts = slot.isUnionType() ? yield* ask({ what: "list a slot's members", call: () => slot.getTypes() }) : [slot]
+  const returns = yield* Effect.forEach(
+    parts,
+    (part) =>
+      Effect.flatMap(
+        ask({ what: "read a slot's signatures", call: () => checker.getSignaturesOfType(part, SignatureKind.Call) }),
+        (signatures) =>
+          Effect.forEach(
+            signatures,
+            (signature) =>
+              ask({ what: "read a slot's return", call: () => checker.getReturnTypeOfSignature(signature) }),
+            { concurrency: 1 }
+          )
+      ),
+    { concurrency: 1 }
+  )
+  for (const returned of A.flatten(returns)) {
+    if (yield* isPromise({ reading: input.reading, type: O.fromUndefinedOr(returned) })) return true
+  }
+  return false
+})
+
+/** The line of a place in a file, from 1. */
+const lineAt = (file: SourceFile, at: number): number =>
+  O.match(
+    A.findLastIndex(file.getLineStarts(), (start) => start <= at),
+    { onNone: () => 1, onSome: (index) => index + 1 }
+  )
+
+/** The places of one file: each line with a Promise no slot asks for, once, with the code there. */
+const placesOf = Effect.fnUntraced(function* (input: {
+  readonly reading: Reading
+  readonly file: string
+  readonly source: SourceFile
+}): Effect.fn.Return<ReadonlyArray<CheckedPlace>, RepoError> {
+  const nodes = askedNodes(input.source)
+  const types = yield* typesOf({ checker: input.reading.checker, nodes })
+  const found = yield* Effect.forEach(
+    A.zip(nodes, types),
+    ([node, type]) =>
+      Effect.gen(function* () {
+        if (!(yield* isPromise({ reading: input.reading, type }))) return O.none<CheckedPlace>()
+        const handed = returnedFrom(node)
+        if (O.isSome(handed) && (yield* slotAsks({ reading: input.reading, handed: handed.value }))) {
+          return O.none<CheckedPlace>()
+        }
+        const start = node.getStart(input.source)
+        const code = Str.replace(/\s+/g, " ")(Str.slice(start, node.end)(input.source.text))
+        return O.some<CheckedPlace>({
+          file: input.file,
+          line: lineAt(input.source, start),
+          code: Str.takeLeft(60)(code)
+        })
+      }),
+    { concurrency: 1 }
+  )
+  return A.dedupeWith(A.getSomes(found), (one, other) => one.line === other.line)
+})
+
+/**
+ * Reads `files` (from `root`) with TypeScript's checker, each in its own project: every place a Promise is that no
+ * slot asks for, and every file it could not read (no project holds it, or the checker failed on it).
+ */
+export const checkedPromises = Effect.fn("promiseTypes.checkedPromises")(function* (input: {
+  readonly root: string
+  readonly files: ReadonlyArray<string>
+}): Effect.fn.Return<CheckedRead, RepoError, Scope.Scope> {
+  if (A.isReadonlyArrayEmpty(input.files)) return { places: [], unread: [] }
+  const path = (file: string) => `${input.root}/${file}`
+  const api = yield* Effect.acquireRelease(
+    Effect.try({
+      try: () => new API({ cwd: input.root }),
+      catch: (cause) =>
+        RepoError.make({
+          path: "typescript",
+          message: `TypeScript's checker could not start: ${Formatter.format(cause)}`
+        })
+    }),
+    (opened) => Effect.ignore(ask({ what: "stop", call: () => opened.close() }))
+  )
+  const snapshot = yield* ask({
+    what: "open the files",
+    call: () => api.updateSnapshot({ openFiles: A.map(input.files, path) })
+  })
+  const readings = MutableHashMap.empty<string, Reading>()
+  const readingOf = (project: Project): Reading =>
+    O.getOrElse(MutableHashMap.get(readings, project.id), () => {
+      const made: Reading = { checker: project.checker, told: MutableHashMap.empty() }
+      MutableHashMap.set(readings, project.id, made)
+      return made
+    })
+  const read = yield* Effect.forEach(
+    input.files,
+    (file) =>
+      Effect.gen(function* () {
+        const project = yield* ask({
+          what: `find ${file}'s project`,
+          call: () => snapshot.getDefaultProjectForFile(path(file))
+        })
+        if (project === undefined)
+          return { places: [], unread: [{ file, why: "no project of the repository holds it" }] }
+        const source = yield* ask({ what: `read ${file}`, call: () => project.program.getSourceFile(path(file)) })
+        if (source === undefined) return { places: [], unread: [{ file, why: "its project does not read it" }] }
+        const places = yield* placesOf({ reading: readingOf(project), file, source })
+        return { places, unread: [] }
+      }).pipe(Effect.catch((error) => Effect.succeed({ places: [], unread: [{ file, why: error.message }] }))),
+    { concurrency: 8 }
+  )
+  return {
+    places: A.flatMap(read, (one): ReadonlyArray<CheckedPlace> => one.places),
+    unread: A.flatMap(read, (one): ReadonlyArray<CheckedUnread> => one.unread)
+  }
+}, Effect.scoped)

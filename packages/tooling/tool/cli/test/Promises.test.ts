@@ -234,6 +234,48 @@ export const d = go
   )
 
   it.effect(
+    "the checker reads a Promise no name says: returned by a function of ours, bound to a name, or under void",
+    () =>
+      Effect.gen(function* () {
+        const file = "packages/x/src/checked.ts"
+        const code = `export const ask = (path: string) => fetch(path)
+export const kept = fetch("/")
+export const hold = (): void => void fetch("/")
+`
+        const said = yield* inTree({ [file]: code }, inRepository)
+        const instead = "write the Effect that does the work, with Effect.tryPromise where a platform hands the Promise"
+        expect(said).toEqual([
+          expect.stringContaining("err: promises:check FAIL  a Promise is written"),
+          `err: ${file}:1  a value typed as a Promise that no slot asks for (fetch(path)): ${instead}`,
+          `err: ${file}:2  a value typed as a Promise that no slot asks for (fetch("/")): ${instead}`,
+          `err: ${file}:3  a value typed as a Promise that no slot asks for (fetch("/")): ${instead}`
+        ])
+        // A slot whose own type asks for a Promise takes one: the edge, a lazy import, a callback a library types.
+        const asked = `import * as Effect from "effect/Effect"
+export const got = Effect.tryPromise({ try: () => fetch("/"), catch: () => "unreachable" as const })
+export const read = Effect.promise((signal) => fetch("/", { signal }))
+export const fetcher: typeof globalThis.fetch = (input, init) => fetch(input, init)
+`
+        const fine = yield* inTree({ "packages/x/src/asked.ts": asked }, inRepository)
+        expect(fine).toEqual([expect.stringContaining("out: promises:check OK")])
+      })
+  )
+
+  it.effect(
+    "a listed file is held to the number it was measured at: the checker reads it once it is off the list",
+    () =>
+      Effect.gen(function* () {
+        const listed = "packages/x/src/listed.ts"
+        const held = { [promisesLedger]: json({ [listed]: 1 }), [listed]: "export const a = async () => 1\n" }
+        const kept = yield* inTree(
+          held,
+          inRepositoryAfter({ [listed]: 'export const a = async () => 1\nexport const k = fetch("/")\n' })
+        )
+        expect(kept).toEqual([expect.stringContaining("out: promises:check OK")])
+      })
+  )
+
+  it.effect(
     "reads types too: a Promise reached by no name the parser knows is refused, and keeps a listed file on",
     () =>
       Effect.gen(function* () {

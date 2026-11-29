@@ -84,7 +84,12 @@ profile, its copied tests included, with no override.
   `try/catch` in a generator, no `async` function, no `new Promise`; `Effect.try` and `Effect.tryPromise` always have
   a `catch` that returns a typed error. The global `Error` is refused in an Effect's failure channel and in a `catch`
   callback (`globalErrorInEffectFailure`, `globalErrorInEffectCatch`); the type-check reads no `throw` in plain code,
-  so `throw:check` refuses every `throw` statement ([no throw statement](standards/no-throw.md)).
+  so `throw:check` refuses every `throw` statement ([no throw statement](standards/no-throw.md)). No Promise is
+  written (`promises:check`): by name, by oxlint's typed rules, and by TypeScript's checker, which refuses every
+  expression typed as a Promise that no slot's own type asks for, outside the files `promiseEntryPoints` names (the
+  Worker's and the browser's roots, Better Auth's hooks, Web Locks in `Locks.browser.ts`; Benjamin, 2026-11-29).
+  `ledgers/promises.json` holds today's files at the numbers the first two measured, and only falls;
+  `goals/promise-ledger` empties it.
 - **Shapes** (Benjamin, 2026-11-29; `docs/standards/shapes.md` and SF-9 in `docs/standards/schema-first.md`): a
   service's shape is a named `XShape` interface and each layer names its members, `const member: XShape["member"] = …`
   then `return X.of({ member, … })` (`service-shape:check`); every `Effect.fn` and `Effect.fnUntraced` generator
