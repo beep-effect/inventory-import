@@ -5,6 +5,12 @@ import * as S from "effect/Schema"
 
 /** A code of capital letters. */
 export const Capitals = S.String.check(S.isPattern(/^[A-Z]+$/))
+/** A code of capital letters, as code holds it. */
+export type Capitals = typeof Capitals.Type
+/** `Capitals` on the wire. */
+export declare namespace Capitals {
+  export type Encoded = string
+}
 
 /** A code was kept. */
 export class Kept extends Domain.Event("Kept", { code: S.String }) {}
