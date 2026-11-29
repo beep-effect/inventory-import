@@ -1,7 +1,8 @@
+import * as Result from "effect/Result"
 import * as MutableRef from "effect/MutableRef"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
-import { afterEach, expect, it, vi } from "vitest"
-import { resolvedTheme, theme } from "../src/Theme.tsx"
+import { afterEach, expect, it, onTestFinished, vi } from "vitest"
+import { resolvedTheme, theme } from "@inventory/ui/Theme"
 import { StorageTwin } from "./support/Storage.twin.ts"
 
 class DeviceScheme extends EventTarget {
@@ -43,4 +44,27 @@ it("follows the device in System and writes the selected Light preference as a b
   expect(registry.get(resolvedTheme)).toBe("light")
   expect(StorageTwin.getItem(stored, "theme")).toBe("light")
   registry.dispose()
+})
+
+it.each([
+  [null, "light"],
+  ["unknown", "light"],
+  ["light", "light"],
+  ["dark", "dark"],
+  ["system", "system"]
+])("initializes the preference from %j", (stored, expected) => {
+  vi.stubGlobal("window", { localStorage: { getItem: () => stored } })
+  const registry = AtomRegistry.make()
+  onTestFinished(() => registry.dispose())
+  expect(registry.get(theme)).toBe(expected)
+})
+
+it("defaults to Light when storage refuses a read and retains the choice if a write is refused", () => {
+  const refused = () => Result.getOrThrow(Result.fail(new TypeError("Storage refused")))
+  vi.stubGlobal("window", { localStorage: { getItem: refused, setItem: refused } })
+  const registry = AtomRegistry.make()
+  onTestFinished(() => registry.dispose())
+  expect(registry.get(theme)).toBe("light")
+  registry.set(theme, "dark")
+  expect(registry.get(theme)).toBe("dark")
 })

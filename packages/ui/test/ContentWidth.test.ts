@@ -1,7 +1,14 @@
 import * as MutableRef from "effect/MutableRef"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { afterEach, expect, it, vi } from "vitest"
-import { contentWidth, isNarrow, sidebarExpanded, sidebarIsDrawer } from "../src/ContentWidth.atoms.ts"
+import {
+  contentWidth,
+  isNarrow,
+  sidebarExpanded,
+  sidebarIsDrawer,
+  sidebarTakes,
+  sidebarWasOpen
+} from "@inventory/ui/ContentWidth"
 
 vi.hoisted(() => {
   vi.stubGlobal("document", { cookie: "" })
@@ -35,5 +42,23 @@ it("uses the content width and stops reserving sidebar space below 768 pixels", 
   expect(read()).toEqual([720, true, false])
   browser.resize(767)
   expect(read()).toEqual([767, true, true])
+  registry.dispose()
+})
+
+it.each([
+  ["", true, 256],
+  ["sidebar_state=true", true, 256],
+  ["sidebar_state=false", false, 48],
+  ["screen=sidebar_state=false; sidebar_state=falsehood", true, 256],
+  ["sidebar_state=true; sidebar_state=false; sidebar_state=true", false, 48],
+  ["sidebar_state=false; sidebar_state=false", false, 48]
+])("uses cookie text %j to choose the sidebar state and reserved width", (cookie, expanded, reserved) => {
+  vi.stubGlobal("document", { cookie })
+  vi.stubGlobal("window", new Viewport())
+  const registry = AtomRegistry.make()
+  const preference = sidebarWasOpen()
+  expect(preference).toBe(expanded)
+  registry.set(sidebarExpanded, preference)
+  expect(registry.get(sidebarTakes)).toBe(reserved)
   registry.dispose()
 })

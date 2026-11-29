@@ -6,6 +6,7 @@
  */
 import * as A from "effect/Array"
 import * as S from "effect/Schema"
+import * as P from "effect/Predicate"
 import { dual } from "effect/Function"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Effect from "effect/Effect"
@@ -19,10 +20,18 @@ import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 
 class SearchText extends S.Opaque<SearchText, { readonly brand: unique symbol }>()(
-  S.Struct({
-    text: S.String.pipe(S.annotateKey({ description: "The unchanged field spelling" })),
-    search: S.Trim.pipe(S.annotateKey({ description: "The trimmed text asked of the table" }))
-  }).annotate({ description: "Both the displayed spelling and the search read at text entry." })
+  S.String.pipe(
+    S.decodeTo(
+      S.Struct({
+        text: S.String.annotateKey({ description: "The unchanged field spelling" }),
+        search: S.Trim.annotateKey({ description: "The trimmed text asked of the table" })
+      }),
+      SchemaTransformation.transform({
+        decode: (text) => ({ text, search: text }),
+        encode: ({ text }) => text
+      })
+    )
+  ).annotate({ description: "Both the displayed spelling and the search read at text entry." })
 ) {}
 const readSearchText = S.decodeOption(SearchText)
 const readHeldSearch = S.decodeOption(S.Trim)
@@ -105,7 +114,7 @@ export const makeBox: {
     const { fieldId, table } = input
     const heldNow = (): string => {
       const search: unknown = table.atoms.globalFilter.get()
-      return typeof search === "string" ? search : ""
+      return P.isString(search) ? search : ""
     }
     // The search the table holds now (the page address, where the table keeps it there): the table's own state, which
     // the box listens to as an atom listens to anything outside. The assistant, Reset or a link changes what it says.
@@ -138,7 +147,7 @@ export const makeBox: {
       })
     })
     const readTyped = (text: string) =>
-      O.flatMap(readSearchText({ text, search: text }), (entry) => Typed.makeOption({ entry, over: heldNow() }))
+      O.flatMap(readSearchText(text), (entry) => Typed.makeOption({ entry, over: heldNow() }))
     const ask = (text: string) => {
       registry.update(box, (now) => Box.make({ ...now, asked: O.some(text), waiting: false }))
       table.setGlobalFilter(text)

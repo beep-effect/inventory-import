@@ -1,6 +1,6 @@
 import * as Result from "effect/Result"
 import { afterEach, expect, it, vi } from "vitest"
-import { saveCsv } from "../src/SaveFile.ts"
+import { saveCsv } from "@inventory/ui/SaveFile"
 
 afterEach(() => {
   vi.restoreAllMocks()

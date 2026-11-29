@@ -5,7 +5,7 @@ import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import { describe, expect, it } from "vitest"
-import { ProposalAttribution, sourceAndConfidence } from "../src/ProposalSource.ts"
+import { ProposalAttribution, sourceAndConfidence } from "@inventory/ui/ProposalSource"
 
 const read = S.decodeResult(ProposalAttribution)
 const write = S.encodeResult(ProposalAttribution)

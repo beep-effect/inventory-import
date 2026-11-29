@@ -1,7 +1,7 @@
 import { makeTable } from "./support/Table.twin.ts"
 import { dataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
-import { afterEach, beforeEach, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest"
 import { makeBox } from "../src/internal/TableSearch.atoms.ts"
 
 beforeEach(() => vi.useFakeTimers())
@@ -10,7 +10,7 @@ afterEach(() => vi.useRealTimers())
 const searchBox = () => {
   const held = makeTable({ features: dataTableFeatures, data: [], columns: [] })
   const { globalFilter } = held.atoms
-  const setGlobalFilter = vi.fn()
+  const setGlobalFilter = vi.fn(held.setGlobalFilter)
   const registry = AtomRegistry.make()
   const box = makeBox({ fieldId: "search", table: { atoms: { globalFilter }, setGlobalFilter } }, registry)
   registry.mount(box.shown)
@@ -20,6 +20,7 @@ const searchBox = () => {
     publish: held.setGlobalFilter,
     setGlobalFilter,
     shown: () => registry.get(box.shown),
+    heldSearch: globalFilter.get,
     dispose: () => registry.dispose()
   }
 }
@@ -43,6 +44,45 @@ it("asks once for the trimmed search after the pause", () => {
   expect(setGlobalFilter).toHaveBeenCalledTimes(0)
   vi.advanceTimersByTime(1)
   expect(setGlobalFilter).toHaveBeenCalledExactlyOnceWith("brass")
-  expect(shown().waiting).toBe(false)
+  expect(shown()).toMatchObject({ draft: "  brass  ", asked: "brass", waiting: false })
+  dispose()
+})
+
+it("asks for the trimmed search immediately on Enter and cancels the pending write", () => {
+  const { box, setGlobalFilter, shown, dispose } = searchBox()
+  box.type("  brass  ")
+  box.askNow()
+  expect(setGlobalFilter).toHaveBeenCalledExactlyOnceWith("brass")
+  expect(shown()).toMatchObject({ draft: "  brass  ", asked: "brass", waiting: false })
+  vi.advanceTimersByTime(300)
+  expect(setGlobalFilter).toHaveBeenCalledExactlyOnceWith("brass")
+  expect(shown()).toMatchObject({ draft: "  brass  ", waiting: false })
+  dispose()
+})
+
+it("clears the held search immediately and cancels the pending draft", () => {
+  vi.stubGlobal("document", { getElementById: () => null })
+  const { box, publish, heldSearch, setGlobalFilter, shown, dispose } = searchBox()
+  onTestFinished(() => {
+    dispose()
+    vi.unstubAllGlobals()
+  })
+  publish("steel")
+  box.type("brass")
+  box.clear()
+  expect(setGlobalFilter).toHaveBeenCalledExactlyOnceWith("")
+  expect(heldSearch()).toBe("")
+  expect(shown()).toMatchObject({ draft: "", asked: "", waiting: false })
+  vi.advanceTimersByTime(300)
+  expect(setGlobalFilter).toHaveBeenCalledExactlyOnceWith("")
+  expect(shown()).toMatchObject({ draft: "", waiting: false })
+})
+
+it("preserves whitespace in the field while searching for an empty string", () => {
+  const { box, setGlobalFilter, shown, dispose } = searchBox()
+  box.type(" 	 ")
+  expect(shown()).toMatchObject({ draft: " 	 ", waiting: false })
+  vi.advanceTimersByTime(300)
+  expect(setGlobalFilter).not.toHaveBeenCalled()
   dispose()
 })

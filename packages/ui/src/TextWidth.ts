@@ -8,26 +8,15 @@
  */
 
 import { dual } from "effect/Function"
-import * as Str from "effect/String"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
-import * as SchemaTransformation from "effect/SchemaTransformation"
-
-const familyWithDefault = (fallback: string) =>
-  S.String.pipe(
-    S.decode(
-      SchemaTransformation.transform({
-        decode: (value) => (Str.isEmpty(value) ? fallback : value),
-        encode: (value) => value
-      })
-    )
-  )
+import { fontFamilyWithDefault } from "./internal/FontFamily.codec.ts"
 
 class FontFamilies extends S.Opaque<FontFamilies, { readonly brand: unique symbol }>()(
   S.Struct({
-    sans: familyWithDefault("sans-serif").annotateKey({ description: "Computed sans-serif font stack" }),
-    mono: familyWithDefault("monospace").annotateKey({ description: "Computed monospace font stack" })
+    sans: fontFamilyWithDefault("sans-serif").annotateKey({ description: "Computed sans-serif font stack" }),
+    mono: fontFamilyWithDefault("monospace").annotateKey({ description: "Computed monospace font stack" })
   }).annotate({ description: "Font stacks used when measuring a table cell." })
 ) {}
 const readFamilies = S.decodeOption(FontFamilies)

@@ -86,10 +86,13 @@ const pickerCases = () => {
   chooseFile(file)
   frame()
   check(starts === 1, "The attached picker should start exactly one upload")
+  const reportProgress = O.getOrThrow(progress)
+  reportProgress(file, 25)
+  check(frames.length === 1, "Progress should queue one frame before the picker is released")
   flushSync(() => root.render(null))
   registry.dispose()
   check(A.isReadonlyArrayEmpty(frames), "Releasing the picker should clear existing frames")
-  O.getOrThrow(progress)(file, 50)
+  reportProgress(file, 50)
   check(A.isReadonlyArrayEmpty(frames), "Late progress scheduled another frame")
   window.requestAnimationFrame = originalRequest
   window.cancelAnimationFrame = originalCancel
@@ -124,7 +127,12 @@ const stepperCases = Effect.gen(function* () {
       )
     )
   }
-  const settle = Effect.sleep("50 millis")
+  const settle = Effect.callback<void>((resume) => {
+    queueMicrotask(() => {
+      flushSync(() => undefined)
+      resume(Effect.void)
+    })
+  })
   draw(["a", "b", "c"], false)
   yield* settle
   const a = trigger("a")
@@ -135,7 +143,7 @@ const stepperCases = Effect.gen(function* () {
   check(c.getAttribute("aria-posinset") === "2", "The moved trigger should be second")
   check(trigger("b").getAttribute("aria-posinset") === "3", "The other trigger should be third")
   a.focus()
-  a.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }))
+  flushSync(() => a.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })))
   yield* settle
   check(document.activeElement === c, "Right arrow should focus the trigger in the new second position")
   check(c.getAttribute("aria-selected") === "true", "Arrow focus should activate the moved trigger")

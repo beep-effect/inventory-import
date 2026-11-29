@@ -8,7 +8,13 @@ import { everyWord } from "../src/internal/ListSearch.rules.ts"
 import { makeTable } from "./support/Table.twin.ts"
 
 class FixtureRow extends S.Opaque<FixtureRow, { readonly brand: unique symbol }>()(
-  S.Struct({ id: S.String, name: S.String, category: S.String, hidden: S.String, notes: S.String })
+  S.Struct({
+    id: S.String.annotateKey({ description: "The row identifier used in filtered results" }),
+    name: S.String.annotateKey({ description: "The name searched by global and column filters" }),
+    category: S.String.annotateKey({ description: "The category searched by global and column filters" }),
+    hidden: S.String.annotateKey({ description: "Text in a column that can be hidden" }),
+    notes: S.String.annotateKey({ description: "Text in a column excluded from global search" })
+  }).annotate({ description: "A held-list row used to exercise global and column filtering." })
 ) {}
 
 const row = (id: string, name: string, category: string, hidden: string, notes: string) =>
@@ -22,7 +28,12 @@ const columns = [
 ]
 const rowId = (row: FixtureRow) => row.id
 
-it("held lists require every word in visible searchable columns", () => {
+it.each([
+  ["RULE cost", ["both"]],
+  ["  rUlE	  CoSt ", ["both"]],
+  [" 	  ", ["both", "missing", "hidden", "nonsearchable"]],
+  [42, ["both", "missing", "hidden", "nonsearchable"]]
+])("matches %j against visible searchable columns", (globalFilter, expected) => {
   const table = makeTable({
     features: dataTableFeatures,
     data: [
@@ -35,9 +46,9 @@ it("held lists require every word in visible searchable columns", () => {
     getRowId: rowId,
     enableGlobalFilter: true,
     globalFilterFn: everyWord<FixtureRow>,
-    initialState: { columnVisibility: { hidden: false }, globalFilter: "RULE cost" }
+    initialState: { columnVisibility: { hidden: false }, globalFilter }
   })
-  expect(A.map(table.getFilteredRowModel().rows, (row) => row.id)).toEqual(["both"])
+  expect(A.map(table.getFilteredRowModel().rows, (row) => row.id)).toEqual(expected)
 })
 
 it("global search is required for both AND and OR column filters", () => {

@@ -8,11 +8,11 @@
  */
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { useAtomMount, useAtomSet, useAtomValue } from "@effect/atom-react"
+import * as Effect from "effect/Effect"
 import { identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
-import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Atom from "effect/reactivity/Atom"
 import type { ReactNode } from "react"
 
@@ -40,24 +40,17 @@ const pageColour = { light: "#ffffff", dark: "#09090b" } as const
 const stored = O.liftThrowable((): string | null => window.localStorage.getItem(storageKey))
 const store = O.liftThrowable((next: Theme.Encoded): void => window.localStorage.setItem(storageKey, next))
 
-const readChoice = S.decodeUnknownOption(Theme)
-const StoredTheme = S.Unknown.pipe(
-  S.decodeTo(
-    Theme,
-    SchemaTransformation.transform({
-      decode: (raw) => O.match(readChoice(raw), { onNone: () => Theme.Enum.light, onSome: identity }),
-      encode: identity
-    })
-  )
-).annotate({ description: "Use Light when the stored choice is missing, refused or unrecognized." })
-const readStored = S.decodeResult(StoredTheme)
+const StoredTheme = Theme.pipe(S.catchDecoding(() => Effect.succeedSome(Theme.Enum.light))).annotate({
+  description: "Use Light when the stored choice is missing, refused or unrecognized."
+})
+const readStored = S.decodeUnknownResult(StoredTheme)
 
 /**
  * What the person chose, kept in localStorage as the bare word. Not `Atom.kvs`: it stores JSON (`"dark"` in quotes),
  * which the pre-paint script (`public/theme-init.js`) does not read, and every choice already stored would be lost.
  */
 export const theme: Atom.Writable<Theme> = Atom.writable(
-  () => Result.getOrThrowWith(readStored(O.match(stored(), { onNone: () => null, onSome: identity })), identity),
+  () => stored().pipe(O.match({ onNone: () => null, onSome: identity }), readStored, Result.getOrThrowWith(identity)),
   (ctx, next: Theme) => {
     // Storage can be refused in private windows. The choice then lasts until reload.
     store(next)

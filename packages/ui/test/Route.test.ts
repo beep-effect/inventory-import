@@ -1,49 +1,13 @@
-import * as A from "effect/Array"
-import * as MutableRef from "effect/MutableRef"
-import * as O from "effect/Option"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { afterEach, expect, it, vi } from "vitest"
-import { location, navigate } from "../src/Route.atoms.ts"
+import { location, navigate } from "@inventory/ui/Route"
 
-class HistoryWindow extends EventTarget {
-  private readonly entries = MutableRef.make<ReadonlyArray<URL>>([new URL("https://inventory.test/items?page=3")])
-  private readonly index = MutableRef.make(0)
-
-  get location() {
-    return A.getUnsafe(MutableRef.get(this.entries), MutableRef.get(this.index))
-  }
-
-  readonly history = {
-    pushState: (_state: unknown, _unused: string, target: string) => {
-      MutableRef.update(this.entries, (entries) => [
-        ...A.take(entries, MutableRef.get(this.index) + 1),
-        new URL(target, this.location)
-      ])
-      MutableRef.increment(this.index)
-    },
-    replaceState: (_state: unknown, _unused: string, target: string) => {
-      MutableRef.update(this.entries, (entries) =>
-        O.getOrThrow(A.replace(entries, MutableRef.get(this.index), new URL(target, this.location)))
-      )
-    },
-    back: () => this.move(-1),
-    forward: () => this.move(1)
-  }
-
-  get historyLength() {
-    return MutableRef.get(this.entries).length
-  }
-
-  private move(delta: number) {
-    MutableRef.update(this.index, (index) => index + delta)
-    this.dispatchEvent(new Event("popstate"))
-  }
-}
+import { HistoryWindow } from "./support/History.twin.ts"
 
 afterEach(() => vi.unstubAllGlobals())
 
 it("follows push, replace, Back and Forward through the same location atom", () => {
-  const browser = new HistoryWindow()
+  const browser = new HistoryWindow("https://inventory.test/items?page=3")
   vi.stubGlobal("window", browser)
   const registry = AtomRegistry.make()
   registry.mount(location)

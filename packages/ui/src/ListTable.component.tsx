@@ -6,6 +6,7 @@
  * @packageDocumentation
  */
 import { unsafeAssert } from "@beep/unsafe-assert"
+import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as O from "effect/Option"
 import * as A from "effect/Array"
@@ -179,7 +180,7 @@ const makeList = <Row extends RowData>(input: ListInput<Row>) => {
           const content = show(row.original)
           const hover = O.orElse(
             O.map(column.title, (title) => title(row.original)),
-            () => O.liftPredicate(content, (content): content is string => typeof content === "string")
+            () => O.liftPredicate(content, P.isString)
           )
           // The record's name, first, in semibold; numbers at the right in tabular figures.
           const face =
@@ -276,7 +277,7 @@ function ListBody<Row extends RowData>(props: ListTableProps<Row>) {
     initialState: { columnPinning: { start: pinnedStart, end: ends } }
   })
 
-  const searched = typeof table.state.globalFilter === "string" ? table.state.globalFilter : ""
+  const searched = P.isString(table.state.globalFilter) ? table.state.globalFilter : ""
   const showAll = () => {
     table.resetColumnFilters(true)
     table.resetGlobalFilter(true)

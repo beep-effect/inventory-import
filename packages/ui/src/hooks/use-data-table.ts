@@ -23,6 +23,8 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
+import * as S from "effect/Schema"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { useId } from "react"
@@ -58,15 +60,47 @@ import {
   writeTableState
 } from "@inventory/ui/components/data-table/data-table-state"
 import type { ParserUpdate, TableStateRecord } from "@inventory/ui/components/data-table/data-table-state"
-import { asFilterItems, getActiveFilters } from "@inventory/ui/components/data-table/data-table-utils"
+import {
+  asFilterItems,
+  FilterOperators,
+  FilterVariants,
+  getActiveFilters
+} from "@inventory/ui/components/data-table/data-table-utils"
 
-/** The filters as the field shows them while what is in the address may still be older. */
-interface FiltersDraft {
-  readonly filters: ColumnFiltersState
-  readonly urlFiltersKey: string
-  /** The typed filters waiting to be written, while a typed value waits: the address still has the old value. */
-  readonly waiting: ColumnFilterItem[] | null
+// Retain the table's arrays and extension fields verbatim when storing a draft.
+const TableFilters = S.declare<ColumnFiltersState>(
+  S.is(S.mutable(S.Array(S.Struct({ id: S.String, value: S.Unknown })))),
+  { description: "The filter array supplied by the table adapter." }
+)
+type AddressFilters = ColumnFilterItem[]
+const QueuedFilters = S.declare<AddressFilters>(
+  S.is(
+    S.mutable(
+      S.Array(
+        S.Struct({
+          id: S.String,
+          value: S.Union([S.String, S.mutable(S.Array(S.String))]),
+          variant: FilterVariants,
+          operator: FilterOperators,
+          filterId: S.String
+        })
+      )
+    )
+  ),
+  { description: "The active filters queued for the table address." }
+)
+const displayedFilters = {
+  filters: TableFilters.annotateKey({ description: "The filters shown in the fields" }),
+  urlFiltersKey: S.String.annotateKey({ description: "The address key for this draft's active filters" })
 }
+const FiltersDraft = S.TaggedUnion({
+  Settled: displayedFilters,
+  Pending: {
+    ...displayedFilters,
+    queued: QueuedFilters.annotateKey({ description: "The active filters to write once typing pauses" })
+  }
+}).annotate({ description: "The visible filter draft before or after it settles in the address." })
+type FiltersDraft = typeof FiltersDraft.Type
 
 /** How long a typed filter value waits for the next keystroke before it is written, as upstream's `debounceMs`. */
 const typingPause = 300
@@ -131,7 +165,7 @@ interface DataTableNow {
 }
 
 /** The typed filters of one table on screen not yet in the address, made for each instance (its `useId`). */
-const filtersDraft = Atom.family((_instance: string) => Atom.make<FiltersDraft | null>(null))
+const filtersDraft = Atom.family((_instance: string) => Atom.make<O.Option<FiltersDraft>>(O.none()))
 
 /** The atoms one table on screen keeps: its state when not in the address, its draft and its typing pause. */
 export const dataTableAtoms = (instance: string) => ({
@@ -248,7 +282,7 @@ function dataTableNow(input: {
   readonly params: URLSearchParams
   readonly query: TableStateRecord
   readonly filters: TableStateRecord
-  readonly draft: FiltersDraft | null
+  readonly draft: O.Option<FiltersDraft>
 }): DataTableNow {
   const { config, urlState, params, draft } = input
   const queryState = urlState ? tableStateFromAddress(config.stateParsers, config.urlKeys, params) : input.query
@@ -256,8 +290,11 @@ function dataTableNow(input: {
   const { page, perPage, sort, joinOperator, search } = tableStateValues(config.stateParsers, queryState)
   const urlFilters = urlFiltersOf(config, filterState)
   const urlFiltersKey = getColumnFiltersKey(urlFilters)
-  const columnFilters =
-    draft !== null && (draft.waiting !== null || draft.urlFiltersKey === urlFiltersKey) ? draft.filters : urlFilters
+  const columnFilters = draft.pipe(
+    O.filter((value) => FiltersDraft.guards.Pending(value) || value.urlFiltersKey === urlFiltersKey),
+    O.map((value) => value.filters),
+    O.getOrElse(() => urlFilters)
+  )
   return {
     pagination: paginationOf(config, page, perPage),
     sorting: sort,
@@ -311,9 +348,7 @@ export function dataTableStore(input: {
     registry.set(atoms.filters, updateTableState(config.filterParsers, registry.get(atoms.filters), update))
   }
 
-  const setDraft = (draft: FiltersDraft | null) => registry.set(atoms.draft, draft)
-
-  function writeFilters(activeFilters: ColumnFilterItem[]) {
+  function writeFilters(activeFilters: AddressFilters) {
     const params: Record<string, ColumnFilterItem[] | null> = {}
     for (const filter of activeFilters) {
       params[filter.id] = [...(params[filter.id] ?? []), filter]
@@ -322,17 +357,19 @@ export function dataTableStore(input: {
 
     setFilterParams(params)
     setQueryState({ page: null })
-    const draft = registry.get(atoms.draft)
-    setDraft(draft === null ? null : { ...draft, waiting: null })
+    registry.update(
+      atoms.draft,
+      O.flatMap(({ filters, urlFiltersKey }) => FiltersDraft.cases.Settled.makeOption({ filters, urlFiltersKey }))
+    )
   }
 
   // A typed filter still waiting is written first: written afterwards it would put the table back on page one and
   // undo a change of page.
   function writeWaitingFilters() {
-    const waiting = registry.get(atoms.draft)?.waiting ?? null
-    if (waiting === null) return
+    const pending = O.filter(registry.get(atoms.draft), FiltersDraft.guards.Pending)
+    if (O.isNone(pending)) return
     registry.get(atoms.pause).cancel()
-    writeFilters(waiting)
+    writeFilters(pending.value.queued)
   }
 
   /**
@@ -404,18 +441,21 @@ export function dataTableStore(input: {
         nextUrlFiltersKey === urlFiltersKey &&
         getFilterColumnOrder(activeFilters) === getFilterColumnOrder(urlFilters)
       ) {
-        setDraft({ filters, urlFiltersKey: nextUrlFiltersKey, waiting: null })
+        registry.set(atoms.draft, FiltersDraft.cases.Settled.makeOption({ filters, urlFiltersKey: nextUrlFiltersKey }))
         return
       }
 
       // Each keystroke in a filter field would otherwise be one write to the address and, for a table the server
       // filters, one request. The field shows the draft at once; the write waits for a pause in the typing.
       if (isTyping(urlFilters, activeFilters)) {
-        setDraft({ filters, urlFiltersKey: nextUrlFiltersKey, waiting: activeFilters })
-        registry.get(atoms.pause).start(() => writeFilters(activeFilters), typingPause)
+        registry.set(
+          atoms.draft,
+          FiltersDraft.cases.Pending.makeOption({ filters, urlFiltersKey: nextUrlFiltersKey, queued: activeFilters })
+        )
+        registry.get(atoms.pause).start(writeWaitingFilters, typingPause)
         return
       }
-      setDraft({ filters, urlFiltersKey: nextUrlFiltersKey, waiting: null })
+      registry.set(atoms.draft, FiltersDraft.cases.Settled.makeOption({ filters, urlFiltersKey: nextUrlFiltersKey }))
       writeFilters(activeFilters)
     }
   }
@@ -495,8 +535,8 @@ function getFilterColumnOrder(filters: ColumnFilterItem[]) {
 }
 
 function getGlobalFilterValue(value: unknown) {
-  if (typeof value === "string") return value
-  if (typeof value === "number") return String(value)
+  if (P.isString(value)) return value
+  if (P.isNumber(value)) return String(value)
   return ""
 }
 

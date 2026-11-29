@@ -1,29 +1,27 @@
 import { dataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import { makeTable } from "./support/Table.twin.ts"
 import { createDataTableConfig } from "@inventory/ui/components/data-table/data-table-config"
 import type { ColumnFilterItem } from "@inventory/ui/components/data-table/data-table-types"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { afterEach, expect, it, vi } from "vitest"
-import { location } from "../src/Route.atoms.ts"
-import { dataTableAtoms, dataTableStore } from "../src/hooks/use-data-table.ts"
+import { location } from "@inventory/ui/Route"
+import { dataTableAtoms, dataTableStore } from "@inventory/ui/hooks/use-data-table"
 
-const config = createDataTableConfig({ columns: { name: { variant: "text" }, category: { variant: "select" } } })
+import { HistoryWindow } from "./support/History.twin.ts"
 
-const table = () => {
-  let current = new URL("https://inventory.test/items?page=3")
-  const go = (_state: unknown, _title: string, to: string) => {
-    current = new URL(to, current)
-  }
-  vi.stubGlobal("window", {
-    get location() {
-      return current
-    },
-    history: { pushState: go, replaceState: go },
-    addEventListener: () => undefined,
-    removeEventListener: () => undefined
-  })
+const config = createDataTableConfig({
+  columns: { name: { variant: "text" }, category: { variant: "select" } },
+  enableGlobalFilter: true
+})
+
+const startAddress = "https://inventory.test/items?page=3"
+
+const table = (start: string) => {
+  const browser = new HistoryWindow(start)
+  vi.stubGlobal("window", browser)
   const registry = AtomRegistry.make({ defaultIdleTTL: 400 })
   const instance = "items-address"
   const atoms = dataTableAtoms(instance)
@@ -34,7 +32,8 @@ const table = () => {
   registry.mount(atoms.pause)
   return {
     store: dataTableStore({ registry, instance, config, urlState: true }),
-    query: () => current.search,
+    query: () => browser.location.search,
+    address: () => browser.location.href,
     dispose: () => registry.dispose()
   }
 }
@@ -46,7 +45,7 @@ afterEach(() => {
 
 it("cancels a queued name filter when cleared back to the current address", () => {
   vi.useFakeTimers()
-  const { store, query, dispose } = table()
+  const { store, query, dispose } = table(startAddress)
   const typed: ColumnFilterItem = { id: "name", value: "brass", variant: "text", operator: "iLike", filterId: "name-0" }
   store.onColumnFiltersChange([typed])
   expect(store.now().columnFilters).toEqual([typed])
@@ -61,11 +60,14 @@ it("cancels a queued name filter when cleared back to the current address", () =
 })
 
 class SelectedRow extends S.Opaque<SelectedRow, { readonly brand: unique symbol }>()(
-  S.Struct({ id: S.String, category: S.String }).annotate({ description: "A category selection fixture row." })
+  S.Struct({
+    id: S.String.annotateKey({ description: "The row identifier used in filtered results" }),
+    category: S.String.annotateKey({ description: "The category matched against the restored selection" })
+  }).annotate({ description: "A category selection fixture row." })
 ) {}
 
 it("restores a copied selection with commas and quotes and filters the same rows", () => {
-  const { store, query, dispose } = table()
+  const { store, address, dispose } = table(startAddress)
   const value = ["Nuts, bolts", 'Washers "wide"']
   const selected: ColumnFilterItem = {
     id: "category",
@@ -75,9 +77,13 @@ it("restores a copied selection with commas and quotes and filters the same rows
     filterId: "category-0"
   }
   store.onColumnFiltersChange([selected])
-  const copiedLink = query()
+  const copiedLink = address()
+  dispose()
+  const restored = table(copiedLink)
   expect(copiedLink).toContain("category=")
-  expect(store.now().urlFilters).toEqual([expect.objectContaining({ id: "category", operator: "inArray", value })])
+  expect(restored.store.now().columnFilters).toEqual([
+    expect.objectContaining({ id: "category", operator: "inArray", value })
+  ])
   const client = makeTable({
     features: dataTableFeatures,
     columns: [{ accessorKey: "category", enableColumnFilter: true }],
@@ -87,8 +93,48 @@ it("restores a copied selection with commas and quotes and filters the same rows
       SelectedRow.make({ id: "partial", category: "Nuts" })
     ],
     getRowId: (row) => row.id,
-    initialState: { columnFilters: store.now().urlFilters }
+    initialState: { columnFilters: restored.store.now().columnFilters }
   })
   expect(A.map(client.getFilteredRowModel().rows, (row) => row.id)).toEqual(["comma", "quote"])
-  dispose()
+  restored.dispose()
+})
+
+it.each([
+  ["timer", "?name=brass&name=steel", 0],
+  ["pagination", "?name=brass&name=steel&page=4", 3]
+])("writes repeated typed filters in order after a %s flush", (trigger, expectedQuery, expectedPage) => {
+  vi.useFakeTimers()
+  const { store, query, dispose } = table(startAddress)
+  const filters: ColumnFilterItem[] = [
+    { id: "name", value: "brass", variant: "text", operator: "iLike", filterId: "name-0" },
+    { id: "name", value: "steel", variant: "text", operator: "iLike", filterId: "name-1" }
+  ]
+  Effect.runSync(
+    Effect.sync(() => {
+      store.onColumnFiltersChange(filters)
+      expect(store.now().columnFilters).toEqual(filters)
+      expect(query()).toBe("?page=3")
+      if (trigger === "pagination") store.onPaginationChange((page) => ({ ...page, pageIndex: 3 }))
+      else vi.advanceTimersByTime(300)
+      expect(query()).toBe(expectedQuery)
+      expect(store.now().columnFilters).toEqual(filters)
+      expect(store.now().pagination.pageIndex).toBe(expectedPage)
+      vi.advanceTimersByTime(300)
+      expect(query()).toBe(expectedQuery)
+    }).pipe(Effect.ensuring(Effect.sync(dispose)))
+  )
+})
+
+it("keeps string search text, formats numbers and clears absent input", () => {
+  const { store, query, dispose } = table(startAddress)
+  Effect.runSync(
+    Effect.sync(() => {
+      store.onGlobalFilterChange("brass")
+      expect(query()).toBe("?search=brass")
+      store.onGlobalFilterChange(42)
+      expect(query()).toBe("?search=42")
+      store.onGlobalFilterChange(undefined)
+      expect(query()).toBe("")
+    }).pipe(Effect.ensuring(Effect.sync(dispose)))
+  )
 })
