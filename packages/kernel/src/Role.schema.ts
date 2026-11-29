@@ -6,7 +6,7 @@
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { dual } from "effect/Function"
 import { $KernelId } from "./internal/identity.ts"
-import { aboutScheme } from "./Terms.pointer.ts"
+import { aboutScheme } from "./Terms.rules.ts"
 
 const $I = $KernelId.create("Role")
 

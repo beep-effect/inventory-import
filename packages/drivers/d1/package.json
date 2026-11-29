@@ -8,7 +8,6 @@
   "sideEffects": [],
   "exports": {
     "./package.json": "./package.json",
-    ".": "./src/index.ts",
     "./D1": "./src/D1.service.ts",
     "./D1Error": "./src/D1.errors.ts",
     "./D1Test": "./src/D1.test-layer.ts",

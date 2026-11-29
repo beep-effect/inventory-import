@@ -7,7 +7,7 @@ import * as S from "effect/Schema"
 import { MemberId, OrganizationId } from "./Ids.id.ts"
 import { $KernelId } from "./internal/identity.ts"
 import { hasRole, Role } from "./Role.schema.ts"
-import { aboutClass, aboutPath, aboutProperty } from "./Terms.pointer.ts"
+import { aboutClass, aboutPath, aboutProperty } from "./Terms.rules.ts"
 import { DisplayName } from "./Text.schema.ts"
 
 const $I = $KernelId.create("Member")

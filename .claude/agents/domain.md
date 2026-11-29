@@ -307,7 +307,7 @@ not installed until move 2).
 | `it.prop` on a rule of one record, a hand list of rule names | `Prove`, the lock | No list of rule names by hand (the brief's Proof 2) |
 | The table assistant's tool loop | `toToolkit` (what it exposes: decision 50, open) | Decisions 50, 51 |
 | `@beep/better-auth`, `SessionIdentity`, `auth:schema` | `@alchemy.run/better-auth` | Its migration action against the ordered `migrations/` folder |
-| Better Auth's organization and member writes, its hooks (`BetterAuth.hooks.ts`, `internal/authOptions.ts`), `PeopleStore`, `MemberDirectory` | `Organization` and `Member` aggregates, the decisions `FoundOrganization`, `AddMember`, `ChangeRole`, `RemoveMember`, the claim `MemberEmail`, the projection `MemberRows` | Decisions 20, 21, 22; a session's role lags the record until its row lands |
+| Better Auth's organization and member writes, its hooks (`BetterAuth.hook.ts`, `internal/authOptions.ts`), `PeopleStore`, `MemberDirectory` | `Organization` and `Member` aggregates, the decisions `FoundOrganization`, `AddMember`, `ChangeRole`, `RemoveMember`, the claim `MemberEmail`, the projection `MemberRows` | Decisions 20, 21, 22; a session's role lags the record until its row lands |
 | Sign-up that founds an organization (`SignUp.rules.ts`) | Open: decision 21a | Infra I8 stands: sign-up is closed and he adds accounts |
 | Seeds and test accounts (`internal/TestAccounts.ts`, the seed scripts) | Seeds written for the new model; a story's `given` in tests | Decision 37: no carry-over, no `client.import` |
 | Spans and metrics written by hand | `Domain.Telemetry` | One exporter in the Worker |

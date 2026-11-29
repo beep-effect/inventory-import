@@ -252,9 +252,11 @@ export const kinds: Readonly<Record<string, Kind>> = {
     heldBy: ["model"],
     importedBy: everyone
   }),
+  // The kernel's are what a model's wrap: the actor and the agent a request carries, as plain services.
   context: Kind.make({
     declares: "one Domain.RequestContext",
-    heldBy: ["model"],
+    heldBy: ["model", "kernel"],
+    elsewhere: { kernel: "one Context.Service a request carries, with the checks that read it" },
     importedBy: everyone,
     block: O.some("Domain.RequestContext"),
     holds: ["context"]
@@ -324,7 +326,8 @@ export const kinds: Readonly<Record<string, Kind>> = {
   route: Kind.make({ declares: "one HTTP route outside an Api", heldBy: ["host", "app"], importedBy: ["app"] }),
   config: Kind.make({
     declares: "settings read through Effect Config, named for their subject",
-    heldBy: ["host", "app"],
+    heldBy: ["host", "app", "driver"],
+    elsewhere: { driver: "the settings a driver is made with, as schemas a host fills from its Config" },
     importedBy: ["host", "app"]
   }),
   // Screens.
@@ -514,21 +517,11 @@ export const waiting: Readonly<Record<string, string>> = {
   "apps/model/src/SignIn.ts": "step 9",
   "apps/model/src/Telemetry.ts": "step 9",
   "apps/model/src/UsageHost.ts": "step 9",
-  "packages/drivers/better-auth/src/BetterAuth.config.ts": "step 6",
-  "packages/drivers/better-auth/src/BetterAuth.hooks.ts": "step 6",
-  "packages/drivers/better-auth/src/index.ts": "step 6",
-  "packages/drivers/d1/src/index.ts": "step 6",
-  "packages/drivers/openrouter/src/OpenRouter.config.ts": "step 6",
-  "packages/drivers/openrouter/src/index.ts": "step 6",
   "packages/foundation/modeling/csv/src/Csv.codec.ts": "step 10",
   "packages/foundation/modeling/vocabulary/src/Pointer.mark.ts": "step 10",
   "packages/foundation/modeling/xlsx/src/Xlsx.codec.ts": "step 10",
   "packages/infra/src/InfraStage.context.ts": "step 8",
   "packages/infra/src/OpReferences.secrets.ts": "step 8",
-  "packages/kernel/src/Actor.context.ts": "step 6",
-  "packages/kernel/src/Agent.context.ts": "step 6",
-  "packages/kernel/src/Terms.pointer.ts": "step 6",
-  "packages/kernel/src/index.ts": "step 6",
   "packages/ontology/src/Enrolled.ts": "step 8",
   "packages/ontology/src/Generated.ts": "step 8",
   "packages/ontology/src/Lift.ts": "step 8",

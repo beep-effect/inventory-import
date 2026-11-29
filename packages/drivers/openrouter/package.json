@@ -8,7 +8,6 @@
   "sideEffects": [],
   "exports": {
     "./package.json": "./package.json",
-    ".": "./src/index.ts",
     "./OpenRouter": "./src/OpenRouter.service.ts",
     "./OpenRouterModel": "./src/OpenRouter.schema.ts",
     "./OpenRouterConfig": "./src/OpenRouter.config.ts",
