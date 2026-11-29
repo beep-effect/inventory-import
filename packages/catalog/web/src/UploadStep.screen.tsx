@@ -468,8 +468,13 @@ export function UploadStep(props: { readonly canImport: boolean; readonly viewOn
               </AlertDescription>
             </Alert>
           ) : null}
+          {outdated ? (
+            // The page is older than the server: the person reloads when ready; the page never reloads by itself. In
+            // the place of the offer to continue, which would only fail the same way until the page is reloaded.
+            <NewerVersion />
+          ) : null}
           {O.match(
-            O.filter(stopped, () => offered),
+            O.filter(stopped, () => offered && !outdated),
             {
               onNone: () => null,
               onSome: ({ file: stopped }) => (
@@ -625,10 +630,6 @@ export function UploadStep(props: { readonly canImport: boolean; readonly viewOn
               </Alert>
             )
           })}
-          {outdated ? (
-            // The page is older than the server: the person reloads when ready; the page never reloads by itself.
-            <NewerVersion />
-          ) : null}
           {O.match(
             O.orElse(problem, () => O.map(failed, (failure) => failure.message)),
             {

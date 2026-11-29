@@ -373,12 +373,7 @@ const program: {
         // A typed failure, not a bug: one Warn line with what the browser rejected, and the person's words.
         Outdated: ({ error }) =>
           Effect.orDie(decodeUnloaded(error)).pipe(
-            Effect.tap((unloaded) =>
-              Effect.logWarning(
-                "The reader's code did not load: the page is older than the server",
-                Cause.fail(unloaded)
-              )
-            ),
+            Effect.tap((unloaded) => Effect.logWarning("The reader's code did not load", Cause.fail(unloaded))),
             Effect.flatMap(Effect.fail)
           ),
         // The reader crashed: its whole cause, every reason with its stack, is this crash's one record.

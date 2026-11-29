@@ -35,14 +35,13 @@ export const lazyScreen = <P extends object>(
 ): React.FunctionComponent<P> => {
   // Fetched once, when first drawn, and kept: a chunk that did not load stays so until the person reloads.
   const loaded = Atom.make(
-    screen.pipe(
-      Effect.tapError((unloaded) =>
-        Effect.logWarning("A screen's code did not load: the page is older than the server", Cause.fail(unloaded))
-      )
-    )
+    screen.pipe(Effect.tapError((unloaded) => Effect.logWarning("A screen's code did not load", Cause.fail(unloaded))))
   ).pipe(Atom.keepAlive)
   return function LazyScreen(props: P) {
     const result = useAtomSuspense(loaded, { includeFailure: true })
-    return AsyncResult.isSuccess(result) ? React.createElement(result.value, props) : React.createElement(NewerVersion)
+    return AsyncResult.isSuccess(result)
+      ? React.createElement(result.value, props)
+      : // In the page's own gutter: the alert stands where a whole screen would, which brings its own.
+        React.createElement("div", { className: "p-4 sm:p-9" }, React.createElement(NewerVersion))
   }
 }
