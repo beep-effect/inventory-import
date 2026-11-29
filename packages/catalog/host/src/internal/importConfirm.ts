@@ -9,13 +9,12 @@ import type { D1Error } from "@beep/d1/D1Error"
 import { changeToStored } from "@inventory/catalog-contract/Import/Change.read"
 import { plannedItems } from "@inventory/catalog-model/Confirm/Confirm.rules"
 import {
-  type Confirmed,
-  type ConfirmWrite,
   confirmClosed,
   confirmItemsChanged,
   confirmMoved,
   confirmWritten
 } from "@inventory/catalog-model/Import/ImportStore.port"
+import type { Confirmed, ConfirmWrite } from "@inventory/catalog-model/Import/ImportStore.port"
 import { PlannedRow } from "@inventory/catalog-model/values/PlannedRow.value"
 import { lineOf } from "./auditLine.ts"
 import { ItemsPiece, OutcomeInsert, outcomeInsertOf } from "./importRows.ts"

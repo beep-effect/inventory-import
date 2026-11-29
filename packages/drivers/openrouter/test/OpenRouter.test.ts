@@ -18,7 +18,8 @@ import { OpenRouter } from "@beep/openrouter/OpenRouter"
 import { ModelUnavailable } from "@beep/openrouter/OpenRouterError"
 import { ModelPolicy, OpenRouterSettings } from "@beep/openrouter/OpenRouterConfig"
 import { ModelId, ModelPrompt } from "@beep/openrouter/OpenRouterModel"
-import { OpenRouterTest, type ScriptedReply } from "@beep/openrouter/OpenRouterTest"
+import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
+import type { ScriptedReply } from "@beep/openrouter/OpenRouterTest"
 
 const Greeting = S.Struct({ greeting: S.String })
 const model = ModelId.make("scripted/primary")

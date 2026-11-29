@@ -11,13 +11,8 @@ import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
-import {
-  DamagedArchive,
-  DuplicatePart,
-  LimitExceeded,
-  XlsxFatal,
-  type XlsxContainer
-} from "../XlsxDiagnostic.schema.ts"
+import { DamagedArchive, DuplicatePart, LimitExceeded, XlsxFatal } from "../XlsxDiagnostic.schema.ts"
+import type { XlsxContainer } from "../XlsxDiagnostic.schema.ts"
 import type { XlsxLimits } from "../XlsxOptions.schema.ts"
 
 /** The caps as plain numbers, read once from the options. */

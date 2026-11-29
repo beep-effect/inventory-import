@@ -4,9 +4,9 @@ import * as A from "effect/Array"
 import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import { type Draft, type Side, eachDecision, sameDecision } from "../Draft.state.ts"
+import { eachDecision, sameDecision } from "../Draft.state.ts"
+import type { Draft, Side } from "../Draft.state.ts"
 import {
-  type Book,
   editing,
   flying,
   holdsNothing,
@@ -20,6 +20,7 @@ import {
   sidesOf,
   standsOver
 } from "./draftHolds.ts"
+import type { Book } from "./draftHolds.ts"
 import { overBound } from "./draftSaves.ts"
 
 // -- The lines -------------------------------------------------------------------------------------------------------

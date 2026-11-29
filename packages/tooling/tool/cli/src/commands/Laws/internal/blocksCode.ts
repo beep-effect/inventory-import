@@ -22,7 +22,8 @@ import * as R from "effect/Record"
 import * as Str from "effect/String"
 import { parseSync } from "oxc-parser"
 import { linesOf } from "./lines.ts"
-import { children, isNode, type Node } from "./tryCode.ts"
+import { children, isNode } from "./tryCode.ts"
+import type { Node } from "./tryCode.ts"
 
 /**
  * What a file can declare: the eleven blocks the block-files law places by their ending, the other blocks of the

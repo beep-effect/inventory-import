@@ -9,7 +9,8 @@ import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
-import { read, SSF, utils, write, type CellObject, type WorkSheet } from "xlsx/dist/xlsx.mini.min.js"
+import { read, SSF, utils, write } from "xlsx/dist/xlsx.mini.min.js"
+import type { CellObject, WorkSheet } from "xlsx/dist/xlsx.mini.min.js"
 import { Xlsx } from "@beep/xlsx/Xlsx"
 import {
   XlsxBoolean,

@@ -8,7 +8,8 @@ import { Membership } from "@inventory/access-contract/Session/values/Membership
 import { OrganizationChoice } from "@inventory/access-contract/Session/values/OrganizationChoice.value"
 import { TestAccount } from "@inventory/access-contract/Session/values/TestAccount.value"
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
-import { type MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
+import { OrganizationId, UserId } from "@inventory/kernel/Ids"
+import type { MemberId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
@@ -18,7 +19,8 @@ import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import { $AccessModelId } from "../internal/identity.ts"
-import { AccessMemoryRef, type AccessMemoryState, type MemoryMembership } from "../internal/memory.ts"
+import { AccessMemoryRef } from "../internal/memory.ts"
+import type { AccessMemoryState, MemoryMembership } from "../internal/memory.ts"
 
 // Spans of this port are named `Members.<method>`, in memory as on D1: the names the traces have always carried.
 const $I = $AccessModelId.create("Session/MemberDirectory")

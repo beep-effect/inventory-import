@@ -38,10 +38,12 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import { Repo } from "../../Repo.service.ts"
 import { scratchpadFolder } from "../../Repo.schema.ts"
-import { err, type Line, out } from "../../Report.schema.ts"
+import { err, out } from "../../Report.schema.ts"
+import type { Line } from "../../Report.schema.ts"
 import { unreadSentence } from "./internal/budget.ts"
 import { silencings } from "./internal/directives.ts"
-import { readTry, type TryForm } from "./internal/tryCode.ts"
+import { readTry } from "./internal/tryCode.ts"
+import type { TryForm } from "./internal/tryCode.ts"
 
 const $I = $RepoCliId.create("commands/Laws/Try.rules")
 

@@ -43,19 +43,8 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import {
-  Account,
-  type Call,
-  CloudflareId,
-  type Found,
-  OnePasswordId,
-  type Role,
-  type SetupOptions,
-  SetupSize,
-  type SetupStopped,
-  Step,
-  Target
-} from "./InfraSetup.schema.ts"
+import { Account, CloudflareId, OnePasswordId, SetupSize, Step, Target } from "./InfraSetup.schema.ts"
+import type { Call, Found, Role, SetupOptions, SetupStopped } from "./InfraSetup.schema.ts"
 import {
   envFilesFor,
   failedInOnePassword,

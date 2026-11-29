@@ -5,15 +5,16 @@ import { useAtomValue } from "@effect/atom-react"
 import * as Atom from "effect/reactivity/Atom"
 import {
   createContext,
-  type RefObject,
   // The parts read the carousel's Embla ref and API from the draw, as faceted.tsx and sortable.tsx do; an atom would
   // need them written during the draw or after it, in an effect.
   // oxlint-disable-next-line no-restricted-imports
   useContext,
   useId
 } from "react"
+import type { RefObject } from "react"
 import { cn } from "cn"
-import useEmblaCarousel, { type UseEmblaCarouselType } from "embla-carousel-react"
+import useEmblaCarousel from "embla-carousel-react"
+import type { UseEmblaCarouselType } from "embla-carousel-react"
 import { ArrowLeft, ArrowRight } from "lucide-react"
 
 import { Button } from "@inventory/ui/components/button"
