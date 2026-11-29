@@ -34,6 +34,7 @@ import * as O from "effect/Option"
 import * as Runtime from "effect/Runtime"
 import * as Str from "effect/String"
 import { chromium } from "playwright-core"
+import { TwoReviewersFailed } from "./TwoReviewers.errors.ts"
 
 const app = join(dirname(fileURLToPath(import.meta.url)), "..")
 
@@ -48,7 +49,7 @@ const expectation = Effect.suspend(() => {
   )
   return said === "chosen" || said === "former"
     ? Effect.succeed(said)
-    : Effect.fail(new Error(`--expect is chosen or former, not ${said}`))
+    : Effect.fail(new TwoReviewersFailed({ message: `--expect is chosen or former, not ${said}` }))
 })
 
 /** The two rows of the group, by the names the clean sample gives them. */
@@ -57,8 +58,8 @@ const untouched = { name: "Poly Label Roll", sku: "GZN-1338" }
 /** Marcus's answer for the changed row's date: the reading that is not the first one offered. */
 const marcusDate = "2024-06-04"
 
-/** A failed step, as the error the last line prints. */
-const failed = (cause) => (cause instanceof Error ? cause : new Error(String(cause)))
+/** A failed step, as the failure the last line prints. */
+const failed = (cause) => new TwoReviewersFailed({ message: String(cause) })
 /** A platform's Promise, as an Effect: every call to the browser goes through it. */
 const tried = (promise) => Effect.tryPromise({ try: promise, catch: failed })
 
@@ -67,7 +68,7 @@ const draftFile = (folder) =>
   Effect.gen(function* () {
     const lines = Str.split("\n")(readFileSync(join(app, "public/samples/items_clean.csv"), "utf8"))
     const first = yield* O.match(A.head(lines), {
-      onNone: () => Effect.fail(new Error("items_clean.csv is empty")),
+      onNone: () => Effect.fail(new TwoReviewersFailed({ message: "items_clean.csv is empty" })),
       onSome: Effect.succeed
     })
     const header = Str.split(",")(first)
@@ -80,7 +81,9 @@ const draftFile = (folder) =>
       const sku = A.get(cells, 0)
       const wanted = A.get(expected, index)
       if (O.isSome(wanted) && !O.contains(sku, wanted.value)) {
-        return Effect.fail(new Error(`items_clean.csv row ${index + 1} is not ${wanted.value}`))
+        return Effect.fail(
+          new TwoReviewersFailed({ message: `items_clean.csv row ${index + 1} is not ${wanted.value}` })
+        )
       }
       const edited = A.map(cells, (cell, at) =>
         O.isSome(wanted) && at === category ? "Finished Good" : index === 0 && at === received ? "04/06/2024" : cell
@@ -93,13 +96,18 @@ const draftFile = (folder) =>
   })
 
 /** A file of an installed package, from the nearest node_modules above this script (the root's: one hoisted install). */
-const installed = (path) => {
-  for (let dir = app; ; dir = dirname(dir)) {
-    const candidate = join(dir, "node_modules", path)
-    if (existsSync(candidate)) return candidate
-    if (dirname(dir) === dir) throw new Error(`${path} is not installed: run \`bun install\` at the repository root.`)
-  }
-}
+const installed = (path) =>
+  Effect.suspend(() => {
+    for (let dir = app; ; dir = dirname(dir)) {
+      const candidate = join(dir, "node_modules", path)
+      if (existsSync(candidate)) return Effect.succeed(candidate)
+      if (dirname(dir) === dir) {
+        return Effect.fail(
+          new TwoReviewersFailed({ message: `${path} is not installed: run \`bun install\` at the repository root.` })
+        )
+      }
+    }
+  })
 
 /** The browser to drive: the one CHROME_PATH names, or the first that is installed. None is a failure. */
 const browserPath = Effect.suspend(() => {
@@ -110,14 +118,19 @@ const browserPath = Effect.suspend(() => {
   return O.match(
     A.findFirst(places, (place) => existsSync(place)),
     {
-      onNone: () => Effect.fail(new Error(`no browser at ${A.join(places, ", ")}: set CHROME_PATH. Nothing was run.`)),
+      onNone: () =>
+        Effect.fail(
+          new TwoReviewersFailed({
+            message: `no browser at ${A.join(places, ", ")}: set CHROME_PATH. Nothing was run.`
+          })
+        ),
       onSome: Effect.succeed
     }
   )
 })
 
 /** A port nothing listens on, asked of the system. */
-/** @type {Effect.Effect<number, Error>} */
+/** @type {Effect.Effect<number, TwoReviewersFailed>} */
 const freePort = Effect.callback((resume) => {
   const probe = createServer()
   probe.on("error", (error) => resume(Effect.fail(failed(error))))
@@ -127,7 +140,7 @@ const freePort = Effect.callback((resume) => {
       resume(
         address !== null && typeof address === "object"
           ? Effect.succeed(address.port)
-          : Effect.fail(new Error("the system gave no port"))
+          : Effect.fail(new TwoReviewersFailed({ message: "the system gave no port" }))
       )
     )
   })
@@ -143,48 +156,65 @@ const migrate = (state) =>
     })
     return done.status === 0
       ? Effect.void
-      : Effect.fail(new Error(`the local database was not made: ${done.stdout}${done.stderr}`))
+      : Effect.fail(
+          new TwoReviewersFailed({ message: `the local database was not made: ${done.stdout}${done.stderr}` })
+        )
   })
 
 /** This checkout's development server on that port and state folder, ready when it says it serves the port. */
 const serve = (port, state) =>
-  Effect.acquireRelease(
-    /** @type {Effect.Effect<import("node:child_process").ChildProcess, Error>} */ (
-      Effect.callback((resume) => {
-        const server = spawn(
-          process.execPath,
-          [installed("vite/bin/vite.js"), "--port", String(port), "--strictPort"],
-          {
+  Effect.flatMap(installed("vite/bin/vite.js"), (vite) =>
+    Effect.acquireRelease(
+      /** @type {Effect.Effect<import("node:child_process").ChildProcess, TwoReviewersFailed>} */ (
+        Effect.callback((resume) => {
+          const server = spawn(process.execPath, [vite, "--port", String(port), "--strictPort"], {
             cwd: app,
             stdio: ["ignore", "pipe", "pipe"],
             env: { ...process.env, INVENTORY_LOCAL_STATE: state, NO_COLOR: "1", FORCE_COLOR: "0" }
+          })
+          let said = ""
+          // Answered once: the first of ready, stopped or late. The timer is cleared then, or it keeps Node up.
+          let late
+          const answer = (effect) => {
+            if (late === undefined) return
+            clearTimeout(late)
+            late = undefined
+            resume(effect)
           }
-        )
-        let said = ""
-        const hear = (chunk) => {
-          said += Str.replace(/\x1b\[[0-9;]*m/g, "")(String(chunk))
-          if (Str.includes(`localhost:${port}`)(said)) resume(Effect.succeed(server))
-        }
-        server.stdout.on("data", hear)
-        server.stderr.on("data", hear)
-        server.on("exit", (code) =>
-          resume(Effect.fail(new Error(`the development server stopped (exit ${code}): ${Str.trim(said)}`)))
-        )
-        const late = setTimeout(
-          () => resume(Effect.fail(new Error(`the development server did not serve port ${port} in 180 s`))),
-          180_000
-        )
-        return Effect.sync(() => {
-          clearTimeout(late)
+          const hear = (chunk) => {
+            said += Str.replace(/\x1b\[[0-9;]*m/g, "")(String(chunk))
+            if (Str.includes(`localhost:${port}`)(said)) answer(Effect.succeed(server))
+          }
+          server.stdout.on("data", hear)
+          server.stderr.on("data", hear)
+          server.on("exit", (code) =>
+            answer(
+              Effect.fail(
+                new TwoReviewersFailed({ message: `the development server stopped (exit ${code}): ${Str.trim(said)}` })
+              )
+            )
+          )
+          late = setTimeout(
+            () =>
+              answer(
+                Effect.fail(
+                  new TwoReviewersFailed({ message: `the development server did not serve port ${port} in 180 s` })
+                )
+              ),
+            180_000
+          )
+          return Effect.sync(() => {
+            clearTimeout(late)
+            server.kill()
+          })
+        })
+      ),
+      (server) =>
+        Effect.sync(() => {
+          server.removeAllListeners("exit")
           server.kill()
         })
-      })
-    ),
-    (server) =>
-      Effect.sync(() => {
-        server.removeAllListeners("exit")
-        server.kill()
-      })
+    )
   )
 
 /** Who the page is signed in as, from the account menu's button. */
@@ -268,7 +298,7 @@ const play = (browser, origin, file) =>
     )
     const who = { a: yield* signedInAs(dana), b: yield* signedInAs(marcus) }
     if (who.a !== "Dana Whitfield" || who.b !== "Marcus Oyelaran") {
-      return yield* Effect.fail(new Error(`signed in as ${JSON.stringify(who)}`))
+      return yield* Effect.fail(new TwoReviewersFailed({ message: `signed in as ${JSON.stringify(who)}` }))
     }
 
     // A imports the file through the Upload step and accepts the group of two.
@@ -296,7 +326,9 @@ const play = (browser, origin, file) =>
     const marcusBefore = judge(yield* readRow(marcus, changed))
     if (!marcusBefore.marcusDate || !marcusBefore.groupFix) {
       return yield* Effect.fail(
-        new Error(`Marcus's answer did not show on his screen before the undo: ${JSON.stringify(marcusBefore)}`)
+        new TwoReviewersFailed({
+          message: `Marcus's answer did not show on his screen before the undo: ${JSON.stringify(marcusBefore)}`
+        })
       )
     }
 
@@ -353,7 +385,9 @@ const main = Effect.gen(function* () {
     for (const line of wrong) console.error(line)
   })
   if (A.isReadonlyArrayNonEmpty(wrong)) {
-    return yield* Effect.fail(new Error(`${wrong.length} differ from the ${expect} behaviour`))
+    return yield* Effect.fail(
+      new TwoReviewersFailed({ message: `${wrong.length} differ from the ${expect} behaviour` })
+    )
   }
   yield* Effect.sync(() => console.log(`two-reviewers OK  both screens after the reload show the ${expect} behaviour`))
 }).pipe(Effect.scoped)
