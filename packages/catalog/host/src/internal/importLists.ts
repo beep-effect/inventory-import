@@ -27,13 +27,11 @@ import {
   decisionsRematched,
   decisionsSaved
 } from "@inventory/catalog-domain/Import/ImportStore.port"
-import type {
-  ComparedAt,
-  Decided,
-  Draft,
-  ImportListQuery,
-  ImportStore
-} from "@inventory/catalog-domain/Import/ImportStore.port"
+import type { ComparedAt } from "@inventory/catalog-domain/Import/ImportStore.port"
+import type { Decided } from "@inventory/catalog-domain/Import/ImportStore.port"
+import type { Draft } from "@inventory/catalog-domain/Import/ImportStore.port"
+import type { ImportListQuery } from "@inventory/catalog-domain/Import/ImportStore.port"
+import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
 import type { ItemsAsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
@@ -316,7 +314,7 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
         FROM importDraft WHERE organizationId = ${r.org} AND id = ${r.id} AND status = 'open'`
   })
 
-  const decide: ImportStore["Service"]["decide"] = dual(
+  const decide: ImportStoreShape["decide"] = dual(
     5,
     Effect.fn("Imports.decide")(function* (
       draft: Draft,
@@ -399,7 +397,7 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
         WHERE organizationId = ${r.org} AND id = ${r.id} AND status IN ('imported', 'takenBack')`
   })
 
-  const reopen: ImportStore["Service"]["reopen"] = dual(
+  const reopen: ImportStoreShape["reopen"] = dual(
     2,
     Effect.fn("Imports.reopen")(function* (draft: Draft, actor: Member): Effect.fn.Return<void, D1Error> {
       const at = yield* now

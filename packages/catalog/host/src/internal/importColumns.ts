@@ -19,7 +19,8 @@ import type { StoredItem } from "@inventory/catalog-contract/Item/Item.read"
 import { StagedHeadJson } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { Field } from "@inventory/catalog-contract/values/Field.value"
 import { draftTries } from "@inventory/catalog-domain/Import/ImportStore.port"
-import type { Draft, ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+import type { Draft } from "@inventory/catalog-domain/Import/ImportStore.port"
+import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
 import {
   planMatch,
   sameColumn,
@@ -43,7 +44,7 @@ export const columnsOf = (
   deps: ImportStoreKit &
     Pick<ImportReads, "findDraft" | "findCreatedRows" | "findStored"> &
     Pick<ImportLists, "dropLists" | "guardOf" | "putRead" | "itemsAsRead"> & {
-      readonly decisions: ImportStore["Service"]["decisions"]
+      readonly decisions: ImportStoreShape["decisions"]
     }
 ) => {
   const {
@@ -132,7 +133,7 @@ export const columnsOf = (
           AND ${thisMatch(r.org, r.activity)}`
   })
 
-  const matchColumn: ImportStore["Service"]["matchColumn"] = dual(
+  const matchColumn: ImportStoreShape["matchColumn"] = dual(
     5,
     Effect.fn("Imports.matchColumn")(function* (
       draft: Draft,
@@ -212,7 +213,7 @@ export const columnsOf = (
     }, Effect.orDie)
   )
 
-  const createdRows: ImportStore["Service"]["createdRows"] = dual(
+  const createdRows: ImportStoreShape["createdRows"] = dual(
     2,
     Effect.fn("Imports.createdRows")(function* (
       importId: string,
@@ -225,7 +226,7 @@ export const columnsOf = (
     }, Effect.orDie)
   )
 
-  const storedAmong: ImportStore["Service"]["storedAmong"] = dual(
+  const storedAmong: ImportStoreShape["storedAmong"] = dual(
     2,
     Effect.fn("Imports.storedAmong")(function* (
       keys: ReadonlyArray<string>,

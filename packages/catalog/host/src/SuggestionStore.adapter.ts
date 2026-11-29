@@ -13,11 +13,7 @@ import { identity } from "effect/Function"
 import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import {
-  suggestionFromStored,
-  suggestionToStored,
-  Suggestion
-} from "@inventory/catalog-contract/Suggestion/Suggestion.read"
+import { suggestionFromStored, suggestionToStored } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
 import { SuggestionKind } from "@inventory/catalog-contract/Suggestion/values/SuggestionKind.value"
 import { SuggestionByKind } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
 import { Field } from "@inventory/catalog-contract/values/Field.value"
@@ -26,6 +22,7 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Str from "effect/String"
 import { SuggestionStore, StoreSuggestions } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
+import type { SuggestionStoreShape } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
 import * as SqlClient from "effect/sql/SqlClient"
 import * as SqlSchema from "effect/sql/SqlSchema"
 import { D1 } from "@beep/d1/D1"
@@ -125,7 +122,7 @@ export const SuggestionStoreD1 = Layer.effect(
       return A.getSomes(A.map(rows, suggestionFromStored))
     }, Effect.orDie)
 
-    const store = Effect.fn("Suggestions.store")(function* (write: StoreSuggestions) {
+    const store: SuggestionStoreShape["store"] = Effect.fn("Suggestions.store")(function* (write: StoreSuggestions) {
       const audit = lineOf(write.audit)
       // One batch: the audit line and every suggestion land together or not at all.
       const answers = yield* batch([
@@ -145,10 +142,9 @@ export const SuggestionStoreD1 = Layer.effect(
       return A.filter(write.suggestions, (suggestion) => A.contains(written, suggestion.id))
     }, Effect.orDie)
 
-    const list: {
-      (organizationId: OrganizationId): (self: ImportId) => Effect.Effect<ReadonlyArray<Suggestion>>
-      (self: ImportId, organizationId: OrganizationId): Effect.Effect<ReadonlyArray<Suggestion>>
-    } = dual(2, (self: ImportId, organizationId: OrganizationId) => listHandler(organizationId, self))
+    const list: SuggestionStoreShape["list"] = dual(2, (self: ImportId, organizationId: OrganizationId) =>
+      listHandler(organizationId, self)
+    )
 
     return SuggestionStore.of({
       list,

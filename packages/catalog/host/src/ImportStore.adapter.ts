@@ -32,6 +32,7 @@ import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import { Instant } from "@inventory/kernel/Text"
 import { ChangeRecord, MatchTakeBack } from "@inventory/catalog-contract/Import/Import.read"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
 import * as SqlClient from "effect/sql/SqlClient"
 import { D1 } from "@beep/d1/D1"
 import * as SecureRandom from "effect/crypto/SecureRandom"
@@ -301,45 +302,106 @@ export const ImportStoreD1 = Layer.effect(
     const kit = { ...shared, sql, batch, run, random }
     const reads = readsOf(kit)
     const { findDraft, findChanges, findOutcomes, findItems, findUploadRow } = reads
-    const { stillOpen, beginUpload, putChunk, uploadChunks, finishUpload, discardUpload } = uploadsOf({
+    const uploads = uploadsOf({
       ...kit,
       ...reads
     })
-    const { table, decisions } = stagedOf({ ...kit, ...reads })
+    const staged = stagedOf({ ...kit, ...reads })
     const lists = listsOf({ ...kit, ...reads })
-    const { decide, reopen, listOpen, listPast } = lists
-    const { remove } = removingOf({ ...kit, stillOpen })
-    const { choices, moves, takenBack, matchColumn, createdRows, storedAmong, findFixed } = columnsOf({
+    const removing = removingOf({ ...kit, stillOpen: uploads.stillOpen })
+    const columns = columnsOf({
       ...kit,
       ...reads,
       ...lists,
-      decisions
+      decisions: staged.decisions
     })
-    const { commit } = confirmOf({ ...kit, ...lists })
-    const { takeBack, history, takeBackState } = takeBackOf({ ...kit, ...reads })
+    const confirming = confirmOf({ ...kit, ...lists })
+    const takeBacks = takeBackOf({ ...kit, ...reads })
+
+    const beginUpload: ImportStoreShape["beginUpload"] = uploads.beginUpload
+    const findUpload: ImportStoreShape["findUpload"] = dual(2, (self: string, actor: Member) => {
+      const perform = Effect.fn("Imports.findUpload")(function* (actor: Member, id: string) {
+        return yield* findUploadRow({ org: actor.organizationId, actor: actor.id, id }).pipe(Effect.orDie)
+      })
+      return perform(actor, self)
+    })
+    const putChunk: ImportStoreShape["putChunk"] = uploads.putChunk
+    const uploadChunks: ImportStoreShape["uploadChunks"] = uploads.uploadChunks
+    const finishUpload: ImportStoreShape["finishUpload"] = uploads.finishUpload
+    const discardUpload: ImportStoreShape["discardUpload"] = uploads.discardUpload
+    const table: ImportStoreShape["table"] = staged.table
+    const storedAmong: ImportStoreShape["storedAmong"] = columns.storedAmong
+    const fixed: ImportStoreShape["fixed"] = dual(2, (self: string, organizationId: OrganizationId) => {
+      const perform = Effect.fn("Imports.fixed")(function* (organizationId: OrganizationId, importId: string) {
+        return yield* columns
+          .findFixed(Scope.make({ org: organizationId, id: importId }, { disableChecks: true }))
+          .pipe(Effect.orDie)
+      })
+      return perform(organizationId, self)
+    })
+    const commit: ImportStoreShape["commit"] = confirming.commit
+    const takeBack: ImportStoreShape["takeBack"] = takeBacks.takeBack
+    const history: ImportStoreShape["history"] = takeBacks.history
+    const takeBackState: ImportStoreShape["takeBackState"] = takeBacks.takeBackState
+    const decisions: ImportStoreShape["decisions"] = staged.decisions
+    const decide: ImportStoreShape["decide"] = lists.decide
+    const reopen: ImportStoreShape["reopen"] = lists.reopen
+    const listOpen: ImportStoreShape["listOpen"] = lists.listOpen
+    const listPast: ImportStoreShape["listPast"] = lists.listPast
+    const remove: ImportStoreShape["remove"] = removing.remove
+    const choices: ImportStoreShape["choices"] = columns.choices
+    const moves: ImportStoreShape["moves"] = columns.moves
+    const takenBack: ImportStoreShape["takenBack"] = columns.takenBack
+    const matchColumn: ImportStoreShape["matchColumn"] = columns.matchColumn
+    const createdRows: ImportStoreShape["createdRows"] = columns.createdRows
+    const changes: ImportStoreShape["changes"] = Effect.fn("Imports.changes")(function* (
+      organizationId: OrganizationId
+    ) {
+      const rows = yield* findChanges(organizationId).pipe(Effect.orDie)
+      return A.map(rows, (row): ChangeRecord =>
+        ChangeRecord.make({
+          importId: row.importId,
+          fileName: row.fileName,
+          rowNumber: row.rowNumber,
+          // Stored as 0 for a row that is one item, which the answer leaves out.
+          part: row.part === 0 ? O.none() : O.some(row.part),
+          sku: row.sku,
+          change: changeFromStored(row),
+          decidedByName: O.fromNullOr(row.decidedByName),
+          createdAt: row.createdAt,
+          takenBack: row.takenBack
+        })
+      )
+    })
+    const find: ImportStoreShape["find"] = dual(2, (self: string, organizationId: OrganizationId) => {
+      const perform = Effect.fn("Imports.find")(function* (organizationId: OrganizationId, id: string) {
+        return yield* findDraft(Scope.make({ org: organizationId, id }, { disableChecks: true })).pipe(Effect.orDie)
+      })
+      return perform(organizationId, self)
+    })
+    const outcomes: ImportStoreShape["outcomes"] = dual(2, (self: string, organizationId: OrganizationId) => {
+      const perform = Effect.fn("Imports.outcomes")(function* (organizationId: OrganizationId, importId: string) {
+        const rows = yield* findOutcomes(
+          Scope.make({ org: organizationId, id: importId }, { disableChecks: true })
+        ).pipe(Effect.orDie)
+        return A.map(rows, storedOutcome)
+      })
+      return perform(organizationId, self)
+    })
+    const items: ImportStoreShape["items"] = Effect.fn("Imports.items")(function* (organizationId: OrganizationId) {
+      return yield* findItems(organizationId).pipe(Effect.map(A.map(storedItem)), Effect.orDie)
+    })
 
     return ImportStore.of({
       beginUpload,
-      findUpload: dual(2, (self: string, actor: Member) => {
-        const perform = Effect.fn("Imports.findUpload")(function* (actor: Member, id: string) {
-          return yield* findUploadRow({ org: actor.organizationId, actor: actor.id, id }).pipe(Effect.orDie)
-        })
-        return perform(actor, self)
-      }),
+      findUpload,
       putChunk,
       uploadChunks,
       finishUpload,
       discardUpload,
       table,
       storedAmong,
-      fixed: dual(2, (self: string, organizationId: OrganizationId) => {
-        const perform = Effect.fn("Imports.fixed")(function* (organizationId: OrganizationId, importId: string) {
-          return yield* findFixed(Scope.make({ org: organizationId, id: importId }, { disableChecks: true })).pipe(
-            Effect.orDie
-          )
-        })
-        return perform(organizationId, self)
-      }),
+      fixed,
       commit,
       takeBack,
       history,
@@ -355,41 +417,10 @@ export const ImportStoreD1 = Layer.effect(
       takenBack,
       matchColumn,
       createdRows,
-      changes: Effect.fn("Imports.changes")(function* (organizationId: OrganizationId) {
-        const rows = yield* findChanges(organizationId).pipe(Effect.orDie)
-        return A.map(rows, (row): ChangeRecord =>
-          ChangeRecord.make({
-            importId: row.importId,
-            fileName: row.fileName,
-            rowNumber: row.rowNumber,
-            // Stored as 0 for a row that is one item, which the answer leaves out.
-            part: row.part === 0 ? O.none() : O.some(row.part),
-            sku: row.sku,
-            change: changeFromStored(row),
-            decidedByName: O.fromNullOr(row.decidedByName),
-            createdAt: row.createdAt,
-            takenBack: row.takenBack
-          })
-        )
-      }),
-      find: dual(2, (self: string, organizationId: OrganizationId) => {
-        const perform = Effect.fn("Imports.find")(function* (organizationId: OrganizationId, id: string) {
-          return yield* findDraft(Scope.make({ org: organizationId, id }, { disableChecks: true })).pipe(Effect.orDie)
-        })
-        return perform(organizationId, self)
-      }),
-      outcomes: dual(2, (self: string, organizationId: OrganizationId) => {
-        const perform = Effect.fn("Imports.outcomes")(function* (organizationId: OrganizationId, importId: string) {
-          const rows = yield* findOutcomes(
-            Scope.make({ org: organizationId, id: importId }, { disableChecks: true })
-          ).pipe(Effect.orDie)
-          return A.map(rows, storedOutcome)
-        })
-        return perform(organizationId, self)
-      }),
-      items: Effect.fn("Imports.items")(function* (organizationId: OrganizationId) {
-        return yield* findItems(organizationId).pipe(Effect.map(A.map(storedItem)), Effect.orDie)
-      })
+      changes,
+      find,
+      outcomes,
+      items
     })
   })
 ).pipe(Layer.provide(SecureRandom.layerWebCrypto))

@@ -36,6 +36,7 @@ import { Stocking, discontinuedOn } from "@inventory/catalog-contract/Item/value
 // Whether two stockings say the same: the same case, and the same day for a discontinued one.
 const sameStocking = S.toEquivalence(Stocking)
 import { EditOutcome, ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
+import type { ItemStoreShape } from "@inventory/catalog-domain/Item/ItemStore.port"
 import { D1Instant } from "@beep/d1/D1Instant"
 import { D1, NoRows } from "@beep/d1/D1"
 import * as SecureRandom from "effect/crypto/SecureRandom"
@@ -448,7 +449,7 @@ export const ItemStoreD1 = Layer.effect(
       return plan({ words, found })
     })
 
-    const page = Effect.fn("Items.page")(function* (organizationId: OrganizationId, query: ItemQuery) {
+    const pageHandler = Effect.fn("Items.page")(function* (organizationId: OrganizationId, query: ItemQuery) {
       const read = yield* Effect.forEach(query.filters, condition, { concurrency: 1 })
       const conditions = A.getSomes(read)
       const filters = A.isReadonlyArrayNonEmpty(conditions)
@@ -486,7 +487,7 @@ export const ItemStoreD1 = Layer.effect(
       return { data: A.map(data, storedItem), total, pageCount: Math.ceil(total / query.perPage) }
     }, Effect.orDie)
 
-    const facets = Effect.fn("Items.facets")(function* (organizationId: OrganizationId) {
+    const facets: ItemStoreShape["facets"] = Effect.fn("Items.facets")(function* (organizationId: OrganizationId) {
       const [category, uom, isActive, lotTracked, summaries] = yield* batch([
         countsOf("category")(organizationId),
         countsOf("uom")(organizationId),
@@ -561,7 +562,7 @@ export const ItemStoreD1 = Layer.effect(
       item.lotTracked === edit.lotTracked &&
       Eq.equals(item.firstReceivedOn, edit.firstReceivedOn)
 
-    const edit = Effect.fn("Items.edit")(function* (actor: Member, id: string, change: ItemEdit) {
+    const editHandler = Effect.fn("Items.edit")(function* (actor: Member, id: string, change: ItemEdit) {
       const at = yield* DateTime.now
       const activity = yield* random.uuidV4()
       const request = EditRequest.make(
@@ -580,10 +581,12 @@ export const ItemStoreD1 = Layer.effect(
         : EditOutcome.cases.Changed.make({ item: stored })
     }, Effect.orDie)
 
-    return ItemStore.of({
-      page: dual(2, (self: ItemQuery, organizationId: OrganizationId) => page(organizationId, self)),
-      facets,
-      edit: dual(3, (self: string, actor: Member, change: ItemEdit) => edit(actor, self, change))
-    })
+    const page: ItemStoreShape["page"] = dual(2, (self: ItemQuery, organizationId: OrganizationId) =>
+      pageHandler(organizationId, self)
+    )
+    const edit: ItemStoreShape["edit"] = dual(3, (self: string, actor: Member, change: ItemEdit) =>
+      editHandler(actor, self, change)
+    )
+    return ItemStore.of({ page, facets, edit })
   })
 ).pipe(Layer.provide(SecureRandom.layerWebCrypto))

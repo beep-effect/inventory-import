@@ -11,7 +11,8 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as SqlError from "effect/sql/SqlError"
 import { StagedHeadJson, StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
-import type { Draft, ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+import type { Draft } from "@inventory/catalog-domain/Import/ImportStore.port"
+import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { StoredDecisions } from "@inventory/catalog-domain/Import/values/StoredDecisions.value"
 import type { OrganizationId } from "@inventory/kernel/Ids"
 import type { ImportStoreKit } from "../ImportStore.adapter.ts"
@@ -23,7 +24,7 @@ export const stagedOf = (deps: ImportStoreKit & Pick<ImportReads, "findChunks" |
 
   // -- The staged file and its draft ---------------------------------------------------------------------
 
-  const table: ImportStore["Service"]["table"] = dual(
+  const table: ImportStoreShape["table"] = dual(
     2,
     Effect.fn("Imports.table")(function* (
       draft: Draft,
@@ -39,7 +40,7 @@ export const stagedOf = (deps: ImportStoreKit & Pick<ImportReads, "findChunks" |
     }, Effect.orDie)
   )
 
-  const decisions: ImportStore["Service"]["decisions"] = dual(
+  const decisions: ImportStoreShape["decisions"] = dual(
     2,
     Effect.fn("Imports.decisions")(function* (
       importId: string,

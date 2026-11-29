@@ -20,7 +20,8 @@ import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProb
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
-import type { ImportStore, Upload } from "@inventory/catalog-domain/Import/ImportStore.port"
+import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+import type { Upload } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { abandonedAfterMinutes, maxChunkChars } from "@inventory/catalog-domain/Staging/Upload.rules"
 import type { Member } from "@inventory/kernel/Member"
 import { AbandonedBefore, Acting, UploadInsert } from "./importRows.ts"
@@ -62,7 +63,7 @@ export const uploadsOf = (deps: ImportStoreKit & Pick<ImportReads, "findUploadBy
         ON CONFLICT (organizationId, actorId, requestKey) DO NOTHING`
   })
 
-  const beginUpload: ImportStore["Service"]["beginUpload"] = dual(
+  const beginUpload: ImportStoreShape["beginUpload"] = dual(
     4,
     Effect.fn("Imports.beginUpload")(function* (
       head: StagedHead,
@@ -113,7 +114,7 @@ export const uploadsOf = (deps: ImportStoreKit & Pick<ImportReads, "findUploadBy
         ON CONFLICT (organizationId, uploadId, seq) DO NOTHING`
   })
 
-  const putChunk: ImportStore["Service"]["putChunk"] = dual(
+  const putChunk: ImportStoreShape["putChunk"] = dual(
     4,
     Effect.fn("Imports.putChunk")(function* (
       upload: Upload,
@@ -132,7 +133,7 @@ export const uploadsOf = (deps: ImportStoreKit & Pick<ImportReads, "findUploadBy
     }, Effect.orDie)
   )
 
-  const uploadChunks: ImportStore["Service"]["uploadChunks"] = dual(
+  const uploadChunks: ImportStoreShape["uploadChunks"] = dual(
     2,
     Effect.fn("Imports.uploadChunks")(function* (
       upload: Upload,
@@ -193,7 +194,7 @@ export const uploadsOf = (deps: ImportStoreKit & Pick<ImportReads, "findUploadBy
         WHERE organizationId = ${r.org} AND id = ${r.id} AND actorId = ${r.actor} RETURNING id`
   })
 
-  const finishUpload: ImportStore["Service"]["finishUpload"] = dual(
+  const finishUpload: ImportStoreShape["finishUpload"] = dual(
     3,
     Effect.fn("Imports.finishUpload")(function* (
       upload: Upload,
@@ -224,7 +225,7 @@ export const uploadsOf = (deps: ImportStoreKit & Pick<ImportReads, "findUploadBy
     })
   )
 
-  const discardUpload: ImportStore["Service"]["discardUpload"] = dual(
+  const discardUpload: ImportStoreShape["discardUpload"] = dual(
     2,
     Effect.fn("Imports.discardUpload")(function* (id: string, actor: Member): Effect.fn.Return<boolean> {
       const scope = UploadScope.make({ org: actor.organizationId, actor: actor.id, id }, { disableChecks: true })

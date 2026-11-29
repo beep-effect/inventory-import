@@ -10,7 +10,8 @@ import * as O from "effect/Option"
 import type * as Statement from "effect/sql/Statement"
 import { D1, NoRows } from "@beep/d1/D1"
 import type { D1Error } from "@beep/d1/D1Error"
-import type { Draft, ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+import type { Draft } from "@inventory/catalog-domain/Import/ImportStore.port"
+import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
 import type { Member } from "@inventory/kernel/Member"
 import type { ImportStoreKit } from "../ImportStore.adapter.ts"
 
@@ -52,7 +53,7 @@ export const removingOf = (
         AND ${removable(r.org, r.id)} RETURNING id`
   })
 
-  const remove: ImportStore["Service"]["remove"] = dual(
+  const remove: ImportStoreShape["remove"] = dual(
     2,
     Effect.fn("Imports.remove")(function* (draft: Draft, actor: Member): Effect.fn.Return<boolean, D1Error> {
       const at = yield* now
