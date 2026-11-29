@@ -1,0 +1,68 @@
+// The staged file and the decisions saved with its draft, as read back: a part of `ImportStore.adapter.ts`.
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
+import * as O from "effect/Option"
+import * as R from "effect/Record"
+import * as S from "effect/Schema"
+import type * as SqlError from "effect/sql/SqlError"
+import { StagedHeadJson } from "@inventory/catalog-contract/Staging/Staged.read"
+import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import type { Draft, ImportStore } from "@inventory/catalog-model/Import/ImportStore.port"
+import { StoredDecisions } from "@inventory/catalog-model/Import/values/StoredDecisions.value"
+import type { OrganizationId } from "@inventory/kernel/Ids"
+import type { ImportStoreKit } from "../ImportStore.adapter.ts"
+import type { ImportReads } from "./importReads.ts"
+
+/** The staged table and the stored decisions. */
+export const stagedOf = (deps: ImportStoreKit & Pick<ImportReads, "findChunks" | "findSaves" | "findDecisions">) => {
+  const { RowsJson, DecisionJson, findChunks, findSaves, findDecisions } = deps
+
+  // -- The staged file and its draft ---------------------------------------------------------------------
+
+  const table: ImportStore["Service"]["table"] = dual(
+    2,
+    Effect.fn("Imports.table")(function* (
+      draft: Draft,
+      organizationId: OrganizationId
+    ): Effect.fn.Return<StagedTable, S.SchemaError | SqlError.SqlError> {
+      const head = yield* S.decodeEffect(StagedHeadJson)(draft.headJson)
+      const chunks = yield* findChunks({ org: organizationId, id: draft.id })
+      const rows = yield* Effect.forEach(chunks, (chunk) => S.decodeEffect(RowsJson)(chunk.rowsJson), {
+        concurrency: 1
+      })
+      return { ...head, rows: A.flatten(rows) }
+    }, Effect.orDie)
+  )
+
+  const decisions: ImportStore["Service"]["decisions"] = dual(
+    2,
+    Effect.fn("Imports.decisions")(function* (
+      importId: string,
+      organizationId: OrganizationId
+    ): Effect.fn.Return<StoredDecisions, S.SchemaError | SqlError.SqlError> {
+      const saves = yield* findSaves({ org: organizationId, id: importId })
+      const rows = yield* findDecisions({ org: organizationId, id: importId })
+      const decoded = yield* Effect.forEach(
+        rows,
+        (row) =>
+          Effect.map(S.decodeEffect(DecisionJson)(row.decisionJson), (decision) => [row.rowId, decision] as const),
+        { concurrency: 1 }
+      )
+      return StoredDecisions.make({
+        decisions: R.fromEntries(decoded),
+        authors: R.fromEntries(A.map(rows, (row) => [row.rowId, row.decidedByName] as const)),
+        deciders: R.fromEntries(A.map(rows, (row) => [row.rowId, row.decidedById] as const)),
+        savedAt: R.fromEntries(A.map(rows, (row) => [row.rowId, row.savedRevision] as const)),
+        // A row stored before who last saved it was kept has no name: it cannot say, and is never the sender's.
+        lastSavedBy: R.fromEntries(
+          A.flatMap(rows, (row) => A.map(A.fromOption(row.lastSavedById), (id) => [row.rowId, id] as const))
+        ),
+        lastSavedOn: R.fromEntries(A.map(rows, (row) => [row.rowId, row.lastSavedRevision] as const)),
+        ...R.getSomes({ saves: O.map(A.head(saves), (row) => row.saves) })
+      })
+    }, Effect.orDie)
+  )
+
+  return { table, decisions }
+}

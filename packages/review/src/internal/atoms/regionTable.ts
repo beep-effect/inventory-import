@@ -1,0 +1,469 @@
+// What a region has once its table exists: the table's order as an atom, the lines drawn, the stops of "Next
+// problem", and the person's actions. The review package's own: `ReviewRegion.atoms.ts` makes it into an atom.
+import { AtomContext } from "../atomContext.adapter.ts"
+import { query, closest, data } from "../browser.ts"
+import { regionLayout } from "../parts.tsx"
+import { ReviewText } from "../ReviewText.rules.ts"
+import { TanStackTable } from "../tanstackTable.adapter.ts"
+import { isStopRow, Stop, Wanted } from "./moves.ts"
+import {
+  Action,
+  act,
+  actsOf,
+  entries as entriesOf,
+  nextKind,
+  sections as sectionsOf
+} from "@inventory/review/ReviewDraft"
+import { Entry, Step } from "@inventory/review/ReviewTypes"
+import type { RowView } from "@inventory/review/ReviewTypes"
+import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
+import { stringify } from "@inventory/ui/Json"
+import type { Table } from "@tanstack/react-table"
+import { table_setOptions } from "@tanstack/react-table/static-functions"
+import * as A from "effect/Array"
+import * as SecureRandom from "effect/crypto/SecureRandom"
+import { dual } from "effect/Function"
+import * as HashSet from "effect/HashSet"
+import * as MutableHashSet from "effect/MutableHashSet"
+import * as O from "effect/Option"
+import * as Atom from "effect/reactivity/Atom"
+import { toast } from "sonner"
+import type { GroupActions, Region, RegionTable, RowActions } from "../../ReviewRegion.atoms.ts"
+
+const isActionUndo = Action.guards.undo
+const isActionRedo = Action.guards.redo
+
+/** The set with `id` taken out when it was in, put in when it was not: a tick or a fold pressed again. */
+const flip = (set: HashSet.HashSet<string>, id: string): HashSet.HashSet<string> =>
+  HashSet.has(set, id) ? HashSet.remove(set, id) : HashSet.add(set, id)
+
+const isTyping = (target: EventTarget | null): boolean =>
+  target instanceof HTMLElement &&
+  (target.isContentEditable ||
+    ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) ||
+    O.isSome(closest("[role=dialog], [role=alertdialog], [role=menu]")(target)))
+
+/**
+ * Makes what a region has once its table exists, in the atom that holds it (`ctx`): the table is given the region's
+ * rows by a subscription that lives as long as that atom.
+ */
+export const makeRegionTable: {
+  (
+    ctx: Atom.AtomContext
+  ): (input: { readonly region: Region; readonly table: Table<DataTableFeatures, RowView> }) => RegionTable
+  (
+    input: { readonly region: Region; readonly table: Table<DataTableFeatures, RowView> },
+    ctx: Atom.AtomContext
+  ): RegionTable
+} = dual(
+  2,
+  (
+    input: { readonly region: Region; readonly table: Table<DataTableFeatures, RowView> },
+    ctx: Atom.AtomContext
+  ): RegionTable => {
+    const { region, table } = input
+    const registry = ctx.registry
+    const folded = Atom.map(region.ui, (now) => now.folded)
+
+    // The table's sort and search are its own store's. This is what they say, as one text: the store tells its
+    // listeners whenever the table is drawn, and the order is worked out again only when the text is another.
+    const said = (): string => stringify([table.atoms.sorting.get(), table.atoms.globalFilter.get()])
+    const sorted = Atom.readable((get) => {
+      const again = () => get.setSelf(said())
+      for (const slice of [table.atoms.sorting, table.atoms.globalFilter]) {
+        const subscription = slice.subscribe(again)
+        get.addFinalizer(() => subscription.unsubscribe())
+      }
+      return said()
+    })
+    // The hook hands the screen a copy of the table; the table itself is the one its columns belong to.
+    const core = () => TanStackTable.core(table)
+    // How many times the table was given rows here: the order is read again after each.
+    const given = Atom.make(0)
+    ctx.mount(given)
+    // The table is given its rows where the region works them out, in the change that changed them, so the order read
+    // next is of these rows and not of the ones it was last drawn with: given as the table's own hook gives them, the
+    // options alone, with nothing published. No read of an atom writes the table's options. The vendored hook
+    // (`useDataTable`, over TanStack's `useTable`) still sets the table's options, the rows among them, in every draw of
+    // the region: that is TanStack's React binding, kept by decision A4, and not ours to change without changing the
+    // vendored kit.
+    ctx.subscribe(region.tableData, (data) => {
+      const own = core()
+      if (own.options.data !== data) {
+        table_setOptions(own, (before) => ({ ...before, data }), { syncExternalState: false })
+      }
+      registry.update(given, (n) => n + 1)
+    })
+    const ordered = Atom.readable((get): ReadonlyArray<RowView> => {
+      const data = get(region.tableData)
+      get(given)
+      get(sorted)
+      // Between the region working the rows out and the table being given them (the same change), the table still
+      // holds the rows before: the order already read is kept, and `given` reads it again a moment later.
+      if (core().options.data !== data) return AtomContext.previous<ReadonlyArray<RowView>>(get, A.empty)
+      return table.getPrePaginatedRowModel().rows.map((row) => row.original)
+    })
+    const visibility = Atom.readable((get): Readonly<Record<string, boolean>> => {
+      const subscription = table.atoms.columnVisibility.subscribe((next) => get.setSelf(next))
+      get.addFinalizer(() => subscription.unsubscribe())
+      return table.atoms.columnVisibility.get()
+    })
+    const lines = Atom.readable((get): ReadonlyArray<Entry> => {
+      const filter = get(region.filter)
+      const active = get(region.activeKind)
+      const closed = get(folded)
+      return filter === "needs"
+        ? sectionsOf({
+            list: get(ordered),
+            groups: get(region.groups),
+            problemKinds: A.filter(
+              get(region.input.problemKinds),
+              (entry) => O.isNone(active) || O.contains(active, entry.id)
+            ),
+            collapsed: (entry) => HashSet.has(closed, entry.id)
+          })
+        : entriesOf({ list: get(ordered), groups: get(region.groups), applied: filter === "auto" })
+    })
+    const stops = Atom.map(lines, (now): ReadonlyArray<Stop> => {
+      const found: Array<Stop> = []
+      // Every kind of line is named, so a new one cannot be drawn without saying whether "Next problem" stops at it.
+      for (const entry of now) {
+        Entry.match(entry, {
+          row: ({ view }) => {
+            if (view.status === "needs") found.push(Stop.Row({ rowId: view.row.id }))
+          },
+          kind: ({ collapsed, kind, rowIds }) => {
+            if (collapsed)
+              O.map(A.head(rowIds), (rowId) => found.push(Stop.Folded({ rowId, kindId: kind.id, among: rowIds })))
+          },
+          group: () => undefined,
+          rest: () => undefined
+        })
+      }
+      return found
+    })
+    const flagged = Atom.map(ordered, (rows) =>
+      A.map(
+        A.filter(rows, (view) => view.status === "needs" || view.status === "cannot"),
+        (view) => view.row
+      )
+    )
+    const moves = Atom.readable((get) => {
+      get(lines)
+      get(region.nav)
+      // Held here so the region's presence and its toasts are kept for as long as its moves are followed.
+      get(region.present)
+      get(region.toasts)
+      return AtomContext.previous(get, () => 0) + 1
+    })
+
+    const want = (wanted: O.Option<Wanted>) => registry.update(region.nav, (before) => ({ ...before, wanted }))
+    const section = (): O.Option<HTMLElement> =>
+      query({ selector: `[data-review-region="${region.id}"]`, root: document })
+
+    // With nothing left to go to, focus goes to the one action that is left: the import button, or, where the region
+    // has none (embedded, or only looking), the table itself. Never to the page's body, from where the person had to
+    // press Shift+Tab ninety-nine times to get back.
+    const focusLast = () => {
+      const root = section()
+      const button = O.flatMap(root, (root) => query({ selector: "[data-import-button]", root }))
+      if (O.isSome(button) && button.value.checkVisibility()) button.value.focus()
+      else
+        O.map(
+          O.flatMap(root, (root) => query({ selector: '[data-slot="sticky-table-frame"]', root })),
+          (frame) => frame.focus()
+        )
+    }
+    const focusRow = (askedRow: O.Option<string>, toGroup: boolean) => {
+      if (O.isNone(askedRow) || !A.some(registry.get(ordered), (view) => view.row.id === askedRow.value)) {
+        focusLast()
+        return
+      }
+      const rowId = askedRow.value
+      registry.update(region.reveal, (before) =>
+        O.some({ rowId, n: O.match(before, { onNone: () => 1, onSome: (asked) => asked.n + 1 }) })
+      )
+      requestAnimationFrame(() => {
+        const root = section()
+        const row = O.flatMap(root, (root) => query({ selector: `[data-row-id="${CSS.escape(rowId)}"]`, root }))
+        // A row under a group's heading is decided by the heading: its accept takes the focus, not the row's tick.
+        const group = toGroup ? O.flatMap(row, (row) => data("group")(row)) : O.none<string>()
+        const target = O.orElse(
+          O.flatMap(group, (group) =>
+            O.flatMap(root, (root) =>
+              query({ selector: `[data-group-id="${CSS.escape(group)}"] [data-group-accept]`, root })
+            )
+          ),
+          () => O.flatMap(row, (row) => query({ selector: "[data-first-action]", root: row }))
+        )
+        O.match(target, { onNone: focusLast, onSome: (target) => target.focus() })
+      })
+    }
+
+    const onPage = (): boolean => registry.get(region.present)
+
+    /** The rows a stop stands for: its own, or every row of the kind it folds. */
+    const rowsAt = Stop.$match({ Row: ({ rowId }) => [rowId], Folded: ({ among }) => among })
+
+    const run = (action: Action, from: O.Option<string>) => {
+      if (!onPage()) return
+      const outcome = act({
+        columns: registry.get(region.input.columns),
+        rows: registry.get(region.input.rows),
+        state: registry.get(region.input.decisions),
+        action,
+        recheck: registry.get(region.input.recheck),
+        fixable: registry.get(region.fixable),
+        rejects: registry.get(region.rejects)
+      })
+      if (outcome.label === "") return
+      const narrow = registry.get(regionLayout) === "narrow"
+      const history = isActionUndo(action) || isActionRedo(action)
+      let unfold: O.Option<string> = O.none()
+      // On a phone the queue moves focus to the card that takes the decided one's place.
+      let move: O.Option<Wanted> = O.none()
+      if (narrow) move = O.none()
+      else if (history) move = O.some(Wanted.Row({ rowId: outcome.focus, toGroup: false, waited: 0 }))
+      else {
+        // The next place on screen that still needs a decision after this one, in the order the table shows them
+        // (a folded kind is opened to reach its rows); failing that, the row itself when it still needs one.
+        const changed = MutableHashSet.fromIterable(outcome.changed)
+        const left = (rowId: string): boolean => !MutableHashSet.has(changed, rowId)
+        const origin = O.orElse(from, () => A.head(outcome.changed))
+        const places = registry.get(stops)
+        const at = A.findFirstIndex(places, (stop) => O.exists(origin, (origin) => A.contains(rowsAt(stop), origin)))
+        const ahead = O.match(at, {
+          onNone: () => places,
+          onSome: (at) => [...A.drop(places, at + 1), ...A.take(places, Math.max(0, at))]
+        })
+        const next = A.findFirst(ahead, (stop) => A.some(rowsAt(stop), left))
+        const stays = O.filter(from, left)
+        // Read before the decision is written: advancing follows the kind the person was on.
+        const onScreen = registry.get(region.activeKind)
+        move = O.some(
+          O.match(next, {
+            onNone: () =>
+              O.match(stays, {
+                onNone: () =>
+                  O.match(onScreen, {
+                    onNone: () => Wanted.Row({ rowId: O.none(), toGroup: true, waited: 0 }),
+                    onSome: (from) => Wanted.Advance({ from: O.some(from) })
+                  }),
+                onSome: (rowId) => Wanted.Row({ rowId: O.some(rowId), toGroup: true, waited: 0 })
+              }),
+            onSome: (next) =>
+              Stop.$match(next, {
+                Row: ({ rowId }): Wanted => Wanted.Row({ rowId: O.some(rowId), toGroup: true, waited: 0 }),
+                Folded: ({ among, kindId }): Wanted => {
+                  const ids = A.filter(among, left)
+                  unfold = O.some(kindId)
+                  return Wanted.Among({ rowId: A.head(ids), ids, last: false })
+                }
+              })
+          })
+        )
+      }
+      Atom.batch(() => {
+        want(move)
+        region.change((before) => ({
+          said: outcome.label,
+          folded: O.match(unfold, { onNone: () => before.folded, onSome: (unfold) => flip(before.folded, unfold) })
+        }))
+        // The region writes no decisions: whoever keeps them (a server draft, the browser) is handed them here.
+        registry.set(region.input.onState, outcome.state)
+        // The press itself, as one act under a step made once, here: an undo and a redo wrote nothing to hand on.
+        if (A.isReadonlyArrayNonEmpty(outcome.written)) {
+          const step = Step.make(SecureRandom.uuidV4Unsafe())
+          for (const one of actsOf({ action, outcome, step })) registry.set(region.input.onAct, one)
+        }
+      })
+      // A step that settled several rows at once can be taken back from where the eye is: a toast with Undo. It takes
+      // back that step only, and only while it is still the last one.
+      const bulk = !history && outcome.changed.length > 1
+      const lastStep = A.last(outcome.state.undo)
+      if (bulk && !narrow)
+        O.map(lastStep, (step) => {
+          const shown = toast(outcome.label, {
+            action: {
+              label: "Undo",
+              onClick: () => {
+                const undo = registry.get(region.input.decisions).undo
+                if (undo[undo.length - 1] === step) run({ type: "undo" as const }, O.none())
+              }
+            }
+          })
+          registry.update(region.toasts, (before) => [...before, shown])
+        })
+    }
+
+    const step = (back: boolean) => {
+      if (!onPage()) return
+      const active = document.activeElement
+      const focused =
+        active instanceof HTMLElement
+          ? O.flatMap(closest("[data-row-id]")(active), (row) => data("rowId")(row))
+          : O.none<string>()
+      const places = registry.get(stops)
+      const here = O.orElse(focused, () => registry.get(region.nav).stepped)
+      const at = A.findFirstIndex(places, (entry) => O.contains(here, entry.rowId))
+      const next = O.match(at, {
+        onNone: () => (back ? A.last(places) : A.head(places)),
+        onSome: (at) => (back ? O.orElse(A.get(places, at - 1), () => A.get(places, at)) : A.get(places, at + 1))
+      })
+      if (O.isNone(next)) {
+        const onScreen = registry.get(region.activeKind)
+        if (!back && O.isSome(onScreen)) want(O.some(Wanted.Advance({ from: onScreen })))
+        else
+          O.match(
+            O.flatMap(at, (at) => A.get(places, at)),
+            {
+              onNone: () => undefined,
+              onSome: (place) => focusRow(O.some(place.rowId), false)
+            }
+          )
+        return
+      }
+      Stop.$match(next.value, {
+        Row: ({ rowId }) => {
+          registry.update(region.nav, (before) => ({ ...before, stepped: O.some(rowId) }))
+          focusRow(O.some(rowId), false)
+        },
+        Folded: ({ among, kindId, rowId }) =>
+          Atom.batch(() => {
+            registry.set(region.nav, {
+              stepped: O.some(rowId),
+              wanted: O.some(Wanted.Among({ rowId: O.some(rowId), ids: among, last: back }))
+            })
+            region.change((before) => ({ folded: flip(before.folded, kindId) }))
+          })
+      })
+    }
+
+    // After a decision focus goes to the next row that needs one; after an undo, back to the row.
+    const settle = () => {
+      const wanted = registry.get(region.nav).wanted
+      if (O.isNone(wanted) || !onPage()) return
+      const places = registry.get(stops)
+      Wanted.$match(wanted.value, {
+        // "Next problem" goes down the work list from the kind the person was on: the next kind with rows left, its
+        // first row once it is drawn.
+        Advance: ({ from }) => {
+          const next = nextKind({ list: registry.get(region.work), from })
+          if (O.isNone(next) || O.exists(next, (next) => O.contains(from, next))) {
+            want(O.none())
+            focusRow(
+              O.map(A.head(places), (place) => place.rowId),
+              false
+            )
+            return
+          }
+          Atom.batch(() => {
+            want(O.some(Wanted.First()))
+            region.change(() => ({ kind: next }))
+          })
+        },
+        First: () => {
+          const first = O.map(A.head(places), (place) => place.rowId)
+          registry.set(region.nav, { wanted: O.none(), stepped: first })
+          focusRow(first, true)
+        },
+        Row: (move) => {
+          // A caller whose rows follow the decisions a little later: after an undo the row may not be in the list yet.
+          // Wait for two frames before falling back.
+          const { rowId, waited } = move
+          if (O.isSome(rowId) && waited < 2 && !A.some(registry.get(ordered), (view) => view.row.id === rowId.value)) {
+            want(O.some(Wanted.Row({ ...move, waited: waited + 1 })))
+            return
+          }
+          want(O.none())
+          focusRow(rowId, move.toGroup)
+        },
+        // A kind was just unfolded to step into it: its first row as drawn (its last, stepping backwards).
+        Among: (move) => {
+          const drawn = A.filter(places, (stop) => isStopRow(stop) && A.contains(move.ids, stop.rowId))
+          const target = O.orElse(
+            O.map(move.last ? A.last(drawn) : A.head(drawn), (place) => place.rowId),
+            () => move.rowId
+          )
+          registry.set(region.nav, { wanted: O.none(), stepped: target })
+          focusRow(target, false)
+        }
+      })
+    }
+    // The atoms change before the rows are drawn: the move is settled a frame later, when they are on screen.
+    const settleSoon = () => {
+      if (O.isSome(registry.get(region.nav).wanted)) requestAnimationFrame(settle)
+    }
+
+    const excluded = () => [...registry.get(region.ui).excluded]
+    const actions: RowActions = {
+      accept: (rowId) => run({ type: "accept" as const, rowIds: [rowId] }, O.some(rowId)),
+      keep: (rowId) => run({ type: "keep" as const, rowId }, O.some(rowId)),
+      leaveOut: (rowId) => run({ type: "leaveOut" as const, rowIds: [rowId] }, O.some(rowId)),
+      putBack: (rowId) => run({ type: "putBack" as const, rowId }, O.some(rowId)),
+      edit: (rowId, column, value) => run({ type: "edit" as const, rowId, column, value }, O.some(rowId)),
+      undoFix: (rowId, column) => run({ type: "revert" as const, rowId, column, how: "undo" }, O.some(rowId)),
+      reject: O.some((rowId: string, column: string) =>
+        run({ type: "revert" as const, rowId, column, how: "reject" }, O.some(rowId))
+      ),
+      peek: (rowId) => A.findFirst(registry.get(region.views), (view) => view.row.id === rowId)
+    }
+    const groupActions: GroupActions = {
+      accept: (groupId) => run({ type: "acceptGroup" as const, groupId, except: excluded() }, O.none()),
+      choose: (groupId, value) => run({ type: "chooseGroup" as const, groupId, value, except: excluded() }, O.none()),
+      leaveOut: (rowIds) => run({ type: "leaveOut" as const, rowIds }, O.none()),
+      revert: (groupId) => run({ type: "revertGroup" as const, groupId }, O.none()),
+      acceptRows: (rowIds) => run({ type: "accept" as const, rowIds }, O.none()),
+      toggle: (rowId) => {
+        if (onPage()) region.change((before) => ({ excluded: flip(before.excluded, rowId) }))
+      },
+      fold: (kindId) => {
+        if (onPage()) region.change((before) => ({ folded: flip(before.folded, kindId) }))
+      }
+    }
+    const plainActions: RowActions = { ...actions, reject: O.none() }
+
+    // Let go the moment nothing mounts it: a region that has gone must not hear a key meant for the one after it.
+    const keys = Atom.setIdleTTL(
+      Atom.readable((get) => {
+        const onKey = (event: KeyboardEvent) => {
+          // Inside a text field the browser's own undo applies.
+          if (!onPage() || event.defaultPrevented || isTyping(event.target)) return
+          const key = ReviewText.word(event.key)
+          if ((event.ctrlKey || event.metaKey) && !event.altKey && key === "z") {
+            event.preventDefault()
+            run(event.shiftKey ? { type: "redo" as const } : { type: "undo" as const }, O.none())
+            return
+          }
+          if (event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey && key === "y") {
+            event.preventDefault()
+            run({ type: "redo" as const }, O.none())
+            return
+          }
+          if (event.ctrlKey || event.metaKey || event.altKey || registry.get(regionLayout) === "narrow") return
+          if (event.key === "j" || event.key === "J") step(false)
+          else if (event.key === "k" || event.key === "K") step(true)
+        }
+        document.addEventListener("keydown", onKey)
+        get.addFinalizer(() => document.removeEventListener("keydown", onKey))
+      }),
+      0
+    )
+
+    return {
+      ordered,
+      visibility,
+      lines,
+      stops,
+      flagged,
+      moves,
+      settleSoon,
+      run,
+      step,
+      actions,
+      plainActions,
+      groupActions,
+      keys
+    }
+  }
+)

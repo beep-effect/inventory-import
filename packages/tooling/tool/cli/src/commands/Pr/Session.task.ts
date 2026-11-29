@@ -1,0 +1,298 @@
+/**
+ * Which session is running the command, as the footer names it: the owning session, never a sub-agent.
+ *
+ * A sub-agent's shell inherits its parent's `T3CODE_THREAD_ID`, `CLAUDE_CODE_SESSION_ID` and `CLAUDE_PID` (read on
+ * this workstation), so those name the owning session; a T3 thread with a parent is walked up to its root, whose id
+ * and title are used, and a Codex thread is walked up its spawn chain. A sub-agent's own thread title is its task
+ * description and is never kept.
+ *
+ * Detection is total: every lookup is bounded in time, and one that fails or takes too long leaves its part out
+ * ("untitled", `unknown`) with a sentence naming it. It never fails the command (DECISIONS, 2026-11-29, answer 14).
+ *
+ * @packageDocumentation
+ */
+import * as A from "effect/Array"
+import * as Config from "effect/Config"
+import * as Duration from "effect/Duration"
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import * as R from "effect/Record"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+import { SessionFacts, SessionKey, Slug, Title } from "./Provenance.schema.ts"
+import type { Harness } from "./Provenance.schema.ts"
+import type { LookupFailed, T3Thread } from "./Sources.schema.ts"
+import { SessionSources } from "./SessionSources.service.ts"
+
+/** How long one source may take: the T3 CLI starts in about a second, and a sub-agent's thread needs two calls. */
+export const LOOKUP_BUDGET = Duration.seconds(3)
+
+/** The furthest a T3 thread is walked up to find its root. */
+const T3_DEPTH = 8
+
+/** What detection found, and what it could not read, one sentence each. */
+export interface Detected {
+  readonly facts: SessionFacts
+  /** Whether this clone publishes titles: `git config beep.provenance.titles off` says it does not. */
+  readonly titles: boolean
+  readonly notes: ReadonlyArray<string>
+}
+
+/** One source's part: what it found and what it says. */
+interface Part<A> {
+  readonly found: A
+  readonly notes: ReadonlyArray<string>
+}
+
+const variable = <A>(name: string, schema: S.Codec<A, string>) =>
+  Config.option(Config.schema(schema, name)).pipe(Effect.orElseSucceed(() => O.none<A>()))
+
+const title = S.decodeOption(Title)
+const slug = S.decodeOption(Slug)
+const key = S.decodeOption(SessionKey)
+
+/**
+ * A lookup bounded by {@link LOOKUP_BUDGET} that never fails: its answer, or `empty` and a sentence saying what
+ * happened and what the line shows instead.
+ */
+const bounded = <A, R>(
+  lookup: Effect.Effect<A, LookupFailed, R>,
+  empty: A,
+  instead: string
+): Effect.Effect<Part<A>, never, R> =>
+  lookup.pipe(
+    Effect.timeoutOption(LOOKUP_BUDGET),
+    Effect.map(
+      O.match({
+        onNone: (): Part<A> => ({
+          found: empty,
+          notes: [`provenance: ${instead}: the lookup took longer than ${Duration.format(LOOKUP_BUDGET)}`]
+        }),
+        onSome: (found): Part<A> => ({ found, notes: [] })
+      })
+    ),
+    Effect.catch((failure) =>
+      Effect.succeed<Part<A>>({
+        found: empty,
+        notes: [`provenance: ${instead}: ${failure.lookup} failed (${failure.reason})`]
+      })
+    )
+  )
+
+/** The thread at the root of `threadId`'s chain of parents. */
+const rootThread = Effect.fn("Session.rootThread")(function* (lookup: {
+  readonly cli: string
+  readonly threadId: string
+  readonly depth: number
+}): Effect.fn.Return<T3Thread, LookupFailed, SessionSources> {
+  const sources = yield* SessionSources
+  const thread = yield* sources.t3Thread({ cli: lookup.cli, threadId: lookup.threadId })
+  return yield* O.match(thread.parentThreadId, {
+    onNone: () => Effect.succeed(thread),
+    onSome: (parent) =>
+      lookup.depth >= T3_DEPTH
+        ? Effect.succeed(thread)
+        : rootThread({ ...lookup, threadId: parent, depth: lookup.depth + 1 })
+  })
+})
+
+interface T3Found {
+  readonly threadId: O.Option<SessionKey>
+  readonly title: O.Option<Title>
+  readonly model: O.Option<Slug>
+}
+
+const noThread: T3Found = { threadId: O.none(), title: O.none(), model: O.none() }
+
+/** The T3 thread: the root's id, title and model, or the variable's id alone when the walk cannot be made. */
+const t3Part = Effect.fn("Session.t3Part")(function* (
+  variables: Variables
+): Effect.fn.Return<Part<T3Found>, never, SessionSources> {
+  if (O.isNone(variables.t3ThreadId)) return { found: noThread, notes: [] }
+  const own: T3Found = { ...noThread, threadId: variables.t3ThreadId }
+  if (O.isNone(variables.t3Cli)) {
+    return { found: own, notes: ["provenance: the T3 thread's title was not read: T3CODE_CLI_PATH is not set"] }
+  }
+  const walked = yield* bounded(
+    rootThread({ cli: variables.t3Cli.value, threadId: variables.t3ThreadId.value, depth: 0 }).pipe(Effect.asSome),
+    O.none<T3Thread>(),
+    "the T3 thread's title was not read"
+  )
+  return O.match(walked.found, {
+    onNone: () => ({ found: own, notes: walked.notes }),
+    onSome: (root) => ({
+      found: {
+        threadId: O.orElse(key(root.threadId), () => own.threadId),
+        title: O.flatMap(root.title, title),
+        model: O.flatMap(root.model, slug)
+      },
+      notes: walked.notes
+    })
+  })
+})
+
+interface HarnessFound {
+  readonly sessionId: O.Option<SessionKey>
+  readonly name: O.Option<Title>
+  readonly entrypoint: O.Option<Slug>
+  readonly model: O.Option<Slug>
+}
+
+const nothing: HarnessFound = { sessionId: O.none(), name: O.none(), entrypoint: O.none(), model: O.none() }
+
+/** Claude Code: the live index's name and entrypoint (when it is this session's), else the title sidecar; the model. */
+const claudePart = Effect.fn("Session.claudePart")(function* (
+  variables: Variables
+): Effect.fn.Return<Part<HarnessFound>, never, SessionSources> {
+  if (O.isNone(variables.claudeSessionId)) return { found: nothing, notes: [] }
+  const sources = yield* SessionSources
+  const id = variables.claudeSessionId.value
+  const index = yield* O.match(variables.claudePid, {
+    onNone: () =>
+      Effect.succeed<Part<O.Option<{ readonly name: O.Option<string>; readonly entrypoint: O.Option<string> }>>>({
+        found: O.none(),
+        notes: []
+      }),
+    onSome: (pid) =>
+      bounded(
+        sources.claudeIndex(pid).pipe(Effect.map(O.filter((found) => found.sessionId === id))),
+        O.none(),
+        "the Claude session's name was not read from its index"
+      )
+  })
+  const indexName = O.flatMap(index.found, (found) => found.name)
+  const sidecar =
+    O.isSome(indexName) || !variables.titles
+      ? { found: O.none<string>(), notes: A.empty<string>() }
+      : yield* bounded(sources.claudeTitle(id), O.none(), "the Claude session's title was not read")
+  const model = yield* bounded(sources.claudeModel(id), O.none(), "the Claude session's model was not read")
+  return {
+    found: {
+      sessionId: key(id),
+      name: O.flatMap(
+        O.orElse(indexName, () => sidecar.found),
+        title
+      ),
+      entrypoint: O.flatMap(
+        O.orElse(variables.claudeEntrypoint, () => O.flatMap(index.found, (found) => found.entrypoint)),
+        slug
+      ),
+      model: O.flatMap(model.found, slug)
+    },
+    notes: [...index.notes, ...sidecar.notes, ...model.notes]
+  }
+})
+
+const codexEntrypoints: Readonly<Record<string, string>> = { cli: "codex-tui", exec: "codex-exec", vscode: "codex-app" }
+
+/** Codex: the root thread of the spawn chain, its `name` (never its `title`), its model, how it was started. */
+const codexPart = Effect.fn("Session.codexPart")(function* (
+  variables: Variables
+): Effect.fn.Return<Part<HarnessFound>, never, SessionSources> {
+  if (O.isNone(variables.codexThreadId)) return { found: nothing, notes: [] }
+  const sources = yield* SessionSources
+  const id = variables.codexThreadId.value
+  const root = yield* bounded(sources.codexRoot(id), O.none(), "the Codex thread's name was not read")
+  const rootId = O.match(root.found, { onNone: () => id, onSome: (row) => row.id })
+  const named = O.flatMap(root.found, (row) => row.name)
+  const indexed =
+    O.isSome(named) || !variables.titles
+      ? { found: O.none<string>(), notes: A.empty<string>() }
+      : yield* bounded(sources.codexIndexName(rootId), O.none(), "the Codex thread's name was not read from its index")
+  return {
+    found: {
+      sessionId: key(rootId),
+      name: O.flatMap(
+        O.orElse(named, () => indexed.found),
+        title
+      ),
+      entrypoint: O.flatMap(
+        O.flatMap(
+          O.flatMap(root.found, (row) => row.source),
+          (source) => R.get(codexEntrypoints, source)
+        ),
+        slug
+      ),
+      model: O.flatMap(
+        O.flatMap(root.found, (row) => row.model),
+        slug
+      )
+    },
+    notes: [...root.notes, ...indexed.notes]
+  }
+})
+
+/** The session's variables, each decoded; one that is missing or malformed is none. */
+interface Variables {
+  readonly t3ThreadId: O.Option<SessionKey>
+  readonly t3Cli: O.Option<string>
+  readonly claudeSessionId: O.Option<SessionKey>
+  readonly claudePid: O.Option<number>
+  readonly claudeEntrypoint: O.Option<string>
+  readonly codexThreadId: O.Option<SessionKey>
+  /** Whether titles may be read: false when the clone publishes none, so no title lookup is made. */
+  readonly titles: boolean
+}
+
+const variables: Effect.Effect<Omit<Variables, "titles">> = Effect.all(
+  {
+    t3ThreadId: variable("T3CODE_THREAD_ID", SessionKey),
+    t3Cli: variable("T3CODE_CLI_PATH", S.NonEmptyString),
+    claudeSessionId: variable("CLAUDE_CODE_SESSION_ID", SessionKey),
+    claudePid: variable("CLAUDE_PID", S.FiniteFromString.pipe(S.decodeTo(S.Int))),
+    claudeEntrypoint: variable("CLAUDE_CODE_ENTRYPOINT", S.NonEmptyString),
+    codexThreadId: variable("CODEX_THREAD_ID", SessionKey)
+  },
+  { concurrency: 1 }
+)
+
+/** Which harness runs the session: Codex when its thread is set (it wins inside Claude Code), else Claude Code. */
+const harnessOf = (found: Omit<Variables, "titles">): Harness =>
+  O.isSome(found.codexThreadId) ? "codex" : O.isSome(found.claudeSessionId) ? "claude-code" : "unknown"
+
+/**
+ * The session running the command, as the footer names it, with a sentence for each lookup that failed. Never fails.
+ *
+ * @category detection
+ */
+export const detectSession: Effect.Effect<Detected, never, SessionSources> = Effect.gen(function* () {
+  const sources = yield* SessionSources
+  const read = yield* variables
+  const harness = harnessOf(read)
+  const setting = yield* bounded(sources.titlesSetting, O.none(), "git config beep.provenance.titles was not read")
+  const titles = !O.exists(setting.found, (value) => Str.toLowerCase(value) === "off")
+  const found: Variables = { ...read, titles }
+  const [t3, own] = yield* Effect.all(
+    [
+      t3Part(found),
+      harness === "codex"
+        ? codexPart(found)
+        : harness === "claude-code"
+          ? claudePart(found)
+          : Effect.succeed<Part<HarnessFound>>({ found: nothing, notes: [] })
+    ],
+    { concurrency: "unbounded" }
+  )
+  const threadTitle = titles ? t3.found.title : O.none<Title>()
+  const sessionName = titles ? own.found.name : O.none<Title>()
+  const facts = SessionFacts.make({
+    threadId: t3.found.threadId,
+    sessionId: own.found.sessionId,
+    threadTitle,
+    sessionName,
+    harness,
+    entrypoint: O.match(own.found.entrypoint, {
+      onNone: () => (O.isSome(t3.found.threadId) ? "t3-code" : "unknown"),
+      onSome: (entrypoint) => (O.isSome(t3.found.threadId) && harness === "codex" ? "t3-code" : entrypoint)
+    }),
+    model: O.match(
+      O.orElse(own.found.model, () => t3.found.model),
+      { onNone: () => "unknown", onSome: (model) => model }
+    )
+  })
+  const untitled =
+    titles && O.isNone(threadTitle) && O.isNone(sessionName)
+      ? ['provenance: no title was found for this session: its line reads "untitled" until a later stamp finds one']
+      : []
+  return { facts, titles, notes: [...setting.notes, ...t3.notes, ...own.notes, ...untitled] }
+}).pipe(Effect.withSpan("Session.detectSession"))
