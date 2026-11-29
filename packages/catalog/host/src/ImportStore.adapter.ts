@@ -150,13 +150,25 @@ const UploadScope = S.Struct({ org: OrganizationId, actor: MemberId, id: S.Strin
 // What a judgement of the decisions read (a match's, a save's, a confirm's), counted; the keys it looked up, the
 // items it found (each with its revision), the import's created rows and its suggestions are the write's lists.
 // `asked` 0 when the file's review was not asked: nothing was read, nothing is checked, no list is put.
-const ItemsGuard = S.Struct({
+export const ItemsGuard = S.Struct({
   write: S.String,
   asked: S.Int,
   found: S.Int,
   createdCount: S.Int,
   suggestionCount: S.Int
 })
+/** The decoded value of `ItemsGuard`. */
+export type ItemsGuard = typeof ItemsGuard.Type
+/** `ItemsGuard` as a statement binds it. */
+export declare namespace ItemsGuard {
+  export type Encoded = {
+    readonly write: string
+    readonly asked: number
+    readonly found: number
+    readonly createdCount: number
+    readonly suggestionCount: number
+  }
+}
 
 // One save: the rows it sets and clears are its lists.
 const SaveWrite = S.Struct({ org: OrganizationId, id: S.String, choices: S.String, ...ItemsGuard.fields })

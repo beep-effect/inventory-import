@@ -32,7 +32,7 @@ import { OrganizationId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
 import { Acting } from "./importRows.ts"
 import { piece } from "./pieces.ts"
-import type { ImportStoreKit } from "../ImportStore.adapter.ts"
+import type { ImportStoreKit, ItemsGuard } from "../ImportStore.adapter.ts"
 import type { ImportReads } from "./importReads.ts"
 
 /** The write lists and their guard, and the members that save, reopen and list. */
@@ -137,7 +137,7 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
         AND d.decisionJson = json_extract(j.value, '$.json')))`
   const clears = (org: string, id: string, write: string) => sql`EXISTS (SELECT 1 FROM importDecision
       WHERE organizationId = ${org} AND importId = ${id} AND rowId IN (SELECT j.value FROM ${inList(org, write, "clears")}))`
-  const guardOf = (write: string, read: ItemsAsRead): ImportStoreKit["ItemsGuard"]["Type"] => ({
+  const guardOf = (write: string, read: ItemsAsRead): ItemsGuard => ({
     write,
     asked: read.asked ? 1 : 0,
     found: read.items.length,
@@ -183,7 +183,7 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
   // import's created rows exactly those read (a take-back marks them); its suggestions exactly those read (a request
   // for suggestions stores more, and storing one moves no revision). A count and a check of each, so nothing is
   // missed.
-  const itemsAsRead = (org: string, id: string, guard: ImportStoreKit["ItemsGuard"]["Encoded"]) => {
+  const itemsAsRead = (org: string, id: string, guard: ItemsGuard.Encoded) => {
     if (guard.asked === 0) return sql`1=1`
     const eachThere = (list: ListName, there: Statement.Fragment) =>
       sql`NOT EXISTS (SELECT 1 FROM ${inList(org, guard.write, list)} AND NOT ${there})`
@@ -223,7 +223,7 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
   // The draft is open, its column choices are still those the save's decisions were judged against, and the stored
   // items that judgement read are as read: a match or an item change since writes nothing of the save. Part of every
   // statement that writes it, so neither falls in between.
-  const sameChoices = (org: string, id: string, choices: string, guard: ImportStoreKit["ItemsGuard"]["Encoded"]) =>
+  const sameChoices = (org: string, id: string, choices: string, guard: ItemsGuard.Encoded) =>
     sql`EXISTS (SELECT 1 FROM importDraft
       WHERE organizationId = ${org} AND id = ${id} AND status = 'open' AND choicesJson = ${choices})
       AND ${itemsAsRead(org, id, guard)}`
