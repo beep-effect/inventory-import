@@ -1,9 +1,9 @@
 // The catalog's model, as far as it is built: the review of one import, with an act on a group of rows decided as one
 // unit. The import's lifecycle, one instance per decided row, one per act on a group, the four decisions that record
 // an act on the import and on a row or a group, and the rules that hold across them; and one instance per item, which
-// no command of the review reaches yet (a saga sends its commands, at its own item). Nothing is hosted and nothing is
-// stored: the screens and the server run on D1 as before, and this model runs in memory under its stories and under
-// Verify. The one thing not to break: a rule over every instance at once (a model invariant) is searched over short
+// no command of the review reaches yet (a saga sends its commands, at its own item), with `ItemRows`, which writes each
+// item's events into a store. Nothing is hosted and nothing is stored: the screens and the server run on D1 as before,
+// and this model runs in memory under its stories and under Verify, `ItemRows` on its in-memory twin. The one thing not to break: a rule over every instance at once (a model invariant) is searched over short
 // sequences and never proved, and a `sometimes` rule says only that one sequence gets there, so nothing here may be
 // said to be proved of either.
 import * as Domain from "@alchemy.run/domain"
@@ -18,6 +18,7 @@ import * as ImportState from "./Import/Import.state.ts"
 import { ImportStatus, ImportStatusLive } from "./Import/ImportStatus.view.ts"
 import { Item } from "./Item/Item.aggregate.ts"
 import { ItemEvent } from "./Item/events/ItemEvent.union.ts"
+import { ItemRows, ItemRowsLive } from "./Item/ItemRows.projection.ts"
 import { Deciding } from "./Review/Deciding.decision.ts"
 import { DecidingGroup } from "./Review/DecidingGroup.decision.ts"
 import { Undoing } from "./Review/Undoing.decision.ts"
@@ -151,6 +152,7 @@ export class Catalog extends Domain.Model(
     aggregates: [Import, Row, Group, Item],
     decisions: [Deciding, Undoing, DecidingGroup, UndoingGroup],
     views: [ImportStatus],
+    projections: [ItemRows],
     relations: {
       // A row that was decided belongs to the organization of its import.
       ARowBelongsToItsImportsOrganization: Domain.Relation({
@@ -246,11 +248,12 @@ export class Catalog extends Domain.Model(
 ) {}
 
 /**
- * What the model's blocks need to be hosted, merged: today the `validate` of its one guarded read, `ImportStatus`.
- * A host gives it to `Catalog.layer` with the kernel's `SessionLookup`; without it the model's Layer dies
- * `UnvalidatedRead`.
+ * What the model's blocks need to be hosted, merged: the `validate` of its one guarded read, `ImportStatus`, and the
+ * handler of its one projection, `ItemRows`. A host gives it to `Catalog.layer` with the kernel's `SessionLookup` and
+ * an `ItemRowStore`; without the first the model's Layer dies `UnvalidatedRead`, and without `ItemRows`' handler it
+ * does not type-check.
  *
  * @category layers
  * @since 0.0.0
  */
-export const CatalogHandlers = Layer.mergeAll(ImportStatusLive)
+export const CatalogHandlers = Layer.mergeAll(ImportStatusLive, ItemRowsLive)

@@ -3,13 +3,14 @@
 import { describe, expectTypeOf, it } from "vitest"
 import type * as M0 from "../src/Import/values/FieldColumns.value.ts"
 import type * as M1 from "../src/Item/Item.state.ts"
-import type * as M2 from "../src/Item/ItemText.schema.ts"
-import type * as M3 from "../src/Item/commands/CreateItem.command.ts"
-import type * as M4 from "../src/Item/commands/ItemCommand.union.ts"
-import type * as M5 from "../src/Item/commands/RemoveItem.command.ts"
-import type * as M6 from "../src/Item/commands/RestoreItem.command.ts"
-import type * as M7 from "../src/Item/events/ItemEvent.union.ts"
-import type * as M8 from "../src/Review/Review.rules.ts"
+import type * as M2 from "../src/Item/ItemRowStore.port.ts"
+import type * as M3 from "../src/Item/ItemText.schema.ts"
+import type * as M4 from "../src/Item/commands/CreateItem.command.ts"
+import type * as M5 from "../src/Item/commands/ItemCommand.union.ts"
+import type * as M6 from "../src/Item/commands/RemoveItem.command.ts"
+import type * as M7 from "../src/Item/commands/RestoreItem.command.ts"
+import type * as M8 from "../src/Item/events/ItemEvent.union.ts"
+import type * as M9 from "../src/Review/Review.rules.ts"
 
 describe("each written-out Encoded", () => {
   it("is its schema's own encoded type", () => {
@@ -23,18 +24,23 @@ describe("each written-out Encoded", () => {
     expectTypeOf<M1.Removed.Encoded>().toEqualTypeOf<typeof M1.Removed.Encoded>()
     expectTypeOf<M1.State.Encoded>().toEqualTypeOf<typeof M1.State.Encoded>()
     expectTypeOf<M1.Stored.Encoded>().toEqualTypeOf<typeof M1.Stored.Encoded>()
-    expectTypeOf<M2.ConfirmKey.Encoded>().toEqualTypeOf<typeof M2.ConfirmKey.Encoded>()
-    expectTypeOf<M2.Fields.Encoded>().toEqualTypeOf<typeof M2.Fields.Encoded>()
-    expectTypeOf<M2.OrganizationKey.Encoded>().toEqualTypeOf<typeof M2.OrganizationKey.Encoded>()
-    expectTypeOf<M2.SkuKey.Encoded>().toEqualTypeOf<typeof M2.SkuKey.Encoded>()
-    expectTypeOf<M2.SourcePart.Encoded>().toEqualTypeOf<typeof M2.SourcePart.Encoded>()
-    expectTypeOf<M2.SourceRow.Encoded>().toEqualTypeOf<typeof M2.SourceRow.Encoded>()
-    expectTypeOf<M2.Version.Encoded>().toEqualTypeOf<typeof M2.Version.Encoded>()
-    expectTypeOf<M3.Outcome.Encoded>().toEqualTypeOf<typeof M3.Outcome.Encoded>()
-    expectTypeOf<M4.ItemCommand.Encoded>().toEqualTypeOf<typeof M4.ItemCommand.Encoded>()
-    expectTypeOf<M5.Outcome.Encoded>().toEqualTypeOf<typeof M5.Outcome.Encoded>()
+    expectTypeOf<M2.ItemInstance.Encoded>().toEqualTypeOf<typeof M2.ItemInstance.Encoded>()
+    expectTypeOf<M2.ItemRow.Encoded>().toEqualTypeOf<typeof M2.ItemRow.Encoded>()
+    expectTypeOf<M2.ItemRowWrite.Encoded>().toEqualTypeOf<typeof M2.ItemRowWrite.Encoded>()
+    expectTypeOf<M2.ReplacedCopy.Encoded>().toEqualTypeOf<typeof M2.ReplacedCopy.Encoded>()
+    expectTypeOf<M2.WritePlace.Encoded>().toEqualTypeOf<typeof M2.WritePlace.Encoded>()
+    expectTypeOf<M3.ConfirmKey.Encoded>().toEqualTypeOf<typeof M3.ConfirmKey.Encoded>()
+    expectTypeOf<M3.Fields.Encoded>().toEqualTypeOf<typeof M3.Fields.Encoded>()
+    expectTypeOf<M3.OrganizationKey.Encoded>().toEqualTypeOf<typeof M3.OrganizationKey.Encoded>()
+    expectTypeOf<M3.SkuKey.Encoded>().toEqualTypeOf<typeof M3.SkuKey.Encoded>()
+    expectTypeOf<M3.SourcePart.Encoded>().toEqualTypeOf<typeof M3.SourcePart.Encoded>()
+    expectTypeOf<M3.SourceRow.Encoded>().toEqualTypeOf<typeof M3.SourceRow.Encoded>()
+    expectTypeOf<M3.Version.Encoded>().toEqualTypeOf<typeof M3.Version.Encoded>()
+    expectTypeOf<M4.Outcome.Encoded>().toEqualTypeOf<typeof M4.Outcome.Encoded>()
+    expectTypeOf<M5.ItemCommand.Encoded>().toEqualTypeOf<typeof M5.ItemCommand.Encoded>()
     expectTypeOf<M6.Outcome.Encoded>().toEqualTypeOf<typeof M6.Outcome.Encoded>()
-    expectTypeOf<M7.ItemEvent.Encoded>().toEqualTypeOf<typeof M7.ItemEvent.Encoded>()
-    expectTypeOf<M8.RivalStanding.Encoded>().toEqualTypeOf<typeof M8.RivalStanding.Encoded>()
+    expectTypeOf<M7.Outcome.Encoded>().toEqualTypeOf<typeof M7.Outcome.Encoded>()
+    expectTypeOf<M8.ItemEvent.Encoded>().toEqualTypeOf<typeof M8.ItemEvent.Encoded>()
+    expectTypeOf<M9.RivalStanding.Encoded>().toEqualTypeOf<typeof M9.RivalStanding.Encoded>()
   })
 })

@@ -31,6 +31,7 @@ import { CatalogServerApi } from "../src/CatalogServer.api.ts"
 import { ImportNotFound, NoImportThere } from "../src/Import/Import.rejection.ts"
 import * as ImportState from "../src/Import/Import.state.ts"
 import { ImportStatus } from "../src/Import/ImportStatus.view.ts"
+import { itemRowsMemory } from "../src/Item/ItemRowStore.memory.ts"
 import { columnsByHeading, skuInA, skuInB } from "./columnTexts.ts"
 import { noSession, sessionAs } from "./session.ts"
 
@@ -86,7 +87,11 @@ const hosted = Effect.gen(function* () {
     })
   )
   const model = yield* Layer.build(
-    Catalog.layer(CatalogHandlers).pipe(Layer.provide(InMemory.make().layer), Layer.provide(record))
+    Catalog.layer(CatalogHandlers).pipe(
+      Layer.provide(InMemory.make().layer),
+      Layer.provide(record),
+      Layer.provide(itemRowsMemory)
+    )
   )
   const clientsAs = Effect.fnUntraced(function* (session: Layer.Layer<Session>) {
     const over = Layer.merge(session, Layer.succeedContext(model))
