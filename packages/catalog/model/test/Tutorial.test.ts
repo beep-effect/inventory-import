@@ -1,10 +1,10 @@
 // The library's tutorial (https://alchemy.run/domain/tutorial/part-1), followed part by part on this app's nouns, so
 // whoever learns the library from it finds each part here (the brief's row "The tutorial"). Part 1, model an
-// aggregate, is the import: a story stages a file on it and states the event. Part 2 reads it with a view and part 3
-// reacts to it with a policy; the review's model has neither yet (the first view comes with move 2 or 3, the first
-// policy with move 5). Their tests are written as expected to fail while the model has none, so `bun run check` stays
-// green and the day the first view or policy is declared they fail: that is the day each becomes a real story of that
-// part, in this file. The one thing not to break: a part's test is never deleted to make the check pass.
+// aggregate, is the import: a story stages a file on it and states the event. Part 2 reads it with a view: the
+// import's status and place, `ImportStatus`, declared at move 3. Part 3 reacts to it with a policy; the review's model
+// has none yet (the first comes with move 5). Its test is written as expected to fail while the model has none, so
+// `bun run check` stays green and the day the first policy is declared it fails: that is the day it becomes a real
+// story of that part, in this file. The one thing not to break: a part's test is never deleted to make the check pass.
 import { Story } from "@alchemy.run/domain/Story"
 import { expect, it } from "@effect/vitest"
 import { ImportId } from "@inventory/catalog-contract/Ids"
@@ -15,6 +15,9 @@ import { Catalog } from "../src/Catalog.model.ts"
 import * as StageImport from "../src/Import/commands/StageImport.command.ts"
 import * as ImportStaged from "../src/Import/events/ImportStaged.event.ts"
 import { Import } from "../src/Import/Import.aggregate.ts"
+import * as ImportState from "../src/Import/Import.state.ts"
+import { ImportStatus } from "../src/Import/ImportStatus.view.ts"
+import { CatalogHandlersAnyone } from "./session.ts"
 
 const id = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c57")
 const ana: Actor = { organizationId: "org_prairie", memberId: "ana", role: "editor" }
@@ -22,7 +25,7 @@ const ana: Actor = { organizationId: "org_prairie", memberId: "ana", role: "edit
 it.effect("Tutorial part 1: an aggregate with a story: an editor stages a file, and the import records it", () =>
   Effect.gen(function* () {
     expect(A.isReadonlyArrayNonEmpty(Catalog.aggregates)).toBe(true)
-    yield* Story.make(Catalog)(
+    yield* Story.make(Catalog, { layer: CatalogHandlersAnyone })(
       Story.provide(CurrentActor, ana),
       Story.when(StageImport.Command.make({ importId: id, rows: 25, columns: "by heading" })),
       Story.then(
@@ -33,9 +36,29 @@ it.effect("Tutorial part 1: an aggregate with a story: an editor stages a file, 
   })
 )
 
-// Expected to fail while the model declares no view; it fails the day one is declared, and becomes part 2's story.
-it.effect.fails("Tutorial part 2: a view reads the import (none declared yet)", () =>
-  Effect.sync(() => expect(A.isReadonlyArrayNonEmpty(Catalog.definitions.views)).toBe(true))
+it.effect("Tutorial part 2: a view reads the import: nothing before a file is staged, then open with its rows", () =>
+  Effect.gen(function* () {
+    expect(A.map(Catalog.definitions.views, (view) => view.viewName)).toEqual(["ImportStatus"])
+    const staged = ImportState.Open.make({ organizationId: "org_prairie", rows: 25, columns: "by heading" })
+    yield* Story.make(Catalog, { layer: CatalogHandlersAnyone })(
+      Story.provide(CurrentActor, ana),
+      Story.view(ImportStatus, Import.ref(id), Story.none),
+      Story.when(StageImport.Command.make({ importId: id, rows: 25, columns: "by heading" })),
+      Story.then(
+        Import.ref(id),
+        ImportStaged.Event.make({ organizationId: "org_prairie", rows: 25, columns: "by heading", by: "ana" })
+      ),
+      // The view holds what the import itself holds: open, at no change yet, every count at zero.
+      Story.view(ImportStatus, Import.ref(id), (state) => expect(state).toEqual(staged)),
+      Story.state(Import.ref(id), (state) => expect(state).toEqual(staged)),
+      // And it emits the event it applied, unchanged: a screen follows these.
+      Story.emitted(ImportStatus, Import.ref(id), (entries) =>
+        expect(A.map(entries, (entry) => entry.event)).toEqual([
+          ImportStaged.Event.make({ organizationId: "org_prairie", rows: 25, columns: "by heading", by: "ana" })
+        ])
+      )
+    )
+  })
 )
 
 // Expected to fail while the model declares no policy; it fails the day one is declared, and becomes part 3's story.

@@ -24,6 +24,7 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import { CatalogApi } from "../src/Catalog.api.ts"
 import { Catalog } from "../src/Catalog.model.ts"
+import { CatalogHandlersAnyone } from "./session.ts"
 
 /** The lock file as Verify writes it: each rule's kind and text, under the model's name. */
 const LockFile = S.fromJsonString(
@@ -67,7 +68,7 @@ layer(NodeServices.layer)("Catalog", (it) => {
       expect(proved.length).toBe(134)
       const report = yield* Verify.report(Catalog, {
         apis: [CatalogApi],
-        story: Story.make(Catalog),
+        story: Story.make(Catalog, { layer: CatalogHandlersAnyone }),
         source: new URL("../src/Catalog.model.ts", import.meta.url),
         depth: DEPTH,
         lock: "./Catalog.lock.json",

@@ -59,8 +59,9 @@ import { DecidedBeforeTheConfirm, NotYourStep, UndoneSince } from "../src/Review
 import { HistoryEnds, NotWhatWasUnder } from "../src/Review/commands/UndoRowStep.command.ts"
 import { Level, letGo, noLevel, seal } from "../src/Row/Level.schema.ts"
 import { Row } from "../src/Row/Row.aggregate.ts"
+import { CatalogHandlersAnyone } from "./session.ts"
 
-const story = Story.make(Catalog)
+const story = Story.make(Catalog, { layer: CatalogHandlersAnyone })
 const id = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
 // Another import of the same organization: a row instance kept under its id is not this import's.
 const otherImport = "0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c56"

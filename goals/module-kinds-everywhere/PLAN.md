@@ -34,7 +34,7 @@ were added on 2026-11-29 with decision 25; they keep the numbers after 15 so no 
 | 18 | The three models and the three contracts export by a pattern for each kind; every import of them rewritten; a law refuses a key that names one file; `laws boundaries` reads a pattern key, with a test | 113 keys (58, 21, 15, 7, 9, 3) and their imports; `Kinds.schema.ts` (which kinds a layer opens) | step 17, and **Benjamin's** word if a tool did not resolve the key; steps 11, 14 and 16, so each import is rewritten once | todo |
 | 19 | The contracts' values and ids in files of their kind, as step 14 did the models' | the 87 values of the three contracts in research 01 | steps 13 and 18 | todo |
 | 20 | `laws block-files` reads a model's tests: a block is read as a namespace there too (decision 25f) | `BlockFiles.check.ts`; the census' count | step 3 | done |
-| 21 | An upstream note for patch `04` and one for patch `05`, listed in `docs/index.md`. Sending either is **Benjamin's** | `docs/upstream-prover-schema-guards.md`, the third patch's note; `packages/patches/alchemy-domain` | nothing | todo |
+| 21 | An upstream note for patch `04` and one for patch `05`, listed in `docs/index.md`. Sending either is **Benjamin's** | `docs/upstream-prover-schema-guards.md`, the third patch's note; `packages/patches/alchemy-domain` | nothing | done |
 | 22 | The web layer's `machine`, `controller` and `keys` files renamed and the three rows taken out (decision 34); the client's `SayError.controller.ts` goes with step 7 | 3 `.machine.ts`, 2 `.controller.ts` and 1 `.keys.ts` of `packages/catalog/web`, 1 `.keys.ts` of `packages/access/web`, with their tests | step 5 | done |
 
 Steps 3, 17 and 21 need nothing and can run side by side. Steps 6 to 10 are one pull request each and touch no
@@ -362,6 +362,16 @@ All six tools resolve a pattern key, and no package's `exports` was changed.
   ending in a model yet, and `laws model-inputs` passes.
 - **Not looked at on screen**: no file of `packages/catalog`, `packages/client` or an app was renamed.
 
+## Choices made in step 21
+
+- **Two notes**, each listed in `docs/index.md`: `docs/upstream-lock-rule-by-its-name.md` for patch `04` and
+  `docs/upstream-prover-struct-defaults.md` for patch `05`, in the shape of the third patch's note: what happens
+  today, what the patch adds, what it still does not read, how it was tested.
+- **Both patches already carry an upstream address**: issues 3859 and 3861 of the library's repository, open since
+  2026-11-29. Each note names its issue and says the issue's text was not compared with the page. Whether the notes
+  are sent, as a comment there or otherwise, is Benjamin's.
+- **Written from the patches, their headers and their tests**, and from `docs/patches.md`. The code example in the
+  fifth patch's note is an example, not the test's fixture, and says so.
 ## Choices made in step 20
 
 - **`laws block-files` reads every TypeScript file under a model's `test`**, its support files included (53 files of

@@ -79,6 +79,7 @@
         "src/Actor/**",
         "src/Review/Change.schema.ts",
         "test/**/*.verify.test.ts",
+        "test/session.ts",
         "test/**/*.lock.json",
         "$TURBO_ROOT$/packages/kernel/package.json",
         "$TURBO_ROOT$/packages/kernel/src/**",

@@ -38,7 +38,9 @@ import { NO_DECISION } from "@inventory/catalog-model/RowState"
 import { Row } from "@inventory/catalog-model/RowAggregate"
 import { ReviewMovedOn } from "@inventory/catalog-model/ImportRejection"
 import * as ImportStaged from "@inventory/catalog-model/ImportStaged"
-import { Catalog } from "@inventory/catalog-model/Model"
+import { Catalog, CatalogHandlers } from "@inventory/catalog-model/Model"
+import { NotSignedIn } from "@inventory/kernel/AccessError"
+import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import { firstDecisions, itemsOfRow, noHistory, recheckRow, review, ruleFixes } from "@inventory/catalog-model/Review"
 import {
   storedChoice,
@@ -71,6 +73,7 @@ import * as A from "effect/Array"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
+import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -380,7 +383,22 @@ const partsOf = (unit: Unit): ReadonlyArray<Part> =>
 
 const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
 const life = Import.ref(importId)
-const story = Story.make(Catalog)
+/**
+ * The fold reads no view. The model's one guarded read still needs its member record to be hosted, so it is given one
+ * that holds nobody and answers no session: nothing here asks it.
+ */
+const NobodyAsked = Layer.succeed(
+  SessionLookup,
+  SessionLookup.of({
+    verdictOf: Effect.fn("SessionLookup.verdictOf")(function* () {
+      return yield* NotSignedIn.make({ reason: "The fold reads no session." })
+    }),
+    memberNow: Effect.fn("SessionLookup.memberNow")(function* () {
+      return yield* Effect.succeedNone
+    })
+  })
+)
+const story = Story.make(Catalog, { layer: CatalogHandlers.pipe(Layer.provide(NobodyAsked)) })
 type Step = Parameters<typeof story>[number]
 const dana: Actor = { organizationId: "org_prairie", memberId: "mem_dana", role: "editor" }
 const ana: Actor = { organizationId: "org_prairie", memberId: "mem_ana", role: "editor" }

@@ -1,0 +1,272 @@
+// `ImportStatus` in process, through the `Session` middleware and the member's Api, on the memory host: a member reads
+// where an import is and how far its review has come, and a watch receives the next change without asking again. Who
+// may read is the view's `validate`: every member of the import's organization, a viewer included, while the member
+// record still holds them, and no one else. Another organization's member, a member removed since, and whoever names
+// an import no file was staged for all read the same "No import with that id in your organization." Said plainly: a
+// test of each read, not a proof. The one thing not to break: a story runs no middleware and Verify reads none, so
+// only this test shows who is let in.
+import type { Servable } from "@alchemy.run/domain/Api"
+import * as InMemory from "@alchemy.run/domain/InMemory"
+import { describe, expect, it } from "@effect/vitest"
+import { ImportId } from "@inventory/catalog-contract/Ids"
+import { NotSignedIn } from "@inventory/kernel/AccessError"
+import { Member } from "@inventory/kernel/Member"
+import { SessionLookup } from "@inventory/kernel/SessionLookup"
+import * as A from "effect/Array"
+import * as Context from "effect/Context"
+import * as Effect from "effect/Effect"
+import * as Fiber from "effect/Fiber"
+import * as HashSet from "effect/HashSet"
+import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import * as Queue from "effect/Queue"
+import * as Ref from "effect/Ref"
+import * as S from "effect/Schema"
+import * as Stream from "effect/Stream"
+import type { Actor } from "../src/Actor/Actor.context.ts"
+import type { Session } from "../src/Actor/Session.middleware.ts"
+import { Catalog, CatalogHandlers } from "../src/Catalog.model.ts"
+import { CatalogMemberApi } from "../src/CatalogMember.api.ts"
+import { CatalogServerApi } from "../src/CatalogServer.api.ts"
+import { ImportNotFound, NoImportThere } from "../src/Import/Import.rejection.ts"
+import * as ImportState from "../src/Import/Import.state.ts"
+import { noSession, sessionAs } from "./session.ts"
+
+const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c58")
+const neverStaged = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c59")
+const ana: Actor = { organizationId: "org_prairie", memberId: "ana", role: "editor" }
+const priya: Actor = { organizationId: "org_prairie", memberId: "priya", role: "viewer" }
+// An admin of the second organization: a role is no key to another organization's imports.
+const elena: Actor = { organizationId: "org_northline", memberId: "elena", role: "admin" }
+
+/** What a refusal says, as plain data a test compares; anything else is left as it came, so a diff shows it whole. */
+const told = (refusal: unknown): unknown =>
+  S.is(ImportNotFound)(refusal)
+    ? { refused: refusal._tag, reason: refusal.reason }
+    : S.is(NotSignedIn)(refusal)
+      ? { refused: refusal._tag }
+      : refusal
+
+/** A read's answer as data: what it was refused with, or what it read. */
+const answer = <A, E>(read: Effect.Effect<A, E>): Effect.Effect<unknown> =>
+  Effect.match(read, { onFailure: told, onSuccess: (read) => ({ read }) })
+
+/** The one answer for an import that is not there for the person asking. */
+const notThere = { refused: "ImportNotFound", reason: NoImportThere }
+
+/**
+ * The model on a memory host of its own, its guarded read over a member record the test keeps, in which a person can
+ * be removed. `clientsAs` builds a client of each Api whose every call runs through `session`, as a Worker builds one
+ * per request.
+ */
+const hosted = Effect.gen(function* () {
+  const removed = yield* Ref.make(HashSet.empty<string>())
+  const record = Layer.succeed(
+    SessionLookup,
+    SessionLookup.of({
+      verdictOf: Effect.fn("SessionLookup.verdictOf")(function* () {
+        return yield* NotSignedIn.make({ reason: "The test reads no session." })
+      }),
+      memberNow: Effect.fn("SessionLookup.memberNow")(function* (asked) {
+        const gone = yield* Ref.get(removed)
+        return HashSet.has(gone, asked.id)
+          ? O.none()
+          : O.some(
+              Member.make({
+                id: asked.id,
+                name: `Member ${asked.id}`,
+                role: "viewer",
+                organizationId: asked.organizationId,
+                organizationName: `Organization ${asked.organizationId}`
+              })
+            )
+      })
+    })
+  )
+  const model = yield* Layer.build(
+    Catalog.layer(CatalogHandlers).pipe(Layer.provide(InMemory.make().layer), Layer.provide(record))
+  )
+  const clientsAs = Effect.fnUntraced(function* (session: Layer.Layer<Session>) {
+    const over = Layer.merge(session, Layer.succeedContext(model))
+    const member = yield* Layer.build(CatalogMemberApi.layerClientInProcess.pipe(Layer.provide(over)))
+    const server = yield* Layer.build(CatalogServerApi.layerClientInProcess.pipe(Layer.provide(over)))
+    return {
+      member: Context.get(member, CatalogMemberApi.Client),
+      server: Context.get(server, CatalogServerApi.Client)
+    }
+  })
+  const remove = (who: Actor) => Ref.update(removed, HashSet.add(who.memberId))
+  return { clientsAs, remove }
+})
+
+/**
+ * A file of three rows staged by `ana` and its first column matched: the import is open at change 1. Both are sent
+ * `strong`, so each answers once the view has applied it. A read is judged on the key's state as it is before any
+ * wait for `atLeast` (`@alchemy.run/domain/src/Api.ts`, `judgedRead`), and the organization is in the state: a read
+ * that overtakes the staging would be answered as for an import that does not exist.
+ */
+const stagedAndMatched = Effect.gen(function* () {
+  const host = yield* hosted
+  const asAna = yield* host.clientsAs(sessionAs(ana))
+  const staged = yield* asAna.server.StageImport(
+    { importId, rows: 3, columns: "by heading" },
+    { consistency: "strong" }
+  )
+  const matched = yield* asAna.member.MatchColumn(
+    { importId, columns: "sku: A", saw: 0, opening: 0 },
+    { consistency: "strong" }
+  )
+  return { ...host, asAna, receipts: [staged, matched] }
+})
+
+/** The import as it is once staged and matched: open, one change, one match, nothing confirmed. */
+const openAtOne = ImportState.Open.make({
+  organizationId: "org_prairie",
+  rows: 3,
+  columns: "sku: A",
+  changes: 1,
+  matching: 1
+})
+
+describe("ImportStatus, read in process through Session", () => {
+  it("is served to a member's browser, and the server's Api reads nothing", () => {
+    const views = (serves: ReadonlyArray<Servable>) =>
+      A.flatMap(serves, (one) => (one.kind === "View" ? [one.viewName] : []))
+    expect(views(CatalogMemberApi.serves)).toEqual(["ImportStatus"])
+    expect(views(CatalogServerApi.serves)).toEqual([])
+  })
+
+  it.effect("a member reads the status and place the import's events imply, a viewer included", () =>
+    Effect.gen(function* () {
+      const { clientsAs, asAna, receipts } = yield* stagedAndMatched
+      const byEditor = yield* asAna.member.ImportStatus.get(importId, { atLeast: receipts })
+      expect(byEditor).toEqual(openAtOne)
+      const asPriya = yield* clientsAs(sessionAs(priya))
+      const byViewer = yield* asPriya.member.ImportStatus.get(importId, { atLeast: receipts })
+      expect(byViewer).toEqual(openAtOne)
+      // The cursor a screen follows on from, read with the state: the import's two events.
+      const snapshot = yield* asPriya.member.ImportStatus.snapshot(importId, { atLeast: receipts })
+      expect(snapshot).toMatchObject({ state: openAtOne, cursor: 2 })
+    }).pipe(Effect.scoped)
+  )
+
+  it.effect("a watch receives the import as it is, then a colleague's confirm without asking again", () =>
+    Effect.gen(function* () {
+      const { clientsAs, asAna, receipts } = yield* stagedAndMatched
+      const asPriya = yield* clientsAs(sessionAs(priya))
+      yield* asPriya.member.ImportStatus.get(importId, { atLeast: receipts })
+      const delivered = yield* Queue.unbounded<{ readonly state: ImportState.State | null }>()
+      yield* asPriya.member.ImportStatus.watch(importId).pipe(
+        Stream.runForEach((frame) => Queue.offer(delivered, frame)),
+        Effect.forkScoped
+      )
+      const before = yield* Queue.take(delivered)
+      expect(before.state).toEqual(openAtOne)
+      yield* asAna.server.ConfirmImport({
+        importId,
+        seen: 1,
+        planAt: 1,
+        shown: "plan",
+        plan: "plan",
+        created: 2,
+        updated: 0,
+        already: 0,
+        notImported: 1
+      })
+      const after = yield* Queue.take(delivered)
+      expect(after.state).toMatchObject({
+        status: "Imported",
+        changes: 2,
+        confirmedAt: 2,
+        confirms: 1,
+        standing: 1,
+        inForce: 2,
+        created: 2,
+        notImported: 1
+      })
+    }).pipe(Effect.scoped)
+  )
+
+  it.effect("with no session nothing is read: NotSignedIn", () =>
+    Effect.gen(function* () {
+      const { clientsAs } = yield* stagedAndMatched
+      const { member } = yield* clientsAs(noSession)
+      const answers = yield* Effect.all(
+        [
+          answer(member.ImportStatus.get(importId, { atLeast: [] })),
+          answer(member.ImportStatus.snapshot(importId, { atLeast: [] })),
+          member.ImportStatus.watch(importId).pipe(Stream.runCollect, answer)
+        ],
+        { concurrency: 1 }
+      )
+      expect(answers).toEqual(A.makeBy(3, () => ({ refused: "NotSignedIn" })))
+    }).pipe(Effect.scoped)
+  )
+
+  it.effect(
+    "a member of another organization reads every read of it as an import that does not exist, and so does anyone of one never staged",
+    () =>
+      Effect.gen(function* () {
+        const { clientsAs, asAna, receipts } = yield* stagedAndMatched
+        const { member } = yield* clientsAs(sessionAs(elena))
+        const asked = yield* Effect.all(
+          [
+            answer(member.ImportStatus.get(importId, { atLeast: receipts })),
+            answer(member.ImportStatus.snapshot(importId, { atLeast: [] })),
+            answer(member.ImportStatus.list(importId, { atLeast: [] }))
+          ],
+          { concurrency: 1 }
+        )
+        expect(asked).toEqual(A.makeBy(3, () => notThere))
+        // The live reads end at once with the same answer, before anything is sent.
+        const followed = yield* Effect.all(
+          [
+            member.ImportStatus.watch(importId).pipe(Stream.runCollect, answer),
+            member.ImportStatus.events(importId).pipe(Stream.runHead, answer)
+          ],
+          { concurrency: 1 }
+        )
+        expect(followed).toEqual(A.makeBy(2, () => notThere))
+        // An import no file was staged for reads the same, to them and to a member of the first organization.
+        const ofNone = yield* Effect.all(
+          [
+            answer(member.ImportStatus.get(neverStaged, { atLeast: [] })),
+            answer(asAna.member.ImportStatus.get(neverStaged, { atLeast: [] })),
+            asAna.member.ImportStatus.watch(neverStaged).pipe(Stream.runCollect, answer)
+          ],
+          { concurrency: 1 }
+        )
+        expect(ofNone).toEqual(A.makeBy(3, () => notThere))
+      }).pipe(Effect.scoped)
+  )
+
+  it.effect(
+    "a member removed while watching receives nothing more: the watch ends at the next change as for an import that does not exist",
+    () =>
+      Effect.gen(function* () {
+        const { clientsAs, remove, asAna, receipts } = yield* stagedAndMatched
+        const asPriya = yield* clientsAs(sessionAs(priya))
+        yield* asPriya.member.ImportStatus.get(importId, { atLeast: receipts })
+        const delivered = yield* Queue.unbounded<unknown>()
+        const watching = yield* asPriya.member.ImportStatus.watch(importId).pipe(
+          Stream.runForEach((frame) => Queue.offer(delivered, frame)),
+          answer,
+          Effect.forkScoped
+        )
+        const before = yield* Queue.take(delivered)
+        expect(before).toMatchObject({ state: openAtOne })
+        yield* remove(priya)
+        yield* asAna.member.MatchColumn({ importId, columns: "sku: B", saw: 1, opening: 0 })
+        const ended = yield* Fiber.join(watching)
+        expect(ended).toEqual(notThere)
+        // The change that ended it was never delivered, and a new read by the removed member is refused too.
+        const after = yield* Queue.clear(delivered)
+        expect(after).toEqual([])
+        const again = yield* answer(asPriya.member.ImportStatus.get(importId, { atLeast: [] }))
+        expect(again).toEqual(notThere)
+        // A member still in reads the change.
+        const stillIn = yield* asAna.member.ImportStatus.get(importId)
+        expect(stillIn).toMatchObject({ changes: 2, matching: 2 })
+      }).pipe(Effect.scoped)
+  )
+})
