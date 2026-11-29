@@ -1,6 +1,10 @@
-// The rules the driver protects: a statement's values pass through its request Schema and its rows through its
-// result Schema, a write that answers rows when none were expected fails, a batch lands whole or not at all, and each
-// answer of a batch is the rows of its own statement decoded by that statement's own result Schema.
+/**
+ * The rules the driver protects: a statement's values pass through its request Schema and its rows through its
+ * result Schema, a write that answers rows when none were expected fails, a batch lands whole or not at all, and each
+ * answer of a batch is the rows of its own statement decoded by that statement's own result Schema.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Arbitrary from "effect/Arbitrary"

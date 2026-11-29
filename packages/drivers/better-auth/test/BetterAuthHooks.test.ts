@@ -1,5 +1,9 @@
-// A hook written as an Effect answers Better Auth with its value, and its refusal is the `APIError` Better Auth turns
-// into a 403 with the same sentence: any other rejection would reach the person as a 500.
+/**
+ * A hook written as an Effect answers Better Auth with its value, and its refusal is the `APIError` Better Auth turns
+ * into a 403 with the same sentence: any other rejection would reach the person as a 500.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import { HookRefused, hook } from "@beep/better-auth/Hooks"
 import { APIError } from "better-auth/api"
