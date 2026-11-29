@@ -389,3 +389,7 @@ rest of 6, and 7, are open.
 - 2026-11-28: [research 01](research/01-the-values-of-the-models.md) counted 153 values in the models and contracts
   where decision 22 had been asked with four files. He answered decision 23: a single-reader value stays in its
   file, the models' values move first, an id keeps `.id.ts` one to a file, a record of fields is no value.
+- 2026-11-29: he took the agent's six changes to the structure as decision 24: a kind's folder whatever the count
+  (replacing 8a and 8c), a pattern export key per kind once an experiment proves it (replacing 5, answering 23b),
+  upstream notes for patches `04` and `05`, a check that no module imports `Review/` for a value, a kind that earns
+  its row, and tests under the laws.
