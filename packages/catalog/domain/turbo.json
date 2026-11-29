@@ -55,8 +55,9 @@
     },
     // The search of the whole model: the same blocks and the model that joins them, every other block it can come to
     // import, named by its ending (views, queries, projections, streams, policies, sagas, external systems, Apis,
-    // middleware, request contexts, rewrites, compactions and the schemas they share), the port a projection's Layer
-    // writes through and its in-memory twin (`Item/ItemRowStore`), its own test, and the lock file
+    // middleware, request contexts, rewrites, compactions and the schemas they share), the ports the projections'
+    // Layers write through and their in-memory twins (`Item/ItemRowStore`, `Draft/DraftStore`), the rules `DraftRows`
+    // reads a match with (`Import/Rematch.rules.ts` and the review's rules it calls), its own test, and the lock file
     // that keeps the rules as written. `bun run beep laws model-inputs` walks the relative imports of the model and
     // its Api, and of every code file of the package these inputs read (its own test), and fails on a file no input
     // here reads, so this list cannot fall behind the model.
@@ -77,6 +78,11 @@
         "src/**/*.model.ts",
         "src/**/*.{view,query,projection,stream,policy,saga,external,api,middleware,context,rewrite,compaction,schema,value,id}.ts",
         "src/Item/ItemRowStore.{port,memory}.ts",
+        "src/Draft/DraftStore.{port,memory}.ts",
+        "src/Import/Rematch.rules.ts",
+        "src/Review/{Review,ReviewFold,Mapping,CellReading,CellRules}.rules.ts",
+        "src/Review/internal/{context,proposals,faults}.ts",
+        "src/Words.rules.ts",
         "src/Actor/**",
         "test/**/*.verify.test.ts",
         "test/session.ts",
@@ -114,6 +120,11 @@
         "src/**/*.{command,event,state,transition,union,rejection}.ts",
         "src/**/*.{view,query,projection,stream,policy,saga,external,api,middleware,context,rewrite,compaction,schema,value,id}.ts",
         "src/Item/ItemRowStore.{port,memory}.ts",
+        "src/Draft/DraftStore.{port,memory}.ts",
+        "src/Import/Rematch.rules.ts",
+        "src/Review/{Review,ReviewFold,Mapping,CellReading,CellRules}.rules.ts",
+        "src/Review/internal/{context,proposals,faults}.ts",
+        "src/Words.rules.ts",
         "src/Actor/**",
         "test/proving.ts",
         "$TURBO_ROOT$/packages/kernel/package.json",
@@ -151,6 +162,11 @@
         "src/**/*.{command,event,state,transition,union,rejection}.ts",
         "src/**/*.{view,query,projection,stream,policy,saga,external,api,middleware,context,rewrite,compaction,schema,value,id}.ts",
         "src/Item/ItemRowStore.{port,memory}.ts",
+        "src/Draft/DraftStore.{port,memory}.ts",
+        "src/Import/Rematch.rules.ts",
+        "src/Review/{Review,ReviewFold,Mapping,CellReading,CellRules}.rules.ts",
+        "src/Review/internal/{context,proposals,faults}.ts",
+        "src/Words.rules.ts",
         "src/Actor/**",
         "test/proving.ts",
         "$TURBO_ROOT$/packages/kernel/package.json",

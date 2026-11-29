@@ -18,6 +18,7 @@ import { CurrentActor } from "../src/Actor/Actor.context.ts"
 import type { Actor } from "../src/Actor/Actor.context.ts"
 import { Session } from "../src/Actor/Session.middleware.ts"
 import { CatalogHandlers } from "../src/Catalog.model.ts"
+import { draftRowsMemory } from "../src/Draft/DraftStore.memory.ts"
 import { itemRowsMemory } from "../src/Item/ItemRowStore.memory.ts"
 
 /**
@@ -65,8 +66,12 @@ export const EveryoneStillIn = Layer.sync(SessionLookup, () => {
 })
 
 /**
- * What the model needs to be hosted (`CatalogHandlers`: its guarded read's `validate` and `ItemRows`' handler), on a
- * member record where everyone is still in and the item rows' twin in memory: what a story, Verify and an Api test
- * that removes nobody give `Story.make` or `Catalog.layer`.
+ * What the model needs to be hosted (`CatalogHandlers`: its guarded read's `validate` and its projections' handlers), on
+ * a member record where everyone is still in and the twins of the item rows and the draft rows in memory: what a
+ * story, Verify and an Api test that removes nobody give `Story.make` or `Catalog.layer`.
  */
-export const CatalogHandlersAnyone = CatalogHandlers.pipe(Layer.provide(EveryoneStillIn), Layer.provide(itemRowsMemory))
+export const CatalogHandlersAnyone = CatalogHandlers.pipe(
+  Layer.provide(EveryoneStillIn),
+  Layer.provide(itemRowsMemory),
+  Layer.provide(draftRowsMemory)
+)

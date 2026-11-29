@@ -1,0 +1,533 @@
+/**
+ * `DraftRows` on the draft rows' twin in memory, two ways. Through the handler its Layer builds, with inputs handed in
+ * the batches and the orders a host that delivers at least once, one key's inputs as they arrive, may hand them: an
+ * act handed twice is written once; a group's rows are written with the group's decision whichever of its two events
+ * comes first, and the place waits for both; an undo writes the decision it put back under its maker; a match takes
+ * back the parts on the field it moved, the group's included, and names them. And on the memory host, with the
+ * review's own commands sent through `CatalogApi`: what a group act's two commits say is what the rows hold once the
+ * projection has caught up with each of them. Said plainly: tests of what is written, not a proof; the projection has
+ * no rule the prover reads.
+ *
+ * The one thing not to break: the store is read only through `DraftRowsMemory`, the state the twin keeps, so a check
+ * here is of what was stored and never of what the handler meant to store.
+ *
+ * @packageDocumentation
+ */
+import * as InMemory from "@alchemy.run/domain/InMemory"
+import type { ConsistencyTimeout } from "@alchemy.run/domain/View"
+import { describe, expect, it } from "@effect/vitest"
+import { decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+import { RuntimeContext } from "alchemy/RuntimeContext"
+import * as A from "effect/Array"
+import * as Context from "effect/Context"
+import * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
+import * as HashMap from "effect/HashMap"
+import * as HashSet from "effect/HashSet"
+import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import * as Order from "effect/Order"
+import * as Ref from "effect/Ref"
+import { Actor } from "../src/Actor/Actor.context.ts"
+import { CatalogApi } from "../src/Catalog.api.ts"
+import { Catalog, CatalogHandlers } from "../src/Catalog.model.ts"
+import type { DraftRowsInput } from "../src/Draft/DraftRows.projection.ts"
+import { DraftRows, DraftRowsLive } from "../src/Draft/DraftRows.projection.ts"
+import type { DraftRowsState } from "../src/Draft/DraftStore.memory.ts"
+import { draftRowsMemory, DraftRowsMemory } from "../src/Draft/DraftStore.memory.ts"
+import { DecisionRow, DraftPlace, HistoryRow } from "../src/Draft/DraftStore.port.ts"
+import type { DraftCompared } from "../src/Draft/DraftStore.port.ts"
+import * as GroupDecided from "../src/Group/events/GroupDecided.event.ts"
+import { Group } from "../src/Group/Group.aggregate.ts"
+import * as ActCounted from "../src/Import/events/ActCounted.event.ts"
+import * as ColumnMatched from "../src/Import/events/ColumnMatched.event.ts"
+import * as GroupCounted from "../src/Import/events/GroupCounted.event.ts"
+import * as ImportStaged from "../src/Import/events/ImportStaged.event.ts"
+import { Import } from "../src/Import/Import.aggregate.ts"
+import { TakenBack } from "../src/Import/values/TakenBack.value.ts"
+import { itemRowsMemory } from "../src/Item/ItemRowStore.memory.ts"
+import { columnsByHeading, unitCostListPrice } from "./columnTexts.ts"
+import { EveryoneStillIn, sessionAs } from "./session.ts"
+import { stagedTableOf } from "./support.ts"
+
+const id = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
+const importStream = `Import/${id}`
+const ana: Actor = Actor.make({ organizationId: "org_prairie", memberId: "ana", role: "editor", agent: O.none() })
+
+// The texts as the screen writes them: a decision's flags, a group's patches and the rows that got each.
+const leftOut = '{"out":true}'
+const typed = '{"edits":{"name":"Hex bolt M8"}}'
+const kept = '{"kept":true}'
+const acceptedCost = '{"accepted":["unitCost"]}'
+const leaveOutPatch = '[{"kind":"leaveOut"}]'
+const acceptCostPatch = '[{"kind":"accept","column":"unitCost","lift":false}]'
+const rowsThreeAndFour = '[["row-3","row-4"]]'
+
+const staged = ImportStaged.Event.make({
+  organizationId: "org_prairie",
+  rows: 20,
+  columns: columnsByHeading,
+  by: "ana"
+})
+
+const counted = (input: {
+  readonly change: number
+  readonly row: string
+  readonly by: string
+  readonly flags: string
+  readonly holds?: number
+  readonly actor?: string
+  readonly label?: string
+  readonly madeOn?: number
+}) => {
+  // An act holds its own change, is pressed by whoever made it, is called "Decide" and was made on the staging's
+  // matching, unless a case says otherwise.
+  const given = {
+    label: "Decide",
+    holds: input.change,
+    actor: input.by,
+    madeOn: 0,
+    ...input
+  }
+  return ActCounted.Event.make({
+    change: given.change,
+    step: `s${given.change}`,
+    row: RowId.make(given.row),
+    label: given.label,
+    holds: given.holds,
+    by: given.by,
+    actor: given.actor,
+    flags: given.flags,
+    madeOn: given.madeOn
+  })
+}
+
+const groupCounted = (change: number, top: number) =>
+  GroupCounted.Event.make({
+    change,
+    step: "g1",
+    rows: 2,
+    label: "2 rows",
+    by: "ana",
+    top
+  })
+
+const groupDecided = (input: { readonly change: number; readonly patch: string }) =>
+  GroupDecided.Event.make({
+    importId: id,
+    organizationId: "org_prairie",
+    change: input.change,
+    by: "ana",
+    step: "g1",
+    patch: input.patch,
+    rows: rowsThreeAndFour,
+    count: 2,
+    madeOn: 0,
+    label: "2 rows",
+    under: 0
+  })
+
+const envelopeAt = (stream: string, seq: number) => ({
+  id,
+  stream,
+  seq,
+  at: DateTime.makeUnsafe(Date.UTC(2026, 10, 29)),
+  commandId: `${stream}:${seq}`,
+  correlationId: `${stream}:${seq}`
+})
+
+/** The input the host hands the handler for the import's event at `seq` in its stream. */
+const ofImport = (event: DraftRowsInput["event"], seq: number): DraftRowsInput => ({
+  key: Import.ref(id),
+  route: undefined,
+  source: Import.ref(id),
+  event,
+  envelope: envelopeAt(importStream, seq),
+  state: undefined,
+  position: seq
+})
+
+/** The input for the group g1's own event, routed to its import. */
+const ofGroup = (event: DraftRowsInput["event"]): DraftRowsInput => ({
+  key: Import.ref(id),
+  route: undefined,
+  source: Group.ref(`${id}/g1`),
+  event,
+  envelope: envelopeAt(`Group/${id}/g1`, 1),
+  state: undefined,
+  position: 1
+})
+
+/**
+ * Hands each batch to the handler `DraftRowsLive` builds over the twin, in order, the twin first given what `seeded`
+ * gives it, and answers what the twin holds. The handler asks for the runtime it runs in and reads nothing of it, so
+ * the library's empty one is given.
+ */
+const handedOver =
+  (seeded: (state: DraftRowsState) => DraftRowsState) =>
+  (...batches: ReadonlyArray<ReadonlyArray<DraftRowsInput>>): Effect.Effect<DraftRowsState> =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const built = yield* Layer.build(DraftRowsLive.pipe(Layer.provideMerge(draftRowsMemory)))
+        const runtime = yield* Layer.build(RuntimeContext.phantom)
+        const { ref } = Context.get(built, DraftRowsMemory)
+        yield* Ref.update(ref, seeded)
+        const projection = Context.get(built, DraftRows)
+        for (const batch of batches) yield* projection.handle(batch).pipe(Effect.provideContext(runtime))
+        return yield* Ref.get(ref)
+      })
+    )
+const handed = handedOver((state) => state)
+
+const byRow = Order.mapInput(Order.String, (row: DecisionRow) => row.row)
+/** The rows the twin holds for the import, in row order. */
+const rowsOf = (state: DraftRowsState) =>
+  O.map(HashMap.get(state.decisions, id), (rows) => rows.pipe(HashMap.toValues, A.sort(byRow)))
+const rowOf = (state: DraftRowsState, row: string) =>
+  O.flatMap(HashMap.get(state.decisions, id), (rows) => HashMap.get(rows, RowId.make(row)))
+const historyOf = (state: DraftRowsState) => HashMap.get(state.history, id)
+const takenBackOf = (state: DraftRowsState) => HashMap.get(state.takenBack, id)
+const placeOf = (state: DraftRowsState) => HashMap.get(state.places, id)
+
+const decisionRow = (row: string, flags: Parameters<typeof decisionFromFlags>[0], holds: number, by: string) =>
+  DecisionRow.make({
+    row: RowId.make(row),
+    decision: decisionFromFlags(flags),
+    holds,
+    by
+  })
+
+describe("DraftRows, through the handler its Layer builds", () => {
+  it.effect("an act handed twice writes one decision row, one history row and one marker", () =>
+    Effect.gen(function* () {
+      const act = ofImport(counted({ change: 1, row: "row-12", by: "ana", flags: leftOut }), 2)
+      const state = yield* handed([ofImport(staged, 1), act], [act], [ofImport(staged, 1), act])
+      expect(rowsOf(state)).toEqual(O.some([decisionRow("row-12", { out: true }, 1, "ana")]))
+      expect(O.map(historyOf(state), (rows) => rows.length)).toEqual(O.some(1))
+      // The staging's mark and the act's: one each, however many times either was handed.
+      expect(HashSet.size(state.marks)).toBe(2)
+      expect(HashSet.has(state.marks, `${importStream}:2`)).toBe(true)
+      // The facts the act added are written once.
+      expect(O.map(HashMap.get(state.facts, id), (facts) => facts.length)).toEqual(O.some(4))
+    })
+  )
+
+  it.effect("an act whose flags do not read is kept as it came and read as not made, and the batch goes on", () =>
+    Effect.gen(function* () {
+      // The commands take a decision's flags as any text; this one is not a decision.
+      const unread = ofImport(counted({ change: 1, row: "row-12", by: "ana", flags: "B" }), 2)
+      const after = ofImport(counted({ change: 2, row: "row-7", by: "ana", flags: leftOut }), 3)
+      const state = yield* handed([ofImport(staged, 1), unread, after])
+      expect(rowOf(state, "row-12")).toEqual(O.none())
+      expect(rowOf(state, "row-7")).toEqual(O.some(decisionRow("row-7", { out: true }, 2, "ana")))
+      expect(
+        O.map(
+          historyOf(state),
+          A.map((row) => row.flags)
+        )
+      ).toEqual(O.some(["B", leftOut]))
+      expect(HashSet.size(state.marks)).toBe(3)
+      expect(placeOf(state)).toEqual(O.some(DraftPlace.make({ change: 2, standing: "open" })))
+    })
+  )
+
+  describe("a group act's two events, in either order", () => {
+    const counts = ofImport(groupCounted(2, 2), 3)
+    const rows = ofGroup(groupDecided({ change: 2, patch: leaveOutPatch }))
+    // Row 3 took Dana's typed name at change 1; Ana's group at change 2 leaves rows 3 and 4 out.
+    const before = [ofImport(staged, 1), ofImport(counted({ change: 1, row: "row-3", by: "dana", flags: typed }), 2)]
+    const expected = [
+      decisionRow("row-3", { out: true, edits: { name: "Hex bolt M8" } }, 2, "ana"),
+      decisionRow("row-4", { out: true }, 2, "ana")
+    ]
+
+    it.effect("the import's count first: the place waits for the group's rows, then both give the group's rows", () =>
+      Effect.gen(function* () {
+        const counted = yield* handed(before, [counts])
+        expect(placeOf(counted)).toEqual(O.some(DraftPlace.make({ change: 1, standing: "open" })))
+        const both = yield* handed(before, [counts], [rows])
+        expect(rowsOf(both)).toEqual(O.some(expected))
+        expect(placeOf(both)).toEqual(O.some(DraftPlace.make({ change: 2, standing: "open" })))
+      })
+    )
+
+    it.effect("the group's rows first: the rows are the group's, and the place waits for the import's count", () =>
+      Effect.gen(function* () {
+        const early = yield* handed(before, [rows])
+        expect(rowsOf(early)).toEqual(O.some(expected))
+        expect(placeOf(early)).toEqual(O.some(DraftPlace.make({ change: 1, standing: "open" })))
+        const both = yield* handed(before, [rows], [counts])
+        expect(rowsOf(both)).toEqual(O.some(expected))
+        expect(placeOf(both)).toEqual(O.some(DraftPlace.make({ change: 2, standing: "open" })))
+      })
+    )
+
+    it.effect("the group's undo before its rows: the rows arrive taken back, and read as before the group", () =>
+      Effect.gen(function* () {
+        const undo = ofImport(groupCounted(3, 0), 4)
+        const state = yield* handed(before, [counts, undo], [rows])
+        expect(rowsOf(state)).toEqual(O.some([decisionRow("row-3", { edits: { name: "Hex bolt M8" } }, 1, "dana")]))
+        expect(placeOf(state)).toEqual(O.some(DraftPlace.make({ change: 3, standing: "open" })))
+        const inOrder = yield* handed(before, [counts, rows, undo])
+        expect(rowsOf(inOrder)).toEqual(rowsOf(state))
+      })
+    )
+  })
+
+  it.effect("an undo writes the decision it put back, under its maker's id, and the undoer only as who pressed", () =>
+    Effect.gen(function* () {
+      const state = yield* handed([
+        ofImport(staged, 1),
+        ofImport(counted({ change: 1, row: "row-12", by: "dana", flags: typed }), 2),
+        ofImport(counted({ change: 2, row: "row-12", by: "ana", flags: kept }), 3),
+        // Ana takes her keep back: the row holds Dana's change 1 again.
+        ofImport(
+          counted({
+            change: 3,
+            row: "row-12",
+            by: "dana",
+            actor: "ana",
+            flags: typed,
+            holds: 1,
+            label: "undo"
+          }),
+          4
+        )
+      ])
+      expect(rowOf(state, "row-12")).toEqual(
+        O.some(decisionRow("row-12", { edits: { name: "Hex bolt M8" } }, 1, "dana"))
+      )
+      expect(
+        O.map(
+          historyOf(state),
+          A.map((row) => [row.change, row.holds, row.by, row.actor])
+        )
+      ).toEqual(
+        O.some([
+          [1, 1, "dana", "dana"],
+          [2, 2, "ana", "ana"],
+          [3, 1, "dana", "ana"]
+        ])
+      )
+      expect(O.flatMap(historyOf(state), A.last)).toEqual(
+        O.some(
+          HistoryRow.make({
+            change: 3,
+            step: "s3",
+            row: RowId.make("row-12"),
+            label: "undo",
+            holds: 1,
+            by: "dana",
+            actor: "ana",
+            flags: typed,
+            madeOn: 0
+          })
+        )
+      )
+    })
+  )
+
+  describe("a match that moves a field", () => {
+    // The file the review compares against: the columns `columnTexts.ts` names, unit cost in "unit_cost" and then in
+    // "List price".
+    const file: DraftCompared = {
+      table: stagedTableOf({
+        fileName: "items.csv",
+        headings: ["name", "unit_cost", "sku", "uom", "tags", "List price", "Unit", "UoM", "Unit of measure"],
+        lines: []
+      }),
+      storedItems: [],
+      createdIds: [],
+      suggestions: []
+    }
+    const handedFile = handedOver((state) => ({
+      ...state,
+      compared: HashMap.set(state.compared, id, file)
+    }))
+    const before = [
+      ofImport(staged, 1),
+      // Row 2 accepts its unit cost; Ana's group accepts unit cost on rows 3 and 4, and row 5 is left out.
+      ofImport(counted({ change: 1, row: "row-2", by: "dana", flags: acceptedCost }), 2),
+      ofImport(counted({ change: 2, row: "row-5", by: "dana", flags: leftOut }), 3),
+      ofImport(groupCounted(3, 3), 4)
+    ]
+    const group = ofGroup(groupDecided({ change: 3, patch: acceptCostPatch }))
+    const match = ofImport(
+      ColumnMatched.Event.make({
+        change: 4,
+        matching: 1,
+        columns: unitCostListPrice,
+        by: "ana"
+      }),
+      5
+    )
+    const named = [
+      TakenBack.make({
+        rowId: "row-2",
+        field: "unitCost",
+        kind: "accept",
+        matching: 1,
+        group: O.none()
+      }),
+      TakenBack.make({
+        rowId: "row-3",
+        field: "unitCost",
+        kind: "accept",
+        matching: 1,
+        group: O.some(3)
+      }),
+      TakenBack.make({
+        rowId: "row-4",
+        field: "unitCost",
+        kind: "accept",
+        matching: 1,
+        group: O.some(3)
+      })
+    ]
+    const byPart = A.sort(Order.mapInput(Order.String, (part: TakenBack) => part.rowId))
+
+    it.effect("takes back the parts on it, the group's included, and names them; the rest stands", () =>
+      Effect.gen(function* () {
+        const state = yield* handedFile([...before, group], [match])
+        expect(O.map(takenBackOf(state), byPart)).toEqual(O.some(named))
+        expect(rowOf(state, "row-2")).toEqual(O.some(decisionRow("row-2", {}, 1, "dana")))
+        // The group's accept is out of force on its rows; a row it named holds nothing else, so it holds none.
+        expect(rowOf(state, "row-3")).toEqual(O.none())
+        expect(rowOf(state, "row-5")).toEqual(O.some(decisionRow("row-5", { out: true }, 2, "dana")))
+        expect(placeOf(state)).toEqual(O.some(DraftPlace.make({ change: 4, standing: "open" })))
+      })
+    )
+
+    it.effect("names the same parts when the group's rows arrive after the match", () =>
+      Effect.gen(function* () {
+        const early = yield* handedFile(before, [match])
+        // The place waits at the group's count, so the match is not read yet.
+        expect(takenBackOf(early)).toEqual(O.some([]))
+        const state = yield* handedFile(before, [match], [group])
+        expect(O.map(takenBackOf(state), byPart)).toEqual(O.some(named))
+        expect(rowOf(state, "row-3")).toEqual(O.none())
+        expect(placeOf(state)).toEqual(O.some(DraftPlace.make({ change: 4, standing: "open" })))
+      })
+    )
+
+    it.effect(
+      "reads the match against what stood before it, though a row was decided again before the group's rows came",
+      () =>
+        Effect.gen(function* () {
+          // Dana accepts row 2's unit cost again, on the new matching, while the group's rows are still on their way.
+          const again = ofImport(
+            counted({
+              change: 5,
+              row: "row-2",
+              by: "dana",
+              flags: acceptedCost,
+              madeOn: 1
+            }),
+            6
+          )
+          const late = yield* handedFile(before, [match, again], [group])
+          expect(O.map(takenBackOf(late), byPart)).toEqual(O.some(named))
+          const inOrder = yield* handedFile([...before, group, match, again])
+          expect(O.map(takenBackOf(inOrder), byPart)).toEqual(O.some(named))
+          expect(rowOf(late, "row-2")).toEqual(O.some(decisionRow("row-2", { accepted: ["unitCost"] }, 5, "dana")))
+          expect(placeOf(late)).toEqual(O.some(DraftPlace.make({ change: 5, standing: "open" })))
+        })
+    )
+  })
+})
+
+/**
+ * The model on a memory host of its own, its projection writing to a twin the test reads, and a client of
+ * `CatalogApi` whose every call acts as `ana`. `sent` sends a command and waits until `DraftRows` has handled the
+ * events of every commit its receipt names, then answers what the twin holds.
+ */
+const hosted = Effect.gen(function* () {
+  const drafts = yield* Layer.build(draftRowsMemory)
+  const model = yield* Layer.build(
+    Catalog.layer(CatalogHandlers).pipe(
+      Layer.provide(InMemory.make().layer),
+      Layer.provide(EveryoneStillIn),
+      Layer.provide(Layer.succeedContext(drafts)),
+      Layer.provide(itemRowsMemory)
+    )
+  )
+  const over = Layer.merge(sessionAs(ana), Layer.succeedContext(model))
+  const clients = yield* Layer.build(CatalogApi.layerClientInProcess.pipe(Layer.provide(over)))
+  const client = Context.get(clients, CatalogApi.Client)
+  const sent = Effect.fn("sent")(function* <E>(
+    send: Effect.Effect<
+      {
+        readonly commits: ReadonlyArray<{
+          readonly stream: string
+          readonly version: number
+        }>
+      },
+      E
+    >
+  ): Effect.fn.Return<DraftRowsState, E | ConsistencyTimeout> {
+    const receipt = yield* send
+    // A decision's receipt names its first stream only as `stream`, and `caughtUp` follows that one: each commit the
+    // receipt names is waited for, the group's with the import's.
+    yield* Effect.forEach(receipt.commits, (commit) => DraftRows.caughtUp(commit), {
+      concurrency: 1,
+      discard: true
+    }).pipe(Effect.provideContext(model))
+    return yield* Ref.get(Context.get(drafts, DraftRowsMemory).ref)
+  })
+  return { client, sent }
+})
+
+describe("DraftRows on the memory host, from the review's own commands", () => {
+  it.effect("a row's act and a group act over it: the rows hold the group's decision once both commits are in", () =>
+    Effect.gen(function* () {
+      const { client, sent } = yield* hosted
+      yield* sent(
+        client.StageImport({
+          importId: id,
+          rows: 20,
+          columns: columnsByHeading
+        })
+      )
+      const afterRow = yield* sent(
+        client.DecideRow({
+          importId: id,
+          row: RowId.make("row-3"),
+          step: "s1",
+          sawGroup: 0,
+          covered: false,
+          asItReads: false,
+          opening: 0,
+          saw: 0,
+          sawUndone: 0,
+          flags: typed,
+          madeOn: 0,
+          label: "Decide"
+        })
+      )
+      expect(rowsOf(afterRow)).toEqual(O.some([decisionRow("row-3", { edits: { name: "Hex bolt M8" } }, 1, "ana")]))
+      const afterGroup = yield* sent(
+        client.DecideGroup({
+          importId: id,
+          step: "g1",
+          opening: 0,
+          seen: 1,
+          madeOn: 0,
+          patch: leaveOutPatch,
+          rows: rowsThreeAndFour,
+          count: 2,
+          label: "2 rows"
+        })
+      )
+      expect(rowsOf(afterGroup)).toEqual(
+        O.some([
+          decisionRow("row-3", { out: true, edits: { name: "Hex bolt M8" } }, 2, "ana"),
+          decisionRow("row-4", { out: true }, 2, "ana")
+        ])
+      )
+      expect(placeOf(afterGroup)).toEqual(O.some(DraftPlace.make({ change: 2, standing: "open" })))
+      expect(O.map(historyOf(afterGroup), (rows) => rows.length)).toEqual(O.some(1))
+    }).pipe(Effect.scoped)
+  )
+})

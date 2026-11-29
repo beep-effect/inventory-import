@@ -1,4 +1,4 @@
-import { assertDefined } from "@effect/vitest/utils"
+import { assertDefined, assertTrue } from "@effect/vitest/utils"
 // Reads real files from test/fixtures/spreadsheet (generated outside the repo; invented fabrication-shop stock) and
 // public/samples through the same entry point the browser uses. Each case is listed in docs/patterns.md section 7.
 import { readBytes } from "./support/fixture.ts"
@@ -218,7 +218,7 @@ describe("Workbook", () => {
         sheet: O.none(),
         file: fixture("sheets.xlsx", "sheets.xlsx")
       })
-      if (!S.is(WorkbookFormat)(table.format)) throw new Error("expected a workbook")
+      assertTrue(S.is(WorkbookFormat)(table.format), "expected a workbook")
       expect(A.map(table.format.sheets, (s) => [s.name, s.visibility, s.rowCount])).toEqual([
         ["Read me", "visible", 2],
         ["Empty", "visible", 0],
@@ -244,7 +244,7 @@ describe("Workbook", () => {
         file: fixture("sheets.xlsx", "sheets.xlsx"),
         sheet: O.some("Lookup")
       })
-      if (!S.is(WorkbookFormat)(table.format)) throw new Error("expected a workbook")
+      assertTrue(S.is(WorkbookFormat)(table.format), "expected a workbook")
       expect(table.format.chosen).toMatchObject({ name: "Lookup", reason: "chosenByPerson" })
       expect(texts(rowAt(table, 2))).toEqual(["Each", "One piece"])
     })

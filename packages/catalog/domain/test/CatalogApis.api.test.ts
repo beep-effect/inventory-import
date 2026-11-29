@@ -107,8 +107,8 @@ const memberCases: Readonly<Record<string, (client: Member) => Effect.Effect<unk
         opening: 0,
         seen: 0,
         madeOn: 0,
-        patch: '{"accept":"unit"}',
-        rows: "row-2,row-3",
+        patch: '[{"kind":"accept","column":"unitCost","lift":false}]',
+        rows: '[["row-2","row-3"]]',
         count: 2,
         label: "2 fixes accepted"
       })

@@ -94,7 +94,9 @@ const staged = ImportStaged.Event.make({
 const leftOut = '{"out":true}'
 const kept = '{"kept":true}'
 const typed = '{"edits":{"name":"Hex bolt M8"}}'
-const patch = '{"accept":"unit"}'
+// A group's texts as the screen writes them (`GroupPatches`, `GroupRows`): `DraftRows` reads them.
+const patch = '[{"kind":"accept","column":"unitCost","lift":false}]'
+const rowsThreeAndTwelve = '[["row-3","row-12"]]'
 
 // What a story's act holds unless it says otherwise: opened at revision 0, nothing seen of a group or an undo, not
 // covered, not as it reads, made on revision 0.
@@ -287,7 +289,7 @@ const group = (input: { readonly step: string; readonly seen: number } & Partial
     seen: input.seen,
     madeOn: 0,
     patch,
-    rows: "row-3,row-12",
+    rows: rowsThreeAndTwelve,
     count: 2,
     label: "2 fixes accepted"
   })
@@ -307,7 +309,7 @@ const groupDecidedIn = (change: number, where: Partial<typeof groupStart>) => {
     by: "ana",
     step: given.step,
     patch,
-    rows: "row-3,row-12",
+    rows: rowsThreeAndTwelve,
     count: 2,
     madeOn: 0,
     label: "2 fixes accepted",
@@ -1105,13 +1107,17 @@ it.effect("an undo may not bring a text of its sender's as another person's deci
 )
 it.effect("undos go down every level exactly as it was, and end at none", () =>
   story(
-    Story.given(life, staged, counted({ change: 4, step: "a4", row: "row-12", by: "ana", flags: "4" })),
+    Story.given(
+      life,
+      staged,
+      counted({ change: 4, step: "a4", row: "row-12", by: "ana", flags: '{"edits":{"name":"4"}}' })
+    ),
     Story.given(
       row12,
-      decided({ change: 1, by: "ana", step: "a1", flags: "1" }),
-      decided({ change: 2, by: "ana", step: "a2", flags: "2" }),
-      decided({ change: 3, by: "ana", step: "a3", flags: "3" }),
-      decided({ change: 4, by: "ana", step: "a4", flags: "4" })
+      decided({ change: 1, by: "ana", step: "a1", flags: '{"edits":{"name":"1"}}' }),
+      decided({ change: 2, by: "ana", step: "a2", flags: '{"edits":{"name":"2"}}' }),
+      decided({ change: 3, by: "ana", step: "a3", flags: '{"edits":{"name":"3"}}' }),
+      decided({ change: 4, by: "ana", step: "a4", flags: '{"edits":{"name":"4"}}' })
     ),
     Story.provide(CurrentActor, ana),
     Story.when(
@@ -1119,44 +1125,53 @@ it.effect("undos go down every level exactly as it was, and end at none", () =>
         row: "row-12",
         undo: 4,
         step: "u1",
-        next: level({ change: 2, by: "ana", step: "a2", flags: "2" }),
-        below: seal({ level: level({ change: 1, by: "ana", step: "a1", flags: "1" }), below: "" })
+        next: level({ change: 2, by: "ana", step: "a2", flags: '{"edits":{"name":"2"}}' }),
+        below: seal({ level: level({ change: 1, by: "ana", step: "a1", flags: '{"edits":{"name":"1"}}' }), below: "" })
       })
     ),
     Story.then(
       row12,
       StepUndone.Event.make({
-        next: level({ change: 2, by: "ana", step: "a2", flags: "2" }),
-        below: seal({ level: level({ change: 1, by: "ana", step: "a1", flags: "1" }), below: "" }),
+        next: level({ change: 2, by: "ana", step: "a2", flags: '{"edits":{"name":"2"}}' }),
+        below: seal({ level: level({ change: 1, by: "ana", step: "a1", flags: '{"edits":{"name":"1"}}' }), below: "" }),
         undo: 4,
         step: "u1",
         by: "ana"
       })
     ),
-    Story.then(life, undone({ change: 5, row: "row-12", step: "u1", holds: 3, by: "ana", flags: "3" })),
+    Story.then(
+      life,
+      undone({ change: 5, row: "row-12", step: "u1", holds: 3, by: "ana", flags: '{"edits":{"name":"3"}}' })
+    ),
     Story.when(
       undo({
         row: "row-12",
         undo: 3,
         step: "u2",
         sawUndone: 4,
-        next: level({ change: 1, by: "ana", step: "a1", flags: "1" })
+        next: level({ change: 1, by: "ana", step: "a1", flags: '{"edits":{"name":"1"}}' })
       })
     ),
     Story.then(
       row12,
       StepUndone.Event.make({
-        next: level({ change: 1, by: "ana", step: "a1", flags: "1" }),
+        next: level({ change: 1, by: "ana", step: "a1", flags: '{"edits":{"name":"1"}}' }),
         below: "",
         undo: 3,
         step: "u2",
         by: "ana"
       })
     ),
-    Story.then(life, undone({ change: 6, row: "row-12", step: "u2", holds: 2, by: "ana", flags: "2" })),
+    Story.then(
+      life,
+      undone({ change: 6, row: "row-12", step: "u2", holds: 2, by: "ana", flags: '{"edits":{"name":"2"}}' })
+    ),
     Story.when(undo({ row: "row-12", undo: 2, step: "u3", sawUndone: 3 })),
     Story.then(row12, StepUndone.Event.make({ next: noLevel, below: "", undo: 2, step: "u3", by: "ana" })),
-    Story.then(life, undone({ change: 7, row: "row-12", step: "u3", holds: 1, by: "ana", flags: "1" })),
+    Story.then(
+      life,
+      undone({ change: 7, row: "row-12", step: "u3", holds: 1, by: "ana", flags: '{"edits":{"name":"1"}}' })
+    ),
     Story.when(undo({ row: "row-12", undo: 1, step: "u4", sawUndone: 2 })),
     Story.then(row12, StepUndone.Event.make({ next: noLevel, below: "", undo: 1, step: "u4", by: "ana" })),
     Story.then(life, undone({ change: 8, row: "row-12", step: "u4", holds: 0, by: "", flags: "", madeOn: -1 })),
@@ -1408,38 +1423,49 @@ it.effect(
   "a full history never refuses a decision: the oldest levels are let go, and an undo stops there and says so",
   () =>
     story(
-      Story.given(life, staged, counted({ change: 5, step: "a5", row: "row-12", by: "ana", flags: "5" })),
+      Story.given(
+        life,
+        staged,
+        counted({ change: 5, step: "a5", row: "row-12", by: "ana", flags: '{"edits":{"name":"5"}}' })
+      ),
       Story.given(
         row12,
         ...A.map([1, 2, 3, 4], (n) =>
           decided({ change: n, by: "ana", step: `a${n}`, flags: Str.repeat(400_000 + n)("x") })
         ),
-        decided({ change: 5, by: "ana", step: "a5", flags: "5" })
+        decided({ change: 5, by: "ana", step: "a5", flags: '{"edits":{"name":"5"}}' })
       ),
       Story.provide(CurrentActor, ana),
       // What is kept below is past the most a row keeps: the act is taken all the same, and the rest is let go.
-      Story.when(act({ row: "row-12", step: "a6", saw: 5, flags: "6" })),
-      ...recorded({ change: 6, by: "ana", step: "a6", flags: "6" }, row12, "row-12"),
+      Story.when(act({ row: "row-12", step: "a6", saw: 5, flags: '{"edits":{"name":"6"}}' })),
+      ...recorded({ change: 6, by: "ana", step: "a6", flags: '{"edits":{"name":"6"}}' }, row12, "row-12"),
       Story.when(undo({ row: "row-12", undo: 6, step: "u1" })),
       Story.then(row12, StepUndone.Event.make({ next: letGo, below: "", undo: 6, step: "u1", by: "ana" })),
-      Story.then(life, undone({ change: 7, row: "row-12", step: "u1", holds: 5, by: "ana", flags: "5" })),
+      Story.then(
+        life,
+        undone({ change: 7, row: "row-12", step: "u1", holds: 5, by: "ana", flags: '{"edits":{"name":"5"}}' })
+      ),
       Story.when(undo({ row: "row-12", undo: 5, step: "u2", sawUndone: 6 })),
       Story.rejected(HistoryEnds.make({}))
     )
 )
 it.effect("a row whose older decisions were let go still takes a decision", () =>
   story(
-    Story.given(life, staged, counted({ change: 6, step: "a6", row: "row-12", by: "ana", flags: "6" })),
+    Story.given(
+      life,
+      staged,
+      counted({ change: 6, step: "a6", row: "row-12", by: "ana", flags: '{"edits":{"name":"6"}}' })
+    ),
     Story.given(
       row12,
       ...A.map([1, 2, 3, 4], (n) =>
         decided({ change: n, by: "ana", step: `a${n}`, flags: Str.repeat(400_000 + n)("x") })
       ),
-      decided({ change: 5, by: "ana", step: "a5", flags: "5" }),
-      decided({ change: 6, by: "ana", step: "a6", flags: "6" })
+      decided({ change: 5, by: "ana", step: "a5", flags: '{"edits":{"name":"5"}}' }),
+      decided({ change: 6, by: "ana", step: "a6", flags: '{"edits":{"name":"6"}}' })
     ),
     Story.provide(CurrentActor, ana),
-    Story.when(act({ row: "row-12", step: "a7", saw: 6, flags: "7" })),
-    ...recorded({ change: 7, by: "ana", step: "a7", flags: "7" }, row12, "row-12")
+    Story.when(act({ row: "row-12", step: "a7", saw: 6, flags: '{"edits":{"name":"7"}}' })),
+    ...recorded({ change: 7, by: "ana", step: "a7", flags: '{"edits":{"name":"7"}}' }, row12, "row-12")
   )
 )
