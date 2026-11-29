@@ -1,11 +1,15 @@
-// The reader of what a match put out of force (`outOfForce` in `Import/Rematch.rules.ts`), over the columns at each
-// matching and every decision with the matching it was made on. One case for each kind of part (an accept, an undone
-// fix, a Replace, a Keep-stored, a keep of one of two, and a group's patch), then the cases of `StaleDecisions.test.ts`
-// and `MatchTakeBacks.test.ts` that are about what a match takes back, read again by matching. Not carried: the tries
-// of one optimistic write (`heldToTries`, `answeredAcrossTries`, `stillAsRead`, `DraftBusy`), an import matched before
-// moves were kept (every matching's columns are on the import's events), a row a save names on no revision (every
-// decision has its matching), a `madeOn` key beside a save, the save's and the confirm's refusals, and the draft's own
-// list of take-backs: those are the D1 write's, and stay with it until it goes.
+/**
+ * The reader of what a match put out of force (`outOfForce` in `Import/Rematch.rules.ts`), over the columns at each
+ * matching and every decision with the matching it was made on. One case for each kind of part (an accept, an undone
+ * fix, a Replace, a Keep-stored, a keep of one of two, and a group's patch), then the cases of `StaleDecisions.test.ts`
+ * and `MatchTakeBacks.test.ts` that are about what a match takes back, read again by matching. Not carried: the tries
+ * of one optimistic write (`heldToTries`, `answeredAcrossTries`, `stillAsRead`, `DraftBusy`), an import matched before
+ * moves were kept (every matching's columns are on the import's events), a row a save names on no revision (every
+ * decision has its matching), a `madeOn` key beside a save, the save's and the confirm's refusals, and the draft's own
+ * list of take-backs: those are the D1 write's, and stay with it until it goes.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it, layer } from "@effect/vitest"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { RowDecisionFlags, SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"

@@ -1,5 +1,9 @@
-// What the matches of one import put out of force, as the screen and the projection that writes the decisions read
-// it: what each row reads as with those parts left out, and the parts themselves.
+/**
+ * What the matches of one import put out of force, as the screen and the projection that writes the decisions read
+ * it: what each row reads as with those parts left out, and the parts themselves.
+ *
+ * @packageDocumentation
+ */
 import { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/Decision.payload"
 import * as S from "effect/Schema"

@@ -1,6 +1,10 @@
-// Which column filled each field at every matching of one import: the staging's columns, then each match's, as the
-// import's events say them (`ImportStaged.columns`, each `ColumnMatched`). What a match took back is read from two of
-// them side by side, the columns before it and after it, so no revision and no stored move is needed.
+/**
+ * Which column filled each field at every matching of one import: the staging's columns, then each match's, as the
+ * import's events say them (`ImportStaged.columns`, each `ColumnMatched`). What a match took back is read from two of
+ * them side by side, the columns before it and after it, so no revision and no stored move is needed.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"

@@ -1,5 +1,9 @@
-// One part of a decision a match put out of force: the row, the field whose column moved, what kind of part it was,
-// the match that took it back and whose part it was (the row's own decision, or an act on a group).
+/**
+ * One part of a decision a match put out of force: the row, the field whose column moved, what kind of part it was,
+ * the match that took it back and whose part it was (the row's own decision, or an act on a group).
+ *
+ * @packageDocumentation
+ */
 import { TakenBackKind } from "@inventory/catalog-contract/Import/values/TakenBackKind.value"
 import { Field } from "@inventory/catalog-contract/values/Field.value"
 import * as S from "effect/Schema"
