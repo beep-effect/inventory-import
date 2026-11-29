@@ -42,7 +42,7 @@ import { MappingChoice } from "@inventory/catalog-contract/Import/values/Mapping
 import { UnusedColumn } from "@inventory/catalog-contract/Import/values/UnusedColumn.value"
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
-import { Suggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
+import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 
 import { CurrentActor } from "../Actor/Actor.context.ts"
