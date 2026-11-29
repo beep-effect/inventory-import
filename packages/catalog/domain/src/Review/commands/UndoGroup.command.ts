@@ -30,6 +30,7 @@ import { ImportKey } from "../../values/ImportKey.id.ts"
 import { Step } from "../../values/Step.value.ts"
 import { UNDO_LABEL } from "../../values/Label.value.ts"
 import { DecidedBeforeTheConfirm, GroupedAfter, NotYourStep } from "../Review.rejection.ts"
+import type { ReviewRefusal } from "../Review.rejection.ts"
 
 /**
  * **Details**
@@ -72,6 +73,14 @@ type Reads = {
   readonly group: Domain.Decision.Read<typeof Group>
 }
 
+/** Decisions recorded by `UndoGroup`. */
+export type Decided = ReadonlyArray<
+  Domain.Decision.Recorded<GroupUndone.Event> | Domain.Decision.Recorded<GroupCounted.Event>
+>
+
+/** Refusals returned by `UndoGroup`. */
+export type Refusal = ReviewRefusal | DecidedBeforeTheConfirm | GroupedAfter | NotYourStep | ReviewMovedOn
+
 /**
  * What `UndoingGroup` decides of `UndoGroup`: the events to record on the import and on the group, or a refusal.
  *
@@ -89,54 +98,14 @@ type Reads = {
  * @since 0.0.0
  */
 export const decide: {
-  (
-    cmd: Command
-  ): (
-    self: Reads
-  ) => Effect.Effect<
-    ReadonlyArray<Domain.Decision.Recorded<GroupUndone.Event> | Domain.Decision.Recorded<GroupCounted.Event>>,
-    | ConfirmedSince
-    | DecidedBeforeTheConfirm
-    | GroupedAfter
-    | ImportNotFound
-    | NotOpen
-    | NotPermitted
-    | NotYourStep
-    | ReviewMovedOn,
-    CurrentActor
-  >
-  (
-    self: Reads,
-    cmd: Command
-  ): Effect.Effect<
-    ReadonlyArray<Domain.Decision.Recorded<GroupUndone.Event> | Domain.Decision.Recorded<GroupCounted.Event>>,
-    | ConfirmedSince
-    | DecidedBeforeTheConfirm
-    | GroupedAfter
-    | ImportNotFound
-    | NotOpen
-    | NotPermitted
-    | NotYourStep
-    | ReviewMovedOn,
-    CurrentActor
-  >
+  (cmd: Command): (self: Reads) => Effect.Effect<Decided, Refusal, CurrentActor>
+  (self: Reads, cmd: Command): Effect.Effect<Decided, Refusal, CurrentActor>
 } = dual(
   2,
   Effect.fn("UndoingGroup.decide")(function* (
     { life, group }: Reads,
     cmd: Command
-  ): Effect.fn.Return<
-    ReadonlyArray<Domain.Decision.Recorded<GroupUndone.Event> | Domain.Decision.Recorded<GroupCounted.Event>>,
-    | ConfirmedSince
-    | DecidedBeforeTheConfirm
-    | GroupedAfter
-    | ImportNotFound
-    | NotOpen
-    | NotPermitted
-    | NotYourStep
-    | ReviewMovedOn,
-    CurrentActor
-  > {
+  ): Effect.fn.Return<Decided, Refusal, CurrentActor> {
     const actor = yield* CurrentActor
     if (actor.role === "viewer") return yield* NotPermitted.make({ required: "editor" })
     if (ImportState.guards.Unstaged(life.state) || actor.organizationId !== life.state.organizationId) {

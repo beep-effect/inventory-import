@@ -34,6 +34,7 @@ import { GroupPatches, GroupRows } from "../ReviewFold.rules.ts"
 import { Patch } from "../../values/Patch.value.ts"
 import { Rows } from "../../values/Rows.value.ts"
 import { Step } from "../../values/Step.value.ts"
+import type { ReviewRefusal } from "../Review.rejection.ts"
 
 /**
  * **Details**
@@ -91,6 +92,14 @@ type Reads = {
   readonly group: Domain.Decision.Read<typeof Group>
 }
 
+/** Decisions recorded by `DecideGroup`. */
+export type Decided = ReadonlyArray<
+  Domain.Decision.Recorded<GroupDecided.Event> | Domain.Decision.Recorded<GroupCounted.Event>
+>
+
+/** Refusals returned by `DecideGroup`. */
+export type Refusal = ReviewRefusal | MatchedSince | ReviewMovedOn | StepTaken
+
 /**
  * What `DecidingGroup` decides of `DecideGroup`: the events to record on the import and on the group, or a refusal.
  *
@@ -106,33 +115,14 @@ type Reads = {
  * @since 0.0.0
  */
 export const decide: {
-  (
-    cmd: Command
-  ): (
-    self: Reads
-  ) => Effect.Effect<
-    ReadonlyArray<Domain.Decision.Recorded<GroupDecided.Event> | Domain.Decision.Recorded<GroupCounted.Event>>,
-    ConfirmedSince | ImportNotFound | MatchedSince | NotOpen | NotPermitted | ReviewMovedOn | StepTaken,
-    CurrentActor
-  >
-  (
-    self: Reads,
-    cmd: Command
-  ): Effect.Effect<
-    ReadonlyArray<Domain.Decision.Recorded<GroupDecided.Event> | Domain.Decision.Recorded<GroupCounted.Event>>,
-    ConfirmedSince | ImportNotFound | MatchedSince | NotOpen | NotPermitted | ReviewMovedOn | StepTaken,
-    CurrentActor
-  >
+  (cmd: Command): (self: Reads) => Effect.Effect<Decided, Refusal, CurrentActor>
+  (self: Reads, cmd: Command): Effect.Effect<Decided, Refusal, CurrentActor>
 } = dual(
   2,
   Effect.fn("DecidingGroup.decide")(function* (
     { life, group }: Reads,
     cmd: Command
-  ): Effect.fn.Return<
-    ReadonlyArray<Domain.Decision.Recorded<GroupDecided.Event> | Domain.Decision.Recorded<GroupCounted.Event>>,
-    ConfirmedSince | ImportNotFound | MatchedSince | NotOpen | NotPermitted | ReviewMovedOn | StepTaken,
-    CurrentActor
-  > {
+  ): Effect.fn.Return<Decided, Refusal, CurrentActor> {
     const actor = yield* CurrentActor
     if (actor.role === "viewer") return yield* NotPermitted.make({ required: "editor" })
     if (ImportState.guards.Unstaged(life.state) || actor.organizationId !== life.state.organizationId) {

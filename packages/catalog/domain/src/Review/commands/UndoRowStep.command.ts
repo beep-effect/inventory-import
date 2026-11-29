@@ -33,6 +33,7 @@ import { RowKey } from "../../values/RowKey.id.ts"
 import { Step } from "../../values/Step.value.ts"
 import { UNDO_LABEL } from "../../values/Label.value.ts"
 import { DecidedBeforeTheConfirm, GroupedAfter, GroupedSince, NotYourStep, UndoneSince } from "../Review.rejection.ts"
+import type { RowReviewRefusal } from "../Review.rejection.ts"
 
 /**
  * **Details**
@@ -123,6 +124,20 @@ type Reads = {
   readonly row: Domain.Decision.Read<typeof Row>
 }
 
+/** Decisions recorded by `UndoRowStep`. */
+export type Decided = ReadonlyArray<
+  Domain.Decision.Recorded<StepUndone.Event> | Domain.Decision.Recorded<ActCounted.Event>
+>
+
+/** Refusals returned by `UndoRowStep`. */
+export type Refusal =
+  | RowReviewRefusal
+  | DecidedBeforeTheConfirm
+  | GroupedAfter
+  | HistoryEnds
+  | NotWhatWasUnder
+  | NotYourStep
+
 /**
  * What `Undoing` decides of `UndoRowStep`: the events to record on the import and on the row, or a refusal.
  *
@@ -136,66 +151,14 @@ type Reads = {
  * @since 0.0.0
  */
 export const decide: {
-  (
-    cmd: Command
-  ): (
-    self: Reads
-  ) => Effect.Effect<
-    ReadonlyArray<Domain.Decision.Recorded<StepUndone.Event> | Domain.Decision.Recorded<ActCounted.Event>>,
-    | ConfirmedSince
-    | DecidedBeforeTheConfirm
-    | GroupedAfter
-    | GroupedSince
-    | HistoryEnds
-    | ImportNotFound
-    | MatchedSince
-    | NotOpen
-    | NotPermitted
-    | NotWhatWasUnder
-    | NotYourStep
-    | UndoneSince,
-    CurrentActor
-  >
-  (
-    self: Reads,
-    cmd: Command
-  ): Effect.Effect<
-    ReadonlyArray<Domain.Decision.Recorded<StepUndone.Event> | Domain.Decision.Recorded<ActCounted.Event>>,
-    | ConfirmedSince
-    | DecidedBeforeTheConfirm
-    | GroupedAfter
-    | GroupedSince
-    | HistoryEnds
-    | ImportNotFound
-    | MatchedSince
-    | NotOpen
-    | NotPermitted
-    | NotWhatWasUnder
-    | NotYourStep
-    | UndoneSince,
-    CurrentActor
-  >
+  (cmd: Command): (self: Reads) => Effect.Effect<Decided, Refusal, CurrentActor>
+  (self: Reads, cmd: Command): Effect.Effect<Decided, Refusal, CurrentActor>
 } = dual(
   2,
   Effect.fn("Undoing.decide")(function* (
     { life, row }: Reads,
     cmd: Command
-  ): Effect.fn.Return<
-    ReadonlyArray<Domain.Decision.Recorded<StepUndone.Event> | Domain.Decision.Recorded<ActCounted.Event>>,
-    | ConfirmedSince
-    | DecidedBeforeTheConfirm
-    | GroupedAfter
-    | GroupedSince
-    | HistoryEnds
-    | ImportNotFound
-    | MatchedSince
-    | NotOpen
-    | NotPermitted
-    | NotWhatWasUnder
-    | NotYourStep
-    | UndoneSince,
-    CurrentActor
-  > {
+  ): Effect.fn.Return<Decided, Refusal, CurrentActor> {
     const actor = yield* CurrentActor
     if (actor.role === "viewer") return yield* NotPermitted.make({ required: "editor" })
     if (ImportState.guards.Unstaged(life.state) || actor.organizationId !== life.state.organizationId) {

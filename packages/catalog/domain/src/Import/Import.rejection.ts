@@ -95,3 +95,6 @@ export class MatchedSince extends Domain.Rejection(
   { matching: S.Int },
   { description: "A column was matched again after this was made" }
 ) {}
+
+/** Refusals shared by commands that require an editor and an open import in their organization. */
+export type OpenImportRefusal = ImportNotFound | NotOpen | NotPermitted

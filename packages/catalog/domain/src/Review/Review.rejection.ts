@@ -6,6 +6,7 @@
  */
 import * as Domain from "@alchemy.run/domain"
 import * as S from "effect/Schema"
+import type { ConfirmedSince, MatchedSince, OpenImportRefusal } from "../Import/Import.rejection.ts"
 import { Change } from "../values/Change.value.ts"
 
 /**
@@ -95,3 +96,9 @@ export class DecidedBeforeTheConfirm extends Domain.Rejection(
   {},
   { description: "The decision was made before a confirm that stands, so it is not undone here" }
 ) {}
+
+/** An open import is required, and its confirmation count must match what the reviewer saw. */
+export type ReviewRefusal = OpenImportRefusal | ConfirmedSince
+
+/** A row action also checks the group, the matching and the last undo the reviewer saw. */
+export type RowReviewRefusal = ReviewRefusal | GroupedSince | MatchedSince | UndoneSince

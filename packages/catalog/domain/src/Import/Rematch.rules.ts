@@ -604,14 +604,7 @@ export declare namespace DecisionsMade {
       readonly undoneAt: number
       readonly madeOn: number
       readonly parts: ReadonlyArray<{
-        readonly patch:
-          | { readonly kind: "accept"; readonly column: string; readonly lift: boolean }
-          | { readonly kind: "edit"; readonly column: string; readonly value: string }
-          | { readonly kind: "leaveOut" }
-          | { readonly kind: "keep" }
-          | { readonly kind: "putBack" }
-          | { readonly kind: "revert"; readonly column: string }
-          | { readonly kind: "stored"; readonly choice: "keep" | "replace" }
+        readonly patch: GroupPatch.Encoded
         readonly rows: ReadonlyArray<string>
       }>
     }>

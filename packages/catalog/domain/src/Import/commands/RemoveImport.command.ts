@@ -11,6 +11,7 @@ import { Session } from "../../Actor/Session.middleware.ts"
 import { Change } from "../../values/Change.value.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
 import { ImportNotFound, NoImportThere, NotOpen, NotPermitted, ReviewMovedOn } from "../Import.rejection.ts"
+import type { OpenImportRefusal } from "../Import.rejection.ts"
 import * as ImportState from "../Import.state.ts"
 import * as ImportRemoved from "../events/ImportRemoved.event.ts"
 
@@ -52,6 +53,12 @@ export class Command extends Domain.Command(
   { description: "Remove an open import with nothing in force, naming its last change" }
 ) {}
 
+/** Events returned by `RemoveImport`. */
+export type Decided = ReadonlyArray<ImportRemoved.Event>
+
+/** Refusals returned by `RemoveImport`. */
+export type Refusal = OpenImportRefusal | HasItemsInForce | ReviewMovedOn
+
 /**
  * Removes an open import with nothing in force, recording one `ImportRemoved` at the next change number.
  *
@@ -66,33 +73,14 @@ export class Command extends Domain.Command(
  * @since 0.0.0
  */
 export const decide: {
-  (
-    cmd: Command
-  ): (
-    self: ImportState.State
-  ) => Effect.Effect<
-    ReadonlyArray<ImportRemoved.Event>,
-    HasItemsInForce | ImportNotFound | NotOpen | NotPermitted | ReviewMovedOn,
-    CurrentActor
-  >
-  (
-    self: ImportState.State,
-    cmd: Command
-  ): Effect.Effect<
-    ReadonlyArray<ImportRemoved.Event>,
-    HasItemsInForce | ImportNotFound | NotOpen | NotPermitted | ReviewMovedOn,
-    CurrentActor
-  >
+  (cmd: Command): (self: ImportState.State) => Effect.Effect<Decided, Refusal, CurrentActor>
+  (self: ImportState.State, cmd: Command): Effect.Effect<Decided, Refusal, CurrentActor>
 } = dual(
   2,
   Effect.fn("Import.RemoveImport")(function* (
     s: ImportState.State,
     cmd: Command
-  ): Effect.fn.Return<
-    ReadonlyArray<ImportRemoved.Event>,
-    HasItemsInForce | ImportNotFound | NotOpen | NotPermitted | ReviewMovedOn,
-    CurrentActor
-  > {
+  ): Effect.fn.Return<Decided, Refusal, CurrentActor> {
     const actor = yield* CurrentActor
     if (actor.role === "viewer") return yield* NotPermitted.make({ required: "editor" })
     if (ImportState.guards.Unstaged(s) || actor.organizationId !== s.organizationId) {
