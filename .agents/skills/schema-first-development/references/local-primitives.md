@@ -31,6 +31,14 @@ import { $SchemaId } from "@beep/identity/packages";
 const $I = $SchemaId.create("relative/path/to/file/from/package/src")
 ```
 
+Inside `@beep/schema`, `@beep/alchemy-github-runners` and
+`@beep/infra-ci-runners`, take the composer from the package's
+`src/internal/<Composer>.ts` leaf instead (for `@beep/schema`,
+`import { $SchemaId } from "../internal/SchemaId.ts"` at the right depth):
+deployed Lambda bundles load those modules and must not load the registry.
+`bun run beep lint identity-registry` reports a registry import in any module
+of those packages and any use of `$BeepId` outside a leaf.
+
 Use `$I\`Name\`` for class or service identifiers. Annotation metadata comes
 from `.pipe($I.annoteSchema(...))` on non-class schemas and from `$I.annote(...)`
 as a class's trailing argument.
@@ -47,10 +55,11 @@ What it gives you:
 - schema value
 - `.Enum`
 - `.is`
-- `match`
+- `.match` and `.matchOrElse`
 - `.toTaggedUnion(...)` for direct literal-to-member tagged unions
-- the inherited `S.Literals` members: `.literals`, `.pick(...)`, and
-  `.mapMembers(...)` for tagged-union assembly
+- `.pick(...)` and `.omit(...)`, which return a kit over the subset
+- the inherited `S.Literals` members `.literals` and `.mapMembers(...)` for
+  tagged-union assembly
 
 Good fits:
 
@@ -166,7 +175,6 @@ Use `@beep/schema` when:
 
 - the repo already has a shared primitive for the concept
 - the domain is a reusable literal set
-- the error should be schema-backed
 - transformation or validation logic already exists locally
 
 ## Common Pitfalls
