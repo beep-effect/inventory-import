@@ -11,8 +11,6 @@
   "apps/inventory/package.json": 2,
   "apps/inventory/scripts/TwoReviewers.errors.ts": 1,
   "apps/inventory/scripts/grid-keys.mjs": 1,
-  "apps/inventory/scripts/reachable-sources.d.mts": 1,
-  "apps/inventory/scripts/reachable-sources.mjs": 1,
   "apps/inventory/scripts/tsconfig.json": 1,
   "apps/inventory/scripts/two-reviewers.mjs": 1,
   "package.json": 4,

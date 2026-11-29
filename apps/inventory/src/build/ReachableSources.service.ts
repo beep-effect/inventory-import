@@ -1,0 +1,252 @@
+/**
+ * The browser's source files the app can load, found by following imports from its entry: what the production
+ * stylesheet scans for Tailwind classes (vite.config.ts, `usedSourcesOnly`). Every shadcn component is installed and
+ * most are not used; scanning them all put 81 kB of classes nothing draws into every page's stylesheet. Following the
+ * imports keeps it true without a list kept by hand: a component someone starts to use is found by the same walk.
+ *
+ * The one thing not to break: an import that names a local file which cannot be found stops the build, since a file
+ * missed here would lose its styles. The walk fails with `SourcesUnreachable`, and the build stops on it
+ * (vite.config.ts): nothing here throws.
+ *
+ * @packageDocumentation
+ */
+import * as A from "effect/Array"
+import * as Context from "effect/Context"
+import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
+import * as Layer from "effect/Layer"
+import * as MutableHashSet from "effect/MutableHashSet"
+import * as O from "effect/Option"
+import * as Order from "effect/Order"
+import * as Path from "effect/Path"
+import * as P from "effect/Predicate"
+import * as R from "effect/Record"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+
+/**
+ * An import the walk could not follow: a local file that is not there, or a package specifier its package does not
+ * export. The build stops with `message`.
+ *
+ * @category errors
+ */
+export class SourcesUnreachable extends S.TaggedError<SourcesUnreachable, { readonly brand: unique symbol }>()(
+  "SourcesUnreachable",
+  { message: S.String.pipe(S.annotateKey({ description: "The import that leads nowhere, and from which file" })) }
+) {}
+
+/**
+ * `SourcesUnreachable` as it is written.
+ *
+ * @category models
+ */
+export declare namespace SourcesUnreachable {
+  export interface Encoded {
+    readonly _tag: "SourcesUnreachable"
+    readonly message: string
+  }
+}
+
+/** Where the walk starts and what it may follow. */
+export interface Walk {
+  /** The browser's entry. */
+  readonly entry: string
+  /** The app's browser folder: a file under it is followed. */
+  readonly root: string
+  /** The folder `@/` names. */
+  readonly alias: string
+  /** The workspace packages whose files are followed, by name, with their folders. */
+  readonly packages: Readonly<Record<string, string>>
+  /** Files that are not followed: pages only a development build shows. */
+  readonly except: ReadonlyArray<string>
+}
+
+/**
+ * The walk.
+ *
+ * @category services
+ */
+export interface ReachableSourcesShape {
+  /**
+   * Every file under `root`, or inside one of `packages`, reachable from `entry` by static or dynamic imports, `@/`
+   * meaning `alias` and a package's specifier meaning the file its export names (an exact key, else a pattern key),
+   * sorted. Other packages are left to their own stylesheets. A file named in `except` is not followed.
+   */
+  readonly reachable: (walk: Walk) => Effect.Effect<ReadonlyArray<string>, SourcesUnreachable>
+}
+
+// `import ... from "x"`, `export ... from "x"`, `import "x"`, `import("x")`.
+const specifiers =
+  /(?:import|export)\s[^"'`;]*?from\s*["']([^"']+)["']|import\s*["']([^"']+)["']|import\(\s*["']([^"']+)["']\s*\)/g
+const extensions = ["", ".ts", ".tsx", "/index.ts", "/index.tsx"]
+const assets = /\.(css|svg|png|woff2?)$/
+
+/** The part of a package's `package.json` the walk reads: its exports, each a path. */
+const Manifest = S.fromJsonString(
+  S.Struct({
+    exports: S.optionalKey(
+      S.Record(S.String, S.Unknown).pipe(S.annotateKey({ description: "The package's exports, by specifier" }))
+    )
+  })
+)
+
+/** A pattern key of `exports` (one `*`), cut at its `*`. */
+interface Pattern {
+  readonly pattern: string
+  readonly before: string
+  readonly after: string
+}
+
+/** The longest part before the `*` first, as Node picks among pattern keys. */
+const longestFirst = Order.flip(Order.mapInput(Order.Number, (pattern: Pattern) => Str.length(pattern.before)))
+
+/**
+ * The target a key of `exports` gives `key`, as Node reads it: the exact key first, else the pattern key (one `*`) with
+ * the longest part before its `*` that matches, its target given the same `*` (`"./fixtures/*"` names
+ * `@inventory/review/fixtures/jobs`). None when no key names it, or the key's target is not one path.
+ *
+ * @example
+ * exportTarget({ exports: { "./fixtures/*": "./test/fixtures/*.ts" }, key: "./fixtures/jobs" })
+ * // some("./test/fixtures/jobs.ts")
+ */
+const exportTarget = (input: {
+  readonly exports: Readonly<Record<string, unknown>>
+  readonly key: string
+}): O.Option<string> => {
+  const { exports, key } = input
+  const path = (value: unknown): O.Option<string> => (P.isString(value) ? O.some(value) : O.none())
+  const exact = O.flatMap(R.get(exports, key), path)
+  if (O.isSome(exact)) return exact
+  const matching = A.filter(
+    A.filterMap(R.keys(exports), (pattern) =>
+      A.match(Str.split("*")(pattern), {
+        onEmpty: () => Result.failVoid,
+        onNonEmpty: (parts) =>
+          A.length(parts) === 2
+            ? Result.succeed({ pattern, before: A.headNonEmpty(parts), after: A.lastNonEmpty(parts) })
+            : Result.failVoid
+      })
+    ),
+    ({ before, after }) =>
+      Str.startsWith(before)(key) &&
+      Str.endsWith(after)(key) &&
+      Str.length(key) >= Str.length(before) + Str.length(after)
+  )
+  return O.flatMap(A.head(A.sort(matching, longestFirst)), (best) =>
+    O.map(O.flatMap(R.get(exports, best.pattern), path), (target) =>
+      Str.replaceAll("*", Str.slice(Str.length(best.before), Str.length(key) - Str.length(best.after))(key))(target)
+    )
+  )
+}
+
+const make = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+
+  const unreachable = (message: string) => SourcesUnreachable.make({ message })
+
+  /** The first of `paths` that is a file. */
+  const firstFile = Effect.fnUntraced(function* (paths: ReadonlyArray<string>): Effect.fn.Return<O.Option<string>> {
+    const files = yield* Effect.filter(
+      paths,
+      (candidate) =>
+        fs.stat(candidate).pipe(
+          Effect.map((info) => info.type === "File"),
+          Effect.orElseSucceed(() => false)
+        ),
+      { concurrency: 1 }
+    )
+    return A.head(files)
+  })
+
+  /** The file a workspace package's export names, none when the specifier is not one of `packages`. */
+  const exported = Effect.fnUntraced(function* (input: {
+    readonly specifier: string
+    readonly packages: Readonly<Record<string, string>>
+  }): Effect.fn.Return<O.Option<string>, SourcesUnreachable> {
+    const owner = A.findFirst(
+      R.toEntries(input.packages),
+      ([name]) => input.specifier === name || Str.startsWith(`${name}/`)(input.specifier)
+    )
+    if (O.isNone(owner)) return O.none()
+    const [name, dir] = owner.value
+    const manifest = path.join(dir, "package.json")
+    const text = yield* fs
+      .readFileString(manifest)
+      .pipe(Effect.mapError((cause) => unreachable(`${manifest} could not be read: ${cause.message}`)))
+    const read = yield* S.decodeEffect(Manifest)(text).pipe(
+      Effect.mapError((cause) => unreachable(`${manifest} is not a package's manifest: ${cause.message}`))
+    )
+    const key = input.specifier === name ? "." : `./${Str.slice(Str.length(name) + 1)(input.specifier)}`
+    const target = O.flatMap(O.fromUndefinedOr(read.exports), (exports) => exportTarget({ exports, key }))
+    if (O.isNone(target)) return yield* unreachable(`"${input.specifier}" is not an export of ${name}`)
+    return O.some(path.resolve(dir, target.value))
+  })
+
+  /** The file one import of `file` leads to: none for an asset or a package left to its own stylesheet. */
+  const followed = Effect.fnUntraced(function* (input: {
+    readonly specifier: string
+    readonly file: string
+    readonly walk: Walk
+  }): Effect.fn.Return<O.Option<string>, SourcesUnreachable> {
+    const { specifier, file, walk } = input
+    const local = Str.startsWith("@/")(specifier)
+      ? O.some(path.join(walk.alias, Str.slice(2)(specifier)))
+      : Str.startsWith(".")(specifier)
+        ? O.some(path.resolve(path.dirname(file), specifier))
+        : yield* exported({ specifier, packages: walk.packages })
+    if (O.isNone(local) || assets.test(local.value)) return O.none()
+    const found = yield* firstFile(A.map(extensions, (ext) => `${local.value}${ext}`))
+    if (O.isNone(found)) {
+      return yield* unreachable(`${path.relative(walk.root, file)} imports "${specifier}", which was not found`)
+    }
+    return found
+  })
+
+  const reachable: ReachableSourcesShape["reachable"] = Effect.fn("ReachableSources.reachable")(function* (
+    input: Walk
+  ): Effect.fn.Return<ReadonlyArray<string>, SourcesUnreachable> {
+    const packages = R.map(input.packages, (dir) => path.resolve(dir))
+    const walk: Walk = { ...input, packages }
+    const except = MutableHashSet.fromIterable(A.map(input.except, (file) => path.resolve(file)))
+    const inside = (file: string) =>
+      Str.startsWith(input.root)(file) || A.some(R.values(packages), (dir) => Str.startsWith(`${dir}/`)(file))
+    const follows = (file: string) => inside(file) && !MutableHashSet.has(except, file)
+    const seen = MutableHashSet.empty<string>()
+    // Depth first, the last import found taken next, as the walk has always gone: the first import that leads nowhere
+    // is the one named.
+    let pending: ReadonlyArray<string> = [path.resolve(input.entry)]
+    while (A.isReadonlyArrayNonEmpty(pending)) {
+      const file = A.lastNonEmpty(pending)
+      pending = A.initNonEmpty(pending)
+      if (MutableHashSet.has(seen, file)) continue
+      MutableHashSet.add(seen, file)
+      const text = yield* fs
+        .readFileString(file)
+        .pipe(Effect.mapError((cause) => unreachable(`${file} could not be read: ${cause.message}`)))
+      const named = A.map(A.fromIterable(Str.matchAll(specifiers)(text)), (match) =>
+        O.match(A.head(A.getSomes(A.map(A.drop(match, 1), O.fromUndefinedOr))), { onNone: () => "", onSome: String })
+      )
+      const next = yield* Effect.forEach(named, (specifier) => followed({ specifier, file, walk }), {
+        concurrency: 1
+      })
+      pending = A.appendAll(pending, A.filter(A.getSomes(next), follows))
+    }
+    return A.sort(A.fromIterable(seen), Order.String)
+  })
+
+  return ReachableSources.of({ reachable })
+})
+
+/**
+ * The walk over the files of the machine it runs on.
+ *
+ * @category services
+ */
+export class ReachableSources extends Context.Service<ReachableSources, ReachableSourcesShape>()(
+  "@inventory/app/build/ReachableSources.service/ReachableSources"
+) {
+  /** The walk, reading files through the platform's file system. */
+  static readonly layer = Layer.effect(ReachableSources, make)
+}

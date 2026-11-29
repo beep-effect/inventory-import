@@ -16,7 +16,7 @@ import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import { SpreadsheetTable } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
-import { readXlsx } from "../src/internal/spreadsheet/xlsx.ts"
+import { readXlsx } from "@inventory/catalog-web/SpreadsheetXlsx"
 import { lyingExtent } from "./xlsxCorpus.ts"
 import { xlsxParityCases } from "./xlsxParityCases.ts"
 

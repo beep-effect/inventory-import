@@ -5,7 +5,7 @@
   // and not by a decision (explorations/ideal-architecture/DECISIONS.md, 2026-11-22): `plugins` is empty, so no Effect
   // rule applies, and `noImplicitAny` is off, so an untyped parameter, or a package that ships no types, is `any`
   // without an error, and a deprecated call behind either is not seen. Before, nothing type-checked the scripts at
-  // all. reachable-sources.mjs is named in `files` because its .d.mts would otherwise stand in for it.
+  // all.
   "extends": "../../../tsconfig.base.json",
   "compilerOptions": {
     "tsBuildInfoFile": "../node_modules/.tmp/tsconfig.scripts.tsbuildinfo",
@@ -17,6 +17,5 @@
     "noImplicitAny": false,
     "plugins": []
   },
-  "files": ["reachable-sources.mjs"],
   "include": ["."]
 }
