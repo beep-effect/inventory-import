@@ -32,3 +32,7 @@ export const ItemSearchText = S.String.check(S.isMaxLength(maxSearch)).annotate(
 })
 /** The decoded value of `ItemSearchText`. */
 export type ItemSearchText = typeof ItemSearchText.Type
+/** `ItemSearchText` as it is written and sent. */
+export declare namespace ItemSearchText {
+  export type Encoded = string
+}

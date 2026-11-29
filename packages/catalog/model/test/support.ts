@@ -1,4 +1,6 @@
 // A small file of items and three members, for the tests over the in-memory twins: no sample file, no database.
+import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
+import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { importsEndpoints } from "@inventory/catalog-model/Import/Imports.handler"
@@ -56,13 +58,13 @@ export const stagedTableOf = <H extends string>(input: {
     kind: "csv",
     sheet: O.none(),
     headerRowNumber: 1,
-    columns: A.map(input.headings, (label, index) => ({ index, letter: columnLetter(index), label })),
+    columns: A.map(input.headings, (label, index) => StagedColumn.make({ index, letter: columnLetter(index), label })),
     notes: [],
     rows: A.map(input.lines, (line, index) => {
       const cells = { ...blank, ...line }
       return {
         rowNumber: index + 2,
-        cells: A.map(input.headings, (heading) => ({ text: cells[heading], shown: O.none() }))
+        cells: A.map(input.headings, (heading) => StagedCell.make({ text: cells[heading], shown: O.none() }))
       }
     })
   }

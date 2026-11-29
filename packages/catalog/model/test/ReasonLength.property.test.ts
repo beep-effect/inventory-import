@@ -1,5 +1,6 @@
 // A reason says a value back without carrying it: however long a cell is, the reasons of its row, joined, are what a
 // store can write. Cells are drawn from the staged cell's own schema, in every band of length up to its bound.
+import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 import { describe, expect, it } from "@effect/vitest"
 import { type StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
@@ -38,11 +39,12 @@ const tableOf = (lines: ReadonlyArray<ReadonlyArray<string>>): StagedTable => ({
   kind: "csv",
   sheet: O.none(),
   headerRowNumber: 1,
-  columns: A.map(headings, (label, index) => ({ index, letter: "A", label })),
+  columns: A.map(headings, (label, index) => StagedColumn.make({ index, letter: "A", label })),
   notes: [],
   rows: A.map(lines, (line, index) => ({
     rowNumber: index + 2,
-    cells: A.map(line, (text) => ({ text, shown: O.none() }))
+    // Built unchecked: a case below fills a cell one character past what a staged cell may hold.
+    cells: A.map(line, (text) => StagedCell.make({ text, shown: O.none() }, { disableChecks: true }))
   }))
 })
 

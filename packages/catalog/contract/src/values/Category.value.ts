@@ -10,3 +10,7 @@ export const Category = S.Literals(categories).annotate({
 })
 /** The decoded value of `Category`. */
 export type Category = typeof Category.Type
+/** `Category` as it is written and sent. */
+export declare namespace Category {
+  export type Encoded = (typeof categories)[number]
+}

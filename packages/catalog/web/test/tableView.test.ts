@@ -1,10 +1,10 @@
+import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
 import { assertDefined } from "@effect/vitest/utils"
 // The pure part of applying an assistant's answer: a request's changes land in the table's own state, removing one
 // change takes back only that change, and undoing the request puts the view back as it was before it.
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import type { ViewChange } from "@inventory/catalog-contract/Assistant/View.read"
-import type { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
 import type { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values/ColumnCatalog.value"
 import {
   applyAll,
@@ -17,7 +17,7 @@ import {
 } from "@inventory/catalog-web/TableViewState"
 
 const columnStart = { sortable: true, hideable: true, operators: [], values: [] }
-const column = (input: CatalogColumn): CatalogColumn => input
+const column = (input: Omit<CatalogColumn, "brand">): CatalogColumn => CatalogColumn.make(input)
 
 /** The Records table's columns, as the page hands them over. */
 const records: ColumnCatalog = [

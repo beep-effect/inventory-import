@@ -20,3 +20,7 @@ export const RowId = S.String.check(S.isPattern(rowIdPattern))
   )
 /** The decoded value of `RowId`. */
 export type RowId = typeof RowId.Type
+/** `RowId` as it is written and sent. */
+export declare namespace RowId {
+  export type Encoded = string
+}

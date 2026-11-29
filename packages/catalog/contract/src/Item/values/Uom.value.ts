@@ -10,3 +10,7 @@ export const Uom = S.Literals(uoms).annotate({
 })
 /** The decoded value of `Uom`. */
 export type Uom = typeof Uom.Type
+/** `Uom` as it is written and sent. */
+export declare namespace Uom {
+  export type Encoded = (typeof uoms)[number]
+}
