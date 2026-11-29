@@ -15,3 +15,7 @@ export const Digest = S.String.check(S.isMaxLength(200)).annotate({
 })
 /** The decoded value of `Digest`. */
 export type Digest = typeof Digest.Type
+/** `Digest` on the wire. */
+export declare namespace Digest {
+  export type Encoded = string
+}

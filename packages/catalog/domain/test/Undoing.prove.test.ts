@@ -10,13 +10,15 @@ import * as Prove from "@alchemy.run/domain/Prove"
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
 import * as Effect from "effect/Effect"
+import type * as FileSystem from "effect/FileSystem"
+import type * as Path from "effect/Path"
 import { missingRules, notProved, standingOf, standings, whatBroke } from "./proving.ts"
 import { Undoing } from "../src/Review/Undoing.decision.ts"
 
 layer(NodeServices.layer)("Undoing", (it) => {
   it.effect(
     "keeps every rule of the import, of the row and its own, for every state and every input",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Prove.ProveError, FileSystem.FileSystem | Path.Path> {
       const report = yield* Prove.decisionReport(Undoing, {
         source: new URL("../src/Review/Undoing.decision.ts", import.meta.url)
       })

@@ -22,7 +22,7 @@ import { Label } from "@inventory/ui/components/label"
 import { NativeSelect, NativeSelectOption } from "@inventory/ui/components/native-select"
 import { RadioGroup, RadioGroupItem } from "@inventory/ui/components/radio-group"
 import { dimensionsDraft, emptyVendor, numberOrText, vendorsDraft } from "./cellDrafts.ts"
-import type { DimensionsDraft, VendorDraft } from "./cellDrafts.ts"
+import { DimensionsDraft, VendorDraft } from "./cellDrafts.ts"
 import { readDimensions, readVendors } from "@inventory/catalog-domain/Review/CellReading.rules"
 
 /** The dimensions as the brief's JSON text. */
@@ -69,8 +69,11 @@ function DimensionsFields(props: CellFormProps) {
   })
   const { error } = held
   const setError = (message: string) => setHeld((now) => ({ ...now, error: O.some(message) }))
-  const set = (key: keyof DimensionsDraft, value: string) =>
-    setHeld({ typed: O.some({ ...draft, [key]: value }), error: O.none() })
+  const set = (key: keyof DimensionsDraft.Encoded, value: string) =>
+    setHeld({
+      typed: O.some(DimensionsDraft.make({ ...draft, [key]: value }, { disableChecks: true })),
+      error: O.none()
+    })
   return (
     <form
       className="flex flex-col gap-3"
@@ -159,7 +162,11 @@ function VendorsFields(props: CellFormProps) {
   const setError = (message: string) => setHeld((now) => ({ ...now, error: O.some(message) }))
   const change = (next: ReadonlyArray<VendorDraft>) => setHeld({ typed: O.some(next), error: O.none() })
   const set = (at: number, key: "name" | "sku" | "cost" | "lead", value: string) =>
-    change(A.map(vendors, (vendor, index) => (index === at ? { ...vendor, [key]: value } : vendor)))
+    change(
+      A.map(vendors, (vendor, index) =>
+        index === at ? VendorDraft.make({ ...vendor, [key]: value }, { disableChecks: true }) : vendor
+      )
+    )
   const preferred = A.findFirstIndex(vendors, (vendor) => vendor.preferred)
   const fields = [
     ["name", "Name", "text"],
@@ -181,7 +188,11 @@ function VendorsFields(props: CellFormProps) {
         aria-label="Preferred vendor"
         value={O.match(preferred, { onNone: () => "", onSome: (index) => `${index}` })}
         onValueChange={(next) =>
-          change(A.map(vendors, (vendor, index) => ({ ...vendor, preferred: `${index}` === next })))
+          change(
+            A.map(vendors, (vendor, index) =>
+              VendorDraft.make({ ...vendor, preferred: `${index}` === next }, { disableChecks: true })
+            )
+          )
         }
       >
         {A.map(vendors, (vendor, at) => (

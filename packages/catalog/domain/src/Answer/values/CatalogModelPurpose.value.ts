@@ -12,3 +12,7 @@ export const CatalogModelPurpose = LiteralKit(["view", "suggest"]).annotate({
 })
 /** The decoded value of `CatalogModelPurpose`. */
 export type CatalogModelPurpose = typeof CatalogModelPurpose.Type
+/** `CatalogModelPurpose` on the wire. */
+export declare namespace CatalogModelPurpose {
+  export type Encoded = "view" | "suggest"
+}
