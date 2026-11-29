@@ -1,0 +1,98 @@
+---
+type: Standard
+title: Imports
+description: How every file's imports are ordered, which path reaches which file, and how React and the app's alias are written; Benjamin's rules of 2026-11-29, each with the check that holds it.
+tags: [engineering, imports]
+status: draft
+---
+
+My rules, 2026-11-29 (decision log: `explorations/ideal-architecture/DECISIONS.md`, "import organization", rounds
+one to three; the work is `goals/import-organization`). A reader sees what a file depends on, layer by layer, before
+reading a line of it, and a path says whether it stays inside its package. The Effect rules (one path, one name) are
+[effect-imports.md](effect-imports.md), EI-1 to EI-5; these sit beside them.
+
+While the goal is open, a rule whose check is not built yet says "to build".
+
+## IM-1. Imports come in layers
+
+oxfmt's `sortImports` orders every import block in seven layers, a blank line between each, each sorted by its path
+with case counting:
+
+1. Node and the platform: `node:*`, `cloudflare:*`, `bun:*`
+2. Effect: `effect`, `effect/*`, `@effect/*`
+3. Every other package
+4. The kit: `@beep/*`
+5. The contexts and the app's packages: `@inventory/*`
+6. The app's own alias: `@/*`
+7. Relative paths: `../` then `./`
+
+Side-effect imports (`import "./index.css"`) come last and are never reordered among themselves. A type import sits
+beside the value import of the same module. Because case counts, an Effect module comes before a folder of modules:
+
+```ts
+import * as Effect from "effect/Effect"
+import * as S from "effect/Schema"
+import type * as HttpClient from "effect/http/HttpClient"
+import * as SqlClient from "effect/sql/SqlClient"
+
+import * as Domain from "@alchemy.run/domain"
+
+import { D1 } from "@beep/d1/D1"
+
+import { Field } from "@inventory/catalog-contract/values/Field.value"
+import { Member } from "@inventory/kernel/Member"
+
+import { columnsOf } from "./internal/importColumns.ts"
+```
+
+The layers read top to bottom are the dependency direction `laws boundaries` holds. Checked by `bun run format:check`
+(to build); `bun run format` repairs it.
+
+## IM-2. A blank line after the module header
+
+The JSDoc header of a module ([idioms.md](idioms.md), ID-2) is followed by a blank line before the first import.
+oxfmt keeps a comment with the import under it, so a header with no blank line moves down when its first import
+does. Checked by `laws module-headers` (to build).
+
+## IM-3. The names in braces are sorted
+
+`import { MemberId, OrganizationId } from "@inventory/kernel/Ids"`, case first, as the lines are. Checked by oxlint's
+`sort-imports` (`ignoreDeclarationSort`: the lines are IM-1's) in its own `.oxlintrc` (to build); `--fix` repairs it.
+
+## IM-4. A test imports its package by name
+
+A test imports what its package exports by the package's name, so it proves the exports a consumer reads:
+
+```ts
+import { ImportStore } from "@inventory/catalog-model/Import/ImportStore.port"
+```
+
+A file the package does not export (`src/**/internal/`) is imported by its relative path. Checked by a law (to
+build).
+
+## IM-5. Inside a package, a relative path
+
+A file of a package's `src` reaches another file of the same package by a relative path, never by the package's own
+name; the name is for its consumers and its tests. The shadcn registry components of `@inventory/ui`
+(`src/components/`, `src/hooks/`) keep the aliases `components.json` writes. Checked by a law (to build).
+
+## IM-6. No relative path leaves its package
+
+A relative path never climbs out of the package it is written in. What another package's file offers comes through
+that package's exports, by its name: the gallery's fixtures are `@inventory/review`'s to export. Checked by
+`laws boundaries` (to build).
+
+## IM-7. React is imported whole
+
+```ts
+import * as React from "react"
+import type * as React from "react"
+```
+
+written `React.lazy`, `React.ReactNode`: one module, one name, as EI-1 holds for Effect and as the shadcn components
+write it. Checked by a law (to build).
+
+## IM-8. In the app, `@/` when an import leaves its folder
+
+In the app's web code (`apps/inventory/src/web`), an import that leaves its own folder is written from `@/`, as shadcn
+writes it (`apps/inventory/components.json`); a file beside it is `./`. Checked by a law (to build).
