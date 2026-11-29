@@ -13,7 +13,7 @@ Why it slipped: `dual:check` had two readers. The older one reads a helper only 
 `self`, `cause`, `error` or `input`. R3 (shape rules, 2026-11-29) reads only named `Effect.fn` and `Effect.fnUntraced`
 generators. A plain function whose values have other names was read by neither, by design: `shapesCode.ts` said
 "which value a helper with none of those names acts on is not in its words, so such a helper is not read". On
-2026-11-29 that gap held 1026 places in 331 files.
+2026-11-29 that gap held 1026 places in 331 files by a first rough count; the law, once written, counted 984 in 314.
 
 Answers (three, each the agent's recommendation; "I chose; the agent recommended the same"):
 
