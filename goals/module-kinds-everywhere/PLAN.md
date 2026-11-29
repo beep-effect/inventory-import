@@ -151,7 +151,7 @@ file in common.
   stays so the file sits beside `Terms.vocab.ts`). `packages/drivers/better-auth/src/BetterAuth.hooks.ts` is
   `BetterAuth.hook.ts`. Their export keys, `./TermsPointer` and `./Hooks`, name the same things (decision 5).
   `laws ontology-terms` and the Promises ledger name the new paths.
-- **Four barrels removed** (decision 32): `src/index.ts` of the kernel and the three drivers, with each `"."` key.
+- **Four barrels removed** (decision 33): `src/index.ts` of the kernel and the three drivers, with each `"."` key.
 - **The kernel's `Actor.context.ts` and `Agent.context.ts` keep their ending.** Research 02 listed them as a known
   ending that holds another thing: a `Context.Service`, no `Domain.RequestContext`. Read whole, each is what a
   model's `Actor.context.ts` wraps, the actor or the agent a request carries. The `context` row is held by the kernel
