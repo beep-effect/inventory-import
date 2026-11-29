@@ -8,20 +8,13 @@
   "sideEffects": [],
   "exports": {
     "./package.json": "./package.json",
-    "./Ports": "./src/Access.ports.ts",
-    "./Handlers": "./src/Access.handlers.ts",
-    "./Memory": "./src/Access.memory.ts",
-    "./LastAdmin": "./src/People/LastAdmin.rules.ts",
-    "./AddPersonRules": "./src/People/AddPerson.rules.ts",
-    "./PeopleStore": "./src/People/PeopleStore.port.ts",
-    "./PeopleHandler": "./src/People/People.handler.ts",
-    "./SessionRules": "./src/Session/Session.rules.ts",
-    "./SignUp": "./src/Session/SignUp.rules.ts",
-    "./StagePassword": "./src/Session/StagePassword.rules.ts",
-    "./MemberDirectory": "./src/Session/MemberDirectory.port.ts",
-    "./SessionHandler": "./src/Session/Session.handler.ts",
-    "./AuditTrailStore": "./src/Activity/AuditTrailStore.port.ts",
-    "./ActivityHandler": "./src/Activity/Activity.handler.ts"
+    "./*.handler": "./src/*.handler.ts",
+    "./*.handlers": "./src/*.handlers.ts",
+    "./*.memory": "./src/*.memory.ts",
+    "./*.port": "./src/*.port.ts",
+    "./*.ports": "./src/*.ports.ts",
+    "./*.rules": "./src/*.rules.ts",
+    "./*.value": "./src/*.value.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",

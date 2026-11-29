@@ -4,7 +4,7 @@ import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
 import * as Runtime from "effect/Runtime"
 import * as S from "effect/Schema"
-import { SpreadsheetTable } from "@inventory/catalog-model/Spreadsheet"
+import { SpreadsheetTable } from "@inventory/catalog-model/values/SpreadsheetTable.value"
 import { readXlsx } from "../../../packages/catalog/web/src/internal/spreadsheet/xlsx.ts"
 import { xlsxParityCases } from "../../../packages/catalog/web/test/xlsxParityCases.ts"
 

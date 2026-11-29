@@ -2,10 +2,10 @@
 // was imported (captured, not written by hand): decoded through today's schema and encoded again, it is the same
 // text, so no stored row needs rewriting.
 import { describe, expect, it } from "@effect/vitest"
-import { RowDecision } from "@inventory/catalog-contract/Decision"
-import { discontinuedOn, isActive, Stocking, stockingOf } from "@inventory/catalog-contract/Item"
-import { MappingChoice } from "@inventory/catalog-contract/Mapping"
-import { StagedHead, StagedRow } from "@inventory/catalog-contract/Staged"
+import { RowDecision } from "@inventory/catalog-contract/Import/Decision.payload"
+import { discontinuedOn, isActive, Stocking, stockingOf } from "@inventory/catalog-contract/Item/Item.read"
+import { MappingChoice } from "@inventory/catalog-contract/Import/Mapping.read"
+import { StagedHead, StagedRow } from "@inventory/catalog-contract/Staging/Staged.read"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"

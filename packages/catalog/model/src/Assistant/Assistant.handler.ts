@@ -3,9 +3,9 @@
 // changes a view, never stored data, and an answer that names a column the table does not have is refused whole.
 // One call is taken from the organization's allowance before the model is asked.
 /** What an answer says when there is no key; the panel says once what the rules read (`rulesRead`). */
-import { AnsweredBy } from "@inventory/catalog-contract/Answer"
-import { ViewRequest } from "@inventory/catalog-contract/ViewRequest"
-import { ViewOutcome, ViewCommand } from "@inventory/catalog-contract/TableView"
+import { AnsweredBy } from "@inventory/catalog-contract/Answer/AnsweredBy.read"
+import { ViewRequest } from "@inventory/catalog-contract/Assistant/View.payload"
+import { ViewOutcome, ViewCommand } from "@inventory/catalog-contract/Assistant/View.read"
 import { readByRules, checkCommand } from "./TableView.rules.ts"
 import { identity } from "effect/Function"
 import * as A from "effect/Array"
@@ -16,7 +16,8 @@ import * as Result from "effect/Result"
 import { AgentRun } from "@inventory/kernel/AgentRun"
 import * as S from "effect/Schema"
 import { CurrentActor } from "@inventory/kernel/Actor"
-import { Answerer, ModelAvailability, ModelQuestion } from "../Answer/Answerer.port.ts"
+import { Answerer, ModelQuestion } from "../Answer/Answerer.port.ts"
+import { ModelAvailability } from "../values/ModelAvailability.value.ts"
 import { AllowanceAnswer, ModelAllowance } from "../Answer/ModelAllowance.port.ts"
 import { AssistantLog } from "./AssistantLog.port.ts"
 import * as SecureRandom from "effect/crypto/SecureRandom"

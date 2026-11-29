@@ -2,7 +2,8 @@
 // `ImportState`: `ImportState.State`, `ImportState.Open`, `ImportState.guards.Open`.
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
-import { Change, Columns } from "../Review/Change.schema.ts"
+import { Change } from "../values/Change.value.ts"
+import { Columns } from "./values/Columns.value.ts"
 
 /**
  * What every import that was staged and not removed keeps, whatever its status. `replaced` adds each confirm's

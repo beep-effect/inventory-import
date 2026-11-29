@@ -1,9 +1,9 @@
 import * as A from "effect/Array"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
-import { FileProblem, fileProblem } from "@inventory/catalog-contract/FileProblem"
-import type { StagedRow } from "@inventory/catalog-contract/Staged"
-import { chunkRows } from "@inventory/catalog-contract/Upload"
+import { FileProblem, fileProblem } from "@inventory/catalog-contract/Staging/FileProblem.read"
+import type { StagedRow } from "@inventory/catalog-contract/Staging/Staged.read"
+import { chunkRows } from "@inventory/catalog-contract/Staging/Upload.payload"
 
 /**
  * A file on its way to the server: the states the screen shows while it is read and saved, and the rules for the

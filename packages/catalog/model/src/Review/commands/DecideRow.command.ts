@@ -19,7 +19,12 @@ import * as ImportState from "../../Import/Import.state.ts"
 import { Row } from "../../Row/Row.aggregate.ts"
 import * as RowState from "../../Row/Row.state.ts"
 import * as RowDecided from "../../Row/events/RowDecided.event.ts"
-import { Change, Flags, ImportKey, Label, RowKey, Step } from "../Change.schema.ts"
+import { Change } from "../../values/Change.value.ts"
+import { Flags } from "../../values/Flags.value.ts"
+import { ImportKey } from "../../values/ImportKey.id.ts"
+import { Label } from "../../values/Label.value.ts"
+import { RowKey } from "../../values/RowKey.id.ts"
+import { Step } from "../../values/Step.value.ts"
 import { GroupedSince, UndoneSince, whose } from "../Review.rejection.ts"
 
 /**
@@ -117,13 +122,14 @@ export class Command extends Domain.Command(
  * **Example** (The row's own text, and the sender's word)
  *
  * ```ts
- * import * as Change from "../Change.schema.ts"
- * import * as Level from "../../Row/Level.schema.ts"
+ * import * as ImportKey from "../../values/ImportKey.id.ts"
+ * import * as Level from "../../values/Level.value.ts"
  * import * as RowState from "../../Row/Row.state.ts"
  * import * as DecideRow from "./DecideRow.command.ts"
+ * import * as Undone from "../../Row/values/Undone.value.ts"
  *
  * const row = RowState.Decided.make({
- *   importId: Change.ImportKey.make("imp-1"),
+ *   importId: ImportKey.ImportKey.make("imp-1"),
  *   organizationId: "org-1",
  *   change: 4,
  *   by: "dana",
@@ -133,7 +139,7 @@ export class Command extends Domain.Command(
  *   label: "Keep",
  *   under: Level.noLevel,
  *   below: "",
- *   undone: RowState.noUndo
+ *   undone: Undone.noUndo
  * })
  * const act = (flags: string, covered: boolean, asItReads: boolean) => ({
  *   row,

@@ -6,7 +6,7 @@ import { identity } from "effect/Function"
 import * as A from "effect/Array"
 import * as R from "effect/Record"
 import * as O from "effect/Option"
-import { filledAt } from "@inventory/catalog-model/CellRules"
+import { filledAt } from "@inventory/catalog-model/Review/CellRules.rules"
 import {
   Choice,
   ColumnMatch as RegionColumnMatch,
@@ -25,7 +25,7 @@ import {
   type Review,
   type ReviewedRow,
   rowPlace
-} from "@inventory/catalog-model/Review"
+} from "@inventory/catalog-model/Review/Review.rules"
 import {
   decisionFromFlags,
   decisionOfRow,
@@ -34,8 +34,8 @@ import {
   decisionToFlags,
   hasKeep,
   type SavedDecisions
-} from "@inventory/catalog-contract/Decision"
-import { type ColumnMatch, matchedColumn } from "@inventory/catalog-contract/Mapping"
+} from "@inventory/catalog-contract/Import/Decision.payload"
+import { type ColumnMatch, matchedColumn } from "@inventory/catalog-contract/Import/Mapping.read"
 import {
   type Field,
   fieldLabels,
@@ -43,7 +43,7 @@ import {
   requiredFields,
   type StagedColumn,
   type StagedTable
-} from "@inventory/catalog-contract/Staged"
+} from "@inventory/catalog-contract/Staging/Staged.read"
 import { costText, countText, dimensionsCellText, tagsCellText, vendorsCellText } from "./internal/itemText.ts"
 
 /** The problem kinds in the region's shape, in the order their headings show. */

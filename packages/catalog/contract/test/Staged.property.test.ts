@@ -2,7 +2,7 @@
 // the review: every row it admits has a row id, every row a note names is a row Excel could show, and the counts an
 // upload announces are ones the browser's own chunking produces. All data here is generated from the schemas.
 import { describe, expect, it } from "@effect/vitest"
-import { rowId } from "@inventory/catalog-contract/Decision"
+import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
 import {
   maxColumns,
   maxNotes,
@@ -12,8 +12,8 @@ import {
   StagedNote,
   StagedRow,
   UploadHead
-} from "@inventory/catalog-contract/Staged"
-import { chunkRows, UploadChunk, UploadStart } from "@inventory/catalog-contract/Upload"
+} from "@inventory/catalog-contract/Staging/Staged.read"
+import { chunkRows, UploadChunk, UploadStart } from "@inventory/catalog-contract/Staging/Upload.payload"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Arbitrary from "effect/Arbitrary"

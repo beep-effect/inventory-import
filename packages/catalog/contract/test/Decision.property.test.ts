@@ -15,8 +15,8 @@ import {
   rowId,
   SaveRequest,
   SavedDecisions
-} from "@inventory/catalog-contract/Decision"
-import { fields } from "@inventory/catalog-contract/Staged"
+} from "@inventory/catalog-contract/Import/Decision.payload"
+import { fields } from "@inventory/catalog-contract/Staging/Staged.read"
 import * as A from "effect/Array"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"

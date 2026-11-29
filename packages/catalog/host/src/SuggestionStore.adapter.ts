@@ -5,19 +5,19 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import { identity } from "effect/Function"
-import { SuggestionId, RowId, ImportId } from "@inventory/catalog-contract/Ids"
+import { SuggestionId, RowId, ImportId } from "@inventory/catalog-contract/Catalog.id"
 import {
   SuggestionKind,
   SuggestionByKind,
   suggestionFromStored,
   suggestionToStored,
   Suggestion
-} from "@inventory/catalog-contract/Suggestion"
-import { Field } from "@inventory/catalog-contract/Staged"
+} from "@inventory/catalog-contract/Suggestion/Suggestion.read"
+import { Field } from "@inventory/catalog-contract/Staging/Staged.read"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import { SuggestionStore, StoreSuggestions } from "@inventory/catalog-model/SuggestionStore"
+import { SuggestionStore, StoreSuggestions } from "@inventory/catalog-model/Suggestion/SuggestionStore.port"
 import * as SqlClient from "effect/sql/SqlClient"
 import * as SqlSchema from "effect/sql/SqlSchema"
 import { D1 } from "@beep/d1/D1"

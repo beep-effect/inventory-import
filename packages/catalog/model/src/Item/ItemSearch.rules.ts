@@ -5,7 +5,7 @@
 import * as A from "effect/Array"
 import * as Data from "effect/Data"
 import * as Str from "effect/String"
-import { maxSearchWords, closeFrom, indexedFrom } from "@inventory/catalog-contract/ItemSearch"
+import { maxSearchWords, closeFrom, indexedFrom } from "@inventory/catalog-contract/Item/ItemSearch.read"
 const edges = /^[,;]+|[,;]+$/g
 
 const everyWord = (text: string): ReadonlyArray<string> => {

@@ -5,7 +5,13 @@
 // carry its parts there and back. That the fold equals what the screen's `act` holds is the fold test of the web
 // package (`packages/catalog/web/test/ReviewModelFold.fold.test.ts`), which reads this same module.
 import { describe, expect, it } from "@effect/vitest"
-import { decisionOf, placeKept, placeLeftOut, RowDecision, storedKeep } from "@inventory/catalog-contract/Decision"
+import {
+  decisionOf,
+  placeKept,
+  placeLeftOut,
+  RowDecision,
+  storedKeep
+} from "@inventory/catalog-contract/Import/Decision.payload"
 import {
   applyPatch,
   coveredIn,
@@ -18,7 +24,7 @@ import {
   type Part,
   Patch,
   patchesOver
-} from "@inventory/catalog-model/ReviewFold"
+} from "@inventory/catalog-model/Review/ReviewFold.rules"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"

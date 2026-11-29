@@ -5,7 +5,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import { vi } from "vitest"
-import { AnsweredBy } from "@inventory/catalog-contract/Answer"
+import { AnsweredBy } from "@inventory/catalog-contract/Answer/AnsweredBy.read"
 import { answererName, type Entry, lastAnsweredByRules, readConversation } from "../src/Conversation.state.ts"
 
 const entry = (answeredBy: AnsweredBy | null): Entry => ({

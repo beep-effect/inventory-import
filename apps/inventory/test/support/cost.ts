@@ -1,6 +1,6 @@
 // Costs in tests: written as digits, compared as digits.
 import * as BigDecimal from "effect/BigDecimal"
-import { costDigits, type UnitCost } from "@inventory/catalog-contract/Item"
+import { costDigits, type UnitCost } from "@inventory/catalog-contract/Item/Item.read"
 /** The cost the digits say. */
 export const cost = (digits: string): UnitCost => BigDecimal.fromStringUnsafe(digits)
 

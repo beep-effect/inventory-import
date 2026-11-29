@@ -13,7 +13,7 @@ import {
   RowNumber,
   UploadInsert
 } from "@inventory/catalog-host/ImportRows"
-import { StagedHeadJson } from "@inventory/catalog-contract/Staged"
+import { StagedHeadJson } from "@inventory/catalog-contract/Staging/Staged.read"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"

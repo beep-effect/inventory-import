@@ -523,10 +523,10 @@ describe("new places still only fall", () => {
 })
 
 describe("the exemptions", () => {
-  it.effect("exempts only Spreadsheet absence, keeping its other kinds and other files counted", () =>
+  it.effect("exempts only the absence of a Cell, keeping its other kinds and other files counted", () =>
     Effect.gen(function* () {
-      const spreadsheet = "packages/catalog/model/src/Reading/Spreadsheet.rules.ts"
-      const sibling = "packages/catalog/model/src/Reading/Other.rules.ts"
+      const spreadsheet = "packages/catalog/model/src/Reading/values/Cell.value.ts"
+      const sibling = "packages/catalog/model/src/Reading/values/Other.value.ts"
       const absence = `export const Cell = S.Struct({ shown: S.optionalKey(S.String), formula: S.optionalKey(S.String) })\n`
       const exempt = A.filter(exemptions, (one) => one.file === spreadsheet)
       strictEqual(exempt.length, 1)

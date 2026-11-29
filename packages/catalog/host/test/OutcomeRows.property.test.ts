@@ -3,7 +3,7 @@
 // out, and a row whose item was written with no reason and nobody. What is stored is read back as any version of the
 // app wrote it, so a past import's result and its download of left-out rows still open.
 import { describe, expect, it } from "@effect/vitest"
-import { DecidedBy, maxReason, outcomeReasonOf, RowOutcome } from "@inventory/catalog-contract/Import"
+import { DecidedBy, maxReason, outcomeReasonOf, RowOutcome } from "@inventory/catalog-contract/Import/Import.read"
 import {
   OutcomeInsert,
   OutcomeRow,
@@ -14,8 +14,8 @@ import {
   RowNumber,
   storedOutcome
 } from "@inventory/catalog-host/ImportRows"
-import { maxSaid } from "@inventory/catalog-model/CellReading"
-import { PlannedRow } from "@inventory/catalog-model/Confirm"
+import { maxSaid } from "@inventory/catalog-model/Review/CellReading.rules"
+import { PlannedRow } from "@inventory/catalog-model/values/PlannedRow.value"
 import { DisplayName } from "@inventory/kernel/Text"
 import * as A from "effect/Array"
 import * as Arbitrary from "effect/Arbitrary"

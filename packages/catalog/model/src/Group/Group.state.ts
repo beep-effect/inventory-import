@@ -2,8 +2,13 @@
 // `GroupState.Decided`, `GroupState.guards.Decided`.
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
-import { Change, ImportKey, Label, Patch, Rows, Step } from "../Review/Change.schema.ts"
-import { Size } from "./Size.schema.ts"
+import { Change } from "../values/Change.value.ts"
+import { ImportKey } from "../values/ImportKey.id.ts"
+import { Label } from "../values/Label.value.ts"
+import { Patch } from "../values/Patch.value.ts"
+import { Rows } from "../values/Rows.value.ts"
+import { Step } from "../values/Step.value.ts"
+import { Size } from "../values/Size.value.ts"
 
 /**
  * The fields an act on a group is decided with, as its event says them and its state keeps them.
@@ -48,11 +53,11 @@ export class Untouched extends S.Opaque<Untouched, { readonly brand: unique symb
  * **Example** (Decided in force, then taken back)
  *
  * ```ts
- * import * as Change from "../Review/Change.schema.ts"
+ * import * as ImportKey from "../values/ImportKey.id.ts"
  * import * as GroupState from "./Group.state.ts"
  *
  * const decided = GroupState.Decided.make({
- *   importId: Change.ImportKey.make("imp-1"),
+ *   importId: ImportKey.ImportKey.make("imp-1"),
  *   organizationId: "org-1",
  *   change: 5,
  *   by: "ana",

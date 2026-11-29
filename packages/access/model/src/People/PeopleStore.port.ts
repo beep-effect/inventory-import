@@ -4,8 +4,8 @@
  *
  * @packageDocumentation
  */
-import { Person } from "@inventory/access-contract/Person"
-import type { AccountEmail } from "@inventory/access-contract/SessionState"
+import { Person } from "@inventory/access-contract/People/Person.read"
+import type { AccountEmail } from "@inventory/access-contract/Session/SessionState.read"
 import type { Activity } from "@inventory/kernel/Activity"
 import { type MemberId, type OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"

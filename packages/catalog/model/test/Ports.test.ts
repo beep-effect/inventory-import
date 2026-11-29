@@ -2,8 +2,8 @@
 // not compile where it is registered.
 import { describe, expect, it } from "@effect/vitest"
 import { expectTypeOf } from "vitest"
-import { handlersOf } from "@inventory/catalog-model/Ports"
-import { ImportStore } from "@inventory/catalog-model/ImportStore"
+import { handlersOf } from "@inventory/catalog-model/Catalog.ports"
+import { ImportStore } from "@inventory/catalog-model/Import/ImportStore.port"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 

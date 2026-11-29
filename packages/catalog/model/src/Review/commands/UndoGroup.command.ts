@@ -18,7 +18,10 @@ import {
   ReviewMovedOn
 } from "../../Import/Import.rejection.ts"
 import * as ImportState from "../../Import/Import.state.ts"
-import { Change, ImportKey, Step, UNDO_LABEL } from "../Change.schema.ts"
+import { Change } from "../../values/Change.value.ts"
+import { ImportKey } from "../../values/ImportKey.id.ts"
+import { Step } from "../../values/Step.value.ts"
+import { UNDO_LABEL } from "../../values/Label.value.ts"
 import { DecidedBeforeTheConfirm, GroupedAfter, NotYourStep } from "../Review.rejection.ts"
 
 /**

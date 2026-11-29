@@ -1,7 +1,7 @@
 import type { SaveAnswer } from "./support/catalog.ts"
-import { Suggestion, suggestedByRule } from "@inventory/catalog-contract/Suggestion"
-import { RowId, SuggestionId } from "@inventory/catalog-contract/Ids"
-import { ItemFields, active } from "@inventory/catalog-contract/Item"
+import { Suggestion, suggestedByRule } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
+import { RowId, SuggestionId } from "@inventory/catalog-contract/Catalog.id"
+import { ItemFields, active } from "@inventory/catalog-contract/Item/Item.read"
 import * as BigDecimal from "effect/BigDecimal"
 import type { ReviewColumn } from "@inventory/review/ReviewTypes"
 import { assertTrue } from "@effect/vitest/utils"
@@ -26,11 +26,11 @@ import {
   type SaveRequest,
   decisionFromFlags,
   type SavedDecisions
-} from "@inventory/catalog-contract/Decision"
-import { ImportId } from "@inventory/catalog-contract/Ids"
-import type { ImportView } from "@inventory/catalog-contract/Import"
-import { AlreadyImported } from "@inventory/catalog-contract/ImportRejection"
-import { StagedTable } from "@inventory/catalog-contract/Staged"
+} from "@inventory/catalog-contract/Import/Decision.payload"
+import { ImportId } from "@inventory/catalog-contract/Catalog.id"
+import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
+import { AlreadyImported } from "@inventory/catalog-contract/Import/Import.rejection"
+import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { DraftEvent, type RowChanges, settled } from "../src/Draft.state.ts"
 import { giveView, importTable, importView, importViewShown } from "../src/Imports.atoms.ts"
 import {

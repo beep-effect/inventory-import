@@ -16,8 +16,8 @@ import {
   type ItemFields,
   stockingOf,
   UnitCost
-} from "@inventory/catalog-contract/Item"
-import { noHistory, type Review, review } from "@inventory/catalog-model/Review"
+} from "@inventory/catalog-contract/Item/Item.read"
+import { noHistory, type Review, review } from "@inventory/catalog-model/Review/Review.rules"
 import { stage, textFile } from "./support/files.ts"
 
 const head =

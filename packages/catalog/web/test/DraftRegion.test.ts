@@ -19,9 +19,9 @@ import {
   type SavedDecisions,
   type SaveRequest,
   decisionFromFlags
-} from "@inventory/catalog-contract/Decision"
-import { ImportId } from "@inventory/catalog-contract/Ids"
-import type { ImportView } from "@inventory/catalog-contract/Import"
+} from "@inventory/catalog-contract/Import/Decision.payload"
+import { ImportId } from "@inventory/catalog-contract/Catalog.id"
+import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { draftOf } from "../src/Draft.atoms.ts"
 import { DraftEvent } from "../src/Draft.state.ts"
 import { importView, importViewShown } from "../src/Imports.atoms.ts"

@@ -12,3 +12,140 @@ args = ["@playwright/mcp@0.0.85", "--headless", "--isolated", "--viewport-size",
 # Better Auth's hosted documentation server (search and read only). Not used unless a task needs sign-in.
 [mcp_servers.better-auth]
 url = "https://mcp.better-auth.com/mcp"
+
+# Skills live in .agents/skills (linked into .claude/skills and .codex/skills); each is switched on by name, as in
+# beep-effect's .codex/config.toml.
+[skills]
+include_instructions = true
+
+[[skills.config]]
+name = "adhd"
+enabled = true
+
+[[skills.config]]
+name = "better-auth-best-practices"
+enabled = true
+
+[[skills.config]]
+name = "better-auth-security-best-practices"
+enabled = true
+
+[[skills.config]]
+name = "create-auth"
+enabled = true
+
+[[skills.config]]
+name = "create-beep-app"
+enabled = true
+
+[[skills.config]]
+name = "crispen"
+enabled = true
+
+[[skills.config]]
+name = "design-taste-frontend"
+enabled = true
+
+[[skills.config]]
+name = "diagnosing-bugs"
+enabled = true
+
+[[skills.config]]
+name = "effect-first-development"
+enabled = true
+
+[[skills.config]]
+name = "email-and-password-best-practices"
+enabled = true
+
+[[skills.config]]
+name = "grilling"
+enabled = true
+
+[[skills.config]]
+name = "grill-me"
+enabled = true
+
+[[skills.config]]
+name = "grill-with-docs"
+enabled = true
+
+[[skills.config]]
+name = "in-your-own-words"
+enabled = true
+
+[[skills.config]]
+name = "okf-open-knowledge-format"
+enabled = true
+
+[[skills.config]]
+name = "ontology-architect"
+enabled = true
+
+[[skills.config]]
+name = "ontology-conceptualizer"
+enabled = true
+
+[[skills.config]]
+name = "ontology-curator"
+enabled = true
+
+[[skills.config]]
+name = "ontology-foundational-auditor"
+enabled = true
+
+[[skills.config]]
+name = "ontology-mapper"
+enabled = true
+
+[[skills.config]]
+name = "ontology-requirements"
+enabled = true
+
+[[skills.config]]
+name = "ontology-scout"
+enabled = true
+
+[[skills.config]]
+name = "ontology-validator"
+enabled = true
+
+[[skills.config]]
+name = "organization-best-practices"
+enabled = true
+
+[[skills.config]]
+name = "portless"
+enabled = true
+
+[[skills.config]]
+name = "quality-review-fix-loop"
+enabled = true
+
+[[skills.config]]
+name = "schema-first-development"
+enabled = true
+
+[[skills.config]]
+name = "shadcn"
+enabled = true
+
+[[skills.config]]
+name = "sparql-expert"
+enabled = true
+
+[[skills.config]]
+name = "teach"
+enabled = true
+
+[[skills.config]]
+name = "turborepo"
+enabled = true
+
+[[skills.config]]
+name = "two-factor-authentication-best-practices"
+enabled = true
+
+[[skills.config]]
+name = "unslop"
+enabled = true
