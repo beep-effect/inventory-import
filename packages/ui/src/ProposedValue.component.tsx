@@ -6,6 +6,7 @@
  */
 
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 
 import { cn } from "cn"
 import { ArrowRightIcon, CheckIcon, CircleHelpIcon, SparklesIcon } from "lucide-react"
@@ -89,7 +90,7 @@ export function ProposedValue(props: {
       <del
         className="min-w-0 truncate text-muted-foreground decoration-muted-foreground/70"
         // Cut short in a narrow cell, the old value is still one hover away.
-        title={typeof props.from === "string" ? props.from : undefined}
+        title={P.isString(props.from) ? props.from : undefined}
       >
         <span className="sr-only">was </span>
         {props.from}

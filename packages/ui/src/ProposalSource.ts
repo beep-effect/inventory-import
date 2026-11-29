@@ -8,54 +8,80 @@
 
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
-/** Who prepared a change: a fixed rule, a model, or the person. `undefined` when the caller did not say. */
-export type ProposalSource = "rule" | "model" | "person"
 
-/** The words for one source: a short tag, the hidden words beside a mark, and the tooltip on it. */
-export type SourceWords = {
-  /** One word after a value or on a badge ("Rule", "Model"). */
-  readonly tag: string
-  /** Read by a screen reader after the value ("suggested by the model"). */
-  readonly hidden: string
-  /** The tooltip on the mark beside a value. */
-  readonly tip: string
+import { LiteralKit } from "@beep/schema/LiteralKit"
+/** Who prepared a change: a fixed rule, a model, or the person. `undefined` when the caller did not say. */
+const ProposalSource = LiteralKit(["rule", "model", "person"]).annotate({
+  identifier: "ProposalSource",
+  description: "Who prepared a proposed value."
+})
+type ProposalSource = typeof ProposalSource.Type
+declare namespace ProposalSource {
+  /** A proposal's source on the wire. */
+  export type Encoded = "rule" | "model" | "person"
+}
+export type { ProposalSource }
+
+const Confidence = LiteralKit(["high", "medium", "low"]).annotate({
+  identifier: "Confidence",
+  description: "How sure the source is of its proposal."
+})
+declare namespace Confidence {
+  /** A proposal's confidence on the wire. */
+  export type Encoded = "high" | "medium" | "low"
 }
 
+/** The short tag, accessible words and tooltip for one attribution source. */
+class SourceWords extends S.Opaque<SourceWords, { readonly brand: unique symbol }>()(
+  S.Struct({
+    tag: S.String.annotateKey({ description: "The short tag shown beside a proposal" }),
+    hidden: S.String.annotateKey({ description: "Attribution read aloud beside a proposal" }),
+    tip: S.String.annotateKey({ description: "Attribution shown on hover" })
+  }).annotate({ description: "The words for one proposal source." })
+) {}
+declare namespace SourceWords {
+  /** The three plain text fields of the attribution copy. */
+  export interface Encoded {
+    readonly tag: string
+    readonly hidden: string
+    readonly tip: string
+  }
+}
+export type { SourceWords }
+
 const known: Readonly<Record<ProposalSource, SourceWords>> = {
-  rule: {
+  rule: SourceWords.make({
     tag: "Rule",
     hidden: "read by a rule",
     tip: "Read by a fixed rule from the file. Check it before you accept"
-  },
-  model: { tag: "Model", hidden: "suggested by the model", tip: "Suggested by the model, not by a fixed rule" },
-  person: { tag: "You", hidden: "typed or chosen by you", tip: "Typed or chosen by you" }
+  }),
+  model: SourceWords.make({
+    tag: "Model",
+    hidden: "suggested by the model",
+    tip: "Suggested by the model, not by a fixed rule"
+  }),
+  person: SourceWords.make({ tag: "You", hidden: "typed or chosen by you", tip: "Typed or chosen by you" })
 }
 
 /** The words when the caller did not say who made the suggestion: true whoever it was. */
-export const unknownSource: SourceWords = {
+export const unknownSource: SourceWords = SourceWords.make({
   tag: "Suggested",
   hidden: "a suggestion",
   tip: "A suggestion. Check it before you accept"
-}
+})
 
 /** The source and confidence carried by a suggestion's presentation. */
 export class ProposalAttribution extends S.Opaque<ProposalAttribution, { readonly brand: unique symbol }>()(
   S.Struct({
-    by: S.Literals(["rule", "model", "person"]).pipe(
-      S.annotateKey({ description: "Who made the suggestion" }),
-      S.OptionFromOptionalKey
-    ),
-    confidence: S.Literals(["high", "medium", "low"]).pipe(
-      S.annotateKey({ description: "How sure its source is" }),
-      S.OptionFromOptionalKey
-    )
+    by: ProposalSource.pipe(S.annotateKey({ description: "Who made the suggestion" }), S.OptionFromOptionalKey),
+    confidence: Confidence.pipe(S.annotateKey({ description: "How sure its source is" }), S.OptionFromOptionalKey)
   }).annotate({ description: "Attribution without inventing a source or confidence." })
 ) {}
 /** `ProposalAttribution` on the wire. */
 export declare namespace ProposalAttribution {
   export interface Encoded {
-    readonly by?: ProposalSource
-    readonly confidence?: "high" | "medium" | "low"
+    readonly by?: ProposalSource.Encoded
+    readonly confidence?: Confidence.Encoded
   }
 }
 
