@@ -23,7 +23,6 @@
  */
 "use client"
 
-import * as A from "effect/Array"
 import { useAtomMount, useAtomValue } from "@effect/atom-react"
 import { cn } from "cn"
 import * as A from "effect/Array"
