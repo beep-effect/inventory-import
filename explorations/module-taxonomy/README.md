@@ -400,3 +400,5 @@ rest of 6, and 7, are open.
   `errors`, `stack`, `browser`, `hook`, `data`, `component`, `vocab`, `layer`, `main`), a library's file named for its
   module and a vendored one not asked, the CLI's checks as `.check.ts` and its commands' bodies as `.task.ts`,
   `.rules.ts` as functions that ask for no service, and six barrels removed.
+- 2026-11-29: decision 34, from the census' reading for 25e: `machine` merges into `state`, `controller`'s three
+  files become `.atoms.ts` and `.rules.ts`, `keys` merges into `data`.

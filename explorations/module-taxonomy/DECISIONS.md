@@ -14,10 +14,28 @@ agent's, made from his answers beside it, and his to overturn.
 ## Open
 
 None. Decisions 6 and 7 and the home of a model's merged Live were answered on 2026-11-27, after the review loop,
-decisions 14 to 21 on 2026-11-28, decisions 22 and 23, the first raised by him, the same day, and decisions 24 to 33 on
+decisions 14 to 21 on 2026-11-28, decisions 22 and 23, the first raised by him, the same day, and decisions 24 to 34 on
 2026-11-29.
 
 ## Answered
+
+### 2026-11-29: decision 34, three kinds with nothing of their own to check
+
+Asked by dialog after decision 25e reached the census ([research 02](research/02-the-census.md), "Each kind outside
+a model"): three questions, the recommended option first. He chose the recommended option in each.
+
+- **34a. `machine`.** Question: its 3 files in `catalog/web` use no state-machine library; each exports tagged
+  unions of states and the functions over them (`Upload.machine.ts`, 136 lines). What happens to the kind? Answer:
+  "Merge into state". `Upload.machine.ts`, `Conversation.machine.ts` and `Draft.machine.ts` become `.state.ts` and
+  the row goes. Rejected: "Keep the machine row" and "Only the two small ones".
+- **34b. `controller`.** Question: its 3 files hold three different things. What happens to the kind? Answer:
+  "Rename all three". `Upload.controller.ts` becomes `Upload.atoms.ts`, `ImportReview.controller.ts` becomes
+  `ImportReview.rules.ts`, the client's `SayError.controller.ts` becomes `SayError.rules.ts`, and the row goes. The
+  web layer then holds `.rules.ts`. Rejected: "Keep the controller row" and "Rename two, keep SayError".
+- **34c. `keys`.** Question: its 2 files are each one exported record of reactivity keys (`Access.keys.ts`, 14
+  lines). What happens to the kind? Answer: "Merge into data". Both become `.data.ts`, the web layer holds `data`,
+  and the row goes. Rejected: "Keep the keys row".
+- Reverse, each: put the row back in `Kinds.schema.ts` and rename the files back; no export key is involved.
 
 ### 2026-11-29: decisions 26 to 33, the new kinds and the rules of the `.rules.ts` files
 

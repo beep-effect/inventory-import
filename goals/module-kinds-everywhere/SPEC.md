@@ -69,7 +69,7 @@ what it did before.
   (`Kinds.schema.ts`, "A file under `internal/` is its package's own and is not asked"): no ending is required of
   it and the laws do not place it. The census still lists each one, so what hides there is counted.
 - **Answered decisions bind**: 1 to 13 as module-kinds built them, 14 to 23 as answered on 2026-11-28, 24 of 2026-11-29, 25 of
-  the same day, which replaces 5, 8a and 8c and answers 23b, and 26 to 33 of the same day. Where an entry
+  the same day, which replaces 5, 8a and 8c and answers 23b, and 26 to 34 of the same day. Where an entry
   says the agent placed it, the call is his to overturn.
 - **No model's lock changes.** `packages/catalog/model/test/Catalog.lock.json` and
   `packages/usage/model/test/Usage.lock.json` are byte for byte the same after every step. A run that needs
@@ -137,6 +137,7 @@ what it did before.
 ## Decisions
 
 - 2026-11-28: "New goal, same exploration". This packet, with module-kinds closing on its own step 4.
+- Decision 34 (`machine`, `controller` and `keys` merged into other kinds): the same file, 2026-11-29.
 - Decisions 26 to 33 (the new kinds of each family, the three rules of the `.rules.ts` files, the barrels): the same
 - Decision 25 (a kind's folder whatever the count, a pattern export key per kind, and four changes more): the same
   file, 2026-11-29.
