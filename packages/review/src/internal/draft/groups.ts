@@ -12,7 +12,7 @@ import * as O from "effect/Option"
 import type { Counts, FilterId, Fix, FixGroup, RowView } from "@inventory/review/ReviewTypes"
 import type * as A from "effect/Array"
 import { identity } from "effect/Function"
-import { originText } from "./totalCells.ts"
+import { originText } from "../schema/totalCells.ts"
 
 /** Undecided rows of one problem kind: none when the kind has no row waiting. */
 export const kindCount = (counts: Counts, kind: string): number =>

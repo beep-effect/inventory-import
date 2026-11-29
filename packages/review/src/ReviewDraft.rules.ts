@@ -52,7 +52,7 @@ import type { Fixable, Recheck } from "./internal/draft/standing.ts"
 import { columnFor, kindsOf, reasonOf } from "./internal/draft/words.ts"
 
 // Handed on under this path from the package's own parts (`internal/draft/`), so every caller reads this one module.
-export { TotalCells, totalCells } from "./internal/draft/totalCells.ts"
+export { TotalCells, totalCells } from "./internal/schema/totalCells.ts"
 export { emptyState, fromDraft, proposing, restored, saved, toDraft } from "./internal/draft/state.ts"
 export { fixableBy, leftOutByPerson, leftOutForKept, rowName, viewRows } from "./internal/draft/standing.ts"
 export { kindCount, spellingOf, variantsText, visible, waitingGroups } from "./internal/draft/groups.ts"

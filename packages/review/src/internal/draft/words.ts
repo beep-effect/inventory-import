@@ -21,7 +21,7 @@ import * as A from "effect/Array"
 import * as R from "effect/Record"
 import { identity } from "effect/Function"
 import { rowName } from "./standing.ts"
-import { TotalCells } from "./totalCells.ts"
+import { TotalCells } from "../schema/totalCells.ts"
 
 /** What the import will carry, by how each row got ready: the lines of the confirm step. */
 export function importSummary(
