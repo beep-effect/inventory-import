@@ -13,8 +13,27 @@ agent's, made from his answers beside it, and his to overturn.
 
 ## Open
 
-None. Decisions 6 and 7 and the home of a model's merged Live were answered on 2026-11-27, after the review loop,
-and decisions 14 to 21 on 2026-11-28.
+One, raised by him on 2026-11-28 and not answered. Decisions 6 and 7 and the home of a model's merged Live were
+answered on 2026-11-27, after the review loop, and decisions 14 to 21 on 2026-11-28.
+
+**22. A value's ending and its folder.** His words: "To me these are remeniscent of 'value objects' in DDD I'm
+wondering if a .value.ts would be better than `.schema.ts` & whether a folder based structure like what we have in
+beep-effect for example would be better for these kinds of concepts", of `Review/Change.schema.ts` and
+`Group/Size.schema.ts`, with `packages/law-practice/domain/src/values` of beep-effect as the folder he means (53
+entries, one value each).
+
+- What is there: 44 `.schema.ts` files in the workspace, 4 of them in a model (catalog's `Change`, `Level` and
+  `Size`, usage's `Id`). The registry's `schema` row already says "value schemas", and `id` is a kind beside it.
+  `Change.schema.ts` holds eleven values, two of them branded ids, and is the file that makes `Import/`, `Row/` and
+  `Group/` import `Review/` (the catalog-model note, "What was left as it was").
+- Options, the agent's recommendation first, none of them his: (a) `.value.ts` as a kind of a model and a contract
+  only, one value to a file named for it, with what is worked out of it; `.schema.ts` stays for a schema that is no
+  value object (a wire shape, a tool's input, a registry). A module with more than five takes a `values/` folder by
+  decision 8's count, and a value several modules read sits in the model's own `values/`. (b) `.value.ts` everywhere
+  `.schema.ts` is, 44 renames. (c) A `values/` folder in every model whatever the count, as beep-effect has. (d) As
+  it is.
+- Blocks nothing before the goal `module-kinds-everywhere`'s step 4, where new kinds are his.
+
 
 Decisions 1, 3, 4 and 5 were answered on 2026-11-27 and are under "Answered"; he replaced his answer to 1 the same
 day and then answered 2. He raised 8 to 11 (kind folders, the blocks to come, hosts and surfaces, sealed values) and

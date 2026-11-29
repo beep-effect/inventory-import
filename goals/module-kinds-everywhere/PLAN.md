@@ -50,6 +50,8 @@ common.
 ## Benjamin's
 
 - Step 4, when the census is in.
+- Decision 22, open: whether a value takes `.value.ts` and a folder
+  ([DECISIONS](../../explorations/module-taxonomy/DECISIONS.md), "Open"). No value's file is renamed before it.
 - Which goal moves first on a package where the uptake goal has a branch open, when a step meets one.
 
 ## What the first count left unchecked
