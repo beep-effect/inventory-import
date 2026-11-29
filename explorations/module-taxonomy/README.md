@@ -4,8 +4,8 @@ title: Module taxonomy
 description: Whether the per-unit module shape tried on RPCs in beep-effect (one unit, role-named files, a contract door and a handler door) gives @alchemy.run/domain blocks, and the rest of this repository, one consistent structure. A reading from source and experiments run: the whole catalog model written to the shape verifies against the package's lock, with one trial block of each kind to come, and a registry of kinds refuses sixteen of the two contexts' 173 files.
 status: graduated
 stage: graduated
-next: the goal `module-kinds` builds it, first slice the registry, `block-files` reading it and the nine ports; before its step 8 he says which goal moves `packages/catalog/model` first
-goals: [module-kinds]
+next: the goal `module-kinds-everywhere` takes the structure to every package, its usage split and its census first; `module-kinds` has its step 4 left
+goals: [module-kinds, module-kinds-everywhere]
 ---
 
 # Module taxonomy
@@ -379,3 +379,13 @@ rest of 6, and 7, are open.
   brief; its first slice is the registry, `block-files` reading it and the nine ports.
 - 2026-11-27: the goal's step 7 met his ruling of 2026-11-26 that `ItemsOfRow` is never a `.context.ts`. He kept
   `.reference.ts` as a kind; decision 7 is corrected and no file is renamed for it.
+- 2026-11-28: he asked whether a goal migrates every package to the structure. None did. He chose a second goal from
+  this packet, [module-kinds-everywhere](../../goals/module-kinds-everywhere/SPEC.md), and answered decisions 14 to
+  21: the registry reaches every package, a library's file is named for its module, the `.rules.ts` files are
+  classified, a one-off ending is renamed unless he adds its kind, a model's block files carry `@category` and
+  `@since`, the uptake goal builds into the registry's homes, and the new goal splits usage's `Allowance`.
+- 2026-11-28: he raised and answered decision 22: a value of a model or a contract is one to a file ending
+  `.value.ts`, in a `values/` folder by decision 8's count or at the model's root when several modules read it.
+- 2026-11-28: [research 01](research/01-the-values-of-the-models.md) counted 153 values in the models and contracts
+  where decision 22 had been asked with four files. He answered decision 23: a single-reader value stays in its
+  file, the models' values move first, an id keeps `.id.ts` one to a file, a record of fields is no value.

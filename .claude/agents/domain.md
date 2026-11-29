@@ -48,13 +48,26 @@ library file is cited as `node_modules/@alchemy.run/domain/src/<File>.ts:<line>`
 
 ## The whole library on one page
 
+**Where a file lives is the registry's word, not this page's and not the brief's** (his answer of 2026-11-28,
+`goals/alchemy-domain-uptake/SPEC.md`, Constraints). The registry is
+`packages/tooling/tool/cli/src/commands/Laws/Kinds.schema.ts`; the design is `explorations/module-taxonomy/BRIEF.md`
+and its decisions, and `packages/catalog/model/src` is the worked example. One event to `<Tag>.event.ts` exporting
+`Event` and `evolve`; one command to `<Tag>.command.ts` exporting `Command`, `decide` and the rejections only it
+returns; each read as a namespace named for its stem (`ImportStaged.Event`, `StageImport.decide`), never by a named
+import of `Event` or `Command`. A state in `<Noun>.state.ts`, the rules of a step in `<Noun>.transition.ts`, a
+tagged union in `<Union>.union.ts`, so an aggregate's or a decision's file is a listing. More than five commands or
+events in a module go in `commands/` or `events/`; no `index.ts`. Every export of a block file carries `@category`
+and `@since`. An inventory item or a sketch of the brief that says otherwise is rewritten to these homes in your
+brief, and you say so in your hand-back. You build new blocks; a file that exists is moved by the goal
+`module-kinds-everywhere`, not by you.
+
 `Domain` is `import * as Domain from "@alchemy.run/domain"`; a subpath is `@alchemy.run/domain/<Name>`. "Here" is where
 the block lives under decision 32 (a context's `model` package, one folder per aggregate) and the suffix the files
 already there use (`Catalog.api.ts`, `Actor/Session.middleware.ts`); for a kind with no file yet, the library's own
 suffix (`.view.ts`, `.query.ts`, `.projection.ts`, `.stream.ts`, `.policy.ts`, `.saga.ts`, `.external.ts`,
 `.rewrite.ts`, `.compaction.ts`). `bun run beep laws block-files` holds every kind to its file: a model in
-`.model.ts` with its relations, an aggregate in `.aggregate.ts`, a decision in `.decision.ts`, a command with its events
-and rejections in `.command.ts` or in the file of the aggregate or decision that decides it, an event beside the view
+`.model.ts` with its relations, an aggregate in `.aggregate.ts`, a decision in `.decision.ts`, a command with its
+`decide` and its own rejections in `.command.ts`, an event with its `evolve` in `.event.ts` or beside the view
 or stream that emits it, a rejection beside the saga that fails with it, a shared rejection in `.rejection.ts`, a
 request context in `.context.ts`, and no port in any of those files. A contract package declares no block of the
 library but a command, with its events and rejections, in `.command.ts` and an external system in `.external.ts`, and
@@ -64,9 +77,9 @@ those two files hold nothing else, ports and middleware included. A payload sche
 
 | Block | What it is | Declared with | Here | Checked by |
 | --- | --- | --- | --- | --- |
-| Event | A fact recorded | `Domain.Event(tag, fields, annotations?)` | With its command, in the aggregate's or decision's file | Stories; a mutant per field |
-| Rejection | A typed refusal | `Domain.Rejection(tag, fields, annotations?)`; takes `httpApiStatus` | Same | A story per refusal |
-| Command | A request to change one aggregate | `Domain.Command(tag, { input?, middleware?, events?, rejects?, reply? }, annotations?)` | Same | A story accepted, one per rejection; a `sometimes` rule |
+| Event | A fact recorded | `Domain.Event(tag, fields, annotations?)` | `<Tag>.event.ts`, with its `evolve` | Stories; a mutant per field |
+| Rejection | A typed refusal | `Domain.Rejection(tag, fields, annotations?)`; takes `httpApiStatus` | Its command's file; `<Noun>.rejection.ts` when several commands return it | A story per refusal |
+| Command | A request to change one aggregate | `Domain.Command(tag, { input?, middleware?, events?, rejects?, reply? }, annotations?)` | `<Tag>.command.ts`, with its `decide` | A story accepted, one per rejection; a `sometimes` rule |
 | Aggregate | One instance decides its commands, one at a time | `Domain.Aggregate(name, { id, state, initial, commands?, keyOf?, events?, decide?, evolve, invariants?, transitions?, reply? }, annotations?)` | `<Noun>/<Noun>.aggregate.ts` | `Prove.report`, `Verify`, mutants |
 | Invariant, transition | A rule of every state; a rule of every change | `invariants: { Name: (state) => boolean }` on an aggregate; `transitions: { Name: ({ before, after, command, events }) => boolean \| Effect<boolean> }` on an aggregate or a decision (a decision has no `invariants`; its `before` and `after` hold each read's state by name) | In that file | Proved; the lock keeps the text |
 | Decision | One command decided across several instances, all or none | `Domain.Decision(command, { reads, keyOf, decide, transitions?, reply? }, annotations?)` | `Review/<Name>.decision.ts` | `Prove.decisionReport`, `missingRules` |

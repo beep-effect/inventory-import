@@ -226,4 +226,6 @@ Comments are for the next person who has to change this, not for the compiler.
   must not break (see `packages/access/host/src/AccessTest.test-layer.ts`).
 - **React components**: one line on what the person does with it. Document a prop only when its name is not enough.
 - Explain *why*, and what was rejected. No commented-out code, no `TODO` without a name and a reason, no
-  `@since`, `@category` or `@author` tags: there is no doc pipeline here to read them.
+  `@author` tag. `@category` and `@since` are written on every export of a model's block files (an event, a
+  command, a state, a transition, a union, an aggregate, a decision and the rest of the kinds a model holds) and
+  nowhere else: his answer of 2026-11-28 (`explorations/module-taxonomy/DECISIONS.md`, decision 18).

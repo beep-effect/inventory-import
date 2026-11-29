@@ -26,6 +26,13 @@ A step is one move of [the brief](../../explorations/alchemy-domain/BRIEF.md). A
 | 10 | 10: the history and the mirror | 2: host-34, ops-10 | 2 XL | move 9; decision 55 | todo |
 | 11 | none: against an answered decision, or no move | 12: catalog-48, host-35, ops-11, ops-12, ops-13, tests-39, tests-40, tests-41, tests-42, usage-12, usage-13, web-43 | 3 S, 8 M, 1 L | a new decision of his for nine of them; nothing for tests-40, tests-41 and tests-42 (scratchpad tooling) | todo |
 
+## Homes
+
+Since 2026-11-28 a file's home is the registry's ([SPEC](SPEC.md), Constraints). The inventory's paths that were
+renamed are rewritten; its line numbers and the shape its "Becomes" gives a block are as written on 2026-11-26, so
+every item is read against the code before its brief is written. The files that exist are moved by
+[module-kinds-everywhere](../module-kinds-everywhere/PLAN.md), never by an item of this goal.
+
 ## Build first
 
 Three items need nothing but his word that they count as part of the model already on main: each is small, touches no screen and changes no sentence a person reads.
