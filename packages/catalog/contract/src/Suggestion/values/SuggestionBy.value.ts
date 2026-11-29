@@ -1,0 +1,42 @@
+// Who made a suggestion: a language model, named, or a fixed rule. A union and its cases are one value, with its
+// constructors.
+import * as Tuple from "effect/Tuple"
+import * as S from "effect/Schema"
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+/** Who made a suggestion: a language model, or a fixed rule. */
+export const SuggestionByKind = LiteralKit(["model", "rule"]).annotate({
+  identifier: "SuggestionByKind",
+  description: "Who suggested it: a language model, or a rule"
+})
+/** The decoded value of `SuggestionByKind`. */
+export type SuggestionByKind = typeof SuggestionByKind.Type
+
+class SuggestedByModel extends S.Opaque<SuggestedByModel, { readonly brand: unique symbol }>()(
+  S.Struct({
+    kind: S.tag("model"),
+    model: S.String.check(S.isMinLength(1), S.isMaxLength(200)).pipe(
+      S.annotateKey({ description: "The model that suggested it, as the provider reported it" })
+    )
+  }).annotate({ identifier: "SuggestedByModel", description: "A language model suggested it" })
+) {}
+
+class SuggestedByRule extends S.Opaque<SuggestedByRule, { readonly brand: unique symbol }>()(
+  S.Struct({ kind: S.tag("rule") }).annotate({
+    identifier: "SuggestedByRule",
+    description: "A fixed rule suggested it"
+  })
+) {}
+
+/** Who made a suggestion: a model, named, or a rule. */
+export const SuggestionBy = SuggestionByKind.mapMembers(() => Tuple.make(SuggestedByModel, SuggestedByRule)).pipe(
+  S.annotate({ identifier: "SuggestionBy", description: "Who suggested it: a model, named, or a rule" }),
+  S.toTaggedUnion("kind")
+)
+/** The decoded value of `SuggestionBy`. */
+export type SuggestionBy = typeof SuggestionBy.Type
+
+/** Suggested by `model`. */
+export const suggestedByModel = (model: string): SuggestionBy => SuggestedByModel.make({ model })
+/** Suggested by a rule. */
+export const suggestedByRule: SuggestionBy = SuggestedByRule.make({})

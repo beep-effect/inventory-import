@@ -7,19 +7,23 @@
 // projection that writes a group's rows) lays the same patch, this one.
 import {
   decisionOf,
-  hasKeep,
   nothingDecided,
+  RowDecision,
+  type SavedDecisions
+} from "@inventory/catalog-contract/Import/Decision.payload"
+import {
+  hasKeep,
   placeKept,
   placeLeftOut,
   placeOpen,
-  RowDecision,
-  RowPlace,
-  type SavedDecisions,
+  RowPlace
+} from "@inventory/catalog-contract/Import/values/RowPlace.value"
+import {
   StoredChoiceKind,
   storedKeep,
   storedReplace
-} from "@inventory/catalog-contract/Import/Decision.payload"
-import { fields } from "@inventory/catalog-contract/Staging/Staged.read"
+} from "@inventory/catalog-contract/Import/values/StoredChoice.value"
+import { fields } from "@inventory/catalog-contract/values/Field.value"
 import * as A from "effect/Array"
 import { dual, identity } from "effect/Function"
 import * as HashSet from "effect/HashSet"

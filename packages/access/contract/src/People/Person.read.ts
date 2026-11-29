@@ -10,7 +10,7 @@ import { DisplayName, Instant } from "@inventory/kernel/Text"
 import { nullAsNone } from "@inventory/kernel/Wire"
 import * as S from "effect/Schema"
 import { $AccessContractId } from "../internal/identity.ts"
-import { AccountEmail } from "../Session/SessionState.read.ts"
+import { AccountEmail } from "../values/AccountEmail.value.ts"
 
 const $I = $AccessContractId.create("People/Person")
 

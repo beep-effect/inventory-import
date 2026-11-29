@@ -1,4 +1,3 @@
-import { LiteralKit } from "@beep/schema/LiteralKit"
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as BigDecimal from "effect/BigDecimal"
@@ -6,8 +5,16 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
-import { categories, Category, maxCount, StoredItem, UnitCost, Uom, uoms } from "./Item.read.ts"
-import { ItemSearchText } from "./ItemSearch.read.ts"
+import { StoredItem } from "./Item.read.ts"
+import { categories, Category } from "../values/Category.value.ts"
+import { maxCount } from "./values/Count.value.ts"
+import { FilterOperator } from "./values/FilterOperator.value.ts"
+import { FilterVariant } from "./values/FilterVariant.value.ts"
+import { ItemFilterColumn } from "./values/ItemFilterColumn.value.ts"
+import { ItemSearchText } from "./values/ItemSearchText.value.ts"
+import { ItemSortColumn } from "./values/ItemSortColumn.value.ts"
+import { UnitCost } from "./values/UnitCost.value.ts"
+import { Uom, uoms } from "./values/Uom.value.ts"
 import { nullAsNone } from "@inventory/kernel/Wire"
 
 // ONE QUESTION ABOUT THE ITEMS: which page, in what order, and narrowed how. The table on the Items page asks
@@ -17,25 +24,6 @@ import { nullAsNone } from "@inventory/kernel/Wire"
 //
 // The one thing not to break: a column is named only by an id from the lists below. The server turns an id into a
 // column through a fixed table and a value into a bound parameter; nothing the browser sends is ever SQL.
-
-/** The columns the Items table can be sorted by, by the id the table gives each. */
-export const itemSortColumns = [
-  "name",
-  "sku",
-  "category",
-  "uom",
-  "unitCost",
-  "quantityOnHand",
-  "reorderPoint",
-  "firstReceivedOn",
-  "createdAt"
-] as const
-/** A column the Items table can be sorted by. */
-export const ItemSortColumn = LiteralKit(itemSortColumns).annotate({
-  description: "A column the Items table can be sorted by"
-})
-/** The decoded value of `ItemSortColumn`: a column the Items table can be sorted by. */
-export type ItemSortColumn = typeof ItemSortColumn.Type
 
 /**
  * How each column that can be filtered is compared: `text` is searched, `select` is one of a fixed list, and
@@ -53,67 +41,8 @@ export const itemFilterVariants = {
   quantityOnHand: "number",
   unitCost: "number"
 } as const
-/** A column the Items table can be filtered by. */
-export const ItemFilterColumn = LiteralKit([
-  "name",
-  "sku",
-  "description",
-  "category",
-  "uom",
-  "isActive",
-  "lotTracked",
-  "quantityOnHand",
-  "unitCost"
-]).annotate({
-  description: "A column the Items table can be filtered by"
-})
-/** The decoded value of `ItemFilterColumn`: a column the Items table can be filtered by. */
-export type ItemFilterColumn = typeof ItemFilterColumn.Type
-
-/** The comparisons the data table kit can ask for. Which of them a column honours depends on its variant. */
-export const FilterOperator = LiteralKit([
-  "iLike",
-  "notILike",
-  "eq",
-  "ne",
-  "inArray",
-  "notInArray",
-  "isEmpty",
-  "isNotEmpty",
-  "lt",
-  "lte",
-  "gt",
-  "gte",
-  "isBetween"
-]).annotate({ description: "The comparisons the data table kit can ask for" })
-/** The decoded value of `FilterOperator`: the comparisons the data table kit can ask for. */
-export type FilterOperator = typeof FilterOperator.Type
-
-/** What kind of value a filter carries, as the data table kit names it. */
-export const FilterVariant = LiteralKit(["text", "number", "date", "boolean", "select"]).annotate({
-  description: "What kind of value a filter carries, as the data table kit names it"
-})
-/** The decoded value of `FilterVariant`: what kind of value a filter carries, as the data table kit names it. */
-export type FilterVariant = typeof FilterVariant.Type
-
-/** The variants the Items table's own columns have (`itemFilterVariants`): it has no date and no boolean column. */
-export const ItemFilterVariant = FilterVariant.pick(["text", "select", "number"]).annotate({
-  description: "How a column of the Items table is compared: searched text, one of a list, or a number"
-})
-/** The decoded value of `ItemFilterVariant`. */
-export type ItemFilterVariant = typeof ItemFilterVariant.Type
 
 const FilterText = S.String.check(S.isMaxLength(200))
-
-/**
- * A number as a person typed it into a filter's box, read without the spaces round it: "  12 " filters as 12. A box
- * that is only spaces reads as empty, which leaves that end of a range open.
- *
- * @example S.decodeUnknownOption(TypedNumberText)(" 12.50 ") // O.some("12.50")
- */
-export const TypedNumberText = S.Trim.annotate({
-  description: "A number typed into a filter, without the spaces round it"
-})
 
 /** One column of the order: its id, and whether it runs from high to low. */
 export const ItemSort = S.Struct({

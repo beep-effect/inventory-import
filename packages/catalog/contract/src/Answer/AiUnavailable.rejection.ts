@@ -1,11 +1,7 @@
-// Why no model answered: the five troubles the screens have words for, those words, and the failure an endpoint
+// Why no model answered: the words for the five troubles the screens know (`AiTrouble`), and the failure an endpoint
 // answers with (503). Plain values first, so the browser can take the sentences without the schema.
 import * as S from "effect/Schema"
-
-export const aiTroubles = ["noKey", "refused", "busy", "badAnswer", "down"] as const
-
-/** One of the five troubles: see `aiTroubles`. */
-export type ModelTrouble = (typeof aiTroubles)[number]
+import { AiTrouble, type ModelTrouble } from "./values/AiTrouble.value.ts"
 
 /**
  * The five model failures, each with what happened and what to do: the one place they are worded. A refused key or an
@@ -21,16 +17,6 @@ export const modelSentences: Readonly<Record<ModelTrouble, string>> = {
   badAnswer: "The model answered, but its answer could not be used. Nothing it said was kept; try again.",
   down: "The model is not answering right now. Try again later."
 }
-
-/** Why no model answered, in the five cases the screens have words for (`modelSentences`). */
-export const AiTrouble = S.Literals(aiTroubles).annotate({
-  description:
-    "noKey: no key, or AI turned off. refused: the key was refused or its account has no credit left (trying again " +
-    "will not help). busy: rate-limited. badAnswer: an answer that did not fit. down: anything else."
-})
-
-/** One of the `AiTrouble` names. */
-export type AiTrouble = typeof AiTrouble.Type
 
 /**
  * The model could not be used: no key, AI turned off, a provider that is down or busy, a timeout, or an answer that

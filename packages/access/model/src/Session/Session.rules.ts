@@ -4,7 +4,6 @@
  * @packageDocumentation
  */
 import {
-  type AccountEmail,
   NoOrganization,
   type OrganizationChoice,
   Ready,
@@ -12,6 +11,7 @@ import {
   SignedOut,
   type SignInFeatures
 } from "@inventory/access-contract/Session/SessionState.read"
+import type { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import type { Member } from "@inventory/kernel/Member"
 import type { Sentence } from "@inventory/kernel/Text"
 import * as O from "effect/Option"

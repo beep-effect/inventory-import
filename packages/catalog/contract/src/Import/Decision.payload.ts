@@ -7,11 +7,13 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Tuple from "effect/Tuple"
 import * as S from "effect/Schema"
-import { LiteralKit } from "@beep/schema/LiteralKit"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaTransformation from "effect/SchemaTransformation"
-import { RowId, rowIdPattern } from "../Catalog.id.ts"
-import { fields } from "../Staging/Staged.read.ts"
+import { RowId, rowIdPattern } from "../values/RowId.id.ts"
+import { fields } from "../values/Field.value.ts"
+import { placeKept, placeLeftOut, placeOpen, RowPlace } from "./values/RowPlace.value.ts"
+import { StoredChoice, storedKeep, storedReplace, storedUndecided } from "./values/StoredChoice.value.ts"
+import { TakenBackKind } from "./values/TakenBackKind.value.ts"
 import { emptyWhenLeftOut, nullAsNone } from "@inventory/kernel/Wire"
 
 const bounded = (max: number) => S.String.check(S.isMaxLength(max))
@@ -94,109 +96,6 @@ export type RowDecisionFlags = typeof RowDecisionFlags.Type
 export declare namespace RowDecisionFlags {
   export type Encoded = typeof RowDecisionFlags.Encoded
 }
-
-/** Where a row stands by the person's own word. */
-export const RowPlaceKind = LiteralKit(["open", "kept", "leftOut"]).annotate({
-  identifier: "RowPlaceKind",
-  description: "open: nothing said. kept: kept over the rows that share its SKU. leftOut: left out"
-})
-
-class PlaceOpen extends S.Opaque<PlaceOpen, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("open") }).annotate({
-    identifier: "PlaceOpen",
-    description: "The person has not placed the row"
-  })
-) {}
-
-class PlaceKept extends S.Opaque<PlaceKept, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("kept") }).annotate({
-    identifier: "PlaceKept",
-    description: "Kept over the other rows that share its SKU"
-  })
-) {}
-
-class PlaceLeftOut extends S.Opaque<PlaceLeftOut, { readonly brand: unique symbol }>()(
-  S.Struct({
-    kind: S.tag("leftOut"),
-    wasKept: S.Boolean.pipe(
-      S.annotateKey({ description: "True when the row had been kept before it was left out: putting it back keeps it" })
-    )
-  }).annotate({ identifier: "PlaceLeftOut", description: "Left out by the person" })
-) {}
-
-/**
- * Where a row stands by the person's own word: open, kept over its rivals, or left out (remembering a keep made
- * before). The same rule as the review region's own (`@inventory/review/ReviewDecision`), which this module cannot
- * import.
- */
-export const RowPlace = RowPlaceKind.mapMembers(() => Tuple.make(PlaceOpen, PlaceKept, PlaceLeftOut)).pipe(
-  S.annotate({ identifier: "RowPlace", description: "Where a row stands by the person's own word" }),
-  S.toTaggedUnion("kind")
-)
-/** The decoded value of `RowPlace`. */
-export type RowPlace = typeof RowPlace.Type
-
-/** Nothing said about the row's place. */
-export const placeOpen: RowPlace = PlaceOpen.make({})
-/** Kept over its rivals. */
-export const placeKept: RowPlace = PlaceKept.make({})
-/** Left out; `wasKept` remembers a keep made before. */
-export const placeLeftOut = (wasKept: boolean): RowPlace => PlaceLeftOut.make({ wasKept })
-
-/** True when the row is left out. */
-export const isLeftOut = (decision: { readonly place: RowPlace }): boolean => RowPlace.guards.leftOut(decision.place)
-
-/** True when the person kept the row over its rivals, whether or not they then left it out (the stored `kept` flag). */
-export const hasKeep = (decision: { readonly place: RowPlace }): boolean =>
-  RowPlace.guards.kept(decision.place) || (RowPlace.guards.leftOut(decision.place) && decision.place.wasKept)
-
-/** What to do with a row whose SKU is stored with other values. */
-export const StoredChoiceKind = LiteralKit(["undecided", "keep", "replace"]).annotate({
-  identifier: "StoredChoiceKind",
-  description:
-    "undecided: the person has not said. keep: the stored item stays and the row is skipped. replace: the file's row replaces it"
-})
-
-class StoredUndecided extends S.Opaque<StoredUndecided, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("undecided") }).annotate({
-    identifier: "StoredUndecided",
-    description: "The person has not said what happens to the stored item"
-  })
-) {}
-
-class StoredKeep extends S.Opaque<StoredKeep, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("keep") }).annotate({
-    identifier: "StoredKeep",
-    description: "The stored item stays; the row is skipped"
-  })
-) {}
-
-class StoredReplace extends S.Opaque<StoredReplace, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("replace") }).annotate({
-    identifier: "StoredReplace",
-    description: "The file's row replaces the stored item"
-  })
-) {}
-
-/** For a row whose SKU is stored with other values: keep the stored item, replace it, or not said yet. */
-export const StoredChoice = StoredChoiceKind.mapMembers(() =>
-  Tuple.make(StoredUndecided, StoredKeep, StoredReplace)
-).pipe(
-  S.annotate({
-    identifier: "StoredChoice",
-    description: "What to do with a row whose SKU is stored with other values"
-  }),
-  S.toTaggedUnion("kind")
-)
-/** The decoded value of `StoredChoice`. */
-export type StoredChoice = typeof StoredChoice.Type
-
-/** The person has not said. */
-export const storedUndecided: StoredChoice = StoredUndecided.make({})
-/** The stored item stays. */
-export const storedKeep: StoredChoice = StoredKeep.make({})
-/** The file's row replaces it. */
-export const storedReplace: StoredChoice = StoredReplace.make({})
 
 /** A decision's parts as its decoded and its encoded side both have them. */
 type DecisionShape = {
@@ -449,18 +348,6 @@ const madeOn = S.Record(rowKey, Revision)
     messageMissingKey:
       "Send `madeOn`: for each row in `set`, the import's revision as the screen held it when that row was decided."
   })
-
-/**
- * What kind of decision a re-match took back. accept: an accept of a field's proposal. stored: a Replace or a
- * Keep-stored. twin: a keep-one-of-two over the rows that share a SKU. undo: an undone fix of a field.
- */
-export const TakenBackKind = LiteralKit(["accept", "stored", "twin", "undo"]).annotate({
-  identifier: "TakenBackKind",
-  description:
-    "accept: an accepted proposal. stored: a Replace or Keep-stored. twin: a keep-one-of-two. undo: an undone fix"
-})
-/** The decoded value of `TakenBackKind`. */
-export type TakenBackKind = typeof TakenBackKind.Type
 
 /**
  * A decision the server did not apply because a column it rests on was matched again after it was made (Benjamin,

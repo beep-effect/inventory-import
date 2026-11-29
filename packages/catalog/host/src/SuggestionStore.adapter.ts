@@ -5,15 +5,17 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import { identity } from "effect/Function"
-import { SuggestionId, RowId, ImportId } from "@inventory/catalog-contract/Catalog.id"
+import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
+import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import {
-  SuggestionKind,
-  SuggestionByKind,
   suggestionFromStored,
   suggestionToStored,
   Suggestion
 } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
-import { Field } from "@inventory/catalog-contract/Staging/Staged.read"
+import { SuggestionKind } from "@inventory/catalog-contract/Suggestion/values/SuggestionKind.value"
+import { SuggestionByKind } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
+import { Field } from "@inventory/catalog-contract/values/Field.value"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"

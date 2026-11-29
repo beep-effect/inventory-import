@@ -153,6 +153,15 @@ Answered on 2026-11-29 ("shape rules, round one" and "round two" in the decision
 - **R4, a tagged union's cases**: the union's namespace exports a type per case (`AnsweredBy.Model`) and each case's
   encoded type. Code writes `AnsweredBy.Model`, never `typeof AnsweredBy.cases.Model.Type`.
 
+Round three, the same day, on gaps found while writing the standards (step 2); he chose the recommendation each time.
+
+- **R4 and R5 bind exported schemas.** A schema its file does not export writes `type X = typeof X.Type`, unexported
+  and with no namespace, when its type is named; it is exported if its `Encoded` is needed.
+- **R5 covers `S.TaggedError`**, as a class schema.
+- **A union's class case** is named by its class (`Fixed`, `Fixed.Encoded`); the union's namespace holds only its own
+  `Encoded`. A type per case is for inline cases.
+- **An inline case's encoded type is `AnsweredBy.Model.Encoded`**, a namespace per case inside the union's.
+
 ## Acceptance
 
 - [ ] `docs/standards/` states R1 to R6, each with its check. SF-9 is amended for R4 to R6. `docs/laws.md` names

@@ -26,7 +26,7 @@ import { type RecordColumn, RecordsTable } from "@inventory/ui/components/data-t
 import { whenShort } from "@inventory/ui/Dates"
 import { importView, reopenImport, takeBackImport } from "./Imports.atoms.ts"
 import { answerOf, invalidate, perKey } from "@inventory/client/Api"
-import type { ImportId } from "@inventory/catalog-contract/Catalog.id"
+import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { navigate } from "@inventory/ui/Route"
 import { importAddress } from "./internal/route.ts"
 import {

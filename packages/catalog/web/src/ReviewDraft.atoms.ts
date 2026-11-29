@@ -15,8 +15,9 @@ import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { hasRole } from "@inventory/kernel/Role"
 import { askWhoIsSignedIn, member, whoIsSignedInAsked } from "@inventory/client/MemberAtoms"
 import { isTransient, sayError, toastError } from "@inventory/client/SayError"
-import type { SavedDecisions, TakenBackKind } from "@inventory/catalog-contract/Import/Decision.payload"
-import type { ImportId } from "@inventory/catalog-contract/Catalog.id"
+import type { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { TakenBackKind } from "@inventory/catalog-contract/Import/values/TakenBackKind.value"
+import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import {
   ImportEvent,
   type ImportView,
@@ -34,7 +35,7 @@ import {
   DraftMoved,
   ImportNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
-import { fieldLabels } from "@inventory/catalog-contract/Staging/Staged.read"
+import { fieldLabels } from "@inventory/catalog-contract/values/Field.value"
 import * as A from "effect/Array"
 import * as Str from "effect/String"
 import * as Effect from "effect/Effect"

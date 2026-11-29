@@ -5,7 +5,7 @@ import { ImportStore } from "../Import/ImportStore.port.ts"
 import { EditOutcome, ItemStore } from "./ItemStore.port.ts"
 import { CurrentActor, requireRole } from "@inventory/kernel/Actor"
 import { ItemQueryParams, ItemChanged, ItemNotFound } from "@inventory/catalog-contract/Catalog.contract"
-import { ItemId } from "@inventory/catalog-contract/Catalog.id"
+import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 
 /**

@@ -9,16 +9,13 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
-import { AnsweredBy } from "@inventory/catalog-contract/Answer/AnsweredBy.read"
-import { SuggestionId } from "@inventory/catalog-contract/Catalog.id"
+import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
+import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
 import messy from "../../public/samples/items_messy.csv?raw"
 import { noHistory, review } from "@inventory/catalog-model/Review/Review.rules"
 import { decisionFromFlags, type RowDecisionFlags } from "@inventory/catalog-contract/Import/Decision.payload"
-import {
-  storedSuggestion,
-  suggestedByModel,
-  type Suggestion
-} from "@inventory/catalog-contract/Suggestion/Suggestion.read"
+import { storedSuggestion, type Suggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
+import { suggestedByModel } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
 import { digest, guard, type SuggestSource } from "@inventory/catalog-model/Suggestion/Suggest.rules"
 import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { ModelPolicy } from "@beep/openrouter/OpenRouterConfig"

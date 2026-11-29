@@ -7,7 +7,9 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import { ViewChange } from "@inventory/catalog-contract/Assistant/View.read"
-import type { CatalogColumn, ColumnCatalog, ViewOperator } from "@inventory/catalog-contract/Assistant/View.read"
+import type { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
+import type { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values/ColumnCatalog.value"
+import type { ViewOperator } from "@inventory/catalog-contract/Assistant/values/ViewOperator.value"
 const Sort = S.Struct({ id: S.String, desc: S.Boolean })
 export const ViewFilter = S.Struct({
   id: S.String,

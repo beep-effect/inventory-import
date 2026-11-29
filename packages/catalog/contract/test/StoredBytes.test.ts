@@ -3,7 +3,7 @@
 // text, so no stored row needs rewriting.
 import { describe, expect, it } from "@effect/vitest"
 import { RowDecision } from "@inventory/catalog-contract/Import/Decision.payload"
-import { discontinuedOn, isActive, Stocking, stockingOf } from "@inventory/catalog-contract/Item/Item.read"
+import { discontinuedOn, isActive, Stocking, stockingOf } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import { MappingChoice } from "@inventory/catalog-contract/Import/Mapping.read"
 import { StagedHead, StagedRow } from "@inventory/catalog-contract/Staging/Staged.read"
 import * as Effect from "effect/Effect"

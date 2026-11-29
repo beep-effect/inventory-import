@@ -1,0 +1,19 @@
+// A column the Items table can be filtered by, by the id the table gives it.
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+/** A column the Items table can be filtered by. */
+export const ItemFilterColumn = LiteralKit([
+  "name",
+  "sku",
+  "description",
+  "category",
+  "uom",
+  "isActive",
+  "lotTracked",
+  "quantityOnHand",
+  "unitCost"
+]).annotate({
+  description: "A column the Items table can be filtered by"
+})
+/** The decoded value of `ItemFilterColumn`: a column the Items table can be filtered by. */
+export type ItemFilterColumn = typeof ItemFilterColumn.Type

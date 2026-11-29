@@ -33,7 +33,8 @@ import {
   waitingGroups
 } from "@inventory/review/ReviewDraft"
 import type { ReviewRow, ReviewState } from "@inventory/review/ReviewTypes"
-import { active, type ItemFields } from "@inventory/catalog-contract/Item/Item.read"
+import { type ItemFields } from "@inventory/catalog-contract/Item/Item.read"
+import { active } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import {
   regionKinds,
   storedChoice,

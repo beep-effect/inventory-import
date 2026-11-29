@@ -3,14 +3,11 @@
 // a discontinued item or a received date. Each schema here draws 100 values with no discard at all, and what it draws
 // is what an item may hold, read off the value itself.
 import { describe, expect, it } from "@effect/vitest"
-import {
-  calendarDayPattern,
-  discontinuedOn,
-  isoDate,
-  ItemFields,
-  UnitCost,
-  Vendor
-} from "@inventory/catalog-contract/Item/Item.read"
+import { ItemFields } from "@inventory/catalog-contract/Item/Item.read"
+import { calendarDayPattern, isoDate } from "@inventory/catalog-contract/Item/values/IsoDate.value"
+import { discontinuedOn } from "@inventory/catalog-contract/Item/values/Stocking.value"
+import { UnitCost } from "@inventory/catalog-contract/Item/values/UnitCost.value"
+import { Vendor } from "@inventory/catalog-contract/Item/values/Vendor.value"
 import * as A from "effect/Array"
 import * as Arbitrary from "effect/Arbitrary"
 import * as BigDecimal from "effect/BigDecimal"

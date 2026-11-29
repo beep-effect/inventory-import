@@ -8,7 +8,9 @@
 // lists, not from the facets' pattern.
 import { describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
-import { categories, maxCount, uoms } from "@inventory/catalog-contract/Item/Item.read"
+import { categories } from "@inventory/catalog-contract/values/Category.value"
+import { maxCount } from "@inventory/catalog-contract/Item/values/Count.value"
+import { uoms } from "@inventory/catalog-contract/Item/values/Uom.value"
 import { ItemFacets } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import * as A from "effect/Array"
 import * as Arbitrary from "effect/Arbitrary"

@@ -10,34 +10,17 @@
  * Each rule is one kind of problem (`problemKinds`), one check (`fault`) and at most one proposal (`proposeFor`).
  */
 import { LiteralKit } from "@beep/schema/LiteralKit"
-import {
-  Field,
-  StagedRow,
-  StagedTable,
-  fields,
-  fieldLabels,
-  fieldWords,
-  requiredFields
-} from "@inventory/catalog-contract/Staging/Staged.read"
-import {
-  Confidence,
-  Change,
-  typedChange,
-  acceptedProposal,
-  appliedByRule
-} from "@inventory/catalog-contract/Import/Change.read"
-import { RowId } from "@inventory/catalog-contract/Catalog.id"
-import {
-  ItemFields,
-  skuPattern,
-  maxNameLength,
-  categories,
-  uoms,
-  stockingOf,
-  unitsToDecimal,
-  decimalUnits,
-  Vendor
-} from "@inventory/catalog-contract/Item/Item.read"
+import { StagedRow, StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import { Field, fields, fieldLabels, fieldWords, requiredFields } from "@inventory/catalog-contract/values/Field.value"
+import { Change, typedChange, acceptedProposal, appliedByRule } from "@inventory/catalog-contract/Import/Change.read"
+import { Confidence } from "@inventory/catalog-contract/Import/values/Confidence.value"
+import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+import { ItemFields, skuPattern, maxNameLength } from "@inventory/catalog-contract/Item/Item.read"
+import { categories } from "@inventory/catalog-contract/values/Category.value"
+import { uoms } from "@inventory/catalog-contract/Item/values/Uom.value"
+import { stockingOf } from "@inventory/catalog-contract/Item/values/Stocking.value"
+import { unitsToDecimal, decimalUnits } from "@inventory/catalog-contract/Item/values/UnitCost.value"
+import { Vendor } from "@inventory/catalog-contract/Item/values/Vendor.value"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import {
   ColumnMatch,
@@ -78,10 +61,10 @@ import {
 } from "./CellReading.rules.ts"
 import {
   Suggestion,
-  type SuggestionByKind,
   suggestionField as suggestionFieldOf,
   suggestionFits
 } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
+import type { SuggestionByKind } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
 import {
   canonical,
   cellAt,
@@ -106,11 +89,10 @@ import {
   RowDecision,
   decisionOf,
   nothingDecided,
-  SavedDecisions,
-  isLeftOut,
-  hasKeep,
-  StoredChoice
+  SavedDecisions
 } from "@inventory/catalog-contract/Import/Decision.payload"
+import { isLeftOut, hasKeep } from "@inventory/catalog-contract/Import/values/RowPlace.value"
+import { StoredChoice } from "@inventory/catalog-contract/Import/values/StoredChoice.value"
 import { RowStatus } from "../values/RowStatus.value.ts"
 
 const preferredOf = (vendors: ReadonlyArray<Vendor>): ReadonlyArray<Vendor> =>
@@ -1037,6 +1019,10 @@ export const RivalStanding = LiteralKit(["leftOut", "kept", "decided", "undecide
 })
 /** The decoded value of `RivalStanding`. */
 export type RivalStanding = typeof RivalStanding.Type
+/** The encoded side of `RivalStanding`: the same four words. */
+export declare namespace RivalStanding {
+  export type Encoded = "leftOut" | "kept" | "decided" | "undecided"
+}
 
 /**
  * A row's standing among the rows that share its SKU.

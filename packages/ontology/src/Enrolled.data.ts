@@ -15,7 +15,7 @@ import { Activity } from "@inventory/kernel/Activity"
 import { AgentRun } from "@inventory/kernel/AgentRun"
 import { Member } from "@inventory/kernel/Member"
 import { Role } from "@inventory/kernel/Role"
-import { ModelCallPurpose } from "@inventory/usage-contract/Allowance/ModelCall.payload"
+import { ModelCallPurpose } from "@inventory/usage-contract/Allowance/values/ModelCallPurpose.value"
 import type * as S from "effect/Schema"
 
 const member = "packages/kernel/src/Member.schema.ts#Member"
@@ -25,7 +25,7 @@ const person = "packages/access/contract/src/People/Person.read.ts#Person"
 const auditTrail = "packages/access/contract/src/Activity/AuditTrail.read.ts#AuditTrail"
 const agentRun = "packages/kernel/src/AgentRun.schema.ts#AgentRun"
 const organizationChoice = "packages/access/contract/src/Session/SessionState.read.ts#OrganizationChoice"
-const modelCallPurpose = "packages/usage/contract/src/Allowance/ModelCall.payload.ts#ModelCallPurpose"
+const modelCallPurpose = "packages/usage/contract/src/Allowance/values/ModelCallPurpose.value.ts#ModelCallPurpose"
 const membership = "packages/access/contract/src/Session/SessionState.read.ts#Membership"
 
 /**

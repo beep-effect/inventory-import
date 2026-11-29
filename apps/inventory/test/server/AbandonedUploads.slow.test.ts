@@ -2,7 +2,7 @@
 // with a cut-off. On a fresh D1, at any two moments: an upload begun earlier is still there after a second begin
 // exactly when it began less than an hour before it.
 import { expect, layer } from "@effect/vitest"
-import { UploadKey } from "@inventory/catalog-contract/Catalog.id"
+import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import { StagedHead } from "@inventory/catalog-contract/Staging/Staged.read"
 import { ImportStoreD1 } from "@inventory/catalog-host/ImportStoreD1"
 import { ImportStore } from "@inventory/catalog-model/Import/ImportStore.port"

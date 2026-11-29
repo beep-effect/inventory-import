@@ -4,18 +4,13 @@ import { dual } from "effect/Function"
 // text. A column id becomes a column only through the fixed tables below, every value is a bound parameter, and the
 // organization's condition and the search are AND-ed outside the filters' group, so an "or" between filters can never
 // reach another organization or bring back an item the search left out. What a search word matches is decided in
-// `packages/catalog/contract/src/Item/ItemSearch.read.ts`; this file only turns that decision into SQL over the `itemSearch` index.
-import {
-  ItemFilterColumn,
-  ItemSortColumn,
-  ItemSort,
-  FilterOperator,
-  ItemFilter,
-  ItemFilterVariant,
-  itemFilterVariants,
-  ItemQuery,
-  TypedNumberText
-} from "@inventory/catalog-contract/Item/ItemQuery.payload"
+// `packages/catalog/contract/src/Item/values/ItemSearchText.value.ts`; this file only turns that decision into SQL over the `itemSearch` index.
+import { ItemSort, ItemFilter, itemFilterVariants, ItemQuery } from "@inventory/catalog-contract/Item/ItemQuery.payload"
+import { ItemFilterColumn } from "@inventory/catalog-contract/Item/values/ItemFilterColumn.value"
+import { ItemSortColumn } from "@inventory/catalog-contract/Item/values/ItemSortColumn.value"
+import { FilterOperator } from "@inventory/catalog-contract/Item/values/FilterOperator.value"
+import { ItemFilterVariant } from "@inventory/catalog-contract/Item/values/ItemFilterVariant.value"
+import { TypedNumberText } from "@inventory/catalog-contract/Item/values/TypedNumberText.value"
 import { ItemRow, itemColumns, storedItem } from "./internal/itemRow.ts"
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
@@ -31,7 +26,8 @@ import * as SqlClient from "effect/sql/SqlClient"
 import * as SqlSchema from "effect/sql/SqlSchema"
 import * as S from "effect/Schema"
 import { OrganizationId, MemberId } from "@inventory/kernel/Ids"
-import { ItemEdit, Stocking, StoredItem, discontinuedOn } from "@inventory/catalog-contract/Item/Item.read"
+import { ItemEdit, StoredItem } from "@inventory/catalog-contract/Item/Item.read"
+import { Stocking, discontinuedOn } from "@inventory/catalog-contract/Item/values/Stocking.value"
 
 // Whether two stockings say the same: the same case, and the same day for a discontinued one.
 const sameStocking = S.toEquivalence(Stocking)

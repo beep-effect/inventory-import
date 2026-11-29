@@ -4,7 +4,7 @@
 // 50,000 row ids of the bound, which the contract's own `rowId` spells.
 import { describe, expect, it } from "@effect/vitest"
 import { ConfirmRequest, rowId, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
-import { RowId, rowIdPattern } from "@inventory/catalog-contract/Catalog.id"
+import { RowId, rowIdPattern } from "@inventory/catalog-contract/values/RowId.id"
 import * as A from "effect/Array"
 import * as Arbitrary from "effect/Arbitrary"
 import * as O from "effect/Option"

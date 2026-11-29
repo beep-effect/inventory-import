@@ -3,8 +3,8 @@
 // decisions people made and reads what every row then is. Held by tests: no proof reads `review`.
 import { describe, expect, it } from "@effect/vitest"
 import { decisionFromFlags, type SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
-import { ImportId } from "@inventory/catalog-contract/Catalog.id"
-import { DecidedBy } from "@inventory/catalog-contract/Import/Import.read"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { confirmPlan } from "@inventory/catalog-model/Confirm/Confirm.rules"
 import { PlannedRow } from "@inventory/catalog-model/values/PlannedRow.value"
 import {

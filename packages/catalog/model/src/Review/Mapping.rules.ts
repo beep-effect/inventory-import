@@ -4,24 +4,20 @@ import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
-import {
-  StagedTable,
-  fields,
-  StagedColumn,
-  Field,
-  StagedNote,
-  StagedRow
-} from "@inventory/catalog-contract/Staging/Staged.read"
+import { StagedTable, StagedRow } from "@inventory/catalog-contract/Staging/Staged.read"
+import { fields, Field } from "@inventory/catalog-contract/values/Field.value"
+import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+import { StagedNote } from "@inventory/catalog-contract/Staging/values/StagedNote.value"
 import { filledAt, isTotalCell } from "./CellRules.rules.ts"
 import {
   MappingChoice,
   ColumnMatch,
-  ColumnPick,
-  MatchHow,
   matchedByPerson,
   notMatched,
   matchedByHeading
 } from "@inventory/catalog-contract/Import/Mapping.read"
+import { ColumnPick } from "@inventory/catalog-contract/Import/values/ColumnPick.value"
+import { MatchHow } from "@inventory/catalog-contract/Import/values/MatchHow.value"
 
 /** Maps and keeps the values that exist. Effect 4's `A.filterMap` takes a Result, not an Option. */
 export const keepSome: {

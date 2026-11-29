@@ -1,7 +1,8 @@
 // The usage contract's one schema generates only values it accepts (schema-first rule SF-7), and holds exactly the
 // three purposes of `inv:ModelCallPurposeScheme`.
 import { describe, expect, it } from "@effect/vitest"
-import { dailyModelCalls, ModelCallPurpose } from "@inventory/usage-contract/Allowance/ModelCall.payload"
+import { dailyModelCalls } from "@inventory/usage-contract/Allowance/ModelCall.payload"
+import { ModelCallPurpose } from "@inventory/usage-contract/Allowance/values/ModelCallPurpose.value"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as S from "effect/Schema"

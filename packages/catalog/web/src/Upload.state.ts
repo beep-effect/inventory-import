@@ -3,7 +3,7 @@
 // every piece has arrived and been checked, and only then become an import, whole, in one step.
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { FileProblem } from "@inventory/catalog-contract/Staging/FileProblem.read"
-import { ImportId } from "@inventory/catalog-contract/Catalog.id"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import * as Tuple from "effect/Tuple"
 import * as O from "effect/Option"
 import * as Effect from "effect/Effect"

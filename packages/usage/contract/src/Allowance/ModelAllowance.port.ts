@@ -19,7 +19,8 @@ import type * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 import { $UsageContractId } from "../internal/identity.ts"
-import { dailyModelCalls, type ModelCallPurpose } from "./ModelCall.payload.ts"
+import { dailyModelCalls } from "./ModelCall.payload.ts"
+import type { ModelCallPurpose } from "./values/ModelCallPurpose.value.ts"
 
 const $I = $UsageContractId.create("Allowance/ModelAllowance")
 
