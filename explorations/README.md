@@ -30,7 +30,7 @@ An exploration is a question being shaped before anyone builds. Each lives in `e
   he has answered but for 21a (9 fell away, 24 stands on an earlier answer); it awaits his word that it matches.
 - [module-taxonomy](module-taxonomy/README.md): whether the per-unit module shape tried on RPCs in beep-effect gives
   the library's blocks, and the rest of this repository, one consistent structure. A reading, two scratch
-  experiments, the whole catalog model tried in the shape, and twenty-three decisions, all answered. Graduated to the
+  experiments, the whole catalog model tried in the shape, and twenty-five decisions, all answered. Graduated to the
   goal `module-kinds` (2026-11-27), done on 2026-11-29, and to `module-kinds-everywhere` (2026-11-28), which
   takes the structure to every package.
 

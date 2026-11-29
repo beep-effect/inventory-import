@@ -1,7 +1,7 @@
 ---
 type: Decisions
 title: Decisions
-description: Module taxonomy decisions. No question is open. The answered ones, one decision each, with the options he rejected and how to reverse them. Decision 1 was answered twice; the later answer stands.
+description: Module taxonomy decisions. No question is open. The answered ones, one decision each, with the options he rejected and how to reverse them. Decision 1 was answered twice, and decision 25 replaces 5, 8a and 8c and answers 23b; the later answer stands.
 ---
 
 # Decisions
@@ -14,10 +14,49 @@ agent's, made from his answers beside it, and his to overturn.
 ## Open
 
 None. Decisions 6 and 7 and the home of a model's merged Live were answered on 2026-11-27, after the review loop,
-decisions 14 to 21 on 2026-11-28, decisions 22 and 23, the first raised by him, the same day, and decision 24 on
+decisions 14 to 21 on 2026-11-28, decisions 22 and 23, the first raised by him, the same day, and decisions 24 and 25 on
 2026-11-29.
 
 ## Answered
+
+### 2026-11-29: decision 25, six changes to the structure
+
+On 2026-11-28 he asked the agent what it thought of the structure. It named six things it would change. On
+2026-11-29 he asked whether they were in the goal's packet (they were not; two were its non-goals) and said: "I like
+your suggestions & think we should do them". Two of the six reverse an answer of his, so each was put to him by
+dialog; he chose the recommended option of both. The other four are the agent's proposals, taken by that sentence.
+
+- **25a. Kind folders.** Replaces 8a and 8c. Question: what replaces "Per kind, over 5 files"? Answer: "Always a
+  folder". Every command and event of a model's module sits in `commands/` or `events/`, and every value and id that
+  has its own file in `values/`, whatever the count; a union stays beside the files it joins (8b). Rationale: a
+  count makes the sixth command move six files, and refuses five until they move back; with no number, adding or
+  removing a file moves no other. It moves `Review/`'s four commands, `Row/`'s and `Group/`'s two events each with
+  their unions, and usage's `Allowance` once it is split; a folder may hold one file. Rejected: "A band, 4 to 8"
+  (two legal shapes for one module, and the law checks less) and keeping "over 5". It also takes back what decision
+  22 rejected, a `values/` folder whatever the count. Reverse: move the files back beside their aggregate and put
+  the count back in `block-files`; no export or rule changes.
+- **25b. Export keys.** Replaces 5 and answers 23b. Question: what replaces "Leave them"? Answer: "A pattern per
+  kind, proved first". A model's and a contract's `exports` hold one key for each kind another package may read
+  (as `"./*.event": "./src/*.event.ts"`), and none for a closed kind, so an import names the file's path and kind.
+  An experiment comes first: the type-check, Vite, the Worker's build, Verify, the docs check and the app's two
+  `.mjs` scripts each resolve such a key on a copy of the catalog's model and contract. If one does not, it comes
+  back to him before any key changes. Then the six packages move (113 hand-written keys today: 58, 21, 15, 7, 9 and
+  3) and the contracts' 87 values move as the models' do. Rationale: one block to a file with hand-written keys
+  grows the map by hand; module-kinds' steps 8 and 9 added 16 entries for one test file. Rejected: "Patterns for
+  values and ids only" (two styles of key in one package) and keeping "Leave them". Reverse: write the keys out by
+  hand again; no file moves.
+- **25c. Patches `04` and `05`.** The shape rests on both (a rule listed by its name, a struct's defaults). Each
+  gets an upstream note under `docs/`, as the third patch has (`docs/upstream-prover-schema-guards.md`). Sending a
+  note to the library's authors is his.
+- **25d. `Review/Change.schema.ts`.** Decision 22 already names it. Added as a check: when the models' values have
+  moved, no file of `Import/`, `Row/` or `Group/` imports from `Review/`.
+- **25e. A kind earns its row.** The census reads every kind outside a model for what its files must declare that a
+  law could check. A kind with nothing to check, or one whose files declare what another kind's do (`.machine`,
+  `.controller`, `.keys`, `.runtime` are the ones to read first), is proposed for a merge or a rename in step 4's
+  batch, with its count and one example. The merge is his.
+- **25f. Tests under the laws.** The laws read `src` only. A test reads a block file as a namespace, as source
+  does, and `laws block-files` refuses a test that picks `Event`, `Command`, `decide` or `evolve` by name. A count
+  on 2026-11-29 found none on one line; the census counts them properly.
 
 ### 2026-11-29: decision 24, the kinds closed to a screen
 
@@ -48,7 +87,8 @@ files. He was told so and asked four things by dialog; he chose the recommended 
 - **23b. A contract's values** (the catalog contract's 80, 69 of them in `.read.ts` and `.payload.ts`, reached
   through 17 export keys named for those files). Answer: "Models first, contracts after their own look". The goal
   moves the models' values; the contracts' wait for a decision on export keys, and decision 22 still holds for them.
-  Rejected: every old file kept as a re-export, and a key for each value against decision 5.
+  Rejected: every old file kept as a re-export, and a key for each value against decision 5. Answered on
+  2026-11-29 by decision 25b: a pattern key per kind, and the contracts' values move once it is proved.
 - **23c. A branded id** (8; six sit in `Catalog.id.ts`, and the model's `ImportKey` and `RowKey` in
   `Change.schema.ts`). Answer: "Ids keep .id.ts, one to a file", with a value's folder rule. Answers what decision 22
   left. Rejected: an id as a `.value.ts`, and `Catalog.id.ts` left as one file. He was asked with "7 sit in Catalog.id.ts"; the seventh declaration there is `Uuid`, a plain value.
@@ -77,7 +117,8 @@ like what we have in beep-effect for example would be better for these kinds of 
 - Rationale: the registry's `schema` row already said "value schemas", so the ending now says what the row did.
   Of 44 `.schema.ts` files, 4 are in a model. `Change.schema.ts` holds eleven values, two of them branded ids, and
   is why `Import/`, `Row/` and `Group/` import `Review/`; one value to a file, with the shared ones at the model's
-  root, takes that import away. Rejected: `.value.ts` everywhere `.schema.ts` is (44 renames, most of them no value
+  root, takes that import away. The folder's count was replaced on 2026-11-29 by decision 25a: always `values/`.
+  Rejected: `.value.ts` everywhere `.schema.ts` is (44 renames, most of them no value
   object); a `values/` folder in every model whatever the count, as beep-effect has, against decision 8's "no folder
   for one block"; and leaving it.
 - Not decided by it: whether a branded id is a `.value.ts` or keeps `.id.ts`. Answered as decision 23c.
@@ -358,6 +399,7 @@ files in one flat listing.
 **8a. When a kind gets a folder.**
 
 - Question: when does a module's files of one kind move into a folder named for the kind?
+- Replaced on 2026-11-29 by decision 25a, "Always a folder". What follows is the answer as it was.
 - Answer: "Per kind, over 5 files". The folder takes the kind's plural (`commands/`, `events/`); the file keeps its
   singular ending (`.command.ts`, `.event.ts`, and `.transition.ts`, `.rejection.ts` at the module's root).
 - Rationale: a flat listing sorts by noun, so `Import.aggregate.ts` falls between `GroupCounted.event.ts` and
@@ -382,6 +424,7 @@ files in one flat listing.
 **8c. `Review/`.**
 
 - Question: `Review/` has 4 commands, 4 decisions and 4 transition files among 14. Folders by kind, by act, or none?
+- Replaced on 2026-11-29 by decision 25a: `Review/`'s commands take a `commands/` folder.
 - Answer: "Stay flat".
 - Rationale: no kind passes five, so 8a decides it with no exception, and `Deciding.decision.ts` sorts beside the
   `Deciding.transition.ts` it lists. Rejected: "A folder per act" (a second folder rule) and "Kind folders here too".
@@ -499,6 +542,7 @@ Asked by dialog, each with its options, the recommended one first. He picked the
 **5. Export keys.**
 
 - Question: do a package's export keys take the file's path and kind?
+- Replaced on 2026-11-29 by decision 25b, "A pattern per kind, proved first".
 - Answer: "Leave them".
 - Rationale: the doors are checked by resolving an import through the package's `exports`, as the kind-registry
   experiment does. Rejected: "Path and kind in the key", which rewrites 150 keys and the 312 imports of them in the

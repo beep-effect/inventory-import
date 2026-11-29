@@ -1,7 +1,7 @@
 ---
 type: Goal
 title: "Module kinds, everywhere"
-description: "The structure module-kinds gave the catalog model and the four context layers, taken to every package: the registry of kinds holds every file of the workspace, the usage model's blocks sit in files of their kind, each .rules.ts file says what it is, and the alchemy-domain-uptake goal builds into the registry's homes, with no change to what the code does and no model's lock changed."
+description: "The structure module-kinds gave the catalog model and the four context layers, taken to every package: the registry of kinds holds every file of the workspace, the usage model's blocks sit in files of their kind, each .rules.ts file says what it is, a kind's files sit in its folder, a model and a contract export by a pattern for each kind, and the alchemy-domain-uptake goal builds into the registry's homes, with no change to what the code does and no model's lock changed."
 status: active
 from: explorations/module-taxonomy
 ---
@@ -42,8 +42,9 @@ anywhere. These are a first count, made with a shell loop; step 3's census repla
 Every code file of the workspace outside an `internal/` folder is held by the registry of kinds, and
 `bun run check` refuses one that is not. A
 product package's file has an ending the registry knows. A library's file is named for its module, as Effect's own
-are, or carries a kind. Every block of every model sits in a file of its kind, and no `.rules.ts` file holds what
-another kind names. `alchemy-domain-uptake` builds each new block into the home the registry gives it. The code does
+are, or carries a kind. Every block of every model sits in a file of its kind, in its kind's folder, and no
+`.rules.ts` file holds what another kind names. A model and a contract export by one pattern key for each kind, and
+a test reads a block as source does. `alchemy-domain-uptake` builds each new block into the home the registry gives it. The code does
 what it did before.
 
 ## Non-goals
@@ -51,26 +52,33 @@ what it did before.
 - **Any change to what the code does**, to a rule of a model, or to a sentence a person reads.
 - **Building a block the app does not have.** [alchemy-domain-uptake](../alchemy-domain-uptake/SPEC.md) builds them.
   This goal moves and renames what exists (decision 19).
-- **The contracts' values.** Decision 22 holds for them, and they wait for his word on export keys (decision 23b).
 - **Remodelling access.** `packages/access/model` has no aggregate; its rules, ports and handlers become aggregates
   and decisions under the uptake goal's move 6, in the new homes. Here they are only classified and renamed.
-- **Export keys** (decision 5, "Leave them"). A key names the same thing at its file's new path.
+- **Export keys outside a model and a contract.** Decision 25b gives those six packages a pattern key for each
+  kind; every other package's keys stay as they are.
 - **`laws boundaries` reading the registry.** That is [module-kinds](../module-kinds/PLAN.md)'s step 4; this goal
   gives it the layers to read.
-- **Removing patches `04` and `05`.**
+- **Removing patches `04` and `05`.** This goal writes the note that asks upstream for each (decision 25c); the
+  patches stay until the library carries them.
 
 ## Constraints
 
 - **A file under `internal/` is its package's own and is not asked**, as the registry has it today
   (`Kinds.schema.ts`, "A file under `internal/` is its package's own and is not asked"): no ending is required of
   it and the laws do not place it. The census still lists each one, so what hides there is counted.
-- **Answered decisions bind**: 1 to 13 as module-kinds built them, 14 to 21 as answered on 2026-11-28. Where an entry
+- **Answered decisions bind**: 1 to 13 as module-kinds built them, 14 to 23 as answered on 2026-11-28, 24 of 2026-11-29, and 25 of
+  the same day, which replaces 5, 8a and 8c and answers 23b. Where an entry
   says the agent placed it, the call is his to overturn.
 - **No model's lock changes.** `packages/catalog/model/test/Catalog.lock.json` and
   `packages/usage/model/test/Usage.lock.json` are byte for byte the same after every step. A run that needs
   `UPDATE_VERIFY_LOCK=1` is a failed step, and is put back.
 - **A rename to a kind the registry already has goes ahead; a new kind is his** (decision 17). The census proposes
   each with its count and one example, and new kinds reach him in one batch for each family of packages.
+- **No export key changes before the experiment has proved a pattern key** (decision 25b) on a copy of the
+  catalog's model and contract: the type-check, Vite, the Worker's build, Verify, the docs check and the app's two
+  `.mjs` scripts. One that does not resolve it is his to hear before a key changes.
+- **A kind earns its row** (decision 25e): a kind of the registry says what its files must declare, in words a law
+  could check. The census proposes a merge or a rename for one that cannot; the merge is his.
 - **A `.rules.ts` file is renamed only after its group's rule is his** (decision 16): one rule for one kind of file,
   with its count and one example.
 - **Where a file lives is this exploration's word; what is built is alchemy-domain's** (decision 19). Neither brief
@@ -101,10 +109,24 @@ what it did before.
 - [ ] No `.rules.ts` file is left whose census row names another kind, and the registry's `rules` row says what the
       ending means.
 - [ ] The registry has a `value` row and `laws block-files` holds a model's `.value.ts` to one value, a `.id.ts` to
-      one id, and more than five of either in a module to a `values/` folder, each with a test.
+      one id, and either to a `values/` folder, each with a test.
+- [ ] `laws block-files` refuses a command of a model outside a `commands/` folder and an event outside an
+      `events/` folder, whatever the count, with a test; no model's lock changed by the move.
 - [ ] No value of a model that a second file reads is declared outside a `.value.ts` or `.id.ts`: the list of
       [research 01](../../explorations/module-taxonomy/research/01-the-values-of-the-models.md), re-run on the three
       models, names none.
+- [ ] No file of `Import/`, `Row/` or `Group/` of the catalog's model imports from `Review/`
+      (`rg "Review/" packages/catalog/model/src/{Import,Row,Group}` prints nothing).
+- [ ] The experiment's report says, for each of the six tools, whether it resolves a pattern key, with the command
+      run and what it printed.
+- [ ] The `exports` of the three models and the three contracts hold one pattern key for each kind another package
+      reads and no key written for one file, and a law refuses a key that names a file, with a test.
+- [ ] No value of a contract that a second file reads is declared outside a `.value.ts` or `.id.ts`: research 01's
+      list, re-run on the three contracts, names none.
+- [ ] The census lists each kind outside a model with what its files must declare and whether a law can check it.
+- [ ] `laws block-files` reads the tests of a model and refuses one that picks `Event`, `Command`, `decide` or
+      `evolve` by name, with a test.
+- [ ] `docs/` holds an upstream note for patch `04` and one for patch `05`, each listed in `docs/index.md`.
 - [ ] The messy sample imported through Confirm on a fresh database stores 155 items, seen on screen after each step
       that renames a file of `packages/catalog`, `packages/client` or an app.
 - [ ] `bun run check`, `bun run check:full` and `bun run docs:check` pass after each step.
@@ -112,6 +134,8 @@ what it did before.
 ## Decisions
 
 - 2026-11-28: "New goal, same exploration". This packet, with module-kinds closing on its own step 4.
+- Decision 25 (a kind's folder whatever the count, a pattern export key per kind, and four changes more): the same
+  file, 2026-11-29.
 - Decisions 22 and 23 (a value's ending, its folder, and what the count changed): the same file, 2026-11-28.
 - Decisions 14 to 21: [DECISIONS](../../explorations/module-taxonomy/DECISIONS.md), 2026-11-28.
 - Decisions 1 to 13: the same file, 2026-11-27.
