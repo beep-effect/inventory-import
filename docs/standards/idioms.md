@@ -13,6 +13,12 @@ tools read.
 
 In the examples, `A` is `effect/Array` and `Str` is `effect/String`.
 
+These are the idiom *rules*: laws that refuse an edit. The idiom *hints* and *indexes* from beep-effect are another
+thing that shares the word. `.claude/hooks/schema-idiom.sh` hints at a schema field named like a richer value, and
+`bun run beep schema-idioms` and `bun run beep effect-idioms` look up the Schema index and the Effect module index.
+They only advise and never fail a check (decision of 2026-11-29, "effect idioms", in
+`explorations/ideal-architecture/DECISIONS.md`).
+
 ## ID-1. Every other emptiness test is a predicate of `effect/Array` or `effect/String`
 
 First ask SF-10's question: is the test there because the data must not be empty? Then it belongs in the schema. Any
