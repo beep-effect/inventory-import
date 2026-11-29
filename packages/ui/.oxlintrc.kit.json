@@ -43,6 +43,11 @@
     "!src/components/data-grid/data-grid-paste-dialog.tsx",
     "!src/components/data-grid/data-grid-search.tsx",
     "!src/components/data-grid/data-grid-select-column.tsx",
-    "!src/components/data-grid/use-badge-overflow.ts"
+    "!src/components/data-grid/use-badge-overflow.ts",
+    // Batch 4, the stepper, the file upload, the tour and the action bar.
+    "!src/components/stepper.tsx",
+    "!src/components/file-upload.tsx",
+    "!src/components/tour.tsx",
+    "!src/components/action-bar.tsx"
   ]
 }

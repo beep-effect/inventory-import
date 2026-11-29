@@ -2541,3 +2541,17 @@ and `use-value-as-ref.ts` are read only by the four batch 4 components and by no
 three once nothing reads them? Answer: "Delete the three (Recommended)". I chose; the agent recommended the same.
 Their exports and the atoms lint's import bans for them go with them. Rejected: keeping them with an
 `oxlint-disable` each. Reverse: take them again from Dice UI's registry; the atoms lint refuses them in our code.
+
+### 2026-11-29 — atoms, the kit's batch 4: four more useContext calls stay; Tour's onStepLeave as upstream has it
+
+Question: after batch 4, `stepper.tsx`, `file-upload.tsx`, `tour.tsx` and `action-bar.tsx` each keep one
+`useContext` (in place of upstream's 4, 3, 5 and 2 contexts). Each carries what the root was drawn with (its
+instance, `disabled`, `dir`, the controlled value) down to its parts, the case of the six kept on 2026-11-26. Keep
+the four? Answer: "Yes, keep the four (Recommended)". I chose; the agent recommended the same. Each is read past the
+atoms lint by one `oxlint-disable-next-line` on its import with the reason. Rejected: callers handing atoms instead of
+values. Reverse: as for the six.
+
+Question: upstream's `Tour` calls `onStepLeave` on the step being entered, not on the one left; no screen draws the
+tour and nobody passes `onStepLeave`. Fix it in this batch? Answer: "Leave it, noted (Recommended)". I chose; the
+agent recommended the same. The batch changes no behaviour; the bug is commented in `tour.tsx` and named in
+`docs/kit.md`. Reverse: call `onStepLeave` with the step left.

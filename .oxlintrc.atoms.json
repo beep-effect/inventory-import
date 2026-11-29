@@ -10,16 +10,7 @@
     "no-restricted-imports": [
       "error",
       {
-        // The same hooks reached by a relative path from inside the design system's own pieces.
         "patterns": [
-          {
-            "group": [
-              "**/hooks/use-isomorphic-layout-effect*",
-              "**/hooks/use-ref-with-init*",
-              "**/hooks/use-value-as-ref*"
-            ],
-            "message": "The kit's effect and ref hooks are for the vendored kit alone: an effect is banned with no exception, and a ref holds a DOM node only (goals/atoms)."
-          },
           {
             // A pause in typing is an atom's (Atom.debounce): the kit's hook keeps its function in a ref that a
             // layout effect points anew after every draw.
@@ -76,18 +67,6 @@
             "name": "react-dom",
             "importNames": ["useFormStatus", "useFormState", "default"],
             "message": "A form's pending state is the write atom's own (useAtomValue(write).waiting), not react-dom's (goals/atoms)."
-          },
-          {
-            "name": "@inventory/ui/hooks/use-isomorphic-layout-effect",
-            "message": "The kit's layout effect is an effect all the same, and effects are banned with no exception: use a ref callback or an atom's subscription (goals/atoms)."
-          },
-          {
-            "name": "@inventory/ui/hooks/use-ref-with-init",
-            "message": "A ref that holds a value is state outside atoms: hold it in an atom; useRef is for a DOM node only (goals/atoms)."
-          },
-          {
-            "name": "@inventory/ui/hooks/use-value-as-ref",
-            "message": "A ref that follows a value is state outside atoms (and a layout effect underneath): read the atom where the value is needed (goals/atoms)."
           },
           {
             "name": "radix-ui/internal",
