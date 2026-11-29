@@ -43,10 +43,10 @@
 
 import * as A from "effect/Array"
 import * as O from "effect/Option"
-import * as Str from "effect/String"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
+import * as Str from "effect/String"
 
 import type { Node } from "./tryCode.ts"
 import { children, isNode } from "./tryCode.ts"
