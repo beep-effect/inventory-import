@@ -17,3 +17,7 @@ export const SheetChoiceReason = LiteralKit([
 })
 /** One of the `SheetChoiceReason` names. */
 export type SheetChoiceReason = typeof SheetChoiceReason.Type
+/** `SheetChoiceReason` on the wire. */
+export declare namespace SheetChoiceReason {
+  export type Encoded = "onlySheetWithData" | "mostData" | "chosenByPerson" | "onlyHiddenSheetsHaveData"
+}
