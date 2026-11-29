@@ -463,17 +463,7 @@ export const isVendored = (source: string): boolean => Str.startsWith("// Vendor
  *
  * @category constants
  */
-export const waiting: Readonly<Record<string, string>> = {
-  "packages/foundation/modeling/csv/src/Csv.codec.ts": "step 10",
-  "packages/foundation/modeling/vocabulary/src/Pointer.mark.ts": "step 10",
-  "packages/foundation/modeling/xlsx/src/Xlsx.codec.ts": "step 10",
-  "packages/ui/src/Dates.format.ts": "step 10",
-  "packages/ui/src/Json.codec.ts": "step 10",
-  "packages/ui/src/ProposalSource.words.ts": "step 10",
-  "packages/ui/src/SaveFile.browser.ts": "step 10",
-  "packages/ui/src/TextWidth.measure.ts": "step 10",
-  "packages/ui/src/Theme.provider.tsx": "step 10"
-}
+export const waiting: Readonly<Record<string, string>> = {}
 
 /**
  * What the registry says of one file a layer holds.
