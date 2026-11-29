@@ -20,7 +20,7 @@ Status is `todo`, `doing` or `done`. Pull request 1 is built on the branch `expl
 | 6 | Badge job and `badges` branch; README link | 1 | 2 | built; the branch is written by the first push to main after the merge |
 | 7 | Delete the confirmed-unused files and dependencies | 2 | PR 1 merged | todo |
 | 8 | Break the value cycles; allow `Otlp` ↔ `Telemetry` with its reason | 2 | PR 1 merged | todo |
-| 9 | Type-aware coverage: all 26 projects; `type-aware-require` in the Action | 2 | PR 1 merged | doing: every project is checked with no blocking diagnostic; `type-aware-require` is not added, since fallow's own abstentions leave the run partial ("Type-aware coverage" below) |
+| 9 | Type-aware coverage: all 26 projects; `type-aware-require` in the Action | 2 | PR 1 merged | doing: no blocking diagnostic in any of the 64 projects; 56 complete, 8 unavailable from fallow's abstentions; `type-aware-require` is not added, since those abstentions leave the run partial ("Type-aware coverage" below) |
 | 10 | Gate on new dead code, dependency and cycle findings | 2 | 7 to 9 | todo |
 
 Benjamin's: running `fallow similar-code setup --local` once on DankStation (decision 6). The `workflow_dispatch`
@@ -107,25 +107,46 @@ What stopped a project, and what was done:
    `packages/catalog/contract` came from a candidate whose other owning project was blocked by 2. It went with it.
 
 The 8 projects still not complete, and the 10 partial or unavailable queries, are fallow's checker abstaining on
-single candidates, by its rules: an abstained candidate marks every project that owns it unavailable, and any
-query that is not complete leaves the run partial.
+single candidates, by its rules: an abstained candidate marks unavailable each owning project in which the sidecar
+found its declaration, and any query that is not complete leaves the run partial.
 
 | Candidate | What fallow says | Where it shows |
 | --- | --- | --- |
 | `SheetReader.warnings`, `.push`, `.finish` (`xlsx/src/internal/sheet.ts`) | used, so the finding goes; but `attached-comment` and `dynamic-member-access` | 3 queries |
 | `AiSettings` (`apps/inventory/src/server/Settings.config.ts:83`) | `attached-comment` | the app's test and worker projects |
 | `wasSignedIn` (`apps/inventory/src/web/lib/Actor.atoms.ts:21`) | `dynamic-behavior` | the app's and its web tests' projects |
-| `Grid`, `Density` (`review/src/internal/ReviewGrid.tsx:40`, `export type { } from`) | `unknown-symbol`, `attached-comment` | both review projects |
-| `instant` (`catalog/contract/src/internal/Described.ts:17`) | `unknown-symbol` | both catalog-contract projects |
-| `cases`, `isAnyOf` (`usage/model/src/Allowance/Allowance.state.ts:108`, `export const { ... } = State`) | `unknown-symbol`, no owning project | 2 queries unavailable |
+| `Grid`, `Density` (`review/src/internal/ReviewGrid.tsx:40`, `export type { } from`) | `unknown-symbol`: found in the review package's 2 projects, not in the 4 others that own the file; `attached-comment` | both review projects |
+| `instant` (`catalog/contract/src/internal/Described.ts:17`) | `unknown-symbol`: found in the 2 catalog-contract projects, not in the 10 others that own the file | both catalog-contract projects |
+| `cases`, `isAnyOf` (`usage/model/src/Allowance/Allowance.state.ts:108`, `export const { ... } = State`) | `unknown-symbol`: found in none of the 11 projects that own the file | 2 queries unavailable, naming no project |
 
 `attached-comment` is any comment in front of a declaration (the sidecar's `hasAttachedComment`). A doc comment on
-an exported `const` belongs to the statement, not the declaration, so documented constants are checked completely
-(`textFile` and `Status` here); a documented type, interface, function, class or class member always abstains.
+an exported `const` belongs to the statement, not the declaration, so a documented constant does not abstain for
+its comment (`textFile` and `Status` are checked completely here; `instant` abstains for the other reason, below); a
+documented type, interface, function, class or class member always abstains.
 Types and class members here are documented as a rule, so one documented unused type, or one used class member the
 syntactic pass flags as `SheetReader`'s, leaves the run partial whatever else is fixed. Taking the comments off would
-hide the question, not answer it. `unknown-symbol` on a destructured export and on a type re-export is a gap in the
-sidecar's lookup of the declaration.
+hide the question, not answer it.
+
+`unknown-symbol` counts the owning projects in which the sidecar could not find the candidate's declaration. Here it
+has two causes, read in the sidecar's source (3.51.0) and confirmed by asking its own backend, project by project,
+whether the file is an external library's and whether the symbol is in the project's export index:
+
+- **A file reached through a workspace package.** In a project that imports the file's package by name
+  (`@inventory/catalog-contract/...`, resolved through the `node_modules/@inventory/` link), TypeScript marks the file
+  as an external library's. The sidecar leaves such files out of a project's sources (`isProjectSource` in
+  `semantic-identity.mjs`), so the export index a declaration is checked against (`projectExportIndex`) has no entry
+  for the symbol in that project, and the lookup fails. That is the whole of `instant`'s abstention: a plain
+  documented `export const`, found in the 2 catalog-contract projects and in none of the 10 others that own the file
+  (the app's 4; catalog host, model and web, 2 each). It is `Grid`'s and `Density`'s too, not their type re-export:
+  the re-export is found in the review package's own 2 projects and in none of the 4 that import the package (the
+  app's app and web-test projects, catalog web's 2). The abstention is recorded on the projects that did find the
+  declaration, which is why the package's own projects are the ones marked unavailable. Any candidate in a package
+  that another package imports meets this, so it is a gap in fallow to report; the repository could only avoid it by
+  changing how TypeScript resolves the workspace packages.
+- **A destructured export.** The sidecar's index of declarations has no entry for a binding element (its
+  `DECLARATION_KIND_RULES` names none), so `export const { guards, cases, isAnyOf } = State` is found in none of the
+  11 projects that own the file, the package's own 2 included, though their export index holds `cases`. With no
+  project resolving it, the query is unavailable and names no owning project.
 
 So `type-aware-require` is not in the Action, and neither is `type-aware`: with the requirement, an audit whose
 changed files hold one such candidate (a change to `sheet.ts` is enough) fails with nothing wrong in the change.
