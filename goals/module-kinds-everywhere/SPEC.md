@@ -117,7 +117,10 @@ what it did before.
       `events/` folder, whatever the count, with a test; no model's lock changed by the move.
 - [ ] No value of a model that a second file reads is declared outside a `.value.ts` or `.id.ts`: the list of
       [research 01](../../explorations/module-taxonomy/research/01-the-values-of-the-models.md), re-run on the three
-      models, names none. Step 14 moved the list's values; the list was not re-run by a second reader.
+      models, names none. Step 14 moved the list's values. Re-run by a second reader on 2026-11-29
+      ([research 04](../../explorations/module-taxonomy/research/04-the-values-read-a-second-time.md)): every row of
+      the list holds, and the method, run over the whole tree, finds 17 schemas a port takes or answers with that the
+      list never named, of the sort step 14 moved three of. Whether they count is Benjamin's; open until he answers.
 - [x] No file of `Import/`, `Row/` or `Group/` of the catalog's model imports a value from `Review/`. Benjamin read
       decision 25d so on 2026-11-29 ("Values only"): `rg "Review/" packages/catalog/model/src/{Import,Row,Group}`
       prints four lines, each a function or a reference of `Review/` read by `Import/Rematch.rules.ts` or
@@ -130,7 +133,9 @@ what it did before.
       reads and no key written for one file, and a law refuses a key that names a file, with a test.
 - [ ] No value of a contract that a second file reads is declared outside a `.value.ts` or `.id.ts`: research 01's
       list, re-run on the three contracts, names none. Step 19 moved the list's values and seven of the eight
-      its checker added; the list was not re-run by a second reader.
+      its checker added. Re-run by a second reader on 2026-11-29 (research 04): every row of the list holds, and the
+      method finds 31 parts of a contract's read or payload the list never named, of the sort of the eight. Whether
+      they count is Benjamin's; open until he answers.
 - [x] The census lists each kind outside a model with what its files must declare and whether a law can check it.
 - [x] `laws block-files` reads the tests of a model and refuses one that picks `Event`, `Command`, `decide` or
       `evolve` by name, with a test.

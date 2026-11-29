@@ -566,6 +566,19 @@ All six tools resolve a pattern key, and no package's `exports` was changed.
 - Whether the four Defaults exemptions the tree passes without leave, and whether `.claude/agents/domain.md`'s
   two rows on `Allowance.rules.ts` are rewritten for usage's model (step 15 left both).
 - Which goal moves first on a package where the uptake goal has a branch open, when a step meets one.
+- What counts as a value among the 48 schemas [research 04](../../explorations/module-taxonomy/research/04-the-values-read-a-second-time.md)
+  found that research 01 never listed: 31 parts of a contract's read or payload (the sort of the eight he answered
+  "Read each, move by decision 23" for) and 17 a port takes or answers with (the sort of `StoredDecisions`,
+  `ChoicesSaved` and `DraftStatus`, which step 14 moved). The goal's two open Acceptance lines wait on it. Either a
+  step moves them, after pull request 107 and the shape-rules sweep have merged, or the reading that leaves them is
+  written down and the lines are ticked on research 04's evidence.
+
+## Where the goal stands
+
+Every step of the table is done. Two Acceptance lines are open: research 01's list was re-run by a second reader on
+2026-11-29 ([research 04](../../explorations/module-taxonomy/research/04-the-values-read-a-second-time.md)), every
+row of it holds, and the same method finds 48 schemas the list never named. More than a handful, each a change of
+form under the shape laws, and the call on what is a value his, so nothing was moved.
 
 ## What research 01 found for steps 13 and 14
 
