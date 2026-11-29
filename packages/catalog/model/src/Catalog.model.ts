@@ -7,16 +7,20 @@
 // said to be proved of either.
 import * as Domain from "@alchemy.run/domain"
 import * as A from "effect/Array"
-import { Group, GroupState, GroupEvent } from "./Group/Group.aggregate.ts"
-import type { DecidedGroup } from "./Group/Group.aggregate.ts"
-import { ImportEvent } from "./Import/events/ImportEvent.union.ts"
+import { Group } from "./Group/Group.aggregate.ts"
+import * as GroupState from "./Group/Group.state.ts"
+import { inForce } from "./Group/Group.state.ts"
+import { GroupEvent } from "./Group/GroupEvent.union.ts"
 import { Import } from "./Import/Import.aggregate.ts"
+import { ImportEvent } from "./Import/events/ImportEvent.union.ts"
 import * as ImportState from "./Import/Import.state.ts"
 import { Deciding } from "./Review/Deciding.decision.ts"
 import { DecidingGroup } from "./Review/DecidingGroup.decision.ts"
 import { Undoing } from "./Review/Undoing.decision.ts"
 import { UndoingGroup } from "./Review/UndoingGroup.decision.ts"
-import { RowState, Row, RowEvent } from "./Row/Row.aggregate.ts"
+import { Row } from "./Row/Row.aggregate.ts"
+import * as RowState from "./Row/Row.state.ts"
+import { RowEvent } from "./Row/RowEvent.union.ts"
 import { dual } from "effect/Function"
 
 // What the invariants below are said in. An invariant of the model is searched, never proved: Verify runs it as it is
@@ -27,12 +31,6 @@ type Held<State> = { readonly id: string; readonly state: State }
 
 /** An import that was staged and not removed: the cases that number changes. */
 type StagedImport = Exclude<ImportState.State, ImportState.Unstaged | ImportState.Removed>
-
-/**
- * Whether an act on a group still gives its rows what it decided. `undoneAt` is the change that took the act back, and
- * 0 says none did: a change is numbered from 1. Every invariant asks it here, so the 0 is read in one place.
- */
-const inForce = (group: DecidedGroup): boolean => group.undoneAt === 0
 
 /** Two decisions recorded by the same change of the same import. */
 const sameChangeOfOneImport = (
@@ -51,8 +49,10 @@ const noTwoHold = <State, Decided extends State>(
   )
 
 /** `holds` of every act on a group that was decided, in force or taken back. */
-const everyDecidedGroup = (groups: ReadonlyArray<Held<GroupState>>, holds: (group: DecidedGroup) => boolean): boolean =>
-  A.every(groups, (group) => !GroupState.guards.Decided(group.state) || holds(group.state))
+const everyDecidedGroup = (
+  groups: ReadonlyArray<Held<GroupState.State>>,
+  holds: (group: GroupState.Decided) => boolean
+): boolean => A.every(groups, (group) => !GroupState.guards.Decided(group.state) || holds(group.state))
 
 /**
  * `holds` of every decided act on a group, beside the import it was recorded on. A removed import is asked nothing:
@@ -60,20 +60,26 @@ const everyDecidedGroup = (groups: ReadonlyArray<Held<GroupState>>, holds: (grou
  */
 const everyGroupOfItsImport: {
   (
-    all: { readonly Group: ReadonlyArray<Held<GroupState>>; readonly Import: ReadonlyArray<Held<ImportState.State>> },
-    holds: (group: DecidedGroup, life: StagedImport) => boolean
+    all: {
+      readonly Group: ReadonlyArray<Held<GroupState.State>>
+      readonly Import: ReadonlyArray<Held<ImportState.State>>
+    },
+    holds: (group: GroupState.Decided, life: StagedImport) => boolean
   ): boolean
   (
-    holds: (group: DecidedGroup, life: StagedImport) => boolean
+    holds: (group: GroupState.Decided, life: StagedImport) => boolean
   ): (all: {
-    readonly Group: ReadonlyArray<Held<GroupState>>
+    readonly Group: ReadonlyArray<Held<GroupState.State>>
     readonly Import: ReadonlyArray<Held<ImportState.State>>
   }) => boolean
 } = dual(
   2,
   (
-    all: { readonly Group: ReadonlyArray<Held<GroupState>>; readonly Import: ReadonlyArray<Held<ImportState.State>> },
-    holds: (group: DecidedGroup, life: StagedImport) => boolean
+    all: {
+      readonly Group: ReadonlyArray<Held<GroupState.State>>
+      readonly Import: ReadonlyArray<Held<ImportState.State>>
+    },
+    holds: (group: GroupState.Decided, life: StagedImport) => boolean
   ): boolean =>
     everyDecidedGroup(all.Group, (group) =>
       A.every(
@@ -92,19 +98,19 @@ const everyGroupOfItsImport: {
  */
 const everyRowOfItsImport: {
   (
-    all: { readonly Row: ReadonlyArray<Held<RowState>>; readonly Import: ReadonlyArray<Held<ImportState.State>> },
+    all: { readonly Row: ReadonlyArray<Held<RowState.State>>; readonly Import: ReadonlyArray<Held<ImportState.State>> },
     holds: (row: ReachedRow, life: StagedImport) => boolean
   ): boolean
   (
     holds: (row: ReachedRow, life: StagedImport) => boolean
   ): (all: {
-    readonly Row: ReadonlyArray<Held<RowState>>
+    readonly Row: ReadonlyArray<Held<RowState.State>>
     readonly Import: ReadonlyArray<Held<ImportState.State>>
   }) => boolean
 } = dual(
   2,
   (
-    all: { readonly Row: ReadonlyArray<Held<RowState>>; readonly Import: ReadonlyArray<Held<ImportState.State>> },
+    all: { readonly Row: ReadonlyArray<Held<RowState.State>>; readonly Import: ReadonlyArray<Held<ImportState.State>> },
     holds: (row: ReachedRow, life: StagedImport) => boolean
   ): boolean => {
     const besideItsImport = (row: ReachedRow): boolean =>
@@ -120,9 +126,19 @@ const everyRowOfItsImport: {
 )
 
 /** A row an act has reached: it names its import. */
-type ReachedRow = Exclude<RowState, typeof RowState.cases.Untouched.Type>
+type ReachedRow = Exclude<RowState.State, RowState.Untouched>
 
-/** The catalog's model: today, the review of an import. */
+/**
+ * **Details**
+ *
+ * Today the model is the review of an import: three aggregates (`Import`, `Row`, `Group`) and the four decisions that
+ * record an act on the import and on a row or a group. Its two relations are proved. Its invariants are searched over
+ * short sequences and never proved, and each `sometimes` rule says only that one sequence records that command's
+ * event.
+ *
+ * @category models
+ * @since 0.0.0
+ */
 export class Catalog extends Domain.Model(
   "Catalog",
   {

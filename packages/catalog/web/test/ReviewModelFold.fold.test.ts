@@ -7,7 +7,7 @@ import { fixableBy } from "@inventory/review/ReviewDraft"
 // texts are its rows split by the exact patch each row got: `patch` is the list of distinct patches as JSON, `rows`
 // the list of row ids that got each one, in the same order. The sentence this file makes true, and must not break:
 // reading a row through its groups equals today's `act` only when a group's rows are split by exactly what each got.
-// The screen's presses are sent as the model's commands (a group act is one DecideGroup, an undo of it one UndoGroup,
+// The screen's presses are sent as the model's commands (a group act is one DecideGroup.Command, an undo of it one UndoGroup.Command,
 // a redo a new act naming the undone unit's own rows and patches) to the real model in memory, under `Story`, whose
 // instances are read back and folded.
 import { Story } from "@alchemy.run/domain/Story"
@@ -17,36 +17,29 @@ import { RowDecision, type SavedDecisions } from "@inventory/catalog-contract/De
 import { ImportId, RowId } from "@inventory/catalog-contract/Ids"
 import { fields, type StagedTable } from "@inventory/catalog-contract/Staged"
 import { type Actor, CurrentActor } from "@inventory/catalog-model/Actor"
-import {
-  DecidedSince,
-  DecideRow,
-  GroupedAfter,
-  GroupedSince,
-  NoLongerThere,
-  PutBackSince,
-  UndoneSince
-} from "@inventory/catalog-model/Deciding"
-import { DecideGroup } from "@inventory/catalog-model/DecidingGroup"
-import { Group, GroupDecided, GroupUndone, GroupState } from "@inventory/catalog-model/GroupAggregate"
 import * as ActCounted from "@inventory/catalog-model/ActCounted"
 import * as GroupCounted from "@inventory/catalog-model/GroupCounted"
 import { Import } from "@inventory/catalog-model/ImportAggregate"
+import * as DecideGroup from "@inventory/catalog-model/DecideGroup"
+import * as DecideRow from "@inventory/catalog-model/DecideRow"
+import * as GroupDecided from "@inventory/catalog-model/GroupDecided"
+import * as GroupState from "@inventory/catalog-model/GroupState"
+import * as GroupUndone from "@inventory/catalog-model/GroupUndone"
+import * as RowDecided from "@inventory/catalog-model/RowDecided"
+import * as RowState from "@inventory/catalog-model/RowState"
+import * as StepUndone from "@inventory/catalog-model/StepUndone"
+import * as UndoGroup from "@inventory/catalog-model/UndoGroup"
+import * as UndoRowStep from "@inventory/catalog-model/UndoRowStep"
+import { DecidedSince, NoLongerThere, PutBackSince } from "@inventory/catalog-model/DecideRow"
+import { Group } from "@inventory/catalog-model/GroupAggregate"
+import { GroupedAfter, GroupedSince, NotYourStep, UndoneSince } from "@inventory/catalog-model/ReviewRejection"
+import { Level, noLevel, seal } from "@inventory/catalog-model/Level"
+import { NO_DECISION } from "@inventory/catalog-model/RowState"
+import { Row } from "@inventory/catalog-model/RowAggregate"
 import { ReviewMovedOn } from "@inventory/catalog-model/ImportRejection"
 import * as ImportStaged from "@inventory/catalog-model/ImportStaged"
 import { Catalog } from "@inventory/catalog-model/Model"
 import { firstDecisions, itemsOfRow, noHistory, recheckRow, review, ruleFixes } from "@inventory/catalog-model/Review"
-import {
-  Level,
-  NO_DECISION,
-  noLevel,
-  Row,
-  RowDecided,
-  seal,
-  StepUndone,
-  RowState
-} from "@inventory/catalog-model/RowAggregate"
-import { NotYourStep, UndoRowStep } from "@inventory/catalog-model/Undoing"
-import { UndoGroup } from "@inventory/catalog-model/UndoingGroup"
 import {
   storedChoice,
   toRegionDecisions,
@@ -439,8 +432,8 @@ interface KnownGroup extends GroupUnit {
 }
 /** The instances as read back after one press, before they are decoded. */
 interface Reading {
-  readonly rows: Readonly<Record<string, RowState>>
-  readonly groups: Readonly<Record<string, GroupState>>
+  readonly rows: Readonly<Record<string, RowState.State>>
+  readonly groups: Readonly<Record<string, GroupState.State>>
 }
 
 /**
@@ -521,8 +514,8 @@ const modelSide = (input: { readonly rows: number; readonly rowIds: ReadonlyArra
   let groups: ReadonlyArray<KnownGroup> = []
   let touchedRows: ReadonlyArray<string> = []
   let touchedGroups: ReadonlyArray<string> = []
-  let readRows: Readonly<Record<string, RowState>> = {}
-  let readGroups: Readonly<Record<string, GroupState>> = {}
+  let readRows: Readonly<Record<string, RowState.State>> = {}
+  let readGroups: Readonly<Record<string, GroupState.State>> = {}
   // Group undos taken while a row the group names holds a row act made after the group (N1), and row undos taken on a
   // row three or more decisions deep, which bring a sealed level back.
   let behindRowActs = 0
@@ -700,7 +693,7 @@ const modelSide = (input: { readonly rows: number; readonly rowIds: ReadonlyArra
       readonly covered: boolean
       readonly asItReads: boolean
     }) =>
-      DecideRow.make({
+      DecideRow.Command.make({
         importId,
         row: RowId.make(row),
         step,
@@ -762,7 +755,7 @@ const modelSide = (input: { readonly rows: number; readonly rowIds: ReadonlyArra
     steps.push(
       Story.then(
         Row.ref(`${importId}/${row}`),
-        RowDecided.make({
+        RowDecided.Event.make({
           importId,
           organizationId: actor.organizationId,
           change,
@@ -811,7 +804,7 @@ const modelSide = (input: { readonly rows: number; readonly rowIds: ReadonlyArra
     // A group in force decided after the row's decision covers it: the screen says so, as it does for a row's act.
     const covered = coveredIn(known(), row)
     const commandSaw = (sawGroup: number) =>
-      UndoRowStep.make({
+      UndoRowStep.Command.make({
         importId,
         row: RowId.make(row),
         undo,
@@ -856,7 +849,7 @@ const modelSide = (input: { readonly rows: number; readonly rowIds: ReadonlyArra
         : noLevel
       steps.push(
         Story.when(
-          UndoRowStep.make({
+          UndoRowStep.Command.make({
             importId,
             row: RowId.make(row),
             undo,
@@ -894,7 +887,7 @@ const modelSide = (input: { readonly rows: number; readonly rowIds: ReadonlyArra
     const level = O.match(under, { onNone: () => noLevel, onSome: (held) => held.level })
     steps.push(
       Story.when(command),
-      Story.then(Row.ref(`${importId}/${row}`), StepUndone.make({ next, below, undo, step, by: actor.memberId })),
+      Story.then(Row.ref(`${importId}/${row}`), StepUndone.Event.make({ next, below, undo, step, by: actor.memberId })),
       Story.then(
         life,
         ActCounted.Event.make({
@@ -927,7 +920,7 @@ const modelSide = (input: { readonly rows: number; readonly rowIds: ReadonlyArra
     const rows = yield* S.encodeEffect(GroupRows)(A.map(parts, (part) => part.rows))
     const count = A.reduce(parts, 0, (n, part) => n + part.rows.length)
     const command = (seen: number) =>
-      DecideGroup.make({ importId, step, opening: 0, seen, madeOn: 0, patch, rows, count, label: "group" })
+      DecideGroup.Command.make({ importId, step, opening: 0, seen, madeOn: 0, patch, rows, count, label: "group" })
     // From a screen that has not received the other person's last act: the review moved on, nothing is recorded.
     O.map(staleFor(actor, screen), (stale) => {
       if (stale.changes === changes) return
@@ -946,7 +939,7 @@ const modelSide = (input: { readonly rows: number; readonly rowIds: ReadonlyArra
     steps.push(
       Story.then(
         Group.ref(`${importId}/${step}`),
-        GroupDecided.make({
+        GroupDecided.Event.make({
           importId,
           organizationId: actor.organizationId,
           change,
@@ -979,7 +972,8 @@ const modelSide = (input: { readonly rows: number; readonly rowIds: ReadonlyArra
         onNone: (): Undid => "NotYourStep",
         onSome: (group): Undid => {
           as(actor)
-          const commandSaw = (seen: number) => UndoGroup.make({ importId, step, undo: group.change, opening: 0, seen })
+          const commandSaw = (seen: number) =>
+            UndoGroup.Command.make({ importId, step, undo: group.change, opening: 0, seen })
           const command = commandSaw(changes)
           const nothingNew = [Story.then(Group.ref(`${importId}/${step}`)), Story.then(life)]
           if (group.undoneAt !== 0 || group.by !== actor.memberId) {
@@ -1012,7 +1006,7 @@ const modelSide = (input: { readonly rows: number; readonly rowIds: ReadonlyArra
           const change = changes
           steps.push(
             Story.when(command),
-            Story.then(Group.ref(`${importId}/${step}`), GroupUndone.make({ change })),
+            Story.then(Group.ref(`${importId}/${step}`), GroupUndone.Event.make({ change })),
             Story.then(
               life,
               GroupCounted.Event.make({
@@ -1041,7 +1035,7 @@ const modelSide = (input: { readonly rows: number; readonly rowIds: ReadonlyArra
     known,
     decideRow,
     decideGroup,
-    /** Takes back what a press sent: a row's act by UndoRowStep, a group act by UndoGroup. */
+    /** Takes back what a press sent: a row's act by UndoRowStep.Command, a group act by UndoGroup.Command. */
     undo: (actor: Actor, step: string, sent: Sent, screen: Screen): Undid =>
       Sent.$match(sent, {
         Nothing: (): Undid => "taken",
@@ -1758,7 +1752,7 @@ interface Walked {
   readonly rowUndos: number
   readonly mostInForce: number
   readonly deepest: number
-  /** Redos pressed and taken, and of them those that sent a DecideGroup and those that sent a DecideRow. */
+  /** Redos pressed and taken, and of them those that sent a DecideGroup.Command and those that sent a DecideRow.Command. */
   readonly redos: number
   readonly groupRedos: number
   readonly rowRedos: number
@@ -2017,12 +2011,12 @@ it("the sequences sent many group acts, took many of them back, and stacked grou
   expect(runs).toBe(RUNS)
   // The runs pressed from 60 to 89 numbers each: the lengths vary, as the generator says.
   expect([shortest, longest]).toEqual([60, 89])
-  // 511 group acts sent (a redo of one is a new one) and 381 taken back by UndoGroup; 497 row acts and 362 row undos.
+  // 511 group acts sent (a redo of one is a new one) and 381 taken back by UndoGroup.Command; 497 row acts and 362 row undos.
   expect(tally.groupActs).toBe(511)
   expect(tally.groupUndos).toBe(381)
   expect(tally.rowActs).toBe(497)
   expect(tally.rowUndos).toBe(362)
-  // 91 redos pressed: 43 sent a DecideGroup and 48 a DecideRow, so a redo of each kind was a new act of its kind.
+  // 91 redos pressed: 43 sent a DecideGroup.Command and 48 a DecideRow.Command, so a redo of each kind was a new act of its kind.
   expect(tally.redos).toBe(91)
   expect(tally.groupRedos).toBe(43)
   expect(tally.rowRedos).toBe(48)
@@ -2079,7 +2073,7 @@ it("two people met every case: compared presses, no-answer undos, refusals, pres
   expect(twoTally.groupUndos).toBe(154)
   expect(twoTally.rowActs).toBe(541)
   expect(twoTally.rowUndos).toBe(307)
-  // 111 redos pressed: 19 sent a DecideGroup, 85 a DecideRow, and 7 sent nothing (the rows already held what the
+  // 111 redos pressed: 19 sent a DecideGroup.Command, 85 a DecideRow.Command, and 7 sent nothing (the rows already held what the
   // undone unit gives them, after the other person's presses).
   expect(twoTally.redos).toBe(111)
   expect(twoTally.groupRedos).toBe(19)

@@ -9,7 +9,8 @@ whether anything notices. A **mutant** is one change to the model's source, made
 - **nothing**: an accepted act made to record nothing (`return []` before the events), 11.
 
 They cover the import's seven commands (`src/Import/commands/<Tag>.command.ts`, each with its `decide`) and the four decisions
-(`src/Review/{Deciding,Undoing,DecidingGroup,UndoingGroup}.decision.ts`). Each runs against its proof
+(`src/Review/{DecideRow,UndoRowStep,DecideGroup,UndoGroup}.command.ts`, each with its decision's `decide`; six name
+a helper of a row's state in `src/Row/Row.state.ts`). Each runs against its proof
 (`test/Import.prove.test.ts` or the decision's `test/*.prove.test.ts`) and the story files `mutants.json` names in
 `stories`: the two story files (`test/Review.story.test.ts`, `test/Group.story.test.ts`) and the Api's test
 (`test/CatalogApi.api.test.ts`), which sends every command through `Session` as nobody, a viewer and a member of
@@ -239,10 +240,10 @@ an object to `mutants` in `mutants.json`:
   `nothing`.
 - `anchors`: texts found in order; the change lands after the last. For the import, the handler
   (`Effect.fn("Import.ConfirmImport")`); for a decision, its `decide` (`Effect.fn("Deciding.decide")`); for a field,
-  that, then the event (`RowDecided.make({`).
-- `until`: where the region ends: `    transitions: {` for a decision, `})` for a field of an event written over
-  several lines, `\n` for one written on one line. Left out, the region runs to the end of the file, as it does for
-  a command of the import, whose file holds its one `decide`.
+  that, then the event (`RowDecided.Event.make({`).
+- `until`: where the region ends: `})` for a field of an event written over several lines, `\n` for one written on
+  one line. Left out, the region runs to the end of the file, as it does for a check: a command's file holds its one
+  `decide`.
 - `old`, `new`: the exact text, indentation and line ends included. A removed check is its whole line or lines,
   ending with `\n`, and `new` is `""`. `old` must occur exactly once between the anchors and `until`, or the runner
   refuses the mutant.

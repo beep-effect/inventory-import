@@ -47,8 +47,9 @@ export class Command extends Domain.Command(
  *
  * **Details**
  *
- * The checks run in this order, and the first that fails is the rejection: `NotClosed` for any other state;
- * `NotPermitted` for a viewer or someone in another organization; `ReviewMovedOn` when `seen` is not the last change.
+ * The checks run in this order, and the first that fails is the rejection: `NotPermitted` for a viewer; `ImportNotFound`
+ * for an import never staged or another organization's; `NotClosed` for an import neither
+ * confirmed nor taken back; `ReviewMovedOn` when `seen` is not the last change.
  *
  * @category behavior
  * @since 0.0.0

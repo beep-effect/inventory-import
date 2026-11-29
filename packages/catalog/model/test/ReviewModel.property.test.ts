@@ -10,10 +10,11 @@ import * as Arbitrary from "effect/Arbitrary"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import { Actor } from "../src/Actor/Actor.context.ts"
-import { GroupState } from "../src/Group/Group.aggregate.ts"
 import * as ImportState from "../src/Import/Import.state.ts"
 import { Change, Columns, Flags, Label, Patch, Rows, Step } from "../src/Review/Change.schema.ts"
-import { Level, RowState } from "../src/Row/Row.aggregate.ts"
+import * as GroupState from "../src/Group/Group.state.ts"
+import * as RowState from "../src/Row/Row.state.ts"
+import { Level } from "../src/Row/Level.schema.ts"
 
 describe("generates only valid values", () => {
   it.prop("Step", [Arbitrary.schema(Step)], ([value]) => {
@@ -43,11 +44,11 @@ describe("generates only valid values", () => {
   it.prop("Level", [Arbitrary.schema(Level)], ([value]) => {
     expect(S.is(Level)(value)).toBe(true)
   })
-  it.prop("RowState", [Arbitrary.schema(RowState)], ([value]) => {
-    expect(S.is(RowState)(value)).toBe(true)
+  it.prop("RowState", [Arbitrary.schema(RowState.State)], ([value]) => {
+    expect(S.is(RowState.State)(value)).toBe(true)
   })
-  it.prop("GroupState", [Arbitrary.schema(GroupState)], ([value]) => {
-    expect(S.is(GroupState)(value)).toBe(true)
+  it.prop("GroupState", [Arbitrary.schema(GroupState.State)], ([value]) => {
+    expect(S.is(GroupState.State)(value)).toBe(true)
   })
   it.prop("ImportState", [Arbitrary.schema(ImportState.State)], ([value]) => {
     expect(S.is(ImportState.State)(value)).toBe(true)

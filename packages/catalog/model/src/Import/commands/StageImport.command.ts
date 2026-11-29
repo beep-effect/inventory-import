@@ -48,7 +48,7 @@ export class Command extends Domain.Command(
  * **Details**
  *
  * The checks run in this order, and the first that fails is the rejection: `NotPermitted` for a viewer;
- * `AlreadyStaged` for any state but `Unstaged`.
+ * `ImportNotFound` for an id another organization has staged; `AlreadyStaged` for any state but `Unstaged`.
  *
  * @category behavior
  * @since 0.0.0

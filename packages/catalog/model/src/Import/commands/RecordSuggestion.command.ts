@@ -28,8 +28,8 @@ export class Command extends Domain.Command(
 ) {}
 
 /**
- * Records one `SuggestionRecorded` on an open import, refusing `NotOpen` first and then `NotPermitted` for a viewer
- * or someone in another organization.
+ * Records one `SuggestionRecorded` on an open import, refusing `NotPermitted` for a viewer first, then
+ * `ImportNotFound` for an import never staged or another organization's, then `NotOpen`.
  *
  * @category behavior
  * @since 0.0.0

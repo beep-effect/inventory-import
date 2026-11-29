@@ -311,7 +311,7 @@ smallest import whose result would not add up.
 
 An act on a group names the rows it fits, so it is taken only from a screen that has received every change of the
 import (`AGroupIsMadeOnEveryChange`). This one is a decision across two instances, the import and the group. In
-`packages/catalog/model/src/Review/DecidingGroup.decision.ts`, delete this line:
+`packages/catalog/model/src/Review/DecideGroup.command.ts`, delete this line:
 
 ```ts
 if (cmd.seen !== life.state.changes) return yield* ReviewMovedOn.make({ last: life.state.changes })

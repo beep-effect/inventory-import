@@ -98,3 +98,6 @@ export type Patch = typeof Patch.Type
 export const Label = S.String.check(S.isMaxLength(200)).annotate({ description: "What an act is called on screen" })
 /** The decoded value of `Label`: a text of at most 200 characters. */
 export type Label = typeof Label.Type
+
+/** What an undo is called among the acts the import counts, a row's undo or a group's. */
+export const UNDO_LABEL = "undo"

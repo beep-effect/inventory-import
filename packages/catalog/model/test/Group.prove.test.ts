@@ -10,10 +10,10 @@ import * as Prove from "@alchemy.run/domain/Prove"
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
 import * as Effect from "effect/Effect"
+import { aggregateFailures, whatBroke } from "./proving.ts"
 import { Group } from "../src/Group/Group.aggregate.ts"
 import { DecidingGroup } from "../src/Review/DecidingGroup.decision.ts"
 import { UndoingGroup } from "../src/Review/UndoingGroup.decision.ts"
-import { aggregateFailures, whatBroke } from "./proving.ts"
 
 layer(NodeServices.layer)("Group", (it) => {
   it.effect(
