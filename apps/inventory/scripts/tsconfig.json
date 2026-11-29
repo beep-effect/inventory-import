@@ -7,7 +7,7 @@
   // without an error, and a deprecated call behind either is not seen. Before, nothing type-checked the scripts at
   // all. reachable-sources.mjs and production-identity-markers.mjs are named in `files` because their .d.mts would
   // otherwise stand in for them.
-  "extends": "../tsconfig.base.json",
+  "extends": "../../../tsconfig.base.json",
   "compilerOptions": {
     "tsBuildInfoFile": "../node_modules/.tmp/tsconfig.scripts.tsbuildinfo",
     "lib": ["ESNext"],

@@ -4,20 +4,29 @@
  * @packageDocumentation
  */
 import * as Domain from "@alchemy.run/domain"
+import { absentAsNone } from "@inventory/kernel/Wire"
 import * as S from "effect/Schema"
 import * as ImportState from "../Import.state.ts"
 
 /**
  * **Details**
  *
- * A suggestion was asked for. It changes nothing a person decided and takes no change number.
+ * A suggestion was asked for. It changes nothing a person decided and takes no change number. `by` is the member it
+ * was asked for; `agent` is the name of the agent that asked for them (the kernel's `AgentRun.agent`, such as
+ * "Suggestions"). It is an optional key on the wire, as decision 35 asks of a new field, so an event stored without it
+ * still reads, as `O.none()`.
  *
  * @category events
  * @since 0.0.0
  */
 export class Event extends Domain.Event(
   "SuggestionRecorded",
-  { by: S.String },
+  {
+    by: S.String,
+    agent: S.String.pipe(
+      absentAsNone({ description: "The agent that asked for the person, left out when the person asked" })
+    )
+  },
   { description: "A suggestion was recorded; it writes nothing" }
 ) {}
 

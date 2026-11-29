@@ -8,6 +8,8 @@
  * @packageDocumentation
  */
 import { useAtomValue } from "@effect/atom-react"
+import * as A from "effect/Array"
+import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
 
 // The sidebar's two widths in `components/sidebar.tsx` (16rem open, 3rem folded), in pixels, and the window width below
@@ -17,7 +19,7 @@ export const sidebarFolded = 48
 const drawerBelow = 768
 
 /** Whether the sidebar was left open last time. The sidebar writes this cookie itself when it is toggled. */
-export const sidebarWasOpen = (): boolean => !document.cookie.split("; ").includes("sidebar_state=false")
+export const sidebarWasOpen = (): boolean => !A.contains(Str.split("; ")(document.cookie), "sidebar_state=false")
 
 /** The window's width, following it as it is resized. */
 export const windowWidth: Atom.Atom<number> = Atom.readable((get) => {

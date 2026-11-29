@@ -7,6 +7,7 @@ import { makeBetterAuthClient } from "@beep/better-auth/Client"
 import type { BetterAuthClient } from "@beep/better-auth/Client"
 import { BetterAuthError } from "@beep/better-auth/BetterAuthError"
 import { ClientAnswer, Credentials, NewAccount, NewOrganization } from "@beep/better-auth/ClientSchema"
+import { throwInTest } from "@beep/test-throw"
 import { describe, expect, it } from "@effect/vitest"
 import { assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
@@ -74,9 +75,7 @@ describe("Better Auth's browser client refusals", () => {
 
   it.effect("fails with no status when no answer comes", () =>
     Effect.gen(function* () {
-      const client = clientWithFetch(() => {
-        throw new TypeError("Failed to fetch")
-      })
+      const client = clientWithFetch(() => throwInTest(new TypeError("Failed to fetch")))
       const refused = yield* Effect.flip(client.signOut)
       assertNone(refused.status)
       assertNone(refused.sentence)

@@ -25,6 +25,7 @@ interface BuildSettings {
   readonly previewCompression: boolean
   readonly bundleReport: boolean
   readonly servedByAlchemy: boolean
+  readonly localState: string | undefined
 }
 
 const buildSettings = (mode: string): BuildSettings => {
@@ -32,7 +33,8 @@ const buildSettings = (mode: string): BuildSettings => {
     "INVENTORY_HTTPS_",
     "PREVIEW_COMPRESSION",
     "BUNDLE_REPORT",
-    "ALCHEMY_CLOUDFLARE_VITE_INJECTED"
+    "ALCHEMY_CLOUDFLARE_VITE_INJECTED",
+    "INVENTORY_LOCAL_STATE"
   ])
   return {
     // `bun run dev:https` (scripts/dev-https.mjs) sets these to a local certificate and key (PEM text), so the dev
@@ -44,7 +46,11 @@ const buildSettings = (mode: string): BuildSettings => {
     // `bun run dev:alchemy` (the trial of `alchemy dev`, goals/alchemy-uptake) starts Vite itself and adds its own
     // Cloudflare plugin, with the stack's bindings; it sets this before the file is read. Two Cloudflare plugins in
     // one server each start the Worker, so ours stands down. Unset everywhere else.
-    servedByAlchemy: env["ALCHEMY_CLOUDFLARE_VITE_INJECTED"] === "1"
+    servedByAlchemy: env["ALCHEMY_CLOUDFLARE_VITE_INJECTED"] === "1",
+    // The folder the local database and the Worker's other state are kept in, in place of `.wrangler/state`.
+    // `bun run two-reviewers` (scripts/two-reviewers.mjs) gives each run a new one, so it starts on an empty database
+    // and leaves the developer's own alone; scripts/migrate-local.mjs reads the same name. Unset everywhere else.
+    localState: env["INVENTORY_LOCAL_STATE"]
   }
 }
 
@@ -116,18 +122,21 @@ const usedSourcesOnly = (): Plugin => ({
   enforce: "pre",
   transform(code, id) {
     if (!Str.endsWith("/src/web/index.css")(id)) return undefined
-    const files = reachableSources({
+    const reached = reachableSources({
       entry: `${web}/web.main.tsx`,
       root: web,
       alias: web,
       packages: screenPackages,
       except: developmentPages
     })
+    // A file the walk could not follow, or a stylesheet with nowhere to put the list, stops the build: Rollup's own
+    // way for a plugin to fail, which names the plugin and the file.
+    if (reached.problem !== undefined) return this.error(reached.problem)
+    if (!Str.includes('@source "./";')(code)) return this.error('index.css must name its sources with @source "./";')
     const sources = A.join(
-      A.map(files, (file) => `@source "${file}";`),
+      A.map(reached.files, (file) => `@source "${file}";`),
       "\n"
     )
-    if (!Str.includes('@source "./";')(code)) throw new Error('index.css must name its sources with @source "./";')
     const narrowed = Str.replace(/^@source "\.\.\/\.\.\/\.\.\/\.\.\/packages\/[^"]+";\n/gm, "")(code)
     return Str.replace('@source "./";', sources)(narrowed)
   }
@@ -146,7 +155,9 @@ export default defineConfig(({ mode }) => {
       compressPreview(settings),
       react(),
       tailwindcss(),
-      ...(settings.servedByAlchemy ? [] : [cloudflare()])
+      ...(settings.servedByAlchemy
+        ? []
+        : [cloudflare(settings.localState === undefined ? {} : { persistState: { path: settings.localState } })])
     ],
     resolve: {
       alias: { "@": fileURLToPath(new URL("./src/web", import.meta.url)) }

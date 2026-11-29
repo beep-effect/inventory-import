@@ -6,6 +6,10 @@ description: The goal tooling-cli. A repository CLI package at packages/tooling/
 
 # Brief: `tooling-cli`
 
+Status, 2026-11-29: signed; the goal [tooling-cli](../../goals/tooling-cli/SPEC.md) is done, and the packet
+graduated ([DECISIONS.md](DECISIONS.md), "graduation"; "the briefs signed as written"). It has no Sketch, Rabbit holes, No-gos or Map and stands
+as signed; the goal is the proof. The text below is as signed, "Nothing here is built" included.
+
 Benjamin's words: "Also we should create a packages/tooling/tool/cli just like beep-effect. Then we can port [the
 scripts] to actual typescript with effect/cli", naming `scripts/check-boundaries.mjs`, `check-ceilings.mjs`,
 `check-exports.mjs`, `check-screens.mjs`, `check-strict.mjs`, `docs-check.sh`, `keys-check.sh`, `vendor-beep.mjs` and

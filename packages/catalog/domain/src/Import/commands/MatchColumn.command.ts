@@ -8,7 +8,9 @@ import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import { CurrentActor } from "../../Actor/Actor.context.ts"
 import { Session } from "../../Actor/Session.middleware.ts"
+import { commandText } from "../../CommandText.rules.ts"
 import { Columns } from "../values/Columns.value.ts"
+import { ColumnsText } from "../values/FieldColumns.value.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
 import * as ColumnMatched from "../events/ColumnMatched.event.ts"
 import {
@@ -34,7 +36,7 @@ export class Command extends Domain.Command(
   "MatchColumn",
   {
     middleware: [Session],
-    input: { importId: ImportKey, columns: Columns, saw: S.Int, opening: S.Int },
+    input: { importId: ImportKey, columns: Columns.pipe(commandText(ColumnsText)), saw: S.Int, opening: S.Int },
     events: [ColumnMatched.Event],
     rejects: [NotPermitted, ImportNotFound, NotOpen, ConfirmedSince, MatchedSince]
   },

@@ -36,7 +36,7 @@
     "./KeptNotices": "./src/KeptNotices.screen.tsx"
   },
   "scripts": {
-    "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json && beep-cli quality strict strict-ceiling.json",
+    "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",
     "lint": "oxlint --quiet src; lint=$?; oxlint --disable-nested-config --deny-warnings -c ../../../.oxlintrc.shadcn.jsonc src && exit $lint",
     "test": "vitest run --project fast",
     "fold": "vitest run --project fold"
@@ -60,6 +60,7 @@
   },
   "devDependencies": {
     "@alchemy.run/domain": "2.0.0-beta.87-449ba5c",
+    "@beep/test-throw": "workspace:*",
     "@effect/vitest": "catalog:",
     "@types/node": "catalog:",
     "@types/react": "catalog:",

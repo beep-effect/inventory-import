@@ -1,13 +1,7 @@
 {
   "$schema": "../../../../node_modules/@effect/tsgo/oxlint-schema.json",
   "plugins": ["typescript", "oxc"],
-  "rules": {
-    // Effect's collections, never the native ones: HashMap/HashSet for a value handed on, the Mutable forms for one a
-    // function fills.
-    "no-restricted-globals": [
-      "error",
-      { "name": "Map", "message": "Use HashMap or MutableHashMap from effect." },
-      { "name": "Set", "message": "Use HashSet or MutableHashSet from effect." }
-    ]
-  }
+  // Effect's collections, never the native Map or Set, are held by `collections:check` over every file
+  // (`bun run beep laws collections`), not here.
+  "rules": {}
 }

@@ -13,6 +13,7 @@
  */
 import * as Domain from "@alchemy.run/domain"
 import * as A from "effect/Array"
+import { DraftRows, DraftRowsLive } from "./Draft/DraftRows.projection.ts"
 import { Group } from "./Group/Group.aggregate.ts"
 import * as GroupState from "./Group/Group.state.ts"
 import { inForce } from "./Group/Group.state.ts"
@@ -157,7 +158,7 @@ export class Catalog extends Domain.Model(
     aggregates: [Import, Row, Group, Item],
     decisions: [Deciding, Undoing, DecidingGroup, UndoingGroup],
     views: [ImportStatus],
-    projections: [ItemRows],
+    projections: [ItemRows, DraftRows],
     relations: {
       // A row that was decided belongs to the organization of its import.
       ARowBelongsToItsImportsOrganization: Domain.Relation({
@@ -254,11 +255,11 @@ export class Catalog extends Domain.Model(
 
 /**
  * What the model's blocks need to be hosted, merged: the `validate` of its one guarded read, `ImportStatus`, and the
- * handler of its one projection, `ItemRows`. A host gives it to `Catalog.layer` with the kernel's `SessionLookup` and
- * an `ItemRowStore`; without the first the model's Layer dies `UnvalidatedRead`, and without `ItemRows`' handler it
- * does not type-check.
+ * handlers of its two projections, `ItemRows` and `DraftRows`. A host gives it to `Catalog.layer` with the kernel's
+ * `SessionLookup`, an `ItemRowStore` and a `DraftStore`; without the first the model's Layer dies `UnvalidatedRead`,
+ * and without a projection's handler it does not type-check.
  *
  * @category layers
  * @since 0.0.0
  */
-export const CatalogHandlers = Layer.mergeAll(ImportStatusLive, ItemRowsLive)
+export const CatalogHandlers = Layer.mergeAll(ImportStatusLive, ItemRowsLive, DraftRowsLive)

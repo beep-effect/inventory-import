@@ -20,25 +20,33 @@ An exploration is a question being shaped before anyone builds. Each lives in `e
 
 ## Packets
 
-- [Repository acceptance](repository-acceptance/README.md) graduated to the [goal](../goals/repository-acceptance/SPEC.md) covering the five deductions in the inventory importer review.
+Every packet has graduated (the last, ideal-architecture, on 2026-11-29). Each stays the home of its research and
+its decisions, and each graduated packet's DECISIONS.md keeps taking the decisions its goals ask for.
 
 - [ideal-architecture](ideal-architecture/README.md): what inventory-import becomes as a model-first Turborepo of deep
-  packages, shipped with Alchemy. Its goals are being built.
+  packages, shipped with Alchemy. Graduated on 2026-11-29 to eighteen goals, eleven done; every step of its order of
+  work has its goal, and the first deploy (`infra`) waits on Benjamin's Cloudflare login. Its DECISIONS.md stays the
+  binding architecture log.
 - [erp-ontology](erp-ontology/README.md): a vocabulary for an operations ERP that this repository's records point
-  at. Graduated to the goal `erp-vocabulary`, whose thin thread is built; slice 1 is built as the goal
-  `party-slice`, which is being closed, and the slices after it are not specified.
+  at. Graduated to the goal `erp-vocabulary`, whose thin thread is built; slice 1 is built and merged as the goal
+  `party-slice` (pull request 23), and the slices after it are not specified.
 - [alchemy-domain](alchemy-domain/README.md): everything `@alchemy.run/domain` and what plugs into it offers, concept
   by concept, with how this app would use each. Research, seven rounds of trials, and a brief whose decisions 1 to 40
   he has answered but for 21a (9 fell away, 24 stands on an earlier answer). He signed the brief on 2026-11-26.
-  Graduated to the goal `alchemy-domain-uptake`, which is being built.
+  Graduated to the goal `alchemy-domain-uptake`, which is being built; `quality` names it too.
 - [module-taxonomy](module-taxonomy/README.md): whether the per-unit module shape tried on RPCs in beep-effect gives
   the library's blocks, and the rest of this repository, one consistent structure. A reading, two scratch
-  experiments, the whole catalog model tried in the shape, and twenty-five decisions, all answered. Graduated to the
-  goal `module-kinds` (2026-11-27), done on 2026-11-29, and to `module-kinds-everywhere` (2026-11-28), which
-  takes the structure to every package.
+  experiments, the whole catalog model tried in the shape, and its decisions, none open. Graduated to the goal
+  `module-kinds` (2026-11-27), done on 2026-11-29, and to `module-kinds-everywhere` (2026-11-28), which takes the
+  structure to every package.
+- [merge-conflicts](merge-conflicts/README.md): which files conflict when pull requests meet on `main` and the
+  layout that stops it. A census of 461 merges and twelve decisions, each one file in its `decisions/` folder.
+  Graduated to the goal `merge-conflicts` (2026-11-29).
 - [fallow](fallow/README.md): how fallow's dead-code, dependency, cycle, duplication, health and changed-code
   analyses, its agent kit and its GitHub Action are adopted without duplicating the repository's own gates. Graduated
-  to the goal `fallow` (2026-11-29).
+  to the goal `fallow` (2026-11-29); its pull request 1 is merged (#138), and pull request 2 (#151) closes it; decision 14 is answered.
+- [repository-acceptance](repository-acceptance/README.md): the five deductions in the inventory importer review.
+  Graduated to the goal `repository-acceptance`, which is being built.
 
 An exploration that has graduated stays here, with its research and its decisions: the goals link to them, and
 nothing is deleted (Benjamin, 2026-11-29). `rg '^status:' explorations/*/README.md` lists where each stands.
@@ -54,5 +62,11 @@ An exploration graduates when all four hold:
 
 Then `goals/<slug>/SPEC.md` is seeded from the brief, the exploration is set to `graduated` with `goals: [<slug>]`,
 and the goal links to the research and decisions rather than copying them.
+
+A goal Benjamin asks for by name, or that a logged decision opens, is valid without a brief when its SPEC cites that
+request or decision; it names the exploration whose decisions it logs in `from:`. A packet's `goals:` lists every
+goal whose `from:` names it, and its README says which came from a brief (ideal-architecture DECISIONS.md, "goals
+without a brief", 2026-11-29). A brief Benjamin signed stands as signed: a later correction is a dated status line
+at its top ("the briefs signed as written").
 
 `bun run docs:check` validates every file here as an Open Knowledge Format document.

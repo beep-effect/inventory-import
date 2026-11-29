@@ -1,5 +1,6 @@
 /**
- * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 4); no longer as its registry has it.
+ * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 4), and its native Map of
+ * steps to an ordered list (collections:check, 2026-11-29); no longer as its registry has it.
  * How its state is held. One stepper on screen is one instance, made for its `useId` (`stepperOf`), and so is one
  * list (`listOf`); each is an atom's value, let go a second after nothing reads it, so the time between a draw and its
  * commit never makes a second one. What upstream's store kept (the steps in order, the current value) is one atom of
@@ -9,7 +10,7 @@
  * trigger is a part made for its own `useId` (`stepOf`, `triggerOf`), whose ref is a member of what `useAtomValue` gave.
  * What a ref needs from the latest draw (the caller's ref, the step's value, whether it is completed or disabled, the
  * trigger's id) is in a box on the part that the draw writes; a draw that changes one asks for the settle below, which
- * re-reads the boxes. A step's element files itself with its stepper, a trigger's with its list, keyed by the part's id,
+ * re-reads the boxes (a step's draw always asks, since React moves keyed elements without calling their refs). A step's element files itself with its stepper, a trigger's with its list, keyed by the part's id,
  * and the stepper follows the value it was drawn with (and the callbacks, as upstream's `useValueAsRef` did). The steps
  * are read from what is filed in a microtask after the commit, in the order their elements stand on the page, and
  * written only when they differ; so is the count of triggers; a caller's ref handed anew is moved to it there. A ref
@@ -23,13 +24,14 @@
  */
 "use client"
 
-import * as A from "effect/Array"
 import { useAtomMount, useAtomValue } from "@effect/atom-react"
 import { cn } from "cn"
+import * as A from "effect/Array"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 // Local change: `Result`, for the `try` statement upstream has here (none in this repository).
@@ -127,29 +129,31 @@ function wrapArray<T>(array: T[], startIndex: number) {
   return array.map<T>((_, index) => array[(startIndex + index) % array.length] as T)
 }
 
+/** Elements by where they stand on the page: the earlier first, an element and itself equal. */
+const byDocumentPosition = Order.make<{ readonly element: HTMLElement }>((a, b) => {
+  const position = a.element.compareDocumentPosition(b.element)
+  if ((position & Node.DOCUMENT_POSITION_FOLLOWING) !== 0) {
+    return -1
+  }
+  if ((position & Node.DOCUMENT_POSITION_PRECEDING) !== 0) {
+    return 1
+  }
+  return 0
+})
+
 /** Elements in the order they stand on the page (upstream's `getItems` sort). */
 function byPosition<T extends { readonly element: HTMLElement }>(entries: Iterable<T>): T[] {
-  return Array.from(entries).sort((a, b) => {
-    const position = a.element.compareDocumentPosition(b.element)
-    if (position & Node.DOCUMENT_POSITION_FOLLOWING) {
-      return -1
-    }
-    if (position & Node.DOCUMENT_POSITION_PRECEDING) {
-      return 1
-    }
-    return 0
-  })
+  return A.sort(entries, byDocumentPosition)
 }
 
 function getDataState(
   value: string | undefined,
   itemValue: string,
   stepState: StepState | undefined,
-  steps: Map<string, StepState>,
+  steps: ReadonlyArray<StepState>,
   variant: "item" | "separator" = "item"
 ): DataState {
-  const stepKeys = Array.from(steps.keys())
-  const currentIndex = stepKeys.indexOf(itemValue)
+  const currentIndex = indexOfStep(steps, itemValue)
 
   if (stepState?.completed) return "completed"
 
@@ -158,7 +162,7 @@ function getDataState(
   }
 
   if (value) {
-    const activeIndex = stepKeys.indexOf(value)
+    const activeIndex = indexOfStep(steps, value)
 
     if (activeIndex > currentIndex) return "completed"
   }
@@ -172,9 +176,20 @@ interface StepState {
   disabled: boolean
 }
 
+/** The steps in the order they stand on the page, each value once. */
 interface StoreState {
-  steps: Map<string, StepState>
+  steps: ReadonlyArray<StepState>
   value: string
+}
+
+/** The step whose value is `value`, or undefined when there is none. */
+function stepOf(steps: ReadonlyArray<StepState>, value: string) {
+  return steps.find((step) => step.value === value)
+}
+
+/** Where the step whose value is `value` stands, from 0, or -1 when there is none. */
+function indexOfStep(steps: ReadonlyArray<StepState>, value: string) {
+  return steps.findIndex((step) => step.value === value)
 }
 
 /**
@@ -330,7 +345,7 @@ function makeStepper(registry: AtomRegistry.AtomRegistry): StepperInstance {
 
   const stateAtom = (initial: string): Atom.Writable<StoreState> => {
     if (state !== null) return state
-    const made = Atom.make<StoreState>({ steps: new Map(), value: initial }).pipe(Atom.setIdleTTL("1 second"))
+    const made = Atom.make<StoreState>({ steps: [], value: initial }).pipe(Atom.setIdleTTL("1 second"))
     state = made
     return made
   }
@@ -384,37 +399,36 @@ function makeStepper(registry: AtomRegistry.AtomRegistry): StepperInstance {
   // that is the same keeps its object, so a part that reads one step is drawn again only when that step changes.
   const settle = settleOnce(() => {
     if (state === null) return
+    // Each element moves to the caller's latest ref before the store is read: a ref that sets the value (a click on a
+    // trigger) is kept, never written over with what the store held before it ran.
+    for (const entry of MutableHashMap.values(filed)) {
+      entry.held.follow(MutableRef.get(entry.drawn).userRef)
+    }
     const before = registry.get(state)
-    const steps = new Map<string, StepState>()
+    const steps: StepState[] = []
     for (const entry of byPosition(MutableHashMap.values(filed))) {
       const step = MutableRef.get(entry.drawn)
-      entry.held.follow(step.userRef)
-      const known = before.steps.get(step.value)
-      steps.set(
-        step.value,
+      const known = stepOf(before.steps, step.value)
+      const next =
         known !== undefined && known.completed === step.completed && known.disabled === step.disabled
           ? known
           : { value: step.value, completed: step.completed, disabled: step.disabled }
-      )
+      // A value drawn twice keeps the place it first took, as a Map's key did.
+      const at = indexOfStep(steps, step.value)
+      if (at >= 0) steps[at] = next
+      else steps.push(next)
     }
-    const beforeKeys = Array.from(before.steps.entries())
-    const nextKeys = Array.from(steps.entries())
-    const same =
-      beforeKeys.length === nextKeys.length &&
-      beforeKeys.every(([key, step], index) => {
-        const next = nextKeys[index]
-        return next !== undefined && next[0] === key && next[1] === step
-      })
+    const same = before.steps.length === steps.length && before.steps.every((step, index) => steps[index] === step)
     if (same) return
     registry.set(state, { ...before, steps })
     const told = callbacks()
-    for (const [key] of beforeKeys) {
-      if (!steps.has(key)) told.onValueRemove?.(key)
+    for (const step of before.steps) {
+      if (stepOf(steps, step.value) === undefined) told.onValueRemove?.(step.value)
     }
-    for (const [key, step] of nextKeys) {
-      const known = before.steps.get(key)
-      if (known === undefined) told.onValueAdd?.(key)
-      else if (known.completed !== step.completed) told.onValueComplete?.(key, step.completed)
+    for (const step of steps) {
+      const known = stepOf(before.steps, step.value)
+      if (known === undefined) told.onValueAdd?.(step.value)
+      else if (known.completed !== step.completed) told.onValueComplete?.(step.value, step.completed)
     }
   })
 
@@ -422,17 +436,11 @@ function makeStepper(registry: AtomRegistry.AtomRegistry): StepperInstance {
     const stepDrawn = MutableRef.make<StepDrawn>({ value: "", completed: false, disabled: false, userRef: undefined })
     const held = holdRef<HTMLDivElement>()
     return {
+      // Every draw asks for the settle, which writes only what differs: a caller that moves keyed steps without
+      // changing them draws them again, and React moves their elements without calling their refs.
       draw: (next) => {
-        const before = MutableRef.get(stepDrawn)
         MutableRef.set(stepDrawn, next)
-        if (
-          before.value !== next.value ||
-          before.completed !== next.completed ||
-          before.disabled !== next.disabled ||
-          before.userRef !== next.userRef
-        ) {
-          settle()
-        }
+        settle()
       },
       ref: (element) => {
         if (element === null) return undefined
@@ -876,7 +884,7 @@ function StepperItem(props: StepperItemProps) {
   const step = useAtomValue(context.instance.stepOf(useId()))
   step.draw({ value: itemValue, completed, disabled, userRef: ref })
 
-  const stepState = steps.get(itemValue)
+  const stepState = stepOf(steps, itemValue)
   const dataState = getDataState(value, itemValue, stepState, steps)
 
   const ItemPrimitive = asChild ? SlotPrimitive.Slot : "div"
@@ -925,16 +933,16 @@ function StepperTrigger(props: ButtonProps) {
   const { value, steps } = useAtomValue(context.state)
   const tabStopId = useAtomValue(list.tabStopId)
   const trigger = useAtomValue(list.triggerOf(useId()))
-  const stepState = steps.get(itemValue)
+  const stepState = stepOf(steps, itemValue)
 
   const activationMode = context.activationMode
   const orientation = context.orientation
   const loop = context.loop
 
-  const stepIndex = Array.from(steps.keys()).indexOf(itemValue)
+  const stepIndex = indexOfStep(steps, itemValue)
 
   const stepPosition = stepIndex + 1
-  const stepCount = steps.size
+  const stepCount = steps.length
 
   const triggerId = getId(context.rootId, "trigger", itemValue)
   const contentId = getId(context.rootId, "content", itemValue)
@@ -952,8 +960,8 @@ function StepperTrigger(props: ButtonProps) {
     if (event.defaultPrevented) return
 
     if (!isDisabled && !context.nonInteractive) {
-      const currentStepIndex = Array.from(steps.keys()).indexOf(value ?? "")
-      const targetStepIndex = Array.from(steps.keys()).indexOf(itemValue)
+      const currentStepIndex = indexOfStep(steps, value ?? "")
+      const targetStepIndex = indexOfStep(steps, itemValue)
       const direction = targetStepIndex > currentStepIndex ? "next" : "prev"
 
       await store.setStateWithValidation(itemValue, direction)
@@ -969,8 +977,8 @@ function StepperTrigger(props: ButtonProps) {
     const isKeyboardFocus = !list.mouse.pressed(triggerId)
 
     if (!isActive && !isDisabled && activationMode !== "manual" && !context.nonInteractive && isKeyboardFocus) {
-      const currentStepIndex = Array.from(steps.keys()).indexOf(value || "")
-      const targetStepIndex = Array.from(steps.keys()).indexOf(itemValue)
+      const currentStepIndex = indexOfStep(steps, value || "")
+      const targetStepIndex = indexOfStep(steps, itemValue)
       const direction = targetStepIndex > currentStepIndex ? "next" : "prev"
 
       await store.setStateWithValidation(itemValue, direction)
@@ -1025,8 +1033,8 @@ function StepperTrigger(props: ButtonProps) {
         const nextItem = items.find((item) => item.element === nextElement)
 
         if (nextItem && nextItem.value !== itemValue) {
-          const currentStepIndex = Array.from(steps.keys()).indexOf(value || "")
-          const targetStepIndex = Array.from(steps.keys()).indexOf(nextItem.value)
+          const currentStepIndex = indexOfStep(steps, value || "")
+          const targetStepIndex = indexOfStep(steps, nextItem.value)
           const direction: NavigationDirection = targetStepIndex > currentStepIndex ? "next" : "prev"
 
           if (direction === "next") {
@@ -1102,9 +1110,9 @@ function StepperIndicator(props: StepperIndicatorProps) {
   const itemValue = itemOf(scope, INDICATOR_NAME)
 
   const { value, steps } = useAtomValue(context.state)
-  const stepState = steps.get(itemValue)
+  const stepState = stepOf(steps, itemValue)
 
-  const stepPosition = Array.from(steps.keys()).indexOf(itemValue) + 1
+  const stepPosition = indexOfStep(steps, itemValue) + 1
 
   const dataState = getDataState(value, itemValue, stepState, steps)
 
@@ -1151,13 +1159,13 @@ function StepperSeparator(props: StepperSeparatorProps) {
 
   const orientation = context.orientation
 
-  const stepIndex = Array.from(steps.keys()).indexOf(itemValue)
+  const stepIndex = indexOfStep(steps, itemValue)
 
-  const isLastStep = stepIndex === steps.size - 1
+  const isLastStep = stepIndex === steps.length - 1
 
   if (isLastStep && !forceMount) return null
 
-  const dataState = getDataState(value, itemValue, steps.get(itemValue), steps, "separator")
+  const dataState = getDataState(value, itemValue, stepOf(steps, itemValue), steps, "separator")
 
   const SeparatorPrimitive = asChild ? SlotPrimitive.Slot : "div"
 
@@ -1276,7 +1284,7 @@ function StepperPrev(props: ButtonProps) {
   const store = context.instance.store
   const { value, steps } = useAtomValue(context.state)
 
-  const stepKeys = Array.from(steps.keys())
+  const stepKeys = steps.map((step) => step.value)
   const currentIndex = value ? stepKeys.indexOf(value) : -1
   const isDisabled = disabled || currentIndex <= 0
 
@@ -1304,7 +1312,7 @@ function StepperNext(props: ButtonProps) {
   const store = context.instance.store
   const { value, steps } = useAtomValue(context.state)
 
-  const stepKeys = Array.from(steps.keys())
+  const stepKeys = steps.map((step) => step.value)
   const currentIndex = value ? stepKeys.indexOf(value) : -1
   const isDisabled = disabled || currentIndex >= stepKeys.length - 1
 
