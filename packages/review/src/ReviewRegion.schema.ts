@@ -24,7 +24,7 @@
  * @packageDocumentation
  */
 import { LiteralKit } from "@beep/schema/LiteralKit"
-import { ColumnKey, ReviewDecision, RowKey } from "@inventory/review/ReviewDecision"
+import { CellText, ColumnKey, ReviewDecision, RowKey } from "@inventory/review/ReviewDecision"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
@@ -575,6 +575,106 @@ export const ReviewState = S.Struct({
 /** The decoded value of `ReviewState`. */
 export type ReviewState = typeof ReviewState.Type
 
+// ---------------------------------------------------------------------------------------------------------------
+// One press, as it is handed on
+// ---------------------------------------------------------------------------------------------------------------
+
+/**
+ * The id of one press that changed something: made once, when the person presses, and carried by the act the press
+ * hands on. It is the region's own (this package knows nothing of whoever keeps the decisions); a caller that sends
+ * the act on names its own step with the same text.
+ */
+export const Step = S.String.check(S.isMinLength(1), S.isMaxLength(64)).pipe(
+  $I.annoteSchema("Step", {
+    description: "The id of one press on the review that changed something",
+    examples: ["0f8fad5b-d9cb-469f-a165-70867728950e"]
+  })
+)
+
+/** The decoded value of `Step`. */
+export type Step = typeof Step.Type
+
+/** The six things one press can do to one row. */
+export const PatchKind = LiteralKit(["accept", "edit", "leaveOut", "keep", "putBack", "revert"]).pipe(
+  $I.annoteSchema("PatchKind", { description: "What one press can do to one row" })
+)
+
+/** The decoded value of `PatchKind`. */
+export type PatchKind = typeof PatchKind.Type
+
+const patchColumn = ColumnKey.pipe(S.annotateKey({ description: "The column of the fix or of the typed value" }))
+
+/**
+ * What one press did to one row, read from the press and never from the row's later state: an `accept` says whether
+ * it also put an undone rule fix back in force (`lift`), because the rows a screen draws change with the decisions
+ * and would answer that differently later. Branch with `Patch.match`.
+ */
+export const Patch = PatchKind.toTaggedUnion("kind")({
+  accept: {
+    column: patchColumn,
+    lift: S.Boolean.pipe(S.annotateKey({ description: "True when it also puts an undone rule fix back in force" }))
+  },
+  edit: { column: patchColumn, value: CellText.pipe(S.annotateKey({ description: "The value the person gave" })) },
+  leaveOut: {},
+  keep: {},
+  putBack: {},
+  revert: { column: patchColumn }
+}).pipe($I.annoteSchema("Patch", { description: "What one press did to one row" }))
+
+/** The decoded value of `Patch`. */
+export type Patch = typeof Patch.Type
+
+/** Some rows of a press on several rows, and the one patch each of them got. */
+export const ActPart = S.Struct({
+  patch: Patch.pipe(S.annotateKey({ description: "What the press did to each of these rows" })),
+  rows: S.Array(RowKey).pipe(S.annotateKey({ description: "The rows that got it, in the order the press wrote them" }))
+}).pipe($I.annoteSchema("ActPart", { description: "The rows of one press that got the same patch" }))
+
+/** The decoded value of `ActPart`. */
+export type ActPart = typeof ActPart.Type
+
+/** A press is handed on as one row's decision, or as one act on a group of rows. */
+export const ActType = LiteralKit(["row", "group"]).pipe(
+  $I.annoteSchema("ActType", { description: "Whether a press is handed on as one row's decision or as a group's" })
+)
+
+/** The decoded value of `ActType`. */
+export type ActType = typeof ActType.Type
+
+const actStep = Step.pipe(S.annotateKey({ description: "The press this act is: one step, made once" }))
+const actLabel = S.String.pipe(S.annotateKey({ description: "What the press did, in the words its undo says" }))
+
+/**
+ * One press as it is handed to the caller, by `type`. `row`: one row's whole decision after the press (an accept or a
+ * leave-out of one row, a keep with no copy to leave out, a put-back, a typed value, one fix taken out of force).
+ * `group`: one act on several rows, split by the exact patch each row got (a group accepted, set to a value or taken
+ * back, and an accept, a leave-out or a keep that wrote more than one row). Undo and redo hand on no act. Branch with
+ * `Act.match`.
+ */
+export const Act = ActType.toTaggedUnion("type")({
+  row: {
+    step: actStep,
+    row: RowKey.pipe(S.annotateKey({ description: "The row decided" })),
+    decision: ReviewDecision,
+    label: actLabel
+  },
+  group: {
+    step: actStep,
+    parts: S.Array(ActPart).pipe(S.annotateKey({ description: "The rows split by the exact patch each got" })),
+    count: Count.pipe(S.annotateKey({ description: "How many rows the press wrote" })),
+    label: actLabel
+  }
+}).pipe($I.annoteSchema("Act", { description: "One press on the review, as it is handed to the caller" }))
+
+/** The decoded value of `Act`. */
+export type Act = typeof Act.Type
+
+/** A group act's patches as one text: its distinct patches, in the order of its parts. */
+export const GroupPatches = Patch.pipe(S.Array, S.fromJsonString)
+
+/** A group act's rows as one text: the rows that got each patch, in the order of `GroupPatches`. */
+export const GroupRows = RowKey.pipe(S.Array, S.Array, S.fromJsonString)
+
 /** `cannot`: the row's problem is of a kind nothing on this screen can settle (`ProblemKind.fixable: false`). */
 export const RowStatus = LiteralKit(["needs", "cannot", "ready", "out", "stored"]).pipe(
   $I.annoteSchema("RowStatus", {
@@ -1098,14 +1198,24 @@ export type ReviewRegionProps = {
   readonly columns: Atom.Atom<ReadonlyArray<ReviewColumn>>
   readonly rows: Atom.Atom<ReadonlyArray<ReviewRow>>
   /**
-   * The person's decisions with their undo history: the caller's atom. The region writes it with every action and
-   * every undo, and whoever keeps the decisions (a server draft, the browser) reads it there: `saved(state)` is the
-   * plain data to keep. Start it with `restored(saved)` for kept decisions (handed back as the very object `saved`
-   * gave, or as `fromDraft` rebuilt it after a refresh, they bring "Undo last step" back with them), with
-   * `proposing(rows)` where the rules' fixes are proposals, or with `emptyState`. A new atom, with a new `key` on the
-   * region, starts the review again.
+   * The person's decisions with their undo history, as the caller holds them: the region reads this atom and never
+   * writes it. Start it with `restored(saved)` for kept decisions (handed back as the very object `saved` gave, or as
+   * `fromDraft` rebuilt it after a refresh, they bring "Undo last step" back with them), with `proposing(rows)` where
+   * the rules' fixes are proposals, or with `emptyState`. A new atom, with a new `key` on the region, starts the
+   * review again.
    */
-  readonly decisions: Atom.Writable<ReviewState>
+  readonly decisions: Atom.Atom<ReviewState>
+  /**
+   * Where the region hands the decisions as they stand after every press, an undo and a redo too: a caller that keeps
+   * them itself (the browser, or a draft that saves what changed) writes them where `decisions` reads, and
+   * `saved(state)` is the plain data to keep. A caller's own writable `decisions` atom serves as both.
+   */
+  readonly onState: Atom.Writable<unknown, ReviewState>
+  /**
+   * Where the region hands each press that changed something as one act: its step, made once at the press, and its
+   * rows (`Act`). Undo and redo hand on no act. Without it the acts go nowhere.
+   */
+  readonly onAct?: Atom.Writable<unknown, Act>
   /** The kinds of problem the rows can have, in the order the work list shows them, as an atom the region follows. */
   readonly problemKinds: Atom.Atom<ReadonlyArray<ProblemKind>>
   /** Past-tense facts about the run, a few words each ("178 rows read"). Columns and fixes are added for you. */

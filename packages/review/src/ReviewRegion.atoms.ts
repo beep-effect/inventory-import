@@ -16,7 +16,9 @@ import { TotalCells } from "@inventory/review/ReviewDraft"
 // not the table's: they filter the rows here, in a derived atom, before the table is given them (Benjamin, 2026-11-19:
 // "Effect atoms only"), so no state library but atoms holds anything of the region's.
 import { query, closest, data, refCallback } from "./internal/browser.ts"
-import { CellMark, Entry } from "@inventory/review/ReviewTypes"
+import { CellMark, Entry, Step } from "@inventory/review/ReviewTypes"
+import type { Act } from "@inventory/review/ReviewTypes"
+import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as ScopedAtom from "@effect/atom-react/ScopedAtom"
 import { createColumnHelper, type Table } from "@tanstack/react-table"
 import { table_setOptions } from "@tanstack/react-table/static-functions"
@@ -38,6 +40,7 @@ import { stringify } from "@inventory/ui/Json"
 import {
   Action,
   act,
+  actsOf,
   appliedGroups,
   count,
   decisionsLeft,
@@ -92,8 +95,12 @@ export interface RegionInput {
   readonly columns: Atom.Atom<ReadonlyArray<ReviewColumn>>
   /** None when the caller has no rule to check a typed value with. */
   readonly recheck: Atom.Atom<O.Option<Recheck>>
-  /** The person's decisions with their undo history: the caller's atom, which the region writes with every action. */
-  readonly decisions: Atom.Writable<ReviewState>
+  /** The person's decisions with their undo history, as the caller holds them: read here, never written. */
+  readonly decisions: Atom.Atom<ReviewState>
+  /** Where the decisions as they stand after every press go, an undo and a redo too: whoever keeps them writes them. */
+  readonly onState: Atom.Writable<unknown, ReviewState>
+  /** Where each press that changed something goes as one act, with its step and its rows. Undo and redo send none. */
+  readonly onAct: Atom.Writable<unknown, Act>
   readonly problemKinds: Atom.Atom<ReadonlyArray<ProblemKind>>
   /** "apply" where the rules' fixes arrive in force: one the person undid or turned down stays turned down. */
   readonly ruleFixes: Atom.Atom<"propose" | "apply">
@@ -851,8 +858,13 @@ const makeRegionTable: {
           said: outcome.label,
           folded: O.match(unfold, { onNone: () => before.folded, onSome: (unfold) => flip(before.folded, unfold) })
         }))
-        // The caller's atom: whoever keeps the decisions (a server draft, the browser) follows it.
-        registry.set(region.input.decisions, outcome.state)
+        // The region writes no decisions: whoever keeps them (a server draft, the browser) is handed them here.
+        registry.set(region.input.onState, outcome.state)
+        // The press itself, as one act under a step made once, here: an undo and a redo wrote nothing to hand on.
+        if (A.isReadonlyArrayNonEmpty(outcome.written)) {
+          const step = Step.make(SecureRandom.uuidV4Unsafe())
+          for (const one of actsOf({ action, outcome, step })) registry.set(region.input.onAct, one)
+        }
       })
       // A step that settled several rows at once can be taken back from where the eye is: a toast with Undo. It takes
       // back that step only, and only while it is still the last one.

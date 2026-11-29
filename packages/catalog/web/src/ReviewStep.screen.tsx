@@ -318,8 +318,10 @@ function ReviewBody(props: { readonly view: ImportView; readonly table: StagedTa
         noun={["item", "items"]}
         columns={given.columns}
         rows={given.rows}
-        // The decisions with their undo are this import's own atom: the region writes it, and the write saves them.
+        // The decisions with their undo are this import's own atom: the region hands it the state after every press,
+        // and the write saves them.
         decisions={given.decisions}
+        onState={given.decisions}
         problemKinds={kindsAtom}
         words={wordsAtom}
         summary={summary}
