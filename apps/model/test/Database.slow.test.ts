@@ -35,7 +35,7 @@ const OnBinding = D1Binding.pipe(
 )
 
 const NoteId = S.String.check(S.isMinLength(1)).pipe(S.brand("NoteId"))
-const Note = S.Struct({ id: NoteId, body: S.String })
+class Note extends S.Opaque<Note, { readonly brand: unique symbol }>()(S.Struct({ id: NoteId, body: S.String })) {}
 
 const statements = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient
@@ -59,7 +59,7 @@ describe("the model Worker's D1 client", () => {
       Effect.fnUntraced(function* () {
         const d1 = yield* D1
         const { insert, all } = yield* statements
-        yield* d1.run(insert({ id: NoteId.make("one"), body: "First" }))
+        yield* d1.run(insert(Note.make({ id: NoteId.make("one"), body: "First" })))
         const rows = yield* all(undefined)
         expect(rows).toEqual([{ id: "one", body: "First" }])
       }, Effect.scoped)
@@ -72,7 +72,10 @@ describe("the model Worker's D1 client", () => {
         const { insert, all } = yield* statements
         const before = yield* all(undefined)
         const failed = yield* d1
-          .batch([insert({ id: NoteId.make("two"), body: "Second" }), insert({ id: NoteId.make("three"), body: "" })])
+          .batch([
+            insert(Note.make({ id: NoteId.make("two"), body: "Second" })),
+            insert(Note.make({ id: NoteId.make("three"), body: "" }))
+          ])
           .pipe(Effect.flip)
         expect(S.is(D1Error)(failed)).toBe(true)
         const after = yield* all(undefined)
