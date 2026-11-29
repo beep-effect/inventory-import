@@ -1,5 +1,8 @@
 /**
  * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 2); no longer as its registry has it.
+ * Its native Set moved to Effect's collections (collections:check, 2026-11-29): the files a cell is removing are a
+ * `HashSet` in their atom (and a list, in the cell's order, for `deleteFiles`), and the selected options and the files
+ * being sent a `MutableHashSet` for each draw.
  * What a cell keeps while it is edited (the typed draft, the files being sent or removed, a drag over it) is an atom of
  * that cell on screen, made for its `useId`; the pause before a long text is saved and the time an error shows are
  * `oneTimer`s (batch 1), cleared when the cell leaves the screen. What upstream did in an effect when the editing
@@ -20,6 +23,8 @@ import type { ExternalToast } from "sonner"
 import { useAtom, useAtomValue } from "@effect/atom-react"
 import { cn } from "cn"
 import * as A from "effect/Array"
+import * as HashSet from "effect/HashSet"
+import * as MutableHashSet from "effect/MutableHashSet"
 import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
 import { useId, useRef } from "react"
@@ -629,7 +634,7 @@ export function MultiSelectCell<TData extends RowData>(props: DataGridCellProps<
 
   const displayLabels = selectedValues.map((value) => getOptionLabel(options, value)).filter(Boolean)
 
-  const selectedValuesSet = new Set(selectedValues)
+  const selectedValuesSet = MutableHashSet.fromIterable(selectedValues)
 
   const lineCount = getLineCount(rowHeight)
 
@@ -690,7 +695,7 @@ export function MultiSelectCell<TData extends RowData>(props: DataGridCellProps<
               <CommandEmpty>No options found.</CommandEmpty>
               <CommandGroup className="max-h-75 scroll-py-1.5 overflow-x-hidden overflow-y-auto p-1.5">
                 {options.map((option) => {
-                  const isSelected = selectedValuesSet.has(option.value)
+                  const isSelected = MutableHashSet.has(selectedValuesSet, option.value)
 
                   return (
                     <CommandItem
@@ -823,8 +828,8 @@ export function FileCell<TData extends RowData>(props: DataGridCellProps<TData>)
   const errorTimer = useAtomValue(oneTimer(useId()))
 
   const files = uploadingFiles ? [...cellValue, ...uploadingFiles] : cellValue
-  const uploadingIds = new Set(uploadingFiles?.map((file) => file.id))
-  const isPending = uploadingFiles !== null || deletingIds.size > 0
+  const uploadingIds = MutableHashSet.fromIterable(uploadingFiles === null ? [] : uploadingFiles.map((file) => file.id))
+  const isPending = uploadingFiles !== null || HashSet.size(deletingIds) > 0
 
   const acceptedTypes = accept ? accept.split(",").map((t) => t.trim()) : null
 
@@ -924,7 +929,10 @@ export function FileCell<TData extends RowData>(props: DataGridCellProps<TData>)
     const filesToDelete = cellValue.filter((file) => fileIds.includes(file.id))
     if (A.isReadonlyArrayEmpty(filesToDelete)) return
 
-    const idsToDelete = new Set(filesToDelete.map((file) => file.id))
+    // Local change: the ids in the cell's order (`A.dedupe`), which `deleteFiles` is given as upstream's `Set` gave them,
+    // and as a `HashSet`, which the atom holds and the cell reads.
+    const idListToDelete = A.dedupe(filesToDelete.map((file) => file.id))
+    const idsToDelete = HashSet.fromIterable(idListToDelete)
     setDeletingIds(idsToDelete)
 
     const options = cell.table.options
@@ -935,7 +943,7 @@ export function FileCell<TData extends RowData>(props: DataGridCellProps<TData>)
       const deleted = await settle(
         () =>
           deleteFiles.call(options, {
-            fileIds: [...idsToDelete],
+            fileIds: idListToDelete,
             rowId,
             columnId
           }),
@@ -948,13 +956,13 @@ export function FileCell<TData extends RowData>(props: DataGridCellProps<TData>)
       )
       if (Result.isFailure(deleted)) {
         toast.error(deleted.failure)
-        setDeletingIds(new Set())
+        setDeletingIds(HashSet.empty())
         return
       }
     }
 
-    cell.setValue(getFilesCellValue(cell.getValue()).filter((file) => !idsToDelete.has(file.id)))
-    setDeletingIds(new Set())
+    cell.setValue(getFilesCellValue(cell.getValue()).filter((file) => !HashSet.has(idsToDelete, file.id)))
+    setDeletingIds(HashSet.empty())
   }
 
   const containerRef = useRef<HTMLDivElement>(null)
@@ -1104,8 +1112,8 @@ export function FileCell<TData extends RowData>(props: DataGridCellProps<TData>)
                 <div className="max-h-50 space-y-1 overflow-y-auto">
                   {files.map((file) => {
                     const FileIcon = getFileIcon(file.type)
-                    const isFileUploading = uploadingIds.has(file.id)
-                    const isFileDeleting = deletingIds.has(file.id)
+                    const isFileUploading = MutableHashSet.has(uploadingIds, file.id)
+                    const isFileDeleting = HashSet.has(deletingIds, file.id)
                     const isFilePending = isFileUploading || isFileDeleting
 
                     return (
@@ -1153,7 +1161,7 @@ export function FileCell<TData extends RowData>(props: DataGridCellProps<TData>)
       ) : A.isReadonlyArrayNonEmpty(files) ? (
         <div className="flex flex-wrap items-center gap-x-1 overflow-hidden">
           {visibleFiles.map((file) => {
-            const isUploading = uploadingIds.has(file.id)
+            const isUploading = MutableHashSet.has(uploadingIds, file.id)
 
             if (isUploading) {
               return (
@@ -1464,7 +1472,7 @@ const uploadDrafts = cellDrafts<FileCellData[] | null>()
 const errorDrafts = cellDrafts<string | null>()
 
 /** The files one file cell on screen is removing, made for each instance (its `useId`). */
-const deletingFiles = Atom.family((_instance: string) => Atom.make<Set<string>>(new Set<string>()))
+const deletingFiles = Atom.family((_instance: string) => Atom.make<HashSet.HashSet<string>>(HashSet.empty<string>()))
 
 /** Whether files are dragged over one drop target on screen, made for each instance (its `useId`). */
 const fileDragActive = Atom.family((_instance: string) => Atom.make(false))

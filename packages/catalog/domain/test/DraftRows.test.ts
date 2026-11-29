@@ -216,7 +216,7 @@ describe("DraftRows, through the handler its Layer builds", () => {
 
   it.effect("an act whose flags do not read is kept as it came and read as not made, and the batch goes on", () =>
     Effect.gen(function* () {
-      // The commands take a decision's flags as any text; this one is not a decision.
+      // Replay an event stored before the command decoded its flags.
       const unread = ofImport(counted({ change: 1, row: "row-12", by: "ana", flags: "B" }), 2)
       const after = ofImport(counted({ change: 2, row: "row-7", by: "ana", flags: leftOut }), 3)
       const state = yield* handed([ofImport(staged, 1), unread, after])

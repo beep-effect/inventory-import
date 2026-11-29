@@ -60,18 +60,19 @@ import type * as M51 from "../src/values/Below.value.ts"
 import type * as M52 from "../src/values/Change.value.ts"
 import type * as M53 from "../src/values/ConfirmPlan.value.ts"
 import type * as M54 from "../src/values/Flags.value.ts"
-import type * as M55 from "../src/values/ImportKey.id.ts"
-import type * as M56 from "../src/values/Label.value.ts"
-import type * as M57 from "../src/values/Level.value.ts"
-import type * as M58 from "../src/values/ModelAvailability.value.ts"
-import type * as M59 from "../src/values/Patch.value.ts"
-import type * as M60 from "../src/values/PlannedRow.value.ts"
-import type * as M61 from "../src/values/RowKey.id.ts"
-import type * as M62 from "../src/values/RowStatus.value.ts"
-import type * as M63 from "../src/values/Rows.value.ts"
-import type * as M64 from "../src/values/Size.value.ts"
-import type * as M65 from "../src/values/SpreadsheetTable.value.ts"
-import type * as M66 from "../src/values/Step.value.ts"
+import type * as M55 from "../src/values/FlagsText.value.ts"
+import type * as M56 from "../src/values/ImportKey.id.ts"
+import type * as M57 from "../src/values/Label.value.ts"
+import type * as M58 from "../src/values/Level.value.ts"
+import type * as M59 from "../src/values/ModelAvailability.value.ts"
+import type * as M60 from "../src/values/Patch.value.ts"
+import type * as M61 from "../src/values/PlannedRow.value.ts"
+import type * as M62 from "../src/values/RowKey.id.ts"
+import type * as M63 from "../src/values/RowStatus.value.ts"
+import type * as M64 from "../src/values/Rows.value.ts"
+import type * as M65 from "../src/values/Size.value.ts"
+import type * as M66 from "../src/values/SpreadsheetTable.value.ts"
+import type * as M67 from "../src/values/Step.value.ts"
 
 describe("each written-out Encoded", () => {
   it("is its schema's own encoded type", () => {
@@ -181,23 +182,24 @@ describe("each written-out Encoded", () => {
     expectTypeOf<M52.Change.Encoded>().toEqualTypeOf<typeof M52.Change.Encoded>()
     expectTypeOf<M53.ConfirmPlan.Encoded>().toEqualTypeOf<typeof M53.ConfirmPlan.Encoded>()
     expectTypeOf<M54.Flags.Encoded>().toEqualTypeOf<typeof M54.Flags.Encoded>()
-    expectTypeOf<M55.ImportKey.Encoded>().toEqualTypeOf<typeof M55.ImportKey.Encoded>()
-    expectTypeOf<M56.Label.Encoded>().toEqualTypeOf<typeof M56.Label.Encoded>()
-    expectTypeOf<M57.Level.Encoded>().toEqualTypeOf<typeof M57.Level.Encoded>()
-    expectTypeOf<M58.ModelAvailability.Encoded>().toEqualTypeOf<typeof M58.ModelAvailability.Encoded>()
-    expectTypeOf<M59.Patch.Encoded>().toEqualTypeOf<typeof M59.Patch.Encoded>()
-    expectTypeOf<M60.PlannedAlready.Encoded>().toEqualTypeOf<typeof M60.PlannedAlready.Encoded>()
-    expectTypeOf<M60.PlannedChange.Encoded>().toEqualTypeOf<typeof M60.PlannedChange.Encoded>()
-    expectTypeOf<M60.PlannedNotImported.Encoded>().toEqualTypeOf<typeof M60.PlannedNotImported.Encoded>()
-    expectTypeOf<M60.PlannedReady.Encoded>().toEqualTypeOf<typeof M60.PlannedReady.Encoded>()
-    expectTypeOf<M60.PlannedStatus.Encoded>().toEqualTypeOf<typeof M60.PlannedStatus.Encoded>()
-    expectTypeOf<M60.PlannedUpdate.Encoded>().toEqualTypeOf<typeof M60.PlannedUpdate.Encoded>()
-    expectTypeOf<M61.RowKey.Encoded>().toEqualTypeOf<typeof M61.RowKey.Encoded>()
-    expectTypeOf<M62.RowStatus.Encoded>().toEqualTypeOf<typeof M62.RowStatus.Encoded>()
-    expectTypeOf<M63.Rows.Encoded>().toEqualTypeOf<typeof M63.Rows.Encoded>()
-    expectTypeOf<M64.Size.Encoded>().toEqualTypeOf<typeof M64.Size.Encoded>()
-    expectTypeOf<M65.FileKind.Encoded>().toEqualTypeOf<typeof M65.FileKind.Encoded>()
-    expectTypeOf<M65.SpreadsheetTable.Encoded>().toEqualTypeOf<typeof M65.SpreadsheetTable.Encoded>()
-    expectTypeOf<M66.Step.Encoded>().toEqualTypeOf<typeof M66.Step.Encoded>()
+    expectTypeOf<M55.FlagsText.Encoded>().toEqualTypeOf<typeof M55.FlagsText.Encoded>()
+    expectTypeOf<M56.ImportKey.Encoded>().toEqualTypeOf<typeof M56.ImportKey.Encoded>()
+    expectTypeOf<M57.Label.Encoded>().toEqualTypeOf<typeof M57.Label.Encoded>()
+    expectTypeOf<M58.Level.Encoded>().toEqualTypeOf<typeof M58.Level.Encoded>()
+    expectTypeOf<M59.ModelAvailability.Encoded>().toEqualTypeOf<typeof M59.ModelAvailability.Encoded>()
+    expectTypeOf<M60.Patch.Encoded>().toEqualTypeOf<typeof M60.Patch.Encoded>()
+    expectTypeOf<M61.PlannedAlready.Encoded>().toEqualTypeOf<typeof M61.PlannedAlready.Encoded>()
+    expectTypeOf<M61.PlannedChange.Encoded>().toEqualTypeOf<typeof M61.PlannedChange.Encoded>()
+    expectTypeOf<M61.PlannedNotImported.Encoded>().toEqualTypeOf<typeof M61.PlannedNotImported.Encoded>()
+    expectTypeOf<M61.PlannedReady.Encoded>().toEqualTypeOf<typeof M61.PlannedReady.Encoded>()
+    expectTypeOf<M61.PlannedStatus.Encoded>().toEqualTypeOf<typeof M61.PlannedStatus.Encoded>()
+    expectTypeOf<M61.PlannedUpdate.Encoded>().toEqualTypeOf<typeof M61.PlannedUpdate.Encoded>()
+    expectTypeOf<M62.RowKey.Encoded>().toEqualTypeOf<typeof M62.RowKey.Encoded>()
+    expectTypeOf<M63.RowStatus.Encoded>().toEqualTypeOf<typeof M63.RowStatus.Encoded>()
+    expectTypeOf<M64.Rows.Encoded>().toEqualTypeOf<typeof M64.Rows.Encoded>()
+    expectTypeOf<M65.Size.Encoded>().toEqualTypeOf<typeof M65.Size.Encoded>()
+    expectTypeOf<M66.FileKind.Encoded>().toEqualTypeOf<typeof M66.FileKind.Encoded>()
+    expectTypeOf<M66.SpreadsheetTable.Encoded>().toEqualTypeOf<typeof M66.SpreadsheetTable.Encoded>()
+    expectTypeOf<M67.Step.Encoded>().toEqualTypeOf<typeof M67.Step.Encoded>()
   })
 })

@@ -8,6 +8,7 @@
  *
  * @packageDocumentation
  */
+import * as MutableHashSet from "effect/MutableHashSet"
 import { existsSync, readFileSync, statSync } from "node:fs"
 import { dirname, join, relative, resolve } from "node:path"
 
@@ -79,10 +80,10 @@ const importsOf = (file, walk) => {
 const walkOf = (input) => {
   const { root, alias } = input
   // Pages only a development build shows: their imports are not followed, so their classes stay out of the stylesheet.
-  const except = new Set((input.except ?? []).map((file) => resolve(file)))
+  const except = MutableHashSet.fromIterable((input.except ?? []).map((file) => resolve(file)))
   const packages = Object.fromEntries(Object.entries(input.packages ?? {}).map(([name, dir]) => [name, resolve(dir)]))
   const inside = (path) => path.startsWith(root) || Object.values(packages).some((dir) => path.startsWith(`${dir}/`))
-  return { root, alias, packages, follows: (path) => inside(path) && !except.has(path) }
+  return { root, alias, packages, follows: (path) => inside(path) && !MutableHashSet.has(except, path) }
 }
 
 /**
@@ -94,11 +95,11 @@ const walkOf = (input) => {
  */
 export function reachableSources(input) {
   const walk = walkOf(input)
-  const seen = new Set()
+  const seen = MutableHashSet.empty()
   const pending = [resolve(input.entry)]
   for (let file = pending.pop(); file !== undefined; file = pending.pop()) {
-    if (seen.has(file)) continue
-    seen.add(file)
+    if (MutableHashSet.has(seen, file)) continue
+    MutableHashSet.add(seen, file)
     const { next, problem } = importsOf(file, walk)
     if (problem !== undefined) return { files: [], problem }
     pending.push(...next)

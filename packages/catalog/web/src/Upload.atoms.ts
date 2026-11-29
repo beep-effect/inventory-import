@@ -265,7 +265,7 @@ const program: {
           // The head crossed in its schema's encoded form; decode once after structured clone, as for chunks.
           const read = yield* decodeHead(message.head).pipe(Effect.orDie)
           const workbook = yield* S.decodeEffect(ReaderWorkbook)(message.workbook).pipe(Effect.orDie)
-          const rows = message.chunkSizes.reduce((sum, size) => sum + size, 0)
+          const rows = A.reduce(message.chunkSizes, 0, (sum, size) => sum + size)
           // One key for this file: a begin sent again after a lost answer is the same upload on the server, so the
           // begin can be retried like every other step.
           const key = UploadKey.make(SecureRandom.uuidV4Unsafe())
@@ -308,7 +308,7 @@ const program: {
               .pipe(mine, staged)
           )
           acknowledged.push(message.seq)
-          const rows = sizes.reduce((sum, size) => sum + size, 0)
+          const rows = A.reduce(sizes, 0, (sum, size) => sum + size)
           set(
             registry,
             UploadState.cases.Saving.make({
@@ -327,7 +327,7 @@ const program: {
 
     yield* reader(request).pipe(Stream.mapEffect(handle, { concurrency: inFlight }), Stream.runDrain)
     const { id, sizes, head, workbook } = yield* Deferred.await(begun)
-    const rows = sizes.reduce((sum, size) => sum + size, 0)
+    const rows = A.reduce(sizes, 0, (sum, size) => sum + size)
     set(registry, UploadState.cases.Preparing.make({ fileName, uploadId: id, rows }))
     const view = yield* client.imports.finishUpload({ params: { id } }).pipe(mine, staged)
     // Each chunk was decoded as it came: the rows are not checked again.
@@ -379,7 +379,10 @@ const arrive = (input: {
     )
   )
   // Straight to the review when every required field found its column by heading; to Match when one did not.
-  const unmatched = view.mapping.some((entry) => O.isNone(matchedColumn(entry)) && requiredFields.includes(entry.field))
+  const unmatched = A.some(
+    view.mapping,
+    (entry) => O.isNone(matchedColumn(entry)) && A.contains(requiredFields, entry.field)
+  )
   const next = importAddress(view.id, unmatched ? "match" : "review")
   if (window.location.pathname === "/") navigate(next, { replace: false })
   else

@@ -9,7 +9,9 @@ import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 import { CurrentActor } from "../../Actor/Actor.context.ts"
 import { Session } from "../../Actor/Session.middleware.ts"
+import { commandText } from "../../CommandText.rules.ts"
 import { Columns } from "../values/Columns.value.ts"
+import { ColumnsText } from "../values/FieldColumns.value.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
 import { ImportNotFound, NoImportThere, NotPermitted } from "../Import.rejection.ts"
 import * as ImportState from "../Import.state.ts"
@@ -41,7 +43,7 @@ export class Command extends Domain.Command(
   "StageImport",
   {
     middleware: [Session],
-    input: { importId: ImportKey, rows: S.Natural, columns: Columns },
+    input: { importId: ImportKey, rows: S.Natural, columns: Columns.pipe(commandText(ColumnsText)) },
     events: [ImportStaged.Event],
     rejects: [NotPermitted, ImportNotFound, AlreadyStaged]
   },

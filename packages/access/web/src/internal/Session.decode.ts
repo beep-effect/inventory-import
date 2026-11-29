@@ -13,4 +13,4 @@ import { SessionState } from "@inventory/access-contract/Session/SessionState.re
  * sign-in form is drawn before it arrives, so the first download carries neither Effect's Schema nor the contract
  * (../Session.atoms.ts).
  */
-export const decodeSession = S.decodeUnknownPromise(SessionState)
+export const decodeSession = (input: unknown) => S.decodeUnknownPromise(SessionState)(input)

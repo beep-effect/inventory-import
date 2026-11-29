@@ -31,7 +31,7 @@ import { shapesLeftOut } from "./Shapes.check.ts"
 
 /**
  * R1's exceptions: a layer whose service is a value it does not make, so `X.of({ member, … })` has nothing to name.
- * Adding one is Benjamin's decision ("shape rules, round four" and "round five").
+ * Adding one is Benjamin's decision ("shape rules, round four", "round five" and "round six").
  */
 export const serviceShapeExceptions: ReadonlyArray<ListedException> = [
   {
@@ -70,17 +70,17 @@ export const serviceShapeExceptions: ReadonlyArray<ListedException> = [
     reason: "the two twins build the Session RpcMiddleware, whose value is a function with no members"
   },
   {
-    file: "apps/model/src/Session.layer.ts",
-    places: 1,
-    reason: "UsageSession builds the Session RpcMiddleware, whose value is a function with no members"
-  },
-  {
-    file: "apps/model/test/support/binding.ts",
+    file: "packages/usage/domain/test/inProcess.ts",
     places: 1,
     reason: "the twin builds the Session RpcMiddleware, whose value is a function with no members"
   },
   {
-    file: "packages/usage/domain/test/inProcess.ts",
+    file: "apps/model/src/Session.layer.ts",
+    places: 1,
+    reason: "the layer builds the Session RpcMiddleware, whose value is a function with no members"
+  },
+  {
+    file: "apps/model/test/support/binding.ts",
     places: 1,
     reason: "the twin builds the Session RpcMiddleware, whose value is a function with no members"
   },

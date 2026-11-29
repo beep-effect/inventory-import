@@ -217,7 +217,10 @@ const patchesFor = (input: {
         A.findFirst(waitingGroups({ kind: O.none(), views: input.views }), (group) => group.id === groupId),
         (group) =>
           each(
-            A.filter(group.rowIds, (row) => except?.includes(row) !== true),
+            A.filter(
+              group.rowIds,
+              (row) => !O.exists(O.fromUndefinedOr(except), (excluded) => A.contains(excluded, row))
+            ),
             accept
           )
       ),
@@ -226,7 +229,10 @@ const patchesFor = (input: {
         A.findFirst(waitingGroups({ kind: O.none(), views: input.views }), (group) => group.id === groupId),
         (group) =>
           each(
-            A.filter(group.rowIds, (row) => except?.includes(row) !== true),
+            A.filter(
+              group.rowIds,
+              (row) => !O.exists(O.fromUndefinedOr(except), (excluded) => A.contains(excluded, row))
+            ),
             (view) => {
               const fix = O.flatMap(view.problem, (problem) => problem.fix)
               if (O.exists(fix, (fix) => value === fix.to)) return accept(view)

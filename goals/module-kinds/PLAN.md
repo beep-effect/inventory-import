@@ -146,7 +146,7 @@ three endings used once. Step 3 cleared nine and steps 6 and 7 the rest.
 
 - Answered on 2026-11-28: `packages/usage/model` is split by
   [module-kinds-everywhere](../module-kinds-everywhere/PLAN.md), step 2, and the allowance comes out there. Nothing
-  of this goal is left for him; step 4 is the one step left.
+  of this goal is left for him.
 
 
 On 2026-11-27 he answered the order for steps 8 and 9: "module-kinds first". The catalog
