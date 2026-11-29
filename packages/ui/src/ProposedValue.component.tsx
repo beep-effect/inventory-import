@@ -7,13 +7,13 @@
 import * as P from "effect/Predicate"
 import * as O from "effect/Option"
 import { ArrowRightIcon, CheckIcon, CircleHelpIcon, SparklesIcon } from "lucide-react"
-import type { ReactNode } from "react"
+import type * as React from "react"
 import { cn } from "cn"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@inventory/ui/components/tooltip"
-import { sourceWordsFor } from "@inventory/ui/ProposalSource"
-import type { ProposalSource } from "@inventory/ui/ProposalSource"
+import { Tooltip, TooltipContent, TooltipTrigger } from "./components/tooltip.tsx"
+import { sourceWordsFor } from "./ProposalSource.ts"
+import type { ProposalSource } from "./ProposalSource.ts"
 
-export type { ProposalSource } from "@inventory/ui/ProposalSource"
+export type { ProposalSource } from "./ProposalSource.ts"
 
 /**
  * The mark beside a proposed value that says who is behind it, with the words on hover and for a screen reader: a
@@ -45,7 +45,7 @@ export function SourceMark(props: { readonly source: ProposalSource | undefined 
  * `accepted` is what the person took: green with a tick. Never colour alone: the outline, the tick and the hidden
  * word differ too.
  */
-export function ProposedChip(props: { readonly children: ReactNode; readonly state?: "proposed" | "accepted" }) {
+export function ProposedChip(props: { readonly children: React.ReactNode; readonly state?: "proposed" | "accepted" }) {
   return props.state === "accepted" ? (
     <span className="inline-flex h-5 max-w-full min-w-0 items-center gap-1 rounded-chip bg-success px-1.5 font-medium text-success-foreground">
       <span className="truncate">{props.children}</span>
@@ -69,8 +69,8 @@ export function ProposedChip(props: { readonly children: ReactNode; readonly sta
  * sparkle only when the caller says a model made it.
  */
 export function ProposedValue(props: {
-  readonly from: ReactNode
-  readonly to: ReactNode
+  readonly from: React.ReactNode
+  readonly to: React.ReactNode
   /**
    * Who prepared the change, as the caller knows it. Without `state`: a small label after the new value. With it: the
    * source's mark. Left out, nothing is said about who made it.

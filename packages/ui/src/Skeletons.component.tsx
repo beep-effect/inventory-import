@@ -12,9 +12,9 @@ import * as S from "effect/Schema"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as A from "effect/Array"
-import { LineSkeleton } from "@inventory/ui/PageHeader"
-import { DataTableFrameSkeleton } from "@inventory/ui/components/data-table/data-table-frame-skeleton"
-import { Skeleton } from "@inventory/ui/components/skeleton"
+import { LineSkeleton } from "./PageHeader.component.tsx"
+import { DataTableFrameSkeleton } from "./components/data-table/data-table-frame-skeleton.tsx"
+import { Skeleton } from "./components/skeleton.tsx"
 import {
   StickyTable,
   StickyTableBody,
@@ -24,9 +24,9 @@ import {
   StickyTableHeader,
   StickyTableRow,
   StickyTableRowHeader
-} from "@inventory/ui/components/sticky-table"
+} from "./components/sticky-table.tsx"
 import { useAtomValue } from "@effect/atom-react"
-import { isNarrow } from "@inventory/ui/ContentWidth"
+import { isNarrow } from "./ContentWidth.atoms.ts"
 
 /** One grey bar of a cell, in one of three widths so the rows do not look stamped; at the right in a number column. */
 function Bar(props: { readonly seed: number; readonly right?: boolean | undefined }) {

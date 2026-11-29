@@ -28,7 +28,7 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
-import { useId } from "react"
+import * as React from "react"
 
 import { stringify } from "@inventory/ui/Json"
 import { location } from "@inventory/ui/Route"
@@ -488,7 +488,7 @@ function useDataTable<TData extends RowData>({
 
   // Upstream keeps this state in the URL with nuqs. Here it is the table's own atoms unless `urlState` asks for the
   // address, which goes through the app's own router and not a second state library.
-  const instance = useId()
+  const instance = React.useId()
   const atoms = dataTableAtoms(instance)
   const registry = useAtomValue(atomRegistry)
   const { params } = useAtomValue(location)

@@ -1,8 +1,8 @@
 import { useTable } from "@tanstack/react-table"
 import type { RowData, TableFeatures, TableOptions } from "@tanstack/react-table"
 import * as O from "effect/Option"
-import { createElement } from "react"
-import { renderToStaticMarkup } from "react-dom/server"
+import * as React from "react"
+import * as ReactDOMServer from "react-dom/server"
 
 /** Builds the real TanStack table and its React reactivity bindings without mounting a DOM. */
 export const makeTable = <Features extends TableFeatures, Row extends RowData>(
@@ -13,6 +13,6 @@ export const makeTable = <Features extends TableFeatures, Row extends RowData>(
     held = O.some(useTable<Features, Row>(options))
     return null
   }
-  renderToStaticMarkup(createElement(Fixture))
+  ReactDOMServer.renderToStaticMarkup(React.createElement(Fixture))
   return O.getOrThrow(held)
 }

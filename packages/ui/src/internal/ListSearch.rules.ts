@@ -4,7 +4,7 @@
  * @packageDocumentation
  */
 import type { Row as TableRow, RowData } from "@tanstack/react-table"
-import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
+import type { DataTableFeatures } from "../components/data-table/data-table-features.ts"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual, identity } from "effect/Function"

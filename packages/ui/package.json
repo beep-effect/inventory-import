@@ -147,7 +147,7 @@
   },
   "scripts": {
     "test": "vitest run",
-    "test:browser": "bash test/browser/run.sh",
+    "test:browser": "bun test/browser/bin.main.ts test-browser",
     "check": "tsrs -p tsconfig.json && beep-cli laws exports && beep-cli quality strict strict-ceiling.json",
     "lint": "oxlint --quiet src; lint=$?; oxlint --disable-nested-config --deny-warnings -c .oxlintrc.kit.json src || lint=1; oxlint --disable-nested-config --deny-warnings -c ../../.oxlintrc.shadcn.jsonc src && exit $lint"
   },
@@ -183,6 +183,7 @@
     "vaul": "catalog:"
   },
   "devDependencies": {
+    "@effect/platform-bun": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "oxlint": "catalog:",

@@ -13,8 +13,8 @@ import { fields } from "@inventory/catalog-contract/values/Field.value"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
-import type { Columns } from "../src/Import/values/Columns.value.ts"
-import { ColumnsText, fieldColumnsOf } from "../src/Import/values/FieldColumns.value.ts"
+import type { Columns } from "@inventory/catalog-domain/Import/values/Columns.value"
+import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 
 const pick = (index: number): ColumnPick => ColumnPick.make({ index, header: `Column ${index}`, examples: [] })
 const byItsHeading = (field: Field, index: number): ColumnMatch => matchedByHeading({ field, column: pick(index) })

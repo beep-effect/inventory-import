@@ -14,7 +14,7 @@ import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Atom from "effect/reactivity/Atom"
-import type { ReactNode } from "react"
+import type * as React from "react"
 
 /** What the person chose: light, dark, or whatever their device is set to. */
 const Theme = LiteralKit(["light", "dark", "system"]).annotate({
@@ -89,7 +89,7 @@ const themeOnPage: Atom.Atom<void> = Atom.readable((get) => {
  * Light by default, dark or system by choice: keeps the page in the theme while it is drawn. The class is set before
  * first paint by index.html. It reads the atom registry, so it sits inside `RegistryProvider`.
  */
-export function ThemeProvider(props: { readonly children: ReactNode }) {
+export function ThemeProvider(props: { readonly children: React.ReactNode }) {
   useAtomMount(themeOnPage)
   return props.children
 }

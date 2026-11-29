@@ -17,7 +17,7 @@ import * as O from "effect/Option"
 import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
-import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
+import type { DataTableFeatures } from "../components/data-table/data-table-features.ts"
 
 const readSearch = S.decodeOption(S.Trim)
 

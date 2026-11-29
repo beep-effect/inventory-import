@@ -4,12 +4,12 @@
  *
  * @packageDocumentation
  */
-import { ReviewDecision } from "@inventory/review/ReviewDecision"
+import { ReviewDecision } from "../../ReviewDecision.schema.ts"
 import * as A from "effect/Array"
 import * as R from "effect/Record"
 import * as HashMap from "effect/HashMap"
-import { DraftStep, ReviewDraft } from "@inventory/review/ReviewTypes"
-import type { ReviewRow, ReviewState, RowDecision, SavedDecisions, UndoStep } from "@inventory/review/ReviewTypes"
+import { DraftStep, ReviewDraft } from "../../ReviewRegion.schema.ts"
+import type { ReviewRow, ReviewState, RowDecision, SavedDecisions, UndoStep } from "../../ReviewRegion.schema.ts"
 
 export const emptyState: ReviewState = { decisions: HashMap.empty(), undo: [], redo: [] }
 

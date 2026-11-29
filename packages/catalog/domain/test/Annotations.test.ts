@@ -16,10 +16,10 @@ import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import { CatalogApi } from "../src/Catalog.api.ts"
-import { Catalog } from "../src/Catalog.model.ts"
+import { Catalog } from "@inventory/catalog-domain/Catalog.model"
 import { CatalogMemberApi } from "../src/CatalogMember.api.ts"
 import { CatalogServerApi } from "../src/CatalogServer.api.ts"
-import { Import } from "../src/Import/Import.aggregate.ts"
+import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 
 /** A declaration as this check reads it: its name and its description, if it has one. */
 type Said = { readonly name: string; readonly description: O.Option<string> }

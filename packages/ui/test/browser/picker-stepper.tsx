@@ -20,13 +20,13 @@ import * as Exit from "effect/Exit"
 import * as O from "effect/Option"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import * as Result from "effect/Result"
-import { flushSync } from "react-dom"
-import { createRoot } from "react-dom/client"
+import * as ReactDOM from "react-dom"
+import * as ReactDOMClient from "react-dom/client"
 
 const host = document.createElement("div")
 document.body.append(host)
-const root = createRoot(host)
-const clearRoot = Effect.sync(() => flushSync(() => root.render(null)))
+const root = ReactDOMClient.createRoot(host)
+const clearRoot = Effect.sync(() => ReactDOM.flushSync(() => root.render(null)))
 const check = (passed: boolean, message: string) =>
   Result.getOrThrowWith(passed ? Result.succeed(undefined) : Result.fail(message), (message) => message)
 const find = <T extends Element>(selector: string) => O.getOrThrow(O.fromNullOr(host.querySelector<T>(selector)))
@@ -75,14 +75,14 @@ const pickerCases = Effect.gen(function* () {
     progress = O.some(callbacks.onProgress)
   }
   const drawPicker = (remove: boolean) => {
-    flushSync(() =>
+    ReactDOM.flushSync(() =>
       root.render(
         <RegistryContext.Provider value={registry}>
           <FileUpload
             key={String(remove)}
             onUpload={onUpload}
             onAccept={() => {
-              if (remove) flushSync(() => root.render(null))
+              if (remove) ReactDOM.flushSync(() => root.render(null))
             }}
           />
         </RegistryContext.Provider>
@@ -122,7 +122,7 @@ const stepperCases = Effect.gen(function* () {
     if (node instanceof HTMLDivElement) trigger("b").click()
   }
   const draw = (steps: ReadonlyArray<string>, replaceRef: boolean) => {
-    flushSync(() =>
+    ReactDOM.flushSync(() =>
       root.render(
         <RegistryContext.Provider value={registry}>
           <Stepper defaultValue="a">
@@ -144,7 +144,7 @@ const stepperCases = Effect.gen(function* () {
     )
   }
   const settle = Effect.callback<void>((resume) => {
-    queueMicrotask(() => resume(Effect.sync(() => flushSync(() => undefined))))
+    queueMicrotask(() => resume(Effect.sync(() => ReactDOM.flushSync(() => undefined))))
   })
   draw(["a", "b", "c"], false)
   yield* settle
@@ -156,7 +156,7 @@ const stepperCases = Effect.gen(function* () {
   check(c.getAttribute("aria-posinset") === "2", "The moved trigger should be second")
   check(trigger("b").getAttribute("aria-posinset") === "3", "The other trigger should be third")
   a.focus()
-  flushSync(() => a.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })))
+  ReactDOM.flushSync(() => a.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })))
   yield* settle
   check(document.activeElement === c, "Right arrow should focus the trigger in the new second position")
   check(c.getAttribute("aria-selected") === "true", "Arrow focus should activate the moved trigger")
@@ -188,7 +188,7 @@ const searchCases = Effect.gen(function* () {
       </>
     )
   }
-  flushSync(() =>
+  ReactDOM.flushSync(() =>
     root.render(
       <RegistryContext.Provider value={registry}>
         <SearchFixture />
@@ -228,7 +228,7 @@ const skeletonCase = Effect.gen(function* () {
   const registry = AtomRegistry.make({ initialValues: [[isNarrow, false]] })
   yield* Effect.addFinalizer(() => Effect.sync(() => registry.dispose()))
   yield* Effect.addFinalizer(() => clearRoot)
-  flushSync(() =>
+  ReactDOM.flushSync(() =>
     root.render(
       <RegistryContext.Provider value={registry}>
         <ReviewSkeleton />

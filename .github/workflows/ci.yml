@@ -94,6 +94,18 @@ jobs:
         with:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
+      # What the change is, for this job (goals/change-classification): `documents=true` when a pull request changes
+      # documents only, on the last line but one. A push is never asked, so main and a release branch run everything;
+      # so does a change that cannot be read. If the command itself fails, the job fails.
+      - name: What the change is
+        id: profile
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          bun run --silent beep check profile rest "$BASE" > "$RUNNER_TEMP/profile.txt"
+          cat "$RUNNER_TEMP/profile.txt"
+          tail -n 2 "$RUNNER_TEMP/profile.txt" >> "$GITHUB_OUTPUT"
       # The shared turbo cache (goals/ci-speed, step 9): beep-effect's Worker, team `inventory`. A push to main reads
       # and writes; a pull request and a release branch only read; a fork's run is given no token and keeps turbo's
       # local cache, as every run does until the repository's stack has written the settings.
@@ -128,10 +140,17 @@ jobs:
       - name: Fewer property runs on a pull request, while no cache is shared
         if: ${{ github.event_name == 'pull_request' && vars.TURBO_CACHE_API == '' }}
         run: echo "PROPERTY_RUNS=short" >> "$GITHUB_ENV"
+      # A change to documents only runs the root laws below and none of this.
       - name: Check, test and build
+        if: ${{ steps.profile.outputs.documents != 'true' }}
         run: bun run check:ci -- --filter='!@inventory/catalog-web' --summarize --continue --concurrency=2 ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && '--force' || '' }}
         env:
           VITEST_MAX_WORKERS: 1
+      # Documents only: every root law of `bun run check` and no package task. Nothing a document can fail is left
+      # out: the format check, the documents' own check, the key scan, the private paths and the rest read them.
+      - name: The root laws, for a change to documents only
+        if: ${{ steps.profile.outputs.documents == 'true' }}
+        run: bun run beep check laws
       # The eight laws with a ledger, again, against the base the step above named: in the check above they compared
       # with their own default (where this commit left main; on main, the commit before), which misses a number raised
       # in an earlier push whose run did not pass. They take seconds. LEDGER_BASE is given to this step alone.
@@ -163,7 +182,10 @@ jobs:
     # so no run makes the environment before the stack does (packages/infra/src/TurboCache.rules.ts).
     environment: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.TURBO_CACHE_API != '' && 'turbo-cache-write' || null }}
     steps:
+      # The whole history, so the change can be compared with the commit it started from.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version-file: .tool-versions
@@ -171,6 +193,16 @@ jobs:
         with:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
+      # What the change is, for this job, as in `rest` above: on documents only its work below is skipped.
+      - name: What the change is
+        id: profile
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          bun run --silent beep check profile web "$BASE" > "$RUNNER_TEMP/profile.txt"
+          cat "$RUNNER_TEMP/profile.txt"
+          tail -n 2 "$RUNNER_TEMP/profile.txt" >> "$GITHUB_OUTPUT"
       # The shared turbo cache (goals/ci-speed, step 9): beep-effect's Worker, team `inventory`. A push to main reads
       # and writes; a pull request and a release branch only read; a fork's run is given no token and keeps turbo's
       # local cache, as every run does until the repository's stack has written the settings.
@@ -196,6 +228,7 @@ jobs:
         if: ${{ github.event_name == 'pull_request' && vars.TURBO_CACHE_API == '' }}
         run: echo "PROPERTY_RUNS=short" >> "$GITHUB_ENV"
       - name: Check, lint and test
+        if: ${{ steps.profile.outputs.documents != 'true' }}
         run: bunx turbo run check lint test --filter=@inventory/catalog-web --summarize --continue --concurrency=2 ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && '--force' || '' }}
         env:
           VITEST_MAX_WORKERS: 1
@@ -233,6 +266,16 @@ jobs:
         with:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
+      # What the change is, for this job, as in `rest` above: on documents only its work below is skipped.
+      - name: What the change is
+        id: profile
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          bun run --silent beep check profile slow "$BASE" > "$RUNNER_TEMP/profile.txt"
+          cat "$RUNNER_TEMP/profile.txt"
+          tail -n 2 "$RUNNER_TEMP/profile.txt" >> "$GITHUB_OUTPUT"
       # The shared turbo cache (goals/ci-speed, step 9): beep-effect's Worker, team `inventory`. A push to main reads
       # and writes; a pull request and a release branch only read; a fork's run is given no token and keeps turbo's
       # local cache, as every run does until the repository's stack has written the settings.
@@ -250,6 +293,7 @@ jobs:
           { echo "TURBO_API=$API"; echo "TURBO_TEAM=$TEAM"; echo "TURBO_TOKEN=$TOKEN"; echo "TURBO_CACHE=$MODE"; } >> "$GITHUB_ENV"
           echo "The shared cache, team $TEAM: $MODE"
       - name: The slow tests and the live one
+        if: ${{ steps.profile.outputs.documents != 'true' }}
         run: bunx turbo run test:slow test:live --summarize --continue --concurrency=2 ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && '--force' || '' }}
         env:
           VITEST_MAX_WORKERS: 1
@@ -260,7 +304,7 @@ jobs:
       # It runs when the slow tests failed as well, so a red run says whether the grid still stores what is typed; the
       # job still fails on their failure. Not on a cancelled run.
       - name: Type on the data grid
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.profile.outputs.documents != 'true' }}
         run: |
           "$CHROME_PATH" --version
           bun run --cwd apps/inventory grid:keys
@@ -368,7 +412,10 @@ jobs:
             name: The model against the review region, and a sample of its mutants
             tasks: fold mutants:sample
     steps:
+      # The whole history, so the change can be compared with the commit it started from.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version-file: .tool-versions
@@ -376,6 +423,16 @@ jobs:
         with:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
+      # What the change is, for this job, as in `rest` above: on documents only its work below is skipped.
+      - name: What the change is
+        id: profile
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          bun run --silent beep check profile ${{ matrix.part }} "$BASE" > "$RUNNER_TEMP/profile.txt"
+          cat "$RUNNER_TEMP/profile.txt"
+          tail -n 2 "$RUNNER_TEMP/profile.txt" >> "$GITHUB_OUTPUT"
       # The shared turbo cache (goals/ci-speed, step 9): beep-effect's Worker, team `inventory`. A push to main reads
       # and writes; a pull request and a release branch only read; a fork's run is given no token and keeps turbo's
       # local cache, as every run does until the repository's stack has written the settings.
@@ -394,6 +451,7 @@ jobs:
           echo "The shared cache, team $TEAM: $MODE"
       # Two tasks at a time and no more: the runner has four cores and each proof file starts its own solver.
       - name: Run this part
+        if: ${{ steps.profile.outputs.documents != 'true' }}
         run: bunx turbo run ${{ matrix.tasks }} --concurrency=2 --summarize
       # Turbo's own time for each task of this job (`--summarize` writes it), kept with the run: what a change to
       # the jobs is measured against (goals/ci-speed). The folder's name starts with a dot, which the action leaves
@@ -433,7 +491,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
+      # The whole history, so the change can be compared with the commit it started from.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version-file: .tool-versions
@@ -441,10 +502,21 @@ jobs:
         with:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
+      # What the change is, for this job, as in `rest` above: on documents only its work below is skipped.
+      - name: What the change is
+        id: profile
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          bun run --silent beep check profile reason "$BASE" > "$RUNNER_TEMP/profile.txt"
+          cat "$RUNNER_TEMP/profile.txt"
+          tail -n 2 "$RUNNER_TEMP/profile.txt" >> "$GITHUB_OUTPUT"
       # The script keeps the jar under $XDG_CACHE_HOME/inventory-import/robot/<release>/, so the folder is named here
       # once, for the script and for the cache alike.
       - name: Read the pin
         id: pin
+        if: ${{ steps.profile.outputs.documents != 'true' }}
         run: |
           echo "XDG_CACHE_HOME=$RUNNER_TEMP/cache" >> "$GITHUB_ENV"
           node -e '
@@ -458,6 +530,7 @@ jobs:
           ' packages/ontology/robot.lock.json "$RUNNER_TEMP" >> "$GITHUB_OUTPUT"
       # The script takes the Java at JAVA_HOME first, and refuses one whose major version is not the pin's.
       - uses: actions/setup-java@v6
+        if: ${{ steps.profile.outputs.documents != 'true' }}
         with:
           distribution: temurin
           java-version: ${{ steps.pin.outputs.java }}
@@ -465,6 +538,7 @@ jobs:
       # address itself.
       - name: Bring back the jar
         id: jar
+        if: ${{ steps.profile.outputs.documents != 'true' }}
         uses: actions/cache/restore@v6
         with:
           path: ${{ steps.pin.outputs.folder }}
@@ -472,10 +546,11 @@ jobs:
       # The script hashes the jar on every run, fetched or brought back, and refuses one that is not the pin's; then
       # the two runs that must be consistent and the three that must not. One task: nothing else of the check runs.
       - name: Gate 9, the reasoner
+        if: ${{ steps.profile.outputs.documents != 'true' }}
         run: bunx turbo run reason --filter=@inventory/ontology
       # Only after the gate passed, so only a jar the script hashed to the pin is ever kept.
       - name: Keep the jar for later runs
-        if: steps.jar.outputs.cache-hit != 'true'
+        if: ${{ steps.profile.outputs.documents != 'true' && steps.jar.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@v6
         with:
           path: ${{ steps.pin.outputs.folder }}

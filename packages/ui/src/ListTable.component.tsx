@@ -15,21 +15,21 @@ import * as Str from "effect/String"
 import { createColumnHelper } from "@tanstack/react-table"
 import type { ColumnDef, RowData } from "@tanstack/react-table"
 import * as Atom from "effect/reactivity/Atom"
-import type { ReactNode } from "react"
-import { TableSearch } from "@inventory/ui/TableSearch"
-import { Button } from "@inventory/ui/components/button"
-import { DataTable } from "@inventory/ui/components/data-table/data-table"
-import { DataTableCards } from "@inventory/ui/components/data-table/data-table-cards"
-import { DataTableColumnHeader } from "@inventory/ui/components/data-table/data-table-column-header"
-import { createDataTableConfig } from "@inventory/ui/components/data-table/data-table-config"
-import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
-import { DataTablePagination } from "@inventory/ui/components/data-table/data-table-pagination"
-import { DataTableToolbar } from "@inventory/ui/components/data-table/data-table-toolbar"
-import type { ColumnSelectOption } from "@inventory/ui/components/data-table/data-table-types"
-import { useDataTable } from "@inventory/ui/hooks/use-data-table"
+import type * as React from "react"
+import { TableSearch } from "./TableSearch.component.tsx"
+import { Button } from "./components/button.tsx"
+import { DataTable } from "./components/data-table/data-table.tsx"
+import { DataTableCards } from "./components/data-table/data-table-cards.tsx"
+import { DataTableColumnHeader } from "./components/data-table/data-table-column-header.tsx"
+import { createDataTableConfig } from "./components/data-table/data-table-config.ts"
+import type { DataTableFeatures } from "./components/data-table/data-table-features.ts"
+import { DataTablePagination } from "./components/data-table/data-table-pagination.tsx"
+import { DataTableToolbar } from "./components/data-table/data-table-toolbar.tsx"
+import type { ColumnSelectOption } from "./components/data-table/data-table-types.ts"
+import { useDataTable } from "./hooks/use-data-table.ts"
 import { useAtomValue } from "@effect/atom-react"
 import * as ScopedAtom from "@effect/atom-react/ScopedAtom"
-import { contentWidth, isNarrow } from "@inventory/ui/ContentWidth"
+import { contentWidth, isNarrow } from "./ContentWidth.atoms.ts"
 import { everyWord } from "./internal/ListSearch.rules.ts"
 
 /** One column of a held list. The first column is the record's name: semibold, and the card's heading on a phone. */
@@ -45,7 +45,7 @@ export type ListColumn<Row> = {
    */
   readonly value: O.Option<(row: Row) => string | number>
   /** What the cell shows. Left out, the value as text. */
-  readonly cell: O.Option<(row: Row) => ReactNode>
+  readonly cell: O.Option<(row: Row) => React.ReactNode>
   /** Shown on hover. Left out, a cell that is plain text shows its own text: the column may be too narrow for it. */
   readonly title: O.Option<(row: Row) => string>
   /** True when this row has nothing in this column: a phone card then leaves the line out. */
@@ -224,7 +224,7 @@ type ListTableProps<Row extends RowData> = {
   readonly rows: Atom.Atom<ReadonlyArray<Row>>
   readonly rowKey: (row: Row) => string
   /** Shown in place of rows when the list has none at all. */
-  readonly empty: ReactNode
+  readonly empty: React.ReactNode
   /** The search box's label and placeholder ("Search people"). */
   readonly searchLabel: string
   /** The widest the table's column of the page can be, in pixels, when it sits in a narrow column of its own. */
