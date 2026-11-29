@@ -16,3 +16,7 @@ export const SignUpEmail = S.Trim.pipe(
 
 /** The normalized email key accepted by the admission rule. */
 export type SignUpEmail = typeof SignUpEmail.Type
+/** The encoded value of `SignUpEmail`, written out: the email as it was typed. */
+export declare namespace SignUpEmail {
+  export type Encoded = string
+}

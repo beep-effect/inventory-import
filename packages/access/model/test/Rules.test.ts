@@ -16,8 +16,9 @@ import * as S from "effect/Schema"
 
 const runs = { arbitrary: { runs: 100 } }
 const Candidates = S.Array(S.Struct({ role: Role, linked: S.Boolean })).check(S.isMinLength(1), S.isMaxLength(6))
+type Candidates = typeof Candidates.Type
 const NextRole = S.Option(Role)
-const named = (rows: typeof Candidates.Type): ReadonlyArray<AdminCandidate> =>
+const named = (rows: Candidates): ReadonlyArray<AdminCandidate> =>
   A.map(rows, (row, index) => ({ memberId: MemberId.make(`mem_${index}`), role: row.role, linked: row.linked }))
 const admins = (members: ReadonlyArray<AdminCandidate>) =>
   A.filter(members, (member) => member.role === "admin" && member.linked).length
