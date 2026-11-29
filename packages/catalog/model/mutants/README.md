@@ -3,16 +3,18 @@
 What the proofs and the stories of the review are worth is measured by breaking the model on purpose and seeing
 whether anything notices. A **mutant** is one change to the model's source, made in a copy of the package:
 
-- **check**: one check of a `decide` removed (`if (!ImportState.guards.Open(s)) return yield* NotOpen.make({})` goes), 113 of them;
+- **check**: one check of a `decide` removed (`if (!ImportState.guards.Open(s)) return yield* NotOpen.make({})` goes), 132 of them;
 - **field**: one field of an event or a refusal given a wrong value (`by: actor.memberId` becomes
-  `by: actor.organizationId`), 105;
-- **nothing**: an accepted act made to record nothing (`return []` before the events), 11.
+  `by: actor.organizationId`), 125;
+- **nothing**: an accepted act made to record nothing (`return []` before the events), 15.
 
-They cover the import's seven commands (`src/Import/commands/<Tag>.command.ts`, each with its `decide`) and the four decisions
+They cover the import's seven commands (`src/Import/commands/<Tag>.command.ts`, each with its `decide`), the item's
+four (`src/Item/commands/<Tag>.command.ts`, against `test/Item.prove.test.ts`) and the four decisions
 (`src/Review/{DecideRow,UndoRowStep,DecideGroup,UndoGroup}.command.ts`, each with its decision's `decide`; six name
 a helper of a row's state in `src/Row/Row.state.ts`). Each runs against its proof
 (`test/Import.prove.test.ts` or the decision's `test/*.prove.test.ts`) and the story files `mutants.json` names in
-`stories`: the two story files (`test/Review.story.test.ts`, `test/Group.story.test.ts`) and the Api's test
+`stories`: the three story files (`test/Review.story.test.ts`, `test/Group.story.test.ts`,
+`test/Item.story.test.ts`) and the Api's test
 (`test/CatalogApi.api.test.ts`), which sends every command through `Session` as nobody, a viewer and a member of
 another organization. A failing test of any of the three is a story in what follows. The result is one of these
 classes:
@@ -112,6 +114,19 @@ and every `reason` by the stories. `stage-staged` was kept again with four rules
 import answered not found first, a second staging that `AlreadyStaged` no longer refuses is the same organization's,
 and `AnImportNeverChangesOrganization` and `OnlyItsOwnOrganizationChangesAnImport` have nothing to notice.
 
+Forty-three more came with the item (2026-11-29, target `item`, each key starting `item-`): in each of its four
+commands the role's check, the two checks of whose the item is (the organization the command names, and the one the
+item holds), the check that it is stored or, for a create, that it is not, and the check of the version; every field
+of its four events and of `ChangedSince`; and each command made to record nothing. A restore and a removal of an item
+that is not stored are accepted and record nothing (Benjamin, 2026-11-29, "Accept, reply Kept"), so their two
+mutants, `item-restore-stored` and `item-remove-stored`, make them record instead of taking a refusal out. Run
+together (`--only`, six at a time, 56 s of wall time at a load near 100), all as recorded: 25 held by a rule, 5 by the
+proof with no rule and a story (the four that record nothing, by "is never accepted"; `item-replace-stored` by the
+proof's count of paths and the story of a removed item), 13 by a story only. A version's check removed breaks its
+command's rule by name (`item-replace-version`, `item-restore-version`, `item-remove-version`), and a restore or a
+removal that records on an item not stored breaks `OnlyACreateRecordsOnAnItemNotStored`. The other 229 were not run
+again with the item's story file added to `stories`.
+
 ## Where they run
 
 The sample is the turbo task `mutants:sample` (`bun run --cwd packages/catalog/model mutants:sample`), part of
@@ -128,7 +143,7 @@ it. From the root:
 
 ```sh
 bun run beep mutants packages/catalog/model --sample              # the nine of the sample, about 25 s
-bun run beep mutants packages/catalog/model --all --jobs 4        # all 229
+bun run beep mutants packages/catalog/model --all --jobs 4        # all 272
 bun run beep mutants packages/catalog/model --all --except row-open   # all but the ones named
 bun run beep mutants packages/catalog/model --only confirm-sum,group-madeon
 bun run beep mutants packages/catalog/model --list                # every mutant, and nothing run
@@ -236,7 +251,7 @@ an object to `mutants` in `mutants.json`:
   `<...>-<event>-<field>` for a field (`group-groupdecided-count`). Unique, and only letters, digits, `-` and `_`,
   since its copy's folder is named after it. `file`, `proof` and each of `stories` are paths from the package's folder
   with no `.` or `..` segment, so nothing is read or written outside a copy.
-- `target`: `import`, `DecideRow`, `UndoRowStep`, `DecideGroup` or `UndoGroup`. `kind`: `check`, `field` or
+- `target`: `import`, `item`, `DecideRow`, `UndoRowStep`, `DecideGroup` or `UndoGroup`. `kind`: `check`, `field` or
   `nothing`.
 - `anchors`: texts found in order; the change lands after the last. For the import, the handler
   (`Effect.fn("Import.ConfirmImport")`); for a decision, its `decide` (`Effect.fn("Deciding.decide")`); for a field,

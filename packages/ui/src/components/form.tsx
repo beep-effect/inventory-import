@@ -1,6 +1,15 @@
+// Local change: held to the atoms rule (goals/atoms, "The kit on atoms", batch 3), React's values imported by name and
+// the contexts kept; no longer as its registry has it.
 "use client"
 
-import * as React from "react"
+import {
+  createContext,
+  // The field's parts read the name and id their field was drawn with, as faceted.tsx and sortable.tsx do; an atom
+  // would need them written during the draw or after it, in an effect.
+  // oxlint-disable-next-line no-restricted-imports
+  useContext,
+  useId
+} from "react"
 import { cn } from "cn"
 import type { Label as LabelPrimitive } from "radix-ui"
 import { Slot } from "radix-ui"
@@ -25,7 +34,7 @@ type FormFieldContextValue<
   name: TName
 }
 
-const FormFieldContext = React.createContext<FormFieldContextValue>({} as FormFieldContextValue)
+const FormFieldContext = createContext<FormFieldContextValue>({} as FormFieldContextValue)
 
 const FormField = <
   TFieldValues extends FieldValues = FieldValues,
@@ -41,8 +50,8 @@ const FormField = <
 }
 
 const useFormField = () => {
-  const fieldContext = React.useContext(FormFieldContext)
-  const itemContext = React.useContext(FormItemContext)
+  const fieldContext = useContext(FormFieldContext)
+  const itemContext = useContext(FormItemContext)
   const { getFieldState } = useFormContext()
   const formState = useFormState({ name: fieldContext.name })
   const fieldState = getFieldState(fieldContext.name, formState)
@@ -67,10 +76,10 @@ type FormItemContextValue = {
   id: string
 }
 
-const FormItemContext = React.createContext<FormItemContextValue>({} as FormItemContextValue)
+const FormItemContext = createContext<FormItemContextValue>({} as FormItemContextValue)
 
 function FormItem({ className, ...props }: React.ComponentProps<"div">) {
-  const id = React.useId()
+  const id = useId()
 
   return (
     <FormItemContext.Provider value={{ id }}>

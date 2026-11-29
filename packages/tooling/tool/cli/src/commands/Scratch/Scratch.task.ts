@@ -33,7 +33,7 @@ import { scratchpadFolder } from "../../Repo.schema.ts"
 import { err, type Line, out } from "../../Report.schema.ts"
 import { decodeJsonc, entriesOf, objectOf, renderObject } from "../../Sync.rules.ts"
 import { scratchpadFiles } from "./ScratchFiles.data.ts"
-import { filesOf, Template, templates } from "./ScratchTemplates.data.ts"
+import { filesOf, modelTemplates, Template, templates } from "./ScratchTemplates.data.ts"
 import { noteText, readNote } from "./internal/note.ts"
 import {
   diagnosticLines,
@@ -495,13 +495,13 @@ export const scratchNew = Effect.fn("Scratch.scratchNew")(function* (options: {
 
   // The prover comes from the root's install, as every package of the repository does: it is there once a package
   // asks for it. A second copy in the scratchpad would be a second Effect beside the packages'.
-  if (options.template === "verify") {
+  if (A.contains(modelTemplates, options.template)) {
     const prover = repo.join(repo.root, "node_modules", "@alchemy.run", "domain", "package.json")
     if (!(yield* repo.exists(prover))) {
       return yield* refuse(
         prover,
-        `the verify template needs @alchemy.run/domain, and the root's install does not have it (no package asks for it yet, or \`bun install\` has not run). Until it does, start from ${A.join(
-          A.filter(templates, (template) => template !== "verify"),
+        `the ${options.template} template needs @alchemy.run/domain, and the root's install does not have it (no package asks for it yet, or \`bun install\` has not run). Until it does, start from ${A.join(
+          A.filter(templates, (template) => !A.contains(modelTemplates, template)),
           ", "
         )}`
       )

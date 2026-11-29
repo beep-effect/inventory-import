@@ -1,0 +1,456 @@
+// One item's life as stories on the model in memory: an import's confirm creates it, a second create adds nothing, a
+// later import replaces it only on the version its plan saw, and a take-back removes what its import created and puts
+// back what it replaced, each only while the item is as that import left it. An item changed since is kept and the
+// answer says so. No rule of the model holds that a valid create, replace, restore or removal is taken; these stories
+// do (Benjamin, 2026-11-22: "Yes, one per command"), and `StoryCoverage.test.ts` fails on a command or a rejection of
+// the item that none of them names.
+//
+// The one thing not to break: a story fails on a rejection no `rejected` names and on an event no `then` names, so a
+// step that must record nothing is followed by a `then` with no event.
+import { Story } from "@alchemy.run/domain/Story"
+import { it } from "@effect/vitest"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { type Actor, CurrentActor } from "../src/Actor/Actor.context.ts"
+import { Catalog } from "../src/Catalog.model.ts"
+import { NotPermitted } from "../src/Import/Import.rejection.ts"
+import * as CreateItem from "../src/Item/commands/CreateItem.command.ts"
+import * as RemoveItem from "../src/Item/commands/RemoveItem.command.ts"
+import * as ReplaceItem from "../src/Item/commands/ReplaceItem.command.ts"
+import { ChangedSince } from "../src/Item/commands/ReplaceItem.command.ts"
+import * as RestoreItem from "../src/Item/commands/RestoreItem.command.ts"
+import * as ItemCreated from "../src/Item/events/ItemCreated.event.ts"
+import * as ItemRemoved from "../src/Item/events/ItemRemoved.event.ts"
+import * as ItemReplaced from "../src/Item/events/ItemReplaced.event.ts"
+import * as ItemRestored from "../src/Item/events/ItemRestored.event.ts"
+import { Item } from "../src/Item/Item.aggregate.ts"
+import { ItemNotFound } from "../src/Item/Item.rejection.ts"
+import { itemKeyOf } from "../src/Item/ItemText.schema.ts"
+import { CatalogHandlersAnyone } from "./session.ts"
+
+const story = Story.make(Catalog, { layer: CatalogHandlersAnyone })
+
+const ana: Actor = { organizationId: "org_prairie", memberId: "ana", role: "editor" }
+const dana: Actor = { organizationId: "org_prairie", memberId: "dana", role: "admin" }
+const priya: Actor = { organizationId: "org_prairie", memberId: "priya", role: "viewer" }
+// An admin of the second organization: a role is no key to another organization's items.
+const elena: Actor = { organizationId: "org_northline", memberId: "elena", role: "admin" }
+
+// Two imports of Prairie: the first creates the bolt, the second replaces it.
+const first = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
+const second = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c56")
+const third = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c57")
+
+const prairie = { organizationId: "org_prairie", sku: "BLT-0042" }
+const bolt = Item.ref(itemKeyOf(prairie))
+// The same SKU in the second organization is another item.
+const northline = { organizationId: "org_northline", sku: "BLT-0042" }
+const theirBolt = Item.ref(itemKeyOf(northline))
+
+// The record as each import's file has it. No rule reads inside the text.
+const asFirst = '{"sku":"BLT-0042","name":"Steel Bolt","unitCost":"3"}'
+const asSecond = '{"sku":"BLT-0042","name":"Steel Bolt M8","unitCost":"3.25"}'
+const asThird = '{"sku":"BLT-0042","name":"Steel Bolt M8 zinc","unitCost":"3.4"}'
+
+/** The first import's create of the bolt, from row 7 of its file, as version `v1`. */
+const create = CreateItem.Command.make({
+  ...prairie,
+  fields: asFirst,
+  version: "v1",
+  importId: first,
+  confirm: "confirm-1",
+  row: 7,
+  part: 0
+})
+/** What that create records when `by` sends it. */
+const created = (by: Actor) =>
+  ItemCreated.Event.make({
+    organizationId: "org_prairie",
+    createdBy: by.memberId,
+    importId: first,
+    confirm: "confirm-1",
+    row: 7,
+    part: 0,
+    fields: asFirst,
+    version: "v1"
+  })
+/** The second import's replace of the bolt, whose plan saw it at `v1`, as version `v2`. */
+const replace = ReplaceItem.Command.make({
+  ...prairie,
+  expect: "v1",
+  fields: asSecond,
+  version: "v2",
+  importId: second,
+  confirm: "confirm-2"
+})
+/** What that replace records when `by` sends it: the new record, and the first import's put aside. */
+const replaced = (by: Actor) =>
+  ItemReplaced.Event.make({
+    importId: second,
+    confirm: "confirm-2",
+    fields: asSecond,
+    version: "v2",
+    was: asFirst,
+    wasVersion: "v1",
+    by: by.memberId
+  })
+/** The take-back of the second import: put back what its replace put aside, if the bolt is still at `v2`. */
+const restore = RestoreItem.Command.make({
+  ...prairie,
+  after: "v2",
+  fields: asFirst,
+  version: "v1",
+  importId: second
+})
+/** The take-back of the first import: remove the bolt, if it is still at `v1`. */
+const remove = RemoveItem.Command.make({ ...prairie, after: "v1", importId: first })
+
+/** The bolt as the first import created it. */
+const storedAsFirst = {
+  status: "Stored",
+  organizationId: "org_prairie",
+  createdBy: "ana",
+  fields: asFirst,
+  version: "v1"
+} as const
+
+it.effect("a confirm's row creates its item: the record, its version, whose it is and where it came from", () =>
+  story(
+    Story.provide(CurrentActor, ana),
+    Story.when(create),
+    Story.then(bolt, created(ana)),
+    Story.replied({ outcome: "Created" } as const),
+    Story.state(bolt, storedAsFirst)
+  )
+)
+
+it.effect(
+  "a second create of a stored SKU records nothing and answers AlreadyThere, the same import's or another's",
+  () =>
+    story(
+      Story.provide(CurrentActor, ana),
+      Story.when(create),
+      Story.then(bolt, created(ana)),
+      // The same file imported again, by someone else.
+      Story.provide(CurrentActor, dana),
+      Story.when(
+        CreateItem.Command.make({
+          ...prairie,
+          fields: asSecond,
+          version: "v2",
+          importId: second,
+          confirm: "confirm-2",
+          row: 3,
+          part: 0
+        })
+      ),
+      Story.then(bolt),
+      Story.replied({ outcome: "AlreadyThere" } as const),
+      Story.state(bolt, storedAsFirst)
+    )
+)
+
+it.effect("the same SKU in another organization is another item", () =>
+  story(
+    Story.provide(CurrentActor, ana),
+    Story.when(create),
+    Story.then(bolt, created(ana)),
+    Story.provide(CurrentActor, elena),
+    Story.when(
+      CreateItem.Command.make({
+        ...northline,
+        fields: asSecond,
+        version: "n1",
+        importId: third,
+        confirm: "confirm-n",
+        row: 2,
+        part: 0
+      })
+    ),
+    Story.then(
+      theirBolt,
+      ItemCreated.Event.make({
+        organizationId: "org_northline",
+        createdBy: "elena",
+        importId: third,
+        confirm: "confirm-n",
+        row: 2,
+        part: 0,
+        fields: asSecond,
+        version: "n1"
+      })
+    ),
+    Story.replied({ outcome: "Created" } as const),
+    Story.state(bolt, storedAsFirst)
+  )
+)
+
+it.effect("a viewer creates, replaces, restores and removes nothing", () =>
+  story(
+    Story.provide(CurrentActor, priya),
+    Story.when(create),
+    Story.rejected(NotPermitted.make({ required: "editor" })),
+    Story.then(bolt),
+    Story.provide(CurrentActor, ana),
+    Story.when(create),
+    Story.then(bolt, created(ana)),
+    Story.provide(CurrentActor, priya),
+    Story.when(replace),
+    Story.rejected(NotPermitted.make({ required: "editor" })),
+    Story.when(restore),
+    Story.rejected(NotPermitted.make({ required: "editor" })),
+    Story.when(remove),
+    Story.rejected(NotPermitted.make({ required: "editor" })),
+    Story.then(bolt),
+    Story.state(bolt, storedAsFirst)
+  )
+)
+
+it.effect("a member of another organization is answered as for an item that is not there, whatever they send", () =>
+  story(
+    // A create that names Prairie's key makes no item of Prairie's, stored there already or not.
+    Story.provide(CurrentActor, elena),
+    Story.when(create),
+    Story.rejected(ItemNotFound.make({})),
+    Story.then(bolt),
+    Story.state(bolt, { status: "Absent" }),
+    Story.provide(CurrentActor, ana),
+    Story.when(create),
+    Story.then(bolt, created(ana)),
+    Story.provide(CurrentActor, elena),
+    Story.when(create),
+    Story.rejected(ItemNotFound.make({})),
+    Story.when(replace),
+    Story.rejected(ItemNotFound.make({})),
+    Story.when(restore),
+    Story.rejected(ItemNotFound.make({})),
+    Story.when(remove),
+    Story.rejected(ItemNotFound.make({})),
+    Story.then(bolt),
+    Story.state(bolt, storedAsFirst),
+    Story.state(theirBolt, { status: "Absent" })
+  )
+)
+
+it.effect("an item that was never created is not replaced, and its restore and its removal answer Kept", () =>
+  story(
+    Story.provide(CurrentActor, ana),
+    Story.when(replace),
+    Story.rejected(ItemNotFound.make({})),
+    // A take-back that finds no item is accepted and writes nothing (Benjamin, 2026-11-29, "Accept, reply Kept").
+    Story.when(restore),
+    Story.then(bolt),
+    Story.replied({ outcome: "Kept" } as const),
+    Story.when(remove),
+    Story.then(bolt),
+    Story.replied({ outcome: "Kept" } as const),
+    Story.state(bolt, { status: "Absent" })
+  )
+)
+
+it.effect("a later import replaces the item on the version its plan saw, and the event keeps what it put aside", () =>
+  story(
+    Story.provide(CurrentActor, ana),
+    Story.when(create),
+    Story.then(bolt, created(ana)),
+    Story.provide(CurrentActor, dana),
+    Story.when(replace),
+    Story.then(bolt, replaced(dana)),
+    // Who created it stays: Ana.
+    Story.state(bolt, {
+      status: "Stored",
+      organizationId: "org_prairie",
+      createdBy: "ana",
+      fields: asSecond,
+      version: "v2"
+    })
+  )
+)
+
+it.effect("a replace whose plan saw another version is refused ChangedSince, naming the version there now", () =>
+  story(
+    Story.provide(CurrentActor, ana),
+    Story.when(create),
+    Story.then(bolt, created(ana)),
+    Story.when(replace),
+    Story.then(bolt, replaced(ana)),
+    // A third import planned while the bolt was still at v1.
+    Story.when(
+      ReplaceItem.Command.make({
+        ...prairie,
+        expect: "v1",
+        fields: asThird,
+        version: "v3",
+        importId: third,
+        confirm: "confirm-3"
+      })
+    ),
+    Story.rejected(ChangedSince.make({ version: "v2" })),
+    Story.then(bolt),
+    Story.state(bolt, { fields: asSecond, version: "v2" })
+  )
+)
+
+it.effect(
+  "created, replaced by a second import, the second taken back: the item is the first import's again, and the first can still remove it",
+  () =>
+    story(
+      Story.provide(CurrentActor, ana),
+      Story.when(create),
+      Story.then(bolt, created(ana)),
+      Story.when(replace),
+      Story.then(bolt, replaced(ana)),
+      // While the second import stands the first cannot remove the item: it is no longer as the first left it.
+      Story.when(remove),
+      Story.then(bolt),
+      Story.replied({ outcome: "Kept" } as const),
+      Story.when(restore),
+      Story.then(bolt, ItemRestored.Event.make({ importId: second, fields: asFirst, version: "v1" })),
+      Story.replied({ outcome: "Restored" } as const),
+      Story.state(bolt, storedAsFirst),
+      Story.when(remove),
+      Story.then(bolt, ItemRemoved.Event.make({ importId: first })),
+      Story.replied({ outcome: "Removed" } as const),
+      Story.state(bolt, { status: "Removed", organizationId: "org_prairie" })
+    )
+)
+
+it.effect("a restore of an item changed since its replace records nothing and answers Kept", () =>
+  story(
+    Story.provide(CurrentActor, ana),
+    Story.when(create),
+    Story.then(bolt, created(ana)),
+    Story.when(replace),
+    Story.then(bolt, replaced(ana)),
+    // A third import replaces it again: the second's take-back no longer finds the item as it left it.
+    Story.when(
+      ReplaceItem.Command.make({
+        ...prairie,
+        expect: "v2",
+        fields: asThird,
+        version: "v3",
+        importId: third,
+        confirm: "confirm-3"
+      })
+    ),
+    Story.then(
+      bolt,
+      ItemReplaced.Event.make({
+        importId: third,
+        confirm: "confirm-3",
+        fields: asThird,
+        version: "v3",
+        was: asSecond,
+        wasVersion: "v2",
+        by: "ana"
+      })
+    ),
+    Story.when(restore),
+    Story.then(bolt),
+    Story.replied({ outcome: "Kept" } as const),
+    Story.state(bolt, { fields: asThird, version: "v3" })
+  )
+)
+
+it.effect(
+  "two replaces are taken back in turn, the latest first, each putting back the record and version before it",
+  () =>
+    story(
+      Story.provide(CurrentActor, ana),
+      Story.when(create),
+      Story.then(bolt, created(ana)),
+      Story.when(replace),
+      Story.then(bolt, replaced(ana)),
+      Story.when(
+        ReplaceItem.Command.make({
+          ...prairie,
+          expect: "v2",
+          fields: asThird,
+          version: "v3",
+          importId: third,
+          confirm: "confirm-3"
+        })
+      ),
+      Story.then(
+        bolt,
+        ItemReplaced.Event.make({
+          importId: third,
+          confirm: "confirm-3",
+          fields: asThird,
+          version: "v3",
+          was: asSecond,
+          wasVersion: "v2",
+          by: "ana"
+        })
+      ),
+      Story.when(
+        RestoreItem.Command.make({ ...prairie, after: "v3", fields: asSecond, version: "v2", importId: third })
+      ),
+      Story.then(bolt, ItemRestored.Event.make({ importId: third, fields: asSecond, version: "v2" })),
+      Story.replied({ outcome: "Restored" } as const),
+      Story.when(restore),
+      Story.then(bolt, ItemRestored.Event.make({ importId: second, fields: asFirst, version: "v1" })),
+      Story.replied({ outcome: "Restored" } as const),
+      Story.state(bolt, storedAsFirst)
+    )
+)
+
+it.effect(
+  "a removed item comes back only by a new create, and a late removal naming the old version keeps the new one",
+  () =>
+    story(
+      Story.provide(CurrentActor, ana),
+      Story.when(create),
+      Story.then(bolt, created(ana)),
+      Story.when(remove),
+      Story.then(bolt, ItemRemoved.Event.make({ importId: first })),
+      Story.replied({ outcome: "Removed" } as const),
+      // Removed, it is not there for a replace; a restore and a second removal are accepted and write nothing.
+      Story.when(replace),
+      Story.rejected(ItemNotFound.make({})),
+      Story.when(restore),
+      Story.then(bolt),
+      Story.replied({ outcome: "Kept" } as const),
+      Story.when(remove),
+      Story.then(bolt),
+      Story.replied({ outcome: "Kept" } as const),
+      Story.state(bolt, { status: "Removed", organizationId: "org_prairie" }),
+      // The same file imported again, by Dana: a new create, a new version, a new creator.
+      Story.provide(CurrentActor, dana),
+      Story.when(
+        CreateItem.Command.make({
+          ...prairie,
+          fields: asFirst,
+          version: "v4",
+          importId: third,
+          confirm: "confirm-3",
+          row: 7,
+          part: 0
+        })
+      ),
+      Story.then(
+        bolt,
+        ItemCreated.Event.make({
+          organizationId: "org_prairie",
+          createdBy: "dana",
+          importId: third,
+          confirm: "confirm-3",
+          row: 7,
+          part: 0,
+          fields: asFirst,
+          version: "v4"
+        })
+      ),
+      Story.replied({ outcome: "Created" } as const),
+      // A copy of the first import's removal, arriving late, names v1: the item is at v4 and stays.
+      Story.when(remove),
+      Story.then(bolt),
+      Story.replied({ outcome: "Kept" } as const),
+      Story.state(bolt, {
+        status: "Stored",
+        organizationId: "org_prairie",
+        createdBy: "dana",
+        fields: asFirst,
+        version: "v4"
+      })
+    )
+)

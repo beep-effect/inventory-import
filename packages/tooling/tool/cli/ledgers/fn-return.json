@@ -226,7 +226,7 @@
   "packages/tooling/tool/cli/test/SchemaIdiomsHook.test.ts": 6,
   "packages/tooling/tool/cli/test/SchemaIdiomsIndex.test.ts": 1,
   "packages/tooling/tool/cli/test/Scratch.test.ts": 2,
-  "packages/tooling/tool/cli/test/ScratchTemplates.slow.test.ts": 2,
+  "packages/tooling/tool/cli/test/ScratchTemplates.slow.test.ts": 1,
   "packages/tooling/tool/cli/test/Shapes.test.ts": 1,
   "packages/tooling/tool/cli/test/Try.test.ts": 1,
   "packages/tooling/tool/cli/test/support/tree.ts": 1,

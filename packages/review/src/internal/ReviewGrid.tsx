@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 import { AtomContext } from "./atomContext.adapter.ts"
 import { TanStackTable } from "./tanstackTable.adapter.ts"
 import { TanStackVirtual } from "./tanstackVirtual.adapter.ts"
@@ -29,15 +30,24 @@ import {
   type RowActions,
   TableScope
 } from "../ReviewRegion.atoms.ts"
+=======
+import { TanStackTable } from "./tanstackTable.adapter.ts"
+import { TanStackVirtual } from "./tanstackVirtual.adapter.ts"
+import { ColumnMatch } from "@inventory/review/ReviewTypes"
+import type { Table as TanstackTable } from "@tanstack/react-table"
+import { Fragment, type ReactNode } from "react"
+import { useAtomSubscribe, useAtomValue } from "@effect/atom-react"
+import { density as keptDensity, RegionScope, TableScope } from "../ReviewRegion.atoms.ts"
+>>>>>>> ad5c055998838497a07bd1d991eda2586dc60ee6
 import { cn } from "cn"
-import * as Data from "effect/Data"
-import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as A from "effect/Array"
-import * as Eq from "effect/Equal"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+<<<<<<< HEAD
 import { stringify } from "@inventory/ui/Json"
+=======
+>>>>>>> ad5c055998838497a07bd1d991eda2586dc60ee6
 import { NativeSelect, NativeSelectOption } from "@inventory/ui/components/native-select"
 import { Skeleton } from "@inventory/ui/components/skeleton"
 import { DataTableColumnHeader } from "@inventory/ui/components/data-table/data-table-column-header"
@@ -54,6 +64,7 @@ import {
   StickyTableRow
 } from "@inventory/ui/components/sticky-table"
 import { choicesOf, rowsWord } from "@inventory/review/ReviewDraft"
+<<<<<<< HEAD
 import { planColumns, priorityOf } from "./sizing.ts"
 import { regionLayout } from "./parts.tsx"
 import { ReviewColumn } from "@inventory/review/ReviewTypes"
@@ -87,6 +98,20 @@ export const reasonColumn: ReviewColumn = ReviewColumn.make({
 })
 
 export type { Density, GroupActions, RowActions }
+=======
+import { ReviewColumn } from "@inventory/review/ReviewTypes"
+import type { ReviewRegionProps, RowView } from "@inventory/review/ReviewTypes"
+import { GridScope, lineMatch, reasonColumn } from "./ReviewGrid.atoms.ts"
+import { Row } from "./GridRow.tsx"
+import { Detail, GroupRow, KindRow } from "./GridBands.tsx"
+
+// Each enum's own guard, made once: these run for every row and every cell.
+const isColumnMatchUnmatched = ColumnMatch.guards.unmatched
+
+export { gridAtom, reasonColumn } from "./ReviewGrid.atoms.ts"
+export type { Grid } from "./ReviewGrid.atoms.ts"
+export type { Density, GroupActions, RowActions } from "../ReviewRegion.atoms.ts"
+>>>>>>> ad5c055998838497a07bd1d991eda2586dc60ee6
 
 /** A column that could not be found in the file: the choice sits in its own header, where the values will appear. */
 function MatchSelect(props: {
@@ -119,6 +144,7 @@ function MatchSelect(props: {
   })
 }
 
+<<<<<<< HEAD
 /** A line of the table: one of the region's entries, or the detail opened under a row. */
 /** A row's detail, drawn under it when the row is opened. */
 type Opened = Data.TaggedEnum<{ readonly Detail: { readonly view: RowView } }>
@@ -614,6 +640,8 @@ export const gridAtom = (input: { readonly region: Region; readonly table: Regio
 /** One grid's atoms, made once from the region it is in: its parts and the region's footer read them from here. */
 export const GridScope = ScopedAtom.make(gridAtom)
 
+=======
+>>>>>>> ad5c055998838497a07bd1d991eda2586dc60ee6
 type GridProps = {
   /** The one table instance: its column headers carry the sort and hide menu. */
   readonly table: TanstackTable<DataTableFeatures, RowView>

@@ -13,7 +13,11 @@
   "packages/catalog/web/src/TableAssistant.screen.tsx": 7,
   "packages/catalog/web/src/UploadStep.screen.tsx": 1,
   "packages/catalog/web/src/internal/format.tsx": 8,
+<<<<<<< HEAD
   "packages/review/src/internal/ReviewGrid.tsx": 3,
+=======
+  "packages/review/src/internal/ReviewGrid.tsx": 2,
+>>>>>>> ad5c055998838497a07bd1d991eda2586dc60ee6
   "packages/review/src/internal/ReviewQueue.tsx": 1,
   "packages/review/src/internal/parts.tsx": 3,
   "packages/ui/src/Skeletons.component.tsx": 1,

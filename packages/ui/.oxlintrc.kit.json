@@ -43,6 +43,16 @@
     "!src/components/data-grid/data-grid-paste-dialog.tsx",
     "!src/components/data-grid/data-grid-search.tsx",
     "!src/components/data-grid/data-grid-select-column.tsx",
-    "!src/components/data-grid/use-badge-overflow.ts"
+    "!src/components/data-grid/use-badge-overflow.ts",
+    // Batch 3, the frame and the form pieces.
+    "!src/hooks/use-mobile.ts",
+    "!src/components/sidebar.tsx",
+    "!src/components/sticky-table.tsx",
+    "!src/components/form.tsx",
+    "!src/components/field.tsx",
+    "!src/components/toggle-group.tsx",
+    "!src/components/input-otp.tsx",
+    "!src/components/chart.tsx",
+    "!src/components/carousel.tsx"
   ]
 }

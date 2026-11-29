@@ -1,4 +1,11 @@
-import * as React from "react"
+// Held to the atoms rule (goals/atoms, "The kit on atoms", batch 3): React's values imported by name, the context kept.
+import {
+  createContext,
+  // The cells read where their table was drawn (`framed` on the frame), as faceted.tsx and sortable.tsx do; an atom
+  // would need it written during the draw or after it, in an effect.
+  // oxlint-disable-next-line no-restricted-imports
+  useContext
+} from "react"
 import { cn } from "cn"
 import {
   Table,
@@ -26,7 +33,7 @@ const end = "sticky right-0 z-10 border-l-0 bg-background pl-1.5 shadow-[inset_1
  * Local addition: where the table sits. On the page its first and last cells carry the page's gutter; inside a card
  * (`framed` on the frame) the card's edge is the gutter, and the cells keep a cell's own padding.
  */
-const Inset = React.createContext<"page" | "card">("page")
+const Inset = createContext<"page" | "card">("page")
 const gutter = {
   page: { start: "pl-4 sm:pl-9", end: "pr-4 sm:pr-8", band: "pr-4 pl-4 sm:pr-8 sm:pl-9" },
   card: { start: "pl-3", end: "pr-3", band: "px-3" }
@@ -109,7 +116,7 @@ function StickyTableColumn({
   align?: "right" | undefined
   flush?: boolean
 }) {
-  const inset = gutter[React.useContext(Inset)]
+  const inset = gutter[useContext(Inset)]
   return (
     <TableHead
       scope="col"
@@ -135,7 +142,7 @@ function StickyTableRowHeader({
   grouped,
   ...props
 }: React.ComponentProps<typeof TableHead> & { tone?: "danger" | undefined; grouped?: boolean }) {
-  const inset = gutter[React.useContext(Inset)]
+  const inset = gutter[useContext(Inset)]
   return (
     <TableHead
       scope="row"
@@ -160,7 +167,7 @@ function StickyTableCell({
   tone,
   ...props
 }: React.ComponentProps<typeof TableCell> & { pin?: "end"; align?: "right" | undefined; tone?: "danger" | undefined }) {
-  const inset = gutter[React.useContext(Inset)]
+  const inset = gutter[useContext(Inset)]
   return (
     <TableCell
       className={cn(
@@ -189,7 +196,7 @@ function StickyTableBand({
   children,
   ...props
 }: React.ComponentProps<typeof TableRow> & { span: number; quiet?: boolean; end?: React.ReactNode }) {
-  const inset = gutter[React.useContext(Inset)]
+  const inset = gutter[useContext(Inset)]
   if (answers !== undefined) {
     return (
       <TableRow className="hover:bg-transparent" {...props}>
