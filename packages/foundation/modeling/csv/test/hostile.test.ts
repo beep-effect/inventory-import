@@ -9,7 +9,7 @@ import * as ByteSize from "effect/ByteSize"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
 import { Csv } from "@beep/csv/Csv"
-import { CsvFixedDelimiter, CsvLimits, CsvReadOptions } from "@beep/csv/CsvOptions"
+import { CsvFixedDelimiter, CsvFixedEncoding, CsvLimits, CsvReadOptions } from "@beep/csv/CsvOptions"
 
 import { CsvFatal, LimitExceeded, TooManyBytes, UnterminatedQuote } from "@beep/csv/CsvDiagnostic"
 import { CsvTextSpan } from "@beep/csv/CsvPosition"
@@ -105,15 +105,24 @@ describe("hostile input", () => {
       Result.map(Csv.parseBytesResult(encoder.encode("é"), options), (read) => read.table.records),
       [["é"]]
     )
-    const over = Csv.parseBytesResult(encoder.encode("éa"), options)
-    assertFailure(
-      Result.mapError(over, (error) => error.diagnostics),
-      [CsvFatal.make({ finding: TooManyBytes.make({ maximum, actual: ByteSize.bytes(3n) }) })]
-    )
-    assertFailure(
-      Result.mapError(over, (error) => error.message),
-      "CSV parse failed: the input has 3 bytes, over the cap of 2"
-    )
+    const strictUtf8 = CsvReadOptions.make({
+      limits: options.limits,
+      encoding: CsvFixedEncoding.make({ encoding: "utf-8" })
+    })
+    for (const [bytes, readOptions] of [
+      [encoder.encode("éa"), options],
+      [Uint8Array.of(0x61, 0x2c, 0xff), strictUtf8]
+    ] as const) {
+      const over = Csv.parseBytesResult(bytes, readOptions)
+      assertFailure(
+        Result.mapError(over, (error) => error.diagnostics),
+        [CsvFatal.make({ finding: TooManyBytes.make({ maximum, actual: ByteSize.bytes(3n) }) })]
+      )
+      assertFailure(
+        Result.mapError(over, (error) => error.message),
+        "CSV parse failed: the input has 3 bytes, over the cap of 2"
+      )
+    }
   })
 
   it("caps the entire record even when each cell fits", () => {

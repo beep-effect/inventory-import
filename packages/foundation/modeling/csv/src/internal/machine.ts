@@ -39,7 +39,8 @@ import {
 } from "../CsvOptions.schema.ts"
 import type { CsvLimits } from "../CsvOptions.schema.ts"
 import { CsvIndex, CsvRecordEnd, CsvTextSpan } from "../CsvPosition.schema.ts"
-import { CsvCell, MAX_FIELDS } from "../CsvTable.schema.ts"
+import { CsvCell, CsvRecordSlice, MAX_FIELDS } from "../CsvTable.schema.ts"
+import type { CsvRecord } from "../CsvTable.schema.ts"
 import { $CsvId } from "./identity.ts"
 
 const $I = $CsvId.create("internal/machine")
@@ -258,8 +259,23 @@ export class RawRecord extends S.Opaque<RawRecord, { readonly brand: unique symb
     record: CsvIndex.pipe(S.annotateKey({ description: "0-based record number" })),
     span: CsvTextSpan.pipe(S.annotateKey({ description: "Where the record is" })),
     end: CsvRecordEnd.pipe(S.annotateKey({ description: "How the record ended" }))
-  }).pipe($I.annoteSchema("RawRecord", { description: "A record as the machine emits it" }))
-) {}
+  }).pipe(
+    S.annotateKey({ description: "A record emitted by the parser with its quotation flags and position" }),
+    $I.annoteSchema("RawRecord", { description: "A record as the machine emits it" })
+  )
+) {
+  /** The text of each cell in the record. */
+  static readonly textCells = (record: RawRecord): CsvRecord => A.map(record.cells, (cell) => cell.text)
+
+  /** The record's text and position for the streaming reader. */
+  static readonly toSlice = (record: RawRecord): CsvRecordSlice =>
+    CsvRecordSlice.make({
+      cells: RawRecord.textCells(record),
+      record: record.record,
+      span: record.span,
+      end: record.end
+    })
+}
 
 /** `RawRecord` on the wire. */
 export declare namespace RawRecord {
@@ -285,7 +301,7 @@ export class MachineConfig extends S.Opaque<
     blankLines: CsvBlankLineRule,
     trim: CsvTrimRule,
     limits: CsvReadOptions.fields.limits
-  })
+  }).pipe(S.annotateKey({ description: "The parser rules with the chosen delimiter" }))
 ) {}
 
 /** `MachineConfig` on the wire. */

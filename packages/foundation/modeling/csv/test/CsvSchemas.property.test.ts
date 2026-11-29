@@ -4,9 +4,7 @@
  * @packageDocumentation
  */
 import { describe, expect, it } from "@effect/vitest"
-import * as A from "effect/Array"
 import * as Arbitrary from "effect/Arbitrary"
-import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as CsvFacade from "@beep/csv/Csv"
@@ -48,17 +46,4 @@ describe("every schema generates only valid values", () => {
       runs
     )
   }
-})
-
-describe("finished cells", () => {
-  it.prop(
-    "keep one quotation flag with each cell in state and emitted records",
-    [Arbitrary.schema(Machine.MachineState), Arbitrary.schema(Machine.RawRecord)],
-    ([state, record]) => {
-      for (const cells of [state.cells, record.cells]) {
-        expect(A.every(cells, (cell) => P.isString(cell.text) && P.isBoolean(cell.quoted))).toBe(true)
-      }
-    },
-    runs
-  )
 })

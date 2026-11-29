@@ -64,10 +64,10 @@ import type { CsvRecord } from "./CsvTable.schema.ts"
 import { bomOf, decodeBytes, encodeUtf8, firstInvalidUtf8, WindowBuffer } from "./internal/encoding.ts"
 import { emptyHeaderCell, toHeaderRows } from "./internal/header.ts"
 import type { HeaderRow } from "./internal/header.ts"
-import { readSchemas } from "./internal/read.ts"
+import { readSchemas, readSepLine } from "./internal/read.ts"
 import type { Decoded, Prepared, Ran } from "./internal/read.ts"
-import { end, MachineState, push, MachineConfig } from "./internal/machine.ts"
-import type { RawRecord, Step } from "./internal/machine.ts"
+import { end, MachineState, push, MachineConfig, RawRecord } from "./internal/machine.ts"
+import type { Step } from "./internal/machine.ts"
 import { SNIFF_WINDOW, sniffDelimiter } from "./internal/sniff.ts"
 import { writeTable } from "./internal/writer.ts"
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -78,8 +78,6 @@ const isFixedDelimiter = CsvDelimiterChoice.isAnyOf(["fixed"])
 const isDetectDelimiter = CsvDelimiterChoice.isAnyOf(["detect"])
 const isFixedEncoding = CsvEncodingChoice.isAnyOf(["fixed"])
 
-const sepLine = /^sep=([^\r\n])(\r\n|\n|\r)/
-
 /** Strips a BOM, honours a `sep=` line when asked, and settles the delimiter. */
 const prepare: {
   (options: ReadOptions): (input: string) => Prepared
@@ -87,9 +85,7 @@ const prepare: {
 } = dual(2, (input: string, options: ReadOptions): Prepared => {
   const bom = Str.startsWith("﻿")(input)
   const unmarked = bom ? Str.slice(1)(input) : input
-  const sep = options.excelSepHint
-    ? O.flatMap(O.fromNullishOr(sepLine.exec(unmarked)), S.decodeUnknownOption(readSchemas.SepLineMatch))
-    : O.none()
+  const sep = options.excelSepHint ? readSepLine(unmarked) : O.none()
   const text = O.match(sep, { onNone: () => unmarked, onSome: (match) => Str.slice(match[0].length)(unmarked) })
   const delimiter: CsvDelimiterFound = O.match(sep, {
     onSome: (match) => CsvDelimiterFromSepLine.make({ delimiter: match[1] }),
@@ -161,7 +157,7 @@ const finish = (
   const warnings = warningsOf(ran.diagnostics)
   return Result.succeed(
     CsvRead.make({
-      table: CsvTable.make({ records: A.map(ran.records, (record) => A.map(record.cells, (cell) => cell.text)) }),
+      table: CsvTable.make({ records: A.map(ran.records, RawRecord.textCells) }),
       delimiter: prepared.delimiter,
       source: source(prepared.bom),
       ...(A.isReadonlyArrayNonEmpty(warnings) ? { outcome: CsvNoted.make({ warnings }) } : {})
@@ -288,24 +284,14 @@ type Pending =
   | { readonly phase: "buffering"; readonly buffer: string; readonly first: boolean }
   | { readonly phase: "running"; readonly state: MachineState; readonly config: MachineConfig }
 
-type Emitted = A.NonEmptyReadonlyArray<CsvRecordSlice> | CsvParseError
-
-/** True for the reader's failure among what it emits, told by its own class. */
-const isParseError = S.is(CsvParseError)
+type Emitted = Result.Result<A.NonEmptyReadonlyArray<CsvRecordSlice>, CsvParseError>
 
 const slicesOf = (step: Step): ReadonlyArray<Emitted> => {
   const fatals = fatalsOf(step.diagnostics)
-  const slices = A.map(step.records, (record) =>
-    CsvRecordSlice.make({
-      cells: A.map(record.cells, (cell) => cell.text),
-      record: record.record,
-      span: record.span,
-      end: record.end
-    })
-  )
+  const slices = A.map(step.records, RawRecord.toSlice)
   const out: Array<Emitted> = []
-  if (A.isReadonlyArrayNonEmpty(slices)) out.push(slices)
-  if (A.isReadonlyArrayNonEmpty(fatals)) out.push(CsvParseError.make({ diagnostics: fatals }))
+  if (A.isReadonlyArrayNonEmpty(slices)) out.push(Result.succeed(slices))
+  if (A.isReadonlyArrayNonEmpty(fatals)) out.push(Result.fail(CsvParseError.make({ diagnostics: fatals })))
   return out
 }
 
@@ -338,9 +324,6 @@ const haltText = (pending: Pending, options: ReadOptions): ReadonlyArray<Emitted
     : emitted
 }
 
-const failOnError = (emitted: Emitted): Effect.Effect<A.NonEmptyReadonlyArray<CsvRecordSlice>, CsvParseError> =>
-  isParseError(emitted) ? Effect.fail(emitted) : Effect.succeed(emitted)
-
 const decodeStringChannel = <IE, Done>(
   options: ReadOptions
 ): Channel.Channel<
@@ -358,7 +341,7 @@ const decodeStringChannel = <IE, Done>(
         stepText(pending, A.join(chunks, ""), options),
       { onHalt: (pending) => [...haltText(pending, options)] }
     ),
-    Channel.mapEffect(failOnError)
+    Channel.mapEffect(Effect.fromResult)
   )
 const BytesPendingTag = LiteralKit(["window", "utf8", "fixed"])
 export type BytesPendingTag = typeof BytesPendingTag.Type
@@ -401,7 +384,7 @@ export const BytesPending = BytesPendingTag.mapMembers(
 ).pipe(S.toTaggedUnion("phase"))
 export type BytesPending = typeof BytesPending.Type
 
-type Text = string | CsvParseError
+type Text = Result.Result<string, CsvParseError>
 
 const concatBytes = (left: Uint8Array, right: Uint8Array): Uint8Array => {
   const out = new Uint8Array(left.length + right.length)
@@ -430,13 +413,13 @@ const utf8Step = (carry: Uint8Array, at: number, chunk: Uint8Array): readonly [B
   if (O.isSome(invalid)) {
     return [
       { phase: "utf8", carry: new Uint8Array(0), at },
-      [fatal(InvalidUtf8.make({ byteOffset: at + invalid.value }))]
+      [Result.fail(fatal(InvalidUtf8.make({ byteOffset: at + invalid.value })))]
     ]
   }
   const text = decodeBytes({ bytes: whole, encoding: "utf-8" })
   return [
     { phase: "utf8", carry: bytes.slice(bytes.length - keep), at: at + whole.length },
-    Str.isNonEmpty(text) ? [text] : []
+    Str.isNonEmpty(text) ? [Result.succeed(text)] : []
   ]
 }
 
@@ -444,13 +427,13 @@ const decideWindow = (bytes: Uint8Array): readonly [BytesPending, ReadonlyArray<
   const mark = bomOf(bytes)
   if (O.isSome(mark) && mark.value !== "utf-8") {
     const decoder = new TextDecoder(mark.value)
-    return [{ phase: "fixed", decoder }, [decoder.decode(bytes, { stream: true })]]
+    return [{ phase: "fixed", decoder }, [Result.succeed(decoder.decode(bytes, { stream: true }))]]
   }
   const body = O.isSome(mark) ? bytes.subarray(3) : bytes
   const invalid = firstInvalidUtf8(body.subarray(0, body.length - incompleteTail(body)))
   if (O.isSome(invalid)) {
     const decoder = new TextDecoder("windows-1252")
-    return [{ phase: "fixed", decoder }, [decoder.decode(bytes, { stream: true })]]
+    return [{ phase: "fixed", decoder }, [Result.succeed(decoder.decode(bytes, { stream: true }))]]
   }
   return utf8Step(new Uint8Array(0), O.isSome(mark) ? 3 : 0, body)
 }
@@ -463,7 +446,7 @@ const stepBytes = (
   BytesPending.match(pending, {
     fixed: (pending): readonly [BytesPending, ReadonlyArray<Text>] => [
       pending,
-      [pending.decoder.decode(chunk, { stream: true })]
+      [Result.succeed(pending.decoder.decode(chunk, { stream: true }))]
     ],
     utf8: (pending) => utf8Step(pending.carry, pending.at, chunk),
     window: (pending): readonly [BytesPending, ReadonlyArray<Text>] => {
@@ -476,7 +459,7 @@ const stepBytes = (
           return utf8Step(new Uint8Array(0), bytes.length - body.length, body)
         }
         const decoder = new TextDecoder(encoding)
-        return [{ phase: "fixed", decoder }, [decoder.decode(bytes, { stream: true })]]
+        return [{ phase: "fixed", decoder }, [Result.succeed(decoder.decode(bytes, { stream: true }))]]
       }
       return ByteSize.isGreaterThanOrEqualTo(ByteSize.bytes(BigInt(pending.buffer.length)), options.encoding.window)
         ? decideWindow(pending.buffer.assemble())
@@ -486,9 +469,9 @@ const stepBytes = (
 
 const haltBytes = (pending: BytesPending): ReadonlyArray<Text> =>
   BytesPending.match(pending, {
-    fixed: (pending): ReadonlyArray<Text> => [pending.decoder.decode()],
+    fixed: (pending): ReadonlyArray<Text> => [Result.succeed(pending.decoder.decode())],
     utf8: (pending): ReadonlyArray<Text> =>
-      pending.carry.byteLength > 0 ? [fatal(InvalidUtf8.make({ byteOffset: pending.at }))] : [],
+      pending.carry.byteLength > 0 ? [Result.fail(fatal(InvalidUtf8.make({ byteOffset: pending.at })))] : [],
     window: (pending): ReadonlyArray<Text> => {
       const [next, texts] = decideWindow(pending.buffer.assemble())
       return [...texts, ...haltBytes(next)]
@@ -519,7 +502,8 @@ const bytesToText = <IE, Done>(
       },
       { onHalt: (pending) => [...haltBytes(pending)] }
     ),
-    Channel.mapEffect((text) => (isParseError(text) ? Effect.fail(text) : Effect.succeed(A.of(text))))
+    Channel.mapEffect(Effect.fromResult),
+    Channel.map(A.of)
   )
 
 const encodeStringChannel = <IE, Done>(

@@ -206,6 +206,7 @@ describe("byte input", () => {
         [splitUtf16, fixed, [["é", "b"]]],
         [[windows1252], fixed, [["a", "€"]]],
         [splitUtf16, fixedUtf16, [["é", "b"]]],
+        [[Uint8Array.of(0x61, 0x00, 0x2c, 0x00), Uint8Array.of(0xe9)], fixedUtf16, [["a", "\uFFFD"]]],
         [[], fixed, []],
         [[], fixedUtf8, []],
         [[], fixedUtf16, []]
@@ -408,6 +409,18 @@ describe("parser policies", () => {
   )
 
   it.effect(
+    "retains a quoted empty cell split across pulls and skips the following bare blank line",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, CsvParseError> {
+      const options = CsvReadOptions.make({ delimiter: comma, blankLines: "skip" })
+      const slices = yield* Stream.fromIterable(['"', '"\n\n'], { chunkSize: 1 }).pipe(
+        Stream.pipeThroughChannel(Csv.decodeString(options)),
+        Stream.runCollect
+      )
+      expect(A.map(slices, (slice) => slice.cells)).toEqual([[""]])
+    })
+  )
+
+  it.effect(
     "trims unquoted and quoted cells according to the trim option",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, CsvParseError> {
       for (const [trim, cells] of [
@@ -471,9 +484,14 @@ describe("parser policies", () => {
           [CsvFatal.make({ finding })]
         )
       }
-      const resumed = yield* Csv.parse('"a"  x",b', fixed)
-      expect(resumed.table.records).toEqual([['a"  x', "b"]])
-      expect(CsvRead.warnings(resumed)).toEqual([CsvWarning.make({ finding })])
+      for (const [text, cell] of [
+        ['"a"  x",b', 'a"  x'],
+        ['"a"  ",b', 'a"  ']
+      ] as const) {
+        const resumed = yield* Csv.parse(text, fixed)
+        expect(resumed.table.records).toEqual([[cell, "b"]])
+        expect(CsvRead.warnings(resumed)).toEqual([CsvWarning.make({ finding })])
+      }
     })
   )
 

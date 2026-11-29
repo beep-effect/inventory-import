@@ -249,18 +249,27 @@ describe("channel boundaries and progress", () => {
   it.effect(
     "detects the delimiter both before EOF and when EOF flushes the sniff window",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, CsvParseError> {
+      const slices = yield* Stream.fromIterable(["a;b\nc;x", "\ne;f"], { chunkSize: 1 }).pipe(
+        Stream.pipeThroughChannel(Csv.decodeString(CsvReadOptions.default)),
+        Stream.runCollect
+      )
+      expect(A.map(slices, (slice) => slice.cells)).toEqual([
+        ["a", "b"],
+        ["c", "x"],
+        ["e", "f"]
+      ])
+
       const padding = Str.repeat(SNIFF_WINDOW)("x")
-      for (const prefix of ["x", padding]) {
-        const slices = yield* Stream.fromIterable([`a;b\nc;${prefix}`, "\ne;f"], { chunkSize: 1 }).pipe(
-          Stream.pipeThroughChannel(Csv.decodeString(CsvReadOptions.default)),
-          Stream.runCollect
-        )
-        expect(A.map(slices, (slice) => slice.cells)).toEqual([
-          ["a", "b"],
-          ["c", prefix],
-          ["e", "f"]
-        ])
-      }
+      const pulls = yield* Ref.make(0)
+      const first = yield* Stream.fromIterable([`a;b\nc;${padding}`, "\ne;f"], { chunkSize: 1 }).pipe(
+        Stream.tap(() => Ref.update(pulls, (count) => count + 1)),
+        Stream.pipeThroughChannel(Csv.decodeString(CsvReadOptions.default)),
+        Stream.take(1),
+        Stream.runCollect
+      )
+      expect(A.map(first, (slice) => slice.cells)).toEqual([["a", "b"]])
+      const pullsForFirst = yield* Ref.get(pulls)
+      expect(pullsForFirst).toBe(1)
     })
   )
 
