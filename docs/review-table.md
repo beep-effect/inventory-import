@@ -241,7 +241,8 @@ choice suggested), a decimal comma under one labelled group, a SKU not in stock,
   filter is on, because hidden rows give no other sign, and "Clear filters" takes them all off. A long list scrolls
   inside the panel on a thin bar of its own (`ScrollArea`), as do the units to choose from and the Columns menu.
 - Row height is compact (36 px) or comfortable (44 px), from the toolbar, remembered in this browser.
-- The download icon gives the rows that will not be imported as a CSV with a reason on every line.
+- The download icon gives the rows that will not be imported as a CSV with a reason on every line, written as the
+  Result step's file is ([patterns](patterns.md), "The downloads").
 - "Import 136 records" opens a confirm when rows are held: what will be imported and what will not.
 - A column with `match: { state: "unmatched", candidates }` turns the Columns icon amber, puts a select in that
   column's header and changes the button to "Match Unit to import".
