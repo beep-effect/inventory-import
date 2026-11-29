@@ -2,7 +2,9 @@
 import * as Domain from "@alchemy.run/domain"
 import { dual } from "effect/Function"
 import * as S from "effect/Schema"
-import { Change, Label, Step } from "../../Review/Change.schema.ts"
+import { Change } from "../../values/Change.value.ts"
+import { Label } from "../../values/Label.value.ts"
+import { Step } from "../../values/Step.value.ts"
 import * as ImportState from "../Import.state.ts"
 
 /**

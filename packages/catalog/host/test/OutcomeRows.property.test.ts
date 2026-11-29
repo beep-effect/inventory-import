@@ -15,7 +15,7 @@ import {
   storedOutcome
 } from "@inventory/catalog-host/ImportRows"
 import { maxSaid } from "@inventory/catalog-model/CellReading"
-import { PlannedRow } from "@inventory/catalog-model/Confirm"
+import { PlannedRow } from "@inventory/catalog-model/PlannedRow"
 import { DisplayName } from "@inventory/kernel/Text"
 import * as A from "effect/Array"
 import * as Arbitrary from "effect/Arbitrary"

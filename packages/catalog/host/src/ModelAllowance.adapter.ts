@@ -2,13 +2,8 @@
 // contract; this is the one place the two unions meet.
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import {
-  AllowanceAnswer,
-  ModelAllowance,
-  taken,
-  usedUp,
-  type CatalogModelPurpose
-} from "@inventory/catalog-model/ModelAllowance"
+import { AllowanceAnswer, ModelAllowance, taken, usedUp } from "@inventory/catalog-model/ModelAllowance"
+import { type CatalogModelPurpose } from "@inventory/catalog-model/CatalogModelPurpose"
 import { ModelAllowanceGateway, usedUpWords } from "@inventory/usage-contract/ModelAllowance"
 
 /**

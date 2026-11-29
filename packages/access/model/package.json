@@ -21,7 +21,10 @@
     "./MemberDirectory": "./src/Session/MemberDirectory.port.ts",
     "./SessionHandler": "./src/Session/Session.handler.ts",
     "./AuditTrailStore": "./src/Activity/AuditTrailStore.port.ts",
-    "./ActivityHandler": "./src/Activity/Activity.handler.ts"
+    "./ActivityHandler": "./src/Activity/Activity.handler.ts",
+    "./SignUpRule": "./src/Session/values/SignUpRule.value.ts",
+    "./SignUpEmail": "./src/Session/values/SignUpEmail.value.ts",
+    "./SignUpSetting": "./src/Session/values/SignUpSetting.value.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",

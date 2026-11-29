@@ -2,7 +2,7 @@
 import * as Domain from "@alchemy.run/domain"
 import { Role } from "@inventory/kernel/Role"
 import * as S from "effect/Schema"
-import { Change } from "../Review/Change.schema.ts"
+import { Change } from "../values/Change.value.ts"
 
 /**
  * **Details**

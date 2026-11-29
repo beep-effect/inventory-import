@@ -1,120 +1,32 @@
 // What a confirm will do with each item of a file, worked out from the review before anything is written. The one
 // thing not to break: the plan is the review's verdict and nothing else. A row is planned as ready only where the
 // review made an item for it, so the store can never be handed an item the screen refused.
-import { Change, changeDecidedBy } from "@inventory/catalog-contract/Change"
+import { changeDecidedBy } from "@inventory/catalog-contract/Change"
 import { ImportId } from "@inventory/catalog-contract/Ids"
-import { DecidedBy, decidedByNobody, decidedByPerson, maxReason } from "@inventory/catalog-contract/Import"
-import { ItemFields } from "@inventory/catalog-contract/Item"
-import { maxPart, RowNumber } from "@inventory/catalog-contract/Staged"
-import { LiteralKit } from "@beep/schema/LiteralKit"
+import { decidedByNobody, decidedByPerson, maxReason } from "@inventory/catalog-contract/Import"
 import { DisplayName } from "@inventory/kernel/Text"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import * as Tuple from "effect/Tuple"
 import * as S from "effect/Schema"
 import { saidParts } from "../Review/CellReading.rules.ts"
-import { type Review, RowStatus, unreadReason } from "../Review/Review.rules.ts"
+import { type Review, unreadReason } from "../Review/Review.rules.ts"
+import { RowStatus } from "../values/RowStatus.value.ts"
 import { plural } from "../Words.rules.ts"
+import { ConfirmPlan } from "../values/ConfirmPlan.value.ts"
+import {
+  oneItemPart,
+  PlannedAlready,
+  PlannedChange,
+  PlannedNotImported,
+  PlannedReady,
+  PlannedRow,
+  PlannedUpdate
+} from "../values/PlannedRow.value.ts"
+import { Sentence } from "./values/Sentence.value.ts"
 
-/** A value of a ready row that differs from its file, and who decided it when a person did. */
-export class PlannedChange extends S.Opaque<PlannedChange, { readonly brand: unique symbol }>()(
-  S.Struct({
-    change: Change,
-    decidedByName: S.Option(S.String).pipe(
-      S.annotateKey({
-        description: "Who accepted or typed the value; none when a rule applied it, or when no name is recorded"
-      })
-    )
-  }).annotate({ identifier: "PlannedChange", description: "A changed value a confirm will record" })
-) {}
-
-/** The four things a confirm does with an item of the file. */
-export const PlannedStatus = LiteralKit(["ready", "update", "already", "notImported"]).annotate({
-  identifier: "PlannedStatus",
-  description: "Create the item, replace the stored one, skip it as already there, or leave it out"
-})
-/** The decoded value of `PlannedStatus`. */
-export type PlannedStatus = typeof PlannedStatus.Type
-
-// Where the item is in the file, and what the file calls it. The row and the part are the ones the contract's row id
-// is made of (`rowId`): a row of the file from 1 up, and a part that is 0 for a row of one item.
-const place = {
-  rowNumber: RowNumber.pipe(S.annotateKey({ description: "The row of the file" })),
-  part: S.Int.check(S.isBetween({ minimum: 0, maximum: maxPart })).pipe(
-    S.annotateKey({ description: "Which of its row's items it is: 0 when the row is one item" })
-  ),
-  sku: S.String.pipe(S.annotateKey({ description: "The row's SKU as the review reads it" })),
-  name: S.String.pipe(S.annotateKey({ description: "The row's name as the review reads it" }))
-}
-/** The part a planned row of one item is written with: 0, the stored form's word for no part (`place.part`). */
-const oneItemPart = 0
-
-const written = {
-  ...place,
-  item: ItemFields,
-  changes: S.Array(PlannedChange).pipe(
-    S.annotateKey({ description: "The values that differ from the file, for the record of changed values" })
-  )
-}
-// One sentence of a reason, and a whole reason: never blank, so a row that is left out or skipped always says why, in
-// the result and in the download.
-const Sentence = S.String.check(
-  S.isMinLength(1),
-  S.isPattern(/\S/, { expected: "a reason with at least one character that is not a space" })
-)
+// Whether a reason's sentence holds something to say (`Sentence`).
 const isSentence = S.is(Sentence)
-
-// And never longer than the outcome rows store, so no plan holds a reason the store cannot write.
-const reason = Sentence.check(S.isMaxLength(maxReason)).pipe(
-  S.annotateKey({ description: "Every reason the row is not imported, joined: what the not-imported rows store" })
-)
-
-class PlannedReady extends S.Opaque<PlannedReady, { readonly brand: unique symbol }>()(
-  S.Struct({ status: S.tag("ready"), ...written }).annotate({
-    identifier: "PlannedReady",
-    description: "The row becomes a new item"
-  })
-) {}
-
-class PlannedUpdate extends S.Opaque<PlannedUpdate, { readonly brand: unique symbol }>()(
-  S.Struct({ status: S.tag("update"), ...written }).annotate({
-    identifier: "PlannedUpdate",
-    description: "The row replaces the stored item with its SKU, as the person chose"
-  })
-) {}
-
-class PlannedAlready extends S.Opaque<PlannedAlready, { readonly brand: unique symbol }>()(
-  S.Struct({ status: S.tag("already"), ...place, reason }).annotate({
-    identifier: "PlannedAlready",
-    description: "The row says what is stored already: nothing is written for it"
-  })
-) {}
-
-class PlannedNotImported extends S.Opaque<PlannedNotImported, { readonly brand: unique symbol }>()(
-  S.Struct({ status: S.tag("notImported"), ...place, reason, decidedBy: DecidedBy }).annotate({
-    identifier: "PlannedNotImported",
-    description: "The row is left out: by the person, or because nobody settled it"
-  })
-) {}
-
-/** What a confirm does with one item of the file, by `status`. */
-export const PlannedRow = PlannedStatus.mapMembers(() =>
-  Tuple.make(PlannedReady, PlannedUpdate, PlannedAlready, PlannedNotImported)
-).pipe(
-  S.annotate({ identifier: "PlannedRow", description: "What a confirm does with one item of the file" }),
-  S.toTaggedUnion("status")
-)
-/** The decoded value of `PlannedRow`. */
-export type PlannedRow = typeof PlannedRow.Type
-
-/** Everything one confirm will do: the import it confirms, and its rows, one per item of the file. */
-export class ConfirmPlan extends S.Opaque<ConfirmPlan, { readonly brand: unique symbol }>()(
-  S.Struct({
-    draft: ImportId,
-    rows: S.Array(PlannedRow)
-  }).annotate({ identifier: "ConfirmPlan", description: "What one confirm will do with each item of a file" })
-) {}
 
 const notListed = (left: number): string => `${plural(left, "more problem is", "more problems are")} not listed here.`
 

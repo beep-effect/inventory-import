@@ -3,7 +3,6 @@
 // thing not to break: a feature that asks ends with `answeredByRules`, so it always answers and says who did.
 import { type AiUnavailable, aiUnavailable, type AiTrouble } from "@inventory/catalog-contract/AiUnavailable"
 import { AnsweredBy } from "@inventory/catalog-contract/Answer"
-import { LiteralKit } from "@beep/schema/LiteralKit"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -11,14 +10,7 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
-
-/** Whether a model can be asked. With none, a feature goes straight to its rules and takes no call. */
-export const ModelAvailability = LiteralKit(["on", "off"]).annotate({
-  identifier: "ModelAvailability",
-  description: "Whether a model can be asked now"
-})
-/** The decoded value of `ModelAvailability`. */
-export type ModelAvailability = typeof ModelAvailability.Type
+import { ModelAvailability } from "../values/ModelAvailability.value.ts"
 
 /** One question for the model: what it is asked, under what name it is traced, and how long its answer may be. */
 export class ModelQuestion extends S.Opaque<ModelQuestion, { readonly brand: unique symbol }>()(

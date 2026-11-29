@@ -8,22 +8,14 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
-import {
-  ChoicesSaved,
-  Confirmed,
-  ConfirmWrite,
-  Decided,
-  ImportStore,
-  Draft,
-  DraftStatus,
-  draftTries,
-  noStoredDecisions,
-  type StoredDecisions,
-  TakeBackWrite
-} from "./ImportStore.port.ts"
+import { ChoicesSaved } from "./values/ChoicesSaved.value.ts"
+import { Confirmed, ConfirmWrite, Decided, ImportStore, Draft, draftTries, TakeBackWrite } from "./ImportStore.port.ts"
+import { DraftStatus } from "./values/DraftStatus.value.ts"
+import { noStoredDecisions, type StoredDecisions } from "./values/StoredDecisions.value.ts"
 import { SuggestionStore } from "../Suggestion/SuggestionStore.port.ts"
 import { suggest } from "../Suggestion/Suggestions.handler.ts"
-import { confirmPlan, plannedItems, PlannedRow } from "../Confirm/Confirm.rules.ts"
+import { confirmPlan, plannedItems } from "../Confirm/Confirm.rules.ts"
+import { PlannedRow } from "../values/PlannedRow.value.ts"
 import { Answerer } from "../Answer/Answerer.port.ts"
 import { ModelAllowance } from "../Answer/ModelAllowance.port.ts"
 import { Activity } from "@inventory/kernel/Activity"
@@ -82,11 +74,10 @@ import {
   type ComparisonQuestion,
   comparisonQuestions,
   comparisonsChanged,
-  ItemsAsRead,
-  noItemsRead,
   withoutStaleDecisions,
   sameColumn
 } from "./Rematch.rules.ts"
+import { ItemsAsRead, noItemsRead } from "./values/ItemsAsRead.value.ts"
 import { decidedSince, type Over, overOfSave } from "./Waited.rules.ts"
 
 /**

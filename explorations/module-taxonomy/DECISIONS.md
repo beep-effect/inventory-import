@@ -19,6 +19,20 @@ decisions 14 to 21 on 2026-11-28, decisions 22 and 23, the first raised by him, 
 
 ## Answered
 
+### 2026-11-29: decision 25d after step 14, the check is about values
+
+Step 14 moved every value `Import/`, `Row/` and `Group/` read from `Review/` into `values/`. No file of `Row/` or
+`Group/` imports `Review/` now. Two files of `Import/` still import its functions: `Import/Rematch.rules.ts`
+(`matchColumns`, `carryDecisions`, `readsAsItem`, `review`, `ruleFixes`) and `Import/Imports.handler.ts` (`review`,
+`carryDecisions`, `ruleFixes`, `firstDecisions`, `noHistory`, and `ItemsOfRow` of `Review/ItemsOfRow.reference.ts`).
+
+Question: what does 25d ask of those two files? Answer: "Values only". I chose; the agent recommended the same. 25d
+was written about `Change.schema.ts`: its check reads "no file of `Import/`, `Row/` or `Group/` imports a value from
+`Review/`", and it holds. `Import/` calling `Review/`'s rules is one module using another's functions; no code
+moves. Rejected: "Functions leave too", which moves seven rules and a reference out of `Review/`; "The two files
+move into Review/", which puts the Import aggregate's handler outside its module. Reverse: move the rules to where
+both modules may read them, in a pull request of its own.
+
 ### 2026-11-29: decision 25b after its experiment, step 18 goes ahead
 
 [Research 03](research/03-a-pattern-export-key-in-six-tools.md) ran the experiment 25b asks for. The type-check,
@@ -179,7 +193,8 @@ dialog; he chose the recommended option of both. The other four are the agent's 
   gets an upstream note under `docs/`, as the third patch has (`docs/upstream-prover-schema-guards.md`). Sending a
   note to the library's authors is his.
 - **25d. `Review/Change.schema.ts`.** Decision 22 already names it. Added as a check: when the models' values have
-  moved, no file of `Import/`, `Row/` or `Group/` imports from `Review/`.
+  moved, no file of `Import/`, `Row/` or `Group/` imports from `Review/`. Read on 2026-11-29 as "imports no value
+  from `Review/`" ("decision 25d after step 14", above).
 - **25e. A kind earns its row.** The census reads every kind outside a model for what its files must declare that a
   law could check. A kind with nothing to check, or one whose files declare what another kind's do (`.machine`,
   `.controller`, `.keys`, `.runtime` are the ones to read first), is proposed for a merge or a rename in step 4's

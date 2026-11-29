@@ -18,7 +18,7 @@
 // out taken from the case's constructor defaults, and an event or a rejection built with `make` is read as the
 // instance it builds, through the same patches: no file of the model turns a diagnostic off.
 import * as Domain from "@alchemy.run/domain"
-import { ImportKey } from "../Review/Change.schema.ts"
+import { ImportKey } from "../values/ImportKey.id.ts"
 import * as ActCounted from "./events/ActCounted.event.ts"
 import * as ColumnMatched from "./events/ColumnMatched.event.ts"
 import * as ConfirmImport from "./commands/ConfirmImport.command.ts"

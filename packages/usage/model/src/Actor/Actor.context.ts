@@ -7,7 +7,7 @@
 import * as Domain from "@alchemy.run/domain"
 import { Role } from "@inventory/kernel/Role"
 import * as S from "effect/Schema"
-import { IdText } from "./Id.schema.ts"
+import { IdText } from "../values/IdText.value.ts"
 
 /**
  * The person a command or a read acts as. The ids are the texts of the kernel's `OrganizationId` and `MemberId`: the

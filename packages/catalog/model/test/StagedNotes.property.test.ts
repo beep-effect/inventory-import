@@ -1,4 +1,4 @@
-import { Row } from "../src/Reading/Spreadsheet.rules.ts"
+import { Row } from "../src/Reading/values/Row.value.ts"
 // A workbook can make the reader write thousands of notes (one for each number format Excel shows another way), and an
 // upload sends at most `maxNotes`: so staging keeps every note when they fit, and past it the warnings first, then
 // every other information note (called layout notes here: rows above the heading, blank rows), then the number-format
@@ -13,7 +13,9 @@ import { Row } from "../src/Reading/Spreadsheet.rules.ts"
 // there or with only one, or at the warnings' bound. The oracle is the three lists, compared whole.
 import { describe, expect, it } from "@effect/vitest"
 import { maxNotes, maxRowNumber, StagedNote, StagedTable, UploadHead } from "@inventory/catalog-contract/Staged"
-import { Note, NoteKind, SpreadsheetTable } from "@inventory/catalog-model/Spreadsheet"
+import { Note } from "@inventory/catalog-model/Note"
+import { NoteKind } from "@inventory/catalog-model/NoteKind"
+import { SpreadsheetTable } from "@inventory/catalog-model/SpreadsheetTable"
 import { stageTable } from "@inventory/catalog-model/Staging"
 import * as A from "effect/Array"
 import * as Arbitrary from "effect/Arbitrary"

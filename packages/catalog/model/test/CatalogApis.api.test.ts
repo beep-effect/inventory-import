@@ -23,7 +23,7 @@ import { Catalog } from "../src/Catalog.model.ts"
 import { CatalogMemberApi } from "../src/CatalogMember.api.ts"
 import { CatalogServerApi } from "../src/CatalogServer.api.ts"
 import { ImportNotFound, NoImportThere, NotPermitted } from "../src/Import/Import.rejection.ts"
-import { noLevel } from "../src/Row/Level.schema.ts"
+import { noLevel } from "../src/values/Level.value.ts"
 import { CatalogHandlersAnyone, noSession, sessionAs } from "./session.ts"
 
 const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")

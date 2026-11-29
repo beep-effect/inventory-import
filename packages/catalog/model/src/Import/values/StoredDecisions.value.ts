@@ -1,0 +1,42 @@
+// The saved draft of a review as the store holds it, and the draft with nothing stored.
+import { SavedDecisions } from "@inventory/catalog-contract/Decision"
+import * as Effect from "effect/Effect"
+import * as S from "effect/Schema"
+
+/**
+ * The saved draft of a review, who last decided each row, and the revision that decision was saved at: a row decided
+ * again, even to the same decision by way of another, has a later one (0 for a row saved before this was kept).
+ * `authors` holds names, for the screen and the confirm's words; `deciders` holds the members' ids, which tell people
+ * apart: a row that waited is judged by whose decision is stored, and a name is not unique.
+ */
+export const StoredDecisions = S.Struct({
+  decisions: SavedDecisions,
+  authors: S.Record(S.String, S.String),
+  deciders: S.Record(S.String, S.String),
+  savedAt: S.Record(S.String, S.Finite),
+  lastSavedBy: S.Record(S.String, S.String).annotateKey({
+    description:
+      "Who last saved each row (member id), even when that save changed nothing. A row stored before this was kept has no entry; never the sender by default."
+  }),
+  lastSavedOn: S.Record(S.String, S.Finite).annotateKey({
+    description:
+      "The draft revision each row's last save was made on, before that save moved it: a later screen is from after it."
+  }),
+  saves: S.Int.pipe(
+    S.annotateKey({ description: "How many saves have named a row; none for an import that is not stored." }),
+    S.withDecodingDefaultKey(Effect.succeed(0)),
+    S.withConstructorDefault(Effect.succeed(0))
+  )
+}).annotate({ description: "The saved draft, its authors and save revisions." })
+/** The decoded saved decisions of a draft. */
+export type StoredDecisions = typeof StoredDecisions.Type
+
+/** Nothing stored: a draft with no decision, read by nobody. */
+export const noStoredDecisions: StoredDecisions = StoredDecisions.make({
+  decisions: {},
+  authors: {},
+  deciders: {},
+  savedAt: {},
+  lastSavedBy: {},
+  lastSavedOn: {}
+})

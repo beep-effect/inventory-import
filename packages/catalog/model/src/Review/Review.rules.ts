@@ -33,7 +33,6 @@ import {
 } from "@inventory/catalog-contract/Item"
 import { skuKey } from "@inventory/catalog-contract/SkuKey"
 import { ColumnMatch, UnusedColumn, MappingChoice, matchedColumn } from "@inventory/catalog-contract/Mapping"
-import { LiteralKit } from "@beep/schema/LiteralKit"
 import * as A from "effect/Array"
 import { identity } from "effect/Function"
 import * as HashMap from "effect/HashMap"
@@ -75,7 +74,6 @@ import {
   canonical,
   cellAt,
   cellValue,
-  DateField,
   discontinuedYetActive,
   filledAt,
   hasSpacesRound,
@@ -88,6 +86,7 @@ import {
   ruleFor,
   sameValues
 } from "./CellRules.rules.ts"
+import { DateField } from "./values/DateField.value.ts"
 import { keepSome, matchColumns, totalRowNumbers } from "./Mapping.rules.ts"
 import { plural } from "../Words.rules.ts"
 import {
@@ -100,6 +99,7 @@ import {
   hasKeep,
   StoredChoice
 } from "@inventory/catalog-contract/Decision"
+import { RowStatus } from "../values/RowStatus.value.ts"
 
 const preferredOf = (vendors: ReadonlyArray<Vendor>): ReadonlyArray<Vendor> =>
   A.filter(vendors, (vendor) => vendor.isPreferred)
@@ -263,14 +263,6 @@ export type Problem = {
   /** The ids (`rowId`) of the other rows that share this row's SKU. */
   readonly rivals: ReadonlyArray<string>
 }
-
-/** Where a row stands. The four counts add up to the rows of the file. `needs` splits into decision and cannot (`RowOutcome`). */
-export const RowStatus = LiteralKit(["ready", "needs", "out", "already"]).annotate({
-  identifier: "RowStatus",
-  description: "Where a row stands: ready, needs the person, left out, or already there"
-})
-/** The decoded value of `RowStatus`. */
-export type RowStatus = typeof RowStatus.Type
 
 /**
  * The outcome of a row in the brief's words: Ready, Needs a decision (a proposal or a choice is open), Cannot import

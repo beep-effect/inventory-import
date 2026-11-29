@@ -6,7 +6,7 @@ import * as S from "effect/Schema"
 import { ImportId, ConfirmId, ItemId, type UploadKey } from "@inventory/catalog-contract/Ids"
 import { Instant } from "@inventory/kernel/Text"
 import { StoredItem } from "@inventory/catalog-contract/Item"
-import { SavedDecisions, DecisionDelta } from "@inventory/catalog-contract/Decision"
+import { DecisionDelta } from "@inventory/catalog-contract/Decision"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
@@ -25,21 +25,15 @@ import {
   RowOutcome
 } from "@inventory/catalog-contract/Import"
 import { ColumnMove, MappingChoice } from "@inventory/catalog-contract/Mapping"
-import { ConfirmPlan, PlannedRow } from "../Confirm/Confirm.rules.ts"
-import { type CompareAtMatch, ItemsAsRead } from "./Rematch.rules.ts"
+import { ConfirmPlan } from "../values/ConfirmPlan.value.ts"
+import { PlannedRow } from "../values/PlannedRow.value.ts"
+import { type CompareAtMatch } from "./Rematch.rules.ts"
+import { ItemsAsRead } from "./values/ItemsAsRead.value.ts"
 import { Activity } from "@inventory/kernel/Activity"
 import { LiteralKit } from "@beep/schema/LiteralKit"
-
-/**
- * Where a stored import stands: still open to review, imported by a confirm, or taken back after one. The same list
- * as the contract's import status, so the stored column and the wire keep one set of words.
- */
-export const DraftStatus = LiteralKit(["open", "imported", "takenBack"]).annotate({
-  identifier: "DraftStatus",
-  description: "Where a stored import stands: open, imported, or taken back"
-})
-/** The decoded value of `DraftStatus`. */
-export type DraftStatus = typeof DraftStatus.Type
+import { ChoicesSaved } from "./values/ChoicesSaved.value.ts"
+import { DraftStatus } from "./values/DraftStatus.value.ts"
+import { StoredDecisions } from "./values/StoredDecisions.value.ts"
 
 /**
  * Which of an organization's imports a list asks for: whose they are and how many at most. One named argument, not
@@ -299,60 +293,11 @@ export const decisionsMoved: Decided = DecisionsMoved.make({})
 export const decisionsItemsChanged: Decided = DecisionsItemsChanged.make({})
 
 /**
- * The saved draft of a review, who last decided each row, and the revision that decision was saved at: a row decided
- * again, even to the same decision by way of another, has a later one (0 for a row saved before this was kept).
- * `authors` holds names, for the screen and the confirm's words; `deciders` holds the members' ids, which tell people
- * apart: a row that waited is judged by whose decision is stored, and a name is not unique.
- */
-export const StoredDecisions = S.Struct({
-  decisions: SavedDecisions,
-  authors: S.Record(S.String, S.String),
-  deciders: S.Record(S.String, S.String),
-  savedAt: S.Record(S.String, S.Finite),
-  lastSavedBy: S.Record(S.String, S.String).annotateKey({
-    description:
-      "Who last saved each row (member id), even when that save changed nothing. A row stored before this was kept has no entry; never the sender by default."
-  }),
-  lastSavedOn: S.Record(S.String, S.Finite).annotateKey({
-    description:
-      "The draft revision each row's last save was made on, before that save moved it: a later screen is from after it."
-  }),
-  saves: S.Int.pipe(
-    S.annotateKey({ description: "How many saves have named a row; none for an import that is not stored." }),
-    S.withDecodingDefaultKey(Effect.succeed(0)),
-    S.withConstructorDefault(Effect.succeed(0))
-  )
-}).annotate({ description: "The saved draft, its authors and save revisions." })
-/** The decoded saved decisions of a draft. */
-export type StoredDecisions = typeof StoredDecisions.Type
-
-/** Nothing stored: a draft with no decision, read by nobody. */
-export const noStoredDecisions: StoredDecisions = StoredDecisions.make({
-  decisions: {},
-  authors: {},
-  deciders: {},
-  savedAt: {},
-  lastSavedBy: {},
-  lastSavedOn: {}
-})
-
-/**
  * What a save whose rows waited was compared at: the draft's revision and how many saves had named a row of it. Its
  * write lands only while both are still so: a save between that changed nothing moved no revision, and may still be
  * somebody's decision of a row that waited.
  */
 export type ComparedAt = { readonly revision: number; readonly saves: number }
-
-/**
- * What saving the column choices did: saved them, found them already so (nothing written), found the import closed,
- * or found it changing under every one of its `draftTries` tries (`busy`: nothing written).
- */
-export const ChoicesSaved = LiteralKit(["saved", "same", "closed", "busy"]).annotate({
-  identifier: "ChoicesSaved",
-  description: "What saving the column choices did: saved, already so, the import closed, or always changing"
-})
-/** The decoded value of `ChoicesSaved`. */
-export type ChoicesSaved = typeof ChoicesSaved.Type
 
 /**
  * How many times a request worked out against a draft as read is tried before it gives up with nothing written: a

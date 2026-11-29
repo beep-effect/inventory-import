@@ -9,7 +9,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
-import { SpreadsheetTable } from "@inventory/catalog-model/Spreadsheet"
+import { SpreadsheetTable } from "@inventory/catalog-model/SpreadsheetTable"
 import { readCsv } from "@inventory/catalog-web/SpreadsheetCsv"
 import { csvCorpus } from "./csvCorpus.ts"
 

@@ -15,7 +15,7 @@ import {
 } from "@inventory/catalog-contract/Import"
 import { StagedHeadJson } from "@inventory/catalog-contract/Staged"
 import { said, saidParts } from "@inventory/catalog-model/CellReading"
-import { PlannedRow } from "@inventory/catalog-model/Confirm"
+import { PlannedRow } from "@inventory/catalog-model/PlannedRow"
 import { DisplayName } from "@inventory/kernel/Text"
 import * as A from "effect/Array"
 import * as HashSet from "effect/HashSet"
