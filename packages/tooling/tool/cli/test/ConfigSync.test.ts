@@ -263,8 +263,8 @@ describe("config-sync", () => {
         {
           "package.json": json({ name: "root", workspaces: ["packages/*", "packages/group/*"] }),
           "tsconfig.base.json": "{}",
-          ".oxlintrc.web.json": "{}",
-          ".oxlintrc.shadcn.json": "{}",
+          ".oxlintrc.web.jsonc": "{}",
+          ".oxlintrc.shadcn.jsonc": "{}",
           "node_modules/tool/schema.json": "{}",
           "packages/kernel/package.json": json({ name: "@x/kernel", scripts }),
           // Right for its depth, and an address: both are left alone.
@@ -279,7 +279,7 @@ describe("config-sync", () => {
             '  "name": "@x/web",',
             '  "scripts": {',
             '    "check": "tsrs -p tsconfig.json",',
-            '    "lint": "oxlint --quiet src; oxlint -c ../../.oxlintrc.shadcn.json src"',
+            '    "lint": "oxlint --quiet src; oxlint -c ../../.oxlintrc.shadcn.jsonc src"',
             "  }",
             "}"
           ]),
@@ -293,7 +293,7 @@ describe("config-sync", () => {
           ]),
           "packages/group/web/.oxlintrc.json": lines([
             "{",
-            '  "extends": ["../../.oxlintrc.web.json", "./missing.json"]',
+            '  "extends": ["../../.oxlintrc.web.jsonc", "./missing.json"]',
             "}"
           ])
         },
@@ -301,8 +301,8 @@ describe("config-sync", () => {
       )
       expect(result.before).toEqual([
         "err: config-sync FAIL  4 places differ from what they are derived from (`bun run config-sync` writes them); 1 problem needs a person, and no command repairs it",
-        "err:   packages/group/web/.oxlintrc.json:2  `extends`, from the folder's depth: found ../../.oxlintrc.web.json, expected ../../../.oxlintrc.web.json",
-        "err:   packages/group/web/package.json:5  a script's path, from the folder's depth: found ../../.oxlintrc.shadcn.json, expected ../../../.oxlintrc.shadcn.json",
+        "err:   packages/group/web/.oxlintrc.json:2  `extends`, from the folder's depth: found ../../.oxlintrc.web.jsonc, expected ../../../.oxlintrc.web.jsonc",
+        "err:   packages/group/web/package.json:5  a script's path, from the folder's depth: found ../../.oxlintrc.shadcn.jsonc, expected ../../../.oxlintrc.shadcn.jsonc",
         "err:   packages/group/web/tsconfig.json:3  `extends`, from the folder's depth: found ../../tsconfig.base.json, expected ../../../tsconfig.base.json",
         "err:   packages/group/web/tsconfig.json:4  `$schema`, from the folder's depth: found node_modules/tool/schema.json, expected ../../../node_modules/tool/schema.json",
         "err:   packages/group/web/.oxlintrc.json: line 2: `extends` names ./missing.json, which is not beside it: write the file's new name"
@@ -313,7 +313,7 @@ describe("config-sync", () => {
           '  "name": "@x/web",',
           '  "scripts": {',
           '    "check": "tsrs -p tsconfig.json",',
-          '    "lint": "oxlint --quiet src; oxlint -c ../../../.oxlintrc.shadcn.json src"',
+          '    "lint": "oxlint --quiet src; oxlint -c ../../../.oxlintrc.shadcn.jsonc src"',
           "  }",
           "}"
         ]),
@@ -326,7 +326,7 @@ describe("config-sync", () => {
         ]),
         "packages/group/web/.oxlintrc.json": lines([
           "{",
-          '  "extends": ["../../../.oxlintrc.web.json", "./missing.json"]',
+          '  "extends": ["../../../.oxlintrc.web.jsonc", "./missing.json"]',
           "}"
         ])
       })
