@@ -182,7 +182,7 @@
   "packages/review/src/Density.atoms.ts": 1,
   "packages/review/src/ReviewDecision.schema.ts": 9,
   "packages/review/src/ReviewDraft.rules.ts": 6,
-  "packages/review/src/ReviewRegion.schema.ts": 53,
+  "packages/review/src/ReviewRegion.schema.ts": 28,
   "packages/review/src/SavedProgress.hook.ts": 1,
   "packages/review/src/SavedProgress.schema.ts": 5,
   "packages/review/src/internal/CountStart.schema.ts": 2,

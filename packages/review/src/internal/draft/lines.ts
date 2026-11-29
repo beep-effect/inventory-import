@@ -1,0 +1,173 @@
+// What the table and the phone draw from the rows as they stand: the table's lines, the phone's queue, the work list
+// beside the table, and where "Next problem" goes.
+// The review package's own: `ReviewDraft.rules.ts` hands these on under its own path.
+import * as HashSet from "effect/HashSet"
+import * as MutableHashMap from "effect/MutableHashMap"
+import * as MutableHashSet from "effect/MutableHashSet"
+import * as O from "effect/Option"
+import { Fix } from "@inventory/review/ReviewTypes"
+import type { Counts, Entry, FixGroup, ProblemKind, QueueEntry, RowView } from "@inventory/review/ReviewTypes"
+import * as A from "effect/Array"
+import * as S from "effect/Schema"
+import { kindCount, waitingGroups } from "./groups.ts"
+
+/**
+ * Two fixes that say the same thing. A rule's fix held back as a proposal is a checked copy of the row's own
+ * (`Problem.make`), so the two are told to be one by what they say, never by being one object.
+ */
+let sameFix = (left: Fix, right: Fix): boolean => {
+  sameFix = S.toEquivalence(Fix)
+  return sameFix(left, right)
+}
+
+/**
+ * The table's lines while one kind of problem (or the rules' own fixes) is on screen: each group of identical fixes
+ * as a heading with its rows under it, then the rows that belong to no group.
+ */
+export function entries(input: {
+  readonly list: ReadonlyArray<RowView>
+  readonly groups: ReadonlyArray<FixGroup>
+  readonly applied: boolean
+}): ReadonlyArray<Entry> {
+  const rows = (views: ReadonlyArray<RowView>): ReadonlyArray<Entry> =>
+    views.map((view) => ({ type: "row" as const, view }))
+  if (input.groups.length === 0) return rows(input.list)
+  const owner = MutableHashMap.empty<string, string>()
+  for (const group of input.groups) for (const rowId of group.rowIds) MutableHashMap.set(owner, rowId, group.id)
+  const ownerOf = (view: RowView): O.Option<string> => MutableHashMap.get(owner, view.row.id)
+  const out: Array<Entry> = []
+  for (const group of input.groups) {
+    out.push({ type: "group" as const, group, applied: input.applied === true })
+    out.push(...rows(input.list.filter((view) => O.contains(ownerOf(view), group.id))))
+  }
+  out.push(...rows(input.list.filter((view) => !MutableHashMap.has(owner, view.row.id))))
+  return out
+}
+
+/**
+ * "Needs you" as the table shows it: one heading per problem kind in the caller's order, then that kind's groups of
+ * identical fixes (each a decision of its own, above its rows), then its other rows. A collapsed kind keeps its
+ * heading and count and hides its rows.
+ */
+export function sections(input: {
+  readonly list: ReadonlyArray<RowView>
+  readonly groups: ReadonlyArray<FixGroup>
+  readonly problemKinds: ReadonlyArray<ProblemKind>
+  readonly collapsed: (kind: ProblemKind, hasGroups: boolean) => boolean
+}): ReadonlyArray<Entry> {
+  const out: Array<Entry> = []
+  for (const kind of input.problemKinds) {
+    const rows = input.list.filter((view) => O.exists(view.problem, (problem) => problem.kind === kind.id))
+    if (rows.length === 0) continue
+    const groups = input.groups.filter((group) => group.kind === kind.id)
+    const collapsed = input.collapsed(kind, groups.length > 0)
+    const safe = rows
+      .filter((view) =>
+        O.exists(
+          O.flatMap(view.problem, (problem) => problem.fix),
+          (fix) => A.containsWith(sameFix)(view.row.applied, fix)
+        )
+      )
+      .map((view) => view.row.id)
+    out.push({ type: "kind" as const, kind, rowIds: rows.map((view) => view.row.id), safe, collapsed })
+    if (collapsed) continue
+    const lines = entries({ applied: false, list: rows, groups })
+    // The rows of no group come last. Straight after a group's rows they read as part of it ("1 row" over six),
+    // so a line of their own says where the group ends.
+    const grouped = MutableHashSet.fromIterable(groups.flatMap((group) => group.rowIds))
+    const loose = rows.filter((view) => !MutableHashSet.has(grouped, view.row.id)).length
+    if (groups.length === 0 || loose === 0) out.push(...lines)
+    else out.push(...lines.slice(0, -loose), { type: "rest" as const, count: loose }, ...lines.slice(-loose))
+  }
+  return out
+}
+
+/**
+ * The phone's decisions, one at a time: a group counts as one decision and its rows are not asked again, unless the
+ * person chose to go through that group row by row (`split`). Then every other row that needs them, in file order.
+ */
+export function queue(input: {
+  readonly views: ReadonlyArray<RowView>
+  readonly split: Iterable<string>
+  /** The rows that cannot be imported as written (`RowView.blocked`) instead of the decisions: each one by itself. */
+  readonly blocked: boolean
+}): ReadonlyArray<QueueEntry> {
+  if (input.blocked === true) {
+    return input.views
+      .filter((view) => view.status === "needs" && view.blocked === true)
+      .map((view): QueueEntry => ({ type: "row" as const, view }))
+  }
+  const split = HashSet.fromIterable(input.split)
+  const groups = waitingGroups({ kind: O.none(), views: input.views }).filter((group) => !HashSet.has(split, group.id))
+  const covered = MutableHashSet.fromIterable(groups.flatMap((group) => group.rowIds))
+  return [
+    ...groups.map((group): QueueEntry => ({ type: "group" as const, group, applied: false })),
+    ...input.views
+      .filter((view) => view.status === "needs" && view.blocked !== true && !MutableHashSet.has(covered, view.row.id))
+      .map((view): QueueEntry => ({ type: "row" as const, view }))
+  ]
+}
+
+/** The next undecided row after `afterId` in `list`, wrapping round; undefined when none is left. */
+export function nextProblem(input: {
+  readonly list: ReadonlyArray<RowView>
+  readonly afterId: O.Option<string>
+  readonly back: boolean
+}): O.Option<string> {
+  const list = input.list
+  const start = O.match(
+    A.findFirstIndex(list, (view) => O.contains(input.afterId, view.row.id)),
+    { onNone: () => -1, onSome: (index) => index }
+  )
+  for (let step = 1; step <= list.length; step += 1) {
+    const index = input.back === true ? start - step : start + step
+    const next = O.filter(
+      A.get(list, ((index % list.length) + list.length) % list.length),
+      (view) => view.status === "needs" && !O.contains(input.afterId, view.row.id)
+    )
+    if (O.isSome(next)) return O.some(next.value.row.id)
+  }
+  return O.none()
+}
+
+/** One line of the work list: a problem kind, how many of its rows still need the person, and whether it is done. */
+export type WorkItem = { readonly kind: ProblemKind; readonly left: number; readonly done: boolean }
+
+/**
+ * The work list beside the table: every problem kind that has rows waiting, or had some since the review opened
+ * (`seen`), in the caller's order, each with how many are left. A kind that is finished stays, ticked, so the person
+ * sees the list go down instead of lines disappearing. The `left` counts add up to `counts.needs`.
+ */
+export function workList(input: {
+  readonly counts: Counts
+  readonly problemKinds: ReadonlyArray<ProblemKind>
+  readonly seen: HashSet.HashSet<string>
+}): ReadonlyArray<WorkItem> {
+  return input.problemKinds.flatMap((kind) => {
+    const left = kindCount(input.counts, kind.id)
+    return left > 0 || HashSet.has(input.seen, kind.id) ? [{ kind, left, done: left === 0 }] : []
+  })
+}
+
+/**
+ * The kind "Next problem" goes to once `from` has no row left: the next kind down the list with rows waiting, then
+ * from the top. Undefined when nothing is left anywhere.
+ */
+export function nextKind(input: {
+  readonly list: ReadonlyArray<WorkItem>
+  readonly from: O.Option<string>
+}): O.Option<string> {
+  const at = input.list.findIndex((item) => O.contains(input.from, item.kind.id))
+  const order = [...input.list.slice(at + 1), ...input.list.slice(0, at + 1)]
+  return O.map(
+    A.findFirst(order, (item) => item.left > 0),
+    (item) => item.kind.id
+  )
+}
+
+/**
+ * How many decisions are left: one per group of identical fixes, one per other row that needs the person. The same
+ * number the phone counts its cards by, so "Decision 2 of 60" and "59 decisions left" agree.
+ */
+export const decisionsLeft = (views: ReadonlyArray<RowView>, split: Iterable<string>): number =>
+  queue({ blocked: false, views, split }).length
