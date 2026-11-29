@@ -18,6 +18,7 @@ import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
 import { Catalog } from "@inventory/catalog-domain/Catalog.model"
+import { DecisionStep } from "@inventory/catalog-domain/Draft/values/DecisionStep.value"
 import { Group } from "@inventory/catalog-domain/Group/Group.aggregate"
 import * as GroupDecided from "@inventory/catalog-domain/Group/events/GroupDecided.event"
 import * as GroupUndone from "@inventory/catalog-domain/Group/events/GroupUndone.event"
@@ -304,10 +305,21 @@ it.effect("MySteps and MyStepUnder read a member's own steps, and refuse another
     Story.then(g1, groupDecided({ change: 2, rows: danasRows, count: 2, label: danasLabel })),
     Story.then(life, GroupCounted.Event.make({ change: 2, step: "g1", rows: 2, label: danasLabel, by: "ana", top: 2 })),
     // Newest first: the group's step, named by its change, then the row's.
-    Story.query(MySteps, { importId: id }, [
-      { _tag: "Group", step: "g1", change: 2, group: 2, inForce: true, undone: false, redo: false },
-      { _tag: "Row", step: "d1", change: 1, inForce: true, undone: false, redo: false }
-    ]),
+    Story.query(MySteps, { importId: id }, (page) => {
+      expect(
+        A.map(page.entries, (step) => [
+          DecisionStep.guards.Group(step) ? `group ${step.group}` : `row ${step.row}`,
+          step.step,
+          step.change,
+          step.inForce,
+          step.undone,
+          step.redo
+        ])
+      ).toEqual([
+        ["group 2", "g1", 2, true, false, false],
+        ["row row-12", "d1", 1, true, false, false]
+      ])
+    }),
     Story.query(MyStepUnder, { importId: id, change: 1 }, (under) => {
       expect(O.map(under, (level) => level.row)).toEqual(O.some("row-12"))
     }),
