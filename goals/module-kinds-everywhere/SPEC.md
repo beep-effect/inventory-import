@@ -35,7 +35,9 @@ out a file under `internal/`, which the registry does not ask (Constraints).
 About twenty endings outside the contexts are used by one or two files each (`.pointer`, `.mark`, `.measure`,
 `.format`, `.words`, `.hook`, `.keys`, `.data`, `.templates`, `.d1`). `packages/usage/model/src/Allowance/Allowance.aggregate.ts`
 still declares its event and its command in the aggregate's file, which is why `laws block-files` still allows that
-anywhere. These are a first count, made with a shell loop; step 3's census replaces them.
+anywhere. These are a first count, made with a shell loop;
+[the census](../../explorations/module-taxonomy/research/02-the-census.md) replaced them on 2026-11-29 (105 and 54
+in the second and fourth rows, 19 unknown endings on 52 files, and step 2 has since split `Allowance`).
 
 ## Objective
 
@@ -90,9 +92,10 @@ what it did before.
       `bun run --cwd packages/usage/model verify` passes, and
       `git diff --stat main -- packages/usage/model/test/Usage.lock.json` prints nothing.
 - [ ] `laws block-files` refuses an event or a command declared in an aggregate's or a decision's file, with a test.
-- [ ] The census is a research report in `explorations/module-taxonomy/research/`: every code file of every package
+- [x] The census is a research report in `explorations/module-taxonomy/research/`: every code file of every package
       with its layer and kind (a file under `internal/` listed as such), each of the `.rules.ts` files with what it declares, and each ending the registry does
-      not know with the kind it is or the row it asks for.
+      not know with the kind it is or the row it asks for
+      ([research 02](../../explorations/module-taxonomy/research/02-the-census.md), at `760ef4d8`).
 - [ ] The registry has a layer for every package of the workspace, and `bun run check` fails on a file of any
       package outside `internal/` that it does not hold (a test in `packages/tooling/tool/cli/test` adds one to a driver, one to an app
       and one to a library, and expects each refusal).

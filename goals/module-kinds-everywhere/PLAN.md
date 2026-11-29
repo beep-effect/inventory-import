@@ -14,7 +14,7 @@ not hold up, with the reason). The packet was written on 2026-11-28 and step 1 b
 | --- | --- | --- | --- | --- |
 | 1 | The uptake goal aligned: its SPEC's constraint, the domain agent's instructions, the domain brief's "Homes" note, the renamed paths rewritten across the inventory | `goals/alchemy-domain-uptake`, `.claude/agents/domain.md`, `explorations/alchemy-domain/BRIEF.md` | nothing | done |
 | 2 | `Allowance` of the usage model in files of its kind; `block-files`' allowance for an inline event or command taken out | `packages/usage/model/src/Allowance/Allowance.aggregate.ts`; module-kinds' steps 8 and 9; `BlockFiles.rules.ts` | nothing | todo |
-| 3 | The census: every code file of every package by layer and kind, the `.rules.ts` files read one by one, each unknown ending with its proposal | `scratchpad/experiments/kind-registry/KindRegistry.test.ts`, widened; NET-NEW report in `explorations/module-taxonomy/research/` | nothing | todo |
+| 3 | The census: every code file of every package by layer and kind, the `.rules.ts` files read one by one, each unknown ending with its proposal | `scratchpad/experiments/kind-registry/KindRegistry.test.ts`, widened; NET-NEW report in `explorations/module-taxonomy/research/` | nothing | done |
 | 4 | **Benjamin's**: the new kinds the census asks for, one batch for each family; one rule for each group of `.rules.ts` files | the census | step 3 | todo |
 | 5 | The registry's layers for every package, a library's layer among them; `block-files` asks every package | `Kinds.schema.ts` (its `Layer`), `BlockFiles.rules.ts` | step 4 for the kinds; the layers can land first with each package's unknown files listed by path | todo |
 | 6 | Kernel and the three drivers renamed | `packages/kernel`, `packages/drivers/*` | step 5 | todo |
@@ -51,9 +51,30 @@ common.
   2, and says the registry wins where the page and the registry differ.
 - **`docs/building.md`** allows `@category` and `@since` on a model's block files and nowhere else (decision 18).
 
+## Choices made in step 3
+
+- **The census is [research 02](../../explorations/module-taxonomy/research/02-the-census.md)**, counted at
+  `760ef4d8` by a script over `git ls-files` with the registry's own pattern for an ending. The experiment's
+  `KindRegistry.test.ts` was not widened: it asks the four layers of a context, and the count needed every package
+  before any layer exists for it. Neither script is kept.
+- **1,118 code files in 31 packages**: 707 under `src`, 320 tests, 91 others. Of the 707, 109 are under `internal/`,
+  232 have no ending (164 of them a library's) and 52 have one of 19 endings the registry does not know.
+- **The 74 `.rules.ts` files were read by a second model** (Codex, `gpt-6.2-sol`), one by one, and its reading held
+  against the files for fourteen of them. They fall in three groups: 26 checks of the CLI, 14 files that are what a
+  command of the CLI does, and 34 of functions that ask for no service.
+- **A proposal is written beside every unknown ending and every file with no ending outside a library**: eight new
+  rows asked for by an ending in use (`component`, `errors`, `service`, `stack`, `browser`, `vocab`, `data`, `hook`),
+  two more by the apps' files (`layer`, `main`), and eleven endings renamed to a row the registry has or to a
+  module's name. Each new row is step 4's.
+- **Found beside the count, and put to step 4 with it**: six `index.ts` barrels nothing imports; 56 vendored files of
+  foundation, five with an ending the registry lacks, that cannot be renamed here; the CLI's 15 `.command.ts` files,
+  which are CLI commands and no `Domain.Command`; and seven more known endings whose files hold another thing.
+- **`scratchpad/` is not counted**, and no test file was read.
+
 ## Benjamin's
 
-- Step 4, when the census is in.
+- Step 4: the census is in ([research 02](../../explorations/module-taxonomy/research/02-the-census.md), "What step 4
+  asks").
 - The contracts' 87 values: how a value is reached once it leaves the file an export key names (decision 23b). No
   contract's value moves before he answers; research 01 has what each option meets.
 - Which goal moves first on a package where the uptake goal has a branch open, when a step meets one.
@@ -69,7 +90,6 @@ common.
 
 ## What the first count left unchecked
 
-- The table in the SPEC was counted by file name alone. It does not say whether a file with an ending declares what
-  the ending says; the census does.
-- Whether usage's mutants name lines of `Allowance.aggregate.ts` was not read.
-- `packages/patches` and the tests of every package were not counted; the laws do not read tests today.
+- The table in the SPEC was counted by file name alone. The census replaced it on 2026-11-29: its "A known ending
+  that holds another thing" lists the files whose ending says one thing and whose text another.
+- `packages/patches` and the tests of every package are counted in the census; the laws do not read tests today.

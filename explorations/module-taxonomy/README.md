@@ -389,3 +389,6 @@ rest of 6, and 7, are open.
 - 2026-11-28: [research 01](research/01-the-values-of-the-models.md) counted 153 values in the models and contracts
   where decision 22 had been asked with four files. He answered decision 23: a single-reader value stays in its
   file, the models' values move first, an id keeps `.id.ts` one to a file, a record of fields is no value.
+- 2026-11-29: [research 02](research/02-the-census.md) counted every code file of the 31 packages by layer and kind,
+  read the 74 `.rules.ts` files into three groups, and proposed a kind for each of the 19 endings the registry does
+  not know. Its proposals are step 4 of the second goal, his to answer.
