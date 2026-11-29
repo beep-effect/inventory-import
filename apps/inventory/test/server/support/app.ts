@@ -55,9 +55,9 @@ import {
   ImportStoreMemory,
   ItemStoreMemory,
   SuggestionStoreMemory
-} from "@inventory/catalog-model/Catalog.memory"
+} from "@inventory/catalog-domain/Catalog.memory"
 import { ModelAllowanceViaUsage } from "@inventory/catalog-host/ModelAllowance"
-import type { ImportStore } from "@inventory/catalog-model/Import/ImportStore.port"
+import type { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import type * as SqlClient from "effect/sql/SqlClient"
 
 /** What a stand-in store may build on: the real store, or the test database itself (a store of its own on it). */

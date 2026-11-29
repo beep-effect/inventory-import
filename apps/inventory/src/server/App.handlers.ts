@@ -81,7 +81,7 @@ const PeopleHandlers = HttpApiBuilder.group(
   })
 )
 
-// The catalog's three groups, built the same way: what each endpoint does is the catalog's (`catalog-model`, handed on
+// The catalog's three groups, built the same way: what each endpoint does is the catalog's (`catalog-domain`, handed on
 // by its host); the Layer is built here, against `Api`.
 const ImportHandlers = HttpApiBuilder.group(
   Api,

@@ -16,9 +16,9 @@ import { dual } from "effect/Function"
 import * as R from "effect/Record"
 import type * as S from "effect/Schema"
 import { OpenRouter } from "@beep/openrouter/OpenRouter"
-import { ModelAvailability } from "@inventory/catalog-model/values/ModelAvailability.value"
-import { Answerer } from "@inventory/catalog-model/Answer/Answerer.port"
-import type { AnswererShape, ModelQuestion } from "@inventory/catalog-model/Answer/Answerer.port"
+import { ModelAvailability } from "@inventory/catalog-domain/values/ModelAvailability.value"
+import { Answerer } from "@inventory/catalog-domain/Answer/Answerer.port"
+import type { AnswererShape, ModelQuestion } from "@inventory/catalog-domain/Answer/Answerer.port"
 
 /** A schema a model answers with: an object on the wire, decoded with no services. */
 type AnswerSchema = S.Codec<unknown, Record<string, unknown>, never, never>

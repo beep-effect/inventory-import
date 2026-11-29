@@ -209,10 +209,10 @@ describe("config-sync", () => {
           "apps/shop/tsconfig.json": "{}",
           "packages/kernel/package.json": json({ name: "@x/kernel", scripts }),
           "packages/kernel/tsconfig.json": "{}",
-          "packages/catalog/model/package.json": json({ name: "@x/model", scripts }),
-          "packages/catalog/model/tsconfig.json": "{}",
-          "packages/access/model/package.json": json({ name: "@x/access", scripts }),
-          "packages/access/model/tsconfig.json": "{}",
+          "packages/catalog/domain/package.json": json({ name: "@x/model", scripts }),
+          "packages/catalog/domain/tsconfig.json": "{}",
+          "packages/access/domain/package.json": json({ name: "@x/access", scripts }),
+          "packages/access/domain/tsconfig.json": "{}",
           "packages/foundation/modeling/csv/package.json": json({ name: "@x/csv", scripts }),
           "packages/foundation/modeling/csv/tsconfig.json": "{}"
         },
@@ -424,18 +424,18 @@ describe("config-sync", () => {
           "package.json": json({ name: "root", workspaces: ["packages/*", "packages/catalog/*"] }),
           "packages/schema/package.json": json({ name: "@x/schema", scripts }),
           "packages/schema/tsconfig.json": "{}",
-          "packages/catalog/model/package.json": json({
+          "packages/catalog/domain/package.json": json({
             name: "@x/model",
             scripts,
             dependencies: { "@x/schema": "workspace:*" },
             devDependencies: { "@x/kernel": "workspace:*" }
           }),
-          "packages/catalog/model/tsconfig.json": references
+          "packages/catalog/domain/tsconfig.json": references
         },
-        ["packages/catalog/model/tsconfig.json"]
+        ["packages/catalog/domain/tsconfig.json"]
       )
       expect(result.before[0]).toMatch(/^out: config-sync OK /)
-      expect(result.files).toEqual({ "packages/catalog/model/tsconfig.json": references })
+      expect(result.files).toEqual({ "packages/catalog/domain/tsconfig.json": references })
     })
   )
 

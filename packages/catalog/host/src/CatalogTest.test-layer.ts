@@ -5,8 +5,8 @@
  *
  * @packageDocumentation
  */
-import { Answerer } from "@inventory/catalog-model/Answer/Answerer.port"
-import { catalogMemory, CatalogMemoryRef } from "@inventory/catalog-model/Catalog.memory"
+import { Answerer } from "@inventory/catalog-domain/Answer/Answerer.port"
+import { catalogMemory, CatalogMemoryRef } from "@inventory/catalog-domain/Catalog.memory"
 
 /** The catalog's test layers. */
 export const CatalogTest = {

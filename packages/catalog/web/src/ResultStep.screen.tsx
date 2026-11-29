@@ -41,13 +41,13 @@ import { ImportEvent } from "@inventory/catalog-contract/Import/Import.read"
 import type { ChangedItem, ImportResult, ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { outcomeReasonOf } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import type { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
-import { rowPlace } from "@inventory/catalog-model/Review/Review.rules"
+import { rowPlace } from "@inventory/catalog-domain/Review/Review.rules"
 import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { download, importWords, notImportedColumn, OutcomePill, Text, when } from "./internal/format.tsx"
 import { toastError } from "@inventory/client/SayError"
 import { catalogKeys } from "./Catalog.data.ts"
-import { notImportedCsv } from "@inventory/catalog-model/Review/NotImported.rules"
+import { notImportedCsv } from "@inventory/catalog-domain/Review/NotImported.rules"
 
 type Filter = "all" | RowOutcome["outcome"]
 

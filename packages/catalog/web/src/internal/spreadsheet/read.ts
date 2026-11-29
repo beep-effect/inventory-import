@@ -14,9 +14,9 @@ import type { ReaderProgress } from "../protocol.ts"
 import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { XlsxContainer } from "@beep/xlsx/XlsxDiagnostic"
-import { maxFileBytes } from "@inventory/catalog-model/Reading/Spreadsheet.rules"
-import type { Note } from "@inventory/catalog-model/Reading/values/Note.value"
-import type { SpreadsheetTable } from "@inventory/catalog-model/values/SpreadsheetTable.value"
+import { maxFileBytes } from "@inventory/catalog-domain/Reading/Spreadsheet.rules"
+import type { Note } from "@inventory/catalog-domain/Reading/values/Note.value"
+import type { SpreadsheetTable } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
 
 /**
  * How far a read has got: rows of the file read so far, and how many it has (`exact` once counted; an estimate from

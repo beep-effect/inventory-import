@@ -3,7 +3,7 @@
  * inputs can name each kind by its ending (goals/alchemy-domain-uptake/INVENTORY.md, tests-06; the library's own
  * layout, `@alchemy.run/domain/skills/alchemy-domain/references/layout.md`; Benjamin, 2026-11-26, "Hold all kinds").
  *
- * In a workspace whose `beep.layer` is `model`, every block under `src` sits in a file whose ending keeps its kind:
+ * In a workspace whose `beep.layer` is `domain`, every block under `src` sits in a file whose ending keeps its kind:
  * a `Domain.View`, `Query`, `Projection`, `Stream`, `Policy`, `Saga`, `ExternalSystem`, `Api`, `Rewrite` or
  * `Compaction`, and a class extending `RpcMiddleware.Service`, in `.view.ts`, `.query.ts`, `.projection.ts`,
  * `.stream.ts`, `.policy.ts`, `.saga.ts`, `.external.ts`, `.api.ts`, `.rewrite.ts`, `.compaction.ts` or
@@ -24,26 +24,26 @@
  * (`.port.ts`, a memory twin), and refused in a file with one of those endings. (`.tsx`, `.mts` or `.cts`
  * the same, and each refusal keeps the file's own.)
  *
- * In a `model` or `contract` workspace two endings are reserved (decision 32: "A `Domain.Command` takes `.command.ts`;
+ * In a `domain` or `contract` workspace two endings are reserved (decision 32: "A `Domain.Command` takes `.command.ts`;
  * a payload left in `contract` becomes `.payload.ts`"): a file ending `.command.ts` declares a `Domain.Command`, and
  * one ending `.external.ts` a `Domain.ExternalSystem`. In a `contract` workspace those two endings hold their block and
  * nothing else of what this law reads, ports and `RpcMiddleware.Service`s included, but that a contract's
  * `.command.ts` holds its command's events and rejections beside it, as a model's does (the law's owner's call,
  * 2026-11-26, not a decision of Benjamin's: a contract cannot import its model, so a command left there keeps what it
  * records and refuses with). Outside those two endings a contract declares no block of the library, and any other
- * moves to the model package beside it; its ports and `RpcMiddleware.Service`s, which are not the library's, are free
+ * moves to the domain package beside it; its ports and `RpcMiddleware.Service`s, which are not the library's, are free
  * there, so a contract keeps its ports.
  *
  * Each refusal names the file, the block by its own name and what to write: the ending the file should have, when its
  * blocks are of one kind, none of them the kind its ending names, and it holds no other code; or else the file the
- * block moves to, beside it or in the model package. An event or a rejection is sent to its command's file when the
+ * block moves to, beside it or in the domain package. An event or a rejection is sent to its command's file when the
  * file holds one command, a lone rejection of a model to its own `.rejection.ts`, and a relation to the package's
  * `.model.ts` when exactly one file declares a model; otherwise the refusal names the kinds of file it may go to. Only
  * the reserved and the eleven endings must hold their block: a `.model.ts`, `.aggregate.ts`, `.decision.ts`,
  * `.rejection.ts` or `.context.ts` that declares none of its own is not refused for that, and is left to review.
  *
  * Every ending and layer comes from the registry of kinds (`Kinds.schema.ts`; goals/module-kinds, steps 1 and 2). In a
- * workspace whose `beep.layer` is `contract`, `model`, `host` or `web`, each file under `src` but those under
+ * workspace whose `beep.layer` is `contract`, `domain`, `host` or `web`, each file under `src` but those under
  * `internal/` has an ending that names a kind its layer holds: a file with no ending, an ending that is no kind, one
  * that says what another kind says (`.store.ts`, a port's) and a kind of another layer are each refused. A host's and
  * a web's files are asked their ending and their imports only.
@@ -55,11 +55,11 @@
  *
  * A file whose ending is an event's or a command's is read as a namespace named for its stem (explorations/
  * module-taxonomy, decision 2), so three things hold of it: its block's tag is the file's stem, the block is exported
- * as `Event` or `Command`, and in a model `evolve` or `decide` is exported beside it; and no file of the four layers
- * picks `Event` or `Command` by name out of such a file, a type included; a model's tests are read for that too, and
- * for `decide` and `evolve` (decision 25f). A model's or a contract's `.event.ts` holds
+ * as `Event` or `Command`, and in a domain `evolve` or `decide` is exported beside it; and no file of the four layers
+ * picks `Event` or `Command` by name out of such a file, a type included; a domain's tests are read for that too, and
+ * for `decide` and `evolve` (decision 25f). A domain's or a contract's `.event.ts` holds
  * its event alone. A module's files of a kind that takes a folder (`commands/`, `events/`) sit in that folder whatever
- * their count (decision 25a), with the union that joins them. A model's or a contract's `.value.ts` and `.id.ts` sit in
+ * their count (decision 25a), with the union that joins them. A domain's or a contract's `.value.ts` and `.id.ts` sit in
  * `values/` by the same rule, each exports the name its file is named for, and an id's file holds one id (decisions 22
  * and 23c).
  *
@@ -180,7 +180,7 @@ const alone: Readonly<Record<string, string>> = R.filter(blocks, (_declarer, end
 )
 
 /**
- * The endings a model or a contract keeps for one block each (decision 32): the ones a file must declare the block
+ * The endings a domain or a contract keeps for one block each (decision 32): the ones a file must declare the block
  * of and a contract holds, a command's and an external system's.
  */
 const reserved: Readonly<Record<string, string>> = R.filter(alone, (_declarer, ending) =>
@@ -239,7 +239,7 @@ const isCode = (file: string): boolean =>
   O.isNone(Str.match(/\.d\.(m|c)?ts$/)(file)) &&
   O.isNone(Str.match(/\.(test|spec)\.(m|c)?tsx?$/)(file))
 
-/** A file under a model's `test`: any TypeScript there but a declaration, its support files included. */
+/** A file under a domain's `test`: any TypeScript there but a declaration, its support files included. */
 const isTest = (file: string): boolean =>
   O.isSome(Str.match(/\.(m|c)?tsx?$/)(file)) && O.isNone(Str.match(/\.d\.(m|c)?ts$/)(file))
 
@@ -339,7 +339,7 @@ const renameTo = (
       !O.exists(ending, (word) => has(blocks, word))
   )
 
-/** The package of a context that holds a kind, as a refusal names it: "the model", "the contract, the model or the web". */
+/** The package of a context that holds a kind, as a refusal names it: "the domain", "the contract, the domain or the web". */
 const holders = (heldBy: ReadonlyArray<Layer>): string =>
   A.matchRight(heldBy, {
     onEmpty: () => "",
@@ -348,9 +348,9 @@ const holders = (heldBy: ReadonlyArray<Layer>): string =>
   })
 
 /** The four layers of a context, whose refusal names the package of the context a file moves to. */
-const inContext: ReadonlyArray<Layer> = ["contract", "model", "host", "web"]
+const inContext: ReadonlyArray<Layer> = ["contract", "domain", "host", "web"]
 
-/** A layer as a refusal names it: "a model", "an app", "the kernel". */
+/** A layer as a refusal names it: "a domain", "an app", "the kernel". */
 const a = (layer: Layer): string =>
   layer === "kernel" || layer === "client" || layer === "ontology"
     ? `the ${layer}`
@@ -507,7 +507,7 @@ const foldered = (files: ReadonlyArray<string>, folderOf: (file: string) => stri
   })
 
 /**
- * What decisions 22 and 23c ask of a model's or a contract's `.value.ts` and `.id.ts`: the file exports the name it
+ * What decisions 22 and 23c ask of a domain's or a contract's `.value.ts` and `.id.ts`: the file exports the name it
  * is named for, and an id's file exports no second name written as a schema's is, with a capital.
  */
 const named = (file: string, exported: ReadonlyArray<string>): ReadonlyArray<BlockFilesFinding> =>
@@ -647,7 +647,7 @@ const keptByContract = (ending: O.Option<string>, kind: string): boolean =>
   )
 
 /**
- * The findings of one contract file. `model` is the folder of the model package beside the contract that the file's
+ * The findings of one contract file. `model` is the folder of the domain package beside the contract that the file's
  * own folder matches (`packages/shop/model/src/Basket` for `packages/shop/contract/src/Basket/Watch.view.ts`), when
  * the context has one.
  */
@@ -668,7 +668,7 @@ const inContract = (
     const declarer = declarerOf(block.kind)
     const inTheModel = (place: string): string =>
       O.match(model, {
-        onNone: () => `a contract declares no ${declarer}: move it to ${place} in the context's model package`,
+        onNone: () => `a contract declares no ${declarer}: move it to ${place} in the context's domain package`,
         onSome: (folder) => `a contract declares no ${declarer}: move it to ${folder}/${place}`
       })
     return BlockFilesFinding.cases.Misplaced.make({
@@ -714,7 +714,7 @@ const inContract = (
 }
 
 /**
- * Reads every file of the model and contract packages and holds each block to its file's ending.
+ * Reads every file of the domain and contract packages and holds each block to its file's ending.
  *
  * @category rules
  */
@@ -730,7 +730,7 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* () {
       }),
       {
         onNone: () => Result.failVoid,
-        onSome: (layer) => Result.succeed({ dir: workspace.dir, layer, model: layer === "model" })
+        onSome: (layer) => Result.succeed({ dir: workspace.dir, layer, model: layer === "domain" })
       }
     )
   )
@@ -759,7 +759,7 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* () {
         }
       }
       // A host's and a web's files declare no block of a model: their endings and their imports are asked.
-      const declares = workspace.layer === "model" || workspace.layer === "contract"
+      const declares = workspace.layer === "domain" || workspace.layer === "contract"
       const read = yield* Effect.forEach(
         files,
         Effect.fnUntraced(function* (path) {
@@ -777,7 +777,7 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* () {
           (one) => one.file
         )
       }
-      // The model package of the same context, for a block a contract moves out: the model folder beside it.
+      // The domain package of the same context, for a block a contract moves out: the domain folder beside it.
       const twin = A.findFirst(
         layered,
         (other) => other.model && repo.dirname(other.dir) === repo.dirname(workspace.dir)

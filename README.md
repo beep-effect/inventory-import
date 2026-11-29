@@ -163,7 +163,7 @@ packages so far. `bun run dev` runs a Cloudflare Worker locally in workerd,
 next to the React app, both built by one Vite config in `apps/inventory`.
 
 ```
-packages/catalog/            The catalog context: contract (schemas, API groups), model (pure rules, ports),
+packages/catalog/            The catalog context: contract (schemas, API groups), domain (pure rules, ports),
                              host (D1 adapters) and web (screens)
 packages/access/             The access context, in the same four packages
 apps/inventory/src/api/      The HTTP contract, shared by server and browser (Effect HttpApi)

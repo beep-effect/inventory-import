@@ -16,8 +16,8 @@
  */
 import * as Domain from "@alchemy.run/domain"
 import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
-import { Actor, CurrentActor } from "@inventory/usage-model/Actor/Actor.context"
-import { Session } from "@inventory/usage-model/Actor/Session.middleware"
+import { Actor, CurrentActor } from "@inventory/usage-domain/Actor/Actor.context"
+import { Session } from "@inventory/usage-domain/Actor/Session.middleware"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import type * as Headers from "effect/http/Headers"

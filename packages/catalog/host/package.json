@@ -32,7 +32,7 @@
     "@beep/openrouter": "workspace:*",
     "@beep/schema": "workspace:*",
     "@inventory/catalog-contract": "workspace:*",
-    "@inventory/catalog-model": "workspace:*",
+    "@inventory/catalog-domain": "workspace:*",
     "@inventory/kernel": "workspace:*",
     "@inventory/usage-contract": "workspace:*",
     "effect": "catalog:"

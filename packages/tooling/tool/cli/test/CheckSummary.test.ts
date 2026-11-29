@@ -41,9 +41,9 @@ describe("check summary", () => {
             4
           ),
           ".turbo///#defaults:check.log":
-            "root:defaults:check: packages/catalog/model/src/Words.rules.ts  holds 1 fallback, and may hold 0: Put the starting value on the schema",
+            "root:defaults:check: packages/catalog/domain/src/Words.rules.ts  holds 1 fallback, and may hold 0: Put the starting value on the schema",
           ".turbo///#assertions:check.log":
-            "\u001b[31mpackages/catalog/model/src/Words.rules.ts:20:67: error: Forbidden non-null assertion. Use Option instead\u001b[0m",
+            "\u001b[31mpackages/catalog/domain/src/Words.rules.ts:20:67: error: Forbidden non-null assertion. Use Option instead\u001b[0m",
           "packages/model/.turbo/turbo-check.log":
             "src/Words.rules.ts(17,14): error TS2322: Type string is not assignable to number"
         },
@@ -55,7 +55,7 @@ describe("check summary", () => {
           const defaultsPresent = O.isSome(defaults)
           assert(defaultsPresent)
           expect(A.head(defaults.value.lines).pipe(O.flatMap((line) => line.file))).toEqual(
-            O.some("packages/catalog/model/src/Words.rules.ts")
+            O.some("packages/catalog/domain/src/Words.rules.ts")
           )
           const typed = A.findFirst(failures, (finding) => finding.task === "@x/model#check")
           const typedPresent = O.isSome(typed)
@@ -338,9 +338,9 @@ describe("check summary", () => {
           { source: "turbo", text: "runner info" },
           {
             source: "//#defaults:check",
-            text: "packages/catalog/model/src/Words.rules.ts  holds a fallback: Put the starting value on the schema"
+            text: "packages/catalog/domain/src/Words.rules.ts  holds a fallback: Put the starting value on the schema"
           },
-          { source: "//#defaults:check", text: "packages/catalog/model/src/Words.rules.ts:16  xs[0]!" }
+          { source: "//#defaults:check", text: "packages/catalog/domain/src/Words.rules.ts:16  xs[0]!" }
         ])
       },
       Effect.gen(function* () {
@@ -362,7 +362,7 @@ describe("check summary", () => {
       {
         ".turbo/runs/001.json": record([task("format", 1)], 1, 1),
         ".turbo/format.log":
-          'packages/catalog/model/src/Words.rules.ts (0ms)\nFormat issues found in above 1 files. Run without `--check` to fix.\nerror: script "format:check" exited with code 1'
+          'packages/catalog/domain/src/Words.rules.ts (0ms)\nFormat issues found in above 1 files. Run without `--check` to fix.\nerror: script "format:check" exited with code 1'
       },
       Effect.gen(function* () {
         const findings = yield* checkSummary()
@@ -370,7 +370,7 @@ describe("check summary", () => {
         const found = O.isSome(failure)
         assert(found)
         expect(A.head(failure.value.lines).pipe(O.flatMap((line) => line.file))).toEqual(
-          O.some("packages/catalog/model/src/Words.rules.ts")
+          O.some("packages/catalog/domain/src/Words.rules.ts")
         )
         expect(checkSentence(failure.value).text).toContain("Run without `--check` to fix")
       })

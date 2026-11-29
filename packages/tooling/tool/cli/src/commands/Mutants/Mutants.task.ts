@@ -1,9 +1,9 @@
 /**
- * `mutants <package>`: runs a model package's mutants, each one change to its source made in a copy of the package,
+ * `mutants <package>`: runs a domain package's mutants, each one change to its source made in a copy of the package,
  * against the mutant's proof and the package's story files, and says whether each is still noticed as its first run
  * found (the package's `mutants/README.md` says what each class means).
  *
- * Nothing about a package is written here. Each model package keeps its own `mutants/mutants.json`: its story files,
+ * Nothing about a package is written here. Each domain package keeps its own `mutants/mutants.json`: its story files,
  * its sample with the reason for each, and its mutants, each naming its own proof.
  *
  * For each mutant chosen, the package's `src`, `test`, `package.json`, `tsconfig*.json` and `vitest.config.ts` are
@@ -651,7 +651,7 @@ export const copiesFolder = Effect.fn("Mutants.copiesFolder")(function* (package
   if (Str.startsWith("..")(fromRoot) || parts.length < 3) {
     return yield* RepoError.make({
       path: packageFolder,
-      message: `${packageFolder}: a model package sits three folders or more below the repository's root (packages/<context>/model), and its copies are made as deep as it is`
+      message: `${packageFolder}: a domain package sits three folders or more below the repository's root (packages/<context>/domain), and its copies are made as deep as it is`
     })
   }
   const slug = A.join(parts, "-")

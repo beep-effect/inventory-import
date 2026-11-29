@@ -9,7 +9,7 @@ import { identity } from "effect/Function"
 import * as A from "effect/Array"
 import * as R from "effect/Record"
 import * as O from "effect/Option"
-import { filledAt } from "@inventory/catalog-model/Review/CellRules.rules"
+import { filledAt } from "@inventory/catalog-domain/Review/CellRules.rules"
 import {
   Choice,
   ColumnMatch as RegionColumnMatch,
@@ -21,8 +21,8 @@ import {
 } from "@inventory/review/ReviewTypes"
 import type { SavedDecisions as RegionDecisions } from "@inventory/review/ReviewTypes"
 import { DecisionFlags, fromFlags, toFlags } from "@inventory/review/ReviewDecision"
-import { problemKinds, rowPlace } from "@inventory/catalog-model/Review/Review.rules"
-import type { Problem, Proposal, Review, ReviewedRow } from "@inventory/catalog-model/Review/Review.rules"
+import { problemKinds, rowPlace } from "@inventory/catalog-domain/Review/Review.rules"
+import type { Problem, Proposal, Review, ReviewedRow } from "@inventory/catalog-domain/Review/Review.rules"
 import { decisionFromFlags, decisionOfRow, decisionToFlags } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
 import { storedKeep, storedReplace } from "@inventory/catalog-contract/Import/values/StoredChoice.value"
