@@ -32,11 +32,12 @@ import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memo
 import { Item } from "@inventory/catalog-domain/Item/Item.aggregate"
 import type { ItemRowsState } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import { ItemRowsMemory, itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
-import { ItemRow, ReplacedCopy } from "@inventory/catalog-domain/Item/ItemRowStore.port"
 import * as ItemCreated from "@inventory/catalog-domain/Item/events/ItemCreated.event"
 import * as ItemRemoved from "@inventory/catalog-domain/Item/events/ItemRemoved.event"
 import * as ItemReplaced from "@inventory/catalog-domain/Item/events/ItemReplaced.event"
 import * as ItemRestored from "@inventory/catalog-domain/Item/events/ItemRestored.event"
+import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
+import { ReplacedCopy } from "@inventory/catalog-domain/Item/values/ReplacedCopy.value"
 
 import { CatalogApi } from "../src/Catalog.api.ts"
 import type { ItemRowsInput } from "../src/Item/ItemRows.projection.ts"
