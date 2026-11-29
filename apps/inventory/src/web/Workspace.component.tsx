@@ -48,7 +48,9 @@ const ItemsPage = React.lazy(() =>
 const ActivityPage = React.lazy(() =>
   import("@/pages/ActivityPage.screen").then((module) => ({ default: module.ActivityPage }))
 )
-const PeoplePage = React.lazy(() => import("@inventory/access-web/People").then((module) => ({ default: module.PeoplePage })))
+const PeoplePage = React.lazy(() =>
+  import("@inventory/access-web/People").then((module) => ({ default: module.PeoplePage }))
+)
 
 const peoplePath = "/people"
 

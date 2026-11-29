@@ -113,7 +113,8 @@ function focusCell(element: HTMLDivElement | null) {
   getCellFocusTarget(element).focus({ preventScroll: true })
 }
 
-interface DataGridCellElementProps<TData extends RowData> extends DataGridCellProps<TData>, React.ComponentProps<"div"> {
+interface DataGridCellElementProps<TData extends RowData>
+  extends DataGridCellProps<TData>, React.ComponentProps<"div"> {
   onCommit?: (options?: StopEditingOptions) => void
   onCancel?: () => void
   commitOnEnter?: boolean

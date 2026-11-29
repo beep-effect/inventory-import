@@ -271,7 +271,9 @@ function DataTableSortItem({
   const directionListboxId = `${sortItemId}-direction-listbox`
   const label = columnLabels.get(sort.id) ?? sort.id
 
-  const [{ field: showFieldSelector, direction: showDirectionSelector }, setSelectors] = useAtom(itemSelectors(React.useId()))
+  const [{ field: showFieldSelector, direction: showDirectionSelector }, setSelectors] = useAtom(
+    itemSelectors(React.useId())
+  )
   const setShowFieldSelector = (open: boolean) => setSelectors((previous) => ({ ...previous, field: open }))
   const setShowDirectionSelector = (open: boolean) => setSelectors((previous) => ({ ...previous, direction: open }))
 

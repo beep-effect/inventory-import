@@ -15,15 +15,7 @@ import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import { textWidth } from "@inventory/ui/TextWidth"
-import {
-  askFor,
-  choicesOf,
-  shownWith,
-  choiceText,
-  rowName,
-  spellingOf,
-  valueWords
-} from "../ReviewDraft.rules.ts"
+import { askFor, choicesOf, shownWith, choiceText, rowName, spellingOf, valueWords } from "../ReviewDraft.rules.ts"
 import { longValue } from "./parts.tsx"
 import { ReviewColumn } from "../ReviewRegion.schema.ts"
 import type { ProblemKind, ReviewWords, RowView } from "../ReviewRegion.schema.ts"

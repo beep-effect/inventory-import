@@ -126,7 +126,8 @@ interface HeldRef<T> {
 }
 
 function holdRef<T>(): HeldRef<T> {
-  let held: { readonly ref: React.Ref<T> | undefined; readonly node: T; readonly cleanup: Cleanup | undefined } | null = null
+  let held: { readonly ref: React.Ref<T> | undefined; readonly node: T; readonly cleanup: Cleanup | undefined } | null =
+    null
   const attach = (ref: React.Ref<T> | undefined, node: T) => {
     held = { ref, node, cleanup: ref === undefined ? undefined : setRef(ref, node) }
   }
