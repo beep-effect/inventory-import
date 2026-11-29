@@ -18,14 +18,15 @@ from: explorations/ideal-architecture
 | 2 | The file plan as data, one family at a time, with the fast parity test against a sibling | agent | done |
 | 3 | The empty-shell proof: a slow test generates each family and layer and runs the laws and the type-check on it | agent | doing |
 | 4 | Registration: workspaces, `.fallowrc.jsonc`, the two screen lists, then `config-sync` and the install; `--dry-run` | agent | done |
-| 5 | The command on `Root.command.ts`; a real run in a scratch worktree, then `bun run check` | agent | todo |
+| 5 | The command on `Root.command.ts`; a real run in a scratch worktree, then `bun run check` | agent | doing |
 | 6 | The standard, `CLAUDE.md`, `docs/commands.md`; the pull request | agent | todo |
 
 Not a step, and Benjamin's: merging the pull requests.
 
 ## Current blocker
 
-None.
+Benjamin's hold on local checks (2026-11-29): no `bun run check`, vitest or turbo run until it lifts. Step 3's
+slow test is not written, step 5's real run is not done, step 6 is not started.
 
 ## What the design left unchecked
 

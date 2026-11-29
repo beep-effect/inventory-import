@@ -122,6 +122,7 @@ const cases: ReadonlyArray<Case> = [
     siblingFiles: {
       ".oxlintrc.json": "the CLI's own lint settings",
       "ledgers/": "the laws' ledgers, which only the CLI holds",
+      "turbo.json": "the files across the repository the CLI's own tests read, named as inputs",
       "vitest.slow.config.ts": "comes with the first slow test"
     },
     shellFiles: {},
@@ -138,7 +139,7 @@ const cases: ReadonlyArray<Case> = [
   {
     label: "ui-system library",
     request: { name: "charts", family: "ui-system", layer: "library" },
-    sibling: "packages/ui",
+    sibling: "packages/foundation/ui-system/ui",
     siblingFiles: {
       ".oxlintrc.kit.json": "the lint of the installed components, the kit's alone",
       "strict-ceiling.json": "the kit's ledger of strict-mode errors in vendored components",

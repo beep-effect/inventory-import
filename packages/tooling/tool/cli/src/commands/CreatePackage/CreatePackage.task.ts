@@ -89,7 +89,7 @@ const taken = Effect.fn("CreatePackage.taken")(function* (
   const name = packageNameOf(target)
   const folder = folderOf(target)
   const workspaces = yield* repo.workspaces
-  const owner = A.findFirst(workspaces, (workspace) => workspace.manifest.name === name)
+  const owner = A.findFirst(workspaces, (workspace) => O.contains(workspace.manifest.name, name))
   if (O.isSome(owner)) {
     return yield* refuse(owner.value.dir)(
       `${name} is taken: ${repo.relative(owner.value.dir, repo.root)} is that package. Choose another name, or change that package instead`
@@ -112,7 +112,10 @@ const taken = Effect.fn("CreatePackage.taken")(function* (
     workspaces,
     (workspace) =>
       Str.startsWith(`${top}/`)(repo.relative(workspace.dir, repo.root)) &&
-      workspace.manifest.beep?.context !== target.context
+      !O.contains(
+        O.flatMap(workspace.manifest.beep, (beep) => beep.context),
+        target.context
+      )
   )
   if (A.isReadonlyArrayNonEmpty(strangers)) {
     return yield* refuse(top)(

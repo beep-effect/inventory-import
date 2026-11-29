@@ -318,7 +318,7 @@ const screenFiles = (input: { readonly folder: string; readonly up: string }): R
       '  "tsx": true,',
       '  "tailwind": {',
       '    "config": "",',
-      `    "css": "${pathFrom(input.folder)("packages/ui/src/theme.css")}",`,
+      `    "css": "${pathFrom(input.folder)("packages/foundation/ui-system/ui/src/theme.css")}",`,
       '    "baseColor": "neutral",',
       '    "cssVariables": true,',
       '    "prefix": ""',
