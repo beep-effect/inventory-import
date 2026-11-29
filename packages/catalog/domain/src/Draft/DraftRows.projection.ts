@@ -35,8 +35,7 @@ import type * as Projection from "@alchemy.run/domain/Projection"
 import { Group } from "../Group/Group.aggregate.ts"
 import * as GroupDecided from "../Group/events/GroupDecided.event.ts"
 import { Import } from "../Import/Import.aggregate.ts"
-import type { GroupMade, OwnMade } from "../Import/Rematch.rules.ts"
-import { DecisionsMade, outOfForce } from "../Import/Rematch.rules.ts"
+import { outOfForce } from "../Import/Rematch.rules.ts"
 import * as ActCounted from "../Import/events/ActCounted.event.ts"
 import * as ColumnMatched from "../Import/events/ColumnMatched.event.ts"
 import * as GroupCounted from "../Import/events/GroupCounted.event.ts"
@@ -47,25 +46,28 @@ import * as ImportStaged from "../Import/events/ImportStaged.event.ts"
 import * as ImportTakenBack from "../Import/events/ImportTakenBack.event.ts"
 import type { ColumnsAt } from "../Import/values/ColumnsAt.value.ts"
 import { MatchingColumns } from "../Import/values/ColumnsAt.value.ts"
+import type { GroupMade, OwnMade } from "../Import/values/DecisionsMade.value.ts"
+import { DecisionsMade } from "../Import/values/DecisionsMade.value.ts"
 import { ColumnsText } from "../Import/values/FieldColumns.value.ts"
 import type { OutOfForce } from "../Import/values/OutOfForce.value.ts"
 import { TakenBack } from "../Import/values/TakenBack.value.ts"
 import { itemsOfRow } from "../Review/Review.rules.ts"
-import { GroupPatches, GroupRows, Part } from "../Review/ReviewFold.rules.ts"
+import { GroupPatches } from "../Review/values/GroupPatches.value.ts"
+import { GroupRows } from "../Review/values/GroupRows.value.ts"
+import { Part } from "../Review/values/Part.value.ts"
 import { FlagsText } from "../values/FlagsText.value.ts"
 import { RowKey } from "../values/RowKey.id.ts"
 import { decisionHistoryOf } from "./DecisionHistory.rules.ts"
-import type { DraftCompared, DraftStanding } from "./DraftStore.port.ts"
-import {
-  DecisionRow,
-  DraftFact,
-  DraftPlace,
-  DraftStore,
-  DraftWrite,
-  HistoryRow,
-  InputPlace
-} from "./DraftStore.port.ts"
+import type { DraftCompared } from "./DraftStore.port.ts"
+import { DraftStore } from "./DraftStore.port.ts"
 import { ImportActs } from "./ImportActs.stream.ts"
+import { DecisionRow } from "./values/DecisionRow.value.ts"
+import { DraftFact } from "./values/DraftFact.value.ts"
+import { DraftPlace } from "./values/DraftPlace.value.ts"
+import type { DraftStanding } from "./values/DraftStanding.value.ts"
+import { DraftWrite } from "./values/DraftWrite.value.ts"
+import { HistoryRow } from "./values/HistoryRow.value.ts"
+import { InputPlace } from "./values/InputPlace.value.ts"
 
 /**
  * **Details**

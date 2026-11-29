@@ -22,15 +22,12 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
-import type { ColumnMatch } from "@inventory/catalog-contract/Import/Mapping.read"
-import {
-  MappingChoice,
-  matchedByPerson,
-  matchedColumn,
-  notMatched
-} from "@inventory/catalog-contract/Import/Mapping.read"
-import { StagedHead, StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import type { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
+import { matchedByPerson, matchedColumn, notMatched } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
+import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
+import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
+import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
 import { fields } from "@inventory/catalog-contract/values/Field.value"
 import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 import { choicesAt } from "@inventory/catalog-domain/Draft/ReviewChoices.rules"

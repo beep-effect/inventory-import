@@ -19,11 +19,13 @@ import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 
-import type { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
-import { DecidedSince, RowDecision, nothingDecided } from "@inventory/catalog-contract/Import/Decision.payload"
-import type { MatchTakeBack } from "@inventory/catalog-contract/Import/Import.read"
-import type { ColumnMove, MappingChoice } from "@inventory/catalog-contract/Import/Mapping.read"
+import type { ColumnMove } from "@inventory/catalog-contract/Import/values/ColumnMove.value"
+import { DecidedSince } from "@inventory/catalog-contract/Import/values/DecidedSince.value"
+import type { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
+import type { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
+import { RowDecision, nothingDecided } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { hasKeep } from "@inventory/catalog-contract/Import/values/RowPlace.value"
+import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import { StoredChoice } from "@inventory/catalog-contract/Import/values/StoredChoice.value"
 import { TakenBackKind } from "@inventory/catalog-contract/Import/values/TakenBackKind.value"
 import type { Field } from "@inventory/catalog-contract/values/Field.value"
@@ -114,9 +116,9 @@ const savedSinceByAnother: {
 } = dual(
   3,
   (input: Judging, rowId: string, made: number): boolean =>
-    R.has(input.stored, rowId) &&
-    !O.exists(R.get(input.lastSavedBy, rowId), (by) => by === input.sender) &&
-    !O.exists(R.get(input.lastSavedOn, rowId), (on) => on < made)
+    R.has(input.stored, rowId)
+    && !O.exists(R.get(input.lastSavedBy, rowId), (by) => by === input.sender)
+    && !O.exists(R.get(input.lastSavedOn, rowId), (on) => on < made)
 )
 
 /** The part a take-back names, by kind and the field it rests on; a Replace or Keep-stored and a keep of one of two by kind alone. */
@@ -280,10 +282,10 @@ const leftByMatches: {
     // Every match after `takenBackFrom` kept a move (migration 0006 set it to each draft's revision, past every match
     // made before moves were kept), so a match is recorded exactly when it is after it.
     const unknown =
-      unsure ||
-      (A.isReadonlyArrayEmpty(changed) &&
-        (A.some(moved, (field) => A.some(matchesAfter(field), (at) => at <= input.takenBackFrom)) ||
-          A.some(record.partial, (entry) => entry.revision > made && A.contains(moved, entry.field))))
+      unsure
+      || (A.isReadonlyArrayEmpty(changed)
+        && (A.some(moved, (field) => A.some(matchesAfter(field), (at) => at <= input.takenBackFrom))
+          || A.some(record.partial, (entry) => entry.revision > made && A.contains(moved, entry.field))))
     if (unknown) return O.none()
     const left = R.get(
       withoutStaleDecisions({
@@ -365,8 +367,8 @@ export const decidedSince = (
       // whatever revision her screen was at: a decision she sent and named is hers as it was saved, as well as as the
       // picture her screen held showed it. Anybody else's is judged from the row's revision on only.
       const own =
-        O.exists(R.get(input.deciders, rowId), (by) => by === input.sender) &&
-        O.exists(R.get(input.lastSavedBy, rowId), (by) => by === input.sender)
+        O.exists(R.get(input.deciders, rowId), (by) => by === input.sender)
+        && O.exists(R.get(input.lastSavedBy, rowId), (by) => by === input.sender)
       const windows = (saved: number): ReadonlyArray<number> =>
         own ? [saved, Math.max(made, saved)] : [Math.max(made, saved)]
       const became = (saved: number): boolean =>
@@ -382,9 +384,9 @@ export const decidedSince = (
       // A decision somebody else last saved since the row was made is never the sender's own and never what one she
       // named became, whatever it reads: only as named, or as what her save leaves.
       const known =
-        alike(stored, input.left(rowId)) ||
-        (asItWasSaved && A.some(named, (one) => alike(stored, one))) ||
-        (!savedSinceByAnother(input, rowId, made) && O.exists(namedAsStored(input, rowId, made), became))
+        alike(stored, input.left(rowId))
+        || (asItWasSaved && A.some(named, (one) => alike(stored, one)))
+        || (!savedSinceByAnother(input, rowId, made) && O.exists(namedAsStored(input, rowId, made), became))
       return known ? O.none<DecidedSince>() : theirs
     })
   )

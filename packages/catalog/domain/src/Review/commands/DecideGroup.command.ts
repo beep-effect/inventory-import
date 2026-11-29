@@ -37,7 +37,8 @@ import { Patch } from "../../values/Patch.value.ts"
 import { Rows } from "../../values/Rows.value.ts"
 import { Size } from "../../values/Size.value.ts"
 import { Step } from "../../values/Step.value.ts"
-import { GroupPatches, GroupRows } from "../ReviewFold.rules.ts"
+import { GroupPatches } from "../values/GroupPatches.value.ts"
+import { GroupRows } from "../values/GroupRows.value.ts"
 
 /**
  * **Details**

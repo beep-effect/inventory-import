@@ -28,19 +28,18 @@ import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 
 import type { TakenBack } from "../Import/values/TakenBack.value.ts"
 import type { RowKey } from "../values/RowKey.id.ts"
-import type {
-  DecisionRow,
-  DraftCompared,
-  DraftFact,
-  DraftStoreShape,
-  DraftWrite,
-  HistoryRow,
-  InputPlace
-} from "./DraftStore.port.ts"
-import { DraftPlace, DraftRead, DraftStore } from "./DraftStore.port.ts"
+import type { DraftCompared, DraftStoreShape } from "./DraftStore.port.ts"
+import { DraftStore } from "./DraftStore.port.ts"
 import type { DecisionHistory } from "./values/DecisionHistory.value.ts"
+import type { DecisionRow } from "./values/DecisionRow.value.ts"
 import type { DecisionStep } from "./values/DecisionStep.value.ts"
 import { latestChange } from "./values/DecisionStep.value.ts"
+import type { DraftFact } from "./values/DraftFact.value.ts"
+import { DraftPlace } from "./values/DraftPlace.value.ts"
+import { DraftRead } from "./values/DraftRead.value.ts"
+import type { DraftWrite } from "./values/DraftWrite.value.ts"
+import type { HistoryRow } from "./values/HistoryRow.value.ts"
+import type { InputPlace } from "./values/InputPlace.value.ts"
 import type { UndoLevel } from "./values/UndoLevel.value.ts"
 
 /**

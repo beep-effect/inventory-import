@@ -1,0 +1,37 @@
+---
+type: Plan
+title: Promise ledger, plan
+description: The order of the promise-ledger work, by package from the ledger's own numbers, each step's owner and where it stands.
+from: explorations/ideal-architecture
+---
+
+# Plan
+
+[SPEC](SPEC.md) has the objective and the acceptance. Progress shows as `ledgers/promises.json` shrinking: 212 places in
+53 files when this goal opened, 203 in 51 once step 1 landed. Each step after step 1 is its own branch from `main`
+and its own pull request. Numbers are each package's files and places at 203.
+
+## Order
+
+| # | Step | Owner | Status |
+| --- | --- | --- | --- |
+| 1 | `Locks.browser.ts` as an entry point; `Tab.atoms.ts`, the lock calls of `Draft.atoms.ts` and `Session.atoms.ts` off or lowered; TypeScript's checker as the law's third half; this packet | agent | done |
+| 2 | `packages/client` (4 files, 6 places): `Early.browser.ts`, `ApiRuntime.runtime.ts`, `Http.runtime.ts`, its test | agent | todo |
+| 3 | `packages/access/web` (1, 2), `packages/catalog/contract` (1, 1), `packages/review` (3, 5) | agent | todo |
+| 4 | `packages/catalog/web` (19 files, 61 places): the upload's atoms and worker first, then the screens' handlers, then the tests | agent | todo |
+| 5 | `packages/ui` (10 files, 71 places): the data grid's and table's vendored components, each change marked | agent | todo |
+| 6 | `apps/inventory` `src` (4, 11) and `test` (5, 15) | agent | todo |
+| 7 | `apps/inventory/scripts` (4, 31): taken off as `goals/commands-only` ports each script | agent | todo |
+| 8 | Close: the ledger and its reading deleted from `Promises.check.ts`, its tests and documents; `bun run check:full`; the closing note | agent | todo |
+
+Not steps, and Benjamin's throughout: a new entry point, a change a person would see, and merging each pull request.
+
+## Current blocker
+
+None. Step 7 waits on `goals/commands-only` for each script.
+
+## Choices made along the way
+
+- The checker's half does not count in a listed file (step 1): a listed file is held to the number the names and
+  oxlint measured when the ledger was written, since a ledger's number may not rise. It reads the file once the file
+  is off the list, so a lane fixes what the checker finds there too.

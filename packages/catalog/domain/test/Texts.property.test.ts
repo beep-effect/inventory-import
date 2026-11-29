@@ -13,10 +13,14 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { RowDecision, decisionOf, nothingDecided } from "@inventory/catalog-contract/Import/Decision.payload"
-import type { ColumnMatch } from "@inventory/catalog-contract/Import/Mapping.read"
-import { matchedByHeading, matchedByPerson, notMatched } from "@inventory/catalog-contract/Import/Mapping.read"
+import type { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
+import {
+  matchedByHeading,
+  matchedByPerson,
+  notMatched
+} from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { ColumnPick } from "@inventory/catalog-contract/Import/values/ColumnPick.value"
+import { RowDecision, decisionOf, nothingDecided } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { Field, fields } from "@inventory/catalog-contract/values/Field.value"
 import * as MatchColumn from "@inventory/catalog-domain/Import/commands/MatchColumn.command"
 import * as StageImport from "@inventory/catalog-domain/Import/commands/StageImport.command"
@@ -31,9 +35,12 @@ import {
   columnRead,
   fieldColumnsOf
 } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
-import { GroupPatches, GroupRows, Patch, rowsOf } from "@inventory/catalog-domain/Review/ReviewFold.rules"
+import { rowsOf } from "@inventory/catalog-domain/Review/ReviewFold.rules"
 import * as DecideGroup from "@inventory/catalog-domain/Review/commands/DecideGroup.command"
 import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
+import { GroupPatches } from "@inventory/catalog-domain/Review/values/GroupPatches.value"
+import { GroupRows } from "@inventory/catalog-domain/Review/values/GroupRows.value"
+import { Patch } from "@inventory/catalog-domain/Review/values/Patch.value"
 import { NO_DECISION } from "@inventory/catalog-domain/Row/Row.state"
 import { Flags } from "@inventory/catalog-domain/values/Flags.value"
 import { FlagsText } from "@inventory/catalog-domain/values/FlagsText.value"
