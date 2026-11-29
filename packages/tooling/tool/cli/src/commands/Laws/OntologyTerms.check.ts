@@ -15,7 +15,7 @@
  * - 5: the vocabulary's base IRI written out, in any code file but the vocabulary module.
  * - 6: a mark's annotation key written by hand: `term`, `path` or `noTerm` in an annotation object, or anywhere with
  *   the shape a helper returns. Three places are not read for it: the module that makes the helpers
- *   (`Pointer.mark.ts` of the helpers' package), that package's tests, and each folder of the vendored kit, which
+ *   (`Pointer.ts` of the helpers' package), that package's tests, and each folder of the vendored kit, which
  *   has a `term` annotation of its own. The rest of the helpers' package is read.
  * - 7: a value import, a value re-export or a dynamic import that resolves to the vocabulary module, from any file
  *   outside `packages/ontology`. A specifier is resolved, not matched: a relative path, a package's `exports`, a
@@ -56,7 +56,7 @@ const ontologyPackage = "packages/ontology/"
  */
 const helperPackage = "packages/foundation/modeling/vocabulary/"
 /** The module that returns a mark, the one source file that writes a mark's keys by hand (section 6.7, rule 6). */
-const helperFiles: ReadonlyArray<string> = [`${helperPackage}src/Pointer.mark.ts`]
+const helperFiles: ReadonlyArray<string> = [`${helperPackage}src/Pointer.ts`]
 /** The one module that makes the five helpers, from the vocabulary's types. */
 const helperModule = "packages/kernel/src/Terms.rules.ts"
 const enrolmentList = "packages/ontology/enrolment.json"

@@ -72,9 +72,9 @@ const thread: Tree = {
   "packages/kernel/src/Terms.rules.ts": "export const made = 5\n",
   "packages/foundation/modeling/vocabulary/package.json": json({
     name: "@beep/vocabulary",
-    exports: { "./Pointer": "./src/Pointer.mark.ts" }
+    exports: { "./Pointer": "./src/Pointer.ts" }
   }),
-  "packages/foundation/modeling/vocabulary/src/Pointer.mark.ts": "export const made = 3\n",
+  "packages/foundation/modeling/vocabulary/src/Pointer.ts": "export const made = 3\n",
   "packages/kernel/src/Member.schema.ts": member,
   "packages/ontology/enrolment.json": enrolment([
     { file: "packages/kernel/src/Member.schema.ts", export: "Member", as: "record" }
@@ -553,7 +553,7 @@ export const Member = S.Struct({ id: S.String.pipe(S.annotateKey(aboutClass("inv
       const hand = byHand('export const a = S.String.annotate({ term: "inv:Member" })')
       const found = yield* refusals({
         ...thread,
-        "packages/foundation/modeling/vocabulary/src/Pointer.mark.ts": hand,
+        "packages/foundation/modeling/vocabulary/src/Pointer.ts": hand,
         "packages/foundation/modeling/vocabulary/src/Other.ts": hand
       })
       expect(found).toStrictEqual(["packages/foundation/modeling/vocabulary/src/Other.ts:2 rule 6"])

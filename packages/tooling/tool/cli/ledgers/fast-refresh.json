@@ -17,5 +17,5 @@
   "packages/review/src/internal/ReviewQueue.tsx": 1,
   "packages/review/src/internal/parts.tsx": 3,
   "packages/ui/src/Skeletons.component.tsx": 1,
-  "packages/ui/src/Theme.provider.tsx": 3
+  "packages/ui/src/Theme.tsx": 3
 }
