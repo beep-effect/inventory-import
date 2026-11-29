@@ -46,6 +46,7 @@ export class DecidingGroup extends Domain.Decision(
     reads: { life: Import, group: Group },
     keyOf: (cmd: DecideGroup.Command) => ({ life: cmd.importId, group: `${cmd.importId}/${cmd.step}` }),
     decide: DecideGroup.decide,
+    reply: DecideGroup.reply,
     transitions: {
       AGroupIsDecidedOnlyOnAnOpenImport,
       AGroupIsOfThisOpening,
