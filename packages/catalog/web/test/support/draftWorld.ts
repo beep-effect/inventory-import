@@ -7,16 +7,19 @@
  *
  * @packageDocumentation
  */
+
 import * as Effect from "effect/Effect"
-import { identity, dual } from "effect/Function"
+import { dual, identity } from "effect/Function"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+
 import type { DecisionDelta, SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
-import { DraftEvent, emptyDraft, sameDecision } from "../../src/Draft.state.ts"
+import { decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+
 import type { Draft, MadeOn, Picture, RowChanges, Several, Waiting } from "../../src/Draft.state.ts"
+import { DraftEvent, emptyDraft, sameDecision } from "../../src/Draft.state.ts"
 import { shown } from "../../src/internal/draftHolds.ts"
 
 export type Value = O.Option<SavedDecisions[string]>

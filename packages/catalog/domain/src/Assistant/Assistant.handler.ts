@@ -6,29 +6,32 @@
  *
  * @packageDocumentation
  */
-/** What an answer says when there is no key; the panel says once what the rules read (`rulesRead`). */
-import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
-import { ViewRequest } from "@inventory/catalog-contract/Assistant/View.payload"
-import { ViewOutcome, ViewCommand, ViewAnswer, ViewRefusal } from "@inventory/catalog-contract/Assistant/View.read"
-import { readByRules, checkCommand } from "./TableView.rules.ts"
-import * as Str from "effect/String"
-import { identity } from "effect/Function"
+
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import { identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
-import { AgentRun } from "@inventory/kernel/AgentRun"
 import * as S from "effect/Schema"
-import { CurrentActor } from "@inventory/kernel/Actor"
-import { Answerer, ModelQuestion } from "../Answer/Answerer.port.ts"
-import { ModelAvailability } from "../values/ModelAvailability.value.ts"
-import { AllowanceAnswer, ModelAllowance } from "../Answer/ModelAllowance.port.ts"
-import { AssistantLog } from "./AssistantLog.port.ts"
+import * as Str from "effect/String"
 import * as SecureRandom from "effect/crypto/SecureRandom"
-import { asAgent } from "@inventory/kernel/Agent"
+
+import { ViewRequest } from "@inventory/catalog-contract/Assistant/View.payload"
+import { ViewAnswer, ViewCommand, ViewOutcome, ViewRefusal } from "@inventory/catalog-contract/Assistant/View.read"
+/** What an answer says when there is no key; the panel says once what the rules read (`rulesRead`). */
+import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { Activity } from "@inventory/kernel/Activity"
+import { CurrentActor } from "@inventory/kernel/Actor"
+import { asAgent } from "@inventory/kernel/Agent"
+import { AgentRun } from "@inventory/kernel/AgentRun"
 import { ActivityId } from "@inventory/kernel/Ids"
+
+import { Answerer, ModelQuestion } from "../Answer/Answerer.port.ts"
+import { AllowanceAnswer, ModelAllowance } from "../Answer/ModelAllowance.port.ts"
+import { ModelAvailability } from "../values/ModelAvailability.value.ts"
+import { AssistantLog } from "./AssistantLog.port.ts"
+import { checkCommand, readByRules } from "./TableView.rules.ts"
 export const noKey = "No AI key is set, so the rules answered."
 
 /** What an answer says when the organization has used the day's model calls; the rules answer until some come back. */

@@ -8,9 +8,11 @@
  *
  * @packageDocumentation
  */
+
+import { readFileSync } from "node:fs"
+
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
-import { readFileSync } from "node:fs"
 
 const data = JSON.parse(readFileSync(new URL("../.scratch/bundle/client.json", import.meta.url), "utf8"))
 const filter = process.argv[2] ?? ""

@@ -3,26 +3,31 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
-import { diagnosticDirective } from "../Scratch/ScratchTemplates.data.ts"
-import { emit } from "../../Report.schema.ts"
+
 import type { Line } from "../../Report.schema.ts"
+import { emit } from "../../Report.schema.ts"
+import { diagnosticDirective } from "../Scratch/ScratchTemplates.data.ts"
 import { assertions, assertionsLedger, assertionsSentence } from "./Assertions.check.ts"
 import { blockFiles, blockFilesSentence } from "./BlockFiles.check.ts"
 import { boundaries, boundariesSentence } from "./Boundaries.check.ts"
+import { collections, collectionsSentence } from "./Collections.check.ts"
 import { defaults, defaultsSentence, exemptions } from "./Defaults.check.ts"
 import { deprecatedApis, deprecatedApisSentence } from "./DeprecatedApis.check.ts"
 import { diagnostics, diagnosticsSentence } from "./Diagnostics.check.ts"
-import { encodedSentence, encodedTests } from "./Encoded.check.ts"
 import { effectImports } from "./EffectImports.check.ts"
 import { effectImportsSentence } from "./EffectImports.schema.ts"
+import { encodedSentence, encodedTests } from "./Encoded.check.ts"
 import { exactExports, exportsSentence } from "./Exports.check.ts"
+import { causeString, causeStringSentence, squash, squashSentence } from "./Failures.check.ts"
 import { fallowProjects, fallowProjectsSentence } from "./FallowProjects.check.ts"
-import { collections, collectionsSentence } from "./Collections.check.ts"
+import { fastRefresh, fastRefreshSentence } from "./FastRefresh.check.ts"
+import { formatHookMain } from "./FormatHook.task.ts"
 import {
   emptyChecks,
   emptyChecksSentence,
@@ -31,32 +36,31 @@ import {
   nativeArrays,
   nativeArraysSentence
 } from "./IdiomRules.check.ts"
-import { fastRefresh, fastRefreshSentence } from "./FastRefresh.check.ts"
 import { keys, keysSentence } from "./Keys.check.ts"
 import { modelInputs, modelInputsSentence } from "./ModelInputs.check.ts"
 import { ontologyTerms, ontologyTermsSentence } from "./OntologyTerms.check.ts"
 import { privatePaths, privatePathsSentence } from "./PrivatePaths.check.ts"
-import { promises, promiseSentence } from "./Promises.check.ts"
+import { promiseSentence, promises } from "./Promises.check.ts"
 import { refCallbacks, refCallbacksSentence } from "./RefCallbacks.check.ts"
 import { screens, screensSentence } from "./Screens.check.ts"
 import { scripts, scriptsExceptions, scriptsHookMain, scriptsSentence } from "./Scripts.check.ts"
 import {
   dualGenerators,
   dualGeneratorsSentence,
-  fnReturns,
   fnReturnSentence,
+  fnReturns,
   opaqueStructs,
   opaqueStructsSentence,
   schemaTypes,
   schemaTypesSentence,
-  serviceShapes,
-  serviceShapeSentence
+  serviceShapeSentence,
+  serviceShapes
 } from "./ShapeRules.check.ts"
-import { sweepFiles, sweepLower, sweepPlaces, sweepSentence } from "./Sweep.check.ts"
 import { dualHelpers, dualSentence, readonlyProperties, readonlySentence } from "./Shapes.check.ts"
+import { sweepFiles, sweepLower, sweepPlaces, sweepSentence } from "./Sweep.check.ts"
 import { tags, tagsSentence } from "./Tags.check.ts"
-import { throwStatements, throwSentence } from "./Throw.check.ts"
-import { tryStatements, trySentence } from "./Try.check.ts"
+import { throwSentence, throwStatements } from "./Throw.check.ts"
+import { trySentence, tryStatements } from "./Try.check.ts"
 
 /** `laws exports`: the package in the current folder has exact exports, one per component and hook. */
 export const exportsCommand = Command.make("exports", {}, () =>
@@ -136,6 +140,16 @@ export const scriptsCommand = Command.make("scripts", {}, () =>
 export const scriptsHookCommand = Command.make("scripts-hook", {}, () => scriptsHookMain(scriptsExceptions)).pipe(
   Command.withDescription(
     "The edit hook on Write: reads Claude Code's payload on standard input and refuses a new script file with exit 2"
+  )
+)
+
+/**
+ * `laws format-hook`: Claude Code's `PostToolUse` hook on `Edit`, `Write` and `MultiEdit`. Reads the payload from
+ * standard input and formats the file it names with its checkout's oxfmt (imports.md, IM-1); never refuses.
+ */
+export const formatHookCommand = Command.make("format-hook", {}, () => formatHookMain()).pipe(
+  Command.withDescription(
+    "The edit hook after Edit, Write and MultiEdit: formats the file Claude Code's payload names with its checkout's oxfmt"
   )
 )
 
@@ -275,6 +289,24 @@ export const moduleHeadersCommand = Command.make("module-headers", { files }, (f
 )
 
 /**
+ * `laws squash [file...]`: a cause reaches words whole, never through `Cause.squash` (goals/failures-said). Given
+ * files it reads only those, which is how an edit is answered at once.
+ */
+export const squashCommand = Command.make("squash", { files }, (flags) =>
+  Effect.flatMap(squash(flags.files), emit(squashSentence))
+).pipe(
+  Command.withDescription("No Cause.squash outside a test: a cause is said through failureOf, sayCause or toastCause")
+)
+
+/**
+ * `laws cause-string [file...]`: a cause is made text by `Formatter.format`, never by `String(cause)` or a template
+ * (goals/failures-said). Given files it reads only those.
+ */
+export const causeStringCommand = Command.make("cause-string", { files }, (flags) =>
+  Effect.flatMap(causeString(flags.files), emit(causeStringSentence))
+).pipe(Command.withDescription("No String(cause) or ${cause} outside a test: a cause is made text by Formatter.format"))
+
+/**
  * `laws native-arrays [file...]`: every array method the type-check's preferEffectArray leaves alone is an
  * effect/Array call (ID-3). Given files it reads only those, which is how an edit is answered at once.
  */
@@ -376,6 +408,8 @@ export const lawsCommand = Command.make("laws").pipe(
     modelInputsCommand,
     moduleHeadersCommand,
     nativeArraysCommand,
+    squashCommand,
+    causeStringCommand,
     ontologyTermsCommand,
     placesCommand,
     shapesCommand,
@@ -388,6 +422,7 @@ export const lawsCommand = Command.make("laws").pipe(
     screensCommand,
     scriptsCommand,
     scriptsHookCommand,
+    formatHookCommand,
     serviceShapeCommand,
     tagsCommand,
     throwCommand,

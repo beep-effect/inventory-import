@@ -5,19 +5,23 @@
  *
  * @packageDocumentation
  */
-import { Story } from "@alchemy.run/domain/Story"
+
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
-import { Actor, CurrentActor } from "@inventory/usage-domain/Actor/Actor.context"
+
+import { Story } from "@alchemy.run/domain/Story"
+
 import { dailyModelCalls } from "@inventory/usage-contract/Allowance/ModelCall.payload"
+import { Actor, CurrentActor } from "@inventory/usage-domain/Actor/Actor.context"
 import { Allowance } from "@inventory/usage-domain/Allowance/Allowance.aggregate"
-import * as CallTaken from "@inventory/usage-domain/Allowance/events/CallTaken.event"
-import * as TakeCall from "@inventory/usage-domain/Allowance/commands/TakeCall.command"
-import { dayOf, leftOn } from "../src/Allowance/AllowanceLeft.rules.ts"
 import { AllowanceTodayState } from "@inventory/usage-domain/Allowance/AllowanceToday.view"
-import { AllowanceTodayAnyone } from "./session.ts"
+import * as TakeCall from "@inventory/usage-domain/Allowance/commands/TakeCall.command"
+import * as CallTaken from "@inventory/usage-domain/Allowance/events/CallTaken.event"
 import { Usage } from "@inventory/usage-domain/Usage.model"
+
+import { dayOf, leftOn } from "../src/Allowance/AllowanceLeft.rules.ts"
+import { AllowanceTodayAnyone } from "./session.ts"
 
 const lastMinute = DateTime.makeUnsafe("2026-11-26T23:59:59.999Z")
 const midnight = DateTime.makeUnsafe("2026-11-27T00:00:00.000Z")

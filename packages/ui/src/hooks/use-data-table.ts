@@ -7,8 +7,18 @@
  *
  * @packageDocumentation
  */
+
 import { useAtomMount, useAtomValue } from "@effect/atom-react"
-import { functionalUpdate, useTable } from "@tanstack/react-table"
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as MutableHashMap from "effect/MutableHashMap"
+import * as O from "effect/Option"
+import * as P from "effect/Predicate"
+import * as R from "effect/Record"
+import * as S from "effect/Schema"
+import * as Atom from "effect/reactivity/Atom"
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
+
 import type {
   ColumnDef,
   ColumnFiltersState,
@@ -19,22 +29,12 @@ import type {
   TableState,
   Updater
 } from "@tanstack/react-table"
-import * as A from "effect/Array"
-import * as Effect from "effect/Effect"
-import * as MutableHashMap from "effect/MutableHashMap"
-import * as O from "effect/Option"
-import * as P from "effect/Predicate"
-import * as R from "effect/Record"
-import * as S from "effect/Schema"
-import * as Atom from "effect/reactivity/Atom"
-import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
+import { functionalUpdate, useTable } from "@tanstack/react-table"
 import * as React from "react"
 
 import { stringify } from "@inventory/ui/Json"
 import { location } from "@inventory/ui/Route"
-
-import type { ColumnFilterItem, JoinOperator } from "@inventory/ui/components/data-table/data-table-types"
-
+import type { DataTableConfig, DataTableConfigInput } from "@inventory/ui/components/data-table/data-table-config"
 import {
   applyColumnConfig,
   createConfigFromInputKey,
@@ -42,14 +42,14 @@ import {
   getIsDataTableConfig,
   getUnmatchedConfigIds
 } from "@inventory/ui/components/data-table/data-table-config"
-import type { DataTableConfig, DataTableConfigInput } from "@inventory/ui/components/data-table/data-table-config"
-import { dataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
+import { dataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 import {
   getColumnFilters,
   getColumnFiltersKey,
   sortColumnFiltersByIds
 } from "@inventory/ui/components/data-table/data-table-parsers"
+import type { ParserUpdate, TableStateRecord } from "@inventory/ui/components/data-table/data-table-state"
 import {
   atomRegistry,
   localTableState,
@@ -60,11 +60,11 @@ import {
   updateTableState,
   writeTableState
 } from "@inventory/ui/components/data-table/data-table-state"
-import type { ParserUpdate, TableStateRecord } from "@inventory/ui/components/data-table/data-table-state"
+import type { ColumnFilterItem, JoinOperator } from "@inventory/ui/components/data-table/data-table-types"
 import {
-  asFilterItems,
   FilterOperators,
   FilterVariants,
+  asFilterItems,
   getActiveFilters
 } from "@inventory/ui/components/data-table/data-table-utils"
 

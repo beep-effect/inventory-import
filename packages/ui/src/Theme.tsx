@@ -6,7 +6,7 @@
  *
  * @packageDocumentation
  */
-import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import { useAtomMount, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as Effect from "effect/Effect"
 import { identity } from "effect/Function"
@@ -14,7 +14,10 @@ import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Atom from "effect/reactivity/Atom"
+
 import type * as React from "react"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 /** What the person chose: light, dark, or whatever their device is set to. */
 const Theme = LiteralKit(["light", "dark", "system"]).annotate({

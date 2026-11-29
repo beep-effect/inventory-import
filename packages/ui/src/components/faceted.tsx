@@ -7,16 +7,19 @@
  *
  * @packageDocumentation
  */
+
 "use client"
 
 import { useAtom, useAtomValue } from "@effect/atom-react"
-import { Command as CommandPrimitive } from "cmdk"
-import { cn } from "cn"
 import * as A from "effect/Array"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as Tuple from "effect/Tuple"
 import * as Atom from "effect/reactivity/Atom"
+
+import { Command as CommandPrimitive } from "cmdk"
+import { cn } from "cn"
+import { Check, ChevronDown, SearchIcon } from "lucide-react"
 import { Slot } from "radix-ui"
 import * as React from "react"
 
@@ -30,7 +33,6 @@ import {
 } from "@inventory/ui/components/command"
 import { drawnRefs, refKey } from "@inventory/ui/components/data-grid/data-grid-state"
 import { Popover, PopoverContent, PopoverTrigger } from "@inventory/ui/components/popover"
-import { ChevronDown, SearchIcon, Check } from "lucide-react"
 
 type FacetedSelectedValue<Multiple extends boolean> = Multiple extends true ? string[] : string
 

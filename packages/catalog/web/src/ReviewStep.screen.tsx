@@ -4,70 +4,73 @@
  *
  * @packageDocumentation
  */
-import { refCallback } from "./internal/browser.ts"
-import { rowName } from "@inventory/review/ReviewDraft"
+
 import { useAtom, useAtomMount, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
-import * as Cause from "effect/Cause"
 import * as Exit from "effect/Exit"
 import * as O from "effect/Option"
 import * as Atom from "effect/reactivity/Atom"
-import * as React from "react"
+
 import { TriangleAlertIcon } from "lucide-react"
+import * as React from "react"
 import { toast } from "sonner"
-import { ReviewSkeleton } from "@inventory/ui/Skeletons"
+
+import type { ImportView, MatchTakeBack } from "@inventory/catalog-contract/Import/Import.read"
+import { matchedColumn } from "@inventory/catalog-contract/Import/Mapping.read"
+import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import type { Suggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
+import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
+import type { Field } from "@inventory/catalog-contract/values/Field.value"
+import { fieldLabels, fields } from "@inventory/catalog-contract/values/Field.value"
+import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { recheckRow, review, ruleFixes } from "@inventory/catalog-domain/Review/Review.rules"
+import { readerWarnings } from "@inventory/catalog-domain/Staging/Staging.rules"
+import { offersSuggestions } from "@inventory/catalog-domain/Suggestion/Suggest.rules"
+import { perKey } from "@inventory/client/Api"
+import { member } from "@inventory/client/MemberAtoms"
+import { toastCause } from "@inventory/client/SayError"
+import { hasRole } from "@inventory/kernel/Role"
+import { rowName } from "@inventory/review/ReviewDraft"
 import { ReviewRegion } from "@inventory/review/ReviewRegion"
-import { Activity } from "@inventory/review/ReviewTypes"
 import type { Problem, ReviewColumn, ReviewRow } from "@inventory/review/ReviewTypes"
-import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
+import { Activity } from "@inventory/review/ReviewTypes"
 import { isNarrow } from "@inventory/ui/ContentWidth"
+import { navigate } from "@inventory/ui/Route"
+import { ReviewSkeleton } from "@inventory/ui/Skeletons"
+import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
 import { Button } from "@inventory/ui/components/button"
 import { Spinner } from "@inventory/ui/components/spinner"
-import { member } from "@inventory/client/MemberAtoms"
-import { hasRole } from "@inventory/kernel/Role"
-import { perKey } from "@inventory/client/Api"
+
+import type { HeldBack, LinePick } from "./Draft.state.ts"
+import { DraftEvent } from "./Draft.state.ts"
+import { regionColumns, regionKinds, storedChoice, toRegionProblem, toRegionRows } from "./ImportReview.rules.ts"
+import { matchColumn, suggestFixes } from "./Imports.atoms.ts"
 import {
   confirmHeldBack,
   confirmingImport,
   dismissTakeBack,
-  importStopped,
-  reviewLines,
-  rowsNotSaved,
-  takeBackLines,
   draftEvents,
   followDraft,
+  importStopped,
   regionEpoch,
   reviewInput,
+  reviewLines,
   reviewLocal,
   reviewStateAt,
+  rowsNotSaved,
   shownDecisions,
+  takeBackLines,
   whileCurrent
 } from "./ReviewDraft.atoms.ts"
 import { acceptsWords } from "./ReviewDraft.atoms.ts"
-import { DraftEvent } from "./Draft.state.ts"
-import type { HeldBack, LinePick } from "./Draft.state.ts"
-import { lineGroups, linesAsk, linesAtOnce, linesDrawn, linesTitle } from "./internal/leftOver.ts"
-import type { LineGroup } from "./internal/leftOver.ts"
-import { matchColumn, suggestFixes } from "./Imports.atoms.ts"
-import { navigate } from "@inventory/ui/Route"
-import { importAddress } from "./internal/route.ts"
-import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
-import type { ImportView, MatchTakeBack } from "@inventory/catalog-contract/Import/Import.read"
-import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { recheckRow, review, ruleFixes } from "@inventory/catalog-domain/Review/Review.rules"
-import { readerWarnings } from "@inventory/catalog-domain/Staging/Staging.rules"
-import { matchedColumn } from "@inventory/catalog-contract/Import/Mapping.read"
-import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
-import { fieldLabels, fields } from "@inventory/catalog-contract/values/Field.value"
-import type { Field } from "@inventory/catalog-contract/values/Field.value"
-import type { Suggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
-import { WhyFlagged } from "./internal/WhyFlagged.tsx"
 import { DimensionsForm, VendorsForm } from "./internal/CellForms.tsx"
+import { WhyFlagged } from "./internal/WhyFlagged.tsx"
+import { refCallback } from "./internal/browser.ts"
 import { heldBackSentence, notImportedColumn, reviewStepWords } from "./internal/format.tsx"
 import { totalText } from "./internal/itemText.ts"
-import { regionColumns, regionKinds, storedChoice, toRegionProblem, toRegionRows } from "./ImportReview.rules.ts"
-import { toastError } from "@inventory/client/SayError"
-import { offersSuggestions } from "@inventory/catalog-domain/Suggestion/Suggest.rules"
+import type { LineGroup } from "./internal/leftOver.ts"
+import { lineGroups, linesAsk, linesAtOnce, linesDrawn, linesTitle } from "./internal/leftOver.ts"
+import { importAddress } from "./internal/route.ts"
 
 const whole = new Intl.NumberFormat("en-US")
 
@@ -190,7 +193,7 @@ function ReviewBody(props: { readonly view: ImportView; readonly table: StagedTa
     void matchOne({ id: view.id, field: pick.field, column: O.some(pick.column) }).then((exit) => {
       happened(DraftEvent.MatchEnded())
       done()
-      if (Exit.isFailure(exit)) toastError(exit.cause.pipe(Cause.squash), { lead: O.none() })
+      if (Exit.isFailure(exit)) toastCause(exit.cause, { lead: O.none() })
     })
   }
   // Asks for suggestions where the rules have none. Nothing it returns changes a row: each waits for the person.
@@ -199,7 +202,7 @@ function ReviewBody(props: { readonly view: ImportView; readonly table: StagedTa
   const suggest = () =>
     void suggestNow(view.id).then((exit) => {
       if (Exit.isSuccess(exit)) setLocal((now) => ({ ...now, suggested: O.some(exit.value) }))
-      else toastError(exit.cause.pipe(Cause.squash), { lead: O.some("No suggestions were made.") })
+      else toastCause(exit.cause, { lead: O.some("No suggestions were made.") })
     })
   const suggested = local.suggested
 

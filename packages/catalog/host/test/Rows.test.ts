@@ -5,13 +5,15 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
-import { costDigits } from "@inventory/catalog-contract/Item/values/UnitCost.value"
-import { ItemRow, storedItem } from "@inventory/catalog-host/ItemRow"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+
+import { costDigits } from "@inventory/catalog-contract/Item/values/UnitCost.value"
+import { ItemRow, storedItem } from "@inventory/catalog-host/ItemRow"
 
 const stored = {
   id: "bd396c6e-2445-4c71-a4da-fbf509369ee5",

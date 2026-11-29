@@ -22,24 +22,25 @@
  *
  * @packageDocumentation
  */
+
 "use client"
 
 import { useAtomMount, useAtomValue } from "@effect/atom-react"
-import { cn } from "cn"
 import * as A from "effect/Array"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
-import * as Atom from "effect/reactivity/Atom"
-import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 // Local change: `Result`, for the `try` statement upstream has here (none in this repository).
 import * as Result from "effect/Result"
+import * as Atom from "effect/reactivity/Atom"
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
+
+import { cn } from "cn"
+import { Check } from "lucide-react"
 import { Direction as DirectionPrimitive, Slot as SlotPrimitive } from "radix-ui"
 import * as React from "react"
-
-import { Check } from "lucide-react"
 
 const ROOT_NAME = "Stepper"
 const LIST_NAME = "StepperList"

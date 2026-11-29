@@ -4,19 +4,22 @@
  *
  * @packageDocumentation
  */
+
+import * as Context from "effect/Context"
+import type * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import type * as O from "effect/Option"
+import * as Ref from "effect/Ref"
+import * as S from "effect/Schema"
+
+import { EmailToFind } from "@inventory/access-contract/People/values/EmailToFind.value"
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { Activity } from "@inventory/kernel/Activity"
 import { UserId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
-import * as Context from "effect/Context"
-import type * as DateTime from "effect/DateTime"
-import * as Effect from "effect/Effect"
-import type * as O from "effect/Option"
-import * as S from "effect/Schema"
-import * as Layer from "effect/Layer"
-import * as Ref from "effect/Ref"
-import { EmailToFind } from "@inventory/access-contract/People/values/EmailToFind.value"
+
 import { $AccessDomainId } from "./identity.ts"
 
 const $I = $AccessDomainId.create("internal/memory")

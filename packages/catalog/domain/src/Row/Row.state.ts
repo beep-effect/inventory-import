@@ -4,10 +4,12 @@
  *
  * @packageDocumentation
  */
+
 import * as S from "effect/Schema"
+
 import { Change } from "../values/Change.value.ts"
 import { ImportKey } from "../values/ImportKey.id.ts"
-import { decision, Level } from "../values/Level.value.ts"
+import { Level, decision } from "../values/Level.value.ts"
 import { Undone } from "./values/Undone.value.ts"
 
 /**

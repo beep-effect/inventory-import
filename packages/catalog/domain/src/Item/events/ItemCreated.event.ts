@@ -3,9 +3,12 @@
  *
  * @packageDocumentation
  */
-import * as Domain from "@alchemy.run/domain"
+
 import { dual } from "effect/Function"
 import * as S from "effect/Schema"
+
+import * as Domain from "@alchemy.run/domain"
+
 import { ImportKey } from "../../values/ImportKey.id.ts"
 import * as ItemState from "../Item.state.ts"
 import { ConfirmKey, Fields, SourcePart, SourceRow, Version } from "../ItemText.schema.ts"

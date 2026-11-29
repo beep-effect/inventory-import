@@ -4,7 +4,9 @@
  *
  * @packageDocumentation
  */
+
 import type * as React from "react"
+
 import { Skeleton } from "./components/skeleton.tsx"
 
 /** The grey line under a page's title while the fact it states is on its way: as tall as that line. */

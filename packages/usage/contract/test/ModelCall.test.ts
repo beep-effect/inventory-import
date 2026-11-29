@@ -4,12 +4,14 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
-import { dailyModelCalls } from "@inventory/usage-contract/Allowance/ModelCall.payload"
-import { ModelCallPurpose } from "@inventory/usage-contract/Allowance/values/ModelCallPurpose.value"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as S from "effect/Schema"
+
+import { dailyModelCalls } from "@inventory/usage-contract/Allowance/ModelCall.payload"
+import { ModelCallPurpose } from "@inventory/usage-contract/Allowance/values/ModelCallPurpose.value"
 
 describe("ModelCallPurpose", () => {
   it.prop(

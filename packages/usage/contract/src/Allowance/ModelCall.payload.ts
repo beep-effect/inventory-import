@@ -8,5 +8,6 @@
  *
  * @packageDocumentation
  */
+
 /** How many model calls one organization may take in one UTC day (decision 25: they come back at 00:00 UTC). */
 export const dailyModelCalls = 40

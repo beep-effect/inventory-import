@@ -4,23 +4,26 @@
  *
  * @packageDocumentation
  */
+
+import * as A from "effect/Array"
+import * as Context from "effect/Context"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import * as Ref from "effect/Ref"
+import * as S from "effect/Schema"
+
 import { Membership } from "@inventory/access-contract/Session/values/Membership.value"
 import { OrganizationChoice } from "@inventory/access-contract/Session/values/OrganizationChoice.value"
 import { TestAccount } from "@inventory/access-contract/Session/values/TestAccount.value"
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
-import { OrganizationId, UserId } from "@inventory/kernel/Ids"
 import type { MemberId } from "@inventory/kernel/Ids"
+import { OrganizationId, UserId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
-import * as Context from "effect/Context"
-import * as Effect from "effect/Effect"
-import * as Layer from "effect/Layer"
-import * as Ref from "effect/Ref"
-import * as A from "effect/Array"
-import * as O from "effect/Option"
-import * as S from "effect/Schema"
+
 import { $AccessDomainId } from "../internal/identity.ts"
-import { AccessMemoryRef } from "../internal/memory.ts"
 import type { AccessMemoryState, MemoryMembership } from "../internal/memory.ts"
+import { AccessMemoryRef } from "../internal/memory.ts"
 
 // Spans of this port are named `Members.<method>`, in memory as on D1: the names the traces have always carried.
 const $I = $AccessDomainId.create("Session/MemberDirectory")

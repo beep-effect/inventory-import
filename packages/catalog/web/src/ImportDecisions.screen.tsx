@@ -3,19 +3,14 @@
  *
  * @packageDocumentation
  */
-import * as Str from "effect/String"
-import * as Atom from "effect/reactivity/Atom"
-import { answerOf } from "@inventory/client/Api"
+
+import * as A from "effect/Array"
 // became, who proposed it and who accepted or typed it. The app's Activity page shows it beside the audit trail.
 import * as DateTime from "effect/DateTime"
 import * as O from "effect/Option"
-import * as A from "effect/Array"
-import { Code } from "@inventory/ui/Code"
-import { ProposedValue } from "@inventory/ui/ProposedValue"
-import { ListTable } from "@inventory/ui/ListTable"
-import type { ListColumn } from "@inventory/ui/ListTable"
-import { whenShort } from "@inventory/ui/Dates"
-import type { ChangeRecord } from "@inventory/catalog-contract/Import/Import.read"
+import * as Str from "effect/String"
+import * as Atom from "effect/reactivity/Atom"
+
 import {
   changeBasis,
   changeConfidence,
@@ -23,11 +18,19 @@ import {
   changeHowWords,
   changeSource
 } from "@inventory/catalog-contract/Import/Change.read"
+import type { ChangeRecord } from "@inventory/catalog-contract/Import/Import.read"
 import { fieldLabels } from "@inventory/catalog-contract/values/Field.value"
-import { catalogApi } from "./Catalog.runtime.ts"
+import { answerOf } from "@inventory/client/Api"
+import { Code } from "@inventory/ui/Code"
+import { whenShort } from "@inventory/ui/Dates"
+import type { ListColumn } from "@inventory/ui/ListTable"
+import { ListTable } from "@inventory/ui/ListTable"
+import { ProposedValue } from "@inventory/ui/ProposedValue"
+
 import { catalogKeys } from "./Catalog.data.ts"
-import { importAddress } from "./internal/route.ts"
+import { catalogApi } from "./Catalog.runtime.ts"
 import { importWords, when } from "./internal/format.tsx"
+import { importAddress } from "./internal/route.ts"
 
 const sourceWords = { rule: "Rule", model: "Model", person: "Person" } as const
 

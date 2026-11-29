@@ -7,23 +7,27 @@
  *
  * @packageDocumentation
  */
-import { dual } from "effect/Function"
-import * as P from "effect/Predicate"
-import { $RepoCliId } from "@beep/identity/packages"
+
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as Formatter from "effect/Formatter"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
+import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
+
+import { $RepoCliId } from "@beep/identity/packages"
+
 import { RepoError } from "./Cli.errors.ts"
 import { Manifest } from "./Repo.schema.ts"
 
@@ -73,7 +77,7 @@ const joined = (chunks: ReadonlyArray<Uint8Array>): Uint8Array => {
 }
 
 const unreadable = (path: string) => (cause: unknown) =>
-  RepoError.make({ path, message: `${path} could not be read: ${String(cause)}` })
+  RepoError.make({ path, message: `${path} could not be read: ${Formatter.format(cause)}` })
 
 /** What the repository service does: its root, its files and its tools. */
 export interface RepoShape {
@@ -163,11 +167,11 @@ export class Repo extends Context.Service<Repo, RepoShape>()($I`Repo`) {
           fs.makeDirectory(path.dirname(file), { recursive: true }).pipe(
             Effect.andThen(fs.writeFileString(file, content)),
             Effect.mapError((cause) =>
-              RepoError.make({ path: file, message: `${file} could not be written: ${String(cause)}` })
+              RepoError.make({ path: file, message: `${file} could not be written: ${Formatter.format(cause)}` })
             )
           )
         const unwritable = (file: string) => (cause: unknown) =>
-          RepoError.make({ path: file, message: `${file} could not be written: ${String(cause)}` })
+          RepoError.make({ path: file, message: `${file} could not be written: ${Formatter.format(cause)}` })
         const writeData = (file: string, data: Uint8Array) =>
           fs
             .makeDirectory(path.dirname(file), { recursive: true })
@@ -303,7 +307,7 @@ export class Repo extends Context.Service<Repo, RepoShape>()($I`Repo`) {
           }).pipe(
             Effect.scoped,
             Effect.mapError((cause) =>
-              RepoError.make({ path: command, message: `${command} could not be run: ${String(cause)}` })
+              RepoError.make({ path: command, message: `${command} could not be run: ${Formatter.format(cause)}` })
             )
           )
 

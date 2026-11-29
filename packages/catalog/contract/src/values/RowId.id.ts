@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+
 import * as S from "effect/Schema"
 
 /** A row id's form: `row-` and the row's number, then `.` and the part when the row holds several items. */

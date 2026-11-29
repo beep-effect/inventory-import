@@ -1,14 +1,21 @@
-import * as O from "effect/Option"
-import { assertedValue } from "./support"
-// Coming back to a screen shows what was there at once, marked waiting, and swaps in the fresh answer: no skeleton on
-// a return (Benjamin: "Old rows at once, refreshed behind").
+/**
+ * Coming back to a screen shows what was there at once, marked waiting, and swaps in the fresh answer: no skeleton on
+ * a return (Benjamin: "Old rows at once, refreshed behind").
+ *
+ * @packageDocumentation
+ */
+
 import { describe, expect, it } from "@effect/vitest"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+
 import { makeApiAtoms, provideApi } from "@inventory/client/Api"
+
+import { assertedValue } from "./support"
 
 interface RowServerShape {
   /** The rows, as the server answers them. */

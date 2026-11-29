@@ -6,31 +6,33 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
-import { maxReason, outcomeReasonOf, RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
-import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
-import {
-  OutcomeInsert,
-  OutcomeRow,
-  outcomeInsertOf,
-  Part,
-  clipped,
-  StoredReason,
-  RowNumber,
-  storedOutcome
-} from "@inventory/catalog-host/ImportRows"
-import { maxSaid } from "@inventory/catalog-domain/Review/CellReading.rules"
-import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
-import { DisplayName } from "@inventory/kernel/Text"
-import * as A from "effect/Array"
 import * as Arbitrary from "effect/Arbitrary"
+import * as A from "effect/Array"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
-import * as HashSet from "effect/HashSet"
 import { dual } from "effect/Function"
+import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
+import { RowOutcome, maxReason, outcomeReasonOf } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
+import { maxSaid } from "@inventory/catalog-domain/Review/CellReading.rules"
+import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
+import {
+  OutcomeInsert,
+  OutcomeRow,
+  Part,
+  RowNumber,
+  StoredReason,
+  clipped,
+  outcomeInsertOf,
+  storedOutcome
+} from "@inventory/catalog-host/ImportRows"
+import { DisplayName } from "@inventory/kernel/Text"
 
 const runs = { arbitrary: { runs: 300 } }
 

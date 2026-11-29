@@ -3,9 +3,11 @@
  *
  * @packageDocumentation
  */
-import { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
+
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
+
+import { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
 
 /**
  * The saved draft of a review, who last decided each row, and the revision that decision was saved at: a row decided

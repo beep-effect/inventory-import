@@ -3,10 +3,14 @@
  *
  * @packageDocumentation
  */
-import * as Domain from "@alchemy.run/domain"
-import { Role } from "@inventory/kernel/Role"
+
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
+
+import * as Domain from "@alchemy.run/domain"
+
+import { Role } from "@inventory/kernel/Role"
+
 import type { Actor } from "../Actor/Actor.context.ts"
 import { Change } from "../values/Change.value.ts"
 import * as ImportState from "./Import.state.ts"

@@ -5,21 +5,23 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as Str from "effect/String"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
+
 import { ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
 import { ItemQuery } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import { maxSearch } from "@inventory/catalog-contract/Item/values/ItemSearchText.value"
 import {
+  WordMatch,
   closeMatches,
   contains,
   phrase,
   plan,
   searchWords,
-  WordMatch,
   wordsLeftOut,
   wordsToCheck
 } from "@inventory/catalog-domain/Item/ItemSearch.rules"

@@ -1,6 +1,8 @@
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+
 import { expect, it } from "vitest"
+
 import { stringify, stringifyResult } from "@inventory/ui/Json"
 
 it("writes ordered, nested JSON and omits undefined properties", () => {

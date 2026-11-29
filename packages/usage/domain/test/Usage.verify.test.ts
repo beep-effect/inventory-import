@@ -14,8 +14,7 @@
  *
  * @packageDocumentation
  */
-import { Story } from "@alchemy.run/domain/Story"
-import * as Verify from "@alchemy.run/domain/Verify"
+
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
@@ -26,10 +25,15 @@ import * as Path from "effect/Path"
 import type { BadArgument, PlatformError } from "effect/PlatformError"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
-import { AllowanceTodayAnyone } from "./session.ts"
+
+import { Story } from "@alchemy.run/domain/Story"
+import * as Verify from "@alchemy.run/domain/Verify"
+
 import { UsageServerApi } from "@inventory/usage-domain/Usage.api"
 import { Usage } from "@inventory/usage-domain/Usage.model"
 import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
+
+import { AllowanceTodayAnyone } from "./session.ts"
 
 /**
  * How many commands deep the search goes. Verify's own default is two; three is what the catalog's search runs, and

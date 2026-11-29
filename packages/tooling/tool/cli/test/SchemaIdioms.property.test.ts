@@ -1,6 +1,7 @@
 import { expect, prop } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as S from "effect/Schema"
+
 import {
   SchemaIdiomHint,
   SchemaIdiomHintInput,

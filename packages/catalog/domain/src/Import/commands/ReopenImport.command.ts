@@ -3,9 +3,12 @@
  *
  * @packageDocumentation
  */
-import * as Domain from "@alchemy.run/domain"
+
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+
+import * as Domain from "@alchemy.run/domain"
+
 import { CurrentActor } from "../../Actor/Actor.context.ts"
 import { Session } from "../../Actor/Session.middleware.ts"
 import { Change } from "../../values/Change.value.ts"

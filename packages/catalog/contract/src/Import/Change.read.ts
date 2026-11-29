@@ -4,11 +4,14 @@
  *
  * @packageDocumentation
  */
+
 import { identity } from "effect/Function"
 import * as O from "effect/Option"
-import * as Tuple from "effect/Tuple"
 import * as S from "effect/Schema"
+import * as Tuple from "effect/Tuple"
+
 import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import { Field } from "../values/Field.value.ts"
 import { ChangeSource } from "./values/ChangeSource.value.ts"
 import { Confidence } from "./values/Confidence.value.ts"

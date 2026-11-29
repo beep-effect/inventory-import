@@ -3,12 +3,14 @@
  *
  * @packageDocumentation
  */
+
 import {
-  BetterAuthOperation,
+  BetterAuthConfigError,
   BetterAuthConfigProblem,
   BetterAuthError,
-  BetterAuthConfigError
+  BetterAuthOperation
 } from "@beep/better-auth/BetterAuthError"
+
 import { generatesOnlyValid } from "./support/generatesOnlyValid.ts"
 
 generatesOnlyValid(BetterAuthOperation)("BetterAuthOperation")

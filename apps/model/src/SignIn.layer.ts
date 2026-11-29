@@ -13,24 +13,29 @@
  *
  * @packageDocumentation
  */
-import { BetterAuth as AlchemyBetterAuth } from "@alchemy.run/better-auth/BetterAuth"
-import { Database as AuthDatabase } from "@alchemy.run/better-auth/Database"
-import type { DatabaseService as AuthDatabaseShape } from "@alchemy.run/better-auth/Database"
-import { BetterAuth } from "@beep/better-auth/BetterAuth"
-import type { BetterAuthShape } from "@beep/better-auth/BetterAuth"
-import { BetterAuthError } from "@beep/better-auth/BetterAuthError"
-import { AuthSecret, authSessionOf, resolveAuthSecret } from "@beep/better-auth/BetterAuthSession"
-import type { AuthSession } from "@beep/better-auth/BetterAuthSession"
-import type { D1Database } from "@cloudflare/workers-types"
-import { authRules } from "@inventory/access-host/AuthOptions"
-import { SessionLookupLive } from "@inventory/access-host/SessionLookup"
-import type { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
-import { RuntimeContext } from "alchemy/RuntimeContext"
+
 import * as Config from "effect/Config"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+
+import { BetterAuth as AlchemyBetterAuth } from "@alchemy.run/better-auth/BetterAuth"
+import type { DatabaseService as AuthDatabaseShape } from "@alchemy.run/better-auth/Database"
+import { Database as AuthDatabase } from "@alchemy.run/better-auth/Database"
+import type { D1Database } from "@cloudflare/workers-types"
+import { RuntimeContext } from "alchemy/RuntimeContext"
+
+import type { BetterAuthShape } from "@beep/better-auth/BetterAuth"
+import { BetterAuth } from "@beep/better-auth/BetterAuth"
+import { BetterAuthError } from "@beep/better-auth/BetterAuthError"
+import type { AuthSession } from "@beep/better-auth/BetterAuthSession"
+import { AuthSecret, authSessionOf, resolveAuthSecret } from "@beep/better-auth/BetterAuthSession"
+
+import type { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
+import { authRules } from "@inventory/access-host/AuthOptions"
+import { SessionLookupLive } from "@inventory/access-host/SessionLookup"
+
 import { secretBinding, secureCookiesBinding } from "./Bindings.rules.ts"
 
 /**

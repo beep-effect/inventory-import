@@ -4,8 +4,10 @@
  *
  * @packageDocumentation
  */
-import * as Tuple from "effect/Tuple"
+
 import * as S from "effect/Schema"
+import * as Tuple from "effect/Tuple"
+
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 /** Who made a suggestion: a language model, or a fixed rule. */

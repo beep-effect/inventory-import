@@ -1,8 +1,13 @@
-import { assertTrue } from "@effect/vitest/utils"
-// The table assistant through the real handlers and SQL: the rules with no key, and a scripted model standing where a
-// real one would be. The claims under test are the screen's: who answered is said, an answer naming anything the table
-// does not have is refused whole, and a model's answer leaves one audit line that only its own organization sees.
+/**
+ * The table assistant through the real handlers and SQL: the rules with no key, and a scripted model standing where a
+ * real one would be. The claims under test are the screen's: who answered is said, an answer naming anything the table
+ * does not have is refused whole, and a model's answer leaves one audit line that only its own organization sees.
+ *
+ * @packageDocumentation
+ */
+
 import { expect, layer } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -11,17 +16,20 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import * as TestClock from "effect/testing/TestClock"
-import { Api } from "../../src/api/v1/Api.contract.ts"
-import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
-import { dailyModelCalls } from "@inventory/usage-contract/Allowance/ModelCall.payload"
-import { ModelCallsUsedUp, usedUpWords } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
-import { ModelId } from "@beep/openrouter/OpenRouterModel"
+
 import { ModelPolicy } from "@beep/openrouter/OpenRouterConfig"
+import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
-import { usedUpSentence } from "@inventory/catalog-domain/Assistant/Assistant.handler"
-import { items } from "./support/columns.ts"
-import { as, TypedApp as TestApp, testAppWith } from "./support/app.ts"
+
 import { ViewRequest } from "@inventory/catalog-contract/Assistant/View.payload"
+import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
+import { usedUpSentence } from "@inventory/catalog-domain/Assistant/Assistant.handler"
+import { ModelCallsUsedUp, usedUpWords } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
+import { dailyModelCalls } from "@inventory/usage-contract/Allowance/ModelCall.payload"
+
+import { Api } from "../../src/api/v1/Api.contract.ts"
+import { TypedApp as TestApp, as, testAppWith } from "./support/app.ts"
+import { items } from "./support/columns.ts"
 
 // A request as a client sends it, words and all: what the server refuses is the server's to refuse.
 const request = (prompt: string) => ({

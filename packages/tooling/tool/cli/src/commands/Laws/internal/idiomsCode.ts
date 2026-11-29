@@ -12,7 +12,8 @@
  *   (`// @ts-…`, `/// <reference …>`, `// oxlint-…`, `// eslint-…`), before any statement. A `//` or a `/* *\/` there is
  *   a break in any file. In a source module, no comment there is a break, and so is a JSDoc block with no
  *   `@packageDocumentation`. A comment after an opening `"use client"` is read as a header written in the wrong
- *   place.
+ *   place. A header with no blank line after it is a break too (`docs/standards/imports.md`, IM-2): oxfmt keeps a
+ *   comment with the import under it, so the header would move down when its first import does.
  * - ID-3, a native array method `@effect/tsgo` does not flag: a call of `.includes`, `.slice`, `.at`, `.indexOf`,
  *   `.lastIndexOf`, `.sort`, `.reverse` or `.concat` on any value, and `Array.from(…)` or `Array.of(…)`. The string
  *   methods of the same names are refused by the type-check's `preferEffectString` first, so what passes it and still
@@ -21,16 +22,18 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
 import * as Str from "effect/String"
+
 import type { ListedSource } from "./listed.ts"
 import { nodesOf } from "./shapesCode.ts"
-import { isNode } from "./tryCode.ts"
 import type { Node } from "./tryCode.ts"
+import { isNode } from "./tryCode.ts"
 
 /** What `.length` is compared with to test for emptiness: every comparison. */
 const comparisons: ReadonlyArray<string> = ["===", "!==", "==", "!=", ">", "<", ">=", "<="]
@@ -256,8 +259,12 @@ const isHeader = (comment: Comment): boolean => isJsDoc(comment) && /@packageDoc
 /** Whether a statement is a directive, such as `"use client"`. */
 const isDirectiveStatement = (statement: Node): boolean => P.isString(statement["directive"])
 
-/** Where a test, by its path from the root, is: a `test/` or `tests/` folder, or a `.test.` or `.spec.` file. */
-const isTest = (file: string): boolean =>
+/**
+ * Where a test, by its path from the root, is: a `test/` or `tests/` folder, or a `.test.` or `.spec.` file.
+ *
+ * @example isTest("packages/client/test/SayError.test.ts") // true
+ */
+export const isTest = (file: string): boolean =>
   /(?:^|\/)(?:test|tests|__tests__)\//.test(file) || /\.(?:test|spec)\.[cm]?[jt]sx?$/.test(file)
 
 /** A tool's configuration file: `vite.config.ts`, `vitest.config.ts`, `oxlint.config.ts` and the like. */
@@ -276,7 +283,8 @@ const isVendoredUi = (file: string): boolean =>
 export const isSourceModule = (file: string): boolean => !isTest(file) && !isConfig(file) && !isVendoredUi(file)
 
 /**
- * The offset of a file's header that breaks I3, or of its first line when a source module has none.
+ * The offset of a file's header that breaks I3, of its first line when a source module has none, or of the header's
+ * end when no blank line follows it (IM-2).
  *
  * @example headersBroken(program, { file: "a.ts", source: "// a\nexport {}", comments }) // [0]
  */
@@ -293,10 +301,18 @@ export const headersBroken: {
   const firstStatement = O.match(A.head(statements), { onNone: () => read.source.length, onSome: (s) => s.start })
   const source = isSourceModule(read.file)
   return O.match(A.head(before(firstStatement)), {
-    onSome: (opening) => (isHeader(opening) || (!source && isJsDoc(opening)) ? [] : [opening.start]),
+    onSome: (opening) =>
+      isHeader(opening) ? blankAfter(read.source, opening) : !source && isJsDoc(opening) ? [] : [opening.start],
     onNone: () => misplacedHeader({ statements, comments: before, firstStatement, source, length: read.source.length })
   })
 })
+
+/** A header's end, when the line after it is not blank and the file goes on (IM-2). */
+const blankAfter = (source: string, header: Comment): ReadonlyArray<number> => {
+  const end = header.start + Str.length(header.value) + 4
+  const rest = Str.slice(end)(source)
+  return Str.isEmpty(Str.trim(rest)) || /^[ \t]*\r?\n[ \t]*\r?\n/.test(rest) ? [] : [end]
+}
 
 /** No comment before the first statement: one that follows an opening "use client" is a header in the wrong place. */
 const misplacedHeader = (file: {

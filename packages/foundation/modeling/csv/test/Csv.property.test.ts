@@ -4,17 +4,22 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
 import { assertFailure, assertSuccess } from "@effect/vitest/utils"
-import * as A from "effect/Array"
 import * as Arbitrary from "effect/Arbitrary"
+import * as A from "effect/Array"
+import * as ByteSize from "effect/ByteSize"
 import * as Effect from "effect/Effect"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
+
 import { Csv } from "@beep/csv/Csv"
+import { CsvFatal, InvalidUtf8, StrayQuote, UnterminatedQuote } from "@beep/csv/CsvDiagnostic"
+import { CsvParseError } from "@beep/csv/CsvError"
 import {
   CsvDelimiter,
   CsvDetectEncoding,
@@ -24,13 +29,11 @@ import {
   CsvTerminator,
   CsvWriteOptions
 } from "@beep/csv/CsvOptions"
-import { CsvParseError } from "@beep/csv/CsvError"
-import { CsvFatal, InvalidUtf8, StrayQuote, UnterminatedQuote } from "@beep/csv/CsvDiagnostic"
-import { SNIFF_WINDOW } from "../src/internal/sniff.ts"
-import type { CsvRecord } from "@beep/csv/CsvTable"
 import { CsvTextSpan } from "@beep/csv/CsvPosition"
-import * as ByteSize from "effect/ByteSize"
+import type { CsvRecord } from "@beep/csv/CsvTable"
 import { CsvRecordSlice, CsvTable } from "@beep/csv/CsvTable"
+
+import { SNIFF_WINDOW } from "../src/internal/sniff.ts"
 
 const runs = { arbitrary: { runs: 200 } }
 const readWith = (delimiter: CsvDelimiter) => CsvReadOptions.make({ delimiter: CsvFixedDelimiter.make({ delimiter }) })

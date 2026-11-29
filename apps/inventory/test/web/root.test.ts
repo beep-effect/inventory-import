@@ -4,14 +4,17 @@
  *
  * @packageDocumentation
  */
-import * as A from "effect/Array"
+
 import { describe, expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Str from "effect/String"
+
 import * as React from "react"
 import { vi } from "vitest"
+
 import mainSource from "../../src/web/web.main.tsx?raw"
-import { openPage, signedInAs, pageStart } from "./support/page.ts"
+import { openPage, pageStart, signedInAs } from "./support/page.ts"
 
 vi.mock("sonner", () => ({
   Toaster: () => null,

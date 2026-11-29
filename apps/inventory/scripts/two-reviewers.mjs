@@ -22,18 +22,23 @@
  *
  * @packageDocumentation
  */
+
 import { spawn, spawnSync } from "node:child_process"
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { createServer } from "node:net"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Formatter from "effect/Formatter"
 import * as O from "effect/Option"
 import * as Runtime from "effect/Runtime"
 import * as Str from "effect/String"
+
 import { chromium } from "playwright-core"
+
 import { TwoReviewersFailed } from "./TwoReviewers.errors.ts"
 
 const app = join(dirname(fileURLToPath(import.meta.url)), "..")
@@ -59,7 +64,7 @@ const untouched = { name: "Poly Label Roll", sku: "GZN-1338" }
 const marcusDate = "2024-06-04"
 
 /** A failed step, as the failure the last line prints. */
-const failed = (cause) => new TwoReviewersFailed({ message: String(cause) })
+const failed = (cause) => new TwoReviewersFailed({ message: Formatter.format(cause) })
 /** A platform's Promise, as an Effect: every call to the browser goes through it. */
 const tried = (promise) => Effect.tryPromise({ try: promise, catch: failed })
 

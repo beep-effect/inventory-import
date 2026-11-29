@@ -1,10 +1,14 @@
-import { assertDefined, assertNone } from "@effect/vitest/utils"
-import { assertedValue } from "./support"
-// Reads belong to one member and organization (Benjamin: "Keyed reads, and drop them on sign-out"). A sign-out lets go
-// of every read held, at once: none is left in the held map nor in the registry, and the next person to sign in on the
-// tab starts from the skeleton and never sees the first one's rows. A switch of organization keeps the person's reads
-// for the organization they left, so switching back shows its rows at once.
+/**
+ * Reads belong to one member and organization (Benjamin: "Keyed reads, and drop them on sign-out"). A sign-out lets go
+ * of every read held, at once: none is left in the held map nor in the registry, and the next person to sign in on the
+ * tab starts from the skeleton and never sees the first one's rows. A switch of organization keeps the person's reads
+ * for the organization they left, so switching back shows its rows at once.
+ *
+ * @packageDocumentation
+ */
+
 import { describe, expect, it } from "@effect/vitest"
+import { assertDefined, assertNone } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
@@ -13,11 +17,14 @@ import * as O from "effect/Option"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
-import { Member } from "@inventory/kernel/Member"
-import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
-import { DisplayName } from "@inventory/kernel/Text"
+
 import { forgetReads, heldReadMembers, makeApiAtoms, provideApi } from "@inventory/client/Api"
 import { provideMember } from "@inventory/client/MemberAtoms"
+import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import { Member } from "@inventory/kernel/Member"
+import { DisplayName } from "@inventory/kernel/Text"
+
+import { assertedValue } from "./support"
 
 interface RowServerShape {
   /** The rows, as the server answers them. */

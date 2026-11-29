@@ -4,10 +4,12 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
-import * as O from "effect/Option"
 import * as Arbitrary from "effect/Arbitrary"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
+
 import { passwordToVerify } from "@inventory/access-domain/Session/StagePassword.rules"
 
 const repository = "local-test-password"

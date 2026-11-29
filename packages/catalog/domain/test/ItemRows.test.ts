@@ -11,11 +11,8 @@
  *
  * @packageDocumentation
  */
-import * as InMemory from "@alchemy.run/domain/InMemory"
-import type { ConsistencyTimeout } from "@alchemy.run/domain/View"
+
 import { describe, expect, it } from "@effect/vitest"
-import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { RuntimeContext } from "alchemy/RuntimeContext"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -23,21 +20,28 @@ import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
-import { CatalogApi } from "../src/Catalog.api.ts"
+
+import * as InMemory from "@alchemy.run/domain/InMemory"
+import type { ConsistencyTimeout } from "@alchemy.run/domain/View"
+import { RuntimeContext } from "alchemy/RuntimeContext"
+
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { Actor } from "@inventory/catalog-domain/Actor/Actor.context"
 import { Catalog, CatalogHandlers } from "@inventory/catalog-domain/Catalog.model"
+import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
+import { Item } from "@inventory/catalog-domain/Item/Item.aggregate"
+import type { ItemRowsState } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+import { ItemRowsMemory, itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+import { ItemRow, ReplacedCopy } from "@inventory/catalog-domain/Item/ItemRowStore.port"
 import * as ItemCreated from "@inventory/catalog-domain/Item/events/ItemCreated.event"
 import * as ItemRemoved from "@inventory/catalog-domain/Item/events/ItemRemoved.event"
 import * as ItemReplaced from "@inventory/catalog-domain/Item/events/ItemReplaced.event"
 import * as ItemRestored from "@inventory/catalog-domain/Item/events/ItemRestored.event"
-import { Item } from "@inventory/catalog-domain/Item/Item.aggregate"
-import type { ItemRowsState } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
-import { itemRowsMemory, ItemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
-import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
-import { ItemRow, ReplacedCopy } from "@inventory/catalog-domain/Item/ItemRowStore.port"
+
+import { CatalogApi } from "../src/Catalog.api.ts"
 import type { ItemRowsInput } from "../src/Item/ItemRows.projection.ts"
 import { ItemRows, ItemRowsLive } from "../src/Item/ItemRows.projection.ts"
 import { itemKeyOf } from "../src/Item/ItemText.schema.ts"
-import { Actor } from "@inventory/catalog-domain/Actor/Actor.context"
 import { EveryoneStillIn, sessionAs } from "./session.ts"
 
 const ana = Actor.make({ organizationId: "org_prairie", memberId: "ana", role: "editor", agent: O.none() })

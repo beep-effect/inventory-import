@@ -10,11 +10,14 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+
+import type { SettingSource, StagePlan, TestPassword } from "./Stage.schema.ts"
 import {
   AccessEmails,
   CollectorAddress,
@@ -24,16 +27,15 @@ import {
   PersonalStageName,
   PreviewPlan,
   PreviewStageName,
-  production,
   ProductionPlan,
   ProductionStageName,
   StageKind,
   StagingPlan,
   StagingStageName,
   TestPlan,
-  TestStageName
+  TestStageName,
+  production
 } from "./Stage.schema.ts"
-import type { SettingSource, StagePlan, TestPassword } from "./Stage.schema.ts"
 import { $InfraId } from "./internal/identity.ts"
 
 const $I = $InfraId.create("StagePlan")

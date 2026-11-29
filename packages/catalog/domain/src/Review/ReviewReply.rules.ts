@@ -3,15 +3,17 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as S from "effect/Schema"
+
 import type * as GroupState from "../Group/Group.state.ts"
 import type * as GroupDecided from "../Group/events/GroupDecided.event.ts"
 import type * as GroupUndone from "../Group/events/GroupUndone.event.ts"
+import type * as ImportState from "../Import/Import.state.ts"
 import * as ActCounted from "../Import/events/ActCounted.event.ts"
 import * as GroupCounted from "../Import/events/GroupCounted.event.ts"
-import type * as ImportState from "../Import/Import.state.ts"
 import type * as RowState from "../Row/Row.state.ts"
 import type * as RowDecided from "../Row/events/RowDecided.event.ts"
 import type * as StepUndone from "../Row/events/StepUndone.event.ts"
