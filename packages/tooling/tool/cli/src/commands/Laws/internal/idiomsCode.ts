@@ -168,17 +168,25 @@ export const nativeArrayCalls: {
 } = dual(2, (program: Node, read: ListedSource): ReadonlyArray<number> => {
   if (!isTypeScript(read.file)) return []
   const modules = namespaceImports(program)
-  return A.flatMap(nodesOf(program), (node): ReadonlyArray<number> => {
-    if (node.type !== "CallExpression") return []
-    const callee = bare(node["callee"])
-    if (!isNode(callee) || callee.type !== "MemberExpression" || callee["computed"] === true) return []
-    const property = callee["property"]
-    const object = bare(callee["object"])
-    if (isNamed(object, modules) || isGuards(object)) return []
-    if (isNamed(property, nativeArrayMethods)) return [node.start]
-    return isNamed(property, nativeArrayStatics) && isNamed(object, ["Array"]) ? [node.start] : []
-  })
+  return A.flatMap(nodesOf(program), (node): ReadonlyArray<number> =>
+    A.some(memberCallees(node), (callee) => isNativeArrayMember(callee, modules)) ? [node.start] : []
+  )
 })
+
+/** A call's callee when it is a plain member (`x.name`, `x?.name`), none for a computed one or any other node. */
+const memberCallees = (node: Node): ReadonlyArray<Node> => {
+  if (node.type !== "CallExpression") return []
+  const callee = bare(node["callee"])
+  return isNode(callee) && callee.type === "MemberExpression" && callee["computed"] !== true ? [callee] : []
+}
+
+/** A member ID-3 refuses: one of the list methods on a value, or `Array.from`/`Array.of`; never a module's function. */
+const isNativeArrayMember = (callee: Node, modules: ReadonlyArray<string>): boolean => {
+  const property = callee["property"]
+  const object = bare(callee["object"])
+  if (isNamed(object, modules) || isGuards(object)) return false
+  return isNamed(property, nativeArrayMethods) || (isNamed(property, nativeArrayStatics) && isNamed(object, ["Array"]))
+}
 
 /** `X.guards`: a tagged union's guards, keyed by its case names, so `X.guards.sort(…)` tests for the `sort` case. */
 const isGuards = (object: unknown): boolean =>
