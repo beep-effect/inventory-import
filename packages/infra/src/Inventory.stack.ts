@@ -13,7 +13,12 @@
  */
 import * as Cloudflare from "@alchemy.run/cloudflare"
 import * as DomainCloudflare from "@alchemy.run/domain/Cloudflare"
-import ModelWorker, { ModelWorkerCollector, ModelWorkerEnv, modelWorkerEnv } from "@inventory/model-app/Worker"
+import ModelWorker, {
+  Collector,
+  ModelWorkerCollector,
+  ModelWorkerEnv,
+  modelWorkerEnv
+} from "@inventory/model-app/Worker"
 import * as Alchemy from "alchemy"
 import * as Secrets from "alchemy/Secrets"
 import * as Output from "alchemy/Output"
@@ -189,7 +194,10 @@ export const inventory = Effect.gen(function* () {
   const dev = yield* Alchemy.ALCHEMY_DEV
   const models = yield* ModelWorker.pipe(
     Effect.provideService(ModelWorkerEnv, modelWorkerEnv({ database, secret: signInSecret.text, secureCookies: !dev })),
-    Effect.provideService(ModelWorkerCollector, modelCollectorFor(sendsTo))
+    Effect.provideService(
+      ModelWorkerCollector,
+      O.map(modelCollectorFor(sendsTo), (to) => Collector.make(to, { disableChecks: true }))
+    )
   )
 
   const website = yield* Cloudflare.Website.Vite("Website", {

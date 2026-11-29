@@ -1,5 +1,6 @@
 /**
- * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 4); no longer as its registry has it.
+ * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 4), and its native Map of
+ * files to an ordered list (collections:check, 2026-11-29); no longer as its registry has it.
  * One `FileUpload` on screen is one instance, made for its `useId` (`fileUploadInstance`) and let go a second after
  * nothing reads it: its store (the files with their progress and status, the drag-over and invalid flags) is an atom
  * the instance holds mounted, and its handlers are made once with it and read, when they run, the props of the latest
@@ -123,9 +124,12 @@ interface FileState {
   readonly status: "idle" | "uploading" | "error" | "success"
 }
 
-/** What a selector of `useFileUpload` reads. The files are a new map at each change, never changed in place. */
+/**
+ * What a selector of `useFileUpload` reads. The files are a new list at each change, never changed in place, in the
+ * order they were added, each `File` held once and found by reference.
+ */
 interface StoreState {
-  readonly files: ReadonlyMap<File, FileState>
+  readonly files: ReadonlyArray<FileState>
   readonly dragOver: boolean
   readonly invalid: boolean
 }
@@ -142,7 +146,7 @@ interface Stored extends StoreState {
   readonly synced: O.Option<Synced>
 }
 
-const nothingStored: Stored = { files: new Map(), dragOver: false, invalid: false, synced: O.none() }
+const nothingStored: Stored = { files: [], dragOver: false, invalid: false, synced: O.none() }
 
 // Local change: the store's actions as a tagged union, so the reducer branches with `StoreAction.match` (every action
 // named, checked by the compiler), not a `switch`. An action is still written as a plain object.
@@ -174,26 +178,30 @@ type StoreAction = typeof StoreAction.Type
 const ProgressVariant = LiteralKit(["linear", "circular", "fill"])
 
 /** The files in the order they were added. */
-function fileListOf(files: ReadonlyMap<File, FileState>) {
-  return Array.from(files.keys())
+function fileListOf(files: ReadonlyArray<FileState>) {
+  return files.map((fileState) => fileState.file)
+}
+
+/** The state of one file, found by reference, or undefined when it is not held. */
+function stateOf(files: ReadonlyArray<FileState>, file: File) {
+  return files.find((fileState) => fileState.file === file)
 }
 
 /** `files` with one file's state put in, at its place or at the end. */
-function withFileState(files: ReadonlyMap<File, FileState>, next: FileState): ReadonlyMap<File, FileState> {
-  return new Map(files).set(next.file, next)
+function withFileState(files: ReadonlyArray<FileState>, next: FileState): ReadonlyArray<FileState> {
+  return files.some((fileState) => fileState.file === next.file)
+    ? files.map((fileState) => (fileState.file === next.file ? next : fileState))
+    : [...files, next]
 }
 
 /**
  * `files` made to hold exactly `list`, as upstream's `SET_FILES` did: a file kept keeps its state and its place, a
  * file not held yet comes after them, ready to upload.
  */
-function withFilesSetTo(files: ReadonlyMap<File, FileState>, list: ReadonlyArray<File>): ReadonlyMap<File, FileState> {
-  const next = new Map<File, FileState>()
-  for (const [file, fileState] of files) {
-    if (list.includes(file)) next.set(file, fileState)
-  }
+function withFilesSetTo(files: ReadonlyArray<FileState>, list: ReadonlyArray<File>): ReadonlyArray<FileState> {
+  const next = files.filter((fileState) => list.includes(fileState.file))
   for (const file of list) {
-    if (!next.has(file)) next.set(file, { file, progress: 0, status: "idle" })
+    if (stateOf(next, file) === undefined) next.push({ file, progress: 0, status: "idle" })
   }
   return next
 }
@@ -212,7 +220,7 @@ function settle(stored: Stored, drawn: Drawn): Stored {
   let files = stored.files
   if (drawn.value !== undefined) {
     files = withFilesSetTo(files, drawn.value)
-  } else if (drawn.defaultValue && A.isReadonlyArrayNonEmpty(drawn.defaultValue) && !files.size) {
+  } else if (drawn.defaultValue && A.isReadonlyArrayNonEmpty(drawn.defaultValue) && A.isReadonlyArrayEmpty(files)) {
     files = withFilesSetTo(files, drawn.defaultValue)
   }
   return {
@@ -318,6 +326,10 @@ function makeInstance(id: string, registry: AtomRegistry.AtomRegistry): Instance
   const madeUrls = MutableHashSet.empty<string>()
   const invalidResets = MutableHashSet.empty<ReturnType<typeof setTimeout>>()
   let frame = 0
+  // The frames that start an accepted batch's upload, cancelled when the instance is let go.
+  const uploadFrames = MutableHashSet.empty<number>()
+  // Set by `release`: a progress report after it schedules nothing.
+  let released = false
 
   const settled = (stored: Stored) =>
     keepSettled([stored, drawn.current.value, drawn.current.defaultValue, drawn.current.invalid], () =>
@@ -338,13 +350,13 @@ function makeInstance(id: string, registry: AtomRegistry.AtomRegistry): Instance
     const props = drawn.current
     return StoreAction.match(action, {
       ADD_FILES: (action) => {
-        let files = state.files
+        // One copy for the batch, so a picker given many files copies its list once, not once a file.
+        const files = [...state.files]
         for (const file of action.files) {
-          files = withFileState(files, {
-            file,
-            progress: 0,
-            status: "idle"
-          })
+          const fresh: FileState = { file, progress: 0, status: "idle" }
+          const at = files.findIndex((fileState) => fileState.file === file)
+          if (at >= 0) files[at] = fresh
+          else files.push(fresh)
         }
 
         if (props.onValueChange) {
@@ -358,7 +370,7 @@ function makeInstance(id: string, registry: AtomRegistry.AtomRegistry): Instance
       },
 
       SET_PROGRESS: (action) => {
-        const fileState = state.files.get(action.file)
+        const fileState = stateOf(state.files, action.file)
         if (!fileState) return state
         return {
           ...state,
@@ -371,7 +383,7 @@ function makeInstance(id: string, registry: AtomRegistry.AtomRegistry): Instance
       },
 
       SET_SUCCESS: (action) => {
-        const fileState = state.files.get(action.file)
+        const fileState = stateOf(state.files, action.file)
         if (!fileState) return state
         return {
           ...state,
@@ -384,7 +396,7 @@ function makeInstance(id: string, registry: AtomRegistry.AtomRegistry): Instance
       },
 
       SET_ERROR: (action) => {
-        const fileState = state.files.get(action.file)
+        const fileState = stateOf(state.files, action.file)
         if (!fileState) return state
         return {
           ...state,
@@ -399,8 +411,7 @@ function makeInstance(id: string, registry: AtomRegistry.AtomRegistry): Instance
       REMOVE_FILE: (action) => {
         revokeUrlOf(action.file)
 
-        const files = new Map(state.files)
-        files.delete(action.file)
+        const files = state.files.filter((fileState) => fileState.file !== action.file)
 
         if (props.onValueChange) {
           props.onValueChange(fileListOf(files))
@@ -417,14 +428,14 @@ function makeInstance(id: string, registry: AtomRegistry.AtomRegistry): Instance
       },
 
       CLEAR: () => {
-        for (const file of state.files.keys()) {
-          revokeUrlOf(file)
+        for (const fileState of state.files) {
+          revokeUrlOf(fileState.file)
         }
 
         if (props.onValueChange) {
           props.onValueChange([])
         }
-        return { ...state, files: new Map(), invalid: false }
+        return { ...state, files: [], invalid: false }
       }
     })
   }
@@ -437,7 +448,7 @@ function makeInstance(id: string, registry: AtomRegistry.AtomRegistry): Instance
   }
 
   const onProgress = (file: File, progress: number) => {
-    if (frame) return
+    if (released || frame) return
     frame = requestAnimationFrame(() => {
       frame = 0
       dispatch({
@@ -506,7 +517,7 @@ function makeInstance(id: string, registry: AtomRegistry.AtomRegistry): Instance
     let invalid = false
 
     if (maxFiles) {
-      const currentCount = current().files.size
+      const currentCount = current().files.length
       const remainingSlotCount = Math.max(0, maxFiles - currentCount)
 
       if (remainingSlotCount < filesToProcess.length) {
@@ -609,9 +620,14 @@ function makeInstance(id: string, registry: AtomRegistry.AtomRegistry): Instance
       }
 
       if (props.onUpload) {
-        requestAnimationFrame(() => {
+        // The upload starts in the next frame only if the picker is still on screen: an `onAccept` that closed it
+        // took its input away, and nothing is sent for a picker the person no longer sees.
+        const start = requestAnimationFrame(() => {
+          MutableHashSet.remove(uploadFrames, start)
+          if (released || inputRef.current === null) return
           void onFilesUpload(acceptedFiles)
         })
+        MutableHashSet.add(uploadFrames, start)
       }
     }
   }
@@ -633,6 +649,9 @@ function makeInstance(id: string, registry: AtomRegistry.AtomRegistry): Instance
   }
 
   const release = () => {
+    released = true
+    for (const start of uploadFrames) cancelAnimationFrame(start)
+    MutableHashSet.clear(uploadFrames)
     for (const reset of invalidResets) clearTimeout(reset)
     MutableHashSet.clear(invalidResets)
     if (frame) cancelAnimationFrame(frame)
@@ -1014,7 +1033,7 @@ function FileUploadList(props: FileUploadListProps) {
   const { className, orientation = "vertical", asChild, forceMount, ...listProps } = props
 
   const context = useFileUploadContext(LIST_NAME)
-  const fileCount = useSelected(context, (state) => state.files.size)
+  const fileCount = useSelected(context, (state) => state.files.length)
   const shouldRender = forceMount || fileCount > 0
 
   if (!shouldRender) return null
@@ -1055,12 +1074,9 @@ function FileUploadItem(props: FileUploadItemProps) {
   const messageId = `${id}-message`
 
   const context = useFileUploadContext(ITEM_NAME)
-  const fileState = useSelected(context, (state) => state.files.get(value))
-  const fileCount = useSelected(context, (state) => state.files.size)
-  const fileIndex = useSelected(context, (state) => {
-    const files = Array.from(state.files.keys())
-    return files.indexOf(value) + 1
-  })
+  const fileState = useSelected(context, (state) => stateOf(state.files, value))
+  const fileCount = useSelected(context, (state) => state.files.length)
+  const fileIndex = useSelected(context, (state) => state.files.findIndex((fileState) => fileState.file === value) + 1)
 
   if (!fileState) return null
 
@@ -1356,7 +1372,7 @@ function FileUploadClear(props: FileUploadClearProps) {
   const { asChild, forceMount, disabled, onClick: onClickProp, ...clearProps } = props
 
   const context = useFileUploadContext(CLEAR_NAME)
-  const fileCount = useSelected(context, (state) => state.files.size)
+  const fileCount = useSelected(context, (state) => state.files.length)
 
   const isDisabled = disabled || context.drawn.disabled
 

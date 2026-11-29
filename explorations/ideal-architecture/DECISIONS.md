@@ -18,7 +18,12 @@ Answered decisions move below with the date, the answer and how to reverse it.
 | 13 | A second vendor for confidence scores? | Not until a labelled calibration run shows a gain (at odds with "ai-typesafe confidence" on his list of wanted items; see "core, reversed"; asked again as decisions 45 to 47 of the alchemy-domain brief) | 03 §7.3 |
 | 16 | MCP for agents? | Own tools: reads plus proposal-only writes that need approval (asked again as decisions 50 and 51 of the alchemy-domain brief) | 01 §3 |
 
-### Round four: shipping (answered 2026-11-19, entries "infra I1" to "infra I9" below)
+Both are deferred, not open here: each was handed to the alchemy-domain brief (13 as its decisions 45 to 47, 16 as
+50 and 51), which asks it when its move opens. No goal of this packet waits on either (2026-11-29, "graduation").
+
+## Answered
+
+### Round four: shipping (answered 2026-11-19, entries "infra I1" to "infra I9" below; moved out of Open on 2026-11-29)
 
 | # | Question | Recommendation | Source |
 | --- | --- | --- | --- |
@@ -29,8 +34,6 @@ Answered decisions move below with the date, the answer and how to reverse it.
 | 22 | Model keys outside production? | None | 02 §10.8 |
 | 23 | Email through Resend now? | Not now | 02 §10.9 |
 | 24 | Repository rules as code? | Yes, in a workstation-only stack | 02 §10.12 |
-
-## Answered
 
 ### 2026-11-18 — core (reversed 2026-11-19 by "core, reversed")
 
@@ -86,6 +89,40 @@ Question: where do packets live and what gates a goal? Answer: `explorations/` a
 checked by `docs:check`. `goals/workspace-and-strictness` is accepted as opened; every later goal needs a `BRIEF.md`
 and Benjamin's "the brief matches" first. Rejected were no sign-off gate and moving packets under `docs/`. Reverse:
 move the folders and the check's roots.
+
+### 2026-11-29 — graduation
+
+"lets graduate all exploration packets." Question: what does graduating this packet mean, when every step of its
+order of work has a goal and its DECISIONS.md is where every architecture-wide round is logged? Answer: graduated,
+and the log stays. I chose; the agent recommended the same. Status and stage are `graduated`; `goals:` lists the
+eighteen goals whose `from:` names this packet; this file stays the binding architecture log, where the rounds of
+those goals and new repository-wide rules keep being logged, as alchemy-domain's does after its graduation. Nothing
+is moved, so no link breaks. Rejected: graduating and freezing this log, with a new exploration for later direction
+questions; keeping the packet `active` and letting goals open under an active packet. Reverse: set `status: active`
+and `stage: shape` again.
+
+### 2026-11-29 — goals without a brief
+
+Question: ten of this packet's goals (alchemy-uptake, ci-speed, defaults-at-boundaries, defaults-closeout,
+focus-and-friction, person-session, shape-rules, idiom-rules, import-organization, and steps 0 to 2's
+workspace-and-strictness, accepted by "packets") have no brief and no "the brief matches", and so do
+module-kinds-everywhere, party-slice, quality and package-quality-loop elsewhere. Each was opened by a request of mine
+or by a logged decision. Answer: the rule is amended. I chose; the agent recommended the same. A goal I ask for by
+name, or that a logged decision opens, is valid without a brief when its SPEC cites that request or decision. A
+packet's `goals:` lists every goal whose `from:` names it, and its README says which came from a brief.
+`goals/README.md` and the Graduation section of `explorations/README.md` say so. This amends "packets" (2026-11-18),
+which asked a brief of every goal after workspace-and-strictness. Rejected: writing briefs after the fact for each;
+exempting only the goals that are done and stopping the active ones for a brief. Reverse: remove the sentence from
+both READMEs; the goals opened under it stand.
+
+### 2026-11-29 — the briefs signed as written
+
+Question: two briefs I signed lack parts the Graduation rule names (BRIEF-atoms.md has no Appetite, Sketch or Map;
+BRIEF-tooling-cli.md no Sketch, Rabbit holes, No-gos or Map), and the Maps of BRIEF-xlsx.md and BRIEF-infra.md have
+no NET-NEW marks or first-slice sentence; all four goals are built or being built. Answer: they stand as signed. I
+chose; the agent recommended the same. Each brief gets one dated status line at its top and nothing else; the goal
+is the proof. A signed brief is not rewritten after the fact. Rejected: backfilling the missing parts from the goals'
+PLANs, which would ask me to sign each again. Reverse: write the missing parts and ask for "the brief matches" again.
 
 ### 2026-11-18 — CSV scope
 
@@ -2441,9 +2478,9 @@ to R6. His words:
 - "Also all Struct schemas should use the S.Opaque standard" (R6).
 
 Rationale: the agent recommended the same. It added a check against a hand-written `Encoded` drifting from its
-schema, which is open question 1 of the goal. Rejected: nothing was put to him as an alternative. Open: the goal's
+schema, which is open question 1 of the goal. Rejected: nothing was put to him as an alternative. The goal's
 questions 1 to 5 (how `Encoded` is written, static twins under R1, R3's exceptions, a tagged union's cases,
-R6's reach).
+R6's reach) were answered in rounds one and two, below.
 Reverse: delete a law and its ledger, and take its rule out of the standards. Code already written to a rule stays
 valid.
 
@@ -2777,6 +2814,26 @@ Answer: I chose each; the agent recommended the same each time.
 Reverse: middleware, delete the four entries and teach the law to read the middleware's class. Lock, write the three
 return types and run the lock's write. `InfraStage`, wrap the plan and change each reader.
 
+### 2026-11-29 — shape rules, round six: the catalog's locked rules, four more middleware services
+
+Question: 24 places from wave C2 (catalog domain, `apps/model`) that cannot follow R1 or R2 without changing what
+the code does.
+Answer: I chose each; the agent recommended the same each time.
+
+- The 20 rules of the catalog's five `*.transition.ts` files (`Import` 3, `Deciding` 4, `DecidingGroup` 3,
+  `Undoing` 6, `UndoingGroup` 4) whose source text `test/Catalog.lock.json` stores are R2 exceptions, as round
+  five's `Allowance.transition.ts`: the proved rules and their lock stay as they are. Rejected: writing their return
+  types and locking the catalog again, which breaks the goal's "no lock file changed"; leaving them in the ledger,
+  which could then never be deleted.
+- Four more layers that build the `Session` RpcMiddleware, whose value is one function with no members, are R1
+  exceptions, as round five's four: catalog domain's `test/session.ts` (`sessionAs`, `noSession`), `apps/model`'s
+  `src/Session.layer.ts` (`UsageSession`) and `test/support/binding.ts`. The two in `apps/model` were asked again by
+  the session of its own lane (#150), with the same answer, and merged first as #163; this entry folds that one in.
+  Rejected: teaching `service-shape:check` to leave out every service whose shape is a function type.
+
+Reverse: lock, write the 20 return types and run the catalog lock's write. Middleware, delete the four entries and
+teach the law to read a function-typed service.
+
 ### 2026-11-29 — the type-check profile's mirror of beep-effect
 
 Question: how is the root `tsconfig.base.json` kept equal to beep-effect's after an `@effect/tsgo` bump? Answer: by
@@ -2978,3 +3035,285 @@ Answer: I chose each; the agent recommended the same each time.
 
 Reverse: timing, nothing to reverse. Hook, drop oxfmt from it. `@/`, add the extension and teach the law. Pin, put
 the caret back.
+
+### 2026-11-29 — idiom rules, round three: the places step 6 left
+
+Question: the step 6 sweep (#139) left six emptiness tests it could not change on its own. Four are inside rule
+bodies that `packages/catalog/model/test/Catalog.lock.json` stores as source text: `Item.transition.ts:105` and
+`Undoing.transition.ts:242`, `:243` and `:255`. Two are a `.length` on a value that is neither a list nor a text, which
+a syntactic law cannot tell apart: `CellReading.rules.ts:260` (an item's measured length) and csv's
+`internal/machine.ts:459` (a `MutableList`'s count). Answer: I chose each; the agent recommended the same each time.
+
+- The four lock-held places become predicates, and `Catalog.lock.json` is written again in the same commit. No rule's
+  outcome changes; the lock's diff is those source lines only. Rejected: named exceptions for them; leaving them in the
+  ledger until a rule changes for another reason.
+- The two non-list places are named exceptions in `empty-checks:check`'s source, each with its file, one place and
+  its reason, so the ledger can be emptied and deleted. Rejected: rewriting the code to dodge the syntax
+  (destructuring `length`, a local count), which would meet the law without meeting the rule.
+
+Reverse: lock, write the four comparisons back and the lock again. Exceptions, remove them from `emptyChecksSpec` in
+`packages/tooling/tool/cli/src/commands/Laws/IdiomRules.check.ts` and give the two files back to a ledger.
+
+### 2026-11-29 — Effect's collections, round one: one law over every file, the kit included, types too
+
+Question: the ban on the native `Map` and `Set` lived in five nested oxlint configs (`.oxlintrc.web.jsonc`, csv,
+xlsx, infra, the cli) as `no-restricted-globals`. Every domain, contract, host, driver, the kernel, `apps/model`, the
+ontology, patches and every `scripts/` folder was unguarded, no rule saw a type (`ReadonlyMap<K, V>`), and the vendored
+kit (`packages/ui/src/components`, ten files, about thirty places) and two `.mjs` scripts still used them. Answer: I
+chose each; the agent recommended the same each time.
+
+- One law, `collections:check` (`bun run beep laws collections [file…]`), on the listed-law frame of the idiom laws:
+  it reads every code file git would commit, scripts and `.mjs` included, with no ledger and only named exceptions,
+  each mine to add. The five oxlint blocks are removed, so the rule has one home. Rejected: keeping oxlint beside it
+  (two places to keep in step); one root oxlint config over the tree (it cannot see a type).
+- It refuses values and types: `new Map` and `new Set`, `Map(…)` and `Set(…)`, `Map.groupBy`, `globalThis.Map`, and
+  the types `Map`, `Set`, `ReadonlyMap` and `ReadonlySet` anywhere. `WeakMap` and `WeakSet` stay: Effect has no weak
+  collection. Rejected: values only.
+- The vendored kit is held and migrated, as it was for atoms; each changed file says so on its first line. Rejected:
+  leaving the kit exempt.
+
+Reverse: give the kit back to `leftOut` in `CollectionsSpec`, or delete the law and restore the five oxlint blocks
+from this commit's parent.
+
+### 2026-11-29 — Effect's collections, round two: Oxigraph's solutions
+
+Question: `packages/ontology/test/support/ask.ts:33` guards a query result from Oxigraph, which returns each SPARQL
+solution as a native `Map`; the guard names `ReadonlyMap<string, { value: string }>`. It is the one place a library
+hands us a native collection. Answer: I chose a named exception in `collectionsSpec`, one place with its reason; the
+agent recommended the same. Rejected: a structural type in the guard and a copy into a `HashMap`, which meets the law
+without saying what Oxigraph returns (as round three of the idiom rules rejected dodging the syntax).
+
+Reverse: remove the exception from `collectionsSpec` in `packages/tooling/tool/cli/src/commands/Laws/Collections.check.ts`
+and convert the solution at the edge.
+### 2026-11-29 — no `throw` statement, repository wide
+
+"I thought we had configured @effect/tsgo correctly but it appears we have not as I found
+packages/catalog/web/src/Catalog.runtime.ts#L58 [`throw new Error("configureCatalog was not called …")`]. @effect/tsgo
+has a diagnostic which bans global error. Do an audit of our configuration and ensure that we have @effect/tsgo
+properly configured so that such things are caught in every package in the application."
+
+The audit: the profile is right and runs everywhere. A probe (`Effect.fail(new Error("probe"))`) was refused as
+`globalErrorInEffectFailure` in all 66 TypeScript projects: every package's `tsconfig.json` and `tsconfig.test.json`,
+the app's `tsrs -b --fast` build and `tsconfig.config.json`. What is off is recorded: stage D of the kit, the four
+style rules of six web packages, and the two plain JavaScript projects. The throw passed because @effect/tsgo 0.74.1,
+the newest, has no rule for it: `globalErrorInEffectFailure` reads an Effect's failure channel and
+`globalErrorInEffectCatch` a `catch` callback, and nothing reads a `throw` in plain code (no pair like `globalDate` and
+`globalDateInEffect`, and none in its oxlint presets). Four questions followed. I chose; the agent recommended the
+same each time.
+
+- What is refused? Options: "Every throw (Recommended)"; "Only a thrown global Error"; "Global Error built anywhere".
+  Answer: every `throw` statement, whatever it throws: the twin of the `try` rule above, since a throw hides what can
+  fail from the type as a `try` does. Building an `Error` without throwing it (a test's `Effect.die(new Error("boom"))`)
+  passes.
+- Where does it run? Options: "A repo law, like try (Recommended)"; "An oxlint JS-plugin rule"; "Law now, and ask
+  upstream". Answer: a law, `bun run beep laws throw` (`throw:check`, part of `bun run check`), built like `laws try`:
+  every code file git would commit, the examples of doc comments, and no comment that turns it off.
+- The kit's 27 throws (`useX must be used within <Provider>`, in `packages/ui/src/components` and `hooks`)? Options:
+  "Leave them out by name (Recommended)"; "Rewrite them". Answer: left out by name, as stage D leaves them out of every
+  Effect rule: published code whose throw fires only on a mistake the first render shows.
+- Test doubles that copy a platform's throw (a storage that refuses, a fetch that fails at once)? Options: "One
+  helper, one named exception (Recommended)"; "Tests are left out". Answer: one helper, `throwInTest` of
+  `@beep/test-throw`, holds the one allowed throw and is named by the law; only a test imports it. Every other throw
+  is rewritten.
+
+A fifth followed, when the law's first run found more than the agent had counted: 23 throws in the four kit packages
+vendored from beep-effect (`@beep/types`, `@beep/identity`, `@beep/schema`, `@beep/utils`), 19 in their sources and 4
+in their copied tests, several thrown by public functions whose copied tests expect the throw. Options: "Leave the kit
+out by name (Recommended)"; "Patch them here"; "Change beep-effect first". Answer: left out by name, the folders read
+from the vendored list (`VendorSubset.data.ts`): beep-effect owns that code and its READMEs say not to edit it here,
+so the ban there is a change to beep-effect, which a later `vendor sync` brings in. I chose; the agent recommended the
+same.
+
+Reverse: delete `throw:check` from the check lists and the law; the throws it replaced need not come back.
+
+### 2026-11-29 — native array and string methods, round one: what moves to `effect/Array`, `effect/String` and `effect/Record`
+
+Question: `preferEffectArray`, `preferEffectString` and `preferEffectRecord` are `error` in the root profile, yet
+native calls remain because the six packages with screens (stage C: `@inventory/catalog-web`, `@inventory/review`,
+`@inventory/ui`'s own code, `@inventory/access-web`, `@inventory/client` and the app's `src/web`) turn them off and
+count 354 findings against ceilings (273 array, 63 string, 18 record), and because the rules never flag `.includes`,
+`.slice`, `.at`, `.indexOf`, `.lastIndexOf`, `.sort`, `.reverse`, `.concat` on a list, nor `Array.from`. What does the
+migration cover; does the fourth stage C rule, `missingPipeableSignature` (32 findings), go too; are the vendored ui
+components and the kit's hashed files in it; and are the plain `.mjs` scripts?
+Answer: I chose each; the agent recommended the same each time.
+
+- The 354 findings are fixed and the three rules are on in those packages. The methods the rules miss are held by a
+  new law, `native-arrays:check` (ID-3 in `docs/standards/idioms.md`), syntax-only as `empty-checks:check` is, and
+  its places swept to none. Mutation (`push`, `splice`, `pop`, `shift`, about 427 places, mostly accumulators in the
+  tooling's tree walkers), `.length` (about 1,445) and indexing (about 480) stay: they have no `effect/Array` twin
+  that keeps the code's cost and meaning. Rejected: the three rules only, which leaves the missed methods legal
+  everywhere; everything, mutation included, about 2,500 more places with copies in hot loops.
+- `missingPipeableSignature`'s 32 are given dual signatures, and stage C is deleted: the five packages with no other
+  exception lose their `tsconfig.base.json` and `strict-ceiling.json` and extend the root profile;
+  `@inventory/ui` keeps its file for stage D and its ceiling file at 0 for the plugin-block drift check;
+  `quality ceilings` caps the sum at 0. Rejected: keeping stage C for the one rule.
+- The vendored ui components and hooks (stage D) and beep-effect's hashed kit files are left as they are; the new law
+  leaves both out. Rejected: rewriting the shadcn components, which makes each upstream update a manual merge.
+- The `.mjs` scripts and `public/theme-init.js` are left out; the law reads TypeScript only. Rejected: converting the
+  scripts to `.ts`, a change of its own.
+
+Reverse: delete the law and its ledger, and put the stage C override back in the six packages with ceilings at their
+counts. The migrated calls stay correct either way.
+
+### 2026-11-29 — native array and string methods, round two: byte arrays and a union's `guards.sort`
+
+Question: the native-arrays law also names 7 places in 3 files that scan a `Uint8Array` of a file's bytes
+(`catalog/web`'s `internal/spreadsheet/read.ts`, `foundation/modeling/csv`'s `Csv.ts`, the tooling's
+`VendorCheck.check.ts`), which `effect/Array` does not cover, and one call that is no array method at all,
+`ViewChange.guards.sort(change)` in `TableView.rules.ts`, the guard `S.TaggedUnion` writes for its `sort` case.
+Answer: I chose each; the agent recommended the same each time.
+
+- The three byte-reading files are the law's named exceptions, each at its exact number of places, with the reason
+  "a Uint8Array of a file's bytes, which effect/Array does not cover". Rejected: copying the bytes into a list first,
+  which slows every upload's binary check and every CSV chunk.
+- The law does not read a call on a `.guards` member: its keys are case names. A test holds it. Rejected: a one-place
+  exception; `S.is(ViewChange.cases.sort)(change)`, which reads unlike its four neighbours.
+
+Reverse: drop the exceptions and the `.guards` clause from `nativeArraysSpec` and `nativeArrayCalls`.
+
+### 2026-11-29 — the push guard: agents push their own branches without asking
+
+Question: an agent stopped for Benjamin's approval on every `git push`. The project's `.claude/settings.json` held
+`"ask": ["Bash(git push:*)"]`, which wins over the global `Bash(git *)` allow and over bypassPermissions mode; the
+session transcripts record 342 of 345 approved Bash prompts on a command holding `git push`. CLAUDE.md asks every
+finished branch to be pushed, so the rule asked about every one. It was also the only guard on `main`: the GitHub
+rulesets on `main`, `release/*` and `v*` tags let the Admin role bypass them always, and the agent pushes as
+Benjamin. Answer: I chose a hook and deny rules; the agent recommended the same.
+
+- The `ask` rule is gone. `.claude/hooks/gh-pr.sh`, the PreToolUse hook on Bash, refuses what CLAUDE.md keeps for
+  Benjamin (`PushHook.rules.ts`): a force push, a push of every branch or tag, and a push to `main`, a `release/*`
+  branch or a tag, deletions included. A push that names no destination is read as the branch checked out in its
+  folder, which follows `cd` and `git -C`, and git is asked for it; so a bare `git push` from the primary clone on
+  `main` is refused. Every other push runs without a prompt.
+- Deny rules as beep-effect's: `git push --force`, `-f`, `--force-with-lease` and `--mirror`. Not taken from
+  beep-effect's list: `git push --delete` (27 uses in the transcripts, cleaning up merged branches; the hook refuses
+  deleting a kept branch or tag), `git stash drop`/`pop`/`clear`, `git clean`, `git reset --hard`,
+  `git checkout .` and `git worktree remove --force`, which agents here use and a deny would turn into rework.
+- When Benjamin asks for a kept push in his message, he runs it himself; a release's `git push --atomic` is already
+  printed for him to run (`docs/releasing.md`).
+
+Rejected: deny patterns alone, which miss `HEAD:main`, `refs/heads/main` and a bare push; setting the rulesets'
+Admin bypass to pull requests only, which would also stop Benjamin's own direct pushes.
+
+Reverse: put `"ask": ["Bash(git push:*)"]` back in `.claude/settings.json`; the hook's push refusals go with
+`PushHook.rules.ts` and the `*git*push*` case in `bash-guard.sh`.
+
+### 2026-11-29 — the push guard, round two: the deny list, an unreadable push, the script's name, beep-effect
+
+Question: four points the first answer left: the deny list as built, a bare push whose branch the hook cannot name,
+the hook script's name now that it guards pushes, and beep-effect's same gap. Answer: I chose each; the agent
+recommended the same each time.
+
+- The deny list stays as built: `git push --force`, `-f`, `--force-with-lease` and `--mirror`. Rejected: adding
+  `git push --delete` back (agents delete their merged branches with it; the hook refuses deleting a kept branch or
+  tag), and beep-effect's whole list (`git stash drop`/`pop`/`clear`, `git clean`, `git reset --hard`,
+  `git checkout .`, `git worktree remove --force`), each used here and each a refusal to work around.
+- A push that names no destination, from a folder the hook cannot read (`cd "$VAR"`, `cd -`) or whose head git
+  cannot name (a detached head, not a checkout), is refused, and the refusal asks for the branch by name
+  (`git push origin <branch>`). Rejected: letting it run, the gh hook's fail-open rule, which left
+  `cd "$W" && git push` from a checkout of `main` through. No Bun, or no program, still lets every command run.
+- `.claude/hooks/gh-pr.sh` is renamed `.claude/hooks/bash-guard.sh`: the one PreToolUse guard on Bash. Rejected:
+  keeping the name, which hides the push guard from a reader looking for it. A worktree on an older branch keeps
+  the old name until it merges `main`; each checkout reads its own settings.
+- **For beep-effect** (a note for its own session; nothing there is changed by this work): it has the same gap, no
+  guard on a push to `main` beside its CLAUDE.md, and its rulesets likely let the Admin role bypass them. The guard
+  to port is `packages/tooling/tool/cli/src/commands/Pr/PushHook.rules.ts` with `CheckedOut.service.ts`, run from
+  its PreToolUse hook on Bash; its deny list already refuses the force pushes.
+
+Reverse: the deny list, in `.claude/settings.json`; the unreadable push, `needsBranch` with no branch in
+`PushHook.rules.ts` back to letting it run; the name, a rename back with its settings entry and tests.
+
+### 2026-11-29 — the push guard, round three: a kept push is refused, the cost stays, #162 merges itself
+
+Question: whether the hook refuses a kept push or answers "ask" so Benjamin approves it in place; whether the hook's
+cost is worth cutting; and whether #162 merges
+once green. Answer: I chose each; the agent recommended the same each time.
+
+- A kept push (`main`, `release/*`, a tag, a force push) is refused, and Benjamin runs it himself when he asked for
+  it, as a release's printed `git push --atomic` already works. Rejected: the hook answering "ask". Claude Code's
+  documentation says a hook's deny and exit 2 block with no mode exception, and that settings `ask` rules prompt in
+  bypassPermissions mode; it does not say that a hook's "ask" prompts there, and most sessions here run in that
+  mode, so a push to `main` could run without a prompt.
+- The cost stays. Measured warm, the hook takes 0.3 to 0.4 s for a bare push and 0.2 to 0.3 s for one that names its
+  branch; git's own answer takes 3 ms, and most of the rest is loading the hook's modules. (The first figures put
+  to Benjamin, 1.8 s and 0.8 s, were first runs after an install on a machine at load average 150; he answered
+  "make it faster" on those, then "leave it" once corrected.) Rejected: the process spawner in place of the Repo
+  service, which saves almost nothing, and a shell fast path, an untested second copy of the rules.
+- #162 merges itself once its required checks pass (`gh pr merge 162 --merge --auto --match-head-commit <sha>`).
+
+Reverse: a kept push asked about, `.claude/hooks/bash-guard.sh` printing the hook's "ask" JSON on standard output
+instead of exiting 2, once it is shown that a hook's "ask" prompts in bypassPermissions mode.
+
+### 2026-11-29 — the push guard, round four: the guard is a command, `beep hook bash`
+
+Question: Benjamin asked for the guard to become a tooling CLI command; which part he meant, the guard or the audit
+of approval prompts that found its cause. Answer: the guard. I chose it; the agent recommended the same.
+
+- `bun run beep hook bash` reads a PreToolUse payload for Bash on standard input and prints the refusal for its
+  command, if any: the gh pull request checks and the push guard. `.claude/hooks/bash-guard.sh` runs it through
+  `bin.main.ts`, as `defaults.sh` and `shapes.sh` run `laws`, and turns a printed refusal into exit 2. The separate
+  Bun entry `PrHook.main.ts` is gone. Measured warm, the whole CLI starts in about 0.23 s, as that entry did.
+- A repository the CLI cannot read now lets every command run, as no Bun does; the entry's fallback that still
+  refused on a command's words alone went with it.
+
+Rejected: the prompt audit as a command (`beep agents prompts`, tallying the transcripts' approval prompts by
+command and rule) for now, and both.
+
+Reverse: give the hook its own Bun entry again (`PrHook.main.ts`, from git history) and point `bash-guard.sh` at it.
+
+### 2026-11-29 — commands only: no loose script, and what keeps one from coming back
+
+Question: `apps/inventory/scripts/` holds 12 `.mjs` files and one `.sh`, each run by `node` or `bash` from a
+`package.json` line, none of them a command with typed arguments. In beep-effect no such script stands where an
+`effect/cli` module can. What becomes of them here, how far does the rule reach, and what holds it? Answer, round
+one: I chose each; the agent recommended the same each time.
+
+- The rule reaches everything we write: the 13 files of `apps/inventory/scripts/`, the 5 hook files of
+  `.claude/hooks/` (each reads the hook's JSON with `python3`, then calls the repository CLI), the 2 Python files
+  (`vendor/alchemy/repin.py`, `packages/patches/mutants/run.py`) and the 2 scripts of `packages/ontology/scripts/`.
+  What stays is named with its reason: the vendored skills under `.agents/skills/`, kept as published, and
+  `apps/inventory/public/theme-init.js`, which the browser runs before the bundle. Rejected: the app's scripts and
+  the hooks only; the app's scripts only.
+- The app's commands live on the app's own CLI, `apps/inventory/cli/src/bin.main.ts`, one `*.command.ts` each, and
+  the `package.json` lines keep their names and call it. `@beep/repo-cli` keeps to the repository's rules and
+  imports no product package for them. Four scripts reach into a package's `internal/` or `test/` folder by a
+  relative path, which the boundaries law cannot read in a `.mjs`; as commands they import what the package exports.
+  Rejected: a tooling package for them (`packages/tooling/inventory/cli`); command groups on `@beep/repo-cli`.
+- Commands only. Every runnable thing is a command on a CLI's one `bin.main.ts`, with typed arguments, `--help`, a
+  tagged error and its failure sentence. No `scripts/` folder, no `.ts` file run directly, no `node -e` or `bash -c`
+  in a `package.json`. A module other code imports (`reachable-sources` for `vite.config.ts`, the identity markers
+  for a test) becomes an ordinary `.ts` module, not a command. Rejected: allowing a plain `.ts` script run with bun.
+- A law with a ledger that only shrinks, and an edit hook. `beep laws scripts` (`bun run scripts:check`) joins
+  `bun run check` at once with today's places in `ledgers/scripts.json`; each port removes its line; at zero only the
+  named exceptions are left. The hook refuses a new script file as it is written and says what to write. Rejected:
+  porting everything first and adding the law at zero, which leaves nothing to stop a new script meanwhile; the law
+  with no hook.
+
+Round two: I chose each; the agent recommended the same each time.
+
+- Workflows are read too. A step calls a command: the law refuses `actions/github-script`, inline `node -e`,
+  `bun -e` and `python -c`, and a `run:` block of more than 5 lines. Today's four workflows hold 19 multi-line
+  `run:` blocks (the longest 29 lines), 5 `github-script` blocks and one `node -e`; the ones over the limit go in the
+  same ledger and become `beep ci <step>` commands, which then run on a workstation as well. Rejected: refusing only
+  inline JavaScript and Python; leaving workflows out.
+- A command lives with what owns its meaning. The app's on the app's CLI, the repository's on `@beep/repo-cli`
+  (`repin.py` and the mutants runner go there), and a package's on that package's own `src/bin.main.ts`:
+  `packages/ontology` gets one for `write` and `reason`, and its `package.json` lines and turbo task keep their
+  names. Rejected: an `ontology` group on `@beep/repo-cli`, which would make it depend on the package; the app's CLI.
+- An exception is mine to give. Each is a line in the law's source with its reason, and its answer is written here
+  with the date. An agent that believes it needs a script asks; the law's refusal says so. The ledger of files that
+  wait for a port is a separate list and never grows. Rejected: an agent adding one with a reason for me to see at
+  review.
+- A goal, the law first: `goals/commands-only`. The first pull request holds this entry, the standard
+  (`docs/standards/commands-only.md`), the packet, the law, its ledger and the hook. The ports follow as pull
+  requests of their own: the app's CLI and its small commands, the two browser journeys, the hooks, the ontology's
+  two, the workflows, Python last. A command's name (`bun run dev:https`), what it does and its failure sentences
+  stay as they are. Rejected: the packet alone for now; one pull request for everything.
+
+Checked before asking: bun 1.4.4, which runs the repository CLI, has `node:sqlite` (`auth-schema.mjs` needs it),
+so no command needs `node` to run it.
+
+Reverse: reach, take a path out of the law's extensions or give it an exception. Home, move the `*.command.ts`
+files and their `package.json` lines. Commands only, drop the `scripts` path rule from the law. Law, remove
+`//#scripts:check` from the three check lines, the hook's entry from `.claude/settings.json` and the ledger.
+Workflows, drop that reader from the law. Exceptions, nothing to reverse.

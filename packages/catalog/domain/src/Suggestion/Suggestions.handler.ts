@@ -29,11 +29,19 @@ import { asAgent } from "@inventory/kernel/Agent"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
 import { CurrentActor } from "@inventory/kernel/Actor"
+import type { Actor } from "../Actor/Actor.context.ts"
 import { SuggestionStore, StoreSuggestions } from "./SuggestionStore.port.ts"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import { Activity } from "@inventory/kernel/Activity"
 import { ActivityId } from "@inventory/kernel/Ids"
 export const suggester = AgentRun.make({ agent: "Suggestions", maxRole: "editor" })
+
+/**
+ * Who `RecordSuggestion` is sent as: the person, with `suggester` acting for them, as the model's `CurrentActor`. The
+ * code that sends the command provides it where today's code runs the model call inside `asAgent(suggester)`, so the
+ * import's `decide` holds the agent to its cap and its event names it.
+ */
+export const asSuggester = (actor: Actor): Actor => ({ ...actor, agent: O.some(suggester) })
 
 /** Why the rules answered when the organization has used the day's model calls, from the allowance's own words. */
 export const usedUpSentence = (words: string): string => `${words}, so the rules answered.`
@@ -72,7 +80,7 @@ export const propose = Effect.fn("Suggestions.propose")(function* <R>(input: {
   readonly source: SuggestSource
   readonly fileName: string
   readonly take: Effect.Effect<AllowanceAnswer, never, R>
-}) {
+}): Effect.fn.Return<Proposed, never, R | Answerer> {
   const answerer = yield* Answerer
   const asked = digest(input.source)
   if (questions(asked) === 0) {
@@ -129,6 +137,13 @@ export const propose = Effect.fn("Suggestions.propose")(function* <R>(input: {
   return proposed
 })
 
+/** What a request for suggestions stored, who answered, and what happened, in lines. */
+type Suggested = {
+  readonly made: ReadonlyArray<Suggestion>
+  readonly answeredBy: AnsweredBy
+  readonly lines: ReadonlyArray<string>
+}
+
 /**
  * Asks for suggestions for what is still open in an import and stores the ones that pass the guard, with one audit
  * line, in one batch. A row that has a suggestion keeps it, so a second request stores nothing twice. Answers what
@@ -138,7 +153,11 @@ export const suggest = Effect.fn("Suggestions.suggest")(function* (input: {
   readonly importId: ImportId
   readonly fileName: string
   readonly source: SuggestSource
-}) {
+}): Effect.fn.Return<
+  Suggested,
+  never,
+  Answerer | CurrentActor | ModelAllowance | SecureRandom.SecureRandom | SuggestionStore
+> {
   const actor = yield* CurrentActor
   const store = yield* SuggestionStore
   const allowance = yield* ModelAllowance

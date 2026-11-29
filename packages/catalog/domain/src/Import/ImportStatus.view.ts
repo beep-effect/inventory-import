@@ -117,7 +117,11 @@ const organizationOf = (state: ImportState.State): O.Option<string> =>
 export const ImportStatusLive = ImportStatus.toLayer(
   Effect.gen(function* () {
     const sessions = yield* SessionLookup
-    return Effect.fn("ImportStatus.validate")(function* (_request, state) {
+    return Effect.fn("ImportStatus.validate")(function* (_request, state): Effect.fn.Return<
+      void,
+      ImportNotFound,
+      CurrentActor
+    > {
       const actor = yield* CurrentActor
       const organization = O.flatMap(O.fromNullOr(state), organizationOf)
       if (!O.exists(organization, (id) => id === actor.organizationId)) return yield* notThere

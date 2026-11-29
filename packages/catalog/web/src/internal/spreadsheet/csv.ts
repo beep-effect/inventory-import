@@ -5,22 +5,27 @@
  *
  * @packageDocumentation
  */
+import * as Str from "effect/String"
 import { Csv } from "@beep/csv/Csv"
 import { CsvReadOptions, delimiterName } from "@beep/csv/CsvOptions"
 import { CsvRead } from "@beep/csv/CsvRead"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
-import * as Str from "effect/String"
 import { describeCsv, describeRows } from "@inventory/catalog-domain/Reading/SheetLayout.rules"
 import type { GridRow } from "@inventory/catalog-domain/Reading/SheetLayout.rules"
 import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
-import type { Cell } from "@inventory/catalog-domain/Reading/values/Cell.value"
-import type { Note } from "@inventory/catalog-domain/Reading/values/Note.value"
+import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+import type { SpreadsheetTable } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
+import { Cell } from "@inventory/catalog-domain/Reading/values/Cell.value"
+import { Note } from "@inventory/catalog-domain/Reading/values/Note.value"
 import { rowsAbout } from "@inventory/catalog-domain/Staging/Upload.rules"
 import type { ReadProgress } from "./read.ts"
 
-const textCell = (text: string): Cell => (Str.isEmpty(text) ? { type: "empty", text: "" } : { type: "text", text })
+const textCell = (text: string): Cell =>
+  Str.isEmpty(text)
+    ? Cell.make({ type: "empty", text: "" }, { disableChecks: true })
+    : Cell.make({ type: "text", text }, { disableChecks: true })
 
 /** Characters of text read at a time: about 3,000 rows of a usual item list, a few milliseconds each. */
 export const pieceChars = 256 * 1024
@@ -33,7 +38,7 @@ export const readCsv = Effect.fn("readCsv")(function* (input: {
   readonly onProgress: (progress: ReadProgress) => void
   /** Characters per piece; tests vary it to prove pieces never change the result. */
   readonly pieceChars: number
-}) {
+}): Effect.fn.Return<SpreadsheetTable, FileProblem> {
   const report = input.onProgress
   const result = Csv.parseBytesInPiecesResult(input.bytes, {
     options: CsvReadOptions.default,
@@ -63,28 +68,38 @@ export const readCsv = Effect.fn("readCsv")(function* (input: {
 
   const notes: Array<Note> = [...input.notes]
   if (delimiter !== ",") {
-    notes.push({
-      kind: "delimiter",
-      level: "info",
-      message: `Columns are separated by ${delimiterName(delimiter)}.`,
-      rows: []
-    })
+    notes.push(
+      Note.make(
+        {
+          kind: "delimiter",
+          level: "info",
+          message: `Columns are separated by ${delimiterName(delimiter)}.`,
+          rows: []
+        },
+        { disableChecks: true }
+      )
+    )
   }
   if (encoding === "windows-1252") {
     const rows = A.map(
       A.filter(grid, (row) => A.some(row.cells, (cell) => /[^\x00-\x7f]/.test(cell.text))),
       (row) => row.rowNumber
     )
-    notes.push({
-      kind: "notUtf8",
-      level: "warning",
-      message:
-        'The file is not UTF-8, so it was read as Windows-1252, the encoding Excel uses for "CSV (Comma delimited)". ' +
-        (A.isReadonlyArrayEmpty(rows)
-          ? "No accented letters or symbols were found."
-          : `Check accented letters and symbols in ${describeRows(rows)}. Saving as "CSV UTF-8" avoids this.`),
-      rows
-    })
+    notes.push(
+      Note.make(
+        {
+          kind: "notUtf8",
+          level: "warning",
+          message:
+            'The file is not UTF-8, so it was read as Windows-1252, the encoding Excel uses for "CSV (Comma delimited)". ' +
+            (A.isReadonlyArrayEmpty(rows)
+              ? "No accented letters or symbols were found."
+              : `Check accented letters and symbols in ${describeRows(rows)}. Saving as "CSV UTF-8" avoids this.`),
+          rows
+        },
+        { disableChecks: true }
+      )
+    )
   }
   // papaparse reported a closing quote followed by text ("InvalidQuotes"); a quote inside an unquoted field it never
   // reported, so that finding gets no Note yet.
@@ -92,12 +107,17 @@ export const readCsv = Effect.fn("readCsv")(function* (input: {
     warning.finding.kind === "TextAfterClosingQuote" ? Result.succeed(warning.finding.record + 1) : Result.failVoid
   )
   if (A.isReadonlyArrayNonEmpty(stray)) {
-    notes.push({
-      kind: "strayQuote",
-      level: "warning",
-      message: `${describeRows(stray).replace(/^r/, "R")} ${stray.length === 1 ? "has" : "have"} a quote (") in an odd place; check how ${stray.length === 1 ? "it was" : "they were"} split into columns.`,
-      rows: stray
-    })
+    notes.push(
+      Note.make(
+        {
+          kind: "strayQuote",
+          level: "warning",
+          message: `${Str.replace(/^r/, "R")(describeRows(stray))} ${stray.length === 1 ? "has" : "have"} a quote (") in an odd place; check how ${stray.length === 1 ? "it was" : "they were"} split into columns.`,
+          rows: stray
+        },
+        { disableChecks: true }
+      )
+    )
   }
   return yield* describeCsv({
     fileName: input.fileName,

@@ -52,9 +52,14 @@ packages/patches/
     05-a-structs-defaults.patch
     06-a-found-sequence-keeps-its-time.patch
   alchemy-domain.patch                         what bun reads: built from the folder, never edited
+  cloudflare/
+    01-one-file-from-path-options.patch        a type the SDK's shims declare twice (fallow's type-aware pass)
+  cloudflare.patch
   test/alchemy-domain/
     01-computed-instance-id/                   each patch's test, and the small code it runs
     03-a-schemas-own-guards/                   with `mutants.json`: the wrong readings its test must notice
+  test/cloudflare/
+    01-one-file-from-path-options/
   mutants/run.py                               runs them (below)
 ```
 

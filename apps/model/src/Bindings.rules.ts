@@ -70,7 +70,9 @@ export const ModelWorkerEnv = Context.Reference<Cloudflare.WorkerBindingProps>(
  *
  * @category behaviour
  */
-export const bindingsFromStack = Effect.fnUntraced(function* <Props extends object>(props: Props) {
+export const bindingsFromStack = Effect.fnUntraced(function* <Props extends object>(
+  props: Props
+): Effect.fn.Return<Props & { readonly env: Cloudflare.WorkerBindingProps }> {
   const env = yield* ModelWorkerEnv
   return { ...props, env }
 })

@@ -17,17 +17,41 @@
  * @packageDocumentation
  */
 import { Story } from "@alchemy.run/domain/Story"
+import type { Step } from "@alchemy.run/domain/Story"
 import * as Verify from "@alchemy.run/domain/Verify"
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
+import { decisionOf } from "@inventory/catalog-contract/Import/Decision.payload"
 import * as A from "effect/Array"
+import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import { identity } from "effect/Function"
+import * as Match from "effect/Match"
+import * as MutableHashMap from "effect/MutableHashMap"
+import * as O from "effect/Option"
 import * as Path from "effect/Path"
+import type * as PlatformError from "effect/PlatformError"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import { CatalogApi } from "../src/Catalog.api.ts"
 import { Catalog } from "../src/Catalog.model.ts"
+import * as GroupDecided from "../src/Group/events/GroupDecided.event.ts"
+import * as MatchColumn from "../src/Import/commands/MatchColumn.command.ts"
+import * as StageImport from "../src/Import/commands/StageImport.command.ts"
+import * as ActCounted from "../src/Import/events/ActCounted.event.ts"
+import * as ColumnMatched from "../src/Import/events/ColumnMatched.event.ts"
+import * as ImportStaged from "../src/Import/events/ImportStaged.event.ts"
+import { ColumnAt, ColumnsText, fieldColumnsOf } from "../src/Import/values/FieldColumns.value.ts"
+import * as DecideGroup from "../src/Review/commands/DecideGroup.command.ts"
+import * as DecideRow from "../src/Review/commands/DecideRow.command.ts"
+import * as UndoRowStep from "../src/Review/commands/UndoRowStep.command.ts"
+import { GroupPatches, GroupRows, Patch } from "../src/Review/ReviewFold.rules.ts"
+import * as RowDecided from "../src/Row/events/RowDecided.event.ts"
+import * as StepUndone from "../src/Row/events/StepUndone.event.ts"
+import { NO_DECISION } from "../src/Row/Row.state.ts"
+import { FlagsText } from "../src/values/FlagsText.value.ts"
+import { Level } from "../src/values/Level.value.ts"
 import { CatalogHandlersAnyone } from "./session.ts"
 
 /** The lock file as Verify writes it: each rule's kind and text, under the model's name. */
@@ -42,7 +66,11 @@ const LockFile = S.fromJsonString(
 const provedKinds = ["invariant", "transition", "relation"]
 
 /** The rules the lock keeps that must stay proved, by the names the report gives them. */
-const lockedProved = Effect.fnUntraced(function* () {
+const lockedProved = Effect.fnUntraced(function* (): Effect.fn.Return<
+  A.NonEmptyReadonlyArray<string>,
+  PlatformError.BadArgument | PlatformError.PlatformError | S.SchemaError | Cause.NoSuchElementError,
+  FileSystem.FileSystem | Path.Path
+> {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   const file = yield* path.fromFileUrl(new URL("./Catalog.lock.json", import.meta.url))
@@ -62,17 +90,103 @@ const lockedProved = Effect.fnUntraced(function* () {
  */
 const DEPTH = 3
 
+const story = Story.make(Catalog, { layer: CatalogHandlersAnyone })
+const unmatched = fieldColumnsOf([])
+
+// The solver models these fields as bounded strings. Give each distinct witness a distinct encoding when replaying
+// its story, on both the command and the events it predicts. The no-decision literal still means no decision.
+const replay = (...steps: ReadonlyArray<Step>): ReturnType<typeof story> => {
+  const witnesses = MutableHashMap.empty<string, number>()
+  const indexOf = (text: string): number =>
+    O.match(MutableHashMap.get(witnesses, text), {
+      onSome: identity,
+      onNone: () => {
+        const index = MutableHashMap.size(witnesses)
+        MutableHashMap.set(witnesses, text, index)
+        return index
+      }
+    })
+  const columnsOf = (text: string): string =>
+    O.getOrThrow(S.encodeOption(ColumnsText)({ ...unmatched, sku: ColumnAt.make({ index: indexOf(text) }) }))
+  const flagsOf = (text: string): string =>
+    text === NO_DECISION
+      ? text
+      : O.getOrThrow(S.encodeOption(FlagsText)(decisionOf({ edits: { name: `verify-${indexOf(text)}` } })))
+  const patchOf = (text: string): string =>
+    O.getOrThrow(
+      S.encodeOption(GroupPatches)([
+        Patch.cases.edit.make({ kind: "edit", column: "name", value: `verify-${indexOf(text)}` })
+      ])
+    )
+  const rowsOf = (text: string): string => O.getOrThrow(S.encodeOption(GroupRows)([[`row-${indexOf(text) + 1}`]]))
+  const nextOf = (level: Level): Level => {
+    if (level.change <= 0) return level
+    const flags = flagsOf(level.flags)
+    return Level.make({ ...level, flags, flagsSize: level.flagsSize - level.flags.length + flags.length })
+  }
+
+  const commandOf = (command: { readonly _tag: string }): { readonly _tag: string } => {
+    if (S.is(StageImport.Command)(command)) {
+      return StageImport.Command.make({ ...command, columns: columnsOf(command.columns) })
+    }
+    if (S.is(MatchColumn.Command)(command)) {
+      return MatchColumn.Command.make({ ...command, columns: columnsOf(command.columns) })
+    }
+    if (S.is(DecideRow.Command)(command)) {
+      return DecideRow.Command.make({ ...command, flags: flagsOf(command.flags) })
+    }
+    if (S.is(DecideGroup.Command)(command)) {
+      return DecideGroup.Command.make({ ...command, patch: patchOf(command.patch), rows: rowsOf(command.rows) })
+    }
+    if (S.is(UndoRowStep.Command)(command)) {
+      return UndoRowStep.Command.make({ ...command, next: nextOf(command.next) })
+    }
+    return command
+  }
+
+  const eventWithTexts = (event: Extract<Step, { readonly _tag: "Then" }>["events"][number]) => {
+    if (S.is(ImportStaged.Event)(event)) {
+      return ImportStaged.Event.make({ ...event, columns: columnsOf(event.columns) })
+    }
+    if (S.is(ColumnMatched.Event)(event)) {
+      return ColumnMatched.Event.make({ ...event, columns: columnsOf(event.columns) })
+    }
+    if (S.is(RowDecided.Event)(event)) {
+      return RowDecided.Event.make({ ...event, flags: flagsOf(event.flags) })
+    }
+    if (S.is(ActCounted.Event)(event) && event.holds !== 0) {
+      return ActCounted.Event.make({ ...event, flags: flagsOf(event.flags) })
+    }
+    if (S.is(GroupDecided.Event)(event)) {
+      return GroupDecided.Event.make({ ...event, patch: patchOf(event.patch), rows: rowsOf(event.rows) })
+    }
+    if (S.is(StepUndone.Event)(event)) {
+      return StepUndone.Event.make({ ...event, next: nextOf(event.next) })
+    }
+    return event
+  }
+
+  const stepWithTexts = Match.type<Step>().pipe(
+    Match.tags({
+      When: (step): Step => ({ ...step, command: commandOf(step.command) }),
+      Then: (step): Step => ({ ...step, events: A.map(step.events, eventWithTexts) })
+    }),
+    Match.orElse((step): Step => step)
+  )
+  return story(...A.map(steps, stepWithTexts))
+}
+
 layer(NodeServices.layer)("Catalog", (it) => {
   it.effect(
     "every rule the lock keeps of a kind a proof covers is proved, the others hold in every sequence of up to three commands, and every command can be taken",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Verify.VerifyError, FileSystem.FileSystem | Path.Path> {
       const proved = yield* lockedProved()
       // The number docs/verify.md states for the rules that must stay proved. It is read from the lock as it stood
       // before this run: a rule added or taken out on purpose changes it here and there, with the lock.
-      expect(proved.length).toBe(146)
+      expect(proved.length).toBe(148)
       const report = yield* Verify.report(Catalog, {
         apis: [CatalogApi],
-        story: Story.make(Catalog, { layer: CatalogHandlersAnyone }),
+        story: replay,
         source: new URL("../src/Catalog.model.ts", import.meta.url),
         depth: DEPTH,
         lock: "./Catalog.lock.json",

@@ -5,6 +5,7 @@
  */
 import * as Domain from "@alchemy.run/domain"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import { CurrentActor } from "../../Actor/Actor.context.ts"
 import { Session } from "../../Actor/Session.middleware.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
@@ -32,18 +33,29 @@ export class Command extends Domain.Command(
 ) {}
 
 /**
- * Records one `SuggestionRecorded` on an open import, refusing `NotPermitted` for a viewer first, then
- * `ImportNotFound` for an import never staged or another organization's, then `NotOpen`.
+ * Records one `SuggestionRecorded` on an open import, refusing `NotPermitted` first for a viewer or for an agent whose
+ * `maxRole` is viewer, in one condition, then `ImportNotFound` for an import never staged or another organization's,
+ * then `NotOpen`. The event names the agent that acted for the person, and no agent when the person acted alone.
  *
  * @category behavior
  * @since 0.0.0
  */
-export const decide = Effect.fn("Import.RecordSuggestion")(function* (s: ImportState.State) {
+export const decide = Effect.fn("Import.RecordSuggestion")(function* (
+  s: ImportState.State
+): Effect.fn.Return<ReadonlyArray<SuggestionRecorded.Event>, ImportNotFound | NotOpen | NotPermitted, CurrentActor> {
   const actor = yield* CurrentActor
-  if (actor.role === "viewer") return yield* NotPermitted.make({ required: "editor" })
+  if (actor.role === "viewer" || (O.isSome(actor.agent) && actor.agent.value.maxRole === "viewer")) {
+    return yield* NotPermitted.make({ required: "editor" })
+  }
   if (ImportState.guards.Unstaged(s) || actor.organizationId !== s.organizationId) {
     return yield* ImportNotFound.make({ reason: NoImportThere })
   }
   if (!ImportState.guards.Open(s)) return yield* NotOpen.make({})
-  return [SuggestionRecorded.Event.make({ by: actor.memberId })]
+  return [
+    SuggestionRecorded.Event.make(
+      O.isSome(actor.agent)
+        ? { by: actor.memberId, agent: O.some(actor.agent.value.agent) }
+        : { by: actor.memberId, agent: O.none() }
+    )
+  ]
 })

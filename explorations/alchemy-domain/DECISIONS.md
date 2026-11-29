@@ -1156,3 +1156,29 @@ telemetry address), and `scripts/migrate-local.mjs` goes; where the passphrase l
 Rejected: a restart that empties the database and signs everyone out; a Vite server whose models forget an open
 import while D1 keeps its rows. Reverse: a new decision by me, or Alchemy sealing a Worker's binding records, which
 changes only the price.
+
+### 2026-11-29 — Move 3: a text a command carries that does not read (catalog-09)
+
+| Asked | Options (recommended first) | Answer |
+| --- | --- | --- |
+| The commands take their texts (a row's flags, a group's patch and rows, the columns) as any string. Should a command refuse one it cannot read? | Refuse at the command, each field typed by its one encoder; record it and read it as an act never made; the server's handler only | "Refuse at the command" |
+
+I chose; the agent recommended the same. Each command's text field is typed by catalog-02's encoder (`ColumnsText`,
+`Flags`, `Patch`, `Rows`), so a text that does not read fails before the rule runs and nothing is recorded. No screen
+sends one, so no sentence changes. Built after catalog-09 as its own pull request, with one relock. Until then
+`DraftRows` keeps reading an unreadable text as an act not made. Rejected: an event that holds a text nobody can read;
+a model that a test or a tool can still feed one. Reverse: a new decision by him.
+
+### 2026-11-29 — Move 3: how the stream of an import's acts knows its organization (catalog-10)
+
+| Asked | Options (recommended first) | Answer |
+| --- | --- | --- |
+| `ImportActs` refuses a member of another organization on every read, but of its entries only `GroupDecided` names an organization, and an import with no entry yet has none. How does its check learn the import's organization? | A port the stream's Layer asks by key, answered from the import's row `DraftRows` keeps; each entry carries `organizationId` | "A port, by key" |
+| `SuggestionRecorded` has no change number. Is it an entry of `ImportActs`? | Not an entry, suggestions read with the review (`ImportReview`, catalog-12); an entry, shown live | "Not an entry" |
+
+I chose; the agent recommended the same, both. The stream's `validate` reads the import's organization through a port
+by its key, so no stored event changes and an import with no entry yet is judged too; in layer 2 the port reads
+`importDraft` in D1. The stream holds only acts with a change number, so a screen knows by the numbers when it missed
+one; a colleague's open screen sees a new suggestion when it reads the review again. Rejected: `organizationId` on
+nine events (the lock and every stored event change, and the empty key still needs the port); entries without a
+change number. Reverse: a new decision by him.

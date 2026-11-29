@@ -8,7 +8,9 @@
  * @packageDocumentation
  */
 import * as Domain from "@alchemy.run/domain"
+import { AgentRun } from "@inventory/kernel/AgentRun"
 import { Role } from "@inventory/kernel/Role"
+import { absentAsNone } from "@inventory/kernel/Wire"
 import * as S from "effect/Schema"
 
 /** The text of a kernel id: at most 64 characters, as the kernel bounds it. */
@@ -16,15 +18,31 @@ const IdText = S.String.check(S.isMaxLength(64))
 
 /**
  * The person a command acts as. The ids are the texts of the kernel's `OrganizationId` and `MemberId`: the model
- * compares them and never reads inside them.
+ * compares them and never reads inside them. When an agent acts for the person, `agent` is its run, the kernel's
+ * `AgentRun`: the agent does no more than the person's role and its own `maxRole` both allow, and an event names it.
+ * A person's own press carries none: the key is left out on the wire and read as `O.none()`. It is a key of this one
+ * context, not a second request context, because the prover reads it here and does not read `Effect.serviceOption`
+ * of an optional context (research 10).
  */
-export const Actor = S.Struct({
-  organizationId: IdText.pipe(S.annotateKey({ description: "The organization the person acts in" })),
-  memberId: IdText.pipe(S.annotateKey({ description: "Who this is: people are told apart by this id" })),
-  role: Role.pipe(S.annotateKey({ description: "What they may do there: a viewer changes nothing" }))
-}).annotate({ description: "The person a command of the catalog's model acts as" })
-/** The decoded value of `Actor`. */
-export type Actor = typeof Actor.Type
+export class Actor extends S.Opaque<Actor, { readonly brand: unique symbol }>()(
+  S.Struct({
+    organizationId: IdText.pipe(S.annotateKey({ description: "The organization the person acts in" })),
+    memberId: IdText.pipe(S.annotateKey({ description: "Who this is: people are told apart by this id" })),
+    role: Role.pipe(S.annotateKey({ description: "What they may do there: a viewer changes nothing" })),
+    agent: AgentRun.pipe(
+      absentAsNone({ description: "The agent acting for them, when one is, and the most it may do" })
+    )
+  }).annotate({ description: "The person a command of the catalog's model acts as" })
+) {}
+/** `Actor` on the wire. */
+export declare namespace Actor {
+  export interface Encoded {
+    readonly organizationId: string
+    readonly memberId: string
+    readonly role: Role.Encoded
+    readonly agent?: AgentRun.Encoded
+  }
+}
 
 /** The person asking, provided around every command by the session, and in a story by `Story.provide`. */
 export class CurrentActor extends Domain.RequestContext<CurrentActor>()(

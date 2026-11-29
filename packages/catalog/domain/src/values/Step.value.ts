@@ -11,3 +11,7 @@ export const Step = S.String.check(S.isMinLength(1), S.isMaxLength(64)).annotate
 })
 /** The decoded value of `Step`. */
 export type Step = typeof Step.Type
+/** `Step` on the wire. */
+export declare namespace Step {
+  export type Encoded = string
+}

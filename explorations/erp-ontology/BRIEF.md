@@ -28,6 +28,22 @@ its sentence changed: 12, 17 to 19, 27 to 31, 33, 35 to 37, 44, 45, 87, 89, 124,
 "`erp-vocabulary`, slice 2" and "slice 3", names that predate decision 147 (one goal per slice, `erp-vocabulary`
 closed), and each takes a goal of its own when it is specified.
 
+Status, 2026-11-29: decisions 56 and 90 were answered (pull request 134), so 45 decisions are open, not 47: 42, 47
+to 55, 57 to 86, 88, 91, 92, 116 and 127 ([DECISIONS.md](DECISIONS.md), Open). The opening's "Forty-seven" and its list,
+the Problem's "47" and the last table's "47" read 45. The Map's slice 2 Open cell drops 90 and slice 3's drops 56, and the warehouse row's Open cell lacks
+127, which the last table counts. In that table slice 2 waits on 18 and slice 3 on 5 (52, 53, 57, 58, 91). Which
+slice comes second is open under decision 124: report 17 section 3 puts the tenant's lists and values before the
+items, against the Map's slice 2. Paths that moved: the law is in
+`packages/tooling/tool/cli/src/commands/Laws/Boundaries.check.ts`, not `Boundaries.rules.ts`, and gate 7 is
+`OntologyTerms.check.ts` beside it; `ModelCallPurpose` is enrolled from
+`packages/usage/contract/src/Allowance/values/ModelCallPurpose.value.ts` and `OrganizationChoice` from
+`packages/access/contract/src/Session/values/OrganizationChoice.value.ts` (`packages/ontology/enrolment.json:14-21`),
+the allowance port being `packages/usage/contract/src/Allowance/ModelAllowance.port.ts`, and no
+`Allowance/ModelAllowance.gateway.ts` is in the access contract; the `reason` task reads its fixtures through
+`packages/ontology/src/Reason.service.ts` (lines 22 to 38), not `src/Reason.ts`; the aggregates are in
+`packages/catalog/domain/src/` (`Import/Import.aggregate.ts`, `Row/Row.aggregate.ts`, `Group/Group.aggregate.ts`),
+and no `packages/catalog/model` exists.
+
 Decisions 1 to 7 of [DECISIONS.md](DECISIONS.md) fixed the shape: the ontology is the model of record for this
 repository's contexts, with Sutton a mapping (1); one TypeScript vocabulary module owns every term fact and all Turtle
 is generated (2, 5); the upper ontology is a small gist projection (4); the checks are a byte-compare and re-parse, an

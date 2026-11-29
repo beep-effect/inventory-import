@@ -26,6 +26,61 @@ export const EditOutcome = S.TaggedUnion({
 })
 /** The decoded value of `EditOutcome`. Branch with `EditOutcome.match`. */
 export type EditOutcome = typeof EditOutcome.Type
+/** `EditOutcome` on the wire, and each of its cases. */
+export declare namespace EditOutcome {
+  export type Edited = Extract<EditOutcome, { readonly _tag: "Edited" }>
+  export namespace Edited {
+    export interface Encoded {
+      readonly _tag: "Edited"
+      readonly item: StoredItem.Encoded
+    }
+  }
+  export type Same = Extract<EditOutcome, { readonly _tag: "Same" }>
+  export namespace Same {
+    export interface Encoded {
+      readonly _tag: "Same"
+      readonly item: StoredItem.Encoded
+    }
+  }
+  export type Changed = Extract<EditOutcome, { readonly _tag: "Changed" }>
+  export namespace Changed {
+    export interface Encoded {
+      readonly _tag: "Changed"
+      readonly item: StoredItem.Encoded
+    }
+  }
+  export type Missing = Extract<EditOutcome, { readonly _tag: "Missing" }>
+  export namespace Missing {
+    export interface Encoded {
+      readonly _tag: "Missing"
+    }
+  }
+  export type Encoded = Edited.Encoded | Same.Encoded | Changed.Encoded | Missing.Encoded
+}
+
+/** What the item store does, member by member. */
+export interface ItemStoreShape {
+  /**
+   * One page of the organization's items that hold every search word and pass the filters, and how many pages
+   * and items they make in all. With a search and no order chosen, the items with the most words in their name
+   * come first, then in their SKU, then by SKU.
+   */
+  readonly page: {
+    (organizationId: OrganizationId): (self: ItemQuery) => Effect.Effect<ItemPage>
+    (self: ItemQuery, organizationId: OrganizationId): Effect.Effect<ItemPage>
+  }
+  /** Each category and unit in use with its count, and the lowest and highest quantity on hand and unit cost. */
+  facets(organizationId: OrganizationId): Effect.Effect<ItemFacets>
+  /**
+   * Changes one item to the values given, if it is still at the revision the person saw, with the audit line, in
+   * one batch. The revision goes up, so the import that created the item can no longer take it back. Sending the
+   * same edit again writes nothing.
+   */
+  readonly edit: {
+    (actor: Member, edit: ItemEdit): (self: string) => Effect.Effect<EditOutcome>
+    (self: string, actor: Member, edit: ItemEdit): Effect.Effect<EditOutcome>
+  }
+}
 
 /**
  * Reads of the items for the Items table, a page at a time, sorted and filtered by the database, so a list
@@ -33,28 +88,6 @@ export type EditOutcome = typeof EditOutcome.Type
  * by hand. Every method takes the organization explicitly. A filter the table holds half-typed (an operator that does
  * not suit its column, a value of the wrong shape) is left out, never an error.
  */
-export class ItemStore extends Context.Service<
-  ItemStore,
-  {
-    /**
-     * One page of the organization's items that hold every search word and pass the filters, and how many pages
-     * and items they make in all. With a search and no order chosen, the items with the most words in their name
-     * come first, then in their SKU, then by SKU.
-     */
-    readonly page: {
-      (organizationId: OrganizationId): (self: ItemQuery) => Effect.Effect<ItemPage>
-      (self: ItemQuery, organizationId: OrganizationId): Effect.Effect<ItemPage>
-    }
-    /** Each category and unit in use with its count, and the lowest and highest quantity on hand and unit cost. */
-    facets(organizationId: OrganizationId): Effect.Effect<ItemFacets>
-    /**
-     * Changes one item to the values given, if it is still at the revision the person saw, with the audit line, in
-     * one batch. The revision goes up, so the import that created the item can no longer take it back. Sending the
-     * same edit again writes nothing.
-     */
-    readonly edit: {
-      (actor: Member, edit: ItemEdit): (self: string) => Effect.Effect<EditOutcome>
-      (self: string, actor: Member, edit: ItemEdit): Effect.Effect<EditOutcome>
-    }
-  }
->()("@inventory/catalog-domain/Item/ItemStore.port/ItemStore") {}
+export class ItemStore extends Context.Service<ItemStore, ItemStoreShape>()(
+  "@inventory/catalog-domain/Item/ItemStore.port/ItemStore"
+) {}

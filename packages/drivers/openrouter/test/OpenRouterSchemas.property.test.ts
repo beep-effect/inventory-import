@@ -3,13 +3,19 @@
  *
  * @packageDocumentation
  */
-import { describe, expect, it } from "@effect/vitest"
+import { assertNone, assertSome } from "@effect/vitest/utils"
+import { describe, expect, expectTypeOf, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
+import * as O from "effect/Option"
+import * as Redacted from "effect/Redacted"
+import { ModelUnavailable } from "@beep/openrouter/OpenRouterError"
 import { ModelPolicy, OpenRouterSettings } from "@beep/openrouter/OpenRouterConfig"
 import {
   ModelAccess,
+  modelAccessOf,
+  modelStatusOf,
   ModelAnswered,
   ModelId,
   ModelName,
@@ -21,6 +27,8 @@ import {
   ReportedTokenCount,
   ReportedTokenTotals
 } from "@beep/openrouter/OpenRouterModel"
+
+import { attemptCodecs, providerCodecs } from "../src/internal/plan.ts"
 
 const runs = { arbitrary: { runs: 50 } }
 
@@ -36,13 +44,17 @@ const generatesOnlyValid = <Schema extends S.Top>(name: string, schema: Schema) 
   )
 
 describe("every schema generates only valid values", () => {
+  generatesOnlyValid("AttemptTimedOut", attemptCodecs.timedOut)
   generatesOnlyValid("ModelId", ModelId)
   generatesOnlyValid("ModelName", ModelName)
   generatesOnlyValid("OffReason", OffReason)
   generatesOnlyValid("ModelAccess", ModelAccess)
+  generatesOnlyValid("ModelUnavailable", ModelUnavailable)
   generatesOnlyValid("ModelStatus", ModelStatus)
   generatesOnlyValid("ModelTrouble", ModelTrouble)
   generatesOnlyValid("ModelPrompt", ModelPrompt)
+  generatesOnlyValid("ProviderCostUsd", providerCodecs.costUsd)
+  generatesOnlyValid("ProviderErrorBody", providerCodecs.errorBody)
   generatesOnlyValid("ReportedTokenCount", ReportedTokenCount)
   generatesOnlyValid("ReportedTokenTotals", ReportedTokenTotals)
   generatesOnlyValid("ModelUsage", ModelUsage)
@@ -65,13 +77,119 @@ describe("provider token totals", () => {
         (input) => S.decodeEffect(ReportedTokenTotals)(input),
         { concurrency: 1 }
       )
-      expect(totals).toEqual([
+      const encoded = yield* Effect.forEach(totals, (total) => S.encodeEffect(ReportedTokenTotals)(total), {
+        concurrency: 1
+      })
+      const expected = [
         { inputTokens: 0, outputTokens: 0 },
         { inputTokens: 0, outputTokens: 0 },
         { inputTokens: 0, outputTokens: 0 },
         { inputTokens: 0, outputTokens: 0 },
         { inputTokens: 12, outputTokens: 5 }
-      ])
+      ]
+      expect(totals).toEqual(expected)
+      expect(encoded).toEqual(expected)
+      const decode = S.decodeUnknownOption(ReportedTokenTotals)
+      assertNone(decode({ inputTokens: -1 }))
+      assertNone(decode({ outputTokens: -1 }))
     })
   )
+
+  it("describes both token totals in the JSON Schema", () => {
+    const document = S.toJsonSchemaDocument(ReportedTokenTotals)
+    expect(document.definitions["@beep/openrouter/OpenRouterModel/ReportedTokenTotals"]).toMatchObject({
+      properties: {
+        inputTokens: { allOf: [{ description: "Tokens sent, zero when not reported" }] },
+        outputTokens: { allOf: [{ description: "Tokens answered, zero when not reported" }] }
+      }
+    })
+  })
+})
+
+describe("answered model usage", () => {
+  it("keeps the ModelUsage type and describes the key in JSON Schema", () => {
+    expectTypeOf<ModelAnswered["usage"]>().toEqualTypeOf<ModelUsage>()
+    const document = S.toJsonSchemaDocument(ModelAnswered)
+    expect(document.definitions["@beep/openrouter/OpenRouterModel/ModelAnswered"]).toMatchObject({
+      properties: {
+        usage: { allOf: expect.arrayContaining([{ description: "What the call used" }]) }
+      }
+    })
+  })
+
+  it.effect("round-trips an answer with or without reported cost", () =>
+    Effect.gen(function* () {
+      const usage = { inputTokens: 12, outputTokens: 5 }
+      for (const [wire, cost] of [
+        [usage, O.none()],
+        [{ ...usage, costMicroUsd: 42 }, O.some(42)]
+      ] as const) {
+        const input = { model: "test/primary", fallback: false, usage: wire }
+        const decoded = yield* S.decodeEffect(ModelAnswered)(input)
+        O.match(cost, {
+          onNone: () => assertNone(decoded.usage.costMicroUsd),
+          onSome: (expected) => assertSome(decoded.usage.costMicroUsd, expected)
+        })
+        const encoded = yield* S.encodeEffect(ModelAnswered)(decoded)
+        expect(encoded).toEqual(input)
+      }
+    })
+  )
+})
+
+it("describes the fallback list and its elements in each enabled case", () => {
+  for (const field of [ModelAccess.cases.on.fields.fallbackModels, ModelStatus.cases.on.fields.fallbackModels]) {
+    expect(S.resolveAnnotationsKey(field)?.description).toBe("OpenRouter's in-call fallback list")
+    expect(S.resolveAnnotationsKey(field.value)?.description).toBe("One fallback vendor/model id")
+  }
+})
+
+it("describes each access and status case as a union member", () => {
+  expect(S.resolveAnnotationsKey(ModelAccess.cases.on)?.description).toBe(
+    "AI is on: the key, the model and its fallbacks"
+  )
+  expect(S.resolveAnnotationsKey(ModelAccess.cases.off)?.description).toBe("AI is off, and why")
+  expect(S.resolveAnnotationsKey(ModelStatus.cases.on)?.description).toBe("AI is on: the model and its fallbacks")
+  expect(S.resolveAnnotationsKey(ModelStatus.cases.off)?.description).toBe("AI is off, and why")
+})
+
+it("supplies each access and status discriminator on construction and requires it on the wire", () => {
+  const model = "test/primary"
+  const fallbackModels = ["test/fallback"]
+  const apiKey = Redacted.make("test-key")
+  const on = { model: ModelId.make(model), fallbackModels: [ModelId.make("test/fallback")] }
+  const off = { model: on.model, why: "noKey" } as const
+  expect(ModelAccess.cases.on.make({ ...on, apiKey }).kind).toBe("on")
+  expect(ModelAccess.cases.off.make(off).kind).toBe("off")
+  expect(ModelStatus.cases.on.make(on).kind).toBe("on")
+  expect(ModelStatus.cases.off.make(off).kind).toBe("off")
+  assertNone(S.decodeUnknownOption(ModelAccess.cases.on)({ model, fallbackModels, apiKey }))
+  assertNone(S.decodeUnknownOption(ModelAccess.cases.off)({ model, why: "noKey" }))
+  assertNone(S.decodeUnknownOption(ModelStatus.cases.on)({ model, fallbackModels }))
+  assertNone(S.decodeUnknownOption(ModelStatus.cases.off)({ model, why: "noKey" }))
+})
+
+it("refuses empty and whitespace-only API keys at the settings boundary", () => {
+  const model = ModelId.make("test/primary")
+  for (const text of ["", "   "]) {
+    const apiKey = Redacted.make(text)
+    expect(() => OpenRouterSettings.make({ model, apiKey: O.some(apiKey) })).toThrow()
+    assertNone(S.decodeOption(OpenRouterSettings)({ model, apiKey }))
+  }
+})
+
+it("projects access to status with the same models and off reasons", () => {
+  const model = ModelId.make("test/primary")
+  const fallbackModels = [ModelId.make("test/fallback")]
+  const apiKey = O.some(Redacted.make("test-key"))
+
+  const on = modelStatusOf(modelAccessOf(OpenRouterSettings.make({ model, fallbackModels, apiKey })))
+  expect(on).toEqual({ kind: "on", model, fallbackModels })
+  expect(on).not.toHaveProperty("apiKey")
+
+  const noKey = modelStatusOf(modelAccessOf(OpenRouterSettings.make({ model })))
+  expect(noKey).toEqual({ kind: "off", model, why: "noKey" })
+
+  const disabled = modelStatusOf(modelAccessOf(OpenRouterSettings.make({ model, apiKey, enabled: false })))
+  expect(disabled).toEqual({ kind: "off", model, why: "disabled" })
 })

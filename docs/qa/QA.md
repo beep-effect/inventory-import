@@ -700,3 +700,52 @@ second Confirm after a take-back reads "Imported 155" and "40 values fixed" wher
 20) are left for Benjamin. The calendar, which no screen draws, was then driven on the throwaway page: from 11/10,
 ArrowRight 11/11, ArrowDown 11/18, PageDown 12/18 in a newly drawn December, Shift+PageUp 12/18/2025; no console
 error or warning.
+
+## 2026-11-29, laws/effect-collections at d560e469 (dev server, http://localhost:5174, AI off)
+
+Tested as Dana Whitfield (admin, Example Works (test)), signed in by the development auto sign-in, in the qa agent's
+own headless browser (playwright-qa). Scope: the UI kit's move from native Map/Set to Effect collections (file upload,
+stepper, data grid, data table sort and faceted filter). Console over the whole pass: 50 messages, 0 errors, 0 warnings.
+
+**What I did and read.**
+
+- Upload: "Use items_messy.csv" opened the review directly ("200 rows read · 20 values fixed for you"). The upload's
+  file input is single (`maxFiles={1}`); setting two files on it is refused by the browser. Dropping items_clean.csv
+  and items_messy.csv together on the drop zone: only items_clean.csv was listed ("Reading", Cancel), then its review
+  opened ("25 rows read"); the second file was dropped with no message seen afterwards.
+- Stepper: on the review, Upload and Match read completed, Review active (aria-current=step), Result disabled.
+  Clicking Match went to step=match (Upload completed, Match active, Review inactive); "Review 200 rows" back to
+  review. Keyboard from Review: ArrowLeft to Match, ArrowLeft to Upload, ArrowRight to Match, ArrowRight to Review;
+  the URL and states followed each press. After "Import 155 items": Upload, Match, Review completed, Result active.
+  Tab from the page start reaches the Review tab.
+- Data grid (/gallery/grid, the only grid): typed xy in r1 Text, 34 in r2 Number, qq in r1 "Text, own cell"; each
+  read back on screen and in the stored list (r1.text "xy", r2.number "34", r1.textShown "qq", shown "qq (shown)").
+  Ctrl+Z twice undid qq then 34 in that order; Ctrl+Shift+Z twice redid 34 then qq. Ctrl+C on r1 Text put "xy" on
+  the clipboard; a shift-selected r1 Text..r2 Number range copied "xy\t12\nab\t34". Right-click on a range offered
+  Copy / Cut / Clear; Clear emptied 4 cells (toast "4 cells cleared"), Ctrl+Z brought all four back; Delete on r4 Text
+  emptied it, Ctrl+Z restored "ab". Five edits on three cells in turn each landed in its own cell.
+- Review region (import review, items_clean.csv): search "Poly" listed rows 3, 11, 22 in row order; Leave out on
+  row 2 read Ready 24, Left out 1, All 25, button "Import 24, skip 1"; Undo back to Ready 25, "Import 25 items"; Redo
+  and Undo again followed.
+- Items, after confirming items_messy.csv (three numbers: file 200; result Imported 155, Not imported 45, Already
+  there 0, All 200; Items page "155 items"): the sort menu listed "SKU Asc"; Add sort gave "Name Asc"; changed to
+  Category Asc and Unit cost Desc. The field pickers list column names in column order (Category, UoM, Unit cost,
+  Qty on hand, Reorder point, First received, Added). URL `sort=category.asc,unitCost.desc`. All 155 rows across 8
+  pages follow the sort (0 out of order). Category facet listed components 29, finished-goods 26, packaging 28,
+  raw-materials 35, supplies 37; picking supplies then packaging: button "Category supplies packaging", "65 of 155
+  items", Filter menu "Category has any of supplies packaging". After a reload, the URL, "Sort 2", the sort menu, the
+  facet's choices, the count and the first three rows were the same.
+
+**Step 6 measures**: not run on this pass (scoped to the collections change).
+
+| # | Finding | Steps | Expected | What happened |
+| --- | --- | --- | --- | --- |
+| 1 | A second file dropped together with a first is discarded without a word (low; may predate this branch, not compared with main) | Upload step, drop items_clean.csv and items_messy.csv at once | The person is told only one file is taken | items_clean.csv read and reviewed; nothing said about items_messy.csv in the following 3 s |
+| 2 | Vendor text in the sort and filter menus reads like a developer wrote it (low; unchanged by this branch) | Items, Sort / Filter | Plain words or none | "Modify sorting to organize your rows.", "Modify filters to refine your rows." |
+
+No defect found in the risks named for this change (order, two things taken as one).
+
+**Not tested**: the upload's list of several files (the app allows one file, so it cannot be reached); two files of
+the same name and size; the grid's paste, search (Ctrl+F, next/previous) and row deletion (the gallery turns off
+paste and search and offers no row delete); the dark theme, a narrow window and the step 6 measures; viewer and second
+organization; comparison with main.
