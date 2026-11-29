@@ -6,6 +6,7 @@
       "name": "inventory-import",
       "devDependencies": {
         "@effect/tsgo": "catalog:",
+        "effect": "catalog:",
         "fallow": "catalog:",
         "fallow-similar-code": "catalog:",
         "oxfmt": "^0.80.0",
