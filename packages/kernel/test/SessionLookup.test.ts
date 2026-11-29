@@ -1,6 +1,10 @@
-// The session lookup's verdict: trusted for one minute at most (Benjamin, 2026-11-26, "One minute at most"), and
-// never past the session's own end. That its schema generates only values it accepts (SF-7) is in
-// Kernel.property.test.ts, with every other schema of the kernel.
+/**
+ * The session lookup's verdict: trusted for one minute at most (Benjamin, 2026-11-26, "One minute at most"), and
+ * never past the session's own end. That its schema generates only values it accepts (SF-7) is in
+ * Kernel.property.test.ts, with every other schema of the kernel.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import * as DateTime from "effect/DateTime"
 import * as O from "effect/Option"
