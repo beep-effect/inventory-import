@@ -1,0 +1,134 @@
+// The rows a filter shows, a kind's count, and the groups of identical fixes: what one accept may touch.
+// The review package's own: `ReviewDraft.rules.ts` hands these on under its own path.
+import { CountStart } from "../CountStart.schema.ts"
+import { ReviewText } from "../ReviewText.rules.ts"
+import * as HashMap from "effect/HashMap"
+import * as MutableHashMap from "effect/MutableHashMap"
+import * as O from "effect/Option"
+import type { Counts, FilterId, Fix, FixGroup, RowView } from "@inventory/review/ReviewTypes"
+import type * as A from "effect/Array"
+import { identity } from "effect/Function"
+import { originText } from "./totalCells.ts"
+
+/** Undecided rows of one problem kind: none when the kind has no row waiting. */
+export const kindCount = (counts: Counts, kind: string): number =>
+  O.match(HashMap.get(counts.kinds, kind), { onNone: () => CountStart.make({}).value, onSome: identity })
+
+/** The rows a filter shows, in file order. A problem kind narrows the needs view only. */
+export function visible(input: {
+  readonly views: ReadonlyArray<RowView>
+  readonly filter: FilterId
+  readonly kind: O.Option<string>
+}): ReadonlyArray<RowView> {
+  if (input.filter === "all") return input.views
+  if (input.filter === "auto") return input.views.filter((view) => O.contains(view.decided, "auto"))
+  // A row that must have a value typed first is listed under "cannot", though it still takes answers.
+  if (input.filter === "cannot") return input.views.filter((view) => view.status === "cannot" || view.blocked === true)
+  return input.views.filter(
+    (view) =>
+      view.status === input.filter &&
+      view.blocked !== true &&
+      (input.filter !== "needs" ||
+        O.isNone(input.kind) ||
+        O.exists(view.problem, (problem) => O.contains(input.kind, problem.kind)))
+  )
+}
+
+/** A group being gathered: its fix, its rows and the file's spelling on each. */
+export type Gathered = {
+  readonly fix: Fix
+  readonly rowIds: ReadonlyArray<string>
+  readonly froms: ReadonlyArray<string>
+  readonly mixed: boolean
+  readonly add: (rowId: string, from: string, fix: Fix) => void
+}
+
+/** Collects a group's rows locally, without copying the accumulated rows for each fix. */
+export const gathered = (input: { readonly fix: Fix; readonly rowId: string; readonly from: string }): Gathered => {
+  const { fix } = input
+  const rowIds: A.NonEmptyArray<string> = [input.rowId]
+  const froms: A.NonEmptyArray<string> = [input.from]
+  let mixed = false
+  return {
+    fix,
+    rowIds,
+    froms,
+    get mixed() {
+      return mixed
+    },
+    add: (rowId, from, next) => {
+      rowIds.push(rowId)
+      froms.push(from)
+      if (next.to !== fix.to) mixed = true
+    }
+  }
+}
+
+/** One value named for rows that get different ones would be false: such a group says so, unless it has a label. */
+export const mixedOf = (group: Gathered): { readonly mixed: boolean } => ({
+  mixed: group.mixed && O.isNone(group.fix.label)
+})
+
+export const variantsOf = (
+  froms: ReadonlyArray<string>
+): ReadonlyArray<{ readonly from: string; readonly count: number }> => {
+  const tally = MutableHashMap.empty<string, number>()
+  for (const from of froms) {
+    const seen = MutableHashMap.get(tally, from)
+    if (O.isSome(seen)) MutableHashMap.set(tally, from, seen.value + 1)
+    else MutableHashMap.set(tally, from, 1)
+  }
+  return [...tally].map(([from, n]) => ({ from, count: n })).sort((a, b) => b.count - a.count)
+}
+
+/**
+ * The grouped fixes still waiting, largest first. Only undecided rows whose open problem carries a grouped fix are
+ * in a group, so accepting one can never touch a row the person already decided.
+ */
+export function waitingGroups(input: {
+  readonly views: ReadonlyArray<RowView>
+  readonly kind: O.Option<string>
+}): ReadonlyArray<FixGroup> {
+  const found = MutableHashMap.empty<string, Gathered>()
+  for (const view of input.views) {
+    const proposed = O.flatMap(view.problem, (problem) => problem.fix)
+    // A row that cannot be imported as written is never part of a one-press group.
+    if (view.status !== "needs" || view.blocked === true || O.isNone(proposed) || O.isNone(proposed.value.group))
+      continue
+    if (O.isSome(input.kind) && !O.exists(view.problem, (problem) => O.contains(input.kind, problem.kind))) continue
+    const fix = proposed.value
+    const groupId = proposed.value.group.value
+    const from = originText(view.original, fix.column)
+    const seen = MutableHashMap.get(found, groupId)
+    if (O.isSome(seen)) seen.value.add(view.row.id, from, fix)
+    else MutableHashMap.set(found, groupId, gathered({ fix, rowId: view.row.id, from }))
+  }
+  return [...found]
+    .map(([id, group]) => ({
+      id,
+      kind: group.fix.kind,
+      column: group.fix.column,
+      to: group.fix.to,
+      label: group.fix.label,
+      ...mixedOf(group),
+      by: group.fix.by,
+      confidence: group.fix.confidence,
+      variants: variantsOf(group.froms),
+      rowIds: group.rowIds,
+      why: group.fix.why
+    }))
+    .sort((a, b) => b.rowIds.length - a.rowIds.length)
+}
+
+/** "ea (6) · each (3)": the spellings in a group with their row counts. */
+export const variantsText = (group: FixGroup, display: (value: string) => string): string =>
+  group.variants
+    .map((variant) => `${variant.from === "" ? spellingOf(variant.from) : display(variant.from)} (${variant.count})`)
+    .join(" · ")
+
+/**
+ * A value from the file as the person can tell it apart: "empty" for nothing, and quotation marks around a value
+ * with spaces at its ends, because `Foot ` beside `Foot` otherwise reads as no change at all.
+ */
+export const spellingOf = (from: string): string =>
+  from === "" ? "empty" : from !== ReviewText.comparison(from) ? `“${from}”` : from

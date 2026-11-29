@@ -1,0 +1,160 @@
+// The import store's reads, each one statement through a Schema: a part of `ImportStore.adapter.ts`, which builds it
+// once and hands its statements to the parts that ask.
+import * as S from "effect/Schema"
+import * as SqlSchema from "effect/sql/SqlSchema"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
+import { Draft, Upload } from "@inventory/catalog-model/Import/ImportStore.port"
+import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import { OutcomeRow } from "./importRows.ts"
+import { ItemRow, itemColumns } from "./itemRow.ts"
+import { piece } from "./pieces.ts"
+import type { ImportStoreKit } from "../ImportStore.adapter.ts"
+
+/** Every read the import store's parts and members share. */
+export const readsOf = (kit: ImportStoreKit) => {
+  const { sql, Scope, ChangeRow, BatchRow } = kit
+
+  // -- Reads ---------------------------------------------------------------------------------------------------
+
+  const draftColumns = sql`id, fileName, headJson, rowCount, status, actorName, createdAt, importedBy, importedAt,
+      revision, needsAtStart, choicesJson, movesJson, takenBackJson, takenBackFrom`
+  const findDraft = SqlSchema.findOneOption({
+    Request: Scope,
+    Result: Draft,
+    execute: ({ org, id }) => sql`SELECT ${draftColumns} FROM importDraft WHERE organizationId = ${org} AND id = ${id}`
+  })
+  const findOpen = SqlSchema.findAll({
+    Request: S.Struct({ org: OrganizationId, limit: S.Int }),
+    Result: Draft,
+    execute: ({ org, limit }) =>
+      sql`SELECT ${draftColumns} FROM importDraft WHERE organizationId = ${org} AND status = 'open'
+          ORDER BY createdAt DESC, rowid DESC LIMIT ${limit}`
+  })
+  const countOpen = SqlSchema.findOne({
+    Request: OrganizationId,
+    Result: S.Struct({ n: S.Int }),
+    execute: (org) => sql`SELECT COUNT(*) AS n FROM importDraft WHERE organizationId = ${org} AND status = 'open'`
+  })
+  const findDecisions = SqlSchema.findAll({
+    Request: Scope,
+    Result: S.Struct({
+      rowId: S.String,
+      decisionJson: S.String,
+      decidedById: S.String,
+      decidedByName: S.String,
+      savedRevision: S.Int,
+      lastSavedById: S.OptionFromNullOr(S.String),
+      lastSavedRevision: S.Int
+    }),
+    execute: ({ org, id }) =>
+      sql`SELECT rowId, decisionJson, decidedById, decidedByName, savedRevision, lastSavedById, lastSavedRevision
+          FROM importDecision WHERE organizationId = ${org} AND importId = ${id}`
+  })
+  // How many saves have named a row of the draft: read before its rows, so a save that lands in between is seen.
+  const findSaves = SqlSchema.findAll({
+    Request: Scope,
+    Result: S.Struct({ saves: S.Int }),
+    execute: ({ org, id }) => sql`SELECT saves FROM importDraft WHERE organizationId = ${org} AND id = ${id}`
+  })
+  // A value counts as taken back when its confirm was taken back and the item it went into is gone with it, or,
+  // for a replace, was put back as it was; an item that was kept because someone had changed it still holds it.
+  const findChanges = SqlSchema.findAll({
+    Request: OrganizationId,
+    Result: ChangeRow,
+    execute: (org) =>
+      sql`SELECT c.importId, d.fileName, c.rowNumber, c.sku, c.field, c.fromValue AS "from", c.toValue AS "to",
+            c.source, c.decidedBy, c.decidedByName, c.how, c.basis, c.confidence, c.createdAt,
+            c.part, (b.takeBackId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM item i
+              WHERE i.organizationId = c.organizationId AND i.batchId = c.batchId AND i.sourceRow = c.rowNumber
+                AND i.sourcePart = c.part)
+              AND NOT EXISTS (SELECT 1 FROM importReplaced p
+                WHERE p.organizationId = c.organizationId AND p.batchId = c.batchId AND p.sourceRow = c.rowNumber
+                  AND p.sourcePart = c.part AND p.restored = 0)) AS takenBack
+          FROM importChange c
+          JOIN importDraft d ON d.organizationId = c.organizationId AND d.id = c.importId
+          JOIN importBatch b ON b.organizationId = c.organizationId AND b.id = c.batchId
+          WHERE c.organizationId = ${org} ORDER BY c.createdAt DESC, c.rowNumber, c.part, c.field LIMIT 5000`
+  })
+  const findChunks = SqlSchema.findAll({
+    Request: Scope,
+    Result: S.Struct({ rowsJson: S.String }),
+    execute: ({ org, id }) =>
+      sql`SELECT rowsJson FROM importChunk WHERE organizationId = ${org} AND importId = ${id} ORDER BY seq`
+  })
+  const findOutcomes = SqlSchema.findAll({
+    Request: Scope,
+    Result: OutcomeRow,
+    execute: ({ org, id }) =>
+      sql`SELECT rowNumber, part, sku, name, outcome, reason, decidedBy, decidedByName FROM importOutcome
+          WHERE organizationId = ${org} AND importId = ${id} ORDER BY rowNumber, part`
+  })
+  const findItems = SqlSchema.findAll({
+    Request: OrganizationId,
+    Result: ItemRow,
+    execute: (org) => sql`SELECT ${itemColumns(sql)} FROM item WHERE organizationId = ${org} ORDER BY sku`
+  })
+  const findCreatedRows = SqlSchema.findAll({
+    Request: Scope,
+    Result: S.Struct({ rowNumber: S.Int, part: S.Int }),
+    execute: ({ org, id }) =>
+      sql`SELECT rowNumber, part FROM importOutcome
+          WHERE organizationId = ${org} AND importId = ${id} AND outcome = 'created' ORDER BY rowNumber, part`
+  })
+  const findStored = SqlSchema.findAll({
+    Request: S.Struct({ org: OrganizationId, keys: piece(S.String) }),
+    Result: ItemRow,
+    execute: ({ org, keys }) =>
+      sql`SELECT ${itemColumns(sql)} FROM item WHERE organizationId = ${org}
+          AND skuKey IN (SELECT value FROM json_each(${keys}))`
+  })
+  const findBatches = SqlSchema.findAll({
+    Request: Scope,
+    Result: BatchRow,
+    execute: ({ org, id }) =>
+      sql`SELECT id, confirmedByName, confirmedAt, created, updated, already, notImported, takenBackByName, takenBackAt,
+            takeBackId, removed, restored, kept
+          FROM importBatch WHERE organizationId = ${org} AND importId = ${id} ORDER BY confirmedAt, rowid`
+  })
+  const findUploadRow = SqlSchema.findOneOption({
+    Request: S.Struct({ org: OrganizationId, actor: MemberId, id: S.String }),
+    Result: Upload,
+    execute: ({ org, actor, id }) =>
+      sql`SELECT id, fileName, headJson, rowCount, chunkCount FROM importUpload
+          WHERE organizationId = ${org} AND id = ${id} AND actorId = ${actor}`
+  })
+  const findUploadByKey = SqlSchema.findOne({
+    Request: S.Struct({ org: OrganizationId, actor: MemberId, key: UploadKey }),
+    Result: S.Struct({ id: ImportId }),
+    execute: ({ org, actor, key }) =>
+      sql`SELECT id FROM importUpload WHERE organizationId = ${org} AND actorId = ${actor} AND requestKey = ${key}`
+  })
+  const findUploadChunks = SqlSchema.findAll({
+    Request: Scope,
+    Result: S.Struct({ seq: S.Int, rowsJson: S.String }),
+    execute: ({ org, id }) =>
+      sql`SELECT seq, rowsJson FROM importUploadChunk WHERE organizationId = ${org} AND uploadId = ${id}
+          ORDER BY seq`
+  })
+
+  return {
+    findDraft,
+    findOpen,
+    countOpen,
+    findDecisions,
+    findSaves,
+    findChanges,
+    findChunks,
+    findOutcomes,
+    findItems,
+    findCreatedRows,
+    findStored,
+    findBatches,
+    findUploadRow,
+    findUploadByKey,
+    findUploadChunks
+  }
+}
+
+/** What `readsOf` gives. */
+export type ImportReads = ReturnType<typeof readsOf>

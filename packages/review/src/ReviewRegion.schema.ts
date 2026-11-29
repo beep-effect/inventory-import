@@ -23,17 +23,59 @@
  *
  * @packageDocumentation
  */
-import { LiteralKit } from "@beep/schema/LiteralKit"
 import { CellText, ColumnKey, ReviewDecision, RowKey } from "@inventory/review/ReviewDecision"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
-import * as O from "effect/Option"
-import type * as Atom from "effect/reactivity/Atom"
-import type { ReactNode } from "react"
 import { $ReviewId } from "./internal/identity.ts"
 
 import { TotalCells } from "@inventory/review/ReviewDraft"
+import {
+  ActType,
+  CellMarkState,
+  ColumnMatchSource,
+  ColumnMatchState,
+  ColumnSize,
+  Confidence,
+  Decided,
+  EntryType,
+  FixSource,
+  HeldBy,
+  MarkAuthor,
+  MarkSource,
+  PatchKind,
+  ProblemTone,
+  RowStatus,
+  ChangeDecider,
+  ChangeHow,
+  ChangeSource
+} from "./internal/schema/vocabulary.ts"
+
+// Handed on under this path from the package's own parts (`internal/schema/`), so every caller reads this one module.
+export {
+  ActType,
+  CellMarkState,
+  ChangeDecider,
+  ChangeHow,
+  ChangeSource,
+  ColumnMatchSource,
+  ColumnMatchState,
+  ColumnSize,
+  Confidence,
+  Decided,
+  EntryType,
+  FilterId,
+  FixSource,
+  HeldBy,
+  MarkAuthor,
+  MarkSource,
+  PatchKind,
+  ProblemTone,
+  RowStatus
+} from "./internal/schema/vocabulary.ts"
+export { Activity, ActivitySource, ActivityStep, Fact } from "./internal/schema/activity.ts"
+export { ReviewWords } from "./internal/schema/words.ts"
+export type { CellEditor, ReviewRegionProps, RowAction, Total } from "./internal/schema/props.ts"
 
 const $I = $ReviewId.create("ReviewRegion")
 
@@ -42,16 +84,6 @@ const Count = S.Int.check(S.isGreaterThanOrEqualTo(0))
 
 /** The file's text by column id. */
 const Cells = S.Record(ColumnKey, S.String)
-
-/** Amber for a choice only the person can make, red for a value that cannot be imported as it is. */
-export const ProblemTone = LiteralKit(["decision", "blocker"]).pipe(
-  $I.annoteSchema("ProblemTone", {
-    description: "Amber for a choice only the person can make, red for a value that cannot be imported as it is."
-  })
-)
-
-/** The decoded value of `ProblemTone`. */
-export type ProblemTone = typeof ProblemTone.Type
 
 /** One reason a row can need the person. `label` is the tag in the Problem column: three words or fewer. */
 export class ProblemKind extends S.Opaque<ProblemKind, { readonly brand: unique symbol }>()(
@@ -78,22 +110,6 @@ export class ProblemKind extends S.Opaque<ProblemKind, { readonly brand: unique 
     )
   }).pipe($I.annoteSchema("ProblemKind", { description: "One reason a row can need the person" }))
 ) {}
-
-/** The two ways a column of ours stands against the file: found in it, or not. */
-export const ColumnMatchState = LiteralKit(["matched", "unmatched"]).pipe(
-  $I.annoteSchema("ColumnMatchState", { description: "Whether a column of ours was found in the file" })
-)
-
-/** The decoded value of `ColumnMatchState`. */
-export type ColumnMatchState = typeof ColumnMatchState.Type
-
-/** Who found a matched column: the heading's name, or a model. */
-export const ColumnMatchSource = LiteralKit(["name", "model"]).pipe(
-  $I.annoteSchema("ColumnMatchSource", { description: "What matched a column: the heading's name, or a model" })
-)
-
-/** The decoded value of `ColumnMatchSource`. */
-export type ColumnMatchSource = typeof ColumnMatchSource.Type
 
 /** A file column offered for a field that found none, with a few of its values. */
 export const ColumnCandidate = S.Struct({
@@ -127,20 +143,6 @@ export const ColumnMatch = ColumnMatchState.mapMembers(() => Tuple.make(MatchedC
 
 /** The decoded value of `ColumnMatch`. */
 export type ColumnMatch = typeof ColumnMatch.Type
-
-/**
- * How a column takes its width. `fit`: as wide as its longest value and its header, measured from the loaded rows,
- * and never cut (a code, a unit, a price, a short choice, a proposed old → new value). `fill`: shares the room the
- * `fit` columns leave and ends in an ellipsis, the whole text one hover or tap away (a name, a reason, a description).
- */
-export const ColumnSize = LiteralKit(["fit", "fill"]).pipe(
-  $I.annoteSchema("ColumnSize", {
-    description: "fit: as wide as its longest value, never cut. fill: shares the room left and ends in an ellipsis."
-  })
-)
-
-/** The decoded value of `ColumnSize`. */
-export type ColumnSize = typeof ColumnSize.Type
 
 /** One column of the review: what it is called, how it is sized and drawn, and how it was found in the file. */
 class ColumnData extends S.Opaque<ColumnData, { readonly brand: unique symbol }>()(
@@ -312,32 +314,6 @@ export class Why extends S.Opaque<Why, { readonly brand: unique symbol }>()(
     })
   )
 ) {}
-
-/** Who prepared a fix: a fixed rule or a model. */
-export const FixSource = LiteralKit(["rule", "model"]).pipe(
-  $I.annoteSchema("FixSource", { description: "Who prepared a fix: a fixed rule or a model." })
-)
-
-/** The decoded value of `FixSource`. */
-export type FixSource = typeof FixSource.Type
-
-/** A fix's source as the screen says it: `unknown` when the caller did not name one. */
-export const MarkSource = LiteralKit([...FixSource.literals, "unknown"]).pipe(
-  $I.annoteSchema("MarkSource", {
-    description: "A fix's source as the screen says it: `unknown` when the caller did not name one."
-  })
-)
-
-/** The decoded value of `MarkSource`. */
-export type MarkSource = typeof MarkSource.Type
-
-/** How sure a fix's source is, in a word, never a percentage. */
-export const Confidence = LiteralKit(["high", "medium", "low"]).pipe(
-  $I.annoteSchema("Confidence", { description: "How sure a fix's source is, in a word, never a percentage." })
-)
-
-/** The decoded value of `Confidence`. */
-export type Confidence = typeof Confidence.Type
 
 /** A change to one cell, prepared by a rule or a model. Applied when lossless, otherwise it waits for an accept. */
 export class Fix extends S.Opaque<Fix, { readonly brand: unique symbol }>()(
@@ -606,14 +582,6 @@ export const Step = S.String.check(S.isMinLength(1), S.isMaxLength(64)).pipe(
 /** The decoded value of `Step`. */
 export type Step = typeof Step.Type
 
-/** The six things one press can do to one row. */
-export const PatchKind = LiteralKit(["accept", "edit", "leaveOut", "keep", "putBack", "revert"]).pipe(
-  $I.annoteSchema("PatchKind", { description: "What one press can do to one row" })
-)
-
-/** The decoded value of `PatchKind`. */
-export type PatchKind = typeof PatchKind.Type
-
 const patchColumn = ColumnKey.pipe(S.annotateKey({ description: "The column of the fix or of the typed value" }))
 
 /**
@@ -644,14 +612,6 @@ export const ActPart = S.Struct({
 
 /** The decoded value of `ActPart`. */
 export type ActPart = typeof ActPart.Type
-
-/** A press is handed on as one row's decision, or as one act on a group of rows. */
-export const ActType = LiteralKit(["row", "group"]).pipe(
-  $I.annoteSchema("ActType", { description: "Whether a press is handed on as one row's decision or as a group's" })
-)
-
-/** The decoded value of `ActType`. */
-export type ActType = typeof ActType.Type
 
 const actStep = Step.pipe(S.annotateKey({ description: "The press this act is: one step, made once" }))
 const actLabel = S.String.pipe(S.annotateKey({ description: "What the press did, in the words its undo says" }))
@@ -687,32 +647,6 @@ export const GroupPatches = Patch.pipe(S.Array, S.fromJsonString)
 /** A group act's rows as one text: the rows that got each patch, in the order of `GroupPatches`. */
 export const GroupRows = RowKey.pipe(S.Array, S.Array, S.fromJsonString)
 
-/** `cannot`: the row's problem is of a kind nothing on this screen can settle (`ProblemKind.fixable: false`). */
-export const RowStatus = LiteralKit(["needs", "cannot", "ready", "out", "stored"]).pipe(
-  $I.annoteSchema("RowStatus", {
-    description: "Where a row stands: it needs the person, cannot be fixed here, is ready, left out or already stored."
-  })
-)
-
-/** The decoded value of `RowStatus`. */
-export type RowStatus = typeof RowStatus.Type
-
-/** Who put a value in force: a fix's source, or the person ("you"). */
-export const MarkAuthor = LiteralKit([...MarkSource.literals, "you"]).pipe(
-  $I.annoteSchema("MarkAuthor", { description: "Who put a value in force: a fix's source, or the person" })
-)
-
-/** The decoded value of `MarkAuthor`. */
-export type MarkAuthor = typeof MarkAuthor.Type
-
-/** The two ways a cell differs from the file: a change that waits, or one in force. */
-export const CellMarkState = LiteralKit(["proposed", "applied"]).pipe(
-  $I.annoteSchema("CellMarkState", { description: "A change that waits for the person, or one in force" })
-)
-
-/** The decoded value of `CellMarkState`. */
-export type CellMarkState = typeof CellMarkState.Type
-
 const ProposedMark = S.Struct({
   state: S.tag("proposed"),
   from: S.String.pipe(S.annotateKey({ description: "The file's value" })),
@@ -745,14 +679,6 @@ export const CellMark = CellMarkState.mapMembers(() => Tuple.make(ProposedMark, 
 
 /** The decoded value of `CellMark`. */
 export type CellMark = typeof CellMark.Type
-
-/** Why a ready row is ready, when something happened to it: the rules fixed it, or the person decided. */
-export const Decided = LiteralKit(["auto", "accepted", "kept", "edited"]).pipe(
-  $I.annoteSchema("Decided", { description: "What made a ready row ready: the rules, or the person's own answer" })
-)
-
-/** The decoded value of `Decided`. */
-export type Decided = typeof Decided.Type
 
 /** A row as it stands after the person's decisions: the values that would be imported and what is still open. */
 export const RowView = S.Struct({
@@ -840,14 +766,6 @@ export const FixGroup = S.Struct({
 /** The decoded value of `FixGroup`. */
 export type FixGroup = typeof FixGroup.Type
 
-/** The four lines a table or a phone queue is made of. */
-export const EntryType = LiteralKit(["kind", "group", "rest", "row"]).pipe(
-  $I.annoteSchema("EntryType", { description: "A kind's heading, a group of fixes, the end of the groups, or a row" })
-)
-
-/** The decoded value of `EntryType`. */
-export type EntryType = typeof EntryType.Type
-
 const KindEntry = S.Struct({
   type: S.tag("kind"),
   kind: ProblemKind,
@@ -903,14 +821,6 @@ export const QueueEntry = EntryType.pick(["group", "row"])
 /** The decoded value of `QueueEntry`. */
 export type QueueEntry = typeof QueueEntry.Type
 
-/** The views of the rows a person can pick: each status, the rows the rules fixed, and all of them. */
-export const FilterId = LiteralKit([...RowStatus.literals, "auto", "all"]).pipe(
-  $I.annoteSchema("FilterId", { description: "A view of the rows: a status, the rows the rules fixed, or all" })
-)
-
-/** The decoded value of `FilterId`. */
-export type FilterId = typeof FilterId.Type
-
 /** How many rows stand where. Needs + cannot + ready + out + stored = total. */
 export const Counts = S.Struct({
   total: Count.pipe(S.annotateKey({ description: "The rows in the file" })),
@@ -946,73 +856,6 @@ export const Counts = S.Struct({
 
 /** The decoded value of `Counts`. */
 export type Counts = typeof Counts.Type
-
-/** Who took a step of the run: the reader, a rule or a model. */
-export const ActivitySource = LiteralKit(["read", ...FixSource.literals]).pipe(
-  $I.annoteSchema("ActivitySource", { description: "Who took a step of the run: the reader, a rule or a model" })
-)
-
-/** The decoded value of `ActivitySource`. */
-export type ActivitySource = typeof ActivitySource.Type
-
-/** A step of the run, for the Activity drawer. */
-export class ActivityStep extends S.Opaque<ActivityStep, { readonly brand: unique symbol }>()(
-  S.Struct({
-    id: S.String.pipe(S.annotateKey({ description: "The step's id" })),
-    label: S.String.pipe(S.annotateKey({ description: "What was done, in the past tense" })),
-    by: ActivitySource.pipe(S.annotateKey({ description: "Who did it" })),
-    detail: S.String.pipe(
-      S.annotateKey({ description: "A line more, when there is one" }),
-      S.OptionFromOptionalKey,
-      S.withConstructorDefault(Effect.succeedNone)
-    )
-  }).pipe($I.annoteSchema("ActivityStep", { description: "A step of the run, for the Activity drawer." }))
-) {}
-
-/** A fact as label and value ("Model", "none"). */
-export class Fact extends S.Opaque<Fact, { readonly brand: unique symbol }>()(
-  S.Struct({
-    label: S.String.pipe(S.annotateKey({ description: "What the fact is about" })),
-    value: S.String.pipe(S.annotateKey({ description: "The fact" }))
-  }).pipe($I.annoteSchema("Fact", { description: "A fact as label and value" }))
-) {}
-
-/** What the run did and was allowed to do, for the Activity drawer. */
-export class Activity extends S.Opaque<Activity, { readonly brand: unique symbol }>()(
-  S.Struct({
-    steps: S.Array(ActivityStep).pipe(S.annotateKey({ description: "The steps of the run, in order" })),
-    allowed: S.Array(S.String).pipe(
-      S.annotateKey({ description: "What the run was allowed to do, one short line each." })
-    ),
-    facts: S.Array(Fact).pipe(
-      S.annotateKey({ description: "Facts as label and value: model, calls, cost, file, uploader." })
-    )
-  }).pipe($I.annoteSchema("Activity", { description: "What the run did and was allowed to do" }))
-) {}
-
-/** Where an imported value came from: a fix's source, or the person. */
-export const ChangeSource = LiteralKit([...MarkSource.literals, "person"]).pipe(
-  $I.annoteSchema("ChangeSource", { description: "Where an imported value came from: a fix's source, or the person" })
-)
-
-/** The decoded value of `ChangeSource`. */
-export type ChangeSource = typeof ChangeSource.Type
-
-/** Who put a changed value in force: the person, or a rule by itself. */
-export const ChangeDecider = LiteralKit(["person", "rule"]).pipe(
-  $I.annoteSchema("ChangeDecider", { description: "Who put a changed value in force: the person, or a rule" })
-)
-
-/** The decoded value of `ChangeDecider`. */
-export type ChangeDecider = typeof ChangeDecider.Type
-
-/** How a changed value came into force. */
-export const ChangeHow = LiteralKit(["accepted a proposal", "typed or chose a value", "applied by a rule"]).pipe(
-  $I.annoteSchema("ChangeHow", { description: "How a changed value came into force" })
-)
-
-/** The decoded value of `ChangeHow`. */
-export type ChangeHow = typeof ChangeHow.Type
 
 /**
  * One changed value of an imported row, with who is behind it: ready to write as an Activity row.
@@ -1056,18 +899,6 @@ export class ReadyRow extends S.Opaque<ReadyRow, { readonly brand: unique symbol
     )
   }).pipe($I.annoteSchema("ReadyRow", { description: "A row to import" }))
 ) {}
-
-/** Who is behind a row that is not imported. */
-export const HeldBy = LiteralKit(["person", "nobody", "stored"]).pipe(
-  $I.annoteSchema("HeldBy", {
-    description:
-      "person: they left the row out. nobody: it still needs them or cannot be fixed here. stored: already in the " +
-      "system."
-  })
-)
-
-/** The decoded value of `HeldBy`. */
-export type HeldBy = typeof HeldBy.Type
 
 /** A row that is not imported, with the reason a person can act on. */
 export class HeldRow extends S.Opaque<HeldRow, { readonly brand: unique symbol }>()(
@@ -1135,224 +966,3 @@ export class ReviewDraft extends S.Opaque<ReviewDraft, { readonly brand: unique 
     $I.annoteSchema("ReviewDraft", { description: "The decisions and the undo history behind them, as JSON-safe data" })
   )
 ) {}
-
-/**
- * Every status and tab word the region shows, in one place. The tabs say `needs`, `cannot`, `ready`, `out` and `all`;
- * a row's tag says `ready`, `out`, `stored` or what happened to it (`auto`, `accepted`, `kept`, `edited`, `chosen`).
- * `nothingNew` ends a review whose every row is already there, in place of the import button.
- */
-export class ReviewWords extends S.Opaque<ReviewWords, { readonly brand: unique symbol }>()(
-  S.Struct({
-    needs: S.String.pipe(
-      S.annotateKey({ description: "Rows that need the person" }),
-      S.withConstructorDefault(Effect.succeed("Needs a decision")),
-      S.withDecodingDefaultTypeKey(Effect.succeed("Needs a decision"))
-    ),
-    cannot: S.String.pipe(
-      S.annotateKey({ description: "Rows that cannot be imported as written" }),
-      S.withConstructorDefault(Effect.succeed("Cannot import")),
-      S.withDecodingDefaultTypeKey(Effect.succeed("Cannot import"))
-    ),
-    ready: S.String.pipe(
-      S.annotateKey({ description: "Rows that would be imported" }),
-      S.withConstructorDefault(Effect.succeed("Ready")),
-      S.withDecodingDefaultTypeKey(Effect.succeed("Ready"))
-    ),
-    out: S.String.pipe(
-      S.annotateKey({ description: "Rows the person left out" }),
-      S.withConstructorDefault(Effect.succeed("Left out")),
-      S.withDecodingDefaultTypeKey(Effect.succeed("Left out"))
-    ),
-    all: S.String.pipe(
-      S.annotateKey({ description: "Every row" }),
-      S.withConstructorDefault(Effect.succeed("All")),
-      S.withDecodingDefaultTypeKey(Effect.succeed("All"))
-    ),
-    stored: S.String.pipe(
-      S.annotateKey({ description: "Rows already in the system" }),
-      S.withConstructorDefault(Effect.succeed("Already there")),
-      S.withDecodingDefaultTypeKey(Effect.succeed("Already there"))
-    ),
-    auto: S.String.pipe(
-      S.annotateKey({ description: "A row the rules fixed" }),
-      S.withConstructorDefault(Effect.succeed("Auto-fixed")),
-      S.withDecodingDefaultTypeKey(Effect.succeed("Auto-fixed"))
-    ),
-    accepted: S.String.pipe(
-      S.annotateKey({ description: "A row whose proposal the person took" }),
-      S.withConstructorDefault(Effect.succeed("Accepted")),
-      S.withDecodingDefaultTypeKey(Effect.succeed("Accepted"))
-    ),
-    kept: S.String.pipe(
-      S.annotateKey({ description: "A row the person kept over its copies" }),
-      S.withConstructorDefault(Effect.succeed("Kept")),
-      S.withDecodingDefaultTypeKey(Effect.succeed("Kept"))
-    ),
-    edited: S.String.pipe(
-      S.annotateKey({ description: "A row whose value the person typed" }),
-      S.withConstructorDefault(Effect.succeed("Edited")),
-      S.withDecodingDefaultTypeKey(Effect.succeed("Edited"))
-    ),
-    chosen: S.String.pipe(
-      S.annotateKey({ description: "A row whose value the person picked" }),
-      S.withConstructorDefault(Effect.succeed("Chosen")),
-      S.withDecodingDefaultTypeKey(Effect.succeed("Chosen"))
-    ),
-    nothingNew: S.String.pipe(
-      S.annotateKey({ description: "Ends a review whose every row is already there, in place of the import button" }),
-      S.withConstructorDefault(Effect.succeed("Nothing new: this file is already in")),
-      S.withDecodingDefaultTypeKey(Effect.succeed("Nothing new: this file is already in"))
-    ),
-    nothingToImport: S.String.pipe(
-      S.annotateKey({ description: "Ends a review in which nothing can be imported" }),
-      S.withConstructorDefault(Effect.succeed("Nothing here can be imported")),
-      S.withDecodingDefaultTypeKey(Effect.succeed("Nothing here can be imported"))
-    )
-  }).pipe($I.annoteSchema("ReviewWords", { description: "Every status and tab word the region shows" }))
-) {}
-
-/** A sum the caller worked out, with its unit or currency in the value ("Purchase", "$12,480.20"). */
-export type Total = { readonly label: string; readonly value: string }
-
-export type ReviewRegionProps = {
-  /** The page's `h1`: the job and the file ("Review items.csv"). */
-  readonly title: string
-  /** What a row is called, singular and plural. */
-  readonly noun: readonly [string, string]
-  /**
-   * The columns and the rows, as atoms: the region and everything it works out from them (the counts, the list on
-   * screen, the facets, the widths) follow them, and a caller whose rows change hands over no new props.
-   */
-  readonly columns: Atom.Atom<ReadonlyArray<ReviewColumn>>
-  readonly rows: Atom.Atom<ReadonlyArray<ReviewRow>>
-  /**
-   * The person's decisions with their undo history, as the caller holds them: the region reads this atom and never
-   * writes it. Start it with `restored(saved)` for kept decisions (handed back as the very object `saved` gave, or as
-   * `fromDraft` rebuilt it after a refresh, they bring "Undo last step" back with them), with `proposing(rows)` where
-   * the rules' fixes are proposals, or with `emptyState`. A new atom, with a new `key` on the region, starts the
-   * review again.
-   */
-  readonly decisions: Atom.Atom<ReviewState>
-  /**
-   * Where the region hands the decisions as they stand after every press, an undo and a redo too: a caller that keeps
-   * them itself (the browser, or a draft that saves what changed) writes them where `decisions` reads, and
-   * `saved(state)` is the plain data to keep. A caller's own writable `decisions` atom serves as both.
-   */
-  readonly onState: Atom.Writable<unknown, ReviewState>
-  /**
-   * Where the region hands each press that changed something as one act: its step, made once at the press, and its
-   * rows (`Act`). Undo and redo hand on no act. Without it the acts go nowhere.
-   */
-  readonly onAct?: Atom.Writable<unknown, Act>
-  /** The kinds of problem the rows can have, in the order the work list shows them, as an atom the region follows. */
-  readonly problemKinds: Atom.Atom<ReadonlyArray<ProblemKind>>
-  /** Past-tense facts about the run, a few words each ("178 rows read"). Columns and fixes are added for you. */
-  readonly summary: ReadonlyArray<string>
-  readonly activity?: Activity
-  /**
-   * The caller's own check, run on a row after the person typed a value, as an atom (none while there is no rule).
-   * Without it an edit to the problem's cell settles the problem.
-   */
-  readonly recheck?: Atom.Atom<
-    O.Option<
-      (input: { readonly row: ReviewRow; readonly cells: Readonly<Record<string, string>> }) => O.Option<Problem>
-    >
-  >
-  readonly onImport: (result: ImportResult) => void
-  /** The person picked a file column for a field. Re-run the review and pass new `columns` and `rows`. */
-  readonly onMatchColumn?: (columnId: string, source: string) => void
-  /**
-   * Opens the caller's own screen that says which file column fills each field (and takes a new match). With it the
-   * toolbar has a button there, amber while a field has no column.
-   */
-  readonly onShowMatching?: () => void
-  readonly state?: "ready" | "loading" | "error"
-  /** One sentence for the error state, and what to try. */
-  readonly error?: string
-  readonly onRetry?: () => void
-  /**
-   * True while the person may look but not decide, as an atom: the region's widths, its keys and its buttons follow
-   * it. `readOnlyNote` says who can decide, in the caller's words.
-   */
-  readonly readOnly?: Atom.Atom<boolean>
-  readonly readOnlyNote?: string
-  /**
-   * The one action when the file has no rows, or when nothing in it can be imported (every row already there, left
-   * out or not fixable here): it then stands where the import button was, after the words that say so ("Choose another
-   * file").
-   */
-  readonly emptyAction?: ReactNode
-  /**
-   * The caller's own quiet actions beside the grey line under the title ("Suggest fixes"): outline buttons and a
-   * line of what they did. Never the filled button.
-   */
-  readonly summaryAction?: ReactNode
-  /**
-   * What happens to the rules' own lossless fixes (`row.applied`). "propose" (the default) asks first: they are
-   * proposals the person takes in one click, counted under Needs you until then. "apply" puts them in force on
-   * arrival, shown with a tick and an Undo per group. An atom, as everything the region works from is.
-   */
-  readonly ruleFixes?: Atom.Atom<"propose" | "apply">
-  /** One sentence for the confirm step: what the import does to what is already there ("Each row becomes a new item."). */
-  readonly importNote?: string
-  /**
-   * The button's words when no row is ready and none needs a decision, for a caller that can confirm with nothing
-   * to add (an import reopened after it created its items). Without it the button says nothing is ready.
-   */
-  readonly closingLabel?: string
-  /** True while the caller is writing the import. */
-  readonly importing?: boolean
-  /**
-   * Inside a page that has its own heading, counts and import button (records with a parent: the page's table of
-   * orders, the region for the questions on their lines). The title is an `h2`, and the footer keeps Undo but shows
-   * neither the region's own tally nor its import button, so `onImport` is never called: the page's counts decide.
-   */
-  readonly embedded?: boolean
-  /**
-   * The caller's words for the tabs and the statuses, when the task has its own ("Waiting on you" for Needs you,
-   * "Will be created" for Ready). Each word is set once here and used on every tab, tag, count and file that says it;
-   * what is not given keeps its default (`defaultReviewWords`). An atom the region follows.
-   */
-  readonly words?: Atom.Atom<Partial<typeof ReviewWords.Encoded>>
-  /**
-   * The sums that matter, worked out by the caller from the rows it will import, each with its unit or currency
-   * ("Purchase $12,480.20"). Shown in the table's footer beside the counts. Never add different units in one.
-   */
-  readonly totals?: ReadonlyArray<Total>
-  /**
-   * One more answer on a row that needs the person, for rows that belong to a parent record ("Leave job J-2044
-   * out"). With it each such row keeps its own answers, under a group heading too: its fix or its choices, then
-   * "Other answers" with typing a value, leaving the row out and this action, each named in full. Return
-   * `undefined` for a row it does not fit. An atom (none while there is no such answer): the widths of the table's
-   * answers are worked out from it.
-   */
-  readonly rowAction?: Atom.Atom<O.Option<(row: ReviewRow) => O.Option<RowAction>>>
-  /**
-   * "Why flagged?": the caller's own account of the flagged rows on screen (what the view, the problem kind, the
-   * search and the filters narrow it to), each row named with every reason it has. Shown in a side panel from the
-   * toolbar. Left out, there is no such button.
-   */
-  readonly explain?: (rows: ReadonlyArray<ReviewRow>) => ReactNode
-  /**
-   * The caller's own form for a value the person has to give, where one box of text would not do (a cell that holds
-   * several values). It stands where the region's one field would, behind the same button, and what it saves is the
-   * cell's text: one undo step, checked again by `recheck`, as a typed value is. `undefined` for a cell it does not
-   * fit. Read when a row is drawn, and kept nowhere.
-   */
-  readonly cellEditor?: (input: {
-    readonly row: ReviewRow
-    readonly column: string
-    readonly value: string
-  }) => O.Option<CellEditor>
-}
-
-/** The caller's form for one cell (`cellEditor`): the button's words, the panel's title, and the form itself. */
-export type CellEditor = {
-  readonly label: string
-  readonly title: string
-  /** `save` takes the cell's new text ("" for none) and closes the panel. */
-  readonly render: (save: (value: string) => void) => ReactNode
-}
-
-/** The caller's own answer on one row (`rowAction`): its words in full, and what it does. */
-export type RowAction = { readonly label: string; readonly onSelect: () => void }
