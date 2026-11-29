@@ -6,3 +6,9 @@ export const maxCount = 999_999_999_999
 
 /** A stock number, or a count of days: a whole number from 0 to `maxCount`. */
 export const Count = S.Int.check(S.isGreaterThanOrEqualTo(0), S.isLessThanOrEqualTo(maxCount))
+/** The decoded value of `Count`. */
+export type Count = typeof Count.Type
+/** The encoded value of `Count`, written out. */
+export declare namespace Count {
+  export type Encoded = number
+}

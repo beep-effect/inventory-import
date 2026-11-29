@@ -11,6 +11,10 @@ export const SuggestionByKind = LiteralKit(["model", "rule"]).annotate({
 })
 /** The decoded value of `SuggestionByKind`. */
 export type SuggestionByKind = typeof SuggestionByKind.Type
+/** The encoded value of `SuggestionByKind`, written out. */
+export declare namespace SuggestionByKind {
+  export type Encoded = "model" | "rule"
+}
 
 class SuggestedByModel extends S.Opaque<SuggestedByModel, { readonly brand: unique symbol }>()(
   S.Struct({

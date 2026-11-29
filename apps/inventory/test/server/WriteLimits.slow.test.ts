@@ -34,6 +34,7 @@ import { ActivityId, MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { Api } from "../../src/api/v1/Api.contract.ts"
 import { as, testAppAround } from "./support/app.ts"
+import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 
 /** The most values a statement of a save, a match or a confirm binds (the store's own arithmetic, beside its lists). */
 const mostBound = 31
@@ -95,7 +96,7 @@ const head: StagedHead = {
   kind: "csv",
   sheet: O.none(),
   headerRowNumber: 1,
-  columns: A.map(A.zip(labels, letters), ([label, letter], index) => ({ index, letter, label })),
+  columns: A.map(A.zip(labels, letters), ([label, letter], index) => StagedColumn.make({ index, letter, label })),
   notes: []
 }
 const choices: ReadonlyArray<MappingChoice> = [{ field: "unitCost", column: O.some(listCost), by: "person", at: 1 }]

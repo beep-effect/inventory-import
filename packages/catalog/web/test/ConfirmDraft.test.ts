@@ -1,5 +1,6 @@
 import * as DateTime from "effect/DateTime"
-import { ImportResult, RowOutcome } from "@inventory/catalog-contract/Import/Import.read"
+import { ImportResult } from "@inventory/catalog-contract/Import/Import.read"
+import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { assertTrue } from "@effect/vitest/utils"
 // A confirm, wired to the import's read and to the server, without the screen. The machine (`Draft.state.ts`) says
 // when a confirm goes and what it carries; what is held here is that the request is that and nothing more (the

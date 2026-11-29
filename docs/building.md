@@ -159,7 +159,7 @@ The API runs in workerd, locally and deployed. Measured in this repo:
   reads a chosen .csv or .xlsx in a worker into one table with typed cells and Notes, then sends its rows to the
   server in pieces (`POST /api/v1/imports/uploads`, then the chunks, then finish), with its progress and Cancel;
   `SheetChooser` picks the sheet. Pattern 7 in `docs/patterns.md` has the shape, the limits and the samples.
-  A file that cannot be read or staged is a `FileProblem` (`packages/catalog/contract/src/Staging/FileProblem.read.ts`), data the screen shows; a
+  A file that cannot be read or staged is a `FileProblem` (`packages/catalog/contract/src/Staging/values/FileProblem.value.ts`), data the screen shows; a
   server step that stages a file answers 200 with `StagingOutcome`, what it made or that problem.
 - **PDFs**: `unpdf` reads text from a PDF in the browser and in the Worker. Nothing for PDFs is installed.
 - **Secrets** and settings come from `wrangler.jsonc` `vars` and `.dev.vars` locally, and from the stack deployed

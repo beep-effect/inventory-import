@@ -16,3 +16,7 @@ export const AiTrouble = S.Literals(aiTroubles).annotate({
 
 /** One of the `AiTrouble` names. */
 export type AiTrouble = typeof AiTrouble.Type
+/** The encoded value of `AiTrouble`, written out. */
+export declare namespace AiTrouble {
+  export type Encoded = "noKey" | "refused" | "busy" | "badAnswer" | "down"
+}

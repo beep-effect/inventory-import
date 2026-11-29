@@ -54,9 +54,9 @@ const activity = "packages/kernel/src/Activity.schema.ts#Activity"
 const person = "packages/access/contract/src/People/Person.read.ts#Person"
 const auditTrail = "packages/access/contract/src/Activity/AuditTrail.read.ts#AuditTrail"
 const agentRun = "packages/kernel/src/AgentRun.schema.ts#AgentRun"
-const organizationChoice = "packages/access/contract/src/Session/SessionState.read.ts#OrganizationChoice"
+const organizationChoice = "packages/access/contract/src/Session/values/OrganizationChoice.value.ts#OrganizationChoice"
 const modelCallPurpose = "packages/usage/contract/src/Allowance/values/ModelCallPurpose.value.ts#ModelCallPurpose"
-const membership = "packages/access/contract/src/Session/SessionState.read.ts#Membership"
+const membership = "packages/access/contract/src/Session/values/Membership.value.ts#Membership"
 
 /** A mark as the reader reads it in a field's key annotations: the helper's object, put on a throwaway schema. */
 const reading = (mark: S.Annotations.Key<string>) => readKeyMark(S.String.annotateKey(mark).ast)

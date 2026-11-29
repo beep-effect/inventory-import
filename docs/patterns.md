@@ -188,7 +188,7 @@ The reader exists; do not write another. A file the person chooses is read by se
 (`@inventory/catalog-web/Upload`, [the kit](kit.md) "Steps and upload"): a module worker runs the reader, so the page never freezes, and
 the screen shows its progress and Cancel. Inside the worker and in tests, `readSpreadsheet({ file, sheet?,
 onProgress? })` from `@inventory/catalog-web/Spreadsheet` returns an `Effect<SpreadsheetTable, FileProblem>` (shapes in
-`packages/catalog/model/src/Reading/Spreadsheet.rules.ts` and `packages/catalog/contract/src/Staging/FileProblem.read.ts`): `columns` (header as found, a
+`packages/catalog/model/src/Reading/Spreadsheet.rules.ts` and `packages/catalog/contract/src/Staging/values/FileProblem.value.ts`): `columns` (header as found, a
 unique `label`, the file's column `letter`), `rows` (each with `rowNumber` as Excel shows it, and one `Cell` per column:
 `type` text, number, date, boolean, empty or error, and `text` with nothing coerced), `headerRowNumber`, `format`
 (CSV delimiter and encoding, or every sheet and which one was chosen and why) and `notes`: what was skipped or needs a
@@ -277,7 +277,7 @@ the row, never a 400 or a 500. The import shows the whole shape.
 - **The payload bounds sizes only** (`StagedRow`, `UploadChunk`: every string `Schema.isMaxLength`, every number
   `Schema.Int` or `Schema.Finite`, a chunk at most 500 rows), looser than the rules, so an odd value reaches the
   review instead of failing the request.
-- **A file that cannot be staged is a `FileProblem`** (`packages/catalog/contract/src/Staging/FileProblem.read.ts`), answered with 200 inside a
+- **A file that cannot be staged is a `FileProblem`** (`packages/catalog/contract/src/Staging/values/FileProblem.value.ts`), answered with 200 inside a
   `StagingOutcome` by each upload step, so the screen titles it by kind wherever it was found.
 - **A pure review states the rules** (`review` in `packages/catalog/model/src/Review/Review.rules.ts`): for every row its status, its
   problems in order, each a sentence naming the column and the value, and what the rules propose. The browser's

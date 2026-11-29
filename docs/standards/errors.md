@@ -24,7 +24,7 @@ can do about it.
   error (an import's upload steps answer 200 with a `StagingOutcome`, and its review gives every row its reason).
   Request errors stay for what is not the person's data: signed out, not allowed, a record that is gone, the server
   broken. Check: an import with bad rows answers 200 and lists each row's reason. A file that cannot be read or staged
-  is a `FileProblem` (`packages/catalog/contract/src/Staging/FileProblem.read.ts`: its kind, what is wrong, what to do), from the browser's reader and
+  is a `FileProblem` (`packages/catalog/contract/src/Staging/values/FileProblem.value.ts`: its kind, what is wrong, what to do), from the browser's reader and
   from the server alike. A server step that stages a file answers 200 with `StagingOutcome(made)`, a `Schema.Result` of
   what it made or the `FileProblem`, and its endpoint's errors keep only what is not the file. Copy the endpoints and
   their handler from the import's upload steps (`packages/catalog/model/src/Import/Imports.handler.ts`), and the screen from the Upload step

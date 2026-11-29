@@ -13,10 +13,13 @@ import * as Str from "effect/String"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import * as SqlClient from "effect/sql/SqlClient"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
-import { type ImportView, maxReason, outcomeReasonOf } from "@inventory/catalog-contract/Import/Import.read"
+import { type ImportView } from "@inventory/catalog-contract/Import/Import.read"
+import { maxReason, outcomeReasonOf } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { Api } from "../../src/api/v1/Api.contract.ts"
 import { as, TypedApp } from "./support/app.ts"
 import { upload } from "./support/upload.ts"
+import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
+import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 
 const columns = A.map(
   [
@@ -27,7 +30,7 @@ const columns = A.map(
     ["E", "unit_cost"],
     ["F", "quantity_on_hand"]
   ] as const,
-  ([letter, label], index) => ({ index, letter, label })
+  ([letter, label], index) => StagedColumn.make({ index, letter, label })
 )
 const longCategory = Str.repeat(4000)("x")
 const table: StagedTable = {
@@ -40,11 +43,15 @@ const table: StagedTable = {
   rows: [
     {
       rowNumber: 2,
-      cells: A.map(["AAA-0001", "Oak Crate", longCategory, "XX", "12.50", "10"], (text) => ({ text, shown: O.none() }))
+      cells: A.map(["AAA-0001", "Oak Crate", longCategory, "XX", "12.50", "10"], (text) =>
+        StagedCell.make({ text, shown: O.none() })
+      )
     },
     {
       rowNumber: 3,
-      cells: A.map(["AAA-0002", "Steel Bolt", "packaging", "EA", "3", "4"], (text) => ({ text, shown: O.none() }))
+      cells: A.map(["AAA-0002", "Steel Bolt", "packaging", "EA", "3", "4"], (text) =>
+        StagedCell.make({ text, shown: O.none() })
+      )
     }
   ]
 }
@@ -120,14 +127,18 @@ layer(TypedApp)("a row whose cell is thousands of characters long", (it) => {
             rows: [
               {
                 rowNumber: 2,
-                cells: A.map([longSku, longName, "packaging", "XX", "1", "1"], (text) => ({ text, shown: O.none() }))
+                cells: A.map([longSku, longName, "packaging", "XX", "1", "1"], (text) =>
+                  StagedCell.make({ text, shown: O.none() })
+                )
               },
               {
                 rowNumber: 3,
-                cells: A.map(["AAA-0003", "Steel Nut", "packaging", "EA", "3", "4"], (text) => ({
-                  text,
-                  shown: O.none()
-                }))
+                cells: A.map(["AAA-0003", "Steel Nut", "packaging", "EA", "3", "4"], (text) =>
+                  StagedCell.make({
+                    text,
+                    shown: O.none()
+                  })
+                )
               }
             ]
           }

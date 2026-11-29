@@ -21,3 +21,19 @@ export const ViewOperator = S.Literals([
 })
 /** The decoded value of `ViewOperator`. */
 export type ViewOperator = typeof ViewOperator.Type
+/** The encoded value of `ViewOperator`, written out. */
+export declare namespace ViewOperator {
+  export type Encoded =
+    | "iLike"
+    | "notILike"
+    | "eq"
+    | "ne"
+    | "inArray"
+    | "notInArray"
+    | "lt"
+    | "lte"
+    | "gt"
+    | "gte"
+    | "isEmpty"
+    | "isNotEmpty"
+}

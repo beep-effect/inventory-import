@@ -5,7 +5,7 @@ import { type StagedTable } from "@inventory/catalog-contract/Staging/Staged.rea
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { maxSaid, said } from "@inventory/catalog-model/Review/CellReading.rules"
-import { maxReason } from "@inventory/catalog-contract/Import/Import.read"
+import { maxReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { ConfirmPlan } from "@inventory/catalog-model/values/ConfirmPlan.value"
 import { confirmPlan, fitted, maxSentence } from "@inventory/catalog-model/Confirm/Confirm.rules"
 import { maxRowsNamed, review, noHistory } from "@inventory/catalog-model/Review/Review.rules"
@@ -13,6 +13,7 @@ import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 
 // The sample file's own headings, one for each field of an item.
 const headings = [
@@ -38,11 +39,12 @@ const tableOf = (lines: ReadonlyArray<ReadonlyArray<string>>): StagedTable => ({
   kind: "csv",
   sheet: O.none(),
   headerRowNumber: 1,
-  columns: A.map(headings, (label, index) => ({ index, letter: "A", label })),
+  columns: A.map(headings, (label, index) => StagedColumn.make({ index, letter: "A", label })),
   notes: [],
   rows: A.map(lines, (line, index) => ({
     rowNumber: index + 2,
-    cells: A.map(line, (text) => ({ text, shown: O.none() }))
+    // Unchecked, as the literal it replaced was: a cell past the bound by one (`${at}${full}` for two-digit `at`) stays one.
+    cells: A.map(line, (text) => StagedCell.make({ text, shown: O.none() }, { disableChecks: true }))
   }))
 })
 

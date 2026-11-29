@@ -1,0 +1,163 @@
+// The shape-rules laws (goals/shape-rules, R1 to R6): each refuses a broken case and passes the form it asks for.
+import { describe, expect, it } from "@effect/vitest"
+import * as Effect from "effect/Effect"
+import { readListed } from "../src/commands/Laws/internal/listed.ts"
+import {
+  generatorsNotDual,
+  generatorsUntyped,
+  namedStructs,
+  schemaTypesBroken,
+  servicesUnshaped
+} from "../src/commands/Laws/internal/shapesCode.ts"
+import {
+  fnReturns,
+  fnReturnSentence,
+  fnReturnSpec,
+  opaqueStructsSpec,
+  schemaTypesSpec,
+  serviceShapeSpec,
+  dualGeneratorsSpec
+} from "../src/commands/Laws/ShapeRules.check.ts"
+import { Repo } from "../src/Repo.service.ts"
+import { render } from "../src/Report.schema.ts"
+import { inTree, json, onMain, printed } from "./support/tree.ts"
+
+const lines = (source: string, offsets: typeof servicesUnshaped) => readListed({ file: "a.ts", source }, offsets).found
+
+describe("laws service-shape (R1)", () => {
+  it("passes a named shape and a layer that names each member", () => {
+    const source = `import * as Context from "effect/Context"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+export interface StoreShape {
+  readonly ready: boolean
+}
+export class Store extends Context.Service<Store, StoreShape>()("Store") {}
+export const live = Layer.effect(Store, Effect.gen(function* () {
+  const ready: StoreShape["ready"] = true
+  return Store.of({ ready })
+}))
+export const plain = Layer.sync(Store, () => {
+  const ready: StoreShape["ready"] = false
+  return Store.of({ ready })
+})
+`
+    expect(lines(source, servicesUnshaped)).toEqual([])
+  })
+
+  it("refuses an inline shape, a shape of another name, logic in X.of and an object with no X.of", () => {
+    const source = `import * as Context from "effect/Context"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+export class Inline extends Context.Service<Inline, { readonly ready: boolean }>()("Inline") {}
+interface Other { readonly ready: boolean }
+export class Named extends Context.Service<Named, Other>()("Named") {}
+export const live = Layer.effect(Named, Effect.gen(function* () {
+  const ready = true
+  return Named.of({ ready, other: 1 })
+}))
+export const memory = Layer.succeed(Named, { ready: true })
+`
+    expect(lines(source, servicesUnshaped)).toEqual([4, 6, 9, 9, 11])
+  })
+})
+
+describe("laws fn-return (R2)", () => {
+  it("refuses a generator with no Effect.fn.Return and passes one with it", () => {
+    const source = `import * as Effect from "effect/Effect"
+export const typed = Effect.fn("typed")(function* (): Effect.fn.Return<number> { return 1 })
+export const bare = Effect.fn("bare")(function* () { return 1 })
+export const untraced = Effect.fnUntraced(function* (): number { return 1 })
+export const notGenerator = Effect.fn("plain")(() => Effect.succeed(1))
+`
+    expect(lines(source, generatorsUntyped)).toEqual([3, 4])
+  })
+})
+
+describe("laws dual, named generators (R3)", () => {
+  it("refuses a named generator of two values that is not dual, whatever they are called or typed", () => {
+    const source = `import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
+export const two = Effect.fn("two")(function* (a: string, b: number): Effect.fn.Return<string> { return a })
+export const typed: (a: string, b: number) => Effect.Effect<string> = Effect.fnUntraced(function* (a: string, b: number): Effect.fn.Return<string> { return a })
+export const one = Effect.fn("one")(function* (a: string): Effect.fn.Return<string> { return a })
+export const both: {
+  (b: number): (self: string) => Effect.Effect<string>
+  (self: string, b: number): Effect.Effect<string>
+} = dual(2, Effect.fn("both")(function* (self: string, b: number): Effect.fn.Return<string> { return self }))
+export const handed = Effect.forEach([1], Effect.fnUntraced(function* (n: number, i: number): Effect.fn.Return<number> { return n + i }))
+`
+    expect(lines(source, generatorsNotDual)).toEqual([3, 4])
+  })
+})
+
+describe("laws schema-types (R4, R5)", () => {
+  it("passes a schema with its type and written-out Encoded, and a class with its Encoded interface", () => {
+    const source = `import * as S from "effect/Schema"
+export const Sku = S.String.pipe(S.brand("Sku"))
+export type Sku = typeof Sku.Type
+export declare namespace Sku {
+  export type Encoded = string
+}
+export class Row extends S.Opaque<Row, { readonly brand: unique symbol }>()(S.Struct({ sku: Sku })) {}
+export declare namespace Row {
+  export interface Encoded {
+    readonly sku: Sku.Encoded
+  }
+}
+export const read = (row: Row): Sku => row.sku
+`
+    expect(lines(source, schemaTypesBroken)).toEqual([])
+  })
+
+  it("refuses a schema with no namespace, an Encoded that is a typeof, a class with none, and typeof X.Type in use", () => {
+    const source = `import * as S from "effect/Schema"
+export const Sku = S.String
+export type Sku = typeof Sku.Type
+export const Code = S.String
+export type Code = typeof Code.Type
+export declare namespace Code {
+  export type Encoded = typeof Code.Encoded
+}
+export class Row extends S.Opaque<Row, { readonly brand: unique symbol }>()(S.Struct({ sku: Sku })) {}
+export const read = (row: typeof Row.Type): typeof Code.Encoded => row.sku
+export const decode = S.decodeUnknownEffect(Code)
+`
+    expect(lines(source, schemaTypesBroken)).toEqual([2, 4, 7, 9, 10, 10])
+  })
+})
+
+describe("laws opaque-structs (R6)", () => {
+  it("refuses a named struct with or without a pipe, and passes one inside an S.Opaque class", () => {
+    const source = `import * as S from "effect/Schema"
+const Row = S.Struct({ a: S.String })
+export const Tagged = S.TaggedStruct("Tagged", { a: S.String }).pipe(S.annotate({}))
+export class Good extends S.Opaque<Good, { readonly brand: unique symbol }>()(S.Struct({ a: S.String })) {}
+export const Nested = S.Array(S.Struct({ a: S.String }))
+`
+    expect(lines(source, namedStructs)).toEqual([2, 3])
+  })
+})
+
+describe("the shape-rules laws over a repository", () => {
+  it.effect("refuses a file its ledger does not name, and names the line with what to write", () =>
+    Effect.gen(function* () {
+      const said = yield* inTree(
+        {
+          "packages/x/src/a.ts":
+            'import * as Effect from "effect/Effect"\nexport const f = Effect.fn("f")(function* () { return 1 })\n'
+        },
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          for (const spec of [fnReturnSpec, serviceShapeSpec, schemaTypesSpec, opaqueStructsSpec, dualGeneratorsSpec]) {
+            yield* repo.write(repo.join(repo.root, spec.ledger), json({}))
+          }
+          yield* onMain()
+          const found = yield* fnReturns
+          return printed(render(fnReturnSentence)(found))
+        })
+      )
+      expect(said).toContain(`err: packages/x/src/a.ts:2  ${fnReturnSpec.instead}`)
+    })
+  )
+})

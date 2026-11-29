@@ -11,6 +11,7 @@ import { Member } from "@inventory/kernel/Member"
 import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 import { inMemoryHandlers } from "./support/app.ts"
+import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
 
 // Every service call is a span named Service.method, and inside a request each carries the organization's and the
 // actor's ids (never a name), so a trace says whose request it was without personal data in the telemetry.
@@ -49,7 +50,15 @@ layer(
           prompt: "sort by name",
           table: "Items",
           columns: [
-            { id: "name", label: "Name", type: "text", sortable: true, hideable: false, operators: [], values: [] }
+            CatalogColumn.make({
+              id: "name",
+              label: "Name",
+              type: "text",
+              sortable: true,
+              hideable: false,
+              operators: [],
+              values: []
+            })
           ],
           searchable: false
         }

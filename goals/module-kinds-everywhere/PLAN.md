@@ -493,16 +493,29 @@ All six tools resolve a pattern key, and no package's `exports` was changed.
 - **Keys**: `"./*.value": "./src/*.value.ts"` in the three contracts; the registry opens `value` to a contract.
   408 named imports rewritten. The ontology's `enrolment.json`, `Enrolled.data.ts` and `Pointers.test.ts` name
   `ModelCallPurpose.value.ts`.
-- **Not among research 01's 87, so not moved**: the catalog's `RowOutcome`, `FileProblem`, `UploadDiscard`, and
-  access's `Membership`, `TestAccount`, `TestAccountsOffer`, `SignInFeatures`, `OrganizationChoice`, which its
-  checker said the reader missed. Whether they move is Benjamin's; `OrganizationChoice` and `Membership` would
-  change the ontology's enrolment paths. `internal/Described.ts` stays under `internal/`, where the law does not
-  look.
+- **The eight research 01's reader missed**, read and moved by decision 23 as Benjamin answered on 2026-11-29:
+  seven took a file. `Import/values/RowOutcome.value.ts` (its five cases, `outcomeReasonOf`, `outcomeOf`,
+  `maxReason`, `outcomeRow`, `outcomeReason`), `Staging/values/FileProblem.value.ts` (with `FileProblemKind`, its
+  makers and titles; `StagingOutcome` stays in `FileProblem.read.ts`), and access's
+  `Session/values/{Membership,TestAccount,TestAccountsOffer,SignInFeatures,OrganizationChoice}.value.ts`,
+  `SignUpOffer` with `SignInFeatures`. The ontology's enrolment names the two new paths. `UploadDiscard` stays: it
+  is the whole answer of the discard endpoint, a record of fields. Placed by the agent, his to overturn.
+  `internal/Described.ts` stays under `internal/`, where the law does not look.
+- **Main's `opaque-structs` and `schema-types` laws met the moved values**: a ledger allows an old place by its
+  file and refuses a new file, so a value that left a listed file was written as the law asks. Ten structs became
+  `S.Opaque` classes, six classes and forty other schemas gained their written-out `Encoded`; the old files' lines
+  were lowered or taken off, none raised, none added. The catalog contract's identifiers stay the literal strings
+  they were (`.annotate({ identifier })`), not `$I.annoteSchema`, so no identifier changed.
+- **An Opaque class is built with `make`**, which runs the schema's checks; a plain object never did. In staging,
+  the vendor and dimensions readers and the Items page's column catalog, `make` is given `{ disableChecks: true }`
+  so what a too-long cell does is what it did before. Whether those four check at construction is Benjamin's.
+  Two tests build their values differently for it (`ReasonLength.property.test.ts`, `ItemImport.test.ts`).
 - **No lock changed.** The generated OpenAPI document was not compared before and after; the contracts' and the
   app's tests pass with only their import lines changed. Verify, the mutants and the slow tests were not run.
 - **Seen on screen**, on a fresh database: "Use items_messy.csv" read Needs a decision 24, Cannot import 21, Ready
   155, All 200; "Import 155, skip 45", then "Import 155 items"; the Result step read Not imported 45, Imported 155,
-  Already there 0, All 200; Items read "155 items".
+  Already there 0, All 200; Items read "155 items". Seen again after the eight values and the shape laws, with
+  the same counts; the first Items row read "Oak Sanding Disc ABA-6174 supplies EA $24.21".
 
 ## Benjamin's
 
@@ -515,7 +528,9 @@ All six tools resolve a pattern key, and no package's `exports` was changed.
   ([DECISIONS](../../explorations/module-taxonomy/DECISIONS.md), "decision 25b after its experiment").
 - Sending the upstream notes of step 21 to the library's authors.
 - Decision 25d after step 14 was answered on 2026-11-29: "Values only".
-- Whether the eight values research 01's reader missed in the contracts move to `values/` (step 19 left them).
+- The eight values research 01's reader missed were answered on 2026-11-29: "Read each, move by decision 23".
+- Whether the four places that build a cell, a vendor, dimensions and a column with `make` run the schema's checks
+  there (step 19 turned them off to keep what a too-long cell does).
 - Which goal moves first on a package where the uptake goal has a branch open, when a step meets one.
 
 ## What research 01 found for steps 13 and 14

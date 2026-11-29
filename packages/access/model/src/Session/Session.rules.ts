@@ -5,12 +5,12 @@
  */
 import {
   NoOrganization,
-  type OrganizationChoice,
   Ready,
   type SessionState,
-  SignedOut,
-  type SignInFeatures
+  SignedOut
 } from "@inventory/access-contract/Session/SessionState.read"
+import { type OrganizationChoice } from "@inventory/access-contract/Session/values/OrganizationChoice.value"
+import { type SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
 import type { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import type { Member } from "@inventory/kernel/Member"
 import type { Sentence } from "@inventory/kernel/Text"

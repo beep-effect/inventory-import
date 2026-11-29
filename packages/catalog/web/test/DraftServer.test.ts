@@ -23,6 +23,8 @@ import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { type Draft, DraftEffect, DraftEvent, emptyDraft, shown, step, waiting } from "../src/Draft.state.ts"
 import { keptForm } from "../src/internal/storedWaiting.ts"
+import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
+import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 
 const App = Layer.mergeAll(catalogMemory, SecureRandom.layerWebCrypto)
 
@@ -47,14 +49,19 @@ const table: StagedTable = {
   kind: "csv",
   sheet: O.none(),
   headerRowNumber: 1,
-  columns: A.map(headings, (label, index) => ({ index, letter: String.fromCharCode(65 + index), label })),
+  columns: A.map(headings, (label, index) =>
+    StagedColumn.make({ index, letter: String.fromCharCode(65 + index), label })
+  ),
   notes: [],
   rows: A.map(["BBB-0001", "BBB-0002", "BBB-0003"], (sku, index) => ({
     rowNumber: index + 2,
-    cells: A.map(headings, (heading) => ({
-      text: heading === "sku" ? sku : heading === "name" ? `Rope ${index}` : heading === "category" ? "packaging" : "1",
-      shown: O.none()
-    }))
+    cells: A.map(headings, (heading) =>
+      StagedCell.make({
+        text:
+          heading === "sku" ? sku : heading === "name" ? `Rope ${index}` : heading === "category" ? "packaging" : "1",
+        shown: O.none()
+      })
+    )
   }))
 }
 

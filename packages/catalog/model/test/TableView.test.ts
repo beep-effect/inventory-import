@@ -9,15 +9,16 @@ import * as Str from "effect/String"
 import * as S from "effect/Schema"
 import { checkCommand, readByRules } from "../src/Assistant/TableView.rules.ts"
 import { ViewChange, ViewCommand } from "@inventory/catalog-contract/Assistant/View.read"
-import type { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
+import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
 import type { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values/ColumnCatalog.value"
-const column = (input: Partial<CatalogColumn> & Pick<CatalogColumn, "id" | "label" | "type">): CatalogColumn => ({
-  sortable: true,
-  hideable: true,
-  operators: [],
-  values: [],
-  ...input
-})
+const column = (input: Partial<CatalogColumn> & Pick<CatalogColumn, "id" | "label" | "type">): CatalogColumn =>
+  CatalogColumn.make({
+    sortable: true,
+    hideable: true,
+    operators: [],
+    values: [],
+    ...input
+  })
 
 /** The Items table's columns, as the page hands them over. */
 const items: ColumnCatalog = [
