@@ -29,6 +29,8 @@ import * as ImportState from "../../Import/Import.state.ts"
 import { Change } from "../../values/Change.value.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
 import { Label } from "../../values/Label.value.ts"
+import { commandText } from "../../CommandText.rules.ts"
+import { GroupPatches, GroupRows } from "../ReviewFold.rules.ts"
 import { Patch } from "../../values/Patch.value.ts"
 import { Rows } from "../../values/Rows.value.ts"
 import { Step } from "../../values/Step.value.ts"
@@ -67,8 +69,8 @@ export class Command extends Domain.Command(
       opening: S.Int,
       seen: Change,
       madeOn: S.Int,
-      patch: Patch,
-      rows: Rows,
+      patch: Patch.pipe(commandText(GroupPatches)),
+      rows: Rows.pipe(commandText(GroupRows)),
       count: Size,
       label: Label
     },
