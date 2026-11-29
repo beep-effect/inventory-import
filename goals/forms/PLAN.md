@@ -31,3 +31,6 @@ Step 0 is Benjamin's: nothing after it starts before the experiment's pull reque
   Step 6 keeps that unless the editor's state needs the base item apart.
 - Not tried in the experiment, so first met in a step: an array of boxes (step 5), a dialog around a form (step
   3), a second person's save (step 6).
+- Seen twice in the experiment and not explained: after a refused save, "Edit again" and a good Save, the row
+  stayed "Saving" (the note's "What was seen on screen"). Step 6 holds the save shown at once with a browser test
+  that repeats those clicks.

@@ -15,28 +15,33 @@ Asked by Benjamin, 2026-11-29, before any screen moves to TanStack Form.
 
 ## What is here
 
-- `Form.ts`: the layer, with no React in it. `makeForms(words).make({ boxes, schema, submit, refused })` gives a
-  form's definition: `blank` (the boxes it opens with), `read` (what was typed into what is sent, or every
-  problem), `options` (TanStack's, with the house rule for when a box shows its problem), `submit` (an `Atom.fn`),
-  `onSubmit`, `refusal` (a failure as `Problems`) and `put`. `formState(form)` is a form's state as an atom.
-- `Form.screen.tsx`: the React half. `createFormHook` bound to the kit's boxes (`TextBox`, `LongTextBox`,
-  `ChoiceBox`, `SwitchBox`, `FormProblem`, `SubmitButton`), and `use`, which opens a defined form on a screen.
-- `ItemEdit.form.ts`: the item editor declared from schemas. `ItemBoxes` holds the eleven boxes, their blanks and
-  every rule; `ItemEditForm` reads them into the contract's `ItemEdit`.
+- `Form.ts`: the layer, with no React in it. `makeForms(words).make({ schema, across, submit, refused })` gives a
+  form's definition: `blank` (the fields it opens with), `read` (what was typed into what is sent, or every
+  problem), `options` (TanStack's, with the house rule for when a box shows its problem), `validator` (the codec's
+  problems and `across`'s as one Standard Schema), `submit` (an `Atom.fn`), `onSubmit`, `refusal` (a failure as
+  `Problems`) and `put`. `fieldCodec(to)({ read, show })` makes one field's codec from a reader of typed text;
+  `across<Values>()(path, problem)` is a rule over two fields. `formState(form)` is a form's state as an atom.
+- `Form.screen.tsx`: the React half. `createFormHook` bound to the kit's fields (`TextField`, `LongTextField`,
+  `ChoiceField`, `SwitchField`, `FormProblem`, `SubmitButton`), and `useForm`, which opens a defined form on a
+  screen.
+- `ItemEdit.form.ts`: the item editor declared from schemas. A codec for each field (`NameField`, `CostField`,
+  `QuantityField`, ...) built on the import's own readers; `ItemFields` holds the eleven with their blanks;
+  `ItemEditForm` reads them into the contract's `ItemEdit`; `itemAcross` holds the one rule over two fields.
 - `ItemEditor.atoms.ts`, `ItemEditor.screen.tsx`: one stored item, a server that refuses three ways, and the form
   on screen with the save shown at once and "Edit again".
-- `ItemEdit.test.ts`: 13 tests, on Node.
+- `ItemEdit.test.ts`: 14 tests, on Node.
 
 ## What was found by building
 
 1. **The old file is gone in full.** `validateWithSchema`, the `Paths` type and the `Match` over three validator
    keys have no successor. `S.toStandardSchemaV1(schema)` goes into `validators.onDynamic` with no cast: the
    mismatch others cast around does not show when the form's values are the codec's encoded side.
-2. **A rule across two boxes is said only after every box passes, unless it is written as a check of the whole
-   form.** With a codec in each field, "a discontinued item cannot be active" stayed silent while the cost was
-   wrong. So `ItemBoxes` is a struct of plain boxes with one check for each rule, each naming its box
-   (`rule("unitCost", ...)`): all eight are said at once, as `readItemForm` says them. The test holds the two
-   equal: the same six sentences for the same bad form, and the same edit on the wire for a good one.
+2. **A schema says a rule across two boxes only after every box passes.** With a codec in each field, "a
+   discontinued item cannot be active" stayed silent while the cost was wrong. The first build answered with a
+   struct of plain boxes and one whole-form check for each rule. Round four replaced that: each field keeps its
+   codec, a rule over two fields is an `across` entry read from the typed values, and the layer runs both and joins
+   their problems in one hand-built Standard Schema, so all are said at once, as `readItemForm` says them. The test
+   holds the two equal: the same six sentences for the same bad form, and the same edit on the wire for a good one.
 3. **The codec's other direction replaces `formOf`.** Encoding a stored `ItemEdit` through `ItemEditForm` gives its
    boxes ("12.50" comes back "12.5"), which is the forty lines of `ItemEditor.state.ts` that open a form.
 4. **TanStack types each slot's errors from that slot's validator**, so `setErrorMap({ onSubmit: ... })` refuses a
@@ -56,8 +61,10 @@ Asked by Benjamin, 2026-11-29, before any screen moves to TanStack Form.
    `scheduler` under `scratchpad/node_modules` for the peer dependency, and the page fails with "Invalid hook
    call". Deleting those three folders after an install mends it here; `resolve.dedupe` in the scratchpad's Vite
    file would mend it for good, and a package of the workspace does not have the problem.
-10. **A generic `use`** keeps TanStack's field paths: `itemForm.use({ initial })` returns a form whose
-    `<form.AppField name="...">` is checked against the boxes.
+10. **A generic `useForm`** keeps TanStack's field paths: `itemForm.useForm({ initial })` returns a form whose
+    `<form.AppField name="...">` is checked against the fields.
+11. **What a form opens with is typed from the schema.** `Opening<Schema>` asks for every field that has no blank
+    of its own and leaves the rest optional; a test holds that leaving out `name` does not compile.
 
 ## What was seen on screen
 
@@ -78,14 +85,27 @@ Headless browser, `bun run scratch:serve experiments/effect-tanstack-react-form`
   the boxes ("Not saved") after Edit again.
 - Quantity on hand 9, Save item: the row read 9, "Foam insert, pine", revision 4, "Stored".
 
+Seen again after round four's rework (a codec for each field, `across`, `useForm`), same day: "abc" in Unit cost,
+Quantity on hand cleared, 2026-03-04 in Discontinued on: nothing marked before Save; Save item marked all three at
+once, Active with "A discontinued item cannot be active. Switch Active off, or clear the discontinued date."; 12.50
+and 8 typed, those two marks went and Active's stayed. Name "Taken", Save, "Edit again": Name marked "Taken is
+another item's name. Give this one its own.", Quantity on hand 8, "Nothing changed". Name "Pine Foam Insert", Save
+item: revision 4, "Stored". Three saves in a row: revisions 4, 5, 6. Description, the 200000 quantity and the
+`BadRequest` path were not typed again after the rework; tests hold them.
+
+**Seen twice and not explained:** after a refused save, "Edit again" and a good Save, the row read the new name,
+revision 3 and "Saving" for four seconds, with no notice: the forked save neither finished nor failed. Twenty-two
+replays of the same clicks afterwards, on a warm and on a freshly started server, all reached "Stored". The fork
+runs on the registry's scheduler, which `@effect/atom-react` hands to React's `scheduler` at low priority; that is
+a guess, not a finding. The goal's first form with a save shown at once must hold this with a browser test.
+
 Not seen: a second person's save in between (the notice above the form), a form with an array of boxes (vendors),
 the kit's dialog around the form, the dark theme.
 
 ## Left open, Benjamin's
 
-- **A rule's place.** Finding 2 makes each box's rule a check of the whole form. A codec in each field
-  (`CountBox`, `CostBox`) reads better and could be shared between forms, at the price of rules across boxes being
-  said second. The experiment chose "all at once", as decided in round two.
+- **A rule's place** was answered in round four (a codec for each field, `across` for a rule over two) and built.
+- **The save that stayed "Saving"**, above: not reproduced, not explained.
 - **`formState` for more than one form.** It is keyed by the form, so two open forms have two atoms; nothing names
   "the item editor's form" from outside React. No screen needs that yet.
 

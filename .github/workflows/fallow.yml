@@ -1,9 +1,11 @@
 name: Fallow
 
-# fallow's reports (goals/fallow; the decisions are explorations/fallow/DECISIONS.md). Nothing here fails a pull
-# request yet (decision 2): the audit is reported in fallow's sticky comment and check run, and the security
+# fallow's reports (goals/fallow; the decisions are explorations/fallow/DECISIONS.md). On a pull request the audit
+# fails the run when the pull request adds dead code, an unused or unlisted dependency or an import cycle (decision 2,
+# `gate: new-only`): what was there before it only shows. Complexity and clones it adds are warnings
+# (`.fallowrc.jsonc`, "rules"). The audit is reported in fallow's sticky comment and check run, and the security
 # candidates in a sticky comment of their own, which this workflow writes because the Action posts none for
-# `security`. The gate is switched on by the goal's second pull request. A push to main writes the health badge to the
+# `security`; those never fail (decision 8). A push to main writes the health badge to the
 # `badges` branch (decision 7), since the rule on main takes no commit but a pull request's. Each night, and on
 # request, fallow's mutation testing samples the two domain packages (decision 5; `beep-cli mutants` stays the gate)
 # and similar-code discovery runs over the repository (decision 6). Both keep their JSON as an artifact and never
@@ -30,10 +32,10 @@ env:
 
 jobs:
   audit:
-    name: Fallow audit (advisory)
+    name: Fallow audit
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     permissions:
       contents: read
       pull-requests: write
@@ -51,19 +53,21 @@ jobs:
         with:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
-      # What the pull request adds in dead code, dependencies, cycles, complexity and clones, against its base.
+      # What the pull request adds in dead code, dependencies, cycles, complexity and clones, against its base. The
+      # verdict fails the job on an error finding the pull request introduced; a warning finding never does.
       - uses: fallow-rs/fallow@5b990f232d59e88033221c8e50e077970d9f03fd # v3.51.0
         with:
           command: audit
           config: .fallowrc.jsonc
-          fail-on-issues: false
+          fail-on-issues: true
           comment: true
           annotations: true
           branded-token: false
       # Security candidates on the lines the pull request changed, for a person or an agent to check, in a sticky
       # comment of their own and never in the Security tab (decision 8). The Action posts no comment for `security`
-      # (its comment steps skip that command), so this step writes it.
+      # (its comment steps skip that command), so this step writes it. It runs when the audit failed too.
       - name: Security candidates
+        if: ${{ !cancelled() }}
         env:
           GH_TOKEN: ${{ github.token }}
           BASE: ${{ github.event.pull_request.base.sha }}

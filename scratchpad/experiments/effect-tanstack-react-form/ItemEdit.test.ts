@@ -75,9 +75,11 @@ describe("a form opens from its schema", () => {
 
 describe("what a form is opened with", () => {
   it("must give every field that has no blank of its own: leaving one out does not compile", () => {
-    // @ts-expect-error `name`, `category`, `uom`, `unitCost` and `quantityOnHand` have no blank.
-    const opened = itemForm.blank({ revision: 3 })
-    expect(opened.description).toBe("")
+    // Never run: the type-checker reads it. The comment below fails `scratch:check` if the line starts to compile.
+    const withoutAName = () =>
+      // @ts-expect-error `name`, `category`, `uom`, `unitCost` and `quantityOnHand` have no blank.
+      itemForm.blank({ revision: 3 })
+    expect(withoutAName).toBeTypeOf("function")
   })
 })
 

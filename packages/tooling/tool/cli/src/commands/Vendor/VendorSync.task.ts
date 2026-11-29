@@ -291,7 +291,7 @@ export const vendorSync = Effect.fn("VendorSync.vendorSync")(function* (from: st
       A.sort(
         A.flatten<ReadonlyArray<ReadonlyArray<readonly [string, string]>>>([
           versioned(A.filter(testDependencies, (name) => !R.has(dependencies, name))),
-          [["@effect/vitest", "4.1.7"]],
+          A.some(testTexts, Str.includes('"@effect/vitest')) ? [["@effect/vitest", "4.1.7"]] : [],
           A.some(testTexts, Str.includes("@effect/platform-node/")) ? [["@effect/platform-node", "4.1.7"]] : [],
           [["@types/node", "^22.20.7"]],
           [["vitest", "^5.1.2"]]

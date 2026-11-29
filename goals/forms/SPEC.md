@@ -42,7 +42,7 @@ it is an alpha. `@inventory/review` does not move. No rule of an import changes,
   `bun run check` passes with `@tanstack/store` refused everywhere else; the experiment is ended with
   `bun run scratch:graduate`.
 - [ ] Add person, sign-in and sign-up, the Dimensions and Vendors popovers and the item editor each use
-  `<form>.use(...)`; none holds a box in an atom of its own (`git grep` of the old atoms gives none).
+  `<form>.useForm(...)`; none holds a box in an atom of its own (`git grep` of the old atoms gives none).
 - [ ] Each of the five is seen in the headless browser: a bad box marked on Save and cleared as it is typed, and a
   refusal from the server on its box. What was typed and read is written in the plan.
 - [ ] "Edit again" after a refused save of an item opens the editor on what was typed, each refused box marked.
