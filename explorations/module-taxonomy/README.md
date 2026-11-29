@@ -402,3 +402,7 @@ rest of 6, and 7, are open.
   `.rules.ts` as functions that ask for no service, and six barrels removed.
 - 2026-11-29: decision 34, from the census' reading for 25e: `machine` merges into `state`, `controller`'s three
   files become `.atoms.ts` and `.rules.ts`, `keys` merges into `data`.
+- 2026-11-29: [research 03](research/03-a-pattern-export-key-in-six-tools.md) tried decision 25b's pattern export
+  key on a copy of the repository, the catalog's model and contract rewritten to one key for each kind. The
+  type-check, Vite, the Worker's build, Verify, the docs check and the app's two `.mjs` scripts all resolve it.
+  `laws boundaries` does not read one: under a pattern key it passes a screen that loads a port.
