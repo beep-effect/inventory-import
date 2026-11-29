@@ -1,9 +1,13 @@
-// What one code file says of the vocabulary's marks, read from its syntax tree: each call of a mark helper, with the
-// declaration it is written in and whether its argument is the literal form its position takes; each declaration at
-// the top of the module with the names it reads; each annotation key of a mark written by hand; and each module the
-// file imports, with whether the import is of types alone. A pattern over the text would take a helper's name out of
-// a comment or a fixture string for a call. The walk keeps its own list and visits each node once, so it takes no
-// step budget; a file the scan before parsing or the parser refuses is refused whole (`budget.ts`).
+/**
+ * What one code file says of the vocabulary's marks, read from its syntax tree: each call of a mark helper, with the
+ * declaration it is written in and whether its argument is the literal form its position takes; each declaration at
+ * the top of the module with the names it reads; each annotation key of a mark written by hand; and each module the
+ * file imports, with whether the import is of types alone. A pattern over the text would take a helper's name out of
+ * a comment or a fixture string for a call. The walk keeps its own list and visits each node once, so it takes no
+ * step budget; a file the scan before parsing or the parser refuses is refused whole (`budget.ts`).
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"

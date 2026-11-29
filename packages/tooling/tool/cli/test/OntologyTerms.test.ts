@@ -1,6 +1,10 @@
-// Gate 7, `laws ontology-terms` (report 14 section 6.7), run on small repositories written for each case. Each rule
-// has the text it refuses and, beside it, the nearest text it lets through. The law does not read this file when it
-// runs over the repository, so the planted texts fail nothing but the assertions made about them.
+/**
+ * Gate 7, `laws ontology-terms` (report 14 section 6.7), run on small repositories written for each case. Each rule
+ * has the text it refuses and, beside it, the nearest text it lets through. The law does not read this file when it
+ * runs over the repository, so the planted texts fail nothing but the assertions made about them.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"

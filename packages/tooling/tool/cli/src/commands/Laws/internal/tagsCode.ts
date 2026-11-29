@@ -1,15 +1,19 @@
-// The places one file tells a tagged value's case by its `_tag` by hand, or builds one by hand: `x._tag === "Saving"`,
-// `x?._tag !== "None"`, a `switch` on `x._tag`, the same through anything that holds the tag (a name it was read or
-// assigned into, a list or a record it was put in, spread into or read back out of, a loop over such a list, tags
-// joined, `x._tag ?? ""`, a template, a method of it, what a function that hands it back answers, a method of a record
-// included), a tag handed to a call, a tag used as a key, a sentence that names a tag compared or handed to an
-// expectation, `P.isTagged` (it takes any value, so its tag is never checked), and an object literal with a `_tag`
-// key. Read from the syntax tree, the parser's plain data, as records of unknown values: a comparison split over
-// lines, or written with `==`, is the same node. Each expression is judged once where it is read, and kept: one judged
-// again along every way to it took a time that doubled with each call of a chain. Every judgement spends the file's
-// budget (`budget.ts`); the walks of the tree keep their own list, so no file nests them past the stack; a file that
-// needs more steps, judgements or reads deeper inside one another, or that the scan or the parser refuses, is refused
-// at the place being read.
+/**
+ * The places one file tells a tagged value's case by its `_tag` by hand, or builds one by hand: `x._tag === "Saving"`,
+ * `x?._tag !== "None"`, a `switch` on `x._tag`, the same through anything that holds the tag (a name it was read or
+ * assigned into, a list or a record it was put in, spread into or read back out of, a loop over such a list, tags
+ * joined, `x._tag ?? ""`, a template, a method of it, what a function that hands it back answers, a method of a record
+ * included), a tag handed to a call, a tag used as a key, a sentence that names a tag compared or handed to an
+ * expectation, `P.isTagged` (it takes any value, so its tag is never checked), and an object literal with a `_tag`
+ * key. Read from the syntax tree, the parser's plain data, as records of unknown values: a comparison split over
+ * lines, or written with `==`, is the same node. Each expression is judged once where it is read, and kept: one judged
+ * again along every way to it took a time that doubled with each call of a chain. Every judgement spends the file's
+ * budget (`budget.ts`); the walks of the tree keep their own list, so no file nests them past the stack; a file that
+ * needs more steps, judgements or reads deeper inside one another, or that the scan or the parser refuses, is refused
+ * at the place being read.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableRef from "effect/MutableRef"

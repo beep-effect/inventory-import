@@ -1,7 +1,11 @@
-// The budget's tests at scale (budget.ts): names given the one before, or a part of it, from a hundred to ten thousand
-// of them, and the five heaviest shapes at about a million characters, each ending within the steps its length
-// allows. Slow (12 s of the CLI's fast tests on a workstation, several times that on CI's runner), so they run with
-// the slow tests, which turbo replays until the CLI changes; the shapes at ordinary sizes stay in Steps.test.ts.
+/**
+ * The budget's tests at scale (budget.ts): names given the one before, or a part of it, from a hundred to ten thousand
+ * of them, and the five heaviest shapes at about a million characters, each ending within the steps its length
+ * allows. Slow (12 s of the CLI's fast tests on a workstation, several times that on CI's runner), so they run with
+ * the slow tests, which turbo replays until the CLI changes; the shapes at ordinary sizes stay in Steps.test.ts.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import * as R from "effect/Record"
 import { maxFileSize, maxSteps } from "../src/commands/Laws/internal/budget.ts"

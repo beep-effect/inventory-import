@@ -1,14 +1,18 @@
-// oxlint's JSON report, read once for every law that asks oxlint a question (`fast-refresh`, `promises`,
-// `deprecated-apis`): what it found and how many files it read, with each finding's file as a path from the
-// repository's root.
-//
-// oxlint does not always write that path the same way. Run from the root with paths from the root, it writes each
-// finding's `filename` as it was handed; with `TERMINAL_EMULATOR` set (a JetBrains terminal sets
-// `JetBrains-JediTerm`) it writes a `file://` address of the whole path, so that the terminal can make a link of it
-// (seen with oxlint 1.93.0 and 1.95.0). A law that compares the name with a ledger's, or prints it, then matched nothing and
-// said of every listed file that it was clean. The schema here gives the path from the root whatever the report
-// holds: a `file://` address, an absolute path or a path from the root. It does not rest on the variable's name,
-// since another terminal may ask for the same under another one.
+/**
+ * oxlint's JSON report, read once for every law that asks oxlint a question (`fast-refresh`, `promises`,
+ * `deprecated-apis`): what it found and how many files it read, with each finding's file as a path from the
+ * repository's root.
+ *
+ * oxlint does not always write that path the same way. Run from the root with paths from the root, it writes each
+ * finding's `filename` as it was handed; with `TERMINAL_EMULATOR` set (a JetBrains terminal sets
+ * `JetBrains-JediTerm`) it writes a `file://` address of the whole path, so that the terminal can make a link of it
+ * (seen with oxlint 1.93.0 and 1.95.0). A law that compares the name with a ledger's, or prints it, then matched nothing and
+ * said of every listed file that it was clean. The schema here gives the path from the root whatever the report
+ * holds: a `file://` address, an absolute path or a path from the root. It does not rest on the variable's name,
+ * since another terminal may ask for the same under another one.
+ *
+ * @packageDocumentation
+ */
 import { $RepoCliId } from "@beep/identity/packages"
 import { flow, identity } from "effect/Function"
 import * as O from "effect/Option"

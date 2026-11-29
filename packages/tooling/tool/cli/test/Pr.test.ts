@@ -1,6 +1,10 @@
-// `pr open`, `pr body` and `pr footer` on a small repository of their own: a real git history in a temporary folder
-// with a bare repository inside its `.git` as origin, GitHub a stand-in holding pull requests in memory, and the
-// session's sources stand-ins that answer from a table. Nothing reaches GitHub, T3, the network or $HOME.
+/**
+ * `pr open`, `pr body` and `pr footer` on a small repository of their own: a real git history in a temporary folder
+ * with a bare repository inside its `.git` as origin, GitHub a stand-in holding pull requests in memory, and the
+ * session's sources stand-ins that answer from a table. Nothing reaches GitHub, T3, the network or $HOME.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"

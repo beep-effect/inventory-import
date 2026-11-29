@@ -1,6 +1,10 @@
-// The patches commands on a small repository written for each case: a package `left` with one patch, as a package
-// from a registry (its resolution is a version) and as a package kept as a file (its resolution is the file). git
-// and tar are the real ones.
+/**
+ * The patches commands on a small repository written for each case: a package `left` with one patch, as a package
+ * from a registry (its resolution is a version) and as a package kept as a file (its resolution is the file). git
+ * and tar are the real ones.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"

@@ -1,7 +1,11 @@
-// `release` on a small repository of its own: a real git history in a temporary folder with a remote of its own (a
-// bare repository inside its `.git`), the check a stand-in that answers green or red. Each guard is shown refusing and
-// leaving nothing made: no branch, no tag, no file changed. "Main" in a guard is the remote's, so a test says what was
-// pushed and what was not.
+/**
+ * `release` on a small repository of its own: a real git history in a temporary folder with a remote of its own (a
+ * bare repository inside its `.git`), the check a stand-in that answers green or red. Each guard is shown refusing and
+ * leaving nothing made: no branch, no tag, no file changed. "Main" in a guard is the remote's, so a test says what was
+ * pushed and what was not.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"

@@ -1,19 +1,23 @@
-// The blocks of @alchemy.run/domain one file declares, read from its syntax tree: a call of a block's maker, under
-// whichever name the file imported it by (`Domain.View(` through `import * as Domain from "@alchemy.run/domain"`, or
-// from `"@alchemy.run/domain/index"`, or through `import Domain = require("@alchemy.run/domain")`, `View(` through
-// `import { View } from "@alchemy.run/domain"`, `View.make(` through `import * as View from
-// "@alchemy.run/domain/View"`, `Domain["View"](` or `Domain[\`View\`](` with the name written out), a call of
-// `RpcMiddleware.Service` (`effect/rpc/RpcMiddleware`) and of `Context.Service` (`effect/Context`, a hand-written port).
-// A callee, and the object of a member, is read through what only wraps it: parentheses, `!`, `as`, `satisfies`,
-// `<T>x`, `x<T>`, an optional chain (`(Domain?.View)(`) and the last expression of a sequence (`(0, Domain.View)(`).
-// Every maker the library's index exports a block by is read (`Model`, `Aggregate`, `Decision`, `Command`, `Event`,
-// `Rejection`, `RequestContext`, `Relation` and the eleven the block-files law places); `Sealed` makes a field, not a
-// block, and is not. A pattern over the text would also take the words out of a comment, a string or a test's fixture
-// text, so the tree is read. It also says whether the file holds anything besides its blocks: a statement at its top
-// that is not an import, a declaration of types only, or one that declares a block. What it cannot see: a maker
-// passed through a name of the file's own (`const V = Domain.View`, `import V = Domain.View`), reached through a module
-// that re-exports it, or called through `.call(...)` or `.apply(...)` (`Domain.View.call(undefined, "V", {})`); a
-// type-only import makes nothing and is not read. The walk keeps its own list, so no file nests it past the stack.
+/**
+ * The blocks of @alchemy.run/domain one file declares, read from its syntax tree: a call of a block's maker, under
+ * whichever name the file imported it by (`Domain.View(` through `import * as Domain from "@alchemy.run/domain"`, or
+ * from `"@alchemy.run/domain/index"`, or through `import Domain = require("@alchemy.run/domain")`, `View(` through
+ * `import { View } from "@alchemy.run/domain"`, `View.make(` through `import * as View from
+ * "@alchemy.run/domain/View"`, `Domain["View"](` or `Domain[\`View\`](` with the name written out), a call of
+ * `RpcMiddleware.Service` (`effect/rpc/RpcMiddleware`) and of `Context.Service` (`effect/Context`, a hand-written port).
+ * A callee, and the object of a member, is read through what only wraps it: parentheses, `!`, `as`, `satisfies`,
+ * `<T>x`, `x<T>`, an optional chain (`(Domain?.View)(`) and the last expression of a sequence (`(0, Domain.View)(`).
+ * Every maker the library's index exports a block by is read (`Model`, `Aggregate`, `Decision`, `Command`, `Event`,
+ * `Rejection`, `RequestContext`, `Relation` and the eleven the block-files law places); `Sealed` makes a field, not a
+ * block, and is not. A pattern over the text would also take the words out of a comment, a string or a test's fixture
+ * text, so the tree is read. It also says whether the file holds anything besides its blocks: a statement at its top
+ * that is not an import, a declaration of types only, or one that declares a block. What it cannot see: a maker
+ * passed through a name of the file's own (`const V = Domain.View`, `import V = Domain.View`), reached through a module
+ * that re-exports it, or called through `.call(...)` or `.apply(...)` (`Domain.View.call(undefined, "V", {})`); a
+ * type-only import makes nothing and is not read. The walk keeps its own list, so no file nests it past the stack.
+ *
+ * @packageDocumentation
+ */
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import * as A from "effect/Array"
 import * as O from "effect/Option"

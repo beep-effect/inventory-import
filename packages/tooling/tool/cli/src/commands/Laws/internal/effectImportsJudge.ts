@@ -1,5 +1,9 @@
-// What is wrong with one Effect import, and the import statements found by pattern in prose and comments. Pure: what
-// the installed packages hold is read once, by the rule, and handed in as `Installed`.
+/**
+ * What is wrong with one Effect import, and the import statements found by pattern in prose and comments. Pure: what
+ * the installed packages hold is read once, by the rule, and handed in as `Installed`.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"

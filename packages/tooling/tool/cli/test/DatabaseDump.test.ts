@@ -1,8 +1,12 @@
-// `infra export`: a dump of a stage's database on the owner's workstation. Every tool is a stand-in that answers
-// from what the test gives it and writes down what was asked, run and handed the terminal; the "export" writes the
-// file a real one would. No `alchemy` and no `wrangler` is started and no account is reached, so these show what
-// the command starts, with which words, and what it does to its file, never that the tools do what their help says.
-// The table list and the long rows are the ones a local database of this app gave (`goals/alchemy-uptake/PLAN.md`).
+/**
+ * `infra export`: a dump of a stage's database on the owner's workstation. Every tool is a stand-in that answers
+ * from what the test gives it and writes down what was asked, run and handed the terminal; the "export" writes the
+ * file a real one would. No `alchemy` and no `wrangler` is started and no account is reached, so these show what
+ * the command starts, with which words, and what it does to its file, never that the tools do what their help says.
+ * The table list and the long rows are the ones a local database of this app gave (`goals/alchemy-uptake/PLAN.md`).
+ *
+ * @packageDocumentation
+ */
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
 import { describe, expect, it, layer } from "@effect/vitest"

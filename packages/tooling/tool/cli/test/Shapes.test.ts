@@ -1,5 +1,9 @@
-// The two shape laws: a declared helper that takes the value it acts on last is refused, and so is a property that is
-// not readonly, outside another library's augmented types; each list only shrinks.
+/**
+ * The two shape laws: a declared helper that takes the value it acts on last is refused, and so is a property that is
+ * not readonly, outside another library's augmented types; each list only shrinks.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
