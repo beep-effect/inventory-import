@@ -23,7 +23,7 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import { modelsOn } from "../src/Models.ts"
 import { UsageHosted, usageLayerOptions } from "../src/UsageHost.ts"
-import { PeopleStillIn } from "./support/binding.ts"
+import { PeopleStillIn, saidPerCall } from "./support/binding.ts"
 
 /** Every served Api of the Worker, yielded once in process on the services `layer` builds. */
 const servedOn = <A, E, R>(layer: Layer.Layer<A, E, R>) =>
@@ -33,7 +33,7 @@ const servedOn = <A, E, R>(layer: Layer.Layer<A, E, R>) =>
       Effect.gen(function* () {
         yield* UsageServerApi.clientInProcess
         yield* UsageMemberApi.clientInProcess
-      }).pipe(Effect.provideContext(services))
+      }).pipe(Effect.provideContext(services), saidPerCall)
     ),
     Effect.scoped
   )

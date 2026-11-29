@@ -6,6 +6,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import type * as RpcMiddleware from "effect/rpc/RpcMiddleware"
 import { expectTypeOf } from "vitest"
 import type { Session } from "../src/Actor/Session.middleware.ts"
 import { DayUsedUp } from "../src/Allowance/Allowance.aggregate.ts"
@@ -62,5 +63,15 @@ describe("the usage model's Apis in process, as one member", () => {
       Extract<Layer.Services<typeof UsageServerApi.layerClientInProcess>, Session>
     >().toEqualTypeOf<Session>()
     expectTypeOf<Extract<Layer.Services<typeof asAna>, Session>>().toEqualTypeOf<never>()
+  })
+
+  it("cannot be built as a client without saying who calls: the session's client half is required", () => {
+    // `requiredForClient` (Benjamin, 2026-11-28, "Yes, required"): each Api's client needs the half, and a client
+    // given it here needs it no more.
+    type Half = RpcMiddleware.ForClient<Session>
+    expectTypeOf<Extract<Layer.Services<typeof UsageServerApi.layerClientInProcess>, Half>>().toEqualTypeOf<Half>()
+    expectTypeOf<Extract<Layer.Services<typeof UsageMemberApi.layerClient>, Half>>().toEqualTypeOf<Half>()
+    const asAna = inProcess(UsageMemberApi, ana)
+    expectTypeOf<Extract<Layer.Services<typeof asAna>, Half>>().toEqualTypeOf<never>()
   })
 })

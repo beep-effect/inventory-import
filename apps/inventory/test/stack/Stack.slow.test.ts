@@ -39,6 +39,7 @@ import type { UsageServerClient as UsageServerClientOf } from "../../src/server/
 import { AllowanceNotFound, DayUsedUp, NotPermitted } from "@inventory/usage-model/Allowance"
 import { UsageMemberApi } from "@inventory/usage-model/MemberApi"
 import { UsageServerApi } from "@inventory/usage-model/ServerApi"
+import { SessionSaidPerCall } from "@inventory/usage-model/Session"
 import * as Clock from "effect/Clock"
 import * as DateTime from "effect/DateTime"
 import * as MutableHashMap from "effect/MutableHashMap"
@@ -255,6 +256,13 @@ const sessionsOverSite = (url: string) => {
 const comparable = <A, E, R>(call: Effect.Effect<A, E, R>) =>
   Effect.match(call, { onFailure: (refusal) => refusal, onSuccess: () => "accepted" as const })
 
+/**
+ * Runs `effect` with the client half of the usage model's `Session` that adds nothing: every call here says who acts
+ * in its own headers, the cookie. A client cannot be built without a half.
+ */
+const saidPerCall = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  Effect.flatMap(Layer.build(SessionSaidPerCall), (half) => Effect.provideContext(effect, half))
+
 /** What a call was refused with, or what it answered, as a value a test compares. */
 const answerOf = <A, E, R>(call: Effect.Effect<A, E, R>): Effect.Effect<E | { readonly accepted: A }, never, R> =>
   Effect.match(call, { onFailure: (refusal) => refusal, onSuccess: (answer) => ({ accepted: answer }) })
@@ -430,7 +438,7 @@ test(
       )
     )
     deepStrictEqual(crossSite.status, 403)
-  }).pipe(Effect.scoped),
+  }).pipe(saidPerCall, Effect.scoped),
   { timeout: 180_000 }
 )
 
@@ -465,7 +473,7 @@ test(
     deepStrictEqual(signedOut, NotSignedIn.make({ reason: signInSentence }))
     const unchanged = yield* reader.AllowanceToday.get(member.organizationId, { ...withCookie, atLeast: [] })
     deepStrictEqual(unchanged?.taken, after?.taken)
-  }).pipe(Effect.scoped),
+  }).pipe(saidPerCall, Effect.scoped),
   { timeout: 60_000 }
 )
 
@@ -510,6 +518,6 @@ test(
     // it opened, twice on 2026-11-27: some 10 s after the verdict ran out, for a reason not found in the library (its
     // alarm closes the read, `@alchemy.run/domain/src/DurableObjects.ts`, `makeExpiry`). Not looked at on a deploy.
     deepStrictEqual(waited <= 75_000, true)
-  }).pipe(Effect.scoped),
+  }).pipe(saidPerCall, Effect.scoped),
   { timeout: 120_000 }
 )

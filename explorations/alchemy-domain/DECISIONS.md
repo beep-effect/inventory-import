@@ -977,3 +977,20 @@ Also decided the same day, from a review comment on pull request 56 (recorded in
 error reads "It may not have gone through. Reload the page to see what is stored before trying again.", for the
 app's requests and the model's calls: "New words, both".
 
+### 2026-11-28 — Move 2: after the fifth round (the slow count's words, a refused read, the session's client half, telemetry in dev)
+
+| Asked | Options (recommended first) | Answer |
+| --- | --- | --- |
+| A read or a write that waited for its view and ran out of time (`ConsistencyTimeout`) read as the server-error sentence. What does a person read? | Its own words; keep the server-error sentence | "Own words" |
+| A one-off read of the usage model refused "not signed in": is it sent once more after the page signs in again, as a 401 from the site is? | Send it again (built); only show it refused | "Send it again" |
+| Is the usage model's `Session` `requiredForClient`, so a client cannot be built without its half? | Yes, required; no, leave it optional | "Yes, required" |
+| Under `bun run dev:alchemy`, do the two Workers send telemetry? | Off; on when a collector address is set | "Off" |
+
+I chose; the agent recommended the same, all four. The words are recorded in the root `DECISIONS.md`: the built
+sentence says to reload and look before trying again, where the dialog's example said "Try again in a moment", because
+a command that timed out was already stored. `Session` is `requiredForClient`: the page's half is `UsageSessionClient`,
+and a client whose calls each say who acts (the site's gateway, which hands on the cookie per call; a test) takes
+`SessionSaidPerCall`, which adds nothing. That half is a pass-through, so on the gateway the requirement guards the
+type and not the cookie; moving the cookie into the half is not built. Telemetry in dev was already off (a personal
+stage's plan sends nowhere), so nothing changed. Rejected: a sentence that invites a second press; a client built
+with nobody named; spans sent from a developer's machine. Reverse: a new decision by him.

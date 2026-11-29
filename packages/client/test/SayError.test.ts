@@ -337,16 +337,16 @@ describe("a model's refusal", () => {
     expect(unchecked.length).toBe(3)
   })
 
-  it("a read or a write that waited for its view is said as a server error: it may have gone through", () => {
+  it("a read or a write that waited for its view has its own words, and never says to press again first", () => {
     // From a command it was stored and only the view is behind; from a read, the read is behind. The library's own
     // class, so the shape `sayError` reads is held to it.
     const behind = ConsistencyTimeout.make({ view: "CounterTotal", key: "c-1", stream: "Counter/c-1", version: 4 })
     const said = sayError(behind, { fields: {} })
     expect(said).toEqual({
-      title: "Something went wrong on our side",
-      sentence: "It may not have gone through. Reload the page to see what is stored before trying again.",
+      title: "This is taking longer than usual",
+      sentence: "The page has not caught up yet. Reload it in a moment to see what is stored before trying again.",
       problems: []
     })
-    expect(`${said.title} ${said.sentence}`).not.toMatch(/nothing (was|has been) changed|try again,/i)
+    expect(`${said.title} ${said.sentence}`).not.toMatch(/nothing (was|has been) changed|try again,|went wrong/i)
   })
 })

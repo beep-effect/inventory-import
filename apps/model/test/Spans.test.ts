@@ -30,7 +30,7 @@ import { workerOn } from "../src/Models.ts"
 import { memberPrefix, serverPrefix } from "../src/ModelRoutes.ts"
 import { sessionsOver } from "../src/SignIn.ts"
 import { usageLayerOptions } from "../src/UsageHost.ts"
-import { throughBinding } from "./support/binding.ts"
+import { throughBinding, saidPerCall } from "./support/binding.ts"
 import { authStore, signedInMember, siteSecret, withWorkerSettings } from "./support/signIn.ts"
 
 /** The address the binding is reached at: a Worker's binding takes any host, and the path chooses the Api. */
@@ -138,7 +138,7 @@ const recorded = Effect.fnUntraced(
         .TakeCall({ organizationId: vic.organizationId, purpose: "check" }, { headers: { cookie: viewer.cookie } })
         .pipe(Effect.flip)
       expect(refused).toEqual(NotPermitted.make({ required: "editor" }))
-    }).pipe(Effect.withTracer(recording), Effect.scoped)
+    }).pipe(saidPerCall, Effect.withTracer(recording), Effect.scoped)
     const after = { accepted: yield* takeCalls("accepted"), refused: yield* takeCalls("NotPermitted") }
     return {
       spans: A.map(ended, seenOf),

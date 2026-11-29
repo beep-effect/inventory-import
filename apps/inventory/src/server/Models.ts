@@ -18,6 +18,7 @@ import { modelsOn } from "@inventory/model-app/Models"
 import { memberPrefix, serverPrefix } from "@inventory/model-app/ModelRoutes"
 import { UsageMemberApi } from "@inventory/usage-model/MemberApi"
 import { UsageServerApi } from "@inventory/usage-model/ServerApi"
+import { type Session, SessionSaidPerCall } from "@inventory/usage-model/Session"
 import { ModelAllowanceGateway, taken, usedUp, usedUpSentence } from "@inventory/usage-contract/ModelAllowance"
 import type { ModelCallPurpose } from "@inventory/usage-contract/ModelCall"
 import * as A from "effect/Array"
@@ -34,6 +35,7 @@ import * as Headers from "effect/http/Headers"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
+import type * as RpcMiddleware from "effect/rpc/RpcMiddleware"
 
 /** The client of the usage model's server Api (`TakeCall`), which only the site's own code holds. */
 export type UsageServerClient = ClientOf<typeof UsageServerApi>
@@ -110,9 +112,12 @@ export class Models extends Context.Service<
       Models,
       Effect.gen(function* () {
         const http = yield* HttpClient.HttpClient
+        // Who calls is said per call: the gateway hands on the member's cookie with each one (`ModelAllowanceOverUsage`).
+        const perCall = yield* Effect.context<RpcMiddleware.ForClient<Session>>()
         return Models.of({
           usageServer: UsageServerApi.clientHttp(`${bound}${serverPrefix}`).pipe(
-            Effect.provideService(HttpClient.HttpClient, http)
+            Effect.provideService(HttpClient.HttpClient, http),
+            Effect.provideContext(perCall)
           ),
           usageMember: Effect.fnUntraced(function* ({ request, pageMember }) {
             const source = yield* HttpServerRequest.toWeb(request).pipe(Effect.orDie)
@@ -139,7 +144,11 @@ export class Models extends Context.Service<
           })
         })
       })
-    ).pipe(Layer.provide(FetchHttpClient.layer), Layer.provide(Layer.succeed(FetchHttpClient.Fetch, fetch)))
+    ).pipe(
+      Layer.provide(SessionSaidPerCall),
+      Layer.provide(FetchHttpClient.layer),
+      Layer.provide(Layer.succeed(FetchHttpClient.Fetch, fetch))
+    )
   }
 
   /**
@@ -154,10 +163,14 @@ export class Models extends Context.Service<
       Models,
       Effect.gen(function* () {
         const lookup = yield* SessionLookup
+        const perCall = yield* Effect.context<RpcMiddleware.ForClient<Session>>()
         const hosted = yield* Layer.build(modelsOn({ platform, sessions: Layer.succeed(SessionLookup, lookup) }))
         const member = yield* Effect.provideContext(UsageMemberApi, hosted)
         return Models.of({
-          usageServer: Effect.provideContext(UsageServerApi.clientInProcess, hosted),
+          usageServer: UsageServerApi.clientInProcess.pipe(
+            Effect.provideContext(hosted),
+            Effect.provideContext(perCall)
+          ),
           usageMember: Effect.fnUntraced(function* ({ request, pageMember }) {
             const named = O.match(pageMember, {
               onNone: () => request,
@@ -171,7 +184,7 @@ export class Models extends Context.Service<
           })
         })
       })
-    )
+    ).pipe(Layer.provide(SessionSaidPerCall))
 
   /** In this Worker's memory on `Domain.InMemory`, which stamps commands with the wall clock: `bun run dev`. */
   static readonly inMemory = Models.inMemoryOn(Domain.InMemory)

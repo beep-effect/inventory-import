@@ -217,7 +217,7 @@ export const sayError: {
     // A view had not caught up in time. From a command its events are stored and only the view is behind; from a read
     // the read is behind. Either way it may have gone through, so it is said as a server error is, never "try again" (a
     // second press is a new command) and never "nothing was changed". Words of its own are Benjamin's to give.
-    Match.when(S.is(ConsistencyTimeout), () => ourSide),
+    Match.when(S.is(ConsistencyTimeout), () => behind),
     Match.option
   )
   if (O.isSome(known)) return known.value
@@ -292,6 +292,14 @@ const unreached: Said = {
 const ourSide: Said = {
   title: "Something went wrong on our side",
   sentence: "It may not have gone through. Reload the page to see what is stored before trying again.",
+  problems: []
+}
+// A read or a write that waited for its view and ran out of time (`ConsistencyTimeout`): from a command it was stored
+// and only the view is behind, from a read nothing was sent, and the error does not say which. So the words are its
+// own (Benjamin, 2026-11-28, "Own words") and, as a server error's, never say to press again before looking.
+const behind: Said = {
+  title: "This is taking longer than usual",
+  sentence: "The page has not caught up yet. Reload it in a moment to see what is stored before trying again.",
   problems: []
 }
 const tooMany: Said = {
