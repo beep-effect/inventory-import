@@ -30,10 +30,12 @@ import {
 } from "lucide-react"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import * as A from "effect/Array"
 import * as Match from "effect/Match"
 // Local change: `Option` and `Result`, for the `try` statements upstream has here (none in this repository).
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
+import * as Str from "effect/String"
 import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
 import type {
   CellPosition,
@@ -112,7 +114,7 @@ export function getTextCellValue(value: unknown): string {
 
 export function getNumberCellValue(value: unknown): number | null {
   if (typeof value === "number") return Number.isFinite(value) ? value : null
-  if (typeof value !== "string" || value.trim() === "") return null
+  if (typeof value !== "string" || Str.isEmpty(value.trim())) return null
   const num = Number(value)
   return Number.isFinite(num) ? num : null
 }
@@ -241,7 +243,7 @@ export function parsePastedCellValue(text: string, meta: DataGridColumnMeta | un
         const matched = matchSelectOption(item, meta.options)
         return matched ? [matched] : []
       })
-      return values.length > 0 && validated.length === 0 ? null : { value: validated }
+      return A.isReadonlyArrayNonEmpty(values) && A.isReadonlyArrayEmpty(validated) ? null : { value: validated }
     }),
     Match.when({ variant: "file" }, (): PastedValue => {
       if (!text) return { value: [] }
@@ -251,7 +253,7 @@ export function parsePastedCellValue(text: string, meta: DataGridColumnMeta | un
       const parsed = read.value
       if (!Array.isArray(parsed)) return null
       const validFiles = parsed.filter(getIsFileCellData)
-      return parsed.length > 0 && validFiles.length === 0 ? null : { value: validFiles }
+      return A.isReadonlyArrayNonEmpty(parsed) && A.isReadonlyArrayEmpty(validFiles) ? null : { value: validFiles }
     }),
     Match.when({ variant: "url" }, (): PastedValue => {
       if (!text) return { value: "" }
@@ -273,7 +275,7 @@ export function parseTsv(text: string, fallbackColumnCount: number): string[][] 
     let i = 0
     const pushRow = () => {
       currentRow.push(currentField)
-      if (currentRow.length > 1 || currentRow.some((f) => f.length > 0)) {
+      if (currentRow.length > 1 || currentRow.some(Str.isNonEmpty)) {
         rows.push(currentRow)
       }
       currentRow = []
@@ -296,7 +298,7 @@ export function parseTsv(text: string, fallbackColumnCount: number): string[][] 
           i++
         }
       } else {
-        if (char === '"' && currentField === "") {
+        if (char === '"' && Str.isEmpty(currentField)) {
           inQuotes = true
           i++
         } else if (char === "\t") {
@@ -355,7 +357,7 @@ export function parseTsv(text: string, fallbackColumnCount: number): string[][] 
 
   if (buf && bufTabCount === expectedTabCount) rows.push(buf.split("\t"))
 
-  return rows.length > 0 ? rows : lines.filter((l) => l.length > 0).map((l) => l.split("\t"))
+  return A.isReadonlyArrayNonEmpty(rows) ? rows : lines.filter(Str.isNonEmpty).map((l) => l.split("\t"))
 }
 
 export function getCellKey(rowId: string, columnId: string) {
@@ -607,7 +609,7 @@ export function getColumnFitSize({
   const cellElements = gridElement.querySelectorAll<HTMLElement>(
     `:is([data-slot="data-grid-header-cell"], [data-slot="data-grid-cell"])[data-column-id="${CSS.escape(columnId)}"]`
   )
-  if (cellElements.length === 0) return null
+  if (A.isReadonlyArrayEmpty(Array.from(cellElements))) return null
 
   let cellChromeSize = 0
   for (const cellElement of cellElements) {
@@ -743,7 +745,7 @@ function parseTextValue(text: string): unknown {
   }
   const parsed = read.value
   if (Array.isArray(parsed)) {
-    if (parsed.length > 0 && parsed.every(getIsFileCellData)) {
+    if (A.isReadonlyArrayNonEmpty(parsed) && parsed.every(getIsFileCellData)) {
       return parsed.map((file) => file.name).join(", ")
     }
     if (parsed.every((item) => typeof item === "string")) {

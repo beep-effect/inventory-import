@@ -18,6 +18,8 @@ import type { ExternalToast } from "sonner"
 
 import { useAtom, useAtomValue } from "@effect/atom-react"
 import { cn } from "cn"
+import * as A from "effect/Array"
+import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
 import { useId, useRef } from "react"
 import type {
@@ -255,7 +257,7 @@ export function NumberCell<TData extends RowData>(props: DataGridCellProps<TData
       : undefined
 
   const onSave = (options?: StopEditingOptions) => {
-    const numValue = value === "" ? null : Number(value)
+    const numValue = Str.isEmpty(value) ? null : Number(value)
     if (!readOnly && numValue !== initialValue) {
       cell.setValue(numValue)
     }
@@ -605,9 +607,9 @@ export function MultiSelectCell<TData extends RowData>(props: DataGridCellProps<
   }
 
   const onInputKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === "Backspace" && searchValue === "") {
+    if (event.key === "Backspace" && Str.isEmpty(searchValue)) {
       event.preventDefault()
-      if (selectedValues.length > 0) {
+      if (A.isReadonlyArrayNonEmpty(selectedValues)) {
         commitValues(selectedValues.slice(0, -1))
       } else {
         queueMicrotask(() => inputRef.current?.focus())
@@ -673,7 +675,7 @@ export function MultiSelectCell<TData extends RowData>(props: DataGridCellProps<
                 value={searchValue}
                 onValueChange={onSearchValueChange}
                 onKeyDown={onInputKeyDown}
-                placeholder={selectedValues.length > 0 ? undefined : "Search..."}
+                placeholder={A.isReadonlyArrayNonEmpty(selectedValues) ? undefined : "Search..."}
                 className="p-0! placeholder:text-muted-foreground pointer-coarse:text-base"
               />
             </div>
@@ -695,7 +697,7 @@ export function MultiSelectCell<TData extends RowData>(props: DataGridCellProps<
                   )
                 })}
               </CommandGroup>
-              {selectedValues.length > 0 && (
+              {A.isReadonlyArrayNonEmpty(selectedValues) && (
                 <>
                   <CommandSeparator />
                   <CommandGroup className="p-1.5">
@@ -709,7 +711,7 @@ export function MultiSelectCell<TData extends RowData>(props: DataGridCellProps<
           </Command>
         </CellEditorPopover>
       ) : null}
-      {displayLabels.length > 0 ? (
+      {A.isReadonlyArrayNonEmpty(displayLabels) ? (
         <div className="flex flex-wrap items-center gap-x-1 overflow-hidden">
           {visibleLabels.map((label, index) => (
             <Badge
@@ -737,7 +739,7 @@ export function DateCell<TData extends RowData>(props: DataGridCellProps<TData>)
   const { cell, rowHeight, isEditing, readOnly } = props
   const value = getDateCellValue(useCellValue(cell))
   const containerRef = useRef<HTMLDivElement>(null)
-  const isInvalidDate = value !== "" && !parseLocalDate(value)
+  const isInvalidDate = Str.isNonEmpty(value) && !parseLocalDate(value)
 
   const selectedDate = value ? (parseLocalDate(value) ?? undefined) : undefined
 
@@ -826,7 +828,7 @@ export function FileCell<TData extends RowData>(props: DataGridCellProps<TData>)
   }
 
   const addFiles = async (newFiles: File[]) => {
-    if (readOnly || isPending || newFiles.length === 0) return
+    if (readOnly || isPending || A.isReadonlyArrayEmpty(newFiles)) return
     clearError()
 
     if (maxFiles && cellValue.length + newFiles.length > maxFiles) {
@@ -868,7 +870,7 @@ export function FileCell<TData extends RowData>(props: DataGridCellProps<TData>)
       })
     }
 
-    if (accepted.length === 0) return
+    if (A.isReadonlyArrayEmpty(accepted)) return
 
     setUploadingFiles(accepted.map(({ data }) => data))
 
@@ -913,7 +915,7 @@ export function FileCell<TData extends RowData>(props: DataGridCellProps<TData>)
     clearError()
 
     const filesToDelete = cellValue.filter((file) => fileIds.includes(file.id))
-    if (filesToDelete.length === 0) return
+    if (A.isReadonlyArrayEmpty(filesToDelete)) return
 
     const idsToDelete = new Set(filesToDelete.map((file) => file.id))
     setDeletingIds(idsToDelete)
@@ -1076,7 +1078,7 @@ export function FileCell<TData extends RowData>(props: DataGridCellProps<TData>)
               ref={fileInputRef}
               onChange={onFileInputChange}
             />
-            {files.length > 0 && (
+            {A.isReadonlyArrayNonEmpty(files) && (
               <div className="flex flex-col gap-2">
                 <div className="flex items-center justify-between">
                   <p className="text-xs font-medium text-muted-foreground">
@@ -1141,7 +1143,7 @@ export function FileCell<TData extends RowData>(props: DataGridCellProps<TData>)
           <Upload className="size-4" />
           <span>Drop files here</span>
         </div>
-      ) : files.length > 0 ? (
+      ) : A.isReadonlyArrayNonEmpty(files) ? (
         <div className="flex flex-wrap items-center gap-x-1 overflow-hidden">
           {visibleFiles.map((file) => {
             const isUploading = uploadingIds.has(file.id)
@@ -1595,7 +1597,7 @@ function useFileDropTarget(onDropFiles: (files: File[]) => void) {
     setIsDragActive(false)
 
     const droppedFiles = Array.from(event.dataTransfer.files)
-    if (droppedFiles.length > 0) {
+    if (A.isReadonlyArrayNonEmpty(droppedFiles)) {
       onDropFiles(droppedFiles)
     }
   }

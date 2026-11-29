@@ -1,3 +1,5 @@
+import * as P from "effect/Predicate"
+import * as Str from "effect/String"
 import type { Column, ColumnDef, ColumnFilter, RowData, SortingState, Table } from "@tanstack/react-table"
 
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
@@ -199,7 +201,7 @@ export function coerceFilterValue(operator: FilterOperator, value: string | stri
     return Array.isArray(value) ? value : [value, ""]
   }
 
-  if (Array.isArray(value)) return value.find((item) => item !== "") ?? ""
+  if (Array.isArray(value)) return value.find(Str.isNonEmpty) ?? ""
 
   return value
 }
@@ -233,7 +235,7 @@ export function createPlainFilter<TColumnId extends string>(
   variant: FilterVariant,
   value: unknown
 ): ColumnFilterItem<TColumnId> | null {
-  if (value === undefined || value === null || value === "") return null
+  if (value === undefined || value === null || (P.isString(value) && Str.isEmpty(value))) return null
 
   if (variant === "boolean" && Array.isArray(value)) {
     if (value.length !== 1) return null
@@ -246,7 +248,7 @@ export function createPlainFilter<TColumnId extends string>(
 
   if (operator === "inArray" || operator === "isBetween") {
     const values = normalizeFilterValues(variant, operator, (Array.isArray(value) ? value : [value]).map(stringify))
-    if (values.every((item) => item === "")) return null
+    if (values.every(Str.isEmpty)) return null
     return { id, variant, operator, value: values, filterId }
   }
 
@@ -293,7 +295,7 @@ export function getPlainFilterValue(filter: ColumnFilterItem): unknown {
   }
 
   if (variant === "number") {
-    return Array.isArray(value) ? value.map((item) => (item === "" ? undefined : Number(item))) : value
+    return Array.isArray(value) ? value.map((item) => (Str.isEmpty(item) ? undefined : Number(item))) : value
   }
 
   if (variant === "date") {
@@ -316,7 +318,7 @@ export function asFilterItems(filters: ColumnFilter[]) {
 export function getIsActiveFilter(filter: ColumnFilterItem) {
   return (
     getIsValuelessOperator(filter.operator) ||
-    (Array.isArray(filter.value) ? filter.value.some((value) => value !== "") : filter.value !== "")
+    (Array.isArray(filter.value) ? filter.value.some(Str.isNonEmpty) : Str.isNonEmpty(filter.value))
   )
 }
 
@@ -340,8 +342,8 @@ export function getIsValidFilterValue(filter: ColumnFilterItem) {
   return FilterVariants.matchOrElse(
     filter.variant,
     {
-      number: () => values.every((value) => value.trim() === "" || Number.isFinite(Number(value))),
-      date: () => values.every((value) => value === "" || parseFilterDate(value) !== undefined),
+      number: () => values.every((value) => Str.isEmpty(value.trim()) || Number.isFinite(Number(value))),
+      date: () => values.every((value) => Str.isEmpty(value) || parseFilterDate(value) !== undefined),
       boolean: () => values.every((value) => value === "true" || value === "false")
     },
     () => true
@@ -351,7 +353,7 @@ export function getIsValidFilterValue(filter: ColumnFilterItem) {
 export function parseFilterDate(value: unknown): Date | undefined {
   if (value instanceof Date) return getValidDate(value)
   if (typeof value === "number") return getValidDate(new Date(value))
-  if (typeof value !== "string" || value.trim() === "") return undefined
+  if (typeof value !== "string" || Str.isEmpty(value.trim())) return undefined
 
   const text = value.trim()
   const match = CALENDAR_DATE_PATTERN.exec(text)
@@ -403,7 +405,7 @@ export function getRangeFilterBounds(
 ): [number | undefined, number | undefined] {
   const [start, end] = values.map((value) => {
     const number = Number(value)
-    return value.trim() === "" || Number.isNaN(number) ? undefined : Math.min(Math.max(number, min), max)
+    return Str.isEmpty(value.trim()) || Number.isNaN(number) ? undefined : Math.min(Math.max(number, min), max)
   })
 
   return start !== undefined && end !== undefined && start > end ? [end, start] : [start, end]
@@ -413,7 +415,7 @@ export function getValidRangeFilterBounds(
   values: [string, string],
   [min, max]: [number, number] = UNBOUNDED_RANGE
 ): [number | undefined, number | undefined] | null {
-  const [start, end] = values.map((value) => (value.trim() === "" ? undefined : Number(value)))
+  const [start, end] = values.map((value) => (Str.isEmpty(value.trim()) ? undefined : Number(value)))
 
   for (const bound of [start, end]) {
     if (bound === undefined) continue
@@ -513,10 +515,10 @@ function normalizeFilterValues(variant: FilterVariant, operator: FilterOperator,
 
   const [start = "", end = ""] = values.map((value) => {
     const trimmed = value.trim()
-    return trimmed === "" || Number.isNaN(Number(trimmed)) ? "" : trimmed
+    return Str.isEmpty(trimmed) || Number.isNaN(Number(trimmed)) ? "" : trimmed
   })
 
-  return start !== "" && end !== "" && Number(start) > Number(end) ? [end, start] : [start, end]
+  return Str.isNonEmpty(start) && Str.isNonEmpty(end) && Number(start) > Number(end) ? [end, start] : [start, end]
 }
 
 function getFilterValueStringifier(variant: FilterVariant) {

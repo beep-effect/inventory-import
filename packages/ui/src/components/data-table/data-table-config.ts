@@ -1,3 +1,5 @@
+import * as P from "effect/Predicate"
+import * as Str from "effect/String"
 import type { ColumnDef, RowData } from "@tanstack/react-table"
 import {
   createLoader,
@@ -89,7 +91,7 @@ export function createDataTableConfig<const TColumns extends DataTableColumnConf
   defaultJoinOperator = "and",
   enableGlobalFilter = true
 }: DataTableConfigOptions<TColumns>): DataTableConfig<TColumns> {
-  if (id === "") {
+  if (P.isString(id) && Str.isEmpty(id)) {
     throw new Error("Data table id must not be empty.")
   }
 

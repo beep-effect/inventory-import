@@ -5,6 +5,7 @@ import { Direction as DirectionPrimitive, Slot as SlotPrimitive } from "radix-ui
 import { useComposedRefs, useLayoutEffect } from "radix-ui/internal"
 import * as React from "react"
 // Local change: `Result`, for the `try` statement upstream has here (none in this repository).
+import * as A from "effect/Array"
 import * as Result from "effect/Result"
 
 import { useRefWithInit } from "@inventory/ui/hooks/use-ref-with-init"
@@ -814,7 +815,7 @@ function StepperTrigger(props: ButtonProps) {
           candidateRefs = loop ? wrapArray(candidateRefs, currentIndex + 1) : candidateRefs.slice(currentIndex + 1)
         }
 
-        if (store.hasValidation() && candidateRefs.length > 0) {
+        if (store.hasValidation() && A.isReadonlyArrayNonEmpty(candidateRefs)) {
           const nextRef = candidateRefs[0]
           const nextElement = nextRef?.current
           const nextItem = items.find((item) => item.ref.current === nextElement)

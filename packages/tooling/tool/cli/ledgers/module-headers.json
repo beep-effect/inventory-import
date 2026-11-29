@@ -76,14 +76,5 @@
   "packages/tooling/tool/cli/src/commands/Check/CheckRunner.task.ts": 1,
   "packages/tooling/tool/cli/src/commands/Check/CheckSummary.task.ts": 1,
   "packages/tooling/tool/cli/src/commands/Infra/Workstation.service.ts": 1,
-  "packages/tooling/tool/cli/src/commands/Laws/Defaults.check.ts": 1,
-  "packages/ui/src/AgentRun.component.tsx": 1,
-  "packages/ui/src/Code.component.tsx": 1,
-  "packages/ui/src/Json.ts": 1,
-  "packages/ui/src/NotSet.component.tsx": 1,
-  "packages/ui/src/PageHeader.component.tsx": 1,
-  "packages/ui/src/ProposedValue.component.tsx": 1,
-  "packages/ui/src/Route.atoms.ts": 1,
-  "packages/ui/src/StatusPill.component.tsx": 1,
-  "packages/ui/src/TableSearch.component.tsx": 1
+  "packages/tooling/tool/cli/src/commands/Laws/Defaults.check.ts": 1
 }
