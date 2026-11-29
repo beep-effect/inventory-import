@@ -14,6 +14,8 @@
 
 import * as Context from "effect/Context"
 import type * as Effect from "effect/Effect"
+import * as ErrorReporter from "effect/ErrorReporter"
+import type * as LogLevel from "effect/LogLevel"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
@@ -137,7 +139,12 @@ export class ModelCallsUsedUp extends S.TaggedError<ModelCallsUsedUp, { readonly
     description: "The day's model calls are used: the model was not asked.",
     httpApiStatus: 429
   })
-) {}
+) {
+  /** A refusal: one Warn line naming who was refused what, with no stack (`docs/standards/errors.md`). */
+  override get [ErrorReporter.severity](): LogLevel.Severity {
+    return "Warn"
+  }
+}
 /**
  * `ModelCallsUsedUp` on the wire.
  *

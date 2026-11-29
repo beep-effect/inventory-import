@@ -5,6 +5,8 @@
  * @packageDocumentation
  */
 
+import * as ErrorReporter from "effect/ErrorReporter"
+import type * as LogLevel from "effect/LogLevel"
 import * as S from "effect/Schema"
 
 import { Role } from "./Role.schema.ts"
@@ -25,7 +27,12 @@ export class NotSignedIn extends S.TaggedError<NotSignedIn, { readonly brand: un
     description: "The request has no session, or its person is in no organization yet.",
     httpApiStatus: 401
   })
-) {}
+) {
+  /** A refusal: one Info line naming what was refused and why, with no stack (`docs/standards/errors.md`). */
+  override get [ErrorReporter.severity](): LogLevel.Severity {
+    return "Info"
+  }
+}
 
 /**
  * `NotSignedIn` on the wire.
@@ -56,7 +63,12 @@ export class Forbidden extends S.TaggedError<Forbidden, { readonly brand: unique
     description: "The member's role is too low for this action.",
     httpApiStatus: 403
   })
-) {}
+) {
+  /** A refusal: one Info line naming who was refused what, with no stack (`docs/standards/errors.md`). */
+  override get [ErrorReporter.severity](): LogLevel.Severity {
+    return "Info"
+  }
+}
 
 /**
  * `Forbidden` on the wire.
@@ -86,7 +98,12 @@ export class CrossSiteRequest extends S.TaggedError<CrossSiteRequest, { readonly
     description: "A write that did not come from this app's own pages.",
     httpApiStatus: 403
   })
-) {}
+) {
+  /** A refusal: one Info line naming who was refused what, with no stack (`docs/standards/errors.md`). */
+  override get [ErrorReporter.severity](): LogLevel.Severity {
+    return "Info"
+  }
+}
 
 /**
  * `CrossSiteRequest` on the wire.
@@ -120,7 +137,12 @@ export class TooManyRequests extends S.TaggedError<TooManyRequests, { readonly b
     description: "One address asked too often within a minute.",
     httpApiStatus: 429
   })
-) {}
+) {
+  /** A refusal: one Warn line naming who was refused what, with no stack (`docs/standards/errors.md`). */
+  override get [ErrorReporter.severity](): LogLevel.Severity {
+    return "Warn"
+  }
+}
 
 /**
  * `TooManyRequests` on the wire.

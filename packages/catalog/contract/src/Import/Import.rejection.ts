@@ -4,6 +4,8 @@
  * @packageDocumentation
  */
 
+import * as ErrorReporter from "effect/ErrorReporter"
+import type * as LogLevel from "effect/LogLevel"
 import * as S from "effect/Schema"
 
 import { OrganizationId } from "@inventory/kernel/Ids"
@@ -23,7 +25,12 @@ export class ImportNotFound extends S.TaggedError<ImportNotFound, { readonly bra
     organizationId: OrganizationId.annotateKey({ description: "The organization the server looked in: the caller's" })
   },
   { description: "The import id in the address matches nothing in the caller's organization", httpApiStatus: 404 }
-) {}
+) {
+  /** A refusal: one Info line naming who was refused what, with no stack (`docs/standards/errors.md`). */
+  override get [ErrorReporter.severity](): LogLevel.Severity {
+    return "Info"
+  }
+}
 /** `ImportNotFound` on the wire. */
 export declare namespace ImportNotFound {
   export interface Encoded {
@@ -41,7 +48,12 @@ export class ColumnNotFound extends S.TaggedError<ColumnNotFound, { readonly bra
   "ColumnNotFound",
   { reason: reasonForPerson },
   { description: "The column position in a match is not a column of the import's file", httpApiStatus: 404 }
-) {}
+) {
+  /** A refusal: one Info line naming who was refused what, with no stack (`docs/standards/errors.md`). */
+  override get [ErrorReporter.severity](): LogLevel.Severity {
+    return "Info"
+  }
+}
 /** `ColumnNotFound` on the wire. */
 export declare namespace ColumnNotFound {
   export interface Encoded {
@@ -55,7 +67,12 @@ export class AlreadyImported extends S.TaggedError<AlreadyImported, { readonly b
   "AlreadyImported",
   { reason: reasonForPerson },
   { description: "The import was already confirmed: nothing was written", httpApiStatus: 409 }
-) {}
+) {
+  /** A refusal: one Warn line naming who was refused what, with no stack (`docs/standards/errors.md`). */
+  override get [ErrorReporter.severity](): LogLevel.Severity {
+    return "Warn"
+  }
+}
 /** `AlreadyImported` on the wire. */
 export declare namespace AlreadyImported {
   export interface Encoded {
@@ -81,7 +98,12 @@ export class DraftMoved extends S.TaggedError<DraftMoved, { readonly brand: uniq
       "The confirm named an older revision of the draft than the one stored: somebody changed the import since this screen read it. Nothing was written",
     httpApiStatus: 409
   }
-) {}
+) {
+  /** A refusal: one Warn line naming who was refused what, with no stack (`docs/standards/errors.md`). */
+  override get [ErrorReporter.severity](): LogLevel.Severity {
+    return "Warn"
+  }
+}
 /** `DraftMoved` on the wire. */
 export declare namespace DraftMoved {
   export interface Encoded {
@@ -107,7 +129,12 @@ export class RevisionAhead extends S.TaggedError<RevisionAhead, { readonly brand
       "A save or a confirm named a revision later than the draft's (a row's `madeOn`, or the confirm's `revision`). Nothing was written",
     httpApiStatus: 400
   }
-) {}
+) {
+  /** A refusal: one Info line naming who was refused what, with no stack (`docs/standards/errors.md`). */
+  override get [ErrorReporter.severity](): LogLevel.Severity {
+    return "Info"
+  }
+}
 /** `RevisionAhead` on the wire. */
 export declare namespace RevisionAhead {
   export interface Encoded {
@@ -132,7 +159,12 @@ export class DraftBusy extends S.TaggedError<DraftBusy, { readonly brand: unique
       "What the request was worked out against kept changing under every try: the import (a column matched, or, for a match and a save of rows that waited, any save), or the stored items, created rows or suggestions its judgement read. Nothing was written; `reason` says which",
     httpApiStatus: 409
   }
-) {}
+) {
+  /** A refusal: one Warn line naming who was refused what, with no stack (`docs/standards/errors.md`). */
+  override get [ErrorReporter.severity](): LogLevel.Severity {
+    return "Warn"
+  }
+}
 /** `DraftBusy` on the wire. */
 export declare namespace DraftBusy {
   export interface Encoded {
@@ -163,7 +195,12 @@ export class AcceptsTakenBack extends S.TaggedError<AcceptsTakenBack, { readonly
       "The confirm carried decisions made before a column they rest on was matched again: accepts, undone fixes, Replaces or Keep-storeds, keeps of one of two. Nothing was written; `accepts` names them",
     httpApiStatus: 409
   }
-) {}
+) {
+  /** A refusal: one Warn line naming who was refused what, with no stack (`docs/standards/errors.md`). */
+  override get [ErrorReporter.severity](): LogLevel.Severity {
+    return "Warn"
+  }
+}
 /** `AcceptsTakenBack` on the wire. */
 export declare namespace AcceptsTakenBack {
   export interface Encoded {
@@ -186,7 +223,12 @@ export class ImportKept extends S.TaggedError<ImportKept, { readonly brand: uniq
       "The import cannot be removed because it has already created items: it is confirmed, or it was confirmed once and opened again to finish the rows it left out",
     httpApiStatus: 409
   }
-) {}
+) {
+  /** A refusal: one Warn line naming who was refused what, with no stack (`docs/standards/errors.md`). */
+  override get [ErrorReporter.severity](): LogLevel.Severity {
+    return "Warn"
+  }
+}
 /** `ImportKept` on the wire. */
 export declare namespace ImportKept {
   export interface Encoded {
@@ -207,7 +249,12 @@ export class UploadNotFound extends S.TaggedError<UploadNotFound, { readonly bra
       "The upload id matches no unfinished upload of the caller: it was cancelled, it finished already, or it was left for over an hour and deleted",
     httpApiStatus: 404
   }
-) {}
+) {
+  /** A refusal: one Info line naming who was refused what, with no stack (`docs/standards/errors.md`). */
+  override get [ErrorReporter.severity](): LogLevel.Severity {
+    return "Info"
+  }
+}
 /** `UploadNotFound` on the wire. */
 export declare namespace UploadNotFound {
   export interface Encoded {
