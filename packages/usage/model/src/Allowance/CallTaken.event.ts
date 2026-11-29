@@ -1,0 +1,58 @@
+// The one event of an allowance, and what it makes of an allowance.
+import * as Domain from "@alchemy.run/domain"
+import { ModelCallPurpose } from "@inventory/usage-contract/ModelCall"
+import { dual } from "effect/Function"
+import * as S from "effect/Schema"
+import { IdText } from "../Actor/Id.schema.ts"
+import * as AllowanceState from "./Allowance.state.ts"
+
+/**
+ * One call counted, against the day it counts for: a later day's first call names its own day.
+ *
+ * **Details**
+ *
+ * It keeps the organization, the day, who asked and for what (Benjamin, 2026-11-26: "Org, day, who, purpose").
+ *
+ * @category events
+ * @since 0.0.0
+ */
+export class Event extends Domain.Event(
+  "CallTaken",
+  {
+    organizationId: IdText.pipe(S.annotateKey({ description: "The organization whose allowance the call is from" })),
+    day: S.Int.pipe(S.annotateKey({ description: "The UTC day it counts against, as days since 1970-01-01" })),
+    by: IdText.pipe(S.annotateKey({ description: "The member who asked for the call" })),
+    purpose: ModelCallPurpose.pipe(S.annotateKey({ description: "What the call was for" }))
+  },
+  { description: "One model call was taken from an organization's allowance for the day" }
+) {}
+
+/**
+ * What an allowance is after `CallTaken`: one more call on the day it holds, or the event's day with its first.
+ *
+ * **Details**
+ *
+ * A new day keeps the organization it holds: the key is the organization, and trial 9's prover found a command for
+ * another organization changing it from a state no real run reaches when the event's was taken.
+ *
+ * @category behavior
+ * @since 0.0.0
+ */
+export const evolve: {
+  (e: Event): (s: AllowanceState.State) => AllowanceState.State
+  (s: AllowanceState.State, e: Event): AllowanceState.State
+} = dual(2, (s: AllowanceState.State, e: Event): AllowanceState.State =>
+  AllowanceState.guards.Counting(s) && s.day === e.day
+    ? AllowanceState.Counting.make({
+        status: "Counting",
+        organizationId: s.organizationId,
+        day: s.day,
+        taken: s.taken + 1
+      })
+    : AllowanceState.Counting.make({
+        status: "Counting",
+        organizationId: AllowanceState.guards.Counting(s) ? s.organizationId : e.organizationId,
+        day: e.day,
+        taken: 1
+      })
+)

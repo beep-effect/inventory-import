@@ -120,7 +120,8 @@ three endings used once. Step 3 cleared nine and steps 6 and 7 the rest.
   the two row decisions (about three minutes each) and 73 of the import's.
 - **block-files' allowance is not taken out.** `packages/usage/model/src/Allowance/Allowance.aggregate.ts` still
   declares an event and a command in its aggregate's file, and that context is not in this goal's SPEC. It comes out
-  when that file is split.
+  when that file is split. Split on 2026-11-29, and the allowance taken out
+  ([module-kinds-everywhere](../module-kinds-everywhere/PLAN.md), step 2).
 
 ## Benjamin's
 

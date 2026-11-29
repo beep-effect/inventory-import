@@ -11,8 +11,8 @@ the view's `validate` from a client).
 
 | Target | File | What is changed |
 | --- | --- | --- |
-| `TakeCall` (23) | `src/Allowance/Allowance.aggregate.ts` | each check of `decide` (the role, the organization, the order of the two, the day's limit, each half of the day's rollover), the refusals' fields, the day worked out from the clock, each field `CallTaken` keeps (organization, day, who, purpose) on a day's first call and on a later one, and each call made to record nothing |
-| `evolve` (6) | the same | the same-day test, the count, the day and the organization each case keeps |
+| `TakeCall` (23) | `src/Allowance/TakeCall.command.ts` | each check of `decide` (the role, the organization, the order of the two, the day's limit, each half of the day's rollover), the refusals' fields, the day worked out from the clock, each field `CallTaken` keeps (organization, day, who, purpose) on a day's first call and on a later one, and each call made to record nothing |
+| `evolve` (6) | `src/Allowance/CallTaken.event.ts` | the same-day test, the count, the day and the organization each case keeps |
 | `AllowanceToday` (5) | `src/Allowance/AllowanceToday.view.ts` | the view's fold (the same-day test, the count, the day) and its `validate` |
 | `AllowanceLeft` (5) | `src/Allowance/AllowanceLeft.rules.ts` | `dayOf`'s rounding, and `leftOn`'s comparison of days, its floor at zero and its full day |
 
