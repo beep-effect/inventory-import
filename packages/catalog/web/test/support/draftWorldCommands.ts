@@ -15,8 +15,8 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import { StaleAccept } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
-import { DraftEvent, decisionsIn, emptyDraft, over, sameDecision } from "../../src/Draft.state.ts"
-import type { Draft, Side, Waiting } from "../../src/Draft.state.ts"
+import { DraftEvent, Side, decisionsIn, emptyDraft, over, sameDecision } from "../../src/Draft.state.ts"
+import type { Draft, Waiting } from "../../src/Draft.state.ts"
 import { keptForm } from "../../src/internal/storedWaiting.ts"
 import { Command, change, regionShows, updateWorld, valueOf } from "./draftWorld.ts"
 import type { Value, World } from "./draftWorld.ts"
@@ -448,17 +448,18 @@ export const runIn: {
       const then = previous.value
       const base = R.get(then.decisions, row)
       const value = valueOf(to)
-      const side = (decision: Value, parts: Partial<Side>): Side => ({
-        decision,
-        madeOn,
-        dates: {},
-        seen: [base],
-        live: false,
-        here: true,
-        overtaken: false,
-        refused: O.none(),
-        ...parts
-      })
+      const side = (decision: Value, parts: Partial<Side>): Side =>
+        Side.make({
+          decision,
+          madeOn,
+          dates: {},
+          seen: [base],
+          live: false,
+          here: true,
+          overtaken: false,
+          refused: O.none(),
+          ...parts
+        })
       const refused = O.some("Your role was changed.")
       const other = valueOf(to === "out" ? "kept" : "out")
       const add = (one: Value): void => {

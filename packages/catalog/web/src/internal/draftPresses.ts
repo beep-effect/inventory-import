@@ -20,7 +20,8 @@ import {
   sameDecision,
   shown
 } from "../Draft.state.ts"
-import type { Draft, LinePick, RowDecision, Side, Stepped, Waiting } from "../Draft.state.ts"
+import { Side } from "../Draft.state.ts"
+import type { Draft, LinePick, RowDecision, Stepped, Waiting } from "../Draft.state.ts"
 import { datesOf } from "./draftParts.ts"
 import {
   editing,
@@ -63,35 +64,38 @@ export const deciding: {
     (one) => (isGood(one) ? one : { ...one, overtaken: true })
   )
   const replaced = A.filter(sidesOf(book, rowId), (one) => one.here)
-  const side: Side = {
-    decision,
-    // Made over one of hers that waits, on the revision that one was made on: a closed tab's may be newer than the
-    // picture this tab holds, and the screen never takes that older picture for news about it.
-    madeOn: O.match(rests, { onNone: () => at, onSome: (one) => one.madeOn }),
-    dates: datesOf(rests, decision, at),
-    // Over what the server was known to hold when she began; where her earlier one was not shown (refused, or decided
-    // since), over what the screen showed instead, and what the earlier one may have left there. Pressed on a screen
-    // that showed what the server holds, it stands over that too: she saw it.
-    // A decision of hers that is out may be on the server by the time this one goes. What this tab sent of the row
-    // before, and may be on the server, is carried over whatever this one rests on (a closed tab's taken up included):
-    // it is let go below, and her earlier write is never said as somebody else's.
-    seen: eachDecision([
-      ...O.match(rests, {
-        onNone: () => [theirs, ...A.flatMap(replaced, (one) => one.seen)],
-        onSome: (one) => [...one.seen, ...(sameDecision(R.get(shown(draft), rowId), theirs) ? [theirs] : [])]
+  const side = Side.make(
+    {
+      decision,
+      // Made over one of hers that waits, on the revision that one was made on: a closed tab's may be newer than the
+      // picture this tab holds, and the screen never takes that older picture for news about it.
+      madeOn: O.match(rests, { onNone: () => at, onSome: (one) => one.madeOn }),
+      dates: datesOf(rests, decision, at),
+      // Over what the server was known to hold when she began; where her earlier one was not shown (refused, or decided
+      // since), over what the screen showed instead, and what the earlier one may have left there. Pressed on a screen
+      // that showed what the server holds, it stands over that too: she saw it.
+      // A decision of hers that is out may be on the server by the time this one goes. What this tab sent of the row
+      // before, and may be on the server, is carried over whatever this one rests on (a closed tab's taken up included):
+      // it is let go below, and her earlier write is never said as somebody else's.
+      seen: eachDecision([
+        ...O.match(rests, {
+          onNone: () => [theirs, ...A.flatMap(replaced, (one) => one.seen)],
+          onSome: (one) => [...one.seen, ...(sameDecision(R.get(shown(draft), rowId), theirs) ? [theirs] : [])]
+        }),
+        ...O.match(R.get(book.sentBefore, rowId), { onNone: A.empty, onSome: identity }),
+        ...A.map(A.fromOption(out), (one) => one.decision)
+      ]),
+      // Made over one of hers that waited, it waited too.
+      live: O.match(rests, {
+        onNone: () => O.isSome(draft.held) && O.isNone(draft.landed),
+        onSome: (one) => one.live
       }),
-      ...O.match(R.get(book.sentBefore, rowId), { onNone: A.empty, onSome: identity }),
-      ...A.map(A.fromOption(out), (one) => one.decision)
-    ]),
-    // Made over one of hers that waited, it waited too.
-    live: O.match(rests, {
-      onNone: () => O.isSome(draft.held) && O.isNone(draft.landed),
-      onSome: (one) => one.live
-    }),
-    here: true,
-    overtaken: false,
-    refused: O.none()
-  }
+      here: true,
+      overtaken: false,
+      refused: O.none()
+    },
+    { disableChecks: true }
+  )
   // Decided back to what the server is known to hold, with nothing sent that says otherwise: there is nothing to send (a
   // clear would take back a decision somebody else may have made on that row since).
   const undone = O.isNone(out) && Eq.equals(decision, theirs) && A.every(side.seen, (one) => Eq.equals(one, decision))

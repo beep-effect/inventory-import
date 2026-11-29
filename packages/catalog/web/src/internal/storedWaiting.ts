@@ -160,11 +160,12 @@ export declare namespace StoredWaiting {
   export type Encoded = WaitingEntry.Encoded | null
 }
 
-const sideFrom = (stored: StoredSide): Side => ({
-  ...stored,
-  // Kept between visits, it waited.
-  live: false
-})
+const sideFrom = (stored: StoredSide): Side =>
+  Side.make({
+    ...stored,
+    // Kept between visits, it waited.
+    live: false
+  })
 
 const sideTo = ({ dates, decision, here, madeOn, overtaken, refused, seen }: Side): StoredSide =>
   StoredSide.make(
@@ -199,7 +200,7 @@ const olderSide = (parts: {
 }): Side => {
   const { madeOn, seen, ...rest } = parts
   const initial = O.match(madeOn, {
-    onNone: () => LegacySide.make(rest),
+    onNone: () => Side.make(LegacySide.make(rest)),
     onSome: (madeOn) => Side.make({ ...rest, madeOn })
   })
   return O.match(seen, { onNone: () => initial, onSome: (seen) => Side.make({ ...initial, seen }) })

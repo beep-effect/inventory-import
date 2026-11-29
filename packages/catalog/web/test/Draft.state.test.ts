@@ -13,16 +13,17 @@ import type { SavedDecisions } from "@inventory/catalog-contract/Import/Decision
 import {
   DraftEffect,
   DraftEvent,
-  emptyDraft,
   Keep,
   Named,
-  notSaved,
   Said,
+  Side,
+  emptyDraft,
+  notSaved,
   shown,
   step,
   waiting
 } from "../src/Draft.state.ts"
-import type { Draft, Side, Waiting } from "../src/Draft.state.ts"
+import type { Draft, Waiting } from "../src/Draft.state.ts"
 import {
   accepted,
   broken,
@@ -47,16 +48,17 @@ const waits = (
   decision: O.Option<SavedDecisions[string]>,
   madeOn: number,
   seen: ReadonlyArray<O.Option<SavedDecisions[string]>>
-): Side => ({
-  decision,
-  madeOn,
-  dates: {},
-  seen,
-  live: false,
-  here: true,
-  overtaken: false,
-  refused: O.none()
-})
+): Side =>
+  Side.make({
+    decision,
+    madeOn,
+    dates: {},
+    seen,
+    live: false,
+    here: true,
+    overtaken: false,
+    refused: O.none()
+  })
 
 /** What the server holds once the import is closed: none while it is open. */
 const closedAs = (world: World): O.Option<SavedDecisions> =>
@@ -1718,7 +1720,7 @@ describe("a save's answer that comes after its draft closed", () => {
         here: false,
         kept: {
           rows: {
-            a: {
+            a: Side.make({
               decision: O.some(kept),
               madeOn: 7,
               dates: {},
@@ -1727,7 +1729,7 @@ describe("a save's answer that comes after its draft closed", () => {
               here: false,
               overtaken: false,
               refused: O.none()
-            }
+            })
           },
           lines: {},
           confirms: O.some(1),
