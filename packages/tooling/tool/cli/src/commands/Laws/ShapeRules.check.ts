@@ -6,7 +6,9 @@
  *   `const member: XShape["member"] = …`, ending `return X.of({ member, … })`.
  * - `fn-return:check` (R2): every `Effect.fn` and `Effect.fnUntraced` generator states `Effect.fn.Return<A, E, R>`.
  * - `dual:check` (R3, beside the older reader in `Shapes.check.ts`): a generator given a name, of two values or more,
- *   is `dual`, whatever its values are called.
+ *   is `dual`, whatever its values are called. Widened the same day ("dual, widened"): a plain function given a name
+ *   at module scope, of two values or more, is `dual` too, but a React hook; that reader alone keeps a ledger
+ *   (`ledgers/dual.json`), which only falls until goals/dual-everywhere deletes it.
  * - `schema-types:check` (R4, R5): an exported schema exports its types under its own name, and no code writes
  *   `typeof X.Type` or `typeof X.Encoded` but R4's own line.
  * - `opaque-structs:check` (R6): no named struct schema; each is an `S.Opaque` class.
@@ -19,12 +21,14 @@
 import * as O from "effect/Option"
 
 import { shapesLeftOut } from "./Shapes.check.ts"
+import { ledgersFolder } from "./internal/ledger.ts"
 import type { ListedException, ListedSpec } from "./internal/listed.ts"
 import { listedLaw, listedSentence } from "./internal/listed.ts"
 import {
   generatorsNotDual,
   generatorsUntyped,
   namedStructs,
+  plainHelpersNotDual,
   schemaTypesBroken,
   servicesUnshaped
 } from "./internal/shapesCode.ts"
@@ -214,6 +218,22 @@ export const dualGeneratorsSpec: ListedSpec = {
   exceptions: []
 }
 
+/**
+ * What "dual, widened" adds to the dual law (Benjamin, 2026-11-29): a plain function given a name at module scope, of
+ * two values or more, whatever its values are called, but a React hook. Its ledger only falls (goals/dual-everywhere).
+ */
+export const dualPlainSpec: ListedSpec = {
+  check: "dual:check",
+  rule: "every plain function named at module scope with two values or more is dual, its subject first",
+  instead:
+    "a named function of two values or more that is not dual: put the value it acts on first, write its two signatures on the const, and wrap it: const f: { (b: B): (self: A) => C; (self: A, b: B): C } = dual(2, (self: A, b: B): C => …); an optional or rest value becomes one options value",
+  ledger: O.some(`${ledgersFolder}/dual.json`),
+  leftOut: shapesLeftOut,
+  leavesHashedKit: true,
+  offsets: plainHelpersNotDual,
+  exceptions: []
+}
+
 /** What the schema-types law is (R4, R5). */
 export const schemaTypesSpec: ListedSpec = {
   check: "schema-types:check",
@@ -246,6 +266,8 @@ export const serviceShapes = listedLaw(serviceShapeSpec)
 export const fnReturns = listedLaw(fnReturnSpec)
 /** R3's half of `laws dual`. */
 export const dualGenerators = listedLaw(dualGeneratorsSpec)
+/** The widened half of `laws dual`. */
+export const dualPlain = listedLaw(dualPlainSpec)
 /** `laws schema-types`. */
 export const schemaTypes = listedLaw(schemaTypesSpec)
 /** `laws opaque-structs`. */
@@ -257,6 +279,8 @@ export const serviceShapeSentence = listedSentence(serviceShapeSpec)
 export const fnReturnSentence = listedSentence(fnReturnSpec)
 /** The lines R3's half of `laws dual` prints. */
 export const dualGeneratorsSentence = listedSentence(dualGeneratorsSpec)
+/** The lines the widened half of `laws dual` prints. */
+export const dualPlainSentence = listedSentence(dualPlainSpec)
 /** The lines `laws schema-types` prints. */
 export const schemaTypesSentence = listedSentence(schemaTypesSpec)
 /** The lines `laws opaque-structs` prints. */

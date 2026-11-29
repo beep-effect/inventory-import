@@ -302,17 +302,20 @@ export const headersBroken: {
   const source = isSourceModule(read.file)
   return O.match(A.head(before(firstStatement)), {
     onSome: (opening) =>
-      isHeader(opening) ? blankAfter(read.source, opening) : !source && isJsDoc(opening) ? [] : [opening.start],
+      isHeader(opening) ? blankAfter(opening, read.source) : !source && isJsDoc(opening) ? [] : [opening.start],
     onNone: () => misplacedHeader({ statements, comments: before, firstStatement, source, length: read.source.length })
   })
 })
 
 /** A header's end, when the line after it is not blank and the file goes on (IM-2). */
-const blankAfter = (source: string, header: Comment): ReadonlyArray<number> => {
+const blankAfter: {
+  (source: string): (header: Comment) => ReadonlyArray<number>
+  (header: Comment, source: string): ReadonlyArray<number>
+} = dual(2, (header: Comment, source: string): ReadonlyArray<number> => {
   const end = header.start + Str.length(header.value) + 4
   const rest = Str.slice(end)(source)
   return Str.isEmpty(Str.trim(rest)) || /^[ \t]*\r?\n[ \t]*\r?\n/.test(rest) ? [] : [end]
-}
+})
 
 /** No comment before the first statement: one that follows an opening "use client" is a header in the wrong place. */
 const misplacedHeader = (file: {
