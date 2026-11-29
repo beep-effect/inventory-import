@@ -7,7 +7,7 @@ import { Suspense } from "react"
 import { AgentRun } from "@inventory/ui/AgentRun"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@inventory/ui/components/sheet"
 import type { Activity } from "@inventory/review/ReviewTypes"
-import { PhoneDrawer } from "./lazyPhoneDrawer.ts"
+import { PhoneDrawer } from "../parts.tsx"
 
 const stepTag = { read: "Read", rule: "Rule", model: "Model" } as const
 /** What the run did, behind one button: steps tagged Read, Rule or Model, what it was allowed to do, and what it cost. */

@@ -53,7 +53,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@inventory/ui/component
 import { useDataTable } from "@inventory/ui/hooks/use-data-table"
 import { saveCsv } from "@inventory/ui/SaveFile"
 import { confirmLine, heldLine, importSummary, Primary, primary, result } from "@inventory/review/ReviewDraft"
-import { regionLayout } from "./internal/parts.tsx"
+import { PhoneDrawer, regionLayout } from "./internal/parts.tsx"
 import { GridScope, ReviewGrid } from "./internal/ReviewGrid.tsx"
 import { ReviewQueue } from "./internal/ReviewQueue.tsx"
 import { WorkList } from "./internal/WorkList.tsx"
@@ -68,7 +68,6 @@ import {
   TableScope
 } from "./ReviewRegion.atoms.ts"
 import { FilterId, type ReviewRegionProps, type RowView } from "@inventory/review/ReviewTypes"
-import { PhoneDrawer } from "./internal/region/lazyPhoneDrawer.ts"
 import { ActivityPanel } from "./internal/region/ActivityPanel.tsx"
 import { ToolButton } from "./internal/region/ToolButton.tsx"
 
