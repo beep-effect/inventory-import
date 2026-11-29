@@ -180,7 +180,7 @@ const dropImpossibleResponses = (spec: Json): void => {
       if (method === "get" && O.contains(refused, `${refPrefix}CrossSiteRequest`)) delete operation["responses"]["403"]
       const noParameters = O.match(read.parameters, {
         onNone: () => true,
-        onSome: (parameters) => parameters.length === 0
+        onSome: A.isReadonlyArrayEmpty
       })
       if (noParameters && O.isNone(read.requestBody)) delete operation["responses"]["400"]
     })

@@ -1,5 +1,3 @@
-import { dual } from "effect/Function"
-import * as P from "effect/Predicate"
 /**
  * The owner's workstation as `infra setup` uses it: what the command says to him, the tools it reads an answer from,
  * the tools it hands his terminal to, and the questions it asks him.
@@ -13,6 +11,8 @@ import * as P from "effect/Predicate"
  *
  * @packageDocumentation
  */
+import { dual } from "effect/Function"
+import * as P from "effect/Predicate"
 import { $RepoCliId } from "@beep/identity/packages"
 import * as A from "effect/Array"
 import * as Console from "effect/Console"

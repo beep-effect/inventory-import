@@ -158,4 +158,4 @@ Measured over its tracked `apps`, `packages` and `infra` source; counts are impo
 | A value picked by name from a module other than `effect/Function` | laws 1 and 2 read as "whole, by its name"; its command lets it pass | a few dozen (`TaggedError`, `fromUndefinedOr`) against tens of thousands of namespace imports | refused |
 | `effect/Number` | none | `Num` 143, `N` 110 | `Num`: Benjamin's choice |
 | `@effect/platform-node`, `@effect/platform-bun` | none | by name from the root and whole from the module's path, both common | whole from the module's path; neither package is used by this repository's own code yet |
-| Order of imports | Biome sorts: value imports, then type imports, each by path | as sorted | not sorted by a tool here; a new line goes where its path sorts among its neighbours |
+| Order of imports | Biome sorts: value imports, then type imports, each by path | as sorted | in layers, a type import beside its module: [imports.md](imports.md), IM-1 |

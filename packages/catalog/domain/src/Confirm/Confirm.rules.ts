@@ -10,6 +10,7 @@ import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { maxReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { decidedByNobody, decidedByPerson } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { DisplayName } from "@inventory/kernel/Text"
+import * as Str from "effect/String"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -68,7 +69,7 @@ export const fitted = (reasons: ReadonlyArray<string>): string =>
       const room = maxReason - notListed(short.length).length - 1
       const kept = A.reduce(short, { text: "", taken: 0, full: false }, (held, sentence, index) => {
         if (held.full) return held
-        const next = held.text === "" ? sentence : `${held.text} ${sentence}`
+        const next = Str.isEmpty(held.text) ? sentence : `${held.text} ${sentence}`
         return next.length <= room ? { text: next, taken: index + 1, full: false } : { ...held, full: true }
       })
       return `${kept.text} ${notListed(short.length - kept.taken)}`

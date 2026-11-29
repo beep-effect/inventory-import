@@ -354,7 +354,7 @@ export const takeBackWords = (taken: MatchTakeBack): string => {
           ? A.join(numbers, "")
           : `${A.join(A.take(numbers, numbers.length - 1), ", ")} and ${A.lastNonEmpty(numbers)}`
   })
-  const where = numbers.length === 0 ? "" : `, on ${one ? "row" : "rows"} ${listed}`
+  const where = A.isReadonlyArrayEmpty(numbers) ? "" : `, on ${one ? "row" : "rows"} ${listed}`
   return `${matchWords(taken)}: ${taken.count} ${kinds[taken.kind]} taken back${where}.`
 }
 

@@ -8,7 +8,7 @@
  * @packageDocumentation
  */
 import { LiteralKit } from "@beep/schema/LiteralKit"
-import type * as A from "effect/Array"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as MutableList from "effect/MutableList"
@@ -486,7 +486,7 @@ class Run {
         }
       })
     }
-    const blank = cells.length === 1 && cells[0] === "" && quoted[0] === false
+    const blank = cells.length === 1 && O.exists(A.head(cells), Str.isEmpty) && quoted[0] === false
     if (blank && this.config.blankLines === "skip") return
     const [head, ...rest] = cells
     const [quotedHead, ...quotedRest] = quoted

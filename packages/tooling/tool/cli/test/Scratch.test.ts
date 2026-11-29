@@ -85,9 +85,9 @@ const manifest = (dependencies: ReadonlyArray<string>, types = "tsrs -p tsconfig
     "{",
     '  "name": "@x/scratchpad",',
     `  "scripts": { "types": "${types}", "tests": "vitest run", "serve": "vite --config vite.config.ts" },`,
-    dependencies.length === 0 ? '  "dependencies": {}' : '  "dependencies": {',
+    A.isReadonlyArrayEmpty(dependencies) ? '  "dependencies": {}' : '  "dependencies": {',
     ...A.map(dependencies, (line, index) => `    ${line}${index === dependencies.length - 1 ? "" : ","}`),
-    ...(dependencies.length === 0 ? [] : ["  }"]),
+    ...(A.isReadonlyArrayEmpty(dependencies) ? [] : ["  }"]),
     "}"
   ])
 
@@ -106,7 +106,7 @@ const repository = (extra: Tree = {}, dependencies: ReadonlyArray<string> = []):
   ),
   "scratchpad/package.json": manifest(dependencies),
   "scratchpad/LOG.md": "# What the experiments taught\n\n",
-  ...(dependencies.length === 0 ? {} : { "scratchpad/bun.lock": "the scratchpad's lockfile\n" }),
+  ...(A.isReadonlyArrayEmpty(dependencies) ? {} : { "scratchpad/bun.lock": "the scratchpad's lockfile\n" }),
   ...extra
 })
 

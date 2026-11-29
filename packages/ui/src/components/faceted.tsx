@@ -11,6 +11,7 @@
 import { useAtom, useAtomValue } from "@effect/atom-react"
 import { Command as CommandPrimitive } from "cmdk"
 import { cn } from "cn"
+import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Atom from "effect/reactivity/Atom"
 import { Slot } from "radix-ui"
@@ -239,9 +240,12 @@ function FacetedValue({ placeholder = "Select options...", children }: FacetedVa
   return (
     <span
       data-slot="faceted-value"
-      className={cn("flex w-full min-w-0 items-center gap-1", values.length === 0 && "text-muted-foreground")}
+      className={cn(
+        "flex w-full min-w-0 items-center gap-1",
+        A.isReadonlyArrayEmpty(values) && "text-muted-foreground"
+      )}
     >
-      {multiple && values.length > 0 ? (
+      {multiple && A.isReadonlyArrayNonEmpty(values) ? (
         <FacetedBadgeList className="min-w-0 flex-nowrap">
           {values.length > 2 ? (
             <FacetedBadge>
@@ -482,7 +486,7 @@ function FacetedClear({
   ...props
 }: ComponentProps<typeof CommandPrimitive.Item>) {
   const faceted = useFacetedState("FacetedClear")
-  const hasSelection = getSelectedValues(faceted.value).length > 0
+  const hasSelection = A.isReadonlyArrayNonEmpty(getSelectedValues(faceted.value))
 
   if (!hasSelection) return null
 

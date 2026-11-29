@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 import * as Domain from "@alchemy.run/domain"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
@@ -32,7 +33,7 @@ export class ListedMeter extends Domain.Aggregate("ListedMeter", {
   state: Marks,
   initial: { marks: [], steps: 0 },
   transitions: {
-    AListedMeterHoldsNoMark: ({ after }) => after.marks.length === 0
+    AListedMeterHoldsNoMark: ({ after }) => A.isReadonlyArrayEmpty(after.marks)
   },
   commands: [List],
   keyOf: (cmd) => cmd.meterId,

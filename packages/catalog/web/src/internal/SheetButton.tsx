@@ -1,3 +1,9 @@
+/**
+ * This button names the sheet used for the current import and lets the person choose another.
+ * Offer it only while the original workbook is still in this tab and has more than one sheet with data.
+ *
+ * @packageDocumentation
+ */
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { SheetIcon } from "lucide-react"

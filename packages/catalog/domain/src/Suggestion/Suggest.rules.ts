@@ -1,3 +1,13 @@
+/**
+ * "Suggest what the rules cannot": what is sent to a model about an import, and the guard on what comes back. Three
+ * kinds only: a name for a row with an empty name, from its description; a category for a row whose category is not
+ * one of the listed ones, from the item's name and description; a file column for a field no heading matched. The
+ * one thing a reader must not break: every answer, a model's or a rule's, passes `guard` before it is stored, and
+ * the guard, never the model, sets the confidence (medium at most) and writes the evidence from the file's own rows.
+ * Nothing here changes a row: a suggestion is a proposal the person accepts or rejects in the review.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
@@ -17,14 +27,6 @@ import { SuggestionBy, SuggestionByKind } from "@inventory/catalog-contract/Sugg
 import type { SuggestionKind } from "@inventory/catalog-contract/Suggestion/values/SuggestionKind.value"
 import { SuggestAnswer } from "./values/SuggestAnswer.value.ts"
 
-/**
- * "Suggest what the rules cannot": what is sent to a model about an import, and the guard on what comes back. Three
- * kinds only: a name for a row with an empty name, from its description; a category for a row whose category is not
- * one of the listed ones, from the item's name and description; a file column for a field no heading matched. The
- * one thing a reader must not break: every answer, a model's or a rule's, passes `guard` before it is stored, and
- * the guard, never the model, sets the confidence (medium at most) and writes the evidence from the file's own rows.
- * Nothing here changes a row: a suggestion is a proposal the person accepts or rejects in the review.
- */
 /** The most rows of one kind a single request asks about; the rest wait for the next press. */
 export const suggestCap = 20
 
@@ -81,19 +83,18 @@ export const digest = (source: SuggestSource) => {
     })),
     categories,
     fieldsWithoutColumn: A.map(unmatched, (match) => ({ field: match.field, label: fieldLabels[match.field] })),
-    unusedHeadings:
-      unmatched.length === 0
-        ? []
-        : A.map(A.take(source.review.unusedColumns, 30), (column) => ({
-            heading: Str.slice(0, 80)(column.label),
-            filled: column.filled,
-            examples: A.take(
-              A.dedupe(
-                A.map(A.getSomes(A.map(source.table.rows, (row) => filledAt(row, column.index))), Str.slice(0, 40))
-              ),
-              3
-            )
-          }))
+    unusedHeadings: A.isReadonlyArrayEmpty(unmatched)
+      ? []
+      : A.map(A.take(source.review.unusedColumns, 30), (column) => ({
+          heading: Str.slice(0, 80)(column.label),
+          filled: column.filled,
+          examples: A.take(
+            A.dedupe(
+              A.map(A.getSomes(A.map(source.table.rows, (row) => filledAt(row, column.index))), Str.slice(0, 40))
+            ),
+            3
+          )
+        }))
   }
 }
 /** What `digest` returns: what a model is sent about one import. */
@@ -103,7 +104,7 @@ export type SuggestDigest = ReturnType<typeof digest>
 export const questions = (input: SuggestDigest): number =>
   input.rowsWithoutName.length +
   input.rowsWithoutCategory.length +
-  (input.unusedHeadings.length === 0 ? 0 : input.fieldsWithoutColumn.length)
+  (A.isReadonlyArrayEmpty(input.unusedHeadings) ? 0 : input.fieldsWithoutColumn.length)
 
 /**
  * The fixed rules' own answer, for when no model can be asked: a name from each description, and nothing else. A
@@ -154,7 +155,7 @@ export const guard = (input: {
         A.some(asked.rowsWithoutName, (shown) => shown.rowNumber === found.rowNumber)
       )
       if (O.isNone(row)) return no(what, "It is not a row with an empty name and a description.")
-      if (to === "") return no(what, "It is empty.")
+      if (Str.isEmpty(to)) return no(what, "It is empty.")
       if (to.length > maxNameLength) {
         return no(what, `It is ${to.length} characters long. A name has at most ${maxNameLength}.`)
       }
@@ -213,10 +214,9 @@ export const guard = (input: {
         to: to.value,
         by,
         confidence: kin.length >= 2 && agree * 2 > kin.length ? "medium" : "low",
-        basis:
-          kin.length === 0
-            ? `"${written}" on row ${row.value.rowNumber} is not one of the ${categories.length} categories, and no other row's name starts with the same word.`
-            : `"${written}" on row ${row.value.rowNumber} is not one of the ${categories.length} categories; ${agree} of ${plural(kin.length, "other row", "other rows")} whose name starts with "${first}" ${agree === 1 ? "says" : "say"} ${to.value}.`
+        basis: A.isReadonlyArrayEmpty(kin)
+          ? `"${written}" on row ${row.value.rowNumber} is not one of the ${categories.length} categories, and no other row's name starts with the same word.`
+          : `"${written}" on row ${row.value.rowNumber} is not one of the ${categories.length} categories; ${agree} of ${plural(kin.length, "other row", "other rows")} whose name starts with "${first}" ${agree === 1 ? "says" : "say"} ${to.value}.`
       })
     }
   )
@@ -243,7 +243,7 @@ export const guard = (input: {
         heading: column.value.label,
         by,
         confidence: column.value.filled * 2 > total ? "medium" : "low",
-        basis: `No heading matched ${fieldLabels[field.value]}; "${column.value.label}" has a value on ${column.value.filled} of ${plural(total, "row", "rows")}${examples.length === 0 ? "" : `, such as ${A.join(examples, ", ")}`}.`
+        basis: `No heading matched ${fieldLabels[field.value]}; "${column.value.label}" has a value on ${column.value.filled} of ${plural(total, "row", "rows")}${A.isReadonlyArrayEmpty(examples) ? "" : `, such as ${A.join(examples, ", ")}`}.`
       })
     }
   )
@@ -280,7 +280,7 @@ export const suggestLines = (input: {
   )
   const left = input.asked.rowsWithoutCategory.length - count("category")
   return [
-    ...(lines.length === 0 ? ["Suggested nothing: there was nothing left to suggest from"] : lines),
+    ...(A.isReadonlyArrayEmpty(lines) ? ["Suggested nothing: there was nothing left to suggest from"] : lines),
     ...(input.refused > 0
       ? [`Turned down ${plural(input.refused, "suggestion", "suggestions")} that did not pass the checks`]
       : []),
@@ -302,4 +302,4 @@ export const offersSuggestions = (
   review: Pick<Review, "mapping" | "unusedColumns"> & { readonly cannot: number }
 ): boolean =>
   review.cannot > 0 ||
-  (review.unusedColumns.length > 0 && A.some(review.mapping, (match) => O.isNone(matchedColumn(match))))
+  (A.isReadonlyArrayNonEmpty(review.unusedColumns) && A.some(review.mapping, (match) => O.isNone(matchedColumn(match))))

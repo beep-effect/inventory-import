@@ -1,5 +1,12 @@
+/**
+ * The work list shows problem kinds as a rail or a row of chips, with each kind's remaining count.
+ * Pressing the active kind again keeps it selected.
+ *
+ * @packageDocumentation
+ */
 import { viewport, firstChild } from "./browser.ts"
 import * as O from "effect/Option"
+import * as Str from "effect/String"
 import { CheckIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react"
 import { useAtomValue } from "@effect/atom-react"
 import * as ScopedAtom from "@effect/atom-react/ScopedAtom"
@@ -40,7 +47,7 @@ export function WorkList(props: {
   ))
   // Pressing the kind on screen again keeps it: the table always shows one kind while the person is deciding.
   const onValueChange = (next: string) => {
-    if (next !== "") props.onPick(next)
+    if (Str.isNonEmpty(next)) props.onPick(next)
   }
   if (props.mode === "rail") {
     return (

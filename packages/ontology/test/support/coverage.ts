@@ -173,7 +173,7 @@ export const coverageFaults = (input: {
   const types = A.dedupe(A.flatMap(rows, ([names]) => names))
   const named = enumSchemes(text)
   return [
-    ...(A.length(rows) === 0 ? [`report 18 section 9 holds no row of its table under "${heading}"`] : []),
+    ...(A.isReadonlyArrayEmpty(rows) ? [`report 18 section 9 holds no row of its table under "${heading}"`] : []),
     ...A.flatMap(rows, ([names, field, fields, placedAs]) => {
       const where = `${A.join(names, ", ")} ${field}`
       const kind = placementOf(placedAs)
@@ -200,10 +200,13 @@ export const coverageFaults = (input: {
       ]
     }),
     ...A.map(
-      A.filter(types, (type) => A.length(recordClasses(type)) === 0 && A.length(partClasses(type)) === 0),
+      A.filter(
+        types,
+        (type) => A.isReadonlyArrayEmpty(recordClasses(type)) && A.isReadonlyArrayEmpty(partClasses(type))
+      ),
       (type) => `${type}: no row names a class of the module for its record`
     ),
-    ...(A.length(named) === 0 ? [`report 18 section 9 holds no enums paragraph that names a scheme`] : []),
+    ...(A.isReadonlyArrayEmpty(named) ? [`report 18 section 9 holds no enums paragraph that names a scheme`] : []),
     ...A.map(
       A.filter(named, (name) => !HashSet.has(schemes, name)),
       (name) => `the enums name ${name}, which is no scheme of the module`

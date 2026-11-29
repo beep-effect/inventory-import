@@ -1062,7 +1062,7 @@ const placementFaults = (
     [s.address, ["inTenant", "name"], []],
     [s.user, ["accountEmail"], []]
   ]
-  const stated = (subject: string, key: string) => A.length(objectsOf(graph, subject, s.inv(key))) > 0
+  const stated = (subject: string, key: string) => A.isReadonlyArrayNonEmpty(objectsOf(graph, subject, s.inv(key)))
   const points = [
     ...objectsOf(graph, s.contact, s.inv("hasContactPoint")),
     ...objectsOf(graph, s.suttonMember, s.inv("memberContactPoint"))

@@ -358,7 +358,7 @@ export class SheetReader {
       } else if (name === "is") this.hasInline.current = true
       return
     }
-    if (this.hasInline.current && this.target.current === "") {
+    if (this.hasInline.current && Str.isEmpty(this.target.current)) {
       if (name === "rPh") this.skipDepth.current = depth
       else if (name === "t") {
         this.target.current = "t"
@@ -454,7 +454,7 @@ export class SheetReader {
     if (this.cellStyle.current === -1) return this.styles[0] ?? general
     const style = this.styles[this.cellStyle.current]
     if (style !== undefined) return style
-    if (this.styles.length > 0 || this.cellStyle.current !== 0) {
+    if (A.isReadonlyArrayNonEmpty(this.styles) || this.cellStyle.current !== 0) {
       this.warn(
         UnknownStyle.make({
           sheet: this.sheet,
@@ -475,8 +475,8 @@ export class SheetReader {
     let formula: O.Option<string> = O.none()
     if (this.hasFormula.current) {
       let text = this.formulaText.current
-      if (this.formulaShared.current !== "") {
-        if (text !== "") MutableHashMap.set(this.masters, this.formulaShared.current, { text, column, row })
+      if (Str.isNonEmpty(this.formulaShared.current)) {
+        if (Str.isNonEmpty(text)) MutableHashMap.set(this.masters, this.formulaShared.current, { text, column, row })
         else {
           const master = MutableHashMap.get(this.masters, this.formulaShared.current)
           if (O.isSome(master)) {
@@ -556,7 +556,7 @@ export class SheetReader {
         // A number, which is also what a cell of no type or of a type nobody knows holds.
         () => {
           const text = Str.trim(raw)
-          if (text === "") return blank
+          if (Str.isEmpty(text)) return blank
           const number = numberText.test(text) ? Number(text) : Number.NaN
           if (!Number.isFinite(number)) return unreadable("number")
           return style.dated && number >= 0 && number <= MAX_SERIAL

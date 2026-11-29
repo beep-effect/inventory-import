@@ -13,6 +13,7 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import type { ReactTable, RowData } from "@tanstack/react-table"
 
+import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
 import { memo, useId } from "react"
 import type { ChangeEvent, CompositionEvent, KeyboardEvent as ReactKeyboardEvent, PointerEvent } from "react"
@@ -139,7 +140,7 @@ function DataGridSearchContentImpl<TData extends RowData>({
   const id = useId()
   const box = useAtomValue(searchBox(id))
   const typed = useAtomValue(searchHasQuery(id))
-  const hasQuery = typed ?? searchQuery.length > 0
+  const hasQuery = typed ?? Str.isNonEmpty(searchQuery)
   const setHasQuery = useAtomSet(searchHasQuery(id))
   const timer = useAtomValue(oneTimer(id))
   const escape = useAtomValue(escapeRefs(refKey([table])))
@@ -156,7 +157,7 @@ function DataGridSearchContentImpl<TData extends RowData>({
   function onCompositionEnd(event: CompositionEvent<HTMLInputElement>) {
     box.setComposing(false)
     const value = event.currentTarget.value
-    setHasQuery(value.length > 0)
+    setHasQuery(Str.isNonEmpty(value))
     debouncedSearch(value)
   }
 
@@ -177,7 +178,7 @@ function DataGridSearchContentImpl<TData extends RowData>({
   function onChange(event: ChangeEvent<HTMLInputElement>) {
     if (box.isComposing()) return
     const value = event.target.value
-    setHasQuery(value.length > 0)
+    setHasQuery(Str.isNonEmpty(value))
     debouncedSearch(value)
   }
 

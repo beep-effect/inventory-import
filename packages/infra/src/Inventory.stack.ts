@@ -27,6 +27,7 @@ import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 import { NonBlankSecret } from "./internal/Secret.ts"
 import { InfraStage } from "./InfraStage.service.ts"
 import { secretNamesOf } from "./OpReferences.rules.ts"
@@ -60,7 +61,7 @@ const secretOf = (variable: string) =>
 /** A variable's text, when it holds any: a workflow writes an unset GitHub variable as "". */
 const textOf = Effect.fnUntraced(function* (variable: string): Effect.fn.Return<O.Option<string>, Config.ConfigError> {
   const given = yield* Config.option(Config.String(variable))
-  return O.filter(given, (text) => text !== "")
+  return O.filter(given, Str.isNonEmpty)
 })
 
 const textFrom = Effect.fnUntraced(function* (
