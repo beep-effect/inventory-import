@@ -1,10 +1,14 @@
-// `ItemRowStore` in memory: the twin a test runs `ItemRows` on. One state holds what the tables would, and a batch is
-// one pure step from a state to the next, as one item's batch on D1 is one atomic batch. The one thing not to break:
-// a write whose place is among the marks writes nothing, as the D1 batch's statements are conditional on its marker
-// row, and every write that is made leaves its mark.
-//
-// It keeps its own rows, not the `items` the other twins share (`Catalog.memory.ts`): those are today's Items table,
-// with its integer revision, and the Items page reads them from the confirm's write until move 4 moves that read.
+/**
+ * `ItemRowStore` in memory: the twin a test runs `ItemRows` on. One state holds what the tables would, and a batch is
+ * one pure step from a state to the next, as one item's batch on D1 is one atomic batch. The one thing not to break:
+ * a write whose place is among the marks writes nothing, as the D1 batch's statements are conditional on its marker
+ * row, and every write that is made leaves its mark.
+ *
+ * It keeps its own rows, not the `items` the other twins share (`Catalog.memory.ts`): those are today's Items table,
+ * with its integer revision, and the Items page reads them from the confirm's write until move 4 moves that read.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"

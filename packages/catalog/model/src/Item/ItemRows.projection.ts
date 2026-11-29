@@ -1,10 +1,14 @@
-// The stored rows of items, written from each item's own events (decision 17): its row on a create, the new record
-// and the copy of what was there on a replace, the record put back on a restore, and the row deleted on a removal.
-// Keyed by the item, so the handler is given one item's events at a time and in order, and each item is one batch
-// of the store: a batch never spans items. Delivery is at least once, so every write carries its event's place and
-// the store writes each place once (decision 18). It writes no audit line: an import's confirm and take-back keep
-// their one line each (decision 36), and the edit, with its own line, joins at move 4. A projection never sends a
-// command, so running it again over the history (a new `version`) acts on nothing but the store.
+/**
+ * The stored rows of items, written from each item's own events (decision 17): its row on a create, the new record
+ * and the copy of what was there on a replace, the record put back on a restore, and the row deleted on a removal.
+ * Keyed by the item, so the handler is given one item's events at a time and in order, and each item is one batch
+ * of the store: a batch never spans items. Delivery is at least once, so every write carries its event's place and
+ * the store writes each place once (decision 18). It writes no audit line: an import's confirm and take-back keep
+ * their one line each (decision 36), and the edit, with its own line, joins at move 4. A projection never sends a
+ * command, so running it again over the history (a new `version`) acts on nothing but the store.
+ *
+ * @packageDocumentation
+ */
 import * as Domain from "@alchemy.run/domain"
 import type * as Projection from "@alchemy.run/domain/Projection"
 import * as A from "effect/Array"

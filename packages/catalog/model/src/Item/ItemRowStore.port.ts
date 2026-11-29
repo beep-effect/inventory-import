@@ -1,9 +1,13 @@
-// Where `ItemRows` writes what one item's events say: the item's row, the copy a replace put aside, the record a
-// take-back put back, and the removal. Read as a namespace named `ItemRowStore`. It speaks the model's own words: the
-// record is the item's one text and the version is the id of the change that made it, as the `Item` aggregate holds
-// them. What the stored table makes of either (its columns, today's `revision` number) is the adapter's, at its
-// layer. Each write carries the place of the event it came from, so a write handed twice is written once: on D1 a
-// marker row keyed by that place, every other statement conditional on its absence (decision 18).
+/**
+ * Where `ItemRows` writes what one item's events say: the item's row, the copy a replace put aside, the record a
+ * take-back put back, and the removal. Read as a namespace named `ItemRowStore`. It speaks the model's own words: the
+ * record is the item's one text and the version is the id of the change that made it, as the `Item` aggregate holds
+ * them. What the stored table makes of either (its columns, today's `revision` number) is the adapter's, at its
+ * layer. Each write carries the place of the event it came from, so a write handed twice is written once: on D1 a
+ * marker row keyed by that place, every other statement conditional on its absence (decision 18).
+ *
+ * @packageDocumentation
+ */
 import * as Context from "effect/Context"
 import type * as Effect from "effect/Effect"
 import * as S from "effect/Schema"

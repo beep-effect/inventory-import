@@ -1,12 +1,16 @@
-// `ItemRows` on the item rows' twin in memory, two ways. Through the handler its Layer builds, with each event handed
-// twice, as a host that delivers at least once may hand it: a create writes one row, a replace keeps one copy of
-// what was there, and a restore and a removal leave the rows as the first delivery left them. And on the memory host,
-// with the item's own commands sent through `CatalogApi`: what the item's events say is what its rows hold once the
-// projection has caught up with each command. Said plainly: tests of what is written, not a proof; the projection
-// has no rule the prover reads.
-//
-// The one thing not to break: the store is read only through `ItemRowsMemory`, the state the twin keeps, so a
-// check here is of what was stored and never of what the handler meant to store.
+/**
+ * `ItemRows` on the item rows' twin in memory, two ways. Through the handler its Layer builds, with each event handed
+ * twice, as a host that delivers at least once may hand it: a create writes one row, a replace keeps one copy of
+ * what was there, and a restore and a removal leave the rows as the first delivery left them. And on the memory host,
+ * with the item's own commands sent through `CatalogApi`: what the item's events say is what its rows hold once the
+ * projection has caught up with each command. Said plainly: tests of what is written, not a proof; the projection
+ * has no rule the prover reads.
+ *
+ * The one thing not to break: the store is read only through `ItemRowsMemory`, the state the twin keeps, so a
+ * check here is of what was stored and never of what the handler meant to store.
+ *
+ * @packageDocumentation
+ */
 import * as InMemory from "@alchemy.run/domain/InMemory"
 import type { ConsistencyTimeout } from "@alchemy.run/domain/View"
 import { describe, expect, it } from "@effect/vitest"
