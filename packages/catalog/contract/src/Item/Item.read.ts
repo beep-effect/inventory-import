@@ -7,10 +7,15 @@
  *
  * @packageDocumentation
  */
+
 import * as S from "effect/Schema"
+
+import { Instant } from "@inventory/kernel/Text"
+import { nullAsNone } from "@inventory/kernel/Wire"
+
 import { personName } from "../internal/Described.ts"
-import { ItemId } from "../values/ItemId.id.ts"
 import { Category } from "../values/Category.value.ts"
+import { ItemId } from "../values/ItemId.id.ts"
 import { Count } from "./values/Count.value.ts"
 import { Dimensions } from "./values/Dimensions.value.ts"
 import { IsoDate } from "./values/IsoDate.value.ts"
@@ -18,8 +23,6 @@ import { Stocking } from "./values/Stocking.value.ts"
 import { UnitCost } from "./values/UnitCost.value.ts"
 import { Uom } from "./values/Uom.value.ts"
 import { Vendor } from "./values/Vendor.value.ts"
-import { Instant } from "@inventory/kernel/Text"
-import { nullAsNone } from "@inventory/kernel/Wire"
 
 /** The SKU's form: three capital letters, a hyphen, four digits. */
 export const skuPattern = /^[A-Z]{3}-[0-9]{4}$/

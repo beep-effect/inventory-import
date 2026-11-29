@@ -6,20 +6,7 @@
  *
  * @packageDocumentation
  */
-import { D1 } from "@beep/d1/D1"
-import { Person } from "@inventory/access-contract/People/Person.read"
-import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
-import {
-  Account,
-  AddWrite,
-  PeopleStore,
-  RemoveWrite,
-  RoleWrite
-} from "@inventory/access-domain/People/PeopleStore.port"
-import type { PeopleStoreShape } from "@inventory/access-domain/People/PeopleStore.port"
-import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
-import { Role } from "@inventory/kernel/Role"
-import { DisplayName, Instant } from "@inventory/kernel/Text"
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -27,6 +14,23 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SqlClient from "effect/sql/SqlClient"
 import * as SqlSchema from "effect/sql/SqlSchema"
+
+import { D1 } from "@beep/d1/D1"
+
+import { Person } from "@inventory/access-contract/People/Person.read"
+import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
+import type { PeopleStoreShape } from "@inventory/access-domain/People/PeopleStore.port"
+import {
+  Account,
+  AddWrite,
+  PeopleStore,
+  RemoveWrite,
+  RoleWrite
+} from "@inventory/access-domain/People/PeopleStore.port"
+import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
+import { Role } from "@inventory/kernel/Role"
+import { DisplayName, Instant } from "@inventory/kernel/Text"
+
 import { auditLine } from "./internal/auditLine.ts"
 
 class Scope extends S.Opaque<Scope, { readonly brand: unique symbol }>()(

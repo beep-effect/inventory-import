@@ -23,7 +23,7 @@ An exploration is a question being shaped before anyone builds. Each lives in `e
 
 ## Packets
 
-Every packet has graduated (the last, ideal-architecture, on 2026-11-29). Each stays the home of its research and
+Every packet has graduated (ideal-architecture and observability on 2026-11-29). Each stays the home of its research and
 its decisions, and each graduated packet's `decisions/` folder keeps taking the decisions its goals ask for.
 
 - [ideal-architecture](ideal-architecture/README.md): what inventory-import becomes as a model-first Turborepo of deep
@@ -53,6 +53,11 @@ its decisions, and each graduated packet's `decisions/` folder keeps taking the 
 - [effect-test-services](effect-test-services/README.md): where tests and code should use Effect's `TestClock`,
   `TestConsole` and `TestSchema`. The three modules read, an inventory of 87 places, and fourteen decisions. Graduated
   to the goal `test-services` (2026-11-29), not yet begun.
+
+- [observability](observability/README.md): where Effect's Cause, Exit, S.Defect, ErrorReporter, Formatter, Logger,
+  observability and devtools modules belong in this repository's failures, logs, spans, metrics and teardown, and
+  how the practice reaches the standards, the laws and the skill. Five reports and thirty-one decisions. Graduated
+  to the goals `failures-said` and `rich-telemetry` (2026-11-29).
 
 An exploration that has graduated stays here, with its research and its decisions: the goals link to them, and
 nothing is deleted (Benjamin, 2026-11-29). `rg '^status:' explorations/*/README.md` lists where each stands.

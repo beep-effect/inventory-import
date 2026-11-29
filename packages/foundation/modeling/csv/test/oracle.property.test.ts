@@ -4,15 +4,17 @@
  *
  * @packageDocumentation
  */
+
 import { describe, it } from "@effect/vitest"
 import { assertFailure, assertSuccess } from "@effect/vitest/utils"
-import * as A from "effect/Array"
 import * as Arbitrary from "effect/Arbitrary"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as EffectCsv from "effect/encoding/Csv"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
+import * as EffectCsv from "effect/encoding/Csv"
+
 import { Csv } from "@beep/csv/Csv"
 import type { CsvParseError } from "@beep/csv/CsvError"
 import { CsvFixedDelimiter, CsvReadOptions, CsvWriteOptions } from "@beep/csv/CsvOptions"

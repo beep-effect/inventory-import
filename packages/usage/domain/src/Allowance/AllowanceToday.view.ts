@@ -14,12 +14,16 @@
  *
  * @packageDocumentation
  */
-import * as Domain from "@alchemy.run/domain"
-import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
-import { SessionLookup } from "@inventory/kernel/SessionLookup"
+
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+
+import * as Domain from "@alchemy.run/domain"
+
+import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import { SessionLookup } from "@inventory/kernel/SessionLookup"
+
 import { CurrentActor } from "../Actor/Actor.context.ts"
 import { Session } from "../Actor/Session.middleware.ts"
 import { Allowance } from "./Allowance.aggregate.ts"

@@ -8,10 +8,10 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
-import { expectTypeOf } from "vitest"
 import { assertSome } from "@effect/vitest/utils"
-import { IdentityCriterion, Vocabulary } from "@beep/vocabulary/Model"
+import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as HashSet from "effect/HashSet"
@@ -20,16 +20,19 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
+
+import { expectTypeOf } from "vitest"
+
+import { IdentityCriterion, Vocabulary } from "@beep/vocabulary/Model"
 import {
-  coherenceFindings,
-  decisionHeadings,
   ExceptionList,
   Finding,
   ParentException,
   RuleId,
-  TermKind
+  TermKind,
+  coherenceFindings,
+  decisionHeadings
 } from "@beep/vocabulary/Rules"
-import * as Arbitrary from "effect/Arbitrary"
 
 const strict = { onExcessProperty: "error", errors: "all" } as const
 const decodeVocabulary = S.decodeUnknownEffect(Vocabulary, strict)

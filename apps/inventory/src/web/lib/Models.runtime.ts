@@ -12,26 +12,30 @@
  *
  * @packageDocumentation
  */
-import * as Str from "effect/String"
-import * as Domain from "@alchemy.run/domain"
-import { pageMemberHeader } from "@inventory/access-contract/Access.contract"
-import { serverAnswered } from "@inventory/client/ConnectionAtoms"
-import { modelHttpClient } from "@inventory/client/Http"
-import { asPressed, memberKey } from "@inventory/client/MemberAtoms"
-import { makeModelAtoms } from "@inventory/client/Model"
-import type { Member } from "@inventory/kernel/Member"
-import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
-import { Session } from "@inventory/usage-domain/Actor/Session.middleware"
+
 import * as Effect from "effect/Effect"
 import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as Str from "effect/String"
 import * as Headers from "effect/http/Headers"
 import * as HttpClient from "effect/http/HttpClient"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import type * as RpcClient from "effect/rpc/RpcClient"
 import * as RpcMiddleware from "effect/rpc/RpcMiddleware"
 import * as Socket from "effect/socket/Socket"
+
+import * as Domain from "@alchemy.run/domain"
+
+import { pageMemberHeader } from "@inventory/access-contract/Access.contract"
+import { serverAnswered } from "@inventory/client/ConnectionAtoms"
+import { modelHttpClient } from "@inventory/client/Http"
+import { asPressed, memberKey } from "@inventory/client/MemberAtoms"
+import { makeModelAtoms } from "@inventory/client/Model"
+import type { Member } from "@inventory/kernel/Member"
+import { Session } from "@inventory/usage-domain/Actor/Session.middleware"
+import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
+
 import { traceContextHeld } from "./TraceContext.layer.ts"
 
 /** A path under the forwarding route, as an address on the app's own origin (the library's socket needs one whole). */

@@ -8,14 +8,17 @@
  *
  * @packageDocumentation
  */
-import { readBytes, readText } from "./support/fixture.ts"
+
 import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+
 import { SpreadsheetTable } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
 import { readCsv } from "@inventory/catalog-web/SpreadsheetCsv"
+
 import { csvCorpus } from "./csvCorpus.ts"
+import { readBytes, readText } from "./support/fixture.ts"
 
 const pieces = [5, 37, 64, 255, 1000, 4096, 256 * 1024]
 const Json = S.fromJsonString(S.Unknown)

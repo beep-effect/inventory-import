@@ -5,23 +5,26 @@
  *
  * @packageDocumentation
  */
+
 import * as S from "effect/Schema"
 import * as HttpApi from "effect/http-api/HttpApi"
 import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint"
 import * as HttpApiGroup from "effect/http-api/HttpApiGroup"
 import * as HttpApiMiddleware from "effect/http-api/HttpApiMiddleware"
 import * as OpenApi from "effect/http-api/OpenApi"
+
 import { ActivityApi, IdentityApi, PeopleApi } from "@inventory/access-contract/Access.contract"
-import { ModelCallsUsedUp } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
+import { AiUnavailable } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
 import { AiProvider } from "@inventory/catalog-contract/Answer/values/AiProvider.value"
-import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { AssistantApi, ImportsApi, ItemsApi } from "@inventory/catalog-contract/Catalog.contract"
-import { describeDocument } from "./Document.rules.ts"
+import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { Forbidden } from "@inventory/kernel/AccessError"
 import { Identity } from "@inventory/kernel/Identity"
 import { SameOrigin } from "@inventory/kernel/SameOrigin"
+import { ModelCallsUsedUp } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
+
+import { describeDocument } from "./Document.rules.ts"
 import { apiPrefix } from "./Version.data.ts"
-import { AiUnavailable } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
 
 export { apiPrefix } from "./Version.data.ts"
 
@@ -43,6 +46,15 @@ export class AiRoute extends S.Class<AiRoute, { readonly brand: unique symbol }>
   { description: "One provider in the order the server tries them." }
 ) {}
 
+/** The encoded form of `AiRoute`. */
+export declare namespace AiRoute {
+  export interface Encoded {
+    readonly provider: AiProvider.Encoded
+    readonly model: string
+    readonly fallbackModels: ReadonlyArray<string>
+  }
+}
+
 /** Whether a language model can be used right now, and in which order the server will try them. */
 export class AiStatus extends S.Class<AiStatus, { readonly brand: unique symbol }>("AiStatus")(
   {
@@ -61,6 +73,17 @@ export class AiStatus extends S.Class<AiStatus, { readonly brand: unique symbol 
   { description: "What will answer a model call, so nobody waits on a missing key." }
 ) {}
 
+/** The encoded form of `AiStatus`. */
+export declare namespace AiStatus {
+  export interface Encoded {
+    readonly available: boolean
+    readonly provider: "openrouter" | "none"
+    readonly model: string
+    readonly routes: ReadonlyArray<AiRoute.Encoded>
+    readonly reason: string
+  }
+}
+
 /** Health of the stack as the current member sees it. The activity count is their organization's only. */
 export class SystemStatus extends S.Class<SystemStatus, { readonly brand: unique symbol }>("SystemStatus")(
   {
@@ -76,6 +99,14 @@ export class SystemStatus extends S.Class<SystemStatus, { readonly brand: unique
   { description: "Whether the database answers and what will answer a model call." }
 ) {}
 
+/** The encoded form of `SystemStatus`. */
+export declare namespace SystemStatus {
+  export interface Encoded {
+    readonly database: { readonly ok: boolean; readonly activityCount: number }
+    readonly ai: AiStatus.Encoded
+  }
+}
+
 /** One round trip to the model, timed, so a person can see the key works before relying on it. */
 export class AiCheck extends S.Class<AiCheck, { readonly brand: unique symbol }>("AiCheck")(
   {
@@ -89,6 +120,16 @@ export class AiCheck extends S.Class<AiCheck, { readonly brand: unique symbol }>
   },
   { description: "The model's answer to a short test prompt, and how long it took." }
 ) {}
+
+/** The encoded form of `AiCheck`. */
+export declare namespace AiCheck {
+  export interface Encoded {
+    readonly model: string
+    readonly reply: string
+    readonly millis: number
+    readonly answeredBy: AnsweredBy.Encoded
+  }
+}
 
 /** Liveness and configuration. Both endpoints name the actor: the count is tenant data and the check spends the key. */
 export class SystemApi extends HttpApiGroup.make("system")

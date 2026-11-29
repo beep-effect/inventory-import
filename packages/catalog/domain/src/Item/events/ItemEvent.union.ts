@@ -3,7 +3,9 @@
  *
  * @packageDocumentation
  */
+
 import * as S from "effect/Schema"
+
 import type { ConfirmKey, Fields, SourcePart, SourceRow, Version } from "../ItemText.schema.ts"
 import * as ItemCreated from "./ItemCreated.event.ts"
 import * as ItemRemoved from "./ItemRemoved.event.ts"

@@ -4,8 +4,10 @@
  *
  * @packageDocumentation
  */
-import type { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
+
 import * as O from "effect/Option"
+
+import type { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
 
 /**
  * A sentence for the person from a Better Auth refusal: its own, which is already written for people ("Invalid email

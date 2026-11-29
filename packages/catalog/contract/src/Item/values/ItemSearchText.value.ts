@@ -14,6 +14,7 @@
  *
  * @packageDocumentation
  */
+
 import * as S from "effect/Schema"
 
 /** The longest search a person can type, in characters. The box stops there and the server refuses more. */

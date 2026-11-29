@@ -3,6 +3,7 @@
  *
  * @packageDocumentation
  */
+
 import type * as Arbitrary from "effect/Arbitrary"
 
 export const DEFAULT_FC_NUM_RUNS = 100

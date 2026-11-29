@@ -14,17 +14,21 @@
  *
  * @packageDocumentation
  */
-import { CrossSiteRequest } from "@inventory/kernel/AccessError"
-import { MemberId } from "@inventory/kernel/Ids"
-import { RequestSource } from "@inventory/kernel/SameOrigin"
-import { SessionLookup } from "@inventory/kernel/SessionLookup"
+
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Headers from "effect/http/Headers"
 import * as HttpRouter from "effect/http/HttpRouter"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
+
+import { CrossSiteRequest } from "@inventory/kernel/AccessError"
+import { MemberId } from "@inventory/kernel/Ids"
+import { RequestSource } from "@inventory/kernel/SameOrigin"
+import { SessionLookup } from "@inventory/kernel/SessionLookup"
+
 import { Models, modelRoutePrefix } from "./Models.service.ts"
 import { crossSiteReason, logRefused, requestSourceOf } from "./SameOrigin.layer.ts"
 
@@ -45,18 +49,29 @@ const refusedAsCrossSite = HttpServerResponse.schemaJson(CrossSiteRequest)(
  * is no session, which the model refuses itself), and the address's member when the session is somebody else's, so
  * the model refuses it.
  */
-const pageMemberFor = Effect.fnUntraced(function* (addressed: MemberId, headers: Headers.Headers) {
-  const sessions = yield* SessionLookup
-  const verdict = yield* sessions.verdictOf(headers).pipe(Effect.option)
-  return O.flatMap(verdict, (judged) => (judged.member.id === addressed ? O.none() : O.some(addressed)))
-})
+const pageMemberFor: {
+  (headers: Headers.Headers): (addressed: MemberId) => Effect.Effect<O.Option<MemberId>, never, SessionLookup>
+  (addressed: MemberId, headers: Headers.Headers): Effect.Effect<O.Option<MemberId>, never, SessionLookup>
+} = dual(
+  2,
+  Effect.fnUntraced(function* (
+    addressed: MemberId,
+    headers: Headers.Headers
+  ): Effect.fn.Return<O.Option<MemberId>, never, SessionLookup> {
+    const sessions = yield* SessionLookup
+    const verdict = yield* sessions.verdictOf(headers).pipe(Effect.option)
+    return O.flatMap(verdict, (judged) => (judged.member.id === addressed ? O.none() : O.some(addressed)))
+  })
+)
 
 /**
  * One request to the route, on the models and the session lookup the route was built with: judged, then forwarded or
  * refused. `addressed` is the member a live read's path names.
  */
 const forward = (reach: { readonly models: Models["Service"]; readonly sessions: SessionLookup["Service"] }) =>
-  Effect.fnUntraced(function* (addressed: O.Option<string>) {
+  Effect.fnUntraced(function* (
+    addressed: O.Option<string>
+  ): Effect.fn.Return<HttpServerResponse.HttpServerResponse, never, HttpServerRequest.HttpServerRequest> {
     const request = yield* HttpServerRequest.HttpServerRequest
     const upgrade = isUpgrade(request)
     if (!upgrade && request.method !== "POST") return HttpServerResponse.empty({ status: 405 })
@@ -83,7 +98,7 @@ const forward = (reach: { readonly models: Models["Service"]; readonly sessions:
 const withRouter = HttpRouter.use
 
 export const ModelRoute = withRouter(
-  Effect.fn(function* (router) {
+  Effect.fn(function* (router): Effect.fn.Return<void, never, Models | SessionLookup> {
     const answer = forward({ models: yield* Models, sessions: yield* SessionLookup })
     yield* router.add("*", memberRoute, answer(O.none()))
     yield* router.add(

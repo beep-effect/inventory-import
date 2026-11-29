@@ -1,9 +1,4 @@
-import { SchemaIdiomHookOutput } from "../src/commands/SchemaIdioms/SchemaIdiomsHook.schema.ts"
-import {
-  SCHEMA_IDIOM_STATE_ENV,
-  schemaIdiomHookMain,
-  schemaIdiomHookOutput
-} from "../src/commands/SchemaIdioms/SchemaIdiomsHook.task.ts"
+import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
 import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
@@ -12,20 +7,26 @@ import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import { dual, pipe } from "effect/Function"
+import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
+import type * as PlatformError from "effect/PlatformError"
 import * as P from "effect/Predicate"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
 import * as Sink from "effect/Sink"
 import * as Stdio from "effect/Stdio"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
-import * as NodeServices from "@effect/platform-node/NodeServices"
-import * as Layer from "effect/Layer"
 import * as Digest from "effect/crypto/Digest"
-import type * as PlatformError from "effect/PlatformError"
-import type * as Scope from "effect/Scope"
+
+import { IdiomHookOutput } from "../src/commands/IdiomHook/IdiomHook.schema.ts"
+import {
+  SCHEMA_IDIOM_STATE_ENV,
+  schemaIdiomHookMain,
+  schemaIdiomHookOutput
+} from "../src/commands/SchemaIdioms/SchemaIdiomsHook.task.ts"
 
 const SOURCE = A.join(
   [
@@ -64,9 +65,9 @@ const SHA256_HEX = /^[0-9a-f]{64}$/
 
 const OWNER_ONLY = 0o600
 
-const decodeHookOutput = S.decodeEffect(S.fromJsonString(SchemaIdiomHookOutput))
+const decodeHookOutput = S.decodeEffect(S.fromJsonString(IdiomHookOutput))
 
-const encodeHookOutput = S.encodeEffect(S.fromJsonString(SchemaIdiomHookOutput))
+const encodeHookOutput = S.encodeEffect(S.fromJsonString(IdiomHookOutput))
 
 const encodePayload = S.encodeEffect(S.fromJsonString(S.Unknown))
 
@@ -408,7 +409,7 @@ layer(NodeServices.layer.pipe(Layer.provideMerge(Digest.layerWebCrypto)), { time
 
   it.effect.prop(
     "a schema-derived hook output survives the JSON line round trip",
-    [Arbitrary.schema(SchemaIdiomHookOutput)],
+    [Arbitrary.schema(IdiomHookOutput)],
     Effect.fnUntraced(function* ([output]): Effect.fn.Return<void, S.SchemaError> {
       const line = yield* encodeHookOutput(output)
       const context = yield* contextOf(O.some(line))

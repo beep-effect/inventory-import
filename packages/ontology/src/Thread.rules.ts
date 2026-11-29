@@ -10,21 +10,25 @@
  *
  * @packageDocumentation
  */
-import { Vocabulary } from "@beep/vocabulary/Model"
-import { Member } from "@inventory/kernel/Member"
-import { vocabulary } from "@inventory/kernel/Terms"
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
-import members from "../fixtures/cq/CQ-P06.members.json" with { type: "json" }
+
+import { Vocabulary } from "@beep/vocabulary/Model"
+
+import { Member } from "@inventory/kernel/Member"
+import { vocabulary } from "@inventory/kernel/Terms"
+
 import handWritten from "../fixtures/cq/CQ-P06.fixture.ttl?raw"
+import members from "../fixtures/cq/CQ-P06.members.json" with { type: "json" }
 import type { Triple } from "./Graph.schema.ts"
-import { lift } from "./Lift.rules.ts"
 import type { LiftContext, LiftRefused } from "./Lift.rules.ts"
-import { readTurtle } from "./Turtle.rules.ts"
+import { lift } from "./Lift.rules.ts"
 import type { TurtleRefused } from "./Turtle.rules.ts"
+import { readTurtle } from "./Turtle.rules.ts"
 
 const strict = { onExcessProperty: "error", errors: "all" } as const
 

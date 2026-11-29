@@ -8,7 +8,9 @@
  *
  * @packageDocumentation
  */
+
 import { hashPassword } from "better-auth/crypto"
+
 import { seededAccounts, testAccountPassword } from "../../../packages/access/host/src/internal/TestAccounts.ts"
 
 const at = "2026-11-13T00:00:00.000Z"

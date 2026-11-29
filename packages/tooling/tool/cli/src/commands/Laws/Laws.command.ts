@@ -3,26 +3,31 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
-import { diagnosticDirective } from "../Scratch/ScratchTemplates.data.ts"
-import { emit } from "../../Report.schema.ts"
+
 import type { Line } from "../../Report.schema.ts"
+import { emit } from "../../Report.schema.ts"
+import { diagnosticDirective } from "../Scratch/ScratchTemplates.data.ts"
 import { assertions, assertionsLedger, assertionsSentence } from "./Assertions.check.ts"
 import { blockFiles, blockFilesSentence } from "./BlockFiles.check.ts"
 import { boundaries, boundariesSentence } from "./Boundaries.check.ts"
+import { collections, collectionsSentence } from "./Collections.check.ts"
 import { defaults, defaultsSentence, exemptions } from "./Defaults.check.ts"
 import { deprecatedApis, deprecatedApisSentence } from "./DeprecatedApis.check.ts"
 import { diagnostics, diagnosticsSentence } from "./Diagnostics.check.ts"
-import { encodedSentence, encodedTests } from "./Encoded.check.ts"
 import { effectImports } from "./EffectImports.check.ts"
 import { effectImportsSentence } from "./EffectImports.schema.ts"
+import { encodedSentence, encodedTests } from "./Encoded.check.ts"
 import { exactExports, exportsSentence } from "./Exports.check.ts"
+import { causeString, causeStringSentence, squash, squashSentence } from "./Failures.check.ts"
 import { fallowProjects, fallowProjectsSentence } from "./FallowProjects.check.ts"
-import { collections, collectionsSentence } from "./Collections.check.ts"
+import { fastRefresh, fastRefreshSentence } from "./FastRefresh.check.ts"
+import { formatHookMain } from "./FormatHook.task.ts"
 import {
   emptyChecks,
   emptyChecksSentence,
@@ -31,32 +36,31 @@ import {
   nativeArrays,
   nativeArraysSentence
 } from "./IdiomRules.check.ts"
-import { fastRefresh, fastRefreshSentence } from "./FastRefresh.check.ts"
 import { keys, keysSentence } from "./Keys.check.ts"
 import { modelInputs, modelInputsSentence } from "./ModelInputs.check.ts"
 import { ontologyTerms, ontologyTermsSentence } from "./OntologyTerms.check.ts"
 import { privatePaths, privatePathsSentence } from "./PrivatePaths.check.ts"
-import { promises, promiseSentence } from "./Promises.check.ts"
+import { promiseSentence, promises } from "./Promises.check.ts"
 import { refCallbacks, refCallbacksSentence } from "./RefCallbacks.check.ts"
 import { screens, screensSentence } from "./Screens.check.ts"
 import { scripts, scriptsExceptions, scriptsHookMain, scriptsSentence } from "./Scripts.check.ts"
 import {
   dualGenerators,
   dualGeneratorsSentence,
-  fnReturns,
   fnReturnSentence,
+  fnReturns,
   opaqueStructs,
   opaqueStructsSentence,
   schemaTypes,
   schemaTypesSentence,
-  serviceShapes,
-  serviceShapeSentence
+  serviceShapeSentence,
+  serviceShapes
 } from "./ShapeRules.check.ts"
-import { sweepFiles, sweepLower, sweepPlaces, sweepSentence } from "./Sweep.check.ts"
 import { dualHelpers, dualSentence, readonlyProperties, readonlySentence } from "./Shapes.check.ts"
+import { sweepFiles, sweepLower, sweepPlaces, sweepSentence } from "./Sweep.check.ts"
 import { tags, tagsSentence } from "./Tags.check.ts"
-import { throwStatements, throwSentence } from "./Throw.check.ts"
-import { tryStatements, trySentence } from "./Try.check.ts"
+import { throwSentence, throwStatements } from "./Throw.check.ts"
+import { trySentence, tryStatements } from "./Try.check.ts"
 
 /** `laws exports`: the package in the current folder has exact exports, one per component and hook. */
 export const exportsCommand = Command.make("exports", {}, () =>
@@ -139,6 +143,16 @@ export const scriptsHookCommand = Command.make("scripts-hook", {}, () => scripts
   )
 )
 
+/**
+ * `laws format-hook`: Claude Code's `PostToolUse` hook on `Edit`, `Write` and `MultiEdit`. Reads the payload from
+ * standard input and formats the file it names with its checkout's oxfmt (imports.md, IM-1); never refuses.
+ */
+export const formatHookCommand = Command.make("format-hook", {}, () => formatHookMain()).pipe(
+  Command.withDescription(
+    "The edit hook after Edit, Write and MultiEdit: formats the file Claude Code's payload names with its checkout's oxfmt"
+  )
+)
+
 /** `laws ref-callbacks`: every ref is a DOM ref or a callback that stays the same across draws. */
 export const refCallbacksCommand = Command.make("ref-callbacks", {}, () =>
   Effect.flatMap(refCallbacks(), emit(refCallbacksSentence))
@@ -193,7 +207,7 @@ export const dualCommand = Command.make("dual", {}, () =>
   )
 ).pipe(
   Command.withDescription(
-    "Every helper takes the value it acts on first and is dual, and so is every named generator of two values or more, but in the files listed"
+    "Every helper takes the value it acts on first and is dual, and so is every named generator of two values or more, but where an exception is named"
   )
 )
 
@@ -222,18 +236,20 @@ const files = Argument.String("file").pipe(
   Argument.variadic()
 )
 
-/** `laws places <path>`: every place under a path that breaks the dual or a shape-rules law, listed files included. */
+/** `laws places <path>`: every place under a path that breaks the dual or a shape-rules law, excepted files included. */
 export const placesCommand = Command.make(
   "places",
   {
     path: Argument.String("path").pipe(Argument.withDescription("A path from the root: a package's folder or a file"))
   },
   (flags) => Effect.flatMap(sweepPlaces(flags.path), emit(sweepSentence))
-).pipe(Command.withDescription("Every place under a path that breaks the dual or a shape-rules law, listed or not"))
+).pipe(Command.withDescription("Every place under a path that breaks the dual or a shape-rules law, excepted or not"))
 
-/** `laws lower`: each shape-rules ledger lowered to what the tree holds, never raised. */
+/** `laws lower`: each swept ledger lowered to what the tree holds, never raised; the sweep deleted them all (goals/shape-rules, step 7). */
 export const lowerCommand = Command.make("lower", {}, () => Effect.flatMap(sweepLower(), emit(sweepSentence))).pipe(
-  Command.withDescription("Lower each dual and shape-rules ledger to what the tree holds; a file that rose is named")
+  Command.withDescription(
+    "Lower any ledger of a dual or shape-rules law to what the tree holds; since the sweep there is none"
+  )
 )
 
 /**
@@ -271,6 +287,24 @@ export const moduleHeadersCommand = Command.make("module-headers", { files }, (f
     "Every module opens with a JSDoc header closed by @packageDocumentation, and every source module has one"
   )
 )
+
+/**
+ * `laws squash [file...]`: a cause reaches words whole, never through `Cause.squash` (goals/failures-said). Given
+ * files it reads only those, which is how an edit is answered at once.
+ */
+export const squashCommand = Command.make("squash", { files }, (flags) =>
+  Effect.flatMap(squash(flags.files), emit(squashSentence))
+).pipe(
+  Command.withDescription("No Cause.squash outside a test: a cause is said through failureOf, sayCause or toastCause")
+)
+
+/**
+ * `laws cause-string [file...]`: a cause is made text by `Formatter.format`, never by `String(cause)` or a template
+ * (goals/failures-said). Given files it reads only those.
+ */
+export const causeStringCommand = Command.make("cause-string", { files }, (flags) =>
+  Effect.flatMap(causeString(flags.files), emit(causeStringSentence))
+).pipe(Command.withDescription("No String(cause) or ${cause} outside a test: a cause is made text by Formatter.format"))
 
 /**
  * `laws native-arrays [file...]`: every array method the type-check's preferEffectArray leaves alone is an
@@ -345,10 +379,10 @@ export const defaultsCommand = Command.make(
   Command.withDescription("Absence, starting values and clean-ups are a schema's: no file holds more than its baseline")
 )
 
-/** `laws shapes <file…>`: each file above its number in a dual or shape-rules ledger, as an edit is answered. */
+/** `laws shapes <file…>`: each file above what a dual or shape-rules law's exceptions allow, as an edit is answered. */
 export const shapesCommand = Command.make("shapes", { files }, (flags) =>
   Effect.flatMap(sweepFiles(flags.files), emit(sweepSentence))
-).pipe(Command.withDescription("Each file that now breaks a dual or shape-rules law more often than its ledger allows"))
+).pipe(Command.withDescription("Each file that breaks a dual or shape-rules law more often than its exceptions allow"))
 
 /** The `laws` group. */
 export const lawsCommand = Command.make("laws").pipe(
@@ -374,6 +408,8 @@ export const lawsCommand = Command.make("laws").pipe(
     modelInputsCommand,
     moduleHeadersCommand,
     nativeArraysCommand,
+    squashCommand,
+    causeStringCommand,
     ontologyTermsCommand,
     placesCommand,
     shapesCommand,
@@ -386,6 +422,7 @@ export const lawsCommand = Command.make("laws").pipe(
     screensCommand,
     scriptsCommand,
     scriptsHookCommand,
+    formatHookCommand,
     serviceShapeCommand,
     tagsCommand,
     throwCommand,

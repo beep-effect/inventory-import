@@ -13,10 +13,12 @@
  *
  * @packageDocumentation
  */
-import type { RowData, Table } from "@tanstack/react-table"
+
 import * as A from "effect/Array"
 import type * as Duration from "effect/Duration"
 import * as Atom from "effect/reactivity/Atom"
+
+import type { RowData, Table } from "@tanstack/react-table"
 import type * as React from "react"
 
 import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"

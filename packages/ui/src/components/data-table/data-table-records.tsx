@@ -4,16 +4,19 @@
  *
  * @packageDocumentation
  */
+
 "use client"
 
 import { useAtomValue } from "@effect/atom-react"
-import { createColumnHelper } from "@tanstack/react-table"
-import type { ColumnDef, RowData } from "@tanstack/react-table"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as Tuple from "effect/Tuple"
+
+import type { ColumnDef, RowData } from "@tanstack/react-table"
+import { createColumnHelper } from "@tanstack/react-table"
 import type * as React from "react"
 
+import { contentWidth, isNarrow } from "@inventory/ui/ContentWidth"
 import { DataTable } from "@inventory/ui/components/data-table/data-table"
 import { DataTableCards } from "@inventory/ui/components/data-table/data-table-cards"
 import { DataTableColumnHeader } from "@inventory/ui/components/data-table/data-table-column-header"
@@ -22,7 +25,6 @@ import type { DataTableFeatures } from "@inventory/ui/components/data-table/data
 import { DataTablePagination } from "@inventory/ui/components/data-table/data-table-pagination"
 import type { DataTableColumnConfig } from "@inventory/ui/components/data-table/data-table-types"
 import { useDataTable } from "@inventory/ui/hooks/use-data-table"
-import { contentWidth, isNarrow } from "@inventory/ui/ContentWidth"
 
 /*
  * Local addition: a list of records the page already holds, as tablecn's data table. Every column can be sorted

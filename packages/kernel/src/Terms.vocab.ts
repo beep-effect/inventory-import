@@ -23,6 +23,7 @@
  *
  * @packageDocumentation
  */
+
 import type { Vocabulary } from "@beep/vocabulary/Model"
 
 const base = "https://example.org/inventory-import"

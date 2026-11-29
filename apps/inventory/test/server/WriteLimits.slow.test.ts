@@ -1,15 +1,9 @@
-import { assertTrue } from "@effect/vitest/utils"
-// D1 binds at most 100 values to a statement, and a file may have 50,000 rows (`maxStagedRows`). A save, a match and a
-// confirm check, inside their own batch, everything the judgement of a Replace across a re-match read: every SKU of the
-// file, every item stored under them, the import's created rows and its suggestions. None of them may stop working
-// because the file is large: each is done here at that size, on the real SQL and a fresh D1. The rows are written by
-// SQL, so the tests spend their time on the statements they are about.
-import { D1 } from "@beep/d1/D1"
-import type { Pending } from "@beep/d1/D1"
 import { expect, layer } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
@@ -18,30 +12,42 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import * as SqlClient from "effect/sql/SqlClient"
+import type * as SqlError from "effect/sql/SqlError"
 import * as SqlSchema from "effect/sql/SqlSchema"
+
+import type { Pending } from "@beep/d1/D1"
+import type { D1Shape } from "@beep/d1/D1"
+// D1 binds at most 100 values to a statement, and a file may have 50,000 rows (`maxStagedRows`). A save, a match and a
+// confirm check, inside their own batch, everything the judgement of a Replace across a re-match read: every SKU of the
+// file, every item stored under them, the import's created rows and its suggestions. None of them may stop working
+// because the file is large: each is done here at that size, on the real SQL and a fresh D1. The rows are written by
+// SQL, so the tests spend their time on the statements they are about.
+import { D1 } from "@beep/d1/D1"
+
+import type { RowDecision } from "@inventory/catalog-contract/Import/Decision.payload"
 import {
-  decisionFromFlags,
   ConfirmRequest,
   DecisionDelta,
-  SaveRequest
+  SaveRequest,
+  decisionFromFlags
 } from "@inventory/catalog-contract/Import/Decision.payload"
-import type { RowDecision } from "@inventory/catalog-contract/Import/Decision.payload"
+import { ColumnMove, MappingChoice } from "@inventory/catalog-contract/Import/Mapping.read"
+import { StagedHead, StagedHeadJson, maxStagedRows } from "@inventory/catalog-contract/Staging/Staged.read"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
-import { ColumnMove, MappingChoice } from "@inventory/catalog-contract/Import/Mapping.read"
-import { maxStagedRows, StagedHead, StagedHeadJson } from "@inventory/catalog-contract/Staging/Staged.read"
-import { ImportStoreD1 } from "@inventory/catalog-host/ImportStoreD1"
-import { ConfirmPlan } from "@inventory/catalog-domain/values/ConfirmPlan.value"
+import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 import { ConfirmWrite, ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
-import { ItemsAsRead, noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
 import { noComparison } from "@inventory/catalog-domain/Import/Rematch.rules"
+import { ItemsAsRead, noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
+import { ConfirmPlan } from "@inventory/catalog-domain/values/ConfirmPlan.value"
+import { ImportStoreD1 } from "@inventory/catalog-host/ImportStoreD1"
 import { Activity } from "@inventory/kernel/Activity"
 import { ActivityId, MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
+
 import { Api } from "../../src/api/v1/Api.contract.ts"
 import { as, testAppAround } from "./support/app.ts"
-import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 
 /** The most values a statement of a save, a match or a confirm binds (the store's own arithmetic, beside its lists). */
 const mostBound = 31
@@ -76,10 +82,11 @@ const CountedD1 = Layer.effect(
   D1,
   Effect.gen(function* () {
     const d1 = yield* D1
-    const batch: D1["Service"]["batch"] = <const Queries extends ReadonlyArray<Pending<unknown, unknown, unknown>>>(
+    const batch: D1Shape["batch"] = <const Queries extends ReadonlyArray<Pending<unknown, unknown, unknown>>>(
       queries: Queries
     ) => d1.batch(countedEach(queries))
-    return D1.of({ run: d1.run, batch })
+    const run: D1Shape["run"] = d1.run
+    return D1.of({ run, batch })
   })
 )
 const App = testAppAround(ImportStoreD1.pipe(Layer.fresh, Layer.provide(CountedD1)))
@@ -112,11 +119,13 @@ const choices: ReadonlyArray<MappingChoice> = [
 const moves: ReadonlyArray<ColumnMove> = [
   ColumnMove.make({ field: "unitCost", at: 1, was: O.some(unitCost), column: O.some(listCost), knownFrom: O.none() })
 ]
-const Stored = S.Struct({
-  head: StagedHeadJson,
-  choices: MappingChoice.pipe(S.Array, S.fromJsonString),
-  moves: ColumnMove.pipe(S.Array, S.fromJsonString)
-})
+class Stored extends S.Opaque<Stored, { readonly brand: unique symbol }>()(
+  S.Struct({
+    head: StagedHeadJson,
+    choices: MappingChoice.pipe(S.Array, S.fromJsonString),
+    moves: ColumnMove.pipe(S.Array, S.fromJsonString)
+  }).annotate({ description: "The staged head, choices and moves stored by the fixture." })
+) {}
 
 /** The id the seeding gives the nth item, and the SKU of the nth row of the file. */
 const itemId = (n: number): ItemId => ItemId.make(`00000000-0000-4000-8000-${Str.padStart(12, "0")(`${n}`)}`)
@@ -132,37 +141,48 @@ const counted = <A>(n: number, each: (index: number) => A): ReadonlyArray<A> => 
  * A file of 50,000 rows staged as `id` (row 2 is `AAA-0000`), its unit cost matched by hand to "List cost" at
  * revision 1 (each row reads the same cost there), and the first `stored` of its SKUs in the organization already.
  */
-const seeded = Effect.fn("seeded")(function* (id: ImportId, stored: number) {
-  const sql = yield* SqlClient.SqlClient
-  const json = yield* S.encodeEffect(Stored)({ head, choices, moves })
-  yield* sql`INSERT INTO importDraft (id, organizationId, actorId, actorName, fileName, headJson, rowCount, status,
+const seeded: {
+  (stored: number): (id: ImportId) => Effect.Effect<void, SqlError.SqlError | S.SchemaError, SqlClient.SqlClient>
+  (id: ImportId, stored: number): Effect.Effect<void, SqlError.SqlError | S.SchemaError, SqlClient.SqlClient>
+} = dual(
+  2,
+  Effect.fn("seeded")(function* (
+    id: ImportId,
+    stored: number
+  ): Effect.fn.Return<void, SqlError.SqlError | S.SchemaError, SqlClient.SqlClient> {
+    const sql = yield* SqlClient.SqlClient
+    const json = yield* S.encodeEffect(Stored)(Stored.make({ head, choices, moves }, { disableChecks: true }))
+    yield* sql`INSERT INTO importDraft (id, organizationId, actorId, actorName, fileName, headJson, rowCount, status,
       createdAt, revision, choicesJson, movesJson)
     VALUES (${id}, ${org}, 'mem_marcus', 'Marcus Oyelaran', 'large.csv', ${json.head}, ${maxStagedRows}, 'open', ${at},
       1, ${json.choices}, ${json.moves})`
-  yield* sql`WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i + 1 < ${maxStagedRows})
+    yield* sql`WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i + 1 < ${maxStagedRows})
     INSERT INTO importChunk (organizationId, importId, seq, rowsJson)
     SELECT ${org}, ${id}, i / 500, json_group_array(json_object('rowNumber', i + 2, 'cells', json_array(
       json_object('text', 'AA' || char(65 + i / 10000) || printf('-%04d', i % 10000)),
       json_object('text', 'Oak Crate'), json_object('text', 'packaging'),
       json_object('text', 'EA'), json_object('text', '2'), json_object('text', '10'), json_object('text', '2'))))
     FROM n GROUP BY i / 500`
-  // The import the stored items came from, and its confirm.
-  const from = `${Str.slice(0, 35)(id)}f`
-  yield* sql`INSERT INTO importDraft (id, organizationId, actorId, actorName, fileName, headJson, rowCount, status,
+    // The import the stored items came from, and its confirm.
+    const from = `${Str.slice(0, 35)(id)}f`
+    yield* sql`INSERT INTO importDraft (id, organizationId, actorId, actorName, fileName, headJson, rowCount, status,
       createdAt)
     VALUES (${from}, ${org}, 'mem_marcus', 'Marcus Oyelaran', 'stocked.csv', ${json.head}, 0, 'imported', ${at})`
-  yield* sql`INSERT INTO importBatch (id, organizationId, importId, confirmedById, confirmedByName, confirmedAt)
+    yield* sql`INSERT INTO importBatch (id, organizationId, importId, confirmedById, confirmedByName, confirmedAt)
     VALUES (${from}, ${org}, ${from}, 'mem_marcus', 'Marcus Oyelaran', ${at})`
-  yield* sql`WITH RECURSIVE n(i) AS (SELECT 0 WHERE ${stored} > 0 UNION ALL SELECT i + 1 FROM n WHERE i + 1 < ${stored})
+    yield* sql`WITH RECURSIVE n(i) AS (SELECT 0 WHERE ${stored} > 0 UNION ALL SELECT i + 1 FROM n WHERE i + 1 < ${stored})
     INSERT INTO item (id, organizationId, sku, skuKey, name, category, uom, unitCost, quantityOnHand, importId, batchId,
       sourceRow, createdById, createdBy, createdAt)
     SELECT printf('00000000-0000-4000-8000-%012d', i), ${org}, 'AA' || char(65 + i / 10000) || printf('-%04d', i % 10000),
       'AA' || char(65 + i / 10000) || printf('-%04d', i % 10000),
       'Oak Crate', 'packaging', 'EA', '1', 10, ${from}, ${from}, i + 2, 'mem_marcus', 'Marcus Oyelaran', ${at} FROM n`
-})
+  })
+)
 
 /** How many of the import's decisions are stored, and how many pieces of a write's lists are left behind. */
-const savedFor = Effect.fn("savedFor")(function* (id: ImportId) {
+const savedFor = Effect.fn("savedFor")(function* (
+  id: ImportId
+): Effect.fn.Return<Array<Array<number>>, SqlError.SqlError | S.SchemaError, SqlClient.SqlClient> {
   const sql = yield* SqlClient.SqlClient
   const found = yield* SqlSchema.findAll({
     Request: S.Void,
@@ -189,7 +209,9 @@ const everything = ItemsAsRead.make({
 })
 
 /** What `everything` says is there: an import confirmed before and reopened, whose every row held three items. */
-const createdBefore = Effect.fn("createdBefore")(function* (id: ImportId) {
+const createdBefore = Effect.fn("createdBefore")(function* (
+  id: ImportId
+): Effect.fn.Return<void, SqlError.SqlError, SqlClient.SqlClient> {
   const sql = yield* SqlClient.SqlClient
   yield* sql`WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i + 1 < ${maxStagedRows}),
       p(part) AS (VALUES (1), (2), (3))

@@ -1,6 +1,7 @@
 /** @packageDocumentation */
 
 import type * as Aggregate from "@alchemy.run/domain/Aggregate"
+
 import type { Counter } from "./Counter.model.ts"
 
 type CounterState = Aggregate.StateOf<typeof Counter>

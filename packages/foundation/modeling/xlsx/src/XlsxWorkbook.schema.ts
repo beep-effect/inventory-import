@@ -4,9 +4,10 @@
  *
  * @packageDocumentation
  */
-import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Eq from "effect/Equal"
 import { dual } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableHashSet from "effect/MutableHashSet"
@@ -15,7 +16,9 @@ import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
-import * as Eq from "effect/Equal"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import { MAX_COLUMN, MAX_ROW, XlsxAddress, XlsxColumn, XlsxRange, XlsxRowNumber } from "./XlsxAddress.schema.ts"
 import { XlsxCell, XlsxNumberFormat, holdsSomething } from "./XlsxCell.schema.ts"
 import { XlsxDateSystem } from "./XlsxSerial.schema.ts"

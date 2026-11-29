@@ -6,8 +6,9 @@
  *
  * @packageDocumentation
  */
-import { CoreVocab, mergeVocab } from "@beep/identity/Vocab"
+
 import type { Curie } from "@beep/identity/Vocab"
+import { CoreVocab, mergeVocab } from "@beep/identity/Vocab"
 
 /**
  * The registry the writer takes every predicate and type from: `CoreVocab`, plus `owl:disjointWith` and

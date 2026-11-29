@@ -99,14 +99,11 @@ export const markRow: {
 ```
 
 Check: `bun run beep laws dual` (`dual:check`) holds this with the older rule on helpers that name their subject
-`self`, `cause`, `error` or `input`. The older rule's places are in `ledgers/dual.json`; this rule's, the named
-generators it adds, are in `ledgers/dual-generators.json`, so main's list is not refused for the files the wider
-reader finds.
+`self`, `cause`, `error` or `input`. Both keep no ledger: goals/shape-rules emptied and deleted them.
 
 ## The laws' lists
 
 Each law reads every code file git would commit but `.agents/`, `.codex/`, `scratchpad/`, `vendor/` and the files
-beep-effect's kit holds by their hashes. Each has a ledger in `packages/tooling/tool/cli/ledgers/` naming a file with
-its number of places, which only falls and is compared with main's (`docs/laws.md`). An old place in a file you are
-changing is not yours to clean unless the task says so; a new one is refused. The sweep that empties the ledgers is
-goals/shape-rules.
+beep-effect's kit holds by their hashes. The sweep (goals/shape-rules) emptied each law's ledger and deleted it on
+2026-11-29, so every place is refused but the exceptions each law names in its source, with the file, its number of
+places and the reason (`packages/tooling/tool/cli/src/commands/Laws/ShapeRules.check.ts`). Adding one is my decision.

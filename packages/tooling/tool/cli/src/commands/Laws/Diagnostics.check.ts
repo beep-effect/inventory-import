@@ -19,27 +19,27 @@
  *
  * @packageDocumentation
  */
-import { $RepoCliId } from "@beep/identity/packages"
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
-import { diagnosticDirective } from "../Scratch/ScratchTemplates.data.ts"
+
+import { $RepoCliId } from "@beep/identity/packages"
+
 import type { RepoError } from "../../Cli.errors.ts"
-import { Repo } from "../../Repo.service.ts"
 import { scratchpadFolder } from "../../Repo.schema.ts"
-import { err, out } from "../../Report.schema.ts"
+import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
-import { ledgerAgainst, ledgersFolder, readLedger, Standing, standingOf, standingWords } from "./internal/ledger.ts"
+import { err, out } from "../../Report.schema.ts"
+import { diagnosticDirective } from "../Scratch/ScratchTemplates.data.ts"
+import { Standing, ledgerAgainst, ledgersFolder, standingOf, standingWords } from "./internal/ledger.ts"
 import { linesOf } from "./internal/lines.ts"
-import { committedFiles } from "./internal/listed.ts"
+import { readLedgerScope } from "./internal/listed.ts"
 
 const $I = $RepoCliId.create("commands/Laws/Diagnostics.rules")
-
-/** A code file, by its name: TypeScript or JavaScript, wherever it is. */
-const isCode = (file: string) => Str.match(/\.[cm]?[jt]sx?$/)(file).pipe(O.isSome)
 
 /** What is not read, each from the root, a folder with its closing slash. */
 export const diagnosticsLeftOut: ReadonlyArray<string> = [".agents/", "vendor/", "docs/", `${scratchpadFolder}/`]
@@ -197,27 +197,17 @@ export const diagnostics = Effect.fn("Diagnostics.diagnostics")(function* (): Ef
   Repo
 > {
   const repo = yield* Repo
-  const ledger = yield* readLedger(diagnosticsLedger)
-  if (Result.isFailure(ledger)) {
-    return A.make<[DiagnosticsFinding, DiagnosticsFinding]>(
-      DiagnosticsFinding.cases.Refused.make({ directive: false }),
-      DiagnosticsFinding.cases.Ledger.make({ said: ledger.failure })
-    )
+  const scope = yield* readLedgerScope(diagnosticsLedger, (file) => !isLeftOut(file))
+  if (Result.isFailure(scope)) {
+    return A.make(DiagnosticsFinding.cases.Refused.make({ directive: false }), scope.failure)
   }
-  const listed = yield* committedFiles((file) => isCode(file) && !isLeftOut(file))
-  if (Result.isFailure(listed)) {
-    return A.make<[DiagnosticsFinding, DiagnosticsFinding]>(
-      DiagnosticsFinding.cases.Refused.make({ directive: false }),
-      DiagnosticsFinding.cases.Unlisted.make({ why: listed.failure })
-    )
-  }
-  const files = listed.success
+  const { ledger, files } = scope.success
   const found = yield* Effect.forEach(
     files,
     (file) =>
       Effect.map(repo.text(repo.join(repo.root, file)), (text): ReadonlyArray<DiagnosticsFinding> => {
         const lines = directiveLines(text)
-        const standing = standingOf(ledger.success, { file, now: A.length(lines) })
+        const standing = standingOf(ledger, { file, now: A.length(lines) })
         if (O.isSome(standing)) {
           return O.match(standingWords(standing.value, diagnosticsLedger), {
             onNone: () => [],
@@ -229,7 +219,7 @@ export const diagnostics = Effect.fn("Diagnostics.diagnostics")(function* (): Ef
       }),
     { concurrency: 1 }
   )
-  const against = yield* ledgerAgainst({ path: diagnosticsLedger, now: ledger.success, files })
+  const against = yield* ledgerAgainst({ path: diagnosticsLedger, now: ledger, files })
   const problems = A.appendAll(
     A.map(against, (said) => DiagnosticsFinding.cases.Ledger.make({ said })),
     A.flatten(found)

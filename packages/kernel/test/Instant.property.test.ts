@@ -5,12 +5,14 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
-import { Instant } from "@inventory/kernel/Text"
 import * as Arbitrary from "effect/Arbitrary"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
+
+import { Instant } from "@inventory/kernel/Text"
 
 const runs = { arbitrary: { runs: 500 } }
 const written = S.encodeEffect(Instant)

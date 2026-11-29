@@ -17,8 +17,11 @@
  *
  * @packageDocumentation
  */
-import * as Domain from "@alchemy.run/domain"
+
 import * as S from "effect/Schema"
+
+import * as Domain from "@alchemy.run/domain"
+
 import * as ItemState from "./Item.state.ts"
 import {
   ARemovalIsOnlyOfAnUnchangedItem,

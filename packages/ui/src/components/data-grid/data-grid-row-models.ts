@@ -5,11 +5,14 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as HashSet from "effect/HashSet"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as P from "effect/Predicate"
 import * as Str from "effect/String"
+
+import type { Row, RowData, RowModel, SortFn, SortFnDef, Table, TableFeatures } from "@tanstack/react-table"
 import {
   constructRow,
   copyInstancePropertiesWithoutMemos,
@@ -20,7 +23,6 @@ import {
   sortFn_alphanumericCaseSensitive,
   tableMemo
 } from "@tanstack/react-table"
-import type { Row, RowData, RowModel, SortFn, SortFnDef, Table, TableFeatures } from "@tanstack/react-table"
 import {
   column_getCanSort,
   column_getSortFn,

@@ -4,14 +4,17 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as O from "effect/Option"
 import { dual } from "effect/Function"
+import * as O from "effect/Option"
 import * as Str from "effect/String"
-import { listedLaw, listedSentence, readListed } from "../src/commands/Laws/internal/listed.ts"
-import { helpersNotDual, mutableProperties } from "../src/commands/Laws/internal/shapesCode.ts"
+
+import type { RepoError } from "../src/Cli.errors.ts"
+import { Repo } from "../src/Repo.service.ts"
+import { render } from "../src/Report.schema.ts"
 import {
   dualHelpers,
   dualSentence,
@@ -20,9 +23,8 @@ import {
   readonlySentence,
   readonlySpec
 } from "../src/commands/Laws/Shapes.check.ts"
-import type { RepoError } from "../src/Cli.errors.ts"
-import { Repo } from "../src/Repo.service.ts"
-import { render } from "../src/Report.schema.ts"
+import { listedLaw, listedSentence, readListed } from "../src/commands/Laws/internal/listed.ts"
+import { helpersNotDual, mutableProperties } from "../src/commands/Laws/internal/shapesCode.ts"
 import { inTree, json, ledgerOf, onMain, printed } from "./support/tree.ts"
 
 const lines = (source: string, offsets: typeof helpersNotDual) => readListed({ file: "a.tsx", source }, offsets).found
@@ -65,7 +67,8 @@ const inRepository: {
     sentence: typeof dualSentence
   ): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
     const repo = yield* Repo
-    for (const ledger of [ledgerOf(dualSpec), ledgerOf(readonlySpec)]) {
+    // The dual law's ledger was deleted by the shape-rules sweep; only the readonly law keeps one.
+    for (const ledger of [ledgerOf(readonlySpec)]) {
       if (!(yield* repo.exists(repo.join(repo.root, ledger)))) yield* repo.write(repo.join(repo.root, ledger), json({}))
     }
     yield* onMain()

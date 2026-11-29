@@ -6,18 +6,19 @@
  * @packageDocumentation
  */
 
-import * as A from "effect/Array"
 import * as Console from "effect/Console"
+import * as Effect from "effect/Effect"
+import type * as FileSystem from "effect/FileSystem"
+import * as O from "effect/Option"
+import type * as Path from "effect/Path"
 import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"
-import * as Flag from "effect/cli/Flag"
-import * as Effect from "effect/Effect"
-import * as O from "effect/Option"
-import { CheckFailed } from "../../Cli.errors.ts"
+
+import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
+import { idiomIndexFlags, idiomIndexHandler } from "../IdiomIndex/IdiomIndex.command.ts"
 import { isSchemaIdiomHintPath } from "./SchemaIdiomHints.rules.ts"
 import { SchemaIdiomsLookupTopic } from "./SchemaIdioms.schema.ts"
-import { SCHEMA_INDEX_DIRECTORY } from "./SchemaIdiomsRender.rules.ts"
 import {
   diffSchemaIndexFiles,
   generateSchemaIndexFiles,
@@ -25,65 +26,26 @@ import {
   readSchemaIndexSlice,
   writeSchemaIndexFiles
 } from "./SchemaIdioms.task.ts"
-import type * as FileSystem from "effect/FileSystem"
-import type * as Path from "effect/Path"
-import type { RepoError } from "../../Cli.errors.ts"
-import type { SchemaIndexDrift, SchemaIndexFile } from "./SchemaIdioms.schema.ts"
+import { SCHEMA_INDEX_DIRECTORY } from "./SchemaIdiomsRender.rules.ts"
 
 const printLines = (lines: ReadonlyArray<string>) =>
   Effect.forEach(lines, (line) => Console.log(line), { concurrency: 1, discard: true })
 
-const refuse = (message: string) => Console.error(message).pipe(Effect.andThen(CheckFailed.make({})))
-
-const driftLine = (drift: SchemaIndexDrift): string => `${drift.change}: ${SCHEMA_INDEX_DIRECTORY}/${drift.file}`
-
-const summaryLines = (files: ReadonlyArray<SchemaIndexFile>): ReadonlyArray<string> =>
-  A.map(
-    A.filter(files, (file) => file.file !== "README.md"),
-    (file) => `${file.file}: ${file.entries} entries`
-  )
+const schemaIndexOptions = {
+  command: "schema-idioms",
+  directory: SCHEMA_INDEX_DIRECTORY,
+  entryNoun: "entries",
+  committedIndex: "index",
+  source: "installed effect",
+  generate: generateSchemaIndexFiles,
+  diff: diffSchemaIndexFiles,
+  write: writeSchemaIndexFiles
+}
 
 const schemaIdiomsIndexCommand = Command.make(
   "index",
-  {
-    write: Flag.Boolean("write").pipe(
-      Flag.withDefault(false),
-      Flag.withDescription(`Regenerate ${SCHEMA_INDEX_DIRECTORY}`)
-    ),
-    check: Flag.Boolean("check").pipe(
-      Flag.withDefault(false),
-      Flag.withDescription("Exit non-zero when the committed index differs from the installed effect")
-    )
-  },
-  Effect.fn("SchemaIdioms.indexCommand")(function* ({
-    write,
-    check
-  }): Effect.fn.Return<void, CheckFailed | RepoError, FileSystem.FileSystem | Path.Path | Repo> {
-    if (write && check) {
-      return yield* refuse("beep schema-idioms index: pass --write or --check, not both.")
-    }
-    const repoRoot = (yield* Repo).root
-    const files = yield* generateSchemaIndexFiles(repoRoot)
-    if (write) {
-      const repaired = yield* writeSchemaIndexFiles(repoRoot, files)
-      return yield* printLines(
-        A.isReadonlyArrayNonEmpty(repaired)
-          ? [...A.map(repaired, driftLine), `schema-idioms index: wrote ${A.length(repaired)} file(s).`]
-          : ["schema-idioms index: already current."]
-      )
-    }
-    if (check) {
-      const drift = yield* diffSchemaIndexFiles(repoRoot, files)
-      if (A.isReadonlyArrayNonEmpty(drift)) {
-        yield* printLines(A.map(drift, driftLine))
-        return yield* refuse(
-          "beep schema-idioms index --check: the committed index differs from the installed effect; run bun run beep schema-idioms index --write"
-        )
-      }
-      return yield* printLines(["schema-idioms index: current."])
-    }
-    return yield* printLines(summaryLines(files))
-  })
+  idiomIndexFlags(schemaIndexOptions),
+  idiomIndexHandler(schemaIndexOptions)
 ).pipe(
   Command.withDescription(
     "Summarise, regenerate (--write) or check (--check) the generated effect/Schema index under the schema-first skill"

@@ -5,31 +5,51 @@
  *
  * @packageDocumentation
  */
+
 import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import * as SqlClient from "effect/sql/SqlClient"
+import type * as SqlError from "effect/sql/SqlError"
 import * as SqlSchema from "effect/sql/SqlSchema"
-import { Api } from "../../src/api/v1/Api.contract.ts"
+
 import { AddPerson, ChangeRole } from "@inventory/access-contract/People/People.payload"
 import { LastAdmin, PersonNotFound } from "@inventory/access-contract/People/People.rejection"
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { Forbidden } from "@inventory/kernel/AccessError"
 import { MemberId } from "@inventory/kernel/Ids"
-import { as, TypedApp } from "./support/app.ts"
 
-const signedUp = Effect.fn("signedUp")(function* (id: string, name: string, email: string, memberId: O.Option<string>) {
-  const sql = yield* SqlClient.SqlClient
-  yield* sql`INSERT INTO user (id, name, email, emailVerified, createdAt, updatedAt)
+import { Api } from "../../src/api/v1/Api.contract.ts"
+import { TypedApp, as } from "./support/app.ts"
+
+interface SignUpDetails {
+  readonly name: string
+  readonly email: string
+  readonly memberId: O.Option<string>
+}
+
+const signedUp: {
+  (options: SignUpDetails): (id: string) => Effect.Effect<void, never, SqlClient.SqlClient>
+  (id: string, options: SignUpDetails): Effect.Effect<void, never, SqlClient.SqlClient>
+} = dual(
+  2,
+  Effect.fn("signedUp")(function* (
+    id: string,
+    { name, email, memberId }: SignUpDetails
+  ): Effect.fn.Return<void, SqlError.SqlError, SqlClient.SqlClient> {
+    const sql = yield* SqlClient.SqlClient
+    yield* sql`INSERT INTO user (id, name, email, emailVerified, createdAt, updatedAt)
     VALUES (${id}, ${name}, ${email}, 0, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`
-  yield* O.match(memberId, {
-    onNone: () => Effect.void,
-    onSome: (memberId) => sql`UPDATE member SET userId = ${id} WHERE id = ${memberId}`
-  })
-}, Effect.orDie)
+    yield* O.match(memberId, {
+      onNone: () => Effect.void,
+      onSome: (memberId) => sql`UPDATE member SET userId = ${id} WHERE id = ${memberId}`
+    })
+  }, Effect.orDie)
+)
 
 /** Runs a request that must be refused, and checks that its refusal is one of `refusal`'s class. */
 const refusedWith =
@@ -41,9 +61,17 @@ layer(TypedApp)("people", (it) => {
   it.effect("an admin adds a person who has signed up; nobody else can, and no organization loses its last admin", () =>
     Effect.gen(function* () {
       const client = yield* HttpApiTest.groups(Api, ["people", "activity"])
-      yield* signedUp("usr_dana", "Dana Whitfield", "dana@example-works.test", O.some("mem_dana"))
-      yield* signedUp("usr_marcus", "Marcus Oyelaran", "marcus@example-works.test", O.some("mem_marcus"))
-      yield* signedUp("usr_sam", "Sam Okafor", "Sam@Example.test", O.none())
+      yield* signedUp("usr_dana", {
+        name: "Dana Whitfield",
+        email: "dana@example-works.test",
+        memberId: O.some("mem_dana")
+      })
+      yield* signedUp("usr_marcus", {
+        name: "Marcus Oyelaran",
+        email: "marcus@example-works.test",
+        memberId: O.some("mem_marcus")
+      })
+      yield* signedUp("usr_sam", { name: "Sam Okafor", email: "Sam@Example.test", memberId: O.none() })
       const dana = as("mem_dana")
 
       // Everyone in the organization can see who is in it; only an admin can change it.

@@ -7,14 +7,16 @@
  *
  * @packageDocumentation
  */
+
 import * as D1Client from "@effect/sql-d1/D1Client"
 import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as Str from "effect/String"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 import type * as SqlError from "effect/sql/SqlError"
 import * as SqlSchema from "effect/sql/SqlSchema"
+
 import { TestDatabase } from "./support/app.ts"
 
 const at = "2026-11-17T00:00:00.000Z"

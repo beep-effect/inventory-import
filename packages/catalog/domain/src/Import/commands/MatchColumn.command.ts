@@ -3,17 +3,17 @@
  *
  * @packageDocumentation
  */
-import * as Domain from "@alchemy.run/domain"
+
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as S from "effect/Schema"
+
+import * as Domain from "@alchemy.run/domain"
+
 import { CurrentActor } from "../../Actor/Actor.context.ts"
 import { Session } from "../../Actor/Session.middleware.ts"
 import { commandText } from "../../CommandText.rules.ts"
-import { Columns } from "../values/Columns.value.ts"
-import { ColumnsText } from "../values/FieldColumns.value.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
-import * as ColumnMatched from "../events/ColumnMatched.event.ts"
 import {
   ConfirmedSince,
   ImportNotFound,
@@ -23,6 +23,9 @@ import {
   NotPermitted
 } from "../Import.rejection.ts"
 import * as ImportState from "../Import.state.ts"
+import * as ColumnMatched from "../events/ColumnMatched.event.ts"
+import { Columns } from "../values/Columns.value.ts"
+import { ColumnsText } from "../values/FieldColumns.value.ts"
 
 /**
  * **Details**

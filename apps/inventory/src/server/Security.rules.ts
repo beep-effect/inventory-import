@@ -20,14 +20,16 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
-import * as Digest from "effect/crypto/Digest"
 import * as Effect from "effect/Effect"
-import * as Base64 from "effect/encoding/Base64"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Digest from "effect/crypto/Digest"
+import * as Base64 from "effect/encoding/Base64"
+
 import { docsPath } from "../api/v1/Api.contract.ts"
 
 const headers: ReadonlyArray<readonly [string, string]> = [
@@ -74,7 +76,7 @@ const docsPolicy = (scriptHashes: ReadonlyArray<string>) =>
 const encoder = new TextEncoder()
 
 /** A script's SHA-256 hash in base64, as a content security policy names it. */
-const sha256Base64 = Effect.fnUntraced(function* (text: string) {
+const sha256Base64 = Effect.fnUntraced(function* (text: string): Effect.fn.Return<string, never, Digest.Digest> {
   const digest = yield* Digest.Digest
   const bytes = yield* digest.digest(Digest.sha256, encoder.encode(text))
   return Base64.encode(bytes)
@@ -88,6 +90,14 @@ export class UnreadablePage extends S.TaggedError<UnreadablePage, { readonly bra
   { cause: S.Defect() }
 ) {}
 
+/** The encoded form of `UnreadablePage`. */
+export declare namespace UnreadablePage {
+  export interface Encoded {
+    readonly _tag: "UnreadablePage"
+    readonly cause: S.Json
+  }
+}
+
 /**
  * The API response with the headers above set, replacing any the handler chose. The API reference page, which only a
  * development build serves, gets its own content security policy instead of the API's, from the hashes of its inline
@@ -99,7 +109,10 @@ export const withSecurityHeaders: {
   (response: Response, request: Request): Effect.Effect<Response, UnreadablePage, Digest.Digest>
 } = dual(
   2,
-  Effect.fnUntraced(function* (response: Response, request: Request) {
+  Effect.fnUntraced(function* (
+    response: Response,
+    request: Request
+  ): Effect.fn.Return<Response, UnreadablePage, Digest.Digest> {
     const secured = new Response(response.body, response)
     for (const [name, value] of headers) secured.headers.set(name, value)
     if (!import.meta.env.DEV || new URL(request.url).pathname !== docsPath || response.status !== 200) return secured

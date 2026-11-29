@@ -3,6 +3,8 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import * as SqlClient from "effect/sql/SqlClient"
+import type * as SqlError from "effect/sql/SqlError"
+
 import { TestDatabase } from "./support/app.ts"
 
 // The statements whose speed depends on an index, asked of SQLite's own planner on the real migrations, in D1 itself.
@@ -10,13 +12,17 @@ import { TestDatabase } from "./support/app.ts"
 // import finds its changes by `importChange_import`; and the item index changes no other plan, since without
 // statistics SQLite may pick any index that starts with organizationId for a scan it does not suit.
 
-const PlanRow = S.Struct({ detail: S.String })
+class PlanRow extends S.Opaque<PlanRow, { readonly brand: unique symbol }>()(
+  S.Struct({ detail: S.String }).annotate({ description: "One row of the SQLite query plan." })
+) {}
 const decodePlan = S.decodeUnknownEffect(S.Array(PlanRow))
 
 const columns = "id, sku, name, category, uom, unitCost, quantityOnHand, createdAt, createdBy, revision"
 
 /** The planner's steps for `query`, joined in order. */
-const planOf = Effect.fnUntraced(function* (query: string) {
+const planOf = Effect.fnUntraced(function* (
+  query: string
+): Effect.fn.Return<string, SqlError.SqlError | S.SchemaError, SqlClient.SqlClient> {
   const sql = yield* SqlClient.SqlClient
   const rows = yield* sql.unsafe(`EXPLAIN QUERY PLAN ${query}`)
   const plan = yield* decodePlan(rows)

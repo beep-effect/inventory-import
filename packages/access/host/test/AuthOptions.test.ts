@@ -3,15 +3,18 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
 import { assertDefined } from "@effect/vitest/utils"
-import { authOptions } from "@inventory/access-host/AuthOptions"
+import * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+
 import { betterAuth } from "better-auth"
 import { memoryAdapter } from "better-auth/adapters/memory"
 import { hashPassword } from "better-auth/crypto"
-import * as O from "effect/Option"
-import * as Effect from "effect/Effect"
-import * as DateTime from "effect/DateTime"
+
+import { authOptions } from "@inventory/access-host/AuthOptions"
 
 const database = () =>
   memoryAdapter({ user: [], session: [], account: [], verification: [], member: [], organization: [] })

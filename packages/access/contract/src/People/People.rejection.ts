@@ -3,8 +3,11 @@
  *
  * @packageDocumentation
  */
-import { Sentence } from "@inventory/kernel/Text"
+
 import * as S from "effect/Schema"
+
+import { Sentence } from "@inventory/kernel/Text"
+
 import { $AccessContractId } from "../internal/identity.ts"
 
 const $I = $AccessContractId.create("People/People")
