@@ -29,6 +29,7 @@
 import { $RepoCliId } from "@beep/identity/packages"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -186,13 +187,15 @@ const base = "tsconfig.base.json"
  *
  * @category rules
  */
-export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* () {
+export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.fn.Return<Plan, RepoError, Repo> {
   const repo = yield* Repo
-  const read = Effect.fn("ConfigSync.read")(function* (absolute: string) {
+  const read = Effect.fn("ConfigSync.read")(function* (absolute: string): Effect.fn.Return<Text, RepoError> {
     const text = yield* repo.text(absolute)
     return { file: repo.relative(absolute, repo.root), absolute, text } satisfies Text
   })
-  const readIfThere = Effect.fn("ConfigSync.readIfThere")(function* (absolute: string) {
+  const readIfThere = Effect.fn("ConfigSync.readIfThere")(function* (
+    absolute: string
+  ): Effect.fn.Return<O.Option<Text>, RepoError> {
     if (!(yield* repo.exists(absolute))) return O.none<Text>()
     const at = yield* read(absolute)
     return O.some(at)
@@ -211,7 +214,7 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* () {
   const folderOf = (workspace: Workspace) => repo.relative(workspace.dir, repo.root)
 
   // sources: what syncpack reads is the root and one pattern for each workspace pattern.
-  const sourcesPlan = Effect.fn("ConfigSync.sources")(function* () {
+  const sourcesPlan = Effect.fn("ConfigSync.sources")(function* (): Effect.fn.Return<Plan, RepoError> {
     const config = yield* readIfThere(repo.join(repo.root, ".syncpackrc.json"))
     if (O.isNone(config)) return nothing
     const expected = A.prepend(
@@ -241,7 +244,7 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* () {
 
   // catalog: syncpack holds every dependency the root's catalog names to `catalog:`, so the group's list is the
   // catalog's names. A name missing from it could be written as a version in one package.json and nothing would say.
-  const catalogPlan = Effect.fn("ConfigSync.catalog")(function* () {
+  const catalogPlan = Effect.fn("ConfigSync.catalog")(function* (): Effect.fn.Return<Plan, RepoError> {
     const config = yield* readIfThere(repo.join(repo.root, ".syncpackrc.json"))
     const catalog = objectOf("catalog")(rootPackage.text)
     if (O.isNone(config) || O.isNone(catalog)) return nothing
@@ -332,35 +335,45 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* () {
   })
 
   // paths: a `$schema`, an `extends` and a path in a script name a file that exists.
-  const repairedPath = Effect.fn("ConfigSync.repairedPath")(function* (at: Text, found: Found, what: string) {
-    if (!isLocalPath(found.value) && !Str.startsWith("../")(found.value)) return nothing
-    const dir = repo.dirname(at.absolute)
-    if (yield* repo.exists(repo.resolve(dir, found.value))) return agreed
-    const fromRoot = repo.join(repo.root, anchorless(found.value))
-    // Only a path that climbs (`../`) or names an installed file can have the wrong depth; `./x` names the folder
-    // the file is in, so when nothing is there, the file was moved or renamed, and the root's file of that name is
-    // another file.
-    const climbs = Str.startsWith("../")(found.value) || Str.startsWith("node_modules/")(found.value)
-    if (!climbs || !(yield* repo.exists(fromRoot))) {
+  const repairedPath: {
+    (found: Found, what: string): (at: Text) => Effect.Effect<Plan>
+    (at: Text, found: Found, what: string): Effect.Effect<Plan>
+  } = dual(
+    3,
+    Effect.fn("ConfigSync.repairedPath")(function* (
+      at: Text,
+      found: Found,
+      what: string
+    ): Effect.fn.Return<Plan, never> {
+      if (!isLocalPath(found.value) && !Str.startsWith("../")(found.value)) return nothing
+      const dir = repo.dirname(at.absolute)
+      if (yield* repo.exists(repo.resolve(dir, found.value))) return agreed
+      const fromRoot = repo.join(repo.root, anchorless(found.value))
+      // Only a path that climbs (`../`) or names an installed file can have the wrong depth; `./x` names the folder
+      // the file is in, so when nothing is there, the file was moved or renamed, and the root's file of that name is
+      // another file.
+      const climbs = Str.startsWith("../")(found.value) || Str.startsWith("node_modules/")(found.value)
+      if (!climbs || !(yield* repo.exists(fromRoot))) {
+        return one({
+          problems: [
+            Problem.make({
+              file: at.file,
+              message: climbs
+                ? `line ${lineAt(at.text)(found.start)}: ${what} names ${found.value}, which does not exist here or from the repository's root (run \`bun install\` if it is an installed package's file)`
+                : `line ${lineAt(at.text)(found.start)}: ${what} names ${found.value}, which is not beside it: write the file's new name`
+            })
+          ]
+        })
+      }
+      const expected = fromHere(dir, fromRoot)
       return one({
-        problems: [
-          Problem.make({
-            file: at.file,
-            message: climbs
-              ? `line ${lineAt(at.text)(found.start)}: ${what} names ${found.value}, which does not exist here or from the repository's root (run \`bun install\` if it is an installed package's file)`
-              : `line ${lineAt(at.text)(found.start)}: ${what} names ${found.value}, which is not beside it: write the file's new name`
-          })
+        drifts: [
+          drift(at, found, { what: `${what}, from the folder's depth`, found: found.value, expected, text: expected })
         ]
       })
-    }
-    const expected = fromHere(dir, fromRoot)
-    return one({
-      drifts: [
-        drift(at, found, { what: `${what}, from the folder's depth`, found: found.value, expected, text: expected })
-      ]
     })
-  })
-  const configPaths = Effect.fn("ConfigSync.configPaths")(function* (dir: string) {
+  )
+  const configPaths = Effect.fn("ConfigSync.configPaths")(function* (dir: string): Effect.fn.Return<Plan, RepoError> {
     const entries = yield* repo.entries(dir)
     const configs = A.filter(
       entries,
@@ -371,7 +384,7 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* () {
     )
     const plans = yield* Effect.forEach(
       configs,
-      Effect.fnUntraced(function* (entry) {
+      Effect.fnUntraced(function* (entry): Effect.fn.Return<Plan, RepoError> {
         const at = yield* read(entry.path)
         const schema = yield* Effect.forEach(
           stringValues("$schema")(at.text),
@@ -394,7 +407,9 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* () {
     )
     return mergePlans(plans)
   })
-  const scriptPaths = Effect.fn("ConfigSync.scriptPaths")(function* (workspace: Workspace) {
+  const scriptPaths = Effect.fn("ConfigSync.scriptPaths")(function* (
+    workspace: Workspace
+  ): Effect.fn.Return<Plan, RepoError> {
     const at = yield* read(repo.join(workspace.dir, "package.json"))
     const block = objectOf("scripts")(at.text)
     if (O.isNone(block)) return nothing
@@ -420,7 +435,9 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* () {
   const paths = mergePlans(A.appendAll(inConfigs, inScripts))
 
   // references: what each solution file and each project with references names.
-  const tsconfigOf = Effect.fn("ConfigSync.tsconfigOf")(function* (absolute: string) {
+  const tsconfigOf = Effect.fn("ConfigSync.tsconfigOf")(function* (
+    absolute: string
+  ): Effect.fn.Return<O.Option<{ readonly at: Text; readonly config: TsconfigFile }>, RepoError> {
     const at = yield* readIfThere(absolute)
     if (O.isNone(at)) return O.none<{ readonly at: Text; readonly config: TsconfigFile }>()
     const config = yield* decodeJsonc(TsconfigFile)(at.value.file, at.value.text)
@@ -428,7 +445,9 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* () {
   })
   const isSolution = (config: TsconfigFile) =>
     config.references !== undefined && config.files !== undefined && config.files.length === 0
-  const projectsOf = Effect.fn("ConfigSync.projectsOf")(function* (dir: string) {
+  const projectsOf = Effect.fn("ConfigSync.projectsOf")(function* (
+    dir: string
+  ): Effect.fn.Return<ReadonlyArray<string>, RepoError> {
     const entries = yield* repo.entries(dir)
     return A.sort(
       A.filter(
@@ -441,48 +460,71 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* () {
       Order.String
     )
   })
-  const solutionOf = Effect.fn("ConfigSync.solutionOf")(function* (dir: string) {
+  const solutionOf = Effect.fn("ConfigSync.solutionOf")(function* (
+    dir: string
+  ): Effect.fn.Return<O.Option<{ readonly at: Text; readonly config: TsconfigFile }>, RepoError> {
     const main = yield* tsconfigOf(repo.join(dir, "tsconfig.json"))
     return O.filter(main, (found) => isSolution(found.config))
   })
-  const referencesDrift = Effect.fn("ConfigSync.referencesDrift")(function* (
-    dir: string,
-    at: Text,
-    config: TsconfigFile,
-    wanted: ReadonlyArray<string>,
-    keepOthers: boolean,
-    what: string
-  ) {
-    const block = arrayOf("references")(at.text)
-    if (O.isNone(block)) return nothing
-    const written = A.map(config.references ?? [], (reference) => reference.path)
-    const resolving = yield* Effect.filter(written, (path) => repo.exists(repo.resolve(dir, path)), { concurrency: 1 })
-    const target = (path: string) => repo.resolve(dir, path)
-    const kept = keepOthers
-      ? resolving
-      : A.filter(resolving, (path) => A.some(wanted, (want) => target(want) === target(path)))
-    const expected = A.appendAll(
-      kept,
-      A.filter(wanted, (want) => !A.some(kept, (path) => target(path) === target(want)))
-    )
-    if (A.join(written, "\n") === A.join(expected, "\n")) return agreed
-    return blockDrift(at, block.value, {
-      what,
-      found: listed(written),
-      expected: listed(expected),
-      text: renderArray(block.value)(A.map(expected, (path) => `{ "path": ${quoted(path)} }`))
+  const referencesDrift: {
+    (
+      at: Text,
+      config: TsconfigFile,
+      wanted: ReadonlyArray<string>,
+      keepOthers: boolean,
+      what: string
+    ): (dir: string) => Effect.Effect<Plan>
+    (
+      dir: string,
+      at: Text,
+      config: TsconfigFile,
+      wanted: ReadonlyArray<string>,
+      keepOthers: boolean,
+      what: string
+    ): Effect.Effect<Plan>
+  } = dual(
+    6,
+    Effect.fn("ConfigSync.referencesDrift")(function* (
+      dir: string,
+      at: Text,
+      config: TsconfigFile,
+      wanted: ReadonlyArray<string>,
+      keepOthers: boolean,
+      what: string
+    ): Effect.fn.Return<Plan, never> {
+      const block = arrayOf("references")(at.text)
+      if (O.isNone(block)) return nothing
+      const written = A.map(config.references ?? [], (reference) => reference.path)
+      const resolving = yield* Effect.filter(written, (path) => repo.exists(repo.resolve(dir, path)), {
+        concurrency: 1
+      })
+      const target = (path: string) => repo.resolve(dir, path)
+      const kept = keepOthers
+        ? resolving
+        : A.filter(resolving, (path) => A.some(wanted, (want) => target(want) === target(path)))
+      const expected = A.appendAll(
+        kept,
+        A.filter(wanted, (want) => !A.some(kept, (path) => target(path) === target(want)))
+      )
+      if (A.join(written, "\n") === A.join(expected, "\n")) return agreed
+      return blockDrift(at, block.value, {
+        what,
+        found: listed(written),
+        expected: listed(expected),
+        text: renderArray(block.value)(A.map(expected, (path) => `{ "path": ${quoted(path)} }`))
+      })
     })
-  })
+  )
   const solutions = yield* Effect.forEach(
     dirs,
-    Effect.fnUntraced(function* (dir) {
+    Effect.fnUntraced(function* (dir): Effect.fn.Return<Plan, RepoError> {
       const solution = yield* solutionOf(dir)
       if (O.isNone(solution)) return nothing
       const own = yield* projectsOf(dir)
       const beside = A.map(own, (name) => `./${name}`)
       const perPackage = yield* Effect.forEach(
         dir === repo.root ? workspaces : A.empty<Workspace>(),
-        Effect.fnUntraced(function* (workspace) {
+        Effect.fnUntraced(function* (workspace): Effect.fn.Return<ReadonlyArray<string>, RepoError> {
           const theirs = yield* solutionOf(workspace.dir)
           if (O.isSome(theirs)) return A.empty<string>()
           const names = yield* projectsOf(workspace.dir)
@@ -508,7 +550,7 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* () {
   // scripts: a package has the scripts turbo runs for what it holds.
   const scripts = yield* Effect.forEach(
     workspaces,
-    Effect.fnUntraced(function* (workspace) {
+    Effect.fnUntraced(function* (workspace): Effect.fn.Return<Plan, RepoError> {
       const at = yield* read(repo.join(workspace.dir, "package.json"))
       const manifest = yield* decodeJsonc(PackageFile)(at.file, at.text)
       const has = (name: string) => repo.exists(repo.join(workspace.dir, name))
@@ -601,7 +643,7 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* () {
   )
 
   // tasks: every root task of turbo.json has a root script and is run by `check`, `check:full` and `check:ci`.
-  const tasksPlan = Effect.fn("ConfigSync.tasks")(function* () {
+  const tasksPlan = Effect.fn("ConfigSync.tasks")(function* (): Effect.fn.Return<Plan, RepoError> {
     const turbo = yield* readIfThere(repo.join(repo.root, "turbo.json"))
     if (O.isNone(turbo)) return nothing
     const config = yield* decodeJsonc(TurboFile)(turbo.value.file, turbo.value.text)
@@ -675,7 +717,7 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* () {
   })
 
   // vendored: the formatter leaves every vendored package alone.
-  const vendoredPlan = Effect.fn("ConfigSync.vendored")(function* () {
+  const vendoredPlan = Effect.fn("ConfigSync.vendored")(function* (): Effect.fn.Return<Plan, RepoError> {
     const config = yield* readIfThere(repo.join(repo.root, ".oxfmtrc.json"))
     if (O.isNone(config)) return nothing
     const kit = yield* Effect.filter(workspaces, (workspace) => repo.exists(repo.join(workspace.dir, "vendor.json")), {
@@ -752,25 +794,36 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* () {
  *
  * @category rules
  */
-export const configSync = Effect.fn("ConfigSync.configSync")(function* (
-  mode: Mode,
-  install: Effect.Effect<{ readonly code: number; readonly output: string }, RepoError, Repo>
-) {
-  const plan = yield* configSyncPlan()
-  const said = yield* settle({ command: "config-sync", repair: "bun run config-sync", mode }, plan)
-  // A package.json it wrote (a package's scripts) changes what bun.lock must say, so
-  // the lockfile is brought along at once, as `deps:update` does: committed without it, the change can make CI's
-  // frozen install refuse the lockfile.
-  const manifests = A.some(plan.drifts, (drift) => Str.endsWith("package.json")(drift.file))
-  if (mode !== "write" || !manifests) return said
-  const installed = yield* install
-  return A.append<SyncFinding, SyncFinding>(
-    said,
-    installed.code === 0
-      ? SyncFinding.cases.Installed.make({ command: "config-sync" })
-      : SyncFinding.cases.InstallFailed.make({
-          command: "config-sync",
-          output: A.join(A.takeRight(Str.split("\n")(installed.output), 12), "\n")
-        })
-  )
-})
+export const configSync: {
+  (
+    install: Effect.Effect<{ readonly code: number; readonly output: string }, RepoError, Repo>
+  ): (mode: Mode) => Effect.Effect<ReadonlyArray<SyncFinding>, RepoError, Repo>
+  (
+    mode: Mode,
+    install: Effect.Effect<{ readonly code: number; readonly output: string }, RepoError, Repo>
+  ): Effect.Effect<ReadonlyArray<SyncFinding>, RepoError, Repo>
+} = dual(
+  2,
+  Effect.fn("ConfigSync.configSync")(function* (
+    mode: Mode,
+    install: Effect.Effect<{ readonly code: number; readonly output: string }, RepoError, Repo>
+  ): Effect.fn.Return<ReadonlyArray<SyncFinding>, RepoError, Repo> {
+    const plan = yield* configSyncPlan()
+    const said = yield* settle({ command: "config-sync", repair: "bun run config-sync", mode }, plan)
+    // A package.json it wrote (a package's scripts) changes what bun.lock must say, so
+    // the lockfile is brought along at once, as `deps:update` does: committed without it, the change can make CI's
+    // frozen install refuse the lockfile.
+    const manifests = A.some(plan.drifts, (drift) => Str.endsWith("package.json")(drift.file))
+    if (mode !== "write" || !manifests) return said
+    const installed = yield* install
+    return A.append<SyncFinding, SyncFinding>(
+      said,
+      installed.code === 0
+        ? SyncFinding.cases.Installed.make({ command: "config-sync" })
+        : SyncFinding.cases.InstallFailed.make({
+            command: "config-sync",
+            output: A.join(A.takeRight(Str.split("\n")(installed.output), 12), "\n")
+          })
+    )
+  })
+)

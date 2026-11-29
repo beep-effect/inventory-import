@@ -27,17 +27,19 @@
 import { $RepoCliId } from "@beep/identity/packages"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Workspace } from "../../Repo.service.ts"
 import { blankComments, decodeJsonc, lineAt, literally, entriesOf, objectOf, stringValues } from "../../Sync.rules.ts"
 import type { Found, FoundBlock } from "../../Sync.rules.ts"
 import { Drift, mergePlans, Plan, Problem, settle } from "../../Sync.schema.ts"
-import type { Mode } from "../../Sync.schema.ts"
+import type { Mode, SyncFinding } from "../../Sync.schema.ts"
 
 const $I = $RepoCliId.create("commands/VersionSync/VersionSync.rules")
 
@@ -239,30 +241,43 @@ export const asWritten =
  *
  * @category rules
  */
-export const versionSyncPlan = Effect.fn("VersionSync.plan")(function* () {
+export const versionSyncPlan = Effect.fn("VersionSync.plan")(function* (): Effect.fn.Return<Plan, RepoError, Repo> {
   const repo = yield* Repo
-  const read = Effect.fn("VersionSync.read")(function* (absolute: string) {
+  const read = Effect.fn("VersionSync.read")(function* (absolute: string): Effect.fn.Return<Text, RepoError> {
     const text = yield* repo.text(absolute)
     return { file: repo.relative(absolute, repo.root), absolute, text } satisfies Text
   })
-  const readIfThere = Effect.fn("VersionSync.readIfThere")(function* (absolute: string) {
+  const readIfThere = Effect.fn("VersionSync.readIfThere")(function* (
+    absolute: string
+  ): Effect.fn.Return<O.Option<Text>, RepoError> {
     if (!(yield* repo.exists(absolute))) return O.none<Text>()
     const at = yield* read(absolute)
     return O.some(at)
   })
-  const readPackage = Effect.fn("VersionSync.readPackage")(function* (absolute: string) {
+  const readPackage = Effect.fn("VersionSync.readPackage")(function* (
+    absolute: string
+  ): Effect.fn.Return<PackageText, RepoError> {
     const at = yield* read(absolute)
     const decoded = yield* decodeJsonc(VersionedPackage)(at.file, at.text)
     return { ...at, decoded } satisfies PackageText
   })
-  const filesIn = Effect.fn("VersionSync.filesIn")(function* (dir: string, wanted: (name: string) => boolean) {
-    const entries = yield* repo.entries(dir)
-    return yield* Effect.forEach(
-      A.filter(entries, (entry) => !entry.directory && wanted(entry.name)),
-      (entry) => read(entry.path),
-      { concurrency: 1 }
-    )
-  })
+  const filesIn: {
+    (wanted: (name: string) => boolean): (dir: string) => Effect.Effect<ReadonlyArray<Text>, RepoError>
+    (dir: string, wanted: (name: string) => boolean): Effect.Effect<ReadonlyArray<Text>, RepoError>
+  } = dual(
+    2,
+    Effect.fn("VersionSync.filesIn")(function* (
+      dir: string,
+      wanted: (name: string) => boolean
+    ): Effect.fn.Return<ReadonlyArray<Text>, RepoError> {
+      const entries = yield* repo.entries(dir)
+      return yield* Effect.forEach(
+        A.filter(entries, (entry) => !entry.directory && wanted(entry.name)),
+        (entry) => read(entry.path),
+        { concurrency: 1 }
+      )
+    })
+  )
 
   const byFolder = Order.mapInput(Order.String, (workspace: Workspace) => workspace.dir)
   const unsorted = yield* repo.workspaces
@@ -408,7 +423,7 @@ export const versionSyncPlan = Effect.fn("VersionSync.plan")(function* () {
   )
 
   // bun: `.bun-version`.
-  const bunPlan = Effect.fn("VersionSync.bun")(function* () {
+  const bunPlan = Effect.fn("VersionSync.bun")(function* (): Effect.fn.Return<Plan, RepoError> {
     const source = yield* readIfThere(repo.join(repo.root, ".bun-version"))
     if (O.isNone(source)) return nothing
     const version = Str.trim(source.value.text)
@@ -433,7 +448,7 @@ export const versionSyncPlan = Effect.fn("VersionSync.plan")(function* () {
   // Node: the oldest the root's package.json allows. The one version CI and a version manager run is pinned in
   // `.tool-versions` (turbo hashes that file into every task, so a result is never replayed under another Node);
   // its major is the major `engines.node` names.
-  const nodePlan = Effect.fn("VersionSync.node")(function* () {
+  const nodePlan = Effect.fn("VersionSync.node")(function* (): Effect.fn.Return<Plan, RepoError> {
     const major = O.flatMap(O.fromUndefinedOr(rootPackage.decoded.engines?.node), (range) =>
       O.fromNullishOr(/\d+/.exec(range)?.[0])
     )
@@ -493,7 +508,7 @@ export const versionSyncPlan = Effect.fn("VersionSync.plan")(function* () {
   }
 
   // Effect: the packages released with it, the documents, and what `vendor sync` writes.
-  const effectPlan = Effect.fn("VersionSync.effect")(function* () {
+  const effectPlan = Effect.fn("VersionSync.effect")(function* (): Effect.fn.Return<Plan, RepoError> {
     const source = stated("effect")
     if (O.isNone(source.spec)) return Plan.make({ checked: 0, drifts: [], problems: source.problems })
     const spec = source.spec.value
@@ -549,7 +564,7 @@ export const versionSyncPlan = Effect.fn("VersionSync.plan")(function* () {
   })
 
   // Alchemy: one version for its packages, or the commit and files they are kept at.
-  const alchemyPlan = Effect.fn("VersionSync.alchemy")(function* () {
+  const alchemyPlan = Effect.fn("VersionSync.alchemy")(function* (): Effect.fn.Return<Plan, RepoError> {
     const record = yield* readIfThere(repo.join(repo.root, "vendor", "alchemy", "sources.json"))
     const family = A.filter(dependencyNames, Str.startsWith("@alchemy.run/"))
     if (O.isNone(record)) {
@@ -606,7 +621,7 @@ export const versionSyncPlan = Effect.fn("VersionSync.plan")(function* () {
 
   // The Cloudflare compatibility date: the app's wrangler.jsonc.
   const isWrangler = (name: string) => /^wrangler[\w.-]*\.jsonc?$/.test(name)
-  const datePlan = Effect.fn("VersionSync.date")(function* () {
+  const datePlan = Effect.fn("VersionSync.date")(function* (): Effect.fn.Return<Plan, RepoError> {
     const perWorkspace = yield* Effect.forEach(workspaces, (workspace) => filesIn(workspace.dir, isWrangler), {
       concurrency: 1
     })
@@ -625,7 +640,7 @@ export const versionSyncPlan = Effect.fn("VersionSync.plan")(function* () {
       A.filter(workspacePackages, (at) =>
         R.has({ ...at.decoded.dependencies, ...at.decoded.devDependencies }, "alchemy")
       ),
-      Effect.fnUntraced(function* (at) {
+      Effect.fnUntraced(function* (at): Effect.fn.Return<ReadonlyArray<Text>, RepoError> {
         const sources = yield* repo.files(repo.join(repo.dirname(at.absolute), "src"))
         return yield* Effect.forEach(A.filter(sources, Str.endsWith(".ts")), read, { concurrency: 1 })
       }),
@@ -667,7 +682,7 @@ export const versionSyncPlan = Effect.fn("VersionSync.plan")(function* () {
   }
 
   // The CLI's version, and the Effect language service's schema.
-  const cliPlan = Effect.fn("VersionSync.cli")(function* () {
+  const cliPlan = Effect.fn("VersionSync.cli")(function* (): Effect.fn.Return<Plan, RepoError> {
     const own = A.findFirst(workspacePackages, (at) => at.decoded.name === "@beep/repo-cli")
     if (O.isNone(own)) return nothing
     const version = O.fromUndefinedOr(own.value.decoded.version)
@@ -679,7 +694,7 @@ export const versionSyncPlan = Effect.fn("VersionSync.plan")(function* () {
       expected: () => version.value
     })(/\bversion:\s*"([^"]+)(?=")/g)
   })
-  const schemaPlan = Effect.fn("VersionSync.schema")(function* () {
+  const schemaPlan = Effect.fn("VersionSync.schema")(function* (): Effect.fn.Return<Plan, RepoError> {
     const installed = repo.join(repo.root, "node_modules", "@effect", "tsgo", "schema.json")
     if (!(yield* repo.exists(installed))) return nothing
     const dirs = A.prepend(
@@ -732,7 +747,9 @@ export const versionSyncPlan = Effect.fn("VersionSync.plan")(function* () {
  *
  * @category rules
  */
-export const versionSync = Effect.fn("VersionSync.versionSync")(function* (mode: Mode) {
+export const versionSync = Effect.fn("VersionSync.versionSync")(function* (
+  mode: Mode
+): Effect.fn.Return<ReadonlyArray<SyncFinding>, RepoError, Repo> {
   const plan = yield* versionSyncPlan()
   return yield* settle({ command: "version-sync", repair: "bun run version-sync -- --write", mode }, plan)
 })

@@ -22,6 +22,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -536,13 +537,13 @@ class Included extends S.Opaque<Included, { readonly brand: unique symbol }>()(
 // What the projects of one workspace read: the `include` of every tsconfig file in its folder, each entry absolute. A
 // folder ends in a slash and stands for everything under it (`src`, and `src/**/*.ts` cut at its first `*`); a file
 // is named whole.
-const includedBy = Effect.fnUntraced(function* (dir: string) {
+const includedBy = Effect.fnUntraced(function* (dir: string): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
   const repo = yield* Repo
   const entries = yield* repo.entries(dir)
   const configs = A.filter(entries, (entry) => !entry.directory && /^tsconfig(?:\..+)?\.json$/.test(entry.name))
   const included = yield* Effect.forEach(
     configs,
-    Effect.fnUntraced(function* (config) {
+    Effect.fnUntraced(function* (config): Effect.fn.Return<ReadonlyArray<string>, RepoError> {
       const text = yield* repo.text(config.path)
       const decoded = yield* decodeJsonc(Included)(config.path, text)
       return decoded.include ?? []
@@ -560,7 +561,9 @@ const includedBy = Effect.fnUntraced(function* (dir: string) {
  * vitest in the scratchpad, through its `tests` script, limited to the files under one folder: the folder ends in a
  * slash, so `experiments/xlsx-dates/` never matches `experiments/xlsx-dates-2/`.
  */
-export const bunTests: RunTests = Effect.fn("Scratch.bunTests")(function* (folder: string) {
+export const bunTests: RunTests = Effect.fn("Scratch.bunTests")(function* (
+  folder: string
+): Effect.fn.Return<{ readonly code: number; readonly output: string }, RepoError, Repo> {
   const repo = yield* Repo
   const answer = yield* repo.run("bun", ["run", "tests", `${folder}/`], { cwd: repo.join(repo.root, scratchpad) })
   return { code: answer.code, output: Str.trim(`${answer.stdout}\n${answer.stderr}`) }
@@ -572,38 +575,65 @@ export const bunTests: RunTests = Effect.fn("Scratch.bunTests")(function* (folde
  *
  * @category rules
  */
-export const scratchTest = Effect.fn("Scratch.scratchTest")(function* (name: O.Option<string>, run: RunTests) {
-  const state = yield* reading()
-  if (O.isSome(name) && !A.some(state.experiments, (one) => one.slug === name.value)) {
-    return yield* refuse(
-      `${scratchpad}/experiments/${name.value}`,
-      `${scratchpad}/experiments/${name.value} is not there. Open: ${
-        state.experiments.length === 0
-          ? "none"
-          : A.join(
-              A.map(state.experiments, (one) => one.slug),
-              ", "
-            )
-      }`
+export const scratchTest: {
+  (run: RunTests): (name: O.Option<string>) => Effect.Effect<ReadonlyArray<ScratchFinding>, RepoError, Repo>
+  (name: O.Option<string>, run: RunTests): Effect.Effect<ReadonlyArray<ScratchFinding>, RepoError, Repo>
+} = dual(
+  2,
+  Effect.fn("Scratch.scratchTest")(function* (
+    name: O.Option<string>,
+    run: RunTests
+  ): Effect.fn.Return<ReadonlyArray<ScratchFinding>, RepoError, Repo> {
+    const state = yield* reading()
+    if (O.isSome(name) && !A.some(state.experiments, (one) => one.slug === name.value)) {
+      return yield* refuse(
+        `${scratchpad}/experiments/${name.value}`,
+        `${scratchpad}/experiments/${name.value} is not there. Open: ${
+          state.experiments.length === 0
+            ? "none"
+            : A.join(
+                A.map(state.experiments, (one) => one.slug),
+                ", "
+              )
+        }`
+      )
+    }
+    const folder = O.match(name, { onNone: () => "experiments", onSome: (slug) => `experiments/${slug}` })
+    const ran = yield* run(folder)
+    // An experiment with no test ran nothing, which is no pass: the scratchpad passes when empty, an experiment does not.
+    const none = O.isSome(name) && /No test files found/.test(ran.output)
+    return A.of<ScratchFinding>(
+      ScratchFinding.cases.Tested.make({
+        name: O.getOrElse(name, () => "every experiment"),
+        code: none ? 1 : ran.code,
+        output: none
+          ? `${ran.output}\n${folder} has no test file: an experiment starts with one (\`bun run scratch:new\`)`
+          : ran.output
+      })
     )
-  }
-  const folder = O.match(name, { onNone: () => "experiments", onSome: (slug) => `experiments/${slug}` })
-  const ran = yield* run(folder)
-  // An experiment with no test ran nothing, which is no pass: the scratchpad passes when empty, an experiment does not.
-  const none = O.isSome(name) && /No test files found/.test(ran.output)
-  return A.of<ScratchFinding>(
-    ScratchFinding.cases.Tested.make({
-      name: O.getOrElse(name, () => "every experiment"),
-      code: none ? 1 : ran.code,
-      output: none
-        ? `${ran.output}\n${folder} has no test file: an experiment starts with one (\`bun run scratch:new\`)`
-        : ran.output
-    })
-  )
-})
+  })
+)
+
+/** One experiment as the rules read it: its folder, its note and every path under it. */
+interface Experiment {
+  readonly slug: string
+  readonly folder: string
+  readonly note: O.Option<Note>
+  readonly paths: ReadonlyArray<string>
+}
+
+/** What `reading` finds: the scratchpad's folders, its experiments and its package.json. */
+interface Reading {
+  readonly dir: string
+  readonly experimentsDir: string
+  readonly experiments: ReadonlyArray<Experiment>
+  readonly manifestFile: string
+  readonly manifestText: string
+  readonly manifest: ScratchPackage
+}
 
 /** The scratchpad as the rules read it: its folders, its experiments and its package.json. */
-const reading = Effect.fn("Scratch.reading")(function* () {
+const reading = Effect.fn("Scratch.reading")(function* (): Effect.fn.Return<Reading, RepoError, Repo> {
   const repo = yield* Repo
   const dir = repo.join(repo.root, scratchpad)
   const manifestFile = repo.join(dir, "package.json")
@@ -621,7 +651,7 @@ const reading = Effect.fn("Scratch.reading")(function* () {
   )
   const experiments = yield* Effect.forEach(
     folders,
-    Effect.fnUntraced(function* (slug) {
+    Effect.fnUntraced(function* (slug): Effect.fn.Return<Experiment, RepoError> {
       const folder = repo.join(experimentsDir, slug)
       const noteFile = repo.join(folder, "NOTE.md")
       const hasNote = yield* repo.exists(noteFile)
@@ -663,7 +693,7 @@ export const scratchNew = Effect.fn("Scratch.scratchNew")(function* (options: {
   readonly name: string
   readonly template: Template
   readonly question: string
-}) {
+}): Effect.fn.Return<ReadonlyArray<ScratchFinding>, RepoError, Repo> {
   const repo = yield* Repo
   const slug = options.name
   if (!validName.test(slug) || slug.length > 40) {
@@ -712,7 +742,7 @@ export const scratchNew = Effect.fn("Scratch.scratchNew")(function* (options: {
   // The scratchpad's own configuration, written where it is missing: the CLI is where it is kept.
   yield* Effect.forEach(
     scratchpadFiles,
-    Effect.fnUntraced(function* (file) {
+    Effect.fnUntraced(function* (file): Effect.fn.Return<void, RepoError> {
       const absolute = repo.join(state.dir, file.name)
       if (!(yield* repo.exists(absolute))) yield* repo.write(absolute, file.text)
     }),
@@ -743,7 +773,11 @@ const dayMillis = 86_400_000
  *
  * @category rules
  */
-export const scratchList = Effect.fn("Scratch.scratchList")(function* () {
+export const scratchList = Effect.fn("Scratch.scratchList")(function* (): Effect.fn.Return<
+  ReadonlyArray<ScratchFinding>,
+  RepoError,
+  Repo
+> {
   const repo = yield* Repo
   const state = yield* reading()
   const now = yield* DateTime.now
@@ -798,284 +832,293 @@ export const scratchList = Effect.fn("Scratch.scratchList")(function* () {
  *
  * @category rules
  */
-export const scratchCheck = Effect.fn("Scratch.scratchCheck")(function* (types: Install, files: Listing) {
-  const repo = yield* Repo
-  const state = yield* reading()
-  const problem = (where: string, message: string): ScratchFinding =>
-    ScratchFinding.cases.Problem.make({ where, message })
-  // A diagnostic turned off, which no file may. Read in the files the
-  // compiler itself says it reads, so a file it reaches by an import or through a linked folder is read here too,
-  // whatever its folder is called, and a file it never loads (JavaScript, a cache nothing imports) is not.
-  const program = yield* files
-  // The scratchpad's own two configuration files are in every list the compiler gives. One without them is not the
-  // list (the command failed, or its flag never reached the compiler), and a scan of it would pass with nothing read.
-  // (One that is missing from the folder is named below, as a configuration file that is not there.)
-  const own = yield* Effect.filter(
-    A.map(["vite.config.ts", "vitest.config.ts"], (name) => repo.join(state.dir, name)),
-    (file) => repo.exists(file),
-    { concurrency: 1 }
-  )
-  const unlisted = A.filter(own, (file) => !A.contains(program, file))
-  const listing = A.isReadonlyArrayNonEmpty(unlisted)
-    ? [
-        problem(
-          `${scratchpad}/tsconfig.json`,
-          `the type-checker's list of the files it reads lacks ${A.join(
-            A.map(unlisted, (file) => repo.relative(file, repo.root)),
-            " and "
-          )}, which it always reads. So the list is not whole, and a line that turns a check off may stand in a file nobody read: run \`bun run types --listFilesOnly\` in ${scratchpad} and see what it prints (its \`types\` script is \`tsrs -p tsconfig.json\`)`
-        )
-      ]
-    : []
-  const inScratchpad = (file: string) => Str.startsWith(`${state.dir}/`)(file)
-  const packages = yield* repo.workspaces
-  // What a workspace's own check reads is what the `include` of one of its tsconfig files names: `src` and `test` for
-  // most, only `test` for one with no `src`, some folders of `src` for the app. A file elsewhere in its folder, a
-  // `test` folder no project of it includes among them, is held by nothing.
-  const included = yield* Effect.forEach(packages, (workspace) => includedBy(workspace.dir), { concurrency: 1 })
-  const workspaces = A.flatten(included)
-  // A library's file is one inside a package an install put in a `node_modules`: the folder after the last
-  // `node_modules` of its path (two folders for a scoped name) holds a package.json. A file somebody wrote in a folder
-  // of that name is the experiment's.
-  const installed: (file: string) => Effect.Effect<boolean> = (file) => {
-    const segments = Str.split("/")(file)
-    return O.match(
-      A.findLastIndex(segments, (segment) => segment === "node_modules"),
-      {
-        onNone: () => Effect.succeed(false),
-        onSome: (index) => {
-          const scoped = O.exists(A.get(segments, index + 1), Str.startsWith("@"))
-          const folder = A.take(segments, index + (scoped ? 3 : 2))
-          return folder.length === segments.length
-            ? Effect.succeed(false)
-            : repo.exists(repo.join(A.join(folder, "/"), "package.json"))
-        }
-      }
+export const scratchCheck: {
+  (files: Listing): (types: Install) => Effect.Effect<ReadonlyArray<ScratchFinding>, RepoError, Repo>
+  (types: Install, files: Listing): Effect.Effect<ReadonlyArray<ScratchFinding>, RepoError, Repo>
+} = dual(
+  2,
+  Effect.fn("Scratch.scratchCheck")(function* (
+    types: Install,
+    files: Listing
+  ): Effect.fn.Return<ReadonlyArray<ScratchFinding>, RepoError, Repo> {
+    const repo = yield* Repo
+    const state = yield* reading()
+    const problem = (where: string, message: string): ScratchFinding =>
+      ScratchFinding.cases.Problem.make({ where, message })
+    // A diagnostic turned off, which no file may. Read in the files the
+    // compiler itself says it reads, so a file it reaches by an import or through a linked folder is read here too,
+    // whatever its folder is called, and a file it never loads (JavaScript, a cache nothing imports) is not.
+    const program = yield* files
+    // The scratchpad's own two configuration files are in every list the compiler gives. One without them is not the
+    // list (the command failed, or its flag never reached the compiler), and a scan of it would pass with nothing read.
+    // (One that is missing from the folder is named below, as a configuration file that is not there.)
+    const own = yield* Effect.filter(
+      A.map(["vite.config.ts", "vitest.config.ts"], (name) => repo.join(state.dir, name)),
+      (file) => repo.exists(file),
+      { concurrency: 1 }
     )
-  }
-  // Outside the scratchpad, a file one of the repository's workspaces includes in a project of its own is that
-  // package's own, held by its own check; any other file an experiment reached (one loose in the repository, beside a package.json of its own, or
-  // outside the repository) is the experiment's.
-  const ours = yield* Effect.filter(
-    A.filter(
-      A.dedupe(program),
-      (file) =>
-        inScratchpad(file) ||
-        !A.some(workspaces, (held) => (Str.endsWith("/")(held) ? Str.startsWith(held)(file) : held === file))
-    ),
-    (file) => Effect.map(installed(file), (library) => !library),
-    { concurrency: 1 }
-  )
-  const code = A.sort(
-    A.map(ours, (file) => repo.relative(file, repo.root)),
-    Order.String
-  )
-  const turnedOff = yield* Effect.forEach(
-    code,
-    (path) =>
-      Effect.map(repo.text(repo.join(repo.root, path)), (text) =>
-        A.flatten([
-          A.map(diagnosticLines(text), (line) =>
-            problem(
-              `${path}:${line}`,
-              `turns an Effect diagnostic off. No file may: remove the line and fix what the diagnostic then says (an event or a rejection is built with \`.make\`, which the prover reads)`
-            )
-          ),
-          A.map(uncheckedLines(path)(text), (line) =>
-            problem(
-              `${path}:${line}`,
-              `names \`${noCheck}\`, which turns the type-checker and every Effect diagnostic off for a whole file. No file of the scratchpad may hold it: remove the line and fix what the type-checker then says`
-            )
-          ),
-          A.map(ignoredLines(path)(text), (line) =>
-            problem(
-              `${path}:${line}`,
-              `names \`${ignore}\`, which hides a type error on the next line and keeps hiding it after the code is fixed. Fix the error, or, where the experiment shows that a wrong call does not compile, write \`${expectError}\`, which fails by itself once the error is gone`
-            )
-          ),
-          A.map(leakingLines(text), (line) =>
-            problem(
-              `${path}:${line}`,
-              `names a comment that silences the \`leakingRequirements\` diagnostic (${A.join(
-                A.map(leakingComments, (comment) => `\`${comment}\``),
-                " or "
-              )}). No file of the scratchpad may: give the service what it needs in its Layer, so no method requires it`
-            )
-          )
-        ])
-      ),
-    { concurrency: 1 }
-  )
-  const perExperiment = A.flatMap(state.experiments, (experiment) => {
-    const where = `${scratchpad}/experiments/${experiment.slug}`
-    const nested = A.filter(experiment.paths, (path) => {
-      const segments = Str.split("/")(path)
-      return (
-        A.contains(
-          installs,
-          O.getOrElse(A.last(segments), () => "")
-        ) || O.contains(A.last(segments), "node_modules")
-      )
-    })
-    return A.appendAll(
-      A.map(nested, (path) =>
-        problem(
-          `${where}/${path}`,
-          "an experiment has no install of its own: a library goes in the scratchpad's package.json and is named in the experiment's NOTE.md (`libraries:`). Remove this"
-        )
-      ),
-      O.isSome(experiment.note)
-        ? []
-        : [
-            problem(
-              `${where}/NOTE.md`,
-              `is missing or does not read as a note: it starts with status: open, started: a day, template: one of ${A.join(templates, ", ")}, and libraries: (empty, or names separated by commas), between two lines of ---`
-            )
-          ]
-    )
-  })
-
-  // A library of the scratchpad is an experiment's own: one the root's install already has (effect, react, a package
-  // of the repository) comes from the root, as it is, and a second copy would be a second of it beside the packages'.
-  const fromRoot = (name: string) => repo.exists(repo.join(repo.root, "node_modules", name, "package.json"))
-  const named = A.flatMap(state.experiments, (experiment) =>
-    O.match(experiment.note, {
-      onNone: () => A.empty<{ readonly library: string; readonly slug: string }>(),
-      onSome: (note) => A.map(note.libraries, (library) => ({ library, slug: experiment.slug }))
-    })
-  )
-  const declared = R.toEntries({ ...state.manifest.dependencies, ...state.manifest.devDependencies })
-  const shared = yield* Effect.filter(
-    A.map(declared, ([dependency]) => dependency),
-    (dependency) =>
-      Effect.map(
-        fromRoot(dependency),
-        (installed) =>
-          installed ||
-          dependency === "effect" ||
-          Str.startsWith("@effect/")(dependency) ||
-          Str.startsWith("react")(dependency)
-      ),
-    { concurrency: 1 }
-  )
-  const sharedProblems = A.map(shared, (dependency) =>
-    problem(
-      `${scratchpad}/package.json`,
-      `\`${dependency}\` comes from the root's install: an experiment imports it as the packages do. Remove it here (\`bun remove --cwd ${scratchpad} ${dependency}\`), so there is one copy`
-    )
-  )
-  const unaccounted = A.map(
-    A.filter(
-      declared,
-      ([dependency]) => !A.contains(shared, dependency) && !A.some(named, (one) => one.library === dependency)
-    ),
-    ([dependency]) =>
-      problem(
-        `${scratchpad}/package.json`,
-        `\`${dependency}\` is a library no experiment's NOTE.md names (\`libraries:\`): name the experiment that needs it, or remove it`
-      )
-  )
-  // The scratchpad's own lockfile is committed: bun writes it with the first library.
-  const lockfile = repo.join(state.dir, "bun.lock")
-  const hasLockfile = yield* repo.exists(lockfile)
-  const unlocked =
-    declared.length > 0 && !hasLockfile
+    const unlisted = A.filter(own, (file) => !A.contains(program, file))
+    const listing = A.isReadonlyArrayNonEmpty(unlisted)
       ? [
           problem(
-            `${scratchpad}/package.json`,
-            `lists libraries and ${scratchpad}/bun.lock is not there: run \`bun install --cwd ${scratchpad}\` and commit ${scratchpad}/bun.lock`
+            `${scratchpad}/tsconfig.json`,
+            `the type-checker's list of the files it reads lacks ${A.join(
+              A.map(unlisted, (file) => repo.relative(file, repo.root)),
+              " and "
+            )}, which it always reads. So the list is not whole, and a line that turns a check off may stand in a file nobody read: run \`bun run types --listFilesOnly\` in ${scratchpad} and see what it prints (its \`types\` script is \`tsrs -p tsconfig.json\`)`
           )
         ]
       : []
-  // Its configuration is the CLI's (scratch new writes it): a file that differs would be read by nothing that checks it.
-  const configs = yield* Effect.forEach(
-    A.filter(scratchpadFiles, (file) => file.name !== "package.json"),
-    Effect.fnUntraced(function* (file) {
-      const absolute = repo.join(state.dir, file.name)
-      const there = yield* repo.exists(absolute)
-      const text = there ? yield* repo.text(absolute) : ""
-      return text === file.text
-        ? A.empty<ScratchFinding>()
-        : [
-            problem(
-              `${scratchpad}/${file.name}`,
-              there
-                ? "differs from what the CLI writes (packages/tooling/tool/cli/src/commands/Scratch/ScratchFiles.data.ts): change both together"
-                : "is missing: `bun run scratch:new` writes it"
-            )
-          ]
-    }),
-    { concurrency: 1 }
-  )
-  // Its scripts are the CLI's too: the type-check and the list of the files it reads are both `bun run types` there,
-  // so a `types` script that says something else is another check, and its list another program's.
-  const scriptsIn = (text: string): ReadonlyArray<readonly [string, string]> =>
-    O.match(objectOf("scripts")(text), {
-      onNone: () => [],
-      onSome: (block) => A.map(entriesOf(block)(text), ([script, command]) => [script.value, command.value] as const)
-    })
-  const written = scriptsIn(state.manifestText)
-  const scripts = A.flatMap(
-    scriptsIn(
-      O.match(
-        A.findFirst(scratchpadFiles, (file) => file.name === "package.json"),
+    const inScratchpad = (file: string) => Str.startsWith(`${state.dir}/`)(file)
+    const packages = yield* repo.workspaces
+    // What a workspace's own check reads is what the `include` of one of its tsconfig files names: `src` and `test` for
+    // most, only `test` for one with no `src`, some folders of `src` for the app. A file elsewhere in its folder, a
+    // `test` folder no project of it includes among them, is held by nothing.
+    const included = yield* Effect.forEach(packages, (workspace) => includedBy(workspace.dir), { concurrency: 1 })
+    const workspaces = A.flatten(included)
+    // A library's file is one inside a package an install put in a `node_modules`: the folder after the last
+    // `node_modules` of its path (two folders for a scoped name) holds a package.json. A file somebody wrote in a folder
+    // of that name is the experiment's.
+    const installed: (file: string) => Effect.Effect<boolean> = (file) => {
+      const segments = Str.split("/")(file)
+      return O.match(
+        A.findLastIndex(segments, (segment) => segment === "node_modules"),
         {
-          onNone: () => "",
-          onSome: (file) => file.text
+          onNone: () => Effect.succeed(false),
+          onSome: (index) => {
+            const scoped = O.exists(A.get(segments, index + 1), Str.startsWith("@"))
+            const folder = A.take(segments, index + (scoped ? 3 : 2))
+            return folder.length === segments.length
+              ? Effect.succeed(false)
+              : repo.exists(repo.join(A.join(folder, "/"), "package.json"))
+          }
         }
       )
-    ),
-    ([script, command]) => {
-      const found = A.findFirst(written, ([name]) => name === script)
-      return O.exists(found, ([, theirs]) => theirs === command)
-        ? []
-        : [
+    }
+    // Outside the scratchpad, a file one of the repository's workspaces includes in a project of its own is that
+    // package's own, held by its own check; any other file an experiment reached (one loose in the repository, beside a package.json of its own, or
+    // outside the repository) is the experiment's.
+    const ours = yield* Effect.filter(
+      A.filter(
+        A.dedupe(program),
+        (file) =>
+          inScratchpad(file) ||
+          !A.some(workspaces, (held) => (Str.endsWith("/")(held) ? Str.startsWith(held)(file) : held === file))
+      ),
+      (file) => Effect.map(installed(file), (library) => !library),
+      { concurrency: 1 }
+    )
+    const code = A.sort(
+      A.map(ours, (file) => repo.relative(file, repo.root)),
+      Order.String
+    )
+    const turnedOff = yield* Effect.forEach(
+      code,
+      (path) =>
+        Effect.map(repo.text(repo.join(repo.root, path)), (text) =>
+          A.flatten([
+            A.map(diagnosticLines(text), (line) =>
+              problem(
+                `${path}:${line}`,
+                `turns an Effect diagnostic off. No file may: remove the line and fix what the diagnostic then says (an event or a rejection is built with \`.make\`, which the prover reads)`
+              )
+            ),
+            A.map(uncheckedLines(path)(text), (line) =>
+              problem(
+                `${path}:${line}`,
+                `names \`${noCheck}\`, which turns the type-checker and every Effect diagnostic off for a whole file. No file of the scratchpad may hold it: remove the line and fix what the type-checker then says`
+              )
+            ),
+            A.map(ignoredLines(path)(text), (line) =>
+              problem(
+                `${path}:${line}`,
+                `names \`${ignore}\`, which hides a type error on the next line and keeps hiding it after the code is fixed. Fix the error, or, where the experiment shows that a wrong call does not compile, write \`${expectError}\`, which fails by itself once the error is gone`
+              )
+            ),
+            A.map(leakingLines(text), (line) =>
+              problem(
+                `${path}:${line}`,
+                `names a comment that silences the \`leakingRequirements\` diagnostic (${A.join(
+                  A.map(leakingComments, (comment) => `\`${comment}\``),
+                  " or "
+                )}). No file of the scratchpad may: give the service what it needs in its Layer, so no method requires it`
+              )
+            )
+          ])
+        ),
+      { concurrency: 1 }
+    )
+    const perExperiment = A.flatMap(state.experiments, (experiment) => {
+      const where = `${scratchpad}/experiments/${experiment.slug}`
+      const nested = A.filter(experiment.paths, (path) => {
+        const segments = Str.split("/")(path)
+        return (
+          A.contains(
+            installs,
+            O.getOrElse(A.last(segments), () => "")
+          ) || O.contains(A.last(segments), "node_modules")
+        )
+      })
+      return A.appendAll(
+        A.map(nested, (path) =>
+          problem(
+            `${where}/${path}`,
+            "an experiment has no install of its own: a library goes in the scratchpad's package.json and is named in the experiment's NOTE.md (`libraries:`). Remove this"
+          )
+        ),
+        O.isSome(experiment.note)
+          ? []
+          : [
+              problem(
+                `${where}/NOTE.md`,
+                `is missing or does not read as a note: it starts with status: open, started: a day, template: one of ${A.join(templates, ", ")}, and libraries: (empty, or names separated by commas), between two lines of ---`
+              )
+            ]
+      )
+    })
+
+    // A library of the scratchpad is an experiment's own: one the root's install already has (effect, react, a package
+    // of the repository) comes from the root, as it is, and a second copy would be a second of it beside the packages'.
+    const fromRoot = (name: string) => repo.exists(repo.join(repo.root, "node_modules", name, "package.json"))
+    const named = A.flatMap(state.experiments, (experiment) =>
+      O.match(experiment.note, {
+        onNone: () => A.empty<{ readonly library: string; readonly slug: string }>(),
+        onSome: (note) => A.map(note.libraries, (library) => ({ library, slug: experiment.slug }))
+      })
+    )
+    const declared = R.toEntries({ ...state.manifest.dependencies, ...state.manifest.devDependencies })
+    const shared = yield* Effect.filter(
+      A.map(declared, ([dependency]) => dependency),
+      (dependency) =>
+        Effect.map(
+          fromRoot(dependency),
+          (installed) =>
+            installed ||
+            dependency === "effect" ||
+            Str.startsWith("@effect/")(dependency) ||
+            Str.startsWith("react")(dependency)
+        ),
+      { concurrency: 1 }
+    )
+    const sharedProblems = A.map(shared, (dependency) =>
+      problem(
+        `${scratchpad}/package.json`,
+        `\`${dependency}\` comes from the root's install: an experiment imports it as the packages do. Remove it here (\`bun remove --cwd ${scratchpad} ${dependency}\`), so there is one copy`
+      )
+    )
+    const unaccounted = A.map(
+      A.filter(
+        declared,
+        ([dependency]) => !A.contains(shared, dependency) && !A.some(named, (one) => one.library === dependency)
+      ),
+      ([dependency]) =>
+        problem(
+          `${scratchpad}/package.json`,
+          `\`${dependency}\` is a library no experiment's NOTE.md names (\`libraries:\`): name the experiment that needs it, or remove it`
+        )
+    )
+    // The scratchpad's own lockfile is committed: bun writes it with the first library.
+    const lockfile = repo.join(state.dir, "bun.lock")
+    const hasLockfile = yield* repo.exists(lockfile)
+    const unlocked =
+      declared.length > 0 && !hasLockfile
+        ? [
             problem(
               `${scratchpad}/package.json`,
-              `its \`${script}\` script is ${O.match(found, {
-                onNone: () => "missing",
-                onSome: ([, theirs]) => `\`${theirs}\``
-              })}, not \`${command}\` as the CLI writes it (packages/tooling/tool/cli/src/commands/Scratch/ScratchFiles.data.ts): the scratchpad's checks run through its scripts, so change both together`
+              `lists libraries and ${scratchpad}/bun.lock is not there: run \`bun install --cwd ${scratchpad}\` and commit ${scratchpad}/bun.lock`
             )
           ]
-    }
-  )
-  const undeclared = A.map(
-    A.filter(named, (one) => !A.some(declared, ([dependency]) => dependency === one.library)),
-    (one) =>
-      problem(
-        `${scratchpad}/experiments/${one.slug}/NOTE.md`,
-        `names the library \`${one.library}\`, which is not in the scratchpad's package.json: add it there (\`bun add --cwd ${scratchpad} ${one.library}\`), or take it out of the note`
-      )
-  )
-  const problems = A.flatten([
-    perExperiment,
-    listing,
-    A.flatten(turnedOff),
-    sharedProblems,
-    unaccounted,
-    undeclared,
-    unlocked,
-    A.flatten(configs),
-    scripts
-  ])
-  const structure = A.isArrayNonEmpty(problems)
-    ? A.prepend<ScratchFinding, ScratchFinding>(
-        problems,
-        ScratchFinding.cases.Refused.make({ problems: problems.length })
-      )
-    : A.of<ScratchFinding>(
-        ScratchFinding.cases.Kept.make({ experiments: state.experiments.length, dependencies: declared.length })
-      )
-  // The type-checker runs on an empty scratchpad too: its own configuration files are in the project.
-  const typed = yield* types
-  return A.append<ScratchFinding, ScratchFinding>(
-    structure,
-    typed.code === 0
-      ? ScratchFinding.cases.Typed.make({ experiments: state.experiments.length })
-      : ScratchFinding.cases.TypeErrors.make({ output: typed.output })
-  )
-})
+        : []
+    // Its configuration is the CLI's (scratch new writes it): a file that differs would be read by nothing that checks it.
+    const configs = yield* Effect.forEach(
+      A.filter(scratchpadFiles, (file) => file.name !== "package.json"),
+      Effect.fnUntraced(function* (file): Effect.fn.Return<ReadonlyArray<ScratchFinding>, RepoError> {
+        const absolute = repo.join(state.dir, file.name)
+        const there = yield* repo.exists(absolute)
+        const text = there ? yield* repo.text(absolute) : ""
+        return text === file.text
+          ? A.empty<ScratchFinding>()
+          : [
+              problem(
+                `${scratchpad}/${file.name}`,
+                there
+                  ? "differs from what the CLI writes (packages/tooling/tool/cli/src/commands/Scratch/ScratchFiles.data.ts): change both together"
+                  : "is missing: `bun run scratch:new` writes it"
+              )
+            ]
+      }),
+      { concurrency: 1 }
+    )
+    // Its scripts are the CLI's too: the type-check and the list of the files it reads are both `bun run types` there,
+    // so a `types` script that says something else is another check, and its list another program's.
+    const scriptsIn = (text: string): ReadonlyArray<readonly [string, string]> =>
+      O.match(objectOf("scripts")(text), {
+        onNone: () => [],
+        onSome: (block) => A.map(entriesOf(block)(text), ([script, command]) => [script.value, command.value] as const)
+      })
+    const written = scriptsIn(state.manifestText)
+    const scripts = A.flatMap(
+      scriptsIn(
+        O.match(
+          A.findFirst(scratchpadFiles, (file) => file.name === "package.json"),
+          {
+            onNone: () => "",
+            onSome: (file) => file.text
+          }
+        )
+      ),
+      ([script, command]) => {
+        const found = A.findFirst(written, ([name]) => name === script)
+        return O.exists(found, ([, theirs]) => theirs === command)
+          ? []
+          : [
+              problem(
+                `${scratchpad}/package.json`,
+                `its \`${script}\` script is ${O.match(found, {
+                  onNone: () => "missing",
+                  onSome: ([, theirs]) => `\`${theirs}\``
+                })}, not \`${command}\` as the CLI writes it (packages/tooling/tool/cli/src/commands/Scratch/ScratchFiles.data.ts): the scratchpad's checks run through its scripts, so change both together`
+              )
+            ]
+      }
+    )
+    const undeclared = A.map(
+      A.filter(named, (one) => !A.some(declared, ([dependency]) => dependency === one.library)),
+      (one) =>
+        problem(
+          `${scratchpad}/experiments/${one.slug}/NOTE.md`,
+          `names the library \`${one.library}\`, which is not in the scratchpad's package.json: add it there (\`bun add --cwd ${scratchpad} ${one.library}\`), or take it out of the note`
+        )
+    )
+    const problems = A.flatten([
+      perExperiment,
+      listing,
+      A.flatten(turnedOff),
+      sharedProblems,
+      unaccounted,
+      undeclared,
+      unlocked,
+      A.flatten(configs),
+      scripts
+    ])
+    const structure = A.isArrayNonEmpty(problems)
+      ? A.prepend<ScratchFinding, ScratchFinding>(
+          problems,
+          ScratchFinding.cases.Refused.make({ problems: problems.length })
+        )
+      : A.of<ScratchFinding>(
+          ScratchFinding.cases.Kept.make({ experiments: state.experiments.length, dependencies: declared.length })
+        )
+    // The type-checker runs on an empty scratchpad too: its own configuration files are in the project.
+    const typed = yield* types
+    return A.append<ScratchFinding, ScratchFinding>(
+      structure,
+      typed.code === 0
+        ? ScratchFinding.cases.Typed.make({ experiments: state.experiments.length })
+        : ScratchFinding.cases.TypeErrors.make({ output: typed.output })
+    )
+  })
+)
 
 /**
  * `scratch graduate` and `scratch drop`: the experiment's folder is deleted, the libraries only it named leave the
@@ -1083,77 +1126,95 @@ export const scratchCheck = Effect.fn("Scratch.scratchCheck")(function* (types: 
  *
  * @category rules
  */
-export const scratchEnd = Effect.fn("Scratch.scratchEnd")(function* (
-  options: { readonly name: string; readonly to: O.Option<string>; readonly learned: string },
-  install: Install
-) {
-  const repo = yield* Repo
-  const state = yield* reading()
-  const slug = options.name
-  const where = `${scratchpad}/experiments/${slug}`
-  const experiment = A.findFirst(state.experiments, (one) => one.slug === slug)
-  if (O.isNone(experiment)) {
-    return yield* refuse(
-      where,
-      `${where} is not there. Open: ${
-        state.experiments.length === 0
-          ? "none"
-          : A.join(
-              A.map(state.experiments, (one) => one.slug),
-              ", "
-            )
-      }`
-    )
-  }
-  const learned = Str.trim(Str.replace(/\s+/g, " ")(options.learned))
-  if (learned === "") {
-    return yield* refuse(where, "say what was learned, in one line (--learned): it is all that stays of the experiment")
-  }
-  const to = O.map(options.to, (path) => repo.relative(repo.resolve(path), repo.root))
-  if (O.isSome(to)) {
-    const target = repo.join(repo.root, to.value)
-    const inside =
-      to.value === scratchpad || Str.startsWith(`${scratchpad}/`)(to.value) || Str.startsWith("..")(to.value)
-    if (inside || /\s/.test(to.value) || !(yield* repo.exists(target))) {
+export const scratchEnd: {
+  (
+    install: Install
+  ): (options: {
+    readonly name: string
+    readonly to: O.Option<string>
+    readonly learned: string
+  }) => Effect.Effect<ReadonlyArray<ScratchFinding>, RepoError, Repo>
+  (
+    options: { readonly name: string; readonly to: O.Option<string>; readonly learned: string },
+    install: Install
+  ): Effect.Effect<ReadonlyArray<ScratchFinding>, RepoError, Repo>
+} = dual(
+  2,
+  Effect.fn("Scratch.scratchEnd")(function* (
+    options: { readonly name: string; readonly to: O.Option<string>; readonly learned: string },
+    install: Install
+  ): Effect.fn.Return<ReadonlyArray<ScratchFinding>, RepoError, Repo> {
+    const repo = yield* Repo
+    const state = yield* reading()
+    const slug = options.name
+    const where = `${scratchpad}/experiments/${slug}`
+    const experiment = A.findFirst(state.experiments, (one) => one.slug === slug)
+    if (O.isNone(experiment)) {
       return yield* refuse(
-        to.value,
-        `an experiment graduates to where its code now is: a file or folder of this repository outside the scratchpad, with no space in its path. ${to.value} is not one. Move the code first, then graduate`
+        where,
+        `${where} is not there. Open: ${
+          state.experiments.length === 0
+            ? "none"
+            : A.join(
+                A.map(state.experiments, (one) => one.slug),
+                ", "
+              )
+        }`
       )
     }
-  }
-  const ending = O.match(to, {
-    onNone: () => Ending.cases.Dropped.make({}),
-    onSome: (path) => Ending.cases.Graduated.make({ to: path })
+    const learned = Str.trim(Str.replace(/\s+/g, " ")(options.learned))
+    if (learned === "") {
+      return yield* refuse(
+        where,
+        "say what was learned, in one line (--learned): it is all that stays of the experiment"
+      )
+    }
+    const to = O.map(options.to, (path) => repo.relative(repo.resolve(path), repo.root))
+    if (O.isSome(to)) {
+      const target = repo.join(repo.root, to.value)
+      const inside =
+        to.value === scratchpad || Str.startsWith(`${scratchpad}/`)(to.value) || Str.startsWith("..")(to.value)
+      if (inside || /\s/.test(to.value) || !(yield* repo.exists(target))) {
+        return yield* refuse(
+          to.value,
+          `an experiment graduates to where its code now is: a file or folder of this repository outside the scratchpad, with no space in its path. ${to.value} is not one. Move the code first, then graduate`
+        )
+      }
+    }
+    const ending = O.match(to, {
+      onNone: () => Ending.cases.Dropped.make({}),
+      onSome: (path) => Ending.cases.Graduated.make({ to: path })
+    })
+    const day = yield* today
+    const ended = Ended.make({ day, name: slug, ending, learned })
+
+    // The libraries only this experiment named go with it.
+    const own = O.match(experiment.value.note, { onNone: () => A.empty<string>(), onSome: (note) => note.libraries })
+    const librariesOf = (note: O.Option<Note>): ReadonlyArray<string> =>
+      O.match(note, { onNone: () => A.empty<string>(), onSome: (found) => found.libraries })
+    const others = A.flatMap(state.experiments, (one) => (one.slug === slug ? [] : librariesOf(one.note)))
+    const leaving = A.filter(own, (library) => !A.contains(others, library))
+    const without = (entries: ReadonlyArray<readonly [string, string]>) =>
+      A.filter(entries, ([key]) => !A.contains(leaving, key))
+    const manifestText = withBlock(withBlock(state.manifestText, "dependencies", without), "devDependencies", without)
+    const removed = manifestText !== state.manifestText
+    if (removed) yield* repo.write(state.manifestFile, manifestText)
+
+    const files = A.filter(experiment.value.paths, (path) => !ownState(path) && /\.[A-Za-z0-9]+$/.test(path)).length
+    yield* repo.remove(experiment.value.folder)
+    const logFile = repo.join(state.dir, "LOG.md")
+    const hasLog = yield* repo.exists(logFile)
+    const log = hasLog ? yield* repo.text(logFile) : "# What the experiments taught\n\n"
+    yield* repo.write(logFile, `${Str.endsWith("\n")(log) ? log : `${log}\n`}${logLine(ended)}\n`)
+    if (removed) {
+      const installed = yield* install
+      if (installed.code !== 0) {
+        return yield* refuse(
+          "bun install",
+          `${where} is deleted and logged, and ${A.join(leaving, ", ")} is out of the scratchpad's package.json, but \`bun install\` did not finish:\n${installed.output}`
+        )
+      }
+    }
+    return A.of<ScratchFinding>(ScratchFinding.cases.Over.make({ ended, files, libraries: removed ? leaving : [] }))
   })
-  const day = yield* today
-  const ended = Ended.make({ day, name: slug, ending, learned })
-
-  // The libraries only this experiment named go with it.
-  const own = O.match(experiment.value.note, { onNone: () => A.empty<string>(), onSome: (note) => note.libraries })
-  const librariesOf = (note: O.Option<Note>): ReadonlyArray<string> =>
-    O.match(note, { onNone: () => A.empty<string>(), onSome: (found) => found.libraries })
-  const others = A.flatMap(state.experiments, (one) => (one.slug === slug ? [] : librariesOf(one.note)))
-  const leaving = A.filter(own, (library) => !A.contains(others, library))
-  const without = (entries: ReadonlyArray<readonly [string, string]>) =>
-    A.filter(entries, ([key]) => !A.contains(leaving, key))
-  const manifestText = withBlock(withBlock(state.manifestText, "dependencies", without), "devDependencies", without)
-  const removed = manifestText !== state.manifestText
-  if (removed) yield* repo.write(state.manifestFile, manifestText)
-
-  const files = A.filter(experiment.value.paths, (path) => !ownState(path) && /\.[A-Za-z0-9]+$/.test(path)).length
-  yield* repo.remove(experiment.value.folder)
-  const logFile = repo.join(state.dir, "LOG.md")
-  const hasLog = yield* repo.exists(logFile)
-  const log = hasLog ? yield* repo.text(logFile) : "# What the experiments taught\n\n"
-  yield* repo.write(logFile, `${Str.endsWith("\n")(log) ? log : `${log}\n`}${logLine(ended)}\n`)
-  if (removed) {
-    const installed = yield* install
-    if (installed.code !== 0) {
-      return yield* refuse(
-        "bun install",
-        `${where} is deleted and logged, and ${A.join(leaving, ", ")} is out of the scratchpad's package.json, but \`bun install\` did not finish:\n${installed.output}`
-      )
-    }
-  }
-  return A.of<ScratchFinding>(ScratchFinding.cases.Over.make({ ended, files, libraries: removed ? leaving : [] }))
-})
+)
