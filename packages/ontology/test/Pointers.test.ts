@@ -55,7 +55,7 @@ const person = "packages/access/contract/src/People/Person.read.ts#Person"
 const auditTrail = "packages/access/contract/src/Activity/AuditTrail.read.ts#AuditTrail"
 const agentRun = "packages/kernel/src/AgentRun.schema.ts#AgentRun"
 const organizationChoice = "packages/access/contract/src/Session/SessionState.read.ts#OrganizationChoice"
-const modelCallPurpose = "packages/usage/contract/src/Allowance/ModelCall.payload.ts#ModelCallPurpose"
+const modelCallPurpose = "packages/usage/contract/src/Allowance/values/ModelCallPurpose.value.ts#ModelCallPurpose"
 const membership = "packages/access/contract/src/Session/SessionState.read.ts#Membership"
 
 /** A mark as the reader reads it in a field's key annotations: the helper's object, put on a throwaway schema. */

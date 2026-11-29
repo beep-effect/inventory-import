@@ -1,6 +1,6 @@
 // Two organizations and five people, as the app's seed has them, for the tests over the in-memory twins.
 import type { AccessSeed, MemoryMembership } from "@inventory/access-model/Access.memory"
-import { AccountEmail } from "@inventory/access-contract/Session/SessionState.read"
+import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { MemberDirectory } from "@inventory/access-model/Session/MemberDirectory.port"
 import { CurrentActor } from "@inventory/kernel/Actor"
 import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"

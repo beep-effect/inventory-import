@@ -3,10 +3,10 @@
 // is null on the wire and none in code, and the email an admin types is the lookup key.
 import { describe, expect, it } from "@effect/vitest"
 import { AuditTrail } from "@inventory/access-contract/Activity/AuditTrail.read"
-import { AddPerson, AddPersonProblem, ChangeRole, EmailToFind } from "@inventory/access-contract/People/People.payload"
+import { AddPerson, AddPersonProblem, ChangeRole } from "@inventory/access-contract/People/People.payload"
+import { EmailToFind } from "@inventory/access-contract/People/values/EmailToFind.value"
 import { Person } from "@inventory/access-contract/People/Person.read"
 import {
-  AccountEmail,
   actorOfSession,
   OrganizationChoice,
   SessionState,
@@ -14,6 +14,7 @@ import {
   SignInFeatures,
   TestAccount
 } from "@inventory/access-contract/Session/SessionState.read"
+import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Arbitrary from "effect/Arbitrary"

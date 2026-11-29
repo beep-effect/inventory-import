@@ -6,10 +6,10 @@
  */
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
-import { AccountEmail } from "@inventory/access-contract/Session/SessionState.read"
+import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { UserId } from "@inventory/kernel/Ids"
 import { DisplayName } from "@inventory/kernel/Text"
-import { EmailToFind } from "@inventory/access-contract/People/People.payload"
+import { EmailToFind } from "@inventory/access-contract/People/values/EmailToFind.value"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import { MemoryAccount } from "./internal/memory.ts"
 import * as Layer from "effect/Layer"

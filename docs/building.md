@@ -209,7 +209,7 @@ to `AI_MODEL` in `wrangler.jsonc`, and `AI_MODEL` in `.dev.vars` can override it
 `/api/v1/system/status`; do not hardcode a model name. One retry policy, `ModelPolicy` in `@beep/openrouter`: never add another; end every AI
 feature with `answeredByRules(...)` and show `answeredBy` on screen. **Every model call takes one call from the day's
 allowance first** (`ModelAllowanceGateway.take(purpose)` from `@inventory/usage-contract/Allowance/ModelAllowance.port`, before the
-call): a new model feature adds its purpose to `ModelCallPurpose` (`@inventory/usage-contract/Allowance/ModelCall.payload`), and when the allowance is used up it says so and its rules
+call): a new model feature adds its purpose to `ModelCallPurpose` (`@inventory/usage-contract/Allowance/values/ModelCallPurpose.value`), and when the allowance is used up it says so and its rules
 answer, as the table assistant does (`packages/catalog/model/src/Assistant/Assistant.handler.ts`).
 
 ## Comments and documentation
