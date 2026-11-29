@@ -2,7 +2,7 @@
 status: open
 started: 2026-11-29
 template: screen
-libraries: 
+libraries: @tanstack/react-form
 ---
 
 # effect-tanstack-react-form
@@ -11,8 +11,83 @@ What is the smallest layer that joins `@tanstack/react-form` to Effect 4 (Schema
 so that a form here is declared from one schema, and what of Lucas Barake's `make-form-options.ts` (Effect 3) does
 it still need?
 
-Asked by Benjamin, 2026-11-29, before any screen moves to TanStack Form. `index.ts` is the start he left: the old
-file's `Paths` type.
+Asked by Benjamin, 2026-11-29, before any screen moves to TanStack Form.
+
+## What is here
+
+- `Form.ts`: the layer, with no React in it. `makeForms(words).make({ boxes, schema, submit, refused })` gives a
+  form's definition: `blank` (the boxes it opens with), `read` (what was typed into what is sent, or every
+  problem), `options` (TanStack's, with the house rule for when a box shows its problem), `submit` (an `Atom.fn`),
+  `onSubmit`, `refusal` (a failure as `Problems`) and `put`. `formState(form)` is a form's state as an atom.
+- `Form.screen.tsx`: the React half. `createFormHook` bound to the kit's boxes (`TextBox`, `LongTextBox`,
+  `ChoiceBox`, `SwitchBox`, `FormProblem`, `SubmitButton`), and `use`, which opens a defined form on a screen.
+- `ItemEdit.form.ts`: the item editor declared from schemas. `ItemBoxes` holds the eleven boxes, their blanks and
+  every rule; `ItemEditForm` reads them into the contract's `ItemEdit`.
+- `ItemEditor.atoms.ts`, `ItemEditor.screen.tsx`: one stored item, a server that refuses three ways, and the form
+  on screen with the save shown at once and "Edit again".
+- `ItemEdit.test.ts`: 13 tests, on Node.
+
+## What was found by building
+
+1. **The old file is gone in full.** `validateWithSchema`, the `Paths` type and the `Match` over three validator
+   keys have no successor. `S.toStandardSchemaV1(schema)` goes into `validators.onDynamic` with no cast: the
+   mismatch others cast around does not show when the form's values are the codec's encoded side.
+2. **A rule across two boxes is said only after every box passes, unless it is written as a check of the whole
+   form.** With a codec in each field, "a discontinued item cannot be active" stayed silent while the cost was
+   wrong. So `ItemBoxes` is a struct of plain boxes with one check for each rule, each naming its box
+   (`rule("unitCost", ...)`): all eight are said at once, as `readItemForm` says them. The test holds the two
+   equal: the same six sentences for the same bad form, and the same edit on the wire for a good one.
+3. **The codec's other direction replaces `formOf`.** Encoding a stored `ItemEdit` through `ItemEditForm` gives its
+   boxes ("12.50" comes back "12.5"), which is the forty lines of `ItemEditor.state.ts` that open a form.
+4. **TanStack types each slot's errors from that slot's validator**, so `setErrorMap({ onSubmit: ... })` refuses a
+   refusal. The layer writes past that type in one place (`putProblems`). The route TanStack documents, doing the
+   write inside `validators.onSubmitAsync` and returning `{ form, fields }`, keeps the type and was not taken: it
+   makes the save a validation, and it cannot mark a form that is only now opening.
+5. **`setErrorMap` puts a problem only on a box the form has drawn**, and drops the rest without a word. The layer
+   says a problem with no box of the form (`shownOn`); a test holds it.
+6. **A form opened on a refusal** gets its marks from the form's `onMount` listener, under `onServer`. The boxes are
+   registered by then, and TanStack clears the mark as the box is corrected, before the next Save.
+7. **`isDirty` is against what the form opened with**, so a form opened by "Edit again" reads "Nothing changed"
+   though it differs from what is stored. A screen that wants "differs from stored" compares the values itself.
+8. **The submit's Effect may ask for the registry** (`AtomRegistry`), which is how the save shown at once writes
+   the row, closes the editor and forks the server's answer. Its failure type is then written by hand on `submit`:
+   the Effect itself never fails, and `refused` is typed from it.
+9. **Two copies of React.** `bun add --cwd scratchpad @tanstack/react-form` installs `react`, `react-dom` and
+   `scheduler` under `scratchpad/node_modules` for the peer dependency, and the page fails with "Invalid hook
+   call". Deleting those three folders after an install mends it here; `resolve.dedupe` in the scratchpad's Vite
+   file would mend it for good, and a package of the workspace does not have the problem.
+10. **A generic `use`** keeps TanStack's field paths: `itemForm.use({ initial })` returns a form whose
+    `<form.AppField name="...">` is checked against the boxes.
+
+## What was seen on screen
+
+Headless browser, `bun run scratch:serve experiments/effect-tanstack-react-form`, 2026-11-29.
+
+- Edit item: eleven boxes open on the stored item. Typed "abc" in Unit cost, cleared Quantity on hand, typed
+  2026-03-04 in Discontinued on: no box was marked, and the line under the form read "Changed, not saved" (read
+  from the atom over TanStack's store).
+- Save item: three problems at once, on Unit cost, Quantity on hand and Active ("A discontinued item cannot be
+  active..."). The stored item was unchanged.
+- Typed 12.50 in Unit cost: its problem went as it was typed; the other two stayed. Corrected those: none left.
+- Name "Taken", Save item: the form closed, then "Taken was not saved. 1 box needs a change." with the stored item
+  as before. Edit again: the form opened on what was typed (Quantity on hand 8), Name marked "Taken is another
+  item's name. Give this one its own." Typing a new name cleared it before any Save.
+- Description "a < b", Save item: the row read Pine Foam Insert, Unit cost 12.5, Quantity on hand 8, "Saving";
+  then not saved. Edit again: Description marked "Description holds an angle bracket. Take it out."
+- Quantity on hand 200000, Save item: "It may not have gone through. Reload the page..." in the alert, and above
+  the boxes ("Not saved") after Edit again.
+- Quantity on hand 9, Save item: the row read 9, "Foam insert, pine", revision 4, "Stored".
+
+Not seen: a second person's save in between (the notice above the form), a form with an array of boxes (vendors),
+the kit's dialog around the form, the dark theme.
+
+## Left open, Benjamin's
+
+- **A rule's place.** Finding 2 makes each box's rule a check of the whole form. A codec in each field
+  (`CountBox`, `CostBox`) reads better and could be shared between forms, at the price of rules across boxes being
+  said second. The experiment chose "all at once", as decided in round two.
+- **`formState` for more than one form.** It is keyed by the form, so two open forms have two atoms; nothing names
+  "the item editor's form" from outside React. No screen needs that yet.
 
 ## What was found before building
 
@@ -66,5 +141,24 @@ Benjamin chose; the agent recommended the same each time.
   tagged failure is the form's own message through `sayError`, unless the definition maps that tag to a field
   path the compiler checks. A path that matches no box becomes the form's message. Not chosen: every tag mapped by
   hand; everything as one message.
+
+### Round three, 2026-11-29
+
+- **Where it lives afterwards.** A new package, `@inventory/form`, of the ui-system family, at
+  `packages/foundation/ui-system/form` beside the kit once the kit has moved to `packages/foundation/ui-system/ui`
+  (its own pull request, the first step of `goals/forms`; `@inventory/review` stays where it is): `Form.make`, the bridge atoms, the form contexts and the bound field components. It never
+  imports `sayError`: a context's web package builds its forms from a factory handed the words once. It is the one
+  place the lint lets TanStack's store in. So the experiment keeps the words injected. Not chosen: the engine in
+  `@inventory/client` and the fields in `@inventory/ui`; all of it in `@inventory/ui`; deciding later.
+- **"Edit again" after a refused save.** The save stays optimistic and the toast stays. "Edit again" opens the
+  editor on what the person typed with each refused box already marked with its reason; someone else's save keeps
+  its notice above the form. Not chosen: as today, no marks; waiting for the server with the dialog open.
+- **What a form opens with.** Each box's blank is a constructor default on the schema of the typed values (SF-5),
+  so a form for a new record opens with nothing passed; an edit passes what differs, checked against the typed
+  side: `itemForm.use({ initial: formOf(item) })`. Not chosen: every value written out; the stored record passed
+  and encoded.
+- **Afterwards.** A pull request with the experiment and this note, the design and what was seen on screen, and a
+  draft of `goals/forms` (the package, the five forms smallest first, then the kit's react-hook-form `form.tsx`
+  removed). No real screen changes before Benjamin has read it.
 
 This replaces decision A4 of `explorations/ideal-architecture/DECISIONS.md` for react-hook-form, recorded there.
