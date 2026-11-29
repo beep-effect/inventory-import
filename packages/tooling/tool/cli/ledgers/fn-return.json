@@ -63,7 +63,7 @@
   "packages/catalog/model/src/Answer/Answerer.port.ts": 2,
   "packages/catalog/model/src/Answer/ModelAllowance.port.ts": 1,
   "packages/catalog/model/src/Assistant/Assistant.handler.ts": 2,
-  "packages/catalog/model/src/Catalog.memory.ts": 33,
+  "packages/catalog/model/src/Catalog.memory.ts": 6,
   "packages/catalog/model/src/Import/Import.transition.ts": 3,
   "packages/catalog/model/src/Import/ImportStatus.view.ts": 1,
   "packages/catalog/model/src/Import/Imports.handler.ts": 27,

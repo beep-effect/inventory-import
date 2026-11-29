@@ -41,7 +41,7 @@
   "packages/catalog/model/src/Answer/Answerer.port.ts": 5,
   "packages/catalog/model/src/Answer/ModelAllowance.port.ts": 2,
   "packages/catalog/model/src/Assistant/AssistantLog.port.ts": 1,
-  "packages/catalog/model/src/Catalog.memory.ts": 35,
+  "packages/catalog/model/src/Catalog.memory.ts": 10,
   "packages/catalog/model/src/Import/ImportStore.port.ts": 1,
   "packages/catalog/model/src/Item/ItemStore.port.ts": 1,
   "packages/catalog/model/src/Suggestion/SuggestionStore.port.ts": 1,
