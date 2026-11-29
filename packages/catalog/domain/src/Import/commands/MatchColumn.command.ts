@@ -18,12 +18,12 @@ import {
   ConfirmedSince,
   ImportNotFound,
   MatchedSince,
-  NoImportThere,
   NotOpen,
-  NotPermitted
+  NotPermitted,
+  requireOpenImport
 } from "../Import.rejection.ts"
 import type { OpenImportRefusal } from "../Import.rejection.ts"
-import * as ImportState from "../Import.state.ts"
+import type * as ImportState from "../Import.state.ts"
 
 /**
  * **Details**
@@ -74,15 +74,11 @@ export const decide: {
 } = dual(
   2,
   Effect.fn("Import.MatchColumn")(function* (
-    s: ImportState.State,
+    before: ImportState.State,
     cmd: Command
   ): Effect.fn.Return<Decided, Refusal, CurrentActor> {
     const actor = yield* CurrentActor
-    if (actor.role === "viewer") return yield* NotPermitted.make({ required: "editor" })
-    if (ImportState.guards.Unstaged(s) || actor.organizationId !== s.organizationId) {
-      return yield* ImportNotFound.make({ reason: NoImportThere })
-    }
-    if (!ImportState.guards.Open(s)) return yield* NotOpen.make({})
+    const s = yield* requireOpenImport({ state: before, actor })
     if (cmd.opening !== s.confirms) return yield* ConfirmedSince.make({})
     if (cmd.saw !== s.matching) return yield* MatchedSince.make({ matching: s.matching })
     // Every field reads this already, by its heading or by hand: nothing is recorded, and nothing is taken back.

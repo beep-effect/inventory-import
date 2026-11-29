@@ -5,8 +5,11 @@
  */
 import * as Domain from "@alchemy.run/domain"
 import { Role } from "@inventory/kernel/Role"
+import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
+import type { Actor } from "../Actor/Actor.context.ts"
 import { Change } from "../values/Change.value.ts"
+import * as ImportState from "./Import.state.ts"
 
 /**
  * **Details**
@@ -98,3 +101,31 @@ export class MatchedSince extends Domain.Rejection(
 
 /** Refusals shared by commands that require an editor and an open import in their organization. */
 export type OpenImportRefusal = ImportNotFound | NotOpen | NotPermitted
+
+type ImportAccess = {
+  readonly state: ImportState.State
+  readonly actor: Pick<Actor, "role" | "organizationId">
+}
+type OwnedImport = Exclude<ImportState.State, ImportState.Unstaged>
+type OwnedImportRefusal = ImportNotFound | NotPermitted
+
+/** Require an editor before checking that the import belongs to their organization. */
+export const requireOwnedImport = Effect.fn("Import.requireOwnedImport")(function* ({
+  state,
+  actor
+}: ImportAccess): Effect.fn.Return<OwnedImport, OwnedImportRefusal> {
+  if (actor.role === "viewer") return yield* NotPermitted.make({ required: "editor" })
+  if (ImportState.guards.Unstaged(state) || actor.organizationId !== state.organizationId) {
+    return yield* ImportNotFound.make({ reason: NoImportThere })
+  }
+  return state
+})
+
+/** Require an owned import that is still open for review. */
+export const requireOpenImport = Effect.fn("Import.requireOpenImport")(function* (
+  access: ImportAccess
+): Effect.fn.Return<ImportState.Open, OpenImportRefusal> {
+  const state = yield* requireOwnedImport(access)
+  if (!ImportState.guards.Open(state)) return yield* NotOpen.make({})
+  return state
+})

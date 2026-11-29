@@ -10,9 +10,9 @@ import { CurrentActor } from "../../Actor/Actor.context.ts"
 import { Session } from "../../Actor/Session.middleware.ts"
 import { Change } from "../../values/Change.value.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
-import { ImportNotFound, NoImportThere, NotOpen, NotPermitted, ReviewMovedOn } from "../Import.rejection.ts"
+import { ImportNotFound, NotOpen, NotPermitted, ReviewMovedOn, requireOpenImport } from "../Import.rejection.ts"
 import type { OpenImportRefusal } from "../Import.rejection.ts"
-import * as ImportState from "../Import.state.ts"
+import type * as ImportState from "../Import.state.ts"
 import * as ImportRemoved from "../events/ImportRemoved.event.ts"
 
 /**
@@ -78,15 +78,11 @@ export const decide: {
 } = dual(
   2,
   Effect.fn("Import.RemoveImport")(function* (
-    s: ImportState.State,
+    before: ImportState.State,
     cmd: Command
   ): Effect.fn.Return<Decided, Refusal, CurrentActor> {
     const actor = yield* CurrentActor
-    if (actor.role === "viewer") return yield* NotPermitted.make({ required: "editor" })
-    if (ImportState.guards.Unstaged(s) || actor.organizationId !== s.organizationId) {
-      return yield* ImportNotFound.make({ reason: NoImportThere })
-    }
-    if (!ImportState.guards.Open(s)) return yield* NotOpen.make({})
+    const s = yield* requireOpenImport({ state: before, actor })
     if (cmd.seen !== s.changes) return yield* ReviewMovedOn.make({ last: s.changes })
     if (s.inForce !== 0 || s.standing !== 0) return yield* HasItemsInForce.make({})
     return [ImportRemoved.Event.make({ change: s.changes + 1, by: actor.memberId })]

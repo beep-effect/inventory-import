@@ -5,7 +5,6 @@
  * @packageDocumentation
  */
 import * as Domain from "@alchemy.run/domain"
-import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as S from "effect/Schema"
@@ -22,15 +21,16 @@ import {
   NoImportThere,
   NotOpen,
   NotPermitted,
-  ReviewMovedOn
+  ReviewMovedOn,
+  requireOpenImport
 } from "../../Import/Import.rejection.ts"
-import * as ImportState from "../../Import/Import.state.ts"
 import { Change } from "../../values/Change.value.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
 import { Step } from "../../values/Step.value.ts"
 import { UNDO_LABEL } from "../../values/Label.value.ts"
 import { DecidedBeforeTheConfirm, GroupedAfter, NotYourStep } from "../Review.rejection.ts"
 import type { ReviewRefusal } from "../Review.rejection.ts"
+import { replyToGroup } from "../ReviewReply.rules.ts"
 
 /**
  * **Details**
@@ -103,15 +103,11 @@ export const decide: {
 } = dual(
   2,
   Effect.fn("UndoingGroup.decide")(function* (
-    { life, group }: Reads,
+    { life: read, group }: Reads,
     cmd: Command
   ): Effect.fn.Return<Decided, Refusal, CurrentActor> {
     const actor = yield* CurrentActor
-    if (actor.role === "viewer") return yield* NotPermitted.make({ required: "editor" })
-    if (ImportState.guards.Unstaged(life.state) || actor.organizationId !== life.state.organizationId) {
-      return yield* ImportNotFound.make({ reason: NoImportThere })
-    }
-    if (!ImportState.guards.Open(life.state)) return yield* NotOpen.make({})
+    const life = { state: yield* requireOpenImport({ state: read.state, actor }), record: read.record }
     if (cmd.opening !== life.state.confirms) return yield* ConfirmedSince.make({})
     if (!GroupState.guards.Decided(group.state)) return yield* NotYourStep.make({})
     // A group instance belongs to one import of one organization, for good.
@@ -160,21 +156,4 @@ export const decide: {
  * @category behavior
  * @since 0.0.0
  */
-export const reply: {
-  (
-    events: ReadonlyArray<GroupUndone.Event | GroupCounted.Event>
-  ): (states: { readonly life: ImportState.State; readonly group: GroupState.State }) => { readonly change: Change }
-  (
-    states: { readonly life: ImportState.State; readonly group: GroupState.State },
-    events: ReadonlyArray<GroupUndone.Event | GroupCounted.Event>
-  ): { readonly change: Change }
-} = dual(
-  2,
-  (
-    _: { readonly life: ImportState.State; readonly group: GroupState.State },
-    events: ReadonlyArray<GroupUndone.Event | GroupCounted.Event>
-  ): { readonly change: Change } => ({
-    // 0 names no change, as everywhere in this model; the import's event names the change it counted.
-    change: A.reduce(events, 0, (change, event) => (S.is(GroupCounted.Event)(event) ? event.change : change))
-  })
-)
+export const reply = replyToGroup

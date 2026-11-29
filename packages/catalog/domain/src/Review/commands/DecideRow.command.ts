@@ -5,7 +5,6 @@
  * @packageDocumentation
  */
 import * as Domain from "@alchemy.run/domain"
-import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as S from "effect/Schema"
@@ -17,11 +16,10 @@ import {
   ConfirmedSince,
   ImportNotFound,
   MatchedSince,
-  NoImportThere,
   NotOpen,
-  NotPermitted
+  NotPermitted,
+  requireOpenImport
 } from "../../Import/Import.rejection.ts"
-import * as ImportState from "../../Import/Import.state.ts"
 import { Row } from "../../Row/Row.aggregate.ts"
 import * as RowState from "../../Row/Row.state.ts"
 import * as RowDecided from "../../Row/events/RowDecided.event.ts"
@@ -33,8 +31,9 @@ import { ImportKey } from "../../values/ImportKey.id.ts"
 import { Label } from "../../values/Label.value.ts"
 import { RowKey } from "../../values/RowKey.id.ts"
 import { Step } from "../../values/Step.value.ts"
-import { GroupedSince, UndoneSince, whose } from "../Review.rejection.ts"
+import { GroupedSince, requireRowOfImport, UndoneSince, whose } from "../Review.rejection.ts"
 import type { RowReviewRefusal } from "../Review.rejection.ts"
+import { replyToRow } from "../ReviewReply.rules.ts"
 
 /**
  * **Details**
@@ -213,22 +212,12 @@ export const decide: {
 } = dual(
   2,
   Effect.fn("Deciding.decide")(function* (
-    { life, row }: Reads,
+    { life: read, row }: Reads,
     cmd: Command
   ): Effect.fn.Return<Decided, Refusal, CurrentActor> {
     const actor = yield* CurrentActor
-    if (actor.role === "viewer") return yield* NotPermitted.make({ required: "editor" })
-    if (ImportState.guards.Unstaged(life.state) || actor.organizationId !== life.state.organizationId) {
-      return yield* ImportNotFound.make({ reason: NoImportThere })
-    }
-    if (!ImportState.guards.Open(life.state)) return yield* NotOpen.make({})
-    // A row instance belongs to one import of one organization, for good.
-    if (
-      !RowState.guards.Untouched(row.state) &&
-      (row.state.importId !== cmd.importId || row.state.organizationId !== life.state.organizationId)
-    ) {
-      return yield* ImportNotFound.make({ reason: NoImportThere })
-    }
+    const life = { state: yield* requireOpenImport({ state: read.state, actor }), record: read.record }
+    yield* requireRowOfImport({ row: row.state, importId: cmd.importId, organizationId: life.state.organizationId })
     // The same press sent again: the row holds this very act already, and it is written once. Its sender is answered
     // as the first time, with nothing new, whatever landed on the import between the two sendings: a confirm and a
     // reopening, or an act on a group, which the copy cannot have seen (2026-11-22, by the rule on a press from a
@@ -378,21 +367,4 @@ export const decide: {
  * @category behavior
  * @since 0.0.0
  */
-export const reply: {
-  (
-    events: ReadonlyArray<RowDecided.Event | ActCounted.Event>
-  ): (states: { readonly life: ImportState.State; readonly row: RowState.State }) => { readonly change: Change }
-  (
-    states: { readonly life: ImportState.State; readonly row: RowState.State },
-    events: ReadonlyArray<RowDecided.Event | ActCounted.Event>
-  ): { readonly change: Change }
-} = dual(
-  2,
-  (
-    _: { readonly life: ImportState.State; readonly row: RowState.State },
-    events: ReadonlyArray<RowDecided.Event | ActCounted.Event>
-  ): { readonly change: Change } => ({
-    // 0 names no change, as everywhere in this model; the import's event names the change it counted.
-    change: A.reduce(events, 0, (change, event) => (S.is(ActCounted.Event)(event) ? event.change : change))
-  })
-)
+export const reply = replyToRow
