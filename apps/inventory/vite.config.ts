@@ -8,10 +8,8 @@ import tailwindcss from "@tailwindcss/vite"
 import react from "@vitejs/plugin-react"
 import compression from "compression"
 import { visualizer } from "rollup-plugin-visualizer"
-import type { Connect, Plugin, PluginOption } from "vite"
+import type { Plugin, PluginOption } from "vite"
 import { defineConfig, loadEnv } from "vite"
-
-import { unsafeAssert } from "@beep/unsafe-assert"
 
 import { reachableSources } from "./scripts/reachable-sources.mjs"
 
@@ -64,14 +62,9 @@ const buildSettings = (mode: string): BuildSettings => {
 const compressPreview = (settings: BuildSettings): Plugin => ({
   name: "inventory:compress-preview",
   configurePreviewServer(server) {
-    // Typed for Express, which hands it the same Node request and response as Vite's server does.
+    // Typed for Node's request and response by packages/patches/types-compression (its own typings name Express's).
     if (settings.previewCompression) {
-      server.middlewares.use(
-        unsafeAssert<Connect.NextHandleFunction>(
-          compression(),
-          "Compression only uses the Node request and response operations supplied by Vite Connect; its declarations unnecessarily require Express request extensions."
-        )
-      )
+      server.middlewares.use(compression())
     }
   }
 })
