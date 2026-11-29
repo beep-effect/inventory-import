@@ -15,11 +15,13 @@ import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as Schedule from "effect/Schedule"
 import * as S from "effect/Schema"
 
 import { vi } from "vitest"
 
-import type { ChunkLoad } from "@inventory/client/Chunk"
+import { throwInTest } from "@beep/test-throw"
+
 import { ChunkNotLoaded } from "@inventory/client/Chunk"
 import { FileMoved } from "@inventory/client/File"
 
@@ -50,10 +52,6 @@ type CsvChunk = "built" | "missing" | "broken"
 const failing = (reason: unknown) =>
   new Response(new ReadableStream({ start: (controller) => controller.error(reason) }))
 
-/** The CSV chunk as the worker meets it when it did not load: asking for it rejects, as a failed fetch does. */
-const missingCsv: ChunkLoad<ArrayBuffer> = () =>
-  failing(new DOMException("Failed to fetch dynamically imported module", "NetworkError")).arrayBuffer()
-
 /** Starts a fresh worker with the CSV chunk as `csv` says, hands it `file`, and answers what it posted but progress. */
 const readIn = Effect.fn("test.readIn")(function* (input: {
   readonly csv: CsvChunk
@@ -63,7 +61,11 @@ const readIn = Effect.fn("test.readIn")(function* (input: {
   vi.resetModules()
   if (input.csv === "built") vi.doUnmock("../src/internal/spreadsheet/csv.ts")
   // The CSV chunk as the worker meets it when it did not load or breaks: `read.ts` takes `readCsv` and `pieceChars`.
-  else if (input.csv === "missing") vi.doMock("../src/internal/spreadsheet/csv.ts", missingCsv)
+  else if (input.csv === "missing")
+    // Asking for the chunk rejects, as a failed fetch does.
+    vi.doMock("../src/internal/spreadsheet/csv.ts", () =>
+      throwInTest(new DOMException("Failed to fetch dynamically imported module", "NetworkError"))
+    )
   else
     vi.doMock("../src/internal/spreadsheet/csv.ts", () => ({
       pieceChars: 256 * 1024,
@@ -74,8 +76,13 @@ const readIn = Effect.fn("test.readIn")(function* (input: {
   const onmessage = A.last(scope.handlers).pipe(O.filter(P.isFunction))
   assertTrue(O.isSome(onmessage), "the worker's module set no self.onmessage")
   onmessage.value({ data: request })
-  yield* Effect.sleep("200 millis")
-  return A.filter(scope.posted, (message): message is ReadMessage => !ReadMessage.$is("Progress")(message))
+  // Until the worker has said how the read ended, for at most ten seconds: a fixed wait is too short on a busy machine.
+  const said = Effect.sync(() =>
+    A.filter(scope.posted, (message): message is ReadMessage => !ReadMessage.$is("Progress")(message))
+  )
+  return yield* said.pipe(
+    Effect.repeat({ until: A.isReadonlyArrayNonEmpty, schedule: Schedule.spaced("50 millis"), times: 200 })
+  )
 })
 
 /** The one message the worker posted, which must be of `tag`. */
