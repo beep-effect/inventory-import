@@ -242,11 +242,13 @@ export type SettingSource = typeof SettingSource.Type
 export const production = { hostname: "inventory.beep-effect.com", zone: "beep-effect.com" } as const
 
 /** Production's own address: the real host name on its zone, and no other. */
-const ProductionAddress = S.Struct({
-  at: S.tag("hostname"),
-  hostname: S.tag(production.hostname).pipe(S.annotateKey({ description: "The address people open" })),
-  zone: S.tag(production.zone).pipe(S.annotateKey({ description: "The zone the host name is on" }))
-}).pipe($I.annoteSchema("ProductionAddress", { description: "Production's host name on its zone" }))
+class ProductionAddress extends S.Opaque<ProductionAddress, { readonly brand: unique symbol }>()(
+  S.Struct({
+    at: S.tag("hostname"),
+    hostname: S.tag(production.hostname).pipe(S.annotateKey({ description: "The address people open" })),
+    zone: S.tag(production.zone).pipe(S.annotateKey({ description: "The zone the host name is on" }))
+  }).pipe($I.annoteSchema("ProductionAddress", { description: "Production's host name on its zone" }))
+) {}
 
 /** A variable of the deploying process that a stage reads at deploy, named once here. */
 const fromVariable = <const Name extends string>(variable: Name, description: string) =>
