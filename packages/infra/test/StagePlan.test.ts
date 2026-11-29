@@ -1,5 +1,9 @@
-// What each stage gets, held to Benjamin's decisions: production alone has the real address and a model key and is
-// never seeded; a name that is no stage of this app is refused, so a deploy without --stage stops.
+/**
+ * What each stage gets, held to Benjamin's decisions: production alone has the real address and a model key and is
+ * never seeded; a name that is no stage of this app is refused, so a deploy without --stage stops.
+ *
+ * @packageDocumentation
+ */
 import { describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
