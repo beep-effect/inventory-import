@@ -26,7 +26,7 @@ import * as React from "react"
 import { toast } from "sonner"
 
 import { AddPerson as AddPersonCommand, ChangeRole } from "@inventory/access-contract/People/People.payload"
-import { Person } from "@inventory/access-contract/People/Person.read"
+import { Person } from "@inventory/access-contract/People/values/Person.value"
 import type { NotSentElsewhere } from "@inventory/client/MemberAtoms"
 import { ofMember } from "@inventory/client/MemberAtoms"
 import { optimisticChange, optimisticWrite, shown } from "@inventory/client/OptimisticAtoms"

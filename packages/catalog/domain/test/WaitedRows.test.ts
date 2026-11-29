@@ -21,29 +21,26 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
-import type { DecidedSince } from "@inventory/catalog-contract/Import/Decision.payload"
-import {
-  ConfirmRequest,
-  DecisionDelta,
-  RowDecisionFlags,
-  SaveRequest,
-  decisionFromFlags
-} from "@inventory/catalog-contract/Import/Decision.payload"
-import { MatchTakeBack, takenBackRowsNamed } from "@inventory/catalog-contract/Import/Import.read"
+import { ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import {
   AlreadyImported,
   DraftBusy,
   ImportNotFound,
   RevisionAhead
 } from "@inventory/catalog-contract/Import/Import.rejection"
+import type { DecidedSince } from "@inventory/catalog-contract/Import/values/DecidedSince.value"
+import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
+import { MatchTakeBack, takenBackRowsNamed } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
+import { RowDecisionFlags, decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { Field } from "@inventory/catalog-contract/values/Field.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { CatalogState } from "@inventory/catalog-domain/Catalog.memory"
 import { CatalogMemoryRef, catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
-import type { Decided } from "@inventory/catalog-domain/Import/ImportStore.port"
-import { ImportStore, decisionsMoved, draftTries } from "@inventory/catalog-domain/Import/ImportStore.port"
+import { ImportStore, draftTries } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
+import type { Decided } from "@inventory/catalog-domain/Import/values/Decided.value"
+import { decisionsMoved } from "@inventory/catalog-domain/Import/values/Decided.value"
 import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
 import { ItemsOfRow } from "@inventory/catalog-domain/Review/ItemsOfRow.reference"
 import type { ItemsOfRow as ItemsOfRowShape } from "@inventory/catalog-domain/Review/Review.rules"

@@ -18,11 +18,12 @@ and passing `bun run check`, and not yet seen on a run of CI. Benjamin said to b
 | 4 | Documents only in `ci.yml`: `rest` runs the root laws alone, every other job skips its work | about 9 of 11 minutes on 14 of the last 60 pull requests | step 3 | done [notes](history/2026-11-29-status-notes.md) |
 | 5 | Per-job relevance in `ci.yml`: `web`, `slow`, `prove`, `verify`, `fold`, `reason`; `two-reviewers` moves from `check affects` to `check profile` | the jobs a tooling-only or one-package change cannot reach | step 4 seen on CI | done [notes](history/2026-11-29-status-notes.md) |
 | 6 | `deploy.yml`'s preview and `fallow.yml`'s audit ask the profile and say why they skipped | a deploy and an audit on documents-only pull requests | step 4 seen on CI | done [notes](history/2026-11-29-status-notes.md) |
-| 7 | The acceptance runs (a `goals/` change, a `@inventory/ui` change, a tooling change, a change to the table, a red part), the documents, and ci-speed's pointer | the goal's closing note | steps 5 and 6 | doing [notes](history/2026-11-29-status-notes.md) |
+| 7 | The acceptance runs (a `goals/` change, a `@inventory/ui` change, a tooling change, a change to the table, a red part), the documents, and ci-speed's pointer | the goal's closing note | steps 5 and 6 | done [notes](history/2026-11-29-status-notes.md) |
 
 ## Blocker
 
-The acceptance runs of step 7 need steps 4 to 6 on main: a pull request that changes a workflow runs everything, so
+None since 2026-11-29: steps 4 to 6 are on main and the runs are read ("Step 7" below). What it was: the acceptance
+runs of step 7 need steps 4 to 6 on main: a pull request that changes a workflow runs everything, so
 none of the four pull requests shows a skip in its own run. Merging is Benjamin's. After the merge, the first
 documents-only pull request is the first run to read; SPEC's acceptance list says what to read from it.
 
@@ -32,6 +33,12 @@ documents-only pull request is the first run to read; SPEC's acceptance list say
   because both required gates would have to tell a wanted `skipped` from an unwanted one.
 - **`two-reviewers`' step is the pattern**: `check profile` is `check affects` with the documents rule and the
   job's subjects moved out of the workflow into the CLI.
+- **The base a job asks with is `HEAD^1`** (2026-11-29, after the goal's closing note): the first parent of the
+  merge commit the run checks out, which is the main the merge was made on. Before, each step passed the event's
+  `base.sha`. On #220, a documents-only pull request, that was `354917c4` while the merge was made on `c21eff2a`,
+  two merges later, so fallow's profile said "runs: 263 changed files since 354917c4 hold code" and the audit ran
+  over main's own files. A stale base only ever ran more, never less. Not seen on CI yet: the pull request that
+  makes this change touches the workflows, so its own run runs everything.
 
 ## Step 1
 
@@ -180,8 +187,11 @@ documents-only pull request after it merges is where the skip is seen.
 | "Check, test and build", "Proofs and search of the model" (the required two) | green | 4 s each |
 | Preview, Fallow audit | ran in full, as step 6 was not on main | 1 min 3 s, 51 s |
 
-SPEC asks for under 2 minutes: the run's longest job took 2 min 15 s, so that line is not met yet. Not looked into:
-how much of `rest`'s time is checkout and install and how much the root laws.
+SPEC asked for under 2 minutes, and the run's longest job took 2 min 15 s. On #204's run the root laws were 109 s of
+`rest`, about 50 commands one after another; checkout, setup and the install were about 17 s. Benjamin amended the
+target to under 3 minutes on 2026-11-29
+([decision](../../explorations/ideal-architecture/decisions/2026-11-29-change-classification-a-documents-only-run-ends-in-under-3-minutes.md));
+running the root laws faster is step 12 of [ci-speed](../ci-speed/PLAN.md).
 
 ## Steps 5 and 6
 
@@ -206,8 +216,8 @@ green): `rest` and `slow` ran their work (the CLI has a `test:slow`), and `web`,
 and `two-reviewers` skipped theirs. That is what `check profile` says for one law of the CLI in its tests. Two
 other pull requests, #203 and #178, ran every job in the same hour; what each changed was not read.
 
-Not seen yet: a change to `@inventory/ui` alone, which should skip `reason` only, and a red part with a `goals/`
-change. Those are what is left of step 7.
+A change to `@inventory/ui` alone and a red part with a `goals/` change were not seen then; "Step 7" below has
+both.
 
 - **`web`, `slow`, the proofs' three parts and `reason`** skip their work on `run != 'false'`, where step 4 had
   `documents != 'true'`. `run=false` covers both: documents only, and a code change that reaches nothing the job
@@ -228,6 +238,45 @@ change. Those are what is left of step 7.
 Checked: the tests of `CheckProfile` and `CheckAffects` on this repository's own graph (the two reviewers run on the
 review, the import store, a migration, sign-in and `@beep/types`, not on the ontology; each workflow asks for its
 job and no step runs on `== 'true'`), and `bun run check`. Not seen on CI, for the reason in "Blocker".
+
+## Step 7
+
+The goal is closed: every line of SPEC's acceptance is read from a run. Each sentence in quotes is what
+`check profile` printed in that job.
+
+| SPEC asks | Read from | What the run shows |
+| --- | --- | --- |
+| A `goals/` change runs the root laws only | #198 ([46303680548](https://github.com/kriegcloud/inventory-import/actions/runs/46303680548)) and #204 ([46305908929](https://github.com/kriegcloud/inventory-import/actions/runs/46305908929)) | "Step 4" and "Steps 5 and 6" above: both gates green, no package task in `rest`, 2 min 15 s and 2 min 12 s |
+| One file of `@inventory/ui` | #213, a probe ([46310050402](https://github.com/kriegcloud/inventory-import/actions/runs/46310050402)), green | the table below |
+| One tooling law's source | #201 ([46305016277](https://github.com/kriegcloud/inventory-import/actions/runs/46305016277)) | "Steps 5 and 6" above |
+| A change to `ci.yml` runs everything | #197 ([46302871815](https://github.com/kriegcloud/inventory-import/actions/runs/46302871815)), green | in `reason`: "runs: .github/workflows/ci.yml changed since f2930746, and a skip is decided by .github/workflows/." Every job ran its work |
+| A push to main runs everything | the push of #204's merge, `9cb00fd4` ([46308622312](https://github.com/kriegcloud/inventory-import/actions/runs/46308622312)) | "What the change is" skipped in all eight jobs and each ran its work, after a merge that changed this file only. The run is red: `rest` failed on main's own `squash:check`, which #192 fixed |
+| A red part still blocks a merge | #214, a probe ([46310087700](https://github.com/kriegcloud/inventory-import/actions/runs/46310087700)) | red on "Check, test and build", below |
+
+**#213** changed one comment in `packages/ui/src/TextWidth.ts`. It was closed unmerged.
+
+| Job | What the profile said | What ran | Time |
+| --- | --- | --- | --- |
+| `rest` | "runs: 1 changed file since 41d00524 holds code, and every code change runs it." | its work | 7 min 37 s |
+| `web`, `slow`, `fold`, `two-reviewers`, the preview | "runs: 1 of 1 changed file since 41d00524 reach it, first packages/ui/src/TextWidth.ts (@inventory/ui)." | their work | 2 min 13 s, 8 min 14 s, 5 min 42 s, 1 min 7 s; the preview's not read |
+| `reason` | "skips: none of 1 changed file since 41d00524 is in the 9 workspaces it reaches, nor read by a task of one." | the pin, Java, the jar and the reasoner skipped | 28 s |
+| `prove`, `verify` | "skips: none of 1 changed file since 41d00524 is in the 11 workspaces it reaches, nor read by a task of one." | "Run this part" skipped | 26 s each |
+| Fallow audit | "runs: 1 changed file since 41d00524 holds code, and every code change runs it." | the audit | not read |
+
+So a change to `@inventory/ui` skips the reasoner, the proofs and the search, not the reasoner alone as this plan
+said before the run.
+
+**#214** made one assertion of `packages/ui/test/Json.test.ts` fail and added one line to this file. It was closed
+unmerged. `rest` said "runs: 2 changed files since 41d00524 hold code, and every code change runs it.", ran
+`@inventory/ui#test`, which failed on that assertion, and "Check, test and build" is red. "The root laws, for a
+change to documents only" was skipped: the line under `goals/` did not make the change a documents-only one. `web`,
+`slow`, `fold` and `two-reviewers` ran and passed, `reason`, `prove` and `verify` skipped their work, and "Proofs
+and search of the model" is green. Before it, #178
+([46307551593](https://github.com/kriegcloud/inventory-import/actions/runs/46307551593)) was red on the same gate with a
+`goals/` file in its change, but it also changed `package.json`, so every job ran for that reason.
+
+Left as it is: `rest`'s sentence on #214 says both files hold code, where one holds code and one is a document.
+The answer is right; the count in the sentence is not.
 
 ## What the design left unchecked
 

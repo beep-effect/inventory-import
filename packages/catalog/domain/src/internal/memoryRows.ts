@@ -8,19 +8,20 @@
 import * as DateTime from "effect/DateTime"
 import * as O from "effect/Option"
 
-import { Change } from "@inventory/catalog-contract/Import/Change.read"
-import { RowDecision } from "@inventory/catalog-contract/Import/Decision.payload"
+import { Change } from "@inventory/catalog-contract/Import/values/Change.value"
 import type { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKind.value"
-import type { StoredItem } from "@inventory/catalog-contract/Item/Item.read"
-import type { StagedHead, StagedRow } from "@inventory/catalog-contract/Staging/Staged.read"
-import { Suggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import type { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
+import type { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
+import { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import type { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import type { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 
-import type { Draft } from "../Import/ImportStore.port.ts"
+import type { Draft } from "../Import/values/Draft.value.ts"
 
 export type MemUpload = {
   readonly organizationId: OrganizationId

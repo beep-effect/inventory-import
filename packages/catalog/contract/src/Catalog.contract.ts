@@ -20,8 +20,8 @@ import { nullAsNone } from "@inventory/kernel/Wire"
 
 import { ViewRequest } from "./Assistant/View.payload.ts"
 import { ViewOutcome } from "./Assistant/View.read.ts"
-import { ConfirmRequest, DecidedSince, SaveRequest, StaleAccept } from "./Import/Decision.payload.ts"
-import { ChangeRecord, ImportView, OpenImports, PastImports, SuggestOutcome } from "./Import/Import.read.ts"
+import { ConfirmRequest, SaveRequest } from "./Import/Decision.payload.ts"
+import { ImportView, OpenImports, PastImports, SuggestOutcome } from "./Import/Import.read.ts"
 import {
   AcceptsTakenBack,
   AlreadyImported,
@@ -33,8 +33,13 @@ import {
   RevisionAhead,
   UploadNotFound
 } from "./Import/Import.rejection.ts"
-import { ItemEdit, StoredItem } from "./Item/Item.read.ts"
-import { ItemFacets, ItemPage, ItemQuery } from "./Item/ItemQuery.payload.ts"
+import { ChangeRecord } from "./Import/values/ChangeRecord.value.ts"
+import { DecidedSince } from "./Import/values/DecidedSince.value.ts"
+import { StaleAccept } from "./Import/values/StaleAccept.value.ts"
+import { ItemEdit } from "./Item/Item.read.ts"
+import { ItemFacets, ItemPage } from "./Item/ItemQuery.payload.ts"
+import { ItemQuery } from "./Item/values/ItemQuery.value.ts"
+import { StoredItem } from "./Item/values/StoredItem.value.ts"
 import { StagingOutcome } from "./Staging/FileProblem.read.ts"
 import { StagedTable } from "./Staging/Staged.read.ts"
 import { UploadChunk, UploadDiscard, UploadStart } from "./Staging/Upload.payload.ts"

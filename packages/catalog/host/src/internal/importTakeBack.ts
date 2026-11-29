@@ -18,18 +18,15 @@ import type * as SqlError from "effect/sql/SqlError"
 import { D1, NoRows } from "@beep/d1/D1"
 import type { D1Error } from "@beep/d1/D1Error"
 
-import {
-  ChangedItem,
-  ImportEvent,
-  TakeBackState,
-  changedItemsShown
-} from "@inventory/catalog-contract/Import/Import.read"
+import { ChangedItem } from "@inventory/catalog-contract/Import/values/ChangedItem.value"
+import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
+import { TakeBackState, changedItemsShown } from "@inventory/catalog-contract/Import/values/TakeBackState.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
-import type { TakeBackWrite } from "@inventory/catalog-domain/Import/ImportStore.port"
-import type { TookBack } from "@inventory/catalog-domain/Import/ImportStore.port"
-import { nothingInForce, tookBack } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { takeBackCounts } from "@inventory/catalog-domain/Import/TakeBackHistory.rules"
+import type { TakeBackWrite } from "@inventory/catalog-domain/Import/values/TakeBackWrite.value"
+import type { TookBack } from "@inventory/catalog-domain/Import/values/TookBack.value"
+import { nothingInForce, tookBack } from "@inventory/catalog-domain/Import/values/TookBack.value"
 import type { OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 

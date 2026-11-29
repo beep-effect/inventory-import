@@ -31,24 +31,22 @@ import { D1Instant } from "@beep/d1/D1Instant"
 
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import type { ItemFacets } from "@inventory/catalog-contract/Item/ItemQuery.payload"
-import {
-  ItemFilter,
-  ItemPage,
-  ItemQuery,
-  ItemSort,
-  itemFilterVariants
-} from "@inventory/catalog-contract/Item/ItemQuery.payload"
+import { ItemPage, itemFilterVariants } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import { FilterOperator } from "@inventory/catalog-contract/Item/values/FilterOperator.value"
+import { ItemFilter } from "@inventory/catalog-contract/Item/values/ItemFilter.value"
 import { ItemFilterColumn } from "@inventory/catalog-contract/Item/values/ItemFilterColumn.value"
 import { ItemFilterVariant } from "@inventory/catalog-contract/Item/values/ItemFilterVariant.value"
+import { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
+import { ItemSort } from "@inventory/catalog-contract/Item/values/ItemSort.value"
 import { ItemSortColumn } from "@inventory/catalog-contract/Item/values/ItemSortColumn.value"
 import { Stocking } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import { TypedNumberText } from "@inventory/catalog-contract/Item/values/TypedNumberText.value"
 import type { WordMatch } from "@inventory/catalog-domain/Item/ItemSearch.rules"
 import { phrase, plan, searchWords, wordsToCheck } from "@inventory/catalog-domain/Item/ItemSearch.rules"
 import type { ItemStoreShape } from "@inventory/catalog-domain/Item/ItemStore.port"
-import { EditOutcome, ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
+import { ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
 import { sameAsEdit } from "@inventory/catalog-domain/Item/StoredItemEdit.rules"
+import { EditOutcome } from "@inventory/catalog-domain/Item/values/EditOutcome.value"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import { Member } from "@inventory/kernel/Member"

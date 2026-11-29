@@ -472,7 +472,10 @@ const constructsContext = Effect.map(
 )
 
 /** What the triples state of one subject, as each predicate and object line, sorted. */
-const statedOf = (triples: ReadonlyArray<Triple>, subject: string): ReadonlyArray<string> =>
+const statedOf: {
+  (subject: string): (triples: ReadonlyArray<Triple>) => ReadonlyArray<string>
+  (triples: ReadonlyArray<Triple>, subject: string): ReadonlyArray<string>
+} = dual(2, (triples: ReadonlyArray<Triple>, subject: string): ReadonlyArray<string> =>
   A.sort(
     A.map(
       A.filter(triples, (triple) => triple.subject === subject),
@@ -480,8 +483,12 @@ const statedOf = (triples: ReadonlyArray<Triple>, subject: string): ReadonlyArra
     ),
     byCodePoint
   )
+)
 
-const at = (prefix: keyof typeof RdfVocab, local: string): string => `<${RdfVocab[prefix].iri}${local}>`
+const at: {
+  (local: string): (prefix: keyof typeof RdfVocab) => string
+  (prefix: keyof typeof RdfVocab, local: string): string
+} = dual(2, (prefix: keyof typeof RdfVocab, local: string): string => `<${RdfVocab[prefix].iri}${local}>`)
 
 describe("the projector, for the party slice's constructs", () => {
   it.effect("writes one rdfs:subClassOf per category parent, beside the one parent", () =>

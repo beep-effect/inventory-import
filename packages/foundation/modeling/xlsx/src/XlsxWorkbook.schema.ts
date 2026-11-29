@@ -15,6 +15,7 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as SchemaAST from "effect/SchemaAST"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -49,7 +50,10 @@ export declare namespace XlsxSheetState {
   export type Encoded = "visible" | "hidden" | "veryHidden"
 }
 
-const uniqueBy = <T>(key: (value: T) => unknown, expected: string) =>
+const uniqueBy: {
+  (expected: string): <T>(key: (value: T) => unknown) => SchemaAST.Filter<ReadonlyArray<T>>
+  <T>(key: (value: T) => unknown, expected: string): SchemaAST.Filter<ReadonlyArray<T>>
+} = dual(2, <T>(key: (value: T) => unknown, expected: string): SchemaAST.Filter<ReadonlyArray<T>> =>
   S.makeFilter<ReadonlyArray<T>>(
     (values) => {
       const seen = MutableHashSet.empty<unknown>()
@@ -67,6 +71,7 @@ const uniqueBy = <T>(key: (value: T) => unknown, expected: string) =>
       arbitraryConstraint: { uniqueBy: key }
     })
   )
+)
 
 /**
  * One row of a sheet: its number, whether it is hidden, and the cells that hold something, no column twice. The
@@ -207,8 +212,12 @@ export declare namespace XlsxSheetInfo {
   }
 }
 
-const count = (maximum: number, description: string) =>
+const count: {
+  (description: string): (maximum: number) => S.Int
+  (maximum: number, description: string): S.Int
+} = dual(2, (maximum: number, description: string): S.Int =>
   S.Int.check(S.isBetween({ minimum: 0, maximum })).pipe(S.annotateKey({ description }))
+)
 
 /**
  * What one pass over a sheet learns without keeping it: how many rows it writes, how many of them and how many
@@ -257,32 +266,35 @@ const byColumn = Order.mapInput(Order.Number, (cell: { readonly column: number }
 const isWritten = (cell: Pick<XlsxCell, "value" | "formula">): boolean =>
   cell.value.kind !== "Blank" || O.isSome(cell.formula)
 
-const boundsOf = (
-  sheet: Pick<XlsxWorksheet, "rows">,
-  includes: (cell: XlsxRow["cells"][number]) => boolean
-): O.Option<XlsxRange> => {
-  let firstRow = MAX_ROW + 1
-  let lastRow = 0
-  let firstColumn = MAX_COLUMN + 1
-  let lastColumn = -1
-  for (const row of sheet.rows) {
-    for (const cell of row.cells) {
-      if (!includes(cell)) continue
-      firstRow = Math.min(firstRow, row.number)
-      lastRow = Math.max(lastRow, row.number)
-      firstColumn = Math.min(firstColumn, cell.column)
-      lastColumn = Math.max(lastColumn, cell.column)
+const boundsOf: {
+  (includes: (cell: XlsxRow["cells"][number]) => boolean): (sheet: Pick<XlsxWorksheet, "rows">) => O.Option<XlsxRange>
+  (sheet: Pick<XlsxWorksheet, "rows">, includes: (cell: XlsxRow["cells"][number]) => boolean): O.Option<XlsxRange>
+} = dual(
+  2,
+  (sheet: Pick<XlsxWorksheet, "rows">, includes: (cell: XlsxRow["cells"][number]) => boolean): O.Option<XlsxRange> => {
+    let firstRow = MAX_ROW + 1
+    let lastRow = 0
+    let firstColumn = MAX_COLUMN + 1
+    let lastColumn = -1
+    for (const row of sheet.rows) {
+      for (const cell of row.cells) {
+        if (!includes(cell)) continue
+        firstRow = Math.min(firstRow, row.number)
+        lastRow = Math.max(lastRow, row.number)
+        firstColumn = Math.min(firstColumn, cell.column)
+        lastColumn = Math.max(lastColumn, cell.column)
+      }
     }
+    return lastRow === 0
+      ? O.none()
+      : O.some(
+          XlsxRange.make({
+            first: XlsxAddress.make({ column: firstColumn, row: firstRow }),
+            last: XlsxAddress.make({ column: lastColumn, row: lastRow })
+          })
+        )
   }
-  return lastRow === 0
-    ? O.none()
-    : O.some(
-        XlsxRange.make({
-          first: XlsxAddress.make({ column: firstColumn, row: firstRow }),
-          last: XlsxAddress.make({ column: lastColumn, row: lastRow })
-        })
-      )
-}
+)
 
 /**
  * One sheet with its rows. No row number is used twice; the reader hands rows in rising order.

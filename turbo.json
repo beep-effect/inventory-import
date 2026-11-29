@@ -831,16 +831,21 @@
       ],
       "outputs": []
     },
-    // bun.lock says what every package.json asks for, so CI's `bun install --frozen-lockfile` accepts it. Resolved
-    // from bun's cache, never the network, and nothing is written or installed: a package.json that asks for a
-    // version bun.lock does not hold fails here, before a push.
+    // bun.lock says what every package.json asks for, so a fresh `bun install` changes nothing (`beep deps
+    // lockfile`). A copy of the manifests, and the patches and `file:` packages they name, is resolved again from
+    // bun's cache, never the network, and compared with bun.lock byte for byte; the working tree is never written.
+    // bun's own `--frozen-lockfile` misses a workspace's `workspace:*` dependency that bun.lock lacks.
     "//#lockfile:check": {
+      "dependsOn": ["@beep/repo-cli#transit"],
       "inputs": [
         "package.json",
         "apps/**/package.json",
         "packages/**/package.json",
+        "packages/patches/**",
+        "vendor/alchemy/*.tgz",
         "bun.lock",
         "bunfig.toml",
+        "packages/tooling/tool/cli/src/**",
         "!**/node_modules/**"
       ],
       "outputs": []
