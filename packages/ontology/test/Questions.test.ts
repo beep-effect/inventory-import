@@ -19,6 +19,7 @@ import { Role } from "@inventory/kernel/Role"
 import { aboutClass, aboutPath, noTerm } from "@inventory/kernel/TermsPointer"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -29,8 +30,8 @@ import { overreach, unshown } from "../src/Fixture.rules.ts"
 import { byCodePoint, linesOf, link, literal, ObjectNode, without, type Triple } from "../src/Graph.schema.ts"
 import { lift } from "../src/Lift.rules.ts"
 import { graphOf, threadContext, threadGraph, threadHandWritten, threadRows } from "../src/Thread.rules.ts"
-import { readTurtle } from "../src/Turtle.rules.ts"
-import { ask, askWhether } from "./support/ask.ts"
+import { readTurtle, type TurtleRefused } from "../src/Turtle.rules.ts"
+import { ask, askWhether, type NotAsked } from "./support/ask.ts"
 import {
   bareType,
   bareTypeQuery,
@@ -112,14 +113,29 @@ const iriOf = (triple: Triple): string => (ObjectNode.guards.iri(triple.object) 
 const ontologyGraph = Effect.flatMap(threadContext, ({ vocabulary }) => readTurtle(vocabulary.base, ontology))
 
 /** A SELECT asked of `graph` with the OWL file beside it, as every question is (decision 27). */
-const asked = Effect.fnUntraced(function* (
-  graph: ReadonlyArray<Triple>,
-  query: string,
-  variables: ReadonlyArray<string>
-) {
-  const owl = yield* ontologyGraph
-  return yield* ask([...graph, ...owl], query, variables)
-})
+const asked: {
+  (
+    query: string,
+    variables: ReadonlyArray<string>
+  ): (
+    graph: ReadonlyArray<Triple>
+  ) => Effect.Effect<ReadonlyArray<ReadonlyArray<string>>, S.SchemaError | TurtleRefused | NotAsked>
+  (
+    graph: ReadonlyArray<Triple>,
+    query: string,
+    variables: ReadonlyArray<string>
+  ): Effect.Effect<ReadonlyArray<ReadonlyArray<string>>, S.SchemaError | TurtleRefused | NotAsked>
+} = dual(
+  3,
+  Effect.fnUntraced(function* (
+    graph: ReadonlyArray<Triple>,
+    query: string,
+    variables: ReadonlyArray<string>
+  ): Effect.fn.Return<ReadonlyArray<ReadonlyArray<string>>, S.SchemaError | TurtleRefused | NotAsked> {
+    const owl = yield* ontologyGraph
+    return yield* ask([...graph, ...owl], query, variables)
+  })
+)
 
 /** `Member`'s fields with `role` built afresh from `Role`, pointed at `inv:Member`: never enrolled. */
 const memberWithRole = (mark: S.Annotations.Key<Role>) =>
@@ -1485,7 +1501,7 @@ const decisionTriples = Effect.fnUntraced(function* (given: {
   readonly outcome: string
   readonly decider: string
   readonly at: string
-}) {
+}): Effect.fn.Return<ReadonlyArray<Triple>, S.SchemaError> {
   const n = yield* partyNames
   const decision = n.decision(given.name)
   return [

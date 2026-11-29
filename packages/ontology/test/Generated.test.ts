@@ -20,6 +20,7 @@ import { ClassTerm, IdentityCriterion, Vocabulary } from "@beep/vocabulary/Model
 import { RdfVocab } from "@beep/vocabulary/Rdf"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
@@ -46,7 +47,7 @@ import { generatedFiles } from "../src/Generated.data.ts"
 import { byCodePoint, Iri, lineOf, link, literal, objectLine, TextNode, type Triple } from "../src/Graph.schema.ts"
 import { graphProjection, owlProjection, skosProjection, triplesOf, type ProjectContext } from "../src/Project.rules.ts"
 import { threadContext } from "../src/Thread.rules.ts"
-import { parseTurtle, readTurtle } from "../src/Turtle.rules.ts"
+import { parseTurtle, readTurtle, type TurtleRefused } from "../src/Turtle.rules.ts"
 import { writeTurtle } from "../src/Write.rules.ts"
 import { vocabulary as kernelVocabulary } from "@inventory/kernel/Terms"
 import { constructsVocabulary } from "./support/constructs.ts"
@@ -59,7 +60,9 @@ const source = "packages/kernel/src/Terms.vocab.ts"
 const named = (findings: ReadonlyArray<ConstructFinding>) => A.map(findings, (found) => [found.rule, found.about])
 
 /** Gate 3 on a hand-written text, given as the OWL file. */
-const refusedAsOwl = Effect.fn("refusedAsOwl")(function* (text: string) {
+const refusedAsOwl = Effect.fn("refusedAsOwl")(function* (
+  text: string
+): Effect.fn.Return<ReadonlyArray<ReadonlyArray<string>>, S.SchemaError | TurtleRefused> {
   const { vocabulary } = yield* threadContext
   const statements = yield* parseTurtle(vocabulary.base, text)
   return named(constructFindings({ kind: "owl", vocabulary, statements }))
@@ -290,14 +293,27 @@ describe("gate 3, forbidden constructs and the namespace guard", () => {
     () =>
       Effect.gen(function* () {
         const { vocabulary } = yield* threadContext
-        const refusedObject = Effect.fn("refusedObject")(function* (
-          subject: string,
-          predicate: string,
-          object: string
-        ) {
-          const statements = yield* parseTurtle(vocabulary.base, `<${subject}> <${predicate}> <${object}> .\n`)
-          return named(constructFindings({ kind: "owl", vocabulary, statements }))
-        })
+        const refusedObject: {
+          (
+            predicate: string,
+            object: string
+          ): (subject: string) => Effect.Effect<ReadonlyArray<ReadonlyArray<string>>, TurtleRefused>
+          (
+            subject: string,
+            predicate: string,
+            object: string
+          ): Effect.Effect<ReadonlyArray<ReadonlyArray<string>>, TurtleRefused>
+        } = dual(
+          3,
+          Effect.fn("refusedObject")(function* (
+            subject: string,
+            predicate: string,
+            object: string
+          ): Effect.fn.Return<ReadonlyArray<ReadonlyArray<string>>, TurtleRefused> {
+            const statements = yield* parseTurtle(vocabulary.base, `<${subject}> <${predicate}> <${object}> .\n`)
+            return named(constructFindings({ kind: "owl", vocabulary, statements }))
+          })
+        )
         const sameness = `${RdfVocab.owl.iri}${"sameAs"}`
         const restricted = `${RdfVocab.owl.iri}${"Restriction"}`
         const underSameness = yield* refusedObject(
@@ -324,7 +340,9 @@ describe("gate 3, forbidden constructs and the namespace guard", () => {
   it.effect("the source of the OWL file is gist's version and no other host", () =>
     Effect.gen(function* () {
       const { vocabulary } = yield* threadContext
-      const sourced = Effect.fn("sourced")(function* (object: string) {
+      const sourced = Effect.fn("sourced")(function* (
+        object: string
+      ): Effect.fn.Return<ReadonlyArray<ReadonlyArray<string>>, TurtleRefused> {
         const statements = yield* parseTurtle(
           vocabulary.base,
           `<${vocabulary.base}/ontology> <${RdfVocab.dcterms.iri}source> <${object}> .\n`
@@ -749,13 +767,23 @@ describe("the projector, for the party slice's constructs", () => {
         const context = yield* constructsContext
         const { vocabulary } = context
         const member = `${vocabulary.base}/fixture/Member/test_Held`
-        const refusal = Effect.fn("refusal")(function* (predicate: string, value: string, datatype: string) {
-          const projection = graphProjection(context, "a planted graph", [
-            literal(member, `${vocabulary.namespace}${predicate}`, value, `${RdfVocab.xsd.iri}${datatype}`)
-          ])
-          const refused = yield* Effect.flip(writeTurtle(projection))
-          return refused.reason
-        })
+        const refusal: {
+          (value: string, datatype: string): (predicate: string) => Effect.Effect<string, string>
+          (predicate: string, value: string, datatype: string): Effect.Effect<string, string>
+        } = dual(
+          3,
+          Effect.fn("refusal")(function* (
+            predicate: string,
+            value: string,
+            datatype: string
+          ): Effect.fn.Return<string, string> {
+            const projection = graphProjection(context, "a planted graph", [
+              literal(member, `${vocabulary.namespace}${predicate}`, value, `${RdfVocab.xsd.iri}${datatype}`)
+            ])
+            const refused = yield* Effect.flip(writeTurtle(projection))
+            return refused.reason
+          })
+        )
         const word = yield* refusal("onHold", "yes", "boolean")
         const digit = yield* refusal("onHold", "1", "boolean")
         const day = yield* refusal("recordedAt", "2026-11-01", "dateTime")
@@ -802,10 +830,27 @@ describe("the projector, for the party slice's constructs", () => {
 
 describe("gate 3, for the party slice's constructs", () => {
   /** Gate 3 on one Turtle text, read as the `kind` file of `vocabulary`. */
-  const refusedIn = Effect.fn("refusedIn")(function* (kind: FileKind, text: string, vocabulary: Vocabulary) {
-    const statements = yield* parseTurtle(vocabulary.base, text)
-    return named(constructFindings({ kind, vocabulary, statements }))
-  })
+  const refusedIn: {
+    (
+      text: string,
+      vocabulary: Vocabulary
+    ): (kind: FileKind) => Effect.Effect<ReadonlyArray<ReadonlyArray<string>>, TurtleRefused>
+    (
+      kind: FileKind,
+      text: string,
+      vocabulary: Vocabulary
+    ): Effect.Effect<ReadonlyArray<ReadonlyArray<string>>, TurtleRefused>
+  } = dual(
+    3,
+    Effect.fn("refusedIn")(function* (
+      kind: FileKind,
+      text: string,
+      vocabulary: Vocabulary
+    ): Effect.fn.Return<ReadonlyArray<ReadonlyArray<string>>, TurtleRefused> {
+      const statements = yield* parseTurtle(vocabulary.base, text)
+      return named(constructFindings({ kind, vocabulary, statements }))
+    })
+  )
 
   it.effect("planted: a retirement's three predicates are refused in the graph file, whose list lacks them", () =>
     Effect.gen(function* () {

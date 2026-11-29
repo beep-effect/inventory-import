@@ -141,10 +141,10 @@ export const constructsVocabulary = {
       ratification: { decision: 33 }
     }
   }
-} as const satisfies typeof Vocabulary.Encoded
+} as const satisfies Vocabulary.Encoded
 
 /** The committed exception list with `Party`'s entry the copy's own, allowed by decision 12, beside `Role`'s. */
 export const constructsExceptions = [
   ...A.filter(exceptionFile, (entry) => entry.class !== "Party"),
   { class: "Party", reason: partyReason, ratification: { decision: 12 } }
-] satisfies typeof ExceptionList.Encoded
+] satisfies ExceptionList.Encoded
