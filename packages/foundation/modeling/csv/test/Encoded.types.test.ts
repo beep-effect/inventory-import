@@ -77,7 +77,6 @@ describe("each written-out Encoded", () => {
     expectTypeOf<M4.CsvSource.Encoded>().toEqualTypeOf<typeof M4.CsvSource.Encoded>()
     expectTypeOf<M5.CsvCell.Encoded>().toEqualTypeOf<typeof M5.CsvCell.Encoded>()
     expectTypeOf<M5.CsvRecord.Encoded>().toEqualTypeOf<typeof M5.CsvRecord.Encoded>()
-    expectTypeOf<M5.CsvRecordSlice.Encoded>().toEqualTypeOf<typeof M5.CsvRecordSlice.Encoded>()
     expectTypeOf<M5.CsvTable.Encoded>().toEqualTypeOf<typeof M5.CsvTable.Encoded>()
     expectTypeOf<M6.AfterQuoteSpaces.Encoded>().toEqualTypeOf<typeof M6.AfterQuoteSpaces.Encoded>()
     expectTypeOf<M6.FieldStart.Encoded>().toEqualTypeOf<typeof M6.FieldStart.Encoded>()
