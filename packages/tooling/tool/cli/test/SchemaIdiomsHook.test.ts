@@ -1,10 +1,4 @@
-import { HookIO } from "./support/hookIO.ts"
-import { IdiomHookOutput } from "../src/commands/IdiomHook/IdiomHook.schema.ts"
-import {
-  SCHEMA_IDIOM_STATE_ENV,
-  schemaIdiomHookMain,
-  schemaIdiomHookOutput
-} from "../src/commands/SchemaIdioms/SchemaIdiomsHook.task.ts"
+import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
 import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
@@ -12,16 +6,23 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import { dual, pipe } from "effect/Function"
+import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
+import type * as PlatformError from "effect/PlatformError"
 import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
 import * as Stdio from "effect/Stdio"
 import * as Str from "effect/String"
-import * as NodeServices from "@effect/platform-node/NodeServices"
-import * as Layer from "effect/Layer"
 import * as Digest from "effect/crypto/Digest"
-import type * as PlatformError from "effect/PlatformError"
-import type * as Scope from "effect/Scope"
+
+import { IdiomHookOutput } from "../src/commands/IdiomHook/IdiomHook.schema.ts"
+import {
+  SCHEMA_IDIOM_STATE_ENV,
+  schemaIdiomHookMain,
+  schemaIdiomHookOutput
+} from "../src/commands/SchemaIdioms/SchemaIdiomsHook.task.ts"
+import { HookIO } from "./support/hookIO.ts"
 
 const SOURCE = A.join(
   [

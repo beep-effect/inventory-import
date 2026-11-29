@@ -4,18 +4,22 @@
  *
  * @packageDocumentation
  */
+
+import * as A from "effect/Array"
 import { dual } from "effect/Function"
-import type { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
+import * as O from "effect/Option"
+
 import { decidedByNobody } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKind.value"
-import { fieldsOf, StoredItem } from "@inventory/catalog-contract/Item/Item.read"
 import type { ItemFields } from "@inventory/catalog-contract/Item/Item.read"
+import { StoredItem, fieldsOf } from "@inventory/catalog-contract/Item/Item.read"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
+import type { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { Activity } from "@inventory/kernel/Activity"
-import * as A from "effect/Array"
-import * as O from "effect/Option"
+
+import type { CatalogState } from "../Catalog.memory.ts"
 import { plannedItems } from "../Confirm/Confirm.rules.ts"
-import { PlannedRow } from "../values/PlannedRow.value.ts"
+import type { ConfirmWrite, Confirmed, TakeBackWrite, TookBack } from "../Import/ImportStore.port.ts"
 import {
   confirmClosed,
   confirmItemsChanged,
@@ -24,10 +28,9 @@ import {
   nothingInForce,
   tookBack
 } from "../Import/ImportStore.port.ts"
-import type { Confirmed, ConfirmWrite, TakeBackWrite, TookBack } from "../Import/ImportStore.port.ts"
-import { DraftStatus } from "../Import/values/DraftStatus.value.ts"
 import { stillAsRead } from "../Import/Rematch.rules.ts"
-import type { CatalogState } from "../Catalog.memory.ts"
+import { DraftStatus } from "../Import/values/DraftStatus.value.ts"
+import { PlannedRow } from "../values/PlannedRow.value.ts"
 import type { MemConfirm, MemDecision, MemItem, MemOutcome, MemReplaced, MemSet } from "./memoryRows.ts"
 import { inForce, mapDraft, readNow, sameDraft } from "./memoryState.ts"
 

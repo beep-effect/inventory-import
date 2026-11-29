@@ -1,10 +1,12 @@
-import { assertSome } from "@effect/vitest/utils"
 import { expect, it, prop } from "@effect/vitest"
+import { assertSome } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import { PrHookInput } from "../src/commands/Pr/PrHook.schema.ts"
 import { findFooter, readTwin, renderFooter, spliceFooter } from "../src/commands/Pr/Provenance.rules.ts"
 import {
   Footer,
@@ -21,7 +23,6 @@ import {
   Title,
   TitleText
 } from "../src/commands/Pr/Provenance.schema.ts"
-import { PrHookInput } from "../src/commands/Pr/PrHook.schema.ts"
 import {
   ClaudeCustomTitle,
   ClaudeIndex,

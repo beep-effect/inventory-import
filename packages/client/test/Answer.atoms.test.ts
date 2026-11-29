@@ -1,16 +1,22 @@
-import { assertNone, assertSome } from "@effect/vitest/utils"
-import * as AsyncResult from "effect/reactivity/AsyncResult"
-import * as O from "effect/Option"
-// What a screen builds from a read's data must not be built again when the read is asked again and answers the same.
-// The read itself changes twice per refresh (waiting, then answered); its answer, kept the same object while it is
-// equal, does not. The Items table's columns were built from the read, so every refresh drew every cell again, and an
-// open row editor with them.
+/**
+ * What a screen builds from a read's data must not be built again when the read is asked again and answers the same.
+ * The read itself changes twice per refresh (waiting, then answered); its answer, kept the same object while it is
+ * equal, does not. The Items table's columns were built from the read, so every refresh drew every cell again, and an
+ * open row editor with them.
+ *
+ * @packageDocumentation
+ */
+
 import { describe, expect, it } from "@effect/vitest"
+import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+
 import { answerOf, makeApiAtoms, provideApi } from "@inventory/client/Api"
 
 type Facets = { readonly categories: ReadonlyArray<string> }

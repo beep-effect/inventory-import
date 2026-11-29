@@ -9,13 +9,14 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Str from "effect/String"
+
+import { Repo } from "../src/Repo.service.ts"
+import { render } from "../src/Report.schema.ts"
 import { ontologyTerms, ontologyTermsSentence } from "../src/commands/Laws/OntologyTerms.check.ts"
 import { Unread } from "../src/commands/Laws/internal/budget.ts"
 import { readOntologyTerms } from "../src/commands/Laws/internal/ontologyTermsCode.ts"
-import { Repo } from "../src/Repo.service.ts"
-import { render } from "../src/Report.schema.ts"
-import { inTree, json, printed } from "./support/tree.ts"
 import type { Tree } from "./support/tree.ts"
+import { inTree, json, printed } from "./support/tree.ts"
 
 it("builds scanner cases with only the evidence each case carries", () => {
   const read = readOntologyTerms({ file: "a.ts", source: "" })

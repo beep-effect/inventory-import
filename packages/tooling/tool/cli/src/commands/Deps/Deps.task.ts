@@ -26,26 +26,29 @@
  *
  * @packageDocumentation
  */
-import * as P from "effect/Predicate"
-import { syncSpan } from "../../Sync.rules.ts"
-import * as SchemaGetter from "effect/SchemaGetter"
-import * as SchemaTransformation from "effect/SchemaTransformation"
-import { $RepoCliId } from "@beep/identity/packages"
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
+
+import { $RepoCliId } from "@beep/identity/packages"
+
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo, toolDisplay } from "../../Repo.service.ts"
-import { err, Line, out } from "../../Report.schema.ts"
+import { Line, err, out } from "../../Report.schema.ts"
+import { syncSpan } from "../../Sync.rules.ts"
 import { decodeJsonc, fits, lineAt, objectOf, stringsIn } from "../../Sync.rules.ts"
-import { Drift, Plan, settle, syncSentence } from "../../Sync.schema.ts"
 import type { Mode, SyncFinding } from "../../Sync.schema.ts"
+import { Drift, Plan, settle, syncSentence } from "../../Sync.schema.ts"
 import { patchesFolder } from "../Patches/Patches.schema.ts"
 import { headerOf, isKeptFile, readPatches } from "../Patches/PatchesRead.task.ts"
 import { versionSyncPlan } from "../VersionSync/VersionSync.task.ts"

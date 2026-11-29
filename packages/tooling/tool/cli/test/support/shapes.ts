@@ -6,14 +6,15 @@
  */
 import { expect } from "@effect/vitest"
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
-import { dual } from "effect/Function"
+
 import {
+  Unread,
   budgetOf,
   refsStepsPerCharacter,
-  tagsStepsPerCharacter,
-  Unread
+  tagsStepsPerCharacter
 } from "../../src/commands/Laws/internal/budget.ts"
 import { readScreen } from "../../src/commands/Laws/internal/refCallbacksCode.ts"
 import { readTags } from "../../src/commands/Laws/internal/tagsCode.ts"

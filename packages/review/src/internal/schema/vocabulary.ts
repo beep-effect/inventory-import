@@ -5,7 +5,9 @@
  *
  * @packageDocumentation
  */
+
 import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import { $ReviewId } from "../identity.ts"
 
 const $I = $ReviewId.create("ReviewRegion")

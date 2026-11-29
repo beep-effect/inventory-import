@@ -1,14 +1,15 @@
-import * as Config from "effect/Config"
-import { inTree, json, onMain } from "./support/tree.ts"
-import { Repo } from "../src/Repo.service.ts"
-import { checkChanged } from "../src/commands/Check/CheckChanged.command.ts"
-import { vi } from "vitest"
-import * as Str from "effect/String"
-import * as Effect from "effect/Effect"
-import * as A from "effect/Array"
 import { describe, expect, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
+import * as A from "effect/Array"
+import * as Config from "effect/Config"
+import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
+
+import { vi } from "vitest"
+
+import { Repo } from "../src/Repo.service.ts"
+import { checkChanged } from "../src/commands/Check/CheckChanged.command.ts"
 import {
   ChangedCheckInput,
   ChangedCheckPlan,
@@ -17,6 +18,7 @@ import {
   changedCheckArguments,
   changedCheckPlan
 } from "../src/commands/Check/CheckChanged.schema.ts"
+import { inTree, json, onMain } from "./support/tree.ts"
 
 const leaf = CheckPackage.make({ name: "@x/leaf", scripts: ["check", "lint", "test"], dependencies: [] })
 const model = CheckPackage.make({ name: "@x/model", scripts: ["test", "prove"], dependencies: [] })

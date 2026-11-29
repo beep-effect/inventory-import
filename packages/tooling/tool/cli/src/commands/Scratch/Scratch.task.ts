@@ -17,8 +17,7 @@
  *
  * @packageDocumentation
  */
-import { $RepoCliId } from "@beep/identity/packages"
-import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -29,13 +28,16 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
+
+import { $RepoCliId } from "@beep/identity/packages"
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import { RepoError } from "../../Cli.errors.ts"
-import { Repo, toolDisplay } from "../../Repo.service.ts"
 import { scratchpadFolder } from "../../Repo.schema.ts"
-import { err, out } from "../../Report.schema.ts"
+import { Repo, toolDisplay } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
+import { err, out } from "../../Report.schema.ts"
 import { decodeJsonc, entriesOf, objectOf, renderObject } from "../../Sync.rules.ts"
-import { scratchpadFiles } from "./ScratchFiles.data.ts"
 import {
   diagnosticLines,
   expectError,
@@ -46,7 +48,8 @@ import {
   noCheck,
   uncheckedLines
 } from "./ScratchDirectives.rules.ts"
-import { filesOf, modelTemplates, Template, templates } from "./ScratchTemplates.data.ts"
+import { scratchpadFiles } from "./ScratchFiles.data.ts"
+import { Template, filesOf, modelTemplates, templates } from "./ScratchTemplates.data.ts"
 import type { Install, Listing, RunTests } from "./ScratchTools.task.ts"
 
 // What the tests and the other commands import from this path, which keeps serving them.

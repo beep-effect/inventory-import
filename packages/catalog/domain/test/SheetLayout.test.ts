@@ -5,6 +5,8 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import type { GridRow, SheetGrid } from "@inventory/catalog-domain/Reading/SheetLayout.rules"
 import {
   columnLetter,
   dateText,
@@ -13,7 +15,6 @@ import {
   emptyCell,
   numberText
 } from "@inventory/catalog-domain/Reading/SheetLayout.rules"
-import type { GridRow, SheetGrid } from "@inventory/catalog-domain/Reading/SheetLayout.rules"
 import { Cell } from "@inventory/catalog-domain/Reading/values/Cell.value"
 import { WorkbookFormat } from "@inventory/catalog-domain/Reading/values/WorkbookFormat.value"
 

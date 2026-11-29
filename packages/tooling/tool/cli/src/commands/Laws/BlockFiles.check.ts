@@ -74,7 +74,7 @@
  *
  * @packageDocumentation
  */
-import { $RepoCliId } from "@beep/identity/packages"
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { identity, pipe } from "effect/Function"
@@ -84,14 +84,17 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import { $RepoCliId } from "@beep/identity/packages"
+
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import { err, out } from "../../Report.schema.ts"
 import type { Line } from "../../Report.schema.ts"
-import { readBlocks } from "./internal/blocksCode.ts"
-import type { BlockAt, BlocksRead } from "./internal/blocksCode.ts"
-import { endingOf, isVendored, kinds, layerOf, place, Placement } from "./Kinds.schema.ts"
+import { err, out } from "../../Report.schema.ts"
 import type { Layer } from "./Kinds.schema.ts"
+import { Placement, endingOf, isVendored, kinds, layerOf, place } from "./Kinds.schema.ts"
+import type { BlockAt, BlocksRead } from "./internal/blocksCode.ts"
+import { readBlocks } from "./internal/blocksCode.ts"
 
 const $I = $RepoCliId.create("commands/Laws/BlockFiles.rules")
 

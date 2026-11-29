@@ -42,8 +42,7 @@
  *
  * @packageDocumentation
  */
-import type { DefaultsKind } from "./internal/defaultsCode.ts"
-import { $RepoCliId } from "@beep/identity/packages"
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual, identity } from "effect/Function"
@@ -53,15 +52,19 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import { $RepoCliId } from "@beep/identity/packages"
+
 import type { RepoError } from "../../Cli.errors.ts"
-import { Repo } from "../../Repo.service.ts"
 import { scratchpadFolder } from "../../Repo.schema.ts"
-import { err, out } from "../../Report.schema.ts"
+import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
-import { defaultsFindingFields, readDefaults, whatIsCounted } from "./internal/defaultsCode.ts"
+import { err, out } from "../../Report.schema.ts"
+import type { DefaultsKind } from "./internal/defaultsCode.ts"
 import type { DefaultsPlace } from "./internal/defaultsCode.ts"
-import { atBase, atBaseIs, noBase } from "./internal/ledger.ts"
+import { defaultsFindingFields, readDefaults, whatIsCounted } from "./internal/defaultsCode.ts"
 import type { AtBase } from "./internal/ledger.ts"
+import { atBase, atBaseIs, noBase } from "./internal/ledger.ts"
 import { listedWithVendor, ownListedFiles } from "./internal/listed.ts"
 
 const $I = $RepoCliId.create("commands/Laws/Defaults.rules")

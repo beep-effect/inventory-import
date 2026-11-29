@@ -1,18 +1,18 @@
-import { assertDefined, assertFailure, assertSome } from "@effect/vitest/utils"
 import { describe, expect, it, layer } from "@effect/vitest"
-import * as A from "effect/Array"
+import { assertDefined, assertFailure, assertSome } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
-import * as S from "effect/Schema"
-import * as TestConsole from "effect/testing/TestConsole"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as O from "effect/Option"
-import * as Result from "effect/Result"
-import * as R from "effect/Record"
-import * as Str from "effect/String"
 import { pipe } from "effect/Function"
-import { checkRun } from "../src/commands/Check/Check.command.ts"
+import * as O from "effect/Option"
+import * as R from "effect/Record"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+import * as TestConsole from "effect/testing/TestConsole"
+
 import { Repo } from "../src/Repo.service.ts"
-import { checkSummary, checkSentence } from "../src/commands/Check/CheckSummary.task.ts"
+import { checkRun } from "../src/commands/Check/Check.command.ts"
 import {
   CheckFinding,
   CheckRunFailed,
@@ -22,6 +22,7 @@ import {
   TurboRunExecution,
   TurboTask
 } from "../src/commands/Check/CheckSummary.schema.ts"
+import { checkSentence, checkSummary } from "../src/commands/Check/CheckSummary.task.ts"
 import { inTree } from "./support/tree.ts"
 
 const task = (taskId: string, exitCode: number, directory = "", logFile = `.turbo/${taskId}.log`) =>

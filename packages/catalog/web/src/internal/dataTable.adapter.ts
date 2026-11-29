@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+
 import * as O from "effect/Option"
 
 /** The vendored table hook requires a numeric page count before the first server answer. */

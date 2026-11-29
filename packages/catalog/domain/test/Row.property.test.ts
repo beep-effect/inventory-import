@@ -4,10 +4,12 @@
  *
  * @packageDocumentation
  */
+
 import { expect, it } from "@effect/vitest"
-import * as S from "effect/Schema"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
 import { CUT } from "@inventory/catalog-domain/values/Below.value"
 import { Level, seal, sizesAreTrue } from "@inventory/catalog-domain/values/Level.value"
 

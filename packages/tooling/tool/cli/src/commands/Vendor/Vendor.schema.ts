@@ -3,11 +3,13 @@
  *
  * @packageDocumentation
  */
-import * as SchemaTransformation from "effect/SchemaTransformation"
-import * as O from "effect/Option"
+
 import * as Effect from "effect/Effect"
-import { $RepoCliId } from "@beep/identity/packages"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
+
+import { $RepoCliId } from "@beep/identity/packages"
 
 const $I = $RepoCliId.create("commands/Vendor/Vendor.schema")
 

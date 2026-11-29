@@ -1,3 +1,29 @@
+import { describe, expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
+import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import * as Result from "effect/Result"
+import * as Str from "effect/String"
+
+import type { RepoError } from "../src/Cli.errors.ts"
+import { Repo } from "../src/Repo.service.ts"
+import { render } from "../src/Report.schema.ts"
+import type { ReleaseCheckShape, ReleaseKind } from "../src/commands/Release/Release.task.ts"
+import {
+  ReleaseCheck,
+  comparedOf,
+  deployable,
+  next,
+  notesOf,
+  release,
+  releaseSentence,
+  tagSentence,
+  verifyHead,
+  verifyTag,
+  versionOf
+} from "../src/commands/Release/Release.task.ts"
 /**
  * `release` on a small repository of its own: a real git history in a temporary folder with a remote of its own (a
  * bare repository inside its `.git`), the check a stand-in that answers green or red. Each guard is shown refusing and
@@ -7,31 +33,6 @@
  * @packageDocumentation
  */
 import { computedVersion, releaseLineOf } from "../src/commands/Release/ReleaseVersion.rules.ts"
-import { describe, expect, it } from "@effect/vitest"
-import * as A from "effect/Array"
-import * as Effect from "effect/Effect"
-import { dual } from "effect/Function"
-import * as O from "effect/Option"
-import * as Result from "effect/Result"
-import * as Layer from "effect/Layer"
-import * as Str from "effect/String"
-import {
-  ReleaseCheck,
-  comparedOf,
-  notesOf,
-  next,
-  release,
-  releaseSentence,
-  deployable,
-  tagSentence,
-  verifyHead,
-  verifyTag,
-  versionOf
-} from "../src/commands/Release/Release.task.ts"
-import type { ReleaseCheckShape, ReleaseKind } from "../src/commands/Release/Release.task.ts"
-import type { RepoError } from "../src/Cli.errors.ts"
-import { Repo } from "../src/Repo.service.ts"
-import { render } from "../src/Report.schema.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 
 const checkWithExit = (code: number) =>

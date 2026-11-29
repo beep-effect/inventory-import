@@ -8,15 +8,19 @@
  *
  * @packageDocumentation
  */
-import { $RepoCliId } from "@beep/identity/packages"
-import * as S from "effect/Schema"
+
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
 import { parseSync } from "oxc-parser"
-import { parseFailure, Unread, unreadable } from "./budget.ts"
+
+import { $RepoCliId } from "@beep/identity/packages"
+
+import { Unread, parseFailure, unreadable } from "./budget.ts"
 import { linesOf } from "./lines.ts"
 
 /** A node of the syntax tree. */

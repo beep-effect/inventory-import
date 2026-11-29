@@ -1,58 +1,65 @@
-import { setupOptions } from "../src/commands/Infra/InfraSetup.schema.ts"
-import { dual } from "effect/Function"
-import * as P from "effect/Predicate"
-// `infra setup` on a workstation that is not one: every tool is a stand-in that answers from a small world the test
-// writes (who is logged in, which accounts, profiles, vaults and items there are) and every thing said, asked, run
-// or handed the terminal is written down in order. No real `op-human`, `cf`, `gh` or `alchemy` is started, so what
-// these tests show is what the command would start, in which order and with which words, never that the tools
-// themselves do what their help says.
+/**
+ * `infra setup` on a workstation that is not one: every tool is a stand-in that answers from a small world the test
+ * writes (who is logged in, which accounts, profiles, vaults and items there are) and every thing said, asked, run
+ * or handed the terminal is written down in order. No real `op-human`, `cf`, `gh` or `alchemy` is started, so what
+ * these tests show is what the command would start, in which order and with which words, never that the tools
+ * themselves do what their help says.
+ *
+ * @packageDocumentation
+ */
+
 import { describe, expect, it, layer } from "@effect/vitest"
-import { beforeEach, vi } from "vitest"
-import * as A from "effect/Array"
 import * as Arbitrary from "effect/Arbitrary"
+import * as A from "effect/Array"
 import * as Context from "effect/Context"
-import * as Layer from "effect/Layer"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
+import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
+
+import { beforeEach, vi } from "vitest"
+
+import { Repo } from "../src/Repo.service.ts"
+import { setupOptions } from "../src/commands/Infra/InfraSetup.schema.ts"
+import type { SetupOptions } from "../src/commands/Infra/InfraSetup.task.ts"
 import {
-  accountIn,
+  Answered,
   CloudflareId,
+  OnePasswordId,
+  Step,
+  accountIn,
   dryRun,
   envFilesFor,
+  filesStop,
   localEnvFile,
+  onePasswordFailure,
+  onePasswordSaid,
+  onePasswordUnreachable,
   opEnvFile,
   outranking,
-  previewTokenNeeds,
   previewPasswordItem,
+  previewTokenNeeds,
   profilesOf,
   referenceGiven,
   referenceState,
-  subdomainCall,
-  subdomainSaid,
-  Answered,
-  filesStop,
-  onePasswordFailure,
-  OnePasswordId,
-  onePasswordSaid,
-  onePasswordUnreachable,
-  shellQuoted,
-  stateStoreFailed,
   runMap,
   setup,
-  Step,
-  stepsFor,
+  shellQuoted,
+  stateStoreFailed,
   stepTitle,
+  stepsFor,
   strayLines,
+  subdomainCall,
+  subdomainSaid,
   withReference
 } from "../src/commands/Infra/InfraSetup.task.ts"
-import type { SetupOptions } from "../src/commands/Infra/InfraSetup.task.ts"
-import { toolAnswer, Workstation } from "../src/commands/Infra/Workstation.service.ts"
 import type { Answer, WorkstationShape } from "../src/commands/Infra/Workstation.service.ts"
-import { Repo } from "../src/Repo.service.ts"
+import { Workstation, toolAnswer } from "../src/commands/Infra/Workstation.service.ts"
 import { inTree, json } from "./support/tree.ts"
 
 /** `op.env` as the repository has it before the owner fills anything in. */

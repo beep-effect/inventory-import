@@ -5,13 +5,15 @@
  *
  * @packageDocumentation
  */
-import type { RangeTarget, Vocabulary, XsdDatatype } from "@beep/vocabulary/Model"
-import { MarkReading, readSchemaMark } from "@beep/vocabulary/Pointer"
+
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import type * as SchemaAST from "effect/SchemaAST"
 import * as Str from "effect/String"
+
+import type { RangeTarget, Vocabulary, XsdDatatype } from "@beep/vocabulary/Model"
+import { MarkReading, readSchemaMark } from "@beep/vocabulary/Pointer"
 
 /**
  * A property of the vocabulary as the rules read it: its key, its domain, for a relation its range, and for an attribute

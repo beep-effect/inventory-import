@@ -4,13 +4,15 @@
  *
  * @packageDocumentation
  */
-import { dual } from "effect/Function"
-import * as R from "effect/Record"
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
 import { ViewChange } from "@inventory/catalog-contract/Assistant/View.read"
 import type { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
 import type { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values/ColumnCatalog.value"

@@ -52,28 +52,31 @@
  *
  * @packageDocumentation
  */
-import * as Match from "effect/Match"
-import { $RepoCliId } from "@beep/identity/packages"
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import { $RepoCliId } from "@beep/identity/packages"
+
 import type { RepoError } from "../../Cli.errors.ts"
-import { Repo } from "../../Repo.service.ts"
 import { scratchpadFolder } from "../../Repo.schema.ts"
-import { err, out } from "../../Report.schema.ts"
+import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
+import { err, out } from "../../Report.schema.ts"
 import { unreadSentence } from "./internal/budget.ts"
 import { silencings } from "./internal/directives.ts"
-import { ledgerAgainst, ledgersFolder, Standing, standingOf, standingWords } from "./internal/ledger.ts"
-import { readLedgerScope, ledgerLawCases, standingFindingFields, unreadFindingCase } from "./internal/listed.ts"
+import { Standing, ledgerAgainst, ledgersFolder, standingOf, standingWords } from "./internal/ledger.ts"
+import { ledgerLawCases, readLedgerScope, standingFindingFields, unreadFindingCase } from "./internal/listed.ts"
 import { oxlintReport } from "./internal/oxlintReport.ts"
+import type { PromiseUse } from "./internal/promiseCode.ts"
 import { promiseReadIs, readPromises } from "./internal/promiseCode.ts"
 import { useField } from "./internal/promiseCode.ts"
-import type { PromiseUse } from "./internal/promiseCode.ts"
 
 const $I = $RepoCliId.create("commands/Laws/Promises.rules")
 

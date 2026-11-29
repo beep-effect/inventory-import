@@ -12,17 +12,19 @@
  *
  * @packageDocumentation
  */
-import type * as Digest from "effect/crypto/Digest"
+
 import type * as Effect from "effect/Effect"
 import type * as FileSystem from "effect/FileSystem"
 import { dual } from "effect/Function"
 import type * as O from "effect/Option"
 import type * as Stdio from "effect/Stdio"
+import type * as Digest from "effect/crypto/Digest"
+
 import type { IdiomScanner } from "../IdiomHook/IdiomHook.rules.ts"
 import { idiomHookMain, idiomHookOutput } from "../IdiomHook/IdiomHook.task.ts"
-import { SchemaIdiomHintInput } from "./SchemaIdiomHints.schema.ts"
-import type { SchemaIdiomHint } from "./SchemaIdiomHints.schema.ts"
 import { isSchemaIdiomHintPath, schemaIdiomHintsOfParse } from "./SchemaIdiomHints.rules.ts"
+import type { SchemaIdiomHint } from "./SchemaIdiomHints.schema.ts"
+import { SchemaIdiomHintInput } from "./SchemaIdiomHints.schema.ts"
 import { renderSchemaIdiomHintMessage } from "./SchemaIdiomsRender.rules.ts"
 
 /**

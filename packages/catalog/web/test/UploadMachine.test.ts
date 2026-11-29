@@ -5,15 +5,17 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
-import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { rowsAbout, savedRows } from "@inventory/catalog-domain/Staging/Upload.rules"
-import { progressOf, rowsOf, UploadState } from "@inventory/catalog-web/UploadMachine"
+import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
-import { assertTrue } from "@effect/vitest/utils"
 import * as S from "effect/Schema"
+
 import { chunkRows } from "@inventory/catalog-contract/Staging/Upload.payload"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { rowsAbout, savedRows } from "@inventory/catalog-domain/Staging/Upload.rules"
+import { UploadState, progressOf, rowsOf } from "@inventory/catalog-web/UploadMachine"
 
 const reading = (rowsRead: number, about: number | null): UploadState =>
   UploadState.cases.Reading.make({

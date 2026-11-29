@@ -31,9 +31,7 @@
  *
  * @packageDocumentation
  */
-import { initialFound, toolCall } from "./InfraSetup.schema.ts"
-import * as SchemaTransformation from "effect/SchemaTransformation"
-import { $RepoCliId } from "@beep/identity/packages"
+
 import * as A from "effect/Array"
 import * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
@@ -42,11 +40,13 @@ import { dual, pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
+
+import { $RepoCliId } from "@beep/identity/packages"
+
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import { Account, CloudflareId, OnePasswordId, SetupSize, Step, Target } from "./InfraSetup.schema.ts"
-import type { Call, Found, Role, SetupOptions, SetupStopped } from "./InfraSetup.schema.ts"
 import {
   envFilesFor,
   failedInOnePassword,
@@ -72,6 +72,9 @@ import {
   stop,
   withReference
 } from "./InfraSetup.rules.ts"
+import type { Call, Found, Role, SetupOptions, SetupStopped } from "./InfraSetup.schema.ts"
+import { initialFound, toolCall } from "./InfraSetup.schema.ts"
+import { Account, CloudflareId, OnePasswordId, SetupSize, Step, Target } from "./InfraSetup.schema.ts"
 import { profile, stateStore } from "./InfraSetupProfile.task.ts"
 import {
   accountSaid,
@@ -83,12 +86,12 @@ import {
   runMap,
   shown,
   stageOf,
-  stepsFor,
   stepTitle,
+  stepsFor,
   subdomainCall,
   zoneCall
 } from "./InfraSetupSteps.rules.ts"
-import { promptChoice, Workstation } from "./Workstation.service.ts"
+import { Workstation, promptChoice } from "./Workstation.service.ts"
 
 // What the test and the other commands import from this path, which keeps serving them.
 export { CloudflareId, OnePasswordId, type SetupOptions, type SetupSize, Step } from "./InfraSetup.schema.ts"

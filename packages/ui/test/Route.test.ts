@@ -1,5 +1,7 @@
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+
 import { afterEach, expect, it, vi } from "vitest"
+
 import { location, navigate } from "@inventory/ui/Route"
 
 import { HistoryWindow } from "./support/History.twin.ts"

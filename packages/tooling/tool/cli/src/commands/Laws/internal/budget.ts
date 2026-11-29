@@ -8,11 +8,13 @@
  *
  * @packageDocumentation
  */
-import { $RepoCliId } from "@beep/identity/packages"
-import * as S from "effect/Schema"
-import * as O from "effect/Option"
+
 import * as A from "effect/Array"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import { $RepoCliId } from "@beep/identity/packages"
 
 /**
  * Steps each law may take for each character of a file, up to `maxSteps`: at least thirty times what each file of this

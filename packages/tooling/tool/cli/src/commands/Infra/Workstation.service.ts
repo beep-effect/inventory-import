@@ -11,25 +11,28 @@
  *
  * @packageDocumentation
  */
-import { dual } from "effect/Function"
-import * as Formatter from "effect/Formatter"
-import * as P from "effect/Predicate"
-import { $RepoCliId } from "@beep/identity/packages"
+
 import * as A from "effect/Array"
 import * as Console from "effect/Console"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import type * as FileSystem from "effect/FileSystem"
+import * as Formatter from "effect/Formatter"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import type * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
-import type * as Scope from "effect/Scope"
+import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as Terminal from "effect/Terminal"
 import * as Prompt from "effect/cli/Prompt"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
+
+import { $RepoCliId } from "@beep/identity/packages"
+
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo, toolAnswerFields } from "../../Repo.service.ts"
 

@@ -4,8 +4,11 @@
  *
  * @packageDocumentation
  */
-import * as Domain from "@alchemy.run/domain"
+
 import * as S from "effect/Schema"
+
+import * as Domain from "@alchemy.run/domain"
+
 import { Card, CardWritten } from "./Card.aggregate.ts"
 
 /** Write a card of a board. */

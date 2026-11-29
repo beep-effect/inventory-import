@@ -4,15 +4,19 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
-import { dual } from "effect/Function"
+
 import { parseSync } from "oxc-parser"
+
 import { ImportFault, RepairLeft } from "../EffectImports.schema.ts"
+import type { Hit, Installed, Specifier } from "./effectImportsJudge.ts"
 import {
   canonicalOf,
   importLine,
@@ -24,9 +28,8 @@ import {
   repairText,
   shapeOf
 } from "./effectImportsJudge.ts"
-import type { Hit, Installed, Specifier } from "./effectImportsJudge.ts"
-import { isNode } from "./tryCode.ts"
 import type { Node } from "./tryCode.ts"
+import { isNode } from "./tryCode.ts"
 
 /** The nodes of a list in the tree. */
 export const nodes = (value: unknown): ReadonlyArray<Node> => (A.isArray(value) ? A.filter(value, isNode) : [])

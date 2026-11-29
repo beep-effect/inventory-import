@@ -1,9 +1,11 @@
 import { expect, it } from "@effect/vitest"
-import * as Effect from "effect/Effect"
-import { vi } from "vitest"
 import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+
+import { vi } from "vitest"
+
 import { Repo } from "../src/Repo.service.ts"
 import { IdiomSeenHints } from "../src/commands/IdiomHook/IdiomHook.schema.ts"
 import { SCHEMA_IDIOM_STATE_ENV } from "../src/commands/SchemaIdioms/SchemaIdiomsHook.task.ts"

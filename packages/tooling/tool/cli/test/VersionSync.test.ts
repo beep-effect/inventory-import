@@ -2,8 +2,9 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Str from "effect/String"
-import { asWritten, named, versionSync } from "../src/commands/VersionSync/VersionSync.task.ts"
+
 import { syncSentence } from "../src/Sync.schema.ts"
+import { asWritten, named, versionSync } from "../src/commands/VersionSync/VersionSync.task.ts"
 import { cycle, lines } from "./support/sync.ts"
 import { json } from "./support/tree.ts"
 

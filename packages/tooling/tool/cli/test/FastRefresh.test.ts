@@ -9,20 +9,22 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
+
 import { vi } from "vitest"
+
+import type { RepoError } from "../src/Cli.errors.ts"
+import type { RepoShape } from "../src/Repo.service.ts"
+import { Repo } from "../src/Repo.service.ts"
+import { render } from "../src/Report.schema.ts"
 import {
   fastRefresh,
   fastRefreshLedger,
   fastRefreshProfile,
   fastRefreshSentence
 } from "../src/commands/Laws/FastRefresh.check.ts"
-import type { RepoError } from "../src/Cli.errors.ts"
-import { Repo } from "../src/Repo.service.ts"
-import type { RepoShape } from "../src/Repo.service.ts"
-import { render } from "../src/Report.schema.ts"
 import { fastRefreshProfileSource } from "./support/rootSources.ts"
-import { inTree, json, onMain, printed } from "./support/tree.ts"
 import type { Tree } from "./support/tree.ts"
+import { inTree, json, onMain, printed } from "./support/tree.ts"
 
 /** This repository's root, from this file's folder: its profile and what it has installed are the law's. */
 const real = (repo: RepoShape, path: string) => repo.resolve(import.meta.dirname, "../../../../..", path)

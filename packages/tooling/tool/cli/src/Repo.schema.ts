@@ -4,11 +4,13 @@
  *
  * @packageDocumentation
  */
-import * as R from "effect/Record"
+
 import * as A from "effect/Array"
-import { $RepoCliId } from "@beep/identity/packages"
 import * as Effect from "effect/Effect"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
+
+import { $RepoCliId } from "@beep/identity/packages"
 
 const $I = $RepoCliId.create("Repo.schema")
 

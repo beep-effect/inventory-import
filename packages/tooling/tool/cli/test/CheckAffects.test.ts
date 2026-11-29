@@ -1,3 +1,34 @@
+import * as NodeServices from "@effect/platform-node/NodeServices"
+import { describe, expect, it, layer } from "@effect/vitest"
+import { assertFailure } from "@effect/vitest/utils"
+import * as Arbitrary from "effect/Arbitrary"
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+import * as Command from "effect/cli/Command"
+import * as Digest from "effect/crypto/Digest"
+import * as TestConsole from "effect/testing/TestConsole"
+
+import { rootCommand } from "@beep/repo-cli/Root"
+
+import { RepoError } from "../src/Cli.errors.ts"
+import { Repo } from "../src/Repo.service.ts"
+import {
+  AffectsInput,
+  AffectsMatch,
+  AffectsPackage,
+  AffectsVerdict,
+  affectsVerdict
+} from "../src/commands/Check/CheckAffects.schema.ts"
+import { workspacePackages } from "../src/commands/Check/CheckChange.task.ts"
+import { jobs } from "../src/commands/Check/CheckProfile.schema.ts"
+import { Workstation } from "../src/commands/Infra/Workstation.service.ts"
+import { Vitest } from "../src/commands/Mutants/Vitest.service.ts"
+import { CheckedOutLive } from "../src/commands/Pr/CheckedOut.service.ts"
+import { GitHubLive } from "../src/commands/Pr/GitHub.service.ts"
 /**
  * `check affects`: which changes reach a set of workspaces. On a small graph, then on this repository's own
  * workspaces with the subjects of the two-reviewer job (goals/repository-acceptance, step 4), taken from the table of
@@ -8,36 +39,7 @@
  * @packageDocumentation
  */
 import { SessionSourcesLive } from "../src/commands/Pr/SessionSources.service.ts"
-import { GitHubLive } from "../src/commands/Pr/GitHub.service.ts"
-import { Vitest } from "../src/commands/Mutants/Vitest.service.ts"
-import { Workstation } from "../src/commands/Infra/Workstation.service.ts"
 import { inTree, json, onMain } from "./support/tree.ts"
-import { assertFailure } from "@effect/vitest/utils"
-import * as TestConsole from "effect/testing/TestConsole"
-import * as Command from "effect/cli/Command"
-import { rootCommand } from "@beep/repo-cli/Root"
-import * as S from "effect/Schema"
-import * as Arbitrary from "effect/Arbitrary"
-import { CheckedOutLive } from "../src/commands/Pr/CheckedOut.service.ts"
-import * as O from "effect/Option"
-import * as Str from "effect/String"
-import * as NodeServices from "@effect/platform-node/NodeServices"
-import { describe, expect, it, layer } from "@effect/vitest"
-import * as A from "effect/Array"
-import * as Effect from "effect/Effect"
-import * as Layer from "effect/Layer"
-import * as Digest from "effect/crypto/Digest"
-import {
-  AffectsInput,
-  AffectsMatch,
-  AffectsPackage,
-  AffectsVerdict,
-  affectsVerdict
-} from "../src/commands/Check/CheckAffects.schema.ts"
-import { workspacePackages } from "../src/commands/Check/CheckChange.task.ts"
-import { jobs } from "../src/commands/Check/CheckProfile.schema.ts"
-import { RepoError } from "../src/Cli.errors.ts"
-import { Repo } from "../src/Repo.service.ts"
 
 const pkg = (name: string, dir: string, dependencies: ReadonlyArray<string> = []) =>
   AffectsPackage.make({ name, dir, dependencies })

@@ -8,18 +8,22 @@
  *
  * @packageDocumentation
  */
-import { $RepoCliId } from "@beep/identity/packages"
-import * as S from "effect/Schema"
+
 import * as A from "effect/Array"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
 import { parseSync } from "oxc-parser"
-import { budgetOf, parseFailure, refsStepsPerCharacter, scanEvidence, Unread, unreadable } from "./budget.ts"
+
+import { $RepoCliId } from "@beep/identity/packages"
+
 import type { Stopped } from "./budget.ts"
+import { Unread, budgetOf, parseFailure, refsStepsPerCharacter, scanEvidence, unreadable } from "./budget.ts"
 import { linesOf } from "./lines.ts"
 
 const $I = $RepoCliId.create("commands/Laws/internal/refCallbacksCode")

@@ -1,3 +1,4 @@
+import { describe, expect, it, layer } from "@effect/vitest"
 /**
  * `beep mutants` on a small domain package written to a temporary repository, with vitest stood in for: the stand-in
  * reads the copy it is given, as the proofs would, and says a rule broke when the check is gone, a story failed when
@@ -8,35 +9,35 @@
  * @packageDocumentation
  */
 import { assertFailure, assertTrue } from "@effect/vitest/utils"
-import { describe, expect, it, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
-import * as Layer from "effect/Layer"
-import * as Ref from "effect/Ref"
 import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
+import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
 import { RepoError } from "../src/Cli.errors.ts"
-import { applyMutant, copiesFolder, mutants, mutantsSentence } from "../src/commands/Mutants/Mutants.task.ts"
-import type { MutantsFlags } from "../src/commands/Mutants/Mutants.task.ts"
+import { Repo } from "../src/Repo.service.ts"
+import { render } from "../src/Report.schema.ts"
 import {
   Mutant,
   MutantKey,
   MutantsFile,
-  SampleEntry,
   PackageFile,
+  SampleEntry,
   TestCase,
   TestFile,
   TrialClass,
   VitestReport
 } from "../src/commands/Mutants/Mutants.schema.ts"
-import { Vitest } from "../src/commands/Mutants/Vitest.service.ts"
+import type { MutantsFlags } from "../src/commands/Mutants/Mutants.task.ts"
+import { applyMutant, copiesFolder, mutants, mutantsSentence } from "../src/commands/Mutants/Mutants.task.ts"
 import type { VitestAnswer, VitestShape } from "../src/commands/Mutants/Vitest.service.ts"
-import { Repo } from "../src/Repo.service.ts"
-import { render } from "../src/Report.schema.ts"
+import { Vitest } from "../src/commands/Mutants/Vitest.service.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 
 const aggregate = `export const Shop = {

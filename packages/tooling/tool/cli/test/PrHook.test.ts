@@ -1,3 +1,15 @@
+import { describe, expect, it, layer } from "@effect/vitest"
+import { assertNone } from "@effect/vitest/utils"
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+
+import { Repo } from "../src/Repo.service.ts"
+import { CheckedOut } from "../src/commands/Pr/CheckedOut.service.ts"
+import { refusalFor } from "../src/commands/Pr/PrHook.rules.ts"
+import { prHookMain, prHookOutput } from "../src/commands/Pr/PrHook.task.ts"
 /**
  * The PreToolUse hook that refuses a pull request body written past the provenance footer: which commands it refuses
  * and which it lets through, the line it says to write instead, the program reading Claude Code's payload, and the
@@ -7,17 +19,6 @@
  */
 import { HookIO } from "./support/hookIO.ts"
 import { claudeSettingsSource, prHookSource } from "./support/rootSources.ts"
-import { describe, expect, it, layer } from "@effect/vitest"
-import { assertNone } from "@effect/vitest/utils"
-import * as A from "effect/Array"
-import * as Effect from "effect/Effect"
-import * as O from "effect/Option"
-import * as S from "effect/Schema"
-import * as Str from "effect/String"
-import { CheckedOut } from "../src/commands/Pr/CheckedOut.service.ts"
-import { refusalFor } from "../src/commands/Pr/PrHook.rules.ts"
-import { prHookMain, prHookOutput } from "../src/commands/Pr/PrHook.task.ts"
-import { Repo } from "../src/Repo.service.ts"
 import { inTree, json } from "./support/tree.ts"
 
 const refused = (command: string) => O.isSome(refusalFor(command))

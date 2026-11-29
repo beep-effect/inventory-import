@@ -5,13 +5,15 @@
  *
  * @packageDocumentation
  */
-import * as O from "effect/Option"
-import * as S from "effect/Schema"
-import * as R from "effect/Record"
-import { $ReviewId } from "../identity.ts"
+
 import { dual, identity } from "effect/Function"
+import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
+import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
+
+import { $ReviewId } from "../identity.ts"
 
 const $I = $ReviewId.create("ReviewDraft")
 

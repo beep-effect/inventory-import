@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+
 import * as S from "effect/Schema"
 
 export const aiTroubles = ["noKey", "refused", "busy", "badAnswer", "down"] as const

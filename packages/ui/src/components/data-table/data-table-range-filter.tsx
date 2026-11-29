@@ -3,19 +3,19 @@
  *
  * @packageDocumentation
  */
+
 "use client"
 
-import * as Str from "effect/String"
 import { useAtom, useAtomValue } from "@effect/atom-react"
-import type { Column, RowData } from "@tanstack/react-table"
+import * as Str from "effect/String"
 
+import type { Column, RowData } from "@tanstack/react-table"
 import { cn } from "cn"
 import * as React from "react"
 
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 import { boundsDraft, oneTimer } from "@inventory/ui/components/data-table/data-table-state"
 import type { ColumnFilterItem } from "@inventory/ui/components/data-table/data-table-types"
-
 import {
   getColumnNumberOptions,
   getRangeFilterBounds,

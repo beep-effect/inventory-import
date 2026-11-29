@@ -4,11 +4,13 @@
  *
  * @packageDocumentation
  */
-import { dual } from "effect/Function"
+
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
+import * as S from "effect/Schema"
+
 import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
-import * as S from "effect/Schema"
 
 const $I = $RepoCliId.create("commands/Infra/InfraSetup.rules")
 

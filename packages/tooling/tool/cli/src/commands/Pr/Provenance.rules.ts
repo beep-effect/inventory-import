@@ -9,8 +9,7 @@
  *
  * @packageDocumentation
  */
-import { LiteralKit } from "@beep/schema/LiteralKit"
-import { $RepoCliId } from "@beep/identity/packages"
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual, pipe } from "effect/Function"
@@ -19,8 +18,12 @@ import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
-import { Footer, Packet, Place, PrNumber, Role, Session, SessionFacts } from "./Provenance.schema.ts"
+
+import { $RepoCliId } from "@beep/identity/packages"
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import type { Harness } from "./Provenance.schema.ts"
+import { Footer, Packet, Place, PrNumber, Role, Session, SessionFacts } from "./Provenance.schema.ts"
 
 const $I = $RepoCliId.create("commands/Pr/Provenance.rules")
 

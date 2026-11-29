@@ -1,12 +1,13 @@
-import { packages, entries } from "../src/commands/Vendor/VendorSubset.data.ts"
-import { Repo } from "../src/Repo.service.ts"
-import * as Str from "effect/String"
-import * as R from "effect/Record"
-import * as O from "effect/Option"
-import * as Effect from "effect/Effect"
-import * as A from "effect/Array"
 import { describe, expect, it } from "@effect/vitest"
-import { cataloguedIn, vendoredSpec, vendorSync } from "../src/commands/Vendor/VendorSync.task.ts"
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import * as R from "effect/Record"
+import * as Str from "effect/String"
+
+import { Repo } from "../src/Repo.service.ts"
+import { entries, packages } from "../src/commands/Vendor/VendorSubset.data.ts"
+import { cataloguedIn, vendorSync, vendoredSpec } from "../src/commands/Vendor/VendorSync.task.ts"
 import { inTree, json, onMain } from "./support/tree.ts"
 
 describe("vendor sync", () => {

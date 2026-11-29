@@ -5,24 +5,25 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
 import { assertDefined, assertTrue } from "@effect/vitest/utils"
-import * as A from "effect/Array"
 import * as Arbitrary from "effect/Arbitrary"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
-import * as S from "effect/Schema"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
+import * as S from "effect/Schema"
 import * as SchemaIssue from "effect/SchemaIssue"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 import * as Tracer from "effect/Tracer"
-import { Xlsx } from "@beep/xlsx/Xlsx"
-import type { XlsxParseError, XlsxStringifyError } from "@beep/xlsx/XlsxError"
+
 import type { XlsxRecord } from "@beep/xlsx/Xlsx"
+import { Xlsx } from "@beep/xlsx/Xlsx"
 import { XlsxAddress, XlsxRange } from "@beep/xlsx/XlsxAddress"
 import {
   MAX_CELL_CHARS,
@@ -36,8 +37,9 @@ import {
   XlsxText,
   XlsxUnreadable
 } from "@beep/xlsx/XlsxCell"
-import { XlsxWriteOptions, XlsxReadOptions, XlsxCodecOptions, XlsxFirstSheet, XlsxLimits } from "@beep/xlsx/XlsxOptions"
-import { XlsxRow, XlsxSheetInfo, XlsxWorkbook, XlsxWorksheet, XlsxSheetNameKey } from "@beep/xlsx/XlsxWorkbook"
+import type { XlsxParseError, XlsxStringifyError } from "@beep/xlsx/XlsxError"
+import { XlsxCodecOptions, XlsxFirstSheet, XlsxLimits, XlsxReadOptions, XlsxWriteOptions } from "@beep/xlsx/XlsxOptions"
+import { XlsxRow, XlsxSheetInfo, XlsxSheetNameKey, XlsxWorkbook, XlsxWorksheet } from "@beep/xlsx/XlsxWorkbook"
 
 import { $XlsxId } from "../src/internal/identity.ts"
 import { sheet, styles, workbook } from "./support/workbooks.ts"

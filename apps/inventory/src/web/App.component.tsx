@@ -4,14 +4,19 @@
  *
  * @packageDocumentation
  */
+
+import { useAtomValue } from "@effect/atom-react"
+import * as O from "effect/Option"
+import * as Str from "effect/String"
+
 import * as React from "react"
+
+import { location } from "@inventory/ui/Route"
+import { Skeleton } from "@inventory/ui/components/skeleton"
+
 import { AppShell } from "@/components/app/AppShell.component"
 import { SignedIn } from "@/components/app/SignedIn.component"
-import { Skeleton } from "@inventory/ui/components/skeleton"
-import { useAtomValue } from "@effect/atom-react"
-import * as Str from "effect/String"
-import * as O from "effect/Option"
-import { location } from "@inventory/ui/Route"
+
 import { workspace } from "./Preload.browser.ts"
 
 // The first download is the sign-in screen and what it needs: React, the atoms, the session request and the

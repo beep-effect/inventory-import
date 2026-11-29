@@ -44,7 +44,7 @@
  *
  * @packageDocumentation
  */
-import { $RepoCliId } from "@beep/identity/packages"
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as HashSet from "effect/HashSet"
@@ -53,15 +53,18 @@ import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import { $RepoCliId } from "@beep/identity/packages"
+
 import type { RepoError } from "../../Cli.errors.ts"
-import { Repo } from "../../Repo.service.ts"
-import type { Workspace } from "../../Repo.service.ts"
 import { scratchpadFolder } from "../../Repo.schema.ts"
-import { err, out } from "../../Report.schema.ts"
+import type { Workspace } from "../../Repo.service.ts"
+import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
+import { err, out } from "../../Report.schema.ts"
 import { unreadSentence } from "./internal/budget.ts"
-import { readScreen } from "./internal/refCallbacksCode.ts"
 import type { Handed } from "./internal/refCallbacksCode.ts"
+import { readScreen } from "./internal/refCallbacksCode.ts"
 
 const $I = $RepoCliId.create("commands/Laws/RefCallbacks.rules")
 

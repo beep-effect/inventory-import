@@ -14,15 +14,19 @@
  *
  * @packageDocumentation
  */
-import * as S from "effect/Schema"
-import { $RepoCliId } from "@beep/identity/packages"
-import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
 import { parseSync } from "oxc-parser"
+
+import { $RepoCliId } from "@beep/identity/packages"
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import { linesOf } from "./lines.ts"
 
 const $I = $RepoCliId.create("commands/Laws/internal/defaultsCode")

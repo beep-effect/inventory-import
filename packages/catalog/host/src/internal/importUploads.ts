@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -11,22 +12,25 @@ import { dual } from "effect/Function"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import type * as SqlError from "effect/sql/SqlError"
+
 import { D1, NoRows } from "@beep/d1/D1"
 import type { D1Error } from "@beep/d1/D1Error"
 import { D1Instant } from "@beep/d1/D1Instant"
-import { StagedHeadJson } from "@inventory/catalog-contract/Staging/Staged.read"
+
 import type { StagedHead, StagedRow } from "@inventory/catalog-contract/Staging/Staged.read"
-import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+import { StagedHeadJson } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
 import type { Upload } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { abandonedAfterMinutes, maxChunkChars } from "@inventory/catalog-domain/Staging/Upload.rules"
 import type { Member } from "@inventory/kernel/Member"
-import { AbandonedBefore, Acting, UploadInsert } from "./importRows.ts"
+
 import type { ImportStoreKit } from "../ImportStore.adapter.ts"
 import type { ImportReads } from "./importReads.ts"
+import { AbandonedBefore, Acting, UploadInsert } from "./importRows.ts"
 
 /** The guards a batch's writes share, and the upload's members. */
 export const uploadsOf = (deps: ImportStoreKit & Pick<ImportReads, "findUploadByKey" | "findUploadChunks">) => {

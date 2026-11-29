@@ -6,6 +6,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
+
 import { Repo, toolDisplay } from "../src/Repo.service.ts"
 import { inTree } from "./support/tree.ts"
 

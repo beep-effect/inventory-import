@@ -1,13 +1,14 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as S from "effect/Schema"
-import * as Result from "effect/Result"
 import * as O from "effect/Option"
-import { Finding, groupFindings, strict, strictSentence, stripJsonc } from "../src/commands/Quality/Strict.check.ts"
-import { Repo } from "../src/Repo.service.ts"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+
 import { StrictCeiling } from "../src/Repo.schema.ts"
+import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
+import { Finding, groupFindings, strict, strictSentence, stripJsonc } from "../src/commands/Quality/Strict.check.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 
 const finding = (file: string, line: number, name: string) => Finding.make({ file, line, column: 1, name })

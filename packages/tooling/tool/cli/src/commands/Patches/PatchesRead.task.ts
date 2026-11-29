@@ -4,19 +4,21 @@
  *
  * @packageDocumentation
  */
-import { patchHeader, patchInventory } from "./Patches.schema.ts"
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Str from "effect/String"
+
 import { RepoError } from "../../Cli.errors.ts"
+import type { ToolAnswer } from "../../Repo.service.ts"
 import { Repo } from "../../Repo.service.ts"
 import { literally } from "../../Sync.rules.ts"
-import { patchesFolder, readPatch } from "./Patches.schema.ts"
 import type { PatchFile, PatchHeader, PatchSet, Patches, Refused } from "./Patches.schema.ts"
-import type { ToolAnswer } from "../../Repo.service.ts"
+import { patchHeader, patchInventory } from "./Patches.schema.ts"
+import { patchesFolder, readPatch } from "./Patches.schema.ts"
 
 export type { PatchFile, PatchSet, Patches, Refused } from "./Patches.schema.ts"
 

@@ -1,3 +1,9 @@
+import { describe, expect, it } from "@effect/vitest"
+import * as O from "effect/Option"
+import * as P from "effect/Predicate"
+import * as R from "effect/Record"
+import * as S from "effect/Schema"
+
 /**
  * One test per member of every rule's finding union: the member, made with its own constructor, is a value of its schema
  * and prints its sentence.
@@ -6,34 +12,30 @@
  * @packageDocumentation
  */
 import { expectTypeOf } from "vitest"
-import type { PromiseUse } from "../src/commands/Laws/internal/promiseCode.ts"
-import type { TryForm } from "../src/commands/Laws/internal/tryCode.ts"
-import type { PromiseFinding } from "../src/commands/Laws/Promises.check.ts"
-import type { TryFinding } from "../src/commands/Laws/Try.check.ts"
-import { describe, expect, it } from "@effect/vitest"
-import * as O from "effect/Option"
-import * as P from "effect/Predicate"
-import * as R from "effect/Record"
-import * as S from "effect/Schema"
+
+import type { Line } from "../src/Report.schema.ts"
 import { OkfFinding, okfSentence } from "../src/commands/Docs/Okf.check.ts"
 import { BoundariesFinding, boundariesSentence } from "../src/commands/Laws/Boundaries.check.ts"
 import { DeprecatedApisFinding, deprecatedApisSentence } from "../src/commands/Laws/DeprecatedApis.check.ts"
 import {
   EffectImportsFinding,
+  ImportFault,
+  RepairLeft,
   effectImportsSentence,
   faultSentence,
-  ImportFault,
-  leftSentence,
-  RepairLeft
+  leftSentence
 } from "../src/commands/Laws/EffectImports.schema.ts"
 import { ExportsFinding, exportsSentence } from "../src/commands/Laws/Exports.check.ts"
 import { KeysFinding, keysSentence } from "../src/commands/Laws/Keys.check.ts"
+import type { PromiseFinding } from "../src/commands/Laws/Promises.check.ts"
 import { ScreensFinding, screensSentence } from "../src/commands/Laws/Screens.check.ts"
+import type { TryFinding } from "../src/commands/Laws/Try.check.ts"
+import type { PromiseUse } from "../src/commands/Laws/internal/promiseCode.ts"
+import type { TryForm } from "../src/commands/Laws/internal/tryCode.ts"
 import { CeilingsFinding, ceilingsSentence } from "../src/commands/Quality/Ceilings.check.ts"
 import { StrictFinding, strictSentence } from "../src/commands/Quality/Strict.check.ts"
 import { VendorCheckFinding, vendorCheckSentence } from "../src/commands/Vendor/VendorCheck.check.ts"
 import { VendorSyncFinding, vendorSyncSentence } from "../src/commands/Vendor/VendorSync.task.ts"
-import type { Line } from "../src/Report.schema.ts"
 
 type Rows<F extends { readonly _tag: string }> = {
   readonly [K in F["_tag"]]: readonly [finding: Extract<F, { readonly _tag: K }>, printed: string]

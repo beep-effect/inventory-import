@@ -3,20 +3,22 @@
  *
  * @packageDocumentation
  */
+
 import { expect, prop } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as S from "effect/Schema"
+
 import { EffectIdiomsError } from "../src/commands/EffectIdioms/EffectIdioms.errors.ts"
 import {
-  EffectNeed,
-  EffectRootManifest,
-  EffectPackageManifest,
   EffectInstalledModule,
   EffectInstalledModules,
   EffectModuleEntry,
   EffectModuleExclusion,
   EffectModuleIndex,
-  EffectModuleTables
+  EffectModuleTables,
+  EffectNeed,
+  EffectPackageManifest,
+  EffectRootManifest
 } from "../src/commands/EffectIdioms/EffectIdioms.schema.ts"
 
 const generates = (name: string, schema: S.Constraint) =>

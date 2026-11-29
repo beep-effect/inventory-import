@@ -5,11 +5,13 @@
  *
  * @packageDocumentation
  */
+
+import * as A from "effect/Array"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+
 import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
-import * as S from "effect/Schema"
-import * as A from "effect/Array"
-import * as Str from "effect/String"
 
 const $I = $RepoCliId.create("commands/Scratch/Scratch.templates")
 

@@ -1,38 +1,45 @@
-import type { SaveAnswer } from "./support/catalog.ts"
-import { Suggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
-import { suggestedByRule } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
-import { RowId } from "@inventory/catalog-contract/values/RowId.id"
-import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
-import { ItemFields } from "@inventory/catalog-contract/Item/Item.read"
-import { active } from "@inventory/catalog-contract/Item/values/Stocking.value"
-import * as BigDecimal from "effect/BigDecimal"
-import type { ReviewColumn } from "@inventory/review/ReviewTypes"
-import { assertTrue } from "@effect/vitest/utils"
-// The review's draft while its screen is open, without the screen: the machine (`Draft.state.ts`, tested on its own
-// against every ordering) wired to the import's read and to the server. What is held here is the wiring: that a save
-// sends the rows the person changed and nothing else, that its answer goes into the view held, that the server is
-// asked again when it must be and the ask is not lost, and that leaving and coming back loses nothing.
+/**
+ * The review's draft while its screen is open, without the screen: the machine (`Draft.state.ts`, tested on its own
+ * against every ordering) wired to the import's read and to the server. What is held here is the wiring: that a save
+ * sends the rows the person changed and nothing else, that its answer goes into the view held, that the server is
+ * asked again when it must be and the ask is not lost, and that leaving and coming back loses nothing.
+ *
+ * @packageDocumentation
+ */
+
 import { describe, expect, it } from "@effect/vitest"
-import * as HttpApiError from "effect/http-api/HttpApiError"
-import { vi } from "vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as BigDecimal from "effect/BigDecimal"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as HttpApiError from "effect/http-api/HttpApiError"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
-import { act, saved } from "@inventory/review/ReviewDraft"
-import { ReviewRow } from "@inventory/review/ReviewTypes"
-import { DecisionDelta, decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+
+import { vi } from "vitest"
+
 import type { SaveRequest, SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
-import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { DecisionDelta, decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { AlreadyImported } from "@inventory/catalog-contract/Import/Import.rejection"
+import { ItemFields } from "@inventory/catalog-contract/Item/Item.read"
+import { active } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
-import { DraftEvent, settled } from "../src/Draft.state.ts"
-import type { RowChanges } from "../src/Draft.state.ts"
+import { Suggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
+import { suggestedByRule } from "@inventory/catalog-contract/Suggestion/values/SuggestionBy.value"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
 import { giveView, importTable, importView, importViewShown } from "@inventory/catalog-web/Imports"
+import { act, saved } from "@inventory/review/ReviewDraft"
+import type { ReviewColumn } from "@inventory/review/ReviewTypes"
+import { ReviewRow } from "@inventory/review/ReviewTypes"
+
+import type { RowChanges } from "../src/Draft.state.ts"
+import { DraftEvent, settled } from "../src/Draft.state.ts"
 import {
   draftEvents,
   draftOf,
@@ -45,7 +52,8 @@ import {
   shownDecisions,
   whileCurrent
 } from "../src/ReviewDraft.atoms.ts"
-import { importNo, registryFor, viewAt, registryStart } from "./support/catalog.ts"
+import type { SaveAnswer } from "./support/catalog.ts"
+import { importNo, registryFor, registryStart, viewAt } from "./support/catalog.ts"
 
 /** These rule-only cases declare no drawing columns; the same domain is reused between decisions. */
 const reviewColumns: ReadonlyArray<ReviewColumn> = []

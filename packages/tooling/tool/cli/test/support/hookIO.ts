@@ -1,9 +1,3 @@
-/**
- * Per-test input, output and configuration for hook programs.
- *
- * @packageDocumentation
- */
-import { $RepoCliId } from "@beep/identity/packages"
 import * as A from "effect/Array"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Context from "effect/Context"
@@ -14,6 +8,13 @@ import * as Ref from "effect/Ref"
 import * as Sink from "effect/Sink"
 import * as Stdio from "effect/Stdio"
 import * as Stream from "effect/Stream"
+
+/**
+ * Per-test input, output and configuration for hook programs.
+ *
+ * @packageDocumentation
+ */
+import { $RepoCliId } from "@beep/identity/packages"
 
 const $I = $RepoCliId.create("test/support/hookIO")
 

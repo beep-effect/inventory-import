@@ -3,6 +3,27 @@
  *
  * @packageDocumentation
  */
+
+import * as NodeServices from "@effect/platform-node/NodeServices"
+import { describe, expect, it, layer } from "@effect/vitest"
+import { assertNone, assertSome } from "@effect/vitest/utils"
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
+import { dual, pipe } from "effect/Function"
+import * as HashSet from "effect/HashSet"
+import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import * as Path from "effect/Path"
+import type * as PlatformError from "effect/PlatformError"
+import * as P from "effect/Predicate"
+import * as R from "effect/Record"
+import * as S from "effect/Schema"
+import * as SemVer from "effect/SemVer"
+import * as Str from "effect/String"
+import * as Digest from "effect/crypto/Digest"
+
+import { Repo } from "../src/Repo.service.ts"
 import { effectModuleTableProblems } from "../src/commands/EffectIdioms/EffectIdioms.rules.ts"
 import {
   EffectInstalledModule,
@@ -10,6 +31,13 @@ import {
   EffectModuleTables,
   EffectRootManifest
 } from "../src/commands/EffectIdioms/EffectIdioms.schema.ts"
+import {
+  classifyEffectModules,
+  diffEffectModuleIndexFiles,
+  generateEffectModuleIndexFiles,
+  readEffectModuleIndexSlice,
+  writeEffectModuleIndexFiles
+} from "../src/commands/EffectIdioms/EffectIdioms.task.ts"
 import {
   extractEffectModules,
   moduleDocSummary,
@@ -20,39 +48,13 @@ import {
   renderEffectModuleIndexFiles
 } from "../src/commands/EffectIdioms/EffectIdiomsRender.rules.ts"
 import {
-  classifyEffectModules,
-  diffEffectModuleIndexFiles,
-  generateEffectModuleIndexFiles,
-  readEffectModuleIndexSlice,
-  writeEffectModuleIndexFiles
-} from "../src/commands/EffectIdioms/EffectIdioms.task.ts"
-import {
   BEEP_MODULE_OVERLAY,
   EFFECT_MODULE_EXCLUSIONS,
   EFFECT_MODULE_NEEDS,
   EFFECT_MODULE_TABLES
 } from "../src/commands/EffectIdioms/EffectModuleNeeds.data.ts"
-import { IdiomIndexFile } from "../src/commands/IdiomIndex/IdiomIndex.schema.ts"
 import type { IdiomIndexDrift } from "../src/commands/IdiomIndex/IdiomIndex.schema.ts"
-import { Repo } from "../src/Repo.service.ts"
-import { describe, expect, it, layer } from "@effect/vitest"
-import * as NodeServices from "@effect/platform-node/NodeServices"
-import * as Layer from "effect/Layer"
-import type * as PlatformError from "effect/PlatformError"
-import * as Digest from "effect/crypto/Digest"
-import { assertNone, assertSome } from "@effect/vitest/utils"
-import * as A from "effect/Array"
-import * as Effect from "effect/Effect"
-import * as FileSystem from "effect/FileSystem"
-import { dual, pipe } from "effect/Function"
-import * as HashSet from "effect/HashSet"
-import * as O from "effect/Option"
-import * as Path from "effect/Path"
-import * as P from "effect/Predicate"
-import * as R from "effect/Record"
-import * as S from "effect/Schema"
-import * as SemVer from "effect/SemVer"
-import * as Str from "effect/String"
+import { IdiomIndexFile } from "../src/commands/IdiomIndex/IdiomIndex.schema.ts"
 
 const STUB_EXPORTS = {
   ".": "./dist/index.js",

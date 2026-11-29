@@ -5,15 +5,17 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import { DraftEffect, deltaOf, eachDecision, only } from "../Draft.state.ts"
+
 import type { Draft, RowDecision, Side, Sides, Stepped, Waiting } from "../Draft.state.ts"
-import { firstSent, matchWithin, oldestOf } from "./draftParts.ts"
+import { DraftEffect, deltaOf, eachDecision, only } from "../Draft.state.ts"
 import { changeLatest, changesOf, editing, flying, latest, noSides, noneLive, overBound } from "./draftHolds.ts"
 import { lined } from "./draftLines.ts"
+import { firstSent, matchWithin, oldestOf } from "./draftParts.ts"
 
 // -- Sends -----------------------------------------------------------------------------------------------------------
 

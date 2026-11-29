@@ -1,3 +1,18 @@
+import { describe, expect, it, layer } from "@effect/vitest"
+import * as A from "effect/Array"
+import * as Context from "effect/Context"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import * as Ref from "effect/Ref"
+import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
+import * as Str from "effect/String"
+
+import type { RepoError } from "../src/Cli.errors.ts"
+import { Repo, toolAnswer } from "../src/Repo.service.ts"
+import { GitHub, GitHubLive, bodyUpdate, newPullRequest } from "../src/commands/Pr/GitHub.service.ts"
+import type { PrOutcome } from "../src/commands/Pr/Pr.task.ts"
 /**
  * `pr open`, `pr body` and `pr footer` on a small repository of their own: a real git history in a temporary folder
  * with a bare repository inside its `.git` as origin, GitHub a stand-in holding pull requests in memory, and the
@@ -6,24 +21,11 @@
  * @packageDocumentation
  */
 import { prOutcomeIs } from "../src/commands/Pr/Pr.task.ts"
-import type { PrOutcome } from "../src/commands/Pr/Pr.task.ts"
-import { describe, expect, it, layer } from "@effect/vitest"
-import * as A from "effect/Array"
-import * as Context from "effect/Context"
-import * as Effect from "effect/Effect"
-import * as Layer from "effect/Layer"
-import type * as Scope from "effect/Scope"
-import * as S from "effect/Schema"
-import * as O from "effect/Option"
-import * as Ref from "effect/Ref"
-import * as Str from "effect/String"
-import type { RepoError } from "../src/Cli.errors.ts"
-import { bodyUpdate, GitHub, GitHubLive, newPullRequest } from "../src/commands/Pr/GitHub.service.ts"
 import { openPr, openRequest, outcomeLines, previewFooter, replaceBody } from "../src/commands/Pr/Pr.task.ts"
 import { END_MARKER, START_MARKER } from "../src/commands/Pr/Provenance.rules.ts"
 import { SessionSources } from "../src/commands/Pr/SessionSources.service.ts"
 import type { PullRequest } from "../src/commands/Pr/Sources.schema.ts"
-import { Repo, toolAnswer } from "../src/Repo.service.ts"
+import type { SessionFixture, SourceTable, StandInGitHub } from "./support/pr.ts"
 import {
   GitHubFixture,
   githubFixtureLayer,
@@ -33,7 +35,6 @@ import {
   thread,
   withEnv
 } from "./support/pr.ts"
-import type { SessionFixture, SourceTable, StandInGitHub } from "./support/pr.ts"
 import { inTree, repoRunLayer } from "./support/tree.ts"
 
 /** git, in the repository the test made; a step that fails fails the test with what git said. */

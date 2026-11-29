@@ -9,7 +9,7 @@
  *
  * @packageDocumentation
  */
-import { $RepoCliId } from "@beep/identity/packages"
+
 import * as A from "effect/Array"
 import * as Config from "effect/Config"
 import * as Context from "effect/Context"
@@ -21,8 +21,12 @@ import * as Path from "effect/Path"
 import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
+
+import { $RepoCliId } from "@beep/identity/packages"
+
 import { Repo } from "../../Repo.service.ts"
 import { SessionKey } from "./Provenance.schema.ts"
+import type { T3Thread } from "./Sources.schema.ts"
 import {
   ClaudeCustomTitle,
   ClaudeIndex,
@@ -32,7 +36,6 @@ import {
   LookupFailed,
   T3ThreadShow
 } from "./Sources.schema.ts"
-import type { T3Thread } from "./Sources.schema.ts"
 
 const $I = $RepoCliId.create("commands/Pr/SessionSources.service")
 

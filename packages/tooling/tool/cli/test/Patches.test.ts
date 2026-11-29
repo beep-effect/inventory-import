@@ -1,3 +1,17 @@
+import { describe, expect, it } from "@effect/vitest"
+import { assertFailure, assertNone } from "@effect/vitest/utils"
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
+import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import * as R from "effect/Record"
+import * as Ref from "effect/Ref"
+import * as Str from "effect/String"
+
+import type { RepoError } from "../src/Cli.errors.ts"
+import { Repo, toolAnswer } from "../src/Repo.service.ts"
+import { render } from "../src/Report.schema.ts"
 /**
  * The patches commands on a small repository written for each case: a package `left` with one patch, as a package
  * from a registry (its resolution is a version) and as a package kept as a file (its resolution is the file). git
@@ -6,21 +20,12 @@
  * @packageDocumentation
  */
 import {
-  patchInventory,
   patchHeader,
+  patchInventory,
   patchPreparation,
   patchReadGuards
 } from "../src/commands/Patches/Patches.schema.ts"
-import { assertFailure, assertNone } from "@effect/vitest/utils"
-import { describe, expect, it } from "@effect/vitest"
-import * as A from "effect/Array"
-import * as Layer from "effect/Layer"
-import * as Effect from "effect/Effect"
-import { dual } from "effect/Function"
-import * as O from "effect/Option"
-import * as Ref from "effect/Ref"
-import * as R from "effect/Record"
-import * as Str from "effect/String"
+import { readPatch, withAppliesTo } from "../src/commands/Patches/Patches.schema.ts"
 import { patchesBuild, patchesBuildSentence } from "../src/commands/Patches/PatchesBuild.task.ts"
 import { patchesCarry, patchesCarrySentence } from "../src/commands/Patches/PatchesCarry.task.ts"
 import { patchesCheck, patchesCheckSentence, waits } from "../src/commands/Patches/PatchesCheck.check.ts"
@@ -36,12 +41,8 @@ import {
   withoutSome
 } from "../src/commands/Patches/PatchesProve.task.ts"
 import { applyEach, inTempFolder, readPatches, resolutionsOf } from "../src/commands/Patches/PatchesRead.task.ts"
-import { readPatch, withAppliesTo } from "../src/commands/Patches/Patches.schema.ts"
-import { Repo, toolAnswer } from "../src/Repo.service.ts"
-import { render } from "../src/Report.schema.ts"
-import { inTree, json, printed, repoRunLayer } from "./support/tree.ts"
 import type { Tree } from "./support/tree.ts"
-import type { RepoError } from "../src/Cli.errors.ts"
+import { inTree, json, printed, repoRunLayer } from "./support/tree.ts"
 
 const header = (appliesTo: string, fields: Readonly<Record<string, string>> = {}) =>
   A.join(

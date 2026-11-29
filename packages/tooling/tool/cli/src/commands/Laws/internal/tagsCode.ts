@@ -14,27 +14,31 @@
  *
  * @packageDocumentation
  */
-import { $RepoCliId } from "@beep/identity/packages"
-import * as S from "effect/Schema"
+
 import * as A from "effect/Array"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
-import * as Str from "effect/String"
 import * as R from "effect/Record"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+
 import { parseSync } from "oxc-parser"
+
+import { $RepoCliId } from "@beep/identity/packages"
+
+import type { Budget, Stopped } from "./budget.ts"
 import {
+  Unread,
   budgetOf,
   maxDepth,
   maxNesting,
   parseFailure,
   scanEvidence,
   tagsStepsPerCharacter,
-  Unread,
   unreadable
 } from "./budget.ts"
-import type { Budget, Stopped } from "./budget.ts"
 import { linesOf } from "./lines.ts"
 
 const $I = $RepoCliId.create("commands/Laws/internal/tagsCode")

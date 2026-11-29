@@ -4,12 +4,15 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Data from "effect/Data"
-import { dual, identity } from "effect/Function"
 import * as Eq from "effect/Equal"
+import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+
+import type { Draft, DraftEvent, Named, Picture, Side, Stepped, TakenBackAt } from "../Draft.state.ts"
 import {
   DraftEffect,
   Said,
@@ -21,12 +24,11 @@ import {
   thenStep as then,
   typedSkus
 } from "../Draft.state.ts"
-import type { Draft, DraftEvent, Named, Picture, Side, Stepped, TakenBackAt } from "../Draft.state.ts"
+import { holdingBack, reached } from "./draftConfirm.ts"
 import { editing, heldAt, holdsNothing, known, latest, noneLiveSince, overBound, shown } from "./draftHolds.ts"
 import { lined } from "./draftLines.ts"
 import { againstImport, decisionsIn, joined, leaving, saidByImport } from "./draftNaming.ts"
 import { sending, waiting } from "./draftSends.ts"
-import { holdingBack, reached } from "./draftConfirm.ts"
 
 // -- Pictures --------------------------------------------------------------------------------------------------------
 

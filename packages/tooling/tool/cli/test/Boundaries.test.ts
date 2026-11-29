@@ -1,8 +1,9 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { boundaries, boundariesSentence } from "../src/commands/Laws/Boundaries.check.ts"
+
 import { render } from "../src/Report.schema.ts"
+import { boundaries, boundariesSentence } from "../src/commands/Laws/Boundaries.check.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 
 const pkg = (name: string, beep: Record<string, string>, dependencies: Record<string, string> = {}) =>

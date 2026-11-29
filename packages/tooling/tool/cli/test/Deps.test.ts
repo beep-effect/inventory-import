@@ -1,5 +1,5 @@
-import { assertSome } from "@effect/vitest/utils"
 import { describe, expect, it } from "@effect/vitest"
+import { assertSome } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -7,23 +7,24 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import { Repo } from "../src/Repo.service.ts"
+import { render } from "../src/Report.schema.ts"
+import type { PackageManager } from "../src/commands/Deps/Deps.task.ts"
 import {
+  SyncpackFile,
   asksIn,
   dependencyVersion,
   depsSentence,
   depsUpdate,
   heldBecause,
   newerThan,
-  SyncpackFile,
   versionOf,
   writtenAs
 } from "../src/commands/Deps/Deps.task.ts"
-import type { PackageManager } from "../src/commands/Deps/Deps.task.ts"
-import { Repo } from "../src/Repo.service.ts"
-import { render } from "../src/Report.schema.ts"
 import { lines } from "./support/sync.ts"
-import { inTree, json, printed } from "./support/tree.ts"
 import type { Tree } from "./support/tree.ts"
+import { inTree, json, printed } from "./support/tree.ts"
 
 // A registry that answers from a table, and an install that writes a lockfile from every package.json of the
 // workspaces as it is when the install runs, as bun does: no network, nothing installed. A test then sees in

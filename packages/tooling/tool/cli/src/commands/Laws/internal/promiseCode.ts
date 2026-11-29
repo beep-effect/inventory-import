@@ -11,21 +11,24 @@
  *
  * @packageDocumentation
  */
-import { $RepoCliId } from "@beep/identity/packages"
-import { LiteralKit } from "@beep/schema/LiteralKit"
-import * as S from "effect/Schema"
-import * as Match from "effect/Match"
+
 import * as A from "effect/Array"
-import * as O from "effect/Option"
 import { dual } from "effect/Function"
+import * as Match from "effect/Match"
+import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
-import { Unread, unreadable } from "./budget.ts"
+import * as S from "effect/Schema"
+
+import { $RepoCliId } from "@beep/identity/packages"
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import type { Stopped } from "./budget.ts"
+import { Unread, unreadable } from "./budget.ts"
 import { linesOf } from "./lines.ts"
-import { isNode, parsedAs } from "./tryCode.ts"
 import type { Node } from "./tryCode.ts"
+import { isNode, parsedAs } from "./tryCode.ts"
 
 /** What one use of a Promise is. */
 const PromiseUse = LiteralKit(["async", "await", "new", "static", "type", "chain", "run", "value"]).pipe(

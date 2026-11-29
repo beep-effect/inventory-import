@@ -4,7 +4,9 @@
  *
  * @packageDocumentation
  */
+
 import * as S from "effect/Schema"
+
 import { Uuid } from "./Uuid.value.ts"
 
 /** One stored suggestion. */

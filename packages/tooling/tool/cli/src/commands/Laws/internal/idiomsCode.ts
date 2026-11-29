@@ -21,17 +21,19 @@
  *
  * @packageDocumentation
  */
-import * as Match from "effect/Match"
+
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
+import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
 import * as Str from "effect/String"
+
 import type { ListedSource } from "./listed.ts"
 import { nodesOf } from "./shapesCode.ts"
-import { isNode } from "./tryCode.ts"
 import type { Node } from "./tryCode.ts"
+import { isNode } from "./tryCode.ts"
 
 /** What `.length` is compared with to test for emptiness: every comparison. */
 const comparisons: ReadonlyArray<string> = ["===", "!==", "==", "!=", ">", "<", ">=", "<="]

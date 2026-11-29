@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
 import { assertDefined } from "@effect/vitest/utils"
 import * as A from "effect/Array"
@@ -12,10 +13,12 @@ import * as Effect from "effect/Effect"
 import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
+
 import { Xlsx } from "@beep/xlsx/Xlsx"
 import { XlsxLimits, XlsxReadOptions } from "@beep/xlsx/XlsxOptions"
-import { archive, partsOf, sheet, storedArchive, strings, workbook } from "./support/workbooks.ts"
+
 import type { RecipeInput } from "./support/workbooks.ts"
+import { archive, partsOf, sheet, storedArchive, strings, workbook } from "./support/workbooks.ts"
 
 const big = { maxInputBytes: ByteSize.mebibytes(64) }
 const findingOf = (bytes: Uint8Array, limits: Parameters<typeof XlsxLimits.make>[0]) =>
