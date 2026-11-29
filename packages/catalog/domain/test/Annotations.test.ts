@@ -86,12 +86,13 @@ const apis: ReadonlyArray<Serving> = [CatalogApi, CatalogMemberApi, CatalogServe
 
 describe("says what it is", () => {
   it("every Api and everything it serves: each command, its events and rejections, each view, stream and query", () => {
-    // The model's fifteen commands, the ImportStatus view and the ImportActs stream.
-    expect(CatalogApi.serves.length).toBe(17)
-    // A member's six commands, the view and stream, and the server's five commands, are thirteen of those, each once
-    // (`CatalogApis.api.test.ts`, `ImportStatus.api.test.ts`). The item's four are on neither: nothing sends them
+    // The model's fifteen commands, the ImportStatus view, the ImportActs stream and the ImportReview query.
+    expect(CatalogApi.serves.length).toBe(18)
+    // A member's six commands, the view, the stream and the query, and the server's five commands, are fourteen of
+    // those, each once (`CatalogApis.api.test.ts`, `ImportStatus.api.test.ts`, `ImportReview.api.test.ts`). The item's
+    // four are on neither: nothing sends them
     // yet, and `CatalogApi` holds what they say.
-    expect(CatalogMemberApi.serves.length + CatalogServerApi.serves.length).toBe(13)
+    expect(CatalogMemberApi.serves.length + CatalogServerApi.serves.length).toBe(14)
     expect(silentServed(apis)).toEqual([])
   })
 
