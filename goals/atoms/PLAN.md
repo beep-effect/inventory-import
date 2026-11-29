@@ -22,7 +22,7 @@ from: explorations/ideal-architecture
 | 8 | TanStack Query removed (A2); the lint everywhere; the documents the move made false | done |
 | 9 | The kit, batch 2: the data grid ("The kit on atoms") | done |
 | 10 | The kit, batch 3: the frame and the form pieces | todo |
-| 11 | The kit, batch 4: the pieces no screen uses today | todo |
+| 11 | The kit, batch 4: the stepper, the file upload, the tour and the action bar | doing |
 
 Steps 9 to 11 are the goal's widening of 2026-11-22 ("atoms A1, the kit too": the whole kit, the table first). Batch 1,
 the data table, is done ("Batch 1, the data table", below). On `main` at `5aa253aa`, counting only the state and effect
@@ -32,8 +32,10 @@ batch 4 110. `packages/ui/.oxlintrc.kit.json` reads batch 1's files only.
 
 ## Current blocker
 
-None for batches 2 and 3. Batch 4 asks Benjamin first whether a piece no screen uses is moved or deleted
-("The kit on atoms"). The goal is `done` when step 11 is, the kit lint reads the two folders whole and the SPEC's
+None for batch 3. Batch 4's question is answered (2026-11-29, the exploration's DECISIONS, "atoms, the kit's batch
+4"): `Tour` and `ActionBar` move to atoms ("Move both (Recommended)"), and the three old kit hooks are deleted once
+nothing reads them ("Delete the three (Recommended)"). `Stepper` and `FileUpload` move either way: the import's steps
+and the upload draw them, so "no screen uses today" was wrong for those two. The goal is `done` when step 11 is, the kit lint reads the two folders whole and the SPEC's
 acceptance is ticked.
 
 The branch `claude/atoms-b569e5` holds 17 commits that are not on `main` (its last a draft audit marked "wip … not
