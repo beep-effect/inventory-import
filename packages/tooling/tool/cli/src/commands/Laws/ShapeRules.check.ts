@@ -31,7 +31,7 @@ import { shapesLeftOut } from "./Shapes.check.ts"
 
 /**
  * R1's exceptions: a layer whose service is a value it does not make, so `X.of({ member, … })` has nothing to name.
- * Adding one is Benjamin's decision ("shape rules, round four").
+ * Adding one is Benjamin's decision ("shape rules, round four" and "round five").
  */
 export const serviceShapeExceptions: ReadonlyArray<ListedException> = [
   {
@@ -48,6 +48,32 @@ export const serviceShapeExceptions: ReadonlyArray<ListedException> = [
     file: "packages/client/test/Counting.fixture.ts",
     places: 2,
     reason: "the Judged and Signed layers build RpcMiddleware services, whose value is a function with no members"
+  },
+  {
+    file: "packages/access/host/src/SessionIdentity.adapter.ts",
+    places: 1,
+    reason: "the layer builds the Identity HTTP middleware, whose value is a function with no members"
+  },
+  {
+    file: "packages/access/host/src/AccessTest.test-layer.ts",
+    places: 1,
+    reason: "the twin builds the Identity HTTP middleware, whose value is a function with no members"
+  },
+  {
+    file: "packages/usage/model/test/session.ts",
+    places: 1,
+    reason: "the twin builds the Session RpcMiddleware, whose value is a function with no members"
+  },
+  {
+    file: "packages/usage/model/test/inProcess.ts",
+    places: 1,
+    reason: "the twin builds the Session RpcMiddleware, whose value is a function with no members"
+  },
+  {
+    file: "packages/infra/src/InfraStage.service.ts",
+    places: 1,
+    reason:
+      "the service's value is the stage's plan, a tagged union of five plan classes, which no interface can extend"
   }
 ]
 
@@ -76,6 +102,18 @@ export const opaqueStructsExceptions: ReadonlyArray<ListedException> = [
   }
 ]
 
+/**
+ * R2's exceptions: a generator whose source text a lock stores, so stating its return type would change a proved
+ * rule. Adding one is Benjamin's decision ("shape rules, round five").
+ */
+export const fnReturnExceptions: ReadonlyArray<ListedException> = [
+  {
+    file: "packages/usage/model/src/Allowance/Allowance.transition.ts",
+    places: 3,
+    reason: "test/Usage.lock.json stores the three rules' source text, so a stated return type changes a proved rule"
+  }
+]
+
 /** What the service-shape law is (R1). */
 export const serviceShapeSpec: ListedSpec = {
   check: "service-shape:check",
@@ -99,7 +137,7 @@ export const fnReturnSpec: ListedSpec = {
   leftOut: shapesLeftOut,
   leavesHashedKit: true,
   offsets: generatorsUntyped,
-  exceptions: []
+  exceptions: fnReturnExceptions
 }
 
 /** What R3 adds to the dual law: a named generator of two values or more, whatever its values are called. */

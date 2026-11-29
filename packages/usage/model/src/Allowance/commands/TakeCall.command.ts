@@ -11,6 +11,7 @@ import { dailyModelCalls } from "@inventory/usage-contract/Allowance/ModelCall.p
 import { ModelCallPurpose } from "@inventory/usage-contract/Allowance/values/ModelCallPurpose.value"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 import { CurrentActor } from "../../Actor/Actor.context.ts"
 import { IdText } from "../../values/IdText.value.ts"
@@ -83,24 +84,44 @@ export class Command extends Domain.Command(
  * @category behavior
  * @since 0.0.0
  */
-export const decide = Effect.fn("Allowance.TakeCall")(function* (
-  s: AllowanceState.State,
-  cmd: Command,
-  { now }: { readonly now: DateTime.Utc }
-) {
-  const actor = yield* CurrentActor
-  // The role first, then the organization, as the catalog asks them (DECISIONS.md, 2026-11-27).
-  if (actor.role === "viewer" && cmd.purpose !== "view") return yield* NotPermitted.make({ required: "editor" })
-  if (actor.organizationId !== cmd.organizationId) return yield* AllowanceNotFound.make({})
-  const today = Math.floor(DateTime.toEpochMillis(now) / AllowanceState.dayMs)
-  // A later day starts its own count; a clock behind the stored day counts against the stored day.
-  if (AllowanceState.guards.Fresh(s) || today > s.day) {
+export const decide: {
+  (
+    cmd: Command,
+    context: { readonly now: DateTime.Utc }
+  ): (
+    s: AllowanceState.State
+  ) => Effect.Effect<ReadonlyArray<CallTaken.Event>, DayUsedUp | NotPermitted | AllowanceNotFound, CurrentActor>
+  (
+    s: AllowanceState.State,
+    cmd: Command,
+    context: { readonly now: DateTime.Utc }
+  ): Effect.Effect<ReadonlyArray<CallTaken.Event>, DayUsedUp | NotPermitted | AllowanceNotFound, CurrentActor>
+} = dual(
+  3,
+  Effect.fn("Allowance.TakeCall")(function* (
+    s: AllowanceState.State,
+    cmd: Command,
+    { now }: { readonly now: DateTime.Utc }
+  ): Effect.fn.Return<ReadonlyArray<CallTaken.Event>, DayUsedUp | NotPermitted | AllowanceNotFound, CurrentActor> {
+    const actor = yield* CurrentActor
+    // The role first, then the organization, as the catalog asks them (DECISIONS.md, 2026-11-27).
+    if (actor.role === "viewer" && cmd.purpose !== "view") return yield* NotPermitted.make({ required: "editor" })
+    if (actor.organizationId !== cmd.organizationId) return yield* AllowanceNotFound.make({})
+    const today = Math.floor(DateTime.toEpochMillis(now) / AllowanceState.dayMs)
+    // A later day starts its own count; a clock behind the stored day counts against the stored day.
+    if (AllowanceState.guards.Fresh(s) || today > s.day) {
+      return [
+        CallTaken.Event.make({
+          organizationId: cmd.organizationId,
+          day: today,
+          by: actor.memberId,
+          purpose: cmd.purpose
+        })
+      ]
+    }
+    if (s.taken >= dailyModelCalls) return yield* DayUsedUp.make({ day: s.day })
     return [
-      CallTaken.Event.make({ organizationId: cmd.organizationId, day: today, by: actor.memberId, purpose: cmd.purpose })
+      CallTaken.Event.make({ organizationId: cmd.organizationId, day: s.day, by: actor.memberId, purpose: cmd.purpose })
     ]
-  }
-  if (s.taken >= dailyModelCalls) return yield* DayUsedUp.make({ day: s.day })
-  return [
-    CallTaken.Event.make({ organizationId: cmd.organizationId, day: s.day, by: actor.memberId, purpose: cmd.purpose })
-  ]
-})
+  })
+)

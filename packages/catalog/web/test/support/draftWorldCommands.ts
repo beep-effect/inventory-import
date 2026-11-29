@@ -13,6 +13,7 @@ import { identity, dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import { StaleAccept } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
 import { DraftEvent, decisionsIn, emptyDraft, over, sameDecision } from "../../src/Draft.state.ts"
 import type { Draft, Side, Waiting } from "../../src/Draft.state.ts"
@@ -140,7 +141,7 @@ export const runIn: {
                   onSome: (revision) => revision < world.current.server.matchedAt
                 })
             ),
-            ([row]) => ({ rowId: row, field: "unitCost", kind: "accept" as const })
+            ([row]) => StaleAccept.make({ rowId: row, field: "unitCost", kind: "accept" }, { disableChecks: true })
           )
           // Nothing was written: the rows wait.
           allWaited(world)

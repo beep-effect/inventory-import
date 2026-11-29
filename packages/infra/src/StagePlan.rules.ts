@@ -56,6 +56,18 @@ export class UnknownStage extends S.TaggedError<UnknownStage, { readonly brand: 
   }
 }
 
+/**
+ * `UnknownStage` on the wire.
+ *
+ * @category errors
+ */
+export declare namespace UnknownStage {
+  export interface Encoded {
+    readonly _tag: "UnknownStage"
+    readonly stage: string
+  }
+}
+
 // Each kind's names, as its case of the plan holds them: the schema is the one place a name pattern is written.
 const kinds: ReadonlyArray<readonly [(stage: string) => boolean, StageKind]> = [
   [S.is(ProductionStageName), "production"],
@@ -182,6 +194,19 @@ export class MissingPreviewPassword extends S.TaggedError<MissingPreviewPassword
 }
 
 /**
+ * `MissingPreviewPassword` on the wire.
+ *
+ * @category errors
+ */
+export declare namespace MissingPreviewPassword {
+  export interface Encoded {
+    readonly _tag: "MissingPreviewPassword"
+    readonly stage: string
+    readonly variable: string
+  }
+}
+
+/**
  * The password a preview's test accounts take: the one it was given, or the deploy stops. None is ever minted for a
  * preview, because nothing could carry a minted one to its reviewer without printing it.
  *
@@ -242,6 +267,18 @@ export class MissingSignUpList extends S.TaggedError<MissingSignUpList, { readon
 }
 
 /**
+ * `MissingSignUpList` on the wire.
+ *
+ * @category errors
+ */
+export declare namespace MissingSignUpList {
+  export interface Encoded {
+    readonly _tag: "MissingSignUpList"
+    readonly variable: string
+  }
+}
+
+/**
  * Production's sign-up list as the repository's stack writes it: the one it was given, or the deploy stops.
  *
  * @example givenSignUpList(O.none()) // Result.fail(MissingSignUpList)
@@ -283,6 +320,20 @@ export class MissingPreviewAccess extends S.TaggedError<MissingPreviewAccess, { 
       `${this.variable}="op://<vault>/<item>/<field>" in packages/infra/env/op.env.local, and deploy the ` +
       `repository's stack (bun run beep infra setup --staging), which writes it to the preview environment as a secret`
     )
+  }
+}
+
+/**
+ * `MissingPreviewAccess` on the wire.
+ *
+ * @category errors
+ */
+export declare namespace MissingPreviewAccess {
+  export interface Encoded {
+    readonly _tag: "MissingPreviewAccess"
+    readonly stage: string
+    readonly variable: string
+    readonly given: boolean
   }
 }
 
@@ -359,6 +410,19 @@ export class UnreadableCollector extends S.TaggedError<UnreadableCollector, { re
       `address without a query (for example https://otel.example.com/otlp). Correct the variable in the stage's ` +
       `environment, or remove it to send nothing.`
     )
+  }
+}
+
+/**
+ * `UnreadableCollector` on the wire.
+ *
+ * @category errors
+ */
+export declare namespace UnreadableCollector {
+  export interface Encoded {
+    readonly _tag: "UnreadableCollector"
+    readonly stage: string
+    readonly variable: string
   }
 }
 
@@ -468,6 +532,18 @@ export class MissingPreviewToken extends S.TaggedError<MissingPreviewToken, { re
 }
 
 /**
+ * `MissingPreviewToken` on the wire.
+ *
+ * @category errors
+ */
+export declare namespace MissingPreviewToken {
+  export interface Encoded {
+    readonly _tag: "MissingPreviewToken"
+    readonly variable: string
+  }
+}
+
+/**
  * The token the previews' and staging's jobs deploy with: the one the owner gave, or the stack stops. None is minted,
  * because the login this stack is deployed with does not reach the previews' account.
  *
@@ -511,6 +587,19 @@ export class MissingModelKey extends S.TaggedError<MissingModelKey, { readonly b
       `deploy the repository's stack, which asks 1Password for it and gives the key to the production environment. ` +
       `To deploy without a model on purpose, set ${withoutModelKeyFlag}=true.`
     )
+  }
+}
+
+/**
+ * `MissingModelKey` on the wire.
+ *
+ * @category errors
+ */
+export declare namespace MissingModelKey {
+  export interface Encoded {
+    readonly _tag: "MissingModelKey"
+    readonly stage: string
+    readonly variable: string
   }
 }
 

@@ -7,7 +7,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import { digest, offersSuggestions, questions } from "@inventory/catalog-model/Suggestion/Suggest.rules"
 import { review, noHistory } from "@inventory/catalog-model/Review/Review.rules"
-import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { fields } from "@inventory/catalog-contract/values/Field.value"
 import { matchedByHeading } from "@inventory/catalog-contract/Import/Mapping.read"
 import * as A from "effect/Array"
@@ -58,7 +58,7 @@ describe("Suggest fixes is offered", () => {
 
   it("for a column nobody reads beside a field with no column, and not once every field has its column", () => {
     const table = tableOf({ fileName: "ready.csv", lines: ready })
-    const noted: StagedTable = {
+    const noted = StagedTable.make({
       ...table,
       columns: [
         ...table.columns,
@@ -68,7 +68,7 @@ describe("Suggest fixes is offered", () => {
         ...row,
         cells: [...row.cells, StagedCell.make({ text: "ask purchasing", shown: O.none() })]
       }))
-    }
+    })
     const current = review({ ...noHistory, table: noted, choices: [], decisions: {}, storedItems: [] })
     expect(A.map(current.unusedColumns, (column) => column.label)).toEqual(["Internal Notes"])
     // This small file has no column for tags, vendors and the rest: a heading could be one of them.

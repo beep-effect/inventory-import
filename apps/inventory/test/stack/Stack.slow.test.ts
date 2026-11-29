@@ -72,6 +72,7 @@ import clean from "../../public/samples/items_clean.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
 import { stage } from "../server/support/files.ts"
 import { upload } from "../server/support/upload.ts"
+import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 
 // A personal stage: the dev stack's guard lets only `alchemy dev` (here, the harness's `dev: true`) start one.
 const stageName = "dev_stacktest"
@@ -290,7 +291,10 @@ test(
     deepStrictEqual([staged.progress.rows, staged.progress.ready], [25, 25])
     const confirmed = yield* client.imports.commit({
       params: { id: staged.id },
-      payload: { revision: staged.revision, madeOn: {}, set: {}, clear: [] }
+      payload: ConfirmRequest.make(
+        { revision: staged.revision, madeOn: {}, set: {}, clear: [] },
+        { disableChecks: true }
+      )
     })
     assertSome(
       O.map(confirmed.result, (result) => result.created),

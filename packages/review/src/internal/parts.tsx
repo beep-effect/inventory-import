@@ -683,20 +683,22 @@ const SubmittedText = S.Trim.check(S.isNonEmpty()).pipe(
 )
 
 /** The box's raw text and the checked value it can submit, read once at each input event. */
-const EditText = S.Struct({
-  text: S.String.pipe(S.annotateKey({ description: "The person's exact text in the box" })),
-  submission: SubmittedText.pipe(
-    S.toType,
-    S.Option,
-    S.annotateKey({ description: "The trimmed, nonempty value, or none for a blank box" })
-  )
-}).pipe($I.annoteSchema("EditText", { description: "The edit form's raw input and checked submission" }))
-
-type EditText = typeof EditText.Type
+class EditText extends S.Opaque<EditText, { readonly brand: unique symbol }>()(
+  S.Struct({
+    text: S.String.pipe(S.annotateKey({ description: "The person's exact text in the box" })),
+    submission: SubmittedText.pipe(
+      S.toType,
+      S.Option,
+      S.annotateKey({ description: "The trimmed, nonempty value, or none for a blank box" })
+    )
+  }).pipe($I.annoteSchema("EditText", { description: "The edit form's raw input and checked submission" }))
+) {}
 
 /** What one edit form holds; a later value from outside does not move it. */
 const EditScope = ScopedAtom.make((opened: string) =>
-  Atom.make<EditText>({ text: opened, submission: S.decodeOption(SubmittedText)(opened) })
+  Atom.make<EditText>(
+    EditText.make({ text: opened, submission: S.decodeOption(SubmittedText)(opened) }, { disableChecks: true })
+  )
 )
 
 type EditFormProps = {
@@ -735,7 +737,12 @@ function EditBody(props: EditFormProps) {
           autoComplete="off"
           className="max-md:h-11"
           onChange={(event) =>
-            setValue({ text: event.target.value, submission: S.decodeOption(SubmittedText)(event.target.value) })
+            setValue(
+              EditText.make(
+                { text: event.target.value, submission: S.decodeOption(SubmittedText)(event.target.value) },
+                { disableChecks: true }
+              )
+            )
           }
         />
       </Field>

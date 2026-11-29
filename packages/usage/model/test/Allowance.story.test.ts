@@ -12,8 +12,7 @@ import { Story } from "@alchemy.run/domain/Story"
 import { it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
-import { CurrentActor } from "../src/Actor/Actor.context.ts"
-import type { Actor } from "../src/Actor/Actor.context.ts"
+import { Actor, CurrentActor } from "../src/Actor/Actor.context.ts"
 import type { ModelCallPurpose } from "@inventory/usage-contract/Allowance/values/ModelCallPurpose.value"
 import { Allowance } from "../src/Allowance/Allowance.aggregate.ts"
 import { AllowanceNotFound } from "../src/Allowance/Allowance.rejection.ts"
@@ -28,9 +27,9 @@ const story = Story.make(Usage, { layer: AllowanceTodayAnyone })
 
 const prairie = Allowance.ref("org_prairie")
 const harbor = Allowance.ref("org_harbor")
-const ana: Actor = { organizationId: "org_prairie", memberId: "ana", role: "editor" }
-const vic: Actor = { organizationId: "org_prairie", memberId: "vic", role: "viewer" }
-const hal: Actor = { organizationId: "org_harbor", memberId: "hal", role: "admin" }
+const ana: Actor = Actor.make({ organizationId: "org_prairie", memberId: "ana", role: "editor" })
+const vic: Actor = Actor.make({ organizationId: "org_prairie", memberId: "vic", role: "viewer" })
+const hal: Actor = Actor.make({ organizationId: "org_harbor", memberId: "hal", role: "admin" })
 
 // Thursday morning, and the same day's last minute: one UTC day.
 const morning = "2026-11-26T09:00:00.000Z"
@@ -138,7 +137,7 @@ it.effect(
   "a viewer of another organization asking for the check's call is told the role first, as the catalog asks",
   () =>
     story(
-      Story.provide(CurrentActor, { organizationId: "org_harbor", memberId: "wes", role: "viewer" }),
+      Story.provide(CurrentActor, Actor.make({ organizationId: "org_harbor", memberId: "wes", role: "viewer" })),
       Story.clock(morning),
       Story.when(TakeCall.Command.make({ organizationId: "org_prairie", purpose: "check" })),
       Story.rejected(TakeCall.NotPermitted.make({ required: "editor" })),

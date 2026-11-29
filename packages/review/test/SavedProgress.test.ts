@@ -82,7 +82,9 @@ const progress = (step: string): SavedProgress =>
     savedAt: DateTime.makeUnsafe("2026-11-17T12:00:00.000Z")
   })
 
-const Scope = S.Struct({ organizationId: S.String, memberId: S.String, screen: S.String })
+class Scope extends S.Opaque<Scope, { readonly brand: unique symbol }>()(
+  S.Struct({ organizationId: S.String, memberId: S.String, screen: S.String })
+) {}
 
 describe("saved progress", () => {
   it.prop(
@@ -186,11 +188,13 @@ describe("saved progress", () => {
       problem: O.some(Problem.make({ kind: "blank", column: O.some("qty") }))
     })
   )
-  const Step = S.Struct({
-    row: S.Int.check(S.isBetween({ minimum: 0, maximum: 5 })),
-    leaveOut: S.Boolean,
-    value: S.String.check(S.isMaxLength(12))
-  })
+  class Step extends S.Opaque<Step, { readonly brand: unique symbol }>()(
+    S.Struct({
+      row: S.Int.check(S.isBetween({ minimum: 0, maximum: 5 })),
+      leaveOut: S.Boolean,
+      value: S.String.check(S.isMaxLength(12))
+    })
+  ) {}
 
   const asText = S.fromJsonString(StoredReview)
 

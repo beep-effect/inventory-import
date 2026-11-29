@@ -18,6 +18,7 @@ import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import {
   Act,
+  ActPart,
   CellMark,
   ColumnMatch,
   HeldRow,
@@ -27,7 +28,6 @@ import {
   ReadyRow
 } from "@inventory/review/ReviewTypes"
 import type {
-  ActPart,
   Counts,
   FixGroup,
   ProblemKind,
@@ -82,15 +82,15 @@ export {
 const $I = $ReviewId.create("ReviewDraft")
 
 // Each enum's own guard, made once: these run for every row and every cell.
-let isCellMarkApplied = (mark: CellMark): mark is typeof CellMark.cases.applied.Type => {
+let isCellMarkApplied = (mark: CellMark): mark is CellMark.Applied => {
   isCellMarkApplied = CellMark.guards.applied
   return isCellMarkApplied(mark)
 }
-let isCellMarkProposed = (mark: CellMark): mark is typeof CellMark.cases.proposed.Type => {
+let isCellMarkProposed = (mark: CellMark): mark is CellMark.Proposed => {
   isCellMarkProposed = CellMark.guards.proposed
   return isCellMarkProposed(mark)
 }
-let isColumnMatchUnmatched = (column: ColumnMatch): column is typeof ColumnMatch.cases.unmatched.Type => {
+let isColumnMatchUnmatched = (column: ColumnMatch): column is ColumnMatch.Unmatched => {
   isColumnMatchUnmatched = ColumnMatch.guards.unmatched
   return isColumnMatchUnmatched(column)
 }
@@ -185,6 +185,10 @@ export const RevertHow = LiteralKit(["undo", "reject"]).annotate({
   description: "How a fix left force: undone after it was made, or rejected while it was proposed."
 })
 export type RevertHow = typeof RevertHow.Type
+/** `RevertHow` as it is encoded. */
+export declare namespace RevertHow {
+  export type Encoded = "undo" | "reject"
+}
 
 /** The eleven things a person can do on the review. */
 export const ActionType = LiteralKit([
@@ -203,6 +207,21 @@ export const ActionType = LiteralKit([
 
 /** The decoded value of `ActionType`. */
 export type ActionType = typeof ActionType.Type
+/** `ActionType` as it is encoded. */
+export declare namespace ActionType {
+  export type Encoded =
+    | "accept"
+    | "acceptGroup"
+    | "chooseGroup"
+    | "keep"
+    | "leaveOut"
+    | "putBack"
+    | "edit"
+    | "revertGroup"
+    | "revert"
+    | "undo"
+    | "redo"
+}
 
 const rowIds = S.Array(S.String).pipe(S.annotateKey({ description: "The rows it is done to" }))
 const except = S.Array(S.String).pipe(
@@ -231,6 +250,114 @@ export const Action = ActionType.toTaggedUnion("type")({
 
 /** The decoded value of `Action`. */
 export type Action = typeof Action.Type
+/** Each case of `Action`, and `Action` as it is encoded. */
+export declare namespace Action {
+  /** Accept the proposed fix on these rows. */
+  export type Accept = Extract<Action, { readonly type: "accept" }>
+  /** Accept a group's fix on every row of it but the unticked. */
+  export type AcceptGroup = Extract<Action, { readonly type: "acceptGroup" }>
+  /** The person's own value for every row of a group but the unticked. */
+  export type ChooseGroup = Extract<Action, { readonly type: "chooseGroup" }>
+  /** Keep a row over the rows that share its key. */
+  export type Keep = Extract<Action, { readonly type: "keep" }>
+  /** Leave these rows out. */
+  export type LeaveOut = Extract<Action, { readonly type: "leaveOut" }>
+  /** Put a left-out row back. */
+  export type PutBack = Extract<Action, { readonly type: "putBack" }>
+  /** A value the person typed into one cell. */
+  export type Edit = Extract<Action, { readonly type: "edit" }>
+  /** Take a group's fixes out of force. */
+  export type RevertGroup = Extract<Action, { readonly type: "revertGroup" }>
+  /** Take one fix on one row out of force. */
+  export type Revert = Extract<Action, { readonly type: "revert" }>
+  /** Take the last step back. */
+  export type Undo = Extract<Action, { readonly type: "undo" }>
+  /** Put the last step taken back in force again. */
+  export type Redo = Extract<Action, { readonly type: "redo" }>
+  export type Encoded =
+    | Accept.Encoded
+    | AcceptGroup.Encoded
+    | ChooseGroup.Encoded
+    | Keep.Encoded
+    | LeaveOut.Encoded
+    | PutBack.Encoded
+    | Edit.Encoded
+    | RevertGroup.Encoded
+    | Revert.Encoded
+    | Undo.Encoded
+    | Redo.Encoded
+  export namespace Accept {
+    export interface Encoded {
+      readonly type: "accept"
+      readonly rowIds: ReadonlyArray<string>
+    }
+  }
+  export namespace AcceptGroup {
+    export interface Encoded {
+      readonly type: "acceptGroup"
+      readonly groupId: string
+      readonly except: ReadonlyArray<string>
+    }
+  }
+  export namespace ChooseGroup {
+    export interface Encoded {
+      readonly type: "chooseGroup"
+      readonly groupId: string
+      readonly value: string
+      readonly except: ReadonlyArray<string>
+    }
+  }
+  export namespace Keep {
+    export interface Encoded {
+      readonly type: "keep"
+      readonly rowId: string
+    }
+  }
+  export namespace LeaveOut {
+    export interface Encoded {
+      readonly type: "leaveOut"
+      readonly rowIds: ReadonlyArray<string>
+    }
+  }
+  export namespace PutBack {
+    export interface Encoded {
+      readonly type: "putBack"
+      readonly rowId: string
+    }
+  }
+  export namespace Edit {
+    export interface Encoded {
+      readonly type: "edit"
+      readonly rowId: string
+      readonly column: string
+      readonly value: string
+    }
+  }
+  export namespace RevertGroup {
+    export interface Encoded {
+      readonly type: "revertGroup"
+      readonly groupId: string
+    }
+  }
+  export namespace Revert {
+    export interface Encoded {
+      readonly type: "revert"
+      readonly rowId: string
+      readonly column: string
+      readonly how: "undo" | "reject"
+    }
+  }
+  export namespace Undo {
+    export interface Encoded {
+      readonly type: "undo"
+    }
+  }
+  export namespace Redo {
+    export interface Encoded {
+      readonly type: "redo"
+    }
+  }
+}
 
 export type Outcome = {
   readonly state: ReviewState
@@ -624,13 +751,18 @@ export const partsOf = (written: ReadonlyArray<Pick<Written, "row" | "patch">>):
     A.map(written, (one) => one.patch),
     samePatch
   )
-  return A.map(patches, (patch) => ({
-    patch,
-    rows: A.map(
-      A.filter(written, (one) => samePatch(one.patch, patch)),
-      (one) => one.row
+  return A.map(patches, (patch) =>
+    ActPart.make(
+      {
+        patch,
+        rows: A.map(
+          A.filter(written, (one) => samePatch(one.patch, patch)),
+          (one) => one.row
+        )
+      },
+      { disableChecks: true }
     )
-  }))
+  )
 }
 
 /**

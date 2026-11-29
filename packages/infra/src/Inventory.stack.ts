@@ -59,12 +59,14 @@ const secretOf = (variable: string) =>
   )
 
 /** A variable's text, when it holds any: a workflow writes an unset GitHub variable as "". */
-const textOf = Effect.fnUntraced(function* (variable: string) {
+const textOf = Effect.fnUntraced(function* (variable: string): Effect.fn.Return<O.Option<string>, Config.ConfigError> {
   const given = yield* Config.option(Config.String(variable))
   return O.filter(given, Str.isNonEmpty)
 })
 
-const textFrom = Effect.fnUntraced(function* (source: StagePlan["signUp"]) {
+const textFrom = Effect.fnUntraced(function* (
+  source: StagePlan["signUp"]
+): Effect.fn.Return<O.Option<string>, Config.ConfigError> {
   if (source.from === "nowhere") return O.none()
   return yield* textOf(source.variable)
 })
@@ -120,7 +122,13 @@ export const inventory = Effect.gen(function* () {
     }),
     { onFailure: Effect.die, onSuccess: Effect.succeed }
   )
-  const declareDestinations = Effect.fnUntraced(function* (collector: O.Option.Value<typeof sendsTo>) {
+  const declareDestinations = Effect.fnUntraced(function* (
+    collector: O.Option.Value<typeof sendsTo>
+  ): Effect.fn.Return<
+    O.Option<{ readonly traces: Output.Output<string, never>; readonly logs: Output.Output<string, never> }>,
+    never,
+    Cloudflare.Providers
+  > {
     const headers = R.getSomes({ authorization: collector.authorization })
     const traces = yield* Cloudflare.Workers.ObservabilityDestination("TelemetryTraces", {
       url: collector.traces,
@@ -139,11 +147,18 @@ export const inventory = Effect.gen(function* () {
   // The test accounts of a deployed stage never take the password written in the repository. A test stage mints
   // its own, kept in state. A preview is given the one every preview shares and stops without it.
   const passwordFrom = testPasswordOf(plan)
-  const mintTestPassword = Effect.fnUntraced(function* () {
+  const mintTestPassword = Effect.fnUntraced(function* (): Effect.fn.Return<
+    O.Option<Alchemy.Random>,
+    never,
+    Alchemy.Provider<Alchemy.Random>
+  > {
     const minted = yield* Alchemy.Random("TestAccountPassword", { bytes: 12 })
     return O.some(minted)
   })
-  const readGivenPassword = Effect.fnUntraced(function* () {
+  const readGivenPassword = Effect.fnUntraced(function* (): Effect.fn.Return<
+    O.Option<Redacted.Redacted<string>>,
+    Config.ConfigError
+  > {
     const given = yield* secretOf(previewPasswordVariable)
     const password = yield* Result.match(givenTestPassword({ stage: plan.stage, given }), {
       onFailure: Effect.die,

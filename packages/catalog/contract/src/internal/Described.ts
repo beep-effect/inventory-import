@@ -39,3 +39,9 @@ export const personName = (what: string) =>
 export const reasonForPerson = S.String.annotate({
   description: "What happened and what to do, in words for the person. A screen can show it as it is"
 })
+/** The decoded value of `reasonForPerson`. */
+export type reasonForPerson = typeof reasonForPerson.Type
+/** `reasonForPerson` on the wire. */
+export declare namespace reasonForPerson {
+  export type Encoded = string
+}

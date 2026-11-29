@@ -16,6 +16,7 @@ import { MemberDirectory } from "@inventory/access-model/Session/MemberDirectory
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import type { Member } from "@inventory/kernel/Member"
 import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
+import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -37,33 +38,36 @@ export const SessionLookupLive: Layer.Layer<SessionLookup, never, BetterAuth | M
   Effect.gen(function* () {
     const auth = yield* BetterAuth
     const directory = yield* MemberDirectory
-    return SessionLookup.of({
-      verdictOf: Effect.fn("SessionLookup.verdictOf")(function* (headers: Headers.Headers) {
-        // A Better Auth failure is no fault of the request: it ends as a 500, as before the driver typed it.
-        const session = yield* auth.session(webHeadersOf(headers)).pipe(Effect.orDie)
-        const member = yield* accessHandlers
-          .actorOf(O.map(session, signedIn))
-          .pipe(Effect.provideService(MemberDirectory, directory))
-        // The page that sent it is another member's (somebody signed in, out or switched in another tab of the same
-        // browser): refused before anything runs, so nothing is done as, or read for, whoever the cookie is now.
-        if (O.exists(Headers.get(headers, pageMemberHeader), (page) => page !== pageKeyOf(member))) {
-          return yield* NotSignedIn.make({
-            reason: "This page was opened for somebody else than is signed in now. Load the page again."
-          })
-        }
-        const now = yield* DateTime.now
-        // The session's own end, as its stored row says now: a verdict is never trusted past it.
-        const verdict = SessionVerdict.judged({
-          member,
-          at: now,
-          sessionEnds: O.map(session, (signedInAs) => signedInAs.expiresAt)
+    const verdictOf: SessionLookupShape["verdictOf"] = Effect.fn("SessionLookup.verdictOf")(function* (
+      headers: Headers.Headers
+    ): Effect.fn.Return<SessionVerdict, NotSignedIn> {
+      // A Better Auth failure is no fault of the request: it ends as a 500, as before the driver typed it.
+      const session = yield* auth.session(webHeadersOf(headers)).pipe(Effect.orDie)
+      const member = yield* accessHandlers
+        .actorOf(O.map(session, signedIn))
+        .pipe(Effect.provideService(MemberDirectory, directory))
+      // The page that sent it is another member's (somebody signed in, out or switched in another tab of the same
+      // browser): refused before anything runs, so nothing is done as, or read for, whoever the cookie is now.
+      if (O.exists(Headers.get(headers, pageMemberHeader), (page) => page !== pageKeyOf(member))) {
+        return yield* NotSignedIn.make({
+          reason: "This page was opened for somebody else than is signed in now. Load the page again."
         })
-        yield* Effect.annotateCurrentSpan(SessionVerdict.annotations(verdict))
-        return verdict
-      }),
-      memberNow: Effect.fn("SessionLookup.memberNow")(function* (member: Pick<Member, "id" | "organizationId">) {
-        return yield* directory.stillIn(member)
+      }
+      const now = yield* DateTime.now
+      // The session's own end, as its stored row says now: a verdict is never trusted past it.
+      const verdict = SessionVerdict.judged({
+        member,
+        at: now,
+        sessionEnds: O.map(session, (signedInAs) => signedInAs.expiresAt)
       })
+      yield* Effect.annotateCurrentSpan(SessionVerdict.annotations(verdict))
+      return verdict
     })
+    const memberNow: SessionLookupShape["memberNow"] = Effect.fn("SessionLookup.memberNow")(function* (
+      member: Pick<Member, "id" | "organizationId">
+    ): Effect.fn.Return<O.Option<Member>> {
+      return yield* directory.stillIn(member)
+    })
+    return SessionLookup.of({ verdictOf, memberNow })
   })
 )

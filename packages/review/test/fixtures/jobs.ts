@@ -123,16 +123,18 @@ export type Job = {
 }
 
 /** One line of the file: a material a job needs. `problem` when the person has to answer for it. */
-const Line = S.Struct({
-  line: S.Finite.annotateKey({ description: "Line in the file, counting the header" }),
-  job: S.String.annotateKey({ description: "Parent job code" }),
-  material: S.String.annotateKey({ description: "Material name" }),
-  sku: S.String.annotateKey({ description: "Stock code" }),
-  qty: S.String.annotateKey({ description: "Quantity as written" }),
-  unit: S.String.annotateKey({ description: "Unit as written" }),
-  problem: S.OptionFromOptionalKey(Problem).annotateKey({ description: "Question on this line" })
-})
-export type Line = typeof Line.Type
+class Line extends S.Opaque<Line, { readonly brand: unique symbol }>()(
+  S.Struct({
+    line: S.Finite.annotateKey({ description: "Line in the file, counting the header" }),
+    job: S.String.annotateKey({ description: "Parent job code" }),
+    material: S.String.annotateKey({ description: "Material name" }),
+    sku: S.String.annotateKey({ description: "Stock code" }),
+    qty: S.String.annotateKey({ description: "Quantity as written" }),
+    unit: S.String.annotateKey({ description: "Unit as written" }),
+    problem: S.OptionFromOptionalKey(Problem).annotateKey({ description: "Question on this line" })
+  })
+) {}
+export type { Line }
 
 // Which line of which job carries a question, by job index and line index: spread through the file.
 const questions: ReadonlyArray<readonly [job: number, line: number, kind: "unit" | "comma" | "stock"]> = [

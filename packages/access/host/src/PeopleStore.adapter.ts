@@ -10,6 +10,7 @@ import { D1 } from "@beep/d1/D1"
 import { Person } from "@inventory/access-contract/People/Person.read"
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { Account, AddWrite, PeopleStore, RemoveWrite, RoleWrite } from "@inventory/access-model/People/PeopleStore.port"
+import type { PeopleStoreShape } from "@inventory/access-model/People/PeopleStore.port"
 import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Role } from "@inventory/kernel/Role"
 import { DisplayName, Instant } from "@inventory/kernel/Text"
@@ -22,9 +23,11 @@ import * as SqlClient from "effect/sql/SqlClient"
 import * as SqlSchema from "effect/sql/SqlSchema"
 import { auditLine } from "./internal/auditLine.ts"
 
-const Scope = S.Struct({ org: OrganizationId, id: MemberId }).annotate({
-  description: "One member of one organization, by id"
-})
+class Scope extends S.Opaque<Scope, { readonly brand: unique symbol }>()(
+  S.Struct({ org: OrganizationId, id: MemberId }).annotate({
+    description: "One member of one organization, by id"
+  })
+) {}
 const Ids = S.Array(S.Struct({ id: S.String })).annotate({ description: "The ids a write returned" })
 
 /**
@@ -119,46 +122,52 @@ export const PeopleStoreD1: Layer.Layer<PeopleStore, never, SqlClient.SqlClient 
         RETURNING id`
     })
 
-    const find = Effect.fn("People.one")(function* (scope: {
+    const find: PeopleStoreShape["find"] = Effect.fn("People.one")(function* (scope: {
       readonly organization: OrganizationId
       readonly member: MemberId
-    }) {
-      return yield* findOne({ org: scope.organization, id: scope.member }).pipe(Effect.orDie)
+    }): Effect.fn.Return<O.Option<Person>> {
+      // Checked when the query encodes it, as before.
+      return yield* findOne(Scope.make({ org: scope.organization, id: scope.member }, { disableChecks: true })).pipe(
+        Effect.orDie
+      )
     })
 
-    return PeopleStore.of({
-      find,
-      list: Effect.fn("People.list")(function* (organization: OrganizationId) {
-        return yield* findAll(organization).pipe(Effect.orDie)
-      }),
-      accountByEmail: Effect.fn("People.accountByEmail")(function* (email: AccountEmail) {
-        return yield* findUser(email).pipe(Effect.orDie)
-      }),
-      add: Effect.fn("People.add")(function* (write) {
-        const org = write.audit.organizationId
-        const [inserted] = yield* batch([
-          insertMember({
-            org,
-            id: write.member,
-            userId: write.account.userId,
-            name: write.account.name,
-            role: write.role,
-            at: write.audit.createdAt
-          }),
-          addedLine({ line: write.audit, member: write.member })
-        ]).pipe(Effect.orDie)
-        if (A.isReadonlyArrayEmpty(inserted)) {
-          const existing = yield* findMembership({ org, userId: write.account.userId }).pipe(Effect.orDie)
-          return AddWrite.cases.alreadyMember.make({ existing })
-        }
-        const person = yield* find({ organization: org, member: write.member })
-        // Removed again between the write and the read: reported as a member who is no longer there.
-        return O.match(person, {
-          onNone: (): AddWrite => AddWrite.cases.alreadyMember.make({ existing: O.none() }),
-          onSome: (added): AddWrite => AddWrite.cases.added.make({ person: added })
-        })
-      }),
-      setRole: Effect.fn("People.setRole")(function* (write) {
+    const list: PeopleStoreShape["list"] = Effect.fn("People.list")(function* (
+      organization: OrganizationId
+    ): Effect.fn.Return<ReadonlyArray<Person>> {
+      return yield* findAll(organization).pipe(Effect.orDie)
+    })
+    const accountByEmail: PeopleStoreShape["accountByEmail"] = Effect.fn("People.accountByEmail")(function* (
+      email: AccountEmail
+    ): Effect.fn.Return<O.Option<Account>> {
+      return yield* findUser(email).pipe(Effect.orDie)
+    })
+    const add: PeopleStoreShape["add"] = Effect.fn("People.add")(function* (write): Effect.fn.Return<AddWrite> {
+      const org = write.audit.organizationId
+      const [inserted] = yield* batch([
+        insertMember({
+          org,
+          id: write.member,
+          userId: write.account.userId,
+          name: write.account.name,
+          role: write.role,
+          at: write.audit.createdAt
+        }),
+        addedLine({ line: write.audit, member: write.member })
+      ]).pipe(Effect.orDie)
+      if (A.isReadonlyArrayEmpty(inserted)) {
+        const existing = yield* findMembership({ org, userId: write.account.userId }).pipe(Effect.orDie)
+        return AddWrite.cases.alreadyMember.make({ existing })
+      }
+      const person = yield* find({ organization: org, member: write.member })
+      // Removed again between the write and the read: reported as a member who is no longer there.
+      return O.match(person, {
+        onNone: (): AddWrite => AddWrite.cases.alreadyMember.make({ existing: O.none() }),
+        onSome: (added): AddWrite => AddWrite.cases.added.make({ person: added })
+      })
+    })
+    const setRole: PeopleStoreShape["setRole"] = Effect.fn("People.setRole")(
+      function* (write): Effect.fn.Return<RoleWrite> {
         const org = write.audit.organizationId
         const [updated] = yield* batch([
           updateRole({ org, member: write.member, role: write.role }),
@@ -169,8 +178,10 @@ export const PeopleStoreD1: Layer.Layer<PeopleStore, never, SqlClient.SqlClient 
         return A.isReadonlyArrayEmpty(updated)
           ? RoleWrite.cases.lastAdmin.make({})
           : RoleWrite.cases.changed.make({ person: person.value })
-      }),
-      remove: Effect.fn("People.remove")(function* (write) {
+      }
+    )
+    const remove: PeopleStoreShape["remove"] = Effect.fn("People.remove")(
+      function* (write): Effect.fn.Return<RemoveWrite> {
         const org = write.audit.organizationId
         const [, unlinked] = yield* batch([
           // The audit line first, under the same condition as the removal, so it is written only if the removal is.
@@ -182,7 +193,8 @@ export const PeopleStoreD1: Layer.Layer<PeopleStore, never, SqlClient.SqlClient 
         if (A.isReadonlyArrayNonEmpty(unlinked)) return RemoveWrite.cases.removed.make({})
         const still = yield* find({ organization: org, member: write.member })
         return O.isSome(still) ? RemoveWrite.cases.lastAdmin.make({}) : RemoveWrite.cases.missing.make({})
-      })
-    })
+      }
+    )
+    return PeopleStore.of({ find, list, accountByEmail, add, setRole, remove })
   })
 )

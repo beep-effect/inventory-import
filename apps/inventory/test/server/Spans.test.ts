@@ -12,6 +12,7 @@ import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 import { inMemoryHandlers } from "./support/app.ts"
 import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
+import { ViewRequest } from "@inventory/catalog-contract/Assistant/View.payload"
 
 // Every service call is a span named Service.method, and inside a request each carries the organization's and the
 // actor's ids (never a name), so a trace says whose request it was without personal data in the telemetry.
@@ -46,7 +47,7 @@ layer(
       const client = yield* HttpApiTest.groups(Api, ["activity", "assistant", "system"])
       yield* client.activity.recent()
       yield* client.assistant.view({
-        payload: {
+        payload: ViewRequest.make({
           prompt: "sort by name",
           table: "Items",
           columns: [
@@ -61,7 +62,7 @@ layer(
             })
           ],
           searchable: false
-        }
+        })
       })
       yield* client.system.status()
       // `Members.findById` is the identity lookup itself: it runs before there is an actor to name.
