@@ -3,15 +3,17 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Console from "effect/Console"
-import * as Str from "effect/String"
-import * as O from "effect/Option"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import type * as PlatformError from "effect/PlatformError"
 import type * as Scope from "effect/Scope"
+import * as Str from "effect/String"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
+
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { CheckFinding, CheckRunFailed } from "./CheckSummary.schema.ts"

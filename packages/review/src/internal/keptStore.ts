@@ -6,13 +6,15 @@
  *
  * @packageDocumentation
  */
-import { localStore, storedJson, refusal } from "./browser.ts"
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as KeyValueStore from "effect/persistence/KeyValueStore"
 import * as Atom from "effect/reactivity/Atom"
+
+import { localStore, refusal, storedJson } from "./browser.ts"
 
 /**
  * The browser's storage, or none where reading `localStorage` is itself refused (some private windows). Not

@@ -3,9 +3,11 @@
  *
  * @packageDocumentation
  */
+
 import { identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+
 import { absentAsNone } from "@inventory/kernel/Wire"
 
 /** One cell as the reader found it: `text` with nothing coerced, and `shown` when Excel displays it differently. */

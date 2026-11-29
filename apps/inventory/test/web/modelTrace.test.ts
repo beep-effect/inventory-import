@@ -10,6 +10,7 @@
  *
  * @packageDocumentation
  */
+
 import { expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
@@ -17,10 +18,12 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
-import * as RpcClient from "effect/rpc/RpcClient"
 import * as Stream from "effect/Stream"
 import * as Tracer from "effect/Tracer"
+import * as RpcClient from "effect/rpc/RpcClient"
+
 import { vi } from "vitest"
+
 import { openPage, pageStart } from "./support/page.ts"
 
 vi.mock("sonner", () => ({

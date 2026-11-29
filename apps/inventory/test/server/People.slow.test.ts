@@ -5,6 +5,7 @@
  *
  * @packageDocumentation
  */
+
 import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -13,13 +14,15 @@ import * as S from "effect/Schema"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import * as SqlClient from "effect/sql/SqlClient"
 import * as SqlSchema from "effect/sql/SqlSchema"
-import { Api } from "../../src/api/v1/Api.contract.ts"
+
 import { AddPerson, ChangeRole } from "@inventory/access-contract/People/People.payload"
 import { LastAdmin, PersonNotFound } from "@inventory/access-contract/People/People.rejection"
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { Forbidden } from "@inventory/kernel/AccessError"
 import { MemberId } from "@inventory/kernel/Ids"
-import { as, TypedApp } from "./support/app.ts"
+
+import { Api } from "../../src/api/v1/Api.contract.ts"
+import { TypedApp, as } from "./support/app.ts"
 
 const signedUp = Effect.fn("signedUp")(function* (id: string, name: string, email: string, memberId: O.Option<string>) {
   const sql = yield* SqlClient.SqlClient

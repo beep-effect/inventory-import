@@ -8,12 +8,15 @@
  *
  * @packageDocumentation
  */
-import type { Vocabulary } from "@beep/vocabulary/Model"
+
 import * as A from "effect/Array"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
+
+import type { Vocabulary } from "@beep/vocabulary/Model"
+
 import report from "../../../../explorations/erp-ontology/research/18-party-slice-terms.md?raw"
 
 /** Report 18 as committed, the text the coverage is read from. */

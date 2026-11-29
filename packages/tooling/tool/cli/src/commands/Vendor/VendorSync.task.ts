@@ -14,7 +14,7 @@
  *
  * @packageDocumentation
  */
-import { $RepoCliId } from "@beep/identity/packages"
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
@@ -24,15 +24,18 @@ import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import { $RepoCliId } from "@beep/identity/packages"
+
 import { RepoError } from "../../Cli.errors.ts"
-import { Repo } from "../../Repo.service.ts"
 import type { RepoShape, ToolAnswer } from "../../Repo.service.ts"
-import { out } from "../../Report.schema.ts"
+import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
+import { out } from "../../Report.schema.ts"
 import { entriesOf, objectOf } from "../../Sync.rules.ts"
-import { allowedOutside, entries, fcRuns, packages, sourcePatches, testRewrites, tests } from "./VendorSubset.data.ts"
 import type { VendorFile } from "./Vendor.schema.ts"
 import type { KitPackage } from "./VendorSubset.data.ts"
+import { allowedOutside, entries, fcRuns, packages, sourcePatches, testRewrites, tests } from "./VendorSubset.data.ts"
 
 const $I = $RepoCliId.create("commands/Vendor/VendorSync.rules")
 

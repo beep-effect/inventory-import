@@ -8,6 +8,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -15,6 +16,7 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Headers from "effect/http/Headers"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
+
 import { CrossSiteRequest } from "@inventory/kernel/AccessError"
 import { RequestSource, SameOrigin } from "@inventory/kernel/SameOrigin"
 

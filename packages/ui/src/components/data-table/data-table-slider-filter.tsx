@@ -3,34 +3,35 @@
  *
  * @packageDocumentation
  */
+
 "use client"
 
 import { useAtom, useAtomValue } from "@effect/atom-react"
-import { Subscribe } from "@tanstack/react-table"
-import type { Column, RowData } from "@tanstack/react-table"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
+
+import type { Column, RowData } from "@tanstack/react-table"
+import { Subscribe } from "@tanstack/react-table"
+import { PlusCircle, XCircle } from "lucide-react"
 import * as React from "react"
 
+import { Button } from "@inventory/ui/components/button"
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 import { boundsDraft, oneTimer } from "@inventory/ui/components/data-table/data-table-state"
-
 import {
   getColumnNumberOptions,
   getRangeFilterBounds,
   getValidRangeFilterBounds
 } from "@inventory/ui/components/data-table/data-table-utils"
-import { Button } from "@inventory/ui/components/button"
 import { useDirection } from "@inventory/ui/components/direction"
 import { InputGroup, InputGroupInput } from "@inventory/ui/components/input-group"
 import { Label } from "@inventory/ui/components/label"
 import { Popover, PopoverContent, PopoverTrigger } from "@inventory/ui/components/popover"
 import { Separator } from "@inventory/ui/components/separator"
 import { Slider } from "@inventory/ui/components/slider"
-import { XCircle, PlusCircle } from "lucide-react"
 
 const INVALID_RING_DELAY_MS = 500
 

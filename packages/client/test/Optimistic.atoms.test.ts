@@ -1,26 +1,33 @@
-import { assertDefined } from "@effect/vitest/utils"
-import * as R from "effect/Record"
-import { assertedValue } from "./support"
-// Two edits of one item in flight, the second answered first: the screen shows both at once, ends with both after the
-// server has answered, and reads the item again once, not twice (goals/atoms/PLAN.md, "two writes in flight"). A
-// refused edit is taken back the moment it is refused while the other keeps showing (Benjamin: "Take it back at
-// once"), and the screen ends at the server's word; two refused edits end where the screen started, unread.
+/**
+ * Two edits of one item in flight, the second answered first: the screen shows both at once, ends with both after the
+ * server has answered, and reads the item again once, not twice (goals/atoms/PLAN.md, "two writes in flight"). A
+ * refused edit is taken back the moment it is refused while the other keeps showing (Benjamin: "Take it back at
+ * once"), and the screen ends at the server's word; two refused edits end where the screen started, unread.
+ *
+ * @packageDocumentation
+ */
+
 import { describe, expect, it } from "@effect/vitest"
+import { assertDefined } from "@effect/vitest/utils"
 import * as Context from "effect/Context"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
-import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
-import { Member } from "@inventory/kernel/Member"
-import { DisplayName } from "@inventory/kernel/Text"
+
 import { makeApiAtoms, provideApi } from "@inventory/client/Api"
 import { provideMember } from "@inventory/client/MemberAtoms"
 import { optimisticChange, optimisticWrite, shown } from "@inventory/client/OptimisticAtoms"
+import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import { Member } from "@inventory/kernel/Member"
+import { DisplayName } from "@inventory/kernel/Text"
+
+import { assertedValue } from "./support"
 
 type Item = { readonly name: string; readonly unit: string }
 type Edit = Partial<Item>

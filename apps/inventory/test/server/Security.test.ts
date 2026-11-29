@@ -3,15 +3,18 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import * as Str from "effect/String"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
+
+import { ModelId } from "@beep/openrouter/OpenRouterModel"
+import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
+
 import { CrossSiteRequest } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
-import { ModelId } from "@beep/openrouter/OpenRouterModel"
-import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
+
 import { safeRedirectPath } from "../../src/server/Security.rules.ts"
-import { inMemoryApp, send, TestFetch, noNetwork, testSettings } from "./support/app.ts"
+import { TestFetch, inMemoryApp, noNetwork, send, testSettings } from "./support/app.ts"
 
 // What the Worker sends back over HTTP, through the same `fetch` it exports: headers, the cross-origin policy, the
 // cross-site write check, request validation and the OpenAPI document. Storage is in memory; nothing here needs SQL.

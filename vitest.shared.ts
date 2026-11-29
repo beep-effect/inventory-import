@@ -15,9 +15,11 @@
  *
  * @packageDocumentation
  */
+
 import * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
+
 import { neverTriedAgain, retriedReporters } from "./vitest.retries.ts"
 
 /**

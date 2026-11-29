@@ -6,14 +6,17 @@
  *
  * @packageDocumentation
  */
-import { LiteralKit } from "@beep/schema/LiteralKit"
-import { ColumnMatch } from "@inventory/catalog-contract/Import/Mapping.read"
-import { Field } from "@inventory/catalog-contract/values/Field.value"
+
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import { ColumnMatch } from "@inventory/catalog-contract/Import/Mapping.read"
+import { Field } from "@inventory/catalog-contract/values/Field.value"
 
 /**
  * The three things a field's column can be.

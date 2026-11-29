@@ -1,7 +1,8 @@
-import * as O from "effect/Option"
 import { expect, layer } from "@effect/vitest"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import * as R from "effect/Record"
+
 import { browser, signInApp, signInStart } from "./support/app.ts"
 
 // Closed sign-up end to end (decision "infra I8"), through the Worker's own composition on a real D1 database: a

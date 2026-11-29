@@ -6,6 +6,7 @@
  *
  * @packageDocumentation
  */
+
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { describe, expect, it, layer } from "@effect/vitest"
 import * as A from "effect/Array"
@@ -15,10 +16,11 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
-import type { AffectsVerdict } from "../src/commands/Check/CheckAffects.schema.ts"
-import { AffectsInput, AffectsPackage, affectsVerdict } from "../src/commands/Check/CheckAffects.schema.ts"
+
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
+import type { AffectsVerdict } from "../src/commands/Check/CheckAffects.schema.ts"
+import { AffectsInput, AffectsPackage, affectsVerdict } from "../src/commands/Check/CheckAffects.schema.ts"
 
 const pkg = (name: string, dir: string, dependencies: ReadonlyArray<string> = []) =>
   AffectsPackage.make({ name, dir, dependencies })

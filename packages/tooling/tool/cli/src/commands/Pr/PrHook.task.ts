@@ -7,19 +7,21 @@
  *
  * @packageDocumentation
  */
-import { dual } from "effect/Function"
+
 import * as A from "effect/Array"
 import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Stdio from "effect/Stdio"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
+
 import { CheckedOut } from "./CheckedOut.service.ts"
 import { refusalFor } from "./PrHook.rules.ts"
 import { PrHookInput } from "./PrHook.schema.ts"
-import { needsBranch, pushesOf, pushRefusal } from "./PushHook.rules.ts"
+import { needsBranch, pushRefusal, pushesOf } from "./PushHook.rules.ts"
 
 const decodeInput = S.decodeUnknownOption(S.fromJsonString(PrHookInput))
 

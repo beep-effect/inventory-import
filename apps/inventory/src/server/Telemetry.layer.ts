@@ -14,6 +14,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
 import * as Clock from "effect/Clock"
@@ -44,10 +45,13 @@ import * as OtlpLogger from "effect/observability/OtlpLogger"
 import * as OtlpMetrics from "effect/observability/OtlpMetrics"
 import * as OtlpSerialization from "effect/observability/OtlpSerialization"
 import * as OtlpTracer from "effect/observability/OtlpTracer"
+
+import { relay } from "alchemy/TelemetryRelay"
+
+import { RequestSource } from "@inventory/kernel/SameOrigin"
+
 import { loggers } from "./Observability.layer.ts"
 import { Collector } from "./RequestTelemetry.service.ts"
-import { RequestSource } from "@inventory/kernel/SameOrigin"
-import { relay } from "alchemy/TelemetryRelay"
 import { logSettings, telemetrySettings } from "./Settings.config.ts"
 
 /** Where the browser posts its telemetry: `${otlpPrefix}/v1/traces`, `/v1/logs`, `/v1/metrics`. */

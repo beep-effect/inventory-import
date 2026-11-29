@@ -15,10 +15,14 @@
  *
  * @packageDocumentation
  */
+
+import * as A from "effect/Array"
+
 import type { Vocabulary } from "@beep/vocabulary/Model"
 import type { ExceptionList } from "@beep/vocabulary/Rules"
+
 import { vocabulary } from "@inventory/kernel/Terms"
-import * as A from "effect/Array"
+
 import exceptionFile from "../../exceptions/no-gist-parent.json" with { type: "json" }
 
 /** `Party`'s reason for having no gist parent, as its exception entry repeats it. */

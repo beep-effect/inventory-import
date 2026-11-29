@@ -8,6 +8,9 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+
+import { Repo } from "../src/Repo.service.ts"
+import { render } from "../src/Report.schema.ts"
 import {
   emptyChecks,
   emptyChecksSentence,
@@ -26,8 +29,6 @@ import {
   nativeArrayCalls
 } from "../src/commands/Laws/internal/idiomsCode.ts"
 import { listedLawOf, readListed } from "../src/commands/Laws/internal/listed.ts"
-import { Repo } from "../src/Repo.service.ts"
-import { render } from "../src/Report.schema.ts"
 import { inTree, json, onMain, printed } from "./support/tree.ts"
 
 const sampleFiles = [

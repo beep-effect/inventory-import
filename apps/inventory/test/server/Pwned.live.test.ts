@@ -1,9 +1,11 @@
-import * as O from "effect/Option"
 import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import * as Str from "effect/String"
+
 import { pwnedPasswordMessage } from "@inventory/access-host/AuthOptions"
+
 import { browser, signInApp, signInStart } from "./support/app.ts"
 
 // The breach check against the real Have I Been Pwned service, through the Worker's own composition with

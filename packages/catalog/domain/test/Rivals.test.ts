@@ -5,13 +5,16 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+import * as A from "effect/Array"
+import * as O from "effect/Option"
+
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
-import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { confirmPlan } from "@inventory/catalog-domain/Confirm/Confirm.rules"
-import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
 import {
   amongRivals,
   leftOutForKept,
@@ -19,10 +22,10 @@ import {
   review,
   standingOf
 } from "@inventory/catalog-domain/Review/Review.rules"
-import * as A from "effect/Array"
-import * as O from "effect/Option"
-import { tableOf } from "./support.ts"
+import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
+
 import type { Line } from "./support.ts"
+import { tableOf } from "./support.ts"
 
 const line = (name: string, uom: string): Line => ({
   sku: "AAA-0001",

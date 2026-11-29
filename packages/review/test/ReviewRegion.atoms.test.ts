@@ -1,7 +1,15 @@
-import { unsafeAssert } from "@beep/unsafe-assert"
+import { assertDefined, assertTrue } from "@effect/vitest/utils"
+import * as A from "effect/Array"
+import * as HashMap from "effect/HashMap"
+import * as MutableRef from "effect/MutableRef"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
-import { assertDefined, assertTrue } from "@effect/vitest/utils"
+import * as Str from "effect/String"
+import * as Atom from "effect/reactivity/Atom"
+import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+
+import type { SortingState, Updater } from "@tanstack/react-table"
 // The review region with no screen: its atoms in a registry, a table made and drawn as the screen's hook makes and
 // draws one, the grid's own virtual list in a frame, and the person's actions called as a button, a key or a toast calls
 // them. The rules here are the ones a wrong result breaks without a word: a decision that is not undone or brought
@@ -9,26 +17,22 @@ import { assertDefined, assertTrue } from "@effect/vitest/utils"
 // heading that is not on screen, and a region that has left the page still writing the decisions of the one that took
 // its place.
 import { constructTable, functionalUpdate } from "@tanstack/react-table"
-import type { SortingState, Updater } from "@tanstack/react-table"
 // The table's own store, driven as the table drives it: a devDependency for this test, refused in src by the atoms lint.
 // oxlint-disable-next-line no-restricted-imports
 import { batch, createAtom, shallow } from "@tanstack/store"
 import { createRenderPhaseSource, renderPhaseReactivity } from "@tanstack/table-core/reactivity"
 import { table_publishExternalState, table_setOptions } from "@tanstack/table-core/static-functions"
-import * as A from "effect/Array"
-import * as MutableRef from "effect/MutableRef"
-import * as HashMap from "effect/HashMap"
-import * as O from "effect/Option"
-import * as Str from "effect/String"
-import * as Atom from "effect/reactivity/Atom"
-import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { describe, expect, it, vi } from "vitest"
-import { dataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
+
+import { unsafeAssert } from "@beep/unsafe-assert"
+
 import { choicesOf, proposing, saved, waitingGroups } from "@inventory/review/ReviewDraft"
-import { Act, ActPart, Entry, Step } from "@inventory/review/ReviewTypes"
 import type { ProblemKind, ReviewRow, ReviewState, RowView } from "@inventory/review/ReviewTypes"
+import { Act, ActPart, Entry, Step } from "@inventory/review/ReviewTypes"
+import { dataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
+
+import { Wanted, regionAtom, regionTableAtom } from "../src/ReviewRegion.atoms.ts"
 import { gridAtom, reasonColumn } from "../src/internal/ReviewGrid.tsx"
-import { regionAtom, regionTableAtom, Wanted } from "../src/ReviewRegion.atoms.ts"
 import { columns, makeRows, problemKinds, recheck } from "./fixtures/fabrication.ts"
 
 /** A key as the page hears it. */

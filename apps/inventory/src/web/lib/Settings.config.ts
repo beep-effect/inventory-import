@@ -3,11 +3,12 @@
  *
  * @packageDocumentation
  */
-import * as Context from "effect/Context"
-import * as Layer from "effect/Layer"
+
 import * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
+import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 
 /**
  * The browser's settings: public `VITE_*` flags only, read here and nowhere else. Vite compiles every `VITE_*` value

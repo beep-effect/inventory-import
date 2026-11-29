@@ -4,8 +4,9 @@
  * @packageDocumentation
  */
 
-import type { ImportEvent } from "@inventory/catalog-contract/Import/Import.read"
 import * as A from "effect/Array"
+
+import type { ImportEvent } from "@inventory/catalog-contract/Import/Import.read"
 
 type TakeBackCounts = Pick<ImportEvent.TakenBack, "removed" | "restored" | "kept">
 

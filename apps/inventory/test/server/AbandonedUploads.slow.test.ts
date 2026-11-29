@@ -5,15 +5,8 @@
  *
  * @packageDocumentation
  */
+
 import { expect, layer } from "@effect/vitest"
-import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
-import { StagedHead } from "@inventory/catalog-contract/Staging/Staged.read"
-import { ImportStoreD1 } from "@inventory/catalog-host/ImportStoreD1"
-import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
-import { abandonedAfterMinutes } from "@inventory/catalog-domain/Staging/Upload.rules"
-import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
-import { Member } from "@inventory/kernel/Member"
-import { D1Instant } from "@beep/d1/D1Instant"
 import * as Arbitrary from "effect/Arbitrary"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -21,6 +14,17 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as TestClock from "effect/testing/TestClock"
+
+import { D1Instant } from "@beep/d1/D1Instant"
+
+import { StagedHead } from "@inventory/catalog-contract/Staging/Staged.read"
+import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
+import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+import { abandonedAfterMinutes } from "@inventory/catalog-domain/Staging/Upload.rules"
+import { ImportStoreD1 } from "@inventory/catalog-host/ImportStoreD1"
+import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import { Member } from "@inventory/kernel/Member"
+
 import { TestDatabase } from "./support/app.ts"
 
 const Store = ImportStoreD1.pipe(Layer.provide(TestDatabase))

@@ -9,7 +9,7 @@
  *
  * @packageDocumentation
  */
-import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
@@ -17,7 +17,11 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Tuple from "effect/Tuple"
+
 import * as N3 from "n3"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import { Iri, IriNode, LiteralNode, TextNode, Triple } from "./Graph.schema.ts"
 import { $OntologyId } from "./internal/identity.ts"
 

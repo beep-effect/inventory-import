@@ -11,12 +11,18 @@
  *
  * @packageDocumentation
  */
-import { Story } from "@alchemy.run/domain/Story"
+
 import { it } from "@effect/vitest"
+import * as O from "effect/Option"
+
+import { Story } from "@alchemy.run/domain/Story"
+
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
 import { Catalog } from "@inventory/catalog-domain/Catalog.model"
 import { NotPermitted } from "@inventory/catalog-domain/Import/Import.rejection"
+import { Item } from "@inventory/catalog-domain/Item/Item.aggregate"
+import { ItemNotFound } from "@inventory/catalog-domain/Item/Item.rejection"
 import * as CreateItem from "@inventory/catalog-domain/Item/commands/CreateItem.command"
 import * as RemoveItem from "@inventory/catalog-domain/Item/commands/RemoveItem.command"
 import * as ReplaceItem from "@inventory/catalog-domain/Item/commands/ReplaceItem.command"
@@ -26,11 +32,9 @@ import * as ItemCreated from "@inventory/catalog-domain/Item/events/ItemCreated.
 import * as ItemRemoved from "@inventory/catalog-domain/Item/events/ItemRemoved.event"
 import * as ItemReplaced from "@inventory/catalog-domain/Item/events/ItemReplaced.event"
 import * as ItemRestored from "@inventory/catalog-domain/Item/events/ItemRestored.event"
-import { Item } from "@inventory/catalog-domain/Item/Item.aggregate"
-import { ItemNotFound } from "@inventory/catalog-domain/Item/Item.rejection"
+
 import { itemKeyOf } from "../src/Item/ItemText.schema.ts"
 import { CatalogHandlersAnyone } from "./session.ts"
-import * as O from "effect/Option"
 
 const story = Story.make(Catalog, { layer: CatalogHandlersAnyone })
 

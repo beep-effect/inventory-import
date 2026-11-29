@@ -6,28 +6,39 @@
  *
  * @packageDocumentation
  */
+
 import { useAtom, useAtomMount, useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
-import { identity } from "effect/Function"
-import * as R from "effect/Record"
 import * as Cause from "effect/Cause"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
+import { identity } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+
 import * as React from "react"
 import { toast } from "sonner"
+
+import { AddPerson as AddPersonCommand, ChangeRole } from "@inventory/access-contract/People/People.payload"
+import { Person } from "@inventory/access-contract/People/Person.read"
+import { ofMember } from "@inventory/client/MemberAtoms"
+import { optimisticChange, optimisticWrite, shown } from "@inventory/client/OptimisticAtoms"
+import { sayError } from "@inventory/client/SayError"
+import type { MemberId } from "@inventory/kernel/Ids"
+import { Role, hasRole } from "@inventory/kernel/Role"
+import { when } from "@inventory/ui/Dates"
+import type { ListColumn } from "@inventory/ui/ListTable"
+import { ListTable } from "@inventory/ui/ListTable"
+import { NotSet } from "@inventory/ui/NotSet"
 import { PageHeader } from "@inventory/ui/PageHeader"
 import { TableSkeleton } from "@inventory/ui/Skeletons"
-import { NotSet } from "@inventory/ui/NotSet"
-import { ListTable } from "@inventory/ui/ListTable"
-import type { ListColumn } from "@inventory/ui/ListTable"
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
 import {
   AlertDialog,
@@ -53,16 +64,9 @@ import {
 import { Field, FieldGroup, FieldLabel } from "@inventory/ui/components/field"
 import { Input } from "@inventory/ui/components/input"
 import { NativeSelect, NativeSelectOption } from "@inventory/ui/components/native-select"
-import { ofMember } from "@inventory/client/MemberAtoms"
-import { optimisticChange, optimisticWrite, shown } from "@inventory/client/OptimisticAtoms"
-import { AddPerson as AddPersonCommand, ChangeRole } from "@inventory/access-contract/People/People.payload"
-import { Person } from "@inventory/access-contract/People/Person.read"
-import type { MemberId } from "@inventory/kernel/Ids"
-import { hasRole, Role } from "@inventory/kernel/Role"
-import { when } from "@inventory/ui/Dates"
-import { sayError } from "@inventory/client/SayError"
-import { accessApi, accessKeys } from "./Access.runtime.ts"
+
 import type { AccessApiClient, AccessClient } from "./Access.runtime.ts"
+import { accessApi, accessKeys } from "./Access.runtime.ts"
 import { actor as signedIn } from "./Session.atoms.ts"
 
 /** A person as the table shows them: with whether their role is being saved. */

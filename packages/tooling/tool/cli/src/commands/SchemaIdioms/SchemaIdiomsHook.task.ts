@@ -19,29 +19,29 @@
 
 import * as A from "effect/Array"
 import * as Config from "effect/Config"
-import * as Digest from "effect/crypto/Digest"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import { constFalse, dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
+import type * as PlatformError from "effect/PlatformError"
 import * as S from "effect/Schema"
 import * as Stdio from "effect/Stdio"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
-import { SchemaIdiomHintInput } from "./SchemaIdiomHints.schema.ts"
-import { isSchemaIdiomHintPath, schemaIdiomHints } from "./SchemaIdiomHints.rules.ts"
-import { renderSchemaIdiomHintMessage } from "./SchemaIdiomsRender.rules.ts"
-import type * as PlatformError from "effect/PlatformError"
-import type { SchemaIdiomHint } from "./SchemaIdiomHints.schema.ts"
+import * as Digest from "effect/crypto/Digest"
 
+import { isSchemaIdiomHintPath, schemaIdiomHints } from "./SchemaIdiomHints.rules.ts"
+import type { SchemaIdiomHint } from "./SchemaIdiomHints.schema.ts"
+import { SchemaIdiomHintInput } from "./SchemaIdiomHints.schema.ts"
 import {
   HintKey,
-  isSeenDigest,
   SchemaIdiomHookInput,
   SchemaIdiomHookOutput,
-  SeenHintsJson
+  SeenHintsJson,
+  isSeenDigest
 } from "./SchemaIdiomsHook.schema.ts"
+import { renderSchemaIdiomHintMessage } from "./SchemaIdiomsRender.rules.ts"
 
 /**
  * Environment variable naming the file that remembers which hints a session

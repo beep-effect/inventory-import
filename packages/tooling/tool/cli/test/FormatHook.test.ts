@@ -10,8 +10,8 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 
 import type { RepoError } from "../src/Cli.errors.ts"
-import { formatHook } from "../src/commands/Laws/FormatHook.task.ts"
 import { Repo } from "../src/Repo.service.ts"
+import { formatHook } from "../src/commands/Laws/FormatHook.task.ts"
 import { inTree, json } from "./support/tree.ts"
 
 // A stand-in for oxfmt: it writes `formatted` over the file it is given last, so the test sees that it ran.

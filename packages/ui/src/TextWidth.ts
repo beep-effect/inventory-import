@@ -8,9 +8,9 @@
  */
 
 import { dual } from "effect/Function"
-import * as Str from "effect/String"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
+import * as Str from "effect/String"
 
 type FontFamilies = { readonly sans: string; readonly mono: string }
 

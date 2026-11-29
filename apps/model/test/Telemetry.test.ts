@@ -11,10 +11,8 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
-import * as Output from "alchemy/Output"
-import { RuntimeContext } from "alchemy/RuntimeContext"
-import * as State from "alchemy/State"
 import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
 import type * as Config from "effect/Config"
@@ -25,7 +23,12 @@ import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
-import { Collector, exporterFor, ModelTelemetry, ModelWorkerCollector } from "../src/Telemetry.layer.ts"
+
+import * as Output from "alchemy/Output"
+import { RuntimeContext } from "alchemy/RuntimeContext"
+import * as State from "alchemy/State"
+
+import { Collector, ModelTelemetry, ModelWorkerCollector, exporterFor } from "../src/Telemetry.layer.ts"
 
 /** A collector as the stack hands it for staging: its base address and its header. */
 const staging: Collector = Collector.make({

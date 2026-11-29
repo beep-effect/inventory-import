@@ -4,19 +4,23 @@
  *
  * @packageDocumentation
  */
+
 import * as Clock from "effect/Clock"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as S from "effect/Schema"
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder"
-import { ModelAllowanceGateway, ModelCallsUsedUp } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
-import { activityCount, activityEndpoints, identityEndpoints, peopleEndpoints } from "@inventory/access-host/Http"
-import { AiCheck, Api, SystemStatus } from "../api/v1/Api.contract.ts"
+
 import { OpenRouter } from "@beep/openrouter/OpenRouter"
-import { askModel, modelIsOn } from "@inventory/catalog-host/Model"
+
+import { activityCount, activityEndpoints, identityEndpoints, peopleEndpoints } from "@inventory/access-host/Http"
 import { assistantEndpoints, importsEndpoints, itemsEndpoints } from "@inventory/catalog-host/Http"
-import { aiStatusOf } from "./Model.layer.ts"
+import { askModel, modelIsOn } from "@inventory/catalog-host/Model"
 import { requireRole } from "@inventory/kernel/Actor"
+import { ModelAllowanceGateway, ModelCallsUsedUp } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
+
+import { AiCheck, Api, SystemStatus } from "../api/v1/Api.contract.ts"
+import { aiStatusOf } from "./Model.layer.ts"
 
 const SystemHandlers = HttpApiBuilder.group(
   Api,

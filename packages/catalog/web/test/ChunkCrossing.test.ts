@@ -6,12 +6,14 @@
  *
  * @packageDocumentation
  */
-import { assertSome, deepStrictEqual } from "@effect/vitest/utils"
+
 import { describe, expect, it } from "@effect/vitest"
+import { assertSome, deepStrictEqual } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+
 import { StagedRow } from "@inventory/catalog-contract/Staging/Staged.read"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 

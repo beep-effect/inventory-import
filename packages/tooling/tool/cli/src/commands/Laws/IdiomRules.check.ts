@@ -18,12 +18,14 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as O from "effect/Option"
-import { emptinessTests, headersBroken, nativeArrayCalls } from "./internal/idiomsCode.ts"
-import { listedLawOf, listedSentence } from "./internal/listed.ts"
-import type { ListedSpec } from "./internal/listed.ts"
+
 import { shapesLeftOut } from "./Shapes.check.ts"
+import { emptinessTests, headersBroken, nativeArrayCalls } from "./internal/idiomsCode.ts"
+import type { ListedSpec } from "./internal/listed.ts"
+import { listedLawOf, listedSentence } from "./internal/listed.ts"
 
 /** What the emptiness-test law is (I2). */
 export const emptyChecksSpec: ListedSpec = {

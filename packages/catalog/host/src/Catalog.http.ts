@@ -5,6 +5,7 @@
  *
  * @packageDocumentation
  */
+
 export { assistantEndpoints } from "@inventory/catalog-domain/Assistant/Assistant.handler"
 export { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
 export { itemsEndpoints } from "@inventory/catalog-domain/Item/Items.handler"

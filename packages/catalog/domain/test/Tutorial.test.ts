@@ -9,18 +9,22 @@
  *
  * @packageDocumentation
  */
-import { Story } from "@alchemy.run/domain/Story"
+
 import { expect, it } from "@effect/vitest"
-import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import * as A from "effect/Array"
-import * as O from "effect/Option"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+
+import { Story } from "@alchemy.run/domain/Story"
+
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
 import { Catalog } from "@inventory/catalog-domain/Catalog.model"
-import * as StageImport from "@inventory/catalog-domain/Import/commands/StageImport.command"
-import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+import * as StageImport from "@inventory/catalog-domain/Import/commands/StageImport.command"
+import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
+
 import { ImportStatus } from "../src/Import/ImportStatus.view.ts"
 import { columnsByHeading } from "./columnTexts.ts"
 import { CatalogHandlersAnyone } from "./session.ts"

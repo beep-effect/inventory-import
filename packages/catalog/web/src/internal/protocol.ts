@@ -5,12 +5,14 @@
  *
  * @packageDocumentation
  */
-import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
-import type { StagedHead, StagedRow } from "@inventory/catalog-contract/Staging/Staged.read"
-import { SheetChoice } from "@inventory/catalog-domain/Reading/values/SheetChoice.value"
-import { SheetSummary } from "@inventory/catalog-domain/Reading/values/SheetSummary.value"
+
 import * as Data from "effect/Data"
 import * as S from "effect/Schema"
+
+import type { StagedHead, StagedRow } from "@inventory/catalog-contract/Staging/Staged.read"
+import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+import { SheetChoice } from "@inventory/catalog-domain/Reading/values/SheetChoice.value"
+import { SheetSummary } from "@inventory/catalog-domain/Reading/values/SheetSummary.value"
 
 /** What the page asks the reader: one file, and the sheet the person chose (null the first time). */
 export class ReadRequest extends S.Opaque<ReadRequest, { readonly brand: unique symbol }>()(

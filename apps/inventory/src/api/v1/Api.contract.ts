@@ -5,23 +5,26 @@
  *
  * @packageDocumentation
  */
+
 import * as S from "effect/Schema"
 import * as HttpApi from "effect/http-api/HttpApi"
 import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint"
 import * as HttpApiGroup from "effect/http-api/HttpApiGroup"
 import * as HttpApiMiddleware from "effect/http-api/HttpApiMiddleware"
 import * as OpenApi from "effect/http-api/OpenApi"
+
 import { ActivityApi, IdentityApi, PeopleApi } from "@inventory/access-contract/Access.contract"
-import { ModelCallsUsedUp } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
+import { AiUnavailable } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
 import { AiProvider } from "@inventory/catalog-contract/Answer/values/AiProvider.value"
-import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { AssistantApi, ImportsApi, ItemsApi } from "@inventory/catalog-contract/Catalog.contract"
-import { describeDocument } from "./Document.rules.ts"
+import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { Forbidden } from "@inventory/kernel/AccessError"
 import { Identity } from "@inventory/kernel/Identity"
 import { SameOrigin } from "@inventory/kernel/SameOrigin"
+import { ModelCallsUsedUp } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
+
+import { describeDocument } from "./Document.rules.ts"
 import { apiPrefix } from "./Version.data.ts"
-import { AiUnavailable } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
 
 export { apiPrefix } from "./Version.data.ts"
 

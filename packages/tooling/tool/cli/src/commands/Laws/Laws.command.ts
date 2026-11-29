@@ -3,27 +3,30 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
-import { diagnosticDirective } from "../Scratch/ScratchTemplates.data.ts"
-import { emit } from "../../Report.schema.ts"
+
 import type { Line } from "../../Report.schema.ts"
+import { emit } from "../../Report.schema.ts"
+import { diagnosticDirective } from "../Scratch/ScratchTemplates.data.ts"
 import { assertions, assertionsLedger, assertionsSentence } from "./Assertions.check.ts"
 import { blockFiles, blockFilesSentence } from "./BlockFiles.check.ts"
 import { boundaries, boundariesSentence } from "./Boundaries.check.ts"
+import { collections, collectionsSentence } from "./Collections.check.ts"
 import { defaults, defaultsSentence, exemptions } from "./Defaults.check.ts"
 import { deprecatedApis, deprecatedApisSentence } from "./DeprecatedApis.check.ts"
 import { diagnostics, diagnosticsSentence } from "./Diagnostics.check.ts"
-import { encodedSentence, encodedTests } from "./Encoded.check.ts"
 import { effectImports } from "./EffectImports.check.ts"
 import { effectImportsSentence } from "./EffectImports.schema.ts"
+import { encodedSentence, encodedTests } from "./Encoded.check.ts"
 import { exactExports, exportsSentence } from "./Exports.check.ts"
 import { fallowProjects, fallowProjectsSentence } from "./FallowProjects.check.ts"
+import { fastRefresh, fastRefreshSentence } from "./FastRefresh.check.ts"
 import { formatHookMain } from "./FormatHook.task.ts"
-import { collections, collectionsSentence } from "./Collections.check.ts"
 import {
   emptyChecks,
   emptyChecksSentence,
@@ -32,32 +35,31 @@ import {
   nativeArrays,
   nativeArraysSentence
 } from "./IdiomRules.check.ts"
-import { fastRefresh, fastRefreshSentence } from "./FastRefresh.check.ts"
 import { keys, keysSentence } from "./Keys.check.ts"
 import { modelInputs, modelInputsSentence } from "./ModelInputs.check.ts"
 import { ontologyTerms, ontologyTermsSentence } from "./OntologyTerms.check.ts"
 import { privatePaths, privatePathsSentence } from "./PrivatePaths.check.ts"
-import { promises, promiseSentence } from "./Promises.check.ts"
+import { promiseSentence, promises } from "./Promises.check.ts"
 import { refCallbacks, refCallbacksSentence } from "./RefCallbacks.check.ts"
 import { screens, screensSentence } from "./Screens.check.ts"
 import { scripts, scriptsExceptions, scriptsHookMain, scriptsSentence } from "./Scripts.check.ts"
 import {
   dualGenerators,
   dualGeneratorsSentence,
-  fnReturns,
   fnReturnSentence,
+  fnReturns,
   opaqueStructs,
   opaqueStructsSentence,
   schemaTypes,
   schemaTypesSentence,
-  serviceShapes,
-  serviceShapeSentence
+  serviceShapeSentence,
+  serviceShapes
 } from "./ShapeRules.check.ts"
-import { sweepFiles, sweepLower, sweepPlaces, sweepSentence } from "./Sweep.check.ts"
 import { dualHelpers, dualSentence, readonlyProperties, readonlySentence } from "./Shapes.check.ts"
+import { sweepFiles, sweepLower, sweepPlaces, sweepSentence } from "./Sweep.check.ts"
 import { tags, tagsSentence } from "./Tags.check.ts"
-import { throwStatements, throwSentence } from "./Throw.check.ts"
-import { tryStatements, trySentence } from "./Try.check.ts"
+import { throwSentence, throwStatements } from "./Throw.check.ts"
+import { trySentence, tryStatements } from "./Try.check.ts"
 
 /** `laws exports`: the package in the current folder has exact exports, one per component and hook. */
 export const exportsCommand = Command.make("exports", {}, () =>

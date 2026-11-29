@@ -1,8 +1,11 @@
 /** Schemas for the Claude Code hook's input, output and state. @packageDocumentation */
-import { $RepoCliId } from "@beep/identity/packages"
-import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
+
+import { $RepoCliId } from "@beep/identity/packages"
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import { SchemaIdiomKind } from "./SchemaIdiomHints.schema.ts"
 
 const $I = $RepoCliId.create("commands/SchemaIdioms/SchemaIdiomsHook.schema")

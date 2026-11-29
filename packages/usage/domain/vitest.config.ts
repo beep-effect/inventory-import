@@ -1,4 +1,5 @@
 import { configDefaults, defineConfig } from "vitest/config"
+
 import { limits } from "../../../vitest.shared.ts"
 
 // Three projects. "fast" is what `test` runs: the stories of the allowance and its view, the rule of what is left,

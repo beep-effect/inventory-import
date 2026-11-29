@@ -3,14 +3,17 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
+
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
-import { rowPlace } from "./Review.rules.ts"
+
 import { shownAt } from "./CellRules.rules.ts"
 import { keepSome } from "./Mapping.rules.ts"
+import { rowPlace } from "./Review.rules.ts"
 
 const csvCell = (cell: string): string => (/[",\r\n]/.test(cell) ? `"${Str.replaceAll('"', '""')(cell)}"` : cell)
 

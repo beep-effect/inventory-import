@@ -5,10 +5,11 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
+import { identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
-import { identity } from "effect/Function"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"

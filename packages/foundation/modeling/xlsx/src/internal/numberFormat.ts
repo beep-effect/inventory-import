@@ -9,11 +9,14 @@
  *
  * @packageDocumentation
  */
-import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import { $XlsxId } from "./identity.ts"
 import { partsOf, roundedParts } from "./serial.ts"
 

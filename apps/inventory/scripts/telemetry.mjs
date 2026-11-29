@@ -7,8 +7,10 @@
  *
  * @packageDocumentation
  */
+
 import { spawnSync } from "node:child_process"
 import { fileURLToPath } from "node:url"
+
 import * as Effect from "effect/Effect"
 
 const compose = ["compose", "-f", fileURLToPath(new URL("../telemetry/compose.yaml", import.meta.url))]

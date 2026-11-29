@@ -7,6 +7,7 @@
  *
  * @packageDocumentation
  */
+
 import * as S from "effect/Schema"
 
 /** The text of a kernel id: one to 64 characters, as the kernel bounds it. */

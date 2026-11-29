@@ -7,9 +7,10 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
-import * as A from "effect/Array"
 import * as Arbitrary from "effect/Arbitrary"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
@@ -17,6 +18,7 @@ import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+
 import { describeDocument } from "../../src/api/v1/Document.rules.ts"
 
 /** A part of a document as drawn: a JSON value, or one a generator may leave that JSON cannot hold. */

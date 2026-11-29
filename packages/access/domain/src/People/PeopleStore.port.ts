@@ -4,24 +4,27 @@
  *
  * @packageDocumentation
  */
-import { Person } from "@inventory/access-contract/People/Person.read"
-import type { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
-import type { Activity } from "@inventory/kernel/Activity"
-import { UserId } from "@inventory/kernel/Ids"
-import type { MemberId, OrganizationId } from "@inventory/kernel/Ids"
-import { Member } from "@inventory/kernel/Member"
-import type { Role } from "@inventory/kernel/Role"
-import { DisplayName } from "@inventory/kernel/Text"
+
+import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import * as Ref from "effect/Ref"
-import * as A from "effect/Array"
 import * as O from "effect/Option"
+import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
+
+import { Person } from "@inventory/access-contract/People/Person.read"
+import type { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
+import type { Activity } from "@inventory/kernel/Activity"
+import type { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import { UserId } from "@inventory/kernel/Ids"
+import { Member } from "@inventory/kernel/Member"
+import type { Role } from "@inventory/kernel/Role"
+import { DisplayName } from "@inventory/kernel/Text"
+
 import { $AccessDomainId } from "../internal/identity.ts"
-import { AccessMemoryRef, MemoryMembership } from "../internal/memory.ts"
 import type { AccessMemoryState } from "../internal/memory.ts"
+import { AccessMemoryRef, MemoryMembership } from "../internal/memory.ts"
 import { keepsAnAdmin } from "./LastAdmin.rules.ts"
 
 // Spans of this port are named `People.<method>`, in memory as on D1: the names the traces have always carried.

@@ -16,6 +16,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
@@ -27,6 +28,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import type * as Reactivity from "effect/reactivity/Reactivity"
+
 import { apiRuntime, invalidate } from "./Api.atoms.ts"
 import { memberKey } from "./Member.atoms.ts"
 import { toastError } from "./SayError.rules.ts"

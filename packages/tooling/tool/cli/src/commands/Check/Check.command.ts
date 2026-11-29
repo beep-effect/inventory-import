@@ -3,14 +3,16 @@
  *
  * @packageDocumentation
  */
+
 import * as Effect from "effect/Effect"
 import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"
+
 import { emit } from "../../Report.schema.ts"
-import { checkSentence, checkSummary } from "./CheckSummary.task.ts"
 import { checkAffects } from "./CheckAffects.command.ts"
 import { checkChanged } from "./CheckChanged.command.ts"
 import { checkRun } from "./CheckRunner.task.ts"
+import { checkSentence, checkSummary } from "./CheckSummary.task.ts"
 
 export { checkRun } from "./CheckRunner.task.ts"
 

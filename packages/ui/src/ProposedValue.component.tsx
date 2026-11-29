@@ -4,13 +4,16 @@
  *
  * @packageDocumentation
  */
+
 import * as O from "effect/Option"
+
+import { cn } from "cn"
 import { ArrowRightIcon, CheckIcon, CircleHelpIcon, SparklesIcon } from "lucide-react"
 import type * as React from "react"
-import { cn } from "cn"
-import { Tooltip, TooltipContent, TooltipTrigger } from "./components/tooltip.tsx"
-import { sourceWordsFor } from "./ProposalSource.ts"
+
 import type { ProposalSource } from "./ProposalSource.ts"
+import { sourceWordsFor } from "./ProposalSource.ts"
+import { Tooltip, TooltipContent, TooltipTrigger } from "./components/tooltip.tsx"
 
 export type { ProposalSource } from "./ProposalSource.ts"
 

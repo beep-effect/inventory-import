@@ -6,13 +6,16 @@
  *
  * @packageDocumentation
  */
-import * as Alchemy from "alchemy"
-import { AlchemyContext } from "alchemy/AlchemyContext"
+
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+
+import * as Alchemy from "alchemy"
+import { AlchemyContext } from "alchemy/AlchemyContext"
+
 import type { StagePlan } from "./Stage.schema.ts"
 import { planFor } from "./StagePlan.rules.ts"
 import { $InfraId } from "./internal/identity.ts"

@@ -1,3 +1,21 @@
+import * as NodeServices from "@effect/platform-node/NodeServices"
+import { describe, expect, it, layer } from "@effect/vitest"
+import { assertNone, assertSome } from "@effect/vitest/utils"
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
+import { dual } from "effect/Function"
+import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import * as Path from "effect/Path"
+import type * as PlatformError from "effect/PlatformError"
+import * as SemVer from "effect/SemVer"
+import * as Str from "effect/String"
+import * as Digest from "effect/crypto/Digest"
+
+import { Repo } from "../src/Repo.service.ts"
+import type { SchemaIndexDrift } from "../src/commands/SchemaIdioms/SchemaIdioms.schema.ts"
+import { SchemaIndexEntry, SchemaIndexFile } from "../src/commands/SchemaIdioms/SchemaIdioms.schema.ts"
 import {
   diffSchemaIndexFiles,
   hintSchemaIdiomsFile,
@@ -5,31 +23,14 @@ import {
   writeSchemaIndexFiles
 } from "../src/commands/SchemaIdioms/SchemaIdioms.task.ts"
 import {
+  SCHEMA_INDEX_DIRECTORY,
+  renderSchemaIndexFiles
+} from "../src/commands/SchemaIdioms/SchemaIdiomsRender.rules.ts"
+import {
   extractSchemaIndex,
   jsDocSummary,
   normalizeTypeText
 } from "../src/commands/SchemaIdioms/SchemaIndexExtract.task.ts"
-import {
-  renderSchemaIndexFiles,
-  SCHEMA_INDEX_DIRECTORY
-} from "../src/commands/SchemaIdioms/SchemaIdiomsRender.rules.ts"
-import { SchemaIndexEntry, SchemaIndexFile } from "../src/commands/SchemaIdioms/SchemaIdioms.schema.ts"
-import { Repo } from "../src/Repo.service.ts"
-import { describe, expect, layer, it } from "@effect/vitest"
-import { assertNone, assertSome } from "@effect/vitest/utils"
-import * as A from "effect/Array"
-import * as Effect from "effect/Effect"
-import * as FileSystem from "effect/FileSystem"
-import * as O from "effect/Option"
-import * as Path from "effect/Path"
-import * as SemVer from "effect/SemVer"
-import * as Str from "effect/String"
-import * as NodeServices from "@effect/platform-node/NodeServices"
-import * as Layer from "effect/Layer"
-import * as Digest from "effect/crypto/Digest"
-import type { SchemaIndexDrift } from "../src/commands/SchemaIdioms/SchemaIdioms.schema.ts"
-import type * as PlatformError from "effect/PlatformError"
-import { dual } from "effect/Function"
 
 const STUB_MANIFEST = A.join(
   [
