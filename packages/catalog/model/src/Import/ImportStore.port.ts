@@ -18,16 +18,16 @@ import * as Tuple from "effect/Tuple"
 import { Member } from "@inventory/kernel/Member"
 import { StagedHead, StagedRow, StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { Field } from "@inventory/catalog-contract/values/Field.value"
-import { FileProblem } from "@inventory/catalog-contract/Staging/FileProblem.read"
+import { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import {
   PastImport,
   ChangeRecord,
   ImportEvent,
   type MatchTakeBack,
-  TakeBackState,
-  RowOutcome
+  TakeBackState
 } from "@inventory/catalog-contract/Import/Import.read"
+import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { ColumnMove, MappingChoice } from "@inventory/catalog-contract/Import/Mapping.read"
 import { ConfirmPlan } from "../values/ConfirmPlan.value.ts"
 import { PlannedRow } from "../values/PlannedRow.value.ts"

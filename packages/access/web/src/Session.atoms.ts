@@ -23,12 +23,9 @@ import {
 } from "@inventory/client/MemberAtoms"
 import { leaveApp, navigate } from "@inventory/ui/Route"
 import { sharedStorage, tabStorage } from "@inventory/client/Storage"
-import {
-  actorOfSession,
-  type OrganizationChoice,
-  type SessionState,
-  type SignInFeatures
-} from "@inventory/access-contract/Session/SessionState.read"
+import { actorOfSession, type SessionState } from "@inventory/access-contract/Session/SessionState.read"
+import { type OrganizationChoice } from "@inventory/access-contract/Session/values/OrganizationChoice.value"
+import { type SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
 import type { Member } from "@inventory/kernel/Member"
 import * as A from "effect/Array"
 import { identity } from "effect/Function"

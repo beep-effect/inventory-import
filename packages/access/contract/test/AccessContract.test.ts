@@ -6,14 +6,10 @@ import { AuditTrail } from "@inventory/access-contract/Activity/AuditTrail.read"
 import { AddPerson, AddPersonProblem, ChangeRole } from "@inventory/access-contract/People/People.payload"
 import { EmailToFind } from "@inventory/access-contract/People/values/EmailToFind.value"
 import { Person } from "@inventory/access-contract/People/Person.read"
-import {
-  actorOfSession,
-  OrganizationChoice,
-  SessionState,
-  SignedOut,
-  SignInFeatures,
-  TestAccount
-} from "@inventory/access-contract/Session/SessionState.read"
+import { actorOfSession, SessionState, SignedOut } from "@inventory/access-contract/Session/SessionState.read"
+import { OrganizationChoice } from "@inventory/access-contract/Session/values/OrganizationChoice.value"
+import { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
+import { TestAccount } from "@inventory/access-contract/Session/values/TestAccount.value"
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"

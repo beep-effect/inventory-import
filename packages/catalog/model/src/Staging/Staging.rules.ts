@@ -10,7 +10,7 @@ import { StagedTable, maxColumns, maxNotes, maxStagedRows } from "@inventory/cat
 import * as A from "effect/Array"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
-import { FileProblem, fileProblem } from "@inventory/catalog-contract/Staging/FileProblem.read"
+import { FileProblem, fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 export const stageTable = (input: { readonly table: SpreadsheetTable }): StagedTable => {
   const { table } = input
   return {

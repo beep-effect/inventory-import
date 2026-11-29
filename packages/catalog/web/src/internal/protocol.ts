@@ -1,7 +1,7 @@
 // What the upload screen and its reader worker say to each other. Requests cross in the schema's encoded form and
 // are decoded by the worker. Heads and chunks are likewise encoded before the clone and decoded by the page.
 // Both sides are built together; native File values cross through the browser's structured-clone API.
-import type { FileProblem } from "@inventory/catalog-contract/Staging/FileProblem.read"
+import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import type { StagedHead, StagedRow } from "@inventory/catalog-contract/Staging/Staged.read"
 import { SheetChoice } from "@inventory/catalog-model/Reading/values/SheetChoice.value"
 import { SheetSummary } from "@inventory/catalog-model/Reading/values/SheetSummary.value"

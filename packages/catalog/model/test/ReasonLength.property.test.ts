@@ -5,7 +5,7 @@ import { type StagedTable } from "@inventory/catalog-contract/Staging/Staged.rea
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { maxSaid, said } from "@inventory/catalog-model/Review/CellReading.rules"
-import { maxReason } from "@inventory/catalog-contract/Import/Import.read"
+import { maxReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { ConfirmPlan } from "@inventory/catalog-model/values/ConfirmPlan.value"
 import { confirmPlan, fitted, maxSentence } from "@inventory/catalog-model/Confirm/Confirm.rules"
 import { maxRowsNamed, review, noHistory } from "@inventory/catalog-model/Review/Review.rules"

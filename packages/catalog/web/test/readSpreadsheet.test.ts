@@ -13,7 +13,7 @@ import { type Row } from "@inventory/catalog-model/Reading/values/Row.value"
 import { type SpreadsheetTable } from "@inventory/catalog-model/values/SpreadsheetTable.value"
 import { CsvFormat } from "@inventory/catalog-model/Reading/values/CsvFormat.value"
 import { WorkbookFormat } from "@inventory/catalog-model/Reading/values/WorkbookFormat.value"
-import { FileProblem } from "@inventory/catalog-contract/Staging/FileProblem.read"
+import { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { sayError } from "@inventory/client/SayError"
 import { readSpreadsheet } from "@inventory/catalog-web/Spreadsheet"
 

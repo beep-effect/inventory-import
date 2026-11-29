@@ -28,7 +28,7 @@ import {
 import { ItemChanged } from "@inventory/catalog-contract/Catalog.contract"
 import { Forbidden } from "@inventory/kernel/AccessError"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
-import { RowOutcome } from "@inventory/catalog-contract/Import/Import.read"
+import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { Suggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
 import type { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values/ColumnCatalog.value"

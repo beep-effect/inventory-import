@@ -22,7 +22,7 @@ import { type SpreadsheetTable } from "../values/SpreadsheetTable.value.ts"
 import { WorkbookFormat } from "./values/WorkbookFormat.value.ts"
 import { formulaOf, shownOf } from "./Spreadsheet.rules.ts"
 import { plural } from "../Words.rules.ts"
-import { fileProblem } from "@inventory/catalog-contract/Staging/FileProblem.read"
+import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 /** One row of the grid as read, before the header is known. `cells[i]` is spreadsheet column `i` (0 = A). */
 export interface GridRow {
   readonly rowNumber: number
