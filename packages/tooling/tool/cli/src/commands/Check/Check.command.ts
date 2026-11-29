@@ -13,6 +13,7 @@ import { emit } from "../../Report.schema.ts"
 import { checkSentence, checkSummary } from "./CheckSummary.task.ts"
 import { checkAffects } from "./CheckAffects.command.ts"
 import { checkChanged } from "./CheckChanged.command.ts"
+import { checkLaws } from "./CheckLaws.command.ts"
 import { checkProfile } from "./CheckProfile.command.ts"
 import { ProfileJob } from "./CheckProfile.schema.ts"
 import { checkReplay } from "./CheckReplay.command.ts"
@@ -63,6 +64,12 @@ export const checkProfileCommand = Command.make(
       Effect.flatMap((known) => checkProfile({ job: known, base }))
     )
 )
+/** Runs every root law and no package task; accepts turbo's flags after `--`. */
+export const checkLawsCommand = Command.make(
+  "laws",
+  { args: Argument.String("args").pipe(Argument.variadic()) },
+  ({ args }) => checkLaws(args)
+)
 /** Sets today's profile beside how each job ended on every merged pull request. */
 export const checkReplayCommand = Command.make("replay", {}, () => checkReplay())
 /** The commands for running a check or reading its last summary. */
@@ -73,6 +80,7 @@ export const checkCommand = Command.make("check").pipe(
     checkChangedCommand,
     checkAffectsCommand,
     checkProfileCommand,
-    checkReplayCommand
+    checkReplayCommand,
+    checkLawsCommand
   ])
 )
