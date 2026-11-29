@@ -8,7 +8,7 @@ import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import { type Actor, CurrentActor } from "@inventory/usage-model/Actor"
-import { Session } from "@inventory/usage-model/Session"
+import { Session, SessionSaidPerCall } from "@inventory/usage-model/Session"
 import type { HttpEffect } from "alchemy/Http"
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
@@ -84,3 +84,10 @@ export const throughBinding = ({ fetch, scope }: { readonly fetch: HttpEffect; r
       Effect.orDie
     )
   )
+
+/**
+ * Runs `effect` with the client half of `Session` that adds nothing (`SessionSaidPerCall`): every call of these tests
+ * names who acts in its own headers, a test person's or a cookie. A client cannot be built without a half.
+ */
+export const saidPerCall = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  Effect.flatMap(Layer.build(SessionSaidPerCall), (half) => Effect.provideContext(effect, half))

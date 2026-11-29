@@ -21,6 +21,7 @@ import { Member } from "@inventory/kernel/Member"
 import { NotPermitted } from "@inventory/usage-model/Allowance"
 import { UsageMemberApi } from "@inventory/usage-model/MemberApi"
 import { UsageServerApi } from "@inventory/usage-model/ServerApi"
+import { SessionSaidPerCall } from "@inventory/usage-model/Session"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as HttpClient from "effect/http/HttpClient"
@@ -33,7 +34,7 @@ import { workerOn } from "../src/Models.ts"
 import { memberPrefix, serverPrefix } from "../src/ModelRoutes.ts"
 import { sessionsOver } from "../src/SignIn.ts"
 import { UsageHosted, usageWorker } from "../src/UsageHost.ts"
-import { ana, as, hal, PeopleStillIn, SessionTest, throughBinding } from "./support/binding.ts"
+import { ana, as, hal, PeopleStillIn, saidPerCall, SessionTest, throughBinding } from "./support/binding.ts"
 import type { MemoryDB } from "better-auth/adapters/memory"
 import { authStore, signedInMember, siteSecret, withWorkerSettings } from "./support/signIn.ts"
 
@@ -102,69 +103,71 @@ const signedInWorker = (store: MemoryDB, memberships: ReadonlyArray<ReturnType<t
   )
 
 describe("the model's Worker", () => {
-  layer(Layer.mergeAll(SessionTest, UsageHosted).pipe(Layer.provide(PeopleStillIn), Layer.provide(Domain.InMemory)))(
-    "behind a session",
-    (it) => {
-      it.effect(
-        "takes TakeCall at the server prefix, and a member reads the count at the member prefix",
-        Effect.fnUntraced(function* () {
-          const client = yield* binding
-          const server = yield* UsageServerApi.clientHttp(at(serverPrefix)).pipe(
-            Effect.provideService(HttpClient.HttpClient, client)
-          )
-          const member = yield* UsageMemberApi.clientHttp(at(`${memberPrefix}/${ana.memberId}`)).pipe(
-            Effect.provideService(HttpClient.HttpClient, client)
-          )
-          const taken = yield* server.TakeCall({ organizationId: ana.organizationId, purpose: "view" }, as(ana))
-          const read = yield* member.AllowanceToday.get(ana.organizationId, { ...as(ana), atLeast: [taken] })
-          expect(read).toMatchObject({ taken: 1 })
-        }, Effect.scoped)
-      )
+  layer(
+    Layer.mergeAll(SessionTest, SessionSaidPerCall, UsageHosted).pipe(
+      Layer.provide(PeopleStillIn),
+      Layer.provide(Domain.InMemory)
+    )
+  )("behind a session", (it) => {
+    it.effect(
+      "takes TakeCall at the server prefix, and a member reads the count at the member prefix",
+      Effect.fnUntraced(function* () {
+        const client = yield* binding
+        const server = yield* UsageServerApi.clientHttp(at(serverPrefix)).pipe(
+          Effect.provideService(HttpClient.HttpClient, client)
+        )
+        const member = yield* UsageMemberApi.clientHttp(at(`${memberPrefix}/${ana.memberId}`)).pipe(
+          Effect.provideService(HttpClient.HttpClient, client)
+        )
+        const taken = yield* server.TakeCall({ organizationId: ana.organizationId, purpose: "view" }, as(ana))
+        const read = yield* member.AllowanceToday.get(ana.organizationId, { ...as(ana), atLeast: [taken] })
+        expect(read).toMatchObject({ taken: 1 })
+      }, Effect.scoped)
+    )
 
-      it.effect(
-        "takes nothing when TakeCall is sent to the member prefix, whose Api serves no command",
-        Effect.fnUntraced(function* () {
-          expect(UsageMemberApi.commands).toEqual([])
-          const client = yield* binding
-          const misrouted = yield* UsageServerApi.clientHttp(at(memberPrefix)).pipe(
-            Effect.provideService(HttpClient.HttpClient, client)
-          )
-          const sent = yield* misrouted
-            .TakeCall({ organizationId: hal.organizationId, purpose: "view" }, as(hal))
-            .pipe(Effect.exit)
-          assertTrue(sent.pipe(Exit.isFailure))
-          const member = yield* UsageMemberApi.clientHttp(at(`${memberPrefix}/${hal.memberId}`)).pipe(
-            Effect.provideService(HttpClient.HttpClient, client)
-          )
-          const read = yield* member.AllowanceToday.get(hal.organizationId, { ...as(hal), atLeast: [] })
-          expect(read).toBeNull()
-        }, Effect.scoped)
-      )
+    it.effect(
+      "takes nothing when TakeCall is sent to the member prefix, whose Api serves no command",
+      Effect.fnUntraced(function* () {
+        expect(UsageMemberApi.commands).toEqual([])
+        const client = yield* binding
+        const misrouted = yield* UsageServerApi.clientHttp(at(memberPrefix)).pipe(
+          Effect.provideService(HttpClient.HttpClient, client)
+        )
+        const sent = yield* misrouted
+          .TakeCall({ organizationId: hal.organizationId, purpose: "view" }, as(hal))
+          .pipe(Effect.exit)
+        assertTrue(sent.pipe(Exit.isFailure))
+        const member = yield* UsageMemberApi.clientHttp(at(`${memberPrefix}/${hal.memberId}`)).pipe(
+          Effect.provideService(HttpClient.HttpClient, client)
+        )
+        const read = yield* member.AllowanceToday.get(hal.organizationId, { ...as(hal), atLeast: [] })
+        expect(read).toBeNull()
+      }, Effect.scoped)
+    )
 
-      it.effect(
-        "answers a path under neither prefix with a 404 and no body",
-        Effect.fnUntraced(function* () {
-          const client = yield* binding
-          const statuses = yield* Effect.forEach(
-            ["/", "/members", "/servers/x", "/api/model"],
-            (path) =>
-              client
-                .execute(HttpClientRequest.post(at(path)))
-                .pipe(
-                  Effect.flatMap((response) => Effect.map(response.text, (body) => [response.status, body] as const))
-                ),
-            { concurrency: 1 }
-          )
-          expect(statuses).toEqual([
-            [404, ""],
-            [404, ""],
-            [404, ""],
-            [404, ""]
-          ])
-        }, Effect.scoped)
-      )
-    }
-  )
+    it.effect(
+      "answers a path under neither prefix with a 404 and no body",
+      Effect.fnUntraced(function* () {
+        const client = yield* binding
+        const statuses = yield* Effect.forEach(
+          ["/", "/members", "/servers/x", "/api/model"],
+          (path) =>
+            client
+              .execute(HttpClientRequest.post(at(path)))
+              .pipe(
+                Effect.flatMap((response) => Effect.map(response.text, (body) => [response.status, body] as const))
+              ),
+          { concurrency: 1 }
+        )
+        expect(statuses).toEqual([
+          [404, ""],
+          [404, ""],
+          [404, ""],
+          [404, ""]
+        ])
+      }, Effect.scoped)
+    )
+  })
 
   describe("as the Worker puts itself together, on the one session lookup", () => {
     it.effect(
@@ -185,6 +188,7 @@ describe("the model's Worker", () => {
           const read = yield* member.AllowanceToday.get(dana.organizationId, { ...withCookie, atLeast: [taken] })
           expect(read).toMatchObject({ taken: 1 })
         },
+        saidPerCall,
         Effect.scoped,
         withWorkerSettings(O.some(siteSecret))
       )
@@ -215,6 +219,7 @@ describe("the model's Worker", () => {
           })
           expect(read).toBeNull()
         },
+        saidPerCall,
         Effect.scoped,
         withWorkerSettings(O.some(siteSecret))
       )
@@ -243,6 +248,7 @@ describe("the model's Worker", () => {
           const read = yield* member.AllowanceToday.get(vic.organizationId, { ...withCookie, atLeast: [taken] })
           expect(read).toMatchObject({ taken: 1 })
         },
+        saidPerCall,
         Effect.scoped,
         withWorkerSettings(O.some(siteSecret))
       )

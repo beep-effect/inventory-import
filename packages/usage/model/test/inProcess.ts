@@ -3,7 +3,7 @@
 // and no in-memory twin of a store. It is the model's own session, given the member outright, so what it tests is the
 // model's rules: who may take a call and whose count it is (decision 31: the moved calls are tested on the model's
 // Api). The one thing not to break: the session is the only way a member reaches the model here, so a client built
-// without it does not type-check (`layerClientInProcess` needs every middleware's service).
+// without it does not type-check (`layerClientInProcess` needs every middleware's service, and its client half).
 //
 // What stays HTTP stays on the site Worker's in-memory app (`apps/inventory/test/server/support/app.ts`): the uploads,
 // the import's table, sign-in, the session, the status, the table assistant's view, `SameOrigin` and the address limit.
@@ -11,15 +11,22 @@ import * as InMemory from "@alchemy.run/domain/InMemory"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
+import type * as RpcMiddleware from "effect/rpc/RpcMiddleware"
 import { type Actor, CurrentActor } from "../src/Actor/Actor.context.ts"
-import { Session } from "../src/Actor/Session.middleware.ts"
+import { Session, SessionSaidPerCall } from "../src/Actor/Session.middleware.ts"
 import { AllowanceTodayLive } from "../src/Allowance/AllowanceToday.view.ts"
 import { Usage } from "../src/Usage.model.ts"
 import { EveryoneStillIn } from "./session.ts"
 
-/** The model's session as one member: every call it serves is theirs. */
+/** Both halves of the model's session, which a client here is given and so no longer needs. */
+type Halves = Session | RpcMiddleware.ForClient<Session>
+
+/** The model's session as one member: every call it serves is theirs, and the client's half adds nothing. */
 export const sessionOf = (actor: Actor) =>
-  Layer.succeed(Session, (effect) => Effect.provideService(effect, CurrentActor, actor))
+  Layer.merge(
+    Layer.succeed(Session, (effect) => Effect.provideService(effect, CurrentActor, actor)),
+    SessionSaidPerCall
+  )
 
 /**
  * The usage model on a memory host whose clock reads `now` (milliseconds), so a test's day is the day it names, and
@@ -40,11 +47,11 @@ export const inProcess: {
     actor: Actor
   ): <ROut, RIn>(api: {
     readonly layerClientInProcess: Layer.Layer<ROut, never, RIn>
-  }) => Layer.Layer<ROut, never, Exclude<RIn, Session>>
+  }) => Layer.Layer<ROut, never, Exclude<RIn, Halves>>
   <ROut, RIn>(
     api: { readonly layerClientInProcess: Layer.Layer<ROut, never, RIn> },
     actor: Actor
-  ): Layer.Layer<ROut, never, Exclude<RIn, Session>>
+  ): Layer.Layer<ROut, never, Exclude<RIn, Halves>>
 } = dual(2, <ROut, RIn>(api: { readonly layerClientInProcess: Layer.Layer<ROut, never, RIn> }, actor: Actor) =>
   api.layerClientInProcess.pipe(Layer.provide(sessionOf(actor)))
 )

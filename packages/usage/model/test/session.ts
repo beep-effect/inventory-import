@@ -17,7 +17,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import { type Actor, CurrentActor } from "../src/Actor/Actor.context.ts"
-import { Session } from "../src/Actor/Session.middleware.ts"
+import { Session, SessionSaidPerCall } from "../src/Actor/Session.middleware.ts"
 import { AllowanceTodayLive } from "../src/Allowance/AllowanceToday.view.ts"
 import { Usage } from "../src/Usage.model.ts"
 
@@ -124,7 +124,7 @@ export const EveryoneStillIn = Layer.succeed(
 export const AllowanceTodayAnyone = AllowanceTodayLive.pipe(Layer.provide(EveryoneStillIn))
 
 /** The usage model in memory, its view's `validate` given, and the test session in front of it. */
-export const UsageTest = SessionTest.pipe(
+export const UsageTest = Layer.merge(SessionTest, SessionSaidPerCall).pipe(
   Layer.provideMerge(
     Usage.layer(AllowanceTodayLive).pipe(
       Layer.provide(Domain.InMemory),
