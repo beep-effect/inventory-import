@@ -681,6 +681,14 @@
       "Item.OnlyACreateRecordsOnAnItemNotStored": {
         "kind": "transition",
         "source": "({ before, command, events }) =>\n  ItemState.guards.Stored(before) || ItemCommand.guards.CreateItem(command) || A.isReadonlyArrayEmpty(events)"
+      },
+      "Import.AnAgentAsksNoHigherThanItsRole": {
+        "kind": "transition",
+        "source": "Effect.fn(\"Import.AnAgentAsksNoHigherThanItsRole\")(function* ({\n  command\n}): Effect.fn.Return<boolean, never, CurrentActor> {\n  const actor = yield* CurrentActor\n  return (\n    !ImportCommand.guards.RecordSuggestion(command) || O.isNone(actor.agent) || actor.agent.value.maxRole !== \"viewer\"\n  )\n})"
+      },
+      "Import.ASuggestionNamesItsAgent": {
+        "kind": "transition",
+        "source": "Effect.fn(\"Import.ASuggestionNamesItsAgent\")(function* ({\n  events\n}): Effect.fn.Return<boolean, never, CurrentActor> {\n  const actor = yield* CurrentActor\n  return A.every(\n    events,\n    (e) =>\n      !ImportEvent.guards.SuggestionRecorded(e) ||\n      (O.isSome(actor.agent) ? O.isSome(e.agent) && e.agent.value === actor.agent.value.agent : O.isNone(e.agent))\n  )\n})"
       }
     }
   }
