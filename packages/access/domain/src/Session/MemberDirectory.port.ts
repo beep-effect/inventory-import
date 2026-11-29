@@ -11,45 +11,20 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
-import * as S from "effect/Schema"
 
 import { Membership } from "@inventory/access-contract/Session/values/Membership.value"
 import { OrganizationChoice } from "@inventory/access-contract/Session/values/OrganizationChoice.value"
 import { TestAccount } from "@inventory/access-contract/Session/values/TestAccount.value"
-import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
-import type { MemberId } from "@inventory/kernel/Ids"
-import { OrganizationId, UserId } from "@inventory/kernel/Ids"
+import type { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
 
 import { $AccessDomainId } from "../internal/identity.ts"
 import type { AccessMemoryState, MemoryMembership } from "../internal/memory.ts"
 import { AccessMemoryRef } from "../internal/memory.ts"
+import type { SignedInUser } from "./values/SignedInUser.value.ts"
 
 // Spans of this port are named `Members.<method>`, in memory as on D1: the names the traces have always carried.
 const $I = $AccessDomainId.create("Session/MemberDirectory")
-
-/**
- * What a valid session says: whose it is, and the organization they last chose.
- *
- * @category schemas
- */
-export class SignedInUser extends S.Opaque<SignedInUser, { readonly brand: unique symbol }>()(
-  S.Struct({
-    userId: UserId.pipe(S.annotateKey({ description: "Who signed in" })),
-    email: AccountEmail.pipe(S.annotateKey({ description: "The email they signed in with" })),
-    active: S.Option(OrganizationId).pipe(
-      S.annotateKey({ description: "The organization they last chose. None until they choose one" })
-    )
-  }).pipe($I.annoteSchema("SignedInUser", { description: "What a valid session says: whose it is, and where" }))
-) {}
-/** The encoded value of `SignedInUser`, written out. */
-export declare namespace SignedInUser {
-  export interface Encoded {
-    readonly userId: UserId.Encoded
-    readonly email: AccountEmail.Encoded
-    readonly active: O.Option<OrganizationId.Encoded>
-  }
-}
 
 /**
  * What the member directory does: who a signed-in user acts as, and the organizations and people around them.

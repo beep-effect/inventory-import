@@ -15,8 +15,9 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
-import type { DecisionDelta, SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
+import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 
 import type { Draft, MadeOn, Picture, RowChanges, Several, Waiting } from "../../src/Draft.state.ts"
 import { DraftEvent, emptyDraft, sameDecision } from "../../src/Draft.state.ts"

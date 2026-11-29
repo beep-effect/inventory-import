@@ -11,7 +11,8 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 
-import { SaveRequest, decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+import { SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
+import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 
 import messy from "../../public/samples/items_messy.csv?raw"

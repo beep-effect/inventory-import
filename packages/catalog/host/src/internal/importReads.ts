@@ -10,7 +10,8 @@ import * as SqlSchema from "effect/sql/SqlSchema"
 
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
-import { Draft, Upload } from "@inventory/catalog-domain/Import/ImportStore.port"
+import { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
+import { Upload } from "@inventory/catalog-domain/Import/values/Upload.value"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 
 import type { ImportStoreKit } from "../ImportStore.adapter.ts"

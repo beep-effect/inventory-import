@@ -18,18 +18,16 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { ConfirmRequest, SaveRequest, rowId } from "@inventory/catalog-contract/Import/Decision.payload"
+import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
 import {
-  ConfirmRequest,
-  DecisionDelta,
   RowDecision,
   RowDecisionFlags,
-  SaveRequest,
-  SavedDecisions,
   decisionFromFlags,
   decisionToFlags,
-  editsInFieldOrder,
-  rowId
-} from "@inventory/catalog-contract/Import/Decision.payload"
+  editsInFieldOrder
+} from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import { fields } from "@inventory/catalog-contract/values/Field.value"
 
 const runs = { arbitrary: { runs: 200 } }
