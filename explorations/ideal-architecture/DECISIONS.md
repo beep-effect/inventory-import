@@ -2814,6 +2814,16 @@ Answer: I chose each; the agent recommended the same each time.
 Reverse: middleware, delete the four entries and teach the law to read the middleware's class. Lock, write the three
 return types and run the lock's write. `InfraStage`, wrap the plan and change each reader.
 
+### 2026-11-29 — shape rules, round six: the model app's `Session` middleware
+
+Question: after the `apps/model` lane (#150), two places stay in service-shape's ledger: the layer that builds the
+usage `Session` RPC middleware in `apps/model/src/Session.layer.ts` and its test twin in
+`apps/model/test/support/binding.ts`. Each one's value is one function with no members, the kind round five made
+exceptions. Name them? Answer: yes, both are R1 exceptions, as round five's four are. I chose; the agent recommended
+the same. Rejected: leaving them in the ledger, which could then never be deleted.
+
+Reverse: delete the two entries from `serviceShapeExceptions` and write the two places back into the ledger.
+
 ### 2026-11-29 — the type-check profile's mirror of beep-effect
 
 Question: how is the root `tsconfig.base.json` kept equal to beep-effect's after an `@effect/tsgo` bump? Answer: by
