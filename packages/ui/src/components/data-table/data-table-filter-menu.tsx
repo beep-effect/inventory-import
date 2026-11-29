@@ -3,43 +3,44 @@
  *
  * @packageDocumentation
  */
+
 "use client"
 
 import { useAtom, useAtomMount, useAtomSet } from "@effect/atom-react"
-import type { Column, ReactTable, RowData } from "@tanstack/react-table"
-
-import { cn } from "cn"
 import * as A from "effect/Array"
 import * as Atom from "effect/reactivity/Atom"
+
+import type { Column, ReactTable, RowData } from "@tanstack/react-table"
+import { cn } from "cn"
+import { CalendarIcon, ChevronsUpDown, GripVertical, ListFilter, Trash2 } from "lucide-react"
 import * as React from "react"
 
+import { Badge } from "@inventory/ui/components/badge"
+import { Button } from "@inventory/ui/components/button"
+import { Calendar } from "@inventory/ui/components/calendar"
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
+import { DataTableRangeFilter } from "@inventory/ui/components/data-table/data-table-range-filter"
 import type {
   ColumnFilterItem,
   FilterOperator,
   JoinOperator
 } from "@inventory/ui/components/data-table/data-table-types"
-
 import {
-  coerceFilterValue,
   FilterVariants,
+  JOIN_OPERATORS,
+  coerceFilterValue,
   getColumnSelectOptions,
   getDateFilterLabel,
   getDefaultFilter,
-  getFilterDates,
   getFilterDateValue,
+  getFilterDates,
   getFilterOperators,
   getIsEditableTarget,
   getIsTableShortcutTarget,
   getIsValuelessOperator,
-  getSelectFilterValue,
-  JOIN_OPERATORS
+  getSelectFilterValue
 } from "@inventory/ui/components/data-table/data-table-utils"
 import { generateId } from "@inventory/ui/components/data-table/id"
-import { DataTableRangeFilter } from "@inventory/ui/components/data-table/data-table-range-filter"
-import { Badge } from "@inventory/ui/components/badge"
-import { Button } from "@inventory/ui/components/button"
-import { Calendar } from "@inventory/ui/components/calendar"
 import { useDirection } from "@inventory/ui/components/direction"
 import {
   Faceted,
@@ -70,7 +71,6 @@ import {
   SortableItemHandle,
   SortableOverlay
 } from "@inventory/ui/components/sortable"
-import { CalendarIcon, ChevronsUpDown, GripVertical, ListFilter, Trash2 } from "lucide-react"
 
 const FILTER_SHORTCUT_KEY = "f"
 const REMOVE_FILTER_SHORTCUTS = ["backspace", "delete"]

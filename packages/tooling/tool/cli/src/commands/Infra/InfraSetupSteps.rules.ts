@@ -4,12 +4,13 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
-import { Role, Step, Target } from "./InfraSetup.schema.ts"
-import type { Account, Call, Found, ReferenceState, SetupOptions, SetupSize } from "./InfraSetup.schema.ts"
+
+import type { referenceGiven } from "./InfraSetup.rules.ts"
 import {
   has,
   localEnvFile,
@@ -26,7 +27,8 @@ import {
   signUpName,
   strayLines
 } from "./InfraSetup.rules.ts"
-import type { referenceGiven } from "./InfraSetup.rules.ts"
+import type { Account, Call, Found, ReferenceState, SetupOptions, SetupSize } from "./InfraSetup.schema.ts"
+import { Role, Step, Target } from "./InfraSetup.schema.ts"
 import type { Given } from "./Workstation.service.ts"
 
 /**

@@ -4,23 +4,22 @@
  *
  * @packageDocumentation
  */
-import { TanStackTable } from "./tanstackTable.adapter.ts"
-import { TanStackVirtual } from "./tanstackVirtual.adapter.ts"
-import { ColumnMatch } from "../ReviewRegion.schema.ts"
-import type { Table as TanstackTable } from "@tanstack/react-table"
-import * as React from "react"
+
 import { useAtomSubscribe, useAtomValue } from "@effect/atom-react"
-import { density as keptDensity, RegionScope, TableScope } from "../ReviewRegion.atoms.ts"
-import { cn } from "cn"
-import * as HashSet from "effect/HashSet"
-import * as Str from "effect/String"
 import * as A from "effect/Array"
+import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import { NativeSelect, NativeSelectOption } from "@inventory/ui/components/native-select"
-import { Skeleton } from "@inventory/ui/components/skeleton"
+import * as Str from "effect/String"
+
+import type { Table as TanstackTable } from "@tanstack/react-table"
+import { cn } from "cn"
+import * as React from "react"
+
 import { DataTableColumnHeader } from "@inventory/ui/components/data-table/data-table-column-header"
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
+import { NativeSelect, NativeSelectOption } from "@inventory/ui/components/native-select"
+import { Skeleton } from "@inventory/ui/components/skeleton"
 import {
   StickyTable,
   StickyTableBand,
@@ -32,12 +31,17 @@ import {
   StickyTableHeader,
   StickyTableRow
 } from "@inventory/ui/components/sticky-table"
+
 import { choicesOf, rowsWord } from "../ReviewDraft.rules.ts"
-import { ReviewColumn } from "../ReviewRegion.schema.ts"
+import { RegionScope, TableScope, density as keptDensity } from "../ReviewRegion.atoms.ts"
 import type { ReviewRegionProps, RowView } from "../ReviewRegion.schema.ts"
-import { GridScope, lineMatch, reasonColumn } from "./ReviewGrid.atoms.ts"
-import { Row } from "./GridRow.tsx"
+import { ColumnMatch } from "../ReviewRegion.schema.ts"
+import { ReviewColumn } from "../ReviewRegion.schema.ts"
 import { Detail, GroupRow, KindRow } from "./GridBands.tsx"
+import { Row } from "./GridRow.tsx"
+import { GridScope, lineMatch, reasonColumn } from "./ReviewGrid.atoms.ts"
+import { TanStackTable } from "./tanstackTable.adapter.ts"
+import { TanStackVirtual } from "./tanstackVirtual.adapter.ts"
 
 // Each enum's own guard, made once: these run for every row and every cell.
 const isColumnMatchUnmatched = ColumnMatch.guards.unmatched

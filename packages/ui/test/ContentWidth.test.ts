@@ -1,6 +1,8 @@
 import * as MutableRef from "effect/MutableRef"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+
 import { afterEach, expect, it, vi } from "vitest"
+
 import {
   contentWidth,
   isNarrow,

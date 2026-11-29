@@ -5,14 +5,18 @@
  *
  * @packageDocumentation
  */
+
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+import * as Tuple from "effect/Tuple"
+
 import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import * as Tuple from "effect/Tuple"
-import * as O from "effect/Option"
-import * as Effect from "effect/Effect"
+
 import type { ReaderProgress } from "./internal/protocol.ts"
-import * as S from "effect/Schema"
 
 /** What is known of how many rows a file has while it is read. */
 export const RowEstimateKind = LiteralKit(["unknown", "about", "counted"]).annotate({

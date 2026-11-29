@@ -10,11 +10,12 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
-import { dual } from "effect/Function"
 import * as ByteSize from "effect/ByteSize"
 import * as Channel from "effect/Channel"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as MutableList from "effect/MutableList"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -22,27 +23,33 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaIssue from "effect/SchemaIssue"
-import * as Tuple from "effect/Tuple"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
-import { makeTextDecodeTo } from "@beep/utils/Schema"
+import * as Tuple from "effect/Tuple"
+
 import type { TextDecodeTo } from "@beep/utils/Schema"
-import { CsvDiagnostic, CsvFatal, InvalidUtf8, TooManyBytes } from "./CsvDiagnostic.schema.ts"
+import { makeTextDecodeTo } from "@beep/utils/Schema"
+
 import type { CsvWarning } from "./CsvDiagnostic.schema.ts"
+import { CsvDiagnostic, CsvFatal, InvalidUtf8, TooManyBytes } from "./CsvDiagnostic.schema.ts"
 import { CsvParseError } from "./CsvError.errors.ts"
 import {
   CsvCodecOptions,
+  CsvDelimiter,
   CsvDelimiterChoice,
   CsvEncodingChoice,
   CsvEncodingName,
   CsvReadOptions,
-  CsvWriteOptions,
-  CsvDelimiter
+  CsvWriteOptions
 } from "./CsvOptions.schema.ts"
 
 type CodecOptions = CsvCodecOptions | { readonly read: ReadOptions; readonly write: WriteOptions }
 type ReadOptions = CsvCodecOptions["read"]
 type WriteOptions = CsvCodecOptions["write"]
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import { recordEndText } from "./CsvPosition.schema.ts"
+import type { CsvDelimiterFound, CsvEncodingFound } from "./CsvRead.schema.ts"
 import {
   CsvDelimiterDetected,
   CsvDelimiterFallback,
@@ -57,20 +64,17 @@ import {
   CsvNoted,
   CsvRead
 } from "./CsvRead.schema.ts"
-import type { CsvDelimiterFound, CsvEncodingFound } from "./CsvRead.schema.ts"
-import { recordEndText } from "./CsvPosition.schema.ts"
-import { CsvRecordSlice, CsvTable } from "./CsvTable.schema.ts"
 import type { CsvRecord } from "./CsvTable.schema.ts"
-import { bomOf, decodeBytes, encodeUtf8, firstInvalidUtf8, WindowBuffer } from "./internal/encoding.ts"
-import { emptyHeaderCell, toHeaderRows } from "./internal/header.ts"
+import { CsvRecordSlice, CsvTable } from "./CsvTable.schema.ts"
+import { WindowBuffer, bomOf, decodeBytes, encodeUtf8, firstInvalidUtf8 } from "./internal/encoding.ts"
 import type { HeaderRow } from "./internal/header.ts"
-import { readSchemas, readSepLine } from "./internal/read.ts"
-import type { Decoded, Prepared, Ran } from "./internal/read.ts"
-import { end, MachineState, push, MachineConfig, RawRecord } from "./internal/machine.ts"
+import { emptyHeaderCell, toHeaderRows } from "./internal/header.ts"
 import type { Step } from "./internal/machine.ts"
+import { MachineConfig, MachineState, RawRecord, end, push } from "./internal/machine.ts"
+import type { Decoded, Prepared, Ran } from "./internal/read.ts"
+import { readSchemas, readSepLine } from "./internal/read.ts"
 import { SNIFF_WINDOW, sniffDelimiter } from "./internal/sniff.ts"
 import { writeTable } from "./internal/writer.ts"
-import { LiteralKit } from "@beep/schema/LiteralKit"
 
 // ── reading ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 

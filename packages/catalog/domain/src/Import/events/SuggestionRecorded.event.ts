@@ -3,9 +3,13 @@
  *
  * @packageDocumentation
  */
-import * as Domain from "@alchemy.run/domain"
-import { absentAsNone } from "@inventory/kernel/Wire"
+
 import * as S from "effect/Schema"
+
+import * as Domain from "@alchemy.run/domain"
+
+import { absentAsNone } from "@inventory/kernel/Wire"
+
 import * as ImportState from "../Import.state.ts"
 
 /**

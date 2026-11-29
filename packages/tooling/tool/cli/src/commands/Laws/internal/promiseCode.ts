@@ -11,17 +11,19 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
-import * as O from "effect/Option"
 import { dual } from "effect/Function"
+import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
-import { Unread, unreadable } from "./budget.ts"
+
 import type { Stopped } from "./budget.ts"
+import { Unread, unreadable } from "./budget.ts"
 import { linesOf } from "./lines.ts"
-import { isNode, parsedAs } from "./tryCode.ts"
 import type { Node } from "./tryCode.ts"
+import { isNode, parsedAs } from "./tryCode.ts"
 
 /** What one use of a Promise is. */
 export type PromiseUse = "async" | "await" | "new" | "static" | "type" | "chain" | "run" | "value"

@@ -11,6 +11,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
@@ -22,6 +23,9 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Ref from "effect/Ref"
+
+import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+
 import type { TakenBack } from "../Import/values/TakenBack.value.ts"
 import type { RowKey } from "../values/RowKey.id.ts"
 import type {
@@ -34,7 +38,6 @@ import type {
   InputPlace
 } from "./DraftStore.port.ts"
 import { DraftPlace, DraftRead, DraftStore } from "./DraftStore.port.ts"
-import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 
 /**
  * What the drafts in memory hold, each by its import: the facts written, each row's decision, the history of acts on

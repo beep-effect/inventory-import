@@ -5,9 +5,11 @@
  *
  * @packageDocumentation
  */
-import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
 /** Who prepared a change: a fixed rule, a model, or the person. `undefined` when the caller did not say. */
 const ProposalSource = LiteralKit(["rule", "model", "person"]).annotate({
   identifier: "ProposalSource",

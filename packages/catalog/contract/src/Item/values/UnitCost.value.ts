@@ -3,11 +3,12 @@
  *
  * @packageDocumentation
  */
+
 import * as BigDecimal from "effect/BigDecimal"
-import * as Str from "effect/String"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaTransformation from "effect/SchemaTransformation"
+import * as Str from "effect/String"
 
 /** A cost as stored: digits, with up to four decimals, no sign, no exponent. */
 export const decimalPattern = /^\d{1,12}(?:\.\d{1,4})?$/

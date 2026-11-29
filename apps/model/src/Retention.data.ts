@@ -8,6 +8,7 @@
  *
  * @packageDocumentation
  */
+
 import type { Retention } from "@alchemy.run/domain/DurableObjects"
 
 /** The retention of every model the Worker hosts: receipts for ever, the rest at the library's windows. */

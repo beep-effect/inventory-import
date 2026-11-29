@@ -3,6 +3,7 @@
  *
  * @packageDocumentation
  */
+
 "use client"
 
 // Local changes: five places pass an optional prop only when it has a value, which this repo's exact optional
@@ -11,45 +12,46 @@
 // their parts (the items, dnd-kit's listeners for this draw) stays in React context, read with `useContext`, the one
 // hook left here (goals/atoms PLAN, "The kit on atoms").
 
+import { useAtom, useAtomValue } from "@effect/atom-react"
+import * as P from "effect/Predicate"
+import * as Str from "effect/String"
+import * as Atom from "effect/reactivity/Atom"
+
+import type {
+  Announcements,
+  DndContextProps,
+  DragEndEvent,
+  DragStartEvent,
+  DraggableAttributes,
+  DraggableSyntheticListeners,
+  DropAnimation,
+  ScreenReaderInstructions,
+  UniqueIdentifier
+} from "@dnd-kit/core"
 import {
-  closestCenter,
-  closestCorners,
-  defaultDropAnimationSideEffects,
   DndContext,
   DragOverlay,
   KeyboardSensor,
   MouseSensor,
   TouchSensor,
+  closestCenter,
+  closestCorners,
+  defaultDropAnimationSideEffects,
   useSensor,
   useSensors
 } from "@dnd-kit/core"
-import type {
-  Announcements,
-  DndContextProps,
-  DragEndEvent,
-  DraggableAttributes,
-  DraggableSyntheticListeners,
-  DragStartEvent,
-  DropAnimation,
-  ScreenReaderInstructions,
-  UniqueIdentifier
-} from "@dnd-kit/core"
 import { restrictToHorizontalAxis, restrictToParentElement, restrictToVerticalAxis } from "@dnd-kit/modifiers"
+import type { SortableContextProps } from "@dnd-kit/sortable"
 import {
+  SortableContext,
   arrayMove,
   horizontalListSortingStrategy,
-  SortableContext,
   sortableKeyboardCoordinates,
   useSortable,
   verticalListSortingStrategy
 } from "@dnd-kit/sortable"
-import type { SortableContextProps } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
-import { useAtom, useAtomValue } from "@effect/atom-react"
 import { cn } from "cn"
-import * as P from "effect/Predicate"
-import * as Atom from "effect/reactivity/Atom"
-import * as Str from "effect/String"
 import { Slot as SlotPrimitive } from "radix-ui"
 import * as React from "react"
 import * as ReactDOM from "react-dom"

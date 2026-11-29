@@ -11,28 +11,25 @@
  *
  * @packageDocumentation
  */
-import type * as Api from "@alchemy.run/domain/Api"
-import * as InMemory from "@alchemy.run/domain/InMemory"
+
 import { describe, expect, it } from "@effect/vitest"
-import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { RowId } from "@inventory/catalog-contract/values/RowId.id"
-import { NotSignedIn } from "@inventory/kernel/AccessError"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import type * as Scope from "effect/Scope"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
+
+import type * as Api from "@alchemy.run/domain/Api"
+import * as InMemory from "@alchemy.run/domain/InMemory"
+
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { Actor } from "@inventory/catalog-domain/Actor/Actor.context"
-import type { Session } from "../src/Actor/Session.middleware.ts"
-import { CatalogApi } from "../src/Catalog.api.ts"
 import { Catalog } from "@inventory/catalog-domain/Catalog.model"
-import { AlreadyStaged } from "@inventory/catalog-domain/Import/commands/StageImport.command"
-import { NotClosed } from "@inventory/catalog-domain/Import/commands/ReopenImport.command"
-import { NotImported } from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
 import {
   ImportNotFound,
   MatchedSince,
@@ -40,11 +37,18 @@ import {
   NotPermitted,
   ReviewMovedOn
 } from "@inventory/catalog-domain/Import/Import.rejection"
+import { NotClosed } from "@inventory/catalog-domain/Import/commands/ReopenImport.command"
+import { AlreadyStaged } from "@inventory/catalog-domain/Import/commands/StageImport.command"
+import { NotImported } from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
 import { ItemNotFound } from "@inventory/catalog-domain/Item/Item.rejection"
-import { columnsByHeading, skuInA } from "./columnTexts.ts"
-import { CatalogHandlersAnyone, noSession, sessionAs } from "./session.ts"
 import { NotYourStep } from "@inventory/catalog-domain/Review/Review.rejection"
 import { noLevel } from "@inventory/catalog-domain/values/Level.value"
+import { NotSignedIn } from "@inventory/kernel/AccessError"
+
+import type { Session } from "../src/Actor/Session.middleware.ts"
+import { CatalogApi } from "../src/Catalog.api.ts"
+import { columnsByHeading, skuInA } from "./columnTexts.ts"
+import { CatalogHandlersAnyone, noSession, sessionAs } from "./session.ts"
 
 const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
 const row = RowId.make("row-2")

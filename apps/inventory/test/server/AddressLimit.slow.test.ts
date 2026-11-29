@@ -3,11 +3,13 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+
 import { testAccountPassword } from "@inventory/access-host/TestAccounts"
 import { TooManyRequests } from "@inventory/kernel/AccessError"
+
+import type { AddressLimitShape } from "../../src/server/AddressLimit.service.ts"
 import { AddressLimit } from "../../src/server/AddressLimit.service.ts"
 import { browser, signInApp, signInStart } from "./support/app.ts"
-import type { AddressLimitShape } from "../../src/server/AddressLimit.service.ts"
 
 // The coarse limit in front of Better Auth's own routes, on the app as the Worker builds it (a real D1 database in
 // workerd, the session identity, /api/auth/* beside the HttpApi). The counter is a stand-in that refuses one address:

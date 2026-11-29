@@ -3,11 +3,12 @@
  *
  * @packageDocumentation
  */
-import type * as React from "react"
+
 import { cn } from "cn"
 import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react"
-import { DayPicker, getDefaultClassNames } from "react-day-picker"
+import type * as React from "react"
 import type { DayButton } from "react-day-picker"
+import { DayPicker, getDefaultClassNames } from "react-day-picker"
 
 import { Button, buttonVariants } from "@inventory/ui/components/button"
 

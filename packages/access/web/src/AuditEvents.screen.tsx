@@ -6,16 +6,19 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
 import { identity } from "effect/Function"
 import * as O from "effect/Option"
-import * as DateTime from "effect/DateTime"
 import * as Atom from "effect/reactivity/Atom"
+
 import { answerOf } from "@inventory/client/Api"
 import type { Activity } from "@inventory/kernel/Activity"
 import { when, whenShort } from "@inventory/ui/Dates"
-import { ListTable } from "@inventory/ui/ListTable"
 import type { ListColumn } from "@inventory/ui/ListTable"
+import { ListTable } from "@inventory/ui/ListTable"
+
 import { accessApi, accessKeys } from "./Access.runtime.ts"
 
 type AuditEvent = (typeof Activity.json)["Type"]

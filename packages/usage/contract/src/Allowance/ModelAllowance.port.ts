@@ -11,13 +11,17 @@
  *
  * @packageDocumentation
  */
-import { LiteralKit } from "@beep/schema/LiteralKit"
-import type { CurrentActor } from "@inventory/kernel/Actor"
-import { Sentence } from "@inventory/kernel/Text"
+
 import * as Context from "effect/Context"
 import type * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import type { CurrentActor } from "@inventory/kernel/Actor"
+import { Sentence } from "@inventory/kernel/Text"
+
 import { $UsageContractId } from "../internal/identity.ts"
 import { dailyModelCalls } from "./ModelCall.payload.ts"
 import type { ModelCallPurpose } from "./values/ModelCallPurpose.value.ts"

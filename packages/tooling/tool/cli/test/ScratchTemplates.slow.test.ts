@@ -12,6 +12,7 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -19,8 +20,11 @@ import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import { slowLimits } from "../../../../../vitest.shared.ts"
 import { RepoError } from "../src/Cli.errors.ts"
-import { scratchpadFiles } from "../src/commands/Scratch/ScratchFiles.data.ts"
+import { Repo } from "../src/Repo.service.ts"
+import { render } from "../src/Report.schema.ts"
 import {
   bunFiles,
   ignore,
@@ -29,10 +33,8 @@ import {
   scratchNew,
   scratchSentence
 } from "../src/commands/Scratch/Scratch.task.ts"
+import { scratchpadFiles } from "../src/commands/Scratch/ScratchFiles.data.ts"
 import { diagnosticDirective } from "../src/commands/Scratch/ScratchTemplates.data.ts"
-import { render } from "../src/Report.schema.ts"
-import { Repo } from "../src/Repo.service.ts"
-import { slowLimits } from "../../../../../vitest.shared.ts"
 import { inTree, printed } from "./support/tree.ts"
 
 /** The parts of vitest's JSON report the test reads. */

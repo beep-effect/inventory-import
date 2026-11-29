@@ -1,5 +1,5 @@
-import * as S from "effect/Schema"
 import * as Effect from "effect/Effect"
+import * as S from "effect/Schema"
 
 /** The tab handle reads empty until the browser has assigned this page its own identity. */
 export class TabIdentity extends S.Opaque<TabIdentity, { readonly brand: unique symbol }>()(

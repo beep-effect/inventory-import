@@ -3,14 +3,16 @@
  *
  * @packageDocumentation
  */
-import { NoOrganization, Ready, SignedOut } from "@inventory/access-contract/Session/SessionState.read"
+
+import * as O from "effect/Option"
+
 import type { SessionState } from "@inventory/access-contract/Session/SessionState.read"
+import { NoOrganization, Ready, SignedOut } from "@inventory/access-contract/Session/SessionState.read"
 import type { OrganizationChoice } from "@inventory/access-contract/Session/values/OrganizationChoice.value"
 import type { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
 import type { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import type { Member } from "@inventory/kernel/Member"
 import type { Sentence } from "@inventory/kernel/Text"
-import * as O from "effect/Option"
 
 /** What is known of the person behind a request, for the session answer. */
 export type SessionFacts = {

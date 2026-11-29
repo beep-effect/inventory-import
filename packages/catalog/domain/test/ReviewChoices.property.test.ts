@@ -13,30 +13,32 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
+import * as Arbitrary from "effect/Arbitrary"
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+
+import type { ColumnMatch } from "@inventory/catalog-contract/Import/Mapping.read"
 import {
   MappingChoice,
   matchedByPerson,
   matchedColumn,
   notMatched
 } from "@inventory/catalog-contract/Import/Mapping.read"
-import type { ColumnMatch } from "@inventory/catalog-contract/Import/Mapping.read"
 import { StagedHead, StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import { fields } from "@inventory/catalog-contract/values/Field.value"
 import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
-import * as A from "effect/Array"
-import * as Arbitrary from "effect/Arbitrary"
-import * as Effect from "effect/Effect"
-import { dual } from "effect/Function"
-import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import { choicesAt } from "@inventory/catalog-domain/Draft/ReviewChoices.rules"
 import { noComparison, planMatch, sameColumn } from "@inventory/catalog-domain/Import/Rematch.rules"
-import { MatchingColumns } from "@inventory/catalog-domain/Import/values/ColumnsAt.value"
 import type { ColumnsAt } from "@inventory/catalog-domain/Import/values/ColumnsAt.value"
-import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
+import { MatchingColumns } from "@inventory/catalog-domain/Import/values/ColumnsAt.value"
 import type { FieldColumns } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
+import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import { matchColumns } from "@inventory/catalog-domain/Review/Mapping.rules"
 import { itemsOfRow, review } from "@inventory/catalog-domain/Review/Review.rules"
 

@@ -5,12 +5,14 @@
  *
  * @packageDocumentation
  */
-import * as Str from "effect/String"
+
 import { spawnSync } from "node:child_process"
 import { randomBytes } from "node:crypto"
 import { existsSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
+
+import * as Str from "effect/String"
 
 /** A file inside an installed package: the nearest `node_modules` up from this script (the workspace root's, hoisted). */
 const installed = (path) => {

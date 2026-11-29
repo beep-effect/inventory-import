@@ -25,12 +25,7 @@
  *
  * @packageDocumentation
  */
-import * as Domain from "@alchemy.run/domain"
-import { ColumnMatch, MappingChoice, UnusedColumn } from "@inventory/catalog-contract/Import/Mapping.read"
-import { ItemFields } from "@inventory/catalog-contract/Item/Item.read"
-import { StagedHead } from "@inventory/catalog-contract/Staging/Staged.read"
-import { Suggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
-import { SessionLookup } from "@inventory/kernel/SessionLookup"
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
@@ -39,6 +34,15 @@ import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+
+import * as Domain from "@alchemy.run/domain"
+
+import { ColumnMatch, MappingChoice, UnusedColumn } from "@inventory/catalog-contract/Import/Mapping.read"
+import { ItemFields } from "@inventory/catalog-contract/Item/Item.read"
+import { StagedHead } from "@inventory/catalog-contract/Staging/Staged.read"
+import { Suggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
+import { SessionLookup } from "@inventory/kernel/SessionLookup"
+
 import { CurrentActor } from "../Actor/Actor.context.ts"
 import { Session } from "../Actor/Session.middleware.ts"
 import { Import } from "../Import/Import.aggregate.ts"

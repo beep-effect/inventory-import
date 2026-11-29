@@ -3,24 +3,24 @@
  *
  * @packageDocumentation
  */
+
 "use client"
 
 import * as A from "effect/Array"
+
+import type { Column, RowData } from "@tanstack/react-table"
+import { Subscribe } from "@tanstack/react-table"
+import { CalendarIcon, XCircle } from "lucide-react"
+import type * as React from "react"
 import type { DateRange } from "react-day-picker"
 
-import { Subscribe } from "@tanstack/react-table"
-import type { Column, RowData } from "@tanstack/react-table"
-import type * as React from "react"
-
-import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
-
-import { formatDate } from "@inventory/ui/components/data-table/format"
 import { Button } from "@inventory/ui/components/button"
 import { Calendar } from "@inventory/ui/components/calendar"
+import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
+import { formatDate } from "@inventory/ui/components/data-table/format"
 import { useDirection } from "@inventory/ui/components/direction"
 import { Popover, PopoverContent, PopoverTrigger } from "@inventory/ui/components/popover"
 import { Separator } from "@inventory/ui/components/separator"
-import { XCircle, CalendarIcon } from "lucide-react"
 
 type DateSelection = Date[] | DateRange
 

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest"
+
 import { StorageTwin } from "@inventory/ui/StorageTwin"
 
 describe("Storage reads", () => {

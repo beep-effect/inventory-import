@@ -5,17 +5,20 @@
  *
  * @packageDocumentation
  */
-import { CsvText } from "./internal/cellText.ts"
-import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import type * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
-import type * as A from "effect/Array"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import { CsvDiagnostic, RaggedRecord, StrayQuote, TextAfterClosingQuote } from "./CsvDiagnostic.schema.ts"
 import { CsvRecordEnd, MAX_TEXT_UNITS } from "./CsvPosition.schema.ts"
 import { MAX_FIELDS } from "./CsvTable.schema.ts"
+import { CsvText } from "./internal/cellText.ts"
 import { formulaSchemas } from "./internal/formula.ts"
 import { $CsvId } from "./internal/identity.ts"
 

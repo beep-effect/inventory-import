@@ -5,13 +5,15 @@
  *
  * @packageDocumentation
  */
+
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
-import { emit } from "../../Report.schema.ts"
+
 import { Repo } from "../../Repo.service.ts"
+import { emit } from "../../Report.schema.ts"
 import { checkFull, deployable, release, releaseSentence, tagSentence, verifyHead, verifyTag } from "./Release.task.ts"
 
 const kind = Argument.ChoiceWithValue("kind", [

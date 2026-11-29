@@ -24,7 +24,7 @@
  *
  * @packageDocumentation
  */
-import { $RepoCliId } from "@beep/identity/packages"
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
@@ -33,22 +33,25 @@ import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import { $RepoCliId } from "@beep/identity/packages"
+
 import type { RepoError } from "../../Cli.errors.ts"
-import { Repo } from "../../Repo.service.ts"
 import type { Workspace } from "../../Repo.service.ts"
+import { Repo } from "../../Repo.service.ts"
+import type { Found, FoundBlock, SyncText } from "../../Sync.rules.ts"
 import {
   blankComments,
   decodeJsonc,
+  entriesOf,
   lineAt,
   literally,
-  entriesOf,
   objectOf,
   stringValues,
   syncTextReaders
 } from "../../Sync.rules.ts"
-import type { Found, FoundBlock, SyncText } from "../../Sync.rules.ts"
-import { Drift, mergePlans, Plan, Problem, settle } from "../../Sync.schema.ts"
 import type { Mode, SyncFinding } from "../../Sync.schema.ts"
+import { Drift, Plan, Problem, mergePlans, settle } from "../../Sync.schema.ts"
 
 const $I = $RepoCliId.create("commands/VersionSync/VersionSync.rules")
 

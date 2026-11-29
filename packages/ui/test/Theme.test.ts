@@ -1,9 +1,11 @@
-import * as Result from "effect/Result"
 import * as MutableRef from "effect/MutableRef"
+import * as Result from "effect/Result"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+
 import { afterEach, expect, it, onTestFinished, vi } from "vitest"
-import { resolvedTheme, theme } from "@inventory/ui/Theme"
+
 import { StorageTwin } from "@inventory/ui/StorageTwin"
+import { resolvedTheme, theme } from "@inventory/ui/Theme"
 
 class DeviceScheme extends EventTarget {
   private readonly darkMode = MutableRef.make(false)

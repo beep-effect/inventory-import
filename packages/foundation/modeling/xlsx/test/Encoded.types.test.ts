@@ -4,7 +4,9 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expectTypeOf, it } from "vitest"
+
 import type * as M0 from "@beep/xlsx/XlsxAddress"
 import type * as M1 from "@beep/xlsx/XlsxCell"
 import type * as M2 from "@beep/xlsx/XlsxDiagnostic"

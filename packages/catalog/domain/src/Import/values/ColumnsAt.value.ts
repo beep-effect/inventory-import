@@ -5,13 +5,16 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+
 import type { Field } from "@inventory/catalog-contract/values/Field.value"
+
 import { Change } from "../../values/Change.value.ts"
-import { columnRead, FieldColumns } from "./FieldColumns.value.ts"
+import { FieldColumns, columnRead } from "./FieldColumns.value.ts"
 
 /**
  * **Details**

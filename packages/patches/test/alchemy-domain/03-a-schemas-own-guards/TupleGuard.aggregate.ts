@@ -1,6 +1,9 @@
 /** @packageDocumentation */
-import * as Domain from "@alchemy.run/domain"
+
 import * as S from "effect/Schema"
+
+import * as Domain from "@alchemy.run/domain"
+
 import { Marked, NotMarked } from "./Exact.aggregate.ts"
 
 /** Two integers, in order. */

@@ -4,12 +4,15 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import { eachDecision, sameDecision } from "../Draft.state.ts"
+
 import type { Draft, Side } from "../Draft.state.ts"
+import { eachDecision, sameDecision } from "../Draft.state.ts"
+import type { Book } from "./draftHolds.ts"
 import {
   editing,
   flying,
@@ -25,7 +28,6 @@ import {
   sidesOf,
   standsOver
 } from "./draftHolds.ts"
-import type { Book } from "./draftHolds.ts"
 
 // -- The lines -------------------------------------------------------------------------------------------------------
 

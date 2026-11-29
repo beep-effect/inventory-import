@@ -9,16 +9,18 @@
  *
  * @packageDocumentation
  */
-import * as Str from "effect/String"
-import * as S from "effect/Schema"
+
 import * as A from "effect/Array"
 import type * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+
 import { ReviewDecisionFromFlags, RowKey } from "./ReviewDecision.schema.ts"
 import { fromDraft, toDraft } from "./ReviewDraft.rules.ts"
-import { DraftStep, ReviewDraft } from "./ReviewRegion.schema.ts"
 import type { ReviewState } from "./ReviewRegion.schema.ts"
+import { DraftStep, ReviewDraft } from "./ReviewRegion.schema.ts"
 import { $ReviewId } from "./internal/identity.ts"
 
 /** Who the progress belongs to, and which screen. Every part comes from the session, never from the page's address. */

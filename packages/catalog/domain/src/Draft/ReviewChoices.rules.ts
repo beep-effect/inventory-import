@@ -10,17 +10,20 @@
  *
  * @packageDocumentation
  */
-import { MappingChoice } from "@inventory/catalog-contract/Import/Mapping.read"
-import type { StagedHead } from "@inventory/catalog-contract/Staging/Staged.read"
-import { fields } from "@inventory/catalog-contract/values/Field.value"
-import type { Field } from "@inventory/catalog-contract/values/Field.value"
+
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Result from "effect/Result"
+
+import { MappingChoice } from "@inventory/catalog-contract/Import/Mapping.read"
+import type { StagedHead } from "@inventory/catalog-contract/Staging/Staged.read"
+import type { Field } from "@inventory/catalog-contract/values/Field.value"
+import { fields } from "@inventory/catalog-contract/values/Field.value"
+
 import { columnsOf, sameColumn } from "../Import/Rematch.rules.ts"
 import type { ColumnsAt, MatchingColumns } from "../Import/values/ColumnsAt.value.ts"
-import { columnRead, FieldColumn } from "../Import/values/FieldColumns.value.ts"
+import { FieldColumn, columnRead } from "../Import/values/FieldColumns.value.ts"
 
 const byMatching = Order.mapInput(Order.Number, (entry: MatchingColumns) => entry.matching)
 
