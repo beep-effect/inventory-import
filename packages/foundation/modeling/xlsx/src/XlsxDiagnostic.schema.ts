@@ -46,6 +46,21 @@ export const XlsxContainer = LiteralKit([
  */
 export type XlsxContainer = typeof XlsxContainer.Type
 
+/** `XlsxContainer` on the wire. */
+export declare namespace XlsxContainer {
+  export type Encoded =
+    | "workbook"
+    | "macroWorkbook"
+    | "encrypted"
+    | "legacyXls"
+    | "binaryWorkbook"
+    | "openDocument"
+    | "word"
+    | "otherZip"
+    | "otherOle"
+    | "notAnArchive"
+}
+
 /** The file is not a workbook this package reads. */
 export class NotAWorkbook extends S.Opaque<NotAWorkbook, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -54,6 +69,14 @@ export class NotAWorkbook extends S.Opaque<NotAWorkbook, { readonly brand: uniqu
   }).pipe($I.annoteSchema("NotAWorkbook", { description: "The file is not an .xlsx workbook" }))
 ) {}
 
+/** `NotAWorkbook` on the wire. */
+export declare namespace NotAWorkbook {
+  export interface Encoded {
+    readonly kind: "NotAWorkbook"
+    readonly container: XlsxContainer.Encoded
+  }
+}
+
 /** A part a workbook must have is not in the archive. */
 export class MissingPart extends S.Opaque<MissingPart, { readonly brand: unique symbol }>()(
   S.Struct({ kind: S.tag("MissingPart"), path }).pipe(
@@ -61,12 +84,28 @@ export class MissingPart extends S.Opaque<MissingPart, { readonly brand: unique 
   )
 ) {}
 
+/** `MissingPart` on the wire. */
+export declare namespace MissingPart {
+  export interface Encoded {
+    readonly kind: "MissingPart"
+    readonly path: string
+  }
+}
+
 /** The archive holds one path twice, so two readers could be shown two different workbooks. */
 export class DuplicatePart extends S.Opaque<DuplicatePart, { readonly brand: unique symbol }>()(
   S.Struct({ kind: S.tag("DuplicatePart"), path }).pipe(
     $I.annoteSchema("DuplicatePart", { description: "The archive holds one path twice" })
   )
 ) {}
+
+/** `DuplicatePart` on the wire. */
+export declare namespace DuplicatePart {
+  export interface Encoded {
+    readonly kind: "DuplicatePart"
+    readonly path: string
+  }
+}
 
 /**
  * How an archive is damaged, in the words of Effect's zip reader.
@@ -83,6 +122,25 @@ export const XlsxArchiveDamage = LiteralKit([
   "BodyConsumed"
 ]).pipe($I.annoteSchema("XlsxArchiveDamage", { description: "How the archive is damaged" }))
 
+/**
+ * Runtime type of {@link XlsxArchiveDamage}.
+ *
+ * @category models
+ */
+export type XlsxArchiveDamage = typeof XlsxArchiveDamage.Type
+
+/** `XlsxArchiveDamage` on the wire. */
+export declare namespace XlsxArchiveDamage {
+  export type Encoded =
+    | "InvalidHeader"
+    | "InvalidData"
+    | "Truncated"
+    | "Checksum"
+    | "SizeMismatch"
+    | "Unsupported"
+    | "BodyConsumed"
+}
+
 /** The archive itself is damaged, cut short, or uses something this package does not read, such as encryption. */
 export class DamagedArchive extends S.Opaque<DamagedArchive, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -91,6 +149,15 @@ export class DamagedArchive extends S.Opaque<DamagedArchive, { readonly brand: u
     reason: short("What the zip reader said")
   }).pipe($I.annoteSchema("DamagedArchive", { description: "The archive is damaged or cut short" }))
 ) {}
+
+/** `DamagedArchive` on the wire. */
+export declare namespace DamagedArchive {
+  export interface Encoded {
+    readonly kind: "DamagedArchive"
+    readonly damage: XlsxArchiveDamage.Encoded
+    readonly reason: string
+  }
+}
 
 /** A part is not well-formed XML. */
 export class DamagedXml extends S.Opaque<DamagedXml, { readonly brand: unique symbol }>()(
@@ -102,6 +169,17 @@ export class DamagedXml extends S.Opaque<DamagedXml, { readonly brand: unique sy
     reason: short("What the XML reader said")
   }).pipe($I.annoteSchema("DamagedXml", { description: "A part is not well-formed XML" }))
 ) {}
+
+/** `DamagedXml` on the wire. */
+export declare namespace DamagedXml {
+  export interface Encoded {
+    readonly kind: "DamagedXml"
+    readonly path: string
+    readonly line: number
+    readonly column: number
+    readonly reason: string
+  }
+}
 
 /**
  * Which cap a read ran into.
@@ -128,6 +206,21 @@ export const XlsxLimit = LiteralKit([
  */
 export type XlsxLimit = typeof XlsxLimit.Type
 
+/** `XlsxLimit` on the wire. */
+export declare namespace XlsxLimit {
+  export type Encoded =
+    | "inputBytes"
+    | "inflatedBytes"
+    | "partBytes"
+    | "parts"
+    | "sheets"
+    | "sharedStrings"
+    | "rows"
+    | "columns"
+    | "cellChars"
+    | "xml"
+}
+
 /** The file went past one of its caps. */
 export class LimitExceeded extends S.Opaque<LimitExceeded, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -137,10 +230,26 @@ export class LimitExceeded extends S.Opaque<LimitExceeded, { readonly brand: uni
   }).pipe($I.annoteSchema("LimitExceeded", { description: "The file went past one of its caps" }))
 ) {}
 
+/** `LimitExceeded` on the wire. */
+export declare namespace LimitExceeded {
+  export interface Encoded {
+    readonly kind: "LimitExceeded"
+    readonly limit: XlsxLimit.Encoded
+    readonly path: string
+  }
+}
+
 /** The workbook names no sheet. */
 export class NoSheets extends S.Opaque<NoSheets, { readonly brand: unique symbol }>()(
   S.Struct({ kind: S.tag("NoSheets") }).pipe($I.annoteSchema("NoSheets", { description: "The workbook has no sheet" }))
 ) {}
+
+/** `NoSheets` on the wire. */
+export declare namespace NoSheets {
+  export interface Encoded {
+    readonly kind: "NoSheets"
+  }
+}
 
 /**
  * Why a cell could not be read.
@@ -150,6 +259,18 @@ export class NoSheets extends S.Opaque<NoSheets, { readonly brand: unique symbol
 export const XlsxUnreadableReason = LiteralKit(["sharedString", "number", "boolean", "errorCode", "date"]).pipe(
   $I.annoteSchema("XlsxUnreadableReason", { description: "What kind of value the cell failed to be" })
 )
+
+/**
+ * Runtime type of {@link XlsxUnreadableReason}.
+ *
+ * @category models
+ */
+export type XlsxUnreadableReason = typeof XlsxUnreadableReason.Type
+
+/** `XlsxUnreadableReason` on the wire. */
+export declare namespace XlsxUnreadableReason {
+  export type Encoded = "sharedString" | "number" | "boolean" | "errorCode" | "date"
+}
 
 /** A cell the file itself gets wrong: a text index that points nowhere, text where a number belongs. */
 export class UnreadableCell extends S.Opaque<UnreadableCell, { readonly brand: unique symbol }>()(
@@ -161,6 +282,16 @@ export class UnreadableCell extends S.Opaque<UnreadableCell, { readonly brand: u
   }).pipe($I.annoteSchema("UnreadableCell", { description: "A cell the file itself gets wrong" }))
 ) {}
 
+/** `UnreadableCell` on the wire. */
+export declare namespace UnreadableCell {
+  export interface Encoded {
+    readonly kind: "UnreadableCell"
+    readonly sheet: string
+    readonly address: XlsxAddress.Encoded
+    readonly reason: XlsxUnreadableReason.Encoded
+  }
+}
+
 /** A cell or a row whose reference cannot be read, or that repeats one; it was placed after the one before it. */
 export class BadAddress extends S.Opaque<BadAddress, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -171,6 +302,16 @@ export class BadAddress extends S.Opaque<BadAddress, { readonly brand: unique sy
   }).pipe($I.annoteSchema("BadAddress", { description: "A reference that cannot be read or repeats another" }))
 ) {}
 
+/** `BadAddress` on the wire. */
+export declare namespace BadAddress {
+  export interface Encoded {
+    readonly kind: "BadAddress"
+    readonly sheet: string
+    readonly row: XlsxRowNumber.Encoded
+    readonly raw: string
+  }
+}
+
 /** A row numbered lower than the one before it; it was put in its place. */
 export class RowOutOfOrder extends S.Opaque<RowOutOfOrder, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -180,12 +321,31 @@ export class RowOutOfOrder extends S.Opaque<RowOutOfOrder, { readonly brand: uni
   }).pipe($I.annoteSchema("RowOutOfOrder", { description: "A row written after a later one" }))
 ) {}
 
+/** `RowOutOfOrder` on the wire. */
+export declare namespace RowOutOfOrder {
+  export interface Encoded {
+    readonly kind: "RowOutOfOrder"
+    readonly sheet: string
+    readonly row: XlsxRowNumber.Encoded
+  }
+}
+
 /** A cell names a style the workbook does not have; it was read as General. */
 export class UnknownStyle extends S.Opaque<UnknownStyle, { readonly brand: unique symbol }>()(
   S.Struct({ kind: S.tag("UnknownStyle"), sheet, address, style: whole("The style index the cell names") }).pipe(
     $I.annoteSchema("UnknownStyle", { description: "A cell names a style the workbook does not have" })
   )
 ) {}
+
+/** `UnknownStyle` on the wire. */
+export declare namespace UnknownStyle {
+  export interface Encoded {
+    readonly kind: "UnknownStyle"
+    readonly sheet: string
+    readonly address: XlsxAddress.Encoded
+    readonly style: number
+  }
+}
 
 /** A number format whose displayed text is not worked out, and how many cells of a sheet have it. */
 export class FormatNotShown extends S.Opaque<FormatNotShown, { readonly brand: unique symbol }>()(
@@ -197,6 +357,16 @@ export class FormatNotShown extends S.Opaque<FormatNotShown, { readonly brand: u
   }).pipe($I.annoteSchema("FormatNotShown", { description: "A format whose displayed text is not worked out" }))
 ) {}
 
+/** `FormatNotShown` on the wire. */
+export declare namespace FormatNotShown {
+  export interface Encoded {
+    readonly kind: "FormatNotShown"
+    readonly sheet: string
+    readonly code: string
+    readonly cells: number
+  }
+}
+
 /** A formula with no saved result: the cell reads as blank. */
 export class FormulaWithoutResult extends S.Opaque<FormulaWithoutResult, { readonly brand: unique symbol }>()(
   S.Struct({ kind: S.tag("FormulaWithoutResult"), sheet, address }).pipe(
@@ -204,12 +374,30 @@ export class FormulaWithoutResult extends S.Opaque<FormulaWithoutResult, { reado
   )
 ) {}
 
+/** `FormulaWithoutResult` on the wire. */
+export declare namespace FormulaWithoutResult {
+  export interface Encoded {
+    readonly kind: "FormulaWithoutResult"
+    readonly sheet: string
+    readonly address: XlsxAddress.Encoded
+  }
+}
+
 /** A date cell holds serial 60 of the 1900 system: 29 February 1900, a day that never was. */
 export class FictitiousLeapDay extends S.Opaque<FictitiousLeapDay, { readonly brand: unique symbol }>()(
   S.Struct({ kind: S.tag("FictitiousLeapDay"), sheet, address }).pipe(
     $I.annoteSchema("FictitiousLeapDay", { description: "A date cell holds 29 February 1900" })
   )
 ) {}
+
+/** `FictitiousLeapDay` on the wire. */
+export declare namespace FictitiousLeapDay {
+  export interface Encoded {
+    readonly kind: "FictitiousLeapDay"
+    readonly sheet: string
+    readonly address: XlsxAddress.Encoded
+  }
+}
 
 /** The extent a sheet declares is not the extent of its cells. */
 export class DeclaredExtentWrong extends S.Opaque<DeclaredExtentWrong, { readonly brand: unique symbol }>()(
@@ -220,6 +408,16 @@ export class DeclaredExtentWrong extends S.Opaque<DeclaredExtentWrong, { readonl
     found: S.Option(XlsxRange).pipe(S.annotateKey({ description: "The extent of the cells that hold something" }))
   }).pipe($I.annoteSchema("DeclaredExtentWrong", { description: "A sheet's declared extent misses its cells" }))
 ) {}
+
+/** `DeclaredExtentWrong` on the wire. */
+export declare namespace DeclaredExtentWrong {
+  export interface Encoded {
+    readonly kind: "DeclaredExtentWrong"
+    readonly sheet: string
+    readonly declared: XlsxRange.Encoded
+    readonly found: O.Option<XlsxRange.Encoded>
+  }
+}
 
 /**
  * What a read goes past.
@@ -257,6 +455,19 @@ export const XlsxWarningFinding = LiteralKit([
  */
 export type XlsxWarningFinding = typeof XlsxWarningFinding.Type
 
+/** `XlsxWarningFinding` on the wire. */
+export declare namespace XlsxWarningFinding {
+  export type Encoded =
+    | UnreadableCell.Encoded
+    | BadAddress.Encoded
+    | RowOutOfOrder.Encoded
+    | UnknownStyle.Encoded
+    | FormatNotShown.Encoded
+    | FormulaWithoutResult.Encoded
+    | FictitiousLeapDay.Encoded
+    | DeclaredExtentWrong.Encoded
+}
+
 /**
  * What stops a read.
  *
@@ -283,6 +494,18 @@ export const XlsxFatalFinding = LiteralKit([
  */
 export type XlsxFatalFinding = typeof XlsxFatalFinding.Type
 
+/** `XlsxFatalFinding` on the wire. */
+export declare namespace XlsxFatalFinding {
+  export type Encoded =
+    | NotAWorkbook.Encoded
+    | MissingPart.Encoded
+    | DuplicatePart.Encoded
+    | DamagedArchive.Encoded
+    | DamagedXml.Encoded
+    | LimitExceeded.Encoded
+    | NoSheets.Encoded
+}
+
 /** An oddity the read went past. */
 export class XlsxWarning extends S.Opaque<XlsxWarning, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -291,6 +514,14 @@ export class XlsxWarning extends S.Opaque<XlsxWarning, { readonly brand: unique 
   }).pipe($I.annoteSchema("XlsxWarning", { description: "An oddity the read went past" }))
 ) {}
 
+/** `XlsxWarning` on the wire. */
+export declare namespace XlsxWarning {
+  export interface Encoded {
+    readonly severity: "warning"
+    readonly finding: XlsxWarningFinding.Encoded
+  }
+}
+
 /** A problem that stopped the read. */
 export class XlsxFatal extends S.Opaque<XlsxFatal, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -298,6 +529,14 @@ export class XlsxFatal extends S.Opaque<XlsxFatal, { readonly brand: unique symb
     finding: XlsxFatalFinding.pipe(S.annotateKey({ description: "What stopped the read" }))
   }).pipe($I.annoteSchema("XlsxFatal", { description: "A problem that stopped the read" }))
 ) {}
+
+/** `XlsxFatal` on the wire. */
+export declare namespace XlsxFatal {
+  export interface Encoded {
+    readonly severity: "fatal"
+    readonly finding: XlsxFatalFinding.Encoded
+  }
+}
 
 /**
  * One finding and how serious it is.
@@ -314,6 +553,11 @@ export const XlsxDiagnostic = LiteralKit(["warning", "fatal"])
  * @category models
  */
 export type XlsxDiagnostic = typeof XlsxDiagnostic.Type
+
+/** `XlsxDiagnostic` on the wire. */
+export declare namespace XlsxDiagnostic {
+  export type Encoded = XlsxWarning.Encoded | XlsxFatal.Encoded
+}
 
 const at = (finding: { readonly sheet: string; readonly address: Pick<XlsxAddress, "column" | "row"> }): string =>
   `${XlsxAddress.format(finding.address)} on "${finding.sheet}"`
