@@ -1,6 +1,7 @@
 /**
  * The audit trail's read side on D1. Lines are written by the adapters that do the thing a line records, in the same
- * batch as that thing (an upload, an import, a change of role), never on their own.
+ * batch as that thing (an upload, an import, a change of role), never on their own, but for the line of a confirm or
+ * take-back that died on our side, written after it (`ImportStore.failed`).
  *
  * @packageDocumentation
  */
@@ -38,7 +39,7 @@ export const AuditTrailStoreD1: Layer.Layer<AuditTrailStore, never, SqlClient.Sq
       Request: OrganizationId,
       Result: Activity,
       execute: (organizationId) =>
-        sql`SELECT id, organizationId, actorId, actorName, action, detail, agent, createdAt FROM activity
+        sql`SELECT id, organizationId, actorId, actorName, action, detail, agent, reference, createdAt FROM activity
           WHERE organizationId = ${organizationId} ORDER BY createdAt DESC LIMIT 500`
     })
     const countOf = SqlSchema.findOneOption({

@@ -37,6 +37,7 @@ import type { ConfirmWrite } from "./values/ConfirmWrite.value.ts"
 import type { Confirmed } from "./values/Confirmed.value.ts"
 import type { Decided } from "./values/Decided.value.ts"
 import type { Draft } from "./values/Draft.value.ts"
+import type { FailedWrite } from "./values/FailedWrite.value.ts"
 import type { ImportListQuery } from "./values/ImportListQuery.value.ts"
 import { ItemsAsRead } from "./values/ItemsAsRead.value.ts"
 import { StoredDecisions } from "./values/StoredDecisions.value.ts"
@@ -290,6 +291,14 @@ export interface ImportStoreShape {
    * writes the audit line. `nothingInForce`, having written nothing, when none of them is in force any more.
    */
   readonly takeBack: (write: TakeBackWrite) => Effect.Effect<TookBack>
+  /**
+   * Writes the audit line of a confirm or take-back that died on our side, on its own and after it, so the rollback
+   * of the failed write cannot take the line along. One statement, written only while the import is the
+   * organization's and nothing the attempt sent is stored (none of its confirms; no confirm marked by its take-back),
+   * with the import's file name as its detail: so the line never says nothing was written of a write that landed.
+   * Answers whether it wrote the line.
+   */
+  readonly failed: (write: FailedWrite) => Effect.Effect<boolean>
   /** Every confirm and take-back of the import, oldest first, with the numbers they stored. */
   readonly history: {
     (organizationId: OrganizationId): (self: string) => Effect.Effect<ReadonlyArray<ImportEvent>>
