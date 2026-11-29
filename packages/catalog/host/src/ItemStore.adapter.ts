@@ -78,7 +78,7 @@ const sortColumns: {
 }
 
 // With no order chosen the page is by code, as the full list is.
-const bySku: ReadonlyArray<ItemSort> = [ItemSort.make({ id: "sku", desc: false }, { disableChecks: true })]
+const bySku: ReadonlyArray<ItemSort> = [ItemSort.make({ id: "sku", desc: false })]
 // What narrows the items: the search and the filters' group, either of which may be absent.
 type Narrowed = {
   readonly search: O.Option<Statement.Fragment>
