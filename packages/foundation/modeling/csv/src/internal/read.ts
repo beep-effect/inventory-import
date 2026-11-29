@@ -1,0 +1,59 @@
+/**
+ * The data passed between the CSV reader's stages.
+ *
+ * @packageDocumentation
+ */
+import { flow } from "effect/Function"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+import { CsvDiagnostic } from "../CsvDiagnostic.schema.ts"
+import { CsvDelimiter } from "../CsvOptions.schema.ts"
+import { CsvDelimiterFound, CsvEncodingFound } from "../CsvRead.schema.ts"
+import { $CsvId } from "./identity.ts"
+import { MachineConfig, RawRecord } from "./machine.ts"
+
+const $I = $CsvId.create("Csv.codec")
+
+const SepLineMatch = S.Tuple([
+  S.String.annotateKey({ description: "The complete Excel separator hint" }),
+  CsvDelimiter.annotateKey({ description: "The delimiter declared by the hint" })
+]).pipe($I.annoteSchema("SepLineMatch", { description: "An Excel separator hint with a supported delimiter" }))
+
+/** Recognizes a supported Excel separator hint at the start of the text. */
+export const readSepLine = flow(
+  Str.match(/^sep=([^\r\n])(?:\r\n|\n|\r)/),
+  O.flatMap(S.decodeUnknownOption(SepLineMatch))
+)
+
+class Prepared extends S.Opaque<Prepared, { readonly brand: unique symbol }>()(
+  S.Struct({
+    text: S.String.annotateKey({ description: "The text after removing any BOM and recognized separator hint" }),
+    bom: S.Boolean.annotateKey({ description: "Whether text preparation stripped a byte-order mark" }),
+    delimiter: CsvDelimiterFound.annotateKey({ description: "The chosen delimiter and how it was selected" }),
+    config: MachineConfig
+  }).pipe($I.annoteSchema("Prepared", { description: "Text and parser rules after settling the delimiter" }))
+) {}
+
+class Ran extends S.Opaque<Ran, { readonly brand: unique symbol }>()(
+  S.Struct({
+    records: S.Array(RawRecord).annotateKey({ description: "The records collected from the parser" }),
+    diagnostics: S.Array(CsvDiagnostic.annotateKey({ description: "A finding reported by the parser" })).annotateKey({
+      description: "The findings collected from the parser"
+    })
+  }).pipe($I.annoteSchema("Ran", { description: "The records and diagnostics collected from the parser" }))
+) {}
+
+class Decoded extends S.Opaque<Decoded, { readonly brand: unique symbol }>()(
+  S.Struct({
+    text: S.String.annotateKey({ description: "The text decoded from the input bytes" }),
+    encoding: CsvEncodingFound.annotateKey({
+      description: "The encoding used to decode the bytes and how it was selected"
+    })
+  }).pipe($I.annoteSchema("Decoded", { description: "Decoded text and how its encoding was selected" }))
+) {}
+
+export type { Prepared, Ran, Decoded }
+
+/** Schemas for the reader's stages and separator hint. */
+export const readSchemas = { Prepared, Ran, Decoded, SepLineMatch }

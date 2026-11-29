@@ -51,6 +51,26 @@ const VendorsScope = makeFormScope<ReadonlyArray<VendorDraft>>()
 
 type CellFormProps = { readonly value: string; readonly onSave: (cell: string) => void }
 
+function CellFormActions(props: {
+  readonly subject: "dimensions" | "vendors"
+  readonly error: O.Option<string>
+  readonly onSave: CellFormProps["onSave"]
+}) {
+  return (
+    <>
+      {O.match(props.error, { onNone: () => null, onSome: (error) => <FieldError>{error}</FieldError> })}
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" variant="secondary" size="sm" className="max-md:h-11">
+          {"Save " + props.subject}
+        </Button>
+        <Button type="button" variant="outline" size="sm" className="max-md:h-11" onClick={() => props.onSave("")}>
+          {"Remove " + props.subject}
+        </Button>
+      </div>
+    </>
+  )
+}
+
 /** Length, width, height and their unit, saved as the cell's JSON once the three read; or no dimensions at all. */
 export function DimensionsForm(props: CellFormProps) {
   return (
@@ -114,15 +134,7 @@ function DimensionsFields(props: CellFormProps) {
           </NativeSelect>
         </Field>
       </div>
-      {O.match(error, { onNone: () => null, onSome: (error) => <FieldError>{error}</FieldError> })}
-      <div className="flex flex-wrap gap-2">
-        <Button type="submit" variant="secondary" size="sm" className="max-md:h-11">
-          Save dimensions
-        </Button>
-        <Button type="button" variant="outline" size="sm" className="max-md:h-11" onClick={() => props.onSave("")}>
-          Remove dimensions
-        </Button>
-      </div>
+      <CellFormActions subject="dimensions" error={error} onSave={props.onSave} />
     </form>
   )
 }
@@ -246,15 +258,7 @@ function VendorsFields(props: CellFormProps) {
           Add a vendor
         </Button>
       )}
-      {O.match(error, { onNone: () => null, onSome: (error) => <FieldError>{error}</FieldError> })}
-      <div className="flex flex-wrap gap-2">
-        <Button type="submit" variant="secondary" size="sm" className="max-md:h-11">
-          Save vendors
-        </Button>
-        <Button type="button" variant="outline" size="sm" className="max-md:h-11" onClick={() => props.onSave("")}>
-          Remove vendors
-        </Button>
-      </div>
+      <CellFormActions subject="vendors" error={error} onSave={props.onSave} />
     </form>
   )
 }

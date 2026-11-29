@@ -8,7 +8,10 @@ import * as Domain from "@alchemy.run/domain"
 import * as S from "effect/Schema"
 
 /** A code of capital letters. */
-export const Capitals = S.String.check(S.isPattern(/^[A-Z]+$/))
+export const Capitals = S.String.check(S.isPattern(/^[A-Z]+$/)).annotate({
+  identifier: "Capitals",
+  description: "A code of capital letters"
+})
 /** A code of capital letters, as code holds it. */
 export type Capitals = typeof Capitals.Type
 /** `Capitals` on the wire. */
