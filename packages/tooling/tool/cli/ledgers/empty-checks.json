@@ -50,7 +50,7 @@
   "packages/catalog/web/src/ImportDecisions.screen.tsx": 1,
   "packages/catalog/web/src/ImportReview.rules.ts": 7,
   "packages/catalog/web/src/ItemEditor.screen.tsx": 2,
-  "packages/catalog/web/src/ItemsPage.screen.tsx": 7,
+  "packages/catalog/web/src/ItemsPage.screen.tsx": 6,
   "packages/catalog/web/src/MatchStep.screen.tsx": 5,
   "packages/catalog/web/src/ResultStep.screen.tsx": 4,
   "packages/catalog/web/src/ReviewStep.screen.tsx": 5,
