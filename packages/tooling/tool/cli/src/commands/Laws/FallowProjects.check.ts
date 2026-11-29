@@ -14,6 +14,7 @@ import { $RepoCliId } from "@beep/identity/packages"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import type { RepoError } from "../../Cli.errors.ts"
@@ -21,6 +22,7 @@ import { Repo } from "../../Repo.service.ts"
 import { err, out } from "../../Report.schema.ts"
 import type { Line } from "../../Report.schema.ts"
 import { decodeJsonc } from "../../Sync.rules.ts"
+import { committedFiles } from "./internal/listed.ts"
 
 const $I = $RepoCliId.create("commands/Laws/FallowProjects.rules")
 
@@ -177,22 +179,17 @@ export const fallowProjects = Effect.fn("FallowProjects.fallowProjects")(functio
   const configText = yield* repo.text(repo.join(repo.root, configFile))
   const config = yield* decodeJsonc(FallowConfig)(configFile, configText)
   const named = config.typeAware.projects
-  const git = yield* repo.run("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--deduplicate"])
-  if (git.code !== 0) {
+  const ignored = ignoredFolders(config.ignorePatterns)
+  const listed = yield* committedFiles(
+    (file) => isProjectName(file) && !isProfile(file) && !A.some(ignored, (folder) => Str.startsWith(folder)(file))
+  )
+  if (Result.isFailure(listed)) {
     return [
       FallowProjectsFinding.cases.Refused.make({}),
-      FallowProjectsFinding.cases.Unlisted.make({ why: Str.trim(git.stderr) })
+      FallowProjectsFinding.cases.Unlisted.make({ why: listed.failure })
     ]
   }
-  const ignored = ignoredFolders(config.ignorePatterns)
-  const candidates = yield* Effect.filter(
-    A.filter(
-      Str.split("\0")(git.stdout),
-      (file) => isProjectName(file) && !isProfile(file) && !A.some(ignored, (folder) => Str.startsWith(folder)(file))
-    ),
-    (file) => repo.exists(repo.join(repo.root, file)),
-    { concurrency: 1 }
-  )
+  const candidates = listed.success
   const compiling = yield* Effect.filter(
     candidates,
     (file) =>
