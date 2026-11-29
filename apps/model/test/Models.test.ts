@@ -8,22 +8,8 @@
  *
  * @packageDocumentation
  */
-import * as Domain from "@alchemy.run/domain"
-import type { ModelHost } from "@alchemy.run/domain/Platform"
-import {
-  DefinitionError,
-  LazyViewNeedsOneSource,
-  UnvalidatedRead,
-  WriterKeyMismatch
-} from "@alchemy.run/domain/DefinitionError"
+
 import { describe, expect, it } from "@effect/vitest"
-import type { SessionLookup } from "@inventory/kernel/SessionLookup"
-import { Allowance } from "@inventory/usage-domain/Allowance/Allowance.aggregate"
-import * as CallTaken from "@inventory/usage-domain/Allowance/events/CallTaken.event"
-import { AllowanceTodayLive } from "@inventory/usage-domain/Allowance/AllowanceToday.view"
-import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
-import { Usage } from "@inventory/usage-domain/Usage.model"
-import { UsageServerApi } from "@inventory/usage-domain/Usage.api"
 import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
@@ -34,6 +20,24 @@ import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+
+import * as Domain from "@alchemy.run/domain"
+import {
+  DefinitionError,
+  LazyViewNeedsOneSource,
+  UnvalidatedRead,
+  WriterKeyMismatch
+} from "@alchemy.run/domain/DefinitionError"
+import type { ModelHost } from "@alchemy.run/domain/Platform"
+
+import type { SessionLookup } from "@inventory/kernel/SessionLookup"
+import { Allowance } from "@inventory/usage-domain/Allowance/Allowance.aggregate"
+import { AllowanceTodayLive } from "@inventory/usage-domain/Allowance/AllowanceToday.view"
+import * as CallTaken from "@inventory/usage-domain/Allowance/events/CallTaken.event"
+import { UsageServerApi } from "@inventory/usage-domain/Usage.api"
+import { Usage } from "@inventory/usage-domain/Usage.model"
+import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
+
 import { modelsOn } from "../src/Models.host.ts"
 import { UsageHosted, usageLayerOptions } from "../src/Usage.host.ts"
 import { PeopleStillIn, saidPerCall } from "./support/binding.ts"

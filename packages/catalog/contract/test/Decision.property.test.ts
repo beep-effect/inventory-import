@@ -6,29 +6,31 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
-import {
-  ConfirmRequest,
-  decisionFromFlags,
-  decisionToFlags,
-  DecisionDelta,
-  editsInFieldOrder,
-  RowDecision,
-  RowDecisionFlags,
-  rowId,
-  SaveRequest,
-  SavedDecisions
-} from "@inventory/catalog-contract/Import/Decision.payload"
-import { fields } from "@inventory/catalog-contract/values/Field.value"
-import * as A from "effect/Array"
 import * as Arbitrary from "effect/Arbitrary"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import {
+  ConfirmRequest,
+  DecisionDelta,
+  RowDecision,
+  RowDecisionFlags,
+  SaveRequest,
+  SavedDecisions,
+  decisionFromFlags,
+  decisionToFlags,
+  editsInFieldOrder,
+  rowId
+} from "@inventory/catalog-contract/Import/Decision.payload"
+import { fields } from "@inventory/catalog-contract/values/Field.value"
 
 const runs = { arbitrary: { runs: 200 } }
 // A save always carries what its rows waited over, and each decision in it is drawn under the decision's own checks,

@@ -10,19 +10,7 @@
  *
  * @packageDocumentation
  */
-import {
-  BelowZero,
-  CounterIds,
-  CountingApi,
-  CountingHost,
-  countingOn,
-  judging,
-  signing,
-  TooHigh
-} from "./Counting.fixture"
-import type { CounterId, Signed } from "./Counting.fixture"
-import * as InMemory from "@alchemy.run/domain/InMemory"
-import * as Domain from "@alchemy.run/domain"
+
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer"
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
@@ -30,39 +18,55 @@ import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
-import * as HttpClientError from "effect/http/HttpClientError"
-import * as Headers from "effect/http/Headers"
-import * as HttpClientRequest from "effect/http/HttpClientRequest"
-import * as HttpServer from "effect/http/HttpServer"
-import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as Schedule from "effect/Schedule"
+import * as S from "effect/Schema"
+import * as Stream from "effect/Stream"
+import * as Str from "effect/String"
+import * as Headers from "effect/http/Headers"
+import * as HttpClientError from "effect/http/HttpClientError"
+import * as HttpClientRequest from "effect/http/HttpClientRequest"
+import * as HttpServer from "effect/http/HttpServer"
+import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import * as RpcClientError from "effect/rpc/RpcClientError"
-import * as Schedule from "effect/Schedule"
-import * as S from "effect/Schema"
 import * as Socket from "effect/socket/Socket"
-import * as Str from "effect/String"
-import * as Stream from "effect/Stream"
+
+import * as Domain from "@alchemy.run/domain"
+import * as InMemory from "@alchemy.run/domain/InMemory"
 import { expectTypeOf, vi } from "vitest"
+
 import { forgetReads, heldReadMembers, keepUnwatched, makeHolds, provideApi } from "@inventory/client/Api"
 import { modelHttpClient } from "@inventory/client/Http"
 import {
+  NotSentElsewhere,
   keyOfMember,
   memberKey,
-  NotSentElsewhere,
   provideMember,
   provideWhoIsSignedInAsked
 } from "@inventory/client/MemberAtoms"
-import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { makeModelAtoms } from "@inventory/client/Model"
+import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
+
+import type { CounterId, Signed } from "./Counting.fixture"
+import {
+  BelowZero,
+  CounterIds,
+  CountingApi,
+  CountingHost,
+  TooHigh,
+  countingOn,
+  judging,
+  signing
+} from "./Counting.fixture"
 
 interface BumpInput {
   readonly counterId: CounterId

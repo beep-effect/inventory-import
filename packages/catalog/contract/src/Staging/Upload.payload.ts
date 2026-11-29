@@ -4,12 +4,15 @@
  *
  * @packageDocumentation
  */
-import * as Tuple from "effect/Tuple"
+
 import * as S from "effect/Schema"
-import { LiteralKit } from "@beep/schema/LiteralKit"
 import * as SchemaGetter from "effect/SchemaGetter"
+import * as Tuple from "effect/Tuple"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import { UploadKey } from "../values/UploadKey.id.ts"
-import { maxStagedRows, StagedRow, UploadHead } from "./Staged.read.ts"
+import { StagedRow, UploadHead, maxStagedRows } from "./Staged.read.ts"
 
 /** Rows in one piece of an upload, and in one stored chunk of an import: the two are the same chunks. */
 export const chunkRows = 500

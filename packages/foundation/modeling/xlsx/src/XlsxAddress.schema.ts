@@ -4,11 +4,13 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
+
 import { $XlsxId } from "./internal/identity.ts"
 
 const $I = $XlsxId.create("XlsxAddress")

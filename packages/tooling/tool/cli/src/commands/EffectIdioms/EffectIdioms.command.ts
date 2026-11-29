@@ -5,24 +5,25 @@
  * @packageDocumentation
  */
 
-import { Repo } from "../../Repo.service.ts"
-import type { RepoError } from "../../Cli.errors.ts"
-import type * as FileSystem from "effect/FileSystem"
-import type * as Path from "effect/Path"
 import * as A from "effect/Array"
 import * as Console from "effect/Console"
+import * as Effect from "effect/Effect"
+import type * as FileSystem from "effect/FileSystem"
+import type * as Path from "effect/Path"
 import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"
-import * as Effect from "effect/Effect"
+
+import type { RepoError } from "../../Cli.errors.ts"
+import { Repo } from "../../Repo.service.ts"
 import { idiomIndexFlags, idiomIndexHandler } from "../IdiomIndex/IdiomIndex.command.ts"
 import { EffectNeed } from "./EffectIdioms.schema.ts"
-import { EFFECT_MODULE_INDEX_DIRECTORY } from "./EffectIdiomsRender.rules.ts"
 import {
   diffEffectModuleIndexFiles,
   generateEffectModuleIndexFiles,
   readEffectModuleIndexSlice,
   writeEffectModuleIndexFiles
 } from "./EffectIdioms.task.ts"
+import { EFFECT_MODULE_INDEX_DIRECTORY } from "./EffectIdiomsRender.rules.ts"
 
 const printLines = (lines: ReadonlyArray<string>) =>
   Effect.forEach(lines, (line) => Console.log(line), { concurrency: 1, discard: true })

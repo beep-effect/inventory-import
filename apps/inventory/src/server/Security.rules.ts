@@ -20,14 +20,16 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
-import * as Digest from "effect/crypto/Digest"
 import * as Effect from "effect/Effect"
-import * as Base64 from "effect/encoding/Base64"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Digest from "effect/crypto/Digest"
+import * as Base64 from "effect/encoding/Base64"
+
 import { docsPath } from "../api/v1/Api.contract.ts"
 
 const headers: ReadonlyArray<readonly [string, string]> = [

@@ -5,6 +5,7 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
 import { assertNone } from "@effect/vitest/utils"
 import * as A from "effect/Array"
@@ -17,10 +18,11 @@ import * as Sink from "effect/Sink"
 import * as Stdio from "effect/Stdio"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
+
+import { Repo } from "../src/Repo.service.ts"
 import { CheckedOut } from "../src/commands/Pr/CheckedOut.service.ts"
 import { refusalFor } from "../src/commands/Pr/PrHook.rules.ts"
 import { prHookMain, prHookOutput } from "../src/commands/Pr/PrHook.task.ts"
-import { Repo } from "../src/Repo.service.ts"
 import { inTree, json } from "./support/tree.ts"
 
 const refused = (command: string) => O.isSome(refusalFor(command))

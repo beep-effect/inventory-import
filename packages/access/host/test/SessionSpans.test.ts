@@ -5,18 +5,8 @@
  *
  * @packageDocumentation
  */
-import { AuthEmail, AuthOrganizationId, AuthSession, AuthUserId } from "@beep/better-auth/BetterAuthSession"
-import { BetterAuthTest } from "@beep/better-auth/BetterAuthTest"
+
 import { expect, layer } from "@effect/vitest"
-import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
-import { SessionIdentityLive } from "@inventory/access-host/SessionIdentity"
-import { SessionLookupLive } from "@inventory/access-host/SessionLookup"
-import { accessMemory } from "@inventory/access-domain/Access.memory"
-import { CurrentActor } from "@inventory/kernel/Actor"
-import { Identity } from "@inventory/kernel/Identity"
-import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
-import { Member } from "@inventory/kernel/Member"
-import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -25,13 +15,26 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Tracer from "effect/Tracer"
-import * as Headers from "effect/http/Headers"
-import * as HttpServer from "effect/http/HttpServer"
 import * as HttpApi from "effect/http-api/HttpApi"
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder"
 import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint"
 import * as HttpApiGroup from "effect/http-api/HttpApiGroup"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
+import * as Headers from "effect/http/Headers"
+import * as HttpServer from "effect/http/HttpServer"
+
+import { AuthEmail, AuthOrganizationId, AuthSession, AuthUserId } from "@beep/better-auth/BetterAuthSession"
+import { BetterAuthTest } from "@beep/better-auth/BetterAuthTest"
+
+import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
+import { accessMemory } from "@inventory/access-domain/Access.memory"
+import { SessionIdentityLive } from "@inventory/access-host/SessionIdentity"
+import { SessionLookupLive } from "@inventory/access-host/SessionLookup"
+import { CurrentActor } from "@inventory/kernel/Actor"
+import { Identity } from "@inventory/kernel/Identity"
+import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
+import { Member } from "@inventory/kernel/Member"
+import { SessionLookup } from "@inventory/kernel/SessionLookup"
 
 const dana = Member.make({
   id: MemberId.make("mem_dana"),

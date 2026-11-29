@@ -7,12 +7,16 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+
 import { vi } from "vitest"
+
+import { throwInTest } from "@beep/test-throw"
+
 import { sessionEnded, signedOutHere, wasSignedIn } from "@inventory/access-web/Session"
 import { theme } from "@inventory/ui/Theme"
-import { throwInTest } from "@beep/test-throw"
 
 const refused = (): never => throwInTest(new DOMException("The operation is insecure.", "SecurityError"))
 

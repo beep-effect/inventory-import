@@ -1,27 +1,35 @@
-import * as DateTime from "effect/DateTime"
-import { ImportResult } from "@inventory/catalog-contract/Import/Import.read"
-import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
-import { assertTrue } from "@effect/vitest/utils"
-// A confirm, wired to the import's read and to the server, without the screen. The machine (`Draft.state.ts`) says
-// when a confirm goes and what it carries; what is held here is that the request is that and nothing more (the
-// revision the screen holds, the person's rows not saved yet), that a refusal because the draft moved on writes
-// nothing here either, asks for the newer picture and is said on the screen, and that a confirm the server made puts
-// the result in place and takes the person to it.
+/**
+ * A confirm, wired to the import's read and to the server, without the screen. The machine (`Draft.state.ts`) says
+ * when a confirm goes and what it carries; what is held here is that the request is that and nothing more (the
+ * revision the screen holds, the person's rows not saved yet), that a refusal because the draft moved on writes
+ * nothing here either, asks for the newer picture and is said on the screen, and that a confirm the server made puts
+ * the result in place and takes the person to it.
+ *
+ * @packageDocumentation
+ */
+
 import { describe, expect, it } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as HttpApiError from "effect/http-api/HttpApiError"
+import * as AsyncResult from "effect/reactivity/AsyncResult"
+
 import { vi } from "vitest"
-import { decisionFromFlags, StaleAccept } from "@inventory/catalog-contract/Import/Decision.payload"
-import type { ConfirmRequest, SaveRequest, DecidedSince } from "@inventory/catalog-contract/Import/Decision.payload"
-import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+
+import type { ConfirmRequest, DecidedSince, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
+import { StaleAccept, decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
+import { ImportResult } from "@inventory/catalog-contract/Import/Import.read"
 import { AcceptsTakenBack, AlreadyImported, DraftMoved } from "@inventory/catalog-contract/Import/Import.rejection"
-import { DraftEvent } from "../src/Draft.state.ts"
+import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { importView, importViewShown } from "@inventory/catalog-web/Imports"
+
+import { DraftEvent } from "../src/Draft.state.ts"
 import {
   confirmHeldBack,
   confirmingImport,

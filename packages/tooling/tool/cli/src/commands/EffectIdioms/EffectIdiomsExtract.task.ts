@@ -13,8 +13,6 @@
  * @packageDocumentation
  */
 
-import type { RepoError } from "../../Cli.errors.ts"
-import { mapFileError } from "../IdiomIndex/IdiomIndex.errors.ts"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
@@ -25,6 +23,9 @@ import * as Path from "effect/Path"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import type { RepoError } from "../../Cli.errors.ts"
+import { mapFileError } from "../IdiomIndex/IdiomIndex.errors.ts"
 import { readPackageManifest } from "../IdiomIndex/IdiomIndex.task.ts"
 import { jsDocSummary } from "../SchemaIdioms/SchemaIndexExtract.task.ts"
 import {

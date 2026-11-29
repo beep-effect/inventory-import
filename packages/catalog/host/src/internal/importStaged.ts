@@ -3,6 +3,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
@@ -10,11 +11,13 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as SqlError from "effect/sql/SqlError"
+
 import { StagedHeadJson, StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { Draft } from "@inventory/catalog-domain/Import/ImportStore.port"
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { StoredDecisions } from "@inventory/catalog-domain/Import/values/StoredDecisions.value"
 import type { OrganizationId } from "@inventory/kernel/Ids"
+
 import type { ImportStoreKit } from "../ImportStore.adapter.ts"
 import type { ImportReads } from "./importReads.ts"
 

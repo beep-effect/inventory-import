@@ -4,8 +4,11 @@
  *
  * @packageDocumentation
  */
+
 import * as S from "effect/Schema"
+
 import { nullAsNone } from "@inventory/kernel/Wire"
+
 import { RowNumber } from "../values/RowNumber.value.ts"
 import { StagedColumn } from "../values/StagedColumn.value.ts"
 import { StagedCell } from "./values/StagedCell.value.ts"

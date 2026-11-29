@@ -3,9 +3,12 @@
  *
  * @packageDocumentation
  */
+
+import * as Effect from "effect/Effect"
+
 import type { Activity } from "@inventory/kernel/Activity"
 import { CurrentActor } from "@inventory/kernel/Actor"
-import * as Effect from "effect/Effect"
+
 import { AuditTrailStore } from "./AuditTrailStore.port.ts"
 
 /**

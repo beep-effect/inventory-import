@@ -3,8 +3,10 @@
  *
  * @packageDocumentation
  */
-import * as SchemaTransformation from "effect/SchemaTransformation"
+
 import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
+
 import { $AccessDomainId } from "../../internal/identity.ts"
 
 // The identifiers keep the subject they had in SignUp.rules.ts: the annotations read "Session/SignUp".

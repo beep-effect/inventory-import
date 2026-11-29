@@ -15,9 +15,12 @@
  *
  * @packageDocumentation
  */
-import * as SQL from "@alchemy.run/cloudflare/D1/SQL"
-import { D1 } from "@beep/d1/D1"
+
 import * as Layer from "effect/Layer"
+
+import * as SQL from "@alchemy.run/cloudflare/D1/SQL"
+
+import { D1 } from "@beep/d1/D1"
 
 /**
  * `D1`, `D1Client` and `SqlClient` over a D1 database: the client `Cloudflare.D1.QueryDatabase(database)` gives a

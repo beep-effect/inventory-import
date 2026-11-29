@@ -6,13 +6,16 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
-import { Vocabulary } from "@beep/vocabulary/Model"
-import { coherenceFindings, ExceptionList } from "@beep/vocabulary/Rules"
 import * as Effect from "effect/Effect"
 import * as HashSet from "effect/HashSet"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+
+import { Vocabulary } from "@beep/vocabulary/Model"
+import { ExceptionList, coherenceFindings } from "@beep/vocabulary/Rules"
+
 import { vocabulary } from "@inventory/kernel/Terms"
 
 const strict = { onExcessProperty: "error", errors: "all" } as const

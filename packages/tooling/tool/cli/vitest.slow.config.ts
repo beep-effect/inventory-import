@@ -1,4 +1,5 @@
 import { defineConfig } from "vitest/config"
+
 import { slowLimits } from "../../../../vitest.shared.ts"
 
 // The slow tests' own configuration (`bun run test:slow`), so they keep their own module cache. Turbo starts this

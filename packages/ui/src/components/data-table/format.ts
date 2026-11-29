@@ -3,6 +3,7 @@
  *
  * @packageDocumentation
  */
+
 import * as O from "effect/Option"
 
 export function formatDate(date: Date | string | number | undefined, opts: Intl.DateTimeFormatOptions = {}) {

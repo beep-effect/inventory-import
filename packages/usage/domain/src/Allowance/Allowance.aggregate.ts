@@ -14,20 +14,22 @@
  *
  * @packageDocumentation
  */
+
 import * as Domain from "@alchemy.run/domain"
+
 import { IdText } from "../values/IdText.value.ts"
 import * as AllowanceState from "./Allowance.state.ts"
 import {
   ADayChangesOnlyForward,
   ANewDayStartsAtOne,
-  AnAllowanceNeverChangesOrganization,
   AViewerTakesOnlyTheAssistantsCall,
+  AnAllowanceNeverChangesOrganization,
   EveryCallSaysWhoAndWhatFor,
   OnlyItsOwnOrganizationTakesACall,
   WithinADayTheCountRisesByOne
 } from "./Allowance.transition.ts"
-import * as CallTaken from "./events/CallTaken.event.ts"
 import * as TakeCall from "./commands/TakeCall.command.ts"
+import * as CallTaken from "./events/CallTaken.event.ts"
 
 /**
  * One organization's model calls, forty a UTC day, back together at midnight UTC.

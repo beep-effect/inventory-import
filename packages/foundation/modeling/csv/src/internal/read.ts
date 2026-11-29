@@ -3,10 +3,12 @@
  *
  * @packageDocumentation
  */
+
 import { flow } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
 import { CsvDiagnostic } from "../CsvDiagnostic.schema.ts"
 import { CsvDelimiter } from "../CsvOptions.schema.ts"
 import { CsvDelimiterFound, CsvEncodingFound } from "../CsvRead.schema.ts"

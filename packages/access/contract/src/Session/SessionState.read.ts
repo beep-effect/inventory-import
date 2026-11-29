@@ -4,11 +4,15 @@
  *
  * @packageDocumentation
  */
-import { LiteralKit } from "@beep/schema/LiteralKit"
-import { Member } from "@inventory/kernel/Member"
+
 import * as O from "effect/Option"
-import * as Tuple from "effect/Tuple"
 import * as S from "effect/Schema"
+import * as Tuple from "effect/Tuple"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import { Member } from "@inventory/kernel/Member"
+
 import { $AccessContractId } from "../internal/identity.ts"
 import { AccountEmail } from "../values/AccountEmail.value.ts"
 import { OrganizationChoice } from "./values/OrganizationChoice.value.ts"

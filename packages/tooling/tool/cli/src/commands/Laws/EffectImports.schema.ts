@@ -4,13 +4,16 @@
  *
  * @packageDocumentation
  */
-import { $RepoCliId } from "@beep/identity/packages"
-import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import * as A from "effect/Array"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
-import { err, out } from "../../Report.schema.ts"
+
+import { $RepoCliId } from "@beep/identity/packages"
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import type { Line } from "../../Report.schema.ts"
+import { err, out } from "../../Report.schema.ts"
 
 const $I = $RepoCliId.create("commands/Laws/EffectImports.schema")
 

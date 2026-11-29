@@ -6,14 +6,17 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
-import { parseSync } from "oxc-parser"
-import { IdiomHookInput } from "./IdiomHook.schema.ts"
+
 import type { ParseResult } from "oxc-parser"
+import { parseSync } from "oxc-parser"
+
 import type { IdiomScanSource } from "./IdiomHook.schema.ts"
+import { IdiomHookInput } from "./IdiomHook.schema.ts"
 
 /**
  * One idiom scanner the hook runs: which files it reads, the hints it finds in one file, the parts of the key each

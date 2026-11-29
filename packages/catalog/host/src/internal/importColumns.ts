@@ -5,6 +5,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual, identity } from "effect/Function"
@@ -12,15 +13,18 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import type * as SqlError from "effect/sql/SqlError"
 import * as SqlSchema from "effect/sql/SqlSchema"
+
 import { D1, NoRows } from "@beep/d1/D1"
+
 import type { MatchTakeBack } from "@inventory/catalog-contract/Import/Import.read"
 import type { ColumnMove, MappingChoice } from "@inventory/catalog-contract/Import/Mapping.read"
 import type { StoredItem } from "@inventory/catalog-contract/Item/Item.read"
 import { StagedHeadJson } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { Field } from "@inventory/catalog-contract/values/Field.value"
-import { draftTries } from "@inventory/catalog-domain/Import/ImportStore.port"
 import type { Draft } from "@inventory/catalog-domain/Import/ImportStore.port"
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+import { draftTries } from "@inventory/catalog-domain/Import/ImportStore.port"
+import type { CompareAtMatch } from "@inventory/catalog-domain/Import/Rematch.rules"
 import {
   planMatch,
   sameColumn,
@@ -28,16 +32,16 @@ import {
   takenBackWords,
   withTakeBacks
 } from "@inventory/catalog-domain/Import/Rematch.rules"
-import type { CompareAtMatch } from "@inventory/catalog-domain/Import/Rematch.rules"
 import type { ChoicesSaved } from "@inventory/catalog-domain/Import/values/ChoicesSaved.value"
 import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
-import { storedItem } from "./itemRow.ts"
-import { piece } from "./pieces.ts"
+
 import type { ImportStoreKit } from "../ImportStore.adapter.ts"
 import type { ImportLists } from "./importLists.ts"
 import type { ImportReads } from "./importReads.ts"
+import { storedItem } from "./itemRow.ts"
+import { piece } from "./pieces.ts"
 
 /** The members that read and match columns, and the reads of stored items. */
 export const columnsOf = (

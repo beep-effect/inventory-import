@@ -1,8 +1,11 @@
-import { makeTable } from "./support/Table.twin.ts"
-import { dataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest"
+
+import { dataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
+
 import { makeBox } from "../src/internal/TableSearch.atoms.ts"
+import { makeTable } from "./support/Table.twin.ts"
 
 beforeEach(() => vi.useFakeTimers())
 afterEach(() => vi.useRealTimers())

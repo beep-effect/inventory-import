@@ -3,6 +3,7 @@
  *
  * @packageDocumentation
  */
+
 import * as O from "effect/Option"
 
 /** The nearest matching ancestor, with absence converted at the actual closest read. */

@@ -5,17 +5,17 @@
  *
  * @packageDocumentation
  */
+
 "use client"
 
-import { Subscribe } from "@tanstack/react-table"
 import type { ReactTable, RowData } from "@tanstack/react-table"
+import { Subscribe } from "@tanstack/react-table"
 import { cn } from "cn"
 import * as React from "react"
 
+import { Button } from "@inventory/ui/components/button"
 import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
 import type { PasteDialogState } from "@inventory/ui/components/data-grid/data-grid-types"
-
-import { Button } from "@inventory/ui/components/button"
 import {
   Dialog,
   DialogContent,

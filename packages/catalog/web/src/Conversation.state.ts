@@ -6,17 +6,20 @@
  *
  * @packageDocumentation
  */
-import { storageText } from "@inventory/client/Storage"
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
-import { browserStorage } from "@inventory/client/Storage"
-import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
+
 import { ViewChange } from "@inventory/catalog-contract/Assistant/View.read"
-import { progressKey } from "@inventory/review/SavedProgress"
+import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
+import { storageText } from "@inventory/client/Storage"
+import { browserStorage } from "@inventory/client/Storage"
 import type { ProgressScope } from "@inventory/review/SavedProgress"
+import { progressKey } from "@inventory/review/SavedProgress"
+
 import { Patch } from "./internal/view.ts"
 
 /** One change a request made, what it says, what takes it back, and whether the person removed it. */

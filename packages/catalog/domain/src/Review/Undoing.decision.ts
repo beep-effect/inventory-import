@@ -10,14 +10,15 @@
  *
  * @packageDocumentation
  */
+
 import * as Domain from "@alchemy.run/domain"
-import { Row } from "../Row/Row.aggregate.ts"
+
 import { Import } from "../Import/Import.aggregate.ts"
-import * as UndoRowStep from "./commands/UndoRowStep.command.ts"
+import { Row } from "../Row/Row.aggregate.ts"
 import {
-  AndNoneWhenNoneWas,
-  AndTheStepItWasPressedIn,
-  AndWhoPressed,
+  ARowsUndoSawTheLastGroupAct,
+  ARowsUndoSaysNoLaterGroupCoversIt,
+  AViewerChangesNoRow,
   AnUndoDoesNotReachPastAConfirm,
   AnUndoIsMadeOnAScreenThatHasTheRowsLastUndo,
   AnUndoIsMadeOnTheMatchingNow,
@@ -28,10 +29,10 @@ import {
   AnUndoPutsBackTheDecisionThatWasThere,
   AnUndoStopsWhereTheHistoryWasLetGo,
   AnUndoTakesBackOnlyItsSendersOwnStep,
-  ARowsUndoSawTheLastGroupAct,
-  ARowsUndoSaysNoLaterGroupCoversIt,
+  AndNoneWhenNoneWas,
+  AndTheStepItWasPressedIn,
+  AndWhoPressed,
   AsTheirsWhoMadeIt,
-  AViewerChangesNoRow,
   NobodyClearsAnotherPersonsDecision,
   NothingIsBelowWhatWasTheLastKept,
   OnItsMatchingAsItWas,
@@ -45,6 +46,7 @@ import {
   WhatLiesUnderIsWhatWasRecorded,
   WithItsTextAsItWas
 } from "./Undoing.transition.ts"
+import * as UndoRowStep from "./commands/UndoRowStep.command.ts"
 
 /**
  * **Details**

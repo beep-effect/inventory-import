@@ -13,13 +13,16 @@
  *
  * @packageDocumentation
  */
-import * as Domain from "@alchemy.run/domain"
+
 import * as S from "effect/Schema"
+
+import * as Domain from "@alchemy.run/domain"
+
 import * as RowState from "./Row.state.ts"
-import { noUndo } from "./values/Undone.value.ts"
 import { ARowIsUndecidedOnlyWhenNothingWasUnder, ARowNeverChangesImportOrOrganization } from "./Row.transition.ts"
 import * as RowDecided from "./events/RowDecided.event.ts"
 import * as StepUndone from "./events/StepUndone.event.ts"
+import { noUndo } from "./values/Undone.value.ts"
 
 /**
  * **Details**

@@ -3,10 +3,12 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, expectTypeOf, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
+
 import { NoRows } from "@beep/d1/D1"
 import { D1Error, D1Stage } from "@beep/d1/D1Error"
 import { D1Instant } from "@beep/d1/D1Instant"

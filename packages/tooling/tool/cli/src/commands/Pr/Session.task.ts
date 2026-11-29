@@ -11,6 +11,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Config from "effect/Config"
 import * as Duration from "effect/Duration"
@@ -19,10 +20,11 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
-import { SessionFacts, SessionKey, Slug, Title } from "./Provenance.schema.ts"
+
 import type { Harness } from "./Provenance.schema.ts"
-import type { LookupFailed, T3Thread } from "./Sources.schema.ts"
+import { SessionFacts, SessionKey, Slug, Title } from "./Provenance.schema.ts"
 import { SessionSources } from "./SessionSources.service.ts"
+import type { LookupFailed, T3Thread } from "./Sources.schema.ts"
 
 /** How long one source may take: the T3 CLI starts in about a second, and a sub-agent's thread needs two calls. */
 export const LOOKUP_BUDGET = Duration.seconds(3)

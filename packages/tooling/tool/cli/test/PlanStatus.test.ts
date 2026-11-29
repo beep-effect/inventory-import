@@ -1,8 +1,9 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { holds, planStatus, planStatusSentence, statusCells } from "../src/commands/Docs/PlanStatus.check.ts"
+
 import { render } from "../src/Report.schema.ts"
+import { holds, planStatus, planStatusSentence, statusCells } from "../src/commands/Docs/PlanStatus.check.ts"
 import { inTree, printed } from "./support/tree.ts"
 
 const plan = (rows: ReadonlyArray<string>) =>

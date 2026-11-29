@@ -6,12 +6,13 @@
  * @packageDocumentation
  */
 
-import { $RepoCliId } from "@beep/identity/packages"
-import { LiteralKit } from "@beep/schema/LiteralKit"
 import type * as A from "effect/Array"
 import type * as O from "effect/Option"
-import type * as SemVer from "effect/SemVer"
 import * as S from "effect/Schema"
+import type * as SemVer from "effect/SemVer"
+
+import { $RepoCliId } from "@beep/identity/packages"
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 const $I = $RepoCliId.create("commands/EffectIdioms/EffectIdioms.schema")
 

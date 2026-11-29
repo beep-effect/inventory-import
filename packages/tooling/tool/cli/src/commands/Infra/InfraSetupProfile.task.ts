@@ -4,13 +4,14 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
+
 import type { RepoError } from "../../Cli.errors.ts"
-import type { Account, Found, Role, SetupOptions, SetupStopped } from "./InfraSetup.schema.ts"
 import {
   accountIn,
   connected,
@@ -27,6 +28,7 @@ import {
   stop,
   theApp
 } from "./InfraSetup.rules.ts"
+import type { Account, Found, Role, SetupOptions, SetupStopped } from "./InfraSetup.schema.ts"
 import { accountOf, accountSaid, profileOf } from "./InfraSetupSteps.rules.ts"
 import { Workstation } from "./Workstation.service.ts"
 

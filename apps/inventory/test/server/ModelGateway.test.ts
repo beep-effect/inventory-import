@@ -10,15 +10,32 @@
  *
  * @packageDocumentation
  */
-import * as Domain from "@alchemy.run/domain"
+
 import { describe, expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
+import * as Layer from "effect/Layer"
+import * as MutableRef from "effect/MutableRef"
+import * as O from "effect/Option"
+import type * as Scope from "effect/Scope"
+import * as Headers from "effect/http/Headers"
+import * as HttpEffect from "effect/http/HttpEffect"
+import * as HttpServerRequest from "effect/http/HttpServerRequest"
+import * as HttpServerResponse from "effect/http/HttpServerResponse"
+
+import * as Domain from "@alchemy.run/domain"
+
+import { throwInTest } from "@beep/test-throw"
+
 import { pageMemberHeader } from "@inventory/access-contract/Access.contract"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { CurrentActor } from "@inventory/kernel/Actor"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
-import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
+import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
 import { modelsOn } from "@inventory/model-app/Models"
 import { usageWorker } from "@inventory/model-app/UsageHost"
 import {
@@ -27,21 +44,9 @@ import {
   usedUp,
   usedUpSentence
 } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
-import * as A from "effect/Array"
-import * as DateTime from "effect/DateTime"
-import * as Effect from "effect/Effect"
-import * as Exit from "effect/Exit"
-import * as Headers from "effect/http/Headers"
-import * as HttpEffect from "effect/http/HttpEffect"
-import * as HttpServerRequest from "effect/http/HttpServerRequest"
-import * as HttpServerResponse from "effect/http/HttpServerResponse"
-import * as Layer from "effect/Layer"
-import * as MutableRef from "effect/MutableRef"
-import * as O from "effect/Option"
-import type * as Scope from "effect/Scope"
-import { ModelAllowanceOverUsage, Models } from "../../src/server/Models.service.ts"
+
 import type { ModelBinding } from "../../src/server/Models.service.ts"
-import { throwInTest } from "@beep/test-throw"
+import { ModelAllowanceOverUsage, Models } from "../../src/server/Models.service.ts"
 
 const ana = Member.make({
   id: MemberId.make("mem_ana"),

@@ -4,13 +4,14 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Bytes from "effect/Bytes"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
-import * as Zip from "effect/encoding/Zip"
 import * as Stream from "effect/Stream"
+import * as Zip from "effect/encoding/Zip"
 
 import { XlsxSheetState } from "@beep/xlsx/XlsxWorkbook"
 

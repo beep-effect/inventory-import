@@ -9,19 +9,23 @@
  *
  * @packageDocumentation
  */
-import { BetterAuth } from "@beep/better-auth/BetterAuth"
-import { pageMemberHeader } from "@inventory/access-contract/Access.contract"
-import { accessHandlers } from "@inventory/access-domain/Access.handlers"
-import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
-import { NotSignedIn } from "@inventory/kernel/AccessError"
-import type { Member } from "@inventory/kernel/Member"
-import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
-import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
+
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Headers from "effect/http/Headers"
+
+import { BetterAuth } from "@beep/better-auth/BetterAuth"
+
+import { pageMemberHeader } from "@inventory/access-contract/Access.contract"
+import { accessHandlers } from "@inventory/access-domain/Access.handlers"
+import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
+import { NotSignedIn } from "@inventory/kernel/AccessError"
+import type { Member } from "@inventory/kernel/Member"
+import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
+import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
+
 import { signedIn, webHeadersOf } from "./internal/signedIn.ts"
 
 /** What a page names its member as in `pageMemberHeader`: the member's id and their organization's. */

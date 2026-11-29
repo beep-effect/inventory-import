@@ -5,31 +5,34 @@
  *
  * @packageDocumentation
  */
-import { changeDecidedBy } from "@inventory/catalog-contract/Import/Change.read"
-import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { maxReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
-import { decidedByNobody, decidedByPerson } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
-import { DisplayName } from "@inventory/kernel/Text"
-import * as Str from "effect/String"
+
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
+
+import { changeDecidedBy } from "@inventory/catalog-contract/Import/Change.read"
+import { decidedByNobody, decidedByPerson } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
+import { maxReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
+import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { DisplayName } from "@inventory/kernel/Text"
+
 import { saidParts } from "../Review/CellReading.rules.ts"
-import { unreadReason } from "../Review/Review.rules.ts"
 import type { Review } from "../Review/Review.rules.ts"
-import { RowStatus } from "../values/RowStatus.value.ts"
+import { unreadReason } from "../Review/Review.rules.ts"
 import { plural } from "../Words.rules.ts"
 import { ConfirmPlan } from "../values/ConfirmPlan.value.ts"
 import {
-  oneItemPart,
   PlannedAlready,
   PlannedChange,
   PlannedNotImported,
   PlannedReady,
   PlannedRow,
-  PlannedUpdate
+  PlannedUpdate,
+  oneItemPart
 } from "../values/PlannedRow.value.ts"
+import { RowStatus } from "../values/RowStatus.value.ts"
 import { Sentence } from "./values/Sentence.value.ts"
 
 // Whether a reason's sentence holds something to say (`Sentence`).

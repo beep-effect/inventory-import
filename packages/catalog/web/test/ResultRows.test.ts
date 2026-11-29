@@ -1,17 +1,25 @@
-import * as DateTime from "effect/DateTime"
-import { ImportResult } from "@inventory/catalog-contract/Import/Import.read"
-import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
-import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
-// The Result step's rows when the import is asked again (every return to the tab asks). The read is a new object when
-// it starts asking and another when it has answered; the rows are worked out from its answer, so an answer that says
-// the same thing works nothing out, and the table keeps its state. Built from the read, they were filtered, and the
-// table worked out, twice per return.
+/**
+ * The Result step's rows when the import is asked again (every return to the tab asks). The read is a new object when
+ * it starts asking and another when it has answered; the rows are worked out from its answer, so an answer that says
+ * the same thing works nothing out, and the table keeps its state. Built from the read, they were filtered, and the
+ * table worked out, twice per return.
+ *
+ * @packageDocumentation
+ */
+
 import { describe, expect, it } from "@effect/vitest"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+
 import { vi } from "vitest"
+
+import { ImportResult } from "@inventory/catalog-contract/Import/Import.read"
+import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
+import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { importView } from "@inventory/catalog-web/Imports"
 import { shownRows } from "@inventory/catalog-web/ResultStep"
+
 import { importId, registryWith, viewAt } from "./support/catalog.ts"
 
 // The step's module asks how wide the window is when it is first read: a desk-wide page with no sidebar cookie.

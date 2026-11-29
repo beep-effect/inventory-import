@@ -6,20 +6,24 @@
  *
  * @packageDocumentation
  */
-import { BetterAuthTest } from "@beep/better-auth/BetterAuthTest"
+
 import { expect, layer } from "@effect/vitest"
 import { assertNone } from "@effect/vitest/utils"
-import { MemberDirectoryD1 } from "@inventory/access-host/MemberDirectoryD1"
-import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
-import { SessionLookupLive } from "@inventory/access-host/SessionLookup"
-import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
-import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
+
+import { BetterAuthTest } from "@beep/better-auth/BetterAuthTest"
+
+import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
+import { MemberDirectoryD1 } from "@inventory/access-host/MemberDirectoryD1"
+import { SessionLookupLive } from "@inventory/access-host/SessionLookup"
+import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import { SessionLookup } from "@inventory/kernel/SessionLookup"
+
 import { Api } from "../../src/api/v1/Api.contract.ts"
-import { as, TestDatabase, TypedApp } from "./support/app.ts"
+import { TestDatabase, TypedApp, as } from "./support/app.ts"
 
 const prairie = OrganizationId.make("org_prairie")
 const northline = OrganizationId.make("org_northline")

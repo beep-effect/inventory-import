@@ -4,18 +4,21 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
-import { shown } from "@inventory/client/OptimisticAtoms"
-import { createDataTableConfig } from "@inventory/ui/components/data-table/data-table-config"
-import { location, navigate } from "@inventory/ui/Route"
-import { itemPageSizes, ItemFilter, ItemSort } from "@inventory/catalog-contract/Item/ItemQuery.payload"
+
 import { ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
-import { catalogApi } from "./Catalog.runtime.ts"
+import { ItemFilter, ItemSort, itemPageSizes } from "@inventory/catalog-contract/Item/ItemQuery.payload"
+import { shown } from "@inventory/client/OptimisticAtoms"
+import { location, navigate } from "@inventory/ui/Route"
+import { createDataTableConfig } from "@inventory/ui/components/data-table/data-table-config"
+
 import { catalogKeys } from "./Catalog.data.ts"
+import { catalogApi } from "./Catalog.runtime.ts"
 import { parameter } from "./internal/browser.ts"
 
 /**
