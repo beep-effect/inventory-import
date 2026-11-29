@@ -79,6 +79,95 @@ export const OkfFinding = S.TaggedUnion({
  * @category models
  */
 export type OkfFinding = typeof OkfFinding.Type
+/** `OkfFinding` on the wire. */
+export declare namespace OkfFinding {
+  export type ValidatorMissing = Extract<OkfFinding, { readonly _tag: "ValidatorMissing" }>
+  export namespace ValidatorMissing {
+    export interface Encoded {
+      readonly _tag: "ValidatorMissing"
+      readonly validator: string
+    }
+  }
+  export type ToolMissing = Extract<OkfFinding, { readonly _tag: "ToolMissing" }>
+  export namespace ToolMissing {
+    export interface Encoded {
+      readonly _tag: "ToolMissing"
+      readonly tool: string
+    }
+  }
+  export type SortWithoutZ = Extract<OkfFinding, { readonly _tag: "SortWithoutZ" }>
+  export namespace SortWithoutZ {
+    export interface Encoded {
+      readonly _tag: "SortWithoutZ"
+    }
+  }
+  export type NoMarkdown = Extract<OkfFinding, { readonly _tag: "NoMarkdown" }>
+  export namespace NoMarkdown {
+    export interface Encoded {
+      readonly _tag: "NoMarkdown"
+      readonly bundle: string
+    }
+  }
+  export type Printed = Extract<OkfFinding, { readonly _tag: "Printed" }>
+  export namespace Printed {
+    export interface Encoded {
+      readonly _tag: "Printed"
+      readonly text: string
+    }
+  }
+  export type NotConformant = Extract<OkfFinding, { readonly _tag: "NotConformant" }>
+  export namespace NotConformant {
+    export interface Encoded {
+      readonly _tag: "NotConformant"
+      readonly bundle: string
+    }
+  }
+  export type ScannedWrong = Extract<OkfFinding, { readonly _tag: "ScannedWrong" }>
+  export namespace ScannedWrong {
+    export interface Encoded {
+      readonly _tag: "ScannedWrong"
+      readonly bundle: string
+      readonly scanned: string
+      readonly expected: number
+    }
+  }
+  export type StatusesUnnamed = Extract<OkfFinding, { readonly _tag: "StatusesUnnamed" }>
+  export namespace StatusesUnnamed {
+    export interface Encoded {
+      readonly _tag: "StatusesUnnamed"
+      readonly bundle: string
+    }
+  }
+  export type UnknownStatus = Extract<OkfFinding, { readonly _tag: "UnknownStatus" }>
+  export namespace UnknownStatus {
+    export interface Encoded {
+      readonly _tag: "UnknownStatus"
+      readonly bundle: string
+      readonly file: string
+      readonly status: string
+      readonly named: ReadonlyArray<string>
+    }
+  }
+  export type Conformant = Extract<OkfFinding, { readonly _tag: "Conformant" }>
+  export namespace Conformant {
+    export interface Encoded {
+      readonly _tag: "Conformant"
+      readonly bundle: string
+      readonly files: number
+    }
+  }
+  export type Encoded =
+    | ValidatorMissing.Encoded
+    | ToolMissing.Encoded
+    | SortWithoutZ.Encoded
+    | NoMarkdown.Encoded
+    | Printed.Encoded
+    | NotConformant.Encoded
+    | ScannedWrong.Encoded
+    | StatusesUnnamed.Encoded
+    | UnknownStatus.Encoded
+    | Conformant.Encoded
+}
 
 /** The sentence every refusal starts with. */
 const fail = (text: string): Line => err(`docs:check FAIL  ${text}`)
@@ -142,7 +231,9 @@ interface Step {
  *
  * @category rules
  */
-export const okf = Effect.fn("Okf.okf")(function* (verbose: boolean) {
+export const okf = Effect.fn("Okf.okf")(function* (
+  verbose: boolean
+): Effect.fn.Return<ReadonlyArray<OkfFinding>, RepoError, Repo> {
   const repo = yield* Repo
   const validator = repo.join(repo.root, ".agents/skills/okf-open-knowledge-format/scripts/validate.sh")
   if (!(yield* repo.exists(validator))) {
