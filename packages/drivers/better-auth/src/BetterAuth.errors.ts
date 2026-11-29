@@ -5,6 +5,7 @@
  */
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import * as S from "effect/Schema"
+import { minimumSecretLength } from "./internal/signingSecret.ts"
 import { $BetterAuthId } from "./internal/identity.ts"
 
 const $I = $BetterAuthId.create("BetterAuthError")
@@ -40,7 +41,9 @@ export declare namespace BetterAuthOperation {
  * @category schemas
  */
 export const BetterAuthConfigProblem = LiteralKit(["missingSecret", "shortSecret"]).pipe(
-  $I.annoteSchema("BetterAuthConfigProblem", { description: "The secret is not set, or is shorter than 32 characters" })
+  $I.annoteSchema("BetterAuthConfigProblem", {
+    description: `The secret is not set, or is shorter than ${minimumSecretLength} characters`
+  })
 )
 
 /**
@@ -73,13 +76,15 @@ export class BetterAuthError extends S.TaggedError<BetterAuthError, { readonly b
     operation: BetterAuthOperation.pipe(
       S.annotateKey({ description: "Answering an /api/auth request, or looking a session up" })
     ),
-    cause: S.Defect().pipe(S.annotateKey({ description: "What Better Auth threw or rejected with" }))
+    cause: S.Defect({ includeStack: true }).pipe(
+      S.annotateKey({ description: "What Better Auth threw or rejected with" })
+    )
   },
   $I.annoteError<BetterAuthError>("BetterAuthError", { description: "A call into Better Auth failed" })
 ) {}
 
 /**
- * `BetterAuthError` on the wire.
+ * The encoded `BetterAuthError` for diagnostics.
  *
  * @category errors
  */
@@ -103,7 +108,7 @@ export class BetterAuthConfigError extends S.TaggedError<BetterAuthConfigError, 
   "BetterAuthConfigError",
   {
     problem: BetterAuthConfigProblem.pipe(
-      S.annotateKey({ description: "The secret is not set, or is shorter than 32 characters" })
+      S.annotateKey({ description: `The secret is not set, or is shorter than ${minimumSecretLength} characters` })
     )
   },
   $I.annoteError<BetterAuthConfigError>("BetterAuthConfigError", {
@@ -115,7 +120,7 @@ export class BetterAuthConfigError extends S.TaggedError<BetterAuthConfigError, 
     return (
       `BETTER_AUTH_SECRET is ${BetterAuthConfigProblem.match(this.problem, {
         missingSecret: () => "not set",
-        shortSecret: () => "shorter than 32 characters"
+        shortSecret: () => `shorter than ${minimumSecretLength} characters`
       })}. ` + "Set it with `wrangler secret put BETTER_AUTH_SECRET` (a value from `openssl rand -base64 32`)."
     )
   }
