@@ -63,10 +63,10 @@ Edit/Write hooks.
 
 ## Step 5, where it stands
 
-`sortTailwindcss` is in `.oxfmtrc.json` with `packages/ui/src/theme.css` as its stylesheet and `cn` and `cva` as
+`sortTailwindcss` is in `.oxfmtrc.json` with `packages/foundation/ui-system/ui/src/theme.css` as its stylesheet and `cn` and `cva` as
 functions. `bun run format:check` passes with no own file rewritten. The nine copied components it would have
 rewritten (combobox, three of the data grid, faceted, file-upload, navigation-menu, sticky-table, table) are held by
-an override that turns the option off for `packages/ui/src/components/**`. Tried on a screen and on a `cn(...)` call:
+an override that turns the option off for `packages/foundation/ui-system/ui/src/components/**`. Tried on a screen and on a `cn(...)` call:
 with two classes swapped `format:check` named the file, and `bun run format` put them back. The stylesheet's path moves
 with the kit (#205): whichever of the two merges second changes the path in `.oxfmtrc.json` and its override.
 
