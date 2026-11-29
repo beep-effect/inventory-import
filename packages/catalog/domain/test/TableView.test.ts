@@ -11,7 +11,7 @@ import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
 import * as S from "effect/Schema"
-import { checkCommand, readByRules } from "../src/Assistant/TableView.rules.ts"
+import { checkCommand, readByRules } from "@inventory/catalog-domain/Assistant/TableView.rules"
 import {
   ViewChange,
   ViewCommand,

@@ -32,7 +32,7 @@ import { AlreadyImported } from "@inventory/catalog-contract/Import/Import.rejec
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { DraftEvent, settled } from "../src/Draft.state.ts"
 import type { RowChanges } from "../src/Draft.state.ts"
-import { giveView, importTable, importView, importViewShown } from "../src/Imports.atoms.ts"
+import { giveView, importTable, importView, importViewShown } from "@inventory/catalog-web/Imports"
 import {
   draftEvents,
   draftOf,

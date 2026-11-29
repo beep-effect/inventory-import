@@ -27,8 +27,8 @@ import {
   questionRows,
   recheckLine,
   reviewJobs
-} from "../../../../../../packages/review/test/fixtures/jobs.ts"
-import type { JobReview } from "../../../../../../packages/review/test/fixtures/jobs.ts"
+} from "@inventory/review/fixtures/jobs"
+import type { JobReview } from "@inventory/review/fixtures/jobs"
 
 /** The two views of the jobs page: the jobs themselves, or the questions they wait on. */
 const View = S.Literals(["jobs", "questions"])

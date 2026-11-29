@@ -4,7 +4,7 @@
  *
  * @packageDocumentation
  */
-import { ReviewWords } from "@inventory/review/ReviewTypes"
+import { ReviewWords } from "./ReviewRegion.schema.ts"
 
 /** The words when the caller gives none. */
 export const defaultReviewWords: ReviewWords = ReviewWords.make({})
