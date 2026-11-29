@@ -154,15 +154,18 @@ export const takeBackOf = (deps: ImportStoreKit & Pick<ImportReads, "findBatches
   const takeBack = Effect.fn("Imports.takeBack")(function* (write: TakeBackWrite): Effect.fn.Return<TookBack, D1Error> {
     const audit = lineOf(write.audit)
     const confirms = write.confirms
-    const scope = {
-      org: audit.org,
-      actor: audit.actor,
-      name: audit.name,
-      id: write.draft,
-      takeBack: write.takeBack,
-      confirms,
-      at: audit.at
-    }
+    const scope = TakeBackScope.make(
+      {
+        org: audit.org,
+        actor: audit.actor,
+        name: audit.name,
+        id: write.draft,
+        takeBack: write.takeBack,
+        confirms,
+        at: audit.at
+      },
+      { disableChecks: true }
+    )
     // One restore pass per confirm asked for (at most 10): enough for an item each of them replaced in turn.
     const passes = A.flatMap(A.range(1, Math.min(Math.max(confirms.length, 1), 10)), () => [
       flagRestorable(scope),
@@ -187,7 +190,7 @@ export const takeBackOf = (deps: ImportStoreKit & Pick<ImportReads, "findBatches
       importId: string,
       organizationId: OrganizationId
     ): Effect.fn.Return<ReadonlyArray<ImportEvent>, S.SchemaError | SqlError.SqlError> {
-      const confirms = yield* findBatches({ org: organizationId, id: importId })
+      const confirms = yield* findBatches(Scope.make({ org: organizationId, id: importId }, { disableChecks: true }))
       // One take-back can reverse several confirms of the import. It is one event, and its numbers are the sums
       // over every confirm it reversed, so "removed" is every item that take-back removed, not the last confirm's.
       const sameTakeBack = (row: (typeof confirms)[number]) =>
@@ -276,7 +279,7 @@ export const takeBackOf = (deps: ImportStoreKit & Pick<ImportReads, "findBatches
       importId: string,
       organizationId: OrganizationId
     ): Effect.fn.Return<TakeBackState, D1Error> {
-      const scope = { org: organizationId, id: importId }
+      const scope = Scope.make({ org: organizationId, id: importId }, { disableChecks: true })
       const [confirms, removable, restorable, changed, kept] = yield* batch([
         confirmsInForce(scope),
         removableCount(scope),

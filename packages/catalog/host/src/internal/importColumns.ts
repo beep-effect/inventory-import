@@ -147,7 +147,7 @@ export const columnsOf = (
       // batch write nothing, and the match is worked out again, at most `draftTries` times (then `busy`).
       const attempt = (triesLeft: number): Effect.Effect<ChoicesSaved> =>
         Effect.gen(function* () {
-          const found = yield* findDraft({ org, id: draft.id })
+          const found = yield* findDraft(Scope.make({ org, id: draft.id }, { disableChecks: true }))
           if (O.isNone(found) || found.value.status !== "open") return "closed" as const
           const current = found.value
           const before = yield* S.decodeEffect(ChoicesJson)(current.choicesJson)
@@ -221,7 +221,7 @@ export const columnsOf = (
       ReadonlyArray<{ readonly rowNumber: number; readonly part: number }>,
       S.SchemaError | SqlError.SqlError
     > {
-      return yield* findCreatedRows({ org: organizationId, id: importId })
+      return yield* findCreatedRows(Scope.make({ org: organizationId, id: importId }, { disableChecks: true }))
     }, Effect.orDie)
   )
 

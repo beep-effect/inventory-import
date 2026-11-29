@@ -57,19 +57,24 @@ export const removingOf = (
     Effect.fn("Imports.remove")(function* (draft: Draft, actor: Member): Effect.fn.Return<boolean, D1Error> {
       const at = yield* now
       const activity = yield* random.uuidV4()
-      const scope = { org: actor.organizationId, id: draft.id }
+      const scope = Scope.make({ org: actor.organizationId, id: draft.id }, { disableChecks: true })
       const rows = `${draft.rowCount} ${draft.rowCount === 1 ? "row" : "rows"}`
       // Every statement checks the same thing, so a retry, a second tab or a confirm landing in between writes
       // nothing twice and never deletes an import whose items are in the system. D1 has no interactive transaction,
       // so the audit line is written first, while the check can still be true, and the import last.
       const answers = yield* batch([
-        removedLine({
-          ...acting(actor),
-          id: draft.id,
-          activity,
-          detail: `${draft.fileName}: ${rows}, ${O.isNone(draft.importedAt) ? "nothing had been imported" : "every item it created had been taken back"}`,
-          at
-        }),
+        removedLine(
+          RemoveRequest.make(
+            {
+              ...acting(actor),
+              id: draft.id,
+              activity,
+              detail: `${draft.fileName}: ${rows}, ${O.isNone(draft.importedAt) ? "nothing had been imported" : "every item it created had been taken back"}`,
+              at
+            },
+            { disableChecks: true }
+          )
+        ),
         removeFrom(sql`importSuggestion`)(scope),
         removeFrom(sql`importDecision`)(scope),
         removeFrom(sql`importChunk`)(scope),

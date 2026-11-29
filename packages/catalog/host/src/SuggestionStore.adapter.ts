@@ -36,25 +36,27 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 // A suggestion as its table's columns hold it; `suggestionFromStored` reads it and `suggestionToStored` writes it.
 const noRowId = "" as const
-const Stored = S.Struct({
-  id: SuggestionId,
-  kind: SuggestionKind,
-  rowId: S.Union([RowId, S.Literal("")]).pipe(
-    S.decodeTo(RowId.pipe(S.toType, S.Option), {
-      decode: SchemaGetter.transform((id) => (Str.isEmpty(id) ? O.none() : O.some(id))),
-      encode: SchemaGetter.transform(O.match({ onNone: () => noRowId, onSome: identity }))
-    })
-  ),
-  rowNumber: S.OptionFromNullOr(S.Int),
-  field: Field,
-  from: S.String,
-  to: S.String,
-  column: S.OptionFromNullOr(S.Int),
-  by: SuggestionByKind,
-  model: S.OptionFromNullOr(S.String),
-  confidence: LiteralKit(["medium", "low"]),
-  basis: S.String
-}).annotate({ description: "A suggestion as its table holds it: the row id is empty, not null, for a column" })
+class Stored extends S.Opaque<Stored, { readonly brand: unique symbol }>()(
+  S.Struct({
+    id: SuggestionId,
+    kind: SuggestionKind,
+    rowId: S.Union([RowId, S.Literal("")]).pipe(
+      S.decodeTo(RowId.pipe(S.toType, S.Option), {
+        decode: SchemaGetter.transform((id) => (Str.isEmpty(id) ? O.none() : O.some(id))),
+        encode: SchemaGetter.transform(O.match({ onNone: () => noRowId, onSome: identity }))
+      })
+    ),
+    rowNumber: S.OptionFromNullOr(S.Int),
+    field: Field,
+    from: S.String,
+    to: S.String,
+    column: S.OptionFromNullOr(S.Int),
+    by: SuggestionByKind,
+    model: S.OptionFromNullOr(S.String),
+    confidence: LiteralKit(["medium", "low"]),
+    basis: S.String
+  }).annotate({ description: "A suggestion as its table holds it: the row id is empty, not null, for a column" })
+) {}
 
 /** `SuggestionStore` on D1. */
 export const SuggestionStoreD1 = Layer.effect(
@@ -134,7 +136,7 @@ export const SuggestionStoreD1 = Layer.effect(
             importId: write.draft,
             actor: audit.actor,
             at: audit.at,
-            row: suggestionToStored(suggestion)
+            row: Stored.make(suggestionToStored(suggestion), { disableChecks: true })
           })
         )
       ])

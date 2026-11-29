@@ -122,26 +122,46 @@ const Totals = S.Array(
     costMax: S.NullOr(S.Finite)
   })
 ).annotate({ description: "How many items there are, and the lowest and highest quantity and price (cents)" })
-const PageRequest = S.Struct({ org: OrganizationId, perPage: S.Int, offset: S.Int }).annotate({
-  description: "Which organization's items, and which slice of them"
-})
-const AsTypedRequest = S.Struct({ org: OrganizationId, phrases: StringList }).annotate({
-  description: "The search words long enough to be read as typos, each as one FTS5 string, as one JSON list"
-})
-const AsTyped = S.Struct({ phrase: S.String, found: S.BooleanFromBit }).annotate({
-  description: "Whether the organization's items hold this search word as typed"
-})
+class PageRequest extends S.Opaque<PageRequest, { readonly brand: unique symbol }>()(
+  S.Struct({ org: OrganizationId, perPage: S.Int, offset: S.Int }).annotate({
+    description: "Which organization's items, and which slice of them"
+  })
+) {}
+class AsTypedRequest extends S.Opaque<AsTypedRequest, { readonly brand: unique symbol }>()(
+  S.Struct({ org: OrganizationId, phrases: StringList }).annotate({
+    description: "The search words long enough to be read as typos, each as one FTS5 string, as one JSON list"
+  })
+) {}
+class AsTyped extends S.Opaque<AsTyped, { readonly brand: unique symbol }>()(
+  S.Struct({ phrase: S.String, found: S.BooleanFromBit }).annotate({
+    description: "Whether the organization's items hold this search word as typed"
+  })
+) {}
 
 // The values an edit compares with what is stored.
-const EditRequest = S.Struct({
-  org: OrganizationId,
-  actor: MemberId,
-  name: S.String,
-  id: S.String,
-  activity: S.String,
-  at: D1Instant,
-  edit: ItemEdit
-}).annotate({ description: "One edit of one item, by whom, with the revision it was made on" })
+export class EditRequest extends S.Opaque<EditRequest, { readonly brand: unique symbol }>()(
+  S.Struct({
+    org: OrganizationId,
+    actor: MemberId,
+    name: S.String,
+    id: S.String,
+    activity: S.String,
+    at: D1Instant,
+    edit: ItemEdit
+  }).annotate({ description: "One edit of one item, by whom, with the revision it was made on" })
+) {}
+
+export declare namespace EditRequest {
+  export interface Encoded {
+    readonly org: OrganizationId.Encoded
+    readonly actor: MemberId.Encoded
+    readonly name: string
+    readonly id: string
+    readonly activity: string
+    readonly at: D1Instant.Encoded
+    readonly edit: ItemEdit.Encoded
+  }
+}
 
 /** `ItemStore` on D1: the page, the facets and the guarded edit, each statement as it was. */
 export const ItemStoreD1 = Layer.effect(
@@ -416,7 +436,9 @@ export const ItemStoreD1 = Layer.effect(
       const words = searchWords(search)
       const checks = wordsToCheck(words)
       if (!A.isReadonlyArrayNonEmpty(checks)) return plan({ words, found: [] })
-      const answers = yield* asTyped({ org: organizationId, phrases: A.map(checks, phrase) })
+      const answers = yield* asTyped(
+        AsTypedRequest.make({ org: organizationId, phrases: A.map(checks, phrase) }, { disableChecks: true })
+      )
       const found = A.filter(checks, (word) =>
         A.some(answers, (answer) => answer.found && answer.phrase === phrase(word))
       )
@@ -451,7 +473,10 @@ export const ItemStoreD1 = Layer.effect(
       const offset = (query.page - 1) * query.perPage
       // One batch, so the page and the count describe the same moment.
       const [data, count] = yield* batch([
-        pageRows(narrowed, order)({ org: organizationId, perPage: query.perPage, offset }),
+        pageRows(
+          narrowed,
+          order
+        )(PageRequest.make({ org: organizationId, perPage: query.perPage, offset }, { disableChecks: true })),
         pageCount(narrowed)(organizationId)
       ])
       const total = yield* O.match(A.head(count), {
@@ -494,7 +519,7 @@ export const ItemStoreD1 = Layer.effect(
     const discontinuedDay = (edit: (typeof ItemEdit)["Encoded"]): string | null =>
       Stocking.guards.discontinued(edit.stocking) ? edit.stocking.on : null
     // True while the item is at the revision the edit was made on and holds something other than the edit says.
-    const editable = (r: typeof EditRequest.Encoded) => sql`EXISTS (SELECT 1 FROM item
+    const editable = (r: EditRequest.Encoded) => sql`EXISTS (SELECT 1 FROM item
       WHERE organizationId = ${r.org} AND id = ${r.id} AND revision = ${r.edit.revision}
         AND (name IS NOT ${r.edit.name} OR description IS NOT ${r.edit.description}
           OR category IS NOT ${r.edit.category} OR uom IS NOT ${r.edit.uom} OR unitCost IS NOT ${r.edit.unitCost}
@@ -539,7 +564,10 @@ export const ItemStoreD1 = Layer.effect(
     const edit = Effect.fn("Items.edit")(function* (actor: Member, id: string, change: ItemEdit) {
       const at = yield* DateTime.now
       const activity = yield* random.uuidV4()
-      const request = { org: actor.organizationId, actor: actor.id, name: actor.name, id, activity, at, edit: change }
+      const request = EditRequest.make(
+        { org: actor.organizationId, actor: actor.id, name: actor.name, id, activity, at, edit: change },
+        { disableChecks: true }
+      )
       const [, edited] = yield* batch([editedLine(request), editItem(request)])
       const written = A.head(edited)
       if (O.isSome(written)) return EditOutcome.cases.Edited.make({ item: storedItem(written.value) })

@@ -19,7 +19,7 @@ import type { ImportReads } from "./importReads.ts"
 
 /** The staged table and the stored decisions. */
 export const stagedOf = (deps: ImportStoreKit & Pick<ImportReads, "findChunks" | "findSaves" | "findDecisions">) => {
-  const { RowsJson, DecisionJson, findChunks, findSaves, findDecisions } = deps
+  const { Scope, RowsJson, DecisionJson, findChunks, findSaves, findDecisions } = deps
 
   // -- The staged file and its draft ---------------------------------------------------------------------
 
@@ -30,7 +30,7 @@ export const stagedOf = (deps: ImportStoreKit & Pick<ImportReads, "findChunks" |
       organizationId: OrganizationId
     ): Effect.fn.Return<StagedTable, S.SchemaError | SqlError.SqlError> {
       const head = yield* S.decodeEffect(StagedHeadJson)(draft.headJson)
-      const chunks = yield* findChunks({ org: organizationId, id: draft.id })
+      const chunks = yield* findChunks(Scope.make({ org: organizationId, id: draft.id }, { disableChecks: true }))
       const rows = yield* Effect.forEach(chunks, (chunk) => S.decodeEffect(RowsJson)(chunk.rowsJson), {
         concurrency: 1
       })
@@ -45,8 +45,8 @@ export const stagedOf = (deps: ImportStoreKit & Pick<ImportReads, "findChunks" |
       importId: string,
       organizationId: OrganizationId
     ): Effect.fn.Return<StoredDecisions, S.SchemaError | SqlError.SqlError> {
-      const saves = yield* findSaves({ org: organizationId, id: importId })
-      const rows = yield* findDecisions({ org: organizationId, id: importId })
+      const saves = yield* findSaves(Scope.make({ org: organizationId, id: importId }, { disableChecks: true }))
+      const rows = yield* findDecisions(Scope.make({ org: organizationId, id: importId }, { disableChecks: true }))
       const decoded = yield* Effect.forEach(
         rows,
         (row) =>
