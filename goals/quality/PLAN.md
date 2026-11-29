@@ -20,9 +20,11 @@ request of its own.
 | 4 | The prover reads a case's own `status` (a fourth patch) | a day or two | done (2026-11-29) |
 | 5 | The transitions say their claim, if the prover reads a helper | a day, after an experiment | done as "no" (2026-11-29) |
 | 6 | The five longest files split | several days, one file a pull request | done: 13 of 14 files split, `Terms.vocab.ts` left whole by his answer (2026-11-29) |
-| 7 | The review a person uses runs on the model | the exploration's moves 2 on: weeks | todo |
+| 7 | The review a person uses runs on the model | the exploration's moves 2 on: weeks | doing: graduated into [alchemy-domain-uptake](../alchemy-domain-uptake/PLAN.md) on 2026-11-26; closes when that goal is `done` |
 
-**Current blocker:** none. Step 6 is done: its last files were split in pull requests 115 (eight files) and 112. Step 7 is next.
+**Current blocker:** none of this goal's own. Step 6 is done: its last files were split in pull requests 115 (eight
+files) and 112. Step 7 is the goal alchemy-domain-uptake, whose move 3 another session is building (pull request 119
+on 2026-11-29); this goal builds nothing of it.
 
 ## What was done before this plan
 
@@ -166,6 +168,14 @@ its own goal (`goals/README.md` and the explorations' README say how), with move
 step when that goal is `done`. The brief's order starts "after he signs and the atoms goal is merged": both are his to
 confirm before move 2 opens.
 
+**Found, 2026-11-29.** The graduation is done. The goal [alchemy-domain-uptake](../alchemy-domain-uptake/SPEC.md) was
+written on 2026-11-26 with the brief's moves as its steps, and he signed the brief that day ("I've approved", the
+exploration's DECISIONS, "The brief is signed"). Its move 1 and move 2 are `done`, move 3 is `doing`, moves 4 to 10
+are `todo`. The atoms goal is not closed: [its plan](../atoms/PLAN.md) has step 11, the kit's batch 4, at `todo`,
+waiting on his answer about pieces no screen uses. Move 2 was built before it closed, so the brief's "and the atoms
+goal is merged" was not held to; nothing recorded says whether he waived it. This step is closed when that goal's
+SPEC says `done`, and nothing in it is built from this goal.
+
 ## His to decide
 
 Each is asked through `AskUserQuestion` when its step opens, and its answer written here.
@@ -183,7 +193,7 @@ openings as written; the agent recommended the same.
 | 4 | If the patch is larger than the third, is it still wanted? | Ask then, with the hour's finding |
 | 5 | The prover reads a helper and the lock does not: do the transitions move into helpers? (asked when found) | Leave them inline: one helper outside the lock would hold part of seven rules |
 | 6 | Is 1,000 lines the line, and does a test file count? | 1,000, tests not counted: a story file is long because the stories are many |
-| 7 | Is the brief signed, and is the atoms goal closed? | His alone |
+| 7 | Is the brief signed, and is the atoms goal closed? | His alone. Signed: his words of 2026-11-26 (step 7, "Found, 2026-11-29"). The atoms goal: not closed, step 11 open |
 
 **Answered, step 6 (2026-11-29).** "1,000, tests not counted": a source file past 1,000 lines is split and a test
 file is left; the agent recommended the same. And of `packages/catalog/web/test/support/draftWorld.ts`, which is
