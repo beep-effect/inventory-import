@@ -41,6 +41,7 @@
     "./Session": "./src/Actor/Session.middleware.ts",
     "./ImportAggregate": "./src/Import/Import.aggregate.ts",
     "./ImportRejection": "./src/Import/Import.rejection.ts",
+    "./ImportStatus": "./src/Import/ImportStatus.view.ts",
     "./ActCounted": "./src/Import/events/ActCounted.event.ts",
     "./GroupCounted": "./src/Import/events/GroupCounted.event.ts",
     "./ImportStaged": "./src/Import/events/ImportStaged.event.ts",
@@ -64,7 +65,9 @@
     "./UndoingGroup": "./src/Review/UndoingGroup.decision.ts",
     "./ReviewChange": "./src/Review/Change.schema.ts",
     "./Model": "./src/Catalog.model.ts",
-    "./Api": "./src/Catalog.api.ts"
+    "./Api": "./src/Catalog.api.ts",
+    "./MemberApi": "./src/CatalogMember.api.ts",
+    "./ServerApi": "./src/CatalogServer.api.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",

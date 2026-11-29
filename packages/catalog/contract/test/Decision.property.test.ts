@@ -7,7 +7,9 @@ import { assertTrue } from "@effect/vitest/utils"
 import {
   ConfirmRequest,
   decisionFromFlags,
+  decisionToFlags,
   DecisionDelta,
+  editsInFieldOrder,
   RowDecision,
   RowDecisionFlags,
   rowId,
@@ -19,6 +21,7 @@ import * as A from "effect/Array"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -105,6 +108,76 @@ describe("a row's decision", () => {
         const plain = yield* S.decodeEffect(RowDecision)(sent)
         const withJunk = yield* S.decodeEffect(RowDecision)({ ...sent, edits: { ...sent.edits, [junk]: value } })
         expect(withJunk).toEqual(plain)
+      }),
+    runs
+  )
+})
+
+// The model's `sameDecision` (`Rematch.rules.ts`) is this equivalence; the contract cannot import the model.
+const sameDecision = S.toEquivalence(RowDecision)
+const DecisionText = S.fromJsonString(RowDecision)
+const inFieldOrder = <Entry extends readonly [string, unknown]>(entries: ReadonlyArray<Entry>): ReadonlyArray<Entry> =>
+  A.flatMap(fields, (field) => A.filter(entries, ([name]) => name === field))
+
+describe("a row's typed values", () => {
+  it.effect.prop(
+    "typed in any order are the same decision and the same stored bytes, in the item's field order",
+    [Arbitrary.schema(RowDecision), Arbitrary.schema(S.Int.pipe(S.Array))],
+    ([decision, ranks]) =>
+      Effect.gen(function* () {
+        // The same values in another order: each entry ranked by a drawn number (ties, and the entries past the last
+        // number drawn, in the order they came).
+        const entries = R.toEntries(decision.edits)
+        const ranked = A.sort(
+          A.zip(ranks, entries),
+          Order.mapInput(Order.Number, ([rank]: readonly [number, readonly [string, string]]) => rank)
+        )
+        const shuffled = [...A.map(ranked, ([, entry]) => entry), ...A.drop(entries, ranks.length)]
+        const again: RowDecision = { ...decision, edits: R.fromEntries(shuffled) }
+        const backwards: RowDecision = { ...decision, edits: R.fromEntries(A.reverse(entries)) }
+        const text = yield* S.encodeEffect(DecisionText)(decision)
+        for (const other of [again, backwards]) {
+          expect(sameDecision(decision, other)).toBe(true)
+          const otherText = yield* S.encodeEffect(DecisionText)(other)
+          expect(otherText).toBe(text)
+        }
+        const written = decisionToFlags(backwards)
+        expect(R.toEntries(written.edits)).toEqual(inFieldOrder(entries))
+        expect(editsInFieldOrder(backwards.edits)).toEqual(inFieldOrder(entries))
+        // No value changes, and the text reads back as the same decision.
+        expect(written.edits).toEqual(decision.edits)
+        const readBack = yield* S.decodeEffect(DecisionText)(text)
+        expect(sameDecision(readBack, decision)).toBe(true)
+      }),
+    runs
+  )
+
+  it.effect("stored in the order typed still read, and are written in field order at the next save", () =>
+    Effect.gen(function* () {
+      const stored = '{"edits":{"unitCost":"4.58","name":"Steel Tube 1in"}}'
+      const read = yield* S.decodeEffect(DecisionText)(stored)
+      expect(read.edits).toEqual({ name: "Steel Tube 1in", unitCost: "4.58" })
+      const saved = yield* S.encodeEffect(DecisionText)(read)
+      expect(saved).toBe('{"edits":{"name":"Steel Tube 1in","unitCost":"4.58"}}')
+    })
+  )
+
+  it.effect.prop(
+    "leave the accepted and the undone fields in the order they were pressed in: another order is another decision",
+    [Arbitrary.schema(RowDecision)],
+    ([decision]) =>
+      Effect.gen(function* () {
+        const written = decisionToFlags(decision)
+        expect(written.accepted).toEqual(decision.accepted)
+        expect(written.reverted).toEqual(decision.reverted)
+        for (const list of ["accepted", "reverted"] as const) {
+          if (decision[list].length < 2) continue
+          const turned: RowDecision = { ...decision, [list]: A.reverse(decision[list]) }
+          expect(sameDecision(decision, turned)).toBe(false)
+          const turnedText = yield* S.encodeEffect(DecisionText)(turned)
+          const text = yield* S.encodeEffect(DecisionText)(decision)
+          expect(turnedText).not.toBe(text)
+        }
       }),
     runs
   )

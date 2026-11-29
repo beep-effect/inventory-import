@@ -190,6 +190,16 @@ command written in its aggregate's file, [module-taxonomy](../module-taxonomy/BR
 of 2026-11-28, "Taxonomy for where, domain brief for what", under "Answered" in [DECISIONS](DECISIONS.md)). The
 sketches are not redrawn.
 
+**Four names added on 2026-11-29** (his answer "All four as named", under "Answered" in [DECISIONS](DECISIONS.md)),
+each keeping one block to one job:
+
+- `TakeBackItems`, a second saga with its policy, for the take-back's walk over the items a confirm wrote. One saga
+  key is one run, so the walk cannot share the saga keyed by the confirm.
+- `ImportBatches`, a projection for the confirm's and the take-back's D1 batches, apart from `DraftRows`: a `version`
+  bump of `DraftRows` never runs a confirm's batch again.
+- `TakeBackPreview`, a query for what a take-back would do now, apart from `ImportResultCounts`.
+- A model's address: `/api/model/<model>/member`, with usage's moved under it.
+
 ### The review, in the shape Verify proves
 
 Three aggregates, four decisions and eleven commands: the import's seven (`StageImport`, `MatchColumn`,

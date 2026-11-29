@@ -21,10 +21,19 @@ import { EveryoneStillIn } from "./session.ts"
 /** Both halves of the model's session, which a client here is given and so no longer needs. */
 type Halves = Session | RpcMiddleware.ForClient<Session>
 
+/**
+ * What a session given outright says of itself in its log lines. It is a string the Layer carries when it runs, so
+ * it is still in a bundle after minifying, where the site's production identity check finds it
+ * (apps/inventory/scripts/production-identity-markers.mjs); the same words are in the catalog model's `sessionAs`.
+ */
+const givenByATest = "session given by a test, with no sign-in"
+
 /** The model's session as one member: every call it serves is theirs, and the client's half adds nothing. */
 export const sessionOf = (actor: Actor) =>
   Layer.merge(
-    Layer.succeed(Session, (effect) => Effect.provideService(effect, CurrentActor, actor)),
+    Layer.succeed(Session, (effect) =>
+      Effect.provideService(effect, CurrentActor, actor).pipe(Effect.annotateLogs("session", givenByATest))
+    ),
     SessionSaidPerCall
   )
 

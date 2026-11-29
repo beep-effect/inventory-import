@@ -5,7 +5,12 @@
 // from before Domain version 0. What it does not hold: the Durable Objects host, a missing workflow engine (the memory
 // host brings its own) and the classes a deploy declares (the harness test's).
 import * as Domain from "@alchemy.run/domain"
-import { DefinitionError, LazyViewNeedsOneSource, WriterKeyMismatch } from "@alchemy.run/domain/DefinitionError"
+import {
+  DefinitionError,
+  LazyViewNeedsOneSource,
+  UnvalidatedRead,
+  WriterKeyMismatch
+} from "@alchemy.run/domain/DefinitionError"
 import { describe, expect, it } from "@effect/vitest"
 import { Allowance } from "@inventory/usage-model/Allowance"
 import * as CallTaken from "@inventory/usage-model/CallTaken"
@@ -90,6 +95,30 @@ class LazyTrial extends Domain.Model(
   { description: "Trial: a model that names a view keyed otherwise than its source as lazy" }
 ) {}
 
+/** A trial refusal, so a view has something to refuse a read with. */
+class DayRefused extends Domain.Rejection("DayRefused", {}, { description: "Trial: a read of the day refused" }) {}
+
+/** A trial view that declares `rejects`: its reads are guarded, so it needs its `toLayer(validate)`. */
+class GuardedDay extends Domain.View(
+  "GuardedDay",
+  {
+    from: [Allowance],
+    key: Allowance,
+    rejects: [DayRefused],
+    state: S.Struct({ taken: S.Int }),
+    initial: { taken: 0 },
+    evolve: { CallTaken: (state) => ({ taken: state.taken + 1 }) }
+  },
+  { description: "Trial: a view that may refuse a read" }
+) {}
+
+/** A trial model hosted without its guarded view's validating Layer: the mistake the build refuses. */
+class GuardedTrial extends Domain.Model(
+  "GuardedTrial",
+  { aggregates: [Allowance], views: [GuardedDay] },
+  { description: "Trial: a model whose guarded view is hosted with no validate" }
+) {}
+
 describe("the model's Worker, put together in memory", () => {
   it.effect(
     "builds every model it hosts and serves each of their Apis",
@@ -114,6 +143,32 @@ describe("the model's Worker, put together in memory", () => {
       expect(
         O.exists(defect, (error) => error instanceof DefinitionError && error.reason instanceof WriterKeyMismatch)
       ).toBe(true)
+    })
+  )
+
+  it.effect(
+    "dies UnvalidatedRead when a view that declares rejects is hosted without its validating Layer",
+    Effect.fnUntraced(function* () {
+      // The types refuse this first: `layer` asks for the view's validator among its handlers, and `Layer.empty`
+      // provides none. Only that one argument is loosened, to reach what the build does when the types are got round;
+      // the directive also holds the type-check's half, since it fails once the argument is accepted.
+      // @ts-expect-error GuardedDay's validating Layer is left out on purpose
+      const unvalidated = GuardedTrial.layer(Layer.empty)
+      const exit = yield* unvalidated.pipe(Layer.provide(Domain.InMemory), Layer.build, Effect.scoped, Effect.exit)
+      // Building the Layer dies, before any read is made: the printed Cause says what to provide.
+      expect(whyOf(exit)).toContain("GuardedDay declares middleware or rejects, so it needs its Layer")
+      const defect = Exit.findDefect(exit).pipe(Result.getSuccess)
+      expect(
+        O.exists(defect, (error) => error instanceof DefinitionError && error.reason instanceof UnvalidatedRead)
+      ).toBe(true)
+      // The same model with the view's `validate` provided builds.
+      const validated = yield* GuardedTrial.layer(GuardedDay.toLayer(Effect.succeed(() => Effect.void))).pipe(
+        Layer.provide(Domain.InMemory),
+        Layer.build,
+        Effect.scoped,
+        Effect.exit
+      )
+      expect(whyOf(validated)).toBe("built")
     })
   )
 })

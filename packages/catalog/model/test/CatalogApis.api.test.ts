@@ -1,0 +1,251 @@
+// The catalog's two Apis in process, through the `Session` middleware every command names, on the memory host: what a
+// member's browser may send (`CatalogMemberApi`) and what only the server sends (`CatalogServerApi`). Each command is
+// on exactly one of the two; a command of the server's is not a call a member's client has; and every command of
+// either, sent by nobody, by a viewer and by a member of another organization, is refused with nothing committed, as
+// `CatalogApi.api.test.ts` shows for the whole model. Said plainly: a test of each served call, not a proof.
+//
+// The one thing not to break: the cases are the Apis' own lists. A command either Api serves with no case here fails
+// by name, and so does a command of the model that neither serves or both do.
+import * as InMemory from "@alchemy.run/domain/InMemory"
+import { describe, expect, it } from "@effect/vitest"
+import { ImportId, RowId } from "@inventory/catalog-contract/Ids"
+import { NotSignedIn } from "@inventory/kernel/AccessError"
+import * as A from "effect/Array"
+import * as Context from "effect/Context"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as Order from "effect/Order"
+import * as R from "effect/Record"
+import * as S from "effect/Schema"
+import type { Actor } from "../src/Actor/Actor.context.ts"
+import type { Session } from "../src/Actor/Session.middleware.ts"
+import { Catalog } from "../src/Catalog.model.ts"
+import { CatalogMemberApi } from "../src/CatalogMember.api.ts"
+import { CatalogServerApi } from "../src/CatalogServer.api.ts"
+import { ImportNotFound, NoImportThere, NotPermitted } from "../src/Import/Import.rejection.ts"
+import { noLevel } from "../src/Row/Level.schema.ts"
+import { CatalogHandlersAnyone, noSession, sessionAs } from "./session.ts"
+
+const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
+const row = RowId.make("row-2")
+const ana: Actor = { organizationId: "org_prairie", memberId: "ana", role: "editor" }
+const priya: Actor = { organizationId: "org_prairie", memberId: "priya", role: "viewer" }
+// An admin of the second organization: a role is no key to another organization's imports.
+const elena: Actor = { organizationId: "org_northline", memberId: "elena", role: "admin" }
+
+/** A member's client, and the server's, as a caller holds each. */
+type Member = Context.Service.Shape<typeof CatalogMemberApi.Client>
+type Server = Context.Service.Shape<typeof CatalogServerApi.Client>
+
+/** What a refusal says, as plain data a test compares; anything else is left as it came, so a diff shows it whole. */
+const told = (refusal: unknown): unknown =>
+  S.is(NotPermitted)(refusal)
+    ? { refused: refusal._tag, required: refusal.required }
+    : S.is(ImportNotFound)(refusal)
+      ? { refused: refusal._tag, reason: refusal.reason }
+      : S.is(NotSignedIn)(refusal)
+        ? { refused: refusal._tag }
+        : refusal
+
+/** A call's answer as data: what it was refused with, or that it was taken. */
+const answer = <A, E>(call: Effect.Effect<A, E>): Effect.Effect<unknown> =>
+  Effect.match(call, { onFailure: told, onSuccess: () => "accepted" })
+
+/** One call of each command a member's browser may send, on the import `ana` staged. */
+const memberCases: Readonly<Record<string, (client: Member) => Effect.Effect<unknown>>> = {
+  MatchColumn: (client) => answer(client.MatchColumn({ importId, columns: "sku: A", saw: 0, opening: 0 })),
+  ReopenImport: (client) => answer(client.ReopenImport({ importId, seen: 0 })),
+  DecideRow: (client) =>
+    answer(
+      client.DecideRow({
+        importId,
+        row,
+        step: "s1",
+        sawGroup: 0,
+        covered: false,
+        asItReads: false,
+        opening: 0,
+        saw: 0,
+        sawUndone: 0,
+        flags: '{"out":true}',
+        madeOn: 0,
+        label: "Decide"
+      })
+    ),
+  UndoRowStep: (client) =>
+    answer(
+      client.UndoRowStep({
+        importId,
+        row,
+        undo: 1,
+        step: "s2",
+        sawGroup: 0,
+        covered: false,
+        madeOn: 0,
+        sawUndone: 0,
+        opening: 0,
+        next: noLevel,
+        below: ""
+      })
+    ),
+  DecideGroup: (client) =>
+    answer(
+      client.DecideGroup({
+        importId,
+        step: "g1",
+        opening: 0,
+        seen: 0,
+        madeOn: 0,
+        patch: '{"accept":"unit"}',
+        rows: "row-2,row-3",
+        count: 2,
+        label: "2 fixes accepted"
+      })
+    ),
+  UndoGroup: (client) => answer(client.UndoGroup({ importId, step: "g1", undo: 1, opening: 0, seen: 0 }))
+}
+
+/** One call of each command only the server sends, on the same import. */
+const serverCases: Readonly<Record<string, (client: Server) => Effect.Effect<unknown>>> = {
+  StageImport: (client) => answer(client.StageImport({ importId, rows: 3, columns: "by heading" })),
+  ConfirmImport: (client) =>
+    answer(
+      client.ConfirmImport({
+        importId,
+        seen: 0,
+        planAt: 0,
+        shown: "plan",
+        plan: "plan",
+        created: 3,
+        updated: 0,
+        already: 0,
+        notImported: 0
+      })
+    ),
+  TakeBackImport: (client) => answer(client.TakeBackImport({ importId, seen: 0, kept: 0, keptReplaced: 0 })),
+  RemoveImport: (client) => answer(client.RemoveImport({ importId, seen: 0 })),
+  RecordSuggestion: (client) => answer(client.RecordSuggestion({ importId }))
+}
+
+/** The tags of the commands an Api or the model holds, in one order. */
+const tagsOf = (commands: ReadonlyArray<{ readonly tag: string }>): ReadonlyArray<string> =>
+  A.sort(
+    A.map(commands, (command) => command.tag),
+    Order.String
+  )
+
+/**
+ * The model on a memory host of its own, and the record of every event a command committed. `clientsAs` builds a
+ * client of each Api over it whose every call runs through `session`, as a Worker builds one per request.
+ */
+const hosted = Effect.gen(function* () {
+  const memory = InMemory.make()
+  const model = yield* Layer.build(Catalog.layer(CatalogHandlersAnyone).pipe(Layer.provide(memory.layer)))
+  const clientsAs = Effect.fnUntraced(function* (session: Layer.Layer<Session>) {
+    const over = Layer.merge(session, Layer.succeedContext(model))
+    const member = yield* Layer.build(CatalogMemberApi.layerClientInProcess.pipe(Layer.provide(over)))
+    const server = yield* Layer.build(CatalogServerApi.layerClientInProcess.pipe(Layer.provide(over)))
+    return {
+      member: Context.get(member, CatalogMemberApi.Client),
+      server: Context.get(server, CatalogServerApi.Client)
+    }
+  })
+  return { clientsAs, control: memory.control }
+})
+
+/**
+ * Sends every case as `caller`, each through the Api that serves it, after the server staged the import as `ana`, and
+ * gives each one's answer and how many events were committed once it was staged and once every case had been sent.
+ */
+const answersOf = Effect.fnUntraced(function* (caller: Layer.Layer<Session>) {
+  const { clientsAs, control } = yield* hosted
+  const asAna = yield* clientsAs(sessionAs(ana))
+  yield* asAna.server.StageImport({ importId, rows: 3, columns: "by heading" })
+  const staged = control.commits.length
+  const { member, server } = yield* clientsAs(caller)
+  const byMember = yield* Effect.forEach(
+    R.toEntries(memberCases),
+    ([name, send]) => Effect.map(send(member), (said) => [name, said] as const),
+    { concurrency: 1 }
+  )
+  const byServer = yield* Effect.forEach(
+    R.toEntries(serverCases),
+    ([name, send]) => Effect.map(send(server), (said) => [name, said] as const),
+    { concurrency: 1 }
+  )
+  return {
+    member: R.fromEntries(byMember),
+    server: R.fromEntries(byServer),
+    staged,
+    after: control.commits.length
+  }
+}, Effect.scoped)
+
+describe("CatalogMemberApi and CatalogServerApi, served in process through Session", () => {
+  it("each command of the model is on exactly one of the two, and only a member's serves a read", () => {
+    expect(tagsOf(CatalogMemberApi.commands)).toEqual(A.sort(R.keys(memberCases), Order.String))
+    expect(tagsOf(CatalogServerApi.commands)).toEqual(A.sort(R.keys(serverCases), Order.String))
+    expect(A.intersection(tagsOf(CatalogMemberApi.commands), tagsOf(CatalogServerApi.commands))).toEqual([])
+    expect(tagsOf([...CatalogMemberApi.commands, ...CatalogServerApi.commands])).toEqual(tagsOf(Catalog.commands))
+    // The one read is the member's view of an import's status (`ImportStatus.api.test.ts`).
+    expect(A.dedupe(A.map(CatalogMemberApi.serves, (served) => served.kind))).toEqual(["Command", "View"])
+    expect(A.dedupe(A.map(CatalogServerApi.serves, (served) => served.kind))).toEqual(["Command"])
+  })
+
+  it.effect("a member's client has no call for a command only the server sends, and the server's has it", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const { clientsAs, control } = yield* hosted
+        const { member, server } = yield* clientsAs(sessionAs(ana))
+        expect(A.filter(R.keys(serverCases), (name) => name in member)).toEqual([])
+        expect(A.filter(R.keys(memberCases), (name) => name in server)).toEqual([])
+        // @ts-expect-error a confirm is the server's to send: a member's client does not hold it
+        expect(member.ConfirmImport).toBeUndefined()
+        // @ts-expect-error so is a take-back
+        expect(member.TakeBackImport).toBeUndefined()
+        // @ts-expect-error and a removal
+        expect(member.RemoveImport).toBeUndefined()
+        // @ts-expect-error and a staging
+        expect(member.StageImport).toBeUndefined()
+        // @ts-expect-error and a suggestion
+        expect(member.RecordSuggestion).toBeUndefined()
+        // Through the server's Api the staging is taken, and the session names who acts.
+        yield* server.StageImport({ importId, rows: 3, columns: "by heading" })
+        expect(control.commits).toEqual([{ aggregate: "Import", id: importId, index: 0 }])
+        // And a member's own call reaches the same import: the match is taken.
+        const matched = yield* answer(member.MatchColumn({ importId, columns: "sku: A", saw: 0, opening: 0 }))
+        expect(matched).toBe("accepted")
+        expect(control.commits.length).toBe(2)
+      })
+    )
+  )
+
+  it.effect("with no session every command of either Api is refused NotSignedIn, and nothing is committed", () =>
+    Effect.gen(function* () {
+      const { member, server, staged, after } = yield* answersOf(noSession)
+      expect(member).toEqual(R.map(memberCases, () => ({ refused: "NotSignedIn" })))
+      expect(server).toEqual(R.map(serverCases, () => ({ refused: "NotSignedIn" })))
+      expect(after).toBe(staged)
+    })
+  )
+
+  it.effect("a viewer is refused every command of either Api NotPermitted, naming the editor role", () =>
+    Effect.gen(function* () {
+      const { member, server, staged, after } = yield* answersOf(sessionAs(priya))
+      expect(member).toEqual(R.map(memberCases, () => ({ refused: "NotPermitted", required: "editor" })))
+      expect(server).toEqual(R.map(serverCases, () => ({ refused: "NotPermitted", required: "editor" })))
+      expect(after).toBe(staged)
+    })
+  )
+
+  it.effect(
+    "a member of another organization is answered every command of either Api as for an import that does not exist",
+    () =>
+      Effect.gen(function* () {
+        const { member, server, staged, after } = yield* answersOf(sessionAs(elena))
+        expect(member).toEqual(R.map(memberCases, () => ({ refused: "ImportNotFound", reason: NoImportThere })))
+        expect(server).toEqual(R.map(serverCases, () => ({ refused: "ImportNotFound", reason: NoImportThere })))
+        expect(after).toBe(staged)
+      })
+  )
+})

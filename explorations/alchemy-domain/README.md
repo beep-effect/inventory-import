@@ -42,6 +42,8 @@ under it:
    of what was read, and where every exported name is covered.
 7. [The library at e1c3e6d](research/08-the-library-at-e1c3e6d.md): every block as it is installed now, with its
    signature, limits and source lines, and what moved since the concept pages. Newer than they are where they differ.
+8. [Move 3, read against the code](research/09-move-3-against-the-code.md): the 72 items of the uptake goal's
+   third move as the code stood on 2026-11-29, in build layers, with the questions that are Benjamin's.
 
 ## What was read
 

@@ -1,0 +1,26 @@
+// What a member's browser may send to the catalog's model: the acts of the Review and Match steps, each on one
+// import, and what it may read: one import's status and place, `ImportStatus` (the stream and the queries join this
+// list as move 3 builds them).
+// Confirm, Take back and Remove are not here: each stays an `/api/v1` endpoint of the site whose handler reads D1
+// first and then sends the command through `CatalogServerApi` (Benjamin, 2026-11-29). Every kind is listed, since a
+// kind left out is served whole (`@alchemy.run/domain/src/Api.ts:74-93`). The one thing not to break: no command whose
+// input the server works out from what is stored (a staging, a confirm, a take-back, a removal, a suggestion) is on
+// this Api, so a crafted request from a browser never sends one.
+import * as Domain from "@alchemy.run/domain"
+import { Catalog } from "./Catalog.model.ts"
+
+/** A member's Api over the catalog's model: the review's acts, a column's match, a reopening, and an import's status. */
+export class CatalogMemberApi extends Domain.Api(
+  "CatalogMemberApi",
+  {
+    model: Catalog,
+    commands: ["MatchColumn", "ReopenImport", "DecideRow", "UndoRowStep", "DecideGroup", "UndoGroup"],
+    views: ["ImportStatus"],
+    streams: [],
+    queries: []
+  },
+  {
+    description:
+      "What a member may send to the catalog's model, and read of it: a column's match, a decision on a row or a group of rows, its undo, the reopening of a closed import, and one import's status"
+  }
+) {}
