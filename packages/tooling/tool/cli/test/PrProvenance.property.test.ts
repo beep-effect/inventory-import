@@ -1,0 +1,89 @@
+import { expect, it, prop } from "@effect/vitest"
+import * as Arbitrary from "effect/Arbitrary"
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+import { findFooter, readTwin, renderFooter, spliceFooter } from "../src/commands/Pr/Provenance.rules.ts"
+import {
+  Footer,
+  Harness,
+  Packet,
+  PacketRoot,
+  Place,
+  PrNumber,
+  Role,
+  Session,
+  SessionFacts,
+  SessionKey,
+  Slug,
+  Title,
+  TitleText
+} from "../src/commands/Pr/Provenance.schema.ts"
+import { PrHookInput } from "../src/commands/Pr/PrHook.schema.ts"
+import {
+  ClaudeCustomTitle,
+  ClaudeIndex,
+  ClaudeTranscriptLine,
+  CodexIndexLine,
+  CodexThreadRow,
+  PullRequest,
+  T3Thread,
+  T3ThreadShow
+} from "../src/commands/Pr/Sources.schema.ts"
+
+const generates = (name: string, schema: S.Constraint) =>
+  prop(`${name} generates only valid values`, [Arbitrary.schema(schema)], ([value]) => {
+    expect(S.is(schema)(value)).toBe(true)
+  })
+
+generates("TitleText", TitleText)
+generates("Title", Title)
+generates("SessionKey", SessionKey)
+generates("Slug", Slug)
+generates("Place", Place)
+generates("PrNumber", PrNumber)
+generates("Harness", Harness)
+generates("Role", Role)
+generates("PacketRoot", PacketRoot)
+generates("Packet", Packet)
+generates("SessionFacts", SessionFacts)
+generates("Session", Session)
+generates("Footer", Footer)
+generates("T3Thread", T3Thread)
+generates("T3ThreadShow", T3ThreadShow)
+generates("ClaudeIndex", ClaudeIndex)
+generates("ClaudeCustomTitle", ClaudeCustomTitle)
+generates("ClaudeTranscriptLine", ClaudeTranscriptLine)
+generates("CodexThreadRow", CodexThreadRow)
+generates("CodexIndexLine", CodexIndexLine)
+generates("PullRequest", PullRequest)
+generates("PrHookInput", PrHookInput)
+
+const sanitise = S.decodeUnknownOption(Title)
+
+prop("any text sanitises to a title that is one printable line, or to none", [Arbitrary.schema(S.String)], ([raw]) => {
+  O.match(sanitise(raw), {
+    onNone: () => undefined,
+    onSome: (title) => {
+      expect(S.is(TitleText)(title)).toBe(true)
+      expect(Str.includes("\n")(title)).toBe(false)
+      // Sanitising twice changes nothing: a title read back from a twin is the one that was written.
+      expect(sanitise(title)).toEqual(O.some(title))
+    }
+  })
+})
+
+it.effect.prop(
+  "a footer rendered into any body reads back from its twin as the same value, and splicing it again changes nothing",
+  [Arbitrary.schema(Footer), Arbitrary.schema(S.String)],
+  ([footer, body]) =>
+    Effect.gen(function* () {
+      const rendered = yield* renderFooter(footer)
+      const once = spliceFooter(body, rendered)
+      const read = O.flatMap(findFooter(once), readTwin)
+      expect(O.isSome(read)).toBe(true)
+      expect(S.toEquivalence(Footer)(O.getOrThrow(read), footer)).toBe(true)
+      expect(spliceFooter(once, rendered)).toBe(once)
+    })
+)
