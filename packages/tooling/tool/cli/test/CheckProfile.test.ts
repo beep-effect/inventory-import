@@ -19,15 +19,23 @@ import {
   ChangeKind,
   ChangeProfile,
   DocumentsTable,
+  ProfileInput,
+  ProfileJob,
+  ProfilePackage,
+  TaskRead,
   alwaysRun,
+  changeProfile,
+  documentsOnly,
+  jobs,
+  unreadableProfile,
   alwaysRunLabel,
   alwaysRunMatch,
-  documents,
   installChanged,
   isDocument,
   isDocumentIn,
   runsEverything
 } from "../src/commands/Check/CheckProfile.schema.ts"
+import { profileFacts } from "../src/commands/Check/CheckProfile.command.ts"
 import { Repo } from "../src/Repo.service.ts"
 
 const label = (path: string) => O.getOrElse(O.map(alwaysRunMatch(path), alwaysRunLabel), () => "none")
@@ -103,10 +111,10 @@ describe("what a document is", () => {
       expect(isDocument(path), path).toBe(false)
     }
   })
-  it("is not a document a package task reads", () => {
-    const table = DocumentsTable.make({ ...documents, readByTasks: ["docs/standards/idioms.md"] })
-    expect(isDocumentIn(table)("docs/standards/idioms.md")).toBe(false)
-    expect(isDocumentIn(table)("docs/standards/imports.md")).toBe(true)
+  it("follows the table it is given", () => {
+    const table = DocumentsTable.make({ folders: ["notes/"], extensions: [".txt"] })
+    expect(isDocumentIn(table)("notes/a.txt")).toBe(true)
+    expect(isDocumentIn(table)("docs/ui.md")).toBe(false)
   })
 })
 
@@ -135,6 +143,123 @@ describe("a change's kind", () => {
   )
 })
 
+const pkg = (
+  name: string,
+  dir: string,
+  dependencies: ReadonlyArray<string> = [],
+  scripts: ReadonlyArray<string> = []
+) => ProfilePackage.make({ name, dir, dependencies, scripts })
+/** The jobs' own subjects, on a graph small enough to read: the web package on the review, the model alone. */
+const graph = [
+  pkg("@beep/types", "packages/types"),
+  pkg("@inventory/review", "packages/review", ["@beep/types"]),
+  pkg("@inventory/catalog-web", "packages/catalog/web", ["@inventory/review"], ["test", "fold"]),
+  pkg("@inventory/catalog-domain", "packages/catalog/domain", ["@beep/types"], ["test", "prove", "verify"]),
+  pkg("@inventory/ontology", "packages/ontology", [], ["test", "reason"]),
+  pkg("@beep/repo-cli", "packages/tooling/tool/cli", [], ["test", "test:slow"])
+]
+const reads = [
+  TaskRead.cases.One.make({ reader: "@inventory/ontology", glob: "explorations/erp-ontology/DECISIONS.md" }),
+  TaskRead.cases.One.make({ reader: "@beep/repo-cli", glob: "packages/ontology/src/Stack.ts" }),
+  TaskRead.cases.Every.make({ glob: "vitest.shared.ts" })
+]
+const profile = (job: ProfileJob, changedFiles: ReadonlyArray<string>) =>
+  changeProfile(ProfileInput.make({ job, base: "1234567890abcdef", packages: graph, taskReads: reads, changedFiles }))
+const every: ReadonlyArray<ProfileJob> = ProfileJob.literals
+
+describe("the profile of a change", () => {
+  it("runs every job when the always-run list is touched, and names the file and the entry", () => {
+    for (const job of every) {
+      const answer = profile(job, ["docs/ui.md", "bun.lock", "packages/review/src/A.ts"])
+      expect(answer.run, job).toBe(true)
+      expect(answer.change).toEqual(
+        ChangeKind.cases.Rules.make({ file: "bun.lock", entry: "bun.lock", kind: "install" })
+      )
+    }
+    expect(profile("fold", [".github/workflows/deploy.yml"]).sentence).toBe(
+      "runs: .github/workflows/deploy.yml changed since 12345678, and a skip is decided by .github/workflows/."
+    )
+  })
+  it("runs every job on a path it does not know: a root file, a new top folder, data in a documents folder", () => {
+    for (const path of [".oxlintrc.json", "tools/new.ts", "explorations/erp-ontology/terms.yaml", "goals/x/a.ts"]) {
+      for (const job of every) {
+        const answer = profile(job, ["docs/ui.md", path])
+        expect(answer.run, `${job} ${path}`).toBe(true)
+        expect(answer.change, path).toEqual(ChangeKind.cases.Unknown.make({ file: path }))
+      }
+    }
+  })
+  it("runs every job when no file changed, which is what an unread change looks like", () => {
+    for (const job of every) expect(profile(job, []).run, job).toBe(true)
+    expect(ChangeKind.guards.Unreadable(profile("web", []).change)).toBe(true)
+  })
+  it("on documents only, runs rest for the root laws and skips every other job", () => {
+    const files = ["docs/ui.md", "goals/ci-speed/PLAN.md", "CLAUDE.md"]
+    for (const job of every) {
+      const answer = profile(job, files)
+      expect(answer.run, job).toBe(job === "rest")
+      expect(documentsOnly(answer), job).toBe(true)
+    }
+    expect(profile("rest", files).sentence).toBe(
+      "runs the root laws only: all 3 changed files since 12345678 are documents."
+    )
+    expect(profile("fold", files).sentence).toBe("skips: all 3 changed files since 12345678 are documents.")
+  })
+  it("a document a task names as an input is code, and reaches the workspace that reads it", () => {
+    const files = ["explorations/erp-ontology/DECISIONS.md"]
+    expect(documentsOnly(profile("rest", files))).toBe(false)
+    expect(profile("reason", files).run).toBe(true)
+    expect(profile("reason", files).sentence).toContain("(@inventory/ontology)")
+    expect(profile("prove", files).run).toBe(false)
+  })
+  it("markdown inside a package is code of that package", () => {
+    expect(documentsOnly(profile("rest", ["packages/review/README.md"]))).toBe(false)
+    expect(profile("web", ["packages/review/README.md"]).run).toBe(true)
+    expect(profile("prove", ["packages/review/README.md"]).run).toBe(false)
+  })
+  it("on code, rest and the fallow audit always run", () => {
+    for (const job of ["rest", "fallow"] as const) {
+      expect(profile(job, ["packages/ontology/src/Vocabulary.ts"]).run, job).toBe(true)
+    }
+  })
+  it("on code, a job runs when the change is in a workspace that has its script, or in one that depends on", () => {
+    expect(profile("prove", ["packages/catalog/domain/src/A.ts"]).run).toBe(true)
+    expect(profile("prove", ["packages/types/src/A.ts"]).run).toBe(true)
+    expect(profile("fold", ["packages/review/src/A.ts"]).run).toBe(true)
+    expect(profile("web", ["packages/review/src/A.ts"]).run).toBe(true)
+    expect(profile("slow", ["packages/tooling/tool/cli/src/A.ts"]).run).toBe(true)
+  })
+  it("on code, a job skips a change its subjects do not reach, and says how far it looked", () => {
+    const answer = profile("prove", ["packages/review/src/A.ts", "docs/ui.md"])
+    expect(answer.run).toBe(false)
+    expect(answer.sentence).toBe(
+      "skips: none of 2 changed files since 12345678 is in the 2 workspaces it reaches, nor read by a task of one."
+    )
+    for (const job of ["web", "fold", "prove", "verify", "reason"] as const) {
+      expect(profile(job, ["packages/tooling/tool/cli/src/A.ts"]).run, job).toBe(false)
+    }
+    expect(profile("reason", ["packages/catalog/domain/src/A.ts"]).run).toBe(false)
+  })
+  it("a file one workspace's task reads from another reaches both", () => {
+    expect(profile("slow", ["packages/ontology/src/Stack.ts"]).run).toBe(true)
+    expect(profile("reason", ["packages/ontology/src/Stack.ts"]).run).toBe(true)
+    expect(profile("prove", ["packages/ontology/src/Stack.ts"]).run).toBe(false)
+  })
+  it("a file a task of every workspace reads runs every job", () => {
+    for (const job of every) expect(profile(job, ["vitest.shared.ts"]).run, job).toBe(true)
+  })
+  it("runs a job whose subject names no workspace, so a rename never turns it off", () => {
+    const answer = profile("two-reviewers", ["packages/ontology/src/Vocabulary.ts"])
+    expect(answer.run).toBe(true)
+    expect(answer.sentence).toContain("no workspace is named @inventory/app")
+  })
+  it("says the change could not be read, and runs", () => {
+    const answer = unreadableProfile({ job: "fold", why: "HEAD has no merge base with main" })
+    expect(answer.run).toBe(true)
+    expect(answer.sentence).toBe("runs: HEAD has no merge base with main, so the change could not be read.")
+  })
+})
+
 const here = Repo.layer().pipe(Layer.provide(Digest.layerWebCrypto), Layer.provide(NodeServices.layer))
 
 layer(here)("on this repository", (it) => {
@@ -156,6 +281,83 @@ layer(here)("on this repository", (it) => {
         const text = yield* repo.text(repo.join(folder, name))
         expect(Str.includes('"bun.lock"')(text), name).toBe(false)
         expect(Str.includes("CheckProfile.schema.ts")(text) || name === "CheckAffects.command.ts", name).toBe(true)
+      }
+    })
+  )
+  const decide = (job: ProfileJob, changedFiles: ReadonlyArray<string>) =>
+    Effect.map(profileFacts(), (facts) =>
+      changeProfile(ProfileInput.make({ job, base: "1234567890abcdef", ...facts, changedFiles }))
+    )
+  it.effect("every subject a job names is a workspace here, and every script a job runs is some workspace's", () =>
+    Effect.gen(function* () {
+      const { packages } = yield* profileFacts()
+      const names = A.map(packages, (each) => each.name)
+      for (const job of every) {
+        const rule = jobs[job]
+        for (const subject of rule.subjects) expect(A.contains(names, subject), `${job}: ${subject}`).toBe(true)
+        for (const script of rule.scripts) {
+          expect(
+            A.some(packages, (each) => A.contains(each.scripts, script)),
+            `${job}: ${script}`
+          ).toBe(true)
+        }
+      }
+    })
+  )
+  it.effect("reads the inputs tasks name from outside their workspace: the ontology's log, the CLI's stack file", () =>
+    Effect.gen(function* () {
+      const { taskReads } = yield* profileFacts()
+      expect(taskReads).toContainEqual(
+        TaskRead.cases.One.make({ reader: "@inventory/ontology", glob: "explorations/erp-ontology/DECISIONS.md" })
+      )
+      expect(taskReads).toContainEqual(
+        TaskRead.cases.One.make({ reader: "@beep/repo-cli", glob: "packages/infra/src/Inventory.stack.ts" })
+      )
+      expect(taskReads).toContainEqual(TaskRead.cases.Every.make({ glob: "vitest.shared.ts" }))
+    })
+  )
+  it.effect("a goal's plan and a standard are documents: rest runs the root laws, nothing else runs", () =>
+    Effect.gen(function* () {
+      const files = ["goals/ci-speed/PLAN.md", "docs/standards/idioms.md", "CLAUDE.md"]
+      for (const job of every) {
+        const answer = yield* decide(job, files)
+        expect(answer.run, `${job}: ${answer.sentence}`).toBe(job === "rest")
+        expect(documentsOnly(answer), job).toBe(true)
+      }
+    })
+  )
+  it.effect("the ontology's decision log is code: its tests read it, so the reasoner's job runs", () =>
+    Effect.gen(function* () {
+      const files = ["explorations/erp-ontology/DECISIONS.md"]
+      const rest = yield* decide("rest", files)
+      const reason = yield* decide("reason", files)
+      const web = yield* decide("web", files)
+      expect(documentsOnly(rest)).toBe(false)
+      expect(reason.run).toBe(true)
+      expect(web.run).toBe(false)
+    })
+  )
+  it.effect("a change to the ui package runs the screens, the slow tests and the fold, not the reasoner", () =>
+    Effect.gen(function* () {
+      const files = ["packages/ui/src/components/button.tsx"]
+      for (const job of ["rest", "web", "slow", "fold", "two-reviewers", "preview", "fallow"] as const) {
+        const answer = yield* decide(job, files)
+        expect(answer.run, `${job}: ${answer.sentence}`).toBe(true)
+      }
+      const reason = yield* decide("reason", files)
+      expect(reason.run, reason.sentence).toBe(false)
+    })
+  )
+  it.effect("a change to one law of the CLI runs rest and the slow tests, not the screens or the proofs", () =>
+    Effect.gen(function* () {
+      const files = ["packages/tooling/tool/cli/src/commands/Laws/Tags.check.ts"]
+      for (const job of ["rest", "slow", "fallow"] as const) {
+        const answer = yield* decide(job, files)
+        expect(answer.run, job).toBe(true)
+      }
+      for (const job of ["web", "prove", "verify", "fold", "reason", "two-reviewers", "preview"] as const) {
+        const answer = yield* decide(job, files)
+        expect(answer.run, `${job}: ${answer.sentence}`).toBe(false)
       }
     })
   )

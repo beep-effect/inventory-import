@@ -60,10 +60,11 @@ folder is code, a pull request cannot loosen its own rules, and main runs everyt
 ## Constraints
 
 - **A document** is a file under `docs/`, `goals/` or `explorations/`, or a markdown file at the root, that is not
-  code-shaped (a script, a manifest, a configuration file) and that no package task reads as an input. Markdown
+  code-shaped (markdown only: a script, a manifest, a configuration or data file is code) and that no package task
+  reads as an input. Markdown
   inside `packages/` and `apps/` is code. A path the table does not know is code.
 - **A file a task names as an input outside its own workspace counts as that workspace's** (the CLI's tests read
-  `.github/workflows/**`, the proofs read the vendored kit). A test regenerates this from every `turbo.json`.
+  `.github/workflows/**`, the proofs read the vendored kit). The command reads this from every `turbo.json`.
 - **The always-run list** holds what every install reads (today's `everyInstallReads`), the documents table, the
   classifier's own source, the workflows that ask it and every workspace manifest. A change to any gives the profile
   "everything".
@@ -81,8 +82,9 @@ folder is code, a pull request cannot loosen its own rules, and main runs everyt
       of `rest`, `web`, `slow`, `prove`, `verify`, `fold`, `reason`, `two-reviewers`, `preview` and `fallow`; its
       tests hold: an unknown path is code, a code-shaped file under `goals/` is code, a document a task reads is
       code, an unreadable diff is "everything", every job in the workflows is one the command knows.
-- [ ] A test regenerates the documents the package tasks read from every `turbo.json` and the test sources, and
-      fails on a missing or stale row.
+- [ ] A document a package task names as an input is code: the command reads every `turbo.json` when it is asked,
+      and a test holds that `explorations/erp-ontology/DECISIONS.md` runs `reason` (PLAN, "Step 2", says why this
+      replaced a regenerated list).
 - [ ] `check changed`, `check affects` and `check profile` import one always-run list and one documents table: `rg`
       finds each defined once. A change to only `.bun-version` plans every package in `check changed` (a test).
 - [ ] `bun run beep check replay` classifies every merged pull request and prints, for each job, how many runs it
