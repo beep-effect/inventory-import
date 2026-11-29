@@ -49,6 +49,12 @@ the line to write; `bun run imports:fix` repairs code. The order of the imports,
   in pieces, with progress and Cancel), `useSavedProgress` (a refresh loses nothing), the review region's undo,
   `sayError` (words for any failure).
   Building a second one is a decision for Benjamin, with the reason the first does not fit.
+- **Commands only, never a script** (Benjamin, 2026-11-29; `docs/standards/commands-only.md`). Anything run is an
+  `effect/cli` command in a `*.command.ts` on the `bin.main.ts` of the CLI that owns it: the app's
+  (`apps/inventory/cli`), the repository's (`bun run beep`), or a package's own. No `.mjs`, `.sh` or `.py` file, no
+  `scripts/` folder, no `.ts` run directly, no `node -e` in a `package.json`, no inline script in a workflow.
+  `bun run check` refuses each (`scripts:check`); the files that wait for a port are in a ledger that only shrinks
+  (`goals/commands-only`). An exception is Benjamin's to give: ask, never add one.
 - **Commit at each working step** with a conventional message (`feat:`, `fix:`, `test:`, `docs:`, `chore:`,
   `refactor:`) that describes the change to the app. Run `bun run check:changed` before every commit and
   `bun run check` before every push, and
@@ -138,7 +144,7 @@ goes wrong.
 - **Read everything in the file**: notes sheets, remarks, header blocks and footers often hold the rule that
   decides a case.
 - **Reference data that already exists** (such as a catalogue) is a seed migration for one organization only, so
-  the other proves tenancy. Generate the `INSERT` migration from its file with a short throwaway script; do not type
+  the other proves tenancy. Generate the `INSERT` migration from its file with a short throwaway script (never committed); do not type
   rows by hand.
 - **Say only what you checked.** A claim in `DECISIONS.md` that the server re-validates is checked by sending the
   server a bad row.
