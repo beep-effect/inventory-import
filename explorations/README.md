@@ -39,6 +39,9 @@ its decisions, and each graduated packet's DECISIONS.md keeps taking the decisio
   experiments, the whole catalog model tried in the shape, and its decisions, none open. Graduated to the goal
   `module-kinds` (2026-11-27), done on 2026-11-29, and to `module-kinds-everywhere` (2026-11-28), which takes the
   structure to every package.
+- [merge-conflicts](merge-conflicts/README.md): which files conflict when pull requests meet on `main` and the
+  layout that stops it. A census of 461 merges and twelve decisions, each one file in its `decisions/` folder.
+  Graduated to the goal `merge-conflicts` (2026-11-29).
 - [fallow](fallow/README.md): how fallow's dead-code, dependency, cycle, duplication, health and changed-code
   analyses, its agent kit and its GitHub Action are adopted without duplicating the repository's own gates. Graduated
   to the goal `fallow` (2026-11-29); its pull request 1 is merged (#138).
