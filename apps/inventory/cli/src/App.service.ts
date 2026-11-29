@@ -169,7 +169,11 @@ const make = Effect.fnUntraced(function* (
     readonly log: string
   }): Effect.fn.Return<void, ToolUnstarted, Scope.Scope> {
     const handle = yield* spawned({ tool: input.tool, streams: { stdin: "ignore" } })
-    yield* handle.all.pipe(Stream.run(fs.sink(input.log)), Effect.ignore, Effect.forkScoped)
+    yield* handle.all.pipe(
+      Stream.run(fs.sink(input.log)),
+      Effect.ignore({ log: "Warn", message: "The background tool's output could not be written to its log" }),
+      Effect.forkScoped
+    )
   })
 
   const running: AppShape["running"] = Effect.fn("App.running")(function* (
@@ -178,7 +182,7 @@ const make = Effect.fnUntraced(function* (
     // A group of its own, so the group is what is stopped: a dev server's own children (workerd) stop with it. It is
     // given five seconds before it is killed.
     const handle = yield* spawned({ tool, streams: { stdin: "ignore", detached: true, forceKillAfter: "5 seconds" } })
-    const said = handle.all.pipe(Stream.decodeText, Stream.ignore)
+    const said = handle.all.pipe(Stream.decodeText, Stream.ignore({ log: "Warn" }))
     const exited = handle.exitCode.pipe(Effect.orElseSucceed(() => -1))
     return { said, exited }
   })
