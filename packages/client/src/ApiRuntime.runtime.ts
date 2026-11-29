@@ -6,10 +6,8 @@
  *
  * @packageDocumentation
  */
-import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
-import * as Exit from "effect/Exit"
 import type * as Fiber from "effect/Fiber"
 import type * as ManagedRuntime from "effect/ManagedRuntime"
 import * as Schedule from "effect/Schedule"
@@ -40,11 +38,8 @@ export const makeApi = <Client, R>(
   tag: Context.Key<R, Client>
 ): Api<Client> => {
   const run = <A, E>(use: (client: Client) => Effect.Effect<A, E>) => Effect.flatMap(tag, use)
-  const call: Call<Client> = (use) =>
-    runtime.runPromiseExit(run(use)).then((exit) => {
-      if (Exit.isSuccess(exit)) return exit.value
-      throw Cause.squash(exit.cause)
-    })
+  // A failure rejects the promise as the squashed cause (`runPromise`): a typed API error as itself.
+  const call: Call<Client> = (use) => runtime.runPromise(run(use))
   return {
     call,
     callWrite: (use) =>

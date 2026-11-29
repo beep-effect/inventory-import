@@ -10,12 +10,13 @@ import * as S from "effect/Schema"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { vi } from "vitest"
 import { kept } from "@inventory/review/Kept"
+import { throwInTest } from "@beep/test-throw"
 
 describe("a browser that refuses its storage", () => {
   it("reads the default, and holds what is written for the visit", () => {
     vi.stubGlobal("window", {
       get localStorage(): never {
-        throw new DOMException("The operation is insecure.", "SecurityError")
+        return throwInTest(new DOMException("The operation is insecure.", "SecurityError"))
       }
     })
     const registry = AtomRegistry.make()

@@ -12,10 +12,9 @@ import { emptyConversation, readConversation, writeConversation } from "@invento
 import { leaveTakenUp, notices } from "../src/Notices.atoms.ts"
 import { importId, registryFor, registryStart } from "./support/catalog.ts"
 import { memberStart, memberOf } from "./support/session.ts"
+import { throwInTest } from "@beep/test-throw"
 
-const refused = (): never => {
-  throw new DOMException("The operation is insecure.", "SecurityError")
-}
+const refused = (): never => throwInTest(new DOMException("The operation is insecure.", "SecurityError"))
 
 /** A storage the browser hands over, every call of which it refuses. */
 const refusing = {

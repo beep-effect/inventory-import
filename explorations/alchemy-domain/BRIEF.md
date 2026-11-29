@@ -6,6 +6,24 @@ description: How inventory-import uses all of @alchemy.run/domain and the extras
 
 # Brief: the app on `@alchemy.run/domain`
 
+Status, 2026-11-29: he signed this brief on 2026-11-26 ("I've approved", [DECISIONS.md](DECISIONS.md):792). Four
+passages no longer hold as written:
+
+- "The rest of the build starts after Benjamin says the brief matches", under the opening lines, and "After he signs",
+  under "Order of moves": the build started. The goal
+  [alchemy-domain-uptake](../../goals/alchemy-domain-uptake/PLAN.md) has moves 1 and 2 done and move 3 doing (its
+  `PLAN.md:17-19`).
+- "Four goals, eleven moves", under "Appetite", and the four goals of the "Map" (`domain-core`, `domain-import`,
+  `domain-access`, `domain-extras`): none of the four was opened. The moves are one goal, alchemy-domain-uptake, one
+  step a move, in this brief's order (`goals/alchemy-domain-uptake/PLAN.md:13`, `SPEC.md:34-35`).
+- The pin: "the library's `main@734c27a`" in the opening lines, "The repository pins `main@734c27a`" under "What the
+  trials established", "The pin is `main@734c27a`" under decision 1, and "pinned at 734c27a" in the description. The
+  pin moved to `e1c3e6d` (#12), `32b476f` (#66) and `449ba5c` (#72, 2026-11-29; `vendor/alchemy/README.md:15`).
+  `734c27a` stays the ref this brief's counts were taken on.
+- "Of 41 to 62, 57 to 59 are accepted as "cannot yet" and the others wait for their move", under "Decisions for
+  Benjamin": 56 was answered when move 3 opened ([DECISIONS.md](DECISIONS.md):1023). 21a, 42 to 55 and 60 to 62 are
+  open.
+
 Benjamin, on 2026-11-19: "Not borrow use.", and "if possible find a way to make use of ever single thing". Of the
 pull request that adds `Verify`: "I'm particularly excited about this". That reverses the 2026-11-18 decision "core";
 his words are in [CAPTURE.md](CAPTURE.md). Seven rounds of trials stand behind this brief, with their sources and

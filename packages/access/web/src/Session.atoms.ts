@@ -177,16 +177,28 @@ export declare namespace SessionUnreadable {
 /** Why the session is not known: the network, or an answer that is not a session. */
 export type SessionFailure = HttpClientError.HttpClientError | SessionUnreadable
 
+/** What a rejected step of the session's read means: the network's error as itself, anything else an unreadable answer. */
+const sessionFailure = (cause: unknown): SessionFailure =>
+  HttpClientError.isHttpClientError(cause) ? cause : SessionUnreadable.make({})
+
 /** One GET of the session, decoded; remembers whether someone is signed in. */
 const askSession: Effect.Effect<SessionState, SessionFailure> = Effect.tryPromise({
   // index.html preloads this address, so the answer is usually on its way before this code runs.
-  try: () =>
-    request(setup.sessionPath, { credentials: "same-origin" }).then((response) => {
-      if (!response.ok) throw SessionUnreadable.make({})
-      return response.json().then((body: unknown) => decoder.then(({ decodeSession }) => decodeSession(body)))
-    }),
-  catch: (cause): SessionFailure => (HttpClientError.isHttpClientError(cause) ? cause : SessionUnreadable.make({}))
-}).pipe(Effect.tap((answer) => Effect.sync(() => rememberSignedIn(answer.status !== "signed-out"))))
+  try: () => request(setup.sessionPath, { credentials: "same-origin" }),
+  catch: sessionFailure
+}).pipe(
+  Effect.filterOrFail(
+    (response) => response.ok,
+    () => SessionUnreadable.make({})
+  ),
+  Effect.flatMap((response) =>
+    Effect.tryPromise({
+      try: () => response.json().then((body: unknown) => decoder.then(({ decodeSession }) => decodeSession(body))),
+      catch: sessionFailure
+    })
+  ),
+  Effect.tap((answer) => Effect.sync(() => rememberSignedIn(answer.status !== "signed-out")))
+)
 
 /**
  * The organization the person is switching to in this tab, from their press until the session has answered; none

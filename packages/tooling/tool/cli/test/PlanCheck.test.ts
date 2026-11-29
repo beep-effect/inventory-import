@@ -194,12 +194,12 @@ layer(here)("the model's Worker the guard names", (it) => {
       const yielded = Str.match(/yield\* ModelWorker\.pipe\(([\s\S]*?)\n {2}\)\n/)(stack).pipe(
         O.flatMap((found) => O.fromUndefinedOr(found[1]))
       )
+      // Read with its spaces and line breaks taken out, so the call is matched whole however it is wrapped.
       expect(
-        O.map(
-          yielded,
-          (text) =>
-            Str.includes("ModelWorkerCollector,")(text) &&
-            Str.includes("O.map(modelCollectorFor(sendsTo), (to) => Collector.make(to, { disableChecks: true }))")(text)
+        O.map(yielded, (text) =>
+          Str.includes(
+            "Effect.provideService(ModelWorkerCollector,O.map(modelCollectorFor(sendsTo),(to)=>Collector.make(to,{disableChecks:true})))"
+          )(Str.replaceAll(/\s+/g, "")(text))
         )
       ).toEqual(O.some(true))
     })

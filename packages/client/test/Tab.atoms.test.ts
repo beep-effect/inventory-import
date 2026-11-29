@@ -10,10 +10,9 @@ import * as O from "effect/Option"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { vi } from "vitest"
 import { thisTab } from "@inventory/client/TabAtoms"
+import { throwInTest } from "@beep/test-throw"
 
-const refused = (): never => {
-  throw new DOMException("The operation is insecure.", "SecurityError")
-}
+const refused = (): never => throwInTest(new DOMException("The operation is insecure.", "SecurityError"))
 
 const refusing = { getItem: refused, setItem: refused, removeItem: refused, key: refused, clear: refused }
 
