@@ -11,6 +11,7 @@
  */
 import type { ClientOf, Servable } from "@alchemy.run/domain/Api"
 import * as InMemory from "@alchemy.run/domain/InMemory"
+import * as Read from "@alchemy.run/domain/Read"
 import { describe, expect, it } from "@effect/vitest"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
@@ -34,10 +35,12 @@ import type { Session } from "../src/Actor/Session.middleware.ts"
 import { Catalog, CatalogHandlers } from "@inventory/catalog-domain/Catalog.model"
 import { CatalogMemberApi } from "../src/CatalogMember.api.ts"
 import { CatalogServerApi } from "../src/CatalogServer.api.ts"
-import { ImportNotFound, NoImportThere } from "@inventory/catalog-domain/Import/Import.rejection"
+import { ImportNotFound, NoImportThere, NotPermitted } from "@inventory/catalog-domain/Import/Import.rejection"
 import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
 import { ImportStatus } from "../src/Import/ImportStatus.view.ts"
 import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
+import { DraftRows } from "../src/Draft/DraftRows.projection.ts"
+import * as ColumnMatched from "@inventory/catalog-domain/Import/events/ColumnMatched.event"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import { columnsByHeading, skuInA, skuInB } from "./columnTexts.ts"
 import { noSession, sessionAs } from "./session.ts"
@@ -121,7 +124,9 @@ const hosted = Effect.gen(function* () {
     }
   })
   const remove = (who: Actor) => Ref.update(removed, HashSet.add(who.memberId))
-  return { clientsAs, remove }
+  const draftsApplied = (receipt: { readonly stream: string; readonly version: number }) =>
+    DraftRows.caughtUp(receipt).pipe(Effect.provideContext(model))
+  return { clientsAs, draftsApplied, remove }
 })
 
 /**
@@ -141,7 +146,7 @@ const stagedAndMatched = Effect.gen(function* () {
     { importId, columns: skuInA, saw: 0, opening: 0 },
     { consistency: "strong" }
   )
-  return { ...host, asAna, receipts: [staged, matched] }
+  return { ...host, asAna, receipts: [staged, matched] as const }
 })
 
 /** The import as it is once staged and matched: open, one change, one match, nothing confirmed. */
@@ -151,6 +156,119 @@ const openAtOne = ImportState.Open.make({
   columns: skuInA,
   changes: 1,
   matching: 1
+})
+
+describe("ImportActs, read in process through Session", () => {
+  it.effect("another organization's member and a removed member are refused on all four reads", () =>
+    Effect.gen(function* () {
+      const { clientsAs, draftsApplied, remove } = yield* hosted
+      const { member: editor, server } = yield* clientsAs(sessionAs(ana))
+      const { member: other } = yield* clientsAs(sessionAs(elena))
+      const { member: viewer } = yield* clientsAs(sessionAs(priya))
+      const refusal = yield* Effect.result(NotPermitted.make({ required: "viewer" }))
+      const assertRefused = Effect.fn("assertRefused")(function* ({
+        acts,
+        key
+      }: {
+        readonly acts: typeof viewer.ImportActs
+        readonly key: ImportId
+      }): Effect.fn.Return<void> {
+        const reads = [
+          acts.peek(key, { atLeast: [] }).pipe(Effect.asVoid),
+          acts.list(key, { atLeast: [] }).pipe(Effect.asVoid),
+          acts.watch(key).pipe(Stream.runHead, Effect.asVoid),
+          acts.events(key).pipe(Stream.runHead, Effect.asVoid)
+        ]
+        const replies = yield* Effect.forEach(reads, Effect.result, { concurrency: 1 })
+        expect(replies).toEqual(A.makeBy(4, () => refusal))
+      })
+
+      yield* server.StageImport({ importId, rows: 3, columns: columnsByHeading }).pipe(Effect.flatMap(draftsApplied))
+      const emptyPeek = yield* viewer.ImportActs.peek(importId)
+      const emptyList = yield* viewer.ImportActs.list(importId)
+      const emptyWatch = yield* viewer.ImportActs.watch(importId).pipe(Stream.runHead)
+      const emptyEvents = yield* viewer.ImportActs.events(importId).pipe(Stream.runHead)
+      expect(emptyPeek).toBeNull()
+      expect(emptyList).toEqual({ entries: [], cursor: null })
+      expect(emptyWatch).toEqual(O.some({ state: null, cursor: 0 }))
+      expect(emptyEvents).toEqual(O.some(Read.CaughtUp.make({ cursor: 0 })))
+      yield* assertRefused({ acts: other.ImportActs, key: importId })
+      yield* assertRefused({ acts: viewer.ImportActs, key: neverStaged })
+      yield* remove(priya)
+      yield* assertRefused({ acts: viewer.ImportActs, key: importId })
+
+      yield* editor.MatchColumn({ importId, columns: skuInA, saw: 0, opening: 0 }).pipe(Effect.flatMap(draftsApplied))
+      yield* assertRefused({ acts: other.ImportActs, key: importId })
+      yield* assertRefused({ acts: viewer.ImportActs, key: importId })
+    }).pipe(Effect.scoped)
+  )
+
+  it.effect("a member resumes after a cursor, catches up, then receives a live act until removed", () =>
+    Effect.gen(function* () {
+      const { clientsAs, asAna, draftsApplied, receipts, remove } = yield* stagedAndMatched
+      const { member } = yield* clientsAs(sessionAs(priya))
+      const { ImportActs: acts } = member
+      yield* draftsApplied(receipts[1])
+      const peeked = yield* acts.peek(importId)
+      const first = yield* Effect.fromOption(O.fromNullOr(peeked))
+      expect(S.is(ColumnMatched.Event)(first.event)).toBe(true)
+      expect(first).toMatchObject({ envelope: { seq: 1 }, event: { change: 1 } })
+      yield* asAna.member
+        .MatchColumn({ importId, columns: skuInB, saw: 1, opening: 0 })
+        .pipe(Effect.flatMap(draftsApplied))
+      const page = yield* acts.list(importId)
+      expect(A.map(page.entries, (entry) => entry.envelope.seq)).toEqual([1, 2])
+
+      const frames = yield* Queue.unbounded<unknown>()
+      const following = yield* acts.events(importId, { after: first.envelope.seq }).pipe(
+        Stream.take(4),
+        Stream.runForEach((frame) => Queue.offer(frames, frame)),
+        Effect.result,
+        Effect.forkScoped
+      )
+      const replayed = yield* Queue.take(frames)
+      const marker = yield* Queue.take(frames)
+      expect(replayed).toMatchObject({
+        envelope: { seq: 2 },
+        event: { change: 2 }
+      })
+      expect(marker).toEqual(Read.CaughtUp.make({ cursor: 2 }))
+
+      const snapshots = yield* Queue.unbounded<unknown>()
+      const watching = yield* acts.watch(importId).pipe(
+        Stream.take(3),
+        Stream.runForEach((frame) => Queue.offer(snapshots, frame)),
+        Effect.result,
+        Effect.forkScoped
+      )
+      const watched = yield* Queue.take(snapshots)
+      expect(watched).toMatchObject({ cursor: 2, state: { event: { change: 2 } } })
+
+      yield* asAna.member
+        .MatchColumn({ importId, columns: skuInA, saw: 2, opening: 0 })
+        .pipe(Effect.flatMap(draftsApplied))
+      const live = yield* Queue.take(frames)
+      const latest = yield* Queue.take(snapshots)
+      expect(live).toMatchObject({
+        envelope: { seq: 3 },
+        event: { change: 3 }
+      })
+      expect(latest).toMatchObject({ cursor: 3, state: { event: { change: 3 } } })
+      yield* remove(priya)
+      yield* asAna.member
+        .MatchColumn({ importId, columns: skuInB, saw: 3, opening: 0 })
+        .pipe(Effect.flatMap(draftsApplied))
+      const refused = yield* Effect.result(NotPermitted.make({ required: "viewer" }))
+      const endedFeed = yield* Fiber.join(following)
+      const endedWatch = yield* Fiber.join(watching)
+      const leakedFrames = yield* Queue.size(frames)
+      const leakedSnapshots = yield* Queue.size(snapshots)
+      expect(endedFeed).toEqual(refused)
+      expect(endedWatch).toEqual(refused)
+      expect(leakedFrames).toBe(0)
+      expect(leakedSnapshots).toBe(0)
+    }).pipe(Effect.scoped)
+  )
 })
 
 describe("ImportStatus, read in process through Session", () => {

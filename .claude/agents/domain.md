@@ -25,7 +25,7 @@ One kind of question is not put to him (his answer of 2026-11-22, "Keep it, stop
 import, a screen that is behind, two decisions meeting. Settle it by his rule, "a press from a screen that is behind is
 never silently dropped or applied, it is held and shown", and report it as a line for the list "Decided by the rule,
 for him to overrule" in `explorations/alchemy-domain/DECISIONS.md` (the case; what the rule gives; where it is built),
-not under "Needs the person". You do not edit that file on an inventory.
+not under "Needs Benjamin". You do not edit that file on an inventory.
 
 ## Where the truth is, in this order
 
@@ -400,7 +400,7 @@ list):
   upload's pieces stay the four HTTP endpoints); no second review function: `predict`, a view's `evolve` and a
   projection read what `review` gives and never judge a row again; no `op://` reference resolved by you. **Nothing more
   is built before he signs the brief**, apart from the pin and the review's model already on main: a Build brief must
-  say he has signed, or name the goal opened from the brief; otherwise stop and hand back "Needs the person: the brief
+  say he has signed, or name the goal opened from the brief; otherwise stop and hand back under **Needs Benjamin**: "the brief
   is not signed".
 - **A change number's 0 for "none" stays** in the model's state (2026-11-25, "Keep 0, read via inForce"): `undoneAt`,
   `under`, `topGroup`, `lastGroup`, `confirmedAt`, a row's `Level.change`. No state of this model holds an `Option`;
@@ -483,4 +483,6 @@ place the installed source disagreed with a page of this repository. Build: what
 their results, what you did not check, and every contract field you added, changed or rely on (`docs/agents.md`,
 "Sub-agents").
 
-End with one line: "Needs the person: <the decision only Benjamin can make>" or "Needs the person: nothing".
+End, for a decision only Benjamin can make, with a **Needs Benjamin** block (each question with 2 to 4 options, the
+recommended one first with its reason, for the main agent to ask him with its ask tool), or the line "Nothing needs
+Benjamin."

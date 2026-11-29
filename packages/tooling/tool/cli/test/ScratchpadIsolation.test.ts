@@ -10,7 +10,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Str from "effect/String"
-import { imports } from "../src/commands/Laws/EffectImports.check.ts"
+import { effectImports } from "../src/commands/Laws/EffectImports.check.ts"
 import { effectImportsSentence } from "../src/commands/Laws/EffectImports.schema.ts"
 import { keys, keysSentence } from "../src/commands/Laws/Keys.check.ts"
 import { refCallbacks, refCallbacksSentence } from "../src/commands/Laws/RefCallbacks.check.ts"
@@ -79,20 +79,20 @@ describe("the scratchpad and the laws", () => {
   it.effect("an import from the barrel is refused in a package and left alone in an experiment, even when named", () =>
     Effect.gen(function* () {
       const inPackage = yield* law(
-        imports(false, []),
+        effectImports([], false),
         effectImportsSentence
       )({
         ...installed,
         "packages/web/src/a.ts": fromBarrel
       })
       const inExperiment = yield* law(
-        imports(false, []),
+        effectImports([], false),
         effectImportsSentence
       )({
         "scratchpad/experiments/idea/a.ts": fromBarrel
       })
       const named = yield* law(
-        imports(true, ["scratchpad/experiments/idea/a.ts"]),
+        effectImports(["scratchpad/experiments/idea/a.ts"], true),
         effectImportsSentence
       )({ ...installed, "scratchpad/experiments/idea/a.ts": fromBarrel })
       expect(inPackage.failed).toBe(true)

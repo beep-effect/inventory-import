@@ -18,7 +18,7 @@ import { defaults, defaultsSentence, exemptions } from "./Defaults.check.ts"
 import { deprecatedApis, deprecatedApisSentence } from "./DeprecatedApis.check.ts"
 import { diagnostics, diagnosticsSentence } from "./Diagnostics.check.ts"
 import { encodedSentence, encodedTests } from "./Encoded.check.ts"
-import { imports } from "./EffectImports.check.ts"
+import { effectImports } from "./EffectImports.check.ts"
 import { effectImportsSentence } from "./EffectImports.schema.ts"
 import { exactExports, exportsSentence } from "./Exports.check.ts"
 import { fallowProjects, fallowProjectsSentence } from "./FallowProjects.check.ts"
@@ -323,7 +323,7 @@ export const fastRefreshCommand = Command.make("fast-refresh", {}, () =>
  * import as `docs/standards/imports.md` writes it.
  */
 export const importsCommand = Command.make("imports", { write, check, files }, (flags) =>
-  Effect.flatMap(imports(flags.write, flags.files), emit(effectImportsSentence))
+  Effect.flatMap(effectImports(flags.files, flags.write), emit(effectImportsSentence))
 ).pipe(Command.withDescription("Every Effect import comes from its module's own path under its one name"))
 
 /**
@@ -340,7 +340,7 @@ export const defaultsCommand = Command.make(
     ),
     files
   },
-  (flags) => Effect.flatMap(defaults(flags.write, flags.files, exemptions), emit(defaultsSentence))
+  (flags) => Effect.flatMap(defaults(flags.files, { write: flags.write, exempt: exemptions }), emit(defaultsSentence))
 ).pipe(
   Command.withDescription("Absence, starting values and clean-ups are a schema's: no file holds more than its baseline")
 )
