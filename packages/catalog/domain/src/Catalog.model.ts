@@ -21,6 +21,7 @@ import * as Domain from "@alchemy.run/domain"
 
 import { DraftRows, DraftRowsLive } from "./Draft/DraftRows.projection.ts"
 import { ImportActs, ImportActsLive } from "./Draft/ImportActs.stream.ts"
+import { ImportReview, ImportReviewLive } from "./Draft/ImportReview.query.ts"
 import { MyStepUnder, MyStepUnderLive } from "./Draft/MyStepUnder.query.ts"
 import { MySteps, MyStepsLive } from "./Draft/MySteps.query.ts"
 import { Group } from "./Group/Group.aggregate.ts"
@@ -166,8 +167,8 @@ export class Catalog extends Domain.Model(
     decisions: [Deciding, Undoing, DecidingGroup, UndoingGroup],
     views: [ImportStatus],
     streams: [ImportActs],
-    queries: [MySteps, MyStepUnder],
     projections: [ItemRows, DraftRows],
+    queries: [ImportReview, MySteps, MyStepUnder],
     relations: {
       // A row that was decided belongs to the organization of its import.
       ARowBelongsToItsImportsOrganization: Domain.Relation({
@@ -265,9 +266,9 @@ export class Catalog extends Domain.Model(
 ) {}
 
 /**
- * What the model's blocks need to be hosted, merged: the validators of `ImportStatus` and `ImportActs`, both history
- * reads, and the handlers of its two projections, `ItemRows` and `DraftRows`. A host gives it to `Catalog.layer` with
- * the kernel's `SessionLookup`, an `ItemRowStore` and a `DraftStore`.
+ * What the model's blocks need to be hosted, merged: the validators of `ImportStatus` and `ImportActs`, the handlers
+ * of its two projections, `ItemRows` and `DraftRows`, and of its queries, `ImportReview` and both history reads. A
+ * host gives it to `Catalog.layer` with the kernel's `SessionLookup`, an `ItemRowStore` and a `DraftStore`.
  *
  * @category layers
  * @since 0.0.0
@@ -277,6 +278,7 @@ export const CatalogHandlers = Layer.mergeAll(
   ImportActsLive,
   ItemRowsLive,
   DraftRowsLive,
+  ImportReviewLive,
   MyStepsLive,
   MyStepUnderLive
 )
