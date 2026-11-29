@@ -15,7 +15,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
-import { identity, pipe } from "effect/Function"
+import { dual, identity, pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -67,6 +67,18 @@ export class RobotLock extends S.Class<RobotLock, { readonly brand: unique symbo
   },
   { description: "The pin of the reasoner's two tools" }
 ) {}
+/** `RobotLock` on the wire. */
+export declare namespace RobotLock {
+  export interface Encoded {
+    readonly tool: "ROBOT"
+    readonly release: string
+    readonly file: string
+    readonly url: string
+    readonly bytes: number
+    readonly sha256: string
+    readonly javaMajor: number
+  }
+}
 
 /**
  * The pin as `robot.lock.json` holds it, decoded. It fails when the file is not a pin.
@@ -84,6 +96,13 @@ export class JavaFound extends S.Opaque<JavaFound, { readonly brand: unique symb
     )
   }).pipe($I.annoteSchema("JavaFound", { description: "One place a Java may be, and the version found there" }))
 ) {}
+/** `JavaFound` on the wire. */
+export declare namespace JavaFound {
+  export interface Encoded {
+    readonly where: string
+    readonly version: O.Option<string>
+  }
+}
 
 /** The jar as the machine holds it: the sha256 and the size of its bytes. */
 export class JarFound extends S.Opaque<JarFound, { readonly brand: unique symbol }>()(
@@ -92,6 +111,13 @@ export class JarFound extends S.Opaque<JarFound, { readonly brand: unique symbol
     bytes: S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(S.annotateKey({ description: "How many bytes are there" }))
   }).pipe($I.annoteSchema("JarFound", { description: "The jar as the machine holds it" }))
 ) {}
+/** `JarFound` on the wire. */
+export declare namespace JarFound {
+  export interface Encoded {
+    readonly sha256: string
+    readonly bytes: number
+  }
+}
 
 /** What a command of ROBOT came to: its exit code and everything it printed. */
 export class RobotResult extends S.Opaque<RobotResult, { readonly brand: unique symbol }>()(
@@ -100,6 +126,13 @@ export class RobotResult extends S.Opaque<RobotResult, { readonly brand: unique 
     output: S.String.pipe(S.annotateKey({ description: "Everything the command printed, both streams" }))
   }).pipe($I.annoteSchema("RobotResult", { description: "What one command of ROBOT came to" }))
 ) {}
+/** `RobotResult` on the wire. */
+export declare namespace RobotResult {
+  export interface Encoded {
+    readonly code: number
+    readonly output: string
+  }
+}
 
 /**
  * No Java of the pinned major version is on the machine. `found` is each place looked at with what answered there.
@@ -114,6 +147,14 @@ export class JavaNotPinned extends S.TaggedError<JavaNotPinned, { readonly brand
   },
   $I.annoteError<JavaNotPinned>("JavaNotPinned", { description: "No Java of the pinned major version is installed." })
 ) {}
+/** `JavaNotPinned` on the wire. */
+export declare namespace JavaNotPinned {
+  export interface Encoded {
+    readonly _tag: "JavaNotPinned"
+    readonly major: number
+    readonly found: ReadonlyArray<string>
+  }
+}
 
 /**
  * The jar is not on the machine and could not be fetched from the pinned address.
@@ -128,6 +169,14 @@ export class JarNotFetched extends S.TaggedError<JarNotFetched, { readonly brand
   },
   $I.annoteError<JarNotFetched>("JarNotFetched", { description: "The reasoner's jar could not be fetched." })
 ) {}
+/** `JarNotFetched` on the wire. */
+export declare namespace JarNotFetched {
+  export interface Encoded {
+    readonly _tag: "JarNotFetched"
+    readonly url: string
+    readonly reason: string
+  }
+}
 
 /**
  * The jar on the machine is not the one approved: its bytes do not hash to the pin.
@@ -143,6 +192,15 @@ export class JarNotPinned extends S.TaggedError<JarNotPinned, { readonly brand: 
   },
   $I.annoteError<JarNotPinned>("JarNotPinned", { description: "The reasoner's jar is not the approved file." })
 ) {}
+/** `JarNotPinned` on the wire. */
+export declare namespace JarNotPinned {
+  export interface Encoded {
+    readonly _tag: "JarNotPinned"
+    readonly expected: string
+    readonly found: string
+    readonly bytes: number
+  }
+}
 
 /**
  * A run did not come to what it must. `output` is what ROBOT printed.
@@ -158,29 +216,42 @@ export class RunRefused extends S.TaggedError<RunRefused, { readonly brand: uniq
   },
   $I.annoteError<RunRefused>("RunRefused", { description: "A run of the reasoner did not come to what it must." })
 ) {}
+/** `RunRefused` on the wire. */
+export declare namespace RunRefused {
+  export interface Encoded {
+    readonly _tag: "RunRefused"
+    readonly run: string
+    readonly reason: string
+    readonly output: string
+  }
+}
+
+/**
+ * What the machine gate 9 runs on does: the Javas it has, the jar it holds, the fetch of the jar, and ROBOT itself.
+ *
+ * @category services
+ */
+export interface MachineShape {
+  /** Each place a Java may be, in the order they are tried, with the version that answers there. */
+  readonly javas: Effect.Effect<ReadonlyArray<JavaFound>>
+  /** The jar kept outside the repository, if it is there. */
+  readonly jar: Effect.Effect<O.Option<JarFound>>
+  /** Fetches the jar from `url` to where `jar` reads it. */
+  readonly fetch: (url: string) => Effect.Effect<void, JarNotFetched>
+  /** Runs one command of ROBOT on one Turtle document, with the Java at `java`. */
+  readonly robot: (input: {
+    readonly java: string
+    readonly command: "validate-profile" | "reason"
+    readonly document: string
+  }) => Effect.Effect<RobotResult>
+}
 
 /**
  * The machine gate 9 runs on: the Javas it has, the jar it holds, the fetch of the jar, and ROBOT itself.
  *
  * @category services
  */
-export class Machine extends Context.Service<
-  Machine,
-  {
-    /** Each place a Java may be, in the order they are tried, with the version that answers there. */
-    readonly javas: Effect.Effect<ReadonlyArray<JavaFound>>
-    /** The jar kept outside the repository, if it is there. */
-    readonly jar: Effect.Effect<O.Option<JarFound>>
-    /** Fetches the jar from `url` to where `jar` reads it. */
-    readonly fetch: (url: string) => Effect.Effect<void, JarNotFetched>
-    /** Runs one command of ROBOT on one Turtle document, with the Java at `java`. */
-    readonly robot: (input: {
-      readonly java: string
-      readonly command: "validate-profile" | "reason"
-      readonly document: string
-    }) => Effect.Effect<RobotResult>
-  }
->()($I`Machine`) {}
+export class Machine extends Context.Service<Machine, MachineShape>()($I`Machine`) {}
 
 /** What a reasoner run must come to. */
 export const Verdict = LiteralKit(["consistent", "inconsistent"]).pipe(
@@ -188,6 +259,10 @@ export const Verdict = LiteralKit(["consistent", "inconsistent"]).pipe(
 )
 /** Runtime type of {@link Verdict}. */
 export type Verdict = typeof Verdict.Type
+/** `Verdict` on the wire. */
+export declare namespace Verdict {
+  export type Encoded = "consistent" | "inconsistent"
+}
 
 /** One run: the files it joins, what the reasoner must find, and the forbidden conclusion it stands for. */
 export class Run extends S.Opaque<Run, { readonly brand: unique symbol }>()(
@@ -202,6 +277,15 @@ export class Run extends S.Opaque<Run, { readonly brand: unique symbol }>()(
     must: Verdict.pipe(S.annotateKey({ description: "What the reasoner must find for the gate to pass" }))
   }).pipe($I.annoteSchema("Run", { description: "One run of the reasoner and what it must come to" }))
 ) {}
+/** `Run` on the wire. */
+export declare namespace Run {
+  export interface Encoded {
+    readonly name: string
+    readonly ban: string
+    readonly files: ReadonlyArray<string>
+    readonly must: Verdict.Encoded
+  }
+}
 
 const thread: ReadonlyArray<string> = [ontology, graph]
 
@@ -334,7 +418,9 @@ export const majorOf = (version: string): O.Option<number> =>
 
 /** The first Java of the pinned major version, with the version it said it is, or the refusal naming every place
  * looked at. */
-const pinnedJava = Effect.fnUntraced(function* (pin: RobotLock) {
+const pinnedJava = Effect.fnUntraced(function* (
+  pin: RobotLock
+): Effect.fn.Return<{ readonly where: string; readonly version: string }, JavaNotPinned, Machine> {
   const machine = yield* Machine
   const found = yield* machine.javas
   const pinned = A.findFirst(found, (java) =>
@@ -356,7 +442,9 @@ const pinnedJava = Effect.fnUntraced(function* (pin: RobotLock) {
 })
 
 /** Holds the jar to the pin: fetched when the machine has none, and refused when its bytes are not the approved ones. */
-const pinnedJar = Effect.fnUntraced(function* (pin: RobotLock) {
+const pinnedJar = Effect.fnUntraced(function* (
+  pin: RobotLock
+): Effect.fn.Return<boolean, JarNotFetched | JarNotPinned, Machine> {
   const machine = yield* Machine
   const kept = yield* machine.jar
   if (O.isNone(kept)) {
@@ -383,42 +471,48 @@ const pinnedJar = Effect.fnUntraced(function* (pin: RobotLock) {
 export const documentOf = (run: Run): string => A.join(run.files, "\n")
 
 /** One run: the profile check, then the reasoner, held to what the run must come to. Answers its line of the report. */
-const reasonOne = Effect.fnUntraced(function* (java: string, run: Run) {
-  const machine = yield* Machine
-  const document = documentOf(run)
-  const profile = yield* machine.robot({ java, command: "validate-profile", document })
-  if (profile.code !== 0) {
-    return yield* RunRefused.make({
-      run: run.name,
-      reason: "the joined files must be in the OWL 2 DL profile, and the profile check refused them",
-      output: profile.output
-    })
-  }
-  const reasoned = yield* machine.robot({ java, command: "reason", document })
-  const inconsistent = reasoned.code !== 0 && Str.includes("The ontology is inconsistent")(reasoned.output)
-  if (run.must === "consistent" && reasoned.code !== 0) {
-    return yield* RunRefused.make({
-      run: run.name,
-      reason: inconsistent
-        ? "it must be consistent, and the reasoner reports an inconsistency"
-        : "it must be consistent, and the reasoner stopped for another reason",
-      output: reasoned.output
-    })
-  }
-  if (run.must === "inconsistent" && !inconsistent) {
-    return yield* RunRefused.make({
-      run: run.name,
-      reason:
-        reasoned.code === 0
-          ? "the reasoner must report an inconsistency, and it found the files consistent"
-          : "the reasoner must report an inconsistency, and it stopped for another reason",
-      output: reasoned.output
-    })
-  }
-  return `${run.ban}: ${run.name} is ${
-    run.must === "consistent" ? "in the DL profile and consistent" : "in the DL profile and reported inconsistent"
-  }`
-})
+const reasonOne: {
+  (run: Run): (java: string) => Effect.Effect<string, RunRefused, Machine>
+  (java: string, run: Run): Effect.Effect<string, RunRefused, Machine>
+} = dual(
+  2,
+  Effect.fnUntraced(function* (java: string, run: Run): Effect.fn.Return<string, RunRefused, Machine> {
+    const machine = yield* Machine
+    const document = documentOf(run)
+    const profile = yield* machine.robot({ java, command: "validate-profile", document })
+    if (profile.code !== 0) {
+      return yield* RunRefused.make({
+        run: run.name,
+        reason: "the joined files must be in the OWL 2 DL profile, and the profile check refused them",
+        output: profile.output
+      })
+    }
+    const reasoned = yield* machine.robot({ java, command: "reason", document })
+    const inconsistent = reasoned.code !== 0 && Str.includes("The ontology is inconsistent")(reasoned.output)
+    if (run.must === "consistent" && reasoned.code !== 0) {
+      return yield* RunRefused.make({
+        run: run.name,
+        reason: inconsistent
+          ? "it must be consistent, and the reasoner reports an inconsistency"
+          : "it must be consistent, and the reasoner stopped for another reason",
+        output: reasoned.output
+      })
+    }
+    if (run.must === "inconsistent" && !inconsistent) {
+      return yield* RunRefused.make({
+        run: run.name,
+        reason:
+          reasoned.code === 0
+            ? "the reasoner must report an inconsistency, and it found the files consistent"
+            : "the reasoner must report an inconsistency, and it stopped for another reason",
+        output: reasoned.output
+      })
+    }
+    return `${run.ban}: ${run.name} is ${
+      run.must === "consistent" ? "in the DL profile and consistent" : "in the DL profile and reported inconsistent"
+    }`
+  })
+)
 
 /**
  * Gate 9: reads the pin, holds Java and the jar to it, and makes every run. Answers the lines of its report, one for
@@ -430,7 +524,11 @@ const reasonOne = Effect.fnUntraced(function* (java: string, run: Run) {
  *
  * @example reason() // seventeen lines when the machine has Java 17 and the approved jar
  */
-export const reason = Effect.fn("ontology.reason")(function* () {
+export const reason = Effect.fn("ontology.reason")(function* (): Effect.fn.Return<
+  ReadonlyArray<string>,
+  S.SchemaError | JavaNotPinned | JarNotFetched | JarNotPinned | RunRefused,
+  Machine
+> {
   const pin = yield* robotPin
   const java = yield* pinnedJava(pin)
   const fetched = yield* pinnedJar(pin)

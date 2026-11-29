@@ -10,18 +10,24 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { makeApiAtoms, provideApi } from "@inventory/client/Api"
 
-interface Rows {
+interface RowServerShape {
+  /** The rows, as the server answers them. */
   readonly rows: Effect.Effect<string>
 }
-class RowServer extends Context.Service<RowServer, Rows>()("@inventory/client/test/Freshness.atoms.test/RowServer") {}
+class RowServer extends Context.Service<RowServer, RowServerShape>()(
+  "@inventory/client/test/Freshness.atoms.test/RowServer"
+) {}
 
 describe("a return to a screen", () => {
   it.live("shows the rows it had at once, marked waiting, then the fresh ones", () =>
     Effect.gen(function* () {
       let reads = 0
-      const layer = Layer.succeed(RowServer, {
+      const layer = Layer.sync(RowServer, () => {
         // Answers after a moment, as a server does.
-        rows: Effect.sleep("20 millis").pipe(Effect.andThen(Effect.sync(() => `rows of read ${++reads}`)))
+        const rows: RowServerShape["rows"] = Effect.sleep("20 millis").pipe(
+          Effect.andThen(Effect.sync(() => `rows of read ${++reads}`))
+        )
+        return RowServer.of({ rows })
       })
       const rows = makeApiAtoms(RowServer).query((server) => server.rows, {
         keep: "unwatched",

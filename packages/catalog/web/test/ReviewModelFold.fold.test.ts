@@ -43,6 +43,7 @@ import { Row } from "@inventory/catalog-model/Row/Row.aggregate"
 import { ReviewMovedOn } from "@inventory/catalog-model/Import/Import.rejection"
 import * as ImportStaged from "@inventory/catalog-model/Import/events/ImportStaged.event"
 import { Catalog, CatalogHandlers } from "@inventory/catalog-model/Catalog.model"
+import { itemRowsMemory } from "@inventory/catalog-model/Item/ItemRowStore.memory"
 import * as ReviewFold from "@inventory/catalog-model/Review/ReviewFold.rules"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
@@ -321,7 +322,9 @@ const NobodyAsked = Layer.succeed(
     })
   })
 )
-const story = Story.make(Catalog, { layer: CatalogHandlers.pipe(Layer.provide(NobodyAsked)) })
+const story = Story.make(Catalog, {
+  layer: CatalogHandlers.pipe(Layer.provide(NobodyAsked), Layer.provide(itemRowsMemory))
+})
 type Step = Parameters<typeof story>[number]
 const dana: Actor = { organizationId: "org_prairie", memberId: "mem_dana", role: "editor" }
 const ana: Actor = { organizationId: "org_prairie", memberId: "mem_ana", role: "editor" }

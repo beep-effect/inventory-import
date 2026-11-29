@@ -13,6 +13,12 @@ export const Reading = S.Struct({
   reading: S.Int.pipe(S.withConstructorDefault(Effect.suspend(() => Effect.succeed(0)))),
   steps: S.Int
 })
+/** A reading, as code holds it. */
+export type Reading = typeof Reading.Type
+/** `Reading` on the wire. */
+export declare namespace Reading {
+  export type Encoded = { readonly reading: number; readonly steps: number }
+}
 
 /** A clocked meter was started. */
 export class Clocked extends Domain.Event("Clocked", { steps: S.Int }) {}

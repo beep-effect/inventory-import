@@ -42,6 +42,7 @@ import {
   serviceShapes,
   serviceShapeSentence
 } from "./ShapeRules.check.ts"
+import { sweepFiles, sweepLower, sweepPlaces, sweepSentence } from "./Sweep.check.ts"
 import { dualHelpers, dualSentence, readonlyProperties, readonlySentence } from "./Shapes.check.ts"
 import { tags, tagsSentence } from "./Tags.check.ts"
 import { tryStatements, trySentence } from "./Try.check.ts"
@@ -173,6 +174,20 @@ const files = Argument.String("file").pipe(
   Argument.variadic()
 )
 
+/** `laws places <path>`: every place under a path that breaks the dual or a shape-rules law, listed files included. */
+export const placesCommand = Command.make(
+  "places",
+  {
+    path: Argument.String("path").pipe(Argument.withDescription("A path from the root: a package's folder or a file"))
+  },
+  (flags) => Effect.flatMap(sweepPlaces(flags.path), emit(sweepSentence))
+).pipe(Command.withDescription("Every place under a path that breaks the dual or a shape-rules law, listed or not"))
+
+/** `laws lower`: each shape-rules ledger lowered to what the tree holds, never raised. */
+export const lowerCommand = Command.make("lower", {}, () => Effect.flatMap(sweepLower(), emit(sweepSentence))).pipe(
+  Command.withDescription("Lower each dual and shape-rules ledger to what the tree holds; a file that rose is named")
+)
+
 /**
  * `laws empty-checks [file...]`: every emptiness test is a predicate of effect/Array or effect/String (I2). Given files
  * it reads only those, which is how an edit is answered at once.
@@ -255,6 +270,11 @@ export const defaultsCommand = Command.make(
   Command.withDescription("Absence, starting values and clean-ups are a schema's: no file holds more than its baseline")
 )
 
+/** `laws shapes <file…>`: each file above its number in a dual or shape-rules ledger, as an edit is answered. */
+export const shapesCommand = Command.make("shapes", { files }, (flags) =>
+  Effect.flatMap(sweepFiles(flags.files), emit(sweepSentence))
+).pipe(Command.withDescription("Each file that now breaks a dual or shape-rules law more often than its ledger allows"))
+
 /** The `laws` group. */
 export const lawsCommand = Command.make("laws").pipe(
   Command.withDescription("The repository's rules over its own source"),
@@ -273,9 +293,12 @@ export const lawsCommand = Command.make("laws").pipe(
     fastRefreshCommand,
     fnReturnCommand,
     keysCommand,
+    lowerCommand,
     modelInputsCommand,
     moduleHeadersCommand,
     ontologyTermsCommand,
+    placesCommand,
+    shapesCommand,
     opaqueStructsCommand,
     privatePathsCommand,
     promisesCommand,

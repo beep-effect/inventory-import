@@ -31,6 +31,15 @@ export const DisplayName = S.String.check(S.isMinLength(1), S.isMaxLength(200), 
 export type DisplayName = typeof DisplayName.Type
 
 /**
+ * `DisplayName` on the wire.
+ *
+ * @category models
+ */
+export declare namespace DisplayName {
+  export type Encoded = string
+}
+
+/**
  * A sentence for the person: what happened and what to do. A screen can show it as it is; it never repeats what a
  * request sent.
  *
@@ -48,6 +57,15 @@ export const Sentence = S.String.check(S.isMinLength(1), S.isMaxLength(1000), S.
  * @category models
  */
 export type Sentence = typeof Sentence.Type
+
+/**
+ * `Sentence` on the wire.
+ *
+ * @category models
+ */
+export declare namespace Sentence {
+  export type Encoded = string
+}
 
 // The first and last moments whose ISO text has a four-digit year. Past 9999 `toISOString` writes a sign and six
 // digits (`+010000-…`), which sorts before 1970: a store that compares the text, or a list sorted by it, would put
@@ -87,3 +105,12 @@ export const Instant = S.DateTimeUtcFromString.check(
  * @category models
  */
 export type Instant = typeof Instant.Type
+
+/**
+ * `Instant` on the wire: its ISO 8601 text.
+ *
+ * @category models
+ */
+export declare namespace Instant {
+  export type Encoded = string
+}

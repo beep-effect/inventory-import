@@ -42,13 +42,14 @@ import { absentAsNone, nullAsNone } from "@inventory/kernel/Wire"
 import * as A from "effect/Array"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import { IriNode, linesOf, link, literal, without } from "../src/Graph.schema.ts"
 import type { Triple } from "../src/Graph.schema.ts"
 import { lift } from "../src/Lift.rules.ts"
-import type { LiftContext } from "../src/Lift.rules.ts"
+import type { LiftContext, LiftRefused } from "../src/Lift.rules.ts"
 import { graphOf, threadContext, threadGraph, threadHandWritten, threadRows } from "../src/Thread.rules.ts"
 import { readTurtle } from "../src/Turtle.rules.ts"
 import { constructsVocabulary } from "./support/constructs.ts"
@@ -125,14 +126,23 @@ const entryNames = Effect.map(names, ({ inv, data }) => {
 })
 
 /** A planted entry lifted in the thread's context: its triples, or the lift's refusal. Its context and row always decode. */
-const liftEntry = Effect.fn("liftEntry")(function* (fields: S.Struct.Fields, values: object) {
-  const context = yield* Effect.orDie(threadContext)
-  const record = entryWith(fields)
-  const value = yield* Effect.orDie(
-    S.decodeEffect(record)({ id: entryId, organizationId: "test_ExampleWorks", ...values })
-  )
-  return yield* lift(context, record, value)
-})
+const liftEntry: {
+  (values: object): (fields: S.Struct.Fields) => Effect.Effect<ReadonlyArray<Triple>, LiftRefused>
+  (fields: S.Struct.Fields, values: object): Effect.Effect<ReadonlyArray<Triple>, LiftRefused>
+} = dual(
+  2,
+  Effect.fn("liftEntry")(function* (
+    fields: S.Struct.Fields,
+    values: object
+  ): Effect.fn.Return<ReadonlyArray<Triple>, LiftRefused> {
+    const context = yield* Effect.orDie(threadContext)
+    const record = entryWith(fields)
+    const value = yield* Effect.orDie(
+      S.decodeEffect(record)({ id: entryId, organizationId: "test_ExampleWorks", ...values })
+    )
+    return yield* lift(context, record, value)
+  })
+)
 
 // Step 2's copy, whose `onHold` is a boolean of `Member`: its keys bound to the kernel's pointer helper, as in
 // `Pointers.test.ts`, since the kernel's own helpers know no `onHold`.
@@ -154,16 +164,20 @@ const copyContext = Effect.gen(function* () {
 })
 
 /** `Member` with a boolean `onHold` beside its fields: a struct planted where no record has a boolean. */
-const heldMember = S.Struct({
-  ...Member.fields,
-  onHold: S.Boolean.pipe(S.annotateKey(copyProperty("inv:onHold")))
-}).pipe(S.annotate(aboutClass("inv:Member")))
+class heldMember extends S.Opaque<heldMember, { readonly brand: unique symbol }>()(
+  S.Struct({
+    ...Member.fields,
+    onHold: S.Boolean.pipe(S.annotateKey(copyProperty("inv:onHold")))
+  }).pipe(S.annotate(aboutClass("inv:Member")))
+) {}
 
 /** The same, its `onHold` a text: the planted mistake, a boolean's words where its value belongs. */
-const wordedMember = S.Struct({
-  ...Member.fields,
-  onHold: S.String.pipe(S.annotateKey(copyProperty("inv:onHold")))
-}).pipe(S.annotate(aboutClass("inv:Member")))
+class wordedMember extends S.Opaque<wordedMember, { readonly brand: unique symbol }>()(
+  S.Struct({
+    ...Member.fields,
+    onHold: S.String.pipe(S.annotateKey(copyProperty("inv:onHold")))
+  }).pipe(S.annotate(aboutClass("inv:Member")))
+) {}
 
 const ravi = S.decodeEffect(Member)({
   id: "test_RaviWorks",
@@ -364,14 +378,16 @@ describe("the lift's literals", () => {
       const context = yield* threadContext
       const { head } = yield* entryNames
       // A field that stands for no term: the record is encoded whole, before any mark is read.
-      const record = S.Struct({
-        id: ActivityId.pipe(S.annotateKey(aboutClass("inv:AuditEntry"))),
-        organizationId: OrganizationId.pipe(S.annotateKey(aboutProperty("inv:inTenant"))),
-        elapsed: S.BigInt.pipe(
-          S.decodeTo(S.Duration, SchemaTransformation.durationFromNanos),
-          S.annotateKey(noTerm("screen"))
-        )
-      }).pipe(S.annotate(aboutClass("inv:AuditEntry")))
+      class record extends S.Opaque<record, { readonly brand: unique symbol }>()(
+        S.Struct({
+          id: ActivityId.pipe(S.annotateKey(aboutClass("inv:AuditEntry"))),
+          organizationId: OrganizationId.pipe(S.annotateKey(aboutProperty("inv:inTenant"))),
+          elapsed: S.BigInt.pipe(
+            S.decodeTo(S.Duration, SchemaTransformation.durationFromNanos),
+            S.annotateKey(noTerm("screen"))
+          )
+        }).pipe(S.annotate(aboutClass("inv:AuditEntry")))
+      ) {}
       const timed = yield* S.decodeEffect(record)({
         id: entryId,
         organizationId: "test_ExampleWorks",
@@ -717,7 +733,9 @@ describe("a path that ends in an attribute (decisions 155 and 161)", () => {
 })
 
 /** The thread's context on a copy of the kernel's terms where `local`'s records store no id (decision 135). */
-const storingNoId = Effect.fn("storingNoId")(function* (local: keyof typeof kernelTerms.classes) {
+const storingNoId = Effect.fn("storingNoId")(function* (
+  local: keyof typeof kernelTerms.classes
+): Effect.fn.Return<LiftContext, S.SchemaError> {
   const context = yield* threadContext
   const copy = yield* S.decodeEffect(Vocabulary, { onExcessProperty: "error", errors: "all" })({
     ...kernelTerms,
@@ -727,11 +745,13 @@ const storingNoId = Effect.fn("storingNoId")(function* (local: keyof typeof kern
 })
 
 /** An audit entry whose `actorId` links it to the member who acted, as `Activity`'s does. */
-const actedEntry = S.Struct({
-  id: ActivityId.pipe(S.annotateKey(aboutClass("inv:AuditEntry"))),
-  organizationId: OrganizationId.pipe(S.annotateKey(aboutProperty("inv:inTenant"))),
-  actorId: MemberId.pipe(S.annotateKey(aboutProperty("inv:recordedActor")))
-}).pipe(S.annotate(aboutClass("inv:AuditEntry")))
+class actedEntry extends S.Opaque<actedEntry, { readonly brand: unique symbol }>()(
+  S.Struct({
+    id: ActivityId.pipe(S.annotateKey(aboutClass("inv:AuditEntry"))),
+    organizationId: OrganizationId.pipe(S.annotateKey(aboutProperty("inv:inTenant"))),
+    actorId: MemberId.pipe(S.annotateKey(aboutProperty("inv:recordedActor")))
+  }).pipe(S.annotate(aboutClass("inv:AuditEntry")))
+) {}
 
 const actedValue = S.decodeEffect(actedEntry)({
   id: entryId,

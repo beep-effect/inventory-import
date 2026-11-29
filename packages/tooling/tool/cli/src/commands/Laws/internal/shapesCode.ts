@@ -397,7 +397,10 @@ const servicesNotDual = (all: ReadonlyArray<Node>): ReadonlyArray<number> => {
               bodies,
               (body) =>
                 valuesOf(body).length >= 2 &&
-                !O.exists(A.head(valuesOf(body)), (parameter) => O.contains(parameterName(parameter), "self"))
+                // `_self` is the subject a twin does not read, as the compiler's unused-parameter rule asks it be named.
+                !O.exists(A.head(valuesOf(body)), (parameter) =>
+                  O.exists(parameterName(parameter), (name) => name === "self" || name === "_self")
+                )
             )
           )
             found.push(property.start)
@@ -873,12 +876,25 @@ const typedAsMember = (declarator: Node, shape: string, member: string): boolean
   )
 }
 
-/** The nearest declarator before `at` with the name `name`. */
+/** The nearest declarator before `at` with the name `name`, in a block that holds `at`, by where it stands. */
 const declaratorBefore = (all: ReadonlyArray<Node>, name: string, at: number): O.Option<Node> =>
   A.last(
-    A.filter(
-      all,
-      (node) => node.type === "VariableDeclarator" && node.start < at && O.contains(nameOf(node["id"]), name)
+    A.sort(
+      A.filter(
+        all,
+        (node) =>
+          node.type === "VariableDeclarator" &&
+          node.start < at &&
+          O.contains(nameOf(node["id"]), name) &&
+          A.every(
+            all,
+            (scope) =>
+              scope.type !== "BlockStatement" ||
+              !(scope.start < node.start && node.end < scope.end) ||
+              (scope.start < at && at < scope.end)
+          )
+      ),
+      Order.mapInput(Order.Number, (node: Node) => node.start)
     )
   )
 

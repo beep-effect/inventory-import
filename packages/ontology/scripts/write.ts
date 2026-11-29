@@ -13,9 +13,18 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
+import type * as PlatformError from "effect/PlatformError"
+import type * as S from "effect/Schema"
 import { generatedFiles } from "../src/Generated.data.ts"
+import type { LiftRefused } from "../src/Lift.rules.ts"
+import type { TurtleRefused } from "../src/Turtle.rules.ts"
+import type { WriteRefused } from "../src/Write.rules.ts"
 
-const write = Effect.fn("ontology.write")(function* () {
+const write = Effect.fn("ontology.write")(function* (): Effect.fn.Return<
+  void,
+  PlatformError.BadArgument | PlatformError.PlatformError | S.SchemaError | LiftRefused | TurtleRefused | WriteRefused,
+  FileSystem.FileSystem | Path.Path
+> {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   const root = yield* path.fromFileUrl(new URL("../", import.meta.url))

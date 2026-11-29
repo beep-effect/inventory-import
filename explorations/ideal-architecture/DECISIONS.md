@@ -2714,6 +2714,30 @@ time.
 
 Reverse: headers, have `module-headers:check` stop requiring a header where there is none. `@since`, add it to the
 law's form and to every header with a script. `""`, take the literal out of `empty-checks:check`.
+### 2026-11-29 — shape rules, round four: what `X.make` costs, the exceptions, the drift test's reach
+
+Question: the first lanes of the shape-rules sweep found that R6 is not only a type. `X.make` copies the object,
+drops a key the schema does not know, and throws when a check fails, where an object literal did none of these.
+Some places cannot follow R1 or R6 without changing what the code does. Answer: I chose each; the agent recommended
+the same each time.
+
+- An Opaque value is built with `X.make({…}, { disableChecks: true })` wherever its data is not validated yet
+  (staging, a file's cells, typed text, a request checked on encode), and with plain `X.make` on decoded or constant
+  data. A struct whose identity a screen relies on stays a plain struct, as a named exception: the 12 per-press
+  structs of `packages/review` (`RowView`, `ReviewState`, `UndoStep` and the rest), since copying a row on every press
+  redraws the whole grid. Rejected: plain `make` everywhere (new throws, dropped keys, a slower grid); R6 only for
+  structs that come from a decode.
+- A place that cannot follow a rule without changing what the code does is a named exception in its law's source,
+  each with its file, its number of places and its reason, as `defaults:check`'s are. Adding one is my decision. So the
+  ledgers can still be emptied and deleted. Today's: the 2 D1 layers that pass the platform's binding through (R1;
+  `X.of` would lose each method's `this`), the 2 `RpcMiddleware` layers whose value is a function (R1), the 7 patch-test
+  structs the patch prover reads as source (R6), and review's 12 (R6). Rejected: small ledgers kept forever; changing
+  the code anyway.
+- The `Encoded` drift test reads each package's `src/` only. A schema declared in a test keeps its `Encoded` checked
+  by hand. Rejected: reading `test/` too.
+
+Reverse: `make`, convert review's 12 and drop `disableChecks`. Exceptions, delete each law's list and change the code.
+Drift test, read `test/` in `laws encoded`.
 
 ### 2026-11-29 — idiom rules, round two: where I1 is numbered, which files need a header
 

@@ -5,6 +5,7 @@
  */
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
+import type * as Redacted from "effect/Redacted"
 import * as Schedule from "effect/Schedule"
 import * as S from "effect/Schema"
 import { ModelId } from "./OpenRouter.schema.ts"
@@ -43,6 +44,20 @@ export class OpenRouterSettings extends S.Opaque<OpenRouterSettings, { readonly 
 ) {}
 
 /**
+ * `OpenRouterSettings` as the host gives them.
+ *
+ * @category schemas
+ */
+export declare namespace OpenRouterSettings {
+  export interface Encoded {
+    readonly enabled?: boolean
+    readonly model: ModelId.Encoded
+    readonly fallbackModels?: ReadonlyArray<ModelId.Encoded>
+    readonly apiKey?: Redacted.Redacted<string>
+  }
+}
+
+/**
  * The one retry policy for model calls: each attempt has a timeout, a transient failure (busy, provider down,
  * unreachable) is tried again up to `retries` more times with exponential, jittered backoff, and the whole call has a
  * deadline. A refused key or an answer that does not fit is never tried again.
@@ -79,4 +94,18 @@ export class ModelPolicy extends S.Opaque<ModelPolicy, { readonly brand: unique 
   /** The wait between attempts: exponential from `backoff`, jittered. */
   static readonly schedule = (policy: Pick<ModelPolicy, "backoff">) =>
     Schedule.exponential(policy.backoff).pipe(Schedule.jittered)
+}
+
+/**
+ * `ModelPolicy` as it is given.
+ *
+ * @category schemas
+ */
+export declare namespace ModelPolicy {
+  export interface Encoded {
+    readonly attemptTimeout?: Duration.Duration
+    readonly retries?: number
+    readonly backoff?: Duration.Duration
+    readonly deadline?: Duration.Duration
+  }
 }
