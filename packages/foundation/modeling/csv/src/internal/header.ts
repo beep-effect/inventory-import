@@ -29,9 +29,9 @@ export const toHeaderRows = (table: {
           problems.push(CsvFatal.make({ finding: EmptyHeader.make({ field }) }))
           return
         }
-        const firstField = header.indexOf(name)
-        if (firstField < field) {
-          problems.push(CsvFatal.make({ finding: DuplicateHeader.make({ field, firstField, name }) }))
+        const firstField = A.findFirstIndex(header, (other) => other === name)
+        if (O.isSome(firstField) && firstField.value < field) {
+          problems.push(CsvFatal.make({ finding: DuplicateHeader.make({ field, firstField: firstField.value, name }) }))
         }
       })
       if (A.isReadonlyArrayNonEmpty(problems)) return Result.fail(problems)

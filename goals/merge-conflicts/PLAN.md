@@ -1,0 +1,22 @@
+---
+type: Plan
+title: "merge-conflicts, plan"
+description: The seven steps of the merge-conflicts goal, a pull request each, and their status.
+from: explorations/merge-conflicts
+---
+
+# Plan
+
+[SPEC](SPEC.md) holds the objective and acceptance; the
+[brief](../../explorations/merge-conflicts/BRIEF.md) holds the sketch. Status is `todo`, `doing` or `done`, and
+nothing else is written in that cell: a lane's notes go in `history/<date>-<lane>.md`.
+
+| # | Step | Waits on | Status |
+| --- | --- | --- | --- |
+| 1 | Decision and verdict folders; the freeze law; `beep decisions list` and `move`; `CLAUDE.md`, the two READMEs and the skills brought in line | nothing | todo |
+| 2 | The plan status law; `history/` named in `goals/README.md`; existing cells shortened | 1 | todo |
+| 3 | `Encoded.types.test.ts` ignored and written by a turbo task before the type-check | nothing | todo |
+| 4 | Ledgers moved to `<package>/ledgers/<law>.json` | nothing | todo |
+| 5 | Tiers in the CLI; scripts and turbo tasks in name order, by a law | the `commands-only` step that changes `package.json` scripts | todo |
+| 6 | The sweep standard and the `sweep` label check in `beep pr open` | nothing | todo |
+| 7 | `beep conflicts census`; the 50-merge count | 1 to 6 | todo |

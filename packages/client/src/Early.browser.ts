@@ -13,7 +13,7 @@ let started: ReadonlyArray<{ readonly path: string; readonly response: Promise<R
 
 /** Starts a GET of `path` (an address on this origin) now, unless one is already on its way. */
 export const early = (path: string): void => {
-  if (started.some((entry) => entry.path === path)) return
+  if (A.some(started, (entry) => entry.path === path)) return
   started = [...started, { path, response: request(path, { credentials: "same-origin" }) }]
 }
 
@@ -22,7 +22,7 @@ export const takeEarly = (path: string): O.Option<Promise<Response>> =>
   O.map(
     A.findFirst(started, (entry) => entry.path === path),
     (found) => {
-      started = started.filter((entry) => entry !== found)
+      started = A.filter(started, (entry) => entry !== found)
       return found.response
     }
   )

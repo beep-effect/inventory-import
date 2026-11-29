@@ -30,7 +30,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Ref from "effect/Ref"
-import type { Actor } from "../src/Actor/Actor.context.ts"
+import { Actor } from "../src/Actor/Actor.context.ts"
 import { CatalogApi } from "../src/Catalog.api.ts"
 import { Catalog, CatalogHandlers } from "../src/Catalog.model.ts"
 import type { DraftRowsInput } from "../src/Draft/DraftRows.projection.ts"
@@ -55,12 +55,7 @@ import { stagedTableOf } from "./support.ts"
 
 const id = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
 const importStream = `Import/${id}`
-const ana: Actor = {
-  organizationId: "org_prairie",
-  memberId: "ana",
-  role: "editor",
-  agent: O.none()
-}
+const ana: Actor = Actor.make({ organizationId: "org_prairie", memberId: "ana", role: "editor", agent: O.none() })
 
 // The texts as the screen writes them: a decision's flags, a group's patches and the rows that got each.
 const leftOut = '{"out":true}'
@@ -227,7 +222,7 @@ describe("DraftRows, through the handler its Layer builds", () => {
 
   it.effect("an act whose flags do not read is kept as it came and read as not made, and the batch goes on", () =>
     Effect.gen(function* () {
-      // The commands take a decision's flags as any text; this one is not a decision.
+      // Replay an event stored before the command decoded its flags.
       const unread = ofImport(counted({ change: 1, row: "row-12", by: "ana", flags: "B" }), 2)
       const after = ofImport(counted({ change: 2, row: "row-7", by: "ana", flags: leftOut }), 3)
       const state = yield* handed([ofImport(staged, 1), unread, after])

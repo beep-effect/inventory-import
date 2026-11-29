@@ -23,15 +23,17 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import { tableOf } from "./support.ts"
 
-const Line = S.Struct({
-  sku: S.Literals(["AAA-0001", "AAA-0002", "aaa-0003", "AAA-0004", ""]),
-  name: S.Literals(["Oak Crate", "Steel Bolt", ""]),
-  category: S.Literals(["packaging", "components", "Misc"]),
-  uom: S.Literals(["EA", "bx", "KG"]),
-  unit_cost: S.Literals(["12.50", "3", "-2", "about 4"]),
-  quantity_on_hand: S.Literals(["10", "1.5", ""]),
-  out: S.Boolean
-})
+class Line extends S.Opaque<Line, { readonly brand: unique symbol }>()(
+  S.Struct({
+    sku: S.Literals(["AAA-0001", "AAA-0002", "aaa-0003", "AAA-0004", ""]),
+    name: S.Literals(["Oak Crate", "Steel Bolt", ""]),
+    category: S.Literals(["packaging", "components", "Misc"]),
+    uom: S.Literals(["EA", "bx", "KG"]),
+    unit_cost: S.Literals(["12.50", "3", "-2", "about 4"]),
+    quantity_on_hand: S.Literals(["10", "1.5", ""]),
+    out: S.Boolean
+  })
+) {}
 // Every field of a write but its plan and its ids, which the tests below put together themselves.
 const { plan: _plan, itemIds: _itemIds, ...others } = ConfirmWrite.fields
 const draft = ImportId.make("00000000-0000-4000-8000-000000000001")

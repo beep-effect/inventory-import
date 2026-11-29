@@ -11,6 +11,7 @@
  *
  * @packageDocumentation
  */
+import type * as Api from "@alchemy.run/domain/Api"
 import * as InMemory from "@alchemy.run/domain/InMemory"
 import { describe, expect, it } from "@effect/vitest"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -21,10 +22,11 @@ import * as O from "effect/Option"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import type * as Scope from "effect/Scope"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
-import type { Actor } from "../src/Actor/Actor.context.ts"
+import { Actor } from "../src/Actor/Actor.context.ts"
 import type { Session } from "../src/Actor/Session.middleware.ts"
 import { Catalog } from "../src/Catalog.model.ts"
 import { CatalogMemberApi } from "../src/CatalogMember.api.ts"
@@ -37,10 +39,10 @@ import { CatalogHandlersAnyone, noSession, sessionAs } from "./session.ts"
 
 const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
 const row = RowId.make("row-2")
-const ana: Actor = { organizationId: "org_prairie", memberId: "ana", role: "editor", agent: O.none() }
-const priya: Actor = { organizationId: "org_prairie", memberId: "priya", role: "viewer", agent: O.none() }
+const ana: Actor = Actor.make({ organizationId: "org_prairie", memberId: "ana", role: "editor", agent: O.none() })
+const priya: Actor = Actor.make({ organizationId: "org_prairie", memberId: "priya", role: "viewer", agent: O.none() })
 // An admin of the second organization: a role is no key to another organization's imports.
-const elena: Actor = { organizationId: "org_northline", memberId: "elena", role: "admin", agent: O.none() }
+const elena: Actor = Actor.make({ organizationId: "org_northline", memberId: "elena", role: "admin", agent: O.none() })
 
 /** A member's client, and the server's, as a caller holds each. */
 type Member = Context.Service.Shape<typeof CatalogMemberApi.Client>
@@ -143,6 +145,12 @@ const tagsOf = (commands: ReadonlyArray<{ readonly tag: string }>): ReadonlyArra
     Order.String
   )
 
+/** A client of each Api, as one session sends through it. */
+type Clients = {
+  readonly member: Api.ClientOf<typeof CatalogMemberApi>
+  readonly server: Api.ClientOf<typeof CatalogServerApi>
+}
+
 /**
  * The model on a memory host of its own, and the record of every event a command committed. `clientsAs` builds a
  * client of each Api over it whose every call runs through `session`, as a Worker builds one per request.
@@ -150,7 +158,9 @@ const tagsOf = (commands: ReadonlyArray<{ readonly tag: string }>): ReadonlyArra
 const hosted = Effect.gen(function* () {
   const memory = InMemory.make()
   const model = yield* Layer.build(Catalog.layer(CatalogHandlersAnyone).pipe(Layer.provide(memory.layer)))
-  const clientsAs = Effect.fnUntraced(function* (session: Layer.Layer<Session>) {
+  const clientsAs = Effect.fnUntraced(function* (
+    session: Layer.Layer<Session>
+  ): Effect.fn.Return<Clients, never, Scope.Scope> {
     const over = Layer.merge(session, Layer.succeedContext(model))
     const member = yield* Layer.build(CatalogMemberApi.layerClientInProcess.pipe(Layer.provide(over)))
     const server = yield* Layer.build(CatalogServerApi.layerClientInProcess.pipe(Layer.provide(over)))
@@ -166,7 +176,16 @@ const hosted = Effect.gen(function* () {
  * Sends every case as `caller`, each through the Api that serves it, after the server staged the import as `ana`, and
  * gives each one's answer and how many events were committed once it was staged and once every case had been sent.
  */
-const answersOf = Effect.fnUntraced(function* (caller: Layer.Layer<Session>) {
+const answersOf = Effect.fnUntraced(function* (caller: Layer.Layer<Session>): Effect.fn.Return<
+  {
+    readonly member: Record<string, unknown>
+    readonly server: Record<string, unknown>
+    readonly staged: number
+    readonly after: number
+  },
+  Effect.Error<ReturnType<Api.ClientOf<typeof CatalogServerApi>["StageImport"]>>,
+  Scope.Scope
+> {
   const { clientsAs, control } = yield* hosted
   const asAna = yield* clientsAs(sessionAs(ana))
   yield* asAna.server.StageImport({ importId, rows: 3, columns: columnsByHeading })

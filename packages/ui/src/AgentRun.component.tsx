@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+import * as A from "effect/Array"
 import * as O from "effect/Option"
 import { CheckIcon, ChevronRightIcon, CircleAlertIcon, LoaderIcon } from "lucide-react"
 import type { ReactNode } from "react"
@@ -40,7 +41,7 @@ export function AgentRun(props: {
   readonly producer: string
   readonly steps: ReadonlyArray<RunStep>
 }) {
-  const running = props.steps.some((step) => step.status === "running")
+  const running = A.some(props.steps, (step) => step.status === "running")
   return (
     <section aria-label={props.title} className="flex flex-col gap-2">
       <div className="flex items-baseline justify-between gap-4">
@@ -48,7 +49,7 @@ export function AgentRun(props: {
         <span className="text-xs text-muted-foreground">{props.producer}</span>
       </div>
       <ol aria-live="polite" aria-busy={running} className="flex flex-col border-l pl-3">
-        {props.steps.map((step) => {
+        {A.map(props.steps, (step) => {
           const hasDetail = O.isSome(step.input) || O.isSome(step.output)
           const line = (
             // A step that opens shows the rest of itself below, so its line is cut to one. A step with nothing to

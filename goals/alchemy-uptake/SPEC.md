@@ -34,7 +34,8 @@ proving the capability here before anything depends on it.
 
 - **The Worker as an Alchemy Effect.** `Cloudflare.Website.Vite` stays (infra I1). The host change belongs to move 2
   of [alchemy-domain](../../explorations/alchemy-domain/README.md), where `@alchemy.run/better-auth` waits too.
-- **Replacing `bun run dev`.** The infra brief's no-go stands; item 3 is a trial he decides from.
+- **Replacing `bun run dev`.** Not this goal's: after item 3's trial he chose `alchemy dev` with an encrypted state file
+  (2026-11-29, alchemy-domain `DECISIONS.md`, "`bun run dev` keeps its state in an encrypted file").
 - **A gate on anything but previews.** Production, staging and `test_<user>` stages are as they are; Better Auth
   still signs people in behind the gate.
 - **Replacing what is exact with what is approximate.** Better Auth's rate limits in D1 and the model's daily
