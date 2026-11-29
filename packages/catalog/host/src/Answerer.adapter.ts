@@ -1,5 +1,10 @@
-// Asking the model, as the catalog's features do: one call through the one retry policy, its answer decoded through a
-// schema, and who answered said in the contract's words. `AnswererOpenRouter` is the catalog's `Answerer` on it.
+/**
+ * Asking the model, as the catalog's features do: one call through the one retry policy, its answer decoded through a
+ * schema, and who answered said in the contract's words. `AnswererOpenRouter` is the catalog's `Answerer` on it.
+ * The one thing a reader must not break: model requests use the driver's retry policy through `OpenRouter`.
+ *
+ * @packageDocumentation
+ */
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { ModelStatus, ModelAnswered, ModelPrompt } from "@beep/openrouter/OpenRouterModel"
 import { ModelUnavailable } from "@beep/openrouter/OpenRouterError"

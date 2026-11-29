@@ -5,6 +5,7 @@
  *
  * @packageDocumentation
  */
+import * as Str from "effect/String"
 import { spawnSync } from "node:child_process"
 import { randomBytes } from "node:crypto"
 import { existsSync, readFileSync, writeFileSync } from "node:fs"
@@ -75,7 +76,7 @@ if (!/^\s*BETTER_AUTH_SECRET\s*=\s*\S/m.test(current)) {
   const blank = /^\s*BETTER_AUTH_SECRET\s*=\s*$/m
   const next = blank.test(current)
     ? current.replace(blank, line)
-    : `${current}${current === "" || current.endsWith("\n") ? "" : "\n"}# Written by \`bun run dev\` for local sign-in.\n${line}\n`
+    : `${current}${Str.isEmpty(current) || current.endsWith("\n") ? "" : "\n"}# Written by \`bun run dev\` for local sign-in.\n${line}\n`
   writeFileSync(devVars, next, { mode: 0o600 })
   console.log("Sign-in: wrote a development BETTER_AUTH_SECRET into .dev.vars (git-ignored).")
 }

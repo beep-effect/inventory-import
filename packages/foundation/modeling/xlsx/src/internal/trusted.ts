@@ -1,3 +1,9 @@
+/**
+ * Copies text kept from the workbook's XML. The one thing a reader must not break: long cell strings must
+ * be detached from the XML chunk that held them.
+ *
+ * @packageDocumentation
+ */
 import * as Str from "effect/String"
 
 /**

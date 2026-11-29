@@ -21,6 +21,7 @@
  */
 "use client"
 
+import * as A from "effect/Array"
 import { useAtomValue } from "@effect/atom-react"
 import {
   autoUpdate,
@@ -353,7 +354,7 @@ function closeTour(tour: TourInstance): void {
   tour.registry.set(tour.storedOpen, { value: false, token: draw.openToken })
   tour.closedByTour.current = true
   draw.onOpenChange?.(false)
-  if (valueNow(tour) < (tour.registry.get(tour.steps).length || 0) - 1) {
+  if (valueNow(tour) < tour.registry.get(tour.steps).length - 1) {
     draw.onSkip?.()
   }
 }
@@ -456,7 +457,7 @@ function afterClose(tour: TourInstance): void {
   if (draw === null || openNow(tour)) return
 
   // Closed by the caller's prop rather than by the tour: upstream's push of the prop called `onSkip` then.
-  if (!tour.closedByTour.current && valueNow(tour) < (tour.registry.get(tour.steps).length || 0) - 1) {
+  if (!tour.closedByTour.current && valueNow(tour) < tour.registry.get(tour.steps).length - 1) {
     draw.onSkip?.()
   }
 
@@ -747,7 +748,7 @@ function startFocusTrap(tour: TourInstance, step: StepInstance, container: HTMLE
 
   if (!openAutoFocusEvent.defaultPrevented) {
     const tabbableCandidates = getTabbableCandidates()
-    if (tabbableCandidates.length > 0) {
+    if (A.isReadonlyArrayNonEmpty(tabbableCandidates)) {
       tabbableCandidates[0]?.focus({ preventScroll: true })
     } else {
       container.focus({ preventScroll: true })
@@ -1116,7 +1117,7 @@ function getMiddleware(
     : stepData.collisionBoundary
       ? [stepData.collisionBoundary]
       : []
-  const hasExplicitBoundaries = boundary.length > 0
+  const hasExplicitBoundaries = A.isReadonlyArrayNonEmpty(boundary)
 
   const detectOverflowOptions = {
     padding,

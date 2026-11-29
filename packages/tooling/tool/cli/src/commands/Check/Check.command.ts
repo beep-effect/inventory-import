@@ -1,4 +1,8 @@
-/** Commands for checking the tree and reading turbo's last failure summary. */
+/**
+ * Commands for checking the tree and reading turbo's last failure summary.
+ *
+ * @packageDocumentation
+ */
 import * as Effect from "effect/Effect"
 import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"

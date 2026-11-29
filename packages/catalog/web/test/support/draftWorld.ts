@@ -281,10 +281,10 @@ export const regionShows = (world: World): SavedDecisions =>
 
 /** Nothing is on its way between the screen and the server, and nothing of the person's waits to be sent. */
 const still = (world: World): boolean =>
-  world.current.saves.length === 0 &&
+  A.isReadonlyArrayEmpty(world.current.saves) &&
   O.isNone(world.current.read) &&
   O.isNone(world.current.confirm) &&
-  world.current.late.length === 0 &&
+  A.isReadonlyArrayEmpty(world.current.late) &&
   O.isNone(world.current.draft.flight) &&
   R.isEmptyReadonlyRecord(world.current.draft.unsent)
 
@@ -492,7 +492,7 @@ const enabledIn = (world: World, may: Play): ReadonlyArray<ReadonlyArray<Command
     when(O.exists(world.current.read, O.isNone), C.ServerTakesRead.make({})),
     when(O.exists(world.current.read, O.isSome), C.ReadArrives.make({})),
     when(world.current.late.length < 2, C.OtherAnswerSent.make({})),
-    when(world.current.late.length > 0, C.OtherAnswerArrives.make({})),
+    when(A.isReadonlyArrayNonEmpty(world.current.late), C.OtherAnswerArrives.make({})),
     when(draft.onScreen, C.Leave.make({})),
     when(!draft.onScreen, C.ComeBack.make({}), C.ComeBackQuickly.make({})),
     A.flatMap(R.keys(draft.lines), (row) => {

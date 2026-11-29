@@ -302,7 +302,7 @@ export const open = Effect.fnUntraced(function* (input: {
       return yield* Effect.fail(stop(MissingPart.make({ path: Str.slice(0, 1024)(link.value.path) })))
     }
     const written = sheet.attributes["name"] ?? ""
-    const name = written === "" ? `Sheet${sheets.length + 1}` : written
+    const name = Str.isEmpty(written) ? `Sheet${sheets.length + 1}` : written
     if (!S.is(XlsxSheetName)(name)) return yield* Effect.fail(malformed(workbookPath, "a sheet's name cannot be read"))
     if (MutableHashSet.has(names, Str.toLowerCase(name))) {
       return yield* Effect.fail(malformed(workbookPath, "two sheets have one name"))
@@ -317,7 +317,7 @@ export const open = Effect.fnUntraced(function* (input: {
     MutableHashSet.add(read, link.value.path)
     if (sheets.length > caps.sheets) return yield* Effect.fail(stop(LimitExceeded.make({ limit: "sheets", path: "" })))
   }
-  if (sheets.length === 0) return yield* Effect.fail(stop(NoSheets.make({})))
+  if (A.isReadonlyArrayEmpty(sheets)) return yield* Effect.fail(stop(NoSheets.make({})))
   const styled = O.isSome(stylesPath)
     ? yield* stylesOf({
         path: stylesPath.value,

@@ -4,6 +4,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 import {
   columnLetter,
   dateText,
@@ -16,7 +17,7 @@ import type { GridRow, SheetGrid } from "../src/Reading/SheetLayout.rules.ts"
 import type { Cell } from "../src/Reading/values/Cell.value.ts"
 import { WorkbookFormat } from "../src/Reading/values/WorkbookFormat.value.ts"
 
-const t = (text: string): Cell => (text === "" ? emptyCell : { type: "text", text })
+const t = (text: string): Cell => (Str.isEmpty(text) ? emptyCell : { type: "text", text })
 const n = (value: number): Cell => ({ type: "number", text: numberText(value) })
 /** A sheet of `rows`, with what `extra` says Excel knows besides: merges and hidden columns. */
 const gridWith = (rows: ReadonlyArray<ReadonlyArray<Cell>>, extra: Partial<SheetGrid>): SheetGrid => ({

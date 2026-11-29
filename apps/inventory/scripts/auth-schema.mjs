@@ -1,14 +1,22 @@
+/**
+ * Finds the tables and columns Better Auth still needs after the existing D1 migrations.
+ * The one thing a reader must not break: use the same auth options as the Worker when generating the SQL.
+ *
+ * `bun run auth:schema` prints the SQL for the next numbered migration, or "nothing missing".
+ * `bun run auth:schema -- --check` exits 1 when anything is missing. AuthSchema.slow.test.ts checks the same
+ * on D1 in `bun run check:full`.
+ *
+ * Better Auth's own CLI cannot reach D1 (it runs in Node; D1 lives in workerd), so this script does what its
+ * `generate` command does, against a stand-in: every migrations/*.sql applied in order to an in-memory node:sqlite
+ * database, then Better Auth's `getMigrations` with this app's own options (@inventory/access-host,
+ * internal/authOptions.ts). It needs Node 22.18 or newer for node:sqlite and type stripping.
+ * Review the output before saving it: a required column on a table
+ * that already has rows is listed as "unsafe" and has to be written by hand: nullable, then filled in for the rows
+ * already there.
+ *
+ * @packageDocumentation
+ */
 import * as O from "effect/Option"
-// Prints the SQL Better Auth still needs on top of migrations/, for the next numbered migration.
-//   bun run auth:schema            the missing tables and columns as SQL, or "nothing missing"
-//   bun run auth:schema -- --check exit 1 when anything is missing (test/server/AuthSchema.slow.test.ts checks the same on D1, in `bun run check:full`)
-//
-// Better Auth's own CLI cannot reach D1 (it runs in Node; D1 lives in workerd), so this script does what its
-// `generate` command does, against a stand-in: every migrations/*.sql applied in order to an in-memory node:sqlite
-// database, then Better Auth's `getMigrations` with this app's own options (@inventory/access-host, internal/authOptions.ts). Needs Node
-// 22.18 or newer (node:sqlite and type stripping). Review the output before saving it: a required column on a table
-// that already has rows is listed as "unsafe" and has to be written by hand: nullable, then filled in for the rows
-// already there.
 import { readdirSync, readFileSync } from "node:fs"
 import { DatabaseSync } from "node:sqlite"
 import { getMigrations } from "better-auth/db/migration"

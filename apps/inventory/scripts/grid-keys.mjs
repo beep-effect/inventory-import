@@ -17,6 +17,7 @@
  *
  * @packageDocumentation
  */
+import * as A from "effect/Array"
 import { spawn } from "node:child_process"
 import { existsSync } from "node:fs"
 import { createServer } from "node:net"
@@ -258,11 +259,11 @@ run().then(
   (failures) => {
     for (const failure of failures) console.error(failure)
     console.log(
-      failures.length === 0
+      A.isReadonlyArrayEmpty(failures)
         ? `grid:keys OK  every editor stored what was typed (${cases.length * editors.length * 2 * 2} cases)`
         : `grid:keys FAIL  ${failures.length} wrong`
     )
-    process.exit(failures.length === 0 ? 0 : 1)
+    process.exit(A.isReadonlyArrayEmpty(failures) ? 0 : 1)
   },
   (error) => {
     console.error(`grid:keys FAIL  ${error instanceof Error ? error.message : error}`)

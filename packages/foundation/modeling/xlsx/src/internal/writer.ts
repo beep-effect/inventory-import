@@ -90,7 +90,7 @@ const cellXml = (cell: Cell, row: number, styleOf: (id: number) => number): stri
 const sheetXml = (sheet: Sheet, styleOf: (id: number) => number): string => {
   const pieces: Array<string> = [head, `<worksheet xmlns="${main}">`]
   if (O.isSome(sheet.info.declared)) pieces.push(`<dimension ref="${XlsxRange.format(sheet.info.declared.value)}"/>`)
-  if (sheet.hiddenColumns.length > 0) {
+  if (A.isReadonlyArrayNonEmpty(sheet.hiddenColumns)) {
     pieces.push("<cols>")
     for (const column of sheet.hiddenColumns) pieces.push(`<col min="${column + 1}" max="${column + 1}" hidden="1"/>`)
     pieces.push("</cols>")
@@ -102,7 +102,7 @@ const sheetXml = (sheet: Sheet, styleOf: (id: number) => number): string => {
     pieces.push("</row>")
   }
   pieces.push("</sheetData>")
-  if (sheet.merges.length > 0) {
+  if (A.isReadonlyArrayNonEmpty(sheet.merges)) {
     pieces.push(`<mergeCells count="${sheet.merges.length}">`)
     for (const range of sheet.merges) {
       pieces.push(`<mergeCell ref="${XlsxAddress.format(range.first)}:${XlsxAddress.format(range.last)}"/>`)
@@ -131,13 +131,12 @@ export const partsOf = (
   }
   const styleOf = (id: number): number => O.getOrElse(MutableHashMap.get(styles, id), () => 0)
   const custom = A.filter(formats, (format) => format.id >= FIRST_CUSTOM_FORMAT)
-  const numFmts =
-    custom.length === 0
-      ? ""
-      : `<numFmts count="${custom.length}">${A.join(
-          A.map(custom, (format) => `<numFmt numFmtId="${format.id}" formatCode="${escaped(format.code, false)}"/>`),
-          ""
-        )}</numFmts>`
+  const numFmts = A.isReadonlyArrayEmpty(custom)
+    ? ""
+    : `<numFmts count="${custom.length}">${A.join(
+        A.map(custom, (format) => `<numFmt numFmtId="${format.id}" formatCode="${escaped(format.code, false)}"/>`),
+        ""
+      )}</numFmts>`
   const xfs = A.join(
     A.map(
       formats,

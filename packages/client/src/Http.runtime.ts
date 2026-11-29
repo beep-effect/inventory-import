@@ -1,3 +1,9 @@
+/**
+ * Browser HTTP for model calls and code that expects a fetch response. The one thing a reader must not break:
+ * model calls must surface a proxy's HTTP status so retry and error handling can use it.
+ *
+ * @packageDocumentation
+ */
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as ManagedRuntime from "effect/ManagedRuntime"

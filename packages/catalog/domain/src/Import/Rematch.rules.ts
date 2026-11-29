@@ -273,7 +273,7 @@ export const comparisonQuestions = (input: {
     const stale = matchedAfter(input)(made)
     if (StoredChoice.guards.undecided(decision.stored) || stale("sku")) return []
     const moved = A.filter(otherFields, (field) => stale(field))
-    if (moved.length === 0) return []
+    if (A.isReadonlyArrayEmpty(moved)) return []
     const now = judgeRow({ rowId, decision, stale, changed: () => false }).decision
     return [{ rowId, fields: A.map(moved, (field) => ({ field, made })), decided: made, then: decision, now }]
   })
@@ -437,8 +437,8 @@ const changedComparisons = (
       }))
     )
   )
-  const asked = A.filter(known, ({ pins }) => pins.length > 0)
-  if (asked.length === 0) return unknown
+  const asked = A.filter(known, ({ pins }) => A.isReadonlyArrayNonEmpty(pins))
+  if (A.isReadonlyArrayEmpty(asked)) return unknown
   const comparisonOf = (choices: ReadonlyArray<MappingChoice>, decisions: SavedDecisions) => {
     const reviewed = review({
       table: input.table,
@@ -1169,7 +1169,7 @@ export const takenBackWords = (takeBacks: ReadonlyArray<MatchTakeBack>): string 
       return count === 0 ? O.none<string>() : O.some(`${count} ${count === 1 ? one : many}`)
     })
   )
-  return counted.length === 0 ? "" : `; took back ${A.join(counted, ", ")}`
+  return A.isReadonlyArrayEmpty(counted) ? "" : `; took back ${A.join(counted, ", ")}`
 }
 
 /**
@@ -1244,8 +1244,9 @@ export const planMatch = Effect.fnUntraced(function* (input: {
       )
     })
   )
-  const compared: O.Option<Compared> =
-    questions.length === 0 ? O.none() : yield* Effect.asSome(input.compare({ choices, moves, questions }))
+  const compared: O.Option<Compared> = A.isReadonlyArrayEmpty(questions)
+    ? O.none()
+    : yield* Effect.asSome(input.compare({ choices, moves, questions }))
   const changed = O.match(compared, { onNone: A.empty, onSome: (answer) => answer.changed })
   const { applied, notApplied } = withoutStaleDecisions({ choices, moves, madeOn, set: input.decisions, changed })
   const rewrites = R.filter(

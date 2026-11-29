@@ -1,7 +1,14 @@
+/**
+ * These formatters turn stored item values and raw spreadsheet cells into display text. Keep monetary
+ * rounding in the digits so converting through a float cannot change a displayed amount.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 import { costDigits } from "@inventory/catalog-contract/Item/values/UnitCost.value"
 import type { UnitCost } from "@inventory/catalog-contract/Item/values/UnitCost.value"
 
@@ -126,7 +133,7 @@ export const vendorsText = (vendors: ReadonlyArray<VendorShown>): string => {
   )
   const names =
     preferred.length <= 2 ? preferred.join(" and ") : `${preferred.slice(0, -1).join(", ")} and ${preferred.at(-1)}`
-  return `${vendors.length} · ${preferred.length === 0 ? "none preferred" : `${names} preferred`}`
+  return `${vendors.length} · ${A.isReadonlyArrayEmpty(preferred) ? "none preferred" : `${names} preferred`}`
 }
 
 /** The cell's JSON, or nothing where it is not JSON: the cell then stays as the file has it. */
@@ -165,7 +172,9 @@ export const vendorsCellText = (text: string): string =>
         const names = A.getSomes(
           A.map(A.fromIterable(text.matchAll(/"vendor_name"\s*:\s*"([^"]+)"/g)), (found) => O.fromUndefinedOr(found[1]))
         )
-        return text.trimStart().startsWith("[") && names.length > 0 ? `Cut off · ${names.join(", ")}` : text
+        return text.trimStart().startsWith("[") && A.isReadonlyArrayNonEmpty(names)
+          ? `Cut off · ${names.join(", ")}`
+          : text
       },
       onSome: (values) => {
         const vendors: Array<VendorShown> = []
@@ -173,7 +182,7 @@ export const vendorsCellText = (text: string): string =>
           if (!isObject(entry) || typeof entry["vendor_name"] !== "string") return text
           vendors.push({ name: entry["vendor_name"], preferred: entry["is_preferred"] === true })
         }
-        return vendors.length === 0 ? text : vendorsText(vendors)
+        return A.isReadonlyArrayEmpty(vendors) ? text : vendorsText(vendors)
       }
     }
   )
@@ -187,5 +196,5 @@ export const tagsCellText = (text: string): string =>
   text
     .split("|")
     .map((tag) => tag.trim())
-    .filter((tag) => tag !== "")
+    .filter(Str.isNonEmpty)
     .join(", ")

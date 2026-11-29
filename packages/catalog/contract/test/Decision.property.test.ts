@@ -220,12 +220,12 @@ describe("the decisions of a draft", () => {
       ([request]) => {
         expect(S.is(schema)(request)).toBe(true)
         const set = A.head(R.keys(request.set))
-        if (R.keys(request.set).length > 0) {
+        if (A.isReadonlyArrayNonEmpty(R.keys(request.set))) {
           assertTrue(O.isSome(set), "expected the tested value to be present")
           expect(S.is(schema)({ ...request, clear: [...request.clear, set.value] })).toBe(false)
         }
         const cleared = A.head(request.clear)
-        if (request.clear.length > 0) {
+        if (A.isReadonlyArrayNonEmpty(request.clear)) {
           assertTrue(O.isSome(cleared), "expected the tested value to be present")
           expect(S.is(schema)({ ...request, clear: [...request.clear, cleared.value] })).toBe(false)
         }
