@@ -13,7 +13,7 @@ import { dual } from "effect/Function"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { ItemEdit, StoredItem } from "@inventory/catalog-contract/Item/Item.read"
 import { costDigits } from "@inventory/catalog-contract/Item/values/UnitCost.value"
-import { discontinuedOn, isActive, Stocking } from "@inventory/catalog-contract/Item/values/Stocking.value"
+import { isActive } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import { FilterOperator } from "@inventory/catalog-contract/Item/values/FilterOperator.value"
 import { ItemFilterColumn } from "@inventory/catalog-contract/Item/values/ItemFilterColumn.value"
 import { ItemSortColumn } from "@inventory/catalog-contract/Item/values/ItemSortColumn.value"
@@ -24,11 +24,9 @@ import { Activity } from "@inventory/kernel/Activity"
 import type { OrganizationId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
 import * as A from "effect/Array"
-import * as BigDecimal from "effect/BigDecimal"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
-import * as Eq from "effect/Equal"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -38,7 +36,6 @@ import * as Ref from "effect/Ref"
 import * as Str from "effect/String"
 import { identity } from "effect/Function"
 import * as SecureRandom from "effect/crypto/SecureRandom"
-import * as S from "effect/Schema"
 import { Answerer } from "./Answer/Answerer.port.ts"
 import { ModelAllowance } from "./Answer/ModelAllowance.port.ts"
 import { AssistantLog } from "./Assistant/AssistantLog.port.ts"
@@ -50,6 +47,7 @@ import { EditOutcome, ItemStore } from "./Item/ItemStore.port.ts"
 import type { ItemStoreShape } from "./Item/ItemStore.port.ts"
 import { SuggestionStore } from "./Suggestion/SuggestionStore.port.ts"
 import type { StoreSuggestions, SuggestionStoreShape } from "./Suggestion/SuggestionStore.port.ts"
+import { sameAsEdit } from "./Item/StoredItemEdit.rules.ts"
 import { searchWords } from "./Item/ItemSearch.rules.ts"
 import type {
   MemChange,
@@ -102,9 +100,6 @@ export class CatalogMemoryRef extends Context.Service<CatalogMemoryRef, CatalogM
   /** An empty catalog. */
   static readonly layer: Layer.Layer<CatalogMemoryRef> = Layer.effect(CatalogMemoryRef, Ref.make(empty))
 }
-
-// Whether two stockings say the same: the same case, and the same day for a discontinued one.
-const sameStocking = S.toEquivalence(Stocking)
 
 // -- Items: the page's questions, answered over a list --------------------------------------------------------
 
@@ -287,25 +282,6 @@ const facetsOf = (items: ReadonlyArray<StoredItem>): ItemFacets => {
     unitCost: range((item) => Number(costDigits(item.unitCost)))
   }
 }
-
-const sameAsEdit: {
-  (item: StoredItem, edit: ItemEdit): boolean
-  (edit: ItemEdit): (item: StoredItem) => boolean
-} = dual(
-  2,
-  (item: StoredItem, edit: ItemEdit): boolean =>
-    item.name === edit.name &&
-    Eq.equals(item.description, edit.description) &&
-    item.category === edit.category &&
-    item.uom === edit.uom &&
-    BigDecimal.equals(item.unitCost, edit.unitCost) &&
-    item.quantityOnHand === edit.quantityOnHand &&
-    Eq.equals(item.reorderPoint, edit.reorderPoint) &&
-    sameStocking(item.stocking, edit.stocking) &&
-    Eq.equals(discontinuedOn(item.stocking), discontinuedOn(edit.stocking)) &&
-    item.lotTracked === edit.lotTracked &&
-    Eq.equals(item.firstReceivedOn, edit.firstReceivedOn)
-)
 
 // -- The twins ------------------------------------------------------------------------------------------------------
 

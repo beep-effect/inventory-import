@@ -10,7 +10,7 @@ A goal is work with a definition of done. Each lives in `goals/<slug>/`:
 
 - `SPEC.md`: frontmatter `type: Goal`, `title`, `description`, `status` (`active`, `done` or `dropped`) and
   `from: explorations/<slug>`. The body is Objective, Non-goals, Constraints, Acceptance (checkboxes, each naming the
-  command or screen that proves it) and Decisions (links into the exploration's `DECISIONS.md`). A goal may add
+  command or screen that proves it) and Decisions (links into the exploration's `decisions/`, or its frozen `DECISIONS.md`). A goal may add
   sections of its own between them, each named for what it holds (`erp-vocabulary`'s "Forbidden conclusions",
   `party-slice`'s "Where the goal differs from the brief and the reports" and "Open, Benjamin's").
 - `PLAN.md`: the steps with their status, the current blocker, the choices made along the way, and a closing note

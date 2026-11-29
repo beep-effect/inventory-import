@@ -35,6 +35,27 @@
       "old": "      return { unread: key };\n    fields[key] = fromHost(value, key);",
       "new": "      fields[key] = fromHost(value, key);\n    fields[key] = fromHost(value, key);",
       "why": "a default that is a list handed on as a value the prover never looked into"
+    },
+    {
+      "key": "null-default-refused",
+      "file": "lib/Prove/internal/Interpreter.js",
+      "old": " || value === null)\n    )",
+      "new": ")\n    )",
+      "why": "an omitted field with a null default refused"
+    },
+    {
+      "key": "supplied-value-overwritten",
+      "file": "lib/Prove/internal/Interpreter.js",
+      "old": "      fields[key] = inner.made;",
+      "new": "      fields[key] = key === \"multiplier\" && Exit.isExit(given) && Exit.isSuccess(given)\n        ? fromHost(given.value, key)\n        : inner.made;",
+      "why": "a supplied multiplier overwritten by the schema default"
+    },
+    {
+      "key": "nested-unread-default-ignored",
+      "file": "lib/Prove/internal/Interpreter.js",
+      "old": "      if (\"unread\" in inner) return inner;\n",
+      "new": "      if (\"unread\" in inner) continue;\n",
+      "why": "the unread default of a nested struct is not reported back to the caller"
     }
   ]
 }
