@@ -15,7 +15,10 @@ import {
   moduleDocSummary,
   resolvePackageExport
 } from "../src/commands/EffectIdioms/EffectIdiomsExtract.task.ts"
-import { EFFECT_MODULE_INDEX_DIRECTORY } from "../src/commands/EffectIdioms/EffectIdiomsRender.rules.ts"
+import {
+  EFFECT_MODULE_INDEX_DIRECTORY,
+  renderEffectModuleIndexFiles
+} from "../src/commands/EffectIdioms/EffectIdiomsRender.rules.ts"
 import {
   classifyEffectModules,
   diffEffectModuleIndexFiles,
@@ -207,7 +210,7 @@ describe("effect module index helpers", () => {
 layer(Repo.layer().pipe(Layer.provideMerge(NodeServices.layer), Layer.provide(Digest.layerWebCrypto)), {
   timeout: "120 seconds"
 })((it) => {
-  it.effect("classifies every installed Effect module", () =>
+  it.effect("classifies every installed Effect module and matches the committed module index", () =>
     Effect.gen(function* () {
       const repoRoot = (yield* Repo).root
       const installed = yield* extractEffectModules(repoRoot)
@@ -220,6 +223,8 @@ layer(Repo.layer().pipe(Layer.provideMerge(NodeServices.layer), Layer.provide(Di
       expect(effectModuleTableProblems(installed, EFFECT_MODULE_TABLES)).toEqual([])
       const index = yield* classifyEffectModules(installed, EFFECT_MODULE_TABLES)
       expect(A.length(index.modules) + A.length(index.excluded)).toBe(A.length(installed.modules))
+      const drift = yield* diffEffectModuleIndexFiles(repoRoot, renderEffectModuleIndexFiles(index))
+      expect(A.map(drift, driftView)).toEqual([])
     })
   )
 

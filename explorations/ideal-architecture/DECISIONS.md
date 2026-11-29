@@ -2857,6 +2857,11 @@ schema scanner. This repository had the schema-idiom port of `2fb6ca05b3a` (the 
    `effect/encoding/Csv` `@beep/csv`, `effect/Schema` `@beep/schema`, and any other the port finds by its imports),
    blank elsewhere; `@beep/xlsx` wraps no Effect module, so it has no row. Rejected: no column, which sends an agent
    to raw `effect/sql`; beep-effect's names, 20 of 22 absent here.
+   Port note (the agent's, applying this answer): the imports found one more wrapper, `effect/sql/Statement`
+   `@beep/d1` (`D1.statement` binds and decodes them). A package that only re-exports or uses a module is not its
+   wrapper, so it gets no row. That covers `@beep/utils` over `effect/Array`, `Option`, `String` and nine more,
+   since `effect/Array` is still imported from `effect/Array`. It also covers `@beep/better-auth` over
+   `effect/http/HttpRouter` and `@beep/openrouter` over `effect/ai/LanguageModel`. Five rows in all.
 3. **Names.** Answer: "Keep beep's names, add a gloss (Recommended)". I chose; the agent recommended the same.
    `IdiomHook`, `IdiomIndex` and `effect-idioms` stay as beep-effect has them, so a later port is a diff.
    `docs/laws.md` and `docs/standards/idioms.md` say the difference: the idiom rules are laws that refuse an edit;
