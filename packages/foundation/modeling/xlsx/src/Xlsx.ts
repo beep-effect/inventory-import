@@ -72,18 +72,28 @@ export interface XlsxBoundCodec<T> {
 const byNumber = Order.mapInput(Order.Number, (row: ReadRow) => row.number)
 
 /** The rows of a sheet in rising order with no number twice, whatever order the file wrote them in. */
-const settled = (rows: ReadonlyArray<ReadRow>, unordered: boolean): ReadonlyArray<ReadRow> =>
+const settled: {
+  (unordered: boolean): (rows: ReadonlyArray<ReadRow>) => ReadonlyArray<ReadRow>
+  (rows: ReadonlyArray<ReadRow>, unordered: boolean): ReadonlyArray<ReadRow>
+} = dual(2, (rows: ReadonlyArray<ReadRow>, unordered: boolean): ReadonlyArray<ReadRow> =>
   unordered ? A.dedupeAdjacentWith(A.sort(rows, byNumber), (a, b) => a.number === b.number) : rows
+)
 
-const readerOf = (opened: Opened, entry: SheetEntry): SheetReader =>
-  new SheetReader({
-    sheet: entry.name,
-    path: entry.path,
-    styles: opened.styles,
-    strings: opened.strings,
-    date1904: opened.dateSystem === "1904",
-    limits: opened.limits
-  })
+const readerOf: {
+  (opened: Opened): (entry: SheetEntry) => SheetReader
+  (entry: SheetEntry, opened: Opened): SheetReader
+} = dual(
+  2,
+  (entry: SheetEntry, opened: Opened): SheetReader =>
+    new SheetReader({
+      sheet: entry.name,
+      path: entry.path,
+      styles: opened.styles,
+      strings: opened.strings,
+      date1904: opened.dateSystem === "1904",
+      limits: opened.limits
+    })
+)
 
 interface SheetRead {
   readonly reader: SheetReader
@@ -102,7 +112,7 @@ const readSheets = Effect.fnUntraced(function* (input: {
   for (const entry of input.wanted) {
     if (!MutableHashMap.has(reads, entry.path)) {
       MutableHashMap.set(reads, entry.path, {
-        reader: readerOf(opened, entry),
+        reader: readerOf(entry, opened),
         rows: MutableList.make<ReadRow>(),
         layout: MutableRef.make(O.none())
       })
@@ -133,7 +143,10 @@ const readSheets = Effect.fnUntraced(function* (input: {
   return reads
 })
 
-const chosen = (opened: Opened, options: ReadOptions): ReadonlyArray<SheetEntry> =>
+const chosen: {
+  (options: ReadOptions): (opened: Opened) => ReadonlyArray<SheetEntry>
+  (opened: Opened, options: ReadOptions): ReadonlyArray<SheetEntry>
+} = dual(2, (opened: Opened, options: ReadOptions): ReadonlyArray<SheetEntry> =>
   XlsxSheetChoice.match(options.sheets, {
     All: () => opened.sheets,
     First: () => A.take(opened.sheets, 1),
@@ -142,13 +155,18 @@ const chosen = (opened: Opened, options: ReadOptions): ReadonlyArray<SheetEntry>
       return A.filter(opened.sheets, (sheet) => MutableHashSet.has(names, S.decodeOption(XlsxSheetNameKey)(sheet.name)))
     }
   })
+)
 
-const infoOf = (entry: SheetEntry, layout: O.Option<ReturnType<SheetReader["finish"]>>): XlsxSheetInfo =>
+const infoOf: {
+  (layout: O.Option<ReturnType<SheetReader["finish"]>>): (entry: SheetEntry) => XlsxSheetInfo
+  (entry: SheetEntry, layout: O.Option<ReturnType<SheetReader["finish"]>>): XlsxSheetInfo
+} = dual(2, (entry: SheetEntry, layout: O.Option<ReturnType<SheetReader["finish"]>>): XlsxSheetInfo =>
   XlsxSheetInfo.make({
     name: entry.name,
     state: entry.state,
     declared: O.flatMap(layout, (found) => found.declared)
   })
+)
 
 const readWorkbook: {
   (options: ReadOptions): (bytes: Uint8Array) => Effect.Effect<XlsxRead, XlsxFatal>
@@ -211,18 +229,29 @@ const issue: {
     new SchemaIssue.InvalidValue({ message: error.message }, actual)
 )
 
-const write = (
-  workbook: Pick<XlsxWorkbook, "dateSystem" | "sheets">,
-  options: WriteOptions
-): Effect.Effect<Uint8Array, XlsxStringifyError> =>
-  Effect.mapError(
-    Effect.suspend(() =>
-      Effect.flatMap(Effect.fromResult(partsOf(XlsxWorkbook.canonical(workbook))), (parts) =>
-        archiveOf({ parts, method: options.compression === "store" ? "Store" : "Deflate" })
-      )
-    ),
-    (error) => XlsxStringifyError.make({ reason: error.message })
-  )
+const write: {
+  (
+    options: WriteOptions
+  ): (workbook: Pick<XlsxWorkbook, "dateSystem" | "sheets">) => Effect.Effect<Uint8Array, XlsxStringifyError>
+  (
+    workbook: Pick<XlsxWorkbook, "dateSystem" | "sheets">,
+    options: WriteOptions
+  ): Effect.Effect<Uint8Array, XlsxStringifyError>
+} = dual(
+  2,
+  (
+    workbook: Pick<XlsxWorkbook, "dateSystem" | "sheets">,
+    options: WriteOptions
+  ): Effect.Effect<Uint8Array, XlsxStringifyError> =>
+    Effect.mapError(
+      Effect.suspend(() =>
+        Effect.flatMap(Effect.fromResult(partsOf(XlsxWorkbook.canonical(workbook))), (parts) =>
+          archiveOf({ parts, method: options.compression === "store" ? "Store" : "Deflate" })
+        )
+      ),
+      (error) => XlsxStringifyError.make({ reason: error.message })
+    )
+)
 
 /** A sheet's rows under the headings of its first row. A heading that is empty or used twice stops the read. */
 const toRecords = (sheet: Pick<XlsxWorksheet, "rows" | "info">): Result.Result<ReadonlyArray<XlsxRecord>, string> =>
@@ -255,7 +284,10 @@ const toRecords = (sheet: Pick<XlsxWorksheet, "rows" | "info">): Result.Result<R
   })
 
 /** Records as one sheet: the headings of the first record in the first row, a date under Excel's short date. */
-const fromRecords = (records: ReadonlyArray<XlsxRecord>, name: XlsxSheetName): XlsxWorkbook => {
+const fromRecords: {
+  (name: XlsxSheetName): (records: ReadonlyArray<XlsxRecord>) => XlsxWorkbook
+  (records: ReadonlyArray<XlsxRecord>, name: XlsxSheetName): XlsxWorkbook
+} = dual(2, (records: ReadonlyArray<XlsxRecord>, name: XlsxSheetName): XlsxWorkbook => {
   const headings: Array<string> = []
   const seen = MutableHashSet.empty<string>()
   for (const record of records) {
@@ -290,7 +322,7 @@ const fromRecords = (records: ReadonlyArray<XlsxRecord>, name: XlsxSheetName): X
       })
     ]
   })
-}
+})
 
 /**
  * An Excel workbook, read and written.
@@ -385,7 +417,7 @@ export class Xlsx {
         if (O.isNone(entry)) {
           return Stream.fail(stop(MissingPart.make({ path: Str.slice(0, 1024)(`the sheet ${sheet}`) })))
         }
-        const reader = readerOf(opened, entry.value)
+        const reader = readerOf(entry.value, opened)
         return bodiesOf({ bytes, wanted: (path) => path === entry.value.path }).pipe(
           Stream.take(1),
           Stream.flatMap((part) =>
