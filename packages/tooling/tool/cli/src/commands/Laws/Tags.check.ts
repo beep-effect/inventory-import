@@ -56,7 +56,7 @@ import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { unreadSentence } from "./internal/budget.ts"
-import { listedWithVendor } from "./internal/listed.ts"
+import { listedWithVendor, ownListedFiles } from "./internal/listed.ts"
 import { readTags } from "./internal/tagsCode.ts"
 
 const $I = $RepoCliId.create("commands/Laws/Tags.rules")
@@ -211,18 +211,8 @@ export const tags = Effect.fn("Tags.tags")(function* (): Effect.fn.Return<Readon
       TagsFinding.cases.Unlisted.make({ why: listed.failure })
     )
   }
-  // A package the kit is copied into keeps beep-effect's code as it is: its folder, from the root, with a slash.
-  const kit = A.map(A.filter(Str.split("\n")(listed.success.vendor), Str.isNonEmpty), (file) =>
-    Str.slice(0, file.length - "vendor.json".length)(file)
-  )
   const files = yield* Effect.filter(
-    A.dedupe(
-      A.filter(
-        Str.split("\n")(listed.success.code),
-        (file) =>
-          Str.isNonEmpty(file) && !Str.endsWith(".d.ts")(file) && !A.some(kit, (folder) => Str.startsWith(folder)(file))
-      )
-    ),
+    ownListedFiles(Str.split("\n")(listed.success.code), Str.split("\n")(listed.success.vendor)),
     (file) => repo.exists(repo.join(repo.root, file)),
     { concurrency: 1 }
   )

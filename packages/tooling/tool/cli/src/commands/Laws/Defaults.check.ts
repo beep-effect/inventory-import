@@ -64,7 +64,7 @@ import type { DefaultsPlace } from "./internal/defaultsCode.ts"
 import { DefaultsKind, readDefaults, whatIsCounted } from "./internal/defaultsCode.ts"
 import type { AtBase } from "./internal/ledger.ts"
 import { atBase } from "./internal/ledger.ts"
-import { listedWithVendor } from "./internal/listed.ts"
+import { listedWithVendor, ownListedFiles } from "./internal/listed.ts"
 
 const $I = $RepoCliId.create("commands/Laws/Defaults.rules")
 
@@ -569,24 +569,6 @@ const encodeKey = S.encodeEffect(S.fromJsonString(S.String))
 const BaselineJson = S.fromJsonString(DefaultsBaseline)
 
 /**
- * The files the law reads, from git's list of own code and its list of the kit's `vendor.json` files (each NUL
- * separated): not a declaration file, and not inside a package the kit is copied into (it keeps beep-effect's code as
- * it is).
- */
-const scopeOf = (listed: ReadonlyArray<string>, vendored: ReadonlyArray<string>): ReadonlyArray<string> => {
-  const kit = A.map(A.filter(vendored, Str.isNonEmpty), (file) =>
-    Str.slice(0, file.length - "vendor.json".length)(file)
-  )
-  return A.dedupe(
-    A.filter(
-      listed,
-      (file) =>
-        Str.isNonEmpty(file) && !Str.endsWith(".d.ts")(file) && !A.some(kit, (folder) => Str.startsWith(folder)(file))
-    )
-  )
-}
-
-/**
  * The files the law read at `commit`, or what git said when it could not list them: every file the commit holds,
  * empty ones too (an empty `vendor.json` still marks a kit), as a difference from the empty tree, which takes the same
  * pathspecs as `git ls-files`. Any code but 0 is a list git could not give, never an empty one. `--name-only` prints
@@ -624,7 +606,7 @@ const readScope = Effect.fn("Defaults.readScope")(function* (
     )
   const listed = yield* listedAt(ownCode)
   const vendored = yield* listedAt([":(glob)packages/**/vendor.json"])
-  return Result.all([listed, vendored]).pipe(Result.map(([own, kit]) => scopeOf(own, kit)))
+  return Result.all([listed, vendored]).pipe(Result.map(([own, kit]) => ownListedFiles(own, kit)))
 })
 
 /** One thing the baseline says against the files or main's, and whether it is code that breaks the rule. */
@@ -774,7 +756,7 @@ export const defaults: {
       )
     }
     if (write && A.isReadonlyArrayNonEmpty(only)) return A.of<DefaultsFinding>(DefaultsFinding.cases.NoWrite.make({}))
-    const inScope = scopeOf(Str.split("\0")(listed.success.code), Str.split("\0")(listed.success.vendor))
+    const inScope = ownListedFiles(Str.split("\0")(listed.success.code), Str.split("\0")(listed.success.vendor))
     // A named file is read as the caller wrote it: from the root, from the folder the command runs in, or in full.
     const asked = A.map(only, (file) => repo.relative(repo.resolve(repo.cwd, file), repo.root))
     const present = yield* Effect.filter(inScope, (file) => repo.exists(repo.join(repo.root, file)), { concurrency: 1 })
