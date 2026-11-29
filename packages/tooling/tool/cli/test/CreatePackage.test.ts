@@ -6,11 +6,19 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as Result from "effect/Result"
+import * as Str from "effect/String"
 
+import type { RepoError } from "../src/Cli.errors.ts"
+import { Repo } from "../src/Repo.service.ts"
+import { render } from "../src/Report.schema.ts"
 import {
   composerOf,
+  createPackageSentence,
   folderOf,
   identifierRootOf,
   packageNameOf,
@@ -19,6 +27,11 @@ import {
   targetOf
 } from "../src/commands/CreatePackage/CreatePackage.rules.ts"
 import { PackageRequest } from "../src/commands/CreatePackage/CreatePackage.schema.ts"
+import type { Tools } from "../src/commands/CreatePackage/CreatePackage.task.ts"
+import { createPackage } from "../src/commands/CreatePackage/CreatePackage.task.ts"
+import { lines } from "./support/sync.ts"
+import type { Tree } from "./support/tree.ts"
+import { inTree, json, printed } from "./support/tree.ts"
 
 const request = (encoded: PackageRequest.Encoded): PackageRequest =>
   PackageRequest.make({
@@ -172,4 +185,319 @@ describe("create-package refuses", () => {
       "--family tooling takes no --kind (modeling): only foundation does"
     )
   })
+})
+
+// An install and a formatter that only leave a mark: nothing is installed and nothing is formatted.
+const tools: Tools = {
+  install: Effect.gen(function* () {
+    const repo = yield* Repo
+    yield* repo.write(repo.join(repo.root, "installed"), "ran\n")
+    return { code: 0, output: "" }
+  }),
+  format: Effect.fn("format")(function* (
+    files: ReadonlyArray<string>
+  ): Effect.fn.Return<{ readonly code: number; readonly output: string }, RepoError, Repo> {
+    const repo = yield* Repo
+    yield* repo.write(repo.join(repo.root, "formatted"), lines(files))
+    return { code: 0, output: "" }
+  })
+}
+
+const scripts = { check: "tsrs -p tsconfig.json", lint: "oxlint --quiet src", test: "vitest run" }
+
+// A root as the repository's has it, cut down to what create-package reads and edits.
+const root: Tree = {
+  "package.json": json({
+    name: "root",
+    workspaces: ["apps/*", "packages/*", "packages/catalog/*", "packages/drivers/*"]
+  }),
+  ".fallowrc.jsonc": lines([
+    "// fallow's configuration",
+    "{",
+    '  "typeAware": {',
+    "    // every tsconfig that compiles files",
+    '    "projects": [',
+    '      "apps/inventory/tsconfig.json",',
+    '      "packages/catalog/web/tsconfig.json",',
+    '      "packages/catalog/web/tsconfig.test.json",',
+    '      "packages/ui/tsconfig.json"',
+    "    ]",
+    "  }",
+    "}"
+  ]),
+  "apps/inventory/package.json": json({ name: "@x/inventory", scripts }),
+  "apps/inventory/vite.config.ts": lines([
+    "const screenPackages = {",
+    '  "@inventory/ui": fileURLToPath(new URL("../../packages/ui", import.meta.url)),',
+    '  "@inventory/catalog-web": fileURLToPath(new URL("../../packages/catalog/web", import.meta.url))',
+    "}"
+  ]),
+  "apps/inventory/src/web/index.css": lines([
+    '@import "tailwindcss";',
+    '@source "./";',
+    '@source "../../../../packages/ui/src";',
+    '@source "../../../../packages/catalog/web/src";',
+    "",
+    "body {}"
+  ]),
+  "packages/ui/package.json": json({ name: "@inventory/ui", scripts, beep: { family: "ui-system", layer: "library" } }),
+  "packages/catalog/web/package.json": json({
+    name: "@inventory/catalog-web",
+    scripts,
+    beep: { family: "context", context: "catalog", layer: "web" }
+  }),
+  "packages/drivers/d1/package.json": json({ name: "@beep/d1", scripts, beep: { family: "drivers" } }),
+  // What the new package's configuration names, so config-sync finds each path it checks.
+  "tsconfig.base.json": "{}\n",
+  ".oxlintrc.web.jsonc": "{}\n",
+  ".oxlintrc.atoms.jsonc": "{}\n",
+  ".oxlintrc.shadcn.jsonc": "{}\n",
+  "node_modules/@effect/tsgo/schema.json": "{}\n",
+  "node_modules/@effect/tsgo/oxlint-schema.json": "{}\n"
+}
+
+// Every file of the repository with its text, in order: what a refused run or a dry run must leave as it was.
+const snapshot = Effect.gen(function* () {
+  const repo = yield* Repo
+  const found = yield* repo.files(repo.root)
+  const paths = A.sort(found, Order.String)
+  return yield* Effect.forEach(paths, (path) => Effect.map(repo.text(path), (text) => `${path}\n${text}`), {
+    concurrency: 1
+  })
+})
+
+const made = (encoded: PackageRequest.Encoded) =>
+  createPackage(
+    PackageRequest.make({
+      name: encoded.name,
+      family: encoded.family,
+      layer: O.fromUndefinedOr(encoded.layer),
+      kind: O.fromUndefinedOr(encoded.kind),
+      description: O.fromUndefinedOr(encoded.description),
+      dryRun: encoded.dryRun === true
+    }),
+    tools
+  )
+
+// The sentence a run refused with, and whether the tree is as it was.
+const refusedIn = (run: { readonly tree: Tree; readonly request: PackageRequest.Encoded }) =>
+  inTree(
+    run.tree,
+    Effect.gen(function* () {
+      const before = yield* snapshot
+      const result = yield* Effect.result(made(run.request))
+      const after = yield* snapshot
+      return {
+        said: Result.match(result, { onSuccess: () => "made", onFailure: (error) => error.message }),
+        untouched: A.join(after, "\0") === A.join(before, "\0")
+      }
+    })
+  )
+
+describe("create-package refuses, writing nothing,", () => {
+  it.effect("a name a workspace has", () =>
+    Effect.gen(function* () {
+      const refused1 = yield* refusedIn({ tree: root, request: { name: "d1", family: "drivers" } })
+      expect(refused1).toStrictEqual({
+        said: "@beep/d1 is taken: packages/drivers/d1 is that package. Choose another name, or change that package instead",
+        untouched: true
+      })
+    })
+  )
+
+  it.effect("a folder that is there", () =>
+    Effect.gen(function* () {
+      const tree = { ...root, "packages/drivers/stripe/notes.md": "left here\n" }
+      const refused2 = yield* refusedIn({ tree: tree, request: { name: "stripe", family: "drivers" } })
+      expect(refused2).toStrictEqual({
+        said: "packages/drivers/stripe is already there: choose another name, or remove that folder if nothing in it is wanted",
+        untouched: true
+      })
+    })
+  )
+
+  it.effect("a context named as a package or a family's folder", () =>
+    Effect.gen(function* () {
+      const refused3 = yield* refusedIn({ tree: root, request: { name: "ui", family: "context", layer: "host" } })
+      expect(refused3).toStrictEqual({
+        said: "packages/ui is a package, not a context's folder, so a context named ui would sit inside it: choose another name for the context",
+        untouched: true
+      })
+      const refused4 = yield* refusedIn({ tree: root, request: { name: "drivers", family: "context", layer: "web" } })
+      expect(refused4).toStrictEqual({
+        said: "packages/drivers holds packages that are not the drivers context's (packages/drivers/d1), so it is a family's folder, not a context's: choose another name for the context",
+        untouched: true
+      })
+    })
+  )
+
+  it.effect("each request targetOf refuses, before reading the tree", () =>
+    Effect.gen(function* () {
+      for (const encoded of [
+        { name: "Pricing", family: "drivers" },
+        { name: "x", family: "kernel" },
+        { name: "x", family: "infra" },
+        { name: "x", family: "ontology" },
+        { name: "x", family: "web-kit" },
+        { name: "warehouse", family: "app" },
+        { name: "pricing", family: "context" },
+        { name: "money", family: "foundation" }
+      ] as const) {
+        const refused = yield* refusedIn({ tree: root, request: encoded })
+        expect(refused.untouched).toBe(true)
+        expect(refused.said).toBe(refusal(encoded))
+      }
+    })
+  )
+
+  it.effect("a web package when the app's screen list is not there", () =>
+    Effect.gen(function* () {
+      const tree = { ...root, "apps/inventory/vite.config.ts": "export default {}\n" }
+      const refused5 = yield* refusedIn({ tree: tree, request: { name: "pricing", family: "context", layer: "web" } })
+      expect(refused5).toStrictEqual({
+        said: "apps/inventory/vite.config.ts has no `const screenPackages = {` block to add @inventory/pricing-web to, or names it already: the production stylesheet must know its folder",
+        untouched: true
+      })
+    })
+  )
+})
+
+describe("create-package writes", () => {
+  it.effect("nothing on a dry run, and says the files, the root edits and the steps after", () =>
+    inTree(
+      root,
+      Effect.gen(function* () {
+        const before = yield* snapshot
+        const findings = yield* made({ name: "pricing", family: "context", layer: "domain", dryRun: true })
+        const report = render(createPackageSentence)(findings)
+        const after = yield* snapshot
+        expect(A.join(after, "\0")).toBe(A.join(before, "\0"))
+        expect(A.take(printed(report), 12)).toStrictEqual([
+          "out: create-package  @inventory/pricing-domain at packages/pricing/domain (dry run: nothing is written)",
+          "out:   would write  packages/pricing/domain/package.json",
+          "out:   would write  packages/pricing/domain/LICENSE",
+          "out:   would write  packages/pricing/domain/tsconfig.json",
+          "out:   would write  packages/pricing/domain/tsconfig.test.json",
+          "out:   would write  packages/pricing/domain/vitest.config.ts",
+          "out:   would write  packages/pricing/domain/turbo.json",
+          "out:   would write  packages/pricing/domain/src/internal/identity.ts",
+          "out:   would write  packages/pricing/domain/test/Identity.test.ts",
+          'out:   would edit  package.json: adds "packages/pricing/*" to workspaces',
+          "out:   would edit  .fallowrc.jsonc: adds packages/pricing/domain/tsconfig.json and packages/pricing/domain/tsconfig.test.json to typeAware.projects",
+          "out:   then  the formatter on the files above, as bun run format would"
+        ])
+        // A domain has no prove or verify script until its first proof, and the run says so (round four).
+        expect(printed(report)).toContain(
+          "out:   next  add the prove and verify scripts to packages/pricing/domain/package.json with the package's first proof: vitest fails a project that matches no file, so an empty domain has neither"
+        )
+      })
+    )
+  )
+
+  it.effect("a web package with its four registrations, then config-sync and the install", () =>
+    inTree(
+      root,
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        const findings = yield* made({
+          name: "pricing",
+          family: "context",
+          layer: "web",
+          description: "Prices, on screen"
+        })
+        const report = render(createPackageSentence)(findings)
+        const text = (file: string) => repo.text(repo.join(repo.root, file))
+        const packageJson = yield* text("package.json")
+        const fallowrcJsonc = yield* text(".fallowrc.jsonc")
+        const appsInventoryViteConfigTs = yield* text("apps/inventory/vite.config.ts")
+        const appsInventorySrcWebIndexCss = yield* text("apps/inventory/src/web/index.css")
+        const packagesPricingWebSrcInternalIdentityTs = yield* text("packages/pricing/web/src/internal/identity.ts")
+        const formatted = yield* text("formatted")
+        const installed = yield* text("installed")
+        const packagesPricingWebPackageJson = yield* text("packages/pricing/web/package.json")
+        expect(A.filter(printed(report), (line) => Str.startsWith("err")(line))).toStrictEqual([])
+        expect(packageJson).toContain(
+          '"workspaces":["apps/*", "packages/*", "packages/catalog/*", "packages/drivers/*", "packages/pricing/*"]'
+        )
+        expect(fallowrcJsonc).toBe(
+          lines([
+            "// fallow's configuration",
+            "{",
+            '  "typeAware": {',
+            "    // every tsconfig that compiles files",
+            '    "projects": [',
+            '      "apps/inventory/tsconfig.json",',
+            '      "packages/catalog/web/tsconfig.json",',
+            '      "packages/catalog/web/tsconfig.test.json",',
+            '      "packages/pricing/web/tsconfig.json",',
+            '      "packages/pricing/web/tsconfig.test.json",',
+            '      "packages/ui/tsconfig.json"',
+            "    ]",
+            "  }",
+            "}"
+          ])
+        )
+        expect(appsInventoryViteConfigTs).toBe(
+          lines([
+            "const screenPackages = {",
+            '  "@inventory/ui": fileURLToPath(new URL("../../packages/ui", import.meta.url)),',
+            '  "@inventory/catalog-web": fileURLToPath(new URL("../../packages/catalog/web", import.meta.url)),',
+            '  "@inventory/pricing-web": fileURLToPath(new URL("../../packages/pricing/web", import.meta.url))',
+            "}"
+          ])
+        )
+        expect(appsInventorySrcWebIndexCss).toBe(
+          lines([
+            '@import "tailwindcss";',
+            '@source "./";',
+            '@source "../../../../packages/ui/src";',
+            '@source "../../../../packages/catalog/web/src";',
+            '@source "../../../../packages/pricing/web/src";',
+            "",
+            "body {}"
+          ])
+        )
+        const manifest = packagesPricingWebPackageJson
+        expect(manifest).toContain('"name": "@inventory/pricing-web"')
+        expect(manifest).toContain('"description": "Prices, on screen"')
+        expect(packagesPricingWebSrcInternalIdentityTs).toContain(
+          'export const $PricingWebId = Id.make("inventory").$InventoryId.compose("pricing").$PricingId.compose("web").$WebId'
+        )
+        // The formatter is given every file it reads, and the install runs once.
+        expect(Str.split("\n")(formatted)).toStrictEqual([
+          "packages/pricing/web/package.json",
+          "packages/pricing/web/tsconfig.json",
+          "packages/pricing/web/tsconfig.test.json",
+          "packages/pricing/web/vitest.config.ts",
+          "packages/pricing/web/components.json",
+          "packages/pricing/web/.oxlintrc.json",
+          "packages/pricing/web/src/internal/identity.ts",
+          "packages/pricing/web/test/Identity.test.ts",
+          "package.json",
+          ".fallowrc.jsonc",
+          "apps/inventory/vite.config.ts",
+          ""
+        ])
+        expect(installed).toBe("ran\n")
+        expect(printed(report)).toContain(
+          "out:   installed  bun install ran: the workspace is linked and bun.lock names it"
+        )
+      })
+    )
+  )
+
+  it.effect("no workspace pattern when one covers the folder", () =>
+    inTree(
+      root,
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        const before = yield* repo.text(repo.join(repo.root, "package.json"))
+        const findings = yield* made({ name: "stripe", family: "drivers" })
+        const report = render(createPackageSentence)(findings)
+        const after = yield* repo.text(repo.join(repo.root, "package.json"))
+        expect(after).toBe(before)
+        expect(A.filter(printed(report), (line) => Str.includes("edited  package.json")(line))).toStrictEqual([])
+      })
+    )
+  )
 })

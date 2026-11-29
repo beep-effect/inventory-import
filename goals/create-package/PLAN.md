@@ -17,7 +17,7 @@ from: explorations/ideal-architecture
 | 1 | The input schema (name, family, layer, kind) and the name and folder it derives; the refusals, with tests | agent | done |
 | 2 | The file plan as data, one family at a time, with the fast parity test against a sibling | agent | done |
 | 3 | The empty-shell proof: a slow test generates each family and layer and runs the laws and the type-check on it | agent | doing |
-| 4 | Registration: workspaces, `.fallowrc.jsonc`, the two screen lists, then `config-sync` and the install; `--dry-run` | agent | todo |
+| 4 | Registration: workspaces, `.fallowrc.jsonc`, the two screen lists, then `config-sync` and the install; `--dry-run` | agent | done |
 | 5 | The command on `Root.command.ts`; a real run in a scratch worktree, then `bun run check` | agent | todo |
 | 6 | The standard, `CLAUDE.md`, `docs/commands.md`; the pull request | agent | todo |
 
@@ -48,12 +48,24 @@ None.
 - A tooling package goes to `packages/tooling/tool/<name>` with `beep.kind` `tool`: the kind registry has only that
   layer for tooling, the one sibling sits there, and beep-effect's layout uses `tooling/tool/` too.
 - A ui-system package goes to `packages/foundation/ui-system/<name>`, as SPEC's table says, though the two that exist
-  sit at `packages/ui` and `packages/review` (asked under Needs Benjamin in the hand-back).
+  sit at `packages/ui` and `packages/review` (Benjamin chose this folder: [round four](../../explorations/ideal-architecture/decisions/2026-11-29-create-package-round-four.md)).
 - A domain's shell has the three-project vitest config and a `turbo.json` naming the `prove` and `verify` inputs, but
   no `prove` or `verify` script: vitest exits 1 when a project matches no file, so an empty domain with either script
-  would fail `bun run check`. Each script comes with the package's first proof (asked under Needs Benjamin).
+  would fail `bun run check`. Each script comes with the package's first proof, and the command says so as a next step (Benjamin: [round four](../../explorations/ideal-architecture/decisions/2026-11-29-create-package-round-four.md)).
 - A web or ui-system shell's `vitest.config.ts` is the plain one (`limits` only): `realTime` and `saidAloud` are for
   tests that wait in real time, and the one smoke test does not.
 - The parity test (`test/CreatePackageParity.test.ts`) holds each family to the siblings SPEC names and, where a plain
   one exists, to a second that matches exactly: the drivers to `d1` and `openrouter`, foundation to `csv` and
   `vocabulary`. Each difference it allows is named with its reason, and a named difference that is not one fails it.
+- Step 4 was built before step 3: the slow test generates each package through the command's own task, so the
+  registration it proves is the one a person gets.
+- The command runs the root's formatter (`node_modules/.bin/oxfmt`, what `bun run format` runs) on every file it
+  wrote or edited that the formatter reads, so the generated text never has to match the formatter's line breaks by
+  hand. The licence and the stylesheet are not passed to it.
+- A refusal is a `RepoError` with its sentence, raised before the first write: the request (`targetOf`), a name a
+  workspace has, a folder that is there, a context named as a package (`packages/ui`) or as a family's folder
+  (`packages/drivers`), and a root file or list it must add to and cannot find. A `--layer`, `--kind` or `--family`
+  outside its closed list is refused by `effect/cli` itself, with the values there are.
+- The install runs once: `config-sync` runs it when it wrote a `package.json`, and the command runs it otherwise.
+- The `.fallowrc.jsonc` edit puts each new path before the first that sorts after it and rewrites only that list, so
+  the comments around it stay; the list holds no comment of its own today.

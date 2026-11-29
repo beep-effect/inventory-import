@@ -77,6 +77,8 @@ In [the ideal-architecture decisions](../../explorations/ideal-architecture/deci
 [round one](../../explorations/ideal-architecture/decisions/2026-11-29-create-package-round-one.md) (one package a
 run, this repository's shell, registration, the mount),
 [round two](../../explorations/ideal-architecture/decisions/2026-11-29-create-package-round-two.md) (families,
-contents, templates, proof) and
+contents, templates, proof),
 [round three](../../explorations/ideal-architecture/decisions/2026-11-29-create-package-round-three.md) (the rule, the
-goal, the surface).
+goal, the surface) and
+[round four](../../explorations/ideal-architecture/decisions/2026-11-29-create-package-round-four.md) (a ui-system
+package's folder, a domain's proof scripts).

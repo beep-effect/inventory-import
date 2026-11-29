@@ -55,8 +55,9 @@ const cases: ReadonlyArray<Case> = [
     siblingFiles: { "mutants/": "the mutation run's settings and notes come with its first rules worth mutating" },
     shellFiles: {},
     siblingKeys: {
-      "scripts.prove": "vitest exits 1 when a project matches no file: the script comes with the first proof",
-      "scripts.verify": "the same, with the first search under Verify",
+      "scripts.prove":
+        "vitest exits 1 when a project matches no file: the script comes with the first proof (round four)",
+      "scripts.verify": "the same, with the first search under Verify (round four)",
       "scripts.explore": "the nightly's longer search: the catalog's alone",
       "scripts.mutants": "comes with mutants/",
       "scripts.mutants:sample": "comes with mutants/"
