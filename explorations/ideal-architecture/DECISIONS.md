@@ -2777,6 +2777,15 @@ Answer: I chose each; the agent recommended the same each time.
 Reverse: middleware, delete the four entries and teach the law to read the middleware's class. Lock, write the three
 return types and run the lock's write. `InfraStage`, wrap the plan and change each reader.
 
+### 2026-11-29 — the type-check profile's mirror of beep-effect
+
+Question: how is the root `tsconfig.base.json` kept equal to beep-effect's after an `@effect/tsgo` bump? Answer: by
+hand, and the file's header names the beep-effect commit it was last compared with (main 719e6432f36, where every
+option and severity agrees). I chose; the agent recommended the same. Rationale: CI has no beep-effect checkout, so a
+check could only run on one workstation, and the comparison is needed once per tsgo bump, which `deps:update` already
+holds back with a reminder to name new diagnostics. Rejected were a local-only `beep` command that diffs the two files
+and a line in `deps:update`'s tsgo hint. Reverse: add the command and call it from `check:full`.
+
 ### 2026-11-29 — atoms, the kit's batch 4: Tour and ActionBar moved; three old hooks deleted
 
 Question: no screen of the product draws the vendored `Tour` (`tour.tsx`, 1,591 lines) or `ActionBar`
