@@ -54,7 +54,7 @@ import type { MemberId } from "@inventory/kernel/Ids"
 import { hasRole, Role } from "@inventory/kernel/Role"
 import { when } from "@inventory/ui/Dates"
 import { sayError } from "@inventory/client/SayError"
-import { accessApi, accessKeys } from "./Access.runtime.ts"
+import { type AccessApiClient, type AccessClient, accessApi, accessKeys } from "./Access.runtime.ts"
 import { actor as signedIn } from "./Session.atoms.ts"
 
 /** A person as the table shows them: with whether their role is being saved. */
@@ -83,11 +83,16 @@ const savingRoles = Atom.make(HashSet.empty<MemberId>())
 /** A role change the person made on one row. */
 type RoleChange = { readonly person: Person; readonly role: Role }
 
+/** What sending a role change can fail with: whatever the client's `setRole` fails with. */
+type RoleChangeFailure = Effect.Error<ReturnType<AccessApiClient["people"]["setRole"]>>
+
 /**
  * A role change, shown at once and put back, with the reason, if the server refuses (the last admin of an
  * organization cannot become a viewer). It writes an audit line, so the activity is asked again.
  */
-const sendRoleChange = Effect.fn("People.setRole")(function* (input: RoleChange) {
+const sendRoleChange = Effect.fn("People.setRole")(function* (
+  input: RoleChange
+): Effect.fn.Return<Person, RoleChangeFailure, AtomRegistry.AtomRegistry | AccessClient> {
   const registry = yield* AtomRegistry.AtomRegistry
   const memberId = input.person.memberId
   registry.update(savingRoles, HashSet.add(memberId))
