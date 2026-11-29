@@ -20,7 +20,7 @@ import { ModelPolicy, OpenRouterSettings } from "@beep/openrouter/OpenRouterConf
 import { ModelId, ModelPrompt } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest, type ScriptedReply } from "@beep/openrouter/OpenRouterTest"
 
-const Greeting = S.Struct({ greeting: S.String })
+class Greeting extends S.Opaque<Greeting, { readonly brand: unique symbol }>()(S.Struct({ greeting: S.String })) {}
 const model = ModelId.make("scripted/primary")
 const prompt = ModelPrompt.make({ name: "greeting", prompt: "Say hello." })
 const fast = ModelPolicy.make({ backoff: Duration.zero })

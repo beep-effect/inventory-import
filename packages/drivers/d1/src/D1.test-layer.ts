@@ -10,6 +10,7 @@ import * as D1Client from "@effect/sql-d1/D1Client"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as Order from "effect/Order"
 import * as S from "effect/Schema"
@@ -39,20 +40,39 @@ export class D1TestOptions extends S.Opaque<D1TestOptions, { readonly brand: uni
   }).pipe($I.annoteSchema("D1TestOptions", { description: "The migrations and seeds a test database is built from" }))
 ) {}
 
+/**
+ * `D1TestOptions` as it is given.
+ *
+ * @category schemas
+ */
+export declare namespace D1TestOptions {
+  export interface Encoded {
+    readonly migrations: URL
+    readonly seeds?: ReadonlyArray<URL>
+  }
+}
+
 /** The wrangler configuration the proxy reads: one D1 binding, nothing else. */
 const wranglerConfig = new URL("../wrangler.d1-test.jsonc", import.meta.url)
 
-const runSqlText = Effect.fnUntraced(function* (db: D1Database, text: string) {
-  const statements = A.map(unstable_splitSqlQuery(text), (sql) => db.prepare(sql))
-  if (A.isReadonlyArrayNonEmpty(statements)) {
-    yield* Effect.tryPromise({
-      try: () => db.batch(statements),
-      catch: (cause) => D1Error.make({ stage: "execute", statement: 0, cause })
-    })
-  }
-})
+/** Runs the statements of one SQL text against `self`, as one batch. */
+const runSqlText: {
+  (text: string): (self: D1Database) => Effect.Effect<void, D1Error>
+  (self: D1Database, text: string): Effect.Effect<void, D1Error>
+} = dual(
+  2,
+  Effect.fnUntraced(function* (self: D1Database, text: string): Effect.fn.Return<void, D1Error> {
+    const statements = A.map(unstable_splitSqlQuery(text), (sql) => self.prepare(sql))
+    if (A.isReadonlyArrayNonEmpty(statements)) {
+      yield* Effect.tryPromise({
+        try: () => self.batch(statements),
+        catch: (cause) => D1Error.make({ stage: "execute", statement: 0, cause })
+      })
+    }
+  })
+)
 
-const readSql = Effect.fnUntraced(function* (file: URL) {
+const readSql = Effect.fnUntraced(function* (file: URL): Effect.fn.Return<string, D1Error, FileSystem.FileSystem> {
   const fs = yield* FileSystem.FileSystem
   return yield* fs
     .readFileString(file.pathname)
