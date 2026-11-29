@@ -248,11 +248,20 @@ export declare namespace BoundariesFinding {
       readonly specifier: string
     }
   }
+  export type OutOfPackage = Extract<BoundariesFinding, { readonly _tag: "OutOfPackage" }>
+  export namespace OutOfPackage {
+    export interface Encoded {
+      readonly _tag: "OutOfPackage"
+      readonly where: string
+      readonly specifier: string
+    }
+  }
   export type Encoded =
     | Held.Encoded
     | Refused.Encoded
     | DeclaredAgainstRow.Encoded
     | IntoApps.Encoded
+    | OutOfPackage.Encoded
     | Undeclared.Encoded
     | UndeclaredThirdParty.Encoded
     | TestOnly.Encoded

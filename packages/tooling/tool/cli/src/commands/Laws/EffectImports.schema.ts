@@ -183,6 +183,40 @@ export declare namespace ImportFault {
       readonly source: string
     }
   }
+  export type TestRelative = Extract<ImportFault, { readonly _tag: "TestRelative" }>
+  export namespace TestRelative {
+    export interface Encoded {
+      readonly _tag: "TestRelative"
+      readonly source: string
+      readonly write: string
+    }
+  }
+  export type OwnName = Extract<ImportFault, { readonly _tag: "OwnName" }>
+  export namespace OwnName {
+    export interface Encoded {
+      readonly _tag: "OwnName"
+      readonly source: string
+      readonly write: string
+    }
+  }
+  export type ReactNamed = Extract<ImportFault, { readonly _tag: "ReactNamed" }>
+  export namespace ReactNamed {
+    export interface Encoded {
+      readonly _tag: "ReactNamed"
+      readonly imported: ReadonlyArray<string>
+      readonly source: string
+      readonly write: string
+      readonly name: string
+    }
+  }
+  export type AppPath = Extract<ImportFault, { readonly _tag: "AppPath" }>
+  export namespace AppPath {
+    export interface Encoded {
+      readonly _tag: "AppPath"
+      readonly source: string
+      readonly write: string
+    }
+  }
   export type Encoded =
     | UnknownPath.Encoded
     | BarrelBare.Encoded
@@ -194,6 +228,10 @@ export declare namespace ImportFault {
     | NamedImport.Encoded
     | ReExport.Encoded
     | DynamicImport.Encoded
+    | TestRelative.Encoded
+    | OwnName.Encoded
+    | ReactNamed.Encoded
+    | AppPath.Encoded
 }
 
 /**
@@ -277,7 +315,13 @@ export declare namespace RepairLeft {
       readonly to: string
     }
   }
-  export type Encoded = SharedName.Encoded | Overlap.Encoded | DeclaredAgain.Encoded
+  export type Commented = Extract<RepairLeft, { readonly _tag: "Commented" }>
+  export namespace Commented {
+    export interface Encoded {
+      readonly _tag: "Commented"
+    }
+  }
+  export type Encoded = SharedName.Encoded | Overlap.Encoded | DeclaredAgain.Encoded | Commented.Encoded
 }
 
 /**
