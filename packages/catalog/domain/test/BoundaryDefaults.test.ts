@@ -16,7 +16,11 @@ it.effect("a row starts visible without extra cells and leaves both empty keys o
     const encoded = yield* S.encodeEffect(Row)(row)
     expect(encoded).toEqual(wire)
     expect(structuredClone(row)).toEqual(row)
-    const full = { ...row, hidden: true, extra: [{ letter: "D", cell: { type: "text" as const, text: "kept" } }] }
+    const full = Row.make({
+      ...row,
+      hidden: true,
+      extra: [{ letter: "D", cell: { type: "text" as const, text: "kept" } }]
+    })
     const written = yield* S.encodeEffect(Row)(full)
     const read = yield* S.decodeEffect(Row)(written)
     expect(read).toEqual(full)

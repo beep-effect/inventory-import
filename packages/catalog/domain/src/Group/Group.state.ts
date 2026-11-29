@@ -47,6 +47,12 @@ export class Untouched extends S.Opaque<Untouched, { readonly brand: unique symb
     status: S.tag("Untouched")
   }).annotate({ description: "A group no act was decided for" })
 ) {}
+/** `Untouched` on the wire. */
+export declare namespace Untouched {
+  export interface Encoded {
+    readonly status: "Untouched"
+  }
+}
 
 /**
  * **Details**
@@ -94,6 +100,24 @@ export class Decided extends S.Opaque<Decided, { readonly brand: unique symbol }
     )
   }).annotate({ description: "An act on a group of rows as it was decided, in force or taken back" })
 ) {}
+/** `Decided` on the wire. */
+export declare namespace Decided {
+  export interface Encoded {
+    readonly status: "Decided"
+    readonly importId: ImportKey.Encoded
+    readonly organizationId: string
+    readonly change: Change.Encoded
+    readonly by: string
+    readonly step: Step.Encoded
+    readonly patch: Patch.Encoded
+    readonly rows: Rows.Encoded
+    readonly count: Size.Encoded
+    readonly madeOn: number
+    readonly label: Label.Encoded
+    readonly undoneAt: Change.Encoded
+    readonly under: Change.Encoded
+  }
+}
 
 /**
  * Whether an act on a group still gives its rows what it decided.
@@ -126,6 +150,10 @@ export const State = S.Union([Untouched, Decided])
  * @since 0.0.0
  */
 export type State = typeof State.Type
+/** `State` on the wire. */
+export declare namespace State {
+  export type Encoded = Untouched.Encoded | Decided.Encoded
+}
 /**
  * The guards, the cases and `isAnyOf` of `State`: the file read as a namespace reads as the state does.
  *

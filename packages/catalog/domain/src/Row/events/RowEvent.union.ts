@@ -4,6 +4,12 @@
  * @packageDocumentation
  */
 import * as S from "effect/Schema"
+import type { Change } from "../../values/Change.value.ts"
+import type { Flags } from "../../values/Flags.value.ts"
+import type { ImportKey } from "../../values/ImportKey.id.ts"
+import type { Label } from "../../values/Label.value.ts"
+import type { Level } from "../../values/Level.value.ts"
+import type { Step } from "../../values/Step.value.ts"
 import * as RowDecided from "./RowDecided.event.ts"
 import * as StepUndone from "./StepUndone.event.ts"
 
@@ -25,3 +31,26 @@ export const RowEvent = S.Union([RowDecided.Event, StepUndone.Event])
  * @since 0.0.0
  */
 export type RowEvent = typeof RowEvent.Type
+/** `RowEvent` on the wire. */
+export declare namespace RowEvent {
+  export type Encoded =
+    | {
+        readonly _tag: "RowDecided"
+        readonly importId: ImportKey.Encoded
+        readonly organizationId: string
+        readonly change: Change.Encoded
+        readonly by: string
+        readonly step: Step.Encoded
+        readonly flags: Flags.Encoded
+        readonly madeOn: number
+        readonly label: Label.Encoded
+      }
+    | {
+        readonly _tag: "StepUndone"
+        readonly next: Level.Encoded
+        readonly below: string
+        readonly undo: Change.Encoded
+        readonly step: Step.Encoded
+        readonly by: string
+      }
+}
