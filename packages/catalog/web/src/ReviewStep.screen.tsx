@@ -55,8 +55,8 @@ import { importAddress } from "./internal/route.ts"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import type { ImportView, MatchTakeBack } from "@inventory/catalog-contract/Import/Import.read"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { recheckRow, review, ruleFixes } from "@inventory/catalog-model/Review/Review.rules"
-import { readerWarnings } from "@inventory/catalog-model/Staging/Staging.rules"
+import { recheckRow, review, ruleFixes } from "@inventory/catalog-domain/Review/Review.rules"
+import { readerWarnings } from "@inventory/catalog-domain/Staging/Staging.rules"
 import { matchedColumn } from "@inventory/catalog-contract/Import/Mapping.read"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { fieldLabels, fields } from "@inventory/catalog-contract/values/Field.value"
@@ -68,7 +68,7 @@ import { heldBackSentence, notImportedColumn, reviewStepWords } from "./internal
 import { totalText } from "./internal/itemText.ts"
 import { regionColumns, regionKinds, storedChoice, toRegionProblem, toRegionRows } from "./ImportReview.rules.ts"
 import { toastError } from "@inventory/client/SayError"
-import { offersSuggestions } from "@inventory/catalog-model/Suggestion/Suggest.rules"
+import { offersSuggestions } from "@inventory/catalog-domain/Suggestion/Suggest.rules"
 
 const whole = new Intl.NumberFormat("en-US")
 

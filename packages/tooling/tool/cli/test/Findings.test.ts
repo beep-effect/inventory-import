@@ -216,28 +216,28 @@ members<BoundariesFinding>("laws boundaries", BoundariesFinding, boundariesSente
   ClosedKind: [
     BoundariesFinding.cases.ClosedKind.make({
       where: "packages/catalog/web/src/Items.screen.tsx",
-      specifier: "@inventory/catalog-model/Item/ItemStore.port",
+      specifier: "@inventory/catalog-domain/Item/ItemStore.port",
       ending: "port",
       from: "web",
-      importedBy: ["model", "host", "app"]
+      importedBy: ["domain", "host", "app"]
     }),
-    "err:   packages/catalog/web/src/Items.screen.tsx imports @inventory/catalog-model/Item/ItemStore.port, a .port.ts file: a web package never loads one (model, host, app may; Kinds.schema.ts). Write `import type` if only its types are read"
+    "err:   packages/catalog/web/src/Items.screen.tsx imports @inventory/catalog-domain/Item/ItemStore.port, a .port.ts file: a web package never loads one (domain, host, app may; Kinds.schema.ts). Write `import type` if only its types are read"
   ],
   OneFileKey: [
     BoundariesFinding.cases.OneFileKey.make({
-      where: "packages/catalog/model/package.json",
+      where: "packages/catalog/domain/package.json",
       key: "./ItemStore",
-      layer: "model"
+      layer: "domain"
     }),
-    'err:   packages/catalog/model/package.json exports ./ItemStore, a key that names one file: a model exports one pattern key for each kind it opens, as "./*.port": "./src/*.port.ts" (decision 25b)'
+    'err:   packages/catalog/domain/package.json exports ./ItemStore, a key that names one file: a domain exports one pattern key for each kind it opens, as "./*.port": "./src/*.port.ts" (decision 25b)'
   ],
   NotAKindPattern: [
     BoundariesFinding.cases.NotAKindPattern.make({
-      where: "packages/catalog/model/package.json",
+      where: "packages/catalog/domain/package.json",
       key: "./*.decision",
-      layer: "model"
+      layer: "domain"
     }),
-    'err:   packages/catalog/model/package.json exports ./*.decision: a model\'s pattern key is "./*.<kind>": "./src/*.<kind>.ts", for a kind whose exportedBy names a model (Kinds.schema.ts)'
+    'err:   packages/catalog/domain/package.json exports ./*.decision: a domain\'s pattern key is "./*.<kind>": "./src/*.<kind>.ts", for a kind whose exportedBy names a domain (Kinds.schema.ts)'
   ]
 })
 

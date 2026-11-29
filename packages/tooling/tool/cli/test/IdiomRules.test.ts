@@ -22,8 +22,8 @@ import { render } from "../src/Report.schema.ts"
 import { inTree, json, onMain, printed } from "./support/tree.ts"
 
 const sampleFiles = [
-  "packages/catalog/model/src/Import/Imports.handler.ts",
-  "packages/catalog/model/test/Imports.test.ts",
+  "packages/catalog/domain/src/Import/Imports.handler.ts",
+  "packages/catalog/domain/test/Imports.test.ts",
   "apps/inventory/src/web/a.spec.tsx",
   "apps/inventory/vite.config.ts",
   "packages/ui/src/components/data-table/data-table-state.ts"

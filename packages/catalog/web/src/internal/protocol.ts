@@ -7,8 +7,8 @@
  */
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import type { StagedHead, StagedRow } from "@inventory/catalog-contract/Staging/Staged.read"
-import { SheetChoice } from "@inventory/catalog-model/Reading/values/SheetChoice.value"
-import { SheetSummary } from "@inventory/catalog-model/Reading/values/SheetSummary.value"
+import { SheetChoice } from "@inventory/catalog-domain/Reading/values/SheetChoice.value"
+import { SheetSummary } from "@inventory/catalog-domain/Reading/values/SheetSummary.value"
 import * as Data from "effect/Data"
 import * as S from "effect/Schema"
 

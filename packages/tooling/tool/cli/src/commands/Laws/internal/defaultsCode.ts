@@ -4,7 +4,7 @@
  * written: a fallback (`??`, `??=`, `||` and `||=` before a value written out, `getOrElse`, and outside a `.tsx` file a
  * parameter or a destructured name given a default: in a `.tsx` file that is where a component's optional prop takes
  * its default, Benjamin's decision of 2026-11-23, and the reader cannot tell a component from another function),
- * a comparison with `null` or `undefined`, a test if/ternary guarded by Option/Result/Exit, and in contract/model/host
+ * a comparison with `null` or `undefined`, a test if/ternary guarded by Option/Result/Exit, and in contract/domain/host
  * an onNone arrow returning a number, empty string/array/object, null or undefined, or an unwrapped optionalKey;
  * Result.getOrThrow and Effect.runSync calls (direct or piped) in src outside tests; an Option turned back into a missing
  * value (`getOrUndefined`, `getOrNull`), and a trim or a change of case that is not a schema's own
@@ -101,9 +101,9 @@ export const whatIsCounted: ReadonlyArray<string> = [
   ...unwraps,
   ...cleanUps,
   "Option/Result/Exit guard in a test if or ternary",
-  "onNone number/empty string/empty array/empty object/null/undefined arrow in contract/model/host",
+  "onNone number/empty string/empty array/empty object/null/undefined arrow in contract/domain/host",
   "Result.getOrThrow/O.getOrThrow/Effect.runSync calls in src, outside tests",
-  "unwrapped S.optionalKey in contract/model/host"
+  "unwrapped S.optionalKey in contract/domain/host"
 ]
 
 // These additions deliberately stay syntactic: a branch in a test may skip its assertions; only a literal
@@ -396,7 +396,7 @@ export const readDefaults = (input: { readonly file: string; readonly source: st
   const screen = Str.endsWith(".tsx")(input.file)
   const test = /(?:^|\/)(?:test|tests)\//.test(input.file) || /\.(?:test|spec)\.[cm]?[jt]sx?$/.test(input.file)
   const src = /(?:^|\/)src\//.test(input.file)
-  const business = /^packages\/[^/]+\/(?:contract|model|host)\//.test(input.file)
+  const business = /^packages\/[^/]+\/(?:contract|domain|host)\//.test(input.file)
   const found: Array<DefaultsPlace> = []
   // The walk keeps its own list, so no file nests it past the stack.
   const pending: Array<{ readonly node: Node; readonly ancestors: ReadonlyArray<Node> }> = [

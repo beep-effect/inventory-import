@@ -22,8 +22,8 @@ import {
   TakeBackState
 } from "@inventory/catalog-contract/Import/Import.read"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
-import { nothingInForce, tookBack } from "@inventory/catalog-model/Import/ImportStore.port"
-import type { ImportStore, TakeBackWrite, TookBack } from "@inventory/catalog-model/Import/ImportStore.port"
+import { nothingInForce, tookBack } from "@inventory/catalog-domain/Import/ImportStore.port"
+import type { ImportStore, TakeBackWrite, TookBack } from "@inventory/catalog-domain/Import/ImportStore.port"
 import type { OrganizationId } from "@inventory/kernel/Ids"
 import { lineOf } from "./auditLine.ts"
 import type { ImportStoreKit } from "../ImportStore.adapter.ts"

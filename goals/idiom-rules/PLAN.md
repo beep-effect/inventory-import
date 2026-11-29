@@ -196,6 +196,10 @@ each as the agent recommended:
   files case now uses a spec with a ledger of its own. `docs/laws.md`, `docs/standards/idioms.md` and the edit
   hook's comment say there is no ledger.
 
+Since #130, the catalog's model package is `packages/catalog/domain` (`@inventory/catalog-domain`). The paths this
+plan gives under `packages/catalog/model` from steps 4 to 6 are there now, `Catalog.lock.json` and the exception for
+`CellReading.rules.ts` among them.
+
 Seen on screen, from this branch's dev server on port 5174 with a fresh local database:
 
 - On Upload, "Use items_messy.csv" went straight to Review. It read "200 rows read · 20 values fixed for you",

@@ -34,7 +34,7 @@ export const emptyChecksSpec: ListedSpec = {
   // "idiom rules, round three").
   exceptions: [
     {
-      file: "packages/catalog/model/src/Review/CellReading.rules.ts",
+      file: "packages/catalog/domain/src/Review/CellReading.rules.ts",
       places: 1,
       reason: "sizes.length is an item's measured length, beside its width and height, not a count"
     },

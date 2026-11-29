@@ -23,7 +23,7 @@ import { NativeSelect, NativeSelectOption } from "@inventory/ui/components/nativ
 import { RadioGroup, RadioGroupItem } from "@inventory/ui/components/radio-group"
 import { dimensionsDraft, emptyVendor, numberOrText, vendorsDraft } from "./cellDrafts.ts"
 import type { DimensionsDraft, VendorDraft } from "./cellDrafts.ts"
-import { readDimensions, readVendors } from "@inventory/catalog-model/Review/CellReading.rules"
+import { readDimensions, readVendors } from "@inventory/catalog-domain/Review/CellReading.rules"
 
 /** The dimensions as the brief's JSON text. */
 const dimensionsCell = (draft: DimensionsDraft): string =>

@@ -32,7 +32,7 @@ export class BeepBlock extends S.Class<BeepBlock, { readonly brand: unique symbo
     family: S.optionalKey(S.String).pipe(S.annotateKey({ description: "foundation, drivers, kernel, context, ..." })),
     context: S.optionalKey(S.String).pipe(S.annotateKey({ description: "The bounded context of a context package" })),
     layer: S.optionalKey(S.String).pipe(
-      S.annotateKey({ description: "contract, model, host or web of a context; review or library of ui-system" })
+      S.annotateKey({ description: "contract, domain, host or web of a context; review or library of ui-system" })
     )
   },
   $I.annote("BeepBlock", { description: "A workspace's family, and for a context package its context and layer" })

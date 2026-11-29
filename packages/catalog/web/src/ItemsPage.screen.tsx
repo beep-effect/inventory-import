@@ -57,7 +57,7 @@ import { maxSearch, maxSearchWords } from "@inventory/catalog-contract/Item/valu
 import { operatorsFor } from "@inventory/catalog-contract/Assistant/View.read"
 import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
 import type { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values/ColumnCatalog.value"
-import { wordsLeftOut } from "@inventory/catalog-model/Item/ItemSearch.rules"
+import { wordsLeftOut } from "@inventory/catalog-domain/Item/ItemSearch.rules"
 // The sort and filter menus carry a calendar, a date library and drag-and-drop for reordering: more code than the
 // rest of the page. They are fetched after the table is drawn; until then each is its own button, the same size and
 // words, switched off, so nothing moves when it arrives.

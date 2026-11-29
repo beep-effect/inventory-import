@@ -1,5 +1,5 @@
 /**
- * `beep mutants` on a small model package written to a temporary repository, with vitest stood in for: the stand-in
+ * `beep mutants` on a small domain package written to a temporary repository, with vitest stood in for: the stand-in
  * reads the copy it is given, as the proofs would, and says a rule broke when the check is gone, a story failed when
  * the label changed, and nothing at all for a change nobody looks at. So every step but vitest itself is the real one:
  * the package is copied, the change made in the copy, the report read, the class and the verdict given, the copy
@@ -86,13 +86,13 @@ const listed = [
 ]
 
 const tree = {
-  "packages/shop/model/package.json": json({ name: "@x/shop-model", beep: { layer: "model" } }),
-  "packages/shop/model/vitest.config.ts": 'import { limits } from "../../../vitest.shared.ts"\n',
-  "packages/shop/model/tsconfig.json": json({ extends: "../../../tsconfig.base.json" }),
-  "packages/shop/model/src/Shop.aggregate.ts": aggregate,
-  "packages/shop/model/test/Shop.prove.test.ts": "// the proof\n",
-  "packages/shop/model/test/Shop.story.test.ts": "// the stories\n",
-  "packages/shop/model/mutants/mutants.json": json({
+  "packages/shop/domain/package.json": json({ name: "@x/shop-model", beep: { layer: "domain" } }),
+  "packages/shop/domain/vitest.config.ts": 'import { limits } from "../../../vitest.shared.ts"\n',
+  "packages/shop/domain/tsconfig.json": json({ extends: "../../../tsconfig.base.json" }),
+  "packages/shop/domain/src/Shop.aggregate.ts": aggregate,
+  "packages/shop/domain/test/Shop.prove.test.ts": "// the proof\n",
+  "packages/shop/domain/test/Shop.story.test.ts": "// the stories\n",
+  "packages/shop/domain/mutants/mutants.json": json({
     stories: ["test/Shop.story.test.ts"],
     sample: [
       { key: "sell-negative", why: "check, rule" },
@@ -106,7 +106,7 @@ const tree = {
 }
 
 const flags = (given: Partial<MutantsFlags>): MutantsFlags => ({
-  folder: "packages/shop/model",
+  folder: "packages/shop/domain",
   all: false,
   sample: false,
   list: false,
@@ -234,9 +234,9 @@ const run = (given: Partial<MutantsFlags>, files: Record<string, string> = tree,
       const findings = yield* mutants(flags(given), say).pipe(
         Effect.provideService(Vitest, standIn(repo, seen, answer))
       )
-      const home = yield* copiesFolder(repo.join(repo.root, "packages/shop/model"))
+      const home = yield* copiesFolder(repo.join(repo.root, "packages/shop/domain"))
       const left = yield* repo.entries(home)
-      const source = yield* repo.text(repo.join(repo.root, "packages/shop/model/src/Shop.aggregate.ts"))
+      const source = yield* repo.text(repo.join(repo.root, "packages/shop/domain/src/Shop.aggregate.ts"))
       return {
         said: A.map(MutableRef.get(said), timeless),
         report: render(mutantsSentence)(findings),
@@ -318,7 +318,7 @@ describe("beep mutants <package>", () => {
         ])
         // The baseline and the two mutants, each in a folder of its own under .scratch, three folders deep as the package is.
         expect(result.copies.length).toBe(3)
-        expect(A.every(result.copies, (copy) => Str.startsWith(".scratch/mutants-packages-shop-model/")(copy))).toBe(
+        expect(A.every(result.copies, (copy) => Str.startsWith(".scratch/mutants-packages-shop-domain/")(copy))).toBe(
           true
         )
         expect(A.map(result.copies, (copy) => Str.split("/")(copy).length)).toEqual([3, 3, 3])
@@ -358,7 +358,7 @@ describe("beep mutants <package>", () => {
     Effect.gen(function* () {
       const weaker = {
         ...tree,
-        "packages/shop/model/mutants/mutants.json": json({
+        "packages/shop/domain/mutants/mutants.json": json({
           stories: ["test/Shop.story.test.ts"],
           sample: [],
           mutants: [
@@ -384,7 +384,7 @@ describe("beep mutants <package>", () => {
       // The package's own tests fail: the stand-in reads the check as gone in the unchanged copy too.
       const broken = {
         ...tree,
-        "packages/shop/model/src/Shop.aggregate.ts": Str.replace(
+        "packages/shop/domain/src/Shop.aggregate.ts": Str.replace(
           theCheck,
           "      if (cmd.count < 1) return\n"
         )(aggregate)
@@ -412,7 +412,7 @@ describe("beep mutants <package>", () => {
           Effect.result
         )
         expect(Result.isFailure(ended)).toBe(true)
-        const home = yield* copiesFolder(repo.join(repo.root, "packages/shop/model"))
+        const home = yield* copiesFolder(repo.join(repo.root, "packages/shop/domain"))
         const left = yield* repo.entries(home)
         expect(left).toEqual([])
       })
@@ -443,7 +443,7 @@ describe("beep mutants <package>", () => {
 /** A tree whose mutants file holds `mutants`, beside the same stories. */
 const holding = (mutants: ReadonlyArray<ReturnType<typeof mutant>>, files: Record<string, string> = tree) => ({
   ...files,
-  "packages/shop/model/mutants/mutants.json": json({ stories: [storyFile], sample: [], mutants })
+  "packages/shop/domain/mutants/mutants.json": json({ stories: [storyFile], sample: [], mutants })
 })
 
 /** The lines a run printed to standard error. */
@@ -677,7 +677,7 @@ describe("beep mutants: what keeps a run from passing quietly", () => {
           Effect.gen(function* () {
             const repo = yield* Repo
             const seen = MutableRef.make<Seen>({ copies: [], files: [], proofs: [] })
-            const source = repo.join(repo.root, "packages/shop/model/src/Shop.aggregate.ts")
+            const source = repo.join(repo.root, "packages/shop/domain/src/Shop.aggregate.ts")
             const editing: Answer = (one) =>
               Effect.flatMap(
                 Str.includes("/baseline-")(one.copy)
@@ -704,7 +704,8 @@ describe("beep mutants: what keeps a run from passing quietly", () => {
       Effect.gen(function* () {
         const limited = {
           ...tree,
-          "packages/shop/model/test/Shop.prove.test.ts": 'it.effect("Shop is proved", () => proved,\n    600_000\n  )\n'
+          "packages/shop/domain/test/Shop.prove.test.ts":
+            'it.effect("Shop is proved", () => proved,\n    600_000\n  )\n'
         }
         const result = yield* run({ only: O.some("sell-negative"), proofLimit: O.some(30) }, limited)
         expect(result.report.failed).toBe(false)
@@ -751,7 +752,7 @@ describe("beep mutants: what keeps a run from passing quietly", () => {
         })
       )
       expect([...printed(twice.report), ...printed(unknown.report), ...printed(noVitest)]).toEqual([
-        "err: packages/shop/model/mutants/mutants.json: each key names one mutant, and these name more than one: sell-label",
+        "err: packages/shop/domain/mutants/mutants.json: each key names one mutant, and these name more than one: sell-label",
         "err: unknown keys to leave out: sell-gone",
         "err: vitest not found at node_modules/vitest/vitest.mjs: run bun install first"
       ])

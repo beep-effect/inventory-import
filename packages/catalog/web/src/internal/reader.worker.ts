@@ -14,11 +14,11 @@ import * as S from "effect/Schema"
 import { StagedHead, StagedRow } from "@inventory/catalog-contract/Staging/Staged.read"
 import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
-import { maxChunkChars, uploadChunks } from "@inventory/catalog-model/Staging/Upload.rules"
+import { maxChunkChars, uploadChunks } from "@inventory/catalog-domain/Staging/Upload.rules"
 import { readSpreadsheet } from "./spreadsheet/read.ts"
 import type { ReadProgress } from "./spreadsheet/read.ts"
 import { ReadMessage, ReadRequest } from "./protocol.ts"
-import { stageTable, stagingProblem } from "@inventory/catalog-model/Staging/Staging.rules"
+import { stageTable, stagingProblem } from "@inventory/catalog-domain/Staging/Staging.rules"
 
 const post = (message: ReadMessage) => self.postMessage(message)
 
