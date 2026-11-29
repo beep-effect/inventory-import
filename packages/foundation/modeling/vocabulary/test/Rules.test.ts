@@ -14,6 +14,7 @@ import { assertSome } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
@@ -23,6 +24,7 @@ import * as Struct from "effect/Struct"
 
 import { expectTypeOf } from "vitest"
 
+import type { ClassTerm } from "@beep/vocabulary/Model"
 import { IdentityCriterion, Vocabulary } from "@beep/vocabulary/Model"
 import {
   ExceptionList,
@@ -993,7 +995,14 @@ describe("a category and its category parents", () => {
 // Retirement (decision 33, report 05's V14): C15
 // ---------------------------------------------------------------------------------------------------------------
 
-const replaced = (by: string, since: string) => ({ kind: "replaced", replacedBy: by, since }) as const
+const replaced: {
+  (since: string): (by: string) => { readonly kind: "replaced"; readonly replacedBy: string; readonly since: string }
+  (by: string, since: string): { readonly kind: "replaced"; readonly replacedBy: string; readonly since: string }
+} = dual(
+  2,
+  (by: string, since: string): { readonly kind: "replaced"; readonly replacedBy: string; readonly since: string } =>
+    ({ kind: "replaced", replacedBy: by, since }) as const
+)
 const withdrawn = { kind: "withdrawn", reason: "No longer kept in any branch's catalogue.", since: "0.1.0" } as const
 
 /** A copy of the library whose loan status scheme holds the given concepts beside its own. */
@@ -1207,12 +1216,15 @@ const lendable = {
 } as const
 
 /** A copy of the library on the planted gist list, one object property and one datatype property changed. */
-const onGistList = (objectProperties: object, datatypeProperties: object): unknown => ({
+const onGistList: {
+  (datatypeProperties: object): (objectProperties: object) => unknown
+  (objectProperties: object, datatypeProperties: object): unknown
+} = dual(2, (objectProperties: object, datatypeProperties: object): unknown => ({
   ...valid,
   gist: gistWithProperties,
   objectProperties: { ...valid.objectProperties, ...objectProperties },
   datatypeProperties: { ...valid.datatypeProperties, ...datatypeProperties }
-})
+}))
 
 const gistParent = (name: string) => ({ subPropertyOf: { kind: "gist", name } }) as const
 
@@ -1454,10 +1466,13 @@ const withBases = {
 } as const satisfies Vocabulary.Encoded
 
 /** A stated criterion with the sentence of `term`'s and the basis given. */
-const restingOn = (term: typeof library | typeof book | typeof loan, restsOn: ReadonlyArray<string>) => ({
+const restingOn: {
+  (restsOn: ReadonlyArray<string>): (term: typeof library | typeof book | typeof loan) => ClassTerm.Encoded
+  (term: typeof library | typeof book | typeof loan, restsOn: ReadonlyArray<string>): ClassTerm.Encoded
+} = dual(2, (term: typeof library | typeof book | typeof loan, restsOn: ReadonlyArray<string>): ClassTerm.Encoded => ({
   ...term,
   identity: { ...term.identity, restsOn }
-})
+}))
 
 const findingsWithBases = (classes: object) =>
   findingsOf({ ...withBases, classes: { ...withBases.classes, ...classes } })

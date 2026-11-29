@@ -9,6 +9,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
@@ -231,10 +232,13 @@ describe("addresses", () => {
   })
 })
 
-const ymd = (serial: number, system: "1900" | "1904") => {
+const ymd: {
+  (system: "1900" | "1904"): (serial: number) => string
+  (serial: number, system: "1900" | "1904"): string
+} = dual(2, (serial: number, system: "1900" | "1904"): string => {
   const c = XlsxCalendar.fromSerial(serial, system)
   return `${c.year}-${c.month}-${c.day}`
-}
+})
 
 describe("serials", () => {
   it("keeps the day that never was in the 1900 system", () => {
@@ -283,10 +287,18 @@ describe("serials", () => {
   )
 })
 
-const number = (value: number, code: string) =>
+const number: {
+  (code: string): (value: number) => XlsxCell
+  (value: number, code: string): XlsxCell
+} = dual(2, (value: number, code: string): XlsxCell =>
   XlsxCell.make({ column: 0, value: XlsxNumber.make({ value }), format: XlsxNumberFormat.make({ id: 164, code }) })
-const date = (serial: number, code: string) =>
+)
+const date: {
+  (code: string): (serial: number) => XlsxCell
+  (serial: number, code: string): XlsxCell
+} = dual(2, (serial: number, code: string): XlsxCell =>
   XlsxCell.make({ column: 0, value: XlsxDate.make({ serial }), format: XlsxNumberFormat.make({ id: 164, code }) })
+)
 
 describe("displayed text", () => {
   it("is worked out for the formats of the fixtures", () => {

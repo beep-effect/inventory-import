@@ -117,31 +117,46 @@ const prepare: {
 })
 
 /** Runs the machine over the text in pieces, telling `onPiece` how many records and characters are done. */
-const run = (
-  text: string,
-  config: MachineConfig,
-  pieceChars: number,
-  onPiece: (records: number, charsRead: number, charsTotal: number) => void
-): Ran => {
-  const records: Array<RawRecord> = []
-  const diagnostics: Array<CsvDiagnostic> = []
-  const collect = (step: Step): MachineState => {
-    A.forEach(step.records, (record) => records.push(record))
-    A.forEach(step.diagnostics, (diagnostic) => diagnostics.push(diagnostic))
-    return step.state
+const run: {
+  (
+    config: MachineConfig,
+    pieceChars: number,
+    onPiece: (records: number, charsRead: number, charsTotal: number) => void
+  ): (text: string) => Ran
+  (
+    text: string,
+    config: MachineConfig,
+    pieceChars: number,
+    onPiece: (records: number, charsRead: number, charsTotal: number) => void
+  ): Ran
+} = dual(
+  4,
+  (
+    text: string,
+    config: MachineConfig,
+    pieceChars: number,
+    onPiece: (records: number, charsRead: number, charsTotal: number) => void
+  ): Ran => {
+    const records: Array<RawRecord> = []
+    const diagnostics: Array<CsvDiagnostic> = []
+    const collect = (step: Step): MachineState => {
+      A.forEach(step.records, (record) => records.push(record))
+      A.forEach(step.diagnostics, (diagnostic) => diagnostics.push(diagnostic))
+      return step.state
+    }
+    let state = MachineState.initial
+    let at = 0
+    while (at < text.length && !state.stopped) {
+      const next = Math.min(text.length, at + pieceChars)
+      state = collect(push(state, Str.slice(at, next)(text), config))
+      at = next
+      if (at < text.length) onPiece(records.length, at, text.length)
+    }
+    if (!state.stopped) collect(end(state, config))
+    onPiece(records.length, text.length, text.length)
+    return readSchemas.Ran.make({ records, diagnostics })
   }
-  let state = MachineState.initial
-  let at = 0
-  while (at < text.length && !state.stopped) {
-    const next = Math.min(text.length, at + pieceChars)
-    state = collect(push(state, Str.slice(at, next)(text), config))
-    at = next
-    if (at < text.length) onPiece(records.length, at, text.length)
-  }
-  if (!state.stopped) collect(end(state, config))
-  onPiece(records.length, text.length, text.length)
-  return readSchemas.Ran.make({ records, diagnostics })
-}
+)
 
 const isFatal = CsvDiagnostic.isAnyOf(["fatal"])
 const isWarning = CsvDiagnostic.isAnyOf(["warning"])
@@ -151,23 +166,29 @@ const fatalsOf = (diagnostics: ReadonlyArray<CsvDiagnostic>): ReadonlyArray<CsvF
 const warningsOf = (diagnostics: ReadonlyArray<CsvDiagnostic>): ReadonlyArray<CsvWarning> =>
   A.filter(diagnostics, isWarning)
 
-const finish = (
-  prepared: Prepared,
-  ran: Ran,
-  source: (bom: boolean) => CsvRead["source"]
-): Result.Result<CsvRead, CsvParseError> => {
-  const fatals = fatalsOf(ran.diagnostics)
-  if (A.isReadonlyArrayNonEmpty(fatals)) return Result.fail(CsvParseError.make({ diagnostics: fatals }))
-  const warnings = warningsOf(ran.diagnostics)
-  return Result.succeed(
-    CsvRead.make({
-      table: CsvTable.make({ records: A.map(ran.records, RawRecord.textCells) }),
-      delimiter: prepared.delimiter,
-      source: source(prepared.bom),
-      ...(A.isReadonlyArrayNonEmpty(warnings) ? { outcome: CsvNoted.make({ warnings }) } : {})
-    })
-  )
-}
+const finish: {
+  (ran: Ran, source: (bom: boolean) => CsvRead["source"]): (prepared: Prepared) => Result.Result<CsvRead, CsvParseError>
+  (prepared: Prepared, ran: Ran, source: (bom: boolean) => CsvRead["source"]): Result.Result<CsvRead, CsvParseError>
+} = dual(
+  3,
+  (
+    prepared: Prepared,
+    ran: Ran,
+    source: (bom: boolean) => CsvRead["source"]
+  ): Result.Result<CsvRead, CsvParseError> => {
+    const fatals = fatalsOf(ran.diagnostics)
+    if (A.isReadonlyArrayNonEmpty(fatals)) return Result.fail(CsvParseError.make({ diagnostics: fatals }))
+    const warnings = warningsOf(ran.diagnostics)
+    return Result.succeed(
+      CsvRead.make({
+        table: CsvTable.make({ records: A.map(ran.records, RawRecord.textCells) }),
+        delimiter: prepared.delimiter,
+        source: source(prepared.bom),
+        ...(A.isReadonlyArrayNonEmpty(warnings) ? { outcome: CsvNoted.make({ warnings }) } : {})
+      })
+    )
+  }
+)
 
 const noProgress = (): void => {}
 
@@ -175,7 +196,10 @@ const fatal = (finding: InvalidUtf8 | TooManyBytes): CsvParseError =>
   CsvParseError.make({ diagnostics: [CsvFatal.make({ finding })] })
 
 /** Bytes to text: a BOM names the encoding; otherwise valid UTF-8, else Windows-1252 (the old reader's rule). */
-const decodeInput = (bytes: Uint8Array, options: ReadOptions): Result.Result<Decoded, CsvParseError> => {
+const decodeInput: {
+  (options: ReadOptions): (bytes: Uint8Array) => Result.Result<Decoded, CsvParseError>
+  (bytes: Uint8Array, options: ReadOptions): Result.Result<Decoded, CsvParseError>
+} = dual(2, (bytes: Uint8Array, options: ReadOptions): Result.Result<Decoded, CsvParseError> => {
   const size = ByteSize.bytes(BigInt(bytes.length))
   if (ByteSize.isGreaterThan(size, options.limits.maxInputBytes)) {
     return Result.fail(fatal(TooManyBytes.make({ maximum: options.limits.maxInputBytes, actual: size })))
@@ -203,30 +227,62 @@ const decodeInput = (bytes: Uint8Array, options: ReadOptions): Result.Result<Dec
   return Result.succeed(
     readSchemas.Decoded.make({ text: decodeBytes({ bytes, encoding: found.encoding }), encoding: found })
   )
-}
+})
 
-const readText = (
-  text: string,
-  options: ReadOptions,
-  pieceChars: number,
-  onPiece: (records: number, charsRead: number, charsTotal: number) => void
-): Result.Result<CsvRead, CsvParseError> => {
-  const prepared = prepare(text, options)
-  return finish(prepared, run(prepared.text, prepared.config, pieceChars, onPiece), (bom) => CsvFromText.make({ bom }))
-}
-
-const readBytes = (
-  bytes: Uint8Array,
-  options: ReadOptions,
-  pieceChars: number,
-  onPiece: (records: number, charsRead: number, charsTotal: number) => void
-): Result.Result<CsvRead, CsvParseError> =>
-  Result.flatMap(decodeInput(bytes, options), (decoded) => {
-    const prepared = prepare(decoded.text, options)
-    return finish(prepared, run(prepared.text, prepared.config, pieceChars, onPiece), () =>
-      CsvFromBytes.make({ encoding: decoded.encoding, bytes: ByteSize.bytes(BigInt(bytes.length)) })
+const readText: {
+  (
+    options: ReadOptions,
+    pieceChars: number,
+    onPiece: (records: number, charsRead: number, charsTotal: number) => void
+  ): (text: string) => Result.Result<CsvRead, CsvParseError>
+  (
+    text: string,
+    options: ReadOptions,
+    pieceChars: number,
+    onPiece: (records: number, charsRead: number, charsTotal: number) => void
+  ): Result.Result<CsvRead, CsvParseError>
+} = dual(
+  4,
+  (
+    text: string,
+    options: ReadOptions,
+    pieceChars: number,
+    onPiece: (records: number, charsRead: number, charsTotal: number) => void
+  ): Result.Result<CsvRead, CsvParseError> => {
+    const prepared = prepare(text, options)
+    return finish(prepared, run(prepared.text, prepared.config, pieceChars, onPiece), (bom) =>
+      CsvFromText.make({ bom })
     )
-  })
+  }
+)
+
+const readBytes: {
+  (
+    options: ReadOptions,
+    pieceChars: number,
+    onPiece: (records: number, charsRead: number, charsTotal: number) => void
+  ): (bytes: Uint8Array) => Result.Result<CsvRead, CsvParseError>
+  (
+    bytes: Uint8Array,
+    options: ReadOptions,
+    pieceChars: number,
+    onPiece: (records: number, charsRead: number, charsTotal: number) => void
+  ): Result.Result<CsvRead, CsvParseError>
+} = dual(
+  4,
+  (
+    bytes: Uint8Array,
+    options: ReadOptions,
+    pieceChars: number,
+    onPiece: (records: number, charsRead: number, charsTotal: number) => void
+  ): Result.Result<CsvRead, CsvParseError> =>
+    Result.flatMap(decodeInput(bytes, options), (decoded) => {
+      const prepared = prepare(decoded.text, options)
+      return finish(prepared, run(prepared.text, prepared.config, pieceChars, onPiece), () =>
+        CsvFromBytes.make({ encoding: decoded.encoding, bytes: ByteSize.bytes(BigInt(bytes.length)) })
+      )
+    })
+)
 
 const WHOLE = Number.MAX_SAFE_INTEGER
 
@@ -299,17 +355,19 @@ const slicesOf = (step: Step): ReadonlyArray<Emitted> => {
   return out
 }
 
-const startRunning = (buffer: string, options: ReadOptions): readonly [Pending, ReadonlyArray<Emitted>] => {
+const startRunning: {
+  (options: ReadOptions): (buffer: string) => readonly [Pending, ReadonlyArray<Emitted>]
+  (buffer: string, options: ReadOptions): readonly [Pending, ReadonlyArray<Emitted>]
+} = dual(2, (buffer: string, options: ReadOptions): readonly [Pending, ReadonlyArray<Emitted>] => {
   const prepared = prepare(buffer, options)
   const step = push(MachineState.initial, prepared.text, prepared.config)
   return [{ phase: "running", state: step.state, config: prepared.config }, slicesOf(step)]
-}
+})
 
-const stepText = (
-  pending: Pending,
-  chunk: string,
-  options: ReadOptions
-): readonly [Pending, ReadonlyArray<Emitted>] => {
+const stepText: {
+  (chunk: string, options: ReadOptions): (pending: Pending) => readonly [Pending, ReadonlyArray<Emitted>]
+  (pending: Pending, chunk: string, options: ReadOptions): readonly [Pending, ReadonlyArray<Emitted>]
+} = dual(3, (pending: Pending, chunk: string, options: ReadOptions): readonly [Pending, ReadonlyArray<Emitted>] => {
   if (pending.phase === "running") {
     if (pending.state.stopped) return [pending, []]
     const step = push(pending.state, chunk, pending.config)
@@ -318,15 +376,18 @@ const stepText = (
   const buffer = pending.buffer + chunk
   const settled = isFixedDelimiter(options.delimiter) || buffer.length >= SNIFF_WINDOW
   return settled ? startRunning(buffer, options) : [{ phase: "buffering", buffer, first: false }, []]
-}
+})
 
-const haltText = (pending: Pending, options: ReadOptions): ReadonlyArray<Emitted> => {
+const haltText: {
+  (options: ReadOptions): (pending: Pending) => ReadonlyArray<Emitted>
+  (pending: Pending, options: ReadOptions): ReadonlyArray<Emitted>
+} = dual(2, (pending: Pending, options: ReadOptions): ReadonlyArray<Emitted> => {
   if (pending.phase === "running") return pending.state.stopped ? [] : slicesOf(end(pending.state, pending.config))
   const [started, emitted] = startRunning(pending.buffer, options)
   return started.phase === "running" && !started.state.stopped
     ? [...emitted, ...slicesOf(end(started.state, started.config))]
     : emitted
-}
+})
 
 const decodeStringChannel = <IE, Done>(
   options: ReadOptions
@@ -390,12 +451,15 @@ export type BytesPending = typeof BytesPending.Type
 
 type Text = Result.Result<string, CsvParseError>
 
-const concatBytes = (left: Uint8Array, right: Uint8Array): Uint8Array => {
+const concatBytes: {
+  (right: Uint8Array): (left: Uint8Array) => Uint8Array
+  (left: Uint8Array, right: Uint8Array): Uint8Array
+} = dual(2, (left: Uint8Array, right: Uint8Array): Uint8Array => {
   const out = new Uint8Array(left.length + right.length)
   out.set(left, 0)
   out.set(right, left.length)
   return out
-}
+})
 
 /** How many trailing bytes start a UTF-8 sequence that the chunk does not finish. */
 const incompleteTail = (bytes: Uint8Array): number => {
@@ -409,7 +473,10 @@ const incompleteTail = (bytes: Uint8Array): number => {
   return 0
 }
 
-const utf8Step = (carry: Uint8Array, at: number, chunk: Uint8Array): readonly [BytesPending, ReadonlyArray<Text>] => {
+const utf8Step: {
+  (carry: Uint8Array, at: number): (chunk: Uint8Array) => readonly [BytesPending, ReadonlyArray<Text>]
+  (chunk: Uint8Array, carry: Uint8Array, at: number): readonly [BytesPending, ReadonlyArray<Text>]
+} = dual(3, (chunk: Uint8Array, carry: Uint8Array, at: number): readonly [BytesPending, ReadonlyArray<Text>] => {
   const bytes = concatBytes(carry, chunk)
   const keep = incompleteTail(bytes)
   const whole = bytes.subarray(0, bytes.length - keep)
@@ -425,7 +492,7 @@ const utf8Step = (carry: Uint8Array, at: number, chunk: Uint8Array): readonly [B
     { phase: "utf8", carry: bytes.slice(bytes.length - keep), at: at + whole.length },
     Str.isNonEmpty(text) ? [Result.succeed(text)] : []
   ]
-}
+})
 
 const decideWindow = (bytes: Uint8Array): readonly [BytesPending, ReadonlyArray<Text>] => {
   const mark = bomOf(bytes)
@@ -439,37 +506,39 @@ const decideWindow = (bytes: Uint8Array): readonly [BytesPending, ReadonlyArray<
     const decoder = new TextDecoder("windows-1252")
     return [{ phase: "fixed", decoder }, [Result.succeed(decoder.decode(bytes, { stream: true }))]]
   }
-  return utf8Step(new Uint8Array(0), O.isSome(mark) ? 3 : 0, body)
+  return utf8Step(body, new Uint8Array(0), O.isSome(mark) ? 3 : 0)
 }
 
-const stepBytes = (
-  pending: BytesPending,
-  chunk: Uint8Array,
-  options: ReadOptions
-): readonly [BytesPending, ReadonlyArray<Text>] =>
-  BytesPending.match(pending, {
-    fixed: (pending): readonly [BytesPending, ReadonlyArray<Text>] => [
-      pending,
-      [Result.succeed(pending.decoder.decode(chunk, { stream: true }))]
-    ],
-    utf8: (pending) => utf8Step(pending.carry, pending.at, chunk),
-    window: (pending): readonly [BytesPending, ReadonlyArray<Text>] => {
-      pending.buffer.append(chunk)
-      if (isFixedEncoding(options.encoding)) {
-        const bytes = pending.buffer.assemble()
-        const encoding = options.encoding.encoding
-        if (encoding === "utf-8") {
-          const body = O.isSome(bomOf(bytes)) ? bytes.subarray(3) : bytes
-          return utf8Step(new Uint8Array(0), bytes.length - body.length, body)
+const stepBytes: {
+  (chunk: Uint8Array, options: ReadOptions): (pending: BytesPending) => readonly [BytesPending, ReadonlyArray<Text>]
+  (pending: BytesPending, chunk: Uint8Array, options: ReadOptions): readonly [BytesPending, ReadonlyArray<Text>]
+} = dual(
+  3,
+  (pending: BytesPending, chunk: Uint8Array, options: ReadOptions): readonly [BytesPending, ReadonlyArray<Text>] =>
+    BytesPending.match(pending, {
+      fixed: (pending): readonly [BytesPending, ReadonlyArray<Text>] => [
+        pending,
+        [Result.succeed(pending.decoder.decode(chunk, { stream: true }))]
+      ],
+      utf8: (pending) => utf8Step(chunk, pending.carry, pending.at),
+      window: (pending): readonly [BytesPending, ReadonlyArray<Text>] => {
+        pending.buffer.append(chunk)
+        if (isFixedEncoding(options.encoding)) {
+          const bytes = pending.buffer.assemble()
+          const encoding = options.encoding.encoding
+          if (encoding === "utf-8") {
+            const body = O.isSome(bomOf(bytes)) ? bytes.subarray(3) : bytes
+            return utf8Step(body, new Uint8Array(0), bytes.length - body.length)
+          }
+          const decoder = new TextDecoder(encoding)
+          return [{ phase: "fixed", decoder }, [Result.succeed(decoder.decode(bytes, { stream: true }))]]
         }
-        const decoder = new TextDecoder(encoding)
-        return [{ phase: "fixed", decoder }, [Result.succeed(decoder.decode(bytes, { stream: true }))]]
+        return ByteSize.isGreaterThanOrEqualTo(ByteSize.bytes(BigInt(pending.buffer.length)), options.encoding.window)
+          ? decideWindow(pending.buffer.assemble())
+          : [pending, []]
       }
-      return ByteSize.isGreaterThanOrEqualTo(ByteSize.bytes(BigInt(pending.buffer.length)), options.encoding.window)
-        ? decideWindow(pending.buffer.assemble())
-        : [pending, []]
-    }
-  })
+    })
+)
 
 const haltBytes = (pending: BytesPending): ReadonlyArray<Text> =>
   BytesPending.match(pending, {
