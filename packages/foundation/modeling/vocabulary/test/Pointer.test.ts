@@ -13,6 +13,7 @@ import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Model from "effect/schema/Model"
 import { $VocabularyId } from "../src/internal/identity.ts"
@@ -98,13 +99,10 @@ class Book extends S.Opaque<Book, { readonly brand: unique symbol }>()(
   }).pipe($I.annoteSchema("Book", { description: "A book the library holds", ...aboutClass("lib:Book") }))
 ) {}
 
-const fieldsOf = (marks: SchemaMarks): Record<string, MarkReading> =>
-  R.fromEntries(
-    O.match(marks.fields, {
-      onNone: (): ReadonlyArray<readonly [string, MarkReading]> => [],
-      onSome: A.map((field: FieldMark) => [field.name, field.mark] as const)
-    })
-  )
+const fieldsOf = ({ fields }: SchemaMarks): Record<string, MarkReading> => {
+  assertTrue(O.isSome(fields), "Expected record fields")
+  return R.fromEntries(A.map(fields.value, (field) => [field.name, field.mark]))
+}
 
 describe("the makers", () => {
   it("write one annotation key each", () => {
@@ -248,6 +246,10 @@ describe("reading a schema that is not a record", () => {
 
   it("reads an unmarked schema as none", () => {
     expect(readMarks(S.String.ast)).toEqual(SchemaMarks.make({ mark: none, fields: O.none() }))
+  })
+
+  it("requires record fields when indexing marks by field name", () => {
+    expect(() => fieldsOf(readMarks(S.String.ast))).toThrow("Expected record fields")
   })
 })
 
@@ -401,24 +403,48 @@ describe("reading marks that are not well formed", () => {
     expect(reading).toMatchObject({ kind: "malformed", key: "term" })
   })
 
-  it("reports a closed reason with a slice, and deferred with none", () => {
-    const withSlice = readKeyMark(S.String.pipe(S.annotateKey({ noTerm: { reason: "screen", slice: "party" } })).ast)
-    const noSlice = readKeyMark(S.String.pipe(S.annotateKey({ noTerm: { reason: "deferred" } })).ast)
-    expect(withSlice).toMatchObject({ kind: "malformed", key: "noTerm" })
+  it("requires CURIE syntax and preserves a syntactically valid name outside the registry", () => {
+    const unqualified = readKeyMark(S.String.annotateKey({ term: "Book" }).ast)
+    const unregistered = readKeyMark(S.String.annotateKey({ term: "other:Book" }).ast)
+    expect(unqualified).toMatchObject({ kind: "malformed", key: "term" })
+    expect(unregistered).toEqual(term("other:Book"))
+  })
+
+  it("rejects a slice on a closed reason with strict decoding and in both mark readers", () => {
+    const noTerm = { reason: "screen", slice: "party" }
+    const result = S.decodeUnknownResult(NoTermRead, { onExcessProperty: "error" })(noTerm)
+    assertTrue(Result.isFailure(result))
+    const message = 'Expected no excess property\n  at ["slice"]'
+    expect(result.failure.message).toBe(message)
+    const expected = MalformedMark.make({ key: "noTerm", message })
+    expect(readKeyMark(S.String.annotateKey({ noTerm }).ast)).toEqual(expected)
+    expect(readSchemaMark(S.String.annotate({ noTerm }).ast)).toEqual(expected)
+  })
+
+  it("reports a deferred reason with no slice", () => {
+    const noSlice = readKeyMark(S.String.annotateKey({ noTerm: { reason: "deferred" } }).ast)
     expect(noSlice).toMatchObject({ kind: "malformed", key: "noTerm" })
   })
 
-  it("reports a path that ends in a node step, or has a value step before one", () => {
-    const endsInNode = readKeyMark(
-      S.String.pipe(S.annotateKey({ path: [{ property: "lib:loanOf", node: "lib:Loan" }] })).ast
-    )
-    const valueFirst = readKeyMark(
-      S.String.pipe(
-        S.annotateKey({ path: [{ property: "lib:loanStatus" }, { property: "lib:loanOf", node: "lib:Loan" }] })
-      ).ast
-    )
-    expect(endsInNode).toMatchObject({ kind: "malformed", key: "path" })
-    expect(valueFirst).toMatchObject({ kind: "malformed", key: "path" })
+  it("rejects a final node step with strict decoding and in both mark readers", () => {
+    const path = [{ property: "lib:loanOf", node: "lib:Loan" }]
+    const result = S.decodeUnknownResult(LiftPathRead, { onExcessProperty: "error" })(path)
+    assertTrue(Result.isFailure(result))
+    const message = 'Expected no excess property\n  at [0]["node"]'
+    expect(result.failure.message).toBe(message)
+    const expected = MalformedMark.make({ key: "path", message })
+    expect(readKeyMark(S.String.annotateKey({ path }).ast)).toEqual(expected)
+    expect(readSchemaMark(S.String.annotate({ path }).ast)).toEqual(expected)
+  })
+
+  it("reports a path that has a value step before a node step", () => {
+    const path = [{ property: "lib:loanStatus" }, { property: "lib:loanOf", node: "lib:Loan" }]
+    expect(readKeyMark(S.String.annotateKey({ path }).ast)).toMatchObject({ kind: "malformed", key: "path" })
+  })
+
+  it("reports a path that explicitly sets reverse to false", () => {
+    const path = [{ property: "lib:loanOf", node: "lib:Loan", reverse: false }, { property: "lib:loanStatus" }]
+    expect(readKeyMark(S.String.annotateKey({ path }).ast)).toMatchObject({ kind: "malformed", key: "path" })
   })
 
   it("reads a key set to undefined as absent, as Effect does", () => {

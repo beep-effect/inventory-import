@@ -75,7 +75,7 @@ export declare namespace ParentException {
 
 /** The committed list of classes allowed no gist parent, in the order it is written. */
 export const ExceptionList = S.Array(
-  ParentException.annotateKey({ description: "One class allowed no gist parent" })
+  ParentException.annotateKey({ description: "One class allowed no gist parent" }).pipe(S.Opaque<ParentException>())
 ).pipe($I.annoteSchema("ExceptionList", { description: "The classes allowed no gist parent" }))
 /** Runtime type of {@link ExceptionList}. */
 export type ExceptionList = typeof ExceptionList.Type
@@ -402,14 +402,11 @@ const c6 = (vocabulary: Vocabulary): ReadonlyArray<Finding> =>
       : [])
   ])
 
-const IdentityShape = LiteralKit(["stated", "inherited", "absent"])
-type IdentityShape = typeof IdentityShape.Type
-
 /**
  * The identity criterion each tag carries (report 05's V17, as far as the metamodel holds it): a rigid sort states
  * its own, a subkind, phase or role inherits its bearer's, and a category supplies none (decision 12).
  */
-const identityByTag: { readonly [Tag in KindTag]: IdentityShape } = {
+const identityByTag = {
   kind: "stated",
   subkind: "inherited",
   role: "inherited",
@@ -419,17 +416,7 @@ const identityByTag: { readonly [Tag in KindTag]: IdentityShape } = {
   information: "stated",
   category: "absent",
   value: "stated"
-}
-
-const identityShape = (term: ClassTerm): IdentityShape =>
-  O.match(term.identity, {
-    onNone: (): IdentityShape => "absent",
-    onSome: (identity) =>
-      IdentityCriterion.match(identity, {
-        stated: (): IdentityShape => "stated",
-        inherited: (): IdentityShape => "inherited"
-      })
-  })
+} satisfies Record<KindTag, IdentityCriterion["kind"] | "absent">
 
 /**
  * C7: a class's identity criterion agrees with its tag, and an inherited one has a local parent to inherit it from.
@@ -439,7 +426,10 @@ const identityShape = (term: ClassTerm): IdentityShape =>
 const c7 = (vocabulary: Vocabulary): ReadonlyArray<Finding> =>
   A.flatMap(R.toEntries(vocabulary.classes), ([key, term]) => {
     const expected = identityByTag[term.tag]
-    const actual = identityShape(term)
+    const actual = O.match(term.identity, {
+      onNone: (): "absent" => "absent",
+      onSome: (identity) => identity.kind
+    })
     if (term.tag === "role" && O.isNone(localParentKey(term))) {
       return []
     }
@@ -699,7 +689,7 @@ const isCategory = (vocabulary: Vocabulary, key: string): boolean =>
 const c14 = (vocabulary: Vocabulary): ReadonlyArray<Finding> =>
   A.flatMap(R.toEntries(vocabulary.classes), ([key, term]) => [
     ...A.flatMap(term.categoryParents, (category, index) => [
-      ...(R.has(vocabulary.classes, category) && !isCategory(vocabulary, category)
+      ...(O.exists(R.get(vocabulary.classes, category), (term) => term.tag !== "category")
         ? [finding("C14", "class", key, `Its category parent ${category} is not tagged category.`)]
         : []),
       ...(A.contains(A.take(term.categoryParents, index), category)

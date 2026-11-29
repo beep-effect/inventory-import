@@ -222,6 +222,53 @@ describe("Vocabulary", () => {
       expect(refusal.message).toContain("decision")
     })
   )
+
+  it.effect("requires a ratification decision of at least one", () =>
+    Effect.gen(function* () {
+      const zero = { ...twoTerms, classes: { Book: { ...book, ratification: { decision: 0 } } } }
+      const refusal = yield* Effect.flip(decodeStrict(zero))
+      expect(refusal.message).toContain('["classes"]["Book"]["ratification"]["decision"]')
+
+      const one = { ...twoTerms, classes: { Book: { ...book, ratification: { decision: 1 } } } }
+      const vocabulary = yield* decodeStrict(one)
+      assertSome(
+        O.map(R.get(vocabulary.classes, "Book"), (term) => term.ratification.decision),
+        1
+      )
+    })
+  )
+
+  it.effect("refuses a short definition", () =>
+    Effect.gen(function* () {
+      const short = { ...twoTerms, classes: { Book: { ...book, definition: "A book" } } }
+      const refusal = yield* Effect.flip(decodeStrict(short))
+      expect(refusal.message).toContain('["classes"]["Book"]["definition"]')
+    })
+  )
+
+  it.effect("refuses a padded definition", () =>
+    Effect.gen(function* () {
+      const padded = { ...twoTerms, classes: { Book: { ...book, definition: ` ${book.definition}` } } }
+      const refusal = yield* Effect.flip(decodeStrict(padded))
+      expect(refusal.message).toContain('["classes"]["Book"]["definition"]')
+    })
+  )
+
+  it.effect("requires a final slash on the namespace IRI", () =>
+    Effect.gen(function* () {
+      const refusal = yield* Effect.flip(
+        decodeStrict({ ...twoTerms, namespace: "https://example.org/library/ontology" })
+      )
+      expect(refusal.message).toContain('["namespace"]')
+    })
+  )
+
+  it.effect("refuses a final slash on the base IRI", () =>
+    Effect.gen(function* () {
+      const refusal = yield* Effect.flip(decodeStrict({ ...twoTerms, base: `${twoTerms.base}/` }))
+      expect(refusal.message).toContain('["base"]')
+    })
+  )
 })
 
 describe("the types a vocabulary module leans on", () => {
@@ -252,6 +299,7 @@ describe("the types a vocabulary module leans on", () => {
     const missing: Curie<typeof RdfVocab> = "xsd:integer"
     expectTypeOf(written).toEqualTypeOf<ReadonlyArray<RdfCurie>>()
     expectTypeOf(missing).toEqualTypeOf<Curie<typeof RdfVocab>>()
+    expect(RdfVocab.xsd.iri).toBe("http://www.w3.org/2001/XMLSchema#")
     expect(RdfVocab.xsd.terms).toEqual([leaf, "dateTime", "boolean"])
     expect(RdfVocab.owl.terms).toContain("disjointWith")
     expect(RdfVocab.owl.terms).toContain("versionIRI")

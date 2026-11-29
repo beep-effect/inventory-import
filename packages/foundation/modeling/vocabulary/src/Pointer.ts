@@ -262,8 +262,9 @@ export declare namespace ValueStepRead {
 }
 
 /**
- * A lift path as read: node steps, then exactly one value step. A node step in last place, or a value step before it,
- * does not decode, since a key the step does not have is refused.
+ * A lift path as read, with zero or more node steps followed by exactly one value step. Direct decoders must pass
+ * `onExcessProperty: "error"` to reject node keys on the final value step. {@link readKeyMark} and
+ * {@link readSchemaMark} already apply this option.
  */
 export const LiftPathRead = S.TupleWithRest(S.Tuple([]), [
   NodeStepRead.annotateKey({ description: "A step that makes a node" }).pipe(S.Opaque<NodeStepRead>()),
@@ -372,8 +373,9 @@ export declare namespace DeferredNoTermRead {
 }
 
 /**
- * A no-term mark as read, one case a reason: the five closed reasons, each with nothing more, and deferred with its
- * slice. A reason added to the list is a case every `match` over this union must then name.
+ * A no-term mark as read, with five closed reasons and a deferred reason that carries a slice. Direct decoders must
+ * pass `onExcessProperty: "error"` to reject a slice on a closed reason. {@link readKeyMark} and
+ * {@link readSchemaMark} already apply this option.
  */
 export const NoTermRead = NoTermKind.mapMembers(() =>
   Tuple.make(
@@ -415,7 +417,7 @@ export declare namespace MarkKey {
 // What the reader reports for one position
 // ---------------------------------------------------------------------------------------------------------------
 
-const ReadingKind = LiteralKit(["none", "term", "path", "noTerm", "several", "malformed"])
+const ReadingKind = LiteralKit(["none", ...MarkKey.literals, "several", "malformed"])
 
 /** The position carries none of the three keys. */
 export class Unmarked extends S.Opaque<Unmarked, { readonly brand: unique symbol }>()(
