@@ -1,7 +1,5 @@
 {
   "apps/inventory/scripts/grid-keys.mjs": 1,
-  "apps/inventory/scripts/reachable-sources.mjs": 5,
-  "apps/inventory/scripts/telemetry.mjs": 1,
   "apps/inventory/scripts/two-reviewers.mjs": 5,
   "apps/inventory/src/api/v1/Document.rules.ts": 2,
   "apps/inventory/src/web/Preload.browser.ts": 1,
