@@ -21,14 +21,16 @@ shadcn components left out):
   `@beep/repo-cli` test failed under the parallel run and passed alone, 1,089 of 1,089).
 - oxfmt carries a module's header down with its first import: 332 files failed `module-headers:check` in the trial
   before the blank line (IM-2) was added to 1,055 files. 55 more, mostly `*.slow.test.ts`, have an import above a
-  `//` lead comment, which becomes a `//` header once sorted; goal idiom-rules (ID-2) converts those.
+  `//` lead comment, which becomes a `//` header once sorted. They pass today, so goal idiom-rules never names them;
+  pull request 2 turns each into a JSDoc header (round four).
 - Tests import the code under test by a relative `../src/` path 881 times (61 of them into `internal/`) and by
   package name about 150 times.
 - A package's `src` imports itself by its own name: `@inventory/review` 23 files, `@inventory/client` 8,
   `@inventory/kernel` 6, `@inventory/access-model` and `@inventory/access-contract` 1 each, besides the shadcn
   components of `@inventory/ui` and the vendored kit.
 - Three imports of the dev-only gallery climb into `packages/review/test/fixtures/`.
-- React is imported whole 58 times and by name 45; its types by name 48 times and whole 4.
+- React is imported whole 58 times and by name 45; its types by name 48 times and whole 4. react-dom is imported by
+  name 6 times.
 - The app's `@/` is used 13 times in 6 files, beside 13 relative `../` imports.
 
 ## Objective
@@ -40,7 +42,7 @@ Every own file meets IM-1 to IM-8, and `bun run check` fails on a file that does
 
 - The vendored kit packages (each with a `vendor.json`) and the shadcn components keep their upstream's imports,
   apart from IM-1's order where the formatter already reads them.
-- `export … from` lines are not reordered (oxfmt sorts imports only).
+- `export … from` lines are not reordered (oxfmt sorts imports only; round five).
 - No module moves, no export is renamed, no behaviour changes. The one new export is the gallery's fixtures (IM-6).
 
 ## Constraints
@@ -57,7 +59,7 @@ Every own file meets IM-1 to IM-8, and `bun run check` fails on a file that does
 - [ ] `bun run module-headers:check` refuses a header with no blank line after it (IM-2), shown by its test.
 - [ ] The `sort-imports` check passes and refuses `{ OrganizationId, MemberId }` (IM-3), shown by its test.
 - [ ] The import law refuses a test's `../src/` import of an exported file, a package's import of its own name, a
-      named React import and an app `../` import (IM-4, IM-5, IM-7, IM-8), each shown by a test, with no ledger left.
+      named React import and an app `../` import (IM-4, IM-5, IM-7, IM-8), each shown by a test, in `laws imports`.
 - [ ] `laws boundaries` refuses a relative path out of its package (IM-6), shown by a test; the gallery imports its
       fixtures from `@inventory/review` and `/gallery/review` is seen on screen in `bun run dev`.
 - [ ] `bun run check` passes on each pull request; the messy sample imported and seen on screen after the reformat.
@@ -67,3 +69,5 @@ Every own file meets IM-1 to IM-8, and `bun run check` fails on a file that does
 - [Round one: the order, the header, tests and a package's own name](../../explorations/ideal-architecture/DECISIONS.md#2026-11-29--import-organization-round-one-the-order-the-header-tests-and-a-packages-own-name)
 - [Round two: paths out of a package, React, `@/`, the names in braces](../../explorations/ideal-architecture/DECISIONS.md#2026-11-29--import-organization-round-two-paths-out-of-a-package-react--the-names-in-braces)
 - [Round three: how it lands and where the rules live](../../explorations/ideal-architecture/DECISIONS.md#2026-11-29--import-organization-round-three-how-it-lands-and-where-the-rules-live)
+- [Round four: one law, the 55 lead comments, the fixtures, no ledger](../../explorations/ideal-architecture/DECISIONS.md#2026-11-29--import-organization-round-four-one-law-the-55-lead-comments-the-fixtures-no-ledger)
+- [Round five: `@alchemy.run`, react-dom, re-exports, merging the rules](../../explorations/ideal-architecture/DECISIONS.md#2026-11-29--import-organization-round-five-alchemyrun-react-dom-re-exports-merging-the-rules)

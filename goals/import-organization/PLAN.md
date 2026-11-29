@@ -14,10 +14,10 @@ from: explorations/ideal-architecture
 | # | Step | Owner | Status |
 | --- | --- | --- | --- |
 | 0 | This packet, the standard `docs/standards/imports.md` (draft) and the three rounds in the decision log | agent | done |
-| 1 | Decisions, rounds one to three (2026-11-29) | Benjamin | done |
-| 2 | Pull request 1, the checks: an import law (IM-4, IM-5, IM-7, IM-8) with a ledger and tests and a `--write`; `laws boundaries` refuses a relative path out of a package (IM-6); `laws module-headers` requires the blank line (IM-2, ledger); the `sort-imports` `.oxlintrc` (IM-3) | agent | todo |
-| 3 | Pull request 1, the rewrites: tests by name, own-name imports, React whole, the app's `@/`, `@inventory/review`'s fixtures export and the gallery's imports; each ledger emptied and deleted | agent | todo |
-| 4 | Pull request 2, once #130 and #139 are merged: the blank line after every header, `sortImports` in `.oxfmtrc.json` (`vendor/**` ignored), `bun run format`, the names sorted with `--fix` | agent | todo |
+| 1 | Decisions, rounds one to five (2026-11-29) | Benjamin | done |
+| 2 | Pull request 1, the checks, no ledger (round four): `laws effect-imports` becomes `laws imports` and adds IM-4, IM-5, IM-7 and IM-8 with tests and a `--write`; `laws boundaries` refuses a relative path out of a package (IM-6); the `sort-imports` `.oxlintrc` (IM-3). IM-2's rule in `laws module-headers` waits for step 4, where the tree is made to meet it | agent | todo |
+| 3 | Pull request 1, the rewrites, in the same commits as their checks: tests by name, own-name imports, React and react-dom whole, the app's `@/`, `@inventory/review`'s `"./fixtures/*"` export and the gallery's imports | agent | todo |
+| 4 | Pull request 2, once #130 and #139 are merged: the 55 `//` lead comments made JSDoc headers, the blank line after every header and IM-2's rule in `laws module-headers`, `sortImports` in `.oxfmtrc.json` (`vendor/**` ignored), `bun run format`, the names sorted with `--fix` | agent | todo |
 | 5 | Close: `bun run check:full`, `/gallery/review` and the messy sample seen on screen, the standard's status `accepted`, the closing note | agent | todo |
 | — | Merging each pull request | Benjamin | — |
 

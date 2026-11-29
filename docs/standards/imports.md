@@ -20,7 +20,7 @@ with case counting:
 
 1. Node and the platform: `node:*`, `cloudflare:*`, `bun:*`
 2. Effect: `effect`, `effect/*`, `@effect/*`
-3. Every other package
+3. Every other package, `@alchemy.run` among them
 4. The kit: `@beep/*`
 5. The contexts and the app's packages: `@inventory/*`
 6. The app's own alias: `@/*`
@@ -67,32 +67,37 @@ A test imports what its package exports by the package's name, so it proves the 
 import { ImportStore } from "@inventory/catalog-model/Import/ImportStore.port"
 ```
 
-A file the package does not export (`src/**/internal/`) is imported by its relative path. Checked by a law (to
-build).
+A file the package does not export (`src/**/internal/`) is imported by its relative path, and so is an app's
+`src`, which exports nothing. Checked by `laws imports` (to build).
 
 ## IM-5. Inside a package, a relative path
 
 A file of a package's `src` reaches another file of the same package by a relative path, never by the package's own
 name; the name is for its consumers and its tests. The shadcn registry components of `@inventory/ui`
-(`src/components/`, `src/hooks/`) keep the aliases `components.json` writes. Checked by a law (to build).
+(`src/components/`, `src/hooks/`) keep the aliases `components.json` writes. Checked by `laws imports` (to build).
 
 ## IM-6. No relative path leaves its package
 
 A relative path never climbs out of the package it is written in. What another package's file offers comes through
-that package's exports, by its name: the gallery's fixtures are `@inventory/review`'s to export. Checked by
+that package's exports, by its name: the gallery imports `@inventory/review/fixtures/jobs`, which the package
+exports from its `test/fixtures/`. Checked by
 `laws boundaries` (to build).
 
-## IM-7. React is imported whole
+## IM-7. React and react-dom are imported whole
 
 ```ts
 import * as React from "react"
 import type * as React from "react"
+import * as ReactDOM from "react-dom"
+import * as ReactDOMClient from "react-dom/client"
+import * as ReactDOMServer from "react-dom/server"
+import * as ReactDOMStatic from "react-dom/static"
 ```
 
-written `React.lazy`, `React.ReactNode`: one module, one name, as EI-1 holds for Effect and as the shadcn components
-write it. Checked by a law (to build).
+written `React.lazy`, `React.ReactNode`, `ReactDOMClient.createRoot`: one module, one name, as EI-1 holds for Effect and as the shadcn components
+write it. Checked by `laws imports` (to build).
 
 ## IM-8. In the app, `@/` when an import leaves its folder
 
 In the app's web code (`apps/inventory/src/web`), an import that leaves its own folder is written from `@/`, as shadcn
-writes it (`apps/inventory/components.json`); a file beside it is `./`. Checked by a law (to build).
+writes it (`apps/inventory/components.json`); a file beside it is `./`. Checked by `laws imports` (to build).

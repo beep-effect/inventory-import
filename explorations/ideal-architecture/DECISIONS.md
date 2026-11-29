@@ -2853,3 +2853,46 @@ Answer: I chose each; the agent recommended the same each time.
 
 Reverse: rollout, nothing to reverse once both are merged. The standard, fold IM-* into `effect-imports.md` and move
 the links.
+
+### 2026-11-29 — import organization, round four: one law, the 55 lead comments, the fixtures, no ledger
+
+Question: where the import checks live, what happens to the files whose `//` lead comment the sort brings to the top,
+the shape of `@inventory/review`'s fixtures export, and whether the checks start with a ledger. Measured on `main`:
+`imports:check` runs `laws effect-imports`; 55 files, mostly `*.slow.test.ts`, open with an import above a `//`
+comment, pass `laws module-headers` today and fail it once sorted, so goal idiom-rules never names them (the goal's
+SPEC said it did; corrected); `packages/review/test/fixtures/jobs.ts` (435 lines) and `fabrication.ts` (762) serve
+review's tests and the dev-only gallery.
+Answer: I chose each; the agent recommended the same each time.
+
+- `laws effect-imports` becomes `laws imports` and holds EI-1 to EI-5 and IM-4, IM-5, IM-7 and IM-8: one parse of
+  every file, one failure format ending in the line to write; `imports:check` and `imports:fix` keep their names.
+  IM-6 stays in `laws boundaries`, IM-2 in `laws module-headers`, IM-3 in oxlint. Rejected: a second law parsing the
+  same imports; oxlint where it can, which cannot say "its own package's name" or "an exported file".
+- In pull request 2 a script turns each of the 55 `//` lead comments into a JSDoc header of ID-2's form followed by a
+  blank line; the words stay. Rejected: moving the comment below the imports; letting a test open with a `//`
+  comment, which undoes part of ID-2.
+- `@inventory/review` exports `"./fixtures/*": "./test/fixtures/*.ts"`; the files stay beside the tests that use
+  them, and the gallery, compiled out of a production build, imports `@inventory/review/fixtures/jobs`. Rejected:
+  moving them into `src`, test data in shipped code; a test-kit package for two files.
+- No ledger: each check lands in pull request 1 with the rewrites that leave the tree clean. Rejected: a ledger that
+  only falls, with rewrites in later lanes.
+
+Reverse: law, split IM-* into a law of its own. Lead comments, turn the headers back into comments. Fixtures, drop
+the export entry. Ledger, nothing to reverse.
+
+### 2026-11-29 — import organization, round five: `@alchemy.run`, react-dom, re-exports, merging the rules
+
+Question: whether `@alchemy.run/domain` (205 files) gets a layer of its own, whether IM-7 covers react-dom (6
+imports by name), whether the 98 `export … from` lines are ordered, and when #141 merges.
+Answer: I chose each; the agent recommended the same each time.
+
+- `@alchemy.run` stays among the other packages; Effect has its layer because EI-1 to EI-5 govern it. Rejected: a
+  layer of its own, one more group to remember and configure.
+- IM-7 covers react-dom: `import * as ReactDOM from "react-dom"`, and its paths whole under `ReactDOMClient`,
+  `ReactDOMServer`, `ReactDOMStatic`. Rejected: React alone.
+- `export … from` lines get no rule: a package's public surface, grouped on purpose. Rejected: ordering them in
+  `laws imports`.
+- #141 merges now, by itself once its checks pass; pull request 1 branches from `main`. Rejected: holding it for
+  pull request 1's commits; leaving the merge to me.
+
+Reverse: `@alchemy.run`, add its custom group. react-dom, drop it from IM-7's check. Re-exports, nothing to reverse.
