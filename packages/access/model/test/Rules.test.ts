@@ -1,8 +1,8 @@
 // The last-admin rule, by property and by case, and the purity type that keeps handlers on the ports.
 import { describe, expect, it } from "@effect/vitest"
-import { handlersOf } from "@inventory/access-model/Ports"
-import { type AdminCandidate, keepsAnAdmin } from "@inventory/access-model/LastAdmin"
-import { listPeople } from "@inventory/access-model/PeopleHandler"
+import { handlersOf } from "@inventory/access-model/Access.ports"
+import { type AdminCandidate, keepsAnAdmin } from "@inventory/access-model/People/LastAdmin.rules"
+import { listPeople } from "@inventory/access-model/People/People.handler"
 import { MemberId } from "@inventory/kernel/Ids"
 import { Role } from "@inventory/kernel/Role"
 import * as Context from "effect/Context"

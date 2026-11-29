@@ -28,7 +28,7 @@ import {
   type OrganizationChoice,
   type SessionState,
   type SignInFeatures
-} from "@inventory/access-contract/SessionState"
+} from "@inventory/access-contract/Session/SessionState.read"
 import type { Member } from "@inventory/kernel/Member"
 import * as A from "effect/Array"
 import { identity } from "effect/Function"

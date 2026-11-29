@@ -15,7 +15,7 @@ import {
   itemFilterVariants,
   ItemQuery,
   TypedNumberText
-} from "@inventory/catalog-contract/ItemQuery"
+} from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import { ItemRow, itemColumns, storedItem } from "./internal/itemRow.ts"
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
@@ -31,16 +31,16 @@ import * as SqlClient from "effect/sql/SqlClient"
 import * as SqlSchema from "effect/sql/SqlSchema"
 import * as S from "effect/Schema"
 import { OrganizationId, MemberId } from "@inventory/kernel/Ids"
-import { ItemEdit, Stocking, StoredItem, discontinuedOn } from "@inventory/catalog-contract/Item"
+import { ItemEdit, Stocking, StoredItem, discontinuedOn } from "@inventory/catalog-contract/Item/Item.read"
 
 // Whether two stockings say the same: the same case, and the same day for a discontinued one.
 const sameStocking = S.toEquivalence(Stocking)
-import { EditOutcome, ItemStore } from "@inventory/catalog-model/ItemStore"
+import { EditOutcome, ItemStore } from "@inventory/catalog-model/Item/ItemStore.port"
 import { D1Instant } from "@beep/d1/D1Instant"
 import { D1, NoRows } from "@beep/d1/D1"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import { Member } from "@inventory/kernel/Member"
-import { type WordMatch, wordsToCheck, plan, phrase, searchWords } from "@inventory/catalog-model/ItemSearch"
+import { type WordMatch, wordsToCheck, plan, phrase, searchWords } from "@inventory/catalog-model/Item/ItemSearch.rules"
 
 // The stored column behind each id the table may send. Typed as a field of a stored item, so a column that does not
 // exist is a type error here rather than a query that fails, or matches nothing, at run time.

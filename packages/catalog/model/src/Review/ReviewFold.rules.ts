@@ -18,8 +18,8 @@ import {
   StoredChoiceKind,
   storedKeep,
   storedReplace
-} from "@inventory/catalog-contract/Decision"
-import { fields } from "@inventory/catalog-contract/Staged"
+} from "@inventory/catalog-contract/Import/Decision.payload"
+import { fields } from "@inventory/catalog-contract/Staging/Staged.read"
 import * as A from "effect/Array"
 import { dual, identity } from "effect/Function"
 import * as HashSet from "effect/HashSet"

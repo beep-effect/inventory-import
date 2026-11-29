@@ -3,9 +3,9 @@
  *
  * @packageDocumentation
  */
-import { AddPersonProblem } from "@inventory/access-contract/PeoplePayload"
-import type { Person } from "@inventory/access-contract/Person"
-import type { AccountEmail } from "@inventory/access-contract/SessionState"
+import { AddPersonProblem } from "@inventory/access-contract/People/People.payload"
+import type { Person } from "@inventory/access-contract/People/Person.read"
+import type { AccountEmail } from "@inventory/access-contract/Session/SessionState.read"
 import type { Role } from "@inventory/kernel/Role"
 import type { DisplayName } from "@inventory/kernel/Text"
 import * as O from "effect/Option"

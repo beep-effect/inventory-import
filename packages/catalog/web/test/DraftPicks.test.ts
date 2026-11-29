@@ -1,4 +1,4 @@
-import { RowId } from "@inventory/catalog-contract/Ids"
+import { RowId } from "@inventory/catalog-contract/Catalog.id"
 import { assertTrue } from "@effect/vitest/utils"
 // What a line offers and what a pick does: nothing a pick could be undone by this tab's own save on its way, and the
 // line then follows what the server holds; a closed tab's refused decision lets the confirm go once the row is decided
@@ -9,8 +9,8 @@ import * as A from "effect/Array"
 import * as Formatter from "effect/Formatter"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import { decisionFromFlags, type SavedDecisions } from "@inventory/catalog-contract/Decision"
-import { MatchTakeBack } from "@inventory/catalog-contract/Import"
+import { decisionFromFlags, type SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
+import { MatchTakeBack } from "@inventory/catalog-contract/Import/Import.read"
 import {
   type Draft,
   DraftEffect,

@@ -8,8 +8,8 @@
   "sideEffects": [],
   "exports": {
     "./package.json": "./package.json",
-    "./ModelCall": "./src/Allowance/ModelCall.payload.ts",
-    "./ModelAllowance": "./src/Allowance/ModelAllowance.port.ts"
+    "./*.payload": "./src/*.payload.ts",
+    "./*.port": "./src/*.port.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",

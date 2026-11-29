@@ -2,7 +2,7 @@
 // its events. It holds its decision with the number of the change that recorded it, the decision under it in full, and
 // every decision below that one sealed into one text, which the row compares and never reads. An undo at any depth has
 // to bring the level it uncovers, and the row takes it only when it seals to exactly the text it holds (Benjamin,
-// 2026-11-22: "Every step, sealed history"). The one thing not to break is `seal`'s, in `Level.schema.ts`.
+// 2026-11-22: "Every step, sealed history"). The one thing not to break is `seal`'s, in `values/Level.value.ts`.
 //
 // Verify reads the code of the files listed here, not only their types: the `.event.ts` evolves, the `.transition.ts`
 // rules and the `.state.ts` invariants. A case is told by its schema's own guard (`RowState.guards`), read through the
@@ -12,6 +12,7 @@
 import * as Domain from "@alchemy.run/domain"
 import * as S from "effect/Schema"
 import * as RowState from "./Row.state.ts"
+import { noUndo } from "./values/Undone.value.ts"
 import { ARowIsUndecidedOnlyWhenNothingWasUnder, ARowNeverChangesImportOrOrganization } from "./Row.transition.ts"
 import * as RowDecided from "./events/RowDecided.event.ts"
 import * as StepUndone from "./events/StepUndone.event.ts"
@@ -30,7 +31,7 @@ export class Row extends Domain.Aggregate(
   {
     id: S.String,
     state: RowState.State,
-    initial: RowState.Untouched.make({ undone: RowState.noUndo }),
+    initial: RowState.Untouched.make({ undone: noUndo }),
     invariants: {
       TheSizeOfByIsTrue: RowState.TheSizeOfByIsTrue,
       TheSizeOfStepIsTrue: RowState.TheSizeOfStepIsTrue,

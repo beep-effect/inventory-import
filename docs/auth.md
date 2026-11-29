@@ -29,7 +29,7 @@ browser ── cookie inventory.session_token ──> Worker
 
 - **One cookie for every tab.** A browser's tabs share the session cookie, so a sign-in, a sign-out or a switch of
   organization in one tab changes who the others' requests act as. Each request of the app's API client names the
-  member its page is for (`x-page-member`, `pageMemberHeader` in `@inventory/access-contract/Access`), and the
+  member its page is for (`x-page-member`, `pageMemberHeader` in `@inventory/access-contract/Access.contract`), and the
   server refuses it when the session's member is another; the page then asks who is signed in, and is left for a
   fresh one unless it is the person's own switch. Each tab also tells the others through localStorage
   (`inventory:signed-in-changed`) and asks again when it is shown after being hidden.

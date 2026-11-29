@@ -8,27 +8,19 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
-import {
-  ChoicesSaved,
-  Confirmed,
-  ConfirmWrite,
-  Decided,
-  ImportStore,
-  Draft,
-  DraftStatus,
-  draftTries,
-  noStoredDecisions,
-  type StoredDecisions,
-  TakeBackWrite
-} from "./ImportStore.port.ts"
+import { ChoicesSaved } from "./values/ChoicesSaved.value.ts"
+import { Confirmed, ConfirmWrite, Decided, ImportStore, Draft, draftTries, TakeBackWrite } from "./ImportStore.port.ts"
+import { DraftStatus } from "./values/DraftStatus.value.ts"
+import { noStoredDecisions, type StoredDecisions } from "./values/StoredDecisions.value.ts"
 import { SuggestionStore } from "../Suggestion/SuggestionStore.port.ts"
 import { suggest } from "../Suggestion/Suggestions.handler.ts"
-import { confirmPlan, plannedItems, PlannedRow } from "../Confirm/Confirm.rules.ts"
+import { confirmPlan, plannedItems } from "../Confirm/Confirm.rules.ts"
+import { PlannedRow } from "../values/PlannedRow.value.ts"
 import { Answerer } from "../Answer/Answerer.port.ts"
 import { ModelAllowance } from "../Answer/ModelAllowance.port.ts"
 import { Activity } from "@inventory/kernel/Activity"
 import { ActivityId } from "@inventory/kernel/Ids"
-import { ConfirmId as ConfirmIdSchema, ItemId } from "@inventory/catalog-contract/Ids"
+import { ConfirmId as ConfirmIdSchema, ItemId } from "@inventory/catalog-contract/Catalog.id"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as DateTime from "effect/DateTime"
 import { ItemsOfRow } from "../Review/ItemsOfRow.reference.ts"
@@ -40,8 +32,8 @@ import {
   Field,
   fieldLabels,
   fields
-} from "@inventory/catalog-contract/Staged"
-import { type ColumnMove, MappingChoice } from "@inventory/catalog-contract/Mapping"
+} from "@inventory/catalog-contract/Staging/Staged.read"
+import { type ColumnMove, MappingChoice } from "@inventory/catalog-contract/Import/Mapping.read"
 import {
   SavedDecisions,
   rowId,
@@ -51,11 +43,16 @@ import {
   SaveRequest,
   type DecidedSince,
   type StaleAccept
-} from "@inventory/catalog-contract/Decision"
+} from "@inventory/catalog-contract/Import/Decision.payload"
 import { review, carryDecisions, ruleFixes, firstDecisions, noHistory } from "../Review/Review.rules.ts"
-import { fieldsOf } from "@inventory/catalog-contract/Item"
-import { skuKey } from "@inventory/catalog-contract/SkuKey"
-import { ImportView, type MatchTakeBack, openImportsShown, pastImportsShown } from "@inventory/catalog-contract/Import"
+import { fieldsOf } from "@inventory/catalog-contract/Item/Item.read"
+import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
+import {
+  ImportView,
+  type MatchTakeBack,
+  openImportsShown,
+  pastImportsShown
+} from "@inventory/catalog-contract/Import/Import.read"
 import {
   ImportNotFound,
   UploadNotFound,
@@ -66,12 +63,12 @@ import {
   ImportKept,
   ColumnNotFound,
   RevisionAhead
-} from "@inventory/catalog-contract/ImportRejection"
-import { UploadStart, UploadChunk, uploadDiscard } from "@inventory/catalog-contract/Upload"
+} from "@inventory/catalog-contract/Import/Import.rejection"
+import { UploadStart, UploadChunk, uploadDiscard } from "@inventory/catalog-contract/Staging/Upload.payload"
 import { requireRole, CurrentActor } from "@inventory/kernel/Actor"
 import { chunkProblem } from "../Staging/Upload.rules.ts"
-import { fileProblem } from "@inventory/catalog-contract/FileProblem"
-import { ImportId, ConfirmId } from "@inventory/catalog-contract/Ids"
+import { fileProblem } from "@inventory/catalog-contract/Staging/FileProblem.read"
+import { ImportId, ConfirmId } from "@inventory/catalog-contract/Catalog.id"
 import * as S from "effect/Schema"
 import { stagingProblem } from "../Staging/Staging.rules.ts"
 import {
@@ -82,11 +79,10 @@ import {
   type ComparisonQuestion,
   comparisonQuestions,
   comparisonsChanged,
-  ItemsAsRead,
-  noItemsRead,
   withoutStaleDecisions,
   sameColumn
 } from "./Rematch.rules.ts"
+import { ItemsAsRead, noItemsRead } from "./values/ItemsAsRead.value.ts"
 import { decidedSince, type Over, overOfSave } from "./Waited.rules.ts"
 
 /**

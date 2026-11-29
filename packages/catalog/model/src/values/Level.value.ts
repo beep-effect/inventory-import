@@ -2,7 +2,7 @@
 // one thing not to break: `seal` writes the sizes of a level's texts before the texts, so two different levels never
 // seal to the same text.
 import * as S from "effect/Schema"
-import { Change } from "../Review/Change.schema.ts"
+import { Change } from "./Change.value.ts"
 
 /**
  * The fields of one decision, as a level keeps it under the current one and as a decided row holds the current one.
@@ -39,7 +39,7 @@ export const decision = {
  *
  * ```ts
  * import * as O from "effect/Option"
- * import * as Level from "./Level.schema.ts"
+ * import * as Level from "./Level.value.ts"
  *
  * const fields = {
  *   change: 3,
@@ -116,7 +116,7 @@ export const letGo: Level = Level.make({
  * **Example** (A size that is not its text's length)
  *
  * ```ts
- * import * as Level from "./Level.schema.ts"
+ * import * as Level from "./Level.value.ts"
  *
  * const fields = {
  *   change: 3,
@@ -158,7 +158,7 @@ export const sizesAreTrue = (level: Level): boolean =>
  * **Example** (Seal a level over the rest)
  *
  * ```ts
- * import * as Level from "./Level.schema.ts"
+ * import * as Level from "./Level.value.ts"
  *
  * const kept = Level.Level.make({
  *   change: 3,
@@ -182,40 +182,3 @@ export const sizesAreTrue = (level: Level): boolean =>
  */
 export const seal = (sealed: { readonly level: Level; readonly below: string }): string =>
   `${sealed.level.change}:${sealed.level.madeOn}:${sealed.level.bySize}:${sealed.level.stepSize}:${sealed.level.labelSize}:${sealed.level.flagsSize}:${sealed.level.by}${sealed.level.step}${sealed.level.label}${sealed.level.flags}${sealed.below}`
-
-/**
- * What a row may keep below its decisions, in characters. Past it the oldest are let go and an undo stops there, so
- * nobody is ever refused a decision because of the history, and the state stays far from the largest value an object
- * stores.
- *
- * @category constants
- * @since 0.0.0
- */
-export const MOST_BELOW = 1_000_000
-/**
- * What stands for a history that was let go. It can never be a seal: a seal starts with a number.
- *
- * @category constants
- * @since 0.0.0
- */
-export const CUT = "cut"
-
-/**
- * **Details**
- *
- * A history is sealed only while it is at most `MOST_BELOW` long, so no true `below` a sender brings is longer. Not for
- * the `below` a row or an undo's event holds: `seal` can grow a history past the bound before it is let go.
- *
- * @category models
- * @since 0.0.0
- */
-export const Below = S.String.check(S.isMaxLength(MOST_BELOW)).annotate({
-  description: "A sealed history as a command brings it: at most MOST_BELOW characters"
-})
-/**
- * The decoded value of `Below`: a text of at most `MOST_BELOW` characters.
- *
- * @category models
- * @since 0.0.0
- */
-export type Below = typeof Below.Type

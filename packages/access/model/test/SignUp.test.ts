@@ -3,7 +3,9 @@ import { expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as Arbitrary from "effect/Arbitrary"
 import * as S from "effect/Schema"
-import { mayCreateAccount, SignUpEmail, SignUpSetting, signUpOfferOf } from "@inventory/access-model/SignUp"
+import { mayCreateAccount, signUpOfferOf } from "@inventory/access-model/Session/SignUp.rules"
+import { SignUpEmail } from "@inventory/access-model/Session/values/SignUpEmail.value"
+import { SignUpSetting } from "@inventory/access-model/Session/values/SignUpSetting.value"
 
 it.effect("opens only an exact open setting and closes empty or mistyped settings", () =>
   Effect.gen(function* () {

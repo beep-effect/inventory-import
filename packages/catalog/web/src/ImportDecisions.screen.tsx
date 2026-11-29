@@ -9,15 +9,15 @@ import { Code } from "@inventory/ui/Code"
 import { ProposedValue } from "@inventory/ui/ProposedValue"
 import { type ListColumn, ListTable } from "@inventory/ui/ListTable"
 import { whenShort } from "@inventory/ui/Dates"
-import type { ChangeRecord } from "@inventory/catalog-contract/Import"
+import type { ChangeRecord } from "@inventory/catalog-contract/Import/Import.read"
 import {
   changeBasis,
   changeConfidence,
   changeDecidedBy,
   changeHowWords,
   changeSource
-} from "@inventory/catalog-contract/Change"
-import { fieldLabels } from "@inventory/catalog-contract/Staged"
+} from "@inventory/catalog-contract/Import/Change.read"
+import { fieldLabels } from "@inventory/catalog-contract/Staging/Staged.read"
 import { catalogApi } from "./Catalog.runtime.ts"
 import { catalogKeys } from "./Catalog.data.ts"
 import { importAddress } from "./internal/route.ts"

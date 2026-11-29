@@ -4,8 +4,13 @@
  *
  * @packageDocumentation
  */
-import { AccountEmail, Membership, OrganizationChoice, TestAccount } from "@inventory/access-contract/SessionState"
-import { MemberDirectory, type SignedInUser } from "@inventory/access-model/MemberDirectory"
+import {
+  AccountEmail,
+  Membership,
+  OrganizationChoice,
+  TestAccount
+} from "@inventory/access-contract/Session/SessionState.read"
+import { MemberDirectory, type SignedInUser } from "@inventory/access-model/Session/MemberDirectory.port"
 import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { Role } from "@inventory/kernel/Role"

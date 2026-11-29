@@ -487,7 +487,7 @@ const months = [
 
 /**
  * Each month with a quantity is its own record of its row. A row with none is kept as one entry by the review. The
- * cell is read by `filledAt` (`@inventory/catalog-model/CellRules`): what it shows without the spaces round it, none
+ * cell is read by `filledAt` (`@inventory/catalog-model/Review/CellRules.rules`): what it shows without the spaces round it, none
  * for an empty cell or one the row ends before. A cell's clean-up is its reader's, never a `?? ""` and a trim here.
  */
 export const byMonth: ItemsOfRow = ({ row, file }) =>

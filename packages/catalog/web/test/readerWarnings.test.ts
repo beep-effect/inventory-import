@@ -4,7 +4,7 @@ import * as O from "effect/Option"
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { readerWarnings, stageTable } from "@inventory/catalog-model/Staging"
+import { readerWarnings, stageTable } from "@inventory/catalog-model/Staging/Staging.rules"
 import { readSpreadsheet } from "@inventory/catalog-web/Spreadsheet"
 import { built, workbookStart } from "./xlsxCorpus.ts"
 

@@ -1,7 +1,7 @@
 // An item row as SQLite stores it, and its reading into an item: shared by the two stores of this host.
 import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
-import { StoredItem, Dimensions, Vendor, stockingOf } from "@inventory/catalog-contract/Item"
+import { StoredItem, Dimensions, Vendor, stockingOf } from "@inventory/catalog-contract/Item/Item.read"
 import * as SqlClient from "effect/sql/SqlClient"
 
 /**

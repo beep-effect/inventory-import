@@ -2490,3 +2490,38 @@ each; the agent recommended the same each time.
 Reverse: private schemas, have `schema-types:check` read unexported schemas and widen the drift test. Errors, leave
 `S.TaggedError` out of the law by name. Class cases, re-export them in the union's namespace. Case `Encoded`, rename
 to flat names in one script.
+
+### 2026-11-29 — schema idioms: beep-effect's two skills, its hint hook and its session prompt
+
+beep-effect changed `schema-first-development` and `crispen`, added a generated index of `effect/Schema` beside the
+first, a `beep schema-idioms` command and a Claude Code hook that hints a field named like a richer value, and
+rewrote its schema-first session prompt. The two skills here were an unedited copy of its commit `ef2886e94dd`.
+They are copied again as they stand at `2fb6ca05b3a` (`.agents/skills/README.md`).
+
+1. **How does the hook's tooling come over?** Answer: "Native port, all of it (Recommended)". I chose; the agent
+   recommended the same. `hint`, the hook's program, `index` and `lookup` are written into this repository's CLI in
+   its own form (its file endings, its `Repo` service, Effect's own digest), `ts-morph` is a dependency of the CLI
+   alone (the option said a development dependency; `laws boundaries` keeps those for tests, and the index generator
+   imports it from `src`, so it sits beside `oxc-parser`), and the index is generated here from the installed effect and checked against it. Every
+   `bun run beep schema-idioms` line the skills name runs here. Rejected: vendoring the folder as it stands through
+   `beep vendor`, which stays comparable with beep-effect but brings `@beep/repo-cli-kit`, `@beep/repo-utils` and
+   `@beep/schema/Sha256` with it; porting the hint and the hook alone with a copied index, which goes stale at the
+   next Effect version.
+2. **Which harnesses run the hook?** Answer: "Mirror beep-effect exactly (Recommended)". I chose; the agent
+   recommended the same. Claude Code only (`.claude/settings.json`, `PostToolUse` on `Edit|Write`), as in
+   beep-effect, whose Codex and Cursor hooks do not run it and whose program reads only Claude's payloads. The
+   skills reach Claude Code and Codex through `.agents/skills`, and `.codex/config.toml` switches each skill on by
+   name as beep-effect's does. No `.junie`, `.cursor` or `.grok` folder is added. Rejected: a Codex hook here, which
+   beep-effect does not have; Junie and Cursor folders with no model there.
+3. **Does the session prompt come over?** Answer: "Bring it, adapted (Recommended)". I chose; the agent recommended
+   the same. `docs/standards/schema-first-development-prompt.md`, with its order of authority and its commands
+   written for this repository. Rejected: a copy as it stands, which sends an agent to files that are not here;
+   leaving it out.
+
+The hook stays advisory, as beep-effect decided on 2026-11-26 from 341 labelled samples (its
+`packages/tooling/tool/cli/decisions/2026-11-26-schema-idiom-hints-name-tells-only.md`): it never fails, and says a
+hint once for a field in a session. That differs from `.claude/hooks/defaults.sh`, which refuses.
+
+Reverse: 1, delete `packages/tooling/tool/cli/src/commands/SchemaIdioms`, its tests and the `schema-index` folder,
+and take `ts-morph` out; 2, remove the `schema-idiom.sh` entry from `.claude/settings.json` and the `[skills]` block
+from `.codex/config.toml`; 3, delete the prompt and its line in `docs/standards/index.md`.

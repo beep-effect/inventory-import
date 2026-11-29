@@ -1,10 +1,10 @@
 // When the review offers "Suggest fixes": for a row that cannot be imported, and for a heading no field reads while
 // a field still has no column. Never for a file with nothing a suggestion could settle.
 import { describe, expect, it } from "@effect/vitest"
-import { digest, offersSuggestions, questions } from "@inventory/catalog-model/Suggest"
-import { review, noHistory } from "@inventory/catalog-model/Review"
-import { fields, type StagedTable } from "@inventory/catalog-contract/Staged"
-import { matchedByHeading } from "@inventory/catalog-contract/Mapping"
+import { digest, offersSuggestions, questions } from "@inventory/catalog-model/Suggestion/Suggest.rules"
+import { review, noHistory } from "@inventory/catalog-model/Review/Review.rules"
+import { fields, type StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import { matchedByHeading } from "@inventory/catalog-contract/Import/Mapping.read"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import { fiveLines, type Line, tableOf } from "./support.ts"

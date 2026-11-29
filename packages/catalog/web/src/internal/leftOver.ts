@@ -15,9 +15,9 @@ import {
   type SavedDecisions,
   StoredChoice,
   type TakenBackKind
-} from "@inventory/catalog-contract/Decision"
-import type { MatchTakeBack } from "@inventory/catalog-contract/Import"
-import { fieldLabels } from "@inventory/catalog-contract/Staged"
+} from "@inventory/catalog-contract/Import/Decision.payload"
+import type { MatchTakeBack } from "@inventory/catalog-contract/Import/Import.read"
+import { fieldLabels } from "@inventory/catalog-contract/Staging/Staged.read"
 import {
   Keep,
   type LinePick,

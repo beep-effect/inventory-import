@@ -6,9 +6,9 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Str from "effect/String"
 import * as S from "effect/Schema"
-import { ItemQueryParams } from "@inventory/catalog-contract/Catalog"
-import { ItemQuery } from "@inventory/catalog-contract/ItemQuery"
-import { maxSearch } from "@inventory/catalog-contract/ItemSearch"
+import { ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
+import { ItemQuery } from "@inventory/catalog-contract/Item/ItemQuery.payload"
+import { maxSearch } from "@inventory/catalog-contract/Item/ItemSearch.read"
 import {
   closeMatches,
   contains,
@@ -18,7 +18,7 @@ import {
   WordMatch,
   wordsLeftOut,
   wordsToCheck
-} from "@inventory/catalog-model/ItemSearch"
+} from "@inventory/catalog-model/Item/ItemSearch.rules"
 const decodeQuery = S.decodeUnknownEffect(ItemQuery)
 const decodeParams = S.decodeUnknownEffect(ItemQueryParams)
 const asked = { page: 1, perPage: 20, sorting: [], filters: [], joinOperator: "and" }

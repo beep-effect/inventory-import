@@ -1,5 +1,5 @@
 import * as DateTime from "effect/DateTime"
-import { ImportResult, RowOutcome, DecidedBy } from "@inventory/catalog-contract/Import"
+import { ImportResult, RowOutcome, DecidedBy } from "@inventory/catalog-contract/Import/Import.read"
 // The Result step's rows when the import is asked again (every return to the tab asks). The read is a new object when
 // it starts asking and another when it has answered; the rows are worked out from its answer, so an answer that says
 // the same thing works nothing out, and the table keeps its state. Built from the read, they were filtered, and the

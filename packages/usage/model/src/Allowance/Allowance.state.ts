@@ -4,9 +4,9 @@
 //
 // The file reads itself under that name, so the invariant below is written as the lock keeps it
 // (`AllowanceState.guards.Fresh(s)`): the lock holds a rule's text, and this is that text.
-import { dailyModelCalls } from "@inventory/usage-contract/ModelCall"
+import { dailyModelCalls } from "@inventory/usage-contract/Allowance/ModelCall.payload"
 import * as S from "effect/Schema"
-import { IdText } from "../Actor/Id.schema.ts"
+import { IdText } from "../values/IdText.value.ts"
 import * as AllowanceState from "./Allowance.state.ts"
 
 /**

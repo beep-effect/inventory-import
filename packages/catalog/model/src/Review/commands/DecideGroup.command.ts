@@ -7,7 +7,7 @@ import { Session } from "../../Actor/Session.middleware.ts"
 import { Group } from "../../Group/Group.aggregate.ts"
 import * as GroupState from "../../Group/Group.state.ts"
 import * as GroupDecided from "../../Group/events/GroupDecided.event.ts"
-import { Size } from "../../Group/Size.schema.ts"
+import { Size } from "../../values/Size.value.ts"
 import * as GroupCounted from "../../Import/events/GroupCounted.event.ts"
 import { Import } from "../../Import/Import.aggregate.ts"
 import {
@@ -20,7 +20,12 @@ import {
   ReviewMovedOn
 } from "../../Import/Import.rejection.ts"
 import * as ImportState from "../../Import/Import.state.ts"
-import { Change, ImportKey, Label, Patch, Rows, Step } from "../Change.schema.ts"
+import { Change } from "../../values/Change.value.ts"
+import { ImportKey } from "../../values/ImportKey.id.ts"
+import { Label } from "../../values/Label.value.ts"
+import { Patch } from "../../values/Patch.value.ts"
+import { Rows } from "../../values/Rows.value.ts"
+import { Step } from "../../values/Step.value.ts"
 
 /**
  * **Details**

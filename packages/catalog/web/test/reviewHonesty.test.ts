@@ -10,9 +10,9 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import { firstDecisions, itemsOfRow, noHistory, review } from "@inventory/catalog-model/Review"
-import { decisionFromFlags } from "@inventory/catalog-contract/Decision"
-import { type StagedTable } from "@inventory/catalog-contract/Staged"
+import { firstDecisions, itemsOfRow, noHistory, review } from "@inventory/catalog-model/Review/Review.rules"
+import { decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+import { type StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { sourceLead, sourceWordsFor } from "@inventory/ui/ProposalSource"
 import {
   act,
@@ -35,7 +35,7 @@ import { planColumns, type SizedColumn } from "../../../review/src/internal/sizi
 import { Problem, ProblemKind, ReviewColumn, ReviewRow } from "@inventory/review/ReviewTypes"
 import { defaultReviewWords, reviewWords } from "@inventory/review/ReviewWords"
 import { readSpreadsheet } from "@inventory/catalog-web/Spreadsheet"
-import type { ItemFields } from "@inventory/catalog-contract/Item"
+import type { ItemFields } from "@inventory/catalog-contract/Item/Item.read"
 import { leftToDecide } from "@inventory/catalog-web/ImportWords"
 import { costText, dimensionsCellText, vendorsCellText } from "@inventory/catalog-web/ItemText"
 import { vendorsDraft } from "@inventory/catalog-web/CellDrafts"
@@ -46,7 +46,7 @@ import {
   toRegionDecisions,
   toRegionRows
 } from "@inventory/catalog-web/ImportReview"
-import { stageTable } from "@inventory/catalog-model/Staging"
+import { stageTable } from "@inventory/catalog-model/Staging/Staging.rules"
 
 const sample = (name: string): File =>
   new File([readBytes(new URL(`./fixtures/samples/${name}`, import.meta.url))], name)

@@ -9,7 +9,7 @@ import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import { emptyWhenLeftOut } from "@inventory/kernel/Wire"
-import { RowDecision } from "@inventory/catalog-contract/Decision"
+import { RowDecision } from "@inventory/catalog-contract/Import/Decision.payload"
 import { Named, Side, type Line, type Waiting } from "../Draft.state.ts"
 
 const StoredDecision = S.OptionFromNullOr(RowDecision)

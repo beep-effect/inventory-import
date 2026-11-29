@@ -1,17 +1,18 @@
 import * as O from "effect/Option"
 // Asking the model, as the catalog's features do: one call through the one retry policy, its answer decoded through a
 // schema, and who answered said in the contract's words. `AnswererOpenRouter` is the catalog's `Answerer` on it.
-import { AnsweredBy } from "@inventory/catalog-contract/Answer"
+import { AnsweredBy } from "@inventory/catalog-contract/Answer/AnsweredBy.read"
 import { ModelStatus, ModelAnswered, ModelPrompt } from "@beep/openrouter/OpenRouterModel"
 import { ModelUnavailable } from "@beep/openrouter/OpenRouterError"
-import { AiUnavailable, aiUnavailable } from "@inventory/catalog-contract/AiUnavailable"
+import { AiUnavailable, aiUnavailable } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import { dual } from "effect/Function"
 import * as R from "effect/Record"
 import type * as S from "effect/Schema"
 import { OpenRouter } from "@beep/openrouter/OpenRouter"
-import { ModelAvailability, Answerer, type ModelQuestion } from "@inventory/catalog-model/Answerer"
+import { ModelAvailability } from "@inventory/catalog-model/values/ModelAvailability.value"
+import { Answerer, type ModelQuestion } from "@inventory/catalog-model/Answer/Answerer.port"
 
 /** A schema a model answers with: an object on the wire, decoded with no services. */
 type AnswerSchema = S.Codec<unknown, Record<string, unknown>, never, never>

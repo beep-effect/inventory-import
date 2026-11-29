@@ -9,7 +9,7 @@ import * as Formatter from "effect/Formatter"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
-import { decisionFromFlags, type SavedDecisions } from "@inventory/catalog-contract/Decision"
+import { decisionFromFlags, type SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
 import {
   type Draft,
   DraftEffect,

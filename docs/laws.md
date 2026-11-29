@@ -52,6 +52,11 @@ profile, its copied tests included, with no override.
   main's, as the bans' ledgers are, so a count raised or a file added in the same commit is refused. In a Claude Code session the same law reads each
   file as it is edited and names the new line and what to write (`.claude/hooks/defaults.sh`). An old place in a file
   you are changing is not yours to clean unless the task says so; a new one is refused.
+  A second hook only advises (`.claude/hooks/schema-idiom.sh`, from beep-effect): after an `Edit` or a `Write` it
+  names a schema field just written whose name reads as an instant, a duration, a byte size, a URL, a host, a port
+  or a version while its schema decodes to a primitive, with the schema to use, once for a field in a session.
+  `bun run beep schema-idioms hint <file>` says the same for a whole file, and `lookup <topic>` lists what
+  `effect/Schema` ships for a wire type. It refuses nothing: a hint you decline is not repeated.
 - **Optional properties**: never pass `undefined` for an optional property. In our own types there is none but a
   React component's props: the field is an `Option`. Where another library's API has one, spread it from the Option:
   `...O.match(x, { onNone: () => ({}), onSome: (x) => ({ x }) })`.

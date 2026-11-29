@@ -10,9 +10,9 @@
  * @packageDocumentation
  */
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
-import { pageMemberHeader } from "@inventory/access-contract/Access"
-import { accessHandlers } from "@inventory/access-model/Handlers"
-import { MemberDirectory } from "@inventory/access-model/MemberDirectory"
+import { pageMemberHeader } from "@inventory/access-contract/Access.contract"
+import { accessHandlers } from "@inventory/access-model/Access.handlers"
+import { MemberDirectory } from "@inventory/access-model/Session/MemberDirectory.port"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import type { Member } from "@inventory/kernel/Member"
 import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"

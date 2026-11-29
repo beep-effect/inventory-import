@@ -3,8 +3,8 @@ import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
-import { StoredDecisions } from "../src/Import/ImportStore.port.ts"
-import { Row } from "../src/Reading/Spreadsheet.rules.ts"
+import { StoredDecisions } from "../src/Import/values/StoredDecisions.value.ts"
+import { Row } from "../src/Reading/values/Row.value.ts"
 import { withPreferred } from "../src/Review/CellReading.rules.ts"
 
 it.effect("a row starts visible without extra cells and leaves both empty keys out when encoded", () =>

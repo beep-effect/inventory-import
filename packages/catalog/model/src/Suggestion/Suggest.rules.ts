@@ -1,13 +1,12 @@
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
-import { categories, maxNameLength } from "@inventory/catalog-contract/Item"
-import * as S from "effect/Schema"
+import { categories, maxNameLength } from "@inventory/catalog-contract/Item/Item.read"
 import { isCategory } from "../Review/CellReading.rules.ts"
 import { plural } from "../Words.rules.ts"
 import { type Review, type ReviewedRow } from "../Review/Review.rules.ts"
-import { matchedColumn } from "@inventory/catalog-contract/Mapping"
-import { type Field, fieldLabels, fields, type StagedTable } from "@inventory/catalog-contract/Staged"
+import { matchedColumn } from "@inventory/catalog-contract/Import/Mapping.read"
+import { type Field, fieldLabels, fields, type StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { cellValue, filledAt, isBlank, nameFromDescription, wordsIn } from "../Review/CellRules.rules.ts"
 import {
   type NewSuggestion,
@@ -17,7 +16,8 @@ import {
   type SuggestionKind,
   suggestionField,
   suggestionFits
-} from "@inventory/catalog-contract/Suggestion"
+} from "@inventory/catalog-contract/Suggestion/Suggestion.read"
+import { SuggestAnswer } from "./values/SuggestAnswer.value.ts"
 
 /**
  * "Suggest what the rules cannot": what is sent to a model about an import, and the guard on what comes back. Three
@@ -29,32 +29,6 @@ import {
  */
 /** The most rows of one kind a single request asks about; the rest wait for the next press. */
 export const suggestCap = 20
-
-/** What a model answers with: a value per row it was shown, and a heading per field. No rating: the guard rates. */
-export const SuggestAnswer = S.Struct({
-  names: S.Array(
-    S.Struct({
-      rowNumber: S.Int.annotateKey({ description: "A rowNumber from rowsWithoutName" }),
-      name: S.Trim.annotateKey({
-        description: "A short name for the item, taken from its description: the thing itself, in title case"
-      })
-    })
-  ),
-  categories: S.Array(
-    S.Struct({
-      rowNumber: S.Int.annotateKey({ description: "A rowNumber from rowsWithoutCategory" }),
-      category: S.Trim.annotateKey({ description: "One value copied from the categories list, exactly as written" })
-    })
-  ),
-  columns: S.Array(
-    S.Struct({
-      field: S.String.annotateKey({ description: "A field from fieldsWithoutColumn" }),
-      heading: S.String.annotateKey({ description: "A heading from unusedHeadings, exactly as written" })
-    })
-  )
-}).annotate({ description: "A model's suggestions for an import: names, categories and columns, with no rating" })
-/** The decoded value of `SuggestAnswer`. */
-export type SuggestAnswer = typeof SuggestAnswer.Type
 
 /** The import as the suggestions see it: the staged file, its review as it stands, and what was suggested before. */
 export type SuggestSource = {

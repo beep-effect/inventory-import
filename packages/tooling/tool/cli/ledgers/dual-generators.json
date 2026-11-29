@@ -66,6 +66,9 @@
   "packages/tooling/tool/cli/src/commands/Quality/Ceilings.check.ts": 1,
   "packages/tooling/tool/cli/src/commands/Quality/Strict.check.ts": 1,
   "packages/tooling/tool/cli/src/commands/Release/Release.task.ts": 7,
+  "packages/tooling/tool/cli/src/commands/SchemaIdioms/SchemaIdioms.task.ts": 3,
+  "packages/tooling/tool/cli/src/commands/SchemaIdioms/SchemaIdiomsHook.task.ts": 3,
+  "packages/tooling/tool/cli/src/commands/SchemaIdioms/SchemaIndexExtract.task.ts": 1,
   "packages/tooling/tool/cli/src/commands/Scratch/Scratch.task.ts": 3,
   "packages/tooling/tool/cli/src/commands/Vendor/VendorSync.task.ts": 3,
   "packages/tooling/tool/cli/src/commands/VersionSync/VersionSync.task.ts": 1,
@@ -74,6 +77,9 @@
   "packages/tooling/tool/cli/test/DeployWorkflow.test.ts": 1,
   "packages/tooling/tool/cli/test/Patches.test.ts": 1,
   "packages/tooling/tool/cli/test/Release.test.ts": 6,
+  "packages/tooling/tool/cli/test/SchemaIdiomsCommand.test.ts": 2,
+  "packages/tooling/tool/cli/test/SchemaIdiomsHook.test.ts": 3,
+  "packages/tooling/tool/cli/test/SchemaIdiomsIndex.test.ts": 1,
   "packages/tooling/tool/cli/test/Shapes.test.ts": 1,
   "packages/usage/model/src/Allowance/commands/TakeCall.command.ts": 1
 }

@@ -4,7 +4,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as O from "effect/Option"
 import * as Arbitrary from "effect/Arbitrary"
 import * as S from "effect/Schema"
-import { passwordToVerify } from "@inventory/access-model/StagePassword"
+import { passwordToVerify } from "@inventory/access-model/Session/StagePassword.rules"
 
 const repository = "local-test-password"
 const onStage = (typed: string) => passwordToVerify({ stage: O.some("9c41d0aa72e6b3f5d2a17c08"), repository, typed })

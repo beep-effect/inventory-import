@@ -8,14 +8,14 @@
  *
  * @packageDocumentation
  */
-import { AuditTrail } from "@inventory/access-contract/AuditTrail"
-import { Person } from "@inventory/access-contract/Person"
-import { Membership, OrganizationChoice } from "@inventory/access-contract/SessionState"
+import { AuditTrail } from "@inventory/access-contract/Activity/AuditTrail.read"
+import { Person } from "@inventory/access-contract/People/Person.read"
+import { Membership, OrganizationChoice } from "@inventory/access-contract/Session/SessionState.read"
 import { Activity } from "@inventory/kernel/Activity"
 import { AgentRun } from "@inventory/kernel/AgentRun"
 import { Member } from "@inventory/kernel/Member"
 import { Role } from "@inventory/kernel/Role"
-import { ModelCallPurpose } from "@inventory/usage-contract/ModelCall"
+import { ModelCallPurpose } from "@inventory/usage-contract/Allowance/ModelCall.payload"
 import type * as S from "effect/Schema"
 
 const member = "packages/kernel/src/Member.schema.ts#Member"

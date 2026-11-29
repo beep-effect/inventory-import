@@ -17,7 +17,7 @@ import * as Effect from "effect/Effect"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as Stream from "effect/Stream"
-import { type FileProblem, fileProblem } from "@inventory/catalog-contract/FileProblem"
+import { type FileProblem, fileProblem } from "@inventory/catalog-contract/Staging/FileProblem.read"
 import {
   dateText,
   describeSheets,
@@ -25,8 +25,10 @@ import {
   numberText,
   type GridRow,
   type MergedRange
-} from "@inventory/catalog-model/SheetLayout"
-import { maxFileBytes, maxWorkbookInflatedBytes, type Cell, type Note } from "@inventory/catalog-model/Spreadsheet"
+} from "@inventory/catalog-model/Reading/SheetLayout.rules"
+import { maxFileBytes, maxWorkbookInflatedBytes } from "@inventory/catalog-model/Reading/Spreadsheet.rules"
+import { type Cell } from "@inventory/catalog-model/Reading/values/Cell.value"
+import { type Note } from "@inventory/catalog-model/Reading/values/Note.value"
 import type { ReadProgress } from "./read.ts"
 
 const options = XlsxReadOptions.make({

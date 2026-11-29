@@ -1,5 +1,5 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
-import type { ImportId } from "@inventory/catalog-contract/Ids"
+import type { ImportId } from "@inventory/catalog-contract/Catalog.id"
 import { SheetIcon } from "lucide-react"
 import { SheetChooser } from "./SheetChooser.tsx"
 import { Button } from "@inventory/ui/components/button"
