@@ -2,7 +2,7 @@
 type: Goal
 title: "Module kinds"
 description: "One structure for the files of a context: a registry of kinds that the laws read, a port under one ending, and every block of the catalog model in a file of its kind read as a namespace, with no change to what the code does and the model's lock left byte for byte as it is."
-status: active
+status: done
 from: explorations/module-taxonomy
 ---
 

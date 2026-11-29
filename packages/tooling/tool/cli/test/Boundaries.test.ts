@@ -333,6 +333,60 @@ describe("laws boundaries", () => {
     })
   )
 
+  // goals/module-kinds, step 4: the row lets a screen import its context's model; the registry of kinds says which
+  // files of it. Each import is resolved through the package's exports to a file, and the file's ending is its kind.
+  it.effect("refuses a screen that loads a port of its model, by the kind of the file the entry names", () =>
+    Effect.gen(function* () {
+      const context = (
+        layer: string,
+        dependencies: Record<string, string> = {},
+        exports: Record<string, string> = {}
+      ) =>
+        json({ name: `@x/shop-${layer}`, beep: { family: "context", context: "shop", layer }, dependencies, exports })
+      const model = { "@x/shop-model": "workspace:*" }
+      const report = yield* inTree(
+        {
+          ...base,
+          "package.json": json({ name: "root", workspaces: ["packages/*", "packages/*/*", "apps/*"] }),
+          "packages/shop/model/package.json": context(
+            "model",
+            {},
+            {
+              "./ItemStore": "./src/ItemStore.port.ts",
+              "./ItemRules": "./src/Item.rules.ts",
+              "./Restock": "./src/Restock.policy.ts",
+              "./StockView": "./src/Stock.view.ts",
+              "./Old": "./src/Old.store.ts"
+            }
+          ),
+          "packages/shop/web/package.json": context("web", model),
+          // A port and a policy are closed to a screen, a port under its older ending too; rules and a view are open.
+          "packages/shop/web/src/Items.screen.tsx":
+            'import { ItemStore } from "@x/shop-model/ItemStore"\nimport { rules } from "@x/shop-model/ItemRules"\n' +
+            'import { Restock } from "@x/shop-model/Restock"\nimport { StockView } from "@x/shop-model/StockView"\n' +
+            'export const late = () => import("@x/shop-model/Old")\nexport { ItemStore, rules, Restock, StockView }\n',
+          // Its types load nothing, and a test may stand a port up.
+          "packages/shop/web/src/Items.atoms.ts":
+            'import type { ItemStore } from "@x/shop-model/ItemStore"\nexport type Store = ItemStore\n',
+          "packages/shop/web/test/Items.test.ts": 'import "@x/shop-model/ItemStore"\n',
+          // The host and the app are who a port is for.
+          "packages/shop/host/package.json": context("host", model),
+          "packages/shop/host/src/Shop.host.ts": 'import "@x/shop-model/ItemStore"\nimport "@x/shop-model/Restock"\n',
+          "apps/till/package.json": pkg("@x/till", {}, model),
+          "apps/till/src/main.ts": 'import "@x/shop-model/ItemStore"\n'
+        },
+        Effect.map(boundaries(), render(boundariesSentence))
+      )
+      const may = "(model, host, app may; Kinds.schema.ts). Write `import type` if only its types are read"
+      expect(printed(report)).toEqual([
+        "err: check-boundaries FAIL",
+        `err:   packages/shop/web/src/Items.screen.tsx imports @x/shop-model/ItemStore, a .port.ts file: a web package never loads one ${may}`,
+        `err:   packages/shop/web/src/Items.screen.tsx imports @x/shop-model/Restock, a .policy.ts file: a web package never loads one ${may}`,
+        `err:   packages/shop/web/src/Items.screen.tsx imports @x/shop-model/Old, a .store.ts file: a web package never loads one ${may}`
+      ])
+    })
+  )
+
   // Report 14 section 7.2: the ontology package may use the foundation, the kernel and a context's contract package,
   // and nothing else of the repository's.
   it.effect("lets the ontology package use the foundation, the kernel and a context's contract, and nothing else", () =>

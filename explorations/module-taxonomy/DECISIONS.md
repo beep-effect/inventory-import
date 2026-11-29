@@ -14,9 +14,25 @@ agent's, made from his answers beside it, and his to overturn.
 ## Open
 
 None. Decisions 6 and 7 and the home of a model's merged Live were answered on 2026-11-27, after the review loop,
-decisions 14 to 21 on 2026-11-28, and decisions 22 and 23, the first raised by him, the same day.
+decisions 14 to 21 on 2026-11-28, decisions 22 and 23, the first raised by him, the same day, and decision 24 on
+2026-11-29.
 
 ## Answered
+
+### 2026-11-29: decision 24, the kinds closed to a screen
+
+Asked before `module-kinds`' step 4 made `laws boundaries` read who imports a kind. The registry's rows for the nine
+blocks `block-files` already placed were the agent's call in that goal's first slice.
+
+- Question: a policy, a saga, a projection, a rewrite, a compaction and an external system are closed to a screen
+  (imported by a model, a host and the app); a view, a query and a stream are open. No file of the six is in the
+  packages (0 files, 0 imports refused); the one block file of the nine is usage's `AllowanceToday.view.ts`. Does the
+  split stand?
+- Answer: "Keep the six closed", the recommended option.
+- Rationale: a client asks a model for a view, a query or a stream; the other six run after the fact or call out, on
+  the server.
+- Rejected: "Open all nine" and "Open projection too".
+- Reverse: give a row `everyone` in `Kinds.schema.ts`; `boundaries` reads it on its next run.
 
 ### 2026-11-28: decision 23, what the count of values changed
 
