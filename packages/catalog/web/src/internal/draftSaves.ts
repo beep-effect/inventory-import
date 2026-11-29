@@ -312,7 +312,14 @@ export const answering: {
         }
         const others = A.filter(sidesOf(book, rowId), (one) => !ownSide(one))
         delete book.unsent[rowId]
-        putLine(book, rowId, withSides([asks], others))
+        // What was sent, or decided since it was, can be sent: the same decision a closed tab was refused, taken up
+        // while this one was out, does not make it a refused one (as with one that waits, in `lined`). She is asked.
+        const isAsks = (one: Side): boolean => one.here === asks.here && sameDecision(one.decision, asks.decision)
+        putLine(
+          book,
+          rowId,
+          A.map(withSides([asks], others), (one) => (isAsks(one) ? { ...one, refused: asks.refused } : one))
+        )
       } else {
         const saved = O.flatten(R.get(proved, rowId))
         const isGone = gone(rowId)
