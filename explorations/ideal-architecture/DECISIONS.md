@@ -2777,6 +2777,25 @@ Answer: I chose each; the agent recommended the same each time.
 Reverse: middleware, delete the four entries and teach the law to read the middleware's class. Lock, write the three
 return types and run the lock's write. `InfraStage`, wrap the plan and change each reader.
 
+### 2026-11-29 — shape rules, round six: the catalog's locked rules, four more middleware services
+
+Question: 24 places from wave C2 (catalog domain, `apps/model`) that cannot follow R1 or R2 without changing what
+the code does.
+Answer: I chose each; the agent recommended the same each time.
+
+- The 20 rules of the catalog's five `*.transition.ts` files (`Import` 3, `Deciding` 4, `DecidingGroup` 3,
+  `Undoing` 6, `UndoingGroup` 4) whose source text `test/Catalog.lock.json` stores are R2 exceptions, as round
+  five's `Allowance.transition.ts`: the proved rules and their lock stay as they are. Rejected: writing their return
+  types and locking the catalog again, which breaks the goal's "no lock file changed"; leaving them in the ledger,
+  which could then never be deleted.
+- Four more layers that build the `Session` RpcMiddleware, whose value is one function with no members, are R1
+  exceptions, as round five's four: catalog domain's `test/session.ts` (`sessionAs`, `noSession`), `apps/model`'s
+  `src/Session.layer.ts` (`UsageSession`) and `test/support/binding.ts`. Rejected: teaching `service-shape:check` to
+  leave out every service whose shape is a function type.
+
+Reverse: lock, write the 20 return types and run the catalog lock's write. Middleware, delete the three entries and
+teach the law to read a function-typed service.
+
 ### 2026-11-29 — the type-check profile's mirror of beep-effect
 
 Question: how is the root `tsconfig.base.json` kept equal to beep-effect's after an `@effect/tsgo` bump? Answer: by

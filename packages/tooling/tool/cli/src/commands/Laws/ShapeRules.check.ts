@@ -64,6 +64,21 @@ export const serviceShapeExceptions: ReadonlyArray<ListedException> = [
     reason: "the twin builds the Session RpcMiddleware, whose value is a function with no members"
   },
   {
+    file: "packages/catalog/domain/test/session.ts",
+    places: 2,
+    reason: "the two twins build the Session RpcMiddleware, whose value is a function with no members"
+  },
+  {
+    file: "apps/model/src/Session.layer.ts",
+    places: 1,
+    reason: "UsageSession builds the Session RpcMiddleware, whose value is a function with no members"
+  },
+  {
+    file: "apps/model/test/support/binding.ts",
+    places: 1,
+    reason: "the twin builds the Session RpcMiddleware, whose value is a function with no members"
+  },
+  {
     file: "packages/usage/domain/test/inProcess.ts",
     places: 1,
     reason: "the twin builds the Session RpcMiddleware, whose value is a function with no members"
@@ -103,13 +118,38 @@ export const opaqueStructsExceptions: ReadonlyArray<ListedException> = [
 
 /**
  * R2's exceptions: a generator whose source text a lock stores, so stating its return type would change a proved
- * rule. Adding one is Benjamin's decision ("shape rules, round five").
+ * rule. Adding one is Benjamin's decision ("shape rules", rounds five and six).
  */
 export const fnReturnExceptions: ReadonlyArray<ListedException> = [
   {
     file: "packages/usage/domain/src/Allowance/Allowance.transition.ts",
     places: 3,
     reason: "test/Usage.lock.json stores the three rules' source text, so a stated return type changes a proved rule"
+  },
+  {
+    file: "packages/catalog/domain/src/Import/Import.transition.ts",
+    places: 3,
+    reason: "test/Catalog.lock.json stores the three rules' source text, so a stated return type changes a proved rule"
+  },
+  {
+    file: "packages/catalog/domain/src/Review/Deciding.transition.ts",
+    places: 4,
+    reason: "test/Catalog.lock.json stores the four rules' source text, so a stated return type changes a proved rule"
+  },
+  {
+    file: "packages/catalog/domain/src/Review/DecidingGroup.transition.ts",
+    places: 3,
+    reason: "test/Catalog.lock.json stores the three rules' source text, so a stated return type changes a proved rule"
+  },
+  {
+    file: "packages/catalog/domain/src/Review/Undoing.transition.ts",
+    places: 6,
+    reason: "test/Catalog.lock.json stores the six rules' source text, so a stated return type changes a proved rule"
+  },
+  {
+    file: "packages/catalog/domain/src/Review/UndoingGroup.transition.ts",
+    places: 4,
+    reason: "test/Catalog.lock.json stores the four rules' source text, so a stated return type changes a proved rule"
   }
 ]
 
