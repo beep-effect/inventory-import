@@ -169,7 +169,7 @@ describe("undo and redo", () => {
     { picks: S.Array(Pick).check(S.isMaxLength(15)) },
     ({ picks }) => {
       const state = play(picks)
-      if (state.undo.length === 0) return
+      if (A.isReadonlyArrayEmpty(state.undo)) return
       const undone = act({
         columns,
         fixable: fixableBy([]),
@@ -199,7 +199,7 @@ describe("undo and redo", () => {
     { picks: S.Array(Pick).check(S.isMaxLength(15)) },
     ({ picks }) => {
       const state = play(picks)
-      if (state.redo.length === 0) return
+      if (A.isReadonlyArrayEmpty(state.redo)) return
       const redone = act({
         columns,
         fixable: fixableBy([]),
