@@ -33,9 +33,9 @@ type Asked = (transition: Transition) => Effect.Effect<boolean, never, CurrentAc
  * @since 0.0.0
  */
 export const NothingIsWrittenBeforeConfirm: Rule = ({ before, after, command }) =>
-  !ImportState.guards.Imported(after) ||
-  ImportState.guards.Imported(before) ||
-  ImportCommand.guards.ConfirmImport(command)
+  !ImportState.guards.Imported(after)
+  || ImportState.guards.Imported(before)
+  || ImportCommand.guards.ConfirmImport(command)
 
 /**
  * A confirm leaves the status of an import that is not open as it was. It says no more: what stops a second
@@ -55,10 +55,10 @@ export const AConfirmLeavesAClosedImportsStatusAsItWas: Rule = ({ before, after,
  * @since 0.0.0
  */
 export const AConfirmNamesEveryChange: Rule = ({ before, after, command }) =>
-  !ImportCommand.guards.ConfirmImport(command) ||
-  !ImportState.guards.Open(before) ||
-  !ImportState.guards.Imported(after) ||
-  command.seen === before.changes
+  !ImportCommand.guards.ConfirmImport(command)
+  || !ImportState.guards.Open(before)
+  || !ImportState.guards.Imported(after)
+  || command.seen === before.changes
 
 /**
  * A confirm's plan is of the import's last change: the handler built it from rows written up to that number.
@@ -67,10 +67,10 @@ export const AConfirmNamesEveryChange: Rule = ({ before, after, command }) =>
  * @since 0.0.0
  */
 export const APlanIsOfEveryChange: Rule = ({ before, after, command }) =>
-  !ImportCommand.guards.ConfirmImport(command) ||
-  !ImportState.guards.Open(before) ||
-  !ImportState.guards.Imported(after) ||
-  command.planAt === before.changes
+  !ImportCommand.guards.ConfirmImport(command)
+  || !ImportState.guards.Open(before)
+  || !ImportState.guards.Imported(after)
+  || command.planAt === before.changes
 
 /**
  * A confirm's plan does what the screen said it would: its digest is the one the screen showed.
@@ -79,10 +79,10 @@ export const APlanIsOfEveryChange: Rule = ({ before, after, command }) =>
  * @since 0.0.0
  */
 export const APlanDoesWhatWasShown: Rule = ({ before, after, command }) =>
-  !ImportCommand.guards.ConfirmImport(command) ||
-  !ImportState.guards.Open(before) ||
-  !ImportState.guards.Imported(after) ||
-  command.plan === command.shown
+  !ImportCommand.guards.ConfirmImport(command)
+  || !ImportState.guards.Open(before)
+  || !ImportState.guards.Imported(after)
+  || command.plan === command.shown
 
 /**
  * Nor is an import taken back, opened again or removed by someone who has not received its last change.
@@ -91,11 +91,11 @@ export const APlanDoesWhatWasShown: Rule = ({ before, after, command }) =>
  * @since 0.0.0
  */
 export const TheRestNameEveryChangeToo: Rule = ({ before, after, command }) =>
-  !ImportCommand.isAnyOf(["TakeBackImport", "ReopenImport", "RemoveImport"])(command) ||
-  ImportState.guards.Unstaged(before) ||
-  ImportState.guards.Removed(before) ||
-  ImportState.guards.Unstaged(after) ||
-  command.seen === before.changes
+  !ImportCommand.isAnyOf(["TakeBackImport", "ReopenImport", "RemoveImport"])(command)
+  || ImportState.guards.Unstaged(before)
+  || ImportState.guards.Removed(before)
+  || ImportState.guards.Unstaged(after)
+  || command.seen === before.changes
 
 /**
  * Every change has a number of its own: each raises the import's number by exactly one, and nothing else moves it.
@@ -105,11 +105,11 @@ export const TheRestNameEveryChangeToo: Rule = ({ before, after, command }) =>
  * @since 0.0.0
  */
 export const EveryChangeHasItsOwnNumber: Rule = ({ before, after, command }) =>
-  ImportState.guards.Unstaged(before) ||
-  ImportState.guards.Removed(before) ||
-  ImportState.guards.Unstaged(after) ||
-  ImportState.guards.Removed(after) ||
-  after.changes === before.changes + (ImportCommand.guards.RecordSuggestion(command) ? 0 : 1)
+  ImportState.guards.Unstaged(before)
+  || ImportState.guards.Removed(before)
+  || ImportState.guards.Unstaged(after)
+  || ImportState.guards.Removed(after)
+  || after.changes === before.changes + (ImportCommand.guards.RecordSuggestion(command) ? 0 : 1)
 
 /**
  * Only an import with at least one confirm standing is taken back.
@@ -118,11 +118,11 @@ export const EveryChangeHasItsOwnNumber: Rule = ({ before, after, command }) =>
  * @since 0.0.0
  */
 export const OnlyAnImportWithAConfirmStandingIsTakenBack: Rule = ({ before, after, command }) =>
-  !ImportCommand.guards.TakeBackImport(command) ||
-  ImportState.guards.Unstaged(before) ||
-  ImportState.guards.Removed(before) ||
-  ImportState.guards.Unstaged(after) ||
-  before.standing >= 1
+  !ImportCommand.guards.TakeBackImport(command)
+  || ImportState.guards.Unstaged(before)
+  || ImportState.guards.Removed(before)
+  || ImportState.guards.Unstaged(after)
+  || before.standing >= 1
 
 /**
  * A take-back is of everything in force: what was removed and what was kept add up to it, what stays in force is
@@ -132,15 +132,15 @@ export const OnlyAnImportWithAConfirmStandingIsTakenBack: Rule = ({ before, afte
  * @since 0.0.0
  */
 export const ATakeBackIsOfEverythingInForce: Rule = ({ before, after, command, events }) =>
-  !ImportCommand.guards.TakeBackImport(command) ||
-  ImportState.guards.Unstaged(before) ||
-  ImportState.guards.Removed(before) ||
-  ImportState.guards.Unstaged(after) ||
-  ImportState.guards.Removed(after) ||
-  (after.standing === 0 &&
-    after.replaced === 0 &&
-    after.inForce === command.kept &&
-    A.every(events, (e) => !ImportEvent.guards.ImportTakenBack(e) || e.removed + e.kept === before.inForce))
+  !ImportCommand.guards.TakeBackImport(command)
+  || ImportState.guards.Unstaged(before)
+  || ImportState.guards.Removed(before)
+  || ImportState.guards.Unstaged(after)
+  || ImportState.guards.Removed(after)
+  || (after.standing === 0
+    && after.replaced === 0
+    && after.inForce === command.kept
+    && A.every(events, (e) => !ImportEvent.guards.ImportTakenBack(e) || e.removed + e.kept === before.inForce))
 
 /**
  * A take-back is of everything replaced too: what its confirms replaced is put back or kept, and nothing is left
@@ -150,10 +150,10 @@ export const ATakeBackIsOfEverythingInForce: Rule = ({ before, after, command, e
  * @since 0.0.0
  */
 export const AndOfEverythingReplaced: Rule = ({ before, command, events }) =>
-  !ImportCommand.guards.TakeBackImport(command) ||
-  ImportState.guards.Unstaged(before) ||
-  ImportState.guards.Removed(before) ||
-  A.every(events, (e) => !ImportEvent.guards.ImportTakenBack(e) || e.restored + e.keptReplaced === before.replaced)
+  !ImportCommand.guards.TakeBackImport(command)
+  || ImportState.guards.Unstaged(before)
+  || ImportState.guards.Removed(before)
+  || A.every(events, (e) => !ImportEvent.guards.ImportTakenBack(e) || e.restored + e.keptReplaced === before.replaced)
 
 /**
  * Every event of the import says whose it is: it names the person acting, in `by`, or in `actor` for an
@@ -177,10 +177,10 @@ export const EveryEventSaysWhose: Asked = Effect.fn("Import.EveryEventSaysWhose"
  * @since 0.0.0
  */
 export const AMatchIsOfThisOpening: Rule = ({ before, after, command }) =>
-  !ImportCommand.guards.MatchColumn(command) ||
-  !ImportState.guards.Open(before) ||
-  !ImportState.guards.Open(after) ||
-  command.opening === before.confirms
+  !ImportCommand.guards.MatchColumn(command)
+  || !ImportState.guards.Open(before)
+  || !ImportState.guards.Open(after)
+  || command.opening === before.confirms
 
 /**
  * A recorded suggestion writes nothing: an open import stays open, with its matching and its change number as
@@ -190,9 +190,9 @@ export const AMatchIsOfThisOpening: Rule = ({ before, after, command }) =>
  * @since 0.0.0
  */
 export const ASuggestionWritesNothing: Rule = ({ before, after, command }) =>
-  !ImportCommand.guards.RecordSuggestion(command) ||
-  !ImportState.guards.Open(before) ||
-  (ImportState.guards.Open(after) && after.matching === before.matching && after.changes === before.changes)
+  !ImportCommand.guards.RecordSuggestion(command)
+  || !ImportState.guards.Open(before)
+  || (ImportState.guards.Open(after) && after.matching === before.matching && after.changes === before.changes)
 
 /**
  * A match is made by someone who saw the last one, whatever field it moved: its `saw` is the import's matching.
@@ -201,10 +201,10 @@ export const ASuggestionWritesNothing: Rule = ({ before, after, command }) =>
  * @since 0.0.0
  */
 export const AMatchIsMadeOnTheLastOne: Rule = ({ before, after, command }) =>
-  !ImportCommand.guards.MatchColumn(command) ||
-  !ImportState.guards.Open(before) ||
-  !ImportState.guards.Open(after) ||
-  command.saw === before.matching
+  !ImportCommand.guards.MatchColumn(command)
+  || !ImportState.guards.Open(before)
+  || !ImportState.guards.Open(after)
+  || command.saw === before.matching
 
 /**
  * A match leaves the import holding the columns it says.
@@ -213,10 +213,10 @@ export const AMatchIsMadeOnTheLastOne: Rule = ({ before, after, command }) =>
  * @since 0.0.0
  */
 export const AMatchHoldsTheColumnsItSays: Rule = ({ before, after, command }) =>
-  !ImportCommand.guards.MatchColumn(command) ||
-  !ImportState.guards.Open(before) ||
-  !ImportState.guards.Open(after) ||
-  after.columns === command.columns
+  !ImportCommand.guards.MatchColumn(command)
+  || !ImportState.guards.Open(before)
+  || !ImportState.guards.Open(after)
+  || after.columns === command.columns
 
 /**
  * A match raises the import's matching by exactly one.
@@ -225,10 +225,10 @@ export const AMatchHoldsTheColumnsItSays: Rule = ({ before, after, command }) =>
  * @since 0.0.0
  */
 export const AMatchIsTheNextOne: Rule = ({ before, after, command }) =>
-  !ImportCommand.guards.MatchColumn(command) ||
-  !ImportState.guards.Open(before) ||
-  !ImportState.guards.Open(after) ||
-  after.matching === before.matching + 1
+  !ImportCommand.guards.MatchColumn(command)
+  || !ImportState.guards.Open(before)
+  || !ImportState.guards.Open(after)
+  || after.matching === before.matching + 1
 
 /**
  * The matching moves only on an open import. It reads the matching alone: that no row or group act lands on a
@@ -238,12 +238,12 @@ export const AMatchIsTheNextOne: Rule = ({ before, after, command }) =>
  * @since 0.0.0
  */
 export const TheMatchingMovesOnlyOnAnOpenImport: Rule = ({ before, after }) =>
-  ImportState.guards.Open(before) ||
-  ImportState.guards.Unstaged(before) ||
-  ImportState.guards.Removed(before) ||
-  ImportState.guards.Removed(after) ||
-  ImportState.guards.Unstaged(after) ||
-  after.matching === before.matching
+  ImportState.guards.Open(before)
+  || ImportState.guards.Unstaged(before)
+  || ImportState.guards.Removed(before)
+  || ImportState.guards.Removed(after)
+  || ImportState.guards.Unstaged(after)
+  || after.matching === before.matching
 
 /**
  * An import that is not open becomes open again only by a reopen, and only from confirmed or taken back.
@@ -252,11 +252,11 @@ export const TheMatchingMovesOnlyOnAnOpenImport: Rule = ({ before, after }) =>
  * @since 0.0.0
  */
 export const AnImportIsOpenedAgainOnlyByReopen: Rule = ({ before, after, command }) =>
-  !ImportState.guards.Open(after) ||
-  ImportState.guards.Open(before) ||
-  ImportState.guards.Unstaged(before) ||
-  (ImportCommand.guards.ReopenImport(command) &&
-    (ImportState.guards.Imported(before) || ImportState.guards.TakenBack(before)))
+  !ImportState.guards.Open(after)
+  || ImportState.guards.Open(before)
+  || ImportState.guards.Unstaged(before)
+  || (ImportCommand.guards.ReopenImport(command)
+    && (ImportState.guards.Imported(before) || ImportState.guards.TakenBack(before)))
 
 /**
  * A removed import stays removed.
@@ -274,9 +274,9 @@ export const ARemovedImportStaysRemoved: Rule = ({ before, after }) =>
  * @since 0.0.0
  */
 export const OnlyAnImportWithNothingInForceIsRemoved: Rule = ({ before, after }) =>
-  !ImportState.guards.Removed(after) ||
-  ImportState.guards.Removed(before) ||
-  (ImportState.guards.Open(before) && before.inForce === 0 && before.standing === 0)
+  !ImportState.guards.Removed(after)
+  || ImportState.guards.Removed(before)
+  || (ImportState.guards.Open(before) && before.inForce === 0 && before.standing === 0)
 
 /**
  * A staged import keeps the organization it was staged in.
@@ -285,9 +285,9 @@ export const OnlyAnImportWithNothingInForceIsRemoved: Rule = ({ before, after })
  * @since 0.0.0
  */
 export const AnImportNeverChangesOrganization: Rule = ({ before, after }) =>
-  ImportState.guards.Unstaged(before) ||
-  ImportState.guards.Unstaged(after) ||
-  before.organizationId === after.organizationId
+  ImportState.guards.Unstaged(before)
+  || ImportState.guards.Unstaged(after)
+  || before.organizationId === after.organizationId
 
 /**
  * A staged import is changed only by someone acting in its organization. Staging, which gives it its organization,
@@ -345,7 +345,7 @@ export const ASuggestionNamesItsAgent: Asked = Effect.fn("Import.ASuggestionName
   return A.every(
     events,
     (e) =>
-      !ImportEvent.guards.SuggestionRecorded(e) ||
-      (O.isSome(actor.agent) ? O.isSome(e.agent) && e.agent.value === actor.agent.value.agent : O.isNone(e.agent))
+      !ImportEvent.guards.SuggestionRecorded(e)
+      || (O.isSome(actor.agent) ? O.isSome(e.agent) && e.agent.value === actor.agent.value.agent : O.isNone(e.agent))
   )
 })

@@ -68,8 +68,8 @@ export const digest = (source: SuggestSource) => {
   const unmatched = A.filter(
     source.review.mapping,
     (match) =>
-      O.isNone(matchedColumn(match)) &&
-      !A.some(source.suggestions, (s) => Suggestion.guards.column(s) && s.field === match.field)
+      O.isNone(matchedColumn(match))
+      && !A.some(source.suggestions, (s) => Suggestion.guards.column(s) && s.field === match.field)
   )
   return {
     rowsWithoutName: A.map(A.take(nameless, suggestCap), (row) => ({
@@ -105,9 +105,9 @@ export type SuggestDigest = ReturnType<typeof digest>
 
 /** How many questions a digest holds: with none, nobody is asked. */
 export const questions = (input: SuggestDigest): number =>
-  input.rowsWithoutName.length +
-  input.rowsWithoutCategory.length +
-  (A.isReadonlyArrayEmpty(input.unusedHeadings) ? 0 : input.fieldsWithoutColumn.length)
+  input.rowsWithoutName.length
+  + input.rowsWithoutCategory.length
+  + (A.isReadonlyArrayEmpty(input.unusedHeadings) ? 0 : input.fieldsWithoutColumn.length)
 
 /**
  * The fixed rules' own answer, for when no model can be asked: a name from each description, and nothing else. A
@@ -207,9 +207,9 @@ export const guard = (input: {
       const kin = A.filter(
         rows,
         (other) =>
-          other.id !== row.value.id &&
-          O.exists(first, (word) => O.exists(A.head(wordsIn(other.values.name)), (theirs) => theirs === word)) &&
-          isCategory(other.values.category)
+          other.id !== row.value.id
+          && O.exists(first, (word) => O.exists(A.head(wordsIn(other.values.name)), (theirs) => theirs === word))
+          && isCategory(other.values.category)
       )
       const agree = A.filter(kin, (other) => other.values.category === to.value).length
       const written = cellValue(row.value.file.category)
@@ -308,5 +308,6 @@ export const suggestLines = (input: {
 export const offersSuggestions = (
   review: Pick<Review, "mapping" | "unusedColumns"> & { readonly cannot: number }
 ): boolean =>
-  review.cannot > 0 ||
-  (A.isReadonlyArrayNonEmpty(review.unusedColumns) && A.some(review.mapping, (match) => O.isNone(matchedColumn(match))))
+  review.cannot > 0
+  || (A.isReadonlyArrayNonEmpty(review.unusedColumns)
+    && A.some(review.mapping, (match) => O.isNone(matchedColumn(match))))

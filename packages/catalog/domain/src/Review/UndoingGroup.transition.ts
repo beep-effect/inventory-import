@@ -70,9 +70,9 @@ export const AGroupsUndoIsOfAGroupOfTheImportItNames: Rule = ({ before, command 
  * @since 0.0.0
  */
 export const OnlyTheLastGroupInForceIsTakenBack: Rule = ({ before }) =>
-  ImportState.guards.Open(before.life) &&
-  GroupState.guards.Decided(before.group) &&
-  before.group.change === before.life.topGroup
+  ImportState.guards.Open(before.life)
+  && GroupState.guards.Decided(before.group)
+  && before.group.change === before.life.topGroup
 
 /**
  * Then the group that was under it is the import's last group in force.
@@ -81,9 +81,9 @@ export const OnlyTheLastGroupInForceIsTakenBack: Rule = ({ before }) =>
  * @since 0.0.0
  */
 export const ThenTheOneUnderItIsTheLastInForce: Rule = ({ before, after }) =>
-  !GroupState.guards.Decided(before.group) ||
-  !ImportState.guards.Open(after.life) ||
-  after.life.topGroup === before.group.under
+  !GroupState.guards.Decided(before.group)
+  || !ImportState.guards.Open(after.life)
+  || after.life.topGroup === before.group.under
 
 /**
  * And only from a screen that has every change of the import, as a group is made on one.
@@ -110,9 +110,9 @@ export const AGroupIsTakenBackOnce: Rule = ({ before }) =>
  * @since 0.0.0
  */
 export const AGroupsUndoDoesNotReachPastAConfirm: Rule = ({ before }) =>
-  ImportState.guards.Open(before.life) &&
-  GroupState.guards.Decided(before.group) &&
-  before.group.change > before.life.confirmedAt
+  ImportState.guards.Open(before.life)
+  && GroupState.guards.Decided(before.group)
+  && before.group.change > before.life.confirmedAt
 
 /**
  * It is one change, whatever the number of rows, and the group says when.
@@ -121,9 +121,9 @@ export const AGroupsUndoDoesNotReachPastAConfirm: Rule = ({ before }) =>
  * @since 0.0.0
  */
 export const AGroupsUndoIsOneChange: Rule = ({ before, after }) =>
-  ImportState.guards.Open(before.life) &&
-  ImportState.guards.Open(after.life) &&
-  after.life.changes === before.life.changes + 1
+  ImportState.guards.Open(before.life)
+  && ImportState.guards.Open(after.life)
+  && after.life.changes === before.life.changes + 1
 
 /**
  * The group's `undoneAt` is that change: the one the import counted last.
@@ -132,9 +132,9 @@ export const AGroupsUndoIsOneChange: Rule = ({ before, after }) =>
  * @since 0.0.0
  */
 export const AndTheGroupSaysWhen: Rule = ({ after }) =>
-  !ImportState.guards.Open(after.life) ||
-  !GroupState.guards.Decided(after.group) ||
-  after.group.undoneAt === after.life.changes
+  !ImportState.guards.Open(after.life)
+  || !GroupState.guards.Decided(after.group)
+  || after.group.undoneAt === after.life.changes
 
 /**
  * The import holds the undo as its last act on a group: `lastGroup` is the change it counted last.
@@ -168,9 +168,9 @@ export const TheImportsEventSaysHowManyRows: Rule = ({ before, events }) =>
 export const NobodyUndoesAnotherPersonsGroup: Asked = Effect.fn("UndoingGroup.NobodyUndoesAnotherPersonsGroup")(
   function* ({ before, after }) {
     if (
-      !GroupState.guards.Decided(before.group) ||
-      !GroupState.guards.Decided(after.group) ||
-      after.group.undoneAt === before.group.undoneAt
+      !GroupState.guards.Decided(before.group)
+      || !GroupState.guards.Decided(after.group)
+      || after.group.undoneAt === before.group.undoneAt
     ) {
       return true
     }

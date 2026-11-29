@@ -95,9 +95,9 @@ const matchedUnkept =
       A.findFirst(
         input.choices,
         (choice) =>
-          choice.field === field &&
-          choice.at > 0 &&
-          !A.some(input.moves, (move) => move.field === field && move.at >= choice.at)
+          choice.field === field
+          && choice.at > 0
+          && !A.some(input.moves, (move) => move.field === field && move.at >= choice.at)
       ),
       (choice) => choice.at
     )
@@ -169,8 +169,8 @@ export const matchedAfter =
   (input: { readonly choices: ReadonlyArray<MappingChoice>; readonly moves: ReadonlyArray<ColumnMove> }) =>
   (made: number) =>
   (field: string): boolean =>
-    A.some(input.choices, (choice) => choice.field === field && choice.at > made) ||
-    A.some(input.moves, (move) => move.field === field && move.at > made)
+    A.some(input.choices, (choice) => choice.field === field && choice.at > made)
+    || A.some(input.moves, (move) => move.field === field && move.at > made)
 
 /**
  * The column a field read at revision `made`: the `was` of the field's first move after it, or the column it reads
@@ -333,8 +333,8 @@ const sameDifferences: {
 } = dual(
   2,
   (a: ReadonlyArray<StoredDifference>, b: ReadonlyArray<StoredDifference>): boolean =>
-    a.length === b.length &&
-    A.every(a, (one) =>
+    a.length === b.length
+    && A.every(a, (one) =>
       A.some(b, (other) => other.field === one.field && other.stored === one.stored && other.file === one.file)
     )
 )
@@ -715,9 +715,9 @@ const atMatch = (
   // Only what was made before the match and stood when it landed is judged by it.
   const ownJudged = (own: OwnMade): boolean => own.madeOn < after.matching
   const groupJudged = (group: GroupMade): boolean =>
-    group.madeOn < after.matching &&
-    group.change < after.change &&
-    (group.undoneAt === 0 || group.undoneAt > after.change)
+    group.madeOn < after.matching
+    && group.change < after.change
+    && (group.undoneAt === 0 || group.undoneAt > after.change)
   const taken = (rowId: string, field: Field, kind: TakenBackKind, group: O.Option<number>): TakenBack =>
     TakenBack.make({ rowId, field, kind, matching: after.matching, group })
 
@@ -765,8 +765,8 @@ const atMatch = (
   // Then a Replace or Keep-stored the SKU's move did not take: taken back where the row's comparison with its stored
   // item changed because another field moved (Benjamin, 2026-11-20, "Refuse if it changes the row").
   const storedJudged = (row: RowMade): boolean =>
-    O.exists(O.filter(row.own, ownJudged), (own) => !StoredChoice.guards.undecided(own.decision.stored)) ||
-    A.some(row.laid, (part) => groupJudged(part.group) && GroupPatch.guards.stored(part.patch))
+    O.exists(O.filter(row.own, ownJudged), (own) => !StoredChoice.guards.undecided(own.decision.stored))
+    || A.some(row.laid, (part) => groupJudged(part.group) && GroupPatch.guards.stored(part.patch))
   const questions =
     isMoved("sku") || A.isReadonlyArrayEmpty(others)
       ? []
@@ -929,16 +929,16 @@ export const stillAsRead =
     const keys = HashSet.fromIterable(read.keys)
     const under = A.filter(now.items, (item) => HashSet.has(keys, skuKey(item)))
     const sameItems =
-      under.length === read.items.length &&
-      A.every(read.items, (seen) => A.some(under, (item) => item.id === seen.id && item.revision === seen.revision))
+      under.length === read.items.length
+      && A.every(read.items, (seen) => A.some(under, (item) => item.id === seen.id && item.revision === seen.revision))
     const sameCreated =
-      now.created.length === read.created.length &&
-      A.every(read.created, (seen) =>
+      now.created.length === read.created.length
+      && A.every(read.created, (seen) =>
         A.some(now.created, (row) => row.rowNumber === seen.rowNumber && row.part === seen.part)
       )
     const sameSuggestions =
-      now.suggestions.length === read.suggestions.length &&
-      A.every(read.suggestions, (seen) => A.contains(now.suggestions, seen))
+      now.suggestions.length === read.suggestions.length
+      && A.every(read.suggestions, (seen) => A.contains(now.suggestions, seen))
     return sameItems && sameCreated && sameSuggestions
   }
 
@@ -961,11 +961,11 @@ const sameQuestion: {
 } = dual(
   2,
   (a: ComparisonQuestion, b: ComparisonQuestion): boolean =>
-    a.rowId === b.rowId &&
-    a.decided === b.decided &&
-    a.fields.length === b.fields.length &&
-    A.every(a.fields, ({ field }, index) => field === b.fields[index]?.field) &&
-    sameDecision(a.then, b.then)
+    a.rowId === b.rowId
+    && a.decided === b.decided
+    && a.fields.length === b.fields.length
+    && A.every(a.fields, ({ field }, index) => field === b.fields[index]?.field)
+    && sameDecision(a.then, b.then)
 )
 
 /**

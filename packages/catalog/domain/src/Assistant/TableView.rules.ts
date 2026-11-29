@@ -176,10 +176,10 @@ const flagNamed = (columns: ColumnCatalog, words: string): O.Option<ViewChange> 
     const listed = A.findFirst(
       columns,
       (column) =>
-        column.type === "select" &&
-        A.contains(column.operators, "inArray") &&
-        headedBy(column, name) &&
-        A.some(column.values, (value) => A.contains(yesWords, Str.toLowerCase(value)))
+        column.type === "select"
+        && A.contains(column.operators, "inArray")
+        && headedBy(column, name)
+        && A.some(column.values, (value) => A.contains(yesWords, Str.toLowerCase(value)))
     )
     if (O.isSome(listed)) {
       const yes = A.filter(listed.value.values, (value) => A.contains(yesWords, Str.toLowerCase(value)))
@@ -268,9 +268,9 @@ const readClause: {
   const valued = A.findFirst(
     columns,
     (column) =>
-      column.type === "select" &&
-      A.contains(column.operators, "inArray") &&
-      A.some(column.values, (value) => Str.toLowerCase(value) === wanted)
+      column.type === "select"
+      && A.contains(column.operators, "inArray")
+      && A.some(column.values, (value) => Str.toLowerCase(value) === wanted)
   )
   return O.map(valued, (column): ViewChange =>
     FilterChange.make({
