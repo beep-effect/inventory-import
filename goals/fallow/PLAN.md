@@ -18,7 +18,7 @@ Status is `todo`, `doing` or `done`. Pull request 1 is built on the branch `expl
 | 4 | `fallow.yml` on pull requests, advisory: the audit in fallow's comment and check run; the security candidates in a sticky comment the workflow writes, since the Action posts none for `security` | 1 | 2 | built; seen on CI waits on the push |
 | 5 | Nightly mutation and similar-code jobs (in `fallow.yml`, not `proofs-nightly.yml`, which opens an issue on a failure); time one run of each | 1 | 2 | built; the workstation's mutation timing is below; CI's waits on the merge |
 | 6 | Badge job and `badges` branch; README link | 1 | 2 | built; the branch is written by the first push to main after the merge |
-| 7 | Delete the confirmed-unused files and dependencies | 2 | PR 1 merged | todo |
+| 7 | Delete the confirmed-unused files and dependencies | 2 | PR 1 merged | done on `fallow/sweep`: `dead-code` reports 0 unused files and dependencies, 0 unlisted dependencies and binaries (51 issues left, from 61) |
 | 8 | Break the value cycles; allow `Otlp` ↔ `Telemetry` with its reason | 2 | PR 1 merged | todo |
 | 9 | Type-aware coverage: all 26 projects; `type-aware-require` in the Action | 2 | PR 1 merged | todo |
 | 10 | Gate on new dead code, dependency and cycle findings | 2 | 7 to 9 | todo |
