@@ -15,6 +15,7 @@ import * as Str from "effect/String"
 import { RepoError } from "../../Cli.errors.ts"
 import { Manifest } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
+import { changedSince, workspacePackages } from "./CheckChange.task.ts"
 import { ChangedCheckInput, CheckPackage, TurboPackages, changedCheckPlan } from "./CheckChanged.schema.ts"
 import { installChanged } from "./CheckProfile.schema.ts"
 import { checkRun } from "./CheckRunner.task.ts"
@@ -47,30 +48,15 @@ export const checkChanged = Effect.fn("Check.changed")(function* (
   const selected = yield* S.decodeEffect(S.fromJsonString(TurboPackages))(listed.stdout).pipe(
     Effect.mapError((cause) => RepoError.make({ path: "turbo ls", message: cause.message }))
   )
-  const diff = yield* repo.run("git", ["diff", "--name-only", "-z", base, "--"])
-  const untracked = yield* repo.run("git", ["ls-files", "--others", "--exclude-standard", "-z"])
-  if (diff.code !== 0 || untracked.code !== 0)
-    return yield* RepoError.make({
-      path: "git",
-      message: `Cannot read changed files: ${diff.stderr}${untracked.stderr}`
-    })
-  const globalChange = installChanged(Str.split("\0")(`${diff.stdout}${untracked.stdout}`))
+  const changedFiles = yield* changedSince(base)
+  const globalChange = installChanged(changedFiles)
   const root = yield* repo.json(Manifest)(repo.join(repo.root, "package.json"))
   const check = R.get(root.scripts, "check")
   if (O.isNone(check))
     return yield* RepoError.make({ path: "package.json", message: "The root check script is missing" })
-  const workspaces = yield* repo.workspaces
-  const packages = A.flatMap(workspaces, ({ manifest }) =>
-    A.map(O.toArray(O.fromUndefinedOr(manifest.name)), (name) =>
-      CheckPackage.make({
-        name,
-        scripts: R.keys(manifest.scripts),
-        dependencies: A.flatMap(
-          [manifest.dependencies, manifest.devDependencies, manifest.peerDependencies],
-          (dependencies) => A.flatMap(O.toArray(O.fromUndefinedOr(dependencies)), R.keys)
-        )
-      })
-    )
+  const workspaces = yield* workspacePackages()
+  const packages = A.map(workspaces, ({ name, scripts, dependencies }) =>
+    CheckPackage.make({ name, scripts, dependencies })
   )
   const plan = changedCheckPlan(
     ChangedCheckInput.make({
