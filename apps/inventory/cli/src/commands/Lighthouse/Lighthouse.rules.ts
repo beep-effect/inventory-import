@@ -93,6 +93,32 @@ const itemsOf = S.decodeUnknownOption(
   }).pipe(S.Array)
 )
 
+/** The HTML of the first element an audit's items name, or nothing when they name none. */
+const elementOf = (items: unknown): string =>
+  O.match(
+    A.findFirst(
+      O.match(itemsOf(items), { onNone: A.empty, onSome: A.fromIterable }),
+      (item) => item.node !== undefined
+    ),
+    {
+      onNone: () => "",
+      onSome: (item) => (item.node?.snippet === undefined ? "" : item.node.snippet)
+    }
+  )
+
+/** Whether an audit weighs in its category and scored below 90. */
+const isBelow = (input: { readonly weight: number; readonly score: number | null }): boolean =>
+  input.weight !== 0 && input.score !== null && input.score < 0.9
+
+/** One audit below 90: its category, its title, the value it shows and the element it names. */
+const auditLine = (input: {
+  readonly category: string
+  readonly title: string
+  readonly shown: string | undefined
+  readonly items: unknown
+}): string =>
+  `  ${input.category}: ${input.title} ${input.shown === undefined ? "" : input.shown} ${Str.slice(0, 120)(elementOf(input.items))}`
+
 /** A score from 0 to 1 as a whole number from 0 to 100, as `Math.round(score * 100)` reads one (null is 0). */
 const hundred = (score: number | null): number => Math.round((score === null ? 0 : score) * 100)
 
@@ -121,22 +147,17 @@ export const summaryLines = Effect.fn("lighthouse.summaryLines")(function* (inpu
     A.flatMap(category.auditRefs, (ref): ReadonlyArray<string> =>
       O.match(R.get(report.audits, ref.id), {
         onNone: () => [],
-        onSome: (audit) => {
-          if (ref.weight === 0 || audit.score === null || audit.score >= 0.9) return []
-          const items = O.match(itemsOf(audit.details?.items), {
-            onNone: A.empty,
-            onSome: A.fromIterable
-          })
-          const snippet = O.match(
-            A.findFirst(items, (item) => item.node !== undefined),
-            {
-              onNone: () => "",
-              onSome: (item) => (item.node?.snippet === undefined ? "" : item.node.snippet)
-            }
-          )
-          const shown = audit.displayValue === undefined ? "" : audit.displayValue
-          return [`  ${category.title}: ${audit.title} ${shown} ${Str.slice(0, 120)(snippet)}`]
-        }
+        onSome: (audit) =>
+          isBelow({ weight: ref.weight, score: audit.score })
+            ? [
+                auditLine({
+                  category: category.title,
+                  title: audit.title,
+                  shown: audit.displayValue,
+                  items: audit.details?.items
+                })
+              ]
+            : []
       })
     )
   )
