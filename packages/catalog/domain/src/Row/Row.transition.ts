@@ -28,6 +28,6 @@ export const ARowIsUndecidedOnlyWhenNothingWasUnder: Rule = ({ before, after }) 
  * @since 0.0.0
  */
 export const ARowNeverChangesImportOrOrganization: Rule = ({ before, after }) =>
-  RowState.guards.Untouched(before) ||
-  RowState.guards.Untouched(after) ||
-  (before.organizationId === after.organizationId && before.importId === after.importId)
+  RowState.guards.Untouched(before)
+  || RowState.guards.Untouched(after)
+  || (before.organizationId === after.organizationId && before.importId === after.importId)

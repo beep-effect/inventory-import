@@ -150,9 +150,9 @@ export const AnUndoStopsWhereTheHistoryWasLetGo: Rule = ({ before }) =>
  * @since 0.0.0
  */
 export const AnUndoDoesNotReachPastAConfirm: Rule = ({ before }) =>
-  ImportState.guards.Open(before.life) &&
-  RowState.guards.Decided(before.row) &&
-  before.row.change > before.life.confirmedAt
+  ImportState.guards.Open(before.life)
+  && RowState.guards.Decided(before.row)
+  && before.row.change > before.life.confirmedAt
 
 /**
  * An undo puts back exactly the decision under the one taken back, another person's included. When a decision was under
@@ -180,10 +180,10 @@ export const AndNoneWhenNoneWas: Rule = ({ before, after }) =>
  * @since 0.0.0
  */
 export const AnUndoPutsBackTheDecisionThatWasThere: Rule = ({ before, after }) =>
-  !RowState.guards.Decided(before.row) ||
-  before.row.under.change === 0 ||
-  !RowState.guards.Decided(after.row) ||
-  after.row.change === before.row.under.change
+  !RowState.guards.Decided(before.row)
+  || before.row.under.change === 0
+  || !RowState.guards.Decided(after.row)
+  || after.row.change === before.row.under.change
 
 /**
  * It is put back as theirs who made it.
@@ -192,10 +192,10 @@ export const AnUndoPutsBackTheDecisionThatWasThere: Rule = ({ before, after }) =
  * @since 0.0.0
  */
 export const AsTheirsWhoMadeIt: Rule = ({ before, after }) =>
-  !RowState.guards.Decided(before.row) ||
-  before.row.under.change === 0 ||
-  !RowState.guards.Decided(after.row) ||
-  after.row.by === before.row.under.by
+  !RowState.guards.Decided(before.row)
+  || before.row.under.change === 0
+  || !RowState.guards.Decided(after.row)
+  || after.row.by === before.row.under.by
 
 /**
  * It is put back with its text as it was.
@@ -204,10 +204,10 @@ export const AsTheirsWhoMadeIt: Rule = ({ before, after }) =>
  * @since 0.0.0
  */
 export const WithItsTextAsItWas: Rule = ({ before, after }) =>
-  !RowState.guards.Decided(before.row) ||
-  before.row.under.change === 0 ||
-  !RowState.guards.Decided(after.row) ||
-  after.row.flags === before.row.under.flags
+  !RowState.guards.Decided(before.row)
+  || before.row.under.change === 0
+  || !RowState.guards.Decided(after.row)
+  || after.row.flags === before.row.under.flags
 
 /**
  * It is put back on the matching it was made on.
@@ -216,10 +216,10 @@ export const WithItsTextAsItWas: Rule = ({ before, after }) =>
  * @since 0.0.0
  */
 export const OnItsMatchingAsItWas: Rule = ({ before, after }) =>
-  !RowState.guards.Decided(before.row) ||
-  before.row.under.change === 0 ||
-  !RowState.guards.Decided(after.row) ||
-  after.row.madeOn === before.row.under.madeOn
+  !RowState.guards.Decided(before.row)
+  || before.row.under.change === 0
+  || !RowState.guards.Decided(after.row)
+  || after.row.madeOn === before.row.under.madeOn
 
 /**
  * It is put back under the step it was made in.
@@ -228,10 +228,10 @@ export const OnItsMatchingAsItWas: Rule = ({ before, after }) =>
  * @since 0.0.0
  */
 export const UnderItsStepAsItWas: Rule = ({ before, after }) =>
-  !RowState.guards.Decided(before.row) ||
-  before.row.under.change === 0 ||
-  !RowState.guards.Decided(after.row) ||
-  after.row.step === before.row.under.step
+  !RowState.guards.Decided(before.row)
+  || before.row.under.change === 0
+  || !RowState.guards.Decided(after.row)
+  || after.row.step === before.row.under.step
 
 /**
  * Nothing lies below a decision that had nothing more kept under it.
@@ -240,10 +240,10 @@ export const UnderItsStepAsItWas: Rule = ({ before, after }) =>
  * @since 0.0.0
  */
 export const NothingIsBelowWhatWasTheLastKept: Rule = ({ before, after }) =>
-  !RowState.guards.Decided(before.row) ||
-  !RowState.guards.Decided(after.row) ||
-  (Str.isNonEmpty(before.row.below) && before.row.below !== CUT) ||
-  Str.isEmpty(after.row.below)
+  !RowState.guards.Decided(before.row)
+  || !RowState.guards.Decided(after.row)
+  || (Str.isNonEmpty(before.row.below) && before.row.below !== CUT)
+  || Str.isEmpty(after.row.below)
 
 /**
  * What lies under it afterwards seals to exactly the text the row held: nothing its sender wrote can stand there.
@@ -252,10 +252,10 @@ export const NothingIsBelowWhatWasTheLastKept: Rule = ({ before, after }) =>
  * @since 0.0.0
  */
 export const WhatLiesUnderIsWhatWasRecorded: Rule = ({ before, after }) =>
-  !RowState.guards.Decided(before.row) ||
-  before.row.under.change === 0 ||
-  !RowState.guards.Decided(after.row) ||
-  (Str.isEmpty(before.row.below)
+  !RowState.guards.Decided(before.row)
+  || before.row.under.change === 0
+  || !RowState.guards.Decided(after.row)
+  || (Str.isEmpty(before.row.below)
     ? after.row.under.change === 0
     : before.row.below === CUT
       ? after.row.under.change === -1
@@ -317,9 +317,9 @@ export const TheImportsEventSaysWhoActed: Asked = Effect.fn("Undoing.TheImportsE
  * @since 0.0.0
  */
 export const AnUndoIsNumbered: Rule = ({ before, after }) =>
-  ImportState.guards.Open(before.life) &&
-  ImportState.guards.Open(after.life) &&
-  after.life.changes === before.life.changes + 1
+  ImportState.guards.Open(before.life)
+  && ImportState.guards.Open(after.life)
+  && after.life.changes === before.life.changes + 1
 
 /**
  * Who may change a row. The row has no command of its own, so these are rules of the decisions that record on it.
