@@ -6,6 +6,7 @@ import { assertTrue } from "@effect/vitest/utils"
 import { describe, expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -143,19 +144,29 @@ const opened = Effect.gen(function* () {
     arrives(lost)
     return answer
   })
+
+  type SaveAnswer = Effect.Success<ReturnType<typeof imports.decide>>
+  type SaveRefusal = Effect.Error<ReturnType<typeof imports.decide>>
+
   /** Marcus decides a row on what the server holds now. */
-  const elsewhere = Effect.fnUntraced(function* (row: string, decision: SavedDecisions[string]) {
-    const now = yield* read
-    return yield* imports
-      .decide({
-        params,
-        payload: SaveRequest.make(
-          { over: {}, madeOn: { [row]: now.revision }, set: { [row]: decision }, clear: [] },
-          { disableChecks: true }
-        )
-      })
-      .pipe(as(marcus))
-  })
+  const elsewhere: {
+    (decision: SavedDecisions[string]): (row: string) => Effect.Effect<SaveAnswer, SaveRefusal>
+    (row: string, decision: SavedDecisions[string]): Effect.Effect<SaveAnswer, SaveRefusal>
+  } = dual(
+    2,
+    Effect.fnUntraced(function* (row: string, decision: SavedDecisions[string]) {
+      const now = yield* read
+      return yield* imports
+        .decide({
+          params,
+          payload: SaveRequest.make(
+            { over: {}, madeOn: { [row]: now.revision }, set: { [row]: decision }, clear: [] },
+            { disableChecks: true }
+          )
+        })
+        .pipe(as(marcus))
+    })
+  )
   const look = Effect.map(read, (view) => happen(arrived(view)))
   const match = (field: Field, heading: (typeof headings)[number]) =>
     imports
