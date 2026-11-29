@@ -1458,6 +1458,28 @@ describe("orderings the properties met, pinned", () => {
       ])
     ).toEqual(O.none())
   })
+
+  it("her save whose answer was lost, kept only on a refused decision of the row that leaves its line as held, is never said as somebody else's", () => {
+    // Found on CI of #161: she clears row a and the server writes it, but the answer is lost; her next decision of the
+    // row, sent with another, is refused, and an older picture that holds the same as the refused one takes it off the
+    // line. What she cleared went with it, so when she decided the row again the line said "decided since by someone
+    // else or another tab: no decision", which was her own.
+    expect(
+      broken([
+        Command.cases.SomeoneElse.make({ row: "a", to: "out" }),
+        Command.cases.OtherAnswerSent.make({}),
+        Command.cases.Decide.make({ row: "a", to: "empty" }),
+        Command.cases.ServerTakesSave.make({ which: "last" }),
+        Command.cases.Decide.make({ row: "a", to: "out" }),
+        Command.cases.SaveFails.make({ which: "last" }),
+        Command.cases.Decide.make({ row: "c", to: "empty" }),
+        Command.cases.SaveRefused.make({ which: "last" }),
+        Command.cases.Decide.make({ row: "b", to: "accepted" }),
+        Command.cases.OtherAnswerArrives.make({}),
+        Command.cases.Decide.make({ row: "a", to: "kept" })
+      ])
+    ).toEqual(O.none())
+  })
 })
 
 describe("a save's answer that comes after its draft closed", () => {

@@ -14,6 +14,7 @@ import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { Manifest } from "../../Repo.schema.ts"
 import { err, out } from "../../Report.schema.ts"
@@ -46,6 +47,47 @@ export const ExportsFinding = S.TaggedUnion({
  */
 export type ExportsFinding = typeof ExportsFinding.Type
 
+/** The encoded value of `ExportsFinding`, written out, and each of its cases. */
+export declare namespace ExportsFinding {
+  export type Exact = Extract<ExportsFinding, { readonly _tag: "Exact" }>
+  export namespace Exact {
+    export interface Encoded {
+      readonly _tag: "Exact"
+      readonly name: string
+      readonly entries: number
+    }
+  }
+  export type Refused = Extract<ExportsFinding, { readonly _tag: "Refused" }>
+  export namespace Refused {
+    export interface Encoded {
+      readonly _tag: "Refused"
+      readonly name: string
+    }
+  }
+  export type Wildcard = Extract<ExportsFinding, { readonly _tag: "Wildcard" }>
+  export namespace Wildcard {
+    export interface Encoded {
+      readonly _tag: "Wildcard"
+      readonly key: string
+    }
+  }
+  export type NamesNoFile = Extract<ExportsFinding, { readonly _tag: "NamesNoFile" }>
+  export namespace NamesNoFile {
+    export interface Encoded {
+      readonly _tag: "NamesNoFile"
+      readonly key: string
+    }
+  }
+  export type Unlisted = Extract<ExportsFinding, { readonly _tag: "Unlisted" }>
+  export namespace Unlisted {
+    export interface Encoded {
+      readonly _tag: "Unlisted"
+      readonly file: string
+    }
+  }
+  export type Encoded = Exact.Encoded | Refused.Encoded | Wildcard.Encoded | NamesNoFile.Encoded | Unlisted.Encoded
+}
+
 /**
  * The line each finding prints.
  *
@@ -64,14 +106,18 @@ export const exportsSentence: (finding: ExportsFinding) => Line = ExportsFinding
  *
  * @category rules
  */
-export const exactExports = Effect.fn("Exports.exactExports")(function* () {
+export const exactExports = Effect.fn("Exports.exactExports")(function* (): Effect.fn.Return<
+  ReadonlyArray<ExportsFinding>,
+  RepoError,
+  Repo
+> {
   const repo = yield* Repo
   const root = repo.cwd
   const manifest = yield* repo.json(Manifest)(repo.join(root, "package.json"))
   const entries = R.toEntries(manifest.exports ?? {})
   const wrong = yield* Effect.forEach(
     entries,
-    Effect.fnUntraced(function* ([key, target]) {
+    Effect.fnUntraced(function* ([key, target]): Effect.fn.Return<ReadonlyArray<ExportsFinding>, never> {
       if (Str.includes("*")(key) || Str.includes("*")(String(target)))
         return A.of<ExportsFinding>(ExportsFinding.cases.Wildcard.make({ key }))
       if (!P.isString(target) || !(yield* repo.exists(repo.join(root, target))))
