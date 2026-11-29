@@ -26,7 +26,7 @@ with no pipeable signature: write `A`, `Str` and `R` (`import * as A from "effec
 
 ## What is already here: use it, do not build it
 
-Every component below is installed in `packages/ui/src/components` (`@inventory/ui`). Compose them. Never add another UI library and never
+Every component below is installed in `packages/foundation/ui-system/ui/src/components` (`@inventory/ui`). Compose them. Never add another UI library and never
 write a raw `button`, `input`, `select`, `textarea`, `label` or table.
 
 - **Layout and navigation:** sidebar, breadcrumb, tabs, navigation-menu, menubar, separator, resizable, scroll-area,
@@ -41,7 +41,7 @@ write a raw `button`, `input`, `select`, `textarea`, `label` or table.
 
 The app's own parts are in `src/web/components/app`: `AppShell` and `AppSidebar` (the frame; a new page is one line in
 `appPages`, in `AppSidebar.component.tsx`, and one branch in `src/web/Workspace.component.tsx`, and the sidebar lists
-only pages that exist) and `ThemeToggle`. The shared screen pieces are in `packages/ui/src`, each its own export of
+only pages that exist) and `ThemeToggle`. The shared screen pieces are in `packages/foundation/ui-system/ui/src`, each its own export of
 `@inventory/ui`: `PageHeader` (a page's title row), `StatusPill` (status as words and colour), `TableSearch` and
 `Code`. `TableAssistant` is the catalog's (`packages/catalog/web/src/TableAssistant.screen.tsx`). The pages to copy
 from: in `packages/catalog/web/src`, `ItemsPage.screen.tsx` (a list the server pages, with search and the assistant),
@@ -56,7 +56,7 @@ a chosen CSV or Excel file in a worker and send its rows to the server in pieces
 The rest of a screen's behaviour: `useSavedProgress` from `@inventory/review/SavedProgressHook` (a refresh loses
 nothing), `sayError` from `@inventory/client/SayError` (words for any failure), `newRequestId` from
 `@inventory/client/ApiRuntime` (one write per press), and `@inventory/ui/Skeletons`
-(`packages/ui/src/Skeletons.component.tsx`) (loading in the real boxes). Use them before writing your own.
+(`packages/foundation/ui-system/ui/src/Skeletons.component.tsx`) (loading in the real boxes). Use them before writing your own.
 
 For how a component is meant to be used, ask the shadcn tools (`mcp__shadcn`) or the `shadcn` skill before guessing
 at props. For a screen people work in all day, the `design-taste-frontend` skill has the house rules
@@ -89,7 +89,7 @@ may go without one, but a header it has is JSDoc, and its `"use client"` comes a
 - A raw element where a component exists.
 - A colour that is not a theme token: no hex values, no palette classes such as `text-red-500`.
 - An arbitrary value such as `w-[123px]`, an inline `style`, or a class name built from a variable.
-- Restyling a component from `packages/ui/src/components` beyond layout (width, margin, grid placement).
+- Restyling a component from `packages/foundation/ui-system/ui/src/components` beyond layout (width, margin, grid placement).
 
 ## What the check cannot see, and a person will
 

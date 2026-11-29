@@ -80,7 +80,7 @@ from 64 places in 35 files to 37 in 21 (the app's `package.json` from 15 to 2: `
 `telemetry.mjs` gone).
 
 Exports added: catalog-web's `./SpreadsheetXlsx` (`src/internal/spreadsheet/xlsx.ts`), `./CsvCorpus`
-(`test/csvCorpus.ts`) and `./XlsxParityCases` (`test/xlsxParityCases.ts`), as `packages/ui` exports a test file
+(`test/csvCorpus.ts`) and `./XlsxParityCases` (`test/xlsxParityCases.ts`), as `packages/foundation/ui-system/ui` exports a test file
 (`./StorageTwin`). access-host already exported `./AuthOptions` and `./TestAccounts`. `boundaries:check` passes with no
 new exception row.
 
@@ -139,7 +139,7 @@ of main:
 | --- | --- | --- |
 | The real entry, `web.main.tsx` with the four screen packages and the grid's page left out | 228 files (231 after #202) | the same files, in the same order |
 | The gallery's `JobsReview.screen.tsx`, `@inventory/review`'s `"./fixtures/*"` | 108 files (109 after #202) | the same |
-| `@inventory/review` pointed at `packages/ui` | `"@inventory/review/ReviewRegion" is not an export of @inventory/review` | the same words |
+| `@inventory/review` pointed at `packages/foundation/ui-system/ui` | `"@inventory/review/ReviewRegion" is not an export of @inventory/review` | the same words |
 | A local file that is not there | `a.tsx imports "./missing", which was not found` | the same words |
 | A package specifier its package does not export | `"@inventory/ui/NotAnExport" is not an export of @inventory/ui` | the same words |
 

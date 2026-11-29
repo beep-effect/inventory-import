@@ -448,7 +448,7 @@ layer(here)("the deploy workflow", (it) => {
             bun(),
             runs("", install),
             // The job asks what the change is, and its three steps of work run unless the answer says `run=false`.
-            runs("What the change is", askTheProfile, "always", { BASE: "${{ github.event.pull_request.base.sha }}" }),
+            runs("What the change is", askTheProfile, "always", { BASE: "HEAD^1" }),
             runs("Show the plan", showThePlan('"$STAGE"'), reached),
             runs("Stop a plan that loses the database", planGuard, reached),
             runs("Deploy the preview", 'bunx alchemy deploy --stage "$STAGE" --yes', reached)

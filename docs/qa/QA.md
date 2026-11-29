@@ -455,7 +455,7 @@ page. For comparison, the primary checkout (main, 32365048) ran on 5175 for one 
    the tab stops answering. Every Playwright call to the page times out (30 s, then 30 min). Reproduced three times,
    after a restart and on a fresh database. Paused in the debugger after 4 s: the main thread is 640+ frames deep in
    Effect's `Hash.structure` / `structureKeys` / `hashUnordered`, entered from `MutableHashMap.set` in
-   `packages/ui/src/components/stepper.tsx` (the step item's ref callback, `MutableHashMap.set(filed, element, ...)`,
+   `packages/foundation/ui-system/ui/src/components/stepper.tsx` (the step item's ref callback, `MutableHashMap.set(filed, element, ...)`,
    line 389; `triggerRef` at line 489 does the same), called from React's `commitAttachRef`. The map is keyed by
    `HTMLElement`, and Effect hashes a plain object by walking its keys, so it walks React's `__reactFiber$...`
    expando into the whole fiber tree. A renderer process sat at 94 % CPU for 33 minutes until I ended it.

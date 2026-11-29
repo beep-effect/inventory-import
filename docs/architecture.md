@@ -257,7 +257,7 @@ sign-in secret into `.dev.vars` the first time).
 
 - **The frame**: a sidebar with the organization (a picker when there are two), the pages and the signed-in person's
   menu (theme, sign-out, the test accounts), a breadcrumb in the bar beside it, and `PageHeader` for each page's
-  title row (`src/web/components/app/AppShell.component.tsx`, `AppSidebar.component.tsx`, `packages/ui/src/PageHeader.component.tsx`, `src/web/Workspace.component.tsx`).
+  title row (`src/web/components/app/AppShell.component.tsx`, `AppSidebar.component.tsx`, `packages/foundation/ui-system/ui/src/PageHeader.component.tsx`, `src/web/Workspace.component.tsx`).
   **The sidebar lists only screens that exist**: each is one line in `appPages` (`AppSidebar.component.tsx`) and one branch in
   `Workspace.component.tsx`. A screen with no use is deleted, not hidden: its page file, its branch, its line, its endpoints
   and service if nothing else uses them, and its tests. Ask Benjamin before deleting one.
@@ -326,7 +326,7 @@ apps/model/             @inventory/model-app: the model's Worker (Benjamin, 2026
                         by the site's rule (`src/Telemetry.ts`, host-05); its platform states how long receipts are
                         kept (`src/Retention.data.ts`) and how long a deploy waits for a new view (`src/BackfillWait.data.ts`).
                         Its tests call it through its own `fetch` in process; `*.slow.test.ts` needs D1.
-packages/ui/             @inventory/ui: the vendored shadcn, Dice UI and tablecn components and hooks (as published, one
+packages/foundation/ui-system/ui/             @inventory/ui: the vendored shadcn, Dice UI and tablecn components and hooks (as published, one
                         exact export each), the theme (`theme.css`, the Tailwind entry) and the shared screen pieces.
 packages/review/         @inventory/review: the review region and its saved progress.
 packages/client/         @inventory/client: the browser's seam to the API with no contract in it (the API's atoms: reads,

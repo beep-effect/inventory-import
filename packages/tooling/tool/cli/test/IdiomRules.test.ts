@@ -36,7 +36,7 @@ const sampleFiles = [
   "packages/catalog/domain/test/Imports.test.ts",
   "apps/inventory/src/web/a.spec.tsx",
   "apps/inventory/vite.config.ts",
-  "packages/ui/src/components/data-table/data-table-state.ts"
+  "packages/foundation/ui-system/ui/src/components/data-table/data-table-state.ts"
 ]
 
 const header = "/**\n * What the module is for.\n *\n * @packageDocumentation\n */\n\n"
@@ -116,7 +116,9 @@ describe("laws module-headers (I3)", () => {
   it("refuses a // header and a /* */ header in any file", () => {
     expect(headers("packages/x/src/a.ts", "// What the module is for.\nexport const a = 1\n")).toEqual([1])
     expect(headers("packages/x/test/a.test.ts", "// The tests.\nexport {}\n")).toEqual([1])
-    expect(headers("packages/ui/src/components/button.tsx", "/* A button. */\nexport {}\n")).toEqual([1])
+    expect(
+      headers("packages/foundation/ui-system/ui/src/components/button.tsx", "/* A button. */\nexport {}\n")
+    ).toEqual([1])
   })
 
   it("refuses a source module with no header, or with a JSDoc block that has no @packageDocumentation", () => {
@@ -126,7 +128,9 @@ describe("laws module-headers (I3)", () => {
 
   it("refuses a header after use client, in any file", () => {
     expect(headers("packages/x/src/a.tsx", `"use client"\n${header}export {}\n`)).toEqual([2])
-    expect(headers("packages/ui/src/components/a.tsx", `"use client"\n// A grid.\nexport {}\n`)).toEqual([2])
+    expect(
+      headers("packages/foundation/ui-system/ui/src/components/a.tsx", `"use client"\n// A grid.\nexport {}\n`)
+    ).toEqual([2])
   })
 
   it("refuses a header with no blank line after it, in any file, and passes one that ends the file (IM-2)", () => {
@@ -140,7 +144,7 @@ describe("laws module-headers (I3)", () => {
   it("lets a test, a config and a vendored component go without a header", () => {
     expect(headers("packages/x/test/a.test.ts", "export {}\n")).toEqual([])
     expect(headers("packages/x/vitest.config.ts", "/** The first export's doc. */\nexport default {}\n")).toEqual([])
-    expect(headers("packages/ui/src/hooks/use-a.ts", `"use client"\nexport {}\n`)).toEqual([])
+    expect(headers("packages/foundation/ui-system/ui/src/hooks/use-a.ts", `"use client"\nexport {}\n`)).toEqual([])
     expect(A.map(sampleFiles, isSourceModule)).toEqual([true, false, false, false, false])
   })
 })
@@ -187,7 +191,7 @@ describe("the idiom-rules laws over a repository", () => {
           "packages/x/src/a.ts":
             "// The module.\nexport const empty = (xs: ReadonlyArray<number>) => xs.length === 0\n",
           "packages/x/src/b.ts": `${header}export const has = (xs: ReadonlyArray<number>) => xs.includes(1)\n`,
-          "packages/ui/src/components/c.tsx": `${header}export const has = (xs: ReadonlyArray<number>) => xs.includes(1)\n`
+          "packages/foundation/ui-system/ui/src/components/c.tsx": `${header}export const has = (xs: ReadonlyArray<number>) => xs.includes(1)\n`
         },
         Effect.gen(function* () {
           yield* onMain()
@@ -204,7 +208,7 @@ describe("the idiom-rules laws over a repository", () => {
       expect(said.empty).toContain(`err: packages/x/src/a.ts:2  ${emptyChecksSpec.instead}`)
       expect(said.headed).toContain(`err: packages/x/src/a.ts:1  ${moduleHeadersSpec.instead}`)
       expect(said.native).toContain(`err: packages/x/src/b.ts:7  ${nativeArraysSpec.instead}`)
-      expect(A.join(said.native, "\n")).not.toContain("packages/ui/src/components/c.tsx")
+      expect(A.join(said.native, "\n")).not.toContain("packages/foundation/ui-system/ui/src/components/c.tsx")
     })
   )
 

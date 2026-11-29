@@ -63,10 +63,10 @@ Edit/Write hooks.
 
 ## Step 5, where it stands
 
-`sortTailwindcss` is in `.oxfmtrc.json` with `packages/ui/src/theme.css` as its stylesheet and `cn` and `cva` as
+`sortTailwindcss` is in `.oxfmtrc.json` with `packages/foundation/ui-system/ui/src/theme.css` as its stylesheet and `cn` and `cva` as
 functions. `bun run format:check` passes with no own file rewritten. The nine copied components it would have
 rewritten (combobox, three of the data grid, faceted, file-upload, navigation-menu, sticky-table, table) are held by
-an override that turns the option off for `packages/ui/src/components/**`. Tried on a screen and on a `cn(...)` call:
+an override that turns the option off for `packages/foundation/ui-system/ui/src/components/**`. Tried on a screen and on a `cn(...)` call:
 with two classes swapped `format:check` named the file, and `bun run format` put them back. The stylesheet's path moves
 with the kit (#205): whichever of the two merges second changes the path in `.oxfmtrc.json` and its override.
 
@@ -82,7 +82,7 @@ package's `mutants.json` names one of the 16. The option is experimental: a pull
 ## Step 7, where it stands
 
 Steps 5 and 6 merged on 2026-11-29 (#217, #221). `sortPackageJson.sortScripts` is in `.oxfmtrc.json`, and
-`bun run format` put the scripts of six manifests in order by name: the root's, the app's, `packages/ui`, the
+`bun run format` put the scripts of six manifests in order by name: the root's, the app's, the kit (`packages/foundation/ui-system/ui`), the
 catalog's domain and web, and usage's domain. Each manifest parses to the same keys and values as before. A branch
 that adds a script takes main's order with `bun run format -- <its package.json>`.
 
