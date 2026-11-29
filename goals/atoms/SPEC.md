@@ -47,7 +47,7 @@ its registry is merged by hand. PLAN.md, "The kit on atoms", has the batches.
 
 ## Acceptance
 
-- [ ] The lint (`.oxlintrc.atoms.json`) refuses the effect hooks and the state hooks in our code, held by
+- [ ] The lint (`.oxlintrc.atoms.jsonc`) refuses the effect hooks and the state hooks in our code, held by
   `bun run check`, on in every package by the end.
 - [ ] `git grep "@tanstack/react-query"` finds nothing (A2), and the lint refuses it.
 - [ ] Tests of the three rebuilds: the previous page's rows stay while the next loads; two edits in flight end with the

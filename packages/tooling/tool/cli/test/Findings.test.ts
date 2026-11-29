@@ -76,7 +76,7 @@ members<DeprecatedApisFinding>("laws deprecated-apis", DeprecatedApisFinding, de
   ],
   Loosened: [
     DeprecatedApisFinding.cases.Loosened.make({ why: 'Unexpected key with value [] at ["overrides"]' }),
-    'err: deprecated:check FAIL  .oxlintrc.deprecated-apis.json must be the one rule as an error and nothing else (no overrides, ignorePatterns or extends), so nothing was checked: Unexpected key with value [] at ["overrides"]'
+    'err: deprecated:check FAIL  .oxlintrc.deprecated-apis.jsonc must be the one rule as an error and nothing else (no overrides, ignorePatterns or extends), so nothing was checked: Unexpected key with value [] at ["overrides"]'
   ],
   Silenced: [
     DeprecatedApisFinding.cases.Silenced.make({ place: "a.ts:3", directive: "oxlint-disable-next-line" }),
