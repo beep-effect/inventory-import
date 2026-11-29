@@ -39,7 +39,7 @@ import {
 } from "../CsvOptions.schema.ts"
 import type { CsvLimits } from "../CsvOptions.schema.ts"
 import { CsvIndex, CsvRecordEnd, CsvTextSpan } from "../CsvPosition.schema.ts"
-import { CsvCell, CsvRecord, isBlankRecord } from "../CsvTable.schema.ts"
+import { CsvCell, MAX_FIELDS } from "../CsvTable.schema.ts"
 import { $CsvId } from "./identity.ts"
 
 const $I = $CsvId.create("internal/machine")
@@ -125,6 +125,13 @@ export declare namespace MachineMode {
     | AfterQuoteSpaces.Encoded
 }
 
+/** A finished cell and whether it started with a quote. */
+class FinishedCell extends S.Opaque<FinishedCell, { readonly brand: unique symbol }>()(
+  S.Struct({ text: CsvCell, quoted: S.Boolean }).pipe(
+    $I.annoteSchema("FinishedCell", { description: "A finished cell's text and quotation flag" })
+  )
+) {}
+
 const point = CsvIndex
 /** The machine's state between chunks. */
 export class MachineState extends S.Opaque<MachineState, { readonly brand: unique symbol }>()(
@@ -133,12 +140,8 @@ export class MachineState extends S.Opaque<MachineState, { readonly brand: uniqu
       S.annotateKey({ description: "Where the machine is inside a record" }),
       S.withConstructorDefault(Effect.sync(() => FieldStart.make({})))
     ),
-    cells: S.Array(CsvCell).pipe(
+    cells: S.Array(FinishedCell).pipe(
       S.annotateKey({ description: "The current record's finished cells" }),
-      S.withConstructorDefault(Effect.succeed([]))
-    ),
-    quoted: S.Array(S.Boolean).pipe(
-      S.annotateKey({ description: "Whether each finished cell was quoted" }),
       S.withConstructorDefault(Effect.succeed([]))
     ),
     field: CsvCell.pipe(
@@ -222,8 +225,7 @@ export class MachineState extends S.Opaque<MachineState, { readonly brand: uniqu
 export declare namespace MachineState {
   export interface Encoded {
     readonly mode: MachineMode.Encoded
-    readonly cells: ReadonlyArray<CsvCell.Encoded>
-    readonly quoted: ReadonlyArray<boolean>
+    readonly cells: ReadonlyArray<RawRecord.Encoded["cells"][number]>
     readonly field: CsvCell.Encoded
     readonly fieldQuoted: boolean
     readonly content: boolean
@@ -250,8 +252,9 @@ export declare namespace MachineState {
 /** A record as the machine emits it: cells, per-cell quoting and how it ended, so a lossless document can follow. */
 export class RawRecord extends S.Opaque<RawRecord, { readonly brand: unique symbol }>()(
   S.Struct({
-    cells: CsvRecord.pipe(S.annotateKey({ description: "The cells" })),
-    quoted: S.NonEmptyArray(S.Boolean).pipe(S.annotateKey({ description: "Whether each cell was quoted" })),
+    cells: S.NonEmptyArray(FinishedCell)
+      .check(S.isMaxLength(MAX_FIELDS))
+      .pipe(S.annotateKey({ description: "The cells with their quotation flags" })),
     record: CsvIndex.pipe(S.annotateKey({ description: "0-based record number" })),
     span: CsvTextSpan.pipe(S.annotateKey({ description: "Where the record is" })),
     end: CsvRecordEnd.pipe(S.annotateKey({ description: "How the record ended" }))
@@ -261,8 +264,7 @@ export class RawRecord extends S.Opaque<RawRecord, { readonly brand: unique symb
 /** `RawRecord` on the wire. */
 export declare namespace RawRecord {
   export interface Encoded {
-    readonly cells: CsvRecord.Encoded
-    readonly quoted: A.NonEmptyReadonlyArray<boolean>
+    readonly cells: A.NonEmptyReadonlyArray<{ readonly text: CsvCell.Encoded; readonly quoted: boolean }>
     readonly record: CsvIndex.Encoded
     readonly span: CsvTextSpan.Encoded
     readonly end: CsvRecordEnd.Encoded
@@ -335,8 +337,7 @@ class Run {
   readonly firstEnd: MutableRef.MutableRef<O.Option<CsvRecordEnd>>
   readonly mixedReported: MutableRef.MutableRef<boolean>
   readonly stopped: MutableRef.MutableRef<boolean>
-  readonly cells = MutableList.make<string>()
-  readonly quoted = MutableList.make<boolean>()
+  readonly cells = MutableList.make<FinishedCell>()
   readonly records = MutableList.make<RawRecord>()
   readonly diagnostics = MutableList.make<CsvDiagnostic>()
 
@@ -347,7 +348,6 @@ class Run {
     this.mode = MutableRef.make<Mode>(state.mode.mode)
     this.spaces = MutableRef.make<number>(state.mode.mode === "afterQuoteSpaces" ? state.mode.spaces : 0)
     MutableList.appendAll(this.cells, state.cells)
-    MutableList.appendAll(this.quoted, state.quoted)
     this.field = MutableRef.make<string>(state.field)
     this.fieldQuoted = MutableRef.make<boolean>(state.fieldQuoted)
     this.content = MutableRef.make<boolean>(state.content)
@@ -379,7 +379,6 @@ class Run {
       state: MachineState.make({
         mode,
         cells: MutableList.toArray(this.cells),
-        quoted: MutableList.toArray(this.quoted),
         field: this.field.current,
         fieldQuoted: this.fieldQuoted.current,
         content: this.content.current,
@@ -445,8 +444,7 @@ class Run {
 
   endField(): void {
     const cell = applyTrim(this.config.trim, this.field.current, this.fieldQuoted.current)
-    MutableList.append(this.cells, cell)
-    MutableList.append(this.quoted, this.fieldQuoted.current)
+    MutableList.append(this.cells, FinishedCell.make({ text: cell, quoted: this.fieldQuoted.current }))
     this.field.current = ""
     this.fieldQuoted.current = false
     this.mode.current = "fieldStart"
@@ -461,7 +459,6 @@ class Run {
     if (this.mode.current !== "fieldStart" || this.cells.length === 0 || this.content.current) this.endField()
     if (this.stopped.current) return
     const cells = MutableList.takeAll(this.cells)
-    const quoted = MutableList.takeAll(this.quoted)
     const recordIndex = this.record.current
     const span = this.span(
       this.recordOffset.current,
@@ -488,28 +485,24 @@ class Run {
         }
       })
     }
-    const [head, ...rest] = cells
-    const [quotedHead, ...quotedRest] = quoted
-    if (head === undefined || quotedHead === undefined) return
-    const record: [string, ...Array<string>] = [head, ...rest]
-    if (this.config.blankLines === "skip" && !quotedHead && isBlankRecord(record)) return
-    const flags: [boolean, ...Array<boolean>] = [quotedHead, ...quotedRest]
+    if (!A.isArrayNonEmpty(cells)) return
+    if (this.config.blankLines === "skip" && cells.length === 1 && !cells[0].quoted && Str.isEmpty(cells[0].text))
+      return
     O.match(this.width.current, {
       onNone: () => {
-        this.width.current = O.some(record.length)
+        this.width.current = O.some(cells.length)
       },
       onSome: (width) => {
-        if (record.length !== width) {
+        if (cells.length !== width) {
           this.report(
             judgeRagged(
               this.config.ragged,
-              RaggedRecord.make({ at: span, record: recordIndex, expected: width, actual: record.length })
+              RaggedRecord.make({ at: span, record: recordIndex, expected: width, actual: cells.length })
             )
           )
           if (this.config.ragged === "pad") {
-            while (record.length < width) {
-              record.push("")
-              flags.push(false)
+            while (cells.length < width) {
+              cells.push(FinishedCell.make({ text: "", quoted: false }))
             }
           }
         }
@@ -522,7 +515,7 @@ class Run {
       this.limit("records", maxRecords, span)
       return
     }
-    MutableList.append(this.records, RawRecord.make({ cells: record, quoted: flags, record: recordIndex, span, end }))
+    MutableList.append(this.records, RawRecord.make({ cells, record: recordIndex, span, end }))
   }
 
   startRecordIfNeeded(): void {
@@ -534,13 +527,8 @@ class Run {
     }
   }
 
-  quoteFinding(kind: "stray" | "after"): void {
-    const at = this.here(1)
-    const field = this.cells.length
-    const finding =
-      kind === "stray"
-        ? StrayQuote.make({ at, record: this.record.current, field })
-        : TextAfterClosingQuote.make({ at, record: this.record.current, field })
+  quoteFinding(schema: typeof StrayQuote | typeof TextAfterClosingQuote): void {
+    const finding = schema.make({ at: this.here(1), record: this.record.current, field: this.cells.length })
     this.report(judgeQuote(this.config.quotes, finding))
   }
 
@@ -621,7 +609,7 @@ class Run {
       return i + 1
     }
     if (c === '"') {
-      this.quoteFinding("stray")
+      this.quoteFinding(StrayQuote)
       if (this.stopped.current) return i
       this.field.current += '"'
       this.advance(1)
@@ -701,7 +689,7 @@ class Run {
       this.advance(1)
       return i + 1
     }
-    this.quoteFinding("after")
+    this.quoteFinding(TextAfterClosingQuote)
     if (this.stopped.current) return i
     this.field.current += '"'
     this.mode.current = "quoted"
@@ -719,7 +707,7 @@ class Run {
     }
     if (c === delimiter || c === "\r" || c === "\n") {
       if (this.config.quotes === "strict") {
-        this.quoteFinding("after")
+        this.quoteFinding(TextAfterClosingQuote)
         return i
       }
       if (c === delimiter) {
@@ -730,7 +718,7 @@ class Run {
       this.mode.current = "unquoted"
       return i
     }
-    this.quoteFinding("after")
+    this.quoteFinding(TextAfterClosingQuote)
     if (this.stopped.current) return i
     this.field.current += `"${Str.repeat(this.spaces.current)(" ")}`
     this.spaces.current = 0
@@ -759,7 +747,7 @@ class Run {
       return
     }
     if (this.mode.current === "afterQuoteSpaces" && this.config.quotes === "strict") {
-      this.quoteFinding("after")
+      this.quoteFinding(TextAfterClosingQuote)
       return
     }
     if (this.content.current) this.endRecord("EndOfInput")

@@ -10,8 +10,6 @@
  *
  * @packageDocumentation
  */
-import { $CsvId } from "./internal/identity.ts"
-const $I = $CsvId.create("Csv.codec")
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as ByteSize from "effect/ByteSize"
@@ -63,9 +61,11 @@ import type { CsvDelimiterFound, CsvEncodingFound } from "./CsvRead.schema.ts"
 import { recordEndText } from "./CsvPosition.schema.ts"
 import { CsvRecordSlice, CsvTable } from "./CsvTable.schema.ts"
 import type { CsvRecord } from "./CsvTable.schema.ts"
-import { bomOf, decodeBytes, encodeUtf8, firstInvalidUtf8 } from "./internal/encoding.ts"
+import { bomOf, decodeBytes, encodeUtf8, firstInvalidUtf8, WindowBuffer } from "./internal/encoding.ts"
 import { emptyHeaderCell, toHeaderRows } from "./internal/header.ts"
 import type { HeaderRow } from "./internal/header.ts"
+import { readSchemas } from "./internal/read.ts"
+import type { Decoded, Prepared, Ran } from "./internal/read.ts"
 import { end, MachineState, push, MachineConfig } from "./internal/machine.ts"
 import type { RawRecord, Step } from "./internal/machine.ts"
 import { SNIFF_WINDOW, sniffDelimiter } from "./internal/sniff.ts"
@@ -74,24 +74,11 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 // ── reading ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-const SepLineMatch = S.Tuple([
-  S.String.annotateKey({ description: "The complete Excel separator hint" }),
-  CsvDelimiter.annotateKey({ description: "The delimiter declared by the hint" }),
-  S.String.annotateKey({ description: "The hint's line ending" })
-]).pipe($I.annoteSchema("SepLineMatch", { description: "An Excel separator hint with a supported delimiter" }))
-
 const isFixedDelimiter = CsvDelimiterChoice.isAnyOf(["fixed"])
 const isDetectDelimiter = CsvDelimiterChoice.isAnyOf(["detect"])
 const isFixedEncoding = CsvEncodingChoice.isAnyOf(["fixed"])
 
 const sepLine = /^sep=([^\r\n])(\r\n|\n|\r)/
-
-interface Prepared {
-  readonly text: string
-  readonly bom: boolean
-  readonly delimiter: CsvDelimiterFound
-  readonly config: MachineConfig
-}
 
 /** Strips a BOM, honours a `sep=` line when asked, and settles the delimiter. */
 const prepare: {
@@ -101,7 +88,7 @@ const prepare: {
   const bom = Str.startsWith("﻿")(input)
   const unmarked = bom ? Str.slice(1)(input) : input
   const sep = options.excelSepHint
-    ? O.flatMap(O.fromNullishOr(sepLine.exec(unmarked)), S.decodeUnknownOption(SepLineMatch))
+    ? O.flatMap(O.fromNullishOr(sepLine.exec(unmarked)), S.decodeUnknownOption(readSchemas.SepLineMatch))
     : O.none()
   const text = O.match(sep, { onNone: () => unmarked, onSome: (match) => Str.slice(match[0].length)(unmarked) })
   const delimiter: CsvDelimiterFound = O.match(sep, {
@@ -121,25 +108,20 @@ const prepare: {
             }
           )
   })
-  return {
+  return readSchemas.Prepared.make({
     text,
     bom,
     delimiter,
     config: MachineConfig.make({ ...options, delimiter: delimiter.delimiter })
-  }
+  })
 })
-
-interface Ran {
-  readonly records: ReadonlyArray<RawRecord>
-  readonly diagnostics: ReadonlyArray<CsvDiagnostic>
-}
 
 /** Runs the machine over the text in pieces, telling `onPiece` how many records and characters are done. */
 const run = (
   text: string,
   config: MachineConfig,
   pieceChars: number,
-  onPiece: (records: number, charsRead: number) => void
+  onPiece: (records: number, charsRead: number, charsTotal: number) => void
 ): Ran => {
   const records: Array<RawRecord> = []
   const diagnostics: Array<CsvDiagnostic> = []
@@ -154,11 +136,11 @@ const run = (
     const next = Math.min(text.length, at + pieceChars)
     state = collect(push(state, Str.slice(at, next)(text), config))
     at = next
-    if (at < text.length) onPiece(records.length, at)
+    if (at < text.length) onPiece(records.length, at, text.length)
   }
   if (!state.stopped) collect(end(state, config))
-  onPiece(records.length, text.length)
-  return { records, diagnostics }
+  onPiece(records.length, text.length, text.length)
+  return readSchemas.Ran.make({ records, diagnostics })
 }
 
 const isFatal = CsvDiagnostic.isAnyOf(["fatal"])
@@ -179,7 +161,7 @@ const finish = (
   const warnings = warningsOf(ran.diagnostics)
   return Result.succeed(
     CsvRead.make({
-      table: CsvTable.make({ records: A.map(ran.records, (record) => record.cells) }),
+      table: CsvTable.make({ records: A.map(ran.records, (record) => A.map(record.cells, (cell) => cell.text)) }),
       delimiter: prepared.delimiter,
       source: source(prepared.bom),
       ...(A.isReadonlyArrayNonEmpty(warnings) ? { outcome: CsvNoted.make({ warnings }) } : {})
@@ -188,11 +170,6 @@ const finish = (
 }
 
 const noProgress = (): void => {}
-
-interface Decoded {
-  readonly text: string
-  readonly encoding: CsvEncodingFound
-}
 
 const fatal = (finding: InvalidUtf8 | TooManyBytes): CsvParseError =>
   CsvParseError.make({ diagnostics: [CsvFatal.make({ finding })] })
@@ -203,43 +180,36 @@ const decodeInput = (bytes: Uint8Array, options: ReadOptions): Result.Result<Dec
   if (ByteSize.isGreaterThan(size, options.limits.maxInputBytes)) {
     return Result.fail(fatal(TooManyBytes.make({ maximum: options.limits.maxInputBytes, actual: size })))
   }
+  let found: CsvEncodingFound
   if (isFixedEncoding(options.encoding)) {
     const encoding = options.encoding.encoding
     if (encoding === "utf-8") {
       const invalid = firstInvalidUtf8(bytes)
       if (O.isSome(invalid)) return Result.fail(fatal(InvalidUtf8.make({ byteOffset: invalid.value })))
     }
-    const bom = O.isSome(bomOf(bytes))
-    return Result.succeed({
-      text: decodeBytes({ bytes, encoding }),
-      encoding: CsvEncodingGiven.make({ encoding, bom })
-    })
+    found = CsvEncodingGiven.make({ encoding, bom: O.isSome(bomOf(bytes)) })
+  } else {
+    const mark = bomOf(bytes)
+    if (O.isSome(mark) && mark.value !== "utf-8") {
+      found = CsvEncodingFromBom.make({ encoding: mark.value })
+    } else {
+      const invalid = firstInvalidUtf8(bytes)
+      found = O.match(invalid, {
+        onSome: (firstInvalidByte) => CsvEncodingFallback.make({ firstInvalidByte }),
+        onNone: () => (O.isSome(mark) ? CsvEncodingFromBom.make({ encoding: "utf-8" }) : CsvEncodingValidUtf8.make({}))
+      })
+    }
   }
-  const mark = bomOf(bytes)
-  if (O.isSome(mark) && mark.value !== "utf-8") {
-    return Result.succeed({
-      text: decodeBytes({ bytes, encoding: mark.value }),
-      encoding: CsvEncodingFromBom.make({ encoding: mark.value })
-    })
-  }
-  const invalid = firstInvalidUtf8(bytes)
-  if (O.isSome(invalid)) {
-    return Result.succeed({
-      text: decodeBytes({ bytes, encoding: "windows-1252" }),
-      encoding: CsvEncodingFallback.make({ firstInvalidByte: invalid.value })
-    })
-  }
-  return Result.succeed({
-    text: decodeBytes({ bytes, encoding: "utf-8" }),
-    encoding: O.isSome(mark) ? CsvEncodingFromBom.make({ encoding: "utf-8" }) : CsvEncodingValidUtf8.make({})
-  })
+  return Result.succeed(
+    readSchemas.Decoded.make({ text: decodeBytes({ bytes, encoding: found.encoding }), encoding: found })
+  )
 }
 
 const readText = (
   text: string,
   options: ReadOptions,
   pieceChars: number,
-  onPiece: (records: number, charsRead: number) => void
+  onPiece: (records: number, charsRead: number, charsTotal: number) => void
 ): Result.Result<CsvRead, CsvParseError> => {
   const prepared = prepare(text, options)
   return finish(prepared, run(prepared.text, prepared.config, pieceChars, onPiece), (bom) => CsvFromText.make({ bom }))
@@ -249,7 +219,7 @@ const readBytes = (
   bytes: Uint8Array,
   options: ReadOptions,
   pieceChars: number,
-  onPiece: (records: number, charsRead: number) => void
+  onPiece: (records: number, charsRead: number, charsTotal: number) => void
 ): Result.Result<CsvRead, CsvParseError> =>
   Result.flatMap(decodeInput(bytes, options), (decoded) => {
     const prepared = prepare(decoded.text, options)
@@ -326,7 +296,12 @@ const isParseError = S.is(CsvParseError)
 const slicesOf = (step: Step): ReadonlyArray<Emitted> => {
   const fatals = fatalsOf(step.diagnostics)
   const slices = A.map(step.records, (record) =>
-    CsvRecordSlice.make({ cells: record.cells, record: record.record, span: record.span, end: record.end })
+    CsvRecordSlice.make({
+      cells: A.map(record.cells, (cell) => cell.text),
+      record: record.record,
+      span: record.span,
+      end: record.end
+    })
   )
   const out: Array<Emitted> = []
   if (A.isReadonlyArrayNonEmpty(slices)) out.push(slices)
@@ -393,7 +368,17 @@ export const BytesPending = BytesPendingTag.mapMembers(
     () =>
       S.Struct({
         phase: S.tag(BytesPendingTag.Enum.window),
-        bytes: S.Uint8Array
+        buffer: S.instanceOf(WindowBuffer, {
+          toCodecArbitrary: () =>
+            S.link<WindowBuffer>()(S.Uint8Array, {
+              decode: SchemaGetter.transform((bytes) => {
+                const buffer = new WindowBuffer()
+                buffer.append(bytes)
+                return buffer
+              }),
+              encode: SchemaGetter.transform((buffer) => buffer.assemble())
+            })
+        })
       }),
     () =>
       S.Struct({
@@ -482,8 +467,9 @@ const stepBytes = (
     ],
     utf8: (pending) => utf8Step(pending.carry, pending.at, chunk),
     window: (pending): readonly [BytesPending, ReadonlyArray<Text>] => {
-      const bytes = concatBytes(pending.bytes, chunk)
+      pending.buffer.append(chunk)
       if (isFixedEncoding(options.encoding)) {
+        const bytes = pending.buffer.assemble()
         const encoding = options.encoding.encoding
         if (encoding === "utf-8") {
           const body = O.isSome(bomOf(bytes)) ? bytes.subarray(3) : bytes
@@ -492,9 +478,9 @@ const stepBytes = (
         const decoder = new TextDecoder(encoding)
         return [{ phase: "fixed", decoder }, [decoder.decode(bytes, { stream: true })]]
       }
-      return ByteSize.isGreaterThanOrEqualTo(ByteSize.bytes(BigInt(bytes.length)), options.encoding.window)
-        ? decideWindow(bytes)
-        : [{ phase: "window", bytes }, []]
+      return ByteSize.isGreaterThanOrEqualTo(ByteSize.bytes(BigInt(pending.buffer.length)), options.encoding.window)
+        ? decideWindow(pending.buffer.assemble())
+        : [pending, []]
     }
   })
 
@@ -504,7 +490,7 @@ const haltBytes = (pending: BytesPending): ReadonlyArray<Text> =>
     utf8: (pending): ReadonlyArray<Text> =>
       pending.carry.byteLength > 0 ? [fatal(InvalidUtf8.make({ byteOffset: pending.at }))] : [],
     window: (pending): ReadonlyArray<Text> => {
-      const [next, texts] = decideWindow(pending.bytes)
+      const [next, texts] = decideWindow(pending.buffer.assemble())
       return [...texts, ...haltBytes(next)]
     }
   })
@@ -521,7 +507,7 @@ const bytesToText = <IE, Done>(
 > =>
   Channel.identity<A.NonEmptyReadonlyArray<Uint8Array>, IE, Done>().pipe(
     Channel.mapAccum(
-      (): BytesPending => ({ phase: "window", bytes: new Uint8Array(0) }),
+      (): BytesPending => ({ phase: "window", buffer: new WindowBuffer() }),
       (pending, chunks: A.NonEmptyReadonlyArray<Uint8Array>): readonly [BytesPending, ReadonlyArray<Text>] => {
         const outputs = MutableList.make<Text>()
         const nextPending = A.reduce(chunks, pending, (state, chunk) => {
@@ -613,18 +599,9 @@ export class Csv {
       readonly onPiece: (records: number, charsRead: number, charsTotal: number) => void
     }
   ): Result.Result<CsvRead, CsvParseError> {
-    let total = 0
-    return Result.flatMap(decodeInput(bytes, progress.options), (decoded) => {
-      const prepared = prepare(decoded.text, progress.options)
-      total = prepared.text.length
-      return finish(
-        prepared,
-        run(prepared.text, prepared.config, Math.max(1, progress.pieceChars), (records, read) =>
-          progress.onPiece(records, read, total)
-        ),
-        () => CsvFromBytes.make({ encoding: decoded.encoding, bytes: ByteSize.bytes(BigInt(bytes.length)) })
-      )
-    })
+    return readBytes(bytes, progress.options, Math.max(1, progress.pieceChars), (records, read, total) =>
+      progress.onPiece(records, read, total)
+    )
   }
 
   /** Writes a table as canonical CSV text. Total: every table has a spelling. */

@@ -49,6 +49,31 @@ describe("hostile input", () => {
       })
     )
   })
+  it("counts only emitted records against the record cap when blank lines are skipped", () => {
+    const options = CsvReadOptions.make({
+      delimiter: CsvFixedDelimiter.make({ delimiter: "," }),
+      blankLines: "skip",
+      limits: CsvLimits.make({ maxRecords: 2 })
+    })
+    const atCap = "\na,b\n\nc,d\n"
+    assertSuccess(
+      Result.map(Csv.parseResult(atCap, options), (read) => read.table.records),
+      [
+        ["a", "b"],
+        ["c", "d"]
+      ]
+    )
+    assertFinding(
+      atCap + "e,f",
+      options,
+      LimitExceeded.make({
+        limit: "records",
+        maximum: 2,
+        at: CsvTextSpan.make({ offset: 10, length: 3, line: 4, character: 0 })
+      })
+    )
+  })
+
   it("an unclosed quote at the start of a large file names where it opened", () => {
     assertFinding(
       `"${Str.repeat(200_000)("a,b\n")}`,
@@ -84,6 +109,10 @@ describe("hostile input", () => {
     assertFailure(
       Result.mapError(over, (error) => error.diagnostics),
       [CsvFatal.make({ finding: TooManyBytes.make({ maximum, actual: ByteSize.bytes(3n) }) })]
+    )
+    assertFailure(
+      Result.mapError(over, (error) => error.message),
+      "CSV parse failed: the input has 3 bytes, over the cap of 2"
     )
   })
 

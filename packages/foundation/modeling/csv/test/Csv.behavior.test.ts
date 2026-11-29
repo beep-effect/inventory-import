@@ -51,6 +51,7 @@ import * as Effect from "effect/Effect"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 import * as Stream from "effect/Stream"
 import { toHeaderRows } from "../src/internal/header.ts"
 import { $CsvId } from "../src/internal/identity.ts"
@@ -239,6 +240,16 @@ describe("delimiter selection", () => {
       const disabled = yield* Csv.parse("sep=;\na;b\nc;d", fixed)
       expect(disabled.table.records).toEqual([["sep=;"], ["a;b"], ["c;d"]])
       expect(disabled.delimiter).toEqual(CsvDelimiterGiven.make({ delimiter: "," }))
+    })
+  )
+
+  it.effect(
+    "ranks delimiters from the first ten records",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, CsvParseError> {
+      const options = CsvReadOptions.make({ delimiter: CsvDetectDelimiter.make({ candidates: [";", ","] }) })
+      const read = yield* Csv.parse(Str.repeat(10)("a,b;c\n") + "a,b;c;d", options)
+      expect(read.delimiter).toEqual(CsvDelimiterDetected.make({ delimiter: ";" }))
+      expect(read.table.records[10]).toEqual(["a,b", "c", "d"])
     })
   )
 
@@ -581,14 +592,25 @@ describe("decodeSchema", () => {
         [CsvFatal.make({ finding: DuplicateHeader.make({ name: "SKU", field: 1, firstField: 0 }) })]
       )
       assertFailure(
-        Result.mapError(badQty, (error) => (S.isSchemaError(error) ? "schema error" : error)),
-        "schema error"
+        Result.mapError(badQty, (error) => (S.isSchemaError(error) ? error.message : error)),
+        'Expected a finite number\n  at [0]["Qty"]'
       )
     })
   )
 })
 
 describe("canonical writing", () => {
+  it("quotes a leading U+FEFF that belongs to the first cell", () => {
+    const table = CsvTable.make({ records: [["\uFEFFSKU"]] })
+    const write = CsvWriteOptions.make({ quoteStyle: "minimal", bom: false, finalTerminator: false })
+    const text = Csv.stringify(table, write)
+    expect(text).toBe('"\uFEFFSKU"')
+    assertSuccess(
+      Result.map(Csv.parseResult(text, fixed), (read) => read.table.records),
+      [["\uFEFFSKU"]]
+    )
+  })
+
   it("guards each formula prefix only in apostrophe mode", () => {
     const apostrophe = CsvWriteOptions.make({ formulaGuard: "apostrophe", finalTerminator: false })
     const none = CsvWriteOptions.make({ formulaGuard: "none", finalTerminator: false })

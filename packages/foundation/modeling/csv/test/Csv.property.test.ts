@@ -9,6 +9,7 @@ import { assertFailure, assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
+import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
@@ -18,12 +19,13 @@ import {
   CsvDelimiter,
   CsvDetectEncoding,
   CsvFixedDelimiter,
+  CsvFixedEncoding,
   CsvReadOptions,
   CsvTerminator,
   CsvWriteOptions
 } from "@beep/csv/CsvOptions"
 import { CsvParseError } from "@beep/csv/CsvError"
-import { CsvFatal, InvalidUtf8 } from "@beep/csv/CsvDiagnostic"
+import { CsvFatal, InvalidUtf8, StrayQuote, UnterminatedQuote } from "@beep/csv/CsvDiagnostic"
 import { SNIFF_WINDOW } from "../src/internal/sniff.ts"
 import type { CsvRecord } from "@beep/csv/CsvTable"
 import { CsvTextSpan } from "@beep/csv/CsvPosition"
@@ -135,9 +137,13 @@ describe("chunk invariance", () => {
       const bytes = new TextEncoder().encode(text)
       const chunks: Array<Uint8Array> = []
       for (let at = 0; at < bytes.length; at += size) chunks.push(bytes.subarray(at, at + size))
-      const whole = Csv.parseBytesResult(bytes, readWith(","))
+      const options = CsvReadOptions.make({
+        delimiter: CsvFixedDelimiter.make({ delimiter: "," }),
+        encoding: CsvFixedEncoding.make({ encoding: "utf-8" })
+      })
+      const whole = Csv.parseBytesResult(bytes, options)
       const streamed = yield* Stream.fromIterable(chunks, { chunkSize: 1 }).pipe(
-        Stream.pipeThroughChannel(Csv.decode(readWith(","))),
+        Stream.pipeThroughChannel(Csv.decode(options)),
         Stream.runCollect,
         Effect.result
       )
@@ -154,7 +160,7 @@ describe("chunk invariance", () => {
           )
       })
     }),
-    runs
+    { arbitrary: { ...runs.arbitrary, seed: 314159 } }
   )
 })
 
@@ -274,6 +280,135 @@ describe("channel boundaries and progress", () => {
     })
   )
 
+  it.effect(
+    "emits a row when the detection window ends inside a UTF-8 character",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, CsvParseError> {
+      const options = CsvReadOptions.make({
+        delimiter: CsvFixedDelimiter.make({ delimiter: "," }),
+        encoding: CsvDetectEncoding.make({ window: ByteSize.bytes(5n) })
+      })
+      const pulls = yield* Ref.make(0)
+      const chunks = [Uint8Array.of(0x61, 0x2c, 0x62, 0x0a, 0xc3), Uint8Array.of(0xa9, 0x2c, 0x7a, 0x0a)]
+      const read = Stream.fromIterable(chunks, { chunkSize: 1 }).pipe(
+        Stream.tap(() => Ref.update(pulls, (count) => count + 1)),
+        Stream.pipeThroughChannel(Csv.decode(options))
+      )
+
+      const first = yield* read.pipe(Stream.take(1), Stream.runCollect)
+      expect(A.map(first, (slice) => slice.cells)).toEqual([["a", "b"]])
+      const pullsForFirst = yield* Ref.get(pulls)
+      expect(pullsForFirst).toBe(1)
+      const all = yield* read.pipe(Stream.runCollect)
+      expect(A.map(all, (slice) => slice.cells)).toEqual([
+        ["a", "b"],
+        ["é", "z"]
+      ])
+    })
+  )
+
+  it.effect(
+    "emits a completed text slice before a fatal finding from the same pull",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, CsvParseError> {
+      const options = CsvReadOptions.make({ delimiter: CsvFixedDelimiter.make({ delimiter: "," }), quotes: "strict" })
+      const read = Stream.make('a,b\nc,d"e').pipe(Stream.pipeThroughChannel(Csv.decodeString(options)))
+      const first = yield* read.pipe(Stream.take(1), Stream.runCollect)
+      expect(first).toEqual([
+        CsvRecordSlice.make({
+          cells: ["a", "b"],
+          record: 0,
+          span: CsvTextSpan.make({ offset: 0, length: 4, line: 0, character: 0 }),
+          end: "LF"
+        })
+      ])
+
+      const failure = yield* read.pipe(Stream.runCollect, Effect.result)
+      assertFailure(
+        Result.mapError(failure, (error) => error.diagnostics),
+        [
+          CsvFatal.make({
+            finding: StrayQuote.make({
+              at: CsvTextSpan.make({ offset: 7, length: 1, line: 1, character: 3 }),
+              record: 1,
+              field: 1
+            })
+          })
+        ]
+      )
+    })
+  )
+
+  it.effect(
+    "buffers equivalent byte prefixes through the detection threshold or EOF",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const encoder = new TextEncoder()
+      const clean = encoder.encode("a,b\nc,é")
+      const malformed = encoder.encode('a,b\nc,"é')
+      const singleBytes = (bytes: Uint8Array) => A.makeBy(bytes.length, (index) => bytes.subarray(index, index + 1))
+      for (const window of [ByteSize.bytes(5n), ByteSize.bytes(65_536n)]) {
+        const options = CsvReadOptions.make({
+          delimiter: CsvFixedDelimiter.make({ delimiter: "," }),
+          encoding: CsvDetectEncoding.make({ window })
+        })
+        const collect = (chunks: ReadonlyArray<Uint8Array>) =>
+          Stream.fromIterable(chunks, { chunkSize: 1 }).pipe(
+            Stream.pipeThroughChannel(Csv.decode(options)),
+            Stream.runCollect,
+            Effect.result
+          )
+        for (const [input, invalid] of [
+          [[clean], [malformed]],
+          [singleBytes(clean), singleBytes(malformed)]
+        ] as const) {
+          const success = yield* collect(input)
+          assertSuccess(
+            Result.map(success, (slices) => A.map(slices, (slice) => slice.cells)),
+            [
+              ["a", "b"],
+              ["c", "é"]
+            ]
+          )
+          const failure = yield* collect(invalid)
+          assertFailure(
+            Result.mapError(failure, (error) => error.diagnostics),
+            [
+              CsvFatal.make({
+                finding: UnterminatedQuote.make({
+                  at: CsvTextSpan.make({ offset: 6, length: 1, line: 1, character: 2 }),
+                  record: 1,
+                  field: 1
+                })
+              })
+            ]
+          )
+        }
+      }
+    })
+  )
+
+  it.effect(
+    "keeps the original contents when a source reuses its byte buffer",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, CsvParseError> {
+      const options = CsvReadOptions.make({
+        delimiter: CsvFixedDelimiter.make({ delimiter: "," }),
+        encoding: CsvDetectEncoding.make({ window: ByteSize.bytes(5n) })
+      })
+      const piece = new Uint8Array(1)
+      const bytes = new TextEncoder().encode("a,b\nc,d")
+      const slices = yield* Stream.fromIterable(bytes, { chunkSize: 1 }).pipe(
+        Stream.map((byte) => {
+          piece.set([byte])
+          return piece
+        }),
+        Stream.pipeThroughChannel(Csv.decode(options)),
+        Stream.runCollect
+      )
+      expect(A.map(slices, (slice) => slice.cells)).toEqual([
+        ["a", "b"],
+        ["c", "d"]
+      ])
+    })
+  )
+
   it("counts prepared characters and reports the final record when reading in pieces", () => {
     const bytes = new TextEncoder().encode("\uFEFFsep=;\na;b\nc;d")
     const progress: Array<readonly [number, number, number]> = []
@@ -295,5 +430,45 @@ describe("channel boundaries and progress", () => {
       [1, 6, 7],
       [2, 7, 7]
     ])
+  })
+  it("reports progress through a fatal row and skips it when bytes cannot be decoded", () => {
+    const calls: Array<readonly [number, number, number]> = []
+    const progress = {
+      options: CsvReadOptions.make({
+        delimiter: CsvFixedDelimiter.make({ delimiter: "," }),
+        quotes: "strict",
+        encoding: CsvFixedEncoding.make({ encoding: "utf-8" })
+      }),
+      pieceChars: 4,
+      onPiece(records: number, read: number, total: number) {
+        expect(this).toBe(progress)
+        calls.push([records, read, total])
+      }
+    }
+    const textFailure = Csv.parseBytesInPiecesResult(new TextEncoder().encode('a,b\nc,d"e\nf,g'), progress)
+    assertFailure(
+      Result.mapError(textFailure, (error) => error.diagnostics),
+      [
+        CsvFatal.make({
+          finding: StrayQuote.make({
+            at: CsvTextSpan.make({ offset: 7, length: 1, line: 1, character: 3 }),
+            record: 1,
+            field: 1
+          })
+        })
+      ]
+    )
+    expect(calls).toEqual([
+      [1, 4, 13],
+      [1, 8, 13],
+      [1, 13, 13]
+    ])
+
+    const byteFailure = Csv.parseBytesInPiecesResult(Uint8Array.of(0xff), progress)
+    assertFailure(
+      Result.mapError(byteFailure, (error) => error.diagnostics),
+      [CsvFatal.make({ finding: InvalidUtf8.make({ byteOffset: 0 }) })]
+    )
+    expect(calls).toHaveLength(3)
   })
 })

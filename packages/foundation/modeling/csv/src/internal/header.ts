@@ -18,11 +18,13 @@ import type { CsvRecord } from "../CsvTable.schema.ts"
 import { $CsvId } from "./identity.ts"
 
 const $I = $CsvId.create("internal/header")
+/** A heading that can name a cell in the header view. */
 const Heading = S.NonEmptyString.pipe($I.annoteSchema("Heading", { description: "A nonempty CSV column heading" }))
 const decodeHeading = S.decodeUnknownOption(Heading)
 
 const emptyCell = Effect.succeed("")
 
+/** A cell read from a potentially sparse written row. */
 class CsvWrittenCell extends S.Opaque<CsvWrittenCell, { readonly brand: unique symbol }>()(
   S.Struct({
     text: S.String.pipe(
@@ -32,6 +34,9 @@ class CsvWrittenCell extends S.Opaque<CsvWrittenCell, { readonly brand: unique s
     )
   }).pipe($I.annoteSchema("CsvWrittenCell", { description: "A cell in a potentially sparse CSV header row" }))
 ) {}
+
+/** Schemas for heading validation and sparse written cells. */
+export const headerSchemas = { Heading, CsvWrittenCell }
 
 /** The schema's text for an omitted cell in either header projection. */
 export const emptyHeaderCell = CsvWrittenCell.make({}).text

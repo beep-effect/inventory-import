@@ -16,6 +16,7 @@ import * as Tuple from "effect/Tuple"
 import { CsvDiagnostic, RaggedRecord, StrayQuote, TextAfterClosingQuote } from "./CsvDiagnostic.schema.ts"
 import { CsvRecordEnd, MAX_TEXT_UNITS } from "./CsvPosition.schema.ts"
 import { MAX_FIELDS } from "./CsvTable.schema.ts"
+import { formulaSchemas } from "./internal/formula.ts"
 import { $CsvId } from "./internal/identity.ts"
 
 const $I = $CsvId.create("CsvOptions")
@@ -516,11 +517,7 @@ export declare namespace CsvFormulaGuard {
   export type Encoded = "none" | "apostrophe"
 }
 
-const CsvFormulaCell = S.String.check(S.isPattern(/^[=+\-@\t\r]/)).pipe(
-  S.brand("CsvFormulaCell"),
-  $I.annoteSchema("CsvFormulaCell", { description: "Cell text starting with a spreadsheet formula prefix" })
-)
-const isFormulaCell = S.is(CsvFormulaCell)
+const isFormulaCell = S.is(formulaSchemas.CsvFormulaCell)
 
 /**
  * A cell after the formula guard: `apostrophe` prefixes `'` to a cell starting with `=`, `+`, `-`, `@`, tab or

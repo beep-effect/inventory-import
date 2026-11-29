@@ -5,6 +5,8 @@
  *
  * @packageDocumentation
  */
+import * as Chunk from "effect/Chunk"
+import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import type { CsvEncodingName } from "../CsvOptions.schema.ts"
 import type { CsvEncodingFromBom } from "../CsvRead.schema.ts"
@@ -60,3 +62,29 @@ const encoder = new TextEncoder()
 
 /** UTF-8 bytes of a text. */
 export const encodeUtf8 = (text: string): Uint8Array => encoder.encode(text)
+
+/** Owns the pieces held until the byte channel chooses an encoding. */
+export class WindowBuffer {
+  private readonly pieces = MutableRef.make(Chunk.empty<Uint8Array>())
+  private readonly byteCount = MutableRef.make(0)
+
+  get length(): number {
+    return this.byteCount.current
+  }
+
+  append(piece: Uint8Array): void {
+    if (piece.byteLength === 0) return
+    this.pieces.current = Chunk.append(this.pieces.current, new Uint8Array(piece))
+    this.byteCount.current += piece.length
+  }
+
+  assemble(): Uint8Array {
+    const bytes = new Uint8Array(this.length)
+    let at = 0
+    for (const piece of this.pieces.current) {
+      bytes.set(piece, at)
+      at += piece.length
+    }
+    return bytes
+  }
+}
