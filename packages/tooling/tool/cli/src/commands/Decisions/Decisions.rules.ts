@@ -88,10 +88,75 @@ export interface Entry {
   readonly body: ReadonlyArray<string>
 }
 
-/** What was added to a log: whole entries, and the first added line that belongs to none, when there is one. */
+/**
+ * What was added to a log: whole entries, the rows added to a table above them, and the first added line that is
+ * neither, when there is one.
+ */
 export interface Added {
   readonly entries: ReadonlyArray<Entry>
+  readonly rows: ReadonlyArray<string>
   readonly stray: O.Option<string>
+}
+
+/** Whether the line is a row of a table, its heading and the rule under it included. */
+const isRow = (line: string): boolean => Str.startsWith("|")(Str.trim(line))
+
+/** The line under a table's heading: `| --- | :-: |`. */
+const isRule = (line: string): boolean => /^\|(\s*:?-+:?\s*\|)+$/.test(Str.trim(line))
+
+/** A row's cells, trimmed, a `\|` read as the bar it stands for. */
+const cellsOf = (row: string): ReadonlyArray<string> => {
+  const line = Str.trim(row)
+  const parts = A.drop(Str.split(/(?<!\\)\|/)(line), 1)
+  return A.map(Str.endsWith("|")(line) ? A.dropRight(parts, 1) : parts, (cell) =>
+    Str.trim(Str.replaceAll("\\|", "|")(cell))
+  )
+}
+
+/**
+ * A row a branch added to a table of a log, as an entry: its title is the row's first cell, its day the first one the
+ * row names, and its body each cell that holds something under its column's heading, word for word. None when the
+ * log has no such row under a heading and its rule, when the row has more or fewer cells than the heading, or when
+ * its first cell is empty: such a row is not one decision.
+ *
+ * @example
+ * ```ts
+ * const log = "| Decision | Who decided |\n| --- | --- |\n| Sure fixes | same |\n"
+ * rowEntry(log)("| Sure fixes | same |")
+ * // some({ title: "Sure fixes", date: none, body: ["**Decision:** Sure fixes", "", "**Who decided:** same"] })
+ * ```
+ *
+ * @category rules
+ */
+export const rowEntry: (log: string) => (row: string) => O.Option<Entry> = (log) => {
+  const lines = Str.split("\n")(log)
+  return (row) =>
+    pipe(
+      A.findFirstIndex(lines, (line) => line === row),
+      O.flatMap((index) => {
+        const above = A.takeWhile(A.reverse(A.take(lines, index)), isRow)
+        const ruled = pipe(A.get(above, A.length(above) - 2), O.exists(isRule))
+        return ruled ? A.last(above) : O.none()
+      }),
+      O.map(cellsOf),
+      O.flatMap((headings) => {
+        const cells = cellsOf(row)
+        const title = pipe(
+          A.head(cells),
+          O.getOrElse(() => "")
+        )
+        if (A.length(cells) !== A.length(headings) || Str.isEmpty(title)) return O.none()
+        const said = A.filter(A.zip(headings, cells), ([, cell]) => Str.isNonEmpty(cell))
+        return O.some<Entry>({
+          title,
+          date: O.fromNullishOr(/\d{4}-\d{2}-\d{2}/.exec(row)?.[0]),
+          body: A.intersperse(
+            A.map(said, ([heading, cell]) => `**${heading}:** ${cell}`),
+            ""
+          )
+        })
+      })
+    )
 }
 
 /** How deep a heading is; 0 for a line that is not one. */
@@ -140,8 +205,10 @@ export const entriesOf = (added: ReadonlyArray<string>): Added => {
           })
         )
   )
+  const aRow = (line: string): boolean => isRow(line) && !isRule(line)
   return {
-    stray: A.findFirst(before, (line) => Str.isNonEmpty(Str.trim(line))),
+    rows: A.filter(before, aRow),
+    stray: A.findFirst(before, (line) => Str.isNonEmpty(Str.trim(line)) && !aRow(line)),
     entries: A.flatMap(groups, (group) =>
       pipe(
         A.head(group),
