@@ -11,6 +11,7 @@ import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
+import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { Actor, CurrentActor } from "@inventory/usage-domain/Actor/Actor.context"
 import { Session, SessionSaidPerCall } from "@inventory/usage-domain/Actor/Session.middleware"
 import type { HttpEffect } from "alchemy/Http"
@@ -51,29 +52,27 @@ export const SessionTest = Layer.succeed(Session, (effect, { headers }) =>
  * The kernel's `SessionLookup` behind the test session: a member asked about is still in while the people above hold
  * them in that organization. It reads no session, since `SessionTest` names who acts.
  */
-export const PeopleStillIn = Layer.succeed(
-  SessionLookup,
-  SessionLookup.of({
-    verdictOf: Effect.fn("SessionLookup.verdictOf")(function* () {
-      return yield* NotSignedIn.make({ reason: "The test reads no session." })
-    }),
-    memberNow: Effect.fn("SessionLookup.memberNow")(function* (asked) {
-      return yield* Effect.succeed(
-        O.filter(HashMap.get(people, asked.id), (actor) => actor.organizationId === asked.organizationId).pipe(
-          O.map((actor) =>
-            Member.make({
-              id: MemberId.make(actor.memberId),
-              name: `Member ${actor.memberId}`,
-              role: actor.role,
-              organizationId: OrganizationId.make(actor.organizationId),
-              organizationName: `Organization ${actor.organizationId}`
-            })
-          )
+export const PeopleStillIn = Layer.sync(SessionLookup, () => {
+  const verdictOf: SessionLookupShape["verdictOf"] = Effect.fn("SessionLookup.verdictOf")(function* () {
+    return yield* NotSignedIn.make({ reason: "The test reads no session." })
+  })
+  const memberNow: SessionLookupShape["memberNow"] = Effect.fn("SessionLookup.memberNow")(function* (asked) {
+    return yield* Effect.succeed(
+      O.filter(HashMap.get(people, asked.id), (actor) => actor.organizationId === asked.organizationId).pipe(
+        O.map((actor) =>
+          Member.make({
+            id: MemberId.make(actor.memberId),
+            name: `Member ${actor.memberId}`,
+            role: actor.role,
+            organizationId: OrganizationId.make(actor.organizationId),
+            organizationName: `Organization ${actor.organizationId}`
+          })
         )
       )
-    })
+    )
   })
-)
+  return SessionLookup.of({ verdictOf, memberNow })
+})
 
 /**
  * A client whose requests the Worker's `fetch` answers in process, in `scope`: a response's body may be read after
