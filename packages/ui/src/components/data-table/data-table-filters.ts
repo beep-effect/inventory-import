@@ -1,3 +1,6 @@
+import * as A from "effect/Array"
+import * as P from "effect/Predicate"
+import * as Str from "effect/String"
 import { constructFilterFn, constructRow, makeObjectMap, tableMemo } from "@tanstack/react-table"
 import type { ColumnFilter, FilterFn, Row, RowData, RowModel, Table, TableFeatures } from "@tanstack/react-table"
 
@@ -174,7 +177,7 @@ function endOfDay(time: number) {
 }
 
 function parseNumber(value: unknown) {
-  if (value === "" || value == null) return Number.NaN
+  if ((P.isString(value) && Str.isEmpty(value)) || value == null) return Number.NaN
   return typeof value === "number" ? value : Number(value)
 }
 
@@ -207,8 +210,8 @@ function getIsBetween(cellValue: unknown, value: unknown, isDate: boolean) {
   if (!Array.isArray(value) || value.length !== 2) return true
 
   const [rawStart, rawEnd] = value
-  const hasStart = stringifyFilterValue(rawStart).trim() !== ""
-  const hasEnd = stringifyFilterValue(rawEnd).trim() !== ""
+  const hasStart = Str.isNonEmpty(stringifyFilterValue(rawStart).trim())
+  const hasEnd = Str.isNonEmpty(stringifyFilterValue(rawEnd).trim())
 
   if (!hasStart && !hasEnd) return true
 
@@ -228,7 +231,12 @@ function getIsBetween(cellValue: unknown, value: unknown, isDate: boolean) {
 }
 
 function getIsEmptyValue(value: unknown) {
-  return value === null || value === undefined || value === "" || (Array.isArray(value) && value.length === 0)
+  return (
+    value === null ||
+    value === undefined ||
+    (P.isString(value) && Str.isEmpty(value)) ||
+    (Array.isArray(value) && A.isReadonlyArrayEmpty(value))
+  )
 }
 
 interface FilteringColumn<TFeatures extends TableFeatures, TData extends RowData> {
@@ -287,7 +295,7 @@ function getFilteredRowModel<TFeatures extends TableFeatures, TData extends RowD
   }
 
   const globalTests = getGlobalFilterTests(instance)
-  const hasFilters = testsByColumn.size > 0 || globalTests.length > 0
+  const hasFilters = testsByColumn.size > 0 || A.isReadonlyArrayNonEmpty(globalTests)
 
   for (const row of rowModel.flatRows) {
     const results = makeObjectMap<boolean>()
@@ -296,7 +304,7 @@ function getFilteredRowModel<TFeatures extends TableFeatures, TData extends RowD
       for (const [columnId, tests] of testsByColumn) {
         results[columnId] = joinOperator === "or" ? tests.some((test) => test(row)) : tests.every((test) => test(row))
       }
-      if (globalTests.length > 0) {
+      if (A.isReadonlyArrayNonEmpty(globalTests)) {
         results[GLOBAL_FILTER_ID] = globalTests.some((test) => test(row))
       }
     }
@@ -304,7 +312,7 @@ function getFilteredRowModel<TFeatures extends TableFeatures, TData extends RowD
     setFilterResults(row, results)
   }
 
-  if (!hasFilters || rowModel.rows.length === 0) return rowModel
+  if (!hasFilters || A.isReadonlyArrayEmpty(rowModel.rows)) return rowModel
 
   return filterRows(rowModel.rows, (row) => getRowPasses(row, joinOperator), instance)
 }
@@ -332,7 +340,12 @@ function getGlobalFilterTests<TFeatures extends TableFeatures, TData extends Row
   const globalFilter = instance.atoms.globalFilter?.get()
   const filterFn = instance.getGlobalFilterFn?.()
 
-  if (globalFilter === undefined || globalFilter === null || globalFilter === "" || !filterFn) {
+  if (
+    globalFilter === undefined ||
+    globalFilter === null ||
+    (P.isString(globalFilter) && Str.isEmpty(globalFilter)) ||
+    !filterFn
+  ) {
     return []
   }
 
@@ -374,7 +387,7 @@ function filterRows<TFeatures extends TableFeatures, TData extends RowData>(
     for (const subRow of subRows) {
       flatRows.push(subRow)
       rowsById[subRow.id] = subRow
-      if (subRow.subRows.length) addToFlat(subRow.subRows)
+      if (A.isReadonlyArrayNonEmpty(subRow.subRows)) addToFlat(subRow.subRows)
     }
   }
 
@@ -384,9 +397,9 @@ function filterRows<TFeatures extends TableFeatures, TData extends RowData>(
     for (const row of rowsToFilter) {
       const copy = copyRow(row)
 
-      if (row.subRows.length && depth < maxDepth) {
+      if (A.isReadonlyArrayNonEmpty(row.subRows) && depth < maxDepth) {
         copy.subRows = fromLeafs(row.subRows, depth + 1)
-        if (copy.subRows.length || passes(copy)) filtered.push(copy)
+        if (A.isReadonlyArrayNonEmpty(copy.subRows) || passes(copy)) filtered.push(copy)
       } else if (passes(copy)) {
         copy.subRows = row.subRows
         filtered.push(copy)
@@ -402,7 +415,7 @@ function filterRows<TFeatures extends TableFeatures, TData extends RowData>(
     for (const row of rowsToFilter) {
       if (!passes(row)) continue
 
-      if (row.subRows.length && depth < maxDepth) {
+      if (A.isReadonlyArrayNonEmpty(row.subRows) && depth < maxDepth) {
         const copy = copyRow(row)
         filtered.push(copy)
         flatRows.push(copy)
@@ -412,7 +425,7 @@ function filterRows<TFeatures extends TableFeatures, TData extends RowData>(
         filtered.push(row)
         flatRows.push(row)
         rowsById[row.id] = row
-        if (row.subRows.length) addToFlat(row.subRows)
+        if (A.isReadonlyArrayNonEmpty(row.subRows)) addToFlat(row.subRows)
       }
     }
 
@@ -440,7 +453,7 @@ function getRowPasses<TFeatures extends TableFeatures, TData extends RowData>(
   }
 
   const columnIds = Object.keys(results).filter((id) => id !== GLOBAL_FILTER_ID && id !== excludedColumnId)
-  if (columnIds.length === 0) return true
+  if (A.isReadonlyArrayEmpty(columnIds)) return true
 
   return joinOperator === "or" ? columnIds.some((id) => results[id]) : columnIds.every((id) => results[id])
 }
@@ -452,11 +465,14 @@ function getFacetedRowModel<TFeatures extends TableFeatures, TData extends RowDa
 ): RowModel<TFeatures, TData> {
   const globalFilter = instance.atoms.globalFilter?.get()
   const hasGlobalFilter =
-    columnId !== GLOBAL_FILTER_ID && globalFilter !== undefined && globalFilter !== null && globalFilter !== ""
+    columnId !== GLOBAL_FILTER_ID &&
+    globalFilter !== undefined &&
+    globalFilter !== null &&
+    !(P.isString(globalFilter) && Str.isEmpty(globalFilter))
   const hasOtherFilters =
     hasGlobalFilter || (instance.atoms.columnFilters?.get() ?? []).some((filter) => filter.id !== columnId)
 
-  if (!hasOtherFilters || rowModel.rows.length === 0) return rowModel
+  if (!hasOtherFilters || A.isReadonlyArrayEmpty(rowModel.rows)) return rowModel
 
   const joinOperator = instance.atoms.joinOperator?.get() ?? "and"
 

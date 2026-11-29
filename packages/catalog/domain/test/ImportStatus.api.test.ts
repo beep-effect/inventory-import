@@ -35,16 +35,17 @@ import { CatalogServerApi } from "../src/CatalogServer.api.ts"
 import { ImportNotFound, NoImportThere } from "../src/Import/Import.rejection.ts"
 import * as ImportState from "../src/Import/Import.state.ts"
 import { ImportStatus } from "../src/Import/ImportStatus.view.ts"
+import { draftRowsMemory } from "../src/Draft/DraftStore.memory.ts"
 import { itemRowsMemory } from "../src/Item/ItemRowStore.memory.ts"
 import { columnsByHeading, skuInA, skuInB } from "./columnTexts.ts"
 import { noSession, sessionAs } from "./session.ts"
 
 const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c58")
 const neverStaged = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c59")
-const ana: Actor = { organizationId: "org_prairie", memberId: "ana", role: "editor" }
-const priya: Actor = { organizationId: "org_prairie", memberId: "priya", role: "viewer" }
+const ana: Actor = { organizationId: "org_prairie", memberId: "ana", role: "editor", agent: O.none() }
+const priya: Actor = { organizationId: "org_prairie", memberId: "priya", role: "viewer", agent: O.none() }
 // An admin of the second organization: a role is no key to another organization's imports.
-const elena: Actor = { organizationId: "org_northline", memberId: "elena", role: "admin" }
+const elena: Actor = { organizationId: "org_northline", memberId: "elena", role: "admin", agent: O.none() }
 
 /** What a refusal says, as plain data a test compares; anything else is left as it came, so a diff shows it whole. */
 const told = (refusal: unknown): unknown =>
@@ -94,7 +95,8 @@ const hosted = Effect.gen(function* () {
     Catalog.layer(CatalogHandlers).pipe(
       Layer.provide(InMemory.make().layer),
       Layer.provide(record),
-      Layer.provide(itemRowsMemory)
+      Layer.provide(itemRowsMemory),
+      Layer.provide(draftRowsMemory)
     )
   )
   const clientsAs = Effect.fnUntraced(function* (session: Layer.Layer<Session>) {
@@ -221,8 +223,8 @@ describe("ImportStatus, read in process through Session", () => {
             opening: 0,
             seen: 1,
             madeOn: 1,
-            patch: '{"accept":"unit"}',
-            rows: "row-2,row-3",
+            patch: '[{"kind":"accept","column":"unitCost","lift":false}]',
+            rows: '[["row-2","row-3"]]',
             count: 2,
             label: "2 fixes accepted"
           },

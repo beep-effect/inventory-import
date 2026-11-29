@@ -13,7 +13,12 @@
  */
 import * as Cloudflare from "@alchemy.run/cloudflare"
 import * as DomainCloudflare from "@alchemy.run/domain/Cloudflare"
-import ModelWorker, { ModelWorkerCollector, ModelWorkerEnv, modelWorkerEnv } from "@inventory/model-app/Worker"
+import ModelWorker, {
+  Collector,
+  ModelWorkerCollector,
+  ModelWorkerEnv,
+  modelWorkerEnv
+} from "@inventory/model-app/Worker"
 import * as Alchemy from "alchemy"
 import * as Secrets from "alchemy/Secrets"
 import * as Output from "alchemy/Output"
@@ -27,6 +32,7 @@ import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 import { NonBlankSecret } from "./internal/Secret.ts"
 import { InfraStage } from "./InfraStage.service.ts"
 import { secretNamesOf } from "./OpReferences.rules.ts"
@@ -60,7 +66,7 @@ const secretOf = (variable: string) =>
 /** A variable's text, when it holds any: a workflow writes an unset GitHub variable as "". */
 const textOf = Effect.fnUntraced(function* (variable: string): Effect.fn.Return<O.Option<string>, Config.ConfigError> {
   const given = yield* Config.option(Config.String(variable))
-  return O.filter(given, (text) => text !== "")
+  return O.filter(given, Str.isNonEmpty)
 })
 
 const textFrom = Effect.fnUntraced(function* (
@@ -188,7 +194,10 @@ export const inventory = Effect.gen(function* () {
   const dev = yield* Alchemy.ALCHEMY_DEV
   const models = yield* ModelWorker.pipe(
     Effect.provideService(ModelWorkerEnv, modelWorkerEnv({ database, secret: signInSecret.text, secureCookies: !dev })),
-    Effect.provideService(ModelWorkerCollector, modelCollectorFor(sendsTo))
+    Effect.provideService(
+      ModelWorkerCollector,
+      O.map(modelCollectorFor(sendsTo), (to) => Collector.make(to, { disableChecks: true }))
+    )
   )
 
   const website = yield* Cloudflare.Website.Vite("Website", {

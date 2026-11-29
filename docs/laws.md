@@ -98,9 +98,10 @@ profile, its copied tests included, with no override.
   emptiness test is `A.isReadonlyArrayEmpty`, `A.isReadonlyArrayNonEmpty`, `Str.isEmpty` or `Str.isNonEmpty`, never a
   `.length` against zero or one, a `.length` as a condition or a comparison with `""` (`empty-checks:check`); and every
   module opens with a JSDoc header closed by `@packageDocumentation`, never a `//` comment, every source module with
-  one (`module-headers:check`). Both read the vendored ui components too. Each ledger only falls, compared with main's;
-  goals/idiom-rules empties them. Given files (`bun run beep laws empty-checks <file>…`), each reads only those and
-  refuses only a new place, and in a Claude Code session both read each file as it is edited and name the new line
+  one (`module-headers:check`). Both read the vendored ui components too. Neither has a ledger (goals/idiom-rules
+  emptied and deleted both): every place is refused but `empty-checks:check`'s two named exceptions, each a `.length`
+  on a value that is not a list. Given files (`bun run beep laws empty-checks <file>…`), each reads only those, and
+  in a Claude Code session both read each file as it is edited and name the new line
   and what to write (`.claude/hooks/idioms.sh`, beside `defaults.sh`).
   These idiom rules refuse. The idiom hints (`.claude/hooks/schema-idiom.sh`) and the idiom indexes (`bun run beep
   schema-idioms`, `bun run beep effect-idioms`) are not laws: they advise and never fail.

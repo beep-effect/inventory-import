@@ -1,3 +1,6 @@
+import * as A from "effect/Array"
+import * as P from "effect/Predicate"
+import * as Str from "effect/String"
 import {
   constructRow,
   copyInstancePropertiesWithoutMemos,
@@ -44,7 +47,10 @@ export function createDataGridFilteredRowModel<TFeatures extends TableFeatures, 
       const columnFilters = table.atoms.columnFilters?.get()
       const globalFilter = table.atoms.globalFilter?.get()
       const hasFilters =
-        !!columnFilters?.length || (globalFilter !== undefined && globalFilter !== null && globalFilter !== "")
+        (columnFilters != null && A.isReadonlyArrayNonEmpty(columnFilters)) ||
+        (globalFilter !== undefined &&
+          globalFilter !== null &&
+          !(P.isString(globalFilter) && Str.isEmpty(globalFilter)))
       if (!hasFilters && !hasFilterResults) {
         return _table.getPreFilteredRowModel()
       }
@@ -252,7 +258,7 @@ function getCoreRowModel(
       if (getSubRows) {
         const originalSubRows = getSubRows(originalRow, i)
         if (originalSubRows) row.originalSubRows = originalSubRows
-        if (row.originalSubRows?.length) {
+        if (row.originalSubRows != null && A.isReadonlyArrayNonEmpty(row.originalSubRows)) {
           row.subRows = accessRows(row.originalSubRows, depth + 1, [], row)
         }
       }
@@ -269,7 +275,7 @@ const alphanumericCompares = new Set<unknown>([sortFn_alphanumeric.sort, sortFn_
 function getSortedRowModel(table: Table<TableFeatures, RowData>, cache: SortCaches): RowModel<TableFeatures, RowData> {
   const preSortedRowModel = table.getPreSortedRowModel()
   const sorting = table.atoms.sorting?.get()
-  if (!preSortedRowModel.rows.length || !sorting?.length) {
+  if (A.isReadonlyArrayEmpty(preSortedRowModel.rows) || sorting == null || A.isReadonlyArrayEmpty(sorting)) {
     return preSortedRowModel
   }
 
@@ -287,7 +293,7 @@ function getSortedRowModel(table: Table<TableFeatures, RowData>, cache: SortCach
       compareValues: getValueSort(sortFn)
     })
   }
-  if (!resolvedSorting.length) return preSortedRowModel
+  if (A.isReadonlyArrayEmpty(resolvedSorting)) return preSortedRowModel
 
   const sortedFlatRows: SortedRow[] = []
 
@@ -459,7 +465,7 @@ function getSortedRowModel(table: Table<TableFeatures, RowData>, cache: SortCach
       sortedFlatRows.push(row)
       sortedRows.push(row)
 
-      if (row.subRows.length) {
+      if (A.isReadonlyArrayNonEmpty(row.subRows)) {
         const sortedSubRows = sortRows(row.subRows)
         if (sortedSubRows.changed) {
           const cloned = Object.create(Object.getPrototypeOf(row))
@@ -518,7 +524,7 @@ function getUpdatedUnfilteredCache(
     changed.push(index)
     if (changed.length > maxChanged) return null
   }
-  if (changed.length === 0) return { ...cache, rows }
+  if (A.isReadonlyArrayEmpty(changed)) return { ...cache, rows }
 
   const cachedSorting = sorting.map((sort, index) => ({
     ...sort,

@@ -1,7 +1,7 @@
 ---
 type: Standard
 title: Emptiness tests and module headers
-description: Every emptiness test that is not a rule on data is a predicate of effect/Array or effect/String, and every module opens with a JSDoc header, never a // comment; each held by a law whose ledger only falls.
+description: Every emptiness test that is not a rule on data is a predicate of effect/Array or effect/String, and every module opens with a JSDoc header, never a // comment; each held by a law that refuses every place outside a named exception.
 tags: [effect, engineering]
 status: draft
 ---
@@ -82,12 +82,15 @@ else is a source module.
 ## The laws' lists
 
 Each law reads every code file git would commit but `.agents/`, `.codex/`, `scratchpad/`, `vendor/` and the files
-beep-effect's kit holds by their hashes, and reads the vendored ui components as well. Each has a ledger in
-`packages/tooling/tool/cli/ledgers/` (`empty-checks.json`, `module-headers.json`) naming a file with its number of
-places, which only falls and is compared with main's (`docs/laws.md`). An old place in a file you are changing is not
-yours to clean unless the task says so; a new one is refused. The sweep that empties the ledgers is goals/idiom-rules.
+beep-effect's kit holds by their hashes, and reads the vendored ui components as well. Neither has a ledger: the
+sweep of goals/idiom-rules emptied both and deleted them, so every place is refused. The one list left is
+`empty-checks:check`'s named exceptions in its source (`emptyChecksSpec` in
+`packages/tooling/tool/cli/src/commands/Laws/IdiomRules.check.ts`), each a file with its number of places and its
+reason: today two, each a `.length` on a value that is neither a list nor a text (an item's measured length in
+`CellReading.rules.ts`, a `MutableList`'s count in csv's `internal/machine.ts`). A file holds exactly its number, so
+one place fixed is a lower number to write. Adding one is Benjamin's decision ("idiom rules, round three" in
+`explorations/ideal-architecture/DECISIONS.md`).
 
-Given files (`bun run beep laws empty-checks <file>…`, `laws module-headers <file>…`), each law reads only those and
-refuses only a new place: one in a file its ledger does not name, or one more than the number it names. That is how
-the Claude Code edit hook (`.claude/hooks/idioms.sh`) answers an edit at once, with the line and what to write; a
-number that fell, and the ledger against main's, are the run over the whole tree's.
+Given files (`bun run beep laws empty-checks <file>…`, `laws module-headers <file>…`), each law reads only those. That
+is how the Claude Code edit hook (`.claude/hooks/idioms.sh`) answers an edit at once, with the line and what to
+write.

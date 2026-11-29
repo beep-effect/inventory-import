@@ -19,6 +19,7 @@ import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as Str from "effect/String"
 import * as R from "effect/Record"
 import { parseSync } from "oxc-parser"
 import { budgetOf, maxDepth, maxNesting, parseFailure, tagsStepsPerCharacter, Unread, unreadable } from "./budget.ts"
@@ -377,7 +378,7 @@ const isBareTemplate = (template: Node): boolean =>
   A.every(nodes(template["quasis"]), (quasi) =>
     O.exists(
       O.flatMap(O.liftPredicate(quasi["value"], P.isObject), (value) => O.liftPredicate(value["raw"], P.isString)),
-      (raw) => raw === ""
+      Str.isEmpty
     )
   )
 

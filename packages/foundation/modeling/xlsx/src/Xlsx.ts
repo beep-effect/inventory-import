@@ -239,7 +239,7 @@ const write = (
   )
 
 const headingOf = (value: XlsxValue): O.Option<string> =>
-  value.kind === "Text" && value.text !== ""
+  value.kind === "Text" && Str.isNonEmpty(value.text)
     ? O.some(value.text)
     : value.kind === "Number"
       ? O.some(renderGeneral(value.value))
@@ -309,7 +309,10 @@ const fromRecords = (records: ReadonlyArray<XlsxRecord>, name: XlsxSheetName): X
   )
   return XlsxWorkbook.make({
     sheets: [
-      XlsxWorksheet.make({ info: XlsxSheetInfo.make({ name }), rows: headings.length === 0 ? [] : [header, ...rows] })
+      XlsxWorksheet.make({
+        info: XlsxSheetInfo.make({ name }),
+        rows: A.isReadonlyArrayEmpty(headings) ? [] : [header, ...rows]
+      })
     ]
   })
 }

@@ -9,6 +9,7 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 import * as Tuple from "effect/Tuple"
 import { XlsxColumn } from "./XlsxAddress.schema.ts"
 import { MAX_SERIAL, XlsxSerial } from "./XlsxSerial.schema.ts"
@@ -401,7 +402,7 @@ export declare namespace XlsxValue {
  * @category utilities
  */
 export const holdsSomething = (value: XlsxValue): boolean =>
-  !(value.kind === "Blank" || value.kind === "Unreadable" || (value.kind === "Text" && value.text === ""))
+  !(value.kind === "Blank" || value.kind === "Unreadable" || (value.kind === "Text" && Str.isEmpty(value.text)))
 
 /**
  * One cell: where it is in its row, what it holds, its formula and its number format. A formula is kept without its

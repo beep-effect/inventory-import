@@ -4,6 +4,8 @@
  * the lowest priority moves into the row's detail first, then, once no `fit` column is left to move, a `fill` column
  * other than the first (a second description, a note); only when the columns that must stay still do not fit does the
  * table scroll sideways, with its first column pinned. `fill` columns share what is left and end in an ellipsis.
+ *
+ * @packageDocumentation
  */
 import * as A from "effect/Array"
 import * as O from "effect/Option"
@@ -88,7 +90,7 @@ export function planColumns(input: {
   const fills = shown.filter((column) => column.size === "fill")
   // What is left over goes to the `fill` columns in equal parts; with none, the first column takes it.
   const extra = scrolls ? 0 : room - used
-  const share = fills.length === 0 ? 0 : Math.floor(extra / fills.length)
+  const share = A.isReadonlyArrayEmpty(fills) ? 0 : Math.floor(extra / fills.length)
   const flex = O.map(
     O.orElse(A.head(fills), () => A.head(shown)),
     (column) => column.id
@@ -99,7 +101,7 @@ export function planColumns(input: {
       width:
         column.size === "fill"
           ? column.need + share
-          : fills.length === 0 && O.contains(flex, column.id)
+          : A.isReadonlyArrayEmpty(fills) && O.contains(flex, column.id)
             ? column.need + extra
             : column.need
     })),

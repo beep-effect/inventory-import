@@ -278,12 +278,52 @@ jobs:
           include-hidden-files: true
           if-no-files-found: warn
 
-  # The name the rule on main requires. It runs whatever became of the three, and is red unless each passed: a job
+  # Two reviewers on one draft, in a real browser (apps/inventory/scripts/two-reviewers.mjs; goals/repository-acceptance,
+  # step 4): Dana accepts a group, Marcus changes one of its rows, Dana undoes the group, and both screens are read after
+  # a reload. It runs when the change reaches what that journey goes through, the review, where a draft is kept and
+  # sign-in, or anything they depend on (Benjamin, 2026-11-29: "On relevant pull requests"); `check affects` says which,
+  # and names the first file that decided it. On a push it compares with the commit before the push.
+  # `--expect former` holds today's group undo, which takes the later change with it; move 3 of
+  # goals/alchemy-domain-uptake puts the review on the model, and that change drops the flag, so the job then holds
+  # "Row 14 stays whole".
+  two-reviewers:
+    name: Two reviewers on one draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .tool-versions
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
+      - name: Does the change reach the review, a draft's store or sign-in
+        id: affects
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          # A branch's first push has no commit before it: nothing to compare with, so the journey runs.
+          case "$BASE" in 0000000000000000000000000000000000000000) echo "run=true" >> "$GITHUB_OUTPUT"; exit 0;; esac
+          bun run --silent beep check affects "$BASE" @inventory/app @inventory/review @inventory/catalog-web @inventory/catalog-host @inventory/catalog-domain @inventory/catalog-contract @inventory/access-web @inventory/access-host @inventory/access-domain @inventory/access-contract | tee affects.txt
+          tail -n 1 affects.txt >> "$GITHUB_OUTPUT"
+      - name: Two reviewers, one draft
+        if: ${{ steps.affects.outputs.run == 'true' }}
+        run: |
+          "$CHROME_PATH" --version
+          bun run --cwd apps/inventory two-reviewers -- --expect former
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+
+  # The name the rule on main requires. It runs whatever became of the four, and is red unless each passed: a job
   # that is skipped counts as passed for a required check, so this one is never skipped.
   check:
     name: Check, test and build
     if: ${{ always() }}
-    needs: [rest, web, slow]
+    needs: [rest, web, slow, two-reviewers]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -291,7 +331,7 @@ jobs:
         env:
           RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
-          echo "rest, web, slow: $RESULTS"
+          echo "rest, web, slow, two-reviewers: $RESULTS"
           for result in $RESULTS; do [ "$result" = success ] || exit 1; done
 
   # The models, apart from the jobs above: the review's model and the usage model each with its proofs, its search

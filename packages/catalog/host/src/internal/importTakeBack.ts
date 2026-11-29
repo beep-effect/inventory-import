@@ -178,7 +178,7 @@ export const takeBackOf = (deps: ImportStoreKit & Pick<ImportReads, "findBatches
       removeItems(scope),
       settleDraft(scope)
     ])
-    return marked.length > 0 ? tookBack : nothingInForce
+    return A.isReadonlyArrayNonEmpty(marked) ? tookBack : nothingInForce
   }, Effect.orDie)
 
   const history: ImportStore["Service"]["history"] = dual(

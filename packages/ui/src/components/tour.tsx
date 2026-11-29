@@ -21,6 +21,7 @@
  */
 "use client"
 
+import * as A from "effect/Array"
 import { useAtomValue } from "@effect/atom-react"
 import {
   autoUpdate,
@@ -52,12 +53,13 @@ import type {
   ReactElement,
   ReactNode,
   Ref,
+  RefCallback,
   RefObject
 } from "react"
 import { createPortal } from "react-dom"
 
 import { Button } from "@inventory/ui/components/button"
-import { keepOne, onScreenRef } from "@inventory/ui/components/data-grid/data-grid-state"
+import { drawnRefs, keepOne, onScreenRef, refKey } from "@inventory/ui/components/data-grid/data-grid-state"
 import type { Keep } from "@inventory/ui/components/data-grid/data-grid-state"
 import { X, ChevronLeft, ChevronRight } from "lucide-react"
 
@@ -319,9 +321,9 @@ interface FooterDraw {
   readonly isDefault: boolean
 }
 
+/** One footer on screen: what attaches its element, as the latest draw has it. */
 interface FooterInstance {
-  readonly drawn: RefObject<FooterDraw | null>
-  readonly ref: RefObject<HTMLDivElement | null>
+  readonly attach: (draw: FooterDraw) => RefCallback<HTMLDivElement>
 }
 
 /** A token for a prop as it stands: `keepOne` makes a new one in the draw in which the prop changes. */
@@ -353,7 +355,7 @@ function closeTour(tour: TourInstance): void {
   tour.registry.set(tour.storedOpen, { value: false, token: draw.openToken })
   tour.closedByTour.current = true
   draw.onOpenChange?.(false)
-  if (valueNow(tour) < (tour.registry.get(tour.steps).length || 0) - 1) {
+  if (valueNow(tour) < tour.registry.get(tour.steps).length - 1) {
     draw.onSkip?.()
   }
 }
@@ -456,7 +458,7 @@ function afterClose(tour: TourInstance): void {
   if (draw === null || openNow(tour)) return
 
   // Closed by the caller's prop rather than by the tour: upstream's push of the prop called `onSkip` then.
-  if (!tour.closedByTour.current && valueNow(tour) < (tour.registry.get(tour.steps).length || 0) - 1) {
+  if (!tour.closedByTour.current && valueNow(tour) < tour.registry.get(tour.steps).length - 1) {
     draw.onSkip?.()
   }
 
@@ -747,7 +749,7 @@ function startFocusTrap(tour: TourInstance, step: StepInstance, container: HTMLE
 
   if (!openAutoFocusEvent.defaultPrevented) {
     const tabbableCandidates = getTabbableCandidates()
-    if (tabbableCandidates.length > 0) {
+    if (A.isReadonlyArrayNonEmpty(tabbableCandidates)) {
       tabbableCandidates[0]?.focus({ preventScroll: true })
     } else {
       container.focus({ preventScroll: true })
@@ -919,22 +921,25 @@ function attachRef<T>(ref: Ref<T> | undefined, node: T): () => void {
 }
 
 function makeFooter(registry: AtomRegistry.AtomRegistry): FooterInstance {
-  const footer: FooterInstance = {
-    drawn: { current: null },
+  return {
     // As upstream's composed ref: the caller's ref, then the step's footer unless this is the tour's default footer.
-    ref: onScreenRef((node: HTMLDivElement) => {
-      const draw = footer.drawn.current
-      if (draw === null) return () => undefined
+    attach: (draw) => (node) => {
+      if (node === null) return undefined
       const release = attachRef(draw.userRef, node)
       if (!draw.isDefault) registry.set(draw.step.footer, node)
       return () => {
         release()
         if (!draw.isDefault && registry.get(draw.step.footer) === node) registry.set(draw.step.footer, null)
       }
-    })
+    }
   }
-  return footer
 }
+
+/**
+ * A footer's ref callback, held by an atom for the footer (its `useId`) and what it closes over (`refKey`: the caller's
+ * ref, the step, whether this is the default footer), as upstream's `useComposedRefs`: a new ref gets the node.
+ */
+const footerRefs = drawnRefs<HTMLDivElement>("1 second")
 
 /** One footer on screen, made for its `useId`. */
 const footerInstance = Atom.family((_instance: string) =>
@@ -1116,7 +1121,7 @@ function getMiddleware(
     : stepData.collisionBoundary
       ? [stepData.collisionBoundary]
       : []
-  const hasExplicitBoundaries = boundary.length > 0
+  const hasExplicitBoundaries = A.isReadonlyArrayNonEmpty(boundary)
 
   const detectOverflowOptions = {
     padding,
@@ -1657,8 +1662,10 @@ function TourFooter(props: DivProps) {
   const parts = useTourParts(FOOTER_NAME)
   const { stepId } = stepPartsOf(parts, FOOTER_NAME)
   const step = useAtomValue(stepInstance(stepId))
-  const footer = useAtomValue(footerInstance(useId()))
-  footer.drawn.current = { userRef: ref, step, isDefault: parts.defaultFooter }
+  const instance = useId()
+  const footer = useAtomValue(footerInstance(instance))
+  const footerRef = useAtomValue(footerRefs(refKey([instance, ref, step, parts.defaultFooter])))
+  footerRef.draw(footer.attach({ userRef: ref, step, isDefault: parts.defaultFooter }))
 
   const FooterPrimitive = asChild ? SlotPrimitive.Slot : "div"
 
@@ -1667,7 +1674,7 @@ function TourFooter(props: DivProps) {
       data-slot="tour-footer"
       dir={parts.dir}
       {...footerProps}
-      ref={footer.ref}
+      ref={footerRef.ref}
       className={cn("flex flex-col-reverse gap-2 sm:flex-row sm:justify-end", className)}
     />
   )

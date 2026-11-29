@@ -1,3 +1,25 @@
+/**
+ * Sets the Worker's API response headers and checks redirect targets.
+ * The one thing a reader must not break: keep the API's content policy closed, with a separate policy for its docs.
+ *
+ * Static files get their headers from public/_headers, with the same cross-origin policies.
+ *
+ * - An API response is data, never a document, so its content security policy allows nothing at all.
+ * - CORS: no response carries `Access-Control-Allow-Origin`, so a page on another origin cannot read any answer.
+ *   Nothing here adds one; adding a CORS layer would only widen access (test/server/Security.test.ts holds this).
+ * - `Cache-Control: no-store`: answers are per person and per organization, and nothing shared may keep them.
+ * - Cross-origin isolation: COOP same-origin, COEP require-corp and CORP same-origin, so no other origin can embed,
+ *   open or read these responses.
+ * - HSTS is sent everywhere; browsers ignore it on http://localhost, so it only binds a deployed copy.
+ * - SRI: every script is served from this origin under `script-src 'self'`, so integrity attributes would add nothing
+ *   a same-origin attacker could not also rewrite. A script from another origin would need one, and the policy
+ *   refuses such scripts anyway.
+ * - Redirects: the API answers none. A route that must send a person back somewhere takes the target through
+ *   `safeRedirectPath`, so it can only be a path on this site. Plain HTTP to HTTPS is the platform's job on a
+ *   deployed copy (Cloudflare's "Always Use HTTPS"), not the Worker's.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import * as Digest from "effect/crypto/Digest"
 import * as Effect from "effect/Effect"
@@ -8,22 +30,6 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import { docsPath } from "../api/v1/Api.contract.ts"
 
-// SECURITY HEADERS for every response the Worker sends (/api/*). Static files get theirs from public/_headers, with
-// the same cross-origin policies. What each one is for:
-//
-// - An API response is data, never a document, so its content security policy allows nothing at all.
-// - CORS: no response carries `Access-Control-Allow-Origin`, so a page on another origin cannot read any answer.
-//   Nothing here adds one; adding a CORS layer would only widen access (test/server/Security.test.ts holds this).
-// - `Cache-Control: no-store`: answers are per person and per organization, and nothing shared may keep them.
-// - Cross-origin isolation: COOP same-origin, COEP require-corp and CORP same-origin, so no other origin can embed,
-//   open or read these responses.
-// - HSTS is sent everywhere; browsers ignore it on http://localhost, so it only binds a deployed copy.
-// - SRI: every script is served from this origin under `script-src 'self'`, so integrity attributes would add nothing
-//   a same-origin attacker could not also rewrite. A script from another origin would need one, and the policy
-//   refuses such scripts anyway.
-// - Redirects: the API answers none. A route that must send a person back somewhere takes the target through
-//   `safeRedirectPath`, so it can only be a path on this site. Plain HTTP to HTTPS is the platform's job on a
-//   deployed copy (Cloudflare's "Always Use HTTPS"), not the Worker's.
 const headers: ReadonlyArray<readonly [string, string]> = [
   ["Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'"],
   ["Strict-Transport-Security", "max-age=63072000; includeSubDomains"],

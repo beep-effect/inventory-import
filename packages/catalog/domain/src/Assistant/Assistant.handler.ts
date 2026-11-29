@@ -11,6 +11,7 @@ import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { ViewRequest } from "@inventory/catalog-contract/Assistant/View.payload"
 import { ViewOutcome, ViewCommand, ViewAnswer, ViewRefusal } from "@inventory/catalog-contract/Assistant/View.read"
 import { readByRules, checkCommand } from "./TableView.rules.ts"
+import * as Str from "effect/String"
 import { identity } from "effect/Function"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
@@ -133,7 +134,7 @@ export const view = Effect.fn("TableAssistant.view")(function* (request: ViewReq
       createdAt
     })
   )
-  const cannot = command.cannot === "" ? O.none() : O.some(command.cannot)
+  const cannot = Str.isEmpty(command.cannot) ? O.none() : O.some(command.cannot)
   if (Result.isFailure(checked)) {
     return Result.fail(ViewRefusal.make({ reason: checked.failure, answeredBy, note: cannot }))
   }

@@ -75,7 +75,7 @@ export const patchesProveSentence: (finding: PatchesProveFinding) => Line = Patc
   Proved: ({ patch: file, failed, onTop: later }) =>
     out(
       `  needed  ${file}: with it left out and the others applied, ${failed} of its tests fail${failed === 1 ? "s" : ""}${
-        later.length === 0
+        A.isReadonlyArrayEmpty(later)
           ? ""
           : ` (${listed(later)} does not apply without it and was left out too; with only that out, the test passes)`
       }`
@@ -249,7 +249,7 @@ export const patchesProve = Effect.fn("PatchesProve.patchesProve")(function* () 
       }
       const failed = without.counts.value.numFailedTests
       const later = A.map(left.refused, (other) => other.name)
-      if (later.length === 0) return cases.Proved.make({ patch: file.file, failed, onTop: later })
+      if (A.isReadonlyArrayEmpty(later)) return cases.Proved.make({ patch: file.file, failed, onTop: later })
 
       // With this patch and without the later ones: the test has to pass, or its failure above was theirs.
       const beside = repo.join(root, `${stem}.with`)
@@ -261,7 +261,7 @@ export const patchesProve = Effect.fn("PatchesProve.patchesProve")(function* () 
         repo.join(beside, installedAt(header.package))
       )
       if (O.isSome(kept.said)) return notRun(kept.said.value)
-      if (kept.refused.length > 0) {
+      if (A.isReadonlyArrayNonEmpty(kept.refused)) {
         return notRun(
           `with ${listed(later)} left out, ${listed(A.map(kept.refused, (other) => other.name))} does not apply`
         )
@@ -285,6 +285,8 @@ export const patchesProve = Effect.fn("PatchesProve.patchesProve")(function* () 
   const problems = A.filter(found, (finding) => !PatchesProveFinding.guards.Proved(finding))
   return A.append<PatchesProveFinding, PatchesProveFinding>(
     found,
-    problems.length > 0 ? cases.Failed.make({ problems: problems.length }) : cases.Held.make({ patches: found.length })
+    A.isReadonlyArrayNonEmpty(problems)
+      ? cases.Failed.make({ problems: problems.length })
+      : cases.Held.make({ patches: found.length })
   )
 })

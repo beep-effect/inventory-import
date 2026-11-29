@@ -1,3 +1,9 @@
+/**
+ * The button that switches between light and dark.
+ * The one thing a reader must not break: the button's label names the theme it will switch to.
+ *
+ * @packageDocumentation
+ */
 import { MoonIcon, SunIcon } from "lucide-react"
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import { resolvedTheme, theme } from "@inventory/ui/Theme"
