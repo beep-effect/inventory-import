@@ -12,15 +12,17 @@
  *
  * @packageDocumentation
  */
+
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Match from "effect/Match"
 import * as Struct from "effect/Struct"
 import * as HttpClient from "effect/http/HttpClient"
 import * as RpcClient from "effect/rpc/RpcClient"
-import type * as RpcMessage from "effect/rpc/RpcMessage"
-import { BrowserSettings, publicSettings } from "./Settings.config.ts"
 import type * as RpcClientError from "effect/rpc/RpcClientError"
+import type * as RpcMessage from "effect/rpc/RpcMessage"
+
+import { BrowserSettings, publicSettings } from "./Settings.config.ts"
 
 let sending = false
 

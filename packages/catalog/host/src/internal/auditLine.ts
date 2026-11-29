@@ -6,12 +6,15 @@
  *
  * @packageDocumentation
  */
+
 import * as S from "effect/Schema"
-import { OrganizationId, MemberId, TraceId } from "@inventory/kernel/Ids"
-import { Activity } from "@inventory/kernel/Activity"
 import * as SqlClient from "effect/sql/SqlClient"
+
 import { D1, NoRows } from "@beep/d1/D1"
 import { D1Instant } from "@beep/d1/D1Instant"
+
+import { Activity } from "@inventory/kernel/Activity"
+import { MemberId, OrganizationId, TraceId } from "@inventory/kernel/Ids"
 
 /** One audit line as the activity table holds it. */
 export class Line extends S.Opaque<Line, { readonly brand: unique symbol }>()(

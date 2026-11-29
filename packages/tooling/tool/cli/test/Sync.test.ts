@@ -1,10 +1,11 @@
 import { describe, expect, it } from "@effect/vitest"
-import * as A from "effect/Array"
 import * as Arbitrary from "effect/Arbitrary"
+import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
 import {
   anchorless,
   arrayOf,
@@ -14,10 +15,10 @@ import {
   lineAt,
   objectOf,
   renderArray,
-  stringsIn,
-  stringValues
+  stringValues,
+  stringsIn
 } from "../src/Sync.rules.ts"
-import { Drift, modeOf, Plan, repaired } from "../src/Sync.schema.ts"
+import { Drift, Plan, modeOf, repaired } from "../src/Sync.schema.ts"
 
 /** Where a path from the repository's root ends up: its segments, `..` and `.` resolved; none when it leaves the root. */
 const resolved = (file: string): O.Option<ReadonlyArray<string>> =>

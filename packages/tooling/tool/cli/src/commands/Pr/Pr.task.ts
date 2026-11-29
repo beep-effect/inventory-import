@@ -9,22 +9,24 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { GitHub } from "./GitHub.service.ts"
-import { Place } from "./Provenance.schema.ts"
-import type { PrNumber, Role } from "./Provenance.schema.ts"
-import { merged, packetsOf, renderFooter, stamp } from "./Provenance.rules.ts"
 import type { StampContext, TwinState } from "./Provenance.rules.ts"
+import { merged, packetsOf, renderFooter, stamp } from "./Provenance.rules.ts"
+import type { PrNumber, Role } from "./Provenance.schema.ts"
 import type { Packet } from "./Provenance.schema.ts"
-import { detectSession } from "./Session.task.ts"
+import { Place } from "./Provenance.schema.ts"
 import type { Detected } from "./Session.task.ts"
+import { detectSession } from "./Session.task.ts"
 import { SessionSources } from "./SessionSources.service.ts"
 import type { PullRequest } from "./Sources.schema.ts"
 

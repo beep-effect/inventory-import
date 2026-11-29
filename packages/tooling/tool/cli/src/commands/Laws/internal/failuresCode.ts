@@ -13,13 +13,15 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
+
 import { bare, isNamed, isTest } from "./idiomsCode.ts"
 import type { ListedSource } from "./listed.ts"
 import { nodesOf } from "./shapesCode.ts"
-import { isNode } from "./tryCode.ts"
 import type { Node } from "./tryCode.ts"
+import { isNode } from "./tryCode.ts"
 
 /** A plain member (`x.name`, `x?.name`) whose property is one of `names`. */
 const isMemberNamed = (node: unknown, names: ReadonlyArray<string>): node is Node =>

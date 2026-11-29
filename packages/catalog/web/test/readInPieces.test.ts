@@ -1,14 +1,21 @@
-import * as O from "effect/Option"
-// The CSV reader reads text in pieces so the upload screen can say how far it is. The rule that would hurt if wrong:
-// reading in pieces gives exactly the rows, Notes and delimiter of reading at once, wherever a piece ends (inside a
-// quoted line break, between \r and \n, on a doubled quote; csvDifferential.test.ts proves that over the corpus). And
-// the progress it reports never passes its total.
+/**
+ * The CSV reader reads text in pieces so the upload screen can say how far it is. The rule that would hurt if wrong:
+ * reading in pieces gives exactly the rows, Notes and delimiter of reading at once, wherever a piece ends (inside a
+ * quoted line break, between \r and \n, on a doubled quote; csvDifferential.test.ts proves that over the corpus). And
+ * the progress it reports never passes its total.
+ *
+ * @packageDocumentation
+ */
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+
 import { describe, expect, it } from "vitest"
-import { readSpreadsheet } from "@inventory/catalog-web/Spreadsheet"
+
 import type { ReadProgress } from "@inventory/catalog-web/Spreadsheet"
-import { progressOf, rowsOf, UploadState } from "@inventory/catalog-web/UploadMachine"
+import { readSpreadsheet } from "@inventory/catalog-web/Spreadsheet"
+import { UploadState, progressOf, rowsOf } from "@inventory/catalog-web/UploadMachine"
 
 describe("reading CSV text in pieces", () => {
   it("reports progress that rises, ends exact, and never passes its total", () =>

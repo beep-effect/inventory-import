@@ -3,6 +3,7 @@
  *
  * @packageDocumentation
  */
+
 import { FilterVariant } from "./FilterVariant.value.ts"
 
 /** The variants the Items table's own columns have (`itemFilterVariants`): it has no date and no boolean column. */

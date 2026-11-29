@@ -3,10 +3,13 @@
  *
  * @packageDocumentation
  */
+
+import * as S from "effect/Schema"
+
 import { Activity } from "@inventory/kernel/Activity"
 import type { ActivityId, MemberId, OrganizationId, TraceId } from "@inventory/kernel/Ids"
 import type { DisplayName } from "@inventory/kernel/Text"
-import * as S from "effect/Schema"
+
 import { $AccessContractId } from "../internal/identity.ts"
 
 const $I = $AccessContractId.create("Activity/AuditTrail")

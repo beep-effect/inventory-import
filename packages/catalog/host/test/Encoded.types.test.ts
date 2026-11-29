@@ -4,12 +4,14 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expectTypeOf, it } from "vitest"
-import type * as M0 from "@inventory/catalog-host/ImportStoreD1"
-import type * as M1 from "@inventory/catalog-host/ItemStoreD1"
+
 import type * as M2 from "@inventory/catalog-host/AuditLine"
 import type * as M3 from "@inventory/catalog-host/ImportRows"
+import type * as M0 from "@inventory/catalog-host/ImportStoreD1"
 import type * as M4 from "@inventory/catalog-host/ItemRow"
+import type * as M1 from "@inventory/catalog-host/ItemStoreD1"
 
 describe("each written-out Encoded", () => {
   it("is its schema's own encoded type", () => {

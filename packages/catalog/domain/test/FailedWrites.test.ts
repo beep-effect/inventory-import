@@ -8,21 +8,12 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, layer } from "@effect/vitest"
-import { beforeEach } from "vitest"
-import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
-import { DraftMoved } from "@inventory/catalog-contract/Import/Import.rejection"
-import { catalogMemory, CatalogMemoryRef } from "@inventory/catalog-domain/Catalog.memory"
-import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
-import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
-import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
-import { itemsEndpoints } from "@inventory/catalog-domain/Item/Items.handler"
-import { Forbidden } from "@inventory/kernel/AccessError"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Formatter from "effect/Formatter"
-import * as TestConsole from "effect/testing/TestConsole"
 import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
@@ -31,6 +22,19 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as SecureRandom from "effect/crypto/SecureRandom"
+import * as TestConsole from "effect/testing/TestConsole"
+
+import { beforeEach } from "vitest"
+
+import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
+import { DraftMoved } from "@inventory/catalog-contract/Import/Import.rejection"
+import { CatalogMemoryRef, catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
+import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
+import { itemsEndpoints } from "@inventory/catalog-domain/Item/Items.handler"
+import { Forbidden } from "@inventory/kernel/AccessError"
+
 import { as, fiveLines, marcus, priya, stage, tableOf } from "./support.ts"
 
 /** The defect a write dies with here: a bug on our side, as a D1 batch that throws would be. */

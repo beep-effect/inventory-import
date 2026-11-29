@@ -13,10 +13,11 @@ import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as SemVer from "effect/SemVer"
 import * as Str from "effect/String"
+
 import { IdiomIndexFile } from "../IdiomIndex/IdiomIndex.schema.ts"
-import { SchemaIdiomsLookupTopic, SchemaIndexEntry, SchemaIndexSlice } from "./SchemaIdioms.schema.ts"
 import type { SchemaIdiomHint } from "./SchemaIdiomHints.schema.ts"
 import type { SchemaIndex } from "./SchemaIdioms.schema.ts"
+import { SchemaIdiomsLookupTopic, SchemaIndexEntry, SchemaIndexSlice } from "./SchemaIdioms.schema.ts"
 
 /**
  * Directory, relative to the repository root, that holds the generated slices.

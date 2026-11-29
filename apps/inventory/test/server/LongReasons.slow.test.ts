@@ -8,6 +8,7 @@
  *
  * @packageDocumentation
  */
+
 import { layer } from "@effect/vitest"
 import { assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
@@ -16,15 +17,17 @@ import * as O from "effect/Option"
 import * as Str from "effect/String"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import * as SqlClient from "effect/sql/SqlClient"
-import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+
+import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { maxReason, outcomeReasonOf } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
-import { Api } from "../../src/api/v1/Api.contract.ts"
-import { as, TypedApp } from "./support/app.ts"
-import { upload } from "./support/upload.ts"
+import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
-import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
+
+import { Api } from "../../src/api/v1/Api.contract.ts"
+import { TypedApp, as } from "./support/app.ts"
+import { upload } from "./support/upload.ts"
 
 const columns = A.map(
   [

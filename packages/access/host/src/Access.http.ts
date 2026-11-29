@@ -7,22 +7,25 @@
  *
  * @packageDocumentation
  */
+
+import * as Effect from "effect/Effect"
+import * as SecureRandom from "effect/crypto/SecureRandom"
+import * as HttpServerRequest from "effect/http/HttpServerRequest"
+
 import type { AddPerson, AddPersonOutcome, ChangeRole } from "@inventory/access-contract/People/People.payload"
 import type { LastAdmin, PersonNotFound } from "@inventory/access-contract/People/People.rejection"
 import type { Person } from "@inventory/access-contract/People/Person.read"
 import type { SessionState } from "@inventory/access-contract/Session/SessionState.read"
-import { AuditTrailStore } from "@inventory/access-domain/Activity/AuditTrailStore.port"
 import { accessHandlers } from "@inventory/access-domain/Access.handlers"
-import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
+import { AuditTrailStore } from "@inventory/access-domain/Activity/AuditTrailStore.port"
 import { PeopleStore } from "@inventory/access-domain/People/PeopleStore.port"
+import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
 import type { Forbidden } from "@inventory/kernel/AccessError"
 import type { Activity } from "@inventory/kernel/Activity"
 import { CurrentActor } from "@inventory/kernel/Actor"
 import type { MemberId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
-import * as Effect from "effect/Effect"
-import * as SecureRandom from "effect/crypto/SecureRandom"
-import * as HttpServerRequest from "effect/http/HttpServerRequest"
+
 import { Sessions } from "./SessionIdentity.adapter.ts"
 
 /**

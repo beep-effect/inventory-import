@@ -6,7 +6,9 @@
  *
  * @packageDocumentation
  */
+
 import * as Domain from "@alchemy.run/domain"
+
 import { Usage } from "./Usage.model.ts"
 
 /** The server's Api over the usage model: `TakeCall` before every model call, and no read. */

@@ -8,9 +8,11 @@
  *
  * @packageDocumentation
  */
-import * as MutableHashSet from "effect/MutableHashSet"
+
 import { existsSync, readFileSync, statSync } from "node:fs"
 import { dirname, join, relative, resolve } from "node:path"
+
+import * as MutableHashSet from "effect/MutableHashSet"
 
 // `import ... from "x"`, `export ... from "x"`, `import "x"`, `import("x")`.
 const specifiers =

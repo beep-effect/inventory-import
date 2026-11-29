@@ -8,8 +8,11 @@
  *
  * @packageDocumentation
  */
-import { dailyModelCalls } from "@inventory/usage-contract/Allowance/ModelCall.payload"
+
 import * as S from "effect/Schema"
+
+import { dailyModelCalls } from "@inventory/usage-contract/Allowance/ModelCall.payload"
+
 import { IdText } from "../values/IdText.value.ts"
 import * as AllowanceState from "./Allowance.state.ts"
 

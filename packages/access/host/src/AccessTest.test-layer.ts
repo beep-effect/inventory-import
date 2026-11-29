@@ -9,27 +9,30 @@
  *
  * @packageDocumentation
  */
+
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import type * as Types from "effect/Types"
+import type * as Headers from "effect/http/Headers"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import type * as HttpServerResponse from "effect/http/HttpServerResponse"
-import type * as Types from "effect/Types"
+
 import { actingAsHeader } from "@inventory/access-contract/Access.contract"
+import { accessMemory } from "@inventory/access-domain/Access.memory"
+import type { MemberDirectoryShape } from "@inventory/access-domain/Session/MemberDirectory.port"
+import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
+import type { Activity } from "@inventory/kernel/Activity"
 import { CurrentActor } from "@inventory/kernel/Actor"
 import { Identity } from "@inventory/kernel/Identity"
 import { MemberId } from "@inventory/kernel/Ids"
-import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
-import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
-import type * as Headers from "effect/http/Headers"
-import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
-import type { MemberDirectoryShape } from "@inventory/access-domain/Session/MemberDirectory.port"
-import { accessMemory } from "@inventory/access-domain/Access.memory"
-import type { Activity } from "@inventory/kernel/Activity"
 import type { Member } from "@inventory/kernel/Member"
+import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
+import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
+
 import { MemberDirectoryD1 } from "./MemberDirectory.adapter.ts"
 
 /** Who a request without the header acts as in a test. */

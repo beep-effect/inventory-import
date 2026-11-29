@@ -7,8 +7,10 @@
  *
  * @packageDocumentation
  */
+
 import type * as S from "effect/Schema"
 import * as Model from "effect/schema/Model"
+
 import { Activity } from "@inventory/kernel/Activity"
 import { ActivityId, TraceId } from "@inventory/kernel/Ids"
 import { DisplayName } from "@inventory/kernel/Text"

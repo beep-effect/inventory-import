@@ -5,24 +5,27 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
-import { AnsweredBy } from "../values/AnsweredBy.value.ts"
-import { RowOutcome } from "./values/RowOutcome.value.ts"
-import { Change } from "./Change.read.ts"
-import { SavedDecisions } from "./Decision.payload.ts"
-import { TakenBackKind } from "./values/TakenBackKind.value.ts"
-import { Field } from "../values/Field.value.ts"
-import { personName } from "../internal/Described.ts"
-import { ConfirmId } from "../values/ConfirmId.id.ts"
-import { ImportId } from "../values/ImportId.id.ts"
-import { RowId } from "../values/RowId.id.ts"
-import { ItemFields } from "../Item/Item.read.ts"
-import { ColumnMatch, MappingChoice, UnusedColumn } from "./Mapping.read.ts"
-import { Suggestion } from "../Suggestion/Suggestion.read.ts"
+
 import { Instant } from "@inventory/kernel/Text"
 import { absentAsNone, nullAsNone } from "@inventory/kernel/Wire"
+
+import { ItemFields } from "../Item/Item.read.ts"
+import { Suggestion } from "../Suggestion/Suggestion.read.ts"
+import { personName } from "../internal/Described.ts"
+import { AnsweredBy } from "../values/AnsweredBy.value.ts"
+import { ConfirmId } from "../values/ConfirmId.id.ts"
+import { Field } from "../values/Field.value.ts"
+import { ImportId } from "../values/ImportId.id.ts"
+import { RowId } from "../values/RowId.id.ts"
+import { Change } from "./Change.read.ts"
+import { SavedDecisions } from "./Decision.payload.ts"
+import { ColumnMatch, MappingChoice, UnusedColumn } from "./Mapping.read.ts"
+import { RowOutcome } from "./values/RowOutcome.value.ts"
+import { TakenBackKind } from "./values/TakenBackKind.value.ts"
 
 // A count of rows: never negative.
 const RowCount = S.Natural

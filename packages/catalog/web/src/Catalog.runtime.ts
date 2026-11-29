@@ -7,21 +7,23 @@
  *
  * @packageDocumentation
  */
-import type { AssistantApi, ImportsApi, ItemsApi } from "@inventory/catalog-contract/Catalog.contract"
-import type { Api, Call, Fork } from "@inventory/client/ApiRuntime"
-import { makeApi } from "@inventory/client/ApiRuntime"
-import { makeApiAtoms } from "@inventory/client/Api"
-import type { SameOrigin } from "@inventory/kernel/SameOrigin"
+
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
-import { identity } from "effect/Function"
 import type * as Exit from "effect/Exit"
+import { identity } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as ManagedRuntime from "effect/ManagedRuntime"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import type * as HttpApiClient from "effect/http-api/HttpApiClient"
 import type * as HttpApiMiddleware from "effect/http-api/HttpApiMiddleware"
+
+import type { AssistantApi, ImportsApi, ItemsApi } from "@inventory/catalog-contract/Catalog.contract"
+import { makeApiAtoms } from "@inventory/client/Api"
+import type { Api, Call, Fork } from "@inventory/client/ApiRuntime"
+import { makeApi } from "@inventory/client/ApiRuntime"
+import type { SameOrigin } from "@inventory/kernel/SameOrigin"
 
 /**
  * What the whole API can answer on any endpoint, whatever its group: the errors of the two middlewares the app puts

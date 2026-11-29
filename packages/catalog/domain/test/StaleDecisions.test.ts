@@ -1,15 +1,32 @@
-import { dual } from "effect/Function"
-// What a re-match of a column takes back besides accepts (Benjamin, 2026-11-20): a Replace or Keep-stored and a
-// keep-one-of-two across a SKU re-match, a Replace or Keep-stored across another re-match only where the row's
-// comparison changed, an undone fix across its field's re-match, and a field moved off its column by another field's
-// match; and what a match by hand to the column the field already reads takes back: nothing (Benjamin, 2026-11-21, "Only
-// when it changes"). Each rule at a save (named in `notApplied`), at a confirm (refused whole with `AcceptsTakenBack`) and at the
-// match itself (a stored decision dropped in its write), over the in-memory twins. The same scenarios run on D1 in the
-// app's Rematch slow test.
+/**
+ * What a re-match of a column takes back besides accepts (Benjamin, 2026-11-20): a Replace or Keep-stored and a
+ * keep-one-of-two across a SKU re-match, a Replace or Keep-stored across another re-match only where the row's
+ * comparison changed, an undone fix across its field's re-match, and a field moved off its column by another field's
+ * match; and what a match by hand to the column the field already reads takes back: nothing (Benjamin, 2026-11-21, "Only
+ * when it changes"). Each rule at a save (named in `notApplied`), at a confirm (refused whole with `AcceptsTakenBack`) and at the
+ * match itself (a stored decision dropped in its write), over the in-memory twins. The same scenarios run on D1 in the
+ * app's Rematch slow test.
+ *
+ * @packageDocumentation
+ */
+
 import { describe, expect, it, layer } from "@effect/vitest"
-import { ColumnMove, MappingChoice } from "@inventory/catalog-contract/Import/Mapping.read"
-import { decisionFromFlags, ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
+import * as Arbitrary from "effect/Arbitrary"
+import * as A from "effect/Array"
+import type * as Cause from "effect/Cause"
+import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
+import * as Layer from "effect/Layer"
+import * as MutableRef from "effect/MutableRef"
+import * as O from "effect/Option"
+import * as R from "effect/Record"
+import * as Ref from "effect/Ref"
+import * as S from "effect/Schema"
+import * as SecureRandom from "effect/crypto/SecureRandom"
+
 import type { RowDecisionFlags, SavedDecisions, StaleAccept } from "@inventory/catalog-contract/Import/Decision.payload"
+import { ConfirmRequest, SaveRequest, decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import type {
   AlreadyImported,
   ColumnNotFound,
@@ -19,18 +36,16 @@ import type {
   RevisionAhead,
   UploadNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
+import { AcceptsTakenBack } from "@inventory/catalog-contract/Import/Import.rejection"
+import { ColumnMove, MappingChoice } from "@inventory/catalog-contract/Import/Mapping.read"
+import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import { StagedHead } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import type { Suggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
+import { CatalogMemoryRef, catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
 import type { Decided } from "@inventory/catalog-domain/Import/ImportStore.port"
-import type { Forbidden } from "@inventory/kernel/AccessError"
-import type * as Cause from "effect/Cause"
-import { AcceptsTakenBack } from "@inventory/catalog-contract/Import/Import.rejection"
-import { StagedHead } from "@inventory/catalog-contract/Staging/Staged.read"
-import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
-import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
+import { ImportStore, decisionsItemsChanged } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
-import { itemsOfRow, review } from "@inventory/catalog-domain/Review/Review.rules"
-import { catalogMemory, CatalogMemoryRef } from "@inventory/catalog-domain/Catalog.memory"
 import {
   columnAt,
   columnsOf,
@@ -40,18 +55,10 @@ import {
   movesOfMatch,
   withoutStaleDecisions
 } from "@inventory/catalog-domain/Import/Rematch.rules"
-import { decisionsItemsChanged, ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+import { itemsOfRow, review } from "@inventory/catalog-domain/Review/Review.rules"
 import { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
-import * as A from "effect/Array"
-import * as Arbitrary from "effect/Arbitrary"
-import * as Effect from "effect/Effect"
-import * as Layer from "effect/Layer"
-import * as MutableRef from "effect/MutableRef"
-import * as O from "effect/Option"
-import * as R from "effect/Record"
-import * as Ref from "effect/Ref"
-import * as SecureRandom from "effect/crypto/SecureRandom"
-import * as S from "effect/Schema"
+import type { Forbidden } from "@inventory/kernel/AccessError"
+
 import { as, dana, marcus, stage, stagedTableOf } from "./support.ts"
 
 const App = Layer.mergeAll(catalogMemory, SecureRandom.layerWebCrypto)

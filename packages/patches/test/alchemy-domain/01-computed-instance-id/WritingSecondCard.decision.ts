@@ -1,5 +1,7 @@
 /** @packageDocumentation */
+
 import * as Domain from "@alchemy.run/domain"
+
 import { Card, CardWritten } from "./Card.aggregate.ts"
 import { WriteCard } from "./WritingCard.decision.ts"
 

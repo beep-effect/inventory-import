@@ -5,7 +5,9 @@
  *
  * @packageDocumentation
  */
+
 import * as O from "effect/Option"
+
 import type { Cell } from "./values/Cell.value.ts"
 
 /**

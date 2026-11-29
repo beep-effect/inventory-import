@@ -9,7 +9,7 @@
  *
  * @packageDocumentation
  */
-import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import * as A from "effect/Array"
 import { dual, pipe } from "effect/Function"
 import * as Order from "effect/Order"
@@ -18,6 +18,9 @@ import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 import * as Tuple from "effect/Tuple"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import { $OntologyId } from "./internal/identity.ts"
 
 const $I = $OntologyId.create("Graph")

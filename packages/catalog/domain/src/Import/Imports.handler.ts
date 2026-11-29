@@ -5,8 +5,10 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
@@ -14,101 +16,100 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
-import { ChoicesSaved } from "./values/ChoicesSaved.value.ts"
-import {
-  Confirmed,
-  ConfirmWrite,
-  Decided,
-  ImportStore,
-  Draft,
-  draftTries,
-  failedAction,
-  FailedWrite,
-  ImportListQuery,
-  TakeBackWrite
-} from "./ImportStore.port.ts"
-import type { FailedKind, Upload } from "./ImportStore.port.ts"
-import { DraftStatus } from "./values/DraftStatus.value.ts"
-import { noStoredDecisions, StoredDecisions } from "./values/StoredDecisions.value.ts"
-import { SuggestionStore } from "../Suggestion/SuggestionStore.port.ts"
-import { suggest } from "../Suggestion/Suggestions.handler.ts"
-import { confirmPlan, plannedItems } from "../Confirm/Confirm.rules.ts"
-import { PlannedRow } from "../values/PlannedRow.value.ts"
-import { Answerer } from "../Answer/Answerer.port.ts"
-import { ModelAllowance } from "../Answer/ModelAllowance.port.ts"
-import { Activity } from "@inventory/kernel/Activity"
-import { ActivityId, TraceId } from "@inventory/kernel/Ids"
-import { ConfirmId as ConfirmIdSchema } from "@inventory/catalog-contract/values/ConfirmId.id"
-import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import * as SecureRandom from "effect/crypto/SecureRandom"
-import * as DateTime from "effect/DateTime"
-import { ItemsOfRow } from "../Review/ItemsOfRow.reference.ts"
-import { Member } from "@inventory/kernel/Member"
-import { StagedTable, StagedHead, StagedHeadJson } from "@inventory/catalog-contract/Staging/Staged.read"
-import { Field, fieldLabels, fields } from "@inventory/catalog-contract/values/Field.value"
-import { MappingChoice } from "@inventory/catalog-contract/Import/Mapping.read"
-import type { ColumnMove } from "@inventory/catalog-contract/Import/Mapping.read"
-import {
-  SavedDecisions,
-  rowId,
-  DecisionDelta,
-  ConfirmRequest,
-  RowDecision,
-  SaveRequest
-} from "@inventory/catalog-contract/Import/Decision.payload"
+
 import type { DecidedSince, StaleAccept } from "@inventory/catalog-contract/Import/Decision.payload"
-import { review, carryDecisions, ruleFixes, firstDecisions, noHistory } from "../Review/Review.rules.ts"
-import type { Review } from "../Review/Review.rules.ts"
-import type { ItemFields, StoredItem } from "@inventory/catalog-contract/Item/Item.read"
-import type { Suggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
-import type { RowId } from "@inventory/catalog-contract/values/RowId.id"
-import { fieldsOf } from "@inventory/catalog-contract/Item/Item.read"
-import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
+import {
+  ConfirmRequest,
+  DecisionDelta,
+  RowDecision,
+  SaveRequest,
+  SavedDecisions,
+  rowId
+} from "@inventory/catalog-contract/Import/Decision.payload"
+import type { ChangeRecord, MatchTakeBack } from "@inventory/catalog-contract/Import/Import.read"
 import {
   ImportView,
-  openImportsShown,
-  pastImportsShown,
   OpenImports,
   PastImports,
-  SuggestOutcome
+  SuggestOutcome,
+  openImportsShown,
+  pastImportsShown
 } from "@inventory/catalog-contract/Import/Import.read"
-import type { MatchTakeBack } from "@inventory/catalog-contract/Import/Import.read"
 import {
-  ImportNotFound,
-  UploadNotFound,
   AcceptsTakenBack,
   AlreadyImported,
+  ColumnNotFound,
   DraftBusy,
   DraftMoved,
   ImportKept,
-  ColumnNotFound,
-  RevisionAhead
+  ImportNotFound,
+  RevisionAhead,
+  UploadNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
-import { UploadStart, UploadChunk, uploadDiscard } from "@inventory/catalog-contract/Staging/Upload.payload"
+import type { ColumnMove } from "@inventory/catalog-contract/Import/Mapping.read"
+import { MappingChoice } from "@inventory/catalog-contract/Import/Mapping.read"
+import type { ItemFields, StoredItem } from "@inventory/catalog-contract/Item/Item.read"
+import { fieldsOf } from "@inventory/catalog-contract/Item/Item.read"
+import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
+import { StagedHead, StagedHeadJson, StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { UploadDiscard } from "@inventory/catalog-contract/Staging/Upload.payload"
+import { UploadChunk, UploadStart, uploadDiscard } from "@inventory/catalog-contract/Staging/Upload.payload"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
-import type { Forbidden } from "@inventory/kernel/AccessError"
-import type { ChangeRecord } from "@inventory/catalog-contract/Import/Import.read"
-import { requireRole, CurrentActor } from "@inventory/kernel/Actor"
-import { chunkProblem } from "../Staging/Upload.rules.ts"
 import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+import type { Suggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
+import { ConfirmId, ConfirmId as ConfirmIdSchema } from "@inventory/catalog-contract/values/ConfirmId.id"
+import { Field, fieldLabels, fields } from "@inventory/catalog-contract/values/Field.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
-import * as S from "effect/Schema"
+import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
+import type { RowId } from "@inventory/catalog-contract/values/RowId.id"
+import type { Forbidden } from "@inventory/kernel/AccessError"
+import { Activity } from "@inventory/kernel/Activity"
+import { CurrentActor, requireRole } from "@inventory/kernel/Actor"
+import { ActivityId, TraceId } from "@inventory/kernel/Ids"
+import { Member } from "@inventory/kernel/Member"
+
+import { Answerer } from "../Answer/Answerer.port.ts"
+import { ModelAllowance } from "../Answer/ModelAllowance.port.ts"
+import { confirmPlan, plannedItems } from "../Confirm/Confirm.rules.ts"
+import { ItemsOfRow } from "../Review/ItemsOfRow.reference.ts"
+import type { Review } from "../Review/Review.rules.ts"
+import { carryDecisions, firstDecisions, noHistory, review, ruleFixes } from "../Review/Review.rules.ts"
 import { stagingProblem } from "../Staging/Staging.rules.ts"
+import { chunkProblem } from "../Staging/Upload.rules.ts"
+import { SuggestionStore } from "../Suggestion/SuggestionStore.port.ts"
+import { suggest } from "../Suggestion/Suggestions.handler.ts"
+import { PlannedRow } from "../values/PlannedRow.value.ts"
+import type { FailedKind, Upload } from "./ImportStore.port.ts"
 import {
-  sameDecision,
-  heldToTries,
+  ConfirmWrite,
+  Confirmed,
+  Decided,
+  Draft,
+  FailedWrite,
+  ImportListQuery,
+  ImportStore,
+  TakeBackWrite,
+  draftTries,
+  failedAction
+} from "./ImportStore.port.ts"
+import type { CompareAtMatch, Compared, ComparisonQuestion, HeldTries } from "./Rematch.rules.ts"
+import {
   comparisonQuestions,
   comparisonsChanged,
-  withoutStaleDecisions,
-  sameColumn
+  heldToTries,
+  sameColumn,
+  sameDecision,
+  withoutStaleDecisions
 } from "./Rematch.rules.ts"
-import type { HeldTries, CompareAtMatch, Compared, ComparisonQuestion } from "./Rematch.rules.ts"
-import { ItemsAsRead, noItemsRead } from "./values/ItemsAsRead.value.ts"
-import { decidedSince, overOfSave } from "./Waited.rules.ts"
 import type { Over } from "./Waited.rules.ts"
+import { decidedSince, overOfSave } from "./Waited.rules.ts"
+import { ChoicesSaved } from "./values/ChoicesSaved.value.ts"
+import { DraftStatus } from "./values/DraftStatus.value.ts"
+import { ItemsAsRead, noItemsRead } from "./values/ItemsAsRead.value.ts"
+import { StoredDecisions, noStoredDecisions } from "./values/StoredDecisions.value.ts"
 
 /**
  * What kept changing under a request that gave up busy: its import (a save or a match landed between its read and

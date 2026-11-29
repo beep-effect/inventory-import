@@ -6,26 +6,30 @@
  *
  * @packageDocumentation
  */
-import { UnknownError } from "./internal/unknownError.adapter.ts"
-import { ConsistencyTimeout } from "./internal/consistencyTimeout.schema.ts"
-import * as SchemaTransformation from "effect/SchemaTransformation"
-import { dual, identity } from "effect/Function"
+
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
-import * as R from "effect/Record"
 import * as Effect from "effect/Effect"
+import { dual, identity } from "effect/Function"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
-import * as HttpClientError from "effect/http/HttpClientError"
 import * as HttpApiError from "effect/http-api/HttpApiError"
+import * as HttpClientError from "effect/http/HttpClientError"
 import * as RpcClientError from "effect/rpc/RpcClientError"
 import * as Socket from "effect/socket/Socket"
-import { Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
+
 import { toast } from "sonner"
+
+import { Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
+
+import { ConsistencyTimeout } from "./internal/consistencyTimeout.schema.ts"
+import { UnknownError } from "./internal/unknownError.adapter.ts"
 
 /** A failure as the person reads it: a short title, one or two sentences, and every problem when there are several. */
 export type Said = {

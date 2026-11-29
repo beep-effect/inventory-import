@@ -6,7 +6,7 @@
  *
  * @packageDocumentation
  */
-import { $RepoCliId } from "@beep/identity/packages"
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
@@ -15,18 +15,21 @@ import * as Order from "effect/Order"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import { $RepoCliId } from "@beep/identity/packages"
+
 import type { RepoError } from "../../../Cli.errors.ts"
 import { Repo } from "../../../Repo.service.ts"
-import { err, out } from "../../../Report.schema.ts"
 import type { Line } from "../../../Report.schema.ts"
-import { Unread, unreadable, unreadSentence } from "./budget.ts"
+import { err, out } from "../../../Report.schema.ts"
 import type { Stopped } from "./budget.ts"
+import { Unread, unreadSentence, unreadable } from "./budget.ts"
 import { hashedKitFiles } from "./kit.ts"
-import { ledgerAgainst, readLedger, Standing, standingOf, standingWords } from "./ledger.ts"
 import type { Ledger } from "./ledger.ts"
+import { Standing, ledgerAgainst, readLedger, standingOf, standingWords } from "./ledger.ts"
 import { linesOf } from "./lines.ts"
-import { parsedAs } from "./tryCode.ts"
 import type { Node } from "./tryCode.ts"
+import { parsedAs } from "./tryCode.ts"
 
 const $I = $RepoCliId.create("commands/Laws/internal/listed")
 
@@ -316,6 +319,23 @@ export const listedWithVendor = Effect.fn("listed.listedWithVendor")(function* (
   return Result.succeed({ code: code.stdout, vendor: vendor.stdout })
 })
 
+/** Keep each listed source path outside vendored packages, omitting declaration files. */
+export const ownListedFiles: {
+  (vendored: ReadonlyArray<string>): (listed: ReadonlyArray<string>) => ReadonlyArray<string>
+  (listed: ReadonlyArray<string>, vendored: ReadonlyArray<string>): ReadonlyArray<string>
+} = dual(2, (listed: ReadonlyArray<string>, vendored: ReadonlyArray<string>): ReadonlyArray<string> => {
+  const kit = A.map(A.filter(vendored, Str.isNonEmpty), (file) =>
+    Str.slice(0, file.length - "vendor.json".length)(file)
+  )
+  return A.dedupe(
+    A.filter(
+      listed,
+      (file) =>
+        Str.isNonEmpty(file) && !Str.endsWith(".d.ts")(file) && !A.some(kit, (folder) => Str.startsWith(folder)(file))
+    )
+  )
+})
+
 /**
  * The code files git would commit that `keep` answers for, from the root, or what git said when it could not list
  * them (`committedFiles`, kept to code).
@@ -326,6 +346,31 @@ export const codeFiles = (
   keep: (file: string) => boolean
 ): Effect.Effect<Result.Result<ReadonlyArray<string>, string>, RepoError, Repo> =>
   committedFiles((file) => isCode(file) && keep(file))
+
+type LedgerScope = Result.Result<
+  { readonly ledger: Ledger; readonly files: ReadonlyArray<string> },
+  ListedFinding.Ledger | ListedFinding.Unlisted
+>
+
+/** Read a required ledger, then list the code files the law checks against it. */
+export const readLedgerScope: {
+  (keep: (file: string) => boolean): (path: string) => Effect.Effect<LedgerScope, RepoError, Repo>
+  (path: string, keep: (file: string) => boolean): Effect.Effect<LedgerScope, RepoError, Repo>
+} = dual(
+  2,
+  Effect.fn("listed.readLedgerScope")(function* (
+    path: string,
+    keep: (file: string) => boolean
+  ): Effect.fn.Return<LedgerScope, RepoError, Repo> {
+    const ledger = yield* readLedger(path)
+    if (Result.isFailure(ledger)) return Result.fail(ListedFinding.cases.Ledger.make({ said: ledger.failure }))
+    const listed = yield* codeFiles(keep)
+    return Result.mapBoth(listed, {
+      onFailure: (why) => ListedFinding.cases.Unlisted.make({ why }),
+      onSuccess: (files) => ({ ledger: ledger.success, files })
+    })
+  })
+)
 
 /**
  * The code files git would commit that `spec`'s law reads, from the root, or what git said when it could not list them.

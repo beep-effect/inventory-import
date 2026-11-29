@@ -24,11 +24,21 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
 import { assertSome } from "@effect/vitest/utils"
+import * as A from "effect/Array"
+import * as Duration from "effect/Duration"
+import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
+
 import { Vocabulary } from "@beep/vocabulary/Model"
 import { pointerFor } from "@beep/vocabulary/Pointer"
 import { RdfVocab } from "@beep/vocabulary/Rdf"
+
 import { Person } from "@inventory/access-contract/People/Person.read"
 import { Activity } from "@inventory/kernel/Activity"
 import { AgentRun } from "@inventory/kernel/AgentRun"
@@ -39,17 +49,11 @@ import { vocabulary as kernelTerms } from "@inventory/kernel/Terms"
 import { aboutClass, aboutPath, aboutProperty, noTerm } from "@inventory/kernel/TermsPointer"
 import { DisplayName, Instant } from "@inventory/kernel/Text"
 import { absentAsNone, nullAsNone } from "@inventory/kernel/Wire"
-import * as A from "effect/Array"
-import * as Duration from "effect/Duration"
-import * as Effect from "effect/Effect"
-import { dual } from "effect/Function"
-import * as O from "effect/Option"
-import * as S from "effect/Schema"
-import * as SchemaTransformation from "effect/SchemaTransformation"
-import { IriNode, linesOf, link, literal, without } from "../src/Graph.schema.ts"
+
 import type { Triple } from "../src/Graph.schema.ts"
-import { lift } from "../src/Lift.rules.ts"
+import { IriNode, linesOf, link, literal, without } from "../src/Graph.schema.ts"
 import type { LiftContext, LiftRefused } from "../src/Lift.rules.ts"
+import { lift } from "../src/Lift.rules.ts"
 import { graphOf, threadContext, threadGraph, threadHandWritten, threadRows } from "../src/Thread.rules.ts"
 import { readTurtle } from "../src/Turtle.rules.ts"
 import { constructsVocabulary } from "./support/constructs.ts"

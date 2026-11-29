@@ -17,12 +17,16 @@
  *
  * @packageDocumentation
  */
-import * as Cloudflare from "@alchemy.run/cloudflare"
-import * as DomainCloudflare from "@alchemy.run/domain/Cloudflare"
-import { MemberDirectoryD1 } from "@inventory/access-host/MemberDirectoryD1"
-import * as SecureRandom from "effect/crypto/SecureRandom"
+
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as SecureRandom from "effect/crypto/SecureRandom"
+
+import * as Cloudflare from "@alchemy.run/cloudflare"
+import * as DomainCloudflare from "@alchemy.run/domain/Cloudflare"
+
+import { MemberDirectoryD1 } from "@inventory/access-host/MemberDirectoryD1"
+
 import { address } from "./Address.data.ts"
 import { backfillWait } from "./BackfillWait.data.ts"
 import { bindingsFromStack, boundDatabase } from "./Bindings.rules.ts"

@@ -5,13 +5,15 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expect, it } from "@effect/vitest"
-import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
-import { ImportResult } from "@inventory/catalog-contract/Import/Import.read"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+
+import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
+import { ImportResult } from "@inventory/catalog-contract/Import/Import.read"
 
 const runs = { arbitrary: { runs: 200 } }
 

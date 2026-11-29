@@ -5,9 +5,11 @@
  *
  * @packageDocumentation
  */
+
 import * as Chunk from "effect/Chunk"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
+
 import type { CsvEncodingName } from "../CsvOptions.schema.ts"
 import type { CsvEncodingFromBom } from "../CsvRead.schema.ts"
 

@@ -4,7 +4,9 @@
  *
  * @packageDocumentation
  */
+
 import { describe, expectTypeOf, it } from "vitest"
+
 import type * as M0 from "@inventory/kernel/AccessError"
 import type * as M1 from "@inventory/kernel/AgentRun"
 import type * as M2 from "@inventory/kernel/Ids"

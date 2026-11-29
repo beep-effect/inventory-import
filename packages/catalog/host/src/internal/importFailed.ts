@@ -6,15 +6,19 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import type * as Statement from "effect/sql/Statement"
+
 import { D1 } from "@beep/d1/D1"
 import type { D1Error } from "@beep/d1/D1Error"
+
 import { FailedWrite } from "@inventory/catalog-domain/Import/ImportStore.port"
-import { Line, lineOf } from "./auditLine.ts"
+
 import type { ImportStoreKit } from "../ImportStore.adapter.ts"
+import { Line, lineOf } from "./auditLine.ts"
 
 /** The member that writes a failed attempt's line. */
 export const failedOf = (deps: Pick<ImportStoreKit, "sql" | "run" | "Ids">) => {

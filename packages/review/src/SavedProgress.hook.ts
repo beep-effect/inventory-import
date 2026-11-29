@@ -5,17 +5,19 @@
  *
  * @packageDocumentation
  */
-import { fileDatabase } from "./internal/browser.ts"
+
+import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import type * as ManagedRuntime from "effect/ManagedRuntime"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
-import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as Atom from "effect/reactivity/Atom"
-import { progressKey, SavedProgress } from "./SavedProgress.schema.ts"
+
 import type { ProgressScope } from "./SavedProgress.schema.ts"
+import { SavedProgress, progressKey } from "./SavedProgress.schema.ts"
+import { fileDatabase } from "./internal/browser.ts"
 import { keptRuntime } from "./internal/keptStore.ts"
 
 // The chosen file, kept as a Blob in IndexedDB: a whole spreadsheet does not fit localStorage, and a Blob is stored

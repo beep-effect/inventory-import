@@ -5,8 +5,10 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
+
 import type { SignUpEmail } from "./values/SignUpEmail.value.ts"
 import type { SignUpRule } from "./values/SignUpRule.value.ts"
 

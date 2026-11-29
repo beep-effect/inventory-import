@@ -3,19 +3,12 @@
  *
  * @packageDocumentation
  */
-import { effectIdiomsCommand } from "../src/commands/EffectIdioms/EffectIdioms.command.ts"
-import { EffectNeed } from "../src/commands/EffectIdioms/EffectIdioms.schema.ts"
-import { EFFECT_MODULE_INDEX_DIRECTORY } from "../src/commands/EffectIdioms/EffectIdiomsRender.rules.ts"
-import { CheckFailed } from "../src/Cli.errors.ts"
-import { Repo } from "../src/Repo.service.ts"
+
+import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
 import { assertFailure } from "@effect/vitest/utils"
-import * as NodeServices from "@effect/platform-node/NodeServices"
-import * as Context from "effect/Context"
-import * as Digest from "effect/crypto/Digest"
-import { json } from "./support/tree.ts"
 import * as A from "effect/Array"
-import * as Command from "effect/cli/Command"
+import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import { dual, pipe } from "effect/Function"
@@ -23,7 +16,16 @@ import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
+import * as Command from "effect/cli/Command"
+import * as Digest from "effect/crypto/Digest"
 import * as TestConsole from "effect/testing/TestConsole"
+
+import { CheckFailed } from "../src/Cli.errors.ts"
+import { Repo } from "../src/Repo.service.ts"
+import { effectIdiomsCommand } from "../src/commands/EffectIdioms/EffectIdioms.command.ts"
+import { EffectNeed } from "../src/commands/EffectIdioms/EffectIdioms.schema.ts"
+import { EFFECT_MODULE_INDEX_DIRECTORY } from "../src/commands/EffectIdioms/EffectIdiomsRender.rules.ts"
+import { json } from "./support/tree.ts"
 const TestLayer = Layer.merge(TestConsole.layer, NodeServices.layer).pipe(Layer.provideMerge(Digest.layerWebCrypto))
 const runEffectIdioms = Command.runWith(effectIdiomsCommand, { version: "0.0.0" })
 
