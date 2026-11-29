@@ -7,6 +7,7 @@
 import { describe, expect, expectTypeOf, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 
 import { NoRows } from "@beep/d1/D1"
@@ -20,7 +21,10 @@ import { JsonBatchRequest, NoteId, NoteInput } from "./fixtures/NoteInput.ts"
 const runs = { arbitrary: { runs: 50 } }
 
 /** `schema` generates only values it accepts. */
-const generatesOnlyValid = <Schema extends S.Top>(name: string, schema: Schema) =>
+const generatesOnlyValid: {
+  (name: string): <Schema extends S.Top>(schema: Schema) => void
+  <Schema extends S.Top>(schema: Schema, name: string): void
+} = dual(2, <Schema extends S.Top>(schema: Schema, name: string): void =>
   it.prop(
     name,
     [Arbitrary.schema(schema)],
@@ -29,17 +33,18 @@ const generatesOnlyValid = <Schema extends S.Top>(name: string, schema: Schema) 
     },
     runs
   )
+)
 
 describe("every schema generates only valid values", () => {
-  generatesOnlyValid("NoRows", NoRows)
-  generatesOnlyValid("D1Stage", D1Stage)
-  generatesOnlyValid("D1Error", D1Error)
-  generatesOnlyValid("D1TestOptions", D1TestOptions)
-  generatesOnlyValid("D1Instant", D1Instant)
+  generatesOnlyValid(NoRows, "NoRows")
+  generatesOnlyValid(D1Stage, "D1Stage")
+  generatesOnlyValid(D1Error, "D1Error")
+  generatesOnlyValid(D1TestOptions, "D1TestOptions")
+  generatesOnlyValid(D1Instant, "D1Instant")
 })
 
 describe("stored note fixtures", () => {
-  generatesOnlyValid("NoteKey", NoteKey)
+  generatesOnlyValid(NoteKey, "NoteKey")
 
   it.effect("rejects a stored note with an empty body", () =>
     Effect.gen(function* () {
@@ -59,8 +64,8 @@ describe("stored note fixtures", () => {
 })
 
 describe("JSON batch fixtures", () => {
-  generatesOnlyValid("NoteInput", NoteInput)
-  generatesOnlyValid("JsonBatchRequest", JsonBatchRequest)
+  generatesOnlyValid(NoteInput, "NoteInput")
+  generatesOnlyValid(JsonBatchRequest, "JsonBatchRequest")
 
   it.effect.prop(
     "round-trips the notes through the bound JSON text",

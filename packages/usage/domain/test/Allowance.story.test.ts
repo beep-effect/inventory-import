@@ -41,7 +41,17 @@ const thursday = dayOf(DateTime.makeUnsafe(morning))
 const friday = thursday + 1
 
 /** `n` calls by `by` for `purpose`, each accepted and counted against `day`. */
-const calls = (n: number, by: Actor, day: number, purpose: ModelCallPurpose) =>
+const calls = ({
+  by,
+  n,
+  day,
+  purpose
+}: {
+  readonly by: Actor
+  readonly n: number
+  readonly day: number
+  readonly purpose: ModelCallPurpose
+}) =>
   A.flatten(
     A.makeBy(n, () => [
       Story.when(TakeCall.Command.make({ organizationId: by.organizationId, purpose })),
@@ -70,7 +80,7 @@ it.effect("forty calls are taken in a day, and the forty-first is refused DayUse
   story(
     Story.provide(CurrentActor, ana),
     Story.clock(morning),
-    ...calls(40, ana, thursday, "suggest"),
+    ...calls({ by: ana, n: 40, day: thursday, purpose: "suggest" }),
     Story.state(prairie, { day: thursday, taken: 40 }),
     // The day's last minute is still the same day.
     Story.clock("2026-11-26T23:59:00.000Z"),
@@ -86,10 +96,10 @@ it.effect("past midnight UTC the next call names the new day and counts 1, with 
   story(
     Story.provide(CurrentActor, ana),
     Story.clock(morning),
-    ...calls(40, ana, thursday, "suggest"),
+    ...calls({ by: ana, n: 40, day: thursday, purpose: "suggest" }),
     // 09:00 plus fifteen hours is 00:00 on Friday.
     Story.advance("15 hours"),
-    ...calls(1, ana, friday, "view"),
+    ...calls({ by: ana, n: 1, day: friday, purpose: "view" }),
     Story.state(prairie, { day: friday, taken: 1 }),
     Story.view(AllowanceToday, prairie, { day: friday, taken: 1 })
   )
@@ -101,9 +111,9 @@ it.effect(
     story(
       Story.provide(CurrentActor, ana),
       Story.clock(morning),
-      ...calls(40, ana, thursday, "suggest"),
+      ...calls({ by: ana, n: 40, day: thursday, purpose: "suggest" }),
       Story.provide(CurrentActor, hal),
-      ...calls(1, hal, thursday, "view"),
+      ...calls({ by: hal, n: 1, day: thursday, purpose: "view" }),
       Story.state(harbor, { organizationId: "org_harbor", day: thursday, taken: 1 }),
       Story.state(prairie, { organizationId: "org_prairie", day: thursday, taken: 40 }),
       Story.view(AllowanceToday, harbor, { day: thursday, taken: 1 }),
@@ -120,7 +130,7 @@ it.effect("a viewer is refused the check's and the suggestions' call, and takes 
     Story.when(TakeCall.Command.make({ organizationId: "org_prairie", purpose: "suggest" })),
     Story.rejected(TakeCall.NotPermitted.make({ required: "editor" })),
     Story.then(prairie),
-    ...calls(1, vic, thursday, "view"),
+    ...calls({ by: vic, n: 1, day: thursday, purpose: "view" }),
     Story.view(AllowanceToday, prairie, { day: thursday, taken: 1 })
   )
 )

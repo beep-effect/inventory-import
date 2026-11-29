@@ -6,6 +6,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as R from "effect/Record"
@@ -17,7 +18,9 @@ import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import { promiseSentence, promises, promisesLedger, promisesProfile } from "../src/commands/Laws/Promises.check.ts"
-import { readPromises } from "../src/commands/Laws/internal/promiseCode.ts"
+import type { PromiseAt } from "../src/commands/Laws/internal/promiseCode.ts"
+import { promiseReadIs, readPromises } from "../src/commands/Laws/internal/promiseCode.ts"
+import { promisesProfileSource } from "./support/rootSources.ts"
 import type { Tree } from "./support/tree.ts"
 import { inTree, json, onMain, printed } from "./support/tree.ts"
 
@@ -32,7 +35,7 @@ const inRepositoryAfter = Effect.fn("inRepositoryAfter")(function* (
   const repo = yield* Repo
   const here = (path: string) => repo.join(repo.root, path)
   if (!(yield* repo.exists(here(promisesLedger)))) yield* repo.write(here(promisesLedger), json({}))
-  const profile = yield* repo.text(real(repo, promisesProfile))
+  const profile = yield* repo.text(real(repo, promisesProfileSource))
   yield* repo.write(here(promisesProfile), profile)
   yield* repo.write(
     here("tsconfig.json"),
@@ -85,9 +88,15 @@ export const d = Effect.promise(() => fetch("/"))
 export const words = "async () => await Promise.all(x).then(y)"
 `
 
+const readUses = (input: { readonly file: string; readonly source: string }): ReadonlyArray<PromiseAt> => {
+  const read = readPromises(input)
+  assertTrue(promiseReadIs.Read(read))
+  return read.found
+}
+
 describe("laws promises", () => {
   it("reads each use of a Promise, and passes a module's own members", () => {
-    expect(A.map(readPromises({ file: "a.ts", source: uses }).found, (found) => `${found.line} ${found.use}`)).toEqual([
+    expect(A.map(readUses({ file: "a.ts", source: uses }), (found) => `${found.line} ${found.use}`)).toEqual([
       "3 async",
       "4 async",
       "4 await",
@@ -100,11 +109,11 @@ describe("laws promises", () => {
       "11 async",
       "11 await"
     ])
-    expect(readPromises({ file: "b.ts", source: passes }).found).toEqual([])
+    expect(readUses({ file: "b.ts", source: passes })).toEqual([])
   })
 
   it("refuses runPromise itself, called or not, and Promise taken out of the global object", () => {
-    const uses = (source: string) => A.map(readPromises({ file: "c.ts", source }).found, (found) => found.use)
+    const uses = (source: string) => A.map(readUses({ file: "c.ts", source: source }), (found) => found.use)
     expect(
       uses(`import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
@@ -134,7 +143,7 @@ export const d = go
   })
 
   it("catches Promise however it is reached: through the global object, in brackets, or under another name", () => {
-    const uses = (source: string) => A.map(readPromises({ file: "c.ts", source }).found, (found) => found.use)
+    const uses = (source: string) => A.map(readUses({ file: "c.ts", source: source }), (found) => found.use)
     expect(uses("const Q = Promise\nQ.all([])\nnew Q(() => {})\n")).toEqual(["value"])
     expect(uses("globalThis.Promise.resolve(1)\n")).toEqual(["static"])
     expect(

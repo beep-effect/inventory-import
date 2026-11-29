@@ -16,7 +16,7 @@
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
-import { identity } from "effect/Function"
+import { dual, identity } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
@@ -81,38 +81,43 @@ interface TraceRoute {
 }
 
 /** Match only SDK-supplied templates. The request suffix is used for matching and never emitted. */
-const endpointTemplate = (
-  routes: ReadonlyArray<TraceRoute>,
-  basePath: string,
-  skipTrailingSlashes: boolean,
-  request: Request
-): AuthEndpoint =>
-  parseUrl(request.url).pipe(
-    O.filter(({ pathname }) => Str.startsWith(`${basePath}/`)(pathname)),
-    O.map(({ pathname }) => Str.slice(Str.length(basePath))(pathname)),
-    O.filter((suffix) => !Str.includes("//")(suffix)),
-    O.flatMap((suffix) => {
-      const trailingSlash = Str.endsWith("/")(suffix)
-      const path = Str.replace(/\/$/, "")(suffix)
-      const segments = Str.split("/")(path)
-      const candidates = A.filter(routes, ({ methods }) => A.contains(methods, request.method))
-      return A.findFirst(candidates, (route) => route.path === path).pipe(
-        O.orElse(() =>
-          A.findFirst(
-            candidates,
-            ({ segments: parts }) =>
-              A.length(parts) === A.length(segments) &&
-              A.every(A.zip(parts, segments), ([part, segment]) =>
-                Str.startsWith(":")(part) ? Str.isNonEmpty(segment) : part === segment
-              )
-          )
-        ),
-        O.filter((route) => skipTrailingSlashes || route.trailingSlash === trailingSlash),
-        O.map((route) => route.template)
-      )
-    }),
-    O.match({ onNone: () => "unknown", onSome: identity })
-  )
+const endpointTemplate: {
+  (
+    routes: ReadonlyArray<TraceRoute>,
+    basePath: string,
+    skipTrailingSlashes: boolean
+  ): (request: Request) => AuthEndpoint
+  (request: Request, routes: ReadonlyArray<TraceRoute>, basePath: string, skipTrailingSlashes: boolean): AuthEndpoint
+} = dual(
+  4,
+  (request: Request, routes: ReadonlyArray<TraceRoute>, basePath: string, skipTrailingSlashes: boolean): AuthEndpoint =>
+    parseUrl(request.url).pipe(
+      O.filter(({ pathname }) => Str.startsWith(`${basePath}/`)(pathname)),
+      O.map(({ pathname }) => Str.slice(Str.length(basePath))(pathname)),
+      O.filter((suffix) => !Str.includes("//")(suffix)),
+      O.flatMap((suffix) => {
+        const trailingSlash = Str.endsWith("/")(suffix)
+        const path = Str.replace(/\/$/, "")(suffix)
+        const segments = Str.split("/")(path)
+        const candidates = A.filter(routes, ({ methods }) => A.contains(methods, request.method))
+        return A.findFirst(candidates, (route) => route.path === path).pipe(
+          O.orElse(() =>
+            A.findFirst(
+              candidates,
+              ({ segments: parts }) =>
+                A.length(parts) === A.length(segments) &&
+                A.every(A.zip(parts, segments), ([part, segment]) =>
+                  Str.startsWith(":")(part) ? Str.isNonEmpty(segment) : part === segment
+                )
+            )
+          ),
+          O.filter((route) => skipTrailingSlashes || route.trailingSlash === trailingSlash),
+          O.map((route) => route.template)
+        )
+      }),
+      O.match({ onNone: () => "unknown", onSome: identity })
+    )
+)
 
 /**
  * What Better Auth does for one isolate: its HTTP handler, a session lookup, and the public origin.
@@ -198,7 +203,7 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
           request: Request
         ): Effect.fn.Return<Response, BetterAuthError> {
           yield* Effect.annotateCurrentSpan({
-            "auth.endpoint": endpointTemplate(routes, tracePrefix, skipTrailingSlashes, request),
+            "auth.endpoint": endpointTemplate(request, routes, tracePrefix, skipTrailingSlashes),
             "http.method": request.method
           })
           const response = yield* Effect.tryPromise({ try: () => auth.handler(request), catch: failedAt("handle") })

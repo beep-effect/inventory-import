@@ -10,6 +10,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
@@ -117,7 +118,7 @@ export const exactExports = Effect.fn("Exports.exactExports")(function* (): Effe
   const repo = yield* Repo
   const root = repo.cwd
   const manifest = yield* repo.json(Manifest)(repo.join(root, "package.json"))
-  const entries = R.toEntries(manifest.exports ?? {})
+  const entries = R.toEntries(manifest.exports)
   const wrong = yield* Effect.forEach(
     entries,
     Effect.fnUntraced(function* ([key, target]): Effect.fn.Return<ReadonlyArray<ExportsFinding>, never> {
@@ -147,7 +148,7 @@ export const exactExports = Effect.fn("Exports.exactExports")(function* (): Effe
     { concurrency: 1 }
   )
   const problems = A.appendAll(A.flatten(wrong), A.flatten(unlisted))
-  const name = String(manifest.name)
+  const name = O.getOrElse(manifest.name, () => "undefined")
   return A.isArrayNonEmpty(problems)
     ? A.prepend<ExportsFinding, ExportsFinding>(problems, ExportsFinding.cases.Refused.make({ name }))
     : A.of<ExportsFinding>(ExportsFinding.cases.Exact.make({ name, entries: entries.length }))

@@ -18,7 +18,6 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -252,7 +251,7 @@ const patchHashProblems = ({
   const cases = VendorCheckFinding.cases
   return [
     ...(entry.sha256 === entry.sourceSha256 ? [cases.PatchEqualsUpstream.make({ file: name })] : []),
-    ...(!A.every(patches, (patch) => P.isString(patch.reason) && Str.isNonEmpty(patch.reason))
+    ...(!A.every(patches, (patch) => O.exists(patch.reason, Str.isNonEmpty))
       ? [cases.PatchWithoutReason.make({ file: name })]
       : []),
     ...(!Str.includes("Patched on purpose")(first) ? [cases.PatchUnsaid.make({ file: name })] : [])

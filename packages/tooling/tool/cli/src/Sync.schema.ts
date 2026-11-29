@@ -174,8 +174,14 @@ export class Plan extends S.Class<Plan, { readonly brand: unique symbol }>($I`Pl
           { expected: "repairs of a file that do not touch the same characters" }
         )
       )
-      .pipe(S.annotateKey({ description: "The places that differ, each with its repair" })),
-    problems: S.Array(Problem).pipe(S.annotateKey({ description: "What the command cannot repair" }))
+      .pipe(
+        S.annotateKey({ description: "The places that differ, each with its repair" }),
+        S.withConstructorDefault(Effect.succeed([]))
+      ),
+    problems: S.Array(Problem).pipe(
+      S.annotateKey({ description: "What the command cannot repair" }),
+      S.withConstructorDefault(Effect.succeed([]))
+    )
   },
   $I.annote("Plan", { description: "The places a sync command compared, those that differ, and what it cannot repair" })
 ) {}

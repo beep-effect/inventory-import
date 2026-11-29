@@ -101,6 +101,7 @@ All in [explorations/effect-test-services/decisions](../../explorations/effect-t
   which widens the second above
 - [Three commands left out of the seams](../../explorations/effect-test-services/decisions/2026-11-29-three-commands-left-out-of-the-seams.md),
   which corrects the seventh
+- [The law stays as decided](../../explorations/effect-test-services/decisions/2026-11-29-the-law-stays-as-decided.md)
 
 The retries this goal removes were kept by "Retry for now, said aloud; remove after TestClock"
 (`explorations/ideal-architecture/DECISIONS.md`, 2026-11-22).

@@ -256,11 +256,7 @@ export declare namespace SchemaIndexSlice {
 
 /** The topics accepted by the lookup command. */
 export const SchemaIdiomsLookupTopic = LiteralKit([
-  "string",
-  "number",
-  "bigint",
-  "date",
-  "other",
+  ...SchemaWireType.literals,
   "collections",
   "constructors",
   "getters"

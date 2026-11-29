@@ -14,7 +14,7 @@
     "packages/tooling/package.json"
   ],
   // The root has no alchemy dependency, so fallow's alchemy plugin does not read the root stack file as an entry.
-  "supportEntry": ["alchemy.run.ts", "apps/inventory/scripts/*.mjs"],
+  "supportEntry": ["alchemy.run.ts"],
   // The kernel's type tests are read by the type-check, not imported; the catalog's handlers are checked at compile time.
   "dynamicallyLoaded": ["packages/*/test/**/*.types.ts", "packages/catalog/domain/src/Catalog.handlers.ts"],
   // index.html loads it by URL from public/.
@@ -42,7 +42,6 @@
   "typeAware": {
     "projects": [
       "apps/inventory/cli/tsconfig.json",
-      "apps/inventory/scripts/tsconfig.json",
       "apps/inventory/tsconfig.app.json",
       "apps/inventory/tsconfig.node.json",
       "apps/inventory/tsconfig.public.json",

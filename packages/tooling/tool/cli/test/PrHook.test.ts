@@ -1,3 +1,15 @@
+import { describe, expect, it, layer } from "@effect/vitest"
+import { assertNone } from "@effect/vitest/utils"
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+
+import { Repo } from "../src/Repo.service.ts"
+import { CheckedOut } from "../src/commands/Pr/CheckedOut.service.ts"
+import { refusalFor } from "../src/commands/Pr/PrHook.rules.ts"
+import { prHookMain, prHookOutput } from "../src/commands/Pr/PrHook.task.ts"
 /**
  * The PreToolUse hook that refuses a pull request body written past the provenance footer: which commands it refuses
  * and which it lets through, the line it says to write instead, the program reading Claude Code's payload, and the
@@ -5,24 +17,8 @@
  *
  * @packageDocumentation
  */
-
-import { describe, expect, it } from "@effect/vitest"
-import { assertNone } from "@effect/vitest/utils"
-import * as A from "effect/Array"
-import * as Effect from "effect/Effect"
-import * as O from "effect/Option"
-import * as P from "effect/Predicate"
-import * as Ref from "effect/Ref"
-import * as S from "effect/Schema"
-import * as Sink from "effect/Sink"
-import * as Stdio from "effect/Stdio"
-import * as Stream from "effect/Stream"
-import * as Str from "effect/String"
-
-import { Repo } from "../src/Repo.service.ts"
-import { CheckedOut } from "../src/commands/Pr/CheckedOut.service.ts"
-import { refusalFor } from "../src/commands/Pr/PrHook.rules.ts"
-import { prHookMain, prHookOutput } from "../src/commands/Pr/PrHook.task.ts"
+import { HookIO } from "./support/hookIO.ts"
+import { claudeSettingsSource, prHookSource } from "./support/rootSources.ts"
 import { inTree, json } from "./support/tree.ts"
 
 const refused = (command: string) => O.isSome(refusalFor(command))
@@ -112,7 +108,16 @@ describe("what the hook says to write", () => {
 
 const payload = (command: string) => json({ tool_name: "Bash", tool_input: { command }, session_id: "s" })
 
-describe("the hook program", () => {
+const runHook = prHookMain.pipe(
+  Effect.provideService(
+    CheckedOut,
+    CheckedOut.of({
+      branchIn: Effect.fn("CheckedOut.branchIn")(() => Effect.succeedNone)
+    })
+  )
+)
+
+layer(HookIO.layer, { buildPerTest: true })("the hook program", (it) => {
   it("reads Claude Code's payload and gives the refusal for its command", () => {
     expect(O.isSome(prHookOutput(payload("gh pr create --fill")))).toBe(true)
     assertNone(prHookOutput(payload("gh pr view 1")))
@@ -126,33 +131,13 @@ describe("the hook program", () => {
 
   it.effect("prints the refusal on standard output, and nothing for a command it lets through", () =>
     Effect.gen(function* () {
-      const printedFor = Effect.fn("test.printedFor")(function* (stdin: string): Effect.fn.Return<string> {
-        const printed = yield* Ref.make(A.empty<string>())
-        const stdio = Stdio.make({
-          args: Effect.succeed([]),
-          stdin: Stream.make(new TextEncoder().encode(stdin)),
-          stdout: () =>
-            Sink.forEach((chunk: string | Uint8Array) =>
-              Ref.update(printed, A.append(P.isString(chunk) ? chunk : new TextDecoder().decode(chunk)))
-            ),
-          stderr: () => Sink.drain
-        })
-        yield* prHookMain.pipe(
-          Effect.provideService(Stdio.Stdio, stdio),
-          Effect.provideService(
-            CheckedOut,
-            CheckedOut.of({
-              branchIn: Effect.fn("test.noBranch")(function* (): Effect.fn.Return<O.Option<string>> {
-                return O.none()
-              })
-            })
-          )
-        )
-        const lines = yield* Ref.get(printed)
-        return A.join(lines, "")
-      })
-      const refusal = yield* printedFor(payload("gh pr create --fill"))
-      const quiet = yield* printedFor(payload("gh pr view 1"))
+      const fixture = yield* HookIO
+      yield* fixture.reset({ stdin: payload("gh pr create --fill") })
+      yield* runHook
+      const refusal = yield* fixture.output
+      yield* fixture.reset({ stdin: payload("gh pr view 1") })
+      yield* runHook
+      const quiet = yield* fixture.output
       expect(Str.startsWith("Refused: a pull request's body is written with the repository's command")(refusal)).toBe(
         true
       )
@@ -162,8 +147,8 @@ describe("the hook program", () => {
   )
 })
 
-const SCRIPT = new URL("../../../../../.claude/hooks/bash-guard.sh", import.meta.url).pathname
-const SETTINGS = new URL("../../../../../.claude/settings.json", import.meta.url).pathname
+const SCRIPT = new URL(`../../../../../${prHookSource}`, import.meta.url).pathname
+const SETTINGS = new URL(`../../../../../${claudeSettingsSource}`, import.meta.url).pathname
 
 /** The part of the project's Claude Code settings that registers hooks before a tool runs. */
 const decodeSettings = S.decodeUnknownEffect(

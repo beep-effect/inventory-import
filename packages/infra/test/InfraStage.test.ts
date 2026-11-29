@@ -11,6 +11,7 @@ import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as S from "effect/Schema"
 
@@ -28,12 +29,16 @@ const built = (stage: string) =>
   InfraStage.layer.pipe(Layer.provide(Layer.succeed(Alchemy.Stage, stage)), Layer.build, Effect.exit)
 
 /** What the local stack's plan is for a stage of this name, started by `alchemy dev` or by another command. */
-const local = (stage: string, dev: boolean) =>
+const local: {
+  (dev: boolean): (stage: string) => Effect.Effect<Exit.Exit<Effect.Success<typeof InfraStage.personal>>>
+  (stage: string, dev: boolean): Effect.Effect<Exit.Exit<Effect.Success<typeof InfraStage.personal>>>
+} = dual(2, (stage: string, dev: boolean) =>
   InfraStage.personal.pipe(
     Effect.provideService(Alchemy.Stage, stage),
     Effect.provideService(AlchemyContext, { dotAlchemy: ".alchemy", dev, adopt: false }),
     Effect.exit
   )
+)
 
 const notOnThisMachine = S.is(NotOnThisMachine)
 

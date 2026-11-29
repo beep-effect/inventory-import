@@ -11,7 +11,6 @@
  */
 
 import * as A from "effect/Array"
-import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { dual, pipe } from "effect/Function"
 import * as O from "effect/Option"
@@ -20,8 +19,13 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import type { Harness, Place, PrNumber, Role, SessionFacts } from "./Provenance.schema.ts"
-import { Footer, Packet, Session } from "./Provenance.schema.ts"
+import { $RepoCliId } from "@beep/identity/packages"
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import type { Harness } from "./Provenance.schema.ts"
+import { Footer, Packet, Place, PrNumber, Role, Session, SessionFacts } from "./Provenance.schema.ts"
+
+const $I = $RepoCliId.create("commands/Pr/Provenance.rules")
 
 /** The line that opens the footer. */
 export const START_MARKER = "<!-- pr-provenance:start -->"
@@ -166,11 +170,13 @@ export const renderFooter = Effect.fn("Provenance.renderFooter")(function* (
 })
 
 /** Where a footer sits in a body: the text before it, its twin's text, and the text after its end marker. */
-export interface FooterPlace {
-  readonly before: string
-  readonly twin: O.Option<string>
-  readonly after: string
-}
+class FooterPlace extends S.Opaque<FooterPlace, { readonly brand: unique symbol }>()(
+  S.Struct({
+    before: S.String.pipe(S.annotateKey({ description: "Body text before the start marker" })),
+    twin: S.Option(S.String).pipe(S.annotateKey({ description: "The JSON twin when found" })),
+    after: S.String.pipe(S.annotateKey({ description: "Body text after the end marker" }))
+  }).pipe($I.annoteSchema("FooterPlace", { description: "The parts of a pull request body around its footer" }))
+) {}
 
 /** Every offset at which `marker` stands alone on its line. */
 const markerLines = (body: string, marker: string): ReadonlyArray<number> =>
@@ -200,7 +206,11 @@ export const findFooter = (raw: string): O.Option<FooterPlace> => {
           const rest = Str.slice(open + Str.length(TWIN_OPEN))(inside)
           return O.map(Str.lastIndexOf(TWIN_CLOSE)(rest), (close) => Str.slice(0, close)(rest))
         })
-        return { before, twin, after: Str.startsWith("\n")(afterMarker) ? Str.slice(1)(afterMarker) : afterMarker }
+        return FooterPlace.make({
+          before,
+          twin,
+          after: Str.startsWith("\n")(afterMarker) ? Str.slice(1)(afterMarker) : afterMarker
+        })
       }
     )
   )
@@ -246,12 +256,10 @@ export const packetsOf = (paths: ReadonlyArray<string>): ReadonlyArray<Packet> =
   pipe(
     A.getSomes(
       A.map(paths, (path) =>
-        O.flatMap(Str.match(/^(goals|explorations)\/([^/]+)\/./)(path), (found) =>
-          decodePacket({ root: found[1], slug: found[2] })
-        )
+        O.flatMap(Str.match(/^([^/]+)\/([^/]+)\/./)(path), (found) => decodePacket({ root: found[1], slug: found[2] }))
       )
     ),
-    A.dedupeWith((a, b) => a.root === b.root && a.slug === b.slug),
+    A.dedupeWith(S.toEquivalence(Packet)),
     A.sort(Order.mapInput(Order.String, packetText))
   )
 
@@ -263,21 +271,22 @@ const keyOf = (facts: { readonly threadId: O.Option<string>; readonly sessionId:
   )
 
 /** What a stamp knows besides the live body. */
-export interface StampContext {
-  /** The pull request the footer is on; none for a footer printed before there is one. */
-  readonly pr: O.Option<PrNumber>
-  readonly branch: Place
-  readonly workspace: Place
-  /** The packets from the branch's diff; none when the diff could not be read, so the twin's are kept. */
-  readonly packets: O.Option<ReadonlyArray<Packet>>
-  /** The session stamping, as detection found it. */
-  readonly facts: SessionFacts
-  /** The part it plays now: `opened` when it created the pull request, otherwise `pushed`. */
-  readonly role: Role
-  /** Whether titles are published from this clone (`git config beep.provenance.titles`). */
-  readonly titles: boolean
-  readonly now: DateTime.Utc
-}
+class StampContext extends S.Opaque<StampContext, { readonly brand: unique symbol }>()(
+  S.Struct({
+    pr: S.Option(PrNumber).pipe(S.annotateKey({ description: "The pull request number when known" })),
+    branch: Place.pipe(S.annotateKey({ description: "The working branch" })),
+    workspace: Place.pipe(S.annotateKey({ description: "The workspace being stamped" })),
+    packets: Packet.pipe(
+      S.Array,
+      S.Option,
+      S.annotateKey({ description: "Packets read from the diff, absent if unreadable" })
+    ),
+    facts: SessionFacts,
+    role: Role.pipe(S.annotateKey({ description: "The acting session’s role" })),
+    titles: S.Boolean.pipe(S.annotateKey({ description: "Whether titles are published" })),
+    now: S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "When the stamp was made" }))
+  }).pipe($I.annoteSchema("StampContext", { description: "The session and branch context of a provenance stamp" }))
+) {}
 
 /** A line with its titles taken out, for a clone that publishes none. */
 const untitled = (session: Session): Session =>
@@ -335,22 +344,37 @@ export const merged: {
 })
 
 /** What the live body's footer was when a stamp read it. */
-export type TwinState = "none" | "read" | "unreadable"
+const TwinState = LiteralKit(["none", "read", "unreadable"]).pipe(
+  $I.annoteSchema("TwinState", { description: "Whether the old body had a readable footer twin" })
+)
+type TwinState = typeof TwinState.Type
+export type { FooterPlace, StampContext, StampInput, Stamped, TwinState }
+
+/** The literal domain shared by provenance stamping and PR reporting. */
+export const twinState = { schema: TwinState }
+
+/** Constructs the session and branch context of one stamp. */
+export const stampContext = (input: Pick<StampContext, Exclude<keyof StampContext, "brand">>) =>
+  StampContext.make(input)
 
 /** What a stamp reads: the live body, the text that replaces it (none keeps the live text), and its context. */
-export interface StampInput {
-  readonly live: string
-  readonly replacement: O.Option<string>
-  readonly context: StampContext
-}
+class StampInput extends S.Opaque<StampInput, { readonly brand: unique symbol }>()(
+  S.Struct({
+    live: S.String.pipe(S.annotateKey({ description: "The body as it currently stands" })),
+    replacement: S.Option(S.String).pipe(S.annotateKey({ description: "New body text, when replacing it" })),
+    context: StampContext
+  }).pipe($I.annoteSchema("StampInput", { description: "The body and context for one stamp" }))
+) {}
 
 /** A stamp's result: the body to write, whether it differs from the live one, and what the old footer was. */
-export interface Stamped {
-  readonly body: string
-  readonly footer: Footer
-  readonly changed: boolean
-  readonly twin: TwinState
-}
+class Stamped extends S.Opaque<Stamped, { readonly brand: unique symbol }>()(
+  S.Struct({
+    body: S.String.pipe(S.annotateKey({ description: "The resulting pull request body" })),
+    footer: Footer,
+    changed: S.Boolean.pipe(S.annotateKey({ description: "Whether the result differs from the live body" })),
+    twin: TwinState.pipe(S.annotateKey({ description: "The state of the previous footer twin" }))
+  }).pipe($I.annoteSchema("Stamped", { description: "The result of applying a provenance stamp" }))
+) {}
 
 /**
  * The live body stamped for the current session: its footer's twin decoded, the session merged in, the footer
@@ -361,8 +385,9 @@ export interface Stamped {
  * @category rules
  */
 export const stamp = Effect.fn("Provenance.stamp")(function* (
-  input: StampInput
+  request: Pick<StampInput, "live" | "replacement" | "context">
 ): Effect.fn.Return<Stamped, S.SchemaError> {
+  const input = StampInput.make(request)
   const place = findFooter(input.live)
   const previous = O.flatMap(place, readTwin)
   const twin: TwinState = O.isNone(place) ? "none" : O.isSome(previous) ? "read" : "unreadable"
@@ -373,5 +398,5 @@ export const stamp = Effect.fn("Provenance.stamp")(function* (
     onSome: (next) =>
       assembled(withoutFooter(next), rendered, O.match(place, { onNone: () => "", onSome: (found) => found.after }))
   })
-  return { body, footer, changed: Str.trimEnd(body) !== Str.trimEnd(normalised(input.live)), twin }
+  return Stamped.make({ body, footer, changed: Str.trimEnd(body) !== Str.trimEnd(normalised(input.live)), twin })
 })

@@ -34,6 +34,9 @@ replace a workflow's inline script.
   tree, then on each kind of failure the script can print, with standard output, standard error and exit code
   compared. A browser journey (`grid:keys`, `two-reviewers`) is proved by its run passing, and failing on the case it
   exists to catch.
+- Each ported command keeps its output proof as a test: a `Command.runWith` test, read through `TestConsole`, of
+  what it prints for each failure its proof compared, built with the port
+  ([a ported command keeps its output proof as a test](../../explorations/effect-test-services/decisions/2026-11-29-a-ported-command-keeps-its-output-proof-as-a-test.md)).
 - A command imports what a package exports. The four reach-ins of today (`access/host/src/internal/authOptions.ts`
   and `internal/TestAccounts.ts`, `catalog/web/src/internal/spreadsheet/xlsx.ts`, `catalog/web/test/*`) become
   exports or the port does not pass `boundaries:check`.
@@ -78,6 +81,8 @@ The command names are proposals; a wave fixes its own in its plan entry. The led
 - [ ] The edit hook refuses a new script file and names the command file to write: seen in a session, and in the
       hook entry's test.
 - [ ] Each row above is ported, its proof recorded in [PLAN](PLAN.md), its script deleted and its ledger line gone.
+- [ ] Each ported command has a `Command.runWith` test, read through `TestConsole`, of what it prints for each
+      failure its proof compared: `bun run test` in the CLI that owns it.
 - [ ] `apps/inventory/scripts/`, `packages/ontology/scripts/` and `.claude/hooks/` are gone; `git ls-files` names no
       `.mjs`, `.sh` or `.py` outside the two exceptions.
 - [ ] `ledgers/scripts.json` is empty and deleted; the law reads no ledger.

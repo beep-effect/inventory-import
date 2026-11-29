@@ -14,10 +14,15 @@
 
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
+import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
+import * as S from "effect/Schema"
+
+import { $RepoCliId } from "@beep/identity/packages"
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { Stopped } from "./budget.ts"
 import { Unread, unreadable } from "./budget.ts"
@@ -26,21 +31,43 @@ import type { Node } from "./tryCode.ts"
 import { isNode, parsedAs } from "./tryCode.ts"
 
 /** What one use of a Promise is. */
-export type PromiseUse = "async" | "await" | "new" | "static" | "type" | "chain" | "run" | "value"
+const PromiseUse = LiteralKit(["async", "await", "new", "static", "type", "chain", "run", "value"]).pipe(
+  $RepoCliId
+    .create("commands/Laws/internal/promiseCode")
+    .annoteSchema("PromiseUse", { description: "What use of a Promise appeared" })
+)
+type PromiseUse = typeof PromiseUse.Type
+export type { PromiseUse }
+
+/** The scanner's use field carried into rule findings. */
+export const useField = {
+  use: PromiseUse.pipe(S.annotateKey({ description: "What the use of a Promise is" }))
+}
+
+const $I = $RepoCliId.create("commands/Laws/internal/promiseCode")
 
 /** One use of a Promise: its line, from 1, and what it is. */
-export interface PromiseAt {
-  readonly line: number
-  readonly use: PromiseUse
-}
+class PromiseAt extends S.Opaque<PromiseAt, { readonly brand: unique symbol }>()(
+  S.Struct({
+    line: S.Int.pipe(S.annotateKey({ description: "The line of the occurrence, starting at one" })),
+    ...useField
+  }).pipe($I.annoteSchema("PromiseAt", { description: "One occurrence of a Promise use" }))
+) {}
+export type { PromiseAt }
 
 /** What reading one file gives: the uses, or where and why the law stopped. */
-export interface PromiseRead {
-  /** The uses, by line; none when the law stopped. */
-  readonly found: ReadonlyArray<PromiseAt>
-  /** Where the law stopped reading and why (`budget.ts`): then nothing else of the file is said. */
-  readonly unread: O.Option<{ readonly line: number; readonly unread: Unread }>
-}
+const PromiseRead = S.TaggedUnion({
+  Read: { found: S.Array(PromiseAt).pipe(S.annotateKey({ description: "Promise uses ordered by line" })) },
+  Unread: {
+    line: S.Int.pipe(S.annotateKey({ description: "The line where the scan stopped" })),
+    unread: Unread.schema.pipe(S.annotateKey({ description: "Why the scan stopped" }))
+  }
+}).pipe($I.annoteSchema("PromiseRead", { description: "The outcome of scanning a source file for Promise uses" }))
+type PromiseRead = typeof PromiseRead.Type
+export type { PromiseRead }
+
+/** Identifies whether the scanner read the file or stopped early. */
+export const promiseReadIs = PromiseRead.guards
 
 const promiseNames = ["Promise", "PromiseLike"]
 const chained = ["then", "catch", "finally"]
@@ -132,7 +159,7 @@ const referenceUse = (placed: Placed): O.Option<PromiseUse> =>
       if (A.contains(naming, key) || parent.type === "TSTypeReference" || parent.type === "TSQualifiedName") {
         return O.none()
       }
-      return O.some("value")
+      return O.some<PromiseUse>("value")
     }
   })
 
@@ -145,7 +172,7 @@ const useOf: {
   if (isPromise(node)) return referenceUse(placed)
   // `runPromise` itself, called or not: `pipe(effect, Effect.runPromise)`, `const run = Effect.runPromise`.
   if (node.type === "MemberExpression" && O.exists(propertyOf(node), (name) => isPromiseRunner(name))) {
-    return O.some("run")
+    return O.some<PromiseUse>("run")
   }
   if (
     O.exists(nameOf(node), (name) => isPromiseRunner(name)) &&
@@ -155,51 +182,55 @@ const useOf: {
         !(parent.type === "MemberExpression" && key === "property") && !A.contains(naming, key)
     })
   ) {
-    return O.some("run")
+    return O.some<PromiseUse>("run")
   }
-  switch (node.type) {
+  return Match.value(node.type).pipe(
     // A runner imported by name, under any name (`runPromise as go`): the name it is imported under does not matter.
-    case "ImportSpecifier":
-      return O.exists(specifierName(node["imported"]), isPromiseRunner) ? O.some("run") : O.none()
+    Match.when("ImportSpecifier", () =>
+      O.exists(specifierName(node["imported"]), isPromiseRunner) ? O.some<PromiseUse>("run") : O.none()
+    ),
     // `export { runPromise as runApp } from "effect/Effect"`: passed on to another module under any name.
-    case "ExportSpecifier":
-      return O.exists(specifierName(node["local"]), isPromiseRunner) ? O.some("run") : O.none()
+    Match.when("ExportSpecifier", () =>
+      O.exists(specifierName(node["local"]), isPromiseRunner) ? O.some<PromiseUse>("run") : O.none()
+    ),
     // `const { runPromise: go } = Effect`, from a runtime too: taken out of an object under another name.
-    case "ObjectPattern":
-      return A.some(nodesIn(node["properties"]), (property) => O.exists(nameOf(property["key"]), isPromiseRunner))
-        ? O.some("run")
+    Match.when("ObjectPattern", () =>
+      A.some(nodesIn(node["properties"]), (property) => O.exists(nameOf(property["key"]), isPromiseRunner))
+        ? O.some<PromiseUse>("run")
         : O.none()
+    ),
     // `const { Promise: Q } = globalThis`: Promise taken out of the global object under another name.
-    case "VariableDeclarator":
-      return isNode(node["id"]) &&
-        node["id"].type === "ObjectPattern" &&
-        O.exists(nameOf(node["init"]), (name) => A.contains(globalObjects, name)) &&
-        A.some(nodesIn(node["id"]["properties"]), (property) =>
-          O.exists(nameOf(property["key"]), (name) => name === "Promise")
-        )
-        ? O.some("value")
+    Match.when("VariableDeclarator", () =>
+      isNode(node["id"]) &&
+      node["id"].type === "ObjectPattern" &&
+      O.exists(nameOf(node["init"]), (name) => A.contains(globalObjects, name)) &&
+      A.some(nodesIn(node["id"]["properties"]), (property) =>
+        O.exists(nameOf(property["key"]), (name) => name === "Promise")
+      )
+        ? O.some<PromiseUse>("value")
         : O.none()
-    case "FunctionDeclaration":
-    case "FunctionExpression":
-    case "ArrowFunctionExpression":
-      return node["async"] === true ? O.some("async") : O.none()
-    case "AwaitExpression":
-      return O.some("await")
-    case "ForOfStatement":
-      return node["await"] === true ? O.some("await") : O.none()
-    case "TSTypeReference":
-      return O.exists(nameOf(node["typeName"]), (name) => A.contains(promiseNames, name)) ? O.some("type") : O.none()
-    case "CallExpression":
-      return O.flatMap(memberCalled(node), ({ name, object }): O.Option<PromiseUse> => {
+    ),
+    Match.whenOr("FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression", () =>
+      node["async"] === true ? O.some<PromiseUse>("async") : O.none()
+    ),
+    Match.when("AwaitExpression", () => O.some<PromiseUse>("await")),
+    Match.when("ForOfStatement", () => (node["await"] === true ? O.some<PromiseUse>("await") : O.none())),
+    Match.when("TSTypeReference", () =>
+      O.exists(nameOf(node["typeName"]), (name) => A.contains(promiseNames, name))
+        ? O.some<PromiseUse>("type")
+        : O.none()
+    ),
+    Match.when("CallExpression", () =>
+      O.flatMap(memberCalled(node), ({ name, object }): O.Option<PromiseUse> => {
         // A member of `Promise` is said once, where `Promise` is read; `runPromise` where it is named.
         if (isPromise(object) || isPromiseRunner(name)) return O.none()
         if (!A.contains(chained, name)) return O.none()
         // A module's member (`Effect.catch`, `Story.then`) is no promise's.
         return O.exists(nameOf(object), (on) => A.contains(imported, on)) ? O.none() : O.some("chain")
       })
-    default:
-      return O.none()
-  }
+    ),
+    Match.orElse(() => O.none())
+  )
 })
 
 const byLine: Order.Order<PromiseAt> = Order.mapInput(Order.Number, (found: PromiseAt) => found.line)
@@ -207,15 +238,13 @@ const byLine: Order.Order<PromiseAt> = Order.mapInput(Order.Number, (found: Prom
 /**
  * Every use of a Promise in `source`, or where and why it was not read.
  *
- * @example readPromises({ file: "a.ts", source: "export const f = async () => 1" }).found // [{ line: 1, use: "async" }]
+ * For `export const f = async () => 1`, the read case holds one async occurrence on line 1.
  */
 export const readPromises = (input: { readonly file: string; readonly source: string }): PromiseRead => {
   const { file, source } = input
   const lineAt = linesOf(source)
-  const unreadAt = (stopped: Stopped): PromiseRead => ({
-    found: [],
-    unread: O.some({ line: lineAt(stopped.at), unread: stopped.unread })
-  })
+  const unreadAt = (stopped: Stopped): PromiseRead =>
+    PromiseRead.cases.Unread.make({ line: lineAt(stopped.at), unread: stopped.unread })
   // The scan before parsing answers at its own edge: a place it stopped, or nothing.
   const refused = O.fromUndefinedOr(unreadable(source))
   if (O.isSome(refused)) return unreadAt(refused.value)
@@ -231,8 +260,8 @@ export const readPromises = (input: { readonly file: string; readonly source: st
     const placed = A.lastNonEmpty(left)
     left.splice(-1, 1)
     const use = useOf(placed, imported)
-    if (O.isSome(use)) found.push({ line: lineAt(placed.node.start), use: use.value })
+    if (O.isSome(use)) found.push(PromiseAt.make({ line: lineAt(placed.node.start), use: use.value }))
     for (const next of A.reverse(placedUnder(placed.node))) left.push(next)
   }
-  return { found: A.sort(found, byLine), unread: O.none() }
+  return PromiseRead.cases.Read.make({ found: A.sort(found, byLine) })
 }

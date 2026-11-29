@@ -10,6 +10,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 
 import { Instant } from "@inventory/kernel/Text"
@@ -18,7 +19,10 @@ const runs = { arbitrary: { runs: 500 } }
 const written = S.encodeEffect(Instant)
 
 /** Text compared code unit by code unit, as SQLite's BINARY collation and a plain sort do. */
-const textOrder = (a: string, b: string): -1 | 0 | 1 => (a < b ? -1 : a > b ? 1 : 0)
+const textOrder: {
+  (b: string): (a: string) => -1 | 0 | 1
+  (a: string, b: string): -1 | 0 | 1
+} = dual(2, (a: string, b: string): -1 | 0 | 1 => (a < b ? -1 : a > b ? 1 : 0))
 
 // The moments just past each end of the four-digit years, generated: what a clock gone wrong or a typed year could be.
 const isAfter = S.makeIsGreaterThan({ order: DateTime.Order })

@@ -9,6 +9,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
@@ -32,13 +33,16 @@ const person = (role: Role) =>
     organizationName: "Example Works (test)"
   })
 
-const attempt = (role: Role, agent: O.Option<AgentRun>, minimum: Role) => {
+const attempt: {
+  (agent: O.Option<AgentRun>, minimum: Role): (role: Role) => Effect.Effect<Forbidden, Member>
+  (role: Role, agent: O.Option<AgentRun>, minimum: Role): Effect.Effect<Forbidden, Member>
+} = dual(3, (role: Role, agent: O.Option<AgentRun>, minimum: Role): Effect.Effect<Forbidden, Member> => {
   const check = requireRole(minimum)
   return O.match(agent, { onNone: () => check, onSome: (run) => check.pipe(asAgent(run)) }).pipe(
     Effect.provideService(CurrentActor, person(role)),
     Effect.flip
   )
-}
+})
 
 describe("requireRole", () => {
   it.effect("an agent capped at viewer cannot write for an admin", () =>

@@ -32,7 +32,8 @@ export interface Ran<A, E> {
 export const built =
   <ROut, E2, R2>(layer: Layer.Layer<ROut, E2, R2>) =>
   <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-    Layer.build(layer).pipe(
+    layer.pipe(
+      Layer.build,
       Effect.flatMap((context) => Effect.provideContext(effect, context)),
       Effect.scoped
     )

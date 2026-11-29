@@ -30,6 +30,7 @@ import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
+import { patchHeader, patchPreparation } from "./Patches.schema.ts"
 import { TestRun, patchesFolder } from "./Patches.schema.ts"
 import type { PatchFile, PatchSet } from "./PatchesRead.task.ts"
 import { firstLine, gitApply, headerOf, installedAt, isKeptFile, readPatches, unpack } from "./PatchesRead.task.ts"
@@ -221,13 +222,7 @@ interface TestRunSaid {
   readonly said: string
 }
 
-/** A package put into a folder with some of its patches left out. */
-export interface Without {
-  /** What stopped the package without any patch from being made, when something did. */
-  readonly said: O.Option<string>
-  /** The patches that were to be applied and did not apply: each was written on top of one that was left out. */
-  readonly refused: ReadonlyArray<PatchFile>
-}
+import type { Without } from "./Patches.schema.ts"
 
 /**
  * Puts a package into a folder with every patch of it applied, in order, but the ones named: the package as it would
@@ -259,7 +254,7 @@ export const withoutSome: {
     into: string
   ): Effect.fn.Return<Without, RepoError, Repo> {
     const said = yield* withoutPatches(set, name, appliesTo, into)
-    if (O.isSome(said)) return { said, refused: A.empty<PatchFile>() } satisfies Without
+    if (O.isSome(said)) return patchPreparation.Stopped.make({ reason: said.value })
     const refused = yield* Effect.reduce(
       set.patches,
       () => A.empty<PatchFile>(),
@@ -270,7 +265,7 @@ export const withoutSome: {
               answer.code === 0 ? refused : A.append(refused, file)
             )
     )
-    return { said, refused } satisfies Without
+    return patchPreparation.Attempted.make({ refused })
   })
 )
 
@@ -338,7 +333,7 @@ export const patchesProve = Effect.fn("PatchesProve.patchesProve")(function* ():
       file: PatchFile
     ): Effect.fn.Return<PatchesProveFinding, RepoError, Repo> {
       const named = O.getOrElse(
-        O.map(file.read.header, (own) => own.test),
+        O.map(patchHeader(file.read), (own) => own.test),
         () => header.test
       )
       const testFile = repo.join(repo.root, patchesFolder, named)
@@ -355,7 +350,7 @@ export const patchesProve = Effect.fn("PatchesProve.patchesProve")(function* ():
         [file.name],
         repo.join(copy, installedAt(header.package))
       )
-      if (O.isSome(left.said)) return notRun(left.said.value)
+      if (patchPreparation.isStopped(left)) return notRun(left.reason)
       const without = yield* runIn(copy, testFile)
       if (O.isNone(without.counts)) return notRun(without.said)
       if (without.counts.value.numFailedTests === 0) {
@@ -376,7 +371,7 @@ export const patchesProve = Effect.fn("PatchesProve.patchesProve")(function* ():
         later,
         repo.join(beside, installedAt(header.package))
       )
-      if (O.isSome(kept.said)) return notRun(kept.said.value)
+      if (patchPreparation.isStopped(kept)) return notRun(kept.reason)
       if (A.isReadonlyArrayNonEmpty(kept.refused)) {
         return notRun(
           `with ${listed(later)} left out, ${listed(A.map(kept.refused, (other) => other.name))} does not apply`

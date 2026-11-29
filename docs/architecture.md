@@ -314,10 +314,9 @@ apps/inventory/         The app: the Worker and the SPA, one Vite build. Its own
   public/samples/       The sample files the Upload step offers.
   cli/                  The app's own commands (`bun cli/src/bin.main.ts <group> <command>`, run by the package.json
                         lines): the local database, sign-in's schema, the dev server over HTTPS, the telemetry
-                        stack, the build's checks, the readers' snapshots and Lighthouse.
+                        stack, the build's checks, the readers' snapshots, Lighthouse and the two browser journeys
+                        (`journey grid-keys`, `journey two-reviewers`).
   src/build/            What the build reads: the production identity check's markers.
-  scripts/              The two browser journeys (`grid:keys`, `two-reviewers`) and the stylesheet's import walk,
-                        waiting for their ports (goals/commands-only).
 apps/model/             @inventory/model-app: the model's Worker (Benjamin, 2026-11-26), a second Worker that hosts the
                         models on Durable Objects, the usage model first. `src/ModelWorker.main.ts` is the Worker, its one
                         export to the stack (`@inventory/model-app/Worker`); `src/Model.route.ts` sends a path under
