@@ -2469,3 +2469,24 @@ time.
 
 Reverse: R3, have `dual:check` read callbacks too. Cases, export a top-level type per case and change the code that
 uses them.
+
+### 2026-11-29 — shape rules, round three: private schemas, errors, a union's class cases, a case's `Encoded`
+
+Question: four gaps the agent found in R4 and R5 while writing them into the standards (goal step 2). Answer: I chose
+each; the agent recommended the same each time.
+
+- R4 and R5 bind exported schemas (about 480 top-level ones today). A schema its file does not export (about 568)
+  writes `type X = typeof X.Type`, unexported and with no namespace, when its type is named; if its `Encoded` is
+  needed, the schema is exported. The generated drift test can only import an exported schema, so a private
+  hand-written `Encoded` could drift unchecked. Rejected: every named schema, exported or not, with the namespace.
+- R5 covers `S.TaggedError` too (about 90): an error is a class schema, so it gets its `Encoded` namespace, and the
+  drift test reads it. Rejected: errors left out by name.
+- A union whose case is its own named class (SF-6's `Detect` and `Fixed` in `DelimiterChoice`) names that case by
+  its class (`Fixed`, `Fixed.Encoded`); the union's namespace holds only its own `Encoded`. A type per case is for
+  inline cases (`S.TaggedUnion({ … })`, 56 unions today). Rejected: every case re-exported in every union's namespace.
+- An inline case's encoded type is `AnsweredBy.Model.Encoded`: a namespace per case inside the union's, merged with
+  the case's type, so every encoded type is `X.Encoded`. Rejected: flat names (`AnsweredBy.ModelEncoded`).
+
+Reverse: private schemas, have `schema-types:check` read unexported schemas and widen the drift test. Errors, leave
+`S.TaggedError` out of the law by name. Class cases, re-export them in the union's namespace. Case `Encoded`, rename
+to flat names in one script.
