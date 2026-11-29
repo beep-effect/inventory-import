@@ -994,3 +994,22 @@ and a client whose calls each say who acts (the site's gateway, which hands on t
 type and not the cookie; moving the cookie into the half is not built. Telemetry in dev was already off (a personal
 stage's plan sends nowhere), so nothing changed. Rejected: a sentence that invites a second press; a client built
 with nobody named; spans sent from a developer's machine. Reverse: a new decision by him.
+
+### 2026-11-28 — The library's fixes: where they live, and what goes upstream
+
+Asked when the pin moved to `32b476f`, the head of the library's `main` that day, with all five patches to
+`@alchemy.run/domain` carried to it. Benjamin has a fork of the library, `beep-effect/alchemy`.
+
+| Asked | Options (recommended first) | Answer |
+| --- | --- | --- |
+| Where do the five fixes live while the library has not merged them? | The fork holds one branch per fix, the source of its pull request, and this repository keeps the library's own build with the patches; install the fork's builds, packed and kept by us; patches only, no fork | "Fork for PRs, patches here" |
+| What is sent to the library for the five defects? | An issue for each, and a pull request for the three small fixes (01, 04, 06), the two that change what the prover models (03, 05) offered in their issues; an issue and a pull request for each; issues only | "5 issues, 3 PRs now" |
+| Does he read them before they are filed? | Filed once each reproduction has failed on the library's head, read after; drafts first; the smallest as a sample | "File them, I read after" |
+| Is the library asked for builds of `main` that stay up? | Yes, a sixth issue; no, wait for a release | "Yes, a sixth issue" |
+
+I chose; the agent recommended the same, all four. The kept files in `vendor/alchemy` stay until a release, or a build
+that is kept, has what the model uses: decision 1 stands. A patch is dropped when its fix is in the pinned build, which
+`bun run beep patches prove` says by name. Each patch's `Upstream` line takes its issue's address. Rejected:
+installing bytes that are ours and not the library's, with a build of 19 packages at every move; 950 lines sent
+before the library's authors have said how the prover should read a schema; a fix kept here that the library never
+hears of. Reverse: a new decision by him.

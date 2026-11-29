@@ -33,7 +33,7 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@alchemy.run/domain": "2.0.0-beta.87-e1c3e6d",
+    "@alchemy.run/domain": "2.0.0-beta.87-32b476f",
     "@base-ui/react": "catalog:",
     "@beep/better-auth": "workspace:*",
     "@beep/csv": "workspace:*",
@@ -69,7 +69,7 @@
     "@shadcn/react": "catalog:",
     "@tanstack/react-table": "catalog:",
     "@tanstack/react-virtual": "catalog:",
-    "alchemy": "2.0.0-beta.87-e1c3e6d",
+    "alchemy": "2.0.0-beta.87-32b476f",
     "better-auth": "catalog:",
     "class-variance-authority": "catalog:",
     "cmdk": "catalog:",
@@ -92,7 +92,7 @@
     "vaul": "catalog:"
   },
   "devDependencies": {
-    "@alchemy.run/cloudflare": "2.0.0-beta.87-e1c3e6d",
+    "@alchemy.run/cloudflare": "2.0.0-beta.87-32b476f",
     "@alchemy.run/test": "2.0.0-beta.87",
     "@beep/infra": "workspace:*",
     "@cloudflare/vite-plugin": "^1.70.2",
