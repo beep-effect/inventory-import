@@ -159,7 +159,7 @@ The six places left, each for step 8 to put to Benjamin:
 - **A `.length` on something that is not a list or a text.** The law reads syntax, so it cannot tell these apart.
   - `packages/catalog/model/src/Review/CellReading.rules.ts:260`: `sizes.length <= 0`, where `length` is an item's
     measured length beside its width and height.
-  - `packages/foundation/modeling/csv/src/internal/machine.ts:360`: `this.cells.length` on a `MutableList`, which
+  - `packages/foundation/modeling/csv/src/internal/machine.ts:459`: `this.cells.length` on a `MutableList`, which
     has no emptiness predicate. Copying it into an array to test it would allocate on every record the parser reads.
 
 Every other place became I2, including the ones on data that comes in where a non-empty schema would refuse what the
