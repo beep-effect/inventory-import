@@ -68,7 +68,7 @@ which is why `from` names it; the other four rest on no exploration, and each sa
   counted.
 - [ ] `grep -n "src/domain" .claude/agents/*.md` finds nothing. The length of `CLAUDE.md` moved to
   [focus-and-friction](../focus-and-friction/SPEC.md) on 2026-11-26, at 200 lines.
-- [ ] `bun run docs:check` prints no warning; `.claude/settings.json` on `main` asks before a push; the explorations'
+- [x] `bun run docs:check` prints no warning; `.claude/settings.json` on `main` asks before a push; the explorations'
   README says where each one stands.
 - [ ] The alchemy-domain exploration has graduated into a goal of its own, that goal is `done`, and
   `docs/verify.md` no longer says "Nothing a person sees uses the model yet".
