@@ -69,7 +69,7 @@ what it did before.
   (`Kinds.schema.ts`, "A file under `internal/` is its package's own and is not asked"): no ending is required of
   it and the laws do not place it. The census still lists each one, so what hides there is counted.
 - **Answered decisions bind**: 1 to 13 as module-kinds built them, 14 to 23 as answered on 2026-11-28, 24 of 2026-11-29, 25 of
-  the same day, which replaces 5, 8a and 8c and answers 23b, and 26 to 34 of the same day. Where an entry
+  the same day, which replaces 5, 8a and 8c and answers 23b, and 26 to 35 of the same day. Where an entry
   says the agent placed it, the call is his to overturn.
 - **No model's lock changes.** `packages/catalog/model/test/Catalog.lock.json` and
   `packages/usage/model/test/Usage.lock.json` are byte for byte the same after every step. A run that needs
@@ -120,7 +120,8 @@ what it did before.
       models, names none. Step 14 moved the list's values. Re-run by a second reader on 2026-11-29
       ([research 04](../../explorations/module-taxonomy/research/04-the-values-read-a-second-time.md)): every row of
       the list holds, and the method, run over the whole tree, finds 17 schemas a port takes or answers with that the
-      list never named, of the sort step 14 moved three of. Whether they count is Benjamin's; open until he answers.
+      list never named, of the sort step 14 moved three of. He answered that they move (decision 35a); open until
+      step 23 has moved them.
 - [x] No file of `Import/`, `Row/` or `Group/` of the catalog's model imports a value from `Review/`. Benjamin read
       decision 25d so on 2026-11-29 ("Values only"): `rg "Review/" packages/catalog/model/src/{Import,Row,Group}`
       prints four lines, each a function or a reference of `Review/` read by `Import/Rematch.rules.ts` or
@@ -134,8 +135,8 @@ what it did before.
 - [ ] No value of a contract that a second file reads is declared outside a `.value.ts` or `.id.ts`: research 01's
       list, re-run on the three contracts, names none. Step 19 moved the list's values and seven of the eight
       its checker added. Re-run by a second reader on 2026-11-29 (research 04): every row of the list holds, and the
-      method finds 31 parts of a contract's read or payload the list never named, of the sort of the eight. Whether
-      they count is Benjamin's; open until he answers.
+      method finds 31 parts of a contract's read or payload the list never named, of the sort of the eight. He
+      answered that they move (decision 35a); open until step 23 has moved them.
 - [x] The census lists each kind outside a model with what its files must declare and whether a law can check it.
 - [x] `laws block-files` reads the tests of a model and refuses one that picks `Event`, `Command`, `decide` or
       `evolve` by name, with a test.
@@ -149,6 +150,8 @@ what it did before.
 ## Decisions
 
 - 2026-11-28: "New goal, same exploration". This packet, with module-kinds closing on its own step 4.
+- Decision 35 (the 48 values of research 04 move; the nine unchecked `make` calls stay; four Defaults exemptions
+  out; the domain agent's two `Allowance.rules.ts` rows rewritten): the same file, 2026-11-29.
 - Decision 34 (`machine`, `controller` and `keys` merged into other kinds): the same file, 2026-11-29.
 - Decisions 26 to 33 (the new kinds of each family, the three rules of the `.rules.ts` files, the barrels): the same
 - Decision 25 (a kind's folder whatever the count, a pattern export key per kind, and four changes more): the same
