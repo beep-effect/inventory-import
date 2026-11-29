@@ -18,9 +18,15 @@ from: explorations/ideal-architecture
 | 2 | Pull request 1, the checks, no ledger (round four): `laws effect-imports` becomes `laws imports` and adds IM-4, IM-5, IM-7 and IM-8 with tests and a `--write`; `laws boundaries` refuses a relative path out of a package (IM-6); the `sort-imports` `.oxlintrc` (IM-3). IM-2's rule in `laws module-headers` waits for step 4, where the tree is made to meet it | agent | doing |
 | 3 | Pull request 1, the rewrites, once #130 is on `main` (round six), in the same commits as their checks: tests by name, own-name imports, React and react-dom whole, the app's `@/`, `@inventory/review`'s `"./fixtures/*"` export and the gallery's imports | agent | doing |
 | 4 | Pull request 2, once #130 and #139 are merged: the 55 `//` lead comments made JSDoc headers, the blank line after every header and IM-2's rule in `laws module-headers`, oxfmt pinned exactly in the catalog, `sortImports` in `.oxfmtrc.json` (`vendor/**` ignored), `bun run format`, the names sorted with `--fix`, oxfmt in the Edit/Write hook | agent | todo |
-| 5 | Close: `bun run check:full`, `/gallery/review` and the messy sample seen on screen, the standard's status `accepted`, the closing note | agent | todo |
+| 5 | After step 4 is on `main` (formatter options decision): `sortTailwindcss` in `.oxfmtrc.json` with the theme stylesheet and `cn` and `cva`, the nine copied registry components ignored; none of our own files is rewritten | agent | todo |
+| 6 | After step 5: an override setting `experimentalOperatorPosition: "start"` for `packages/**/domain/src/**/*.rules.ts` and `*.transition.ts`, and `bun run format` (16 files in the trial) | agent | todo |
+| 7 | After step 6, when the fewest open pull requests touch a `package.json`: `sortPackageJson.sortScripts` and `bun run format` (5 files in the trial) | agent | todo |
+| 8 | Close: `bun run check:full`, `/gallery/review` and the messy sample seen on screen, the standard's status `accepted`, the closing note | agent | todo |
 
 Not steps, and Benjamin's throughout: merging each pull request.
+
+Steps 5 to 7 are each one pull request from `main` holding the one option and its reformat, nothing else (formatter
+options decision, 2026-11-29). They wait for step 4 because it owns `.oxfmtrc.json` and the exact oxfmt pin.
 
 Step 2 comes before step 3 so that no count can rise while the rewrites run. Step 4 comes last so that the rewrites'
 import lines are sorted once, and a branch it conflicts with is repaired by `bun run format` alone.

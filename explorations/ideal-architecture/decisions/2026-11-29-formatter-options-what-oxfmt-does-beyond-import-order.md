@@ -33,6 +33,17 @@ Not adopted, by the same trials and without a question, since both recommended a
 files; a schema's fields on one line), `singleAttributePerLine` (120), `bracketSameLine` (89), `quoteProps:
 "consistent"` (45), `arrowParens: "avoid"` (785), a narrower `printWidth` and `trailingComma: "all"`.
 
-Order: #192 first, with its exact oxfmt pin; then each option in its own pull request from main, nothing else in it.
+Two more questions, on how it lands. I chose; the agent recommended the same each time.
+
+- Where does the work live? Options: "Steps of import-organization (Recommended)"; "A small goal of its own"; "No
+  goal, three pull requests". Answer: steps 5 to 7 of `goals/import-organization`, which already owns `.oxfmtrc.json`
+  and the oxfmt pin.
+- When is it built? Options: "After #192 merges (Recommended)"; "Tailwind guard now, rest after"; "All three now,
+  stacked on #192". Answer: nothing until #192 is in main; then the Tailwind guard, then the operators, then the
+  sorted scripts last, when the fewest open pull requests touch a `package.json`. Each is its own pull request from
+  main with nothing else in it.
+
+I confirmed that this is all of it: no left-out option is reopened, and lint rules for readability are not part of
+this.
 
 Reverse: remove the key from `.oxfmtrc.json` and run `bun run format`; no code depends on any of the three.
