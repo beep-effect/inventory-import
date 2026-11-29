@@ -155,17 +155,28 @@ export const entriesOf = (added: ReadonlyArray<string>): Added => {
   }
 }
 
-/** The lines a unified diff with no context adds, and the first line it takes away, when it takes one. */
+/**
+ * The lines a unified diff with no context adds, and the first line it takes away, when it takes one. A line taken
+ * away and added again as it was is neither: git shows a last line so when it had no line break and has one now.
+ */
 export const diffLines = (
   diff: string
 ): { readonly added: ReadonlyArray<string>; readonly removed: O.Option<string> } => {
   const lines = A.dropWhile(Str.split("\n")(diff), (line) => !Str.startsWith("@@")(line))
-  return {
-    added: A.flatMap(lines, (line) =>
-      Str.startsWith("+")(line) ? A.of(Str.slice(1)(line)) : Str.startsWith("@@")(line) ? A.of("") : A.empty<string>()
-    ),
-    removed: pipe(A.findFirst(lines, Str.startsWith("-")), O.map(Str.slice(1)))
-  }
+  const taken = A.map(A.filter(lines, Str.startsWith("-")), Str.slice(1))
+  const given = A.flatMap(lines, (line) =>
+    Str.startsWith("+")(line) ? A.of(Str.slice(1)(line)) : Str.startsWith("@@")(line) ? A.of("") : A.empty<string>()
+  )
+  const settled = A.reduce(taken, { added: given, removed: A.empty<string>() }, (sofar, line) =>
+    pipe(
+      A.findFirstIndex(sofar.added, (other) => other === line),
+      O.match({
+        onNone: () => ({ added: sofar.added, removed: A.append(sofar.removed, line) }),
+        onSome: (index) => ({ added: A.remove(sofar.added, index), removed: sofar.removed })
+      })
+    )
+  )
+  return { added: settled.added, removed: A.head(settled.removed) }
 }
 
 /** A decision or verdict file's text: its frontmatter, then the entry's own lines, word for word. */

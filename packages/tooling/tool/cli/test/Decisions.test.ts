@@ -199,6 +199,27 @@ describe("decisions move", () => {
     })
   )
 
+  it.effect("moves an entry added after a last line that had no line break", () =>
+    Effect.gen(function* () {
+      const bare = Str.replace(/\n$/, "")(logText)
+      const answer = yield* inTree(
+        { [log]: bare },
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          yield* freeze([log])
+          yield* onMain()
+          yield* repo.write(repo.join(repo.root, log), `${bare}\n\n### 2. A new one (2026-11-29)\n\nAnswer: no.\n`)
+          const report = yield* Effect.map(moveDecisions("main"), render(moveSentence))
+          const after = yield* repo.text(repo.join(repo.root, log))
+          return { report, same: after === bare }
+        })
+      )
+      expect(answer.report.failed).toBe(false)
+      expect(printed(answer.report)).toHaveLength(2)
+      expect(answer.same).toBe(true)
+    })
+  )
+
   it.effect("leaves a log whose old entry was edited, writes nothing, and says so", () =>
     Effect.gen(function* () {
       const answer = yield* inTree(
