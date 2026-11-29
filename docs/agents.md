@@ -10,8 +10,8 @@ Moved here from `CLAUDE.md` word for word on 2026-11-26 (goals/focus-and-frictio
 
 ## Skills
 
-Skills are in `.agents/skills/`, linked into `.claude/skills/` and `.codex/skills/`. Twenty-one come from Benjamin's
-beep-effect as they stand there (`.agents/skills/README.md`, "From beep-effect"): `effect-first-development`,
+Skills are in `.agents/skills/`, linked into `.claude/skills/` and `.codex/skills/`. Twenty-one came from Benjamin's
+beep-effect (`.agents/skills/README.md`, "From beep-effect"): `effect-first-development`,
 `schema-first-development`, `crispen`, `grill-with-docs`, `grilling`, `grill-me`, `teach`, `adhd`, `portless`,
 `turborepo`, `quality-review-fix-loop`, `unslop`, `sparql-expert` and the eight `ontology-*` skills. They still name
 beep-effect's standards and paths in places; where they disagree with this file, this file wins. The rest are other
@@ -21,13 +21,13 @@ one you can run yourself, to put open decisions to him as questions.
 
 | When | Skill | Here |
 | --- | --- | --- |
-| Before building, when a real decision is still open | `grilling` (or Benjamin types `/grill-me`) | One question per frontier decision through `AskUserQuestion`, recommended answer first, at most four per call. Each answer is written down at once |
+| Before building, when a real decision is still open | `grilling` (or Benjamin types `/grill-me`) | Ask one question per decision whose prerequisites are settled, through the harness's ask tool. Put the recommendation first, with at most four questions per round and within the tool's call limits. Record each answer as it lands. Sub-agents and headless runs hand questions back under **Needs Benjamin** for the orchestrator to ask |
 | A bug survives one fix | `/diagnosing-bugs` | Reproduce first; no second guess without evidence |
 | Writing or changing Effect code | `effect-first-development`, `schema-first-development` | Schema first, then the `Context.Service` contract, then the implementation; check each API against Effect 4's source. Where they name beep-effect paths or packages that do not exist here, follow "Effect (version 4)" in [building](building.md) |
 | Refactoring code whose rules belong in a schema | `crispen` | Absorbs guard and decode helpers into existing schemas; not for new models |
 | Choosing a schema for a field, or checking what `effect/Schema` already ships | `schema-first-development`, `references/schema-index/` | `bun run beep schema-idioms lookup <string\|number\|bigint\|date\|other\|collections\|constructors\|getters>` prints one slice of the index, generated from the installed effect. In Claude Code a hook hints a field named like a richer value as it is written ([laws](laws.md)) |
 | Starting a schema-heavy session in any harness | the prompt in [standards/schema-first-development-prompt.md](standards/schema-first-development-prompt.md) | Fill its fields and paste it; this repository's standards win where it drifts |
-| Stress-testing an architecture plan against the exploration's decisions | `grill-with-docs` | Here its decision log is the exploration's `decisions/` folder, a file a decision |
+| Stress-testing a plan or settling several decisions, including from `/explore` | `grill-with-docs` | Read the relevant decision log, standards and code first. Ask through `grilling`, record each answer as its own file in the owning `decisions/` folder (a `DECISIONS.md` is frozen), and update the goal's `SPEC.md` or `PLAN.md` where the answer changes the work |
 | Open-ended design or naming with no known answer | `adhd` | Divergent ideation; skip it for closed questions |
 | Before deleting an export, a file or a dependency; checking what a change adds in dead code, cycles, clones or complexity | `fallow` (`fallow-setup` for its config), with the `fallow` MCP server | Both skills point at the full skill in `node_modules/fallow/skills/`, the version the root catalog pins. Run `bunx fallow audit --base origin/main --format json --quiet` on a change, and `bunx fallow dead-code --trace <file>:<export>` or `--trace-dependency <name>` before deleting. Never `fallow fix`, `fallow watch` or the MCP `fix_apply`. fallow's boundary rules stay off: `laws boundaries` owns them ([laws](laws.md)). Decisions in `explorations/fallow/DECISIONS.md` |
 | Turborepo tasks, caching, `turbo.json` | `turborepo` | Reads the docs bundled in the installed `turbo` package |
@@ -64,4 +64,5 @@ The agents in `.claude/agents/` each read their own rules: a brief never restate
 - **`reviewer`** reads what changed since a commit it is given and reports at most ten defects, ranked by harm.
   **`qa`** uses the running app in a real browser and reports what it saw. **`verifier`** attacks the API and tests.
   None of them writes code. Check each finding against the current code before fixing it.
-- Each hand-back ends with one line, "Needs the person: …" or "Needs the person: nothing". Pass it on unchanged.
+- A hand-back gives the pull request address if there is one. Put open questions and options under **Needs Benjamin**
+  for the orchestrator to ask. If nothing needs his attention, say "Nothing needs Benjamin."
