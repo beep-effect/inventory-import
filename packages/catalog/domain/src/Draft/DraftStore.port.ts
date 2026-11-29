@@ -20,6 +20,7 @@ import type { Suggestion } from "@inventory/catalog-contract/Suggestion/values/S
 
 import type { ImportKey } from "../values/ImportKey.id.ts"
 import type { DraftFact } from "./values/DraftFact.value.ts"
+import type { DraftRead } from "./values/DraftRead.value.ts"
 import type { DraftWrite } from "./values/DraftWrite.value.ts"
 
 /**
@@ -49,6 +50,8 @@ export interface DraftStoreShape {
   readonly facts: (importId: ImportKey) => Effect.Effect<ReadonlyArray<DraftFact>>
   /** What the import's review is compared against. */
   readonly compared: (importId: ImportKey) => Effect.Effect<DraftCompared>
+  /** What is written of the import: its rows, what its matches took back, its place; as staged when nothing is. */
+  readonly read: (importId: ImportKey) => Effect.Effect<DraftRead>
   /** Writes one import's writes, in order, each at most once by its place. */
   readonly write: (writes: ReadonlyArray<DraftWrite>) => Effect.Effect<void>
 }

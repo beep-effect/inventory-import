@@ -64,3 +64,5 @@ export const uomUnit = textOf(byHand("uom", 6))
 export const uomUoM = textOf(byHand("uom", 7))
 /** The unit of measure read from a column headed "Unit of measure". */
 export const uomUnitOfMeasure = textOf(byHand("uom", 8))
+/** The unit of measure read from column G, and tags filled by no column, on purpose. */
+export const uomUnitTagsNone = textOf(byHand("uom", 6), matchedByPerson({ field: "tags", column: O.none() }))

@@ -564,9 +564,10 @@ All six tools resolve a pattern key, and no package's `exports` was changed.
   `InputPlace`, `DraftFact`, `DecisionRow`, `HistoryRow`, `DraftPlace`, `DraftWrite` and `ReviewFold.rules.ts`'
   `GroupRows` took eight more by the same rule. `Patch`, `Part` and `GroupPatches` (from `ReviewFold.rules.ts`) and
   `DecisionsMade` (from `Rematch.rules.ts`) took the last four, once `Patch` and `Part` had files of their own, so
-  that no value file imports a rule. Six value files already there changed only their import lines (`ItemsAsRead`'s
+  that no value file imports a rule. `DraftRead`, which main added to the Draft port after that, took one more. Six
+  value files already there changed only their import lines (`ItemsAsRead`'s
   written-out `Encoded` is main's). Of
-  the 61, three are whole files moved (`Person.read.ts`, `Change.read.ts`, `Suggestion.read.ts`); `Mapping.read.ts`
+  the 62, three are whole files moved (`Person.read.ts`, `Change.read.ts`, `Suggestion.read.ts`); `Mapping.read.ts`
   was left with nothing and is gone. Placed by the agent, his to overturn.
 - **Nothing is re-exported from the old files**; every importer names the values file, the ontology's
   `enrolment.json`, `Enrolled.data.ts` and `Pointers.test.ts` among them for `Person`.
