@@ -2996,3 +2996,30 @@ a syntactic law cannot tell apart: `CellReading.rules.ts:260` (an item's measure
 
 Reverse: lock, write the four comparisons back and the lock again. Exceptions, remove them from `emptyChecksSpec` in
 `packages/tooling/tool/cli/src/commands/Laws/IdiomRules.check.ts` and give the two files back to a ledger.
+
+### 2026-11-29 — the push guard: agents push their own branches without asking
+
+Question: an agent stopped for Benjamin's approval on every `git push`. The project's `.claude/settings.json` held
+`"ask": ["Bash(git push:*)"]`, which wins over the global `Bash(git *)` allow and over bypassPermissions mode; the
+session transcripts record 342 of 345 approved Bash prompts on a command holding `git push`. CLAUDE.md asks every
+finished branch to be pushed, so the rule asked about every one. It was also the only guard on `main`: the GitHub
+rulesets on `main`, `release/*` and `v*` tags let the Admin role bypass them always, and the agent pushes as
+Benjamin. Answer: I chose a hook and deny rules; the agent recommended the same.
+
+- The `ask` rule is gone. `.claude/hooks/gh-pr.sh`, the PreToolUse hook on Bash, refuses what CLAUDE.md keeps for
+  Benjamin (`PushHook.rules.ts`): a force push, a push of every branch or tag, and a push to `main`, a `release/*`
+  branch or a tag, deletions included. A push that names no destination is read as the branch checked out in its
+  folder, which follows `cd` and `git -C`, and git is asked for it; so a bare `git push` from the primary clone on
+  `main` is refused. Every other push runs without a prompt.
+- Deny rules as beep-effect's: `git push --force`, `-f`, `--force-with-lease` and `--mirror`. Not taken from
+  beep-effect's list: `git push --delete` (27 uses in the transcripts, cleaning up merged branches; the hook refuses
+  deleting a kept branch or tag), `git stash drop`/`pop`/`clear`, `git clean`, `git reset --hard`,
+  `git checkout .` and `git worktree remove --force`, which agents here use and a deny would turn into rework.
+- When Benjamin asks for a kept push in his message, he runs it himself; a release's `git push --atomic` is already
+  printed for him to run (`docs/releasing.md`).
+
+Rejected: deny patterns alone, which miss `HEAD:main`, `refs/heads/main` and a bare push; setting the rulesets'
+Admin bypass to pull requests only, which would also stop Benjamin's own direct pushes.
+
+Reverse: put `"ask": ["Bash(git push:*)"]` back in `.claude/settings.json`; the hook's push refusals go with
+`PushHook.rules.ts` and the `*git*push*` case in `gh-pr.sh`.

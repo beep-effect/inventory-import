@@ -1,0 +1,208 @@
+/**
+ * What the `PreToolUse` hook on Bash refuses of `git push` (DECISIONS, 2026-11-29, "the push guard: agents push their own branches without asking"): the pushes
+ * CLAUDE.md keeps for Benjamin. Those are a force push (`--force`, `-f`, `--force-with-lease`, a `+` refspec), a push
+ * of every branch or tag (`--mirror`, `--all`, `--branches`, `--tags`, `--follow-tags`, `--prune`), and a push to
+ * `main`, to a `release/*` branch or of a tag (`refs/tags/…`, or a name such as `v0.7.0`), deletions included. Every
+ * other push runs without asking, which is what lets an agent push the branch it works on.
+ *
+ * The command is read with the gh hook's lexer (`PrHook.rules.ts`). A simple command is a push when its program is
+ * `git` (or a path ending in `/git`), read past `-C <dir>`, `-c <key=value>` and other global flags, and its verb is
+ * `push`. The folder a push runs in starts as the payload's `cwd` and follows `cd` and `git -C` in order, so
+ * `cd <worktree> && git push` is read in that worktree. A push that names no destination (`git push`,
+ * `git push origin`, `git push origin HEAD`) goes to the branch checked out there, which the hook asks git for.
+ *
+ * Not caught, and said so: what the gh hook cannot see (`bash -c`, `eval`, `ssh`, backticks, aliases, functions,
+ * scripts, `xargs`, variables), a `cd` into a variable or `-`, a subshell's `cd` that the lexer reads as lasting, a
+ * remote's `push` refspecs or `push.default=matching` in git's configuration, and a tag whose name does not start
+ * with `v` and a digit. A push whose branch git cannot name (a detached head, a folder that is not a checkout) runs.
+ *
+ * @packageDocumentation
+ */
+import { dual } from "effect/Function"
+import * as A from "effect/Array"
+import * as O from "effect/Option"
+import * as Str from "effect/String"
+import { program, simpleCommands } from "./PrHook.rules.ts"
+
+/** A simple command's words, quotes taken off. */
+type Words = ReadonlyArray<string>
+
+/**
+ * One `git push` of a command: the folder it runs in, when the hook can tell, and its words after `push`.
+ *
+ * @category models
+ */
+export interface GitPush {
+  readonly directory: O.Option<string>
+  readonly args: Words
+}
+
+/** The folder `target` names from `from`: none for `-`, a variable, or `~user`. */
+const into =
+  (from: O.Option<string>, home: O.Option<string>) =>
+  (target: string): O.Option<string> => {
+    if (target === "-" || Str.includes("$")(target)) return O.none()
+    if (target === "~") return home
+    if (Str.startsWith("~/")(target)) return O.map(home, (dir) => `${dir}${Str.slice(1)(target)}`)
+    if (Str.startsWith("~")(target)) return O.none()
+    if (Str.startsWith("/")(target)) return O.some(target)
+    return O.map(from, (dir) => `${dir}/${target}`)
+  }
+
+/** Where `cd <args>` leaves the shell: its first word that is not a flag, or home with none. */
+const changedTo = (args: Words, from: O.Option<string>, home: O.Option<string>): O.Option<string> =>
+  O.match(
+    A.findFirst(args, (word) => !Str.startsWith("-")(word) || word === "-"),
+    { onNone: () => home, onSome: into(from, home) }
+  )
+
+/** A `git` call's words after the program, read past its global flags, as a push if its verb is `push`. */
+const readGit = (words: Words, directory: O.Option<string>, home: O.Option<string>): O.Option<GitPush> =>
+  O.flatMap(A.head(words), (word) => {
+    if (word === "-C")
+      return O.flatMap(A.get(words, 1), (target) => readGit(A.drop(words, 2), into(directory, home)(target), home))
+    if (word === "-c") return readGit(A.drop(words, 2), directory, home)
+    if (Str.startsWith("-")(word)) return readGit(A.drop(words, 1), directory, home)
+    return word === "push" ? O.some({ directory, args: A.drop(words, 1) }) : O.none()
+  })
+
+const isGit = (word: string) => word === "git" || Str.endsWith("/git")(word)
+
+/**
+ * Where a command starts: its own folder and the home `~` names, each when known.
+ *
+ * @category models
+ */
+export interface Folders {
+  readonly cwd: O.Option<string>
+  readonly home: O.Option<string>
+}
+
+/** Every `git push` of a shell command, each with the folder it runs in. */
+const pushesIn = (command: string, { cwd, home }: Folders): ReadonlyArray<GitPush> =>
+  A.reduce(simpleCommands(command), { directory: cwd, pushes: A.empty<GitPush>() }, (state, words) => {
+    const run = program(words)
+    return O.match(A.head(run), {
+      onNone: () => state,
+      onSome: (first) => {
+        if (first === "cd" || first === "pushd")
+          return { ...state, directory: changedTo(A.drop(run, 1), state.directory, home) }
+        if (!isGit(first)) return state
+        return O.match(readGit(A.drop(run, 1), state.directory, home), {
+          onNone: () => state,
+          onSome: (push) => ({ ...state, pushes: A.append(state.pushes, push) })
+        })
+      }
+    })
+  }).pushes
+
+/**
+ * Every `git push` of a shell command, each with the folder it runs in.
+ *
+ * @category parsing
+ */
+export const pushesOf: {
+  (folders: Folders): (command: string) => ReadonlyArray<GitPush>
+  (command: string, folders: Folders): ReadonlyArray<GitPush>
+} = dual(2, pushesIn)
+
+/** The options of `git push` that take the next word as their value. */
+const valued = ["--repo", "--receive-pack", "--exec", "-o", "--push-option"]
+
+/** A push's words as its options and its positionals (the remote, then the refspecs). */
+const parts = (args: Words): { readonly options: Words; readonly positionals: Words } =>
+  A.reduce(
+    args,
+    { options: A.empty<string>(), positionals: A.empty<string>(), skip: false, ended: false },
+    (state, word) => {
+      if (state.skip) return { ...state, skip: false }
+      if (state.ended || !Str.startsWith("-")(word)) return { ...state, positionals: A.append(state.positionals, word) }
+      if (word === "--") return { ...state, ended: true }
+      return { ...state, options: A.append(state.options, word), skip: A.contains(valued, word) }
+    }
+  )
+
+/** Whether a word is a cluster of short flags holding `letter`, as `-uf` holds `f`. */
+const holds = (word: string, letter: string): boolean =>
+  O.isSome(Str.match(/^-[A-Za-z]+$/)(word)) && Str.includes(letter)(word)
+
+const forces = (word: string): boolean =>
+  word === "--force" || Str.startsWith("--force-with-lease")(word) || word === "--force-if-includes" || holds(word, "f")
+
+const wholesale = ["--mirror", "--all", "--branches", "--tags", "--follow-tags", "--prune"]
+
+const deletes = (word: string): boolean => word === "--delete" || holds(word, "d")
+
+/** What a destination is, said for the refusal, when it is one CLAUDE.md keeps for Benjamin. */
+const kept = (name: string): O.Option<string> => {
+  const branch = Str.startsWith("refs/heads/")(name) ? Str.slice(Str.length("refs/heads/"))(name) : name
+  if (branch === "main") return O.some("`main`")
+  if (Str.startsWith("release/")(branch)) return O.some(`the release branch \`${branch}\``)
+  if (Str.startsWith("refs/tags/")(name)) return O.some(`the tag \`${Str.slice(Str.length("refs/tags/"))(name)}\``)
+  if (O.isSome(Str.match(/^v\d/)(name))) return O.some(`the tag \`${name}\``)
+  return O.none()
+}
+
+const isHead = (name: string) => name === "HEAD" || name === "@"
+
+/** Where one refspec sends its commits: the name after `:`, or the source itself; none for the checked-out branch. */
+const destination = (refspec: string): O.Option<string> => {
+  const plain = Str.startsWith("+")(refspec) ? Str.slice(1)(refspec) : refspec
+  const colon = Str.indexOf(":")(plain)
+  const name = O.match(colon, {
+    onNone: () => plain,
+    onSome: (at) => (at === Str.length(plain) - 1 ? Str.slice(0, at)(plain) : Str.slice(at + 1)(plain))
+  })
+  return isHead(name) ? O.none() : O.some(name)
+}
+
+/** The refspecs of a push: its positionals after the remote. */
+const refspecsOf = (push: GitPush): Words => A.drop(parts(push.args).positionals, 1)
+
+/**
+ * Whether the push sends the branch checked out in its folder, so the hook must ask git for that branch's name.
+ *
+ * @category rules
+ */
+export const needsBranch = (push: GitPush): boolean => {
+  const refspecs = refspecsOf(push)
+  return !A.isReadonlyArrayNonEmpty(refspecs) || A.some(refspecs, (refspec) => O.isNone(destination(refspec)))
+}
+
+const why =
+  "CLAUDE.md: never push to `main` or a `release/*` branch, force-push or push a tag unless Benjamin asks in that message, and then he runs that push himself."
+
+const instead =
+  'Push the branch you work on instead: `git push -u origin <branch>`, then `bun run beep pr open` (CLAUDE.md, "Finished work becomes a pull request").'
+
+/**
+ * The refusal of one push, given the branch checked out in its folder (none when git could not name it).
+ *
+ * @category rules
+ */
+export const pushRefusal: {
+  (branch: O.Option<string>): (push: GitPush) => O.Option<string>
+  (push: GitPush, branch: O.Option<string>): O.Option<string>
+} = dual(2, (push: GitPush, branch: O.Option<string>): O.Option<string> => {
+  const { options } = parts(push.args)
+  const refspecs = refspecsOf(push)
+  const forced = A.findFirst(options, forces)
+  const all = A.findFirst(options, (word) => A.contains(wholesale, word))
+  const plus = A.findFirst(refspecs, Str.startsWith("+"))
+  const named = A.isReadonlyArrayNonEmpty(refspecs) ? A.map(refspecs, destination) : [O.none<string>()]
+  const target = A.findFirst(named, (name) =>
+    O.flatMap(
+      O.orElse(name, () => branch),
+      kept
+    ).pipe(O.map((what) => (O.isNone(name) ? `the checked-out branch, ${what}` : what)))
+  )
+  const said = O.firstSomeOf([
+    O.map(forced, (flag) => `a force push (\`${flag}\`)`),
+    O.map(plus, (refspec) => `a force push (\`${refspec}\`)`),
+    O.map(all, (flag) => `a push of every branch or tag (\`${flag}\`)`),
+    O.map(target, (what) =>
+      A.some(options, deletes) || A.some(refspecs, Str.startsWith(":")) ? `a deletion of ${what}` : `a push to ${what}`
+    )
+  ])
+  return O.map(said, (what) => `Refused: ${what}. ${why}\n${instead}`)
+})
