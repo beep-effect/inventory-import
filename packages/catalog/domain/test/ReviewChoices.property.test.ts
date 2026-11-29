@@ -14,7 +14,12 @@
  * @packageDocumentation
  */
 import { describe, expect, it } from "@effect/vitest"
-import { MappingChoice, matchedByPerson, matchedColumn } from "@inventory/catalog-contract/Import/Mapping.read"
+import {
+  MappingChoice,
+  matchedByPerson,
+  matchedColumn,
+  notMatched
+} from "@inventory/catalog-contract/Import/Mapping.read"
 import type { ColumnMatch } from "@inventory/catalog-contract/Import/Mapping.read"
 import { StagedHead, StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
@@ -156,4 +161,17 @@ describe("the choices read back from the columns", () => {
       }),
     { arbitrary: { runs: 500 } }
   )
+
+  // `MatchColumn` accepts any columns that read, so a matching may leave a field unmatched where its heading gives it a
+  // column. Left out of the choices, `review` would read the heading's column where the events say none.
+  it("read a field left unmatched over its heading's column as a choice of none", () => {
+    const skuUnmatched = MatchingColumns.make({
+      matching: 1,
+      change: 1,
+      columns: fieldColumnsOf([...matchColumns({ table, choices: [] }), notMatched({ field: "sku" })])
+    })
+    const derived = choicesAt({ head, columnsAt: [staged, skuUnmatched] })
+    expect(derived).toEqual([MappingChoice.make({ field: "sku", column: O.none(), by: "person", at: 1 })])
+    expect(readingUnder(derived).columns).toContainEqual(["sku", O.none()])
+  })
 })

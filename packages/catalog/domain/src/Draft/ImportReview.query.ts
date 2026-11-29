@@ -241,7 +241,11 @@ export const ImportReviewLive = ImportReview.toLayer(
       const compared = yield* store.compared(importId)
       const { table } = compared
       const columnsAt = columnsUpTo(facts, written.place)
-      const choices = choicesAt({ head: StagedHead.make(table), columnsAt })
+      // A file of no columns is what the memory twin answers for an import it holds no file for (`noFile`): no column
+      // to choose, so no choices, and no head built, since a staged head has one column at least.
+      const choices = A.isReadonlyArrayNonEmpty(table.columns)
+        ? choicesAt({ head: StagedHead.make(table), columnsAt })
+        : []
       // Each row's decision, carried as every review carries the stored ones: a lossless fix nobody took held back.
       const decisions = carryDecisions({
         table,

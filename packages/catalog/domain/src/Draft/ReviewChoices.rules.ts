@@ -40,7 +40,9 @@ const readIn = (entry: MatchingColumns, field: Field, columnCount: number): O.Op
  * **Gotchas**
  *
  * A pick of the column a field's heading already gives records nothing, so it reads as matched by its heading, where
- * the draft's stored choices of today name it a person's. A column past the file's last reads as none, on purpose.
+ * the draft's stored choices of today name it a person's. A column past the file's last reads as none, on purpose. A
+ * field left unmatched where its heading would give it a column reads as a choice of none, so `review` reads none, as
+ * the events say; a field unmatched with no heading to give it one is no choice.
  *
  * @example choicesAt({ head, columnsAt })
  * // [{ field: "uom", column: O.some(5), by: "person", at: 1 }]
@@ -73,14 +75,20 @@ export const choicesAt = (input: {
       notMatched: () => Result.failVoid
     })
   )
-  // A field's column is its heading's, the other choices in place: no choice of its own.
+  // The column a field's heading gives it, the other choices in place.
+  const headingGives = (field: Field): O.Option<number> =>
+    columnsOf({ head: input.head, choices: A.filter(candidates, (other) => other.field !== field) })(field)
+  // A field's column is its heading's: no choice of its own.
   const byHeading = (choice: MappingChoice): boolean =>
-    O.isSome(choice.column) &&
-    sameColumn(
-      columnsOf({ head: input.head, choices: A.filter(candidates, (other) => other.field !== choice.field) })(
-        choice.field
-      ),
-      choice.column
-    )
-  return A.filter(candidates, (choice) => !byHeading(choice))
+    O.isSome(choice.column) && sameColumn(headingGives(choice.field), choice.column)
+  // A field the last matching left unmatched where its heading would give it a column: a choice of none, or `review`
+  // would read the heading's column where the import's events say none.
+  const unmatchedOverHeading = A.filterMap(fields, (field) =>
+    FieldColumn.match(now.columns[field], {
+      column: () => Result.failVoid,
+      noneOnPurpose: () => Result.failVoid,
+      notMatched: () => (O.isSome(headingGives(field)) ? Result.succeed(choiceOf(field, O.none())) : Result.failVoid)
+    })
+  )
+  return [...A.filter(candidates, (choice) => !byHeading(choice)), ...unmatchedOverHeading]
 }

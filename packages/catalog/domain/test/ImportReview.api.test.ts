@@ -53,6 +53,8 @@ import { noSession, sessionAs } from "./session.ts"
 
 const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c60")
 const neverStaged = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c61")
+/** An import staged with no file the memory twin compares it against. */
+const noFileStaged = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c62")
 const ana: Actor = Actor.make({ organizationId: "org_prairie", memberId: "ana", role: "editor", agent: O.none() })
 const priya: Actor = Actor.make({ organizationId: "org_prairie", memberId: "priya", role: "viewer", agent: O.none() })
 // An admin of the second organization: a role is no key to another organization's imports.
@@ -350,6 +352,19 @@ describe("ImportReview, when a fact is past the place", () => {
       const byHeading = yield* columnsOf(columnsByHeading)
       expect(read.place).toEqual(DraftPlace.make({ change: 0, standing: "open" }))
       expect(read.columnsAt).toEqual([MatchingColumns.make({ matching: 0, change: 0, columns: byHeading })])
+    }).pipe(Effect.scoped)
+  )
+})
+
+describe("ImportReview, on an import the twin holds no file for", () => {
+  it.effect("reads as a file of no columns: no choices, nothing to count, and no defect", () =>
+    Effect.gen(function* () {
+      const { asAna } = yield* staged
+      const receipt = yield* asAna.server.StageImport({ importId: noFileStaged, rows: 2, columns: columnsByHeading })
+      const read = yield* asAna.member.ImportReview({ importId: noFileStaged }, { atLeast: receipt.commits })
+      expect(read.fileName).toBe("")
+      expect(read.choices).toEqual([])
+      expect(read.progress.rows).toBe(0)
     }).pipe(Effect.scoped)
   )
 })
