@@ -111,7 +111,7 @@ His answers of 2026-11-29 (the exploration's DECISIONS, "Move 3 opens"):
 - **Which goal goes first**: the uptake builds catalog-04, catalog-11 and web-16 now. catalog-02, catalog-14, web-17, web-22 and the `reply` on the four act commands wait for module-kinds' steps 13, 14, 16 and 7. Step 9 goes before the move touches the two apps (layer 2), and step 18 lands between layers.
 - **Confirm, Take back and Remove** stay three `/api/v1` endpoints whose handlers read D1 and send through the server Api.
 - **Decision 56**: a workflow on the Worker that has D1 sweeps unused plans. How long a plan is kept is asked at catalog-25.
-- **`bun run dev`** starts both Workers under `alchemy dev` from move 3, once its local Durable Object storage is seen to survive a restart (not checked yet; asked again if it does not).
+- **`bun run dev`** starts both Workers under `alchemy dev` from move 3, its state in a passphrase-encrypted local file (Benjamin, 2026-11-29, after the trial of 2026-11-26: in memory nothing survives a restart; in the encrypted file the items and sessions do, and the local sign-in secret stays in plain text in the git-ignored `.alchemy/` folder, as `.dev.vars` holds it today). The dev stack declares port 5173 and what `.dev.vars` gives today (the model key, `AI_ENABLED=false`, the telemetry address); `scripts/migrate-local.mjs` goes. Where the passphrase lives is proposed when this is built.
 
 | Layer | Items | Status |
 | --- | --- | --- |

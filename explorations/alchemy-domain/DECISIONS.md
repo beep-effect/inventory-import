@@ -1129,3 +1129,18 @@ otherwise"), which the Open section still listed as unanswered. Staging holds te
 wipe loses only test data, and moves 7 and 8 need no carry-over code for it. Production stays asked when those moves
 open. Rejected: a carry-over step rehearsed on a stage whose data nobody keeps. Reverse: a new decision by me, before
 the first staging deploy that holds something I want kept.
+
+### 2026-11-29 — `bun run dev` keeps its state in an encrypted file
+
+| Asked | Options (recommended first) | Answer |
+| --- | --- | --- |
+| Move 3's answer put `bun run dev` under `alchemy dev` if its local Durable Object storage survives a restart. The trial of 2026-11-26 (goals/alchemy-uptake, "The `alchemy dev` trial") already shows that in memory nothing survives, and that in a passphrase-encrypted state file the items and sessions do, with the local sign-in secret still in plain text in `.alchemy/`'s `Website.json`. What does `bun run dev` run from move 3? | `alchemy dev` with the encrypted state file; `alchemy dev` in memory; Vite as today, the models in memory | "alchemy dev, encrypted state file" |
+
+I chose; the agent recommended the same. It answers the condition of my move 3 answer and replaces my answer of
+2026-11-26, "Keep Vite; dev:alchemy beside it". The secret is a throwaway local one in a git-ignored folder, as
+`.dev.vars` holds it today, so nothing is worse than today. The dev stack (`packages/infra/src/InventoryDev.stack.ts`)
+takes the state file, serves on 5173 and declares what `.dev.vars` gives (the model key, `AI_ENABLED=false`, the
+telemetry address), and `scripts/migrate-local.mjs` goes; where the passphrase lives is proposed when it is built.
+Rejected: a restart that empties the database and signs everyone out; a Vite server whose models forget an open
+import while D1 keeps its rows. Reverse: a new decision by me, or Alchemy sealing a Worker's binding records, which
+changes only the price.
