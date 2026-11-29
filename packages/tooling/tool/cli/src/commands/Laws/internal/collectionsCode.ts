@@ -5,14 +5,17 @@
  * (a qualified name) never count.
  *
  * - A value: `new Map(…)`, `Map(…)`, a member of the global (`Map.groupBy`, `Set.prototype`), `x instanceof Set`, and
- *   the global read off `globalThis`, `window` or `self` (`globalThis.Map`).
+ *   the global read off `globalThis`, `window` or `self` (`globalThis.Map`), passed on or used.
  * - A type: a reference named `Map`, `Set`, `ReadonlyMap` or `ReadonlySet`, in an annotation, a generic argument, a
- *   prop or an `implements` clause.
+ *   prop or an `extends` or `implements` clause.
  *
  * @packageDocumentation
  */
 import * as A from "effect/Array"
+import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
+import { bare, isNamed } from "./idiomsCode.ts"
 import { nodesOf } from "./shapesCode.ts"
 import { isNode } from "./tryCode.ts"
 import type { Node } from "./tryCode.ts"
@@ -26,23 +29,9 @@ const typeNames: ReadonlyArray<string> = ["Map", "Set", "ReadonlyMap", "Readonly
 /** The names the global object goes by. */
 const globalObjects: ReadonlyArray<string> = ["globalThis", "window", "self"]
 
-/** What a value is under parentheses, `!`, `as` or `satisfies`. */
-const bare = (node: unknown): unknown =>
-  isNode(node) &&
-  (node.type === "ParenthesizedExpression" ||
-    node.type === "TSNonNullExpression" ||
-    node.type === "TSAsExpression" ||
-    node.type === "TSSatisfiesExpression")
-    ? bare(node["expression"])
-    : node
-
-const isNamed = (node: unknown, names: ReadonlyArray<string>): boolean =>
-  isNode(node) && node.type === "Identifier" && P.isString(node["name"]) && A.contains(names, node["name"])
-
-/** Whether a node is the native `Map` or `Set` as a value: the bare global, or the global read off `globalThis`. */
-const isNativeValue = (value: unknown): boolean => {
+/** Whether a node reads the global off the global object: `globalThis.Map`, `window.Set`. */
+const isGlobalRead = (value: unknown): boolean => {
   const node = bare(value)
-  if (isNamed(node, valueNames)) return true
   return (
     isNode(node) &&
     node.type === "MemberExpression" &&
@@ -52,36 +41,54 @@ const isNativeValue = (value: unknown): boolean => {
   )
 }
 
+/** Whether a node is the native `Map` or `Set` as a value: the bare global, or the global read off `globalThis`. */
+const isNativeValue = (value: unknown): boolean => isNamed(bare(value), valueNames) || isGlobalRead(value)
+
+/** The operand a node uses the global through: a call's or a construction's callee, a member's object, `instanceof`'s right. */
+const operandOf = (node: Node): unknown => {
+  switch (node.type) {
+    case "NewExpression":
+    case "CallExpression":
+      return bare(node["callee"])
+    case "MemberExpression":
+      return bare(node["object"])
+    case "BinaryExpression":
+      return node["operator"] === "instanceof" ? bare(node["right"]) : undefined
+    default:
+      return undefined
+  }
+}
+
+/** A member of the global, `Map.groupBy`: said at the global; `new globalThis.Map()` is said once, by its call. */
+const memberPlace = (node: Node): ReadonlyArray<number> => {
+  const object = operandOf(node)
+  return !isGlobalRead(node) && isNode(object) && isNativeValue(object) ? [object.start] : []
+}
+
+/** How each kind of node that can use a native collection is read, by its type. */
+const readers: Readonly<Record<string, (node: Node) => ReadonlyArray<number>>> = {
+  NewExpression: (node) => (isNativeValue(operandOf(node)) ? [node.start] : []),
+  CallExpression: (node) => (isNativeValue(operandOf(node)) ? [node.start] : []),
+  BinaryExpression: (node) => (isNativeValue(operandOf(node)) ? [node.start] : []),
+  MemberExpression: memberPlace,
+  TSTypeReference: (node) => (isNamed(node["typeName"], typeNames) ? [node.start] : []),
+  TSClassImplements: (node) => (isNamed(node["expression"], typeNames) ? [node.start] : []),
+  TSInterfaceHeritage: (node) => (isNamed(node["expression"], typeNames) ? [node.start] : [])
+}
+
 /**
- * The offsets of every use of the native `Map` or `Set` in a file's tree, as a value or as a type.
+ * The offsets of every use of the native `Map` or `Set` in a file's tree that a call, a construction, a member or
+ * `instanceof` makes, and every type that names one.
  *
  * @example nativeCollections(program) // [offset of `new Map()`, offset of `ReadonlySet<string>`]
  */
 export const nativeCollections = (program: Node): ReadonlyArray<number> =>
-  A.flatMap(nodesOf(program), (node): ReadonlyArray<number> => {
-    switch (node.type) {
-      case "NewExpression":
-      case "CallExpression":
-        return isNativeValue(node["callee"]) ? [node.start] : []
-      case "MemberExpression": {
-        // `Map.groupBy`, `Set.prototype`; the callee of `new globalThis.Map()` is said once, by its call.
-        const object = bare(node["object"])
-        if (node["computed"] !== true && isNamed(object, globalObjects) && isNamed(node["property"], valueNames)) {
-          return []
-        }
-        return isNativeValue(object) && isNode(object) ? [object.start] : []
-      }
-      case "BinaryExpression":
-        return node["operator"] === "instanceof" && isNativeValue(node["right"]) ? [node.start] : []
-      case "TSTypeReference":
-        return isNamed(node["typeName"], typeNames) ? [node.start] : []
-      case "TSClassImplements":
-      case "TSInterfaceHeritage":
-        return isNamed(node["expression"], typeNames) ? [node.start] : []
-      default:
-        return []
-    }
-  })
+  A.flatMap(nodesOf(program), (node) =>
+    O.match(R.get(readers, node.type), { onNone: () => [], onSome: (read) => read(node) })
+  )
+
+/** A node by where it starts and ends: an object starts where the member around it does. */
+const spanOf = (node: Node) => `${node.start}:${P.isNumber(node["end"]) ? node["end"] : -1}`
 
 /**
  * The offsets of `globalThis.Map` and the like read as a value but neither called nor constructed nor a member's
@@ -91,27 +98,12 @@ export const nativeCollections = (program: Node): ReadonlyArray<number> =>
  */
 export const nativeCollectionsPassedOn = (program: Node): ReadonlyArray<number> => {
   const all = nodesOf(program)
-  // A node by where it starts and ends: an object starts where the member around it does.
-  const spanOf = (node: Node) => `${node.start}:${P.isNumber(node["end"]) ? node["end"] : -1}`
   const used = A.flatMap(all, (node): ReadonlyArray<string> => {
-    const operand =
-      node.type === "NewExpression" || node.type === "CallExpression"
-        ? bare(node["callee"])
-        : node.type === "MemberExpression"
-          ? bare(node["object"])
-          : node.type === "BinaryExpression"
-            ? bare(node["right"])
-            : undefined
+    const operand = operandOf(node)
     return isNode(operand) ? [spanOf(operand)] : []
   })
   return A.flatMap(all, (node): ReadonlyArray<number> =>
-    node.type === "MemberExpression" &&
-    node["computed"] !== true &&
-    isNamed(bare(node["object"]), globalObjects) &&
-    isNamed(node["property"], valueNames) &&
-    !A.contains(used, spanOf(node))
-      ? [node.start]
-      : []
+    isGlobalRead(node) && !A.contains(used, spanOf(node)) ? [node.start] : []
   )
 }
 
