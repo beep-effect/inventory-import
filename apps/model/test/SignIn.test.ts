@@ -10,14 +10,18 @@
  */
 import { Memory } from "@alchemy.run/better-auth/Memory"
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
+import type { BetterAuthError } from "@beep/better-auth/BetterAuthError"
+import type { AuthSession } from "@beep/better-auth/BetterAuthSession"
 import { describe, expect, it, vi } from "@effect/vitest"
 import { assertSome } from "@effect/vitest/utils"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import type * as Scope from "effect/Scope"
 import { ModelSignIn } from "../src/SignIn.layer.ts"
 import type { MemoryDB } from "better-auth/adapters/memory"
 import { authStore, signedInMember, siteAuth, siteSecret, withWorkerSettings } from "./support/signIn.ts"
@@ -26,10 +30,20 @@ import { authStore, signedInMember, siteAuth, siteSecret, withWorkerSettings } f
 const modelAuth = (store: MemoryDB) => ModelSignIn({ secureCookies: false }).pipe(Layer.provide(Memory(store)))
 
 /** The session the model's construction reads from `cookie`, with `secret` as the Worker's setting, if any. */
-const readOn = Effect.fnUntraced(function* (store: MemoryDB, cookie: string, secret: O.Option<string>) {
-  const auth = yield* modelAuth(store).pipe(Layer.build, Effect.map(Context.get(BetterAuth)))
-  return yield* auth.session(new Headers({ cookie })).pipe(withWorkerSettings(secret))
-}, Effect.scoped)
+const readOn: {
+  (cookie: string, secret: O.Option<string>): (self: MemoryDB) => Effect.Effect<O.Option<AuthSession>, BetterAuthError>
+  (self: MemoryDB, cookie: string, secret: O.Option<string>): Effect.Effect<O.Option<AuthSession>, BetterAuthError>
+} = dual(
+  3,
+  Effect.fnUntraced(function* (
+    store: MemoryDB,
+    cookie: string,
+    secret: O.Option<string>
+  ): Effect.fn.Return<O.Option<AuthSession>, BetterAuthError, Scope.Scope> {
+    const auth = yield* modelAuth(store).pipe(Layer.build, Effect.map(Context.get(BetterAuth)))
+    return yield* auth.session(new Headers({ cookie })).pipe(withWorkerSettings(secret))
+  }, Effect.scoped)
+)
 
 const ana = { email: "ana@example.test", memberId: "mem_ana", organizationId: "org_prairie", role: "editor" } as const
 
