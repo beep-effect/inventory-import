@@ -27,7 +27,7 @@ import { ItemChanged } from "@inventory/catalog-contract/Catalog.contract"
 import { ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import { Forbidden } from "@inventory/kernel/AccessError"
 import { editItem, itemEditor, saveOut } from "../src/ItemEditor.screen.tsx"
-import { itemsPage } from "../src/ItemsPage.screen.tsx"
+import { itemsPage } from "../src/Items.atoms.ts"
 import { registryFor, registryStart } from "./support/catalog.ts"
 
 // A desk-wide page on another screen than Items, with no row of any item drawn unless the test says so; where the

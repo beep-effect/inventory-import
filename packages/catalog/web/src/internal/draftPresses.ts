@@ -1,6 +1,6 @@
 /**
  * The person's own presses on a draft: a row decided, a side of a line picked, kept decisions taken up.
- * Its package's own: the events of `Draft.state.ts` (`draftEvents.ts`) take a press through it.
+ * Its package's own: the events of the draft (`draftEvents.ts`) take a press through it.
  *
  * @packageDocumentation
  */
@@ -9,17 +9,7 @@ import { dual, identity } from "effect/Function"
 import * as Eq from "effect/Equal"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import {
-  DraftEffect,
-  Keep,
-  Said,
-  decisionsIn,
-  eachDecision,
-  hasDecision,
-  only,
-  sameDecision,
-  shown
-} from "../Draft.state.ts"
+import { DraftEffect, Keep, Said, eachDecision, hasDecision, only, sameDecision } from "../Draft.state.ts"
 import { Side } from "../Draft.state.ts"
 import type { Draft, LinePick, RowDecision, Stepped, Waiting } from "../Draft.state.ts"
 import { datesOf } from "./draftParts.ts"
@@ -32,15 +22,17 @@ import {
   known,
   knownOf,
   latest,
+  overBound,
   putLine,
   putUnsent,
+  shown,
   shownSide,
   sidesOf
 } from "./draftHolds.ts"
 import type { Book } from "./draftHolds.ts"
 import { withSides } from "./draftLines.ts"
-import { againstImport, joined, leaving, saidByImport } from "./draftNaming.ts"
-import { overBound, sending } from "./draftSaves.ts"
+import { againstImport, decisionsIn, joined, leaving, saidByImport } from "./draftNaming.ts"
+import { sending } from "./draftSends.ts"
 
 // -- The person's own presses ----------------------------------------------------------------------------------------
 

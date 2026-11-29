@@ -1,7 +1,7 @@
 /**
  * The call path both the real service and the test layer run: one plan step with the policy's retries and the
  * explicit transient predicate, a timeout per attempt inside it and a deadline around it, failures turned into
- * `ModelUnavailable` with the provider's own words logged once per failed attempt.
+ * `ModelUnavailable` with sanitized provider detail logged once per failed attempt.
  *
  * One step is a rule, not a convenience: a step whose `while` answers false hands over to the NEXT step of an
  * ExecutionPlan (effect/src/internal/executionPlan.ts), so a second step would ask another model after a bad answer,
@@ -16,15 +16,58 @@ import * as Prompt from "effect/ai/Prompt"
 import type * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as ExecutionPlan from "effect/ExecutionPlan"
-import * as O from "effect/Option"
-import * as P from "effect/Predicate"
-import * as S from "effect/Schema"
 import { identity } from "effect/Function"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
 import { ModelPolicy } from "../OpenRouter.config.ts"
 import { ModelUnavailable } from "../OpenRouter.errors.ts"
-import { isTransient, ModelAnswered, ModelUsage, ReportedTokenTotals, troubleOf } from "../OpenRouter.schema.ts"
-import type { ModelPrompt } from "../OpenRouter.schema.ts"
+import {
+  isTransient,
+  ModelAnswered,
+  ModelName,
+  ModelUsage,
+  ReportedTokenTotals,
+  troubleOf
+} from "../OpenRouter.schema.ts"
+import type { ModelId, ModelPrompt } from "../OpenRouter.schema.ts"
+import { $OpenrouterId } from "./identity.ts"
+
+const $I = $OpenrouterId.create("internal/plan")
+
+const ProviderCostUsd = S.Finite.check(S.isGreaterThanOrEqualTo(0), S.isLessThan(1_000_000)).pipe(
+  S.decodeTo(S.Natural, {
+    decode: SchemaGetter.transform((dollars) => Math.round(dollars * 1_000_000)),
+    encode: SchemaGetter.forbiddenEncoding
+  }),
+  $I.annoteSchema("ProviderCostUsd", { description: "Reported cost in dollars, decoded to millionths" })
+)
+
+class ProviderErrorBody extends S.Opaque<ProviderErrorBody, { readonly brand: unique symbol }>()(
+  S.fromJsonString(
+    S.Struct({
+      error: S.Struct({
+        message: S.String.check(S.isPattern(/\S/)).pipe(S.annotateKey({ description: "The provider's error message" }))
+      }).pipe(S.annotateKey({ description: "The error reported by OpenRouter" }))
+    })
+  ).pipe($I.annoteSchema("ProviderErrorBody", { description: "An OpenRouter error response with a usable message" }))
+) {}
+
+/** Codecs for the provider's cost and HTTP error body. */
+export const providerCodecs = { costUsd: ProviderCostUsd, errorBody: ProviderErrorBody }
+
+const warningDetail = (reason: AiError.AiError["reason"]): string => {
+  if ("http" in reason) {
+    const { _tag: tag, http } = reason
+    return S.decodeUnknownOption(ProviderErrorBody)(http?.body).pipe(
+      O.map(({ error }) => error.message),
+      O.orElse(() => O.map(O.fromNullishOr(http?.response), ({ status }) => `HTTP ${status}`)),
+      O.match({ onNone: () => tag, onSome: (detail) => `${tag}: ${detail}` })
+    )
+  }
+  return `${reason._tag}: ${reason.message}`
+}
 
 /** A schema a model can answer with: an object on the wire, decoded with no services. */
 export type AnswerSchema = S.Codec<unknown, Record<string, unknown>, never, never>
@@ -35,36 +78,21 @@ export type ModelAnswer<A> = { readonly value: A; readonly answered: ModelAnswer
 /** One attempt took longer than the policy allows: not retried, worded as "down". */
 class AttemptTimedOut extends S.TaggedError<AttemptTimedOut, { readonly brand: unique symbol }>()(
   "AttemptTimedOut",
-  {}
+  {},
+  $I.annote("AttemptTimedOut", { description: "One model attempt exhausted its allotted time" })
 ) {}
 
-const costMicroUsd = (content: ReadonlyArray<{ readonly type: string }>): O.Option<number> =>
-  A.findFirst(content, (part) => part.type === "finish").pipe(
-    O.flatMap((part) => O.fromNullishOr(P.hasProperty(part, "metadata") ? part.metadata : undefined)),
-    O.flatMap((metadata) =>
-      P.hasProperty(metadata, "openrouter") && P.hasProperty(metadata.openrouter, "usage")
-        ? O.fromNullishOr(metadata.openrouter.usage)
-        : O.none()
-    ),
-    O.flatMap((usage) => (P.hasProperty(usage, "cost") && P.isNumber(usage.cost) ? O.some(usage.cost) : O.none())),
-    O.filter((cost) => cost >= 0 && cost < 1_000_000),
-    O.map((cost) => Math.round(cost * 1_000_000))
-  )
-
-const answeredModel = (content: ReadonlyArray<{ readonly type: string }>): O.Option<string> =>
-  A.findFirst(content, (part) => part.type === "response-metadata").pipe(
-    O.flatMap((part) => (P.hasProperty(part, "modelId") && P.isString(part.modelId) ? O.some(part.modelId) : O.none())),
-    O.filter((name) => Str.isNonEmpty(name) && name.length <= 200)
-  )
+/** Internal attempt error schemas used by the schema properties. */
+export const attemptCodecs = { timedOut: AttemptTimedOut }
 
 /**
  * Asks the model in `models` (a `LanguageModel` context) for one object, under `policy`. `model` and `fallbackModels`
  * say which answer was a fallback.
  */
-export const ask = <Sc extends AnswerSchema>(options: {
+export const ask = Effect.fnUntraced(function* <Sc extends AnswerSchema>(options: {
   readonly models: Context.Context<LanguageModel.LanguageModel>
-  readonly model: string
-  readonly fallbackModels: ReadonlyArray<string>
+  readonly model: ModelId
+  readonly fallbackModels: ReadonlyArray<ModelId>
   readonly policy: ModelPolicy
   readonly prompt: ModelPrompt
   readonly schema: Sc
@@ -72,7 +100,8 @@ export const ask = <Sc extends AnswerSchema>(options: {
     effect: Effect.Effect<A, E, R>,
     maxOutputTokens: O.Option<number>
   ) => Effect.Effect<A, E, R>
-}): Effect.Effect<ModelAnswer<Sc["Type"]>, ModelUnavailable> => {
+  readonly sanitizeDetail: (detail: string) => string
+}): Effect.fn.Return<ModelAnswer<Sc["Type"]>, ModelUnavailable> {
   const { policy, prompt } = options
   const message = O.match(prompt.system, {
     onNone: () => Prompt.make(prompt.prompt),
@@ -91,20 +120,18 @@ export const ask = <Sc extends AnswerSchema>(options: {
     )
     .pipe(
       Effect.timeoutOrElse({ duration: policy.attemptTimeout, orElse: () => Effect.fail(AttemptTimedOut.make({})) }),
-      // The provider's own words go to the log, once per failed attempt, and never to the screen.
       Effect.tapError((error) =>
         Effect.logWarning("Model call failed").pipe(
           Effect.annotateLogs({
             "ai.model": options.model,
-            "ai.detail": Str.slice(
-              0,
-              300
-            )(AiError.isAiError(error) ? `${error.reason._tag}: ${error.message}` : "timed out")
+            "ai.detail": Str.takeLeft(300)(
+              options.sanitizeDetail(AiError.isAiError(error) ? warningDetail(error.reason) : "timed out")
+            )
           })
         )
       )
     )
-  return attempt.pipe(
+  const response = yield* attempt.pipe(
     Effect.withExecutionPlan(plan),
     Effect.mapError((error): ModelUnavailable => {
       if (AiError.isAiError(error)) {
@@ -116,27 +143,26 @@ export const ask = <Sc extends AnswerSchema>(options: {
     Effect.timeoutOrElse({
       duration: policy.deadline,
       orElse: () => Effect.fail(ModelUnavailable.make({ trouble: "down", retryable: true }))
-    }),
-    Effect.flatMap((response) =>
-      Effect.gen(function* () {
-        const model = O.match(answeredModel(response.content), { onNone: () => options.model, onSome: identity })
-        const { inputTokens, outputTokens } = yield* S.decodeEffect(ReportedTokenTotals)({
-          inputTokens: response.usage.inputTokens.total,
-          outputTokens: response.usage.outputTokens.total
-        }).pipe(Effect.orDie)
-        return {
-          value: response.value,
-          answered: ModelAnswered.make({
-            model,
-            fallback: A.some(options.fallbackModels, (fallback) => Str.startsWith(fallback)(model)),
-            usage: ModelUsage.make({
-              inputTokens,
-              outputTokens,
-              costMicroUsd: costMicroUsd(response.content)
-            })
-          })
-        }
-      })
-    )
+    })
   )
-}
+
+  const model = A.findFirst(response.content, (part) => part.type === "response-metadata").pipe(
+    O.flatMap((part) => S.decodeUnknownOption(ModelName)(part.modelId)),
+    O.match({ onNone: () => options.model, onSome: identity })
+  )
+  const costMicroUsd = A.findFirst(response.content, (part) => part.type === "finish").pipe(
+    O.flatMap((part) => S.decodeUnknownOption(ProviderCostUsd)(part.metadata.openrouter?.usage?.cost))
+  )
+  const { inputTokens, outputTokens } = yield* S.decodeEffect(ReportedTokenTotals)({
+    inputTokens: response.usage.inputTokens.total,
+    outputTokens: response.usage.outputTokens.total
+  }).pipe(Effect.orDie)
+  return {
+    value: response.value,
+    answered: ModelAnswered.make({
+      model,
+      fallback: A.some(options.fallbackModels, (fallback) => Str.startsWith(fallback)(model)),
+      usage: ModelUsage.make({ inputTokens, outputTokens, costMicroUsd })
+    })
+  }
+})

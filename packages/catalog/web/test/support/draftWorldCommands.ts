@@ -1,6 +1,6 @@
 /**
- * What each command does to the draft's test world: the one table `run` in `draftWorld.ts` plays.
- * Support code beside `draftWorld.ts`, which alone imports it for the tests.
+ * What each command does to the draft's test world: the one table `run` in `draftWorldPlay.ts` plays.
+ * Support code beside `draftWorld.ts`, imported for the tests through `draftWorldPlay.ts`.
  *
  * @packageDocumentation
  */
@@ -8,17 +8,16 @@ import { expect } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Eq from "effect/Equal"
-import * as Effect from "effect/Effect"
 import { identity, dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import * as S from "effect/Schema"
 import { StaleAccept } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
-import { DraftEvent, Side, decisionsIn, emptyDraft, over, sameDecision } from "../../src/Draft.state.ts"
+import { DraftEvent, Side, emptyDraft, over, sameDecision } from "../../src/Draft.state.ts"
 import type { Draft, Waiting } from "../../src/Draft.state.ts"
+import { decisionsIn } from "../../src/internal/draftNaming.ts"
 import { keptForm } from "../../src/internal/storedWaiting.ts"
-import { Command, change, regionShows, updateWorld, valueOf } from "./draftWorld.ts"
+import { Command, change, regionShows, updateWorld, valueOf, writerAtStart } from "./draftWorld.ts"
 import type { Value, World } from "./draftWorld.ts"
 import {
   allWaited,
@@ -50,18 +49,6 @@ import {
   takes,
   withoutAccept
 } from "./draftWorldParts.ts"
-
-/** Who wrote a decision the server holds. */
-const Writer = S.Literals(["this tab", "another tab", "somebody else"])
-export type Writer = typeof Writer.Type
-class WriterStart extends S.Opaque<WriterStart, { readonly brand: unique symbol }>()(
-  S.Struct({
-    by: Writer.pipe(
-      S.withConstructorDefault(Effect.succeed<Writer>("somebody else")),
-      S.withDecodingDefaultTypeKey(Effect.succeed<Writer>("somebody else"))
-    )
-  }).annotate({ identifier: "WriterStart", description: "The oracle's attribution before it recorded a writer" })
-) {}
 
 export const runIn: {
   (command: Command): (world: World) => void
@@ -257,7 +244,7 @@ export const runIn: {
         })
         // What a match left of a decision is still its writer's.
         const by = O.match(A.last(O.match(R.get(world.current.writes, row), { onNone: A.empty, onSome: identity })), {
-          onNone: () => WriterStart.make({}).by,
+          onNone: writerAtStart,
           onSome: (one) => one.by
         })
         updateWorld(world, {
@@ -349,7 +336,17 @@ export const runIn: {
             for (const [row, value] of R.toEntries(rowsOf(save.delta))) {
               const taken = A.some(answer.notApplied, (one) => one.rowId === row)
               const stored = taken ? withoutAccept(value) : value
-              const same = sameDecision(R.get(world.current.server.decisions, row), stored)
+              const now = R.get(world.current.server.decisions, row)
+              // What the server took is the row as the answer's revision left it, and only while no revision since
+              // has changed it: a row changed and changed back (a closed tab's accept landed, then somebody matched)
+              // is not what this save stored, and the screen may hold the revision in between.
+              const unmoved = A.every(A.range(answer.revision, world.current.server.revision), (revision) =>
+                sameDecision(
+                  O.flatMap(O.fromUndefinedOr(world.current.history[revision]), (one) => R.get(one.decisions, row)),
+                  now
+                )
+              )
+              const same = unmoved && sameDecision(now, stored)
               if (
                 !A.contains(since, row) &&
                 latestIs(world, row, value) &&

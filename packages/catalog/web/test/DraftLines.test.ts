@@ -20,18 +20,13 @@ import {
   DecidedSince
 } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
-import {
-  DraftEffect,
-  DraftEvent,
-  Keep,
-  Side,
-  decisionsIn,
-  emptyDraft,
-  shown,
-  step,
-  waiting
-} from "../src/Draft.state.ts"
-import type { Draft, LineShown, Stepped, Waiting } from "../src/Draft.state.ts"
+import { DraftEffect, DraftEvent, Keep, Side, emptyDraft } from "../src/Draft.state.ts"
+import type { Draft, Stepped, Waiting } from "../src/Draft.state.ts"
+import { step } from "../src/Draft.rules.ts"
+import { shown } from "../src/internal/draftHolds.ts"
+import type { LineShown } from "../src/internal/draftHolds.ts"
+import { decisionsIn } from "../src/internal/draftNaming.ts"
+import { waiting } from "../src/internal/draftSends.ts"
 import { lineGroups, linesAsk, lineWords } from "../src/internal/leftOver.ts"
 import { keptForm, waitingFromText } from "../src/internal/storedWaiting.ts"
 
