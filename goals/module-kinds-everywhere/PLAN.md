@@ -24,7 +24,9 @@ not hold up, with the reason). The packet was written on 2026-11-28 and step 1 b
 | 10 | Foundation and `ui`: a file is named for its module or carries a kind; an ending the registry does not know is renamed | `packages/foundation/*`, `packages/ui` | step 5 | todo |
 | 11 | The models' `.rules.ts` files renamed by their group's rule, each model's lock unchanged | 17 of catalog's model, 5 of access's, 1 of usage's, 1 of catalog's contract | step 4 | todo |
 | 12 | The other `.rules.ts` files renamed by their group's rule | 41 of the CLI, 9 elsewhere | step 4; step 8 for the CLI | todo |
-| 13 | The registry names no file by its path; `docs/architecture.md`, `docs/laws.md` and `docs/kit.md` say the layout as it is | the docs' "Layout" and "What the type-check enforces" | steps 6 to 12 | todo |
+| 13 | `.value.ts` as a kind of a model and a contract, with its `values/` folder by decision 8's count and at a model's root; `.id.ts` held to one id; the models' `turbo.json` inputs read the ending | `Kinds.schema.ts` (its `schema` row says "value schemas" today), `BlockFiles.rules.ts` (`foldered` knows two folders), `packages/*/model/turbo.json` | [research 01](../../explorations/module-taxonomy/research/01-the-values-of-the-models.md) | todo |
+| 14 | The models' values and ids in files of their kind: each value a second file reads, one to a file; a single-reader value and a record of fields stay (decision 23) | the 66 values of `packages/catalog/model`, `packages/access/model` and `packages/usage/model` in research 01; `Review/Change.schema.ts` first | step 13; step 11 for a value that sits in a `.rules.ts` file | todo |
+| 15 | The registry names no file by its path; `docs/architecture.md`, `docs/laws.md` and `docs/kit.md` say the layout as it is | the docs' "Layout" and "What the type-check enforces" | steps 6 to 14 | todo |
 
 Steps 2 and 3 need nothing and can run side by side. Steps 6 to 10 are one pull request each and touch no file in
 common.
@@ -50,9 +52,18 @@ common.
 ## Benjamin's
 
 - Step 4, when the census is in.
-- Decision 22, open: whether a value takes `.value.ts` and a folder
-  ([DECISIONS](../../explorations/module-taxonomy/DECISIONS.md), "Open"). No value's file is renamed before it.
+- The contracts' 87 values: how a value is reached once it leaves the file an export key names (decision 23b). No
+  contract's value moves before he answers; research 01 has what each option meets.
 - Which goal moves first on a package where the uptake goal has a branch open, when a step meets one.
+
+## What research 01 found for steps 13 and 14
+
+- Half of the catalog model's values sit in `.rules.ts` files (31 of 62), so step 14 meets step 11 on the same
+  files: a group's rule from step 4 says what the rest of each file becomes.
+- The Defaults law names `Reading/Spreadsheet.rules.ts` by path for `Cell`; the exemption moves with the value.
+- Other packages reach the models' values through export keys (`./Level`, `./Change`, `./Spreadsheet`), two `.mjs`
+  scripts of the app among them, which no type-check reads. Decision 5 holds: a key names the value at its new path.
+- No lock, mutant or service key names a value's file.
 
 ## What the first count left unchecked
 

@@ -13,36 +13,61 @@ agent's, made from his answers beside it, and his to overturn.
 
 ## Open
 
-One, raised by him on 2026-11-28 and not answered. Decisions 6 and 7 and the home of a model's merged Live were
-answered on 2026-11-27, after the review loop, and decisions 14 to 21 on 2026-11-28.
-
-**22. A value's ending and its folder.** His words: "To me these are remeniscent of 'value objects' in DDD I'm
-wondering if a .value.ts would be better than `.schema.ts` & whether a folder based structure like what we have in
-beep-effect for example would be better for these kinds of concepts", of `Review/Change.schema.ts` and
-`Group/Size.schema.ts`, with `packages/law-practice/domain/src/values` of beep-effect as the folder he means (53
-entries, one value each).
-
-- What is there: 44 `.schema.ts` files in the workspace, 4 of them in a model (catalog's `Change`, `Level` and
-  `Size`, usage's `Id`). The registry's `schema` row already says "value schemas", and `id` is a kind beside it.
-  `Change.schema.ts` holds eleven values, two of them branded ids, and is the file that makes `Import/`, `Row/` and
-  `Group/` import `Review/` (the catalog-model note, "What was left as it was").
-- Options, the agent's recommendation first, none of them his: (a) `.value.ts` as a kind of a model and a contract
-  only, one value to a file named for it, with what is worked out of it; `.schema.ts` stays for a schema that is no
-  value object (a wire shape, a tool's input, a registry). A module with more than five takes a `values/` folder by
-  decision 8's count, and a value several modules read sits in the model's own `values/`. (b) `.value.ts` everywhere
-  `.schema.ts` is, 44 renames. (c) A `values/` folder in every model whatever the count, as beep-effect has. (d) As
-  it is.
-- Blocks nothing before the goal `module-kinds-everywhere`'s step 4, where new kinds are his.
-
-
-Decisions 1, 3, 4 and 5 were answered on 2026-11-27 and are under "Answered"; he replaced his answer to 1 the same
-day and then answered 2. He raised 8 to 11 (kind folders, the blocks to come, hosts and surfaces, sealed values) and
-answered 8a, 8b, 8c, 9a, 9b, 9c, 10a, 10b and 11a; the agent placed 9d and 11b and named the flat modules' unions
-(under 8b). Decision 12 records, after the fact, the three calls of his that took the shape past decision 1. 10a
-answered 6 for `Host.ts`. He answered the rest of 6, 7 and decision 13 (the merged Live) last, after the experiment's
-review loop closed.
+None. Decisions 6 and 7 and the home of a model's merged Live were answered on 2026-11-27, after the review loop,
+decisions 14 to 21 on 2026-11-28, and decisions 22 and 23, the first raised by him, the same day.
 
 ## Answered
+
+### 2026-11-28: decision 23, what the count of values changed
+
+Decision 22 was put to him with "4 of the 44 `.schema.ts` files are in a model", a count of files by their ending,
+and that was wrong as a picture of the work. [Research 01](research/01-the-values-of-the-models.md), made after his
+answer by four readers each checked by a second, reads the same packages by what they declare: 153 values in 39
+files (66 in the three models, 87 in the three contracts), most of them in `.rules.ts`, `.read.ts` and `.payload.ts`
+files. He was told so and asked four things by dialog; he chose the recommended option of each.
+
+- **23a. A value only its own file reads** (64 of the 153; `AllowanceAnswerKind` is read only by its port). Answer:
+  "Stays in its file". A value takes its own `.value.ts` once a second file reads it. Rejected: "Every value moves"
+  (64 files with one importer each, the file they left) and "Stays unless exported".
+- **23b. A contract's values** (the catalog contract's 80, 69 of them in `.read.ts` and `.payload.ts`, reached
+  through 17 export keys named for those files). Answer: "Models first, contracts after their own look". The goal
+  moves the models' values; the contracts' wait for a decision on export keys, and decision 22 still holds for them.
+  Rejected: every old file kept as a re-export, and a key for each value against decision 5.
+- **23c. A branded id** (8; seven sit in `Catalog.id.ts`, and the model's `ImportKey` and `RowKey` in
+  `Change.schema.ts`). Answer: "Ids keep .id.ts, one to a file", with a value's folder rule. Answers what decision 22
+  left. Rejected: an id as a `.value.ts`, and `Catalog.id.ts` left as one file of seven.
+- **23d. A record of fields that an event and a state both spread** (12; `GroupState.act`, `decision`, `whose`).
+  Answer: "Not a value; it stays with its state or block". Rejected: a `.value.ts` for each, and a kind of its own,
+  `.fields.ts`.
+- Placed by the agent, his to overturn: a union and its cases are one value in one file (`SignUpRule` with
+  `SignUpOpen` and `SignUpInvited`), and a helper or constant that exists only for a value moves with it (`seal`,
+  `CUT`, `MOST_BELOW`, read by named import, since three locked rules call them by bare name).
+- Reverse: each part alone. 23a by moving the single-reader values out; 23b by moving the contracts' with the
+  models'; 23c by renaming `.id.ts` files; 23d by giving each record a file.
+
+### 2026-11-28: decision 22, a value's ending and its folder
+
+Raised by him, of `Review/Change.schema.ts` and `Group/Size.schema.ts`: "To me these are remeniscent of 'value
+objects' in DDD I'm wondering if a .value.ts would be better than `.schema.ts` & whether a folder based structure
+like what we have in beep-effect for example would be better for these kinds of concepts", with
+`packages/law-practice/domain/src/values` of beep-effect as the folder he meant (53 entries, one value each).
+
+- Question: does a value take `.value.ts`, where, and does it take a folder?
+- Answer: "Yes, models only", the recommended option. `.value.ts` is a kind of a model and a contract only: one
+  value to a file named for it, with what is worked out of it (`Level` with `noLevel`, `letGo` and `seal`).
+  `.schema.ts` stays for a schema that is no value object (a wire shape, a tool's input, a registry) and for every
+  other package. A module with more than five takes a `values/` folder by decision 8's count, and a value several
+  modules of a model read sits in the model's own `values/`.
+- Rationale: the registry's `schema` row already said "value schemas", so the ending now says what the row did.
+  Of 44 `.schema.ts` files, 4 are in a model. `Change.schema.ts` holds eleven values, two of them branded ids, and
+  is why `Import/`, `Row/` and `Group/` import `Review/`; one value to a file, with the shared ones at the model's
+  root, takes that import away. Rejected: `.value.ts` everywhere `.schema.ts` is (44 renames, most of them no value
+  object); a `values/` folder in every model whatever the count, as beep-effect has, against decision 8's "no folder
+  for one block"; and leaving it.
+- Not decided by it: whether a branded id is a `.value.ts` or keeps `.id.ts`. Answered as decision 23c.
+- Corrected the same day: "4 are in a model" counts files by ending and understates the work; decision 23 has the
+  count by what files declare.
+- Reverse: rename each file back to `.schema.ts` and drop the `value` row.
 
 ### 2026-11-28: decisions 14 to 21, the structure in every package
 

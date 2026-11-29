@@ -49,6 +49,7 @@ what it did before.
 - **Any change to what the code does**, to a rule of a model, or to a sentence a person reads.
 - **Building a block the app does not have.** [alchemy-domain-uptake](../alchemy-domain-uptake/SPEC.md) builds them.
   This goal moves and renames what exists (decision 19).
+- **The contracts' values.** Decision 22 holds for them, and they wait for his word on export keys (decision 23b).
 - **Remodelling access.** `packages/access/model` has no aggregate; its rules, ports and handlers become aggregates
   and decisions under the uptake goal's move 6, in the new homes. Here they are only classified and renamed.
 - **Export keys** (decision 5, "Leave them"). A key names the same thing at its file's new path.
@@ -94,6 +95,11 @@ what it did before.
       `bun run beep laws block-files` lists none, and the registry names no file by its path.
 - [ ] No `.rules.ts` file is left whose census row names another kind, and the registry's `rules` row says what the
       ending means.
+- [ ] The registry has a `value` row and `laws block-files` holds a model's `.value.ts` to one value, a `.id.ts` to
+      one id, and more than five of either in a module to a `values/` folder, each with a test.
+- [ ] No value of a model that a second file reads is declared outside a `.value.ts` or `.id.ts`: the list of
+      [research 01](../../explorations/module-taxonomy/research/01-the-values-of-the-models.md), re-run on the three
+      models, names none.
 - [ ] The messy sample imported through Confirm on a fresh database stores 155 items, seen on screen after each step
       that renames a file of `packages/catalog`, `packages/client` or an app.
 - [ ] `bun run check`, `bun run check:full` and `bun run docs:check` pass after each step.
@@ -101,5 +107,6 @@ what it did before.
 ## Decisions
 
 - 2026-11-28: "New goal, same exploration". This packet, with module-kinds closing on its own step 4.
+- Decisions 22 and 23 (a value's ending, its folder, and what the count changed): the same file, 2026-11-28.
 - Decisions 14 to 21: [DECISIONS](../../explorations/module-taxonomy/DECISIONS.md), 2026-11-28.
 - Decisions 1 to 13: the same file, 2026-11-27.

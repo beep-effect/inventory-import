@@ -384,3 +384,8 @@ rest of 6, and 7, are open.
   21: the registry reaches every package, a library's file is named for its module, the `.rules.ts` files are
   classified, a one-off ending is renamed unless he adds its kind, a model's block files carry `@category` and
   `@since`, the uptake goal builds into the registry's homes, and the new goal splits usage's `Allowance`.
+- 2026-11-28: he raised and answered decision 22: a value of a model or a contract is one to a file ending
+  `.value.ts`, in a `values/` folder by decision 8's count or at the model's root when several modules read it.
+- 2026-11-28: [research 01](research/01-the-values-of-the-models.md) counted 153 values in the models and contracts
+  where decision 22 had been asked with four files. He answered decision 23: a single-reader value stays in its
+  file, the models' values move first, an id keeps `.id.ts` one to a file, a record of fields is no value.
