@@ -201,8 +201,9 @@ describe("CatalogMemberApi and CatalogServerApi, served in process through Sessi
     expect(tagsOf([...CatalogMemberApi.commands, ...CatalogServerApi.commands, ...Item.definition.commands])).toEqual(
       tagsOf(Catalog.commands)
     )
-    // The one read is the member's view of an import's status (`ImportStatus.api.test.ts`).
-    expect(A.dedupe(A.map(CatalogMemberApi.serves, (served) => served.kind))).toEqual(["Command", "View"])
+    // The reads are the member's view of an import's status (`ImportStatus.api.test.ts`) and the review its Review
+    // step opens on (`ImportReview.api.test.ts`).
+    expect(A.dedupe(A.map(CatalogMemberApi.serves, (served) => served.kind))).toEqual(["Command", "View", "Query"])
     expect(A.dedupe(A.map(CatalogServerApi.serves, (served) => served.kind))).toEqual(["Command"])
   })
 

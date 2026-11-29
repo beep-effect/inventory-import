@@ -1,0 +1,203 @@
+/**
+ * What the Review step opens on: one import's review as `DraftRows` stored it, asked once with the import's place and
+ * followed from there. Every row that holds a decision, as it reads through the groups in force over it, with the
+ * change and the member of the act that last shaped it; the parts the import's matches took back; the columns at each
+ * matching; what its review is compared against (the stored items under the file's keys, the rows an earlier confirm
+ * created, the stored suggestions); and the place, the last change all of it includes. It is one answer, not paged:
+ * the screen reads the rows once, with their place (whether a file of 50,000 decided rows fits one answer is measured
+ * on a stage, and the fallback is a paged query with the place on its first page).
+ *
+ * It judges no row: `review` stays the one function that does, on the screen and at the confirm, over this answer and
+ * the staged table (`GET /imports/:id/table` stays HTTP, decision 31). A query has no total, so "N rows need a
+ * decision" stays what `review` gives.
+ *
+ * Who may read it: every member of the import's organization, whatever their role, while the organization's record
+ * still holds them (decision 22), as `ImportStatus` lets them. A query's handler does its own check: it reads the
+ * import's organization from the import itself, never from the input. Anybody else is answered `ImportNotFound`, the
+ * same for another organization's import, for one never staged and for a member removed since their session was read
+ * (Benjamin, 2026-11-27). The one thing not to break: a caller passes a command's receipt as `atLeast` and the read
+ * waits for `DraftRows` to have handled it; a decision's receipt names its first stream only as `stream`, so a reader
+ * of a group act's rows passes each of `receipt.commits`, the group's with the import's.
+ *
+ * @packageDocumentation
+ */
+import * as Domain from "@alchemy.run/domain"
+import { ItemFields } from "@inventory/catalog-contract/Item/Item.read"
+import { Suggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
+import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import { SessionLookup } from "@inventory/kernel/SessionLookup"
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import { pipe } from "effect/Function"
+import * as O from "effect/Option"
+import * as Order from "effect/Order"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+import { CurrentActor } from "../Actor/Actor.context.ts"
+import { Session } from "../Actor/Session.middleware.ts"
+import { Import } from "../Import/Import.aggregate.ts"
+import { ImportNotFound, NoImportThere, NotPermitted } from "../Import/Import.rejection.ts"
+import * as ImportState from "../Import/Import.state.ts"
+import { ColumnsAt, MatchingColumns } from "../Import/values/ColumnsAt.value.ts"
+import { ColumnsText } from "../Import/values/FieldColumns.value.ts"
+import { TakenBack } from "../Import/values/TakenBack.value.ts"
+import { ImportKey } from "../values/ImportKey.id.ts"
+import { DraftRows } from "./DraftRows.projection.ts"
+import { DecisionRow, DraftFact, DraftPlace, DraftStore } from "./DraftStore.port.ts"
+
+/**
+ * **Details**
+ *
+ * One import's review as it is stored, up to its place: every row that holds a decision, the parts its matches took
+ * back, the columns at each matching, what its review is compared against, and the place.
+ *
+ * **Gotchas**
+ *
+ * `place` and `columnsAt` carry no key annotation: annotating an `S.Opaque` field rebuilds it as its plain struct. An
+ * act on a group is two events that may arrive in either order, and the rows a group names are written when its rows
+ * arrive, so `decisions` may hold a group act's rows past `place` while the import's count of it is on its way.
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export class ImportReviewRead extends S.Opaque<ImportReviewRead, { readonly brand: unique symbol }>()(
+  S.Struct({
+    place: DraftPlace,
+    decisions: S.Array(DecisionRow).pipe(
+      S.annotateKey({ description: "Every row that holds a decision, as it reads through the groups in force" })
+    ),
+    takenBack: S.Array(TakenBack).pipe(
+      S.annotateKey({ description: "The parts the import's matches took back, oldest match first" })
+    ),
+    columnsAt: ColumnsAt,
+    storedItems: S.Array(ItemFields).pipe(
+      S.annotateKey({
+        description: "The organization's stored items under the file's keys, which the rows compare with"
+      })
+    ),
+    createdIds: S.Array(S.String).pipe(
+      S.annotateKey({ description: "The rows an earlier confirm of this import created, by row id: already there" })
+    ),
+    suggestions: S.Array(Suggestion).pipe(
+      S.annotateKey({ description: "The import's stored suggestions, each a proposal that waits on its row" })
+    )
+  }).annotate({ description: "One import's review as it is stored, up to its place" })
+) {}
+/**
+ * The encoded side of `ImportReviewRead`: the same fields, each encoded.
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export declare namespace ImportReviewRead {
+  export interface Encoded {
+    readonly place: DraftPlace.Encoded
+    readonly decisions: ReadonlyArray<DecisionRow.Encoded>
+    readonly takenBack: ReadonlyArray<TakenBack.Encoded>
+    readonly columnsAt: ColumnsAt.Encoded
+    readonly storedItems: ReadonlyArray<ItemFields.Encoded>
+    readonly createdIds: ReadonlyArray<string>
+    readonly suggestions: ReadonlyArray<Suggestion.Encoded>
+  }
+}
+
+/**
+ * One import's review as a member's screen opens on it.
+ *
+ * **Details**
+ *
+ * Asked with a command's receipt as `atLeast`, it waits until `DraftRows` has handled that command's events, and fails
+ * `ConsistencyTimeout` after 10 seconds when it has not, with the command still committed.
+ *
+ * **Gotchas**
+ *
+ * `NotPermitted` is declared and never answered today: every role may read an import. It is here so that a role rule
+ * on this read, if Benjamin makes one, changes no client's contract.
+ *
+ * @category queries
+ * @since 0.0.0
+ */
+export class ImportReview extends Domain.Query(
+  "ImportReview",
+  {
+    input: { importId: ImportKey },
+    success: ImportReviewRead,
+    waitsFor: [DraftRows],
+    middleware: [Session],
+    rejects: [ImportNotFound, NotPermitted]
+  },
+  {
+    description:
+      "One import's review as it is stored: each row's decision with whose act shaped it, what its matches took back, its columns, and the last change it includes"
+  }
+) {}
+
+/** What anybody outside the import's organization reads, and whoever names an import that was never staged. */
+const notThere = ImportNotFound.make({ reason: NoImportThere })
+
+/** The organization an import belongs to: none before a file was staged for it. */
+const organizationOf = (state: ImportState.State): O.Option<string> =>
+  ImportState.guards.Unstaged(state) ? O.none() : O.some(state.organizationId)
+
+const byMatching = Order.mapInput(Order.Number, (entry: MatchingColumns) => entry.matching)
+const readColumns = S.decodeOption(ColumnsText)
+
+/**
+ * The columns at each matching the place includes, oldest first, as the facts hold them. A matching whose text does
+ * not read is left out, as `DraftRows` reads it as not made.
+ */
+const columnsUpTo = (facts: ReadonlyArray<DraftFact>, place: DraftPlace): ColumnsAt =>
+  pipe(
+    A.filter(facts, DraftFact.guards.Matched),
+    A.dedupeWith((a: DraftFact.Matched, b: DraftFact.Matched) => a.matching === b.matching),
+    A.filterMap((fact) =>
+      fact.change <= place.change
+        ? O.match(readColumns(fact.columns), {
+            onNone: () => Result.failVoid,
+            onSome: (columns) =>
+              Result.succeed(MatchingColumns.make({ matching: fact.matching, change: fact.change, columns }))
+          })
+        : Result.failVoid
+    ),
+    A.sort(byMatching)
+  )
+
+/**
+ * The handler of `ImportReview`: it checks the caller against the import, then reads what `DraftRows` wrote. The
+ * import's organization comes from the import's own state, read as of its latest commit, and the member record through
+ * the kernel's `SessionLookup`, both resolved when the Layer is built.
+ *
+ * @category layers
+ * @since 0.0.0
+ */
+export const ImportReviewLive = ImportReview.toLayer(
+  Effect.gen(function* () {
+    const store = yield* DraftStore
+    const sessions = yield* SessionLookup
+    const imports = yield* Import
+    return Effect.fn("ImportReview")(function* ({
+      importId
+    }): Effect.fn.Return<ImportReviewRead, ImportNotFound, CurrentActor> {
+      const actor = yield* CurrentActor
+      const life = yield* imports.get(Import.ref(importId))
+      if (!O.exists(organizationOf(life), (id) => id === actor.organizationId)) return yield* notThere
+      const stillIn = yield* sessions.memberNow({
+        id: MemberId.make(actor.memberId),
+        organizationId: OrganizationId.make(actor.organizationId)
+      })
+      if (O.isNone(stillIn)) return yield* notThere
+      const written = yield* store.read(importId)
+      const facts = yield* store.facts(importId)
+      const compared = yield* store.compared(importId)
+      return ImportReviewRead.make({
+        place: written.place,
+        decisions: written.decisions,
+        takenBack: written.takenBack,
+        columnsAt: columnsUpTo(facts, written.place),
+        storedItems: compared.storedItems,
+        createdIds: compared.createdIds,
+        suggestions: compared.suggestions
+      })
+    })
+  })
+)

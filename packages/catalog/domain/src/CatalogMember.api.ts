@@ -1,7 +1,7 @@
 /**
  * What a member's browser may send to the catalog's model: the acts of the Review and Match steps, each on one
- * import, and what it may read: one import's status and place, `ImportStatus` (the stream and the queries join this
- * list as move 3 builds them).
+ * import, and what it may read: one import's status and place, `ImportStatus`, and the review its Review step opens
+ * on, `ImportReview` (the stream and the other queries join this list as move 3 builds them).
  * Confirm, Take back and Remove are not here: each stays an `/api/v1` endpoint of the site whose handler reads D1
  * first and then sends the command through `CatalogServerApi` (Benjamin, 2026-11-29). Every kind is listed, since a
  * kind left out is served whole (`@alchemy.run/domain/src/Api.ts:74-93`). The one thing not to break: no command whose
@@ -21,7 +21,7 @@ export class CatalogMemberApi extends Domain.Api(
     commands: ["MatchColumn", "ReopenImport", "DecideRow", "UndoRowStep", "DecideGroup", "UndoGroup"],
     views: ["ImportStatus"],
     streams: [],
-    queries: []
+    queries: ["ImportReview"]
   },
   {
     description:
