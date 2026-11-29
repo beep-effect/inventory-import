@@ -1,0 +1,169 @@
+name: Fallow
+
+# fallow's reports (goals/fallow; the decisions are explorations/fallow/DECISIONS.md). Nothing here fails a pull
+# request yet (decision 2): the audit and the security candidates are reported in two sticky comments and a check run,
+# and the gate is switched on by the goal's second pull request. A push to main writes the health badge to the
+# `badges` branch (decision 7), since the rule on main takes no commit but a pull request's. Each night, and on
+# request, fallow's mutation testing samples the two model packages (decision 5; `beep-cli mutants` stays the gate)
+# and similar-code discovery runs over the repository (decision 6). Both keep their JSON as an artifact and never
+# fail. The fallow version is the one the root's catalog pins, for the Action and for `bunx` alike. Telemetry is off
+# everywhere.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "47 9 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fallow-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  FALLOW_TELEMETRY_DISABLED: "1"
+  FALLOW_UPDATE_CHECK: "off"
+
+jobs:
+  audit:
+    name: Fallow audit (advisory)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+      checks: write
+    steps:
+      # The audit compares the pull request with its base, so the history is fetched.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .tool-versions
+      # What the pull request adds in dead code, dependencies, cycles, complexity and clones, against its base.
+      - uses: fallow-rs/fallow@5b990f232d59e88033221c8e50e077970d9f03fd # v3.51.0
+        with:
+          command: audit
+          config: .fallowrc.jsonc
+          fail-on-issues: false
+          comment: true
+          annotations: true
+          branded-token: false
+      # Security candidates for a person or an agent to check, in a comment of their own; never in the Security tab
+      # (decision 8).
+      - uses: fallow-rs/fallow@5b990f232d59e88033221c8e50e077970d9f03fd # v3.51.0
+        with:
+          command: security
+          config: .fallowrc.jsonc
+          auto-changed-since: true
+          fail-on-issues: false
+          comment: true
+          comment-id: fallow-security
+          annotations: false
+          sarif: false
+          branded-token: false
+
+  badge:
+    name: Fallow health badge
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .tool-versions
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
+      - run: bunx fallow health --format badge --quiet > "$RUNNER_TEMP/health.svg"
+      # The badge is the only file of an orphan branch that has no history worth keeping, so each push replaces it.
+      - name: Write it to the badges branch
+        run: |
+          cd "$RUNNER_TEMP"
+          git init -q -b badges badges
+          cd badges
+          cp ../health.svg health.svg
+          git add health.svg
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "chore: fallow health badge for ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" badges
+
+  mutation:
+    name: Fallow mutation sample, ${{ matrix.package }}
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [packages/catalog/model, packages/usage/model]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .tool-versions
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
+      # A sample, not the whole: on the workstation 20 mutants of the catalog's model took 406 s, of which the
+      # suite's first run was most (goals/fallow, PLAN, "Measured"). Only the "fast" project, never the proofs.
+      - name: Mutants of ${{ matrix.package }}
+        continue-on-error: true
+        run: >
+          bunx fallow mutation --root ${{ matrix.package }} --all --runner-project fast --reach-selection on
+          --max-mutants 150 --setup-timeout 15m --time-budget 55m --format json --quiet
+          > "$RUNNER_TEMP/mutation.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fallow-mutation-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/mutation.json
+          if-no-files-found: warn
+
+  similar-code:
+    name: Fallow similar code
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .tool-versions
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
+      # The pinned local model (324 MB), downloaded once and kept by the Actions cache under the revision fallow pins.
+      # Benjamin authorized this download in decision 6; `--yes` carries that answer.
+      - uses: actions/cache/restore@v6
+        id: model
+        with:
+          path: ~/.cache/fallow/similar-code/models
+          key: fallow-similar-code-model-${{ hashFiles('bun.lock') }}
+          restore-keys: fallow-similar-code-model-
+      - run: bunx fallow similar-code setup --local --yes
+      - uses: actions/cache/save@v6
+        if: steps.model.outputs.cache-hit != 'true'
+        with:
+          path: ~/.cache/fallow/similar-code/models
+          key: fallow-similar-code-model-${{ hashFiles('bun.lock') }}
+      - name: Similar functions
+        continue-on-error: true
+        run: bunx fallow similar-code --format json --quiet > "$RUNNER_TEMP/similar-code.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fallow-similar-code
+          path: ${{ runner.temp }}/similar-code.json
+          if-no-files-found: warn

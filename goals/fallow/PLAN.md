@@ -15,9 +15,9 @@ Status is `todo`, `doing` or `done`. Pull request 1 is built on the branch `expl
 | 1 | Pin `fallow` and `fallow-similar-code` 3.51.0 in the root catalog | 1 | nothing | done |
 | 2 | `.fallowrc.jsonc` from research 01 §9, without its two package ignores; re-measure | 1 | 1 | done ("Measured" below) |
 | 3 | Skills in `.agents/skills` with links; MCP server in `.mcp.json` and `.codex/config.toml`; a row in `docs/agents.md` | 1 | 1 | done |
-| 4 | `fallow.yml` on pull requests, advisory | 1 | 2 | todo |
-| 5 | Nightly mutation and similar-code jobs; time one run of each | 1 | 2 | todo |
-| 6 | Badge job and `badges` branch; README link | 1 | 2 | todo |
+| 4 | `fallow.yml` on pull requests, advisory: the audit and the security candidates, each in its own comment | 1 | 2 | built; seen on CI waits on the push |
+| 5 | Nightly mutation and similar-code jobs (in `fallow.yml`, not `proofs-nightly.yml`, which opens an issue on a failure); time one run of each | 1 | 2 | built; the workstation's mutation timing is below; CI's waits on the merge |
+| 6 | Badge job and `badges` branch; README link | 1 | 2 | built; the branch is written by the first push to main after the merge |
 | 7 | Delete the confirmed-unused files and dependencies | 2 | PR 1 merged | todo |
 | 8 | Break the value cycles; allow `Otlp` ↔ `Telemetry` with its reason | 2 | PR 1 merged | todo |
 | 9 | Type-aware coverage: all 26 projects; `type-aware-require` in the Action | 2 | PR 1 merged | todo |
@@ -48,3 +48,16 @@ writes. Each points at `node_modules/fallow/skills/`, so the skill always matche
 runs `node_modules/.bin/fallow-mcp`, the catalog's version with its companion, and answers `tools/list` with 45 tools.
 In Claude Code, `fix_apply` and `submit_feedback` are denied in `.claude/settings.json`; in Codex they are in
 `disabled_tools`.
+
+### Mutation, a sample on the workstation
+
+`fallow mutation --root packages/catalog/model --all --runner-project fast --reach-selection on --max-mutants 20
+--setup-timeout 10m` ran for 406 s. Of 9,432 mutants it ran 20: 7 killed, 7 survived and 6 runtime errors (all on
+`SheetLayout.rules.ts` lines 194 and 198); 2,970 have no test that reaches them. The default 120 s setup timeout is
+too short: the first run of the fast suite under fallow's runner takes longer.
+
+The run reports itself as partial. Its first run of the suite fails four tests of `StoryCoverage.test.ts` and one of
+`WaitedRows.property.test.ts`, which pass under `bun run test`. `StoryCoverage` reads the model's story files from
+disk, and fallow's copy does not hold them where the test looks. Until fallow's runner can see those files, its
+mutation score for this package rests on a suite with five tests missing. The nightly job samples 150 mutants a
+package within 55 minutes, and its report says the same.
