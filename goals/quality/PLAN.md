@@ -294,7 +294,7 @@ there was the other 21. Nothing was left to fix.
 | `packages/catalog/model/src/Catalog.memory.ts` | 1,950 | todo |
 | `packages/catalog/web/src/Draft.state.ts` | 2,257 | todo |
 | `packages/review/src/internal/ReviewGrid.tsx` | 2,167 | todo |
-| `packages/tooling/tool/cli/src/commands/Infra/InfraSetup.task.ts` | 1,958 | todo |
+| `packages/tooling/tool/cli/src/commands/Infra/InfraSetup.task.ts` | 1,958 | done: 845 |
 | `packages/review/src/ReviewDraft.rules.ts` | 1,706 | todo |
 | `packages/review/src/ReviewRegion.schema.ts` | 1,330 | todo |
 | `packages/tooling/tool/cli/src/commands/Scratch/Scratch.task.ts` | 1,165 | todo |
@@ -324,3 +324,31 @@ there was the other 21. Nothing was left to fix.
 - **Checked:** `env -u TERMINAL_EMULATOR bun run check:full`, 130 of 130 (86 from turbo's cache), with no test file
   changed. **Not seen on screen:** `items_messy.csv` was not put through Confirm in a browser.
 
+
+**`InfraSetup.task.ts`.**
+
+- **The cut, said before it was made.** The file keeps what `infra setup` runs: `setup`, its steps' Effects and
+  what they ask the tools (`heard`, the answers' schemas). Four parts leave it, each a kind the tool layer holds:
+  `InfraSetup.schema.ts` (the shapes: the sizes, roles, targets and steps, the options, what was found, the stop),
+  `InfraSetup.rules.ts` (the file names and variables, and the reading of the two references files and of the tools'
+  words), `InfraSetupSteps.rules.ts` (the steps as data and what a run and a dry run say of them) and
+  `InfraSetupProfile.task.ts` (the two steps of an Alchemy profile and its state store). The old path keeps
+  exporting every name the test imports; `Infra.command.ts` and `DatabaseDump.task.ts` import from the new files.
+- **Why the shape laws shape the cut.** A ledger refuses a file main does not list ("a ledger only loses files. Fix
+  the file instead"), so a counted place cannot move with its number: what moves is fixed, and the old file's number
+  falls. Everything counted that does not have to move stays: the answers' schemas (R6), the three `typeof X.Type`
+  of `cloudflare`, `loggedIn` and `subdomainSaid`, and the Effects of every step but the profile's.
+- **Made as said.** `InfraSetup.task.ts` is 845 lines; the new files are 226 (`.schema.ts`), 393 (`.rules.ts`), 445
+  (`InfraSetupSteps.rules.ts`) and 341 (`InfraSetupProfile.task.ts`). No importer changed: the old path re-exports the
+  27 names the test imports, and `SetupSize` and `CloudflareId` for the other two commands.
+- **Moved by line, not retyped**, as `Review.rules.ts` was: a script moved each declaration with the comment above it
+  by its lines, refusing a line placed twice or not at all, and the old file was then compared with the five line for
+  line. What differs: the imports and re-exports, each new file's two-line header, a second `$I` of the same name (so
+  every schema keeps its identifier), `export` on 21 names now imported across files, lines the formatter wrapped
+  again, and the fixes below. No body changed.
+- **The fixes, all types.** The ten exported schemas moved write out their `Encoded` (`CloudflareId` and
+  `OnePasswordId` also their own type line), and `laws encoded --write` added them to the generated
+  `test/Encoded.types.test.ts`, the one test file touched. The four profile steps state `Effect.fn.Return<…>`, as do
+  the two generators inside one, and the four of three values are `dual(3, …)`. Nine helpers now exported with two or
+  three values are `dual` too. Each is still called as before. The ledgers fall: `fn-return` 14 to 8,
+  `dual-generators` 9 to 5, `schema-types` 14 to 4; `opaque-structs` stays at 7.
