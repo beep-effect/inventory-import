@@ -30,14 +30,14 @@ depends on. Packages in one wave run at once, at most four at a time. The vendor
 
 | Wave | Package | Pull request | Round | Status |
 | --- | --- | --- | --- | --- |
-| kit | `@beep/types`, `@beep/identity`, `@beep/utils`, `@beep/schema`: review only, a list for beep-effect | none | 1 | done: 137 confirmed of 172, in [beep-effect.md](beep-effect.md) |
+| kit | `@beep/types`, `@beep/identity`, `@beep/utils`, `@beep/schema`: review only, a list for beep-effect: 137 confirmed of 172, in [beep-effect.md](beep-effect.md) | none | 1 | done |
 | A | `@beep/unsafe-assert`, `@inventory/patches`, `@beep/vocabulary` (one pull request) | #190 | 2, 4, 4 | done |
 | A | `@beep/better-auth` | #182 | 4 | done |
 | A | `@beep/d1` | #180 | 4 | done |
 | A | `@beep/openrouter` | #170 | 4 | done |
 | A | `@beep/csv` | #186 | 4 | done |
 | A | `@beep/xlsx` | #184 | 4 | done |
-| A | `@inventory/ui` (not `src/components/`, answer 14) | #202 | 4 | done, walked twice |
+| A | `@inventory/ui` (not `src/components/`, answer 14), walked twice | #202 | 4 | done |
 | A | `@beep/repo-cli` (`packages/tooling/tool/cli`) | | 3 | doing |
 | B | `@inventory/kernel` | | | todo |
 | B | `@inventory/review` | | | todo |
