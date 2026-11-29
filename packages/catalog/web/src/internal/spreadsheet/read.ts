@@ -22,7 +22,7 @@ import type { SpreadsheetTable } from "@inventory/catalog-domain/values/Spreadsh
  * How far a read has got: rows of the file read so far, and how many it has (`exact` once counted; an estimate from
  * how much text was read for a CSV; null while a workbook is still being opened).
  */
-export type ReadProgress = typeof ReaderProgress.Encoded
+export type ReadProgress = ReaderProgress.Encoded
 
 /**
  * What the person chose, the sheet they picked in the chooser (absent the first time), and who to tell how far the

@@ -6,7 +6,7 @@
  */
 import { query } from "./internal/browser.ts"
 import * as Match from "effect/Match"
-import { EditorState, formOf } from "./ItemEditor.state.ts"
+import { EditorForm, EditorState, formOf } from "./ItemEditor.state.ts"
 import type { OpenEditor } from "./ItemEditor.state.ts"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -187,7 +187,7 @@ export const saveOut = Atom.family((id: string) => Atom.map(savesOut, HashMap.ha
 export interface ItemSave {
   readonly base: StoredItem
   readonly edit: ItemEdit
-  readonly form: ItemForm
+  readonly form: EditorForm
 }
 
 /** Where the Items table is, and how its address names a search. */
@@ -334,7 +334,11 @@ export function ItemEditor(props: {
       setEditor((now) =>
         EditorState.match(now, {
           Closed: () => now,
-          Open: (current) => EditorState.cases.Open.make({ ...current, form: { ...current.form, [key]: value } })
+          Open: (current) =>
+            EditorState.cases.Open.make({
+              ...current,
+              form: EditorForm.make({ ...current.form, [key]: value }, { disableChecks: true })
+            })
         })
       )
     const submit = () => {

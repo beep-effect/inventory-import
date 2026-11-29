@@ -398,7 +398,9 @@ const start = (input: {
     })
   )
   const startedAs = registry.get(memberKey)
-  const fiber = fork((client) => program(registry, client, { file, sheet: input.sheet }, startedAs))
+  const fiber = fork((client) =>
+    program(registry, client, ReadRequest.make({ file, sheet: input.sheet }, { disableChecks: true }), startedAs)
+  )
   /** This upload, while it is still the one under way. */
   const mine = () => O.filter(registry.get(uploadRunning), (now) => now.fiber === fiber)
   /** It was for the organization the person has left: said where they are now, and kept where it was chosen. */

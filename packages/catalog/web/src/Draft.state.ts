@@ -114,6 +114,18 @@ export const Side = S.Struct({
   refused: S.Option(S.String).annotateKey({ description: "The server's refusal sentence" })
 }).annotate({ description: "One decision of the person's that the server is not known to hold" })
 export type Side = typeof Side.Type
+export declare namespace Side {
+  export interface Encoded {
+    readonly decision: O.Option<DecisionValue.Encoded>
+    readonly madeOn: number
+    readonly dates: Readonly<Record<string, number>>
+    readonly seen: ReadonlyArray<O.Option<DecisionValue.Encoded>>
+    readonly live: boolean
+    readonly here: boolean
+    readonly overtaken: boolean
+    readonly refused: O.Option<string>
+  }
+}
 
 /** The person's decisions, one a row. */
 export type Sides = Readonly<Record<string, Side>>
@@ -147,20 +159,28 @@ export interface LinePick {
  * Decisions of the person's to be named, row by row: one of each row, beside it whatever else of the same row was alive
  * (a closed tab's beside this tab's), each once; and, for a row decided since, what the import holds of it.
  */
-export const Named = S.Struct({
-  rows: S.Record(S.String, DecisionValue.pipe(S.Option)).annotateKey({
-    description: "The person's decision of every named row"
-  }),
-  beside: S.Record(S.String, DecisionValue.pipe(S.Option, S.Array)).pipe(
-    S.annotateKey({ description: "Other decisions of the same rows; none before other sides were kept" }),
-    S.withConstructorDefault(Effect.succeed({}))
-  ),
-  theirs: S.Record(S.String, DecisionValue.pipe(S.Option)).pipe(
-    S.annotateKey({ description: "Decisions held by the import; none before that comparison was kept" }),
-    S.withConstructorDefault(Effect.succeed({}))
-  )
-}).annotate({ description: "The person's decisions to name, with other sides and the decisions held by the import" })
-export type Named = typeof Named.Type
+export class Named extends S.Opaque<Named, { readonly brand: unique symbol }>()(
+  S.Struct({
+    rows: S.Record(S.String, DecisionValue.pipe(S.Option)).annotateKey({
+      description: "The person's decision of every named row"
+    }),
+    beside: S.Record(S.String, DecisionValue.pipe(S.Option, S.Array)).pipe(
+      S.annotateKey({ description: "Other decisions of the same rows; none before other sides were kept" }),
+      S.withConstructorDefault(Effect.succeed({}))
+    ),
+    theirs: S.Record(S.String, DecisionValue.pipe(S.Option)).pipe(
+      S.annotateKey({ description: "Decisions held by the import; none before that comparison was kept" }),
+      S.withConstructorDefault(Effect.succeed({}))
+    )
+  }).annotate({ description: "The person's decisions to name, with other sides and the decisions held by the import" })
+) {}
+export declare namespace Named {
+  export interface Encoded {
+    readonly rows: Readonly<Record<string, O.Option<DecisionValue.Encoded>>>
+    readonly beside: Readonly<Record<string, ReadonlyArray<O.Option<DecisionValue.Encoded>>>>
+    readonly theirs: Readonly<Record<string, O.Option<DecisionValue.Encoded>>>
+  }
+}
 
 /**
  * The person's decisions the server has not taken, as this browser keeps them between visits: after a reload they come
@@ -197,21 +217,29 @@ export interface Stray {
  * read (`read` false: the button waits for it) or has been read, with how many rows it decides otherwise (`apart`; a
  * match changes no row) and the accepts the server took back because their column was matched again.
  */
-export const HeldBack = S.Struct({
-  read: S.Boolean.pipe(
-    S.annotateKey({ description: "The newer picture has been read" }),
-    S.withConstructorDefault(Effect.succeed(false))
-  ),
-  apart: S.Int.pipe(
-    S.annotateKey({ description: "Rows decided otherwise since the press" }),
-    S.withConstructorDefault(Effect.succeed(0))
-  ),
-  accepts: S.Array(StaleAccept).pipe(
-    S.annotateKey({ description: "Decisions refused because columns moved" }),
-    S.withConstructorDefault(Effect.succeed([]))
-  )
-}).annotate({ description: "A confirm held until its newer picture has been read" })
-export type HeldBack = typeof HeldBack.Type
+export class HeldBack extends S.Opaque<HeldBack, { readonly brand: unique symbol }>()(
+  S.Struct({
+    read: S.Boolean.pipe(
+      S.annotateKey({ description: "The newer picture has been read" }),
+      S.withConstructorDefault(Effect.succeed(false))
+    ),
+    apart: S.Int.pipe(
+      S.annotateKey({ description: "Rows decided otherwise since the press" }),
+      S.withConstructorDefault(Effect.succeed(0))
+    ),
+    accepts: S.Array(StaleAccept).pipe(
+      S.annotateKey({ description: "Decisions refused because columns moved" }),
+      S.withConstructorDefault(Effect.succeed([]))
+    )
+  }).annotate({ description: "A confirm held until its newer picture has been read" })
+) {}
+export declare namespace HeldBack {
+  export interface Encoded {
+    readonly read: boolean
+    readonly apart: number
+    readonly accepts: ReadonlyArray<StaleAccept.Encoded>
+  }
+}
 
 /**
  * One import's draft on this screen. What the screen shows is `held`, with the person's own changes over it in the

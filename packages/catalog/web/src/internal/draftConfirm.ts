@@ -40,7 +40,10 @@ export const holdingBack: {
     confirm: "idle",
     seenWhileWaiting: O.none(),
     heldUntil: O.isSome(draft.heldBack) ? Math.max(draft.heldUntil, why.until) : why.until,
-    heldBack: O.some({ read: false, apart: before.apart, accepts: [...before.accepts, ...why.accepts] })
+    heldBack: HeldBack.makeOption(
+      { read: false, apart: before.apart, accepts: [...before.accepts, ...why.accepts] },
+      { disableChecks: true }
+    )
   })
 })
 
@@ -60,7 +63,9 @@ export const reached = (draft: Draft): Draft =>
           (_change, rowId) => !A.some(why.accepts, (taken) => taken.rowId === rowId)
         )
       ).length
-      return read === why.read && apart === why.apart ? draft : { ...draft, heldBack: O.some({ ...why, read, apart }) }
+      return read === why.read && apart === why.apart
+        ? draft
+        : { ...draft, heldBack: HeldBack.makeOption({ ...why, read, apart }, { disableChecks: true }) }
     }
   })
 

@@ -7,3 +7,8 @@ export class TabIdentity extends S.Opaque<TabIdentity, { readonly brand: unique 
     value: S.String.pipe(S.withConstructorDefault(Effect.succeed("")), S.withDecodingDefaultTypeKey(Effect.succeed("")))
   }).annotate({ identifier: "TabIdentity", description: "Pending tab handle text" })
 ) {}
+export declare namespace TabIdentity {
+  export interface Encoded {
+    readonly value: string
+  }
+}
