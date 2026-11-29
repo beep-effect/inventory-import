@@ -23,7 +23,7 @@ from: explorations/repository-acceptance
 Steps 1 and 2 are done, and so is everything in step 4 that does not need the new behaviour. Three things are left, and none is this goal's to do:
 
 - **Step 3, Move 3's cutover.** At `0e7b6787` [its plan](../alchemy-domain-uptake/PLAN.md) has layer 0 done, layer 1 doing, and layers 2 (D1 behind the ports), 3 (`alchemy dev`) and 4 (the screens, web-23 among them: undo and redo as acts) to do. The review screen still runs today's `act`. Step 4's passing run, step 5's candidate and step 6 all wait for it.
-- **Step 5, the dedicated staging organization.** Benjamin chose a new organization for it ([decision](../../explorations/repository-acceptance/DECISIONS.md), 2026-11-29). He creates it and one test admin through the account process, with the password kept in 1Password. The run itself waits for Move 3's candidate.
+- **Step 5, the dedicated staging organization.** Benjamin chose a new organization for it ([decision](../../explorations/repository-acceptance/DECISIONS.md), 2026-11-29). It is made by an invited sign-up on staging, Sean's address kept in `SIGN_UP`, the admin's password in its own 1Password item ([decision](../../explorations/repository-acceptance/DECISIONS.md), "How the dedicated organization is made"). `SIGN_UP` was set to Sean's address and `acceptance@inventory-acceptance.test` at 2026-11-29T15:47:48Z, and staging reads it at its next deploy. The item is Benjamin's to make, with a one-line `op-human` script, because the agents' service account cannot write to the vault. The sign-up and the organization follow; the run itself waits for Move 3's candidate.
 - **Merges.** This goal's pull request and Move 3's are Benjamin's to merge.
 
 ## Evidence
