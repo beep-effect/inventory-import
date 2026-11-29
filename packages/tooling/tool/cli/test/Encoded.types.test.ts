@@ -2,9 +2,35 @@
 // `Encoded` is compared with the schema's own encoded type, so one that drifts fails the type-check. Do not edit.
 import { describe, expectTypeOf, it } from "vitest"
 import type * as M0 from "../src/commands/Laws/Encoded.check.ts"
+import type * as M1 from "../src/commands/Pr/PrHook.schema.ts"
+import type * as M2 from "../src/commands/Pr/Provenance.schema.ts"
+import type * as M3 from "../src/commands/Pr/Sources.schema.ts"
 
 describe("each written-out Encoded", () => {
   it("is its schema's own encoded type", () => {
     expectTypeOf<M0.EncodedFinding.Encoded>().toEqualTypeOf<typeof M0.EncodedFinding.Encoded>()
+    expectTypeOf<M1.PrHookInput.Encoded>().toEqualTypeOf<typeof M1.PrHookInput.Encoded>()
+    expectTypeOf<M2.Footer.Encoded>().toEqualTypeOf<typeof M2.Footer.Encoded>()
+    expectTypeOf<M2.Harness.Encoded>().toEqualTypeOf<typeof M2.Harness.Encoded>()
+    expectTypeOf<M2.Packet.Encoded>().toEqualTypeOf<typeof M2.Packet.Encoded>()
+    expectTypeOf<M2.PacketRoot.Encoded>().toEqualTypeOf<typeof M2.PacketRoot.Encoded>()
+    expectTypeOf<M2.Place.Encoded>().toEqualTypeOf<typeof M2.Place.Encoded>()
+    expectTypeOf<M2.PrNumber.Encoded>().toEqualTypeOf<typeof M2.PrNumber.Encoded>()
+    expectTypeOf<M2.Role.Encoded>().toEqualTypeOf<typeof M2.Role.Encoded>()
+    expectTypeOf<M2.Session.Encoded>().toEqualTypeOf<typeof M2.Session.Encoded>()
+    expectTypeOf<M2.SessionFacts.Encoded>().toEqualTypeOf<typeof M2.SessionFacts.Encoded>()
+    expectTypeOf<M2.SessionKey.Encoded>().toEqualTypeOf<typeof M2.SessionKey.Encoded>()
+    expectTypeOf<M2.Slug.Encoded>().toEqualTypeOf<typeof M2.Slug.Encoded>()
+    expectTypeOf<M2.Title.Encoded>().toEqualTypeOf<typeof M2.Title.Encoded>()
+    expectTypeOf<M2.TitleText.Encoded>().toEqualTypeOf<typeof M2.TitleText.Encoded>()
+    expectTypeOf<M3.ClaudeCustomTitle.Encoded>().toEqualTypeOf<typeof M3.ClaudeCustomTitle.Encoded>()
+    expectTypeOf<M3.ClaudeIndex.Encoded>().toEqualTypeOf<typeof M3.ClaudeIndex.Encoded>()
+    expectTypeOf<M3.ClaudeTranscriptLine.Encoded>().toEqualTypeOf<typeof M3.ClaudeTranscriptLine.Encoded>()
+    expectTypeOf<M3.CodexIndexLine.Encoded>().toEqualTypeOf<typeof M3.CodexIndexLine.Encoded>()
+    expectTypeOf<M3.CodexThreadRow.Encoded>().toEqualTypeOf<typeof M3.CodexThreadRow.Encoded>()
+    expectTypeOf<M3.LookupFailed.Encoded>().toEqualTypeOf<typeof M3.LookupFailed.Encoded>()
+    expectTypeOf<M3.PullRequest.Encoded>().toEqualTypeOf<typeof M3.PullRequest.Encoded>()
+    expectTypeOf<M3.T3Thread.Encoded>().toEqualTypeOf<typeof M3.T3Thread.Encoded>()
+    expectTypeOf<M3.T3ThreadShow.Encoded>().toEqualTypeOf<typeof M3.T3ThreadShow.Encoded>()
   })
 })

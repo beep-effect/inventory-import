@@ -1,0 +1,382 @@
+/**
+ * The footer's rules, pure: how a footer is rendered, found in a body, read back from its JSON twin, spliced in and
+ * merged with the session stamping it.
+ *
+ * Must not break: the footer sits after the body and its attribution line, between two markers on lines of their
+ * own; text another tool adds after the end marker (CodeRabbit's summary) is kept; nothing in a title can close the
+ * hidden comment, start a mention or a cross-reference, or break the list; and a stamp with nothing new changes not
+ * one character, so the command makes no write.
+ *
+ * @packageDocumentation
+ */
+import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
+import { dual, pipe } from "effect/Function"
+import * as O from "effect/Option"
+import * as Order from "effect/Order"
+import * as R from "effect/Record"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+import {
+  Footer,
+  type Harness,
+  Packet,
+  type PrNumber,
+  type Role,
+  Session,
+  type SessionFacts,
+  type Place
+} from "./Provenance.schema.ts"
+
+/** The line that opens the footer. */
+export const START_MARKER = "<!-- pr-provenance:start -->"
+/** The line that closes the footer. */
+export const END_MARKER = "<!-- pr-provenance:end -->"
+const TWIN_OPEN = "<!-- pr-provenance\n"
+const TWIN_CLOSE = "\n-->"
+const RULE = "---\n\n"
+
+/** How many sessions the visible list shows; the rest are counted, and all stay in the twin. */
+export const VISIBLE_SESSIONS = 6
+
+const FooterJson = S.fromJsonString(Footer, { space: 2 })
+const encodeTwin = S.encodeEffect(FooterJson)
+const decodeTwin = S.decodeUnknownOption(FooterJson)
+const decodePacket = S.decodeUnknownOption(Packet)
+const sameSession = S.toEquivalence(Session)
+
+/** A body as GitHub may hand it back after an edit in the browser: one kind of line ending. */
+export const normalised = (body: string): string => Str.replace(/\r\n?/g, "\n")(body)
+
+const entities: Readonly<Record<string, string>> = {
+  "&": "&amp;",
+  "<": "&lt;",
+  ">": "&gt;",
+  '"': "&quot;",
+  "'": "&#39;",
+  "`": "&#96;",
+  "\\": "&#92;",
+  "*": "&#42;",
+  _: "&#95;",
+  "[": "&#91;",
+  "]": "&#93;",
+  "|": "&#124;",
+  "~": "&#126;",
+  // An empty comment after `@` and `#` keeps GitHub from reading a mention or an issue reference in a title.
+  "@": "@<!-- -->",
+  "#": "#<!-- -->"
+}
+
+/** Each character `table` names replaced by its entity, the rest kept. */
+const escapedWith =
+  (table: Readonly<Record<string, string>>) =>
+  (text: string): string =>
+    A.join(
+      A.map(A.fromIterable(text), (character) => O.getOrElse(R.get(table, character), () => character)),
+      ""
+    )
+
+/**
+ * A title as text inside the visible list: every character that HTML or Markdown would read as markup is an entity,
+ * and `@` and `#` cannot start a mention or a reference.
+ */
+export const inlineText = (text: string): string => escapedWith(entities)(text)
+
+/** A name in code: backticks, or `<code>` with its text escaped when the name holds a backtick. */
+const code = (text: string): string =>
+  Str.includes("`")(text)
+    ? `<code>${escapedWith(R.filter(entities, (_, key) => Str.includes(key)("&<>\"'`")))(text)}</code>`
+    : `\`${text}\``
+
+const entrypoints: Readonly<Record<string, string>> = {
+  "t3-code": "t3",
+  "claude-desktop": "desktop",
+  "claude-vscode": "vscode",
+  "codex-tui": "tui",
+  "codex-exec": "exec",
+  "codex-app": "app"
+}
+
+const entrypointText = (entrypoint: string): string => O.getOrElse(R.get(entrypoints, entrypoint), () => entrypoint)
+
+const ownName = (harness: Harness): string =>
+  harness === "claude-code" ? "Claude session" : harness === "codex" ? "Codex thread" : "Session"
+
+/** The bold title of a line: the T3 thread's, else the harness's own name, else "untitled". */
+export const headline = (session: Session): string =>
+  O.getOrElse(
+    O.orElse(session.threadTitle, () => session.sessionName),
+    () => "untitled"
+  )
+
+/** A session's two lines in the visible list: the title in bold, then what ran it and its part. */
+const sessionItem = (session: Session): string => {
+  const title = headline(session)
+  const parts = A.getSomes([
+    O.map(session.threadId, () => "T3 thread"),
+    pipe(
+      session.sessionName,
+      O.filter((name) => name !== title),
+      O.map((name) => `${ownName(session.harness)} "${inlineText(name)}"`)
+    ),
+    O.some(`${code(session.harness)} (${inlineText(entrypointText(session.entrypoint))})`),
+    O.some(code(session.model)),
+    O.some(session.role)
+  ])
+  // The backslash is a hard line break: GitHub shows the second line under the title, inside the same item.
+  return `  - **${inlineText(title)}**\\\n    ${A.join(parts, " · ")}`
+}
+
+const packetText = (packet: Packet): string => `${packet.root}/${packet.slug}`
+
+/** The footer's visible part, from `## Provenance` to the last session, without the twin. */
+export const visibleLines = (footer: Footer): ReadonlyArray<string> => {
+  const shown = A.take(footer.sessions, VISIBLE_SESSIONS)
+  const hidden = A.length(footer.sessions) - A.length(shown)
+  return [
+    "## Provenance",
+    "",
+    `- Workspace: ${code(footer.workspace)}`,
+    `- Branch: ${code(footer.branch)}`,
+    ...(A.isReadonlyArrayNonEmpty(footer.packets)
+      ? [
+          `- Packets: ${A.join(
+            A.map(footer.packets, (packet) => code(packetText(packet))),
+            ", "
+          )}`
+        ]
+      : []),
+    "- Sessions (newest first):",
+    ...A.map(shown, sessionItem),
+    ...(hidden > 0 ? [`  - and ${hidden} more`] : [])
+  ]
+}
+
+/** The twin's JSON with `<`, `>` and `&` as unicode escapes, so no text inside it can close the comment. */
+const commentSafe = (json: string): string =>
+  pipe(json, Str.replace(/&/g, "\\u0026"), Str.replace(/</g, "\\u003c"), Str.replace(/>/g, "\\u003e"))
+
+/**
+ * The whole footer: a rule, the start marker, the visible list, the JSON twin in a comment and the end marker, ending
+ * with a line break.
+ *
+ * @category rendering
+ */
+export const renderFooter = Effect.fn("Provenance.renderFooter")(function* (
+  footer: Footer
+): Effect.fn.Return<string, S.SchemaError> {
+  const json = yield* encodeTwin(footer)
+  const twin = commentSafe(json)
+  return `${RULE}${START_MARKER}\n${A.join(visibleLines(footer), "\n")}\n\n${TWIN_OPEN}${twin}${TWIN_CLOSE}\n${END_MARKER}\n`
+})
+
+/** Where a footer sits in a body: the text before it, its twin's text, and the text after its end marker. */
+export interface FooterPlace {
+  readonly before: string
+  readonly twin: O.Option<string>
+  readonly after: string
+}
+
+/** Every offset at which `marker` stands alone on its line. */
+const markerLines = (body: string, marker: string): ReadonlyArray<number> =>
+  A.getSomes(
+    A.map(A.fromIterable(Str.matchAll(new RegExp(`(^|\\n)${marker}(?=\\n|$)`, "g"))(body)), (found) =>
+      O.map(O.fromUndefinedOr(found.index), (index) => index + Str.length(`${found[1]}`))
+    )
+  )
+
+/**
+ * The footer in a body, if it has one: the last start marker on a line of its own and the first end marker after it.
+ * A marker quoted inside a sentence or a code span is not on its own line and is not read.
+ *
+ * @category parsing
+ */
+export const findFooter = (raw: string): O.Option<FooterPlace> => {
+  const body = normalised(raw)
+  return O.flatMap(A.last(markerLines(body, START_MARKER)), (start) =>
+    O.map(
+      A.findFirst(markerLines(body, END_MARKER), (end) => end > start),
+      (end): FooterPlace => {
+        const prefix = Str.slice(0, start)(body)
+        const before = Str.endsWith(RULE)(prefix) ? Str.slice(0, start - Str.length(RULE))(body) : prefix
+        const afterMarker = Str.slice(end + Str.length(END_MARKER))(body)
+        const inside = Str.slice(start, end)(body)
+        const twin = O.flatMap(Str.indexOf(TWIN_OPEN)(inside), (open) => {
+          const rest = Str.slice(open + Str.length(TWIN_OPEN))(inside)
+          return O.map(Str.lastIndexOf(TWIN_CLOSE)(rest), (close) => Str.slice(0, close)(rest))
+        })
+        return { before, twin, after: Str.startsWith("\n")(afterMarker) ? Str.slice(1)(afterMarker) : afterMarker }
+      }
+    )
+  )
+}
+
+/** The footer's value from its JSON twin; none when there is no footer, no twin, or a twin that does not decode. */
+export const readTwin = (place: FooterPlace): O.Option<Footer> => O.flatMap(place.twin, decodeTwin)
+
+/** A body with its footer taken out: the text before it, then whatever followed the end marker. */
+export const withoutFooter = (raw: string): string =>
+  O.match(findFooter(raw), {
+    onNone: () => Str.trimEnd(normalised(raw)),
+    onSome: (place) => `${Str.trimEnd(place.before)}${Str.isEmpty(place.after) ? "" : `\n\n${place.after}`}`
+  })
+
+/** The body's text, a blank line, the footer, then the text that followed the old footer's end marker. */
+const assembled = (text: string, rendered: string, after: string): string =>
+  `${Str.isEmpty(Str.trimEnd(text)) ? "" : `${Str.trimEnd(text)}\n\n`}${rendered}${after}`
+
+/**
+ * `rendered` in place of the body's footer, or after the body when it has none. The text after an existing end marker
+ * is kept as it was.
+ *
+ * @category formatting
+ */
+export const spliceFooter: {
+  (rendered: string): (self: string) => string
+  (self: string, rendered: string): string
+} = dual(2, (self: string, rendered: string): string =>
+  O.match(findFooter(self), {
+    onNone: () => assembled(normalised(self), rendered, ""),
+    onSome: (place) => assembled(place.before, rendered, place.after)
+  })
+)
+
+/**
+ * The packets a branch's changed paths touch: each `goals/<slug>/…` and `explorations/<slug>/…`, once, in order.
+ *
+ * @category rules
+ */
+export const packetsOf = (paths: ReadonlyArray<string>): ReadonlyArray<Packet> =>
+  pipe(
+    A.getSomes(
+      A.map(paths, (path) =>
+        O.flatMap(Str.match(/^(goals|explorations)\/([^/]+)\/./)(path), (found) =>
+          decodePacket({ root: found[1], slug: found[2] })
+        )
+      )
+    ),
+    A.dedupeWith((a, b) => a.root === b.root && a.slug === b.slug),
+    A.sort(Order.mapInput(Order.String, packetText))
+  )
+
+/** The key a line is found by: its T3 thread, else its harness's session; a session with neither has none. */
+const keyOf = (facts: { readonly threadId: O.Option<string>; readonly sessionId: O.Option<string> }) =>
+  O.orElse(
+    O.map(facts.threadId, (id) => `t3:${id}`),
+    () => O.map(facts.sessionId, (id) => `session:${id}`)
+  )
+
+/** What a stamp knows besides the live body. */
+export interface StampContext {
+  /** The pull request the footer is on; none for a footer printed before there is one. */
+  readonly pr: O.Option<PrNumber>
+  readonly branch: Place
+  readonly workspace: Place
+  /** The packets from the branch's diff; none when the diff could not be read, so the twin's are kept. */
+  readonly packets: O.Option<ReadonlyArray<Packet>>
+  /** The session stamping, as detection found it. */
+  readonly facts: SessionFacts
+  /** The part it plays now: `opened` when it created the pull request, otherwise `pushed`. */
+  readonly role: Role
+  /** Whether titles are published from this clone (`git config beep.provenance.titles`). */
+  readonly titles: boolean
+  readonly now: DateTime.Utc
+}
+
+/** A line with its titles taken out, for a clone that publishes none. */
+const untitled = (session: Session): Session =>
+  Session.make({ ...session, threadTitle: O.none(), sessionName: O.none() })
+
+/** A slug that says something: `unknown` keeps what the line already had. */
+const known = (next: string, kept: string): string => (next === "unknown" ? kept : next)
+
+/**
+ * The footer after a stamp: the existing one's sessions with the current session added newest first, or its line
+ * refreshed (titles, name, model and entrypoint where this stamp found them; `opened` is never turned back into
+ * `pushed`). A line that did not change keeps its place and its time, so a stamp with nothing new changes nothing.
+ *
+ * @category rules
+ */
+export const merged: {
+  (context: StampContext): (self: O.Option<Footer>) => Footer
+  (self: O.Option<Footer>, context: StampContext): Footer
+} = dual(2, (self: O.Option<Footer>, context: StampContext): Footer => {
+  const existing = O.match(self, { onNone: () => A.empty<Session>(), onSome: (footer) => footer.sessions })
+  const key = keyOf(context.facts)
+  const matches = (session: Session) => O.makeEquivalence(Str.Equivalence)(keyOf(session), key)
+  const fresh = Session.make({ ...context.facts, role: context.role, stampedAt: context.now })
+  const found = O.flatMap(A.findFirstIndex(existing, matches), (index) =>
+    O.map(A.get(existing, index), (old) => ({ index, old }))
+  )
+  const sessions = O.match(found, {
+    onNone: () => A.prepend(existing, fresh),
+    onSome: ({ index, old }) => {
+      const refreshed = Session.make({
+        threadId: context.facts.threadId,
+        sessionId: context.facts.sessionId,
+        threadTitle: O.orElse(context.facts.threadTitle, () => old.threadTitle),
+        sessionName: O.orElse(context.facts.sessionName, () => old.sessionName),
+        harness: context.facts.harness,
+        entrypoint: known(context.facts.entrypoint, old.entrypoint),
+        model: known(context.facts.model, old.model),
+        role: old.role === "opened" ? "opened" : context.role,
+        stampedAt: old.stampedAt
+      })
+      return sameSession(refreshed, old)
+        ? existing
+        : A.prepend(A.remove(existing, index), Session.make({ ...refreshed, stampedAt: context.now }))
+    }
+  })
+  return Footer.make({
+    pr: context.pr,
+    branch: context.branch,
+    workspace: context.workspace,
+    packets: O.getOrElse(context.packets, () =>
+      O.match(self, { onNone: () => A.empty<Packet>(), onSome: (footer) => footer.packets })
+    ),
+    sessions: context.titles ? sessions : A.map(sessions, untitled)
+  })
+})
+
+/** What the live body's footer was when a stamp read it. */
+export type TwinState = "none" | "read" | "unreadable"
+
+/** What a stamp reads: the live body, the text that replaces it (none keeps the live text), and its context. */
+export interface StampInput {
+  readonly live: string
+  readonly replacement: O.Option<string>
+  readonly context: StampContext
+}
+
+/** A stamp's result: the body to write, whether it differs from the live one, and what the old footer was. */
+export interface Stamped {
+  readonly body: string
+  readonly footer: Footer
+  readonly changed: boolean
+  readonly twin: TwinState
+}
+
+/**
+ * The live body stamped for the current session: its footer's twin decoded, the session merged in, the footer
+ * rendered and spliced, onto the live text or onto the replacement (a footer pasted into a replacement is dropped;
+ * what followed the live footer's end marker is kept). `changed` is false when the result is the live body as it
+ * stands.
+ *
+ * @category rules
+ */
+export const stamp = Effect.fn("Provenance.stamp")(function* (
+  input: StampInput
+): Effect.fn.Return<Stamped, S.SchemaError> {
+  const place = findFooter(input.live)
+  const previous = O.flatMap(place, readTwin)
+  const twin: TwinState = O.isNone(place) ? "none" : O.isSome(previous) ? "read" : "unreadable"
+  const footer = merged(previous, input.context)
+  const rendered = yield* renderFooter(footer)
+  const body = O.match(input.replacement, {
+    onNone: () => spliceFooter(input.live, rendered),
+    onSome: (next) =>
+      assembled(withoutFooter(next), rendered, O.match(place, { onNone: () => "", onSome: (found) => found.after }))
+  })
+  return { body, footer, changed: Str.trimEnd(body) !== Str.trimEnd(normalised(input.live)), twin }
+})
