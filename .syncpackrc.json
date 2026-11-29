@@ -86,6 +86,8 @@
         "cn",
         "effect",
         "embla-carousel-react",
+        "fallow",
+        "fallow-similar-code",
         "input-otp",
         "lucide-react",
         "oxlint",
@@ -114,6 +116,11 @@
     {
       "label": "Effect packages move together and are pinned to one exact version",
       "dependencies": ["effect", "@effect/**"],
+      "range": ""
+    },
+    {
+      "label": "fallow and its similar-code companion are pinned to one exact version: the companion refuses a fallow of another version, and the pull-request workflow reads the CLI's version from the catalog (goals/fallow)",
+      "dependencies": ["fallow", "fallow-similar-code"],
       "range": ""
     }
   ]
