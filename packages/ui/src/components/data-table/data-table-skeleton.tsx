@@ -1,5 +1,3 @@
-import type * as React from "react"
-
 import { cn } from "cn"
 
 import { Skeleton } from "@inventory/ui/components/skeleton"
