@@ -4,7 +4,7 @@
  * who a request's session acts as and get a verdict it may trust for at most one minute (his answer of the same day,
  * "One minute at most"); a guarded read is to ask whether a member is still in their organization. The `/api/v1`
  * `Identity` middleware asks it, and so do the usage model's `Session` Layer on the model's Worker
- * (`apps/model/src/Session.ts`) and its one guarded read (`AllowanceToday`'s `validate`). The one thing not to break: nothing a request sends chooses who acts. The headers can only refuse, never name the member.
+ * (`apps/model/src/Session.layer.ts`) and its one guarded read (`AllowanceToday`'s `validate`). The one thing not to break: nothing a request sends chooses who acts. The headers can only refuse, never name the member.
  *
  * @packageDocumentation
  */

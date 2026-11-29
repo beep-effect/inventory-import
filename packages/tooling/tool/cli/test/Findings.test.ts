@@ -169,10 +169,10 @@ members<BoundariesFinding>("laws boundaries", BoundariesFinding, boundariesSente
   ],
   IntoScratchpad: [
     BoundariesFinding.cases.IntoScratchpad.make({
-      where: "apps/inventory/src/web/App.tsx",
+      where: "apps/inventory/src/web/App.component.tsx",
       specifier: "../../../../scratchpad/experiments/stock-count/StockCount.ts"
     }),
-    'err:   apps/inventory/src/web/App.tsx imports "../../../../scratchpad/experiments/stock-count/StockCount.ts": nothing imports from the scratchpad. An experiment\'s code graduates into a package first'
+    'err:   apps/inventory/src/web/App.component.tsx imports "../../../../scratchpad/experiments/stock-count/StockCount.ts": nothing imports from the scratchpad. An experiment\'s code graduates into a package first'
   ],
   IntoApps: [
     BoundariesFinding.cases.IntoApps.make({

@@ -12,8 +12,8 @@ import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
-import { toTracedServe } from "../../src/server/App.ts"
-import { Collector, RequestTelemetry } from "../../src/server/RequestTelemetry.ts"
+import { toTracedServe } from "../../src/server/App.layer.ts"
+import { Collector, RequestTelemetry } from "../../src/server/RequestTelemetry.service.ts"
 import {
   afterAnswerInto,
   inMemoryApp,
@@ -24,7 +24,7 @@ import {
   noNetwork
 } from "./support/app.ts"
 
-// Tracing that leaves the Worker is built per request (src/server/RequestTelemetry.ts): each request gets its own
+// Tracing that leaves the Worker is built per request (src/server/RequestTelemetry.service.ts): each request gets its own
 // exporters, its handler's spans go to them, and they are closed (which sends what they hold) only after the answer,
 // once the request's last span has ended, by what the Worker hands to `waitUntil`. Here a recording exporter stands
 // in for the collector or the DevTools client, which run the same way.

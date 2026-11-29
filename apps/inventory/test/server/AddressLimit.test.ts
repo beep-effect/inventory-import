@@ -12,11 +12,17 @@ import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 import { TooManyRequests } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
-import { openApiPath } from "../../src/api/v1/Api.ts"
-import { AddressLimit, addressLimit, counted, CounterFailed, windowSeconds } from "../../src/server/AddressLimit.ts"
+import { openApiPath } from "../../src/api/v1/Api.contract.ts"
+import {
+  AddressLimit,
+  addressLimit,
+  counted,
+  CounterFailed,
+  windowSeconds
+} from "../../src/server/AddressLimit.service.ts"
 import { inMemoryAppLimited, noNetwork, send, TestFetch, testSettings } from "./support/app.ts"
 
-// The coarse limit in front of sign-in, sign-up and the model's endpoints (src/server/AddressLimit.ts), through the
+// The coarse limit in front of sign-in, sign-up and the model's endpoints (src/server/AddressLimit.service.ts), through the
 // Worker's own fetch on in-memory storage. The counter here is a stand-in that lets two requests of a key through
 // and refuses the third: what Cloudflare's binding does at 30 is the binding's, and is not counted to 30 here.
 // Sign-in's own routes are not in the in-memory app: AddressLimit.slow.test.ts holds the limit in front of them.

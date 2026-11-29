@@ -7,9 +7,9 @@ import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
-import { toTracedServe } from "../../src/server/App.ts"
-import { RequestTelemetry } from "../../src/server/RequestTelemetry.ts"
-import { collector } from "../../src/server/Telemetry.ts"
+import { toTracedServe } from "../../src/server/App.layer.ts"
+import { RequestTelemetry } from "../../src/server/RequestTelemetry.service.ts"
+import { collector } from "../../src/server/Telemetry.layer.ts"
 import {
   afterAnswerInto,
   inMemoryApp,
@@ -21,7 +21,7 @@ import {
   unreachable
 } from "./support/app.ts"
 
-// A collector that cannot be reached (src/server/Telemetry.ts): its exporters retry each batch for seconds under
+// A collector that cannot be reached (src/server/Telemetry.layer.ts): its exporters retry each batch for seconds under
 // `waitUntil`. The first failed connection marks a miss, and for thirty seconds after it nothing is built for the
 // collector, so later requests stop paying for it. The stand-in at http://collector.test refuses every connection: the
 // app's HTTP client, answered in Effect. Slow: it waits for the first request's retries.

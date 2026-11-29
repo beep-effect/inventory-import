@@ -1,4 +1,4 @@
-// The page's trace context on a model's calls (web-08, src/web/lib/traceContext.ts `traceContextHeld`). Until the
+// The page's trace context on a model's calls (web-08, src/web/lib/TraceContext.layer.ts `traceContextHeld`). Until the
 // page's exporters are plugged in, a call and a live read of the usage model reach the model without the page's span,
 // so the model's spans name no parent that no collector received, and the page sends no span for them; once they are,
 // each carries the page's span, and the model's span for it is a child of a span the page sent. The usage model's
@@ -81,8 +81,8 @@ it.live("a model's call and live read carry the page's trace only once its expor
     vi.resetModules()
     const [models, telemetry, modelApp, lookups, members, ids, memberApi, Domain] = yield* Effect.all(
       [
-        Effect.promise(() => import("../../src/web/lib/models.ts")),
-        Effect.promise(() => import("../../src/web/lib/telemetry.ts")),
+        Effect.promise(() => import("../../src/web/lib/Models.runtime.ts")),
+        Effect.promise(() => import("../../src/web/lib/Telemetry.layer.ts")),
         Effect.promise(() => import("@inventory/model-app/Models")),
         Effect.promise(() => import("@inventory/kernel/SessionLookup")),
         Effect.promise(() => import("@inventory/kernel/Member")),

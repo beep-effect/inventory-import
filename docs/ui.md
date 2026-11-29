@@ -26,7 +26,7 @@ only where it means something.
 - **Red text is `text-destructive`.** `bg-danger text-danger-foreground` is the tinted pair for chips and cells;
   `text-danger` alone is the pale tint and unreadable as text.
 - **One filled primary button per surface**, last in the top-right action group. Other actions are outline or ghost.
-- **Tables** are the main surface: the workspace's frame already gives every page the full width (`Workspace.tsx`
+- **Tables** are the main surface: the workspace's frame already gives every page the full width (`Workspace.component.tsx`
   passes `fill` to `AppShell`), no card around the table, about 36px rows, no zebra, the record's name first in
   semibold. `Table` already draws the grid (hairline row and column lines, a 36px
   header row with grey labels): do not restyle `TableHead`.
@@ -56,7 +56,7 @@ only where it means something.
   and sits before the number columns; row buttons stay in reach with `data-sticky="end"` on the cell and its header
   (`table.tsx` draws the sticky edge; a collapsed table border does not stick). A plain helper is never named
   `useSomething`: the linter reads it as a hook.
-- **The shell names the job**: `AppShell` `title` (in `App.tsx` and `Workspace.tsx`) and `<title>` in `index.html`.
+- **The shell names the job**: `AppShell` `title` (in `App.component.tsx` and `Workspace.component.tsx`) and `<title>` in `index.html`.
   **The `h1` is the job** ("Review records"); the file name, row count and duplicate
   rule go in the grey line under it.
 - **Title row**: `PageHeader` (`flex flex-wrap justify-between gap-4`, title block `min-w-0 flex-1 basis-60`, actions

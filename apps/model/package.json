@@ -7,11 +7,11 @@
   "sideEffects": [],
   "exports": {
     "./package.json": "./package.json",
-    "./Worker": "./src/ModelWorker.ts",
-    "./Models": "./src/Models.ts",
-    "./ModelRoutes": "./src/ModelRoutes.ts",
-    "./Session": "./src/Session.ts",
-    "./UsageHost": "./src/UsageHost.ts"
+    "./Worker": "./src/ModelWorker.main.ts",
+    "./Models": "./src/Models.host.ts",
+    "./ModelRoutes": "./src/Model.route.ts",
+    "./Session": "./src/Session.layer.ts",
+    "./UsageHost": "./src/Usage.host.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",

@@ -29,7 +29,7 @@ import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import type * as Scope from "effect/Scope"
-import { type ModelBinding, ModelAllowanceOverUsage, Models } from "../../src/server/Models.ts"
+import { type ModelBinding, ModelAllowanceOverUsage, Models } from "../../src/server/Models.service.ts"
 
 const ana = Member.make({
   id: MemberId.make("mem_ana"),

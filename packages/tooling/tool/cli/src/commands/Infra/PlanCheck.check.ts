@@ -36,7 +36,7 @@ export const databaseResource = "Database"
 
 /**
  * The stack's name for the model's Worker (`Cloudflare.Worker<ModelWorker>()("ModelWorker", ...)` in
- * `apps/model/src/ModelWorker.ts`, which the stack yields): the Worker whose Durable Objects hold every hosted model's
+ * `apps/model/src/ModelWorker.main.ts`, which the stack yields): the Worker whose Durable Objects hold every hosted model's
  * events. The test reads that file, so a rename there fails here. A model's backfill run
  * (`<Model>.DomainBackfillRun`) is a resource of its own, and the guard lets a plan do anything to it.
  *

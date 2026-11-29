@@ -22,8 +22,8 @@ import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
-import { modelsOn } from "../src/Models.ts"
-import { UsageHosted, usageLayerOptions } from "../src/UsageHost.ts"
+import { modelsOn } from "../src/Models.host.ts"
+import { UsageHosted, usageLayerOptions } from "../src/Usage.host.ts"
 import { PeopleStillIn, saidPerCall } from "./support/binding.ts"
 
 /** Every served Api of the Worker, yielded once in process on the services `layer` builds. */

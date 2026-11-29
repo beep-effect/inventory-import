@@ -48,14 +48,14 @@ browser ── cookie inventory.session_token ──> Worker
   organization picker at the top of the sidebar switches with the plugin's `set-active`, which checks membership
   on the server. A refused switch
   clears the active organization (Better Auth's behaviour); the person then acts in their earliest one.
-- **The browser** (`@inventory/access-web/Session`, set up by the app's `src/web/lib/actor.ts`) asks once per page load: `GET /api/v1/identity/session` answers status,
+- **The browser** (`@inventory/access-web/Session`, set up by the app's `src/web/lib/Actor.atoms.ts`) asks once per page load: `GET /api/v1/identity/session` answers status,
   email, actor, organizations and the sign-in features, held by the `session` atom (never asked again on its own). A
   signed-out visit logs no failed request. Signing in, creating an organization or switching asks the session again,
   and every read is kept per member and organization, so the screens start from nothing for the new one; signing out
   lets every read go and reloads the page, so nothing the previous person saw stays in memory. `SignedIn` shows
   the sign-in screen, the "create your organization" screen, or the app.
 - **Development opens signed in.** In a development build, when the session answer says nobody is signed in and
-  offers test accounts, the `developmentSignIn` atom (`src/web/components/app/SignedIn.tsx`) signs in as the first of them
+  offers test accounts, the `developmentSignIn` atom (`src/web/components/app/SignedIn.component.tsx`) signs in as the first of them
   (Dana Whitfield) through Better Auth's `signIn.email` with the shared password: a real session cookie, no click.
   The user menu at the foot of the sidebar lists the others under "Sign in as a test account": a click signs out,
   signs in as that account and reloads. Signing out marks the tab (`sessionStorage`), so that tab then shows the
@@ -72,7 +72,7 @@ browser ── cookie inventory.session_token ──> Worker
 
 ## Settings
 
-Read in `src/server/Settings.ts` (`authSettings`), from the same ConfigProvider as every other setting; valid values
+Read in `src/server/Settings.config.ts` (`authSettings`), from the same ConfigProvider as every other setting; valid values
 are in `.dev.vars.example`.
 
 | Variable | Default | What it does |
@@ -94,7 +94,7 @@ are in `.dev.vars.example`.
 | Session expiry | 7 days, extended once a day while used; no cookie cache, so sign-out applies at once in every tab | test "signs out, and the session ends at once" |
 | CSRF and origins | our cross-site check first (`RequestSource.allows` from `@inventory/kernel/SameOrigin`, as on the API), then Better Auth's origin, callback and Fetch Metadata checks, on even under test (`disableOriginCheck: false`); trusted origins from `BETTER_AUTH_URL` | test "refuses sign-in and sign-out sent from another site, and a foreign callback address" |
 | Rate limits | stored in D1 (`rateLimit` table; Workers keep no memory between isolates), per address from `cf-connecting-ip`: sign-in 10 a minute, sign-up 5 a minute, the rest 100 a minute | test "limits sign-in attempts" (the 11th is 429) |
-| The coarse limit in front | a Cloudflare rate-limit binding (`ABUSE_LIMIT`), checked before Better Auth is reached (`src/server/AddressLimit.ts`): about 30 a minute for each address over sign-in, sign-up and the three endpoints that ask a model, then the app's own 429 (`TooManyRequests`). The limits in the row above stay behind it and are the exact ones; when the binding itself fails the request goes on to them | `test/server/AddressLimit.test.ts`, `AddressLimit.slow.test.ts` (a refused sign-in never reaches Better Auth; another address signs in) |
+| The coarse limit in front | a Cloudflare rate-limit binding (`ABUSE_LIMIT`), checked before Better Auth is reached (`src/server/AddressLimit.service.ts`): about 30 a minute for each address over sign-in, sign-up and the three endpoints that ask a model, then the app's own 429 (`TooManyRequests`). The limits in the row above stay behind it and are the exact ones; when the binding itself fails the request goes on to them | `test/server/AddressLimit.test.ts`, `AddressLimit.slow.test.ts` (a refused sign-in never reaches Better Auth; another address signs in) |
 | Breached passwords | Have I Been Pwned at sign-up and password change, behind `PWNED_PASSWORD_CHECK`; only the first five characters of the SHA-1 hash leave the Worker | `test/server/Pwned.test.ts` (off: never called; on and unreachable: refused), `Pwned.live.test.ts` (the real service, run every time by `test:live`) |
 | Usage telemetry | off (`telemetry: { enabled: false }`): it reports to Better Auth's servers | `packages/access/host/src/internal/authOptions.ts` |
 | Tracing | Better Auth's own instrumentation does nothing inside a Worker, so every call into it is an Effect span: `BetterAuth.handle` (endpoint and status) and `BetterAuth.session` | `@beep/better-auth` (`BetterAuth.service.ts`) |
@@ -109,7 +109,7 @@ Better Auth's performance guide, item by item:
   `test/server/AuthIndexes.slow.test.ts`
   asks D1's planner that each one uses its index.
 - **Background tasks**: `advanced.backgroundTasks` hands work after the answer (rate-limit updates, cleanup) to the
-  Worker's `waitUntil` (`src/server/worker.ts`).
+  Worker's `waitUntil` (`src/server/worker.main.ts`).
 - **The session is fetched once** per page load and cached on the client (above).
 - **The cookie cache is off**: every request reads the session row, so a revoked session ends at once. A cookie
   cache would save that one D1 read per request and keep a revoked session working until it expires;

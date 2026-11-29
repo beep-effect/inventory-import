@@ -15,9 +15,9 @@ import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
-import { toTracedServe } from "../../src/server/App.ts"
-import { RequestTelemetry } from "../../src/server/RequestTelemetry.ts"
-import { collector } from "../../src/server/Telemetry.ts"
+import { toTracedServe } from "../../src/server/App.layer.ts"
+import { RequestTelemetry } from "../../src/server/RequestTelemetry.service.ts"
+import { collector } from "../../src/server/Telemetry.layer.ts"
 import {
   afterAnswerInto,
   inMemoryApp,
@@ -30,7 +30,7 @@ import {
   unreachable
 } from "./support/app.ts"
 
-// Telemetry to a collector (src/server/Telemetry.ts). On: every request's traces, logs and metrics are sent once it
+// Telemetry to a collector (src/server/Telemetry.layer.ts). On: every request's traces, logs and metrics are sent once it
 // has answered, and the browser's batches are forwarded from the app's own pages only. A stopped collector costs the
 // page nothing. Off: nothing is sent and there is no forwarding route. The collector is a stand-in at
 // http://collector.test: the app's HTTP client, answered in Effect. Each test runs on the real clock, as the Worker

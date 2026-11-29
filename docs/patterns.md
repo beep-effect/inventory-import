@@ -62,7 +62,7 @@ const load = Effect.fn("Items.load")(function* (actor: Member, codes: ReadonlyAr
 ```
 
 Put the `Activity` row in the same batch, so the audit trail cannot disagree with the data. When the rows have no
-natural key, the request does: the browser makes one id per Confirm (`newRequestId()` in `src/web/lib/api.ts`), and
+natural key, the request does: the browser makes one id per Confirm (`newRequestId()` in `src/web/lib/Api.runtime.ts`), and
 each row's key is that id and its line number. Every statement goes through a Schema both ways: `D1.statement`,
 run with `run` or `batch` of the `D1` service (`@beep/d1/D1`), for a write; `SqlSchema` for a read.
 
@@ -91,12 +91,12 @@ const record = perKey((code: string) => catalogApi.query((api) => api.items.reco
 ## 3. Calling a model
 
 Model I/O is `effect/ai` with `@effect/ai-openrouter`, behind the `OpenRouter` service of `@beep/openrouter`
-(`packages/drivers/openrouter`); the app meets it in `src/server/Model.ts`. The AI modules ship inside `effect`
+(`packages/drivers/openrouter`); the app meets it in `src/server/Model.layer.ts`. The AI modules ship inside `effect`
 (`effect/ai`): there is no `@effect/ai` package. Check `node_modules/effect/src/ai/` and
 `node_modules/@effect/ai-openrouter/src/` before writing model code.
 
 - For one structured answer use `askModel(openRouter, { name, prompt, system, schema, maxOutputTokens })` from
-  `src/server/Model.ts`, with an Effect `Schema.Struct` whose root is an object (OpenRouter's codec refuses any other
+  `src/server/Model.layer.ts`, with an Effect `Schema.Struct` whose root is an object (OpenRouter's codec refuses any other
   root). The same Schema tells the model the shape and decodes the reply. It returns an answer (`value`,
   `answeredBy`) or fails with `AiUnavailable`, never throws. Resolve `const openRouter = yield* OpenRouter` in the
   Layer or the handler group's constructor, not in the request.
@@ -132,7 +132,7 @@ Model I/O is `effect/ai` with `@effect/ai-openrouter`, behind the `OpenRouter` s
 
 The model picks from a list you give it. Anything it returns that is not in the list is dropped, and with no AI key
 the rules answer ("no suggestion") and the caller carries on. Goes in the handler group constructor, after
-`const openRouter = yield* OpenRouter`; `askModel` and `answeredByRules` come from `src/server/Model.ts`.
+`const openRouter = yield* OpenRouter`; `askModel` and `answeredByRules` come from `src/server/Model.layer.ts`.
 
 ```ts
 const Match = Schema.Struct({ code: Schema.NullOr(Schema.String), reason: Schema.String })
@@ -166,16 +166,16 @@ Serve model-written HTML from a Worker route with its own policy (`Content-Secur
 default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none';
 form-action 'none'; frame-ancestors 'self'`) in an `<iframe sandbox="allow-scripts">`, never with
 `allow-same-origin`. `srcdoc` and `blob:` inherit this app's `script-src 'self'`: they work in `bun run dev` (which
-applies no policy) and are blocked in `bun run preview`. `security.ts` must give that route its own headers. The
+applies no policy) and are blocked in `bun run preview`. `Security.rules.ts` must give that route its own headers. The
 frame gets data only by `postMessage` to the host, which checks `event.source` and an allow-list and calls the API as
-the current actor. `withSecurityHeaders` in `security.ts` already gives one route its own policy: the API reference page
+the current actor. `withSecurityHeaders` in `Security.rules.ts` already gives one route its own policy: the API reference page
 (pattern 14) gets a policy that allows its two inline scripts by hash. Copy that branch for a frame route, keyed on
 its path.
 
 A route beside the HttpApi (a frame document, a stream):
 `HttpRouter.use(Effect.fn(function* (router) { const s = yield* Service; yield* router.add(...) }))`, aliased
 `const withRouter = HttpRouter.use` so the linter does not read it as a React hook, and merged beside the HttpApi in
-`makeRoutes` in `src/server/App.ts` (the Worker and the tests both build from it). Give it a path under `/api/v1`.
+`makeRoutes` in `src/server/App.layer.ts` (the Worker and the tests both build from it). Give it a path under `/api/v1`.
 
 - **Which model can write a whole page.** Measured through OpenRouter, five different view requests each, the output
   checked for a script that parses, uses only the host helper and finishes: `anthropic/claude-haiku-5.5` 5 of 5,
@@ -254,10 +254,10 @@ screen was marked down for.
 
 ## 9. Settings and secrets
 
-Every setting and secret the server reads is an `effect/Config` in `src/server/Settings.ts`, read through one
-ConfigProvider the Worker builds from its `env` (`worker.ts`). Nothing else reads `env` or `process.env`.
+Every setting and secret the server reads is an `effect/Config` in `src/server/Settings.config.ts`, read through one
+ConfigProvider the Worker builds from its `env` (`worker.main.ts`). Nothing else reads `env` or `process.env`.
 
-- **Add a setting**: declare it in `Settings.ts` (`Config.Redacted` for a secret, `Config.withDefault` when it may be
+- **Add a setting**: declare it in `Settings.config.ts` (`Config.Redacted` for a secret, `Config.withDefault` when it may be
   absent, `Config.schema(Schema.Literals([...]))` for a fixed set), list it with its valid values in
   `.dev.vars.example`, type it in `src/server/env.d.ts`, and give a non-secret default in `wrangler.jsonc` `vars`.
   The Layer that needs it reads it: `const settings = yield* aiSettings`.
@@ -266,7 +266,7 @@ ConfigProvider the Worker builds from its `env` (`worker.ts`). Nothing else read
 - **A feature that needs a key is off without one, and says why**: `AiStatus.reason` is the model's example. A bad
   value stops the app with an error naming the variable and its valid values.
 - **Tests set settings the Worker's way**: `settingsLayer({ ... })` in `test/server/support/app.ts`.
-- **The browser reads only public `VITE_*` flags**, in one place: `publicSettings` in `src/web/lib/settings.ts`.
+- **The browser reads only public `VITE_*` flags**, in one place: `publicSettings` in `src/web/lib/Settings.config.ts`.
   Vite compiles them into the bundle, so they are never secret.
 
 ## 10. Problems in a person's data: returned as data, all at once
@@ -293,7 +293,7 @@ the row, never a 400 or a 500. The import shows the whole shape.
 
 - **Log with `Effect.logInfo`, `logWarning`, `logError`**, never `console`, and annotate with ids
   (`Effect.annotateLogs({ "import.id": id })`). `LOG_LEVEL` and `LOG_FORMAT` choose what is written and how
-  (`src/server/Observability.ts` lists the valid values).
+  (`src/server/Observability.layer.ts` lists the valid values).
 - **No personal data or secrets in a log line or a span**: ids, never names, file contents or a person's input; a
   secret is a `Redacted`. A typed error's `reason` is for the person and may name their organization, so it is not
   printed by the reporter; put what a developer needs in a log line where the failure happens (the `OpenRouter` service logs
@@ -305,7 +305,7 @@ the row, never a 400 or a 500. The import shows the whole shape.
   arguments for it (`test/server/Spans.test.ts`).
 - **Effect DevTools** works in the browser in development (`VITE_EFFECT_DEVTOOLS=true`), in the Worker in development
   (`EFFECT_DEVTOOLS_URL` in `.dev.vars`: one client per request, finished after the answer under `waitUntil`, in
-  `src/server/RequestTelemetry.ts`, which has the measurements) and in the Node tests
+  `src/server/RequestTelemetry.service.ts`, which has the measurements) and in the Node tests
   (`EFFECT_DEVTOOLS_URL=ws://localhost:34437 bun run test`). Never a client built once for the isolate: inside the
   Worker it goes silent after the first request.
 
@@ -373,13 +373,13 @@ transforms (a trim, digits to a number) does not either: put it on the wire side
   as a component. Not on the schema a model is shown (`ViewCommand` and its changes): a model gets inline shapes.
 - **Fields**: a moment is `instant("When ...")`, a person's name `personName("Who ...")` and an error's reason
   `reasonForPerson` (`packages/catalog/contract/src/internal/Described.ts`); `examples` come from the sample file and the seeded accounts.
-- **What only the document can say** is in `src/api/v1/Document.ts`, an `OpenApi.Transform` on the `Api`: the session
+- **What only the document can say** is in `src/api/v1/Document.rules.ts`, an `OpenApi.Transform` on the `Api`: the session
   cookie as the security scheme, required on every operation that can answer 401; component names without Effect's
   `Encoded` suffix; and no 403 `CrossSiteRequest` on a GET or 400 on an operation with no input, which the server
   can never send. It changes the document only, never a route or a payload.
-- **A second version** is a folder `src/api/v2/` with its own `Version.ts`, an `HttpApi.make` id of its own, and its
+- **A second version** is a folder `src/api/v2/` with its own `Version.data.ts`, an `HttpApi.make` id of its own, and its
   `HttpApiBuilder.layer` beside v1's in `makeRoutes`. `openApiPath` and `docsPath` are built from `apiPrefix`, so a
-  copy of the folder changes one line; its reference page must be added to the policy in `security.ts`, or it loads
+  copy of the folder changes one line; its reference page must be added to the policy in `Security.rules.ts`, or it loads
   nothing. Mark what it replaces in v1 with `OpenApi.Deprecated`.
 
 ## 15. Taking an import back (undo after Confirm)

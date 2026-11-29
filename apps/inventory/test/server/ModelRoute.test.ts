@@ -18,8 +18,8 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
-import { Models } from "../../src/server/Models.ts"
-import { ModelRoute } from "../../src/server/ModelRoute.ts"
+import { Models } from "../../src/server/Models.service.ts"
+import { ModelRoute } from "../../src/server/Model.route.ts"
 import { jsonOf, TestFetch, testOrigin } from "./support/app.ts"
 
 const signedIn = Member.make({

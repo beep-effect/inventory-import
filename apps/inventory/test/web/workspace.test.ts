@@ -35,7 +35,7 @@ vi.mock("sonner", () => ({
 vi.mock("@inventory/catalog-web/ImportPage", () => ({ ImportPage: () => "THE IMPORT PAGE" }))
 vi.mock("@inventory/catalog-web/ItemsPage", () => ({ ItemsPage: () => "THE ITEMS PAGE" }))
 vi.mock("@inventory/access-web/People", () => ({ PeoplePage: () => "THE PEOPLE PAGE" }))
-vi.mock("@/pages/ActivityPage", () => ({ ActivityPage: () => "THE ACTIVITY PAGE" }))
+vi.mock("@/pages/ActivityPage.screen", () => ({ ActivityPage: () => "THE ACTIVITY PAGE" }))
 
 const settle = Effect.sleep("40 millis")
 
@@ -51,9 +51,9 @@ const load = Effect.fnUntraced(function* (at: string, kept: Record<string, strin
   vi.resetModules()
   const [root, atomReact, workspace, imports, member] = yield* Effect.all(
     [
-      Effect.promise(() => import("../../src/web/lib/root.ts")),
+      Effect.promise(() => import("../../src/web/lib/Root.atoms.ts")),
       Effect.promise(() => import("@effect/atom-react")),
-      Effect.promise(() => import("../../src/web/Workspace.tsx")),
+      Effect.promise(() => import("../../src/web/Workspace.component.tsx")),
       Effect.promise(() => import("@inventory/catalog-web/Imports")),
       Effect.promise(() => import("@inventory/client/MemberAtoms"))
     ],

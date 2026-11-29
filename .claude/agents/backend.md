@@ -28,7 +28,7 @@ Write these correctly the first time. Each one costs a fix cycle.
 
 1. **Values typed `unknown`.** Anything from a request, a file, the database or a model is decoded through a Schema
    before use. No casts, no `as`.
-2. **A service missing from the Layer context.** A new service is added to `Services` in `src/server/App.ts` and
+2. **A service missing from the Layer context.** A new service is added to `Services` in `src/server/App.layer.ts` and
    provided in tests with `layer(...)` from `@effect/vitest`. A test narrows with `assertSome`, `assertNone`,
    `assertDefined` or `assertSuccess` from `@effect/vitest/utils`, never with a comparison or a `??`. The error message names the missing service.
 3. **Absence, starting values and clean-ups written in code.** They are a schema's (`docs/standards/schema-first.md`,

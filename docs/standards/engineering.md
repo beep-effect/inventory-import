@@ -24,7 +24,7 @@ My engineering rules are in `CLAUDE.md` and [patterns](../patterns.md). This pag
 - **Effect's collections, never `Map` or `Set`**, in `src` and `test`: `HashMap` and `HashSet` for a value handed on
   (React state included), `MutableHashMap` and `MutableHashSet` for one a function fills and reads. `WeakMap` and
   `WeakSet` stay where an entry must go with its key; Effect has no weak collection. A module whose download must
-  hold no Effect code may keep a listener list as an array; none here does, since `main.tsx` loads Effect for the
+  hold no Effect code may keep a listener list as an array; none here does, since `web.main.tsx` loads Effect for the
   API client. The vendored components in `packages/ui/src/components` (`@inventory/ui`) are as published. Check: `bun run check`
   (oxlint's `no-restricted-globals` refuses `new Map(` and `new Set(`).
 - **No deprecated API is used**, a library's or our own ([deprecated APIs](deprecated-apis.md)). Check: `bun run

@@ -257,13 +257,13 @@ sign-in secret into `.dev.vars` the first time).
 
 - **The frame**: a sidebar with the organization (a picker when there are two), the pages and the signed-in person's
   menu (theme, sign-out, the test accounts), a breadcrumb in the bar beside it, and `PageHeader` for each page's
-  title row (`src/web/components/app/AppShell.tsx`, `AppSidebar.tsx`, `PageHeader.tsx`, `src/web/Workspace.tsx`).
-  **The sidebar lists only screens that exist**: each is one line in `appPages` (`AppSidebar.tsx`) and one branch in
-  `Workspace.tsx`. A screen with no use is deleted, not hidden: its page file, its branch, its line, its endpoints
+  title row (`src/web/components/app/AppShell.component.tsx`, `AppSidebar.component.tsx`, `PageHeader.tsx`, `src/web/Workspace.component.tsx`).
+  **The sidebar lists only screens that exist**: each is one line in `appPages` (`AppSidebar.component.tsx`) and one branch in
+  `Workspace.component.tsx`. A screen with no use is deleted, not hidden: its page file, its branch, its line, its endpoints
   and service if nothing else uses them, and its tests. Ask Benjamin before deleting one.
 - **Sign-in** (Better Auth: accounts, organizations, roles, sessions; [docs/auth.md](auth.md)). In development
   the app opens already signed in as the first test account, Dana Whitfield, admin of Example Works (test),
-  through a real session (the `developmentSignIn` atom in `src/web/components/app/SignedIn.tsx`); the other test accounts are
+  through a real session (the `developmentSignIn` atom in `src/web/components/app/SignedIn.component.tsx`); the other test accounts are
   one click away in the user menu ("Sign in as a test account"). After a sign-out that tab shows the sign-in page. A
   production build always shows the sign-in page, and offers no test accounts.
 - **The import of a file of items**, in four steps, each its own file in `@inventory/catalog-web` (`packages/catalog/web/src/`), on the page
@@ -285,11 +285,11 @@ sign-in secret into `.dev.vars` the first time).
   checked change to the view: `packages/catalog/web/src/TableAssistant.screen.tsx`, `packages/catalog/model/src/Assistant/Assistant.handler.ts`), and an
   editor for one item (`ItemEditor.screen.tsx`, editors and admins). With no key the assistant's fixed rules answer and
   it says so.
-- **Activity** (`src/web/pages/ActivityPage.tsx`): every value an import wrote that differs from its file, who decided
+- **Activity** (`src/web/pages/ActivityPage.screen.tsx`): every value an import wrote that differs from its file, who decided
   it, and the audit trail of uploads, imports, take-backs and changes of role.
 - **People** (`@inventory/access-web/People`): who is in the organization; an admin adds a person by the email they
   signed up with, changes a role or removes someone, and the organization always keeps an admin.
-- **One model service** (`@beep/openrouter`, set up by the app in `src/server/Model.ts` and asked through `@inventory/catalog-host/Model`) with **one daily allowance** (the usage context's `ModelAllowanceGateway`, 40 calls a
+- **One model service** (`@beep/openrouter`, set up by the app in `src/server/Model.layer.ts` and asked through `@inventory/catalog-host/Model`) with **one daily allowance** (the usage context's `ModelAllowanceGateway`, 40 calls a
   day per organization, taken before each call): every model feature draws on it, and when it is used up the feature
   says so in plain words and its rules answer. `GET /api/v1/system/status` says whether a model is on.
 
@@ -303,8 +303,8 @@ table and the stored rows agree.
 apps/inventory/         The app: the Worker and the SPA, one Vite build. Its own package.json, tsconfigs, wrangler.jsonc.
   src/api/v1/           The assembled HTTP contract (Effect HttpApi), served at /api/v1: the contexts' groups, the
                         system group, the OpenAPI document. Shared by server and browser.
-  src/server/           Cloudflare Worker: the composition (App.ts), the group Layers (handlers.ts), settings, the model
-                        service's setup, telemetry, security headers, worker.ts entry.
+  src/server/           Cloudflare Worker: the composition (App.layer.ts), the group Layers (App.handlers.ts), settings, the model
+                        service's setup, telemetry, security headers, worker.main.ts entry.
   src/web/              React app: the shell, the Activity page, the composition of the contexts' screens. Calls the
                         API through a client derived from src/api. Never imports src/server.
   migrations/           D1 (SQLite) migrations, applied in filename order.
@@ -312,14 +312,14 @@ apps/inventory/         The app: the Worker and the SPA, one Vite build. Its own
   public/samples/       The sample files the Upload step offers.
   scripts/              The app's development scripts (local migrations, HTTPS, deploy setup, strict count).
 apps/model/             @inventory/model-app: the model's Worker (Benjamin, 2026-11-26), a second Worker that hosts the
-                        models on Durable Objects, the usage model first. `src/ModelWorker.ts` is the Worker, its one
-                        export to the stack (`@inventory/model-app/Worker`); `src/ModelRoutes.ts` sends a path under
+                        models on Durable Objects, the usage model first. `src/ModelWorker.main.ts` is the Worker, its one
+                        export to the stack (`@inventory/model-app/Worker`); `src/Model.route.ts` sends a path under
                         `/member` to the member's Api and one under `/server` to the server's, and any other to a 404.
                         `src/Models.ts` puts it together on the platform it is given (Durable Objects in the Worker,
-                        the memory host in its test). It has no public address (`src/Address.ts`): the stack binds it
+                        the memory host in its test). It has no public address (`src/Address.data.ts`): the stack binds it
                         to the site's Worker as `MODEL`. Its own spans, logs and metrics go to the stage's collector,
                         by the site's rule (`src/Telemetry.ts`, host-05); its platform states how long receipts are
-                        kept (`src/Retention.ts`) and how long a deploy waits for a new view (`src/BackfillWait.ts`).
+                        kept (`src/Retention.data.ts`) and how long a deploy waits for a new view (`src/BackfillWait.data.ts`).
                         Its tests call it through its own `fetch` in process; `*.slow.test.ts` needs D1.
 packages/ui/             @inventory/ui: the vendored shadcn, Dice UI and tablecn components and hooks (as published, one
                         exact export each), the theme (`theme.css`, the Tailwind entry) and the shared screen pieces.

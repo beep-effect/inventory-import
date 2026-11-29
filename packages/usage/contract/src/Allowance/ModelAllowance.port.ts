@@ -3,7 +3,7 @@
  * takes one call from its organization's allowance first, and this is the only way in. It moved here from the access
  * contract at move 2's hosted half (Benjamin, 2026-11-27: "packages/usage/contract, which also takes the
  * `ModelAllowance` gateway"), when its Layer became a `TakeCall` sent to the usage model's server Api over the service binding
- * (the site's Worker, `apps/inventory/src/server/Models.ts`). Its shape did not change, so the catalog's port and the three askers
+ * (the site's Worker, `apps/inventory/src/server/Models.service.ts`). Its shape did not change, so the catalog's port and the three askers
  * (the table assistant, the suggestions, the check that the key works) did not either.
  *
  * The one thing not to break: the 40 come back together at midnight UTC (decision 25), and the sentence a person reads

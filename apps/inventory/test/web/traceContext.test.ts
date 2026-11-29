@@ -6,11 +6,11 @@ import * as ManagedRuntime from "effect/ManagedRuntime"
 import * as Headers from "effect/http/Headers"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
-import { sendTraceContext, traceContextGate } from "../../src/web/lib/traceContext.ts"
+import { sendTraceContext, traceContextGate } from "../../src/web/lib/TraceContext.layer.ts"
 
-// The page's trace context (src/web/lib/traceContext.ts). A request sends `traceparent` only once the exporters are
+// The page's trace context (src/web/lib/TraceContext.layer.ts). A request sends `traceparent` only once the exporters are
 // plugged in: before that its span is never sent, and the Worker's spans would name a parent no collector receives.
-// The client here is built apart from the runtime, as the API client is (src/web/lib/api.ts): the gate must reach it.
+// The client here is built apart from the runtime, as the API client is (src/web/lib/Api.runtime.ts): the gate must reach it.
 // Requests go to a stand-in at http://app.test, an HTTP client answered in Effect that keeps whether each carried one.
 
 const seen: Array<boolean> = []

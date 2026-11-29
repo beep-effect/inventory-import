@@ -237,7 +237,7 @@ const screen = (slug: string): ReadonlyArray<TemplateFile> => {
       ])
     },
     {
-      name: "main.tsx",
+      name: "web.main.tsx",
       text: lines([
         `// The page's start. Served by \`bun run scratch:serve experiments/${slug}\` on its own port; the app never loads it.`,
         'import { RegistryProvider } from "@effect/atom-react"',
@@ -282,7 +282,7 @@ const screen = (slug: string): ReadonlyArray<TemplateFile> => {
         "  </head>",
         "  <body>",
         '    <div id="root"></div>',
-        '    <script type="module" src="./main.tsx"></script>',
+        '    <script type="module" src="./web.main.tsx"></script>',
         "  </body>",
         "</html>"
       ])
