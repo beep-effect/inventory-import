@@ -253,7 +253,7 @@ describe("saved progress", () => {
           A.map(of.redo, (step) => [step.label, R.fromEntries(step.before), step.focus])
         expect(redoHistory(back)).toEqual(redoHistory(state))
         // Undo after the refresh takes back the same step it would have taken before it.
-        if (state.undo.length > 0) {
+        if (A.isReadonlyArrayNonEmpty(state.undo)) {
           expect(
             plainOf(
               act({

@@ -1,19 +1,15 @@
+/**
+ * One region's atoms hold the tab, search, folds, and focus, and derive the counts, facets, and work list from
+ * the caller's atoms. Keep the region's state in atoms so the table and queue agree about the person's decisions.
+ * TanStack owns sort, hidden columns, and search. The region applies the selected facets before handing rows
+ * to the table.
+ *
+ * @packageDocumentation
+ */
 import { CountStart, FacetStart } from "./internal/CountStart.schema.ts"
 import { ReviewText } from "./internal/ReviewText.rules.ts"
 import { AtomContext } from "./internal/atomContext.adapter.ts"
 import { TotalCells } from "@inventory/review/ReviewDraft"
-// One review region's atoms, made once per region by `RegionScope` from the atoms its caller gives it: the rows, the
-// columns, the re-check and the decisions with their undo. What the region owns (the tab, the kind on screen, the
-// folds, the search, where focus goes next) is state here; everything worked out from that and from the caller's atoms
-// (the rows as they stand, the counts, the work list, the list on screen, the facets) is derived here, and so is what
-// follows from the table's order (`TableScope`: the lines drawn, the stops of "Next problem"). The rule this file
-// protects: nothing the region shows is kept anywhere but an atom, so two parts of it can never disagree about what
-// the person decided.
-//
-// The table itself stays TanStack's, for its sort, its hidden columns and its search only. Its state is a store
-// outside React: `ordered` listens to it as any atom listens to something outside. The facets the person ticked are
-// not the table's: they filter the rows here, in a derived atom, before the table is given them (Benjamin, 2026-11-19:
-// "Effect atoms only"), so no state library but atoms holds anything of the region's.
 import { refCallback } from "./internal/browser.ts"
 import { CellMark } from "@inventory/review/ReviewTypes"
 import type { Act, Entry } from "@inventory/review/ReviewTypes"
@@ -21,6 +17,7 @@ import * as ScopedAtom from "@effect/atom-react/ScopedAtom"
 import { createColumnHelper } from "@tanstack/react-table"
 import type { Table } from "@tanstack/react-table"
 import * as A from "effect/Array"
+import * as Str from "effect/String"
 import { dual, identity } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
@@ -253,7 +250,7 @@ const facetsOf = (
       if (O.isNone(text)) continue
       const value = text.value
       const key = keyOf(value)
-      if (key === "") continue
+      if (Str.isEmpty(key)) continue
       const entry = O.match(MutableHashMap.get(found, key), {
         onNone: () => ({ ...FacetStart.make({}), values: MutableHashSet.empty<string>() }),
         onSome: identity
@@ -341,7 +338,7 @@ const makeRegion: {
   const opened: Atom.Atom<O.Option<Opened>> = Atom.readable((get) => {
     const before = O.flatten(get.self<O.Option<Opened>>())
     if (O.isSome(before)) return before
-    if (get(input.rows).length === 0) return O.none()
+    if (A.isReadonlyArrayEmpty(get(input.rows))) return O.none()
     const now = get(counts)
     return O.some({
       filter: now.needs > 0 ? "needs" : now.blocked > 0 ? "cannot" : "all",
@@ -360,7 +357,7 @@ const makeRegion: {
     const now = get(counts)
     const before = AtomContext.previous(get, () => HashSet.empty<string>())
     const more = get(problemKinds).filter((entry) => kindCount(now, entry.id) > 0 && !HashSet.has(before, entry.id))
-    return more.length === 0 ? before : more.reduce((seen, entry) => HashSet.add(seen, entry.id), before)
+    return A.isReadonlyArrayEmpty(more) ? before : more.reduce((seen, entry) => HashSet.add(seen, entry.id), before)
   })
   const work = Atom.readable((get) =>
     workList({ counts: get(counts), problemKinds: get(problemKinds), seen: get(seenKinds) })
@@ -410,7 +407,7 @@ const makeRegion: {
     const rows = get(list)
     const wanted = get(ticked)
     // Nothing ticked: the very list, so nothing that follows it is worked out again.
-    return wanted.length === 0
+    return A.isReadonlyArrayEmpty(wanted)
       ? rows
       : A.filter(rows, (view) =>
           A.every(wanted, (facet) =>
@@ -444,7 +441,7 @@ const makeRegion: {
     // The phone's drawers (vaul) are their own chunk, fetched here, where the review turns out to be narrow, so the
     // first press opens them at once; never on a desk. Asked for again, the browser hands back the one it has.
     if (layout === "narrow") void import("./internal/PhoneDrawer.tsx")
-    return layout === "narrow" || get(filter) !== "needs" || get(work).length === 0
+    return layout === "narrow" || get(filter) !== "needs" || A.isReadonlyArrayEmpty(get(work))
       ? O.none()
       : O.some(layout === "wide" ? "rail" : "chips")
   })
