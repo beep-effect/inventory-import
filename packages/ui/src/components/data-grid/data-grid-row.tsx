@@ -1,10 +1,9 @@
 /**
  * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 2); no longer as its registry has it.
- * A row's ref callback, which files its element by index for the grid, is kept for each index of each grid while a row
- * with that index is on screen (`rowRefOf`), so React sees the same function across draws and calls it anew only when
- * the row's index changes,
- * as upstream's `useCallback` did; composing it with a caller's own ref is kept the same way (`composedRefOf`), in place
- * of Radix's internal `useComposedRefs`. The utility cell's focus handler goes to a plain element, so it is a plain
+ * A row's ref callback, which files its element by index for the grid, composed with a caller's own ref in place of
+ * Radix's internal `useComposedRefs`, is an atom's value for each grid's map, index and caller's ref while a row with
+ * them is on screen (`rowRefs`), so React sees the same function across draws and calls it anew only when the row's
+ * index or the caller's ref changes, as upstream's `useCallback` and `useComposedRefs` did. The utility cell's focus handler goes to a plain element, so it is a plain
  * function. `DataGridRowContext` stays React context, read with `useContext`: it carries what the grid was drawn with
  * down to its rows, which an atom could hold only if written during that draw or after it (batch 1, `faceted.tsx`).
  *
@@ -12,6 +11,7 @@
  */
 "use client"
 
+import { useAtomValue } from "@effect/atom-react"
 import type { VirtualItem } from "@tanstack/react-virtual"
 
 import { flexRender, Subscribe } from "@tanstack/react-table"
@@ -36,6 +36,7 @@ import type { ComponentProps, Ref, RefCallback } from "react"
 
 import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
 import type { CellPresence, ColumnWindow, RowHeightValue } from "@inventory/ui/components/data-grid/data-grid-types"
+import { drawnRefs, refKey } from "@inventory/ui/components/data-grid/data-grid-state"
 
 import {
   CELL_TINTS,
@@ -67,30 +68,23 @@ export const DataGridRowContext = createContext<DataGridRowContextValue | null>(
 
 type RowRef = (node: HTMLDivElement | null) => void
 
-const rowRefs = new WeakMap<RowMapRef, Map<number, RowRef>>()
-
-/**
- * The ref callback that files row `index`'s element in the grid's map: the same function while a row with that index is
- * on screen. It is kept from the moment it is attached until it is detached, so the cache holds only the rows on screen,
- * not every index scrolled past. React detaches every old ref before it attaches the new ones, so a slot that takes
- * over an index from another slot gets the callback that slot let go, and keeps it.
- */
-function rowRefOf(rowMapRef: RowMapRef, index: number): RowRef {
-  const byIndex = rowRefs.get(rowMapRef) ?? new Map<number, RowRef>()
-  rowRefs.set(rowMapRef, byIndex)
-  const kept = byIndex.get(index)
-  if (kept !== undefined) return kept
-  const ref: RowRef = (node) => {
+/** What files row `index`'s element in the grid's map while it is on screen. */
+function fileRow(rowMapRef: RowMapRef, index: number): RowRef {
+  return (node) => {
     if (node) {
       rowMapRef.current.set(index, node)
-      byIndex.set(index, ref)
     } else {
       rowMapRef.current.delete(index)
-      if (byIndex.get(index) === ref) byIndex.delete(index)
     }
   }
-  return ref
 }
+
+/**
+ * The rows' ref callbacks, one for each grid's map, index and caller's ref, kept while a row with them is on screen, so
+ * the family holds only the rows on screen, not every index scrolled past. A slot that takes over an index from another
+ * slot in the same commit reads the callback that slot let go, and keeps it.
+ */
+const rowRefs = drawnRefs<HTMLDivElement>(0)
 
 type Cleanup = () => void
 
@@ -103,20 +97,14 @@ function setRef(ref: Ref<HTMLDivElement>, value: HTMLDivElement | null): Cleanup
   return undefined
 }
 
-const composedRefs = new WeakMap<RowRef, WeakMap<object, RefCallback<HTMLDivElement>>>()
-
 /**
- * The row's own ref and the caller's, as one ref callback: the same function while both are, as Radix's
- * `useComposedRefs` gave. A cleanup one of them returns runs when the row goes; a ref that returned none is set to null.
+ * The row's own ref and the caller's, as one ref callback, as Radix's `useComposedRefs` gave. A cleanup one of them
+ * returns runs when the row goes; a ref that returned none is set to null.
  */
-function composedRefOf(ref: Ref<HTMLDivElement> | undefined, own: RowRef): Ref<HTMLDivElement> {
+function composedRefOf(ref: Ref<HTMLDivElement> | undefined, own: RowRef): RefCallback<HTMLDivElement> {
   if (ref === null || ref === undefined) return own
-  const byRef = composedRefs.get(own) ?? new WeakMap<object, RefCallback<HTMLDivElement>>()
-  composedRefs.set(own, byRef)
-  const kept = byRef.get(ref)
-  if (kept !== undefined) return kept
   const refs: ReadonlyArray<Ref<HTMLDivElement>> = [ref, own]
-  const composed: RefCallback<HTMLDivElement> = (node) => {
+  return (node) => {
     const set = refs.map((each) => ({ ref: each, cleanup: setRef(each, node) }))
     if (!set.some(({ cleanup }) => cleanup !== undefined)) return undefined
     return () => {
@@ -126,8 +114,6 @@ function composedRefOf(ref: Ref<HTMLDivElement> | undefined, own: RowRef): Ref<H
       }
     }
   }
-  byRef.set(ref, composed)
-  return composed
 }
 
 interface DataGridRowProps<TData extends RowData> extends ComponentProps<"div"> {
@@ -247,7 +233,8 @@ function DataGridRowContent<TData extends RowData>({
     isRowSelected
   } = rowState
 
-  const rowRef = composedRefOf(ref, rowRefOf(rowMapRef, virtualRowIndex))
+  const rowRef = useAtomValue(rowRefs(refKey([rowMapRef, virtualRowIndex, ref])))
+  rowRef.draw(composedRefOf(ref, fileRow(rowMapRef, virtualRowIndex)))
 
   return (
     <div
@@ -258,7 +245,7 @@ function DataGridRowContent<TData extends RowData>({
       data-slot="data-grid-row"
       tabIndex={-1}
       {...props}
-      ref={rowRef}
+      ref={rowRef.ref}
       className={cn("absolute flex w-full border-b", className)}
       style={{
         height: `${getRowHeightValue(rowHeight)}px`,
