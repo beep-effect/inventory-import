@@ -39,7 +39,7 @@ import {
   step,
   type Waiting,
   waiting
-} from "../../src/Draft.machine.ts"
+} from "../../src/Draft.state.ts"
 import { lineGroups, lineWords } from "../../src/internal/leftOver.ts"
 import { keptForm } from "../../src/internal/storedWaiting.ts"
 

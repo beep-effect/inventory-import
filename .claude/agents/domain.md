@@ -216,7 +216,7 @@ server: the view's event that carries that `commandId`, or `snapshot({ atLeast: 
 remember its own commands; do not count events. A Decision's command has no `predict`. A local copy of an aggregate
 that records facts offline, or a device that decides, is not this library. Here: the queue of acts kept through a
 reload, one per tab, and `Import.predict` on `ImportStatus` (the brief's "Local-first" row and "What becomes of
-`Draft.machine.ts` and the atoms").
+`Draft.state.ts` and the atoms").
 
 **Deadline.** Only a command with no rejections can be scheduled, and never a Decision's; `decide` answers `[]` when
 the fact no longer applies; `unschedule` fails `AlreadyExecuted`, `AlreadyCancelled` or `NotScheduled`; a cancelled
@@ -290,11 +290,11 @@ not installed until move 2).
 | A `*.read.ts` schema in a contract package | A view's `state`, a query's `success`, a stream's `entries` | Its `description` goes with it (Annotations) |
 | Atoms that poll, `invalidate(keys)`, `reactivityKeys` | A view's `watch`; `atLeast: receipt`; strong consistency | The read is per key |
 | `optimisticWrite`, `catalogApi.ask`, `useSavedProgress`, the review region's queue | `predict`, `View.evolve`, client-chosen `commandId` | The brief's "Local-first" row |
-| `Draft.machine.ts` (`flight`, `unsent`, `strays`, `Send { delta }`, `deltaOf`, a `revision` in `SaveAnswered`); `Waited.rules.ts`, `SaveRequest.over` | One ordered queue of acts, each with a step and a `commandId`; the stream `ImportActs` brings the rest; the refusals become Rejections (`DecidedSince`, `PutBackSince`, `UndoneSince`, `MatchedSince`) | The brief's table "What becomes of `Draft.machine.ts` and the atoms" says which parts stay: the machine stays, smaller |
+| `Draft.state.ts` (`flight`, `unsent`, `strays`, `Send { delta }`, `deltaOf`, a `revision` in `SaveAnswered`); `Waited.rules.ts`, `SaveRequest.over` | One ordered queue of acts, each with a step and a `commandId`; the stream `ImportActs` brings the rest; the refusals become Rejections (`DecidedSince`, `PutBackSince`, `UndoneSince`, `MatchedSince`) | The brief's table "What becomes of `Draft.state.ts` and the atoms" says which parts stay: the machine stays, smaller |
 | `Tab.atoms.ts`, `internal/storedWaiting.ts`, `Notices.atoms.ts`, `Kept.atoms.ts` | Stay: what is kept is the queue, one per tab | His answers "Each tab keeps its own" and "Keep them and send them" |
 | The review region's undo and redo stacks and `act` (`packages/review/src/ReviewDraft.rules.ts`) | `UndoRowStep` and `UndoGroup` as commands; each action carries a step and names its rows; the stacks are filled from the person's steps on the server | Decisions 8, 10, 11, 12; `Action` stays as it is (A6); where the model's reading of a row through its groups differs from `act`, the model's is chosen ("Row 14 stays whole") |
-| `Conversation.machine.ts` (the assistant's requests with what takes each back) | A command tool's `commandId`: the payload's own and optional through `toToolkit`, the tool call's only through a Mention | Decision 50 |
-| `Upload.machine.ts`, `Upload.controller.ts`, the reader worker | Stay; `Upload` records begun, finished and expired | The four upload endpoints stay HTTP |
+| `Conversation.state.ts` (the assistant's requests with what takes each back) | A command tool's `commandId`: the payload's own and optional through `toToolkit`, the tool call's only through a Mention | Decision 50 |
+| `Upload.state.ts`, `Upload.atoms.ts`, the reader worker | Stay; `Upload` records begun, finished and expired | The four upload endpoints stay HTTP |
 | A follow-up after a write: a mail, a notice, a second write | Policy | It is not atomic with the write |
 | A process with steps a person waits for (suggestions, many items) | Saga | Decisions 43, 44; which host has the engine |
 | A model call behind `ModelAllowanceGateway.take`; a driver in `packages/drivers`; `Answerer.port.ts` | ExternalSystem, with `TakeCall` as a command | `docs/building.md`, "AI features" |

@@ -35,7 +35,7 @@ can follow.
 - **Data already fetched shows at once.** A read is an atom (`makeApiAtoms(tag).query` in `@inventory/client/Api`): what
   it answered is kept for five minutes after the last screen stops reading it, a return shows it at once and asks
   again behind it, the session is asked once, a write says what it changed (`invalidate(keys)`, the keys in each
-  package's `*.keys.ts`), and its button is disabled while it is pending (the record editor's Save, `packages/catalog/web/src/ItemEditor.screen.tsx`). Check: switch views twice
+  package's record of keys (`Catalog.data.ts`, `Access.data.ts`)), and its button is disabled while it is pending (the record editor's Save, `packages/catalog/web/src/ItemEditor.screen.tsx`). Check: switch views twice
   within a second and the network panel shows no second request; after a second, the rows show at once and one
   request goes out behind them.
 - **Pressing twice does nothing twice.** A button is disabled while its request is pending, and the write names

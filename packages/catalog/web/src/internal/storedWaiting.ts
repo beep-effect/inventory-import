@@ -10,7 +10,7 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import { emptyWhenLeftOut } from "@inventory/kernel/Wire"
 import { RowDecision } from "@inventory/catalog-contract/Decision"
-import { Named, Side, type Line, type Waiting } from "../Draft.machine.ts"
+import { Named, Side, type Line, type Waiting } from "../Draft.state.ts"
 
 const StoredDecision = S.OptionFromNullOr(RowDecision)
 

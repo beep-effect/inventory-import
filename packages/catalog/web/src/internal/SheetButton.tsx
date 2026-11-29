@@ -9,7 +9,7 @@ import * as A from "effect/Array"
 import * as O from "effect/Option"
 import { navigate } from "@inventory/ui/Route"
 import { importAddress } from "./route.ts"
-import { startUpload } from "../Upload.controller.ts"
+import { startUpload } from "../Upload.atoms.ts"
 
 /**
  * Which sheet of the workbook was read, and a way to read another one. Shows only while the workbook chosen in

@@ -21,7 +21,7 @@ export const baseSteps = 400_000
 /**
  * Steps a law may take on any file, however long: what a file of any shape costs stops growing here, so a law ends on
  * it in about two seconds and well under a gigabyte. The heaviest file of this repository needs 109,846 (the tags
- * law on `Draft.machine.test.ts`).
+ * law on `Draft.state.test.ts`).
  */
 export const maxSteps = 4_000_000
 

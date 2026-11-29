@@ -35,7 +35,7 @@ were added on 2026-11-29 with decision 25; they keep the numbers after 15 so no 
 | 19 | The contracts' values and ids in files of their kind, as step 14 did the models' | the 87 values of the three contracts in research 01 | steps 13 and 18 | todo |
 | 20 | `laws block-files` reads a model's tests: a block is read as a namespace there too (decision 25f) | `BlockFiles.check.ts`; the census' count | step 3 | todo |
 | 21 | An upstream note for patch `04` and one for patch `05`, listed in `docs/index.md`. Sending either is **Benjamin's** | `docs/upstream-prover-schema-guards.md`, the third patch's note; `packages/patches/alchemy-domain` | nothing | todo |
-| 22 | The web layer's `machine`, `controller` and `keys` files renamed and the three rows taken out (decision 34); the client's `SayError.controller.ts` goes with step 7 | 3 `.machine.ts`, 2 `.controller.ts` and 1 `.keys.ts` of `packages/catalog/web`, 1 `.keys.ts` of `packages/access/web`, with their tests | step 5 | todo |
+| 22 | The web layer's `machine`, `controller` and `keys` files renamed and the three rows taken out (decision 34); the client's `SayError.controller.ts` goes with step 7 | 3 `.machine.ts`, 2 `.controller.ts` and 1 `.keys.ts` of `packages/catalog/web`, 1 `.keys.ts` of `packages/access/web`, with their tests | step 5 | done |
 
 Steps 3, 17 and 21 need nothing and can run side by side. Steps 6 to 10 are one pull request each and touch no
 file in common.
@@ -298,3 +298,19 @@ file in common.
   what was planned then.
 - **Not looked at on screen**: no file of `packages/catalog`, `packages/client` or an app was renamed; `ui`'s six
   kept their export keys, and the type-check and the screens' tests pass.
+
+## Choices made in step 22
+
+- **Seven files renamed as decision 34 says**: `Upload.machine.ts`, `Conversation.machine.ts` and `Draft.machine.ts`
+  are `.state.ts`; `Upload.controller.ts` is `Upload.atoms.ts` and `ImportReview.controller.ts` is
+  `ImportReview.rules.ts`; `Catalog.keys.ts` and `Access.keys.ts` are `.data.ts`. One test follows its file
+  (`Draft.state.test.ts`); `UploadMachine.test.ts` keeps the name of its export key.
+- **The rows `machine`, `controller` and `keys` are out of the registry.** The web layer holds `.rules.ts` and
+  `.data.ts` now; a host still holds neither.
+- **No export key changed**: `./UploadMachine`, `./Upload`, `./ImportReview`, `./Conversation` and `./Keys` point at
+  the renamed files. Step 18 gives them their pattern keys.
+- **A refusal that names three layers reads "the contract, the model or the web package"**: the law joined every
+  name with "or" before.
+- **Seen on screen**, fresh database, port 5179: "Use items_messy.csv" read Ready 155, Needs a decision 24, Cannot
+  import 21, All 200; "Import 155, skip 45" then "Import 155 items" read Imported 155, Not imported 45, Already
+  there 0, All 200; Items read "155 items".

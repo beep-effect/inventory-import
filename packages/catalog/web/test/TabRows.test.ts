@@ -198,7 +198,7 @@ const tab = (own: Record<string, string>, signedIn: O.Option<Member>) =>
       import("../src/Draft.atoms.ts"),
       import("../src/ReviewDraft.atoms.ts"),
       import("../src/Imports.atoms.ts"),
-      import("../src/Draft.machine.ts"),
+      import("../src/Draft.state.ts"),
       import("@inventory/client/TabAtoms"),
       import("./support/catalog.ts"),
       import("../src/Notices.atoms.ts")

@@ -24,7 +24,7 @@ import { decisionFromFlags, type SaveRequest } from "@inventory/catalog-contract
 import type { ImportId } from "@inventory/catalog-contract/Ids"
 import type { ImportView } from "@inventory/catalog-contract/Import"
 import { ImportNotFound } from "@inventory/catalog-contract/ImportRejection"
-import { DraftEvent } from "../src/Draft.machine.ts"
+import { DraftEvent } from "../src/Draft.state.ts"
 import { importView, importViewShown } from "../src/Imports.atoms.ts"
 import { draftEvents, draftOf, followDraft, reviewLocal, shownDecisions } from "../src/ReviewDraft.atoms.ts"
 import { openedOf } from "../src/internal/result.ts"

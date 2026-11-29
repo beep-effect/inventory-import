@@ -20,7 +20,7 @@ import {
 import { ImportId } from "@inventory/catalog-contract/Ids"
 import { type ImportView, MatchTakeBack } from "@inventory/catalog-contract/Import"
 import { AcceptsTakenBack } from "@inventory/catalog-contract/ImportRejection"
-import { DraftEvent } from "../src/Draft.machine.ts"
+import { DraftEvent } from "../src/Draft.state.ts"
 import { importView, importViewShown } from "../src/Imports.atoms.ts"
 import { heldBackSentence } from "../src/internal/format.tsx"
 import { takeBackWords } from "../src/internal/leftOver.ts"

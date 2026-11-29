@@ -14,7 +14,7 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { vi } from "vitest"
 import { AlreadyImported, ImportNotFound } from "@inventory/catalog-contract/ImportRejection"
 import { draftOf } from "../src/Draft.atoms.ts"
-import { type Draft, emptyDraft, type Side, startAgain } from "../src/Draft.machine.ts"
+import { type Draft, emptyDraft, type Side, startAgain } from "../src/Draft.state.ts"
 import { importTable, openImports, openWorkbook, removeImport } from "../src/Imports.atoms.ts"
 import { importNo, registryWith, viewAt } from "./support/catalog.ts"
 

@@ -32,7 +32,7 @@ import {
   lastAnsweredByRules,
   readConversation,
   writeConversation
-} from "./Conversation.machine.ts"
+} from "./Conversation.state.ts"
 import { applyAll, describe, overtaken, takeBack, ViewFilter, type ViewState } from "./internal/view.ts"
 import { AnsweredBy } from "@inventory/catalog-contract/Answer"
 import { rulesRead } from "@inventory/catalog-model/TableViewRules"
