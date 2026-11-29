@@ -6,7 +6,7 @@
  */
 import { query } from "./internal/browser.ts"
 import * as Match from "effect/Match"
-import { EditorState, formOf } from "./ItemEditor.state.ts"
+import { EditorForm, EditorState, formOf } from "./ItemEditor.state.ts"
 import type { OpenEditor } from "./ItemEditor.state.ts"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -45,7 +45,8 @@ import { invalidate } from "@inventory/client/Api"
 import { keptOfMember, memberKey } from "@inventory/client/MemberAtoms"
 import { optimisticChange, optimisticWrite } from "@inventory/client/OptimisticAtoms"
 import { catalogApi } from "./Catalog.runtime.ts"
-import { itemsPage } from "./ItemsPage.screen.tsx"
+import type { CatalogClient, Client } from "./Catalog.runtime.ts"
+import { itemsPage } from "./Items.atoms.ts"
 import { StoredItem } from "@inventory/catalog-contract/Item/Item.read"
 import type { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import { categories, Category } from "@inventory/catalog-contract/values/Category.value"
@@ -83,7 +84,7 @@ function FromTheFile(props: { readonly item: StoredItem }) {
     <dl className="flex flex-col gap-2 text-sm">
       <div className="flex gap-2">
         <dt className="w-24 shrink-0 text-muted-foreground">Tags</dt>
-        <dd>{A.isReadonlyArrayEmpty(item.tags) ? <NotSet /> : item.tags.join(", ")}</dd>
+        <dd>{A.isReadonlyArrayEmpty(item.tags) ? <NotSet /> : A.join(item.tags, ", ")}</dd>
       </div>
       <div className="flex gap-2">
         <dt className="w-24 shrink-0 text-muted-foreground">Dimensions</dt>
@@ -98,7 +99,7 @@ function FromTheFile(props: { readonly item: StoredItem }) {
             <NotSet />
           ) : (
             <ul className="flex flex-col gap-1">
-              {item.vendors.map((vendor, index) => (
+              {A.map(item.vendors, (vendor, index) => (
                 <li key={`${vendor.vendorName}:${index}`}>
                   <span className="font-medium">{vendor.vendorName}</span>
                   {vendor.isPreferred ? " · preferred" : ""}
@@ -187,7 +188,7 @@ export const saveOut = Atom.family((id: string) => Atom.map(savesOut, HashMap.ha
 export interface ItemSave {
   readonly base: StoredItem
   readonly edit: ItemEdit
-  readonly form: ItemForm
+  readonly form: EditorForm
 }
 
 /** Where the Items table is, and how its address names a search. */
@@ -230,7 +231,13 @@ const editAgain = (input: {
 
 /** The request that saves one item, counted as out from when it is sent until it has answered or failed. */
 const sendEdit = (id: StoredItem["id"]) =>
-  Effect.fnUntraced(function* (save: ItemSave) {
+  Effect.fnUntraced(function* (
+    save: ItemSave
+  ): Effect.fn.Return<
+    StoredItem,
+    Effect.Error<ReturnType<Client["items"]["edit"]>>,
+    AtomRegistry.AtomRegistry | CatalogClient
+  > {
     const registry = yield* AtomRegistry.AtomRegistry
     const count = (by: number) =>
       registry.update(savesOut, (out) => {
@@ -334,7 +341,11 @@ export function ItemEditor(props: {
       setEditor((now) =>
         EditorState.match(now, {
           Closed: () => now,
-          Open: (current) => EditorState.cases.Open.make({ ...current, form: { ...current.form, [key]: value } })
+          Open: (current) =>
+            EditorState.cases.Open.make({
+              ...current,
+              form: EditorForm.make({ ...current.form, [key]: value }, { disableChecks: true })
+            })
         })
       )
     const submit = () => {
@@ -402,7 +413,7 @@ export function ItemEditor(props: {
                     O.map(S.decodeUnknownOption(Category)(event.target.value), (category) => set("category", category))
                   }}
                 >
-                  {categories.map((category) => (
+                  {A.map(categories, (category) => (
                     <NativeSelectOption key={category} value={category}>
                       {category}
                     </NativeSelectOption>
@@ -418,7 +429,7 @@ export function ItemEditor(props: {
                     O.map(S.decodeUnknownOption(Uom)(event.target.value), (uom) => set("uom", uom))
                   }}
                 >
-                  {uoms.map((uom) => (
+                  {A.map(uoms, (uom) => (
                     <NativeSelectOption key={uom} value={uom}>
                       {uom}
                     </NativeSelectOption>

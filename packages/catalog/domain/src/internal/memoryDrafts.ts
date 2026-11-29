@@ -30,10 +30,9 @@ import {
   decisionsMoved,
   decisionsRematched,
   decisionsSaved,
-  draftTries,
-  ImportStore
+  draftTries
 } from "../Import/ImportStore.port.ts"
-import type { ComparedAt, Decided, Draft } from "../Import/ImportStore.port.ts"
+import type { ComparedAt, Decided, Draft, ImportStoreShape } from "../Import/ImportStore.port.ts"
 import { DraftStatus } from "../Import/values/DraftStatus.value.ts"
 import {
   stillAsRead,
@@ -67,7 +66,7 @@ export const memoryDrafts = ({
   ref,
   random
 }: TwinParts): Pick<
-  ImportStore["Service"],
+  ImportStoreShape,
   | "find"
   | "listOpen"
   | "remove"

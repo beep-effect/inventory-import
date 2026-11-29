@@ -272,7 +272,7 @@ describe("laws tags", () => {
         `err: ${file}:11  _tag ===`,
         `err: ${file}:12  switch over a _tag`
       ]
-      expect(printed(report).slice(1)).toEqual([
+      expect(A.drop(printed(report), 1)).toEqual([
         ...places("packages/catalog/web/src/Step.tsx"),
         ...places("packages/client/test/Step.test.ts")
       ])
@@ -285,7 +285,7 @@ describe("laws tags", () => {
       expect(report.failed).toBe(true)
       const file = "packages/catalog/web/src/Step.ts"
       const literal = "an object built with a _tag key: use the case's own constructor or .make"
-      expect(printed(report).slice(1)).toEqual([
+      expect(A.drop(printed(report), 1)).toEqual([
         `err: ${file}:8  _tag ===`,
         `err: ${file}:8  _tag ===`,
         `err: ${file}:10  _tag ===`,
@@ -303,7 +303,7 @@ describe("laws tags", () => {
       const report = yield* inTree({ "packages/catalog/web/src/Step.ts": flowed }, inRepository)
       expect(report.failed).toBe(true)
       const file = "packages/catalog/web/src/Step.ts"
-      expect(printed(report).slice(1)).toEqual([
+      expect(A.drop(printed(report), 1)).toEqual([
         `err: ${file}:7  _tag ===`,
         `err: ${file}:8  a method called on a _tag`,
         `err: ${file}:10  a record read by a _tag`,
@@ -319,7 +319,7 @@ describe("laws tags", () => {
     Effect.gen(function* () {
       const report = yield* inTree({ "packages/review/src/internal/Grid.ts": picked }, inRepository)
       const literal = "an object built with a _tag key: use the case's own constructor or .make"
-      expect(printed(report).slice(1)).toEqual([
+      expect(A.drop(printed(report), 1)).toEqual([
         `err: packages/review/src/internal/Grid.ts:5  ${literal}`,
         `err: packages/review/src/internal/Grid.ts:7  ${literal}`,
         `err: packages/review/src/internal/Grid.ts:8  ${literal}`
@@ -371,7 +371,7 @@ describe("laws tags", () => {
         `err: ${file}:18  a _tag handed to a call`,
         `err: ${file}:18  a method called on a _tag`
       ]
-      expect(printed(report).slice(1)).toEqual([
+      expect(A.drop(printed(report), 1)).toEqual([
         ...places("packages/catalog/web/src/Step.ts"),
         ...places("packages/catalog/web/test/Step.test.ts")
       ])
@@ -383,7 +383,7 @@ describe("laws tags", () => {
       const file = "packages/catalog/web/src/Step.ts"
       const report = yield* inTree({ [file]: held }, inRepository)
       expect(report.failed).toBe(true)
-      expect(printed(report).slice(1)).toEqual([
+      expect(A.drop(printed(report), 1)).toEqual([
         `err: ${file}:4  a _tag handed to a call`,
         `err: ${file}:7  _tag ===`,
         `err: ${file}:10  _tag ===`,
@@ -404,7 +404,7 @@ describe("laws tags", () => {
       expect(report.failed).toBe(true)
       const said =
         "P.isTagged with a tag as a string: it takes any value, so a misspelled tag compiles. Use the type's guards, match or Match.valueTags"
-      expect(printed(report).slice(1)).toEqual([
+      expect(A.drop(printed(report), 1)).toEqual([
         `err: ${file}:4  ${said}`,
         `err: ${file}:5  ${said}`,
         `err: ${file}:6  ${said}`,
@@ -418,7 +418,7 @@ describe("laws tags", () => {
       const file = "packages/catalog/web/test/Step.test.ts"
       const report = yield* inTree({ [file]: carried }, inRepository)
       expect(report.failed).toBe(true)
-      expect(printed(report).slice(1)).toEqual([
+      expect(A.drop(printed(report), 1)).toEqual([
         `err: ${file}:7  _tag ===`,
         `err: ${file}:9  _tag ===`,
         `err: ${file}:11  _tag ===`,
@@ -454,7 +454,7 @@ describe("laws tags", () => {
         inRepository
       )
       const literal = "an object built with a _tag key: use the case's own constructor or .make"
-      expect(printed(report).slice(1)).toEqual([
+      expect(A.drop(printed(report), 1)).toEqual([
         `err: packages/catalog/web/src/Answer.ts:2  ${literal}`,
         `err: packages/catalog/web/src/Answer.ts:3  ${literal}`,
         `err: packages/catalog/web/test/Answer.test.ts:2  ${literal}`,

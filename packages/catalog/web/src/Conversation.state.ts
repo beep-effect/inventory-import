@@ -19,51 +19,87 @@ import { progressKey } from "@inventory/review/SavedProgress"
 import type { ProgressScope } from "@inventory/review/SavedProgress"
 import { Patch } from "./internal/view.ts"
 
-const Applied = S.Struct({
-  change: ViewChange,
-  label: S.String,
-  patch: Patch,
-  removed: S.Boolean
-})
 /** One change a request made, what it says, what takes it back, and whether the person removed it. */
-export type Applied = typeof Applied.Type
+export class Applied extends S.Opaque<Applied, { readonly brand: unique symbol }>()(
+  S.Struct({
+    change: ViewChange,
+    label: S.String,
+    patch: Patch,
+    removed: S.Boolean
+  })
+) {}
+export declare namespace Applied {
+  export interface Encoded {
+    readonly change: ViewChange.Encoded
+    readonly label: string
+    readonly patch: Patch.Encoded
+    readonly removed: boolean
+  }
+}
 
-const Entry = S.Struct({
-  id: S.String,
-  prompt: S.String,
-  outcome: S.Literals(["applied", "refused", "failed"]),
-  // Who answered, kept as its case: the rules are told from a model by the case, never by a name a model could have.
-  answeredBy: S.OptionFromNullOr(AnsweredBy),
-  note: S.OptionFromNullOr(S.String),
-  reason: S.OptionFromNullOr(S.String),
-  applied: S.Array(Applied),
-  undone: S.Boolean
-})
 /** One request and what came of it. */
-export type Entry = typeof Entry.Type
+export class Entry extends S.Opaque<Entry, { readonly brand: unique symbol }>()(
+  S.Struct({
+    id: S.String,
+    prompt: S.String,
+    outcome: S.Literals(["applied", "refused", "failed"]),
+    // Who answered, kept as its case: the rules are told from a model by the case, never by a name a model could have.
+    answeredBy: S.OptionFromNullOr(AnsweredBy),
+    note: S.OptionFromNullOr(S.String),
+    reason: S.OptionFromNullOr(S.String),
+    applied: S.Array(Applied),
+    undone: S.Boolean
+  })
+) {}
+export declare namespace Entry {
+  export interface Encoded {
+    readonly id: string
+    readonly prompt: string
+    readonly outcome: "applied" | "refused" | "failed"
+    readonly answeredBy: AnsweredBy.Encoded | null
+    readonly note: string | null
+    readonly reason: string | null
+    readonly applied: ReadonlyArray<Applied.Encoded>
+    readonly undone: boolean
+  }
+}
 
 // Version 2 keeps who answered as its case.
-const Conversation = S.Struct({
-  version: S.Literal(2).pipe(S.withConstructorDefault(Effect.succeed(2 as const))),
-  entries: S.Array(Entry).pipe(S.withConstructorDefault(Effect.succeed([]))),
-  visibility: S.Record(S.String, S.Boolean).pipe(S.withConstructorDefault(Effect.succeed({})))
-})
-/** Everything kept for one table. `visibility` is the columns as the assistant left them, which the address does not hold. */
-export type Conversation = typeof Conversation.Type
+/** Everything kept for one table, including the columns as the assistant left them. */
+export class Conversation extends S.Opaque<Conversation, { readonly brand: unique symbol }>()(
+  S.Struct({
+    version: S.Literal(2).pipe(S.withConstructorDefault(Effect.succeed(2 as const))),
+    entries: S.Array(Entry).pipe(S.withConstructorDefault(Effect.succeed([]))),
+    visibility: S.Record(S.String, S.Boolean).pipe(S.withConstructorDefault(Effect.succeed({})))
+  })
+) {}
+export declare namespace Conversation {
+  export interface Encoded {
+    readonly version: 2
+    readonly entries: ReadonlyArray<Entry.Encoded>
+    readonly visibility: Readonly<Record<string, boolean>>
+  }
+}
 
 // Version 1 kept who answered as a name: "Rules", or the model's id. Everything else is the same shape.
-const EntryV1 = S.Struct({ ...Entry.fields, answeredBy: S.OptionFromNullOr(S.String) })
-const ConversationV1 = S.Struct({
-  version: S.Literal(1),
-  entries: S.Array(EntryV1),
-  visibility: S.Record(S.String, S.Boolean)
-})
+class EntryV1 extends S.Opaque<EntryV1, { readonly brand: unique symbol }>()(
+  S.Struct({ ...Entry.fields, answeredBy: S.OptionFromNullOr(S.String) })
+) {}
+class ConversationV1 extends S.Opaque<ConversationV1, { readonly brand: unique symbol }>()(
+  S.Struct({
+    version: S.Literal(1),
+    entries: S.Array(EntryV1),
+    visibility: S.Record(S.String, S.Boolean)
+  })
+) {}
 
 /** The full Rules attribution kept by a legacy entry, with its unchanged missing-note value on its field. */
-const LegacyRules = S.Struct({
-  ...AnsweredBy.cases.Rules.fields,
-  reason: AnsweredBy.cases.Rules.fields.reason.pipe(S.withConstructorDefault(Effect.succeed("")))
-}).annotate({ description: "Rules attribution recovered from a version 1 conversation" })
+class LegacyRules extends S.Opaque<LegacyRules, { readonly brand: unique symbol }>()(
+  S.Struct({
+    ...AnsweredBy.cases.Rules.fields,
+    reason: AnsweredBy.cases.Rules.fields.reason.pipe(S.withConstructorDefault(Effect.succeed("")))
+  }).annotate({ description: "Rules attribution recovered from a version 1 conversation" })
+) {}
 
 /**
  * Who answered a version 1 request, as its case: the name "Rules" is the rules, with the line kept under it (what
@@ -80,14 +116,17 @@ const answeredByV1: {
 )
 
 /** A version 1 conversation as version 2: each entry's answerer turned into its case, the rest kept as it was. */
-const fromV1 = (old: typeof ConversationV1.Type): Conversation => ({
-  version: 2,
-  entries: A.map(old.entries, (entry) => ({
-    ...entry,
-    answeredBy: O.map(entry.answeredBy, (name) => answeredByV1(name, entry.note))
-  })),
-  visibility: old.visibility
-})
+const fromV1 = (old: ConversationV1): Conversation =>
+  Conversation.make({
+    version: 2,
+    entries: A.map(old.entries, (entry) =>
+      Entry.make({
+        ...entry,
+        answeredBy: O.map(entry.answeredBy, (name) => answeredByV1(name, entry.note))
+      })
+    ),
+    visibility: old.visibility
+  })
 
 /** The name an entry's "Answered by" line gives: "Rules", or the model's own name. */
 export const answererName: (answeredBy: AnsweredBy) => string = AnsweredBy.match({
@@ -113,8 +152,12 @@ const decodeV1 = S.decodeUnknownOption(S.fromJsonString(ConversationV1))
 const encode = S.encodeOption(S.fromJsonString(Conversation))
 
 /** The storage key of one table's conversation for one person. */
-export const conversationKey = (scope: Omit<ProgressScope, "screen">, table: string) =>
+export const conversationKey: {
+  (table: string): (scope: Omit<ProgressScope, "screen">) => string
+  (scope: Omit<ProgressScope, "screen">, table: string): string
+} = dual(2, (scope: Omit<ProgressScope, "screen">, table: string): string =>
   progressKey({ ...scope, screen: `assistant:${table}` })
+)
 
 // The global `localStorage`, as this module has always read it (the same storage as `window.localStorage`).
 const conversations = browserStorage(() => localStorage)

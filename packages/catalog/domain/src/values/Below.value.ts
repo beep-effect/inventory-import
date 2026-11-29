@@ -42,3 +42,7 @@ export const Below = S.String.check(S.isMaxLength(MOST_BELOW)).annotate({
  * @since 0.0.0
  */
 export type Below = typeof Below.Type
+/** `Below` on the wire. */
+export declare namespace Below {
+  export type Encoded = string
+}
