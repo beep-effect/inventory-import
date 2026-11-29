@@ -1,6 +1,6 @@
 {
   // Design-system lint: @shadcn/lint over every package with screens (the app, @inventory/ui's own pieces,
-  // @inventory/review). Each runs it in its `lint` with `-c ../../.oxlintrc.shadcn.json` on its own files.
+  // @inventory/review). Each runs it in its `lint` with `-c ../../.oxlintrc.shadcn.jsonc` on its own files.
   // The vendored components (@inventory/ui/components) own their appearance; feature code and pages own layout only; every colour
   // and size comes from the theme in @inventory/ui/theme.css. Every rule is an error. No disable comments, no allow-lists,
   // no contracts: a finding is fixed in the code or the theme.

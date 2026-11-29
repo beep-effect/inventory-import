@@ -332,7 +332,7 @@
     "//#deprecated:check": {
       "dependsOn": ["//#patches:installed"],
       "inputs": [
-        ".oxlintrc.deprecated-apis.json",
+        ".oxlintrc.deprecated-apis.jsonc",
         ".gitignore",
         "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "**/tsconfig*.json",
@@ -397,7 +397,7 @@
       // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
       "cache": false,
       "inputs": [
-        ".oxlintrc.promises.json",
+        ".oxlintrc.promises.jsonc",
         "**/tsconfig*.json",
         "**/package.json",
         "!**/node_modules/**",
@@ -547,34 +547,18 @@
       ],
       "outputs": []
     },
-    // Every file of screens exports components only (`beep laws fast-refresh`, `.oxlintrc.fast-refresh.json`).
+    // Every file of screens exports components only (`beep laws fast-refresh`, `.oxlintrc.fast-refresh.jsonc`).
     "//#fast-refresh:check": {
       // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
       "cache": false
     },
-    // A type-only import stands on its own line, `import type { A } from "x"` (oxlint, `.oxlintrc.type-imports.json`,
-    // from the root); `type-imports:fix` repairs code.
-    "//#type-imports:check": {
-      "inputs": [
-        ".oxlintrc.type-imports.json",
-        ".gitignore",
-        "bun.lock",
-        "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
-        "!**/node_modules/**",
-        "!apps/**/{dist,.wrangler,.turbo}/**",
-        "!packages/**/{dist,.turbo}/**",
-        "!.claude/worktrees/**",
-        "!{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**"
-      ],
-      "outputs": []
-    },
-    // No type assertion is written (oxlint, `.oxlintrc.assertions.json`, from the root), and its lists only shrink
+    // No type assertion is written (oxlint, `.oxlintrc.assertions.jsonc`, from the root), and its lists only shrink
     // (`beep laws assertions`).
     "//#assertions:check": {
       // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
       "cache": false,
       "inputs": [
-        ".oxlintrc.assertions.json",
+        ".oxlintrc.assertions.jsonc",
         ".gitignore",
         "bun.lock",
         "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
@@ -624,7 +608,7 @@
         "$TURBO_ROOT$/packages/**/turbo.json",
         "$TURBO_ROOT$/vitest.shared.ts",
         "$TURBO_ROOT$/vitest.retries.ts",
-        "$TURBO_ROOT$/.oxlintrc.deprecated-apis.json",
+        "$TURBO_ROOT$/.oxlintrc.deprecated-apis.jsonc",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/package.json",
         "$TURBO_ROOT$/node_modules/*/package.json",

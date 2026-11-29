@@ -30,7 +30,7 @@ import type { Node } from "./internal/tryCode.ts"
 const $I = $RepoCliId.create("commands/Laws/Assertions.rules")
 
 /** The configuration oxlint runs the ban with, from the root. */
-export const assertionsConfig = ".oxlintrc.assertions.json"
+export const assertionsConfig = ".oxlintrc.assertions.jsonc"
 
 /** The sole file allowed to make a compiler claim with a type assertion. */
 export const unsafeAssertFile = "packages/foundation/typing/unsafe-assert/src/unsafeAssert.ts"

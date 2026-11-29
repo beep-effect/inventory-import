@@ -45,7 +45,7 @@ before anything else, with `/diagnosing-bugs` if it survives one fix.
 **Found.** With `TERMINAL_EMULATOR` set (WebStorm's terminal sets `JetBrains-JediTerm`), oxlint writes each finding's
 `filename` as `file:///<the whole path>` in its JSON report; without it, as a path from the root. Found by taking one
 variable at a time out of the environment and running
-`node_modules/.bin/oxlint -c .oxlintrc.fast-refresh.json -f json apps/inventory/src/web/Root.tsx`: only that variable
+`node_modules/.bin/oxlint -c .oxlintrc.fast-refresh.jsonc -f json apps/inventory/src/web/Root.tsx`: only that variable
 changes the answer (oxlint 1.93.0).
 
 `fast-refresh:check` then matches no finding against its ledger and says of every listed file that it "breaks the

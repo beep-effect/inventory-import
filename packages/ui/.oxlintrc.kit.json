@@ -5,7 +5,7 @@
   // batch adds the files it moves in the change that moves them, so a moved file cannot take a hook back; after the
   // last batch the list is the two folders. A file listed here and changed from its registry says so on its first line.
   "$schema": "../../node_modules/@effect/tsgo/oxlint-schema.json",
-  "extends": ["../../.oxlintrc.atoms.json"],
+  "extends": ["../../.oxlintrc.atoms.jsonc"],
   "ignorePatterns": [
     "**/*",
     "!src/",
