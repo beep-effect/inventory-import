@@ -10,7 +10,7 @@ from: explorations/module-taxonomy
 [SPEC](SPEC.md) holds the objective and acceptance. Status is one of `todo`, `doing`, `done`, `closed` (tried, did
 not hold up, with the reason). The packet was written on 2026-11-28 and step 1 built the same day. Steps 16 to 21
 were added on 2026-11-29 with decision 25; they keep the numbers after 15 so no earlier step is renumbered, and step
-15 is still the last one built. Step 22 was added the same day with decision 34.
+15 is still the last one built. Step 22 was added the same day with decision 34, and step 23 with decision 35.
 
 | # | Step | Built on | Needs first | Status |
 | --- | --- | --- | --- | --- |
@@ -36,6 +36,7 @@ were added on 2026-11-29 with decision 25; they keep the numbers after 15 so no 
 | 20 | `laws block-files` reads a model's tests: a block is read as a namespace there too (decision 25f) | `BlockFiles.check.ts`; the census' count | step 3 | done |
 | 21 | An upstream note for patch `04` and one for patch `05`, listed in `docs/index.md`. Sending either is **Benjamin's** | `docs/upstream-prover-schema-guards.md`, the third patch's note; `packages/patches/alchemy-domain` | nothing | done |
 | 22 | The web layer's `machine`, `controller` and `keys` files renamed and the three rows taken out (decision 34); the client's `SayError.controller.ts` goes with step 7 | 3 `.machine.ts`, 2 `.controller.ts` and 1 `.keys.ts` of `packages/catalog/web`, 1 `.keys.ts` of `packages/access/web`, with their tests | step 5 | done |
+| 23 | The 48 values of [research 04](../../explorations/module-taxonomy/research/04-the-values-read-a-second-time.md) in files of their kind by decision 23 (decision 35a): the 31 parts of the contracts' reads and payloads and the 17 schemas the models' ports take or answer with, each a `.value.ts` in `values/`, written as the shape laws ask, every importer rewritten, each model's lock unchanged | research 04's tables A and B; `opaque-structs.json` and `schema-types.json`; `packages/ontology/enrolment.json` for `Person` | pull request 107 (`feat/item-aggregate`) and [shape-rules](../shape-rules/PLAN.md)' step 4 merged | todo |
 
 Steps 3, 17 and 21 need nothing and can run side by side. Steps 6 to 10 are one pull request each and touch no
 file in common.
@@ -561,11 +562,22 @@ All six tools resolve a pattern key, and no package's `exports` was changed.
 - Sending the upstream notes of step 21 to the library's authors.
 - Decision 25d after step 14 was answered on 2026-11-29: "Values only".
 - The eight values research 01's reader missed were answered on 2026-11-29: "Read each, move by decision 23".
-- Whether the four places that build a cell, a vendor, dimensions and a column with `make` run the schema's checks
-  there (step 19 turned them off to keep what a too-long cell does).
-- Whether the four Defaults exemptions the tree passes without leave, and whether `.claude/agents/domain.md`'s
-  two rows on `Allowance.rules.ts` are rewritten for usage's model (step 15 left both).
-- Which goal moves first on a package where the uptake goal has a branch open, when a step meets one.
+- Decision 35 was answered on 2026-11-29, the recommended option in each: the 48 values of research 04 move (step
+  23); the nine `make` calls stay unchecked; the four Defaults exemptions are taken out and the domain agent's two
+  rows on `Allowance.rules.ts` rewritten, both in the pull request that wrote research 04.
+- Which goal moves first on a package where the uptake goal has a branch open, when a step meets one. For step 23,
+  decision 35a says: pull request 107 first.
+
+## Where the goal stands
+
+Steps 1 to 22 are done. Two Acceptance lines are open: research 01's list was re-run by a second reader on
+2026-11-29 ([research 04](../../explorations/module-taxonomy/research/04-the-values-read-a-second-time.md)), every
+row of it holds, and the same method finds 48 schemas the list never named. Benjamin answered that they move
+(decision 35a), so the lines close with step 23.
+
+**Current blocker:** step 23 waits on pull request 107 (`feat/item-aggregate`, on `packages/catalog/model` and its
+lock) and on the shape-rules goal's step 4 (the worked example over `packages/catalog/host` and
+`packages/catalog/model`), so that no file is rewritten under an open branch.
 
 ## What research 01 found for steps 13 and 14
 
