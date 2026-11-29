@@ -2525,3 +2525,19 @@ hint once for a field in a session. That differs from `.claude/hooks/defaults.sh
 Reverse: 1, delete `packages/tooling/tool/cli/src/commands/SchemaIdioms`, its tests and the `schema-index` folder,
 and take `ts-morph` out; 2, remove the `schema-idiom.sh` entry from `.claude/settings.json` and the `[skills]` block
 from `.codex/config.toml`; 3, delete the prompt and its line in `docs/standards/index.md`.
+
+### 2026-11-29 — atoms, the kit's batch 4: Tour and ActionBar moved; three old hooks deleted
+
+Question: no screen of the product draws the vendored `Tour` (`tour.tsx`, 1,591 lines) or `ActionBar`
+(`action-bar.tsx`, 633 lines); `docs/kit.md` offers both for later screens. Move them to atoms, or delete them?
+Answer: "Move both (Recommended)". I chose; the agent recommended the same. They stay kit pieces, as the data grid
+did on 2026-11-26, each drawn once on a throwaway page and used by keyboard as its proof. `Stepper` and `FileUpload`
+are in the same batch and move either way: the import's steps and the upload draw them, so the plan's "no screen
+uses today" was wrong for those two. Rejected: deleting both, or one of the two. Reverse: delete the file, its export
+in `packages/ui/package.json`, its entry in `docs/kit.md` and its ledger lines, and take it again from Dice UI.
+
+Question: `use-isomorphic-layout-effect.ts` is nothing but an effect hook and nothing reads it; `use-ref-with-init.ts`
+and `use-value-as-ref.ts` are read only by the four batch 4 components and by nothing once they move. Delete the
+three once nothing reads them? Answer: "Delete the three (Recommended)". I chose; the agent recommended the same.
+Their exports and the atoms lint's import bans for them go with them. Rejected: keeping them with an
+`oxlint-disable` each. Reverse: take them again from Dice UI's registry; the atoms lint refuses them in our code.
