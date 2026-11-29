@@ -16,6 +16,7 @@ import { CurrentActor } from "../src/Actor/Actor.context.ts"
 import type { Actor } from "../src/Actor/Actor.context.ts"
 import { Session } from "../src/Actor/Session.middleware.ts"
 import { CatalogHandlers } from "../src/Catalog.model.ts"
+import { itemRowsMemory } from "../src/Item/ItemRowStore.memory.ts"
 
 /**
  * What a session given outright says of itself in its log lines. It is a string the Layer carries when it runs, so
@@ -60,7 +61,8 @@ export const EveryoneStillIn = Layer.succeed(
 )
 
 /**
- * What the model needs to be hosted (`CatalogHandlers`: its guarded read's `validate`), on a member record where
- * everyone is still in: what a story, Verify and an Api test that removes nobody give `Story.make` or `Catalog.layer`.
+ * What the model needs to be hosted (`CatalogHandlers`: its guarded read's `validate` and `ItemRows`' handler), on a
+ * member record where everyone is still in and the item rows' twin in memory: what a story, Verify and an Api test
+ * that removes nobody give `Story.make` or `Catalog.layer`.
  */
-export const CatalogHandlersAnyone = CatalogHandlers.pipe(Layer.provide(EveryoneStillIn))
+export const CatalogHandlersAnyone = CatalogHandlers.pipe(Layer.provide(EveryoneStillIn), Layer.provide(itemRowsMemory))

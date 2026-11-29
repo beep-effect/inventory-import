@@ -20,6 +20,8 @@ An exploration is a question being shaped before anyone builds. Each lives in `e
 
 ## Packets
 
+- [Repository acceptance](repository-acceptance/README.md) graduated to the [goal](../goals/repository-acceptance/SPEC.md) covering the five deductions in the inventory importer review.
+
 - [ideal-architecture](ideal-architecture/README.md): what inventory-import becomes as a model-first Turborepo of deep
   packages, shipped with Alchemy. Its goals are being built.
 - [erp-ontology](erp-ontology/README.md): a vocabulary for an operations ERP that this repository's records point

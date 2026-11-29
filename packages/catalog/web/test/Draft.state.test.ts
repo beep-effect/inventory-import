@@ -1414,6 +1414,22 @@ describe("orderings the properties met, pinned", () => {
       ])
     ).toEqual(O.none())
   })
+
+  it("a closed tab's decision taken up and sent, then refused in another closed tab taken up while it was out, is asked when somebody decided the row since: it is never let go as refused", () => {
+    // Found on a branch: somebody else leaves row a out; a closed tab's "kept" is taken up and sent, and another closed
+    // tab's same "kept", refused there, is taken up while it is out. The answer says the row was decided since, and the
+    // line took the refused one's word for both: deciding the row again let her "kept" go without a word.
+    expect(
+      broken([
+        Command.cases.SomeoneElse.make({ row: "a", to: "out" }),
+        Command.cases.TakeUp.make({ row: "a", to: "kept", beside: "no", as: "landed" }),
+        Command.cases.ServerTakesSave.make({ which: "last" }),
+        Command.cases.TakeUp.make({ row: "a", to: "kept", beside: "no", as: "refused" }),
+        Command.cases.SaveAnswers.make({ which: "last" }),
+        Command.cases.Decide.make({ row: "a", to: "empty" })
+      ])
+    ).toEqual(O.none())
+  })
 })
 
 describe("a save's answer that comes after its draft closed", () => {
