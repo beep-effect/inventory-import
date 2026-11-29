@@ -119,7 +119,7 @@ When the loop closes, report:
 - backlog items, if any
 - files changed by the closure loop
 - remaining risk
-- publish status: local only unless explicitly pushed/PR'd
+- publish status: the branch pushed and its pull request's address, or why not yet
 
 Do not say the repository is ready if required blockers remain without waiver,
 or if baseline quality is red.
