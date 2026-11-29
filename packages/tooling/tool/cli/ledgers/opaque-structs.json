@@ -10,21 +10,5 @@
   "apps/inventory/test/server/Security.test.ts": 3,
   "apps/inventory/test/server/WaitedRows.slow.test.ts": 1,
   "apps/inventory/test/server/WriteLimits.slow.test.ts": 1,
-  "apps/inventory/test/stack/Stack.slow.test.ts": 5,
-  "packages/catalog/host/src/ImportStore.adapter.ts": 16,
-  "packages/catalog/host/src/ItemStore.adapter.ts": 4,
-  "packages/catalog/host/src/SuggestionStore.adapter.ts": 1,
-  "packages/catalog/host/src/internal/auditLine.ts": 1,
-  "packages/catalog/host/src/internal/importRows.ts": 4,
-  "packages/catalog/host/src/internal/itemRow.ts": 1,
-  "packages/catalog/host/test/ItemRows.property.test.ts": 3,
-  "packages/catalog/host/test/OutcomeRows.property.test.ts": 2,
-  "packages/catalog/web/src/Conversation.state.ts": 6,
-  "packages/catalog/web/src/Draft.state.ts": 3,
-  "packages/catalog/web/src/ItemEditor.state.ts": 1,
-  "packages/catalog/web/src/Upload.state.ts": 4,
-  "packages/catalog/web/src/internal/cellDrafts.ts": 2,
-  "packages/catalog/web/src/internal/protocol.ts": 3,
-  "packages/catalog/web/src/internal/storedWaiting.ts": 6,
-  "packages/catalog/web/src/internal/view.ts": 3
+  "apps/inventory/test/stack/Stack.slow.test.ts": 5
 }

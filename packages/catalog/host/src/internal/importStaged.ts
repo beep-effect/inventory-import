@@ -11,7 +11,8 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as SqlError from "effect/sql/SqlError"
 import { StagedHeadJson, StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
-import type { Draft, ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+import type { Draft } from "@inventory/catalog-domain/Import/ImportStore.port"
+import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { StoredDecisions } from "@inventory/catalog-domain/Import/values/StoredDecisions.value"
 import type { OrganizationId } from "@inventory/kernel/Ids"
 import type { ImportStoreKit } from "../ImportStore.adapter.ts"
@@ -19,18 +20,18 @@ import type { ImportReads } from "./importReads.ts"
 
 /** The staged table and the stored decisions. */
 export const stagedOf = (deps: ImportStoreKit & Pick<ImportReads, "findChunks" | "findSaves" | "findDecisions">) => {
-  const { RowsJson, DecisionJson, findChunks, findSaves, findDecisions } = deps
+  const { Scope, RowsJson, DecisionJson, findChunks, findSaves, findDecisions } = deps
 
   // -- The staged file and its draft ---------------------------------------------------------------------
 
-  const table: ImportStore["Service"]["table"] = dual(
+  const table: ImportStoreShape["table"] = dual(
     2,
     Effect.fn("Imports.table")(function* (
       draft: Draft,
       organizationId: OrganizationId
     ): Effect.fn.Return<StagedTable, S.SchemaError | SqlError.SqlError> {
       const head = yield* S.decodeEffect(StagedHeadJson)(draft.headJson)
-      const chunks = yield* findChunks({ org: organizationId, id: draft.id })
+      const chunks = yield* findChunks(Scope.make({ org: organizationId, id: draft.id }, { disableChecks: true }))
       const rows = yield* Effect.forEach(chunks, (chunk) => S.decodeEffect(RowsJson)(chunk.rowsJson), {
         concurrency: 1
       })
@@ -39,14 +40,14 @@ export const stagedOf = (deps: ImportStoreKit & Pick<ImportReads, "findChunks" |
     }, Effect.orDie)
   )
 
-  const decisions: ImportStore["Service"]["decisions"] = dual(
+  const decisions: ImportStoreShape["decisions"] = dual(
     2,
     Effect.fn("Imports.decisions")(function* (
       importId: string,
       organizationId: OrganizationId
     ): Effect.fn.Return<StoredDecisions, S.SchemaError | SqlError.SqlError> {
-      const saves = yield* findSaves({ org: organizationId, id: importId })
-      const rows = yield* findDecisions({ org: organizationId, id: importId })
+      const saves = yield* findSaves(Scope.make({ org: organizationId, id: importId }, { disableChecks: true }))
+      const rows = yield* findDecisions(Scope.make({ org: organizationId, id: importId }, { disableChecks: true }))
       const decoded = yield* Effect.forEach(
         rows,
         (row) =>

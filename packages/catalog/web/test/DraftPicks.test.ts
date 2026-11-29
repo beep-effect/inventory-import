@@ -12,8 +12,8 @@ import * as R from "effect/Record"
 import { decisionFromFlags, StaleAccept } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
 import { MatchTakeBack } from "@inventory/catalog-contract/Import/Import.read"
-import { DraftEffect, DraftEvent, emptyDraft, Keep } from "../src/Draft.state.ts"
-import type { Draft, Side, Stepped, Waiting } from "../src/Draft.state.ts"
+import { DraftEffect, DraftEvent, Keep, Side, emptyDraft } from "../src/Draft.state.ts"
+import type { Draft, Stepped, Waiting } from "../src/Draft.state.ts"
 import { step } from "../src/Draft.rules.ts"
 import { linesShown } from "../src/internal/draftHolds.ts"
 import type { LineShown } from "../src/internal/draftHolds.ts"
@@ -42,7 +42,8 @@ const decide = (rowId: string, decision: O.Option<Decision>) => DraftEvent.Decid
 const answered = (id: number, revision: number) =>
   DraftEvent.SaveAnswered({ id, revision, changed: true, notApplied: [], decidedSince: [] })
 const sends = (stepped: Stepped) => A.filter(stepped.effects, DraftEffect.$is("Send"))
-const sideStart: Omit<Side, "decision"> = {
+const sideStart = Side.make({
+  decision: O.none(),
   madeOn: 3,
   dates: {},
   seen: [O.none()],
@@ -50,8 +51,8 @@ const sideStart: Omit<Side, "decision"> = {
   here: false,
   overtaken: false,
   refused: O.none()
-}
-const closed = (decision: O.Option<Decision>, parts: Omit<Side, "decision">): Side => ({ decision, ...parts })
+})
+const closed = (decision: O.Option<Decision>, parts: Side): Side => Side.make({ ...parts, decision })
 const lineOfA = (sides: ReadonlyArray<Side>): Waiting => ({
   rows: {},
   lines: { a: { sides, theirs: O.none() } },

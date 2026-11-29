@@ -52,12 +52,7 @@ const told = (before: Draft, event: DraftEvent, stepped: Stepped): Stepped => {
   // The person's own press is drawn by the region as she made it; where the screen shows another thing for it (the row
   // went onto a line: somebody decided it since), the region is drawn again from what is shown.
   if (DraftEvent.$is("Decided")(event)) {
-    return sameShown(over(shown(before), event.changes), shown(stepped.draft))
-      ? stepped
-      : {
-          draft: { ...stepped.draft, epoch: stepped.draft.epoch + 1 },
-          effects: [...stepped.effects, DraftEffect.Restart({ announce: false })]
-        }
+    return sameShown(over(shown(before), event.changes), shown(stepped.draft)) ? stepped : redrawn(stepped, false)
   }
   // The draft was let go while nobody looked: the next visit reads it anew, and the region must too. A return inside
   // the idle time would otherwise find the region as it was, over a view that may have changed meanwhile.
@@ -67,15 +62,21 @@ const told = (before: Draft, event: DraftEvent, stepped: Stepped): Stepped => {
       : { draft: stepped.draft, effects: [...stepped.effects, DraftEffect.Restart({ announce: false })] }
   }
   if (Eq.equals(shown(before), shown(stepped.draft))) return stepped
-  // Said as a change on another screen only where it was one: not the person's own pick or press, a save refused, or
-  // accepts taken back (said in their own words).
-  const elsewhere =
-    !DraftEvent.$is("Settled")(event) &&
-    !DraftEvent.$is("ConfirmPressed")(event) &&
-    !DraftEvent.$is("SaveRefused")(event) &&
-    !A.some(stepped.effects, (effect) => DraftEffect.$is("Say")(effect) && Said.$is("AcceptsTakenBack")(effect.what))
-  return {
-    draft: { ...stepped.draft, epoch: stepped.draft.epoch + 1 },
-    effects: [...stepped.effects, DraftEffect.Restart({ announce: elsewhere })]
-  }
+  return redrawn(stepped, changedElsewhere(event, stepped))
 }
+
+/** The region told to start again over a new epoch of the draft, said as a change on another screen or not. */
+const redrawn = (stepped: Stepped, announce: boolean): Stepped => ({
+  draft: { ...stepped.draft, epoch: stepped.draft.epoch + 1 },
+  effects: [...stepped.effects, DraftEffect.Restart({ announce })]
+})
+
+/**
+ * Whether what the screen shows changed on another screen: not the person's own pick or press, a save refused, or
+ * accepts taken back (said in their own words).
+ */
+const changedElsewhere = (event: DraftEvent, stepped: Stepped): boolean =>
+  !DraftEvent.$is("Settled")(event) &&
+  !DraftEvent.$is("ConfirmPressed")(event) &&
+  !DraftEvent.$is("SaveRefused")(event) &&
+  !A.some(stepped.effects, (effect) => DraftEffect.$is("Say")(effect) && Said.$is("AcceptsTakenBack")(effect.what))
