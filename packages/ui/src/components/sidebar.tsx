@@ -1,4 +1,8 @@
-// Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 3); no longer as its registry has it.
+/**
+ * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 3); no longer as its registry has it.
+ *
+ * @packageDocumentation
+ */
 "use client"
 
 import { useAtomMount, useAtomValue } from "@effect/atom-react"

@@ -1,5 +1,9 @@
-// The places in the shell a page puts something of its own, as atoms: set by a ref callback where the shell draws
-// the place, read by the page that portals into it.
+/**
+ * The places in the shell a page puts something of its own, as atoms: set by a ref callback where the shell draws
+ * the place, read by the page that portals into it.
+ *
+ * @packageDocumentation
+ */
 import * as Atom from "effect/reactivity/Atom"
 
 /**

@@ -1,7 +1,11 @@
-// How wide a piece of text is drawn, in pixels, without putting it on the page: a column can then be made wide
-// enough for what it has to show before the table is laid out. Measured on a canvas, which touches no element and
-// forces no layout pass. Until the app's faces have loaded the browser measures its fallback face, which is a
-// little narrower; callers leave a few pixels of room.
+/**
+ * How wide a piece of text is drawn, in pixels, without putting it on the page: a column can then be made wide
+ * enough for what it has to show before the table is laid out. Measured on a canvas, which touches no element and
+ * forces no layout pass. Until the app's faces have loaded the browser measures its fallback face, which is a
+ * little narrower; callers leave a few pixels of room.
+ *
+ * @packageDocumentation
+ */
 
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"

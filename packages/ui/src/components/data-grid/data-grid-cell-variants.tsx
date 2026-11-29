@@ -1,12 +1,16 @@
-// Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 2); no longer as its registry has it.
-// What a cell keeps while it is edited (the typed draft, the files being sent or removed, a drag over it) is an atom of
-// that cell on screen, made for its `useId`; the pause before a long text is saved and the time an error shows are
-// `oneTimer`s (batch 1), cleared when the cell leaves the screen. What upstream did in an effect when the editing
-// started (focus the editor, select its value or put the caret after it, remember the value Escape puts back) is a ref
-// callback, kept by the cell's own atom, that changes exactly when that effect ran again. The handlers are plain
-// functions: every one goes to an element or a Radix part, none to a memo that compares it.
-// The rule this file protects: typing on a focused cell opens its editor and keeps the key that opened it, and what was
-// typed is what is stored (`bun run grid:keys` in apps/inventory types on each editor and reads what is stored).
+/**
+ * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 2); no longer as its registry has it.
+ * What a cell keeps while it is edited (the typed draft, the files being sent or removed, a drag over it) is an atom of
+ * that cell on screen, made for its `useId`; the pause before a long text is saved and the time an error shows are
+ * `oneTimer`s (batch 1), cleared when the cell leaves the screen. What upstream did in an effect when the editing
+ * started (focus the editor, select its value or put the caret after it, remember the value Escape puts back) is a ref
+ * callback, kept by the cell's own atom, that changes exactly when that effect ran again. The handlers are plain
+ * functions: every one goes to an element or a Radix part, none to a memo that compares it.
+ * The rule this file protects: typing on a focused cell opens its editor and keeps the key that opened it, and what was
+ * typed is what is stored (`bun run grid:keys` in apps/inventory types on each editor and reads what is stored).
+ *
+ * @packageDocumentation
+ */
 "use client"
 
 import type { RowData } from "@tanstack/react-table"

@@ -1,4 +1,8 @@
-// Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 1); no longer as its registry has it.
+/**
+ * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 1); no longer as its registry has it.
+ *
+ * @packageDocumentation
+ */
 "use client"
 
 import { type ReactTable, type RowData, Subscribe } from "@tanstack/react-table"

@@ -1,3 +1,10 @@
+/**
+ * A list the page already holds whole (the activity, the people), on the same data table as the Items page: sortable
+ * headings, the column toggle, the one search box and the quick filters. The Items page asks the server for each
+ * page; these lists are small, so the table sorts, filters, searches and pages them here, with its own row models.
+ *
+ * @packageDocumentation
+ */
 import { unsafeAssert } from "@beep/unsafe-assert"
 import * as R from "effect/Record"
 import * as O from "effect/Option"
@@ -21,10 +28,6 @@ import { useDataTable } from "@inventory/ui/hooks/use-data-table"
 import { useAtomValue } from "@effect/atom-react"
 import * as ScopedAtom from "@effect/atom-react/ScopedAtom"
 import { contentWidth, isNarrow } from "@inventory/ui/ContentWidth"
-
-// A list the page already holds whole (the activity, the people), on the same data table as the Items page: sortable
-// headings, the column toggle, the one search box and the quick filters. The Items page asks the server for each
-// page; these lists are small, so the table sorts, filters, searches and pages them here, with its own row models.
 
 /** One column of a held list. The first column is the record's name: semibold, and the card's heading on a phone. */
 export type ListColumn<Row> = {

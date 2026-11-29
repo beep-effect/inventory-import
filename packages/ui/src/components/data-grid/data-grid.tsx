@@ -1,15 +1,19 @@
+/**
+ * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 2); no longer as its registry has it.
+ * The viewport of one grid on screen is one instance, made for its `useId` (`viewportOf`): the insets it measures are
+ * its atom, written by a ResizeObserver it starts from its own ref callbacks; where the last scroll left the rows is
+ * recorded when the row virtualizer reports a change (after the commit a scroll makes); the virtualizers are handed to
+ * the hook's boxes when the grid's element is attached and taken back when it is detached; the columns are measured
+ * again a frame after the table's column state changes, while the element is attached. Each ref callback is made for
+ * the boxes it fills (`gridRefFor`, `footerRefFor`, kept per box), so a draw handed another grid's boxes or another
+ * table attaches the element to them, and the old attachment's cleanup empties only what it filled.
+ *
+ * The rule this file protects: what the rows and the header are given keeps its identity exactly while upstream's
+ * memos did (`keepOne`), so a draw of the viewport draws no row whose props did not change.
+ *
+ * @packageDocumentation
+ */
 "use client"
-// Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 2); no longer as its registry has it.
-// The viewport of one grid on screen is one instance, made for its `useId` (`viewportOf`): the insets it measures are
-// its atom, written by a ResizeObserver it starts from its own ref callbacks; where the last scroll left the rows is
-// recorded when the row virtualizer reports a change (after the commit a scroll makes); the virtualizers are handed to
-// the hook's boxes when the grid's element is attached and taken back when it is detached; the columns are measured
-// again a frame after the table's column state changes, while the element is attached. Each ref callback is made for
-// the boxes it fills (`gridRefFor`, `footerRefFor`, kept per box), so a draw handed another grid's boxes or another
-// table attaches the element to them, and the old attachment's cleanup empties only what it filled.
-//
-// The rule this file protects: what the rows and the header are given keeps its identity exactly while upstream's
-// memos did (`keepOne`), so a draw of the viewport draws no row whose props did not change.
 import { useAtomValue } from "@effect/atom-react"
 import { type Column, flexRender, type HeaderGroup, type RowData, type TableState } from "@tanstack/react-table"
 import { defaultRangeExtractor, type Range, useVirtualizer, type Virtualizer } from "@tanstack/react-virtual"

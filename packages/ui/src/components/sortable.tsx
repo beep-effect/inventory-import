@@ -1,4 +1,8 @@
-// Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 1); no longer as its registry has it.
+/**
+ * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 1); no longer as its registry has it.
+ *
+ * @packageDocumentation
+ */
 "use client"
 
 // Local changes: five places pass an optional prop only when it has a value, which this repo's exact optional

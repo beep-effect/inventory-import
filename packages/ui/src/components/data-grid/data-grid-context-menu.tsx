@@ -1,6 +1,10 @@
-// Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 2); no longer as its registry has it.
-// The menu's handlers were `useCallback`s that nothing compares by identity (they go to Radix's menu items), so they
-// are plain functions; the trigger's style was a memo, and is a plain object.
+/**
+ * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 2); no longer as its registry has it.
+ * The menu's handlers were `useCallback`s that nothing compares by identity (they go to Radix's menu items), so they
+ * are plain functions; the trigger's style was a memo, and is a plain object.
+ *
+ * @packageDocumentation
+ */
 "use client"
 
 import { type ReactTable, type RowData, Subscribe } from "@tanstack/react-table"
