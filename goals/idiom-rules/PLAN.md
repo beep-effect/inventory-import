@@ -61,7 +61,8 @@ Checked: each law's test (`packages/tooling/tool/cli/test/IdiomRules.test.ts`) r
 good one, for each case the acceptance names (a `.length` compared with zero, negated and used as a condition,
 `A.length`, `""`, a `//` header, a missing header in `src`, and a header after `"use client"`), and over a repository
 refuses a file its ledger does not name with the line to write; each law passes over the tree with its ledger. The
-throwaway script that wrote the ledgers ran from the scratchpad and was not committed.
+throwaway script that wrote the ledgers ran from the scratchpad and was not committed. `bun run check` passed (126 of 126 tasks), `bun run docs:check` passed, and `bun run check:full`
+passed (137 of 137 tasks). Not checked: anything on screen, since nothing a person sees changed.
 
 ## What the laws read
 
