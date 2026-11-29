@@ -39,10 +39,13 @@ beforeEach(() => {
 const settle = Effect.sleep("30 millis")
 
 type Refusal = HttpApiError.InternalServerErrorProblem | Forbidden
-interface Rows {
+interface RowServerShape {
+  /** The rows, as the server answers them. */
   readonly rows: Effect.Effect<string, Refusal>
 }
-class RowServer extends Context.Service<RowServer, Rows>()("@inventory/client/test/Connection.atoms.test/RowServer") {}
+class RowServer extends Context.Service<RowServer, RowServerShape>()(
+  "@inventory/client/test/Connection.atoms.test/RowServer"
+) {}
 
 /**
  * A read whose server answers as the test says, followed by what asks it again; `times` counts the requests. With a
@@ -53,14 +56,15 @@ const world = (clock: O.Option<Clock.Clock>) => {
     answer: Effect.succeed("rows"),
     times: 0
   })
-  const layer = Layer.succeed(RowServer, {
-    rows: Effect.suspend(() => {
+  const layer = Layer.sync(RowServer, () => {
+    const rows: RowServerShape["rows"] = Effect.suspend(() => {
       server.current = { ...server.current, times: server.current.times + 1 }
       return O.match(clock, {
         onNone: () => Effect.sleep("1 millis").pipe(Effect.andThen(server.current.answer)),
         onSome: () => server.current.answer
       })
     })
+    return RowServer.of({ rows })
   }).pipe(
     Layer.merge(O.match(clock, { onNone: () => Layer.empty, onSome: (clock) => Layer.succeed(Clock.Clock, clock) }))
   )
@@ -213,10 +217,11 @@ describe("a read that could not be made, on a quiet page", () => {
 
 /** A live read as a model's client gives it: one key's state, pushed for as long as it is open. */
 type WatchError = RpcClientError.RpcClientError | ConsistencyTimeout | Forbidden
-interface Watches {
+interface WatchServerShape {
+  /** One key's total, pushed for as long as it is open. */
   readonly total: (key: string) => Stream.Stream<number, WatchError>
 }
-class WatchServer extends Context.Service<WatchServer, Watches>()(
+class WatchServer extends Context.Service<WatchServer, WatchServerShape>()(
   "@inventory/client/test/Connection.atoms.test/WatchServer"
 ) {}
 
@@ -237,14 +242,15 @@ const watchedWorld = (clock: Clock.Clock, first: Stream.Stream<number, WatchErro
     answer: first,
     times: 0
   })
-  const stub = Layer.succeed(WatchServer, {
-    total: () =>
+  const stub = Layer.sync(WatchServer, () => {
+    const total: WatchServerShape["total"] = () =>
       Stream.unwrap(
         Effect.sync(() => {
           server.current = { ...server.current, times: server.current.times + 1 }
           return server.current.answer
         })
       )
+    return WatchServer.of({ total })
   })
   const atoms = makeModelAtoms(WatchServer, { liveClient: () => stub })
   const total = atoms.watched((api, key: string) => api.total(key))

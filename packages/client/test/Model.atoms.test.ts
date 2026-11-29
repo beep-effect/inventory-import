@@ -67,13 +67,13 @@ interface BumpInput {
 }
 
 /** Every watch a page opens and closes, by whom it was opened for: the member its own client was made for. */
-class Watches extends Context.Service<
-  Watches,
-  {
-    readonly opened: MutableRef.MutableRef<ReadonlyArray<string>>
-    readonly closed: MutableRef.MutableRef<ReadonlyArray<string>>
-  }
->()("@inventory/client/test/Model.atoms.test/Watches") {}
+interface WatchesShape {
+  /** Whom each watch was opened for, in the order they opened. */
+  readonly opened: MutableRef.MutableRef<ReadonlyArray<string>>
+  /** Whom each watch was opened for, in the order they closed. */
+  readonly closed: MutableRef.MutableRef<ReadonlyArray<string>>
+}
+class Watches extends Context.Service<Watches, WatchesShape>()("@inventory/client/test/Model.atoms.test/Watches") {}
 
 /**
  * One member's client of the hosted model, made for each live read: it writes down in the page's `Watches` whom each
@@ -108,9 +108,11 @@ const bumpShown = counting.command<BumpInput>()((api, input, sent) => api.Bump(i
 const total = counting.watched((api, counter: CounterId) => api.CounterTotal.watch(counter))
 
 /** Where the model is served, for a member's socket. */
-class Served extends Context.Service<Served, { readonly url: string }>()(
-  "@inventory/client/test/Model.atoms.test/Served"
-) {}
+interface ServedShape {
+  /** The address the model is served at. */
+  readonly url: string
+}
+class Served extends Context.Service<Served, ServedShape>()("@inventory/client/test/Model.atoms.test/Served") {}
 
 /**
  * The model's live reads over WebSockets, each on a client made for the member with the member's id in its address,
@@ -222,12 +224,12 @@ const page = <R>(clientLayer: Layer.Layer<R>, who: ReturnType<typeof memberOf>, 
  * a live read is made from (the hosted model, and the page's `Watches`, which `opened` and `closed` read).
  */
 const served = (host: Host) => {
-  const opened = MutableRef.make<ReadonlyArray<string>>([])
-  const closed = MutableRef.make<ReadonlyArray<string>>([])
+  const opened: WatchesShape["opened"] = MutableRef.make<ReadonlyArray<string>>([])
+  const closed: WatchesShape["closed"] = MutableRef.make<ReadonlyArray<string>>([])
   const layer = Layer.mergeAll(
     CountingApi.layerClientInProcess.pipe(Layer.provide(Layer.succeedContext(host))),
     Layer.succeedContext(host),
-    Layer.succeed(Watches, { opened, closed })
+    Layer.sync(Watches, () => Watches.of({ opened, closed }))
   )
   return { opened, closed, layer }
 }
@@ -271,7 +273,19 @@ const totalHeld = (host: Host, counter: CounterId, receipt: { readonly stream: s
  * A page of `counter` for Dana, its registry letting an atom nobody reads go 50 ms later, with the counter bumped to 1
  * and shown: what the tests of a watch kept for the same member start from. `leave` is the screen leaving it.
  */
-const lookingAt = Effect.fn("lookingAt")(function* (counter: CounterId) {
+interface LookingAt {
+  readonly client: ReturnType<typeof served>
+  readonly registry: AtomRegistry.AtomRegistry
+  readonly signedIn: ReturnType<typeof page>["signedIn"]
+  readonly leave: () => void
+}
+const lookingAt = Effect.fn("lookingAt")(function* (
+  counter: CounterId
+): Effect.fn.Return<
+  LookingAt,
+  Effect.Error<ReturnType<typeof hosted>> | Cause.NoSuchElementError,
+  Effect.Services<ReturnType<typeof hosted>>
+> {
   // What other tests left held, let go, so the held members read below are this test's only.
   forgetReads()
   const host = yield* hosted(noExpiry.pipe(judging))
@@ -621,13 +635,15 @@ describe("a watched key", () => {
           })
           const server = yield* Layer.build(NodeHttpServer.layerTest)
           yield* HttpServer.serveEffect()(recorded.pipe(Effect.interruptible)).pipe(Effect.provideContext(server))
-          const url = yield* HttpServer.addressFormattedWith(Effect.succeed).pipe(Effect.provideContext(server))
+          const url: ServedShape["url"] = yield* HttpServer.addressFormattedWith(Effect.succeed).pipe(
+            Effect.provideContext(server)
+          )
           const sockets = Layer.merge(modelHttpClient, Socket.layerWebSocketConstructorGlobal)
           // The page's own client, for its commands, is at the address every member shares.
           const clientLayer = Layer.mergeAll(
             CountingApi.layerClientWebSocket(url).pipe(Layer.provide(sockets)),
             sockets,
-            Layer.succeed(Served, { url })
+            Layer.sync(Served, () => Served.of({ url }))
           )
           const { registry } = page(clientLayer, memberOf("mem_dana", "org_prairie"), letGoAtOnce)
           const counter = CounterIds.judged

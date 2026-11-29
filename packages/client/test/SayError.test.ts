@@ -19,6 +19,8 @@ import * as RpcClientError from "effect/rpc/RpcClientError"
 import * as Socket from "effect/socket/Socket"
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer"
 import * as HttpServer from "effect/http/HttpServer"
+import type * as HttpServerError from "effect/http/HttpServerError"
+import type * as Scope from "effect/Scope"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
 import { modelHttpClient } from "@inventory/client/Http"
 
@@ -203,7 +205,20 @@ const noExpiry = O.none<never>()
  * What a model's call fails with when its server answers every request with `status` (a deploy's 503 from the edge,
  * a proxy's 502, a rate limit's 429), sent as the app sends it: over the kit's HTTP client for a model.
  */
-const servedAnswer = Effect.fn("servedAnswer")(function* (status: number) {
+/** What a sent `Bump` answers with when it is accepted: where its events were committed. */
+interface BumpAnswer {
+  readonly reply: void
+  readonly stream: string
+  readonly version: number
+  readonly commits: ReadonlyArray<{ readonly stream: string; readonly version: number }>
+}
+const servedAnswer = Effect.fn("servedAnswer")(function* (
+  status: number
+): Effect.fn.Return<
+  ConsistencyTimeout | RpcClientError.RpcClientError,
+  HttpServerError.ServeError | BumpAnswer,
+  Scope.Scope
+> {
   const server = yield* Layer.build(NodeHttpServer.layerTest)
   const answer = HttpServerResponse.text("error code: 1101", { status })
   yield* HttpServer.serveEffect()(answer.pipe(Effect.succeed)).pipe(Effect.provideContext(server))

@@ -46,10 +46,11 @@ const marcus = someone("mem_marcus", "org_prairie")
 
 const settle = Effect.sleep("10 millis")
 
-interface Server {
+interface SaveServerShape {
+  /** One save, sent as the person who pressed it. */
   readonly save: (what: string) => Effect.Effect<string>
 }
-class SaveServer extends Context.Service<SaveServer, Server>()(
+class SaveServer extends Context.Service<SaveServer, SaveServerShape>()(
   "@inventory/client/test/SignedIn.atoms.test/SaveServer"
 ) {}
 
@@ -58,8 +59,8 @@ const world = () => {
   const who = Atom.make(dana).pipe(Atom.keepAlive)
   const asked = Atom.make(false).pipe(Atom.keepAlive)
   const got: Array<string> = []
-  const layer = Layer.succeed(SaveServer, {
-    save: Effect.fn("SaveServer.save")(
+  const layer = Layer.sync(SaveServer, () => {
+    const save: SaveServerShape["save"] = Effect.fn("SaveServer.save")(
       (what: string) =>
         Effect.sync(() => {
           got.push(what)
@@ -67,6 +68,7 @@ const world = () => {
         }),
       (send) => asPressed(send)
     )
+    return SaveServer.of({ save })
   })
   const save = makeApiAtoms(SaveServer).write<string>()({
     reactivityKeys: O.none()

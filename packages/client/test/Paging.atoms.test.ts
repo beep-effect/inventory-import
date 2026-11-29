@@ -13,10 +13,13 @@ import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { makeApiAtoms, provideApi } from "@inventory/client/Api"
 
-interface Pages {
+interface PageServerShape {
+  /** One page of rows, answered only when the test says so. */
   readonly page: (n: number) => Effect.Effect<ReadonlyArray<string>>
 }
-class PageServer extends Context.Service<PageServer, Pages>()("@inventory/client/test/Paging.atoms.test/PageServer") {}
+class PageServer extends Context.Service<PageServer, PageServerShape>()(
+  "@inventory/client/test/Paging.atoms.test/PageServer"
+) {}
 
 /** Long enough for the registry to run what a write started. */
 const settle = Effect.sleep("10 millis")
@@ -25,13 +28,16 @@ describe("paging", () => {
   it.live("keeps the previous page's rows, waiting, until the next page has come", () =>
     Effect.gen(function* () {
       const answers: Array<Deferred.Deferred<void>> = []
-      const layer = Layer.succeed(PageServer, {
-        page: Effect.fnUntraced(function* (n: number) {
+      const layer = Layer.sync(PageServer, () => {
+        const page: PageServerShape["page"] = Effect.fnUntraced(function* (
+          n: number
+        ): Effect.fn.Return<ReadonlyArray<string>> {
           const answer = Deferred.makeUnsafe<void>()
           answers.push(answer)
           yield* Deferred.await(answer)
           return [`row ${n * 2 + 1}`, `row ${n * 2 + 2}`]
         })
+        return PageServer.of({ page })
       })
       const api = makeApiAtoms(PageServer)
       const page = Atom.make(0)
