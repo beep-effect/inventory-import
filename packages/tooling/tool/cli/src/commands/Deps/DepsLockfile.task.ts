@@ -235,7 +235,14 @@ export const depsLockfile = Effect.fn("DepsLockfile.depsLockfile")(function* ():
     return [LockfileFinding.cases.Behind.make({ changes: changedLines(diff.stdout) })]
   })
 
-  return yield* resolve.pipe(Effect.ensuring(Effect.ignore(repo.remove(copy))))
+  return yield* resolve.pipe(
+    Effect.ensuring(
+      Effect.ignore(repo.remove(copy), {
+        log: "Debug",
+        message: `deps lockfile: the copy in ${lockfileScratch} was not removed; the next run removes it first`
+      })
+    )
+  )
 })
 
 /**
