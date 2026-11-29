@@ -10,17 +10,17 @@ from: explorations/module-taxonomy
 [SPEC](SPEC.md) holds the objective and acceptance. Status is one of `todo`, `doing`, `done`, `closed` (tried, did
 not hold up, with the reason). The packet was written on 2026-11-28 and step 1 built the same day. Steps 16 to 21
 were added on 2026-11-29 with decision 25; they keep the numbers after 15 so no earlier step is renumbered, and step
-15 is still the last one built.
+15 is still the last one built. Step 22 was added the same day with decision 34.
 
 | # | Step | Built on | Needs first | Status |
 | --- | --- | --- | --- | --- |
 | 1 | The uptake goal aligned: its SPEC's constraint, the domain agent's instructions, the domain brief's "Homes" note, the renamed paths rewritten across the inventory | `goals/alchemy-domain-uptake`, `.claude/agents/domain.md`, `explorations/alchemy-domain/BRIEF.md` | nothing | done |
 | 2 | `Allowance` of the usage model in files of its kind; `block-files`' allowance for an inline event or command taken out | `packages/usage/model/src/Allowance/Allowance.aggregate.ts`; module-kinds' steps 8 and 9; `BlockFiles.rules.ts` | nothing | done |
-| 3 | The census: every code file of every package by layer and kind, the `.rules.ts` files read one by one, each unknown ending with its proposal; each kind outside a model with what its files must declare and whether a law can check it (decision 25e); the tests of every package counted, with each that picks a block by name | `scratchpad/experiments/kind-registry/KindRegistry.test.ts`, widened; NET-NEW report in `explorations/module-taxonomy/research/` | nothing | todo |
-| 4 | **Benjamin's**: the new kinds the census asks for, one batch for each family; one rule for each group of `.rules.ts` files; each kind the census would merge or rename (decision 25e) | the census | step 3 | todo |
-| 5 | The registry's layers for every package, a library's layer among them; `block-files` asks every package | `Kinds.schema.ts` (its `Layer`), `BlockFiles.rules.ts` | step 4 for the kinds; the layers can land first with each package's unknown files listed by path | todo |
-| 6 | Kernel and the three drivers renamed | `packages/kernel`, `packages/drivers/*` | step 5 | todo |
-| 7 | Client and review renamed | `packages/client`, `packages/review` | step 5 | todo |
+| 3 | The census: every code file of every package by layer and kind, the `.rules.ts` files read one by one, each unknown ending with its proposal; each kind outside a model with what its files must declare and whether a law can check it (decision 25e); the tests of every package counted, with each that picks a block by name | `scratchpad/experiments/kind-registry/KindRegistry.test.ts`, widened; NET-NEW report in `explorations/module-taxonomy/research/` | nothing | done |
+| 4 | **Benjamin's**: the new kinds the census asks for, one batch for each family; one rule for each group of `.rules.ts` files; each kind the census would merge or rename (decision 25e) | the census | step 3 | done |
+| 5 | The registry's layers for every package, a library's layer among them; `block-files` asks every package | `Kinds.schema.ts` (its `Layer`), `BlockFiles.rules.ts` | step 4 for the kinds; the layers can land first with each package's unknown files listed by path | done |
+| 6 | Kernel and the three drivers renamed | `packages/kernel`, `packages/drivers/*` | step 5 | done |
+| 7 | Client and review renamed | `packages/client`, `packages/review` | step 5 | done |
 | 8 | Infra, ontology and the CLI renamed | `packages/infra`, `packages/ontology`, `packages/tooling/tool/cli` | step 5 | todo |
 | 9 | The two apps' files given endings | `apps/inventory/src`, `apps/model/src` | step 5; no uptake branch open on the app | todo |
 | 10 | Foundation and `ui`: a file is named for its module or carries a kind; an ending the registry does not know is renamed | `packages/foundation/*`, `packages/ui` | step 5 | todo |
@@ -28,13 +28,14 @@ were added on 2026-11-29 with decision 25; they keep the numbers after 15 so no 
 | 12 | The other `.rules.ts` files renamed by their group's rule | 41 of the CLI, 9 elsewhere | step 4; step 8 for the CLI | todo |
 | 13 | `.value.ts` as a kind of a model and a contract, always in a `values/` folder (decision 25a), a module's or the model's own; `.id.ts` held to one id; the models' `turbo.json` inputs read the ending | `Kinds.schema.ts` (its `schema` row says "value schemas" today), `BlockFiles.rules.ts` (`foldered` knows two folders), `packages/*/model/turbo.json` | [research 01](../../explorations/module-taxonomy/research/01-the-values-of-the-models.md) | todo |
 | 14 | The models' values and ids in files of their kind: each value a second file reads, one to a file; a single-reader value and a record of fields stay (decision 23) | the 66 values of `packages/catalog/model`, `packages/access/model` and `packages/usage/model` in research 01; `Review/Change.schema.ts` first, until no file of `Import/`, `Row/` or `Group/` imports `Review/` (decision 25d) | step 13; step 11 for a value that sits in a `.rules.ts` file | todo |
-| 15 | The registry names no file by its path; `docs/architecture.md`, `docs/laws.md` and `docs/kit.md` say the layout as it is | the docs' "Layout" and "What the type-check enforces" | steps 6 to 14 and 16 to 20 | todo |
+| 15 | The registry names no file by its path; `docs/architecture.md`, `docs/laws.md` and `docs/kit.md` say the layout as it is | the docs' "Layout" and "What the type-check enforces" | steps 6 to 14, 16 to 20 and 22 | todo |
 | 16 | A kind's folder whatever the count (decision 25a): `block-files`' count replaced by the folder; `Review/`'s four commands, `Row/`'s and `Group/`'s events with their unions and usage's `Allowance` moved, each model's lock unchanged | `BlockFiles.rules.ts` (`foldered`); module-kinds' step 5 | step 2 for `Allowance` | todo |
 | 17 | The experiment: a pattern export key per kind on a copy of the catalog's model and contract, read by the type-check, Vite, the Worker's build, Verify, the docs check and the app's two `.mjs` scripts; a NET-NEW report in `explorations/module-taxonomy/research/` | `scratchpad/experiments/kind-registry` (its resolving of an import through `exports`) | nothing | todo |
 | 18 | The three models and the three contracts export by a pattern for each kind; every import of them rewritten; a law refuses a key that names one file | 113 keys (58, 21, 15, 7, 9, 3) and their imports; `Kinds.schema.ts` (which kinds a layer opens) | step 17, and **Benjamin's** word if a tool did not resolve the key; steps 11, 14 and 16, so each import is rewritten once | todo |
 | 19 | The contracts' values and ids in files of their kind, as step 14 did the models' | the 87 values of the three contracts in research 01 | steps 13 and 18 | todo |
 | 20 | `laws block-files` reads a model's tests: a block is read as a namespace there too (decision 25f) | `BlockFiles.rules.ts`; the census' count | step 3 | todo |
 | 21 | An upstream note for patch `04` and one for patch `05`, listed in `docs/index.md`. Sending either is **Benjamin's** | `docs/upstream-prover-schema-guards.md`, the third patch's note; `packages/patches/alchemy-domain` | nothing | todo |
+| 22 | The web layer's `machine`, `controller` and `keys` files renamed and the three rows taken out (decision 34); the client's `SayError.controller.ts` goes with step 7 | 3 `.machine.ts`, 2 `.controller.ts` and 1 `.keys.ts` of `packages/catalog/web`, 1 `.keys.ts` of `packages/access/web`, with their tests | step 5 | todo |
 
 Steps 3, 17 and 21 need nothing and can run side by side. Steps 6 to 10 are one pull request each and touch no
 file in common.
@@ -90,9 +91,100 @@ file in common.
 - **The lock**: `bun run --cwd packages/usage/model verify` passes, under `CI=1` and without it, and
   `git diff --stat origin/main -- packages/usage/model/test/Usage.lock.json` prints nothing.
 
+## Choices made in step 3
+
+- **The census is [research 02](../../explorations/module-taxonomy/research/02-the-census.md)**, counted at
+  `760ef4d8` by a script over `git ls-files` with the registry's own pattern for an ending. The experiment's
+  `KindRegistry.test.ts` was not widened: it asks the four layers of a context, and the count needed every package
+  before any layer exists for it. Neither script is kept.
+- **1,118 code files in 31 packages**: 707 under `src`, 320 tests, 91 others. Of the 707, 109 are under `internal/`,
+  232 have no ending (164 of them a library's) and 52 have one of 19 endings the registry does not know.
+- **The 74 `.rules.ts` files were read by a second model** (Codex, `gpt-6.2-sol`), one by one, and its reading held
+  against the files for fourteen of them. They fall in three groups: 26 checks of the CLI, 14 files that are what a
+  command of the CLI does, and 34 of functions that ask for no service.
+- **A proposal is written beside every unknown ending and every file with no ending outside a library**: eight new
+  rows asked for by an ending in use (`component`, `errors`, `service`, `stack`, `browser`, `vocab`, `data`, `hook`),
+  two more by the apps' files (`layer`, `main`), and eleven endings renamed to a row the registry has or to a
+  module's name. Each new row is step 4's.
+- **Found beside the count, and put to step 4 with it**: six `index.ts` barrels nothing imports; 56 vendored files of
+  foundation, five with an ending the registry lacks, that cannot be renamed here; the CLI's 15 `.command.ts` files,
+  which are CLI commands and no `Domain.Command`; and seven more known endings whose files hold another thing.
+- **`scratchpad/` is not counted.**
+- **Widened for decision 25**, which reached main after the census was written: each kind outside a model with
+  what its files must declare and whether a law can check it (three have nothing of their own: `machine`,
+  `controller`, `keys`), and every import of the 379 test files read for a block picked by name (none).
+
+## Choices made in step 5
+
+- **Thirteen layers.** The four of a context, and `kernel`, `driver`, `client`, `review`, `infra`, `ontology`,
+  `tool`, `app` and `library`. A package's layer is read by `layerOf`: an app by its folder, then the `beep.layer` its
+  manifest says, then its family's. `packages/review` and `packages/ui` share a family, so each says its own
+  (`review`, `library`). Foundation's manifests are vendored and could not carry a new key; their family is enough.
+- **Twelve new rows, 63 in all**: the ten of decisions 26 to 28 (`service`, `errors`, `stack`, `browser`, `hook`,
+  `data`, `component`, `vocab`, `layer`, `main`) and `check` and `task` of decisions 30 and 31, which no file has yet.
+  Each is held by the layers whose files asked for it. `.hooks` is in `renamed`, to `.hook`.
+- **Who imports a new row is everyone.** `boundaries` asks the kind of a file only when it is a context's, and no
+  context's layer holds a new row, so the column is read by nothing for them.
+- **A row can say what its ending means in another layer** (`elsewhere`, a new field of `Kind`): `command` in a tool
+  is a command of the terminal (decision 27), and `middleware` in the kernel is an `HttpApiMiddleware`. The second is
+  the agent's placement: the kernel's two files are middleware, of the other library.
+- **Existing rows are widened only to what a package holds today or was placed to hold by research 02**: `schema` and
+  `rules` by every layer but a context's host and web; `id` and `port` by the kernel; `atoms` by the client, the
+  review kit, an app and a library; `runtime` and `controller` by the client; `test-layer` by a driver; `contract`,
+  `handlers`, `route`, `config`, `host`, `screen` and `runtime` by an app.
+- **A package outside a context is asked its endings alone.** Its files are not parsed for blocks or for an import
+  that picks `Event` by name. A library's files are read for their first line: one that opens
+  `// Vendored from beep-effect` is not asked (decision 29), 51 files today.
+- **89 files wait, listed by path in the registry** (`waiting`) with the step that clears each: 10 for step 6, 2 for
+  step 7, 14 for step 8, the apps' 54 for step 9 and 9 for step 10. A path listed there with no file in a package that
+  was read is refused, so a step that renames a file takes its line out. That refusal has no test: the table is gone
+  at step 15.
+- **Not waiting, and still to be read by their steps**: the 40 `.rules.ts` files of the CLI that become `.check.ts`
+  and `.task.ts` (held as `rules` until step 12), `client`'s `Early.runtime.ts` and `SayError.controller.ts`, and
+  `catalog/web`'s `Upload.machine.ts`, each held by an ending research 02 says holds another thing.
+- **`laws block-files` reads 712 files in 31 packages**, where it read 228 in 10.
+
+## Choices made in step 6
+
+- **Two files renamed.** `packages/kernel/src/Terms.pointer.ts` is `Terms.rules.ts` (five typed helpers bound to the
+  kernel's vocabulary, functions that ask for no service; research 02 proposed the stem `TermMarks`, and `Terms`
+  stays so the file sits beside `Terms.vocab.ts`). `packages/drivers/better-auth/src/BetterAuth.hooks.ts` is
+  `BetterAuth.hook.ts`. Their export keys, `./TermsPointer` and `./Hooks`, name the same things (decision 5).
+  `laws ontology-terms` and the Promises ledger name the new paths.
+- **Four barrels removed** (decision 33): `src/index.ts` of the kernel and the three drivers, with each `"."` key.
+- **The kernel's `Actor.context.ts` and `Agent.context.ts` keep their ending.** Research 02 listed them as a known
+  ending that holds another thing: a `Context.Service`, no `Domain.RequestContext`. Read whole, each is what a
+  model's `Actor.context.ts` wraps, the actor or the agent a request carries. The `context` row is held by the kernel
+  and says so (`elsewhere`). The agent's placement, his to overturn; the other way is `.service.ts`, two renames and
+  no importer changed, since both are read by export key.
+- **The drivers' `BetterAuth.config.ts` and `OpenRouter.config.ts` keep theirs too.** Each declares the settings its
+  driver is made with as schemas, which a host fills from its Effect Config. The `config` row is held by a driver and
+  says so. The other way is `<Driver>Settings.schema.ts`.
+- **The inventory of the uptake goal** names the two new paths (9 lines), as step 1 did for module-kinds' renames.
+  Research reports are left as they were written.
+- **Not looked at on screen**: no file of `packages/catalog`, `packages/client` or an app was renamed.
+
+## Choices made in step 7
+
+- **Four files renamed.** Review's `ReviewRegion.types.ts` is `ReviewRegion.schema.ts` (26 schemas and their types)
+  and `ReviewWords.words.ts` is `ReviewWords.data.ts`. The client's `Early.runtime.ts` is `Early.browser.ts` (a
+  page's early requests; it builds no runtime) and `SayError.controller.ts` is `SayError.rules.ts` (decision 34b).
+  The four export keys (`./ReviewTypes`, `./ReviewWords`, `./Early`, `./SayError`) name the same things.
+- **The `controller` row is no longer held by the client.** The row itself goes at step 22, with the two files of
+  `catalog/web`.
+- **`ApiRuntime.runtime.ts` and `Http.runtime.ts` keep their ending**: what every context's runtime is built on,
+  as the `runtime` row says for the client.
+- **The Promises ledger, `docs/architecture.md`, `docs/ui.md`, the domain agent and the uptake goal's inventory and
+  plan** name the new paths. Older goals' packets and research reports are left as written.
+- **Seen on screen**, in this branch's worktree on a fresh database (`bun run dev -- --port 5174`): clicked "Use
+  items_messy.csv"; Review read Ready 155, Needs a decision 24, Cannot import 21, All 200; clicked "Import 155, skip
+  45", then "Import 155 items" in the dialog; Result read "Imported 155, Not imported 45, Already there 0, All 200";
+  the Items page read "155 items".
+
 ## Benjamin's
 
-- Step 4, when the census is in.
+- Step 4 was answered on 2026-11-29: decisions 26 to 33, and 34 for the three kinds decision 25e found
+  ([DECISIONS](../../explorations/module-taxonomy/DECISIONS.md)), the recommended option in each.
 - Step 18's go-ahead, if step 17 finds a tool that does not resolve a pattern key. Where every tool does, the
   step goes ahead on decision 25b.
 - Sending the upstream notes of step 21 to the library's authors.
@@ -110,10 +202,10 @@ file in common.
 
 ## What the first count left unchecked
 
-- The table in the SPEC was counted by file name alone. It does not say whether a file with an ending declares what
-  the ending says; the census does.
-- `packages/patches` and the tests of every package were not counted; the laws do not read tests today. Step 3
-  counts the tests and step 20 puts a model's under `block-files`.
+- The table in the SPEC was counted by file name alone. The census replaced it on 2026-11-29: its "A known ending
+  that holds another thing" lists the files whose ending says one thing and whose text another.
+- `packages/patches` and the tests of every package are counted in the census; the laws do not read tests today,
+  and step 20 puts a model's under `block-files`.
 
 ## What decision 25 left unchecked
 
@@ -121,4 +213,5 @@ file in common.
   works.
 - A pattern key opens every file of a kind, where a hand-written key opened one. Which files that newly opens, and
   whether any should be closed by moving it under `internal/`, is for step 18 to list before it rewrites a key.
-- The count of tests that pick a block by name was one `grep` for a one-line import, and found none.
+- The count of tests that pick a block by name was one `grep` for a one-line import, and found none. The census
+  read every import of every test file, across lines: still none.

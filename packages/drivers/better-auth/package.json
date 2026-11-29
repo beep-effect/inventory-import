@@ -8,7 +8,6 @@
   "sideEffects": [],
   "exports": {
     "./package.json": "./package.json",
-    ".": "./src/index.ts",
     "./BetterAuth": "./src/BetterAuth.service.ts",
     "./BetterAuthSession": "./src/BetterAuth.schema.ts",
     "./BetterAuthConfig": "./src/BetterAuth.config.ts",
@@ -16,7 +15,7 @@
     "./BetterAuthTest": "./src/BetterAuth.test-layer.ts",
     "./Client": "./src/BetterAuthClient.service.ts",
     "./ClientSchema": "./src/BetterAuthClient.schema.ts",
-    "./Hooks": "./src/BetterAuth.hooks.ts"
+    "./Hooks": "./src/BetterAuth.hook.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",

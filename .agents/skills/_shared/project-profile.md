@@ -92,7 +92,7 @@ Beware: `gist:Account` is an agreement with a balance, not the Sutton Account (d
 - Built, the thin thread and the party slice:
   - The vocabulary module `packages/kernel/src/Terms.vocab.ts` (17 classes, 62 properties, 9 schemes, 28 concepts:
     the thread's 22 terms and the party slice's) and
-    its helpers `packages/kernel/src/Terms.pointer.ts`. `@beep/vocabulary` is `packages/foundation/modeling/vocabulary`.
+    its helpers `packages/kernel/src/Terms.rules.ts`. `@beep/vocabulary` is `packages/foundation/modeling/vocabulary`.
   - The projector and the gates are `packages/ontology` (`@inventory/ontology`). `bun run ontology:write` writes
     `packages/ontology/generated/inventory.owl.ttl`, `inventory.skos.ttl` and `generated/fixtures/CQ-P06.graph.ttl`.
   - CQ-P06 and CQ-P11 run in `packages/ontology/test/Questions.test.ts` (Oxigraph). Their queries are in

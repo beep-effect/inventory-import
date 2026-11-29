@@ -138,7 +138,7 @@ whole, and then becomes an `importDraft` with the same id.
 ## 2. One row through the import
 
 From `packages/catalog/model/src/Review/Review.rules.ts` (`RowOutcome`, `Proposal.confidence`, `RowDecision`), `packages/catalog/host/src/ImportStore.adapter.ts` and the
-words in `packages/review/src/ReviewWords.words.ts` and `packages/catalog/web/src/internal/format.tsx`.
+words in `packages/review/src/ReviewWords.data.ts` and `packages/catalog/web/src/internal/format.tsx`.
 
 ```mermaid
 stateDiagram-v2
@@ -348,7 +348,7 @@ packages/usage/          The usage context (the day's model calls), as two packa
                         mutants, hosted by apps/model).
 packages/kernel/, packages/drivers/   @inventory/kernel and the @beep drivers (d1, better-auth, openrouter). The kernel
                         also holds the ERP vocabulary (`Terms.vocab.ts`: the one place a term's facts are written) and
-                        the typed helpers a record is marked with (`Terms.pointer.ts`, `@inventory/kernel/TermsPointer`).
+                        the typed helpers a record is marked with (`Terms.rules.ts`, `@inventory/kernel/TermsPointer`).
 packages/ontology/       @inventory/ontology: what is made from the vocabulary and what checks it. The projector and the
                         writer (generated/ holds the OWL and SKOS Turtle, never edited by hand: `bun run
                         ontology:write`), the lift of a record to triples, the competency questions and their fixtures,

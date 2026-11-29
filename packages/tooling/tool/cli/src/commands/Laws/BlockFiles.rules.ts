@@ -48,6 +48,12 @@
  * that says what another kind says (`.store.ts`, a port's) and a kind of another layer are each refused. A host's and
  * a web's files are asked their ending and their imports only.
  *
+ * Every other package has a layer too (`layerOf`; goals/module-kinds-everywhere, step 5): the kernel, a driver, the
+ * client, the review kit, the infrastructure, the ontology, a tool, an app, a library. Its files are asked their
+ * ending alone. A library's file with no ending is named for its module and is held, and one vendored from
+ * beep-effect is not asked. A file that waits for the step that renames it is listed by its path in the registry
+ * (`waiting`), and a path listed there with no file is refused.
+ *
  * A file whose ending is an event's or a command's is read as a namespace named for its stem (explorations/
  * module-taxonomy, decision 2), so three things hold of it: its block's tag is the file's stem, the block is exported
  * as `Event` or `Command`, and in a model `evolve` or `decide` is exported beside it; and no file of the four layers
@@ -80,7 +86,7 @@ import * as Str from "effect/String"
 import { Repo } from "../../Repo.service.ts"
 import { err, type Line, out } from "../../Report.schema.ts"
 import { type BlockAt, type BlocksRead, readBlocks } from "./internal/blocksCode.ts"
-import { endingOf, kinds, Layer, place, Placement } from "./Kinds.schema.ts"
+import { endingOf, isVendored, kinds, type Layer, layerOf, place, Placement, waiting } from "./Kinds.schema.ts"
 
 const $I = $RepoCliId.create("commands/Laws/BlockFiles.rules")
 
@@ -92,7 +98,7 @@ const $I = $RepoCliId.create("commands/Laws/BlockFiles.rules")
 export const BlockFilesFinding = S.TaggedUnion({
   Held: {
     files: S.Int.pipe(S.annotateKey({ description: "How many files were read" })),
-    packages: S.Int.pipe(S.annotateKey({ description: "How many packages of a context they are in" }))
+    packages: S.Int.pipe(S.annotateKey({ description: "How many packages they are in" }))
   },
   Refused: {},
   Misplaced: {
@@ -144,7 +150,7 @@ export type BlockFilesFinding = typeof BlockFilesFinding.Type
 export const blockFilesSentence: (finding: BlockFilesFinding) => Line = BlockFilesFinding.match({
   Held: ({ files, packages }) =>
     out(
-      `block-files:check OK  ${plural(files, "file", "files")} in ${plural(packages, "package of a context", "packages of a context")}, each ending a kind its layer holds and each block in the file its ending names`
+      `block-files:check OK  ${plural(files, "file", "files")} in ${plural(packages, "package", "packages")}, each ending a kind its layer holds and each block in the file its ending names`
     ),
   Refused: () =>
     err(
@@ -311,6 +317,21 @@ const renameTo = (
 /** The package of a context that holds a kind, as a refusal names it: "the model", "the contract or the model". */
 const holders = (heldBy: ReadonlyArray<Layer>): string => `the ${A.join(heldBy, " or the ")}`
 
+/** The four layers of a context, whose refusal names the package of the context a file moves to. */
+const inContext: ReadonlyArray<Layer> = ["contract", "model", "host", "web"]
+
+/** A layer as a refusal names it: "a model", "an app", "the kernel". */
+const a = (layer: Layer): string =>
+  layer === "kernel" || layer === "client" || layer === "ontology"
+    ? `the ${layer}`
+    : layer === "review"
+      ? "the review kit"
+      : layer === "infra"
+        ? "the infrastructure"
+        : layer === "app"
+          ? "an app"
+          : `a ${layer}`
+
 /** What the registry refuses of a file's ending in its layer, when it refuses anything. */
 const unkind = (file: string, layer: Layer): O.Option<BlockFilesFinding> => {
   const extension = extensionOf(file)
@@ -321,23 +342,27 @@ const unkind = (file: string, layer: Layer): O.Option<BlockFilesFinding> => {
     NoEnding: () =>
       refused(
         "has no ending, so nothing says what kind of file it is",
-        `name it ${stemOf(file)}.<kind>.${extension}, with a kind the registry holds for a ${layer} (Kinds.schema.ts)`
+        `name it ${stemOf(file)}.<kind>.${extension}, with a kind the registry holds for ${a(layer)} (Kinds.schema.ts)`
       ),
     Unknown: ({ ending }) =>
       refused(
         `ends .${ending}.${extension}, which is no kind in the registry`,
-        `give it the ending of a kind a ${layer} holds, or add the kind to the registry (Kinds.schema.ts)`
+        `give it the ending of a kind ${a(layer)} holds, or add the kind to the registry (Kinds.schema.ts)`
       ),
     Renamed: ({ ending, to }) =>
       refused(
         `ends .${ending}.${extension}, which says what .${to}.${extension} says`,
         `rename it to ${stemOf(file)}.${to}.${extension}`
       ),
-    WrongLayer: ({ ending, heldBy }) =>
-      refused(
-        `ends .${ending}.${extension}, a kind a ${layer} does not hold`,
-        `move it to ${holders(heldBy)} package of its context, or give it the ending of what it is`
+    WrongLayer: ({ ending, heldBy }) => {
+      const ofContext = A.filter(heldBy, (holder) => A.contains(inContext, holder))
+      return refused(
+        `ends .${ending}.${extension}, a kind ${a(layer)} does not hold`,
+        A.contains(inContext, layer) && A.isArrayNonEmpty(ofContext)
+          ? `move it to ${holders(ofContext)} package of its context, or give it the ending of what it is`
+          : `give it the ending of what it is: the registry holds .${ending}.${extension} for ${A.join(A.map(heldBy, a), ", ")} (Kinds.schema.ts)`
       )
+    }
   })
 }
 
@@ -629,10 +654,17 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* () {
   const repo = yield* Repo
   const all = yield* repo.workspaces
   const layered = A.filterMap(all, (workspace) =>
-    O.match(S.decodeUnknownOption(Layer)(workspace.manifest.beep?.layer), {
-      onNone: () => Result.failVoid,
-      onSome: (layer) => Result.succeed({ dir: workspace.dir, layer, model: layer === "model" })
-    })
+    O.match(
+      layerOf({
+        dir: repo.relative(workspace.dir, repo.root),
+        family: workspace.manifest.beep?.family,
+        layer: workspace.manifest.beep?.layer
+      }),
+      {
+        onNone: () => Result.failVoid,
+        onSome: (layer) => Result.succeed({ dir: workspace.dir, layer, model: layer === "model" })
+      }
+    )
   )
   const perPackage = yield* Effect.forEach(
     layered,
@@ -641,6 +673,24 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* () {
       const everything = yield* repo.files(src)
       // In the order of their paths, so the refusals come out the same on every machine.
       const files = A.sort(A.filter(everything, isCode), Order.String)
+      // A package outside a context declares no block of a model and reads none by a role's name: its files are
+      // asked their endings alone. A library's are read for their first line, since a vendored file is not asked.
+      if (!A.contains(inContext, workspace.layer)) {
+        const asked = yield* Effect.forEach(
+          files,
+          Effect.fnUntraced(function* (path) {
+            const file = repo.relative(path, repo.root)
+            const source = workspace.layer === "library" ? yield* repo.text(path) : ""
+            return { file, findings: isVendored(source) ? [] : O.toArray(unkind(file, workspace.layer)) }
+          }),
+          { concurrency: 1 }
+        )
+        return {
+          files: files.length,
+          seen: A.map(asked, (one) => one.file),
+          findings: A.flatMap(asked, (one) => one.findings)
+        }
+      }
       // A host's and a web's files declare no block of a model: their endings and their imports are asked.
       const declares = workspace.layer === "model" || workspace.layer === "contract"
       const read = yield* Effect.forEach(
@@ -688,11 +738,31 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* () {
       })
       const relative = A.map(read, (one) => one.file)
       const folds = declares ? foldered(relative, (file) => repo.dirname(file)) : []
-      return { files: files.length, findings: A.appendAll(A.flatten(findings), folds) }
+      return { files: files.length, seen: relative, findings: A.appendAll(A.flatten(findings), folds) }
     }),
     { concurrency: 1 }
   )
-  const problems = A.flatMap(perPackage, (one) => one.findings)
+  // A file that waits is named by its path: once it is renamed or gone from a package that was read, its line of the
+  // registry says nothing.
+  const seen = A.flatMap(perPackage, (one) => one.seen)
+  const stale = A.map(
+    A.filter(
+      A.sort(R.keys(waiting), Order.String),
+      (file) =>
+        !A.contains(seen, file) &&
+        A.some(layered, (workspace) => Str.startsWith(`${repo.relative(workspace.dir, repo.root)}/`)(file))
+    ),
+    (file) =>
+      BlockFilesFinding.cases.Unkind.make({
+        file,
+        says: "waits in the registry for the step that renames it, and is not there",
+        write: "take its line out of `waiting` (Kinds.schema.ts)"
+      })
+  )
+  const problems = A.appendAll(
+    A.flatMap(perPackage, (one) => one.findings),
+    stale
+  )
   return A.isArrayNonEmpty(problems)
     ? A.prepend<BlockFilesFinding, BlockFilesFinding>(problems, BlockFilesFinding.cases.Refused.make({}))
     : A.of<BlockFilesFinding>(

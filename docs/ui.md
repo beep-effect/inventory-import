@@ -36,7 +36,7 @@ only where it means something.
   "Not set" in muted text. Never show "null", "N/A" or "-".
 - **Status** is words plus colour, never colour alone: `StatusPill`, mapped once: Ready `info`, Needs a decision
   `warning`, Cannot import `danger`, Imported `success`, Already there `neutral`, Draft `outline`. The words are each set once: the review region's defaults (Needs you, Can't fix
-  here, Ready, Left out, All, Already there, …) in `defaultReviewWords` (`packages/review/src/ReviewWords.words.ts`), passed as
+  here, Ready, Left out, All, Already there, …) in `defaultReviewWords` (`packages/review/src/ReviewWords.data.ts`), passed as
   `words` on the region, and the import's (Created, Already there, Not imported, Taken back, All) in `importWords`
   (`packages/catalog/web/src/internal/format.tsx`): change them there, and nowhere else.
 - **An import reads as steps**, and the app's already does (`packages/catalog/web/src/ImportPage.screen.tsx`): Upload, Match (our field

@@ -6,7 +6,7 @@
 import * as S from "effect/Schema"
 import { $KernelId } from "./internal/identity.ts"
 import { hasRole, Role } from "./Role.schema.ts"
-import { aboutClass, aboutProperty } from "./Terms.pointer.ts"
+import { aboutClass, aboutProperty } from "./Terms.rules.ts"
 import { DisplayName } from "./Text.schema.ts"
 
 const $I = $KernelId.create("AgentRun")
