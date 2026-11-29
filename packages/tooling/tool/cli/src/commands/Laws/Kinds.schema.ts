@@ -4,7 +4,8 @@
  * declares that block and what else its file may hold (goals/module-kinds, step 1; explorations/module-taxonomy,
  * decisions 3 and 4).
  *
- * One record by ending. `laws block-files` reads every ending and layer from it. An ending that says what another
+ * One record by ending. `laws block-files` reads every ending and layer from it, and `laws boundaries` reads who
+ * imports a kind, of each import of a context's package. An ending that says what another
  * kind says is listed under `renamed`, so the refusal names the ending to write. The packages outside a context
  * (the kernel, the drivers, the client, the app) have no row: they have not been counted.
  *

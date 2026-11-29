@@ -54,11 +54,11 @@ what it did before.
   This goal moves and renames what exists (decision 19).
 - **Remodelling access.** `packages/access/model` has no aggregate; its rules, ports and handlers become aggregates
   and decisions under the uptake goal's move 6, in the new homes. Here they are only classified and renamed.
-- **Export keys outside a model and a contract.** Decision 24b gives those six packages a pattern key for each
+- **Export keys outside a model and a contract.** Decision 25b gives those six packages a pattern key for each
   kind; every other package's keys stay as they are.
 - **`laws boundaries` reading the registry.** That is [module-kinds](../module-kinds/PLAN.md)'s step 4; this goal
   gives it the layers to read.
-- **Removing patches `04` and `05`.** This goal writes the note that asks upstream for each (decision 24c); the
+- **Removing patches `04` and `05`.** This goal writes the note that asks upstream for each (decision 25c); the
   patches stay until the library carries them.
 
 ## Constraints
@@ -66,18 +66,18 @@ what it did before.
 - **A file under `internal/` is its package's own and is not asked**, as the registry has it today
   (`Kinds.schema.ts`, "A file under `internal/` is its package's own and is not asked"): no ending is required of
   it and the laws do not place it. The census still lists each one, so what hides there is counted.
-- **Answered decisions bind**: 1 to 13 as module-kinds built them, 14 to 23 as answered on 2026-11-28, and 24 of
-  2026-11-29, which replaces 5, 8a and 8c and answers 23b. Where an entry
+- **Answered decisions bind**: 1 to 13 as module-kinds built them, 14 to 23 as answered on 2026-11-28, 24 of 2026-11-29, and 25 of
+  the same day, which replaces 5, 8a and 8c and answers 23b. Where an entry
   says the agent placed it, the call is his to overturn.
 - **No model's lock changes.** `packages/catalog/model/test/Catalog.lock.json` and
   `packages/usage/model/test/Usage.lock.json` are byte for byte the same after every step. A run that needs
   `UPDATE_VERIFY_LOCK=1` is a failed step, and is put back.
 - **A rename to a kind the registry already has goes ahead; a new kind is his** (decision 17). The census proposes
   each with its count and one example, and new kinds reach him in one batch for each family of packages.
-- **No export key changes before the experiment has proved a pattern key** (decision 24b) on a copy of the
+- **No export key changes before the experiment has proved a pattern key** (decision 25b) on a copy of the
   catalog's model and contract: the type-check, Vite, the Worker's build, Verify, the docs check and the app's two
   `.mjs` scripts. One that does not resolve it is his to hear before a key changes.
-- **A kind earns its row** (decision 24e): a kind of the registry says what its files must declare, in words a law
+- **A kind earns its row** (decision 25e): a kind of the registry says what its files must declare, in words a law
   could check. The census proposes a merge or a rename for one that cannot; the merge is his.
 - **A `.rules.ts` file is renamed only after its group's rule is his** (decision 16): one rule for one kind of file,
   with its count and one example.
@@ -134,7 +134,7 @@ what it did before.
 ## Decisions
 
 - 2026-11-28: "New goal, same exploration". This packet, with module-kinds closing on its own step 4.
-- Decision 24 (a kind's folder whatever the count, a pattern export key per kind, and four changes more): the same
+- Decision 25 (a kind's folder whatever the count, a pattern export key per kind, and four changes more): the same
   file, 2026-11-29.
 - Decisions 22 and 23 (a value's ending, its folder, and what the count changed): the same file, 2026-11-28.
 - Decisions 14 to 21: [DECISIONS](../../explorations/module-taxonomy/DECISIONS.md), 2026-11-28.

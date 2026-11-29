@@ -51,9 +51,9 @@ Scope, not time. In:
 - Each rule of a step to `<Noun>.transition.ts`, listed by name, behind the repository's patch to the lock; each
   tagged union to `<Union>.union.ts`; a state's cases as branded classes with starting values on their fields,
   behind the patch to the prover (decision 12).
-- A folder for a module's commands and one for its events, whatever their count (decision 24a, which replaced
+- A folder for a module's commands and one for its events, whatever their count (decision 25a, which replaced
   decision 8's "more than five").
-- A pattern key per kind in a model's and a contract's `exports`, once an experiment has proved it (decision 24b).
+- A pattern key per kind in a model's and a contract's `exports`, once an experiment has proved it (decision 25b).
 - `.event.ts`, `.state.ts`, `.transition.ts` and `.union.ts` as kinds of the registry, with the kinds decisions 9 to
   11 add (`.sealed.ts`, `.host.ts`, `.cron.ts`, `.singleton.ts`, and a surface's `.http.ts`, `.cli.ts`,
   `.toolkit.ts`, `.mcp.ts`), and the model's mutants that name a moved line written again (60 name
@@ -112,7 +112,7 @@ system's) is a file with its tag for a stem, `SuggesterUnavailable.rejection.ts`
 helper through the state's namespace (`RowState.holdsThisAct`), while a rule's text calls one bare, by a named
 import, because the lock holds the text.
 
-**Folders (decisions 8 and 24a).** A module's commands sit in `commands/`, its events in `events/` and its values
+**Folders (decisions 8 and 25a).** A module's commands sit in `commands/`, its events in `events/` and its values
 and ids in `values/`, whatever their count, each folder named for the kind's plural with its union beside the files
 it joins: `Import/commands/` (seven commands and `ImportCommand.union.ts`) and `Import/events/` (nine events and
 `ImportEvent.union.ts`). Until `module-kinds-everywhere` moves them, `Row/`, `Group/` and `Review/` are flat, as
@@ -196,7 +196,7 @@ its home here (decision 9c). Its `NOTE.md` says what each needed and what Verify
   through `./ImportAggregate` needs an entry of its own and a namespace import there. Eight files import one of the
   import's events or commands by name today: four of the model's source, three of its tests and one test of
   `catalog/web`. The experiment rewrote the four. A new file gets an entry only when another package imports it;
-  where two such files share a stem, how their keys differ was not decided (decision 5 left the keys as they were; decision 24b gives each kind a
+  where two such files share a stem, how their keys differ was not decided (decision 5 left the keys as they were; decision 25b gives each kind a
   pattern key, so a key is the file's path and kind and no two files share one).
 - **`.rules.ts`.** The registry holds it as one kind. Asking what each of the 23 is belongs to another goal.
 - **The table of who holds what was written from today's tree.** It refuses no file for its layer by construction.
@@ -205,7 +205,7 @@ its home here (decision 9c). Its `NOTE.md` says what each needed and what Verify
 ## No-gos
 
 - No folder for one block and no `index.ts` anywhere: a folder is for a kind (a module's commands, events and
-  values, decision 24a), and a union has its own `.union.ts`. No role names beyond `Event`, `evolve`, `Command`, `decide` and
+  values, decision 25a), and a union has its own `.union.ts`. No role names beyond `Event`, `evolve`, `Command`, `decide` and
   a state file's `State`.
 - No event or command moved before `block-files` holds decision 2's three checks.
 - No rule of the model changes, and the lock is not updated: a run that needs `UPDATE_VERIFY_LOCK=1` is a failed move.
