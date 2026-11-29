@@ -35,17 +35,13 @@ import restriction from "../fixtures/negative/gate3-type.ttl?raw"
 import committedGraph from "../generated/fixtures/CQ-P06.graph.ttl?raw"
 import committedOwl from "../generated/inventory.owl.ttl?raw"
 import committedSkos from "../generated/inventory.skos.ttl?raw"
-import {
-  constructFindings,
-  differenceSentence,
-  firstDifference,
-  reparse,
-  type ConstructFinding,
-  type FileKind
-} from "../src/Constructs.rules.ts"
+import { constructFindings, differenceSentence, firstDifference, reparse } from "../src/Constructs.rules.ts"
+import type { ConstructFinding, FileKind } from "../src/Constructs.rules.ts"
 import { generatedFiles } from "../src/Generated.data.ts"
-import { byCodePoint, Iri, lineOf, link, literal, objectLine, TextNode, type Triple } from "../src/Graph.schema.ts"
-import { graphProjection, owlProjection, skosProjection, triplesOf, type ProjectContext } from "../src/Project.rules.ts"
+import { byCodePoint, Iri, lineOf, link, literal, objectLine, TextNode } from "../src/Graph.schema.ts"
+import type { Triple } from "../src/Graph.schema.ts"
+import { graphProjection, owlProjection, skosProjection, triplesOf } from "../src/Project.rules.ts"
+import type { ProjectContext } from "../src/Project.rules.ts"
 import { threadContext } from "../src/Thread.rules.ts"
 import { parseTurtle, readTurtle, type TurtleRefused } from "../src/Turtle.rules.ts"
 import { writeTurtle } from "../src/Write.rules.ts"

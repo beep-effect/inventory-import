@@ -552,6 +552,22 @@
       // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
       "cache": false
     },
+    // A type-only import stands on its own line, `import type { A } from "x"` (oxlint, `.oxlintrc.type-imports.jsonc`,
+    // from the root); `type-imports:fix` repairs code.
+    "//#type-imports:check": {
+      "inputs": [
+        ".oxlintrc.type-imports.jsonc",
+        ".gitignore",
+        "bun.lock",
+        "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "!**/node_modules/**",
+        "!apps/**/{dist,.wrangler,.turbo}/**",
+        "!packages/**/{dist,.turbo}/**",
+        "!.claude/worktrees/**",
+        "!{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**"
+      ],
+      "outputs": []
+    },
     // No type assertion is written (oxlint, `.oxlintrc.assertions.jsonc`, from the root), and its lists only shrink
     // (`beep laws assertions`).
     "//#assertions:check": {

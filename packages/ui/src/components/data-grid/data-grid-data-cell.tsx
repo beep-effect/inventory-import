@@ -5,10 +5,12 @@
 // cell by an atom that subscribes (upstream's reducer and effect). The `memo` compare functions are upstream's.
 "use client"
 
-import { type Cell, flexRender, type RowData } from "@tanstack/react-table"
+import { flexRender } from "@tanstack/react-table"
+import type { Cell, RowData } from "@tanstack/react-table"
 import { useAtomValue } from "@effect/atom-react"
 import * as Atom from "effect/reactivity/Atom"
-import { type ComponentType, memo, type RefCallback, useId } from "react"
+import { memo, useId } from "react"
+import type { ComponentType, RefCallback } from "react"
 
 import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
 import type { DataGridCellProps } from "@inventory/ui/components/data-grid/data-grid-types"

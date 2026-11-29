@@ -12,7 +12,8 @@ import * as Str from "effect/String"
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { literally } from "../../Sync.rules.ts"
-import { type PatchHeader, type PatchRead, patchesFolder, readPatch } from "./Patches.schema.ts"
+import { patchesFolder, readPatch } from "./Patches.schema.ts"
+import type { PatchHeader, PatchRead } from "./Patches.schema.ts"
 
 /** One patch file: one defect. */
 export interface PatchFile {

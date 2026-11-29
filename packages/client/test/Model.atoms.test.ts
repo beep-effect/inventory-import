@@ -8,16 +8,15 @@
 // nothing on the page failing.
 import {
   BelowZero,
-  type CounterId,
   CounterIds,
   CountingApi,
   CountingHost,
   countingOn,
   judging,
-  type Signed,
   signing,
   TooHigh
 } from "./Counting.fixture"
+import type { CounterId, Signed } from "./Counting.fixture"
 import * as InMemory from "@alchemy.run/domain/InMemory"
 import * as Domain from "@alchemy.run/domain"
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer"

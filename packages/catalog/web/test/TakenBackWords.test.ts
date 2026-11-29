@@ -11,14 +11,11 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as HttpApiError from "effect/http-api/HttpApiError"
 import { vi } from "vitest"
-import {
-  decisionFromFlags,
-  type SavedDecisions,
-  type SaveRequest,
-  type DecidedSince
-} from "@inventory/catalog-contract/Import/Decision.payload"
+import { decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { SavedDecisions, SaveRequest, DecidedSince } from "@inventory/catalog-contract/Import/Decision.payload"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { type ImportView, MatchTakeBack } from "@inventory/catalog-contract/Import/Import.read"
+import { MatchTakeBack } from "@inventory/catalog-contract/Import/Import.read"
+import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { AcceptsTakenBack } from "@inventory/catalog-contract/Import/Import.rejection"
 import { DraftEvent } from "../src/Draft.state.ts"
 import { importView, importViewShown } from "../src/Imports.atoms.ts"

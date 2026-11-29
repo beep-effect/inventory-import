@@ -17,7 +17,8 @@
  * @packageDocumentation
  */
 import { ledgersFolder } from "./internal/ledger.ts"
-import { type ListedException, type ListedSpec, listedLaw, listedSentence } from "./internal/listed.ts"
+import { listedLaw, listedSentence } from "./internal/listed.ts"
+import type { ListedException, ListedSpec } from "./internal/listed.ts"
 import {
   generatorsNotDual,
   generatorsUntyped,

@@ -18,8 +18,9 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import { firstDecisions, itemsOfRow, noHistory, recheckRow, review } from "@inventory/catalog-model/Review/Review.rules"
 import { changeToStored } from "@inventory/catalog-contract/Import/Change.read"
-import { decisionFromFlags, type SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
-import { type StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import { decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { readSpreadsheet } from "@inventory/catalog-web/Spreadsheet"
 import {
   act,
@@ -33,7 +34,7 @@ import {
   waitingGroups
 } from "@inventory/review/ReviewDraft"
 import type { ReviewRow, ReviewState } from "@inventory/review/ReviewTypes"
-import { type ItemFields } from "@inventory/catalog-contract/Item/Item.read"
+import type { ItemFields } from "@inventory/catalog-contract/Item/Item.read"
 import { active } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import {
   regionKinds,

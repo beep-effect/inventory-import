@@ -16,7 +16,8 @@
  * @packageDocumentation
  */
 import { LiteralKit } from "@beep/schema/LiteralKit"
-import { GistProperty, type Vocabulary } from "@beep/vocabulary/Model"
+import { GistProperty } from "@beep/vocabulary/Model"
+import type { Vocabulary } from "@beep/vocabulary/Model"
 import * as A from "effect/Array"
 import * as Eq from "effect/Equal"
 import { dual, identity } from "effect/Function"
@@ -24,10 +25,12 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
-import { lineOf, type Iri, type Triple } from "./Graph.schema.ts"
+import { lineOf } from "./Graph.schema.ts"
+import type { Iri, Triple } from "./Graph.schema.ts"
 import { $OntologyId } from "./internal/identity.ts"
 import { ontologyIri, taxonomyIri, term, w3 } from "./Project.rules.ts"
-import { ParsedNode, type ParsedTriple } from "./Turtle.rules.ts"
+import { ParsedNode } from "./Turtle.rules.ts"
+import type { ParsedTriple } from "./Turtle.rules.ts"
 
 const $I = $OntologyId.create("Constructs")
 

@@ -12,9 +12,9 @@ import {
   overtaken,
   revert,
   revertAll,
-  takeBack,
-  type ViewState
+  takeBack
 } from "@inventory/catalog-web/TableViewState"
+import type { ViewState } from "@inventory/catalog-web/TableViewState"
 
 const columnStart = { sortable: true, hideable: true, operators: [], values: [] }
 const column = (input: (typeof CatalogColumn)["~type.make.in"]): CatalogColumn => CatalogColumn.make(input)

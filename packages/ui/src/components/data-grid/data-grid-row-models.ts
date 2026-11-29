@@ -3,18 +3,12 @@ import {
   copyInstancePropertiesWithoutMemos,
   createFilteredRowModel,
   makeObjectMap,
-  type Row,
-  type RowData,
-  type RowModel,
   skipFirstRun,
-  type SortFn,
   sortFn_alphanumeric,
   sortFn_alphanumericCaseSensitive,
-  type SortFnDef,
-  type Table,
-  type TableFeatures,
   tableMemo
 } from "@tanstack/react-table"
+import type { Row, RowData, RowModel, SortFn, SortFnDef, Table, TableFeatures } from "@tanstack/react-table"
 import {
   column_getCanSort,
   column_getSortFn,

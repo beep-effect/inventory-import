@@ -31,7 +31,8 @@ import {
   isDateField
 } from "../CellRules.rules.ts"
 import type { ProblemKindId } from "../Review.rules.ts"
-import { preferredOf, type Context } from "./context.ts"
+import { preferredOf } from "./context.ts"
+import type { Context } from "./context.ts"
 import { dual } from "effect/Function"
 
 export type Wrong = {

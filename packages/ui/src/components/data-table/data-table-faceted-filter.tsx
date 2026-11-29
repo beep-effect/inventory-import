@@ -2,7 +2,8 @@
 
 import type * as React from "react"
 
-import { type Column, type RowData, Subscribe } from "@tanstack/react-table"
+import { Subscribe } from "@tanstack/react-table"
+import type { Column, RowData } from "@tanstack/react-table"
 
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 import type { ColumnSelectOption } from "@inventory/ui/components/data-table/data-table-types"

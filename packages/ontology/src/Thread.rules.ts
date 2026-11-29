@@ -21,8 +21,10 @@ import * as S from "effect/Schema"
 import members from "../fixtures/cq/CQ-P06.members.json" with { type: "json" }
 import handWritten from "../fixtures/cq/CQ-P06.fixture.ttl?raw"
 import type { Triple } from "./Graph.schema.ts"
-import { lift, type LiftContext, type LiftRefused } from "./Lift.rules.ts"
-import { readTurtle, type TurtleRefused } from "./Turtle.rules.ts"
+import { lift } from "./Lift.rules.ts"
+import type { LiftContext, LiftRefused } from "./Lift.rules.ts"
+import { readTurtle } from "./Turtle.rules.ts"
+import type { TurtleRefused } from "./Turtle.rules.ts"
 
 const strict = { onExcessProperty: "error", errors: "all" } as const
 

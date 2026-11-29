@@ -3,7 +3,8 @@ import * as A from "effect/Array"
 import * as HashSet from "effect/HashSet"
 import { judgeCode, repairCode } from "../src/commands/Laws/internal/effectImportsCode.ts"
 import { faultSentence, leftSentence } from "../src/commands/Laws/EffectImports.schema.ts"
-import { type Hit, type Installed, judgeText } from "../src/commands/Laws/internal/effectImportsJudge.ts"
+import { judgeText } from "../src/commands/Laws/internal/effectImportsJudge.ts"
+import type { Hit, Installed } from "../src/commands/Laws/internal/effectImportsJudge.ts"
 
 // A small installed world: enough modules for every kind of sentence.
 const installed: Installed = {

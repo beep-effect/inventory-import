@@ -10,14 +10,8 @@ import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import type { ReactTable, RowData } from "@tanstack/react-table"
 
 import * as Atom from "effect/reactivity/Atom"
-import {
-  type ChangeEvent,
-  type CompositionEvent,
-  type KeyboardEvent as ReactKeyboardEvent,
-  memo,
-  type PointerEvent,
-  useId
-} from "react"
+import { memo, useId } from "react"
+import type { ChangeEvent, CompositionEvent, KeyboardEvent as ReactKeyboardEvent, PointerEvent } from "react"
 
 import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
 

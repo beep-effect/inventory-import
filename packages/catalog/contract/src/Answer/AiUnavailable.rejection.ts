@@ -1,7 +1,8 @@
 // Why no model answered: the words for the five troubles the screens know (`AiTrouble`), and the failure an endpoint
 // answers with (503). Plain values first, so the browser can take the sentences without the schema.
 import * as S from "effect/Schema"
-import { AiTrouble, type ModelTrouble } from "./values/AiTrouble.value.ts"
+import { AiTrouble } from "./values/AiTrouble.value.ts"
+import type { ModelTrouble } from "./values/AiTrouble.value.ts"
 
 /**
  * The five model failures, each with what happened and what to do: the one place they are worded. A refused key or an

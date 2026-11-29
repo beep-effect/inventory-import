@@ -23,7 +23,8 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 import { XlsxBlank, XlsxCell, XlsxNumberFormat, XlsxText, XlsxValue } from "./XlsxCell.schema.ts"
-import { MissingPart, type XlsxContainer, type XlsxFatal, type XlsxWarning } from "./XlsxDiagnostic.schema.ts"
+import { MissingPart } from "./XlsxDiagnostic.schema.ts"
+import type { XlsxContainer, XlsxFatal, XlsxWarning } from "./XlsxDiagnostic.schema.ts"
 import { XlsxParseError, XlsxStringifyError } from "./XlsxError.errors.ts"
 import { XlsxCodecOptions, XlsxReadOptions, XlsxSheetChoice, XlsxWriteOptions } from "./XlsxOptions.schema.ts"
 import { XlsxOutline, XlsxRead, XlsxSheetOutline } from "./XlsxRead.schema.ts"
@@ -33,14 +34,16 @@ import {
   XlsxSheetInfo,
   XlsxSheetNameKey,
   XlsxWorkbook,
-  XlsxWorksheet,
-  type XlsxSheetName
+  XlsxWorksheet
 } from "./XlsxWorkbook.schema.ts"
+import type { XlsxSheetName } from "./XlsxWorkbook.schema.ts"
 import { bodiesOf, capsOf, sniffContainer, stop } from "./internal/container.ts"
 import { renderGeneral } from "./internal/numberFormat.ts"
 import { eventsOf } from "./internal/ooxml.ts"
-import { SheetReader, toRow, type ReadRow, type SheetLayout } from "./internal/sheet.ts"
-import { open, type Opened, type SheetEntry } from "./internal/workbookPart.ts"
+import { SheetReader, toRow } from "./internal/sheet.ts"
+import type { ReadRow, SheetLayout } from "./internal/sheet.ts"
+import { open } from "./internal/workbookPart.ts"
+import type { Opened, SheetEntry } from "./internal/workbookPart.ts"
 import { archiveOf, partsOf } from "./internal/writer.ts"
 
 type ReadOptions = XlsxCodecOptions["read"]

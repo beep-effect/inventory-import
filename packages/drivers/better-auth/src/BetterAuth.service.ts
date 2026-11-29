@@ -12,7 +12,8 @@
  *
  * @packageDocumentation
  */
-import { type BetterAuthOptions, betterAuth } from "better-auth"
+import { betterAuth } from "better-auth"
+import type { BetterAuthOptions } from "better-auth"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -26,14 +27,8 @@ import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
 import type { BetterAuthSettings } from "./BetterAuth.config.ts"
 import { BetterAuthConfigError, BetterAuthError } from "./BetterAuth.errors.ts"
-import {
-  AuthDriverOptions,
-  AuthSecret,
-  type AuthSession,
-  authEndpointOf,
-  authSessionOf,
-  resolveAuthSecret
-} from "./BetterAuth.schema.ts"
+import { AuthDriverOptions, AuthSecret, authEndpointOf, authSessionOf, resolveAuthSecret } from "./BetterAuth.schema.ts"
+import type { AuthSession } from "./BetterAuth.schema.ts"
 import { $BetterAuthId } from "./internal/identity.ts"
 
 const $I = $BetterAuthId.create("BetterAuth")

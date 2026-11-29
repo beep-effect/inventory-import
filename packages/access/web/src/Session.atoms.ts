@@ -10,7 +10,8 @@
 // of the browser shares one session cookie, so each sign-in, sign-out, switch and session found ended is said to the
 // other tabs (`changedKey` in localStorage), and each of them asks again at once, as it does when it is shown again.
 import { betterAuthClient } from "@beep/better-auth/Client"
-import { type BetterAuthRefused, Credentials } from "@beep/better-auth/ClientSchema"
+import { Credentials } from "@beep/better-auth/ClientSchema"
+import type { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
 import { forgetReads } from "@inventory/client/Api"
 import { forgetEarly } from "@inventory/client/Early"
 import { request } from "@inventory/client/Http"
@@ -23,9 +24,10 @@ import {
 } from "@inventory/client/MemberAtoms"
 import { leaveApp, navigate } from "@inventory/ui/Route"
 import { sharedStorage, tabStorage } from "@inventory/client/Storage"
-import { actorOfSession, type SessionState } from "@inventory/access-contract/Session/SessionState.read"
-import { type OrganizationChoice } from "@inventory/access-contract/Session/values/OrganizationChoice.value"
-import { type SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
+import { actorOfSession } from "@inventory/access-contract/Session/SessionState.read"
+import type { SessionState } from "@inventory/access-contract/Session/SessionState.read"
+import type { OrganizationChoice } from "@inventory/access-contract/Session/values/OrganizationChoice.value"
+import type { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
 import type { Member } from "@inventory/kernel/Member"
 import * as A from "effect/Array"
 import { identity } from "effect/Function"

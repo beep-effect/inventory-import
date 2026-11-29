@@ -24,7 +24,8 @@
 import { describe, expect, it } from "@effect/vitest"
 import type { Curie } from "@beep/identity/Vocab"
 import { Vocabulary } from "@beep/vocabulary/Model"
-import { noTermFor, pathFor, pointerFor, readKeyMark, type LiftPath, type PathMark } from "@beep/vocabulary/Pointer"
+import { noTermFor, pathFor, pointerFor, readKeyMark } from "@beep/vocabulary/Pointer"
+import type { LiftPath, PathMark } from "@beep/vocabulary/Pointer"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual, identity } from "effect/Function"
@@ -41,7 +42,8 @@ import { aboutClass, aboutPath, aboutProperty, aboutScheme, noTerm } from "@inve
 import { DisplayName } from "@inventory/kernel/Text"
 import enrolmentFile from "../enrolment.json" with { type: "json" }
 import { enrolled, variants } from "../src/Enrolled.data.ts"
-import { Enrolment, Placement, pointerFindings, type PointerFinding, type PointerInput } from "../src/Pointers.rules.ts"
+import { Enrolment, Placement, pointerFindings } from "../src/Pointers.rules.ts"
+import type { PointerFinding, PointerInput } from "../src/Pointers.rules.ts"
 import { constructsVocabulary } from "./support/constructs.ts"
 
 const strict = { onExcessProperty: "error", errors: "all" } as const

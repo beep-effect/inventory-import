@@ -11,13 +11,8 @@
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
-import {
-  BetterAuthRefused,
-  ClientAnswer,
-  type Credentials,
-  type NewAccount,
-  type NewOrganization
-} from "./BetterAuthClient.schema.ts"
+import { BetterAuthRefused, ClientAnswer } from "./BetterAuthClient.schema.ts"
+import type { Credentials, NewAccount, NewOrganization } from "./BetterAuthClient.schema.ts"
 import type { BrowserClient } from "./internal/browserClient.ts"
 
 /** No answer came, or one that could not be read: nothing to say but that it failed. */

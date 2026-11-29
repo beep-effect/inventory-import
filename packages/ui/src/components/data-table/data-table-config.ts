@@ -1,12 +1,12 @@
-import { type ColumnDef, type RowData } from "@tanstack/react-table"
+import type { ColumnDef, RowData } from "@tanstack/react-table"
 import {
   createLoader,
   createParser,
-  type LoaderInput,
   parseAsInteger,
   parseAsString,
   parseAsStringEnum
 } from "@inventory/ui/components/data-table/data-table-state"
+import type { LoaderInput } from "@inventory/ui/components/data-table/data-table-state"
 
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 import type {

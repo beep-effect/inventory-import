@@ -16,17 +16,10 @@
  * @packageDocumentation
  */
 import { LiteralKit } from "@beep/schema/LiteralKit"
-import {
-  fieldsOf,
-  MarkReading,
-  readKeyMark,
-  readMarks,
-  readSchemaMark,
-  type FieldMark,
-  type LiftPathRead,
-  NoTermRead
-} from "@beep/vocabulary/Pointer"
-import { ParentLink, RangeTarget, type Vocabulary } from "@beep/vocabulary/Model"
+import { fieldsOf, MarkReading, readKeyMark, readMarks, readSchemaMark, NoTermRead } from "@beep/vocabulary/Pointer"
+import type { FieldMark, LiftPathRead } from "@beep/vocabulary/Pointer"
+import { ParentLink, RangeTarget } from "@beep/vocabulary/Model"
+import type { Vocabulary } from "@beep/vocabulary/Model"
 import * as A from "effect/Array"
 import { identity, pipe } from "effect/Function"
 import * as O from "effect/Option"

@@ -13,12 +13,15 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import type { RepoError } from "../../../Cli.errors.ts"
 import { Repo } from "../../../Repo.service.ts"
-import { err, type Line, out } from "../../../Report.schema.ts"
-import { type Stopped, Unread, unreadable, unreadSentence } from "./budget.ts"
+import { err, out } from "../../../Report.schema.ts"
+import type { Line } from "../../../Report.schema.ts"
+import { Unread, unreadable, unreadSentence } from "./budget.ts"
+import type { Stopped } from "./budget.ts"
 import { hashedKitFiles } from "./kit.ts"
 import { ledgerAgainst, readLedger, Standing, standingOf, standingWords } from "./ledger.ts"
 import { linesOf } from "./lines.ts"
-import { type Node, parsedAs } from "./tryCode.ts"
+import { parsedAs } from "./tryCode.ts"
+import type { Node } from "./tryCode.ts"
 
 const $I = $RepoCliId.create("commands/Laws/internal/listed")
 

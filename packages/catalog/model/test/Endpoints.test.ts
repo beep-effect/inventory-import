@@ -4,16 +4,13 @@ import { assertTrue } from "@effect/vitest/utils"
 // scenarios run on D1 through HTTP in the app's Imports, TakeBack, Suggestions and Assistant slow tests.
 import { describe, expect, layer } from "@effect/vitest"
 import { assistantEndpoints } from "@inventory/catalog-model/Assistant/Assistant.handler"
-import {
-  Answerer,
-  type AnswerSchema,
-  type ModelAnswered,
-  type ModelQuestion
-} from "@inventory/catalog-model/Answer/Answerer.port"
+import { Answerer } from "@inventory/catalog-model/Answer/Answerer.port"
+import type { AnswerSchema, ModelAnswered, ModelQuestion } from "@inventory/catalog-model/Answer/Answerer.port"
 import { importsEndpoints } from "@inventory/catalog-model/Import/Imports.handler"
 import { itemsEndpoints } from "@inventory/catalog-model/Item/Items.handler"
 import { catalogMemory, catalogMemoryWith, CatalogMemoryRef } from "@inventory/catalog-model/Catalog.memory"
-import { type ConfirmWrite, ImportStore } from "@inventory/catalog-model/Import/ImportStore.port"
+import { ImportStore } from "@inventory/catalog-model/Import/ImportStore.port"
+import type { ConfirmWrite } from "@inventory/catalog-model/Import/ImportStore.port"
 import { noItemsRead } from "@inventory/catalog-model/Import/values/ItemsAsRead.value"
 import { usedUpSentence } from "@inventory/catalog-model/Assistant/Assistant.handler"
 import { memoryUsedUpWords } from "@inventory/catalog-model/Answer/ModelAllowance.port"
