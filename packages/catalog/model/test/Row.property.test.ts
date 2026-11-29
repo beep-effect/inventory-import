@@ -4,7 +4,8 @@ import { expect, it } from "@effect/vitest"
 import * as S from "effect/Schema"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
-import { CUT, Level, seal, sizesAreTrue } from "../src/Row/Level.schema.ts"
+import { CUT } from "../src/values/Below.value.ts"
+import { Level, seal, sizesAreTrue } from "../src/values/Level.value.ts"
 
 /** The six numbers a seal starts with, each followed by a colon. */
 const head = /^(-?\d+):(-?\d+):(\d+):(\d+):(\d+):(\d+):/

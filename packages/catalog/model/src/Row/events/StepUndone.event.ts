@@ -2,9 +2,11 @@
 import * as Domain from "@alchemy.run/domain"
 import { dual } from "effect/Function"
 import * as S from "effect/Schema"
-import { Change, Step } from "../../Review/Change.schema.ts"
-import { Level } from "../Level.schema.ts"
+import { Change } from "../../values/Change.value.ts"
+import { Step } from "../../values/Step.value.ts"
+import { Level } from "../../values/Level.value.ts"
 import * as RowState from "../Row.state.ts"
+import { Undone } from "../values/Undone.value.ts"
 
 /**
  * **Details**
@@ -32,13 +34,14 @@ export class Event extends Domain.Event(
  * **Example** (Put back the decision under)
  *
  * ```ts
- * import * as Change from "../../Review/Change.schema.ts"
- * import * as Level from "../Level.schema.ts"
+ * import * as ImportKey from "../../values/ImportKey.id.ts"
+ * import * as Level from "../../values/Level.value.ts"
  * import * as RowState from "../Row.state.ts"
  * import * as StepUndone from "./StepUndone.event.ts"
+ * import * as Undone from "../values/Undone.value.ts"
  *
  * const decided = RowState.Decided.make({
- *   importId: Change.ImportKey.make("imp-1"),
+ *   importId: ImportKey.ImportKey.make("imp-1"),
  *   organizationId: "org-1",
  *   change: 4,
  *   by: "dana",
@@ -59,7 +62,7 @@ export class Event extends Domain.Event(
  *     labelSize: 4
  *   }),
  *   below: "",
- *   undone: RowState.noUndo
+ *   undone: Undone.noUndo
  * })
  *
  * const after = StepUndone.evolve(
@@ -92,11 +95,11 @@ export const evolve: {
           label: s.under.label,
           under: e.next,
           below: e.below,
-          undone: RowState.Undone.make({ change: e.undo, step: e.step, by: e.by })
+          undone: Undone.make({ change: e.undo, step: e.step, by: e.by })
         })
       : RowState.Undecided.make({
           importId: s.importId,
           organizationId: s.organizationId,
-          undone: RowState.Undone.make({ change: e.undo, step: e.step, by: e.by })
+          undone: Undone.make({ change: e.undo, step: e.step, by: e.by })
         })
 )

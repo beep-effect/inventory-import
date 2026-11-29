@@ -2,8 +2,13 @@
 import * as Domain from "@alchemy.run/domain"
 import { dual } from "effect/Function"
 import * as S from "effect/Schema"
-import { Change, Flags, ImportKey, Label, Step } from "../../Review/Change.schema.ts"
-import { CUT, Level, MOST_BELOW, noLevel, seal } from "../Level.schema.ts"
+import { Change } from "../../values/Change.value.ts"
+import { Flags } from "../../values/Flags.value.ts"
+import { ImportKey } from "../../values/ImportKey.id.ts"
+import { Label } from "../../values/Label.value.ts"
+import { Step } from "../../values/Step.value.ts"
+import { CUT, MOST_BELOW } from "../../values/Below.value.ts"
+import { Level, noLevel, seal } from "../../values/Level.value.ts"
 import * as RowState from "../Row.state.ts"
 
 /**
@@ -41,13 +46,14 @@ export class Event extends Domain.Event(
  * **Example** (A second decision keeps the first under it)
  *
  * ```ts
- * import * as Change from "../../Review/Change.schema.ts"
+ * import * as ImportKey from "../../values/ImportKey.id.ts"
  * import * as RowState from "../Row.state.ts"
  * import * as RowDecided from "./RowDecided.event.ts"
+ * import * as Undone from "../values/Undone.value.ts"
  *
  * const decided = (change: number, by: string, step: string) =>
  *   RowDecided.Event.make({
- *     importId: Change.ImportKey.make("imp-1"),
+ *     importId: ImportKey.ImportKey.make("imp-1"),
  *     organizationId: "org-1",
  *     change,
  *     by,
@@ -57,7 +63,7 @@ export class Event extends Domain.Event(
  *     label: "Keep"
  *   })
  *
- * const first = RowDecided.evolve(RowState.Untouched.make({ undone: RowState.noUndo }), decided(1, "ana", "s-1"))
+ * const first = RowDecided.evolve(RowState.Untouched.make({ undone: Undone.noUndo }), decided(1, "ana", "s-1"))
  * const second = RowDecided.evolve(first, decided(2, "dana", "s-2"))
  *
  * RowState.guards.Decided(second) && second.by // => "dana"

@@ -38,7 +38,7 @@ import {
   NotYourStep,
   UndoneSince
 } from "../src/Review/Review.rejection.ts"
-import { noLevel } from "../src/Row/Level.schema.ts"
+import { noLevel } from "../src/values/Level.value.ts"
 import { Row } from "../src/Row/Row.aggregate.ts"
 
 const story = Story.make(Catalog)

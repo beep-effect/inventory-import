@@ -52,7 +52,7 @@
     "./ReviewRejection": "./src/Review/Review.rejection.ts",
     "./UndoGroup": "./src/Review/commands/UndoGroup.command.ts",
     "./UndoRowStep": "./src/Review/commands/UndoRowStep.command.ts",
-    "./Level": "./src/Row/Level.schema.ts",
+    "./Level": "./src/values/Level.value.ts",
     "./RowState": "./src/Row/Row.state.ts",
     "./RowDecided": "./src/Row/events/RowDecided.event.ts",
     "./StepUndone": "./src/Row/events/StepUndone.event.ts",
@@ -62,7 +62,7 @@
     "./Undoing": "./src/Review/Undoing.decision.ts",
     "./DecidingGroup": "./src/Review/DecidingGroup.decision.ts",
     "./UndoingGroup": "./src/Review/UndoingGroup.decision.ts",
-    "./ReviewChange": "./src/Review/Change.schema.ts",
+    "./ReviewChange": "./src/values/Change.value.ts",
     "./Model": "./src/Catalog.model.ts",
     "./Api": "./src/Catalog.api.ts"
   },

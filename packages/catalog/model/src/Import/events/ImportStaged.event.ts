@@ -2,7 +2,7 @@
 import * as Domain from "@alchemy.run/domain"
 import { dual } from "effect/Function"
 import * as S from "effect/Schema"
-import { Columns } from "../../Review/Change.schema.ts"
+import { Columns } from "../values/Columns.value.ts"
 import * as ImportState from "../Import.state.ts"
 
 /**

@@ -35,7 +35,7 @@ import {
 } from "../src/Import/Import.rejection.ts"
 import { noSession, sessionAs } from "./session.ts"
 import { NotYourStep } from "../src/Review/Review.rejection.ts"
-import { noLevel } from "../src/Row/Level.schema.ts"
+import { noLevel } from "../src/values/Level.value.ts"
 
 const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
 const row = RowId.make("row-2")

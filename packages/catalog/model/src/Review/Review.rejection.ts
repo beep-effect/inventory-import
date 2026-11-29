@@ -2,7 +2,7 @@
 // two of `DecideRow`'s own rejections spread.
 import * as Domain from "@alchemy.run/domain"
 import * as S from "effect/Schema"
-import { Change } from "./Change.schema.ts"
+import { Change } from "../values/Change.value.ts"
 
 /**
  * Whose a decision or an undo on a row is, and the change that recorded it: what a refusal that names one hands back.

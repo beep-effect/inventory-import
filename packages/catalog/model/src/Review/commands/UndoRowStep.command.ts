@@ -15,11 +15,16 @@ import {
   NotPermitted
 } from "../../Import/Import.rejection.ts"
 import * as ImportState from "../../Import/Import.state.ts"
-import { Below, CUT, letGo, Level, noLevel, seal, sizesAreTrue } from "../../Row/Level.schema.ts"
+import { Below, CUT } from "../../values/Below.value.ts"
+import { letGo, Level, noLevel, seal, sizesAreTrue } from "../../values/Level.value.ts"
 import { Row } from "../../Row/Row.aggregate.ts"
 import * as RowState from "../../Row/Row.state.ts"
 import * as StepUndone from "../../Row/events/StepUndone.event.ts"
-import { Change, ImportKey, RowKey, Step, UNDO_LABEL } from "../Change.schema.ts"
+import { Change } from "../../values/Change.value.ts"
+import { ImportKey } from "../../values/ImportKey.id.ts"
+import { RowKey } from "../../values/RowKey.id.ts"
+import { Step } from "../../values/Step.value.ts"
+import { UNDO_LABEL } from "../../values/Label.value.ts"
 import { DecidedBeforeTheConfirm, GroupedAfter, GroupedSince, NotYourStep, UndoneSince } from "../Review.rejection.ts"
 
 /**

@@ -17,7 +17,7 @@ import * as TakeBackImport from "./TakeBackImport.command.ts"
  * **Example** (Tell a command's case)
  *
  * ```ts
- * import { ImportKey } from "../../Review/Change.schema.ts"
+ * import { ImportKey } from "../../values/ImportKey.id.ts"
  * import { ImportCommand } from "./ImportCommand.union.ts"
  * import * as RecordSuggestion from "./RecordSuggestion.command.ts"
  *

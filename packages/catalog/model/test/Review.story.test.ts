@@ -57,7 +57,7 @@ import { Group } from "../src/Group/Group.aggregate.ts"
 import { DecidedSince, NoLongerThere, PutBackSince } from "../src/Review/commands/DecideRow.command.ts"
 import { DecidedBeforeTheConfirm, NotYourStep, UndoneSince } from "../src/Review/Review.rejection.ts"
 import { HistoryEnds, NotWhatWasUnder } from "../src/Review/commands/UndoRowStep.command.ts"
-import { Level, letGo, noLevel, seal } from "../src/Row/Level.schema.ts"
+import { Level, letGo, noLevel, seal } from "../src/values/Level.value.ts"
 import { Row } from "../src/Row/Row.aggregate.ts"
 
 const story = Story.make(Catalog)

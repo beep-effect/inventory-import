@@ -2,7 +2,10 @@
 import * as Domain from "@alchemy.run/domain"
 import { dual } from "effect/Function"
 import * as S from "effect/Schema"
-import { Change, Label, RowKey, Step } from "../../Review/Change.schema.ts"
+import { Change } from "../../values/Change.value.ts"
+import { Label } from "../../values/Label.value.ts"
+import { RowKey } from "../../values/RowKey.id.ts"
+import { Step } from "../../values/Step.value.ts"
 import * as ImportState from "../Import.state.ts"
 
 /**
@@ -39,7 +42,7 @@ export class Event extends Domain.Event(
  * **Example** (Count an act on a row)
  *
  * ```ts
- * import * as Change from "../../Review/Change.schema.ts"
+ * import * as RowKey from "../../values/RowKey.id.ts"
  * import * as ActCounted from "./ActCounted.event.ts"
  * import * as ImportState from "../Import.state.ts"
  *
@@ -47,7 +50,7 @@ export class Event extends Domain.Event(
  * const act = ActCounted.Event.make({
  *   change: 1,
  *   step: "press-1",
- *   row: Change.RowKey.make("row-1"),
+ *   row: RowKey.RowKey.make("row-1"),
  *   label: "Skip row",
  *   holds: 1,
  *   by: "member-1",
