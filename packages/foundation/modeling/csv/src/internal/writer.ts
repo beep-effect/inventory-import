@@ -7,6 +7,7 @@
  */
 
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as Str from "effect/String"
 
 import type { CsvCodecOptions } from "../CsvOptions.schema.ts"
@@ -19,7 +20,10 @@ import { isBlankRecord, needsQuotes } from "../CsvTable.schema.ts"
 
 const quote = (cell: string): string => `"${Str.replaceAll('"', '""')(cell)}"`
 
-const writeRecord = (record: CsvRecord, options: WriteOptions): string => {
+const writeRecord: {
+  (options: WriteOptions): (record: CsvRecord) => string
+  (record: CsvRecord, options: WriteOptions): string
+} = dual(2, (record: CsvRecord, options: WriteOptions): string => {
   if (isBlankRecord(record)) return '""'
   return A.join(
     A.map(record, (raw) => {
@@ -28,7 +32,7 @@ const writeRecord = (record: CsvRecord, options: WriteOptions): string => {
     }),
     options.delimiter
   )
-}
+})
 
 /** The text of a table under the write options. */
 export const writeTable = (input: {

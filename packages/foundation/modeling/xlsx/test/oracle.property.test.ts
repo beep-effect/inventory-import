@@ -12,6 +12,7 @@ import { assertDefined } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
@@ -42,8 +43,12 @@ import { $XlsxId } from "../src/internal/identity.ts"
 
 const runs = { arbitrary: { runs: 100 } }
 // What SheetJS shows for a value under a format: nothing where SheetJS refuses the format.
-const formatted = (code: string, value: number, date1904: boolean): O.Option<string> =>
+const formatted: {
+  (code: string, date1904: boolean): (value: number) => O.Option<string>
+  (value: number, code: string, date1904: boolean): O.Option<string>
+} = dual(3, (value: number, code: string, date1904: boolean): O.Option<string> =>
   O.flatMap(O.liftThrowable((): unknown => SSF.format(code, value, { date1904 }))(), S.decodeUnknownOption(S.String))
+)
 
 // Text a spreadsheet would hold: printable, since SheetJS does not keep every control character.
 const Words = S.String.check(S.isPattern(/^[ -~]{0,40}$/))
@@ -93,8 +98,12 @@ class Book extends S.Opaque<Book, { readonly brand: unique symbol }>()(
 
 const named = (book: Book) => A.map(book.names, (name, index) => `${name}${index}`)
 
-const markedTable = (book: Book, name: string) =>
+const markedTable: {
+  (name: string): (book: Book) => A.NonEmptyArray<Book["table"][number]>
+  (book: Book, name: string): A.NonEmptyArray<Book["table"][number]>
+} = dual(2, (book: Book, name: string): A.NonEmptyArray<Book["table"][number]> =>
   A.append(book.table, [Value.cases.text.make({ text: `Sheet ${name}` })])
+)
 
 const dateFormat = XlsxNumberFormat.make({ id: 164, code: "yyyy-mm-dd" })
 
@@ -340,8 +349,12 @@ describe("the package reads what SheetJS writes", () => {
   )
 })
 
-const number = (value: number, code: string) =>
+const number: {
+  (code: string): (value: number) => O.Option<string>
+  (value: number, code: string): O.Option<string>
+} = dual(2, (value: number, code: string): O.Option<string> =>
   XlsxCell.shown({ value: XlsxNumber.make({ value }), format: XlsxNumberFormat.make({ id: 164, code }) }, "1900")
+)
 
 describe("displayed text is what SheetJS displayed", () => {
   const Any = S.Finite.check(S.isBetween({ minimum: -1e15, maximum: 1e15 }))
@@ -349,7 +362,7 @@ describe("displayed text is what SheetJS displayed", () => {
     "for the General format, on any number",
     [Arbitrary.schema(Any)],
     ([value]) => {
-      expect(number(value, "General")).toEqual(formatted("General", value, false))
+      expect(number(value, "General")).toEqual(formatted(value, "General", false))
     },
     { arbitrary: { runs: 2000 } }
   )
@@ -375,7 +388,7 @@ describe("displayed text is what SheetJS displayed", () => {
     [Arbitrary.schema(Cents)],
     ([cents]) => {
       for (const code of codes)
-        expect([code, number(cents / 100, code)]).toEqual([code, formatted(code, cents / 100, false)])
+        expect([code, number(cents / 100, code)]).toEqual([code, formatted(cents / 100, code, false)])
     },
     { arbitrary: { runs: 500 } }
   )
@@ -386,7 +399,7 @@ describe("displayed text is what SheetJS displayed", () => {
     [Arbitrary.schema(Whole)],
     ([value]) => {
       for (const code of ["00000", "000", "0", "#,##0", "0%"]) {
-        expect([code, number(value, code)]).toEqual([code, formatted(code, value, false)])
+        expect([code, number(value, code)]).toEqual([code, formatted(value, code, false)])
       }
     },
     { arbitrary: { runs: 500 } }
@@ -427,7 +440,7 @@ describe("displayed text is what SheetJS displayed", () => {
       const serial = day + seconds / 86_400
       for (const code of dates) {
         const cell = { value: XlsxDate.make({ serial }), format: XlsxNumberFormat.make({ id: 164, code }) }
-        expect([code, XlsxCell.shown(cell, system)]).toEqual([code, formatted(code, serial, system === "1904")])
+        expect([code, XlsxCell.shown(cell, system)]).toEqual([code, formatted(serial, code, system === "1904")])
       }
     },
     { arbitrary: { runs: 500 } }

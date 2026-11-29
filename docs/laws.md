@@ -17,7 +17,7 @@ language-service severities copied verbatim (the source commit is in its header 
 an error and suggestions fail the exit code too. Everything new starts on it with no exception. One recorded
 exception exists, and nothing else may:
 
-- **Stage D, the vendored components and hooks** (`packages/ui/src/components`, `packages/ui/src/hooks`): every rule
+- **Stage D, the vendored components and hooks** (`packages/foundation/ui-system/ui/src/components`, `packages/foundation/ui-system/ui/src/hooks`): every rule
   off, permanently.
 
 Stage C, the screens' own code with `preferEffectArray`, `preferEffectString`, `preferEffectRecord` and

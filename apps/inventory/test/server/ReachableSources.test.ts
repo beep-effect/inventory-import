@@ -46,7 +46,7 @@ layer(Layer.provideMerge(ReachableSources.layer, NodeServices.layer))("the style
       entry: at("src/web/pages/gallery/JobsReview.screen.tsx"),
       root: web,
       alias: web,
-      packages: { "@inventory/review": at("../../packages/ui") },
+      packages: { "@inventory/review": at("../../packages/foundation/ui-system/ui") },
       except: []
     }).pipe(
       Effect.flip,

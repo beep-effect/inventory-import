@@ -127,10 +127,14 @@ const table: ReadonlyArray<readonly [string, string, S.Annotations.Key<string>]>
 const placements = A.map(table, ([entry, field, mark]) => Placement.make({ entry, field, mark: reading(mark) }))
 
 /** The table with one row's mark replaced: a planted field is held to the plant's own mark. */
-const placedAs = (entry: string, field: string, mark: S.Annotations.Key<string>): ReadonlyArray<Placement> =>
+const placedAs: {
+  (field: string, mark: S.Annotations.Key<string>): (entry: string) => ReadonlyArray<Placement>
+  (entry: string, field: string, mark: S.Annotations.Key<string>): ReadonlyArray<Placement>
+} = dual(3, (entry: string, field: string, mark: S.Annotations.Key<string>): ReadonlyArray<Placement> =>
   A.map(placements, (row) =>
     row.entry === entry && row.field === field ? Placement.make({ entry, field, mark: reading(mark) }) : row
   )
+)
 
 /** A finding as its rule, entry and field, so a changed sentence does not fail the gate's test. */
 const named = (findings: ReadonlyArray<PointerFinding>) =>

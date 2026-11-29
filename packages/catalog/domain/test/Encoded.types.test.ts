@@ -43,59 +43,63 @@ import type * as M36 from "@inventory/catalog-domain/Import/values/TakenBack.val
 import type * as M37 from "@inventory/catalog-domain/Import/values/TookBack.value"
 import type * as M38 from "@inventory/catalog-domain/Import/values/Upload.value"
 import type * as M39 from "@inventory/catalog-domain/Item/Item.state"
-import type * as M40 from "@inventory/catalog-domain/Item/ItemRowStore.port"
-import type * as M42 from "@inventory/catalog-domain/Item/commands/CreateItem.command"
-import type * as M44 from "@inventory/catalog-domain/Item/commands/RemoveItem.command"
-import type * as M45 from "@inventory/catalog-domain/Item/commands/RestoreItem.command"
-import type * as M47 from "@inventory/catalog-domain/Item/values/EditOutcome.value"
-import type * as M48 from "@inventory/catalog-domain/Reading/values/Cell.value"
-import type * as M49 from "@inventory/catalog-domain/Reading/values/CellType.value"
-import type * as M50 from "@inventory/catalog-domain/Reading/values/Column.value"
-import type * as M51 from "@inventory/catalog-domain/Reading/values/CsvFormat.value"
-import type * as M52 from "@inventory/catalog-domain/Reading/values/ExtraCell.value"
-import type * as M53 from "@inventory/catalog-domain/Reading/values/Note.value"
-import type * as M54 from "@inventory/catalog-domain/Reading/values/NoteKind.value"
-import type * as M55 from "@inventory/catalog-domain/Reading/values/Row.value"
-import type * as M56 from "@inventory/catalog-domain/Reading/values/SheetChoice.value"
-import type * as M57 from "@inventory/catalog-domain/Reading/values/SheetChoiceReason.value"
-import type * as M58 from "@inventory/catalog-domain/Reading/values/SheetSummary.value"
-import type * as M59 from "@inventory/catalog-domain/Reading/values/WorkbookFormat.value"
-import type * as M60 from "@inventory/catalog-domain/Review/Review.rules"
-import type * as M61 from "@inventory/catalog-domain/Review/ReviewFold.rules"
-import type * as M62 from "@inventory/catalog-domain/Review/values/GroupPatches.value"
-import type * as M63 from "@inventory/catalog-domain/Review/values/GroupRows.value"
-import type * as M64 from "@inventory/catalog-domain/Review/values/Part.value"
-import type * as M65 from "@inventory/catalog-domain/Review/values/Patch.value"
-import type * as M66 from "@inventory/catalog-domain/Row/Row.state"
-import type * as M68 from "@inventory/catalog-domain/Row/values/Undone.value"
-import type * as M69 from "@inventory/catalog-domain/Suggestion/values/StoreSuggestions.value"
-import type * as M70 from "@inventory/catalog-domain/Suggestion/values/SuggestAnswer.value"
-import type * as M71 from "@inventory/catalog-domain/values/Below.value"
-import type * as M72 from "@inventory/catalog-domain/values/Change.value"
-import type * as M73 from "@inventory/catalog-domain/values/ConfirmPlan.value"
-import type * as M74 from "@inventory/catalog-domain/values/Flags.value"
-import type * as M75 from "@inventory/catalog-domain/values/FlagsText.value"
-import type * as M77 from "@inventory/catalog-domain/values/Label.value"
-import type * as M78 from "@inventory/catalog-domain/values/Level.value"
-import type * as M79 from "@inventory/catalog-domain/values/ModelAvailability.value"
-import type * as M80 from "@inventory/catalog-domain/values/Patch.value"
-import type * as M81 from "@inventory/catalog-domain/values/PlannedRow.value"
-import type * as M83 from "@inventory/catalog-domain/values/RowStatus.value"
-import type * as M84 from "@inventory/catalog-domain/values/Rows.value"
-import type * as M85 from "@inventory/catalog-domain/values/Size.value"
-import type * as M86 from "@inventory/catalog-domain/values/SpreadsheetTable.value"
-import type * as M87 from "@inventory/catalog-domain/values/Step.value"
+import type * as M41 from "@inventory/catalog-domain/Item/commands/CreateItem.command"
+import type * as M43 from "@inventory/catalog-domain/Item/commands/RemoveItem.command"
+import type * as M44 from "@inventory/catalog-domain/Item/commands/RestoreItem.command"
+import type * as M46 from "@inventory/catalog-domain/Item/values/EditOutcome.value"
+import type * as M47 from "@inventory/catalog-domain/Item/values/ItemInstance.value"
+import type * as M48 from "@inventory/catalog-domain/Item/values/ItemRow.value"
+import type * as M49 from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
+import type * as M50 from "@inventory/catalog-domain/Item/values/ReplacedCopy.value"
+import type * as M51 from "@inventory/catalog-domain/Item/values/WritePlace.value"
+import type * as M52 from "@inventory/catalog-domain/Reading/values/Cell.value"
+import type * as M53 from "@inventory/catalog-domain/Reading/values/CellType.value"
+import type * as M54 from "@inventory/catalog-domain/Reading/values/Column.value"
+import type * as M55 from "@inventory/catalog-domain/Reading/values/CsvFormat.value"
+import type * as M56 from "@inventory/catalog-domain/Reading/values/ExtraCell.value"
+import type * as M57 from "@inventory/catalog-domain/Reading/values/Note.value"
+import type * as M58 from "@inventory/catalog-domain/Reading/values/NoteKind.value"
+import type * as M59 from "@inventory/catalog-domain/Reading/values/Row.value"
+import type * as M60 from "@inventory/catalog-domain/Reading/values/SheetChoice.value"
+import type * as M61 from "@inventory/catalog-domain/Reading/values/SheetChoiceReason.value"
+import type * as M62 from "@inventory/catalog-domain/Reading/values/SheetSummary.value"
+import type * as M63 from "@inventory/catalog-domain/Reading/values/WorkbookFormat.value"
+import type * as M64 from "@inventory/catalog-domain/Review/Review.rules"
+import type * as M65 from "@inventory/catalog-domain/Review/ReviewFold.rules"
+import type * as M66 from "@inventory/catalog-domain/Review/values/GroupPatches.value"
+import type * as M67 from "@inventory/catalog-domain/Review/values/GroupRows.value"
+import type * as M68 from "@inventory/catalog-domain/Review/values/Part.value"
+import type * as M69 from "@inventory/catalog-domain/Review/values/Patch.value"
+import type * as M70 from "@inventory/catalog-domain/Row/Row.state"
+import type * as M72 from "@inventory/catalog-domain/Row/values/Undone.value"
+import type * as M73 from "@inventory/catalog-domain/Suggestion/values/StoreSuggestions.value"
+import type * as M74 from "@inventory/catalog-domain/Suggestion/values/SuggestAnswer.value"
+import type * as M75 from "@inventory/catalog-domain/values/Below.value"
+import type * as M76 from "@inventory/catalog-domain/values/Change.value"
+import type * as M77 from "@inventory/catalog-domain/values/ConfirmPlan.value"
+import type * as M78 from "@inventory/catalog-domain/values/Flags.value"
+import type * as M79 from "@inventory/catalog-domain/values/FlagsText.value"
+import type * as M81 from "@inventory/catalog-domain/values/Label.value"
+import type * as M82 from "@inventory/catalog-domain/values/Level.value"
+import type * as M83 from "@inventory/catalog-domain/values/ModelAvailability.value"
+import type * as M84 from "@inventory/catalog-domain/values/Patch.value"
+import type * as M85 from "@inventory/catalog-domain/values/PlannedRow.value"
+import type * as M87 from "@inventory/catalog-domain/values/RowStatus.value"
+import type * as M88 from "@inventory/catalog-domain/values/Rows.value"
+import type * as M89 from "@inventory/catalog-domain/values/Size.value"
+import type * as M90 from "@inventory/catalog-domain/values/SpreadsheetTable.value"
+import type * as M91 from "@inventory/catalog-domain/values/Step.value"
 
 import type * as M5 from "../src/Draft/ImportReview.query.ts"
 import type * as M15 from "../src/Group/events/GroupEvent.union.ts"
 import type * as M17 from "../src/Import/commands/ImportCommand.union.ts"
 import type * as M18 from "../src/Import/events/ImportEvent.union.ts"
-import type * as M41 from "../src/Item/ItemText.schema.ts"
-import type * as M43 from "../src/Item/commands/ItemCommand.union.ts"
-import type * as M46 from "../src/Item/events/ItemEvent.union.ts"
-import type * as M67 from "../src/Row/events/RowEvent.union.ts"
-import type * as M76 from "../src/values/ImportKey.id.ts"
-import type * as M82 from "../src/values/RowKey.id.ts"
+import type * as M40 from "../src/Item/ItemText.schema.ts"
+import type * as M42 from "../src/Item/commands/ItemCommand.union.ts"
+import type * as M45 from "../src/Item/events/ItemEvent.union.ts"
+import type * as M71 from "../src/Row/events/RowEvent.union.ts"
+import type * as M80 from "../src/values/ImportKey.id.ts"
+import type * as M86 from "../src/values/RowKey.id.ts"
 
 describe("each written-out Encoded", () => {
   it("is its schema's own encoded type", () => {
@@ -159,74 +163,74 @@ describe("each written-out Encoded", () => {
     expectTypeOf<M39.Removed.Encoded>().toEqualTypeOf<typeof M39.Removed.Encoded>()
     expectTypeOf<M39.State.Encoded>().toEqualTypeOf<typeof M39.State.Encoded>()
     expectTypeOf<M39.Stored.Encoded>().toEqualTypeOf<typeof M39.Stored.Encoded>()
-    expectTypeOf<M40.ItemInstance.Encoded>().toEqualTypeOf<typeof M40.ItemInstance.Encoded>()
-    expectTypeOf<M40.ItemRow.Encoded>().toEqualTypeOf<typeof M40.ItemRow.Encoded>()
-    expectTypeOf<M40.ItemRowWrite.Encoded>().toEqualTypeOf<typeof M40.ItemRowWrite.Encoded>()
-    expectTypeOf<M40.ReplacedCopy.Encoded>().toEqualTypeOf<typeof M40.ReplacedCopy.Encoded>()
-    expectTypeOf<M40.WritePlace.Encoded>().toEqualTypeOf<typeof M40.WritePlace.Encoded>()
-    expectTypeOf<M41.ConfirmKey.Encoded>().toEqualTypeOf<typeof M41.ConfirmKey.Encoded>()
-    expectTypeOf<M41.Fields.Encoded>().toEqualTypeOf<typeof M41.Fields.Encoded>()
-    expectTypeOf<M41.OrganizationKey.Encoded>().toEqualTypeOf<typeof M41.OrganizationKey.Encoded>()
-    expectTypeOf<M41.SkuKey.Encoded>().toEqualTypeOf<typeof M41.SkuKey.Encoded>()
-    expectTypeOf<M41.SourcePart.Encoded>().toEqualTypeOf<typeof M41.SourcePart.Encoded>()
-    expectTypeOf<M41.SourceRow.Encoded>().toEqualTypeOf<typeof M41.SourceRow.Encoded>()
-    expectTypeOf<M41.Version.Encoded>().toEqualTypeOf<typeof M41.Version.Encoded>()
-    expectTypeOf<M42.Outcome.Encoded>().toEqualTypeOf<typeof M42.Outcome.Encoded>()
-    expectTypeOf<M43.ItemCommand.Encoded>().toEqualTypeOf<typeof M43.ItemCommand.Encoded>()
+    expectTypeOf<M40.ConfirmKey.Encoded>().toEqualTypeOf<typeof M40.ConfirmKey.Encoded>()
+    expectTypeOf<M40.Fields.Encoded>().toEqualTypeOf<typeof M40.Fields.Encoded>()
+    expectTypeOf<M40.OrganizationKey.Encoded>().toEqualTypeOf<typeof M40.OrganizationKey.Encoded>()
+    expectTypeOf<M40.SkuKey.Encoded>().toEqualTypeOf<typeof M40.SkuKey.Encoded>()
+    expectTypeOf<M40.SourcePart.Encoded>().toEqualTypeOf<typeof M40.SourcePart.Encoded>()
+    expectTypeOf<M40.SourceRow.Encoded>().toEqualTypeOf<typeof M40.SourceRow.Encoded>()
+    expectTypeOf<M40.Version.Encoded>().toEqualTypeOf<typeof M40.Version.Encoded>()
+    expectTypeOf<M41.Outcome.Encoded>().toEqualTypeOf<typeof M41.Outcome.Encoded>()
+    expectTypeOf<M42.ItemCommand.Encoded>().toEqualTypeOf<typeof M42.ItemCommand.Encoded>()
+    expectTypeOf<M43.Outcome.Encoded>().toEqualTypeOf<typeof M43.Outcome.Encoded>()
     expectTypeOf<M44.Outcome.Encoded>().toEqualTypeOf<typeof M44.Outcome.Encoded>()
-    expectTypeOf<M45.Outcome.Encoded>().toEqualTypeOf<typeof M45.Outcome.Encoded>()
-    expectTypeOf<M46.ItemEvent.Encoded>().toEqualTypeOf<typeof M46.ItemEvent.Encoded>()
-    expectTypeOf<M47.EditOutcome.Encoded>().toEqualTypeOf<typeof M47.EditOutcome.Encoded>()
-    expectTypeOf<M48.Cell.Encoded>().toEqualTypeOf<typeof M48.Cell.Encoded>()
-    expectTypeOf<M49.CellType.Encoded>().toEqualTypeOf<typeof M49.CellType.Encoded>()
-    expectTypeOf<M50.Column.Encoded>().toEqualTypeOf<typeof M50.Column.Encoded>()
-    expectTypeOf<M51.CsvFormat.Encoded>().toEqualTypeOf<typeof M51.CsvFormat.Encoded>()
-    expectTypeOf<M52.ExtraCell.Encoded>().toEqualTypeOf<typeof M52.ExtraCell.Encoded>()
-    expectTypeOf<M53.Note.Encoded>().toEqualTypeOf<typeof M53.Note.Encoded>()
-    expectTypeOf<M54.NoteKind.Encoded>().toEqualTypeOf<typeof M54.NoteKind.Encoded>()
-    expectTypeOf<M55.Row.Encoded>().toEqualTypeOf<typeof M55.Row.Encoded>()
-    expectTypeOf<M56.SheetChoice.Encoded>().toEqualTypeOf<typeof M56.SheetChoice.Encoded>()
-    expectTypeOf<M57.SheetChoiceReason.Encoded>().toEqualTypeOf<typeof M57.SheetChoiceReason.Encoded>()
-    expectTypeOf<M58.SheetSummary.Encoded>().toEqualTypeOf<typeof M58.SheetSummary.Encoded>()
-    expectTypeOf<M59.WorkbookFormat.Encoded>().toEqualTypeOf<typeof M59.WorkbookFormat.Encoded>()
-    expectTypeOf<M60.RivalStanding.Encoded>().toEqualTypeOf<typeof M60.RivalStanding.Encoded>()
-    expectTypeOf<M61.GroupUnit.Encoded>().toEqualTypeOf<typeof M61.GroupUnit.Encoded>()
-    expectTypeOf<M61.Instances.Encoded>().toEqualTypeOf<typeof M61.Instances.Encoded>()
-    expectTypeOf<M61.Own.Encoded>().toEqualTypeOf<typeof M61.Own.Encoded>()
-    expectTypeOf<M62.GroupPatches.Encoded>().toEqualTypeOf<typeof M62.GroupPatches.Encoded>()
-    expectTypeOf<M63.GroupRows.Encoded>().toEqualTypeOf<typeof M63.GroupRows.Encoded>()
-    expectTypeOf<M64.Part.Encoded>().toEqualTypeOf<typeof M64.Part.Encoded>()
-    expectTypeOf<M65.Patch.Encoded>().toEqualTypeOf<typeof M65.Patch.Encoded>()
-    expectTypeOf<M66.Decided.Encoded>().toEqualTypeOf<typeof M66.Decided.Encoded>()
-    expectTypeOf<M66.State.Encoded>().toEqualTypeOf<typeof M66.State.Encoded>()
-    expectTypeOf<M66.Undecided.Encoded>().toEqualTypeOf<typeof M66.Undecided.Encoded>()
-    expectTypeOf<M66.Untouched.Encoded>().toEqualTypeOf<typeof M66.Untouched.Encoded>()
-    expectTypeOf<M67.RowEvent.Encoded>().toEqualTypeOf<typeof M67.RowEvent.Encoded>()
-    expectTypeOf<M68.Undone.Encoded>().toEqualTypeOf<typeof M68.Undone.Encoded>()
-    expectTypeOf<M69.StoreSuggestions.Encoded>().toEqualTypeOf<typeof M69.StoreSuggestions.Encoded>()
-    expectTypeOf<M70.SuggestAnswer.Encoded>().toEqualTypeOf<typeof M70.SuggestAnswer.Encoded>()
-    expectTypeOf<M71.Below.Encoded>().toEqualTypeOf<typeof M71.Below.Encoded>()
-    expectTypeOf<M72.Change.Encoded>().toEqualTypeOf<typeof M72.Change.Encoded>()
-    expectTypeOf<M73.ConfirmPlan.Encoded>().toEqualTypeOf<typeof M73.ConfirmPlan.Encoded>()
-    expectTypeOf<M74.Flags.Encoded>().toEqualTypeOf<typeof M74.Flags.Encoded>()
-    expectTypeOf<M75.FlagsText.Encoded>().toEqualTypeOf<typeof M75.FlagsText.Encoded>()
-    expectTypeOf<M76.ImportKey.Encoded>().toEqualTypeOf<typeof M76.ImportKey.Encoded>()
-    expectTypeOf<M77.Label.Encoded>().toEqualTypeOf<typeof M77.Label.Encoded>()
-    expectTypeOf<M78.Level.Encoded>().toEqualTypeOf<typeof M78.Level.Encoded>()
-    expectTypeOf<M79.ModelAvailability.Encoded>().toEqualTypeOf<typeof M79.ModelAvailability.Encoded>()
-    expectTypeOf<M80.Patch.Encoded>().toEqualTypeOf<typeof M80.Patch.Encoded>()
-    expectTypeOf<M81.PlannedAlready.Encoded>().toEqualTypeOf<typeof M81.PlannedAlready.Encoded>()
-    expectTypeOf<M81.PlannedChange.Encoded>().toEqualTypeOf<typeof M81.PlannedChange.Encoded>()
-    expectTypeOf<M81.PlannedNotImported.Encoded>().toEqualTypeOf<typeof M81.PlannedNotImported.Encoded>()
-    expectTypeOf<M81.PlannedReady.Encoded>().toEqualTypeOf<typeof M81.PlannedReady.Encoded>()
-    expectTypeOf<M81.PlannedStatus.Encoded>().toEqualTypeOf<typeof M81.PlannedStatus.Encoded>()
-    expectTypeOf<M81.PlannedUpdate.Encoded>().toEqualTypeOf<typeof M81.PlannedUpdate.Encoded>()
-    expectTypeOf<M82.RowKey.Encoded>().toEqualTypeOf<typeof M82.RowKey.Encoded>()
-    expectTypeOf<M83.RowStatus.Encoded>().toEqualTypeOf<typeof M83.RowStatus.Encoded>()
-    expectTypeOf<M84.Rows.Encoded>().toEqualTypeOf<typeof M84.Rows.Encoded>()
-    expectTypeOf<M85.Size.Encoded>().toEqualTypeOf<typeof M85.Size.Encoded>()
-    expectTypeOf<M86.FileKind.Encoded>().toEqualTypeOf<typeof M86.FileKind.Encoded>()
-    expectTypeOf<M86.SpreadsheetTable.Encoded>().toEqualTypeOf<typeof M86.SpreadsheetTable.Encoded>()
-    expectTypeOf<M87.Step.Encoded>().toEqualTypeOf<typeof M87.Step.Encoded>()
+    expectTypeOf<M45.ItemEvent.Encoded>().toEqualTypeOf<typeof M45.ItemEvent.Encoded>()
+    expectTypeOf<M46.EditOutcome.Encoded>().toEqualTypeOf<typeof M46.EditOutcome.Encoded>()
+    expectTypeOf<M47.ItemInstance.Encoded>().toEqualTypeOf<typeof M47.ItemInstance.Encoded>()
+    expectTypeOf<M48.ItemRow.Encoded>().toEqualTypeOf<typeof M48.ItemRow.Encoded>()
+    expectTypeOf<M49.ItemRowWrite.Encoded>().toEqualTypeOf<typeof M49.ItemRowWrite.Encoded>()
+    expectTypeOf<M50.ReplacedCopy.Encoded>().toEqualTypeOf<typeof M50.ReplacedCopy.Encoded>()
+    expectTypeOf<M51.WritePlace.Encoded>().toEqualTypeOf<typeof M51.WritePlace.Encoded>()
+    expectTypeOf<M52.Cell.Encoded>().toEqualTypeOf<typeof M52.Cell.Encoded>()
+    expectTypeOf<M53.CellType.Encoded>().toEqualTypeOf<typeof M53.CellType.Encoded>()
+    expectTypeOf<M54.Column.Encoded>().toEqualTypeOf<typeof M54.Column.Encoded>()
+    expectTypeOf<M55.CsvFormat.Encoded>().toEqualTypeOf<typeof M55.CsvFormat.Encoded>()
+    expectTypeOf<M56.ExtraCell.Encoded>().toEqualTypeOf<typeof M56.ExtraCell.Encoded>()
+    expectTypeOf<M57.Note.Encoded>().toEqualTypeOf<typeof M57.Note.Encoded>()
+    expectTypeOf<M58.NoteKind.Encoded>().toEqualTypeOf<typeof M58.NoteKind.Encoded>()
+    expectTypeOf<M59.Row.Encoded>().toEqualTypeOf<typeof M59.Row.Encoded>()
+    expectTypeOf<M60.SheetChoice.Encoded>().toEqualTypeOf<typeof M60.SheetChoice.Encoded>()
+    expectTypeOf<M61.SheetChoiceReason.Encoded>().toEqualTypeOf<typeof M61.SheetChoiceReason.Encoded>()
+    expectTypeOf<M62.SheetSummary.Encoded>().toEqualTypeOf<typeof M62.SheetSummary.Encoded>()
+    expectTypeOf<M63.WorkbookFormat.Encoded>().toEqualTypeOf<typeof M63.WorkbookFormat.Encoded>()
+    expectTypeOf<M64.RivalStanding.Encoded>().toEqualTypeOf<typeof M64.RivalStanding.Encoded>()
+    expectTypeOf<M65.GroupUnit.Encoded>().toEqualTypeOf<typeof M65.GroupUnit.Encoded>()
+    expectTypeOf<M65.Instances.Encoded>().toEqualTypeOf<typeof M65.Instances.Encoded>()
+    expectTypeOf<M65.Own.Encoded>().toEqualTypeOf<typeof M65.Own.Encoded>()
+    expectTypeOf<M66.GroupPatches.Encoded>().toEqualTypeOf<typeof M66.GroupPatches.Encoded>()
+    expectTypeOf<M67.GroupRows.Encoded>().toEqualTypeOf<typeof M67.GroupRows.Encoded>()
+    expectTypeOf<M68.Part.Encoded>().toEqualTypeOf<typeof M68.Part.Encoded>()
+    expectTypeOf<M69.Patch.Encoded>().toEqualTypeOf<typeof M69.Patch.Encoded>()
+    expectTypeOf<M70.Decided.Encoded>().toEqualTypeOf<typeof M70.Decided.Encoded>()
+    expectTypeOf<M70.State.Encoded>().toEqualTypeOf<typeof M70.State.Encoded>()
+    expectTypeOf<M70.Undecided.Encoded>().toEqualTypeOf<typeof M70.Undecided.Encoded>()
+    expectTypeOf<M70.Untouched.Encoded>().toEqualTypeOf<typeof M70.Untouched.Encoded>()
+    expectTypeOf<M71.RowEvent.Encoded>().toEqualTypeOf<typeof M71.RowEvent.Encoded>()
+    expectTypeOf<M72.Undone.Encoded>().toEqualTypeOf<typeof M72.Undone.Encoded>()
+    expectTypeOf<M73.StoreSuggestions.Encoded>().toEqualTypeOf<typeof M73.StoreSuggestions.Encoded>()
+    expectTypeOf<M74.SuggestAnswer.Encoded>().toEqualTypeOf<typeof M74.SuggestAnswer.Encoded>()
+    expectTypeOf<M75.Below.Encoded>().toEqualTypeOf<typeof M75.Below.Encoded>()
+    expectTypeOf<M76.Change.Encoded>().toEqualTypeOf<typeof M76.Change.Encoded>()
+    expectTypeOf<M77.ConfirmPlan.Encoded>().toEqualTypeOf<typeof M77.ConfirmPlan.Encoded>()
+    expectTypeOf<M78.Flags.Encoded>().toEqualTypeOf<typeof M78.Flags.Encoded>()
+    expectTypeOf<M79.FlagsText.Encoded>().toEqualTypeOf<typeof M79.FlagsText.Encoded>()
+    expectTypeOf<M80.ImportKey.Encoded>().toEqualTypeOf<typeof M80.ImportKey.Encoded>()
+    expectTypeOf<M81.Label.Encoded>().toEqualTypeOf<typeof M81.Label.Encoded>()
+    expectTypeOf<M82.Level.Encoded>().toEqualTypeOf<typeof M82.Level.Encoded>()
+    expectTypeOf<M83.ModelAvailability.Encoded>().toEqualTypeOf<typeof M83.ModelAvailability.Encoded>()
+    expectTypeOf<M84.Patch.Encoded>().toEqualTypeOf<typeof M84.Patch.Encoded>()
+    expectTypeOf<M85.PlannedAlready.Encoded>().toEqualTypeOf<typeof M85.PlannedAlready.Encoded>()
+    expectTypeOf<M85.PlannedChange.Encoded>().toEqualTypeOf<typeof M85.PlannedChange.Encoded>()
+    expectTypeOf<M85.PlannedNotImported.Encoded>().toEqualTypeOf<typeof M85.PlannedNotImported.Encoded>()
+    expectTypeOf<M85.PlannedReady.Encoded>().toEqualTypeOf<typeof M85.PlannedReady.Encoded>()
+    expectTypeOf<M85.PlannedStatus.Encoded>().toEqualTypeOf<typeof M85.PlannedStatus.Encoded>()
+    expectTypeOf<M85.PlannedUpdate.Encoded>().toEqualTypeOf<typeof M85.PlannedUpdate.Encoded>()
+    expectTypeOf<M86.RowKey.Encoded>().toEqualTypeOf<typeof M86.RowKey.Encoded>()
+    expectTypeOf<M87.RowStatus.Encoded>().toEqualTypeOf<typeof M87.RowStatus.Encoded>()
+    expectTypeOf<M88.Rows.Encoded>().toEqualTypeOf<typeof M88.Rows.Encoded>()
+    expectTypeOf<M89.Size.Encoded>().toEqualTypeOf<typeof M89.Size.Encoded>()
+    expectTypeOf<M90.FileKind.Encoded>().toEqualTypeOf<typeof M90.FileKind.Encoded>()
+    expectTypeOf<M90.SpreadsheetTable.Encoded>().toEqualTypeOf<typeof M90.SpreadsheetTable.Encoded>()
+    expectTypeOf<M91.Step.Encoded>().toEqualTypeOf<typeof M91.Step.Encoded>()
   })
 })

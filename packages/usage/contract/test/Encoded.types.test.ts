@@ -8,13 +8,14 @@
 import { describe, expectTypeOf, it } from "vitest"
 
 import type * as M0 from "@inventory/usage-contract/Allowance/ModelAllowance.port"
-import type * as M1 from "@inventory/usage-contract/Allowance/values/ModelCallPurpose.value"
+import type * as M1 from "@inventory/usage-contract/Allowance/values/AllowanceAnswer.value"
+import type * as M2 from "@inventory/usage-contract/Allowance/values/ModelCallPurpose.value"
 
 describe("each written-out Encoded", () => {
   it("is its schema's own encoded type", () => {
-    expectTypeOf<M0.AllowanceAnswer.Encoded>().toEqualTypeOf<typeof M0.AllowanceAnswer.Encoded>()
-    expectTypeOf<M0.AllowanceAnswerKind.Encoded>().toEqualTypeOf<typeof M0.AllowanceAnswerKind.Encoded>()
     expectTypeOf<M0.ModelCallsUsedUp.Encoded>().toEqualTypeOf<typeof M0.ModelCallsUsedUp.Encoded>()
-    expectTypeOf<M1.ModelCallPurpose.Encoded>().toEqualTypeOf<typeof M1.ModelCallPurpose.Encoded>()
+    expectTypeOf<M1.AllowanceAnswer.Encoded>().toEqualTypeOf<typeof M1.AllowanceAnswer.Encoded>()
+    expectTypeOf<M1.AllowanceAnswerKind.Encoded>().toEqualTypeOf<typeof M1.AllowanceAnswerKind.Encoded>()
+    expectTypeOf<M2.ModelCallPurpose.Encoded>().toEqualTypeOf<typeof M2.ModelCallPurpose.Encoded>()
   })
 })

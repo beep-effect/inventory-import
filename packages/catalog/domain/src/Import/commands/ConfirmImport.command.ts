@@ -14,8 +14,9 @@ import { CurrentActor } from "../../Actor/Actor.context.ts"
 import { Session } from "../../Actor/Session.middleware.ts"
 import { Change } from "../../values/Change.value.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
-import { ImportNotFound, NoImportThere, NotOpen, NotPermitted, ReviewMovedOn } from "../Import.rejection.ts"
-import * as ImportState from "../Import.state.ts"
+import type { OpenImportRefusal } from "../Import.rejection.ts"
+import { ImportNotFound, NotOpen, NotPermitted, ReviewMovedOn, requireOpenImport } from "../Import.rejection.ts"
+import type * as ImportState from "../Import.state.ts"
 import * as ImportConfirmed from "../events/ImportConfirmed.event.ts"
 import { Digest } from "../values/Digest.value.ts"
 
@@ -93,6 +94,12 @@ export class Command extends Domain.Command(
   { description: "Confirm the import, naming the last change the screen received and what its button said" }
 ) {}
 
+/** Events returned by `ConfirmImport`. */
+export type Decided = ReadonlyArray<ImportConfirmed.Event>
+
+/** Refusals returned by `ConfirmImport`. */
+export type Refusal = OpenImportRefusal | CountsDoNotAddUp | NotWhatWasShown | PlanBehind | ReviewMovedOn
+
 /**
  * Confirms an open import whose sender has received every change and whose plan is the one shown, recording one
  * `ImportConfirmed` at the next change number.
@@ -109,39 +116,16 @@ export class Command extends Domain.Command(
  * @since 0.0.0
  */
 export const decide: {
-  (
-    cmd: Command
-  ): (
-    self: ImportState.State
-  ) => Effect.Effect<
-    ReadonlyArray<ImportConfirmed.Event>,
-    CountsDoNotAddUp | ImportNotFound | NotOpen | NotPermitted | NotWhatWasShown | PlanBehind | ReviewMovedOn,
-    CurrentActor
-  >
-  (
-    self: ImportState.State,
-    cmd: Command
-  ): Effect.Effect<
-    ReadonlyArray<ImportConfirmed.Event>,
-    CountsDoNotAddUp | ImportNotFound | NotOpen | NotPermitted | NotWhatWasShown | PlanBehind | ReviewMovedOn,
-    CurrentActor
-  >
+  (cmd: Command): (self: ImportState.State) => Effect.Effect<Decided, Refusal, CurrentActor>
+  (self: ImportState.State, cmd: Command): Effect.Effect<Decided, Refusal, CurrentActor>
 } = dual(
   2,
   Effect.fn("Import.ConfirmImport")(function* (
-    s: ImportState.State,
+    before: ImportState.State,
     cmd: Command
-  ): Effect.fn.Return<
-    ReadonlyArray<ImportConfirmed.Event>,
-    CountsDoNotAddUp | ImportNotFound | NotOpen | NotPermitted | NotWhatWasShown | PlanBehind | ReviewMovedOn,
-    CurrentActor
-  > {
+  ): Effect.fn.Return<Decided, Refusal, CurrentActor> {
     const actor = yield* CurrentActor
-    if (actor.role === "viewer") return yield* NotPermitted.make({ required: "editor" })
-    if (ImportState.guards.Unstaged(s) || actor.organizationId !== s.organizationId) {
-      return yield* ImportNotFound.make({ reason: NoImportThere })
-    }
-    if (!ImportState.guards.Open(s)) return yield* NotOpen.make({})
+    const s = yield* requireOpenImport({ state: before, actor })
     if (cmd.seen !== s.changes) return yield* ReviewMovedOn.make({ last: s.changes })
     if (cmd.planAt !== s.changes) return yield* PlanBehind.make({ last: s.changes })
     if (cmd.plan !== cmd.shown) return yield* NotWhatWasShown.make({})

@@ -916,6 +916,20 @@ export const importsEndpoints = Effect.gen(function* () {
   const closed = (draft: Draft) =>
     AlreadyImported.make({ reason: `${draft.fileName} was already imported. Nothing was written a second time.` })
 
+  const openDraftTable = Effect.fn("imports.openDraftTable")(function* (
+    id: ImportId
+  ): Effect.fn.Return<
+    { readonly actor: Member; readonly draft: Draft; readonly table: StagedTable },
+    AlreadyImported | Forbidden | ImportNotFound,
+    CurrentActor
+  > {
+    const actor = yield* requireRole("editor")
+    const draft = yield* find(actor, id)
+    if (!DraftStatus.is.open(draft.status)) return yield* closed(draft)
+    const table = yield* imports.table(draft, actor.organizationId)
+    return { actor, draft, table }
+  })
+
   const moved = (revision: number) =>
     DraftMoved.make({
       reason:
@@ -1049,10 +1063,7 @@ export const importsEndpoints = Effect.gen(function* () {
     AlreadyImported | ColumnNotFound | DraftBusy | Forbidden | ImportNotFound,
     CurrentActor
   > {
-    const actor = yield* requireRole("editor")
-    const draft = yield* find(actor, params.id)
-    if (!DraftStatus.is.open(draft.status)) return yield* closed(draft)
-    const table = yield* imports.table(draft, actor.organizationId)
+    const { actor, draft, table } = yield* openDraftTable(params.id)
     const asked = payload.column
     const column = O.flatMap(asked, (index) => A.findFirst(table.columns, (candidate) => candidate.index === index))
     if (O.isSome(payload.column) && O.isNone(column)) {
@@ -1150,10 +1161,7 @@ export const importsEndpoints = Effect.gen(function* () {
   }: {
     readonly params: { readonly id: ImportId }
   }): Effect.fn.Return<SuggestOutcome, AlreadyImported | Forbidden | ImportNotFound, CurrentActor> {
-    const actor = yield* requireRole("editor")
-    const draft = yield* find(actor, params.id)
-    if (!DraftStatus.is.open(draft.status)) return yield* closed(draft)
-    const table = yield* imports.table(draft, actor.organizationId)
+    const { actor, draft, table } = yield* openDraftTable(params.id)
     const { current, suggestions } = yield* reviewOf(actor, draft, table, O.none())
     const done = yield* suggestFor({
       importId: draft.id,

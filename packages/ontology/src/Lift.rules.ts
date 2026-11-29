@@ -89,7 +89,12 @@ type Field = { readonly name: string; readonly ast: SchemaAST.AST; readonly mark
 
 type Attribute = Extract<Property, { readonly kind: "datatype" }>
 
-const refused = (field: O.Option<string>, reason: string) => Effect.fail(LiftRefused.make({ field, reason }))
+const refused: {
+  (reason: string): (field: O.Option<string>) => Effect.Effect<never, LiftRefused, never>
+  (field: O.Option<string>, reason: string): Effect.Effect<never, LiftRefused, never>
+} = dual(2, (field: O.Option<string>, reason: string): Effect.Effect<never, LiftRefused, never> =>
+  Effect.fail(LiftRefused.make({ field, reason }))
+)
 
 const typeIri: Iri = `${RdfVocab.rdf.iri}type`
 
@@ -168,12 +173,15 @@ const objectOf: {
 const datatypeIri = (datatype: XsdDatatype): Iri => `${RdfVocab.xsd.iri}${Str.slice(Str.length("xsd:"))(datatype)}`
 
 /** A literal's text from a field's encoded value: a boolean's `true` or `false` for `xsd:boolean`, else a string. */
-const textOf = (datatype: XsdDatatype, encoded: unknown): O.Option<string> => {
+const textOf: {
+  (datatype: XsdDatatype): (encoded: unknown) => O.Option<string>
+  (encoded: unknown, datatype: XsdDatatype): O.Option<string>
+} = dual(2, (encoded: unknown, datatype: XsdDatatype): O.Option<string> => {
   if (datatype === "xsd:boolean") {
     return P.isBoolean(encoded) ? O.some(encoded ? "true" : "false") : O.none()
   }
   return P.isString(encoded) ? O.some(encoded) : O.none()
-}
+})
 
 /**
  * What a field marked with an attribute states (section 4.1, case (a)): one literal of the attribute's datatype, its
@@ -211,7 +219,7 @@ const literalsOf: {
     if (O.isOption(value) && O.isNone(value)) {
       return []
     }
-    const text = O.flatMap(encoded, (written) => textOf(property.datatype, written))
+    const text = O.flatMap(encoded, (written) => textOf(written, property.datatype))
     if (O.isNone(text)) {
       return yield* refused(at, `the field's value is no ${property.datatype} the lift writes`)
     }
