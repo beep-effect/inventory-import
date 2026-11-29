@@ -119,7 +119,7 @@ const writeSeen: {
         S.encodeEffect(SeenHintsJson)(A.takeRight(seen, STATE_LIMIT)).pipe(
           Effect.flatMap((text) => fs.writeFileString(file, text, { mode: STATE_FILE_MODE })),
           Effect.andThen(fs.chmod(file, STATE_FILE_MODE)),
-          Effect.ignore
+          Effect.ignore({ log: "Debug", message: "The seen hints could not be written" })
         )
     })
   })
@@ -259,21 +259,24 @@ export const idiomHookMain: {
   ): Effect.Effect<void, never, FileSystem.FileSystem | Stdio.Stdio | Digest.Digest>
 } = dual(
   2,
-  Effect.fn("IdiomHook.idiomHookMain")(function* (
-    self: ReadonlyArray<IdiomScanner>,
-    stateEnv: string
-  ): Effect.fn.Return<
-    void,
-    PlatformError.PlatformError | Config.ConfigError,
-    FileSystem.FileSystem | Stdio.Stdio | Digest.Digest
-  > {
-    const stdio = yield* Stdio.Stdio
-    const stdin = yield* stdio.stdin.pipe(Stream.decodeText(), Stream.mkString)
-    const statePath = yield* Config.option(Config.String(stateEnv)).pipe(Config.map(O.filter(Str.isNonEmpty)))
-    const output = yield* idiomHookOutput(self, stdin, statePath)
-    yield* O.match(output, {
-      onNone: () => Effect.void,
-      onSome: (line) => Stream.run(Stream.make(`${line}\n`), stdio.stdout())
-    })
-  }, Effect.ignoreCause())
+  Effect.fn("IdiomHook.idiomHookMain")(
+    function* (
+      self: ReadonlyArray<IdiomScanner>,
+      stateEnv: string
+    ): Effect.fn.Return<
+      void,
+      PlatformError.PlatformError | Config.ConfigError,
+      FileSystem.FileSystem | Stdio.Stdio | Digest.Digest
+    > {
+      const stdio = yield* Stdio.Stdio
+      const stdin = yield* stdio.stdin.pipe(Stream.decodeText(), Stream.mkString)
+      const statePath = yield* Config.option(Config.String(stateEnv)).pipe(Config.map(O.filter(Str.isNonEmpty)))
+      const output = yield* idiomHookOutput(self, stdin, statePath)
+      yield* O.match(output, {
+        onNone: () => Effect.void,
+        onSome: (line) => Stream.run(Stream.make(`${line}\n`), stdio.stdout())
+      })
+    },
+    Effect.ignoreCause({ log: "Debug", message: "The idiom hook failed; a hook never stops an edit" })
+  )
 )
