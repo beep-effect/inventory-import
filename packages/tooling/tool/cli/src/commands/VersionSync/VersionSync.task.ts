@@ -36,8 +36,17 @@ import * as Str from "effect/String"
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Workspace } from "../../Repo.service.ts"
-import { blankComments, decodeJsonc, lineAt, literally, entriesOf, objectOf, stringValues } from "../../Sync.rules.ts"
-import type { Found, FoundBlock } from "../../Sync.rules.ts"
+import {
+  blankComments,
+  decodeJsonc,
+  lineAt,
+  literally,
+  entriesOf,
+  objectOf,
+  stringValues,
+  syncTextReaders
+} from "../../Sync.rules.ts"
+import type { Found, FoundBlock, SyncText } from "../../Sync.rules.ts"
 import { Drift, mergePlans, Plan, Problem, settle } from "../../Sync.schema.ts"
 import type { Mode, SyncFinding } from "../../Sync.schema.ts"
 
@@ -111,15 +120,8 @@ export declare namespace KeptPackages {
   }
 }
 
-/** A file's text with where it is, from the root and on disk. */
-interface Text {
-  readonly file: string
-  readonly absolute: string
-  readonly text: string
-}
-
 /** A `package.json`, its text and what it says. */
-interface PackageText extends Text {
+interface PackageText extends SyncText {
   readonly decoded: VersionedPackage
 }
 
@@ -137,7 +139,7 @@ const isRegistryVersion = (spec: string) => !Str.startsWith("workspace:")(spec) 
  */
 export const places =
   (site: {
-    readonly at: Text
+    readonly at: SyncText
     readonly what: string
     readonly expected: (found: string) => string
     /** A match that is not a place after all, from its whole text and what it captured. */
@@ -243,17 +245,7 @@ export const asWritten =
  */
 export const versionSyncPlan = Effect.fn("VersionSync.plan")(function* (): Effect.fn.Return<Plan, RepoError, Repo> {
   const repo = yield* Repo
-  const read = Effect.fn("VersionSync.read")(function* (absolute: string): Effect.fn.Return<Text, RepoError> {
-    const text = yield* repo.text(absolute)
-    return { file: repo.relative(absolute, repo.root), absolute, text } satisfies Text
-  })
-  const readIfThere = Effect.fn("VersionSync.readIfThere")(function* (
-    absolute: string
-  ): Effect.fn.Return<O.Option<Text>, RepoError> {
-    if (!(yield* repo.exists(absolute))) return O.none<Text>()
-    const at = yield* read(absolute)
-    return O.some(at)
-  })
+  const { read, readIfThere } = syncTextReaders("VersionSync")(repo)
   const readPackage = Effect.fn("VersionSync.readPackage")(function* (
     absolute: string
   ): Effect.fn.Return<PackageText, RepoError> {
@@ -262,14 +254,14 @@ export const versionSyncPlan = Effect.fn("VersionSync.plan")(function* (): Effec
     return { ...at, decoded } satisfies PackageText
   })
   const filesIn: {
-    (wanted: (name: string) => boolean): (dir: string) => Effect.Effect<ReadonlyArray<Text>, RepoError>
-    (dir: string, wanted: (name: string) => boolean): Effect.Effect<ReadonlyArray<Text>, RepoError>
+    (wanted: (name: string) => boolean): (dir: string) => Effect.Effect<ReadonlyArray<SyncText>, RepoError>
+    (dir: string, wanted: (name: string) => boolean): Effect.Effect<ReadonlyArray<SyncText>, RepoError>
   } = dual(
     2,
     Effect.fn("VersionSync.filesIn")(function* (
       dir: string,
       wanted: (name: string) => boolean
-    ): Effect.fn.Return<ReadonlyArray<Text>, RepoError> {
+    ): Effect.fn.Return<ReadonlyArray<SyncText>, RepoError> {
       const entries = yield* repo.entries(dir)
       return yield* Effect.forEach(
         A.filter(entries, (entry) => !entry.directory && wanted(entry.name)),
@@ -515,7 +507,7 @@ export const versionSyncPlan = Effect.fn("VersionSync.plan")(function* (): Effec
     const family = A.filter(dependencyNames, (name) => Str.startsWith("@effect/")(name) && !A.contains(apart, name))
     const cli = A.findFirst(workspaces, (workspace) => workspace.manifest.name === "@beep/repo-cli")
     const vendorSync = yield* O.match(cli, {
-      onNone: () => Effect.succeed(O.none<Text>()),
+      onNone: () => Effect.succeed(O.none<SyncText>()),
       onSome: (workspace) => readIfThere(repo.join(workspace.dir, "src", "commands", "Vendor", "VendorSync.task.ts"))
     })
     const pinnedInCode = ["effect", "@effect/vitest", "@effect/platform-node", "@types/node", "vitest"]
@@ -640,7 +632,7 @@ export const versionSyncPlan = Effect.fn("VersionSync.plan")(function* (): Effec
       A.filter(workspacePackages, (at) =>
         R.has({ ...at.decoded.dependencies, ...at.decoded.devDependencies }, "alchemy")
       ),
-      Effect.fnUntraced(function* (at): Effect.fn.Return<ReadonlyArray<Text>, RepoError> {
+      Effect.fnUntraced(function* (at): Effect.fn.Return<ReadonlyArray<SyncText>, RepoError> {
         const sources = yield* repo.files(repo.join(repo.dirname(at.absolute), "src"))
         return yield* Effect.forEach(A.filter(sources, Str.endsWith(".ts")), read, { concurrency: 1 })
       }),
@@ -671,7 +663,7 @@ export const versionSyncPlan = Effect.fn("VersionSync.plan")(function* (): Effec
     return mergePlans(
       A.flatMap(
         A.filter(workflows, (at) => at.file !== source.value.file),
-        (at: Text) =>
+        (at: SyncText) =>
           A.map(R.toEntries(pinned), ([action, version]) =>
             places({ at: at, what: `${action}'s version, from ${source.value.file}`, expected: () => version })(
               new RegExp(`\\buses:\\s*${literally(action)}@(?![0-9a-f]{40}\\b)([\\w.-]+)`, "g")
@@ -707,7 +699,7 @@ export const versionSyncPlan = Effect.fn("VersionSync.plan")(function* (): Effec
       { concurrency: 1 }
     )
     return mergePlans(
-      A.map(A.flatten<ReadonlyArray<ReadonlyArray<Text>>>(perDir), (at) => {
+      A.map(A.flatten<ReadonlyArray<ReadonlyArray<SyncText>>>(perDir), (at) => {
         const relative = repo.relative(installed, repo.dirname(at.absolute))
         const local = Str.startsWith(".")(relative) ? relative : `./${relative}`
         return places({
