@@ -12,9 +12,9 @@ Status is `todo`, `doing` or `done`. Pull request 1 is built on the branch `expl
 
 | # | Step | PR | Waits on | Status |
 | --- | --- | --- | --- | --- |
-| 1 | Pin `fallow` and `fallow-similar-code` 3.51.0 in the root catalog | 1 | nothing | todo |
-| 2 | `.fallowrc.jsonc` from research 01 §9, with the `workspaces` globs narrowed instead of the package ignores; re-measure | 1 | 1 | todo |
-| 3 | Skills in `.agents/skills` with links; MCP server in `.mcp.json`; a row in `docs/agents.md` | 1 | 1 | todo |
+| 1 | Pin `fallow` and `fallow-similar-code` 3.51.0 in the root catalog | 1 | nothing | done |
+| 2 | `.fallowrc.jsonc` from research 01 §9, without its two package ignores; re-measure | 1 | 1 | done ("Measured" below) |
+| 3 | Skills in `.agents/skills` with links; MCP server in `.mcp.json` and `.codex/config.toml`; a row in `docs/agents.md` | 1 | 1 | done |
 | 4 | `fallow.yml` on pull requests, advisory | 1 | 2 | todo |
 | 5 | Nightly mutation and similar-code jobs; time one run of each | 1 | 2 | todo |
 | 6 | Badge job and `badges` branch; README link | 1 | 2 | todo |
@@ -26,3 +26,25 @@ Status is `todo`, `doing` or `done`. Pull request 1 is built on the branch `expl
 Benjamin's: running `fallow similar-code setup --local` once on DankStation (decision 6). The `workflow_dispatch`
 runs of step 5 and the first run of step 6 need the workflows on `main` or a push of the branch, so they happen after
 PR 1 is pushed.
+
+## Measured
+
+On the branch at step 2, with `.fallowrc.jsonc` as committed (fallow 3.51.0, 2026-11-29):
+
+| Analysis | Without config (research 01) | With config |
+| --- | --- | --- |
+| `dead-code` issues | 593 | 60: 1 unused file, 11 unused exports, 3 unused types, 5 unused dependencies, 2 unlisted, 2 unlisted binaries, 3 unused class members, 3 duplicate exports, 29 cycles |
+| `dupes` | 6.95 %, 309 clone groups | 1.64 %, 129 clone groups |
+| `health --score` | 63.6 (C) | 73.6 (B); the largest penalties are cycles (11.5) and unit size (10.0) |
+| `security` | 17 candidates | 17 candidates (the config does not scope them) |
+| `audit --base origin/main` | | 28 s on the workstation; verdict `warn` |
+
+The two package ignores of the draft were not needed: without them `packages/tooling/tool` still reports 4 findings,
+so nothing was hidden. `fallow doctor` keeps one warning, that `packages/*` also matches the folders
+`packages/foundation` and `packages/tooling`.
+
+The skills are the pointer files `fallow agent install --harness codex --without mcp --without hooks --without guide`
+writes. Each points at `node_modules/fallow/skills/`, so the skill always matches the pinned version. The MCP server
+runs `node_modules/.bin/fallow-mcp`, the catalog's version with its companion, and answers `tools/list` with 45 tools.
+In Claude Code, `fix_apply` and `submit_feedback` are denied in `.claude/settings.json`; in Codex they are in
+`disabled_tools`.

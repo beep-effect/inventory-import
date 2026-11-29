@@ -26,8 +26,7 @@ the type-aware sidecar stops on 18 of 26 projects. If either runs past two days,
 1. `fallow@3.51.0` is pinned in the root catalog as a dev dependency. `fallow-similar-code@3.51.0` is pinned beside
    it.
 2. A root `.fallowrc.jsonc` is built from the draft in research 01 §9, but without the two `packages/foundation` and
-   `packages/tooling` ignores. The root `workspaces` globs are narrowed instead, and the honest numbers are
-   re-measured and written down. The config turns on security candidates and keeps fallow's boundary rules off.
+   `packages/tooling` ignores, which were not needed (the re-measured numbers are in the goal's PLAN.md). The config turns on security candidates and keeps fallow's boundary rules off.
    `laws boundaries` owns those (decision 1).
 3. The agent kit, installed by hand (decision 4):
    - the `fallow` and `fallow-setup` skills in `.agents/skills/` with `.claude/skills` links;
@@ -84,7 +83,6 @@ Goal `fallow`. Its first slice is PR 1, steps 1 to 4. Each part:
 | --- | --- |
 | Pinned dev dependency | the root `package.json` catalog, as `@effect/tsgo` and `oxlint` are |
 | `.fallowrc.jsonc` | NET-NEW, from research 01 §9 |
-| Narrowed `workspaces` globs | the root `package.json` `workspaces` |
 | Skills and links | `.agents/skills/` and `.claude/skills/` (the existing symlink layout) |
 | MCP server | `.mcp.json`, as `shadcn@4.23.0` is pinned there |
 | Agent guidance | `docs/agents.md`, the skills table |

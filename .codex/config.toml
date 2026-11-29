@@ -13,6 +13,13 @@ args = ["@playwright/mcp@0.0.85", "--headless", "--isolated", "--viewport-size",
 [mcp_servers.better-auth]
 url = "https://mcp.better-auth.com/mcp"
 
+# fallow's MCP server (goals/fallow), the binary of the version the root catalog pins. fix_apply edits source and
+# submit_feedback opens a public issue, so both are off.
+[mcp_servers.fallow]
+command = "node_modules/.bin/fallow-mcp"
+env = { FALLOW_TELEMETRY_DISABLED = "1", FALLOW_UPDATE_CHECK = "off" }
+disabled_tools = ["fix_apply", "submit_feedback"]
+
 # Skills live in .agents/skills (linked into .claude/skills and .codex/skills); each is switched on by name, as in
 # beep-effect's .codex/config.toml.
 [skills]
@@ -56,6 +63,14 @@ enabled = true
 
 [[skills.config]]
 name = "email-and-password-best-practices"
+enabled = true
+
+[[skills.config]]
+name = "fallow"
+enabled = true
+
+[[skills.config]]
+name = "fallow-setup"
 enabled = true
 
 [[skills.config]]

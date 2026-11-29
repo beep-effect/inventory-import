@@ -18,5 +18,5 @@ Benjamin's request is in [CAPTURE.md](CAPTURE.md). The survey and the read-only 
 
 - 2026-11-29: captured; fallow 3.51.0 surveyed from its clone and docs and run read-only on `main` (593 dead-code
   issues, 6.95 % duplication, health 63.6 C, 30 cycles; 21 findings checked by hand, 7 real, 5 intentional, 9 false
-  positives). The draft config's two package ignores hide real code and are to be re-measured.
+  positives). A first reading that the draft config's two package ignores hid real code was re-measured and withdrawn.
 - 2026-11-29: decisions 1 to 13 answered in three rounds; the brief signed and graduated to the goal `fallow`.

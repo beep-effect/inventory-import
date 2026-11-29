@@ -1,0 +1,33 @@
+// fallow's configuration (goals/fallow). What each entry answers is in explorations/fallow/research/01-fallow-survey.md,
+// sections 2 and 9; the decisions it carries out are in explorations/fallow/DECISIONS.md.
+{
+  "$schema": "./node_modules/fallow/schema.json",
+  // Not source: scratch areas, other sessions' worktrees, the vendored library and the files Vite serves by URL.
+  "ignorePatterns": ["scratchpad/**", ".scratch/**", ".claude/worktrees/**", "vendor/**", "apps/inventory/public/**"],
+  // The root has no alchemy dependency, so fallow's alchemy plugin does not read the root stack file as an entry.
+  "supportEntry": ["alchemy.run.ts", "apps/inventory/scripts/*.mjs"],
+  // The kernel's type tests are read by the type-check, not imported; the catalog's handlers are checked at compile time.
+  "dynamicallyLoaded": ["packages/*/test/**/*.types.ts", "packages/catalog/model/src/Catalog.handlers.ts"],
+  // index.html loads it by URL from public/.
+  "ignoreUnresolvedImports": ["/theme-init.js"],
+  // @shadcn/lint is an oxlint plugin, loaded by name from .oxlintrc.shadcn.jsonc; fallow-similar-code is the companion
+  // fallow itself loads for `fallow similar-code` (decision 6).
+  "ignoreDependencies": ["@shadcn/lint", "fallow-similar-code"],
+  "ignoreExportsUsedInFile": true,
+  // `laws schema-types` requires the `typeof X.Type` companion of every exported schema; they are not dead types.
+  "effect": { "schemaExportsAsTypes": true },
+  "circularDependencies": {
+    // Decision 3: Telemetry loads Otlp with import() into its own chunk, and Otlp imports `plugIn` back. Lazy, by design.
+    "allow": [["apps/inventory/src/web/lib/Otlp.layer.ts", "apps/inventory/src/web/lib/Telemetry.layer.ts"]]
+  },
+  "rules": {
+    "unused-types": "warn",
+    // Decision 1: `laws boundaries` owns which package may import which.
+    "boundary-violation": "off",
+    "policy-violation": "off",
+    // Decision 9: off until its warnings are triaged.
+    "private-type-leaks": "off"
+  },
+  "duplicates": { "ignore": ["packages/ui/src/components/**"] },
+  "health": { "ignore": ["packages/ui/src/components/**"] }
+}

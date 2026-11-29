@@ -22,6 +22,7 @@
       "mcp__shadcn",
       "mcp__playwright",
       "mcp__playwright-qa",
+      "mcp__fallow",
       "mcp__t3-code__t3_thread_read",
       "mcp__t3-code__t3_thread_list",
       "mcp__t3-code__t3_thread_search",
@@ -44,13 +45,16 @@
       "Bash(bunx wrangler secret:*)",
       "Bash(npx wrangler deploy:*)",
       "Bash(npx wrangler secret:*)",
-      "Read(.dev.vars)"
+      "Read(.dev.vars)",
+      "mcp__fallow__fix_apply",
+      "mcp__fallow__submit_feedback"
     ]
   },
   "enabledMcpjsonServers": [
     "shadcn",
     "playwright",
-    "better-auth"
+    "better-auth",
+    "fallow"
   ],
   "hooks": {
     "PreToolUse": [

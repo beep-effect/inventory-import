@@ -5,11 +5,11 @@ description: "What each of fallow 3.51.0's sixteen areas does, how it maps onto 
 from: explorations/fallow
 ---
 
-> **Caveat added by the orchestrator (2026-11-29).** The draft config's `ignorePatterns` entries
-> `packages/foundation` and `packages/tooling` were meant to silence a workspace-glob warning, but the per-package
-> counts show they also hide real code: dead-code path references in `packages/tooling/tool` fell from 253 to 4.
-> The headline "593 → 61 issues" therefore mixes false positives removed by config with packages taken out of the
-> analysis. Re-measure with the root `workspaces` globs narrowed instead of those two ignores before quoting it.
+> **Note added by the orchestrator (2026-11-29).** A first reading of the per-package counts suggested the draft
+> config's `packages/foundation` and `packages/tooling` ignores hid real code. Re-measured without them (goal
+> `fallow`, step 2): the result is the same 61 issues, and `packages/tooling/tool` still reports 4. The drop from 593
+> comes from the config's rules (`ignoreExportsUsedInFile`, `effect.schemaExportsAsTypes`, the entries), not from
+> the ignores. The two ignores are left out of the committed config; the workspace warning they silenced stays.
 
 
 Date 2026-11-29. fallow **3.51.0** (npm `latest`, published 2026-11-29; local clone `~/YeeBois/references/fallow` HEAD
