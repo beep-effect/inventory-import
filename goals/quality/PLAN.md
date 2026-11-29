@@ -19,10 +19,10 @@ request of its own.
 | 3 | `CLAUDE.md` under 400 lines; the two agent files name folders that exist | half a day | `CLAUDE.md`: moved to [focus-and-friction](../focus-and-friction/PLAN.md), step 4, at 200 lines (2026-11-26); the agent files: done (2026-11-29) |
 | 4 | The prover reads a case's own `status` (a fourth patch) | a day or two | done (2026-11-29) |
 | 5 | The transitions say their claim, if the prover reads a helper | a day, after an experiment | done as "no" (2026-11-29) |
-| 6 | The five longest files split | several days, one file a pull request | doing: 5 of 14 files (2026-11-29) |
+| 6 | The five longest files split | several days, one file a pull request | done: 13 of 14 files split, `Terms.vocab.ts` left whole by his answer (2026-11-29) |
 | 7 | The review a person uses runs on the model | the exploration's moves 2 on: weeks | todo |
 
-**Current blocker:** none. Next in step 6 is `packages/catalog/host/src/ImportStore.adapter.ts`, the plan's second.
+**Current blocker:** none. Step 6 is done: its last files were split in pull requests 115 (eight files) and 112. Step 7 is next.
 
 ## What was done before this plan
 
@@ -189,6 +189,14 @@ openings as written; the agent recommended the same.
 file is left; the agent recommended the same. And of `packages/catalog/web/test/support/draftWorld.ts`, which is
 under `test/` and is no test: "Counts, split it last"; the agent recommended the same.
 
+Of `packages/kernel/src/Terms.vocab.ts`, 1,112 lines and one `as const` literal of the vocabulary's terms: "Leave it
+whole"; the agent recommended the same. It is the one exception to the 1,000 lines: a list of accepted text, which
+the generated Turtle and the ontology-terms law name by this one path.
+
+Of a file that one function keeps past 1,000 lines (`ImportStore.adapter.ts` is one layer of 1,584 lines): "Cut it
+into parts"; the agent recommended the same. The function becomes a short one that calls a factory per section, each
+in `internal/`, bodies moved by line.
+
 ## Choices made along the way
 
 ### Step 0 (2026-11-29)
@@ -290,19 +298,19 @@ there was the other 21. Nothing was left to fix.
 | File | Lines | Status |
 | --- | --- | --- |
 | `packages/catalog/model/src/Review/Review.rules.ts` | 1,540 | done: 860 |
-| `packages/catalog/host/src/ImportStore.adapter.ts` | 1,781 | todo |
-| `packages/catalog/model/src/Catalog.memory.ts` | 1,950 | todo |
-| `packages/catalog/web/src/Draft.state.ts` | 2,257 | todo |
+| `packages/catalog/host/src/ImportStore.adapter.ts` | 1,781 | done: 353 |
+| `packages/catalog/model/src/Catalog.memory.ts` | 1,950 | done: 500 |
+| `packages/catalog/web/src/Draft.state.ts` | 2,257 | done: 849 |
 | `packages/review/src/internal/ReviewGrid.tsx` | 2,167 | done: 319 |
 | `packages/tooling/tool/cli/src/commands/Infra/InfraSetup.task.ts` | 1,958 | done: 845 |
-| `packages/review/src/ReviewDraft.rules.ts` | 1,706 | todo |
-| `packages/review/src/ReviewRegion.schema.ts` | 1,330 | todo |
+| `packages/review/src/ReviewDraft.rules.ts` | 1,706 | done: 833 |
+| `packages/review/src/ReviewRegion.schema.ts` | 1,330 | done: 968 |
 | `packages/tooling/tool/cli/src/commands/Scratch/Scratch.task.ts` | 1,165 | done: 980 |
-| `packages/kernel/src/Terms.vocab.ts` | 1,112 | todo: new since the plan, and a list of terms, so its cut is asked first |
-| `packages/review/src/ReviewRegion.component.tsx` | 1,084 | todo |
+| `packages/kernel/src/Terms.vocab.ts` | 1,112 | left whole: his answer, below |
+| `packages/review/src/ReviewRegion.component.tsx` | 1,084 | done: 964 |
 | `packages/tooling/tool/cli/src/commands/Release/Release.task.ts` | 1,079 | done: 935 |
-| `packages/review/src/ReviewRegion.atoms.ts` | 1,069 | todo: new since the plan |
-| `packages/catalog/web/test/support/draftWorld.ts` | 1,880 | todo, last |
+| `packages/review/src/ReviewRegion.atoms.ts` | 1,069 | done: 602 |
+| `packages/catalog/web/test/support/draftWorld.ts` | 1,880 | done: 654 |
 
 **`Review.rules.ts`.**
 
@@ -411,6 +419,34 @@ there was the other 21. Nothing was left to fix.
   unchanged. No ledger moved.
 - **Checked:** `bun run check:changed` and `env -u TERMINAL_EMULATOR bun run check:full` (see the pull request), no
   test file changed.
+
+**Eight more files** (pull request 115, lanes each in its own worktree). `ReviewGrid.tsx` and `InfraSetup.task.ts`
+and `Release.task.ts` were split on `main` by pull requests 109, 111 and 116 meanwhile, and `Scratch.task.ts` is in
+112: those splits stand, and this one's lanes for them were dropped.
+
+- **A file is never added to a ledger**, so code that moved into a new file passes every law there with no ledger
+  line. That made this more than a move: a moved generator states its `Effect.fn.Return`, one of two values or more
+  is wrapped in `dual` with both signatures, and a moved schema writes out its types. Each old file's ledger numbers
+  were lowered as the laws printed. Named structs stayed in their original files, so none became an `S.Opaque` class.
+- **Re-exports.** Where the names other files import are themselves past 1,000 lines (`ReviewDraft.rules.ts`,
+  `ReviewRegion.schema.ts`), whole groups moved and are re-exported by name from the original
+  path, as `packages/access/model/src/Access.memory.ts` does. No importer and no test changed in any of the eight.
+- **Two functions cut**, by his answer: `ImportStoreD1` (eight factories in `packages/catalog/host/src/internal/`)
+  and its twin `ImportStoreMemory` (three in `packages/catalog/model/src/internal/`). In the D1 store the sixteen
+  moved generators of two values or more take their subject first: parameters reordered, not renamed, one call in
+  `matchColumn` changed to match, and fifteen wrappers in `ImportStore.of` that only swapped the order are gone. The
+  SQL text is unchanged. `ItemsGuard` is exported with its types written out, and the host package has its first
+  generated `test/Encoded.types.test.ts`.
+- **The region's lazy phone drawer** is the one `internal/parts.tsx` already had, now exported: the component's
+  split had moved its own lazy import into a new file, where the promises law counts its `.then`.
+- **Left whole, under 1,000 without a cut:** `RegionBody` (784 lines) in `ReviewRegion.component.tsx` and `runIn`
+  (about 500) in the draft world's commands.
+- **Close to the line:** `ReviewRegion.schema.ts` 968 and `ReviewRegion.component.tsx` 964 will pass 1,000 again
+  with little growth.
+- **Checked:** `env -u TERMINAL_EMULATOR bun run check:full` on the branch with `main` at `ad5c0559` merged in, 135
+  of 135, the slow server tests on D1 and on the twin among them. No test file changed but the generated drift tests
+  of `packages/review` and `packages/catalog/host`. **Not seen on screen:** no import was put through Confirm or a
+  take-back in a browser.
 
 **`Scratch.task.ts`.**
 

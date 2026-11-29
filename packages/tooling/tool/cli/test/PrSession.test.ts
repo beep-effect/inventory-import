@@ -1,0 +1,410 @@
+// Which session the footer names, under each combination of the harness variables, with stand-ins for every
+// source; then the real sources on temporary folders: a fake $HOME holding Claude Code's and Codex's files, and
+// T3 CLIs that are small scripts answering, failing or hanging. No real t3, gh, network or $HOME is read.
+import * as NodeServices from "@effect/platform-node/NodeServices"
+import { describe, expect, it } from "@effect/vitest"
+import { assertNone, assertSome } from "@effect/vitest/utils"
+import * as A from "effect/Array"
+import * as Context from "effect/Context"
+import * as Effect from "effect/Effect"
+import * as Fiber from "effect/Fiber"
+import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import * as Ref from "effect/Ref"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+import * as TestClock from "effect/testing/TestClock"
+import { type Detected, detectSession, LOOKUP_BUDGET } from "../src/commands/Pr/Session.task.ts"
+import { codexRootQuery, SessionSources, SessionSourcesLive } from "../src/commands/Pr/SessionSources.service.ts"
+import { SessionFacts } from "../src/commands/Pr/Provenance.schema.ts"
+import { ClaudeIndex, CodexThreadRow } from "../src/commands/Pr/Sources.schema.ts"
+import { Repo } from "../src/Repo.service.ts"
+import { standInSources, thread, withEnv, type SourceTable } from "./support/pr.ts"
+import { inTree, json } from "./support/tree.ts"
+
+/** Detection with these variables over stand-in sources; what it found, and which lookups it made. */
+const detectingCase = Effect.fn("test.detecting")(function* (found: {
+  readonly env: Readonly<Record<string, string>>
+  readonly table: SourceTable
+}): Effect.fn.Return<Detected & { readonly asked: ReadonlyArray<string> }> {
+  const sources = yield* standInSources(found.table)
+  const detected = yield* detectSession.pipe(Effect.provideService(SessionSources, sources.service), withEnv(found.env))
+  const asked = yield* Ref.get(sources.asked)
+  return { ...detected, asked }
+})
+
+const detecting = (env: Readonly<Record<string, string>>, table: SourceTable) => detectingCase({ env, table })
+
+/**
+ * Waits for `fiber` while moving the test clock past the lookup budget, a little real time between moves so a
+ * process the lookup started has begun and its timer is set.
+ */
+const pastTheBudget = Effect.fn("test.pastTheBudget")(function* <A, E>(
+  fiber: Fiber.Fiber<A, E>
+): Effect.fn.Return<A, E> {
+  yield* TestClock.withLive(Effect.sleep("50 millis"))
+  yield* TestClock.adjust(LOOKUP_BUDGET)
+  return fiber.pollUnsafe() === undefined ? yield* pastTheBudget(fiber) : yield* Fiber.join(fiber)
+})
+
+const decodeRows = S.decodeEffect(CodexThreadRow.pipe(S.Array, S.fromJsonString))
+
+const T3 = { T3CODE_THREAD_ID: "child-thread", T3CODE_CLI_PATH: "/opt/t3" }
+const CLAUDE = { CLAUDE_CODE_SESSION_ID: "claude-1", CLAUDE_PID: "4242", CLAUDE_CODE_ENTRYPOINT: "t3-code" }
+const ROW_JSON =
+  '[{"id":"codex-root","name":null,"model":"gpt-6.2-sol","source":"exec","title":"RAW PROMPT: fix the secret thing","first_user_message":"RAW PROMPT: fix the secret thing"}]'
+
+describe("detection over stand-in sources", () => {
+  it.effect("a sub-agent under T3 is named by its root thread: the root's id and title, never its own task", () =>
+    Effect.gen(function* () {
+      const found = yield* detecting(
+        { ...T3, ...CLAUDE },
+        {
+          t3: {
+            "child-thread": {
+              ok: thread({
+                threadId: "child-thread",
+                title: "Explore the hook matrix (sub-agent task)",
+                parent: "root-thread"
+              })
+            },
+            "root-thread": { ok: thread({ threadId: "root-thread", title: "Session Title in PR Provenance Footer" }) }
+          },
+          claudeIndex: {
+            ok: O.some(
+              ClaudeIndex.make({ sessionId: "claude-1", name: O.some("quality-5"), entrypoint: O.some("t3-code") })
+            )
+          },
+          claudeModel: { ok: O.some("claude-opus-5-5") }
+        }
+      )
+      assertSome(found.facts.threadId, "root-thread")
+      assertSome(found.facts.threadTitle, "Session Title in PR Provenance Footer")
+      assertSome(found.facts.sessionName, "quality-5")
+      assertSome(found.facts.sessionId, "claude-1")
+      expect(found.facts.harness).toBe("claude-code")
+      expect(found.facts.entrypoint).toBe("t3-code")
+      expect(found.facts.model).toBe("claude-opus-5-5")
+      expect(found.notes).toEqual([])
+    })
+  )
+
+  it.effect("a T3 CLI that fails: the thread id stays, no title, the line reads untitled, the lookup is named", () =>
+    Effect.gen(function* () {
+      const found = yield* detecting(T3, { t3: { "child-thread": { fails: "exit 1: database is locked" } } })
+      assertSome(found.facts.threadId, "child-thread")
+      assertNone(found.facts.threadTitle)
+      expect(found.facts.harness).toBe("unknown")
+      expect(found.notes).toEqual([
+        "provenance: the T3 thread's title was not read: t3 thread show failed (exit 1: database is locked)",
+        'provenance: no title was found for this session: its line reads "untitled" until a later stamp finds one'
+      ])
+    })
+  )
+
+  it.effect("a walk that fails at the parent publishes no title at all, never the sub-agent's", () =>
+    Effect.gen(function* () {
+      const found = yield* detecting(T3, {
+        t3: {
+          "child-thread": {
+            ok: thread({ threadId: "child-thread", title: "Sub-agent task description", parent: "root-thread" })
+          },
+          "root-thread": { fails: "exit 1" }
+        }
+      })
+      assertNone(found.facts.threadTitle)
+      assertSome(found.facts.threadId, "child-thread")
+    })
+  )
+
+  it.effect("a T3 CLI that hangs is given up after the budget: untitled, and detection still ends", () =>
+    Effect.gen(function* () {
+      const fiber = yield* Effect.forkChild(detecting({ ...T3, ...CLAUDE }, { t3: { "child-thread": "hangs" } }))
+      const found = yield* pastTheBudget(fiber)
+      assertNone(found.facts.threadTitle)
+      expect(A.some(found.notes, Str.includes("took longer than 3s"))).toBe(true)
+    })
+  )
+
+  it.effect("no T3 CLI path: the thread id is kept and the note names the variable", () =>
+    Effect.gen(function* () {
+      const found = yield* detecting({ T3CODE_THREAD_ID: "child-thread" }, {})
+      assertSome(found.facts.threadId, "child-thread")
+      expect(found.facts.entrypoint).toBe("t3-code")
+      expect(found.notes[0]).toBe("provenance: the T3 thread's title was not read: T3CODE_CLI_PATH is not set")
+    })
+  )
+
+  it.effect("titles off: no title is read or kept, the ids, harness and model still are", () =>
+    Effect.gen(function* () {
+      const found = yield* detecting(
+        { ...T3, ...CLAUDE },
+        {
+          titlesSetting: { ok: O.some("off") },
+          t3: { "child-thread": { ok: thread({ threadId: "child-thread", title: "A title" }) } },
+          claudeIndex: { ok: O.none() },
+          claudeTitle: { ok: O.some("never read") },
+          claudeModel: { ok: O.some("claude-fable-5-2") }
+        }
+      )
+      expect(found.titles).toBe(false)
+      assertNone(found.facts.threadTitle)
+      assertNone(found.facts.sessionName)
+      assertSome(found.facts.threadId, "child-thread")
+      expect(found.facts.model).toBe("claude-fable-5-2")
+      expect(A.contains(found.asked, "claudeTitle")).toBe(false)
+      expect(found.notes).toEqual([])
+    })
+  )
+
+  it.effect("Claude Code alone: an index of another session is not read; the title sidecar names it", () =>
+    Effect.gen(function* () {
+      const found = yield* detecting(CLAUDE, {
+        claudeIndex: {
+          ok: O.some(ClaudeIndex.make({ sessionId: "someone-else", name: O.some("wrong"), entrypoint: O.none() }))
+        },
+        claudeTitle: { ok: O.some("Renamed by hand") },
+        claudeModel: { ok: O.some("claude-opus-5-5") }
+      })
+      assertNone(found.facts.threadId)
+      assertSome(found.facts.sessionName, "Renamed by hand")
+      expect(found.facts.entrypoint).toBe("t3-code")
+    })
+  )
+
+  it.effect(
+    "Codex: the root thread's name and model; its title and first message, the raw prompt, are never read",
+    () =>
+      Effect.gen(function* () {
+        const rows = yield* decodeRows(ROW_JSON)
+        const root = O.map(A.head(rows), (row) => CodexThreadRow.make({ ...row, name: O.some("refactor the reader") }))
+        const found = yield* detecting({ CODEX_THREAD_ID: "codex-child" }, { codexRoot: { ok: root } })
+        expect(found.facts.harness).toBe("codex")
+        assertSome(found.facts.sessionId, "codex-root")
+        assertSome(found.facts.sessionName, "refactor the reader")
+        expect(found.facts.entrypoint).toBe("codex-exec")
+        expect(found.facts.model).toBe("gpt-6.2-sol")
+        const published = yield* S.encodeEffect(S.fromJsonString(SessionFacts))(found.facts)
+        expect(Str.includes("RAW PROMPT")(published)).toBe(false)
+      })
+  )
+
+  it.effect("Codex with no name: the session index's, else untitled with the id kept", () =>
+    Effect.gen(function* () {
+      const rows = yield* decodeRows(ROW_JSON)
+      const named = yield* detecting(
+        { CODEX_THREAD_ID: "codex-child" },
+        { codexRoot: { ok: A.head(rows) }, codexIndexName: { ok: O.some("from the index") } }
+      )
+      assertSome(named.facts.sessionName, "from the index")
+      const unnamed = yield* detecting({ CODEX_THREAD_ID: "codex-child" }, { codexRoot: { ok: A.head(rows) } })
+      assertNone(unnamed.facts.sessionName)
+      assertSome(unnamed.facts.sessionId, "codex-root")
+      expect(A.some(unnamed.notes, Str.includes("untitled"))).toBe(true)
+    })
+  )
+
+  it.effect("Codex inside Claude Code is Codex's session; Codex under T3 says t3", () =>
+    Effect.gen(function* () {
+      const found = yield* detecting(
+        { ...CLAUDE, ...T3, CODEX_THREAD_ID: "codex-child" },
+        { t3: { "child-thread": { ok: thread({ threadId: "child-thread", title: "Owning thread" }) } } }
+      )
+      expect(found.facts.harness).toBe("codex")
+      assertSome(found.facts.sessionId, "codex-child")
+      expect(found.facts.entrypoint).toBe("t3-code")
+      expect(A.contains(found.asked, "claudeIndex")).toBe(false)
+    })
+  )
+
+  it.effect("no variable at all: unknown, untitled, nothing asked but the titles setting", () =>
+    Effect.gen(function* () {
+      const found = yield* detecting({}, {})
+      expect(found.facts.harness).toBe("unknown")
+      expect(found.facts.entrypoint).toBe("unknown")
+      expect(found.facts.model).toBe("unknown")
+      assertNone(found.facts.threadId)
+      assertNone(found.facts.sessionId)
+      expect(found.asked).toEqual(["titlesSetting"])
+    })
+  )
+
+  it.effect("a malformed variable is left out, not trusted", () =>
+    Effect.gen(function* () {
+      const found = yield* detecting({ CLAUDE_CODE_SESSION_ID: "bad id; rm -rf /", CLAUDE_PID: "x" }, {})
+      expect(found.facts.harness).toBe("unknown")
+    })
+  )
+})
+
+describe("the Codex query", () => {
+  it("selects the root's id, name, model and source, never its title or first message", () => {
+    const query = codexRootQuery("019c3796-0ec2-7452-8905-55927c9a0000")
+    expect(Str.includes("t.title")(query)).toBe(false)
+    expect(Str.includes("first_user_message")(query)).toBe(false)
+    expect(Str.includes("SELECT t.id AS id, t.name AS name, t.model AS model, t.source AS source")(query)).toBe(true)
+  })
+})
+
+const script = (body: string) => `#!/bin/sh\n${body}\n`
+
+const T3_ANSWERS = script(
+  A.join(
+    [
+      'case "$3" in',
+      `  child) printf '%s' '{"thread":{"threadId":"child","title":"Sub-agent task","parentThreadId":"root","model":"claude-opus-5-5"},"messages":[]}' ;;`,
+      `  root) printf '%s' '{"thread":{"threadId":"root","title":"Owning thread title","parentThreadId":null,"model":"claude-fable-5-2"},"messages":[]}' ;;`,
+      '  *) echo "unknown thread $3" >&2; exit 3 ;;',
+      "esac"
+    ],
+    "\n"
+  )
+)
+
+const TRANSCRIPT = A.join(
+  [
+    json({ type: "user", message: { content: "hello" } }),
+    json({ type: "assistant", message: { model: "claude-opus-5-5" } }),
+    json({ type: "assistant", message: { model: "claude-fable-5-2" } }),
+    json({ type: "user", message: { content: "x" } }),
+    ""
+  ],
+  "\n"
+)
+
+const TREE = {
+  "bin/t3": T3_ANSWERS,
+  "bin/t3-fails": script('echo "database is locked" >&2\nexit 1'),
+  "bin/t3-hangs": script("exec sleep 30"),
+  "home/.claude/sessions/4242.json": json({ pid: 4242, sessionId: "claude-1", name: "quality-5", entrypoint: "cli" }),
+  "home/.claude/projects/-some-project/claude-2/custom-title.json": json({ customTitle: "From the sidecar" }),
+  "home/.claude/projects/-other-project/claude-1.jsonl": TRANSCRIPT,
+  "home/.codex/session_index.jsonl": A.join(
+    [
+      json({ id: "codex-1", thread_name: "old name", updated_at: "x" }),
+      json({ id: "codex-2", thread_name: "other", updated_at: "x" }),
+      json({ id: "codex-1", thread_name: "newer name", updated_at: "y" }),
+      ""
+    ],
+    "\n"
+  )
+}
+
+/**
+ * The real sources over a temporary repository: `bin` holds the T3 stand-ins, `home` is the $HOME they read, and the
+ * repository's own git config says titles are on, so no setting outside the folder decides a case.
+ */
+const live = <A, E>(body: (root: string) => Effect.Effect<A, E, SessionSources | Repo>) =>
+  inTree(
+    TREE,
+    Effect.gen(function* () {
+      const repo = yield* Repo
+      yield* repo.run("chmod", ["+x", "bin/t3", "bin/t3-fails", "bin/t3-hangs"])
+      yield* repo.run("git", ["init", "-q"])
+      yield* repo.run("git", ["config", "beep.provenance.titles", "on"])
+      const own = yield* Effect.context<Repo>()
+      const sources = yield* Layer.build(SessionSourcesLive.pipe(Layer.provide(NodeServices.layer)))
+      return yield* Effect.provideContext(body(repo.root), Context.merge(own, sources))
+    }).pipe(Effect.scoped)
+  )
+
+describe("the real sources, on a temporary folder", () => {
+  it.effect("walks a T3 thread to its root through the CLI and names it by the root's title", () =>
+    live((root) =>
+      Effect.gen(function* () {
+        const found = yield* detectSession.pipe(
+          withEnv({ HOME: `${root}/home`, T3CODE_THREAD_ID: "child", T3CODE_CLI_PATH: `${root}/bin/t3` })
+        )
+        assertSome(found.facts.threadId, "root")
+        assertSome(found.facts.threadTitle, "Owning thread title")
+        expect(found.facts.model).toBe("claude-fable-5-2")
+        expect(found.notes).toEqual([])
+      })
+    )
+  )
+
+  it.effect("a T3 CLI that exits with an error leaves the line untitled and says what it said", () =>
+    live((root) =>
+      Effect.gen(function* () {
+        const found = yield* detectSession.pipe(
+          withEnv({ HOME: `${root}/home`, T3CODE_THREAD_ID: "child", T3CODE_CLI_PATH: `${root}/bin/t3-fails` })
+        )
+        assertNone(found.facts.threadTitle)
+        expect(found.notes[0]).toBe(
+          "provenance: the T3 thread's title was not read: t3 thread show failed (exit 1: database is locked)"
+        )
+      })
+    )
+  )
+
+  it.effect("a T3 CLI that does not answer is stopped at the budget, and detection ends untitled", () =>
+    live((root) =>
+      Effect.gen(function* () {
+        const fiber = yield* Effect.forkChild(
+          detectSession.pipe(
+            withEnv({ HOME: `${root}/home`, T3CODE_THREAD_ID: "child", T3CODE_CLI_PATH: `${root}/bin/t3-hangs` })
+          )
+        )
+        const found = yield* pastTheBudget(fiber)
+        assertNone(found.facts.threadTitle)
+        expect(A.some(found.notes, Str.includes("took longer than"))).toBe(true)
+      })
+    )
+  )
+
+  it.effect("titles off in the repository's git config: no title is read", () =>
+    live((root) =>
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        yield* repo.run("git", ["config", "beep.provenance.titles", "off"])
+        const found = yield* detectSession.pipe(
+          withEnv({ HOME: `${root}/home`, T3CODE_THREAD_ID: "child", T3CODE_CLI_PATH: `${root}/bin/t3` })
+        )
+        expect(found.titles).toBe(false)
+        assertNone(found.facts.threadTitle)
+        assertSome(found.facts.threadId, "root")
+      })
+    )
+  )
+
+  it.effect(
+    "reads Claude Code's index for its own session, its sidecar under any project, the transcript's last model",
+    () =>
+      live((root) =>
+        Effect.gen(function* () {
+          const sources = yield* SessionSources
+          const env = withEnv({ HOME: `${root}/home` })
+          const own = yield* sources.claudeIndex(4242).pipe(env)
+          const other = yield* sources.claudeIndex(1).pipe(env)
+          const sidecar = yield* sources.claudeTitle("claude-2").pipe(env)
+          const noSidecar = yield* sources.claudeTitle("claude-1").pipe(env)
+          const model = yield* sources.claudeModel("claude-1").pipe(env)
+          const noTranscript = yield* sources.claudeModel("claude-9").pipe(env)
+          assertSome(
+            O.map(own, (found) => found.sessionId),
+            "claude-1"
+          )
+          assertNone(other)
+          assertSome(sidecar, "From the sidecar")
+          assertNone(noSidecar)
+          assertSome(model, "claude-fable-5-2")
+          assertNone(noTranscript)
+        })
+      )
+  )
+
+  it.effect("reads a Codex thread's last name in the session index; with no database there is no row", () =>
+    live((root) =>
+      Effect.gen(function* () {
+        const sources = yield* SessionSources
+        const env = withEnv({ HOME: `${root}/home` })
+        const named = yield* sources.codexIndexName("codex-1").pipe(env)
+        const unnamed = yield* sources.codexIndexName("codex-3").pipe(env)
+        const row = yield* sources.codexRoot("codex-1").pipe(env)
+        assertSome(named, "newer name")
+        assertNone(unnamed)
+        assertNone(row)
+      })
+    )
+  )
+})
