@@ -7,7 +7,7 @@ import * as Domain from "@alchemy.run/domain"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
-import { SessionLookup } from "@inventory/kernel/SessionLookup"
+import { SessionLookup, type SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
@@ -59,22 +59,25 @@ const recordOf = (member: { readonly id: string; readonly organizationId: string
  * The organization's record as the tests keep it: who is still in, and a way to remove somebody, which a guarded read
  * notices at its key's next change.
  */
-export class Roster extends Context.Service<
-  Roster,
-  { readonly remove: (actor: Actor) => Effect.Effect<void>; readonly stillIn: Ref.Ref<HashSet.HashSet<string>> }
->()("@inventory/usage-model/test/session/Roster") {}
+export interface RosterShape {
+  /** Takes `actor` off the record: a guarded read notices at its key's next change. */
+  readonly remove: (actor: Actor) => Effect.Effect<void>
+  /** The member ids the record still holds. */
+  readonly stillIn: Ref.Ref<HashSet.HashSet<string>>
+}
+
+/** The organization's record as the tests keep it (`RosterShape`). */
+export class Roster extends Context.Service<Roster, RosterShape>()("@inventory/usage-model/test/session/Roster") {}
 
 /** The three people of `people`, all still in, and nobody else. */
 export const RosterTest = Layer.effect(
   Roster,
   Effect.gen(function* () {
-    const stillIn = yield* Ref.make(people.pipe(HashMap.keys, HashSet.fromIterable))
-    return Roster.of({
-      stillIn,
-      remove: Effect.fn("Roster.remove")(function* (actor: Actor) {
-        yield* Ref.update(stillIn, HashSet.remove(actor.memberId))
-      })
+    const stillIn: RosterShape["stillIn"] = yield* Ref.make(people.pipe(HashMap.keys, HashSet.fromIterable))
+    const remove: RosterShape["remove"] = Effect.fn("Roster.remove")(function* (actor: Actor) {
+      yield* Ref.update(stillIn, HashSet.remove(actor.memberId))
     })
+    return Roster.of({ stillIn, remove })
   })
 )
 
@@ -91,18 +94,15 @@ export const SessionLookupTest = Layer.effect(
   SessionLookup,
   Effect.gen(function* () {
     const roster = yield* Roster
-    return SessionLookup.of({
-      verdictOf: noSession,
-      memberNow: Effect.fn("SessionLookup.memberNow")(function* (asked) {
-        const inNow = yield* Ref.get(roster.stillIn)
-        return O.filter(
-          HashMap.get(people, asked.id),
-          (actor) => actor.organizationId === asked.organizationId && HashSet.has(inNow, actor.memberId)
-        ).pipe(
-          O.map((actor) => recordOf({ id: actor.memberId, organizationId: actor.organizationId, role: actor.role }))
-        )
-      })
+    const verdictOf: SessionLookupShape["verdictOf"] = noSession
+    const memberNow: SessionLookupShape["memberNow"] = Effect.fn("SessionLookup.memberNow")(function* (asked) {
+      const inNow = yield* Ref.get(roster.stillIn)
+      return O.filter(
+        HashMap.get(people, asked.id),
+        (actor) => actor.organizationId === asked.organizationId && HashSet.has(inNow, actor.memberId)
+      ).pipe(O.map((actor) => recordOf({ id: actor.memberId, organizationId: actor.organizationId, role: actor.role })))
     })
+    return SessionLookup.of({ verdictOf, memberNow })
   })
 )
 
@@ -110,15 +110,13 @@ export const SessionLookupTest = Layer.effect(
  * The kernel's `SessionLookup` for a story and for Verify, where any person may act and no read is guarded by a
  * session: every member asked about is still in. Its `verdictOf` refuses every call.
  */
-export const EveryoneStillIn = Layer.succeed(
-  SessionLookup,
-  SessionLookup.of({
-    verdictOf: noSession,
-    memberNow: Effect.fn("SessionLookup.memberNow")(function* (asked) {
-      return yield* Effect.succeedSome(recordOf({ ...asked, role: "viewer" }))
-    })
+export const EveryoneStillIn = Layer.sync(SessionLookup, () => {
+  const verdictOf: SessionLookupShape["verdictOf"] = noSession
+  const memberNow: SessionLookupShape["memberNow"] = Effect.fn("SessionLookup.memberNow")(function* (asked) {
+    return yield* Effect.succeedSome(recordOf({ ...asked, role: "viewer" }))
   })
-)
+  return SessionLookup.of({ verdictOf, memberNow })
+})
 
 /** The view's `validate`, on a member record where everyone is still in: what a story and Verify are given. */
 export const AllowanceTodayAnyone = AllowanceTodayLive.pipe(Layer.provide(EveryoneStillIn))
