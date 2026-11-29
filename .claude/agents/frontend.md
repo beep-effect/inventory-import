@@ -73,6 +73,16 @@ component's optional prop is given from the Option the same way
 comparison, and the edit hook says so at once with the line; an old one in a file you are changing is not yours to
 clean unless the brief says so.
 
+## Emptiness tests and module headers
+
+A screen tests a list or a text for emptiness with a predicate (`docs/standards/idioms.md`): `A.isReadonlyArrayEmpty`
+or `A.isReadonlyArrayNonEmpty` for a list, `Str.isEmpty` or `Str.isNonEmpty` for a text, never `.length` against zero
+or one, `.length` as a condition (`{rows.length && …}`) or a comparison with `""`. A list the contract says must hold
+something is already `NonEmptyReadonlyArray` and is tested for nothing. Every module of ours opens with a JSDoc header,
+a lead on what it is for and the one thing a reader must not break, then `@packageDocumentation`; a vendored component
+may go without one, but a header it has is JSDoc, and its `"use client"` comes after it. `empty-checks:check` and
+`module-headers:check` refuse a new break, and the edit hook says so at once with the line.
+
 ## What the design lints fail
 
 - A raw element where a component exists.

@@ -1,0 +1,22 @@
+---
+type: Exploration
+title: Fallow
+description: How fallow (dead code, dependencies, duplication, health, cycles, changed-code audit, and its agent skill, MCP server and GitHub Action) is adopted here without duplicating the repository's own gates.
+status: graduated
+stage: graduated
+next: the goal `fallow` builds pull request 1, fallow as advisory
+goals: [fallow]
+---
+
+# Fallow
+
+Benjamin's request is in [CAPTURE.md](CAPTURE.md). The survey and the read-only trial run against `main` at
+`e3ab24c9` are [research/01-fallow-survey.md](research/01-fallow-survey.md); the decisions are
+[DECISIONS.md](DECISIONS.md); the brief is [BRIEF.md](BRIEF.md).
+
+## Trail
+
+- 2026-11-29: captured; fallow 3.51.0 surveyed from its clone and docs and run read-only on `main` (593 dead-code
+  issues, 6.95 % duplication, health 63.6 C, 30 cycles; 21 findings checked by hand, 7 real, 5 intentional, 9 false
+  positives). A first reading that the draft config's two package ignores hid real code was re-measured and withdrawn.
+- 2026-11-29: decisions 1 to 13 answered in three rounds; the brief signed and graduated to the goal `fallow`.
