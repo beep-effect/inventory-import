@@ -15,14 +15,14 @@ describe("quality ceilings", () => {
       const report = yield* inTree(
         {
           "apps/shop/strict-ceiling.json": ceilingFile(0),
-          "packages/ui/strict-ceiling.json": ceilingFile(0)
+          "packages/foundation/ui-system/ui/strict-ceiling.json": ceilingFile(0)
         },
         Effect.map(ceilings(), render(ceilingsSentence))
       )
       expect(report.failed).toBe(false)
       expect(printed(report)).toEqual([
         "out:   apps/shop: 0",
-        "out:   packages/ui: 0",
+        "out:   packages/foundation/ui-system/ui: 0",
         "out: ceilings:check  sum 0, cap 0"
       ])
     })
@@ -33,7 +33,7 @@ describe("quality ceilings", () => {
       const report = yield* inTree(
         {
           "apps/shop/strict-ceiling.json": ceilingFile(0),
-          "packages/ui/strict-ceiling.json": ceilingFile(1)
+          "packages/foundation/ui-system/ui/strict-ceiling.json": ceilingFile(1)
         },
         Effect.map(ceilings(), render(ceilingsSentence))
       )

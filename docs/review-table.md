@@ -162,7 +162,7 @@ order and its lines, an invoice and its items), the screen is split this way (th
 holds several records, is [patterns](patterns.md) section 16):
 
 - **The table by parent is the project's own**: one row per order and what it becomes (its lines, its total, ready
-  or waiting), in the app's data table (`RecordsTable` in `packages/ui/src/components/data-table/data-table-records.tsx`: every
+  or waiting), in the app's data table (`RecordsTable` in `packages/foundation/ui-system/ui/src/components/data-table/data-table-records.tsx`: every
   table here is the data table or this region). The page's counts and its import button live
   there, and a waiting order opens its questions.
 - **The questions go on `ReviewRegion`**: one region row per line (or per question) that needs the person, with its

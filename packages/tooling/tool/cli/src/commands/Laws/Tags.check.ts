@@ -80,12 +80,17 @@ const ownCode = A.appendAll(
       "packages/client/**/*.tsx",
       "packages/review/**/*.ts",
       "packages/review/**/*.tsx",
-      "packages/ui/**/*.ts",
-      "packages/ui/**/*.tsx"
+      "packages/foundation/ui-system/ui/**/*.ts",
+      "packages/foundation/ui-system/ui/**/*.tsx"
     ],
     (pattern) => `:(glob)${pattern}`
   ),
-  [":!packages/ui/src/components", ":!packages/ui/src/hooks", ":!.agents", `:!${scratchpadFolder}`]
+  [
+    ":!packages/foundation/ui-system/ui/src/components",
+    ":!packages/foundation/ui-system/ui/src/hooks",
+    ":!.agents",
+    `:!${scratchpadFolder}`
+  ]
 )
 
 /**

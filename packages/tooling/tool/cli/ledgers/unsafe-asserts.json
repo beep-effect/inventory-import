@@ -8,7 +8,7 @@
   "packages/review/test/ReviewRegion.atoms.test.ts": {
     "This fixture implements the scroll, size and event operations used by the virtualizer; TypeScript requires unrelated HTMLDivElement members.": 1
   },
-  "packages/ui/src/ListTable.component.tsx": {
+  "packages/foundation/ui-system/ui/src/ListTable.component.tsx": {
     "ListScope was created from this ListTable<Row> columns; React context erases the shared row generic.": 1,
     "This scope is paired with ListBody<Row>; ScopedAtom cannot preserve a component generic across its context.": 1
   }

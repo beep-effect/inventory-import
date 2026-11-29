@@ -23,7 +23,7 @@ were added on 2026-11-29 with decision 25; they keep the numbers after 15 so no 
 | 7 | Client and review renamed | `packages/client`, `packages/review` | step 5 | done |
 | 8 | Infra, ontology and the CLI renamed | `packages/infra`, `packages/ontology`, `packages/tooling/tool/cli` | step 5 | done |
 | 9 | The two apps' files given endings | `apps/inventory/src`, `apps/model/src` | step 5; no uptake branch open on the app | done |
-| 10 | Foundation and `ui`: a file is named for its module or carries a kind; an ending the registry does not know is renamed | `packages/foundation/*`, `packages/ui` | step 5 | done |
+| 10 | Foundation and `ui`: a file is named for its module or carries a kind; an ending the registry does not know is renamed | `packages/foundation/*`, `packages/foundation/ui-system/ui` | step 5 | done |
 | 11 | The models' `.rules.ts` files renamed by their group's rule, each model's lock unchanged | 17 of catalog's model, 5 of access's, 1 of usage's, 1 of catalog's contract | step 4 | done |
 | 12 | The other `.rules.ts` files renamed by their group's rule | 41 of the CLI, 9 elsewhere | step 4; step 8 for the CLI | done |
 | 13 | `.value.ts` as a kind of a model and a contract, always in a `values/` folder (decision 25a), a module's or the model's own; `.id.ts` held to one id; the models' `turbo.json` inputs read the ending | `Kinds.schema.ts` (its `schema` row says "value schemas" today), `BlockFiles.check.ts` (`foldered` knows two folders), `packages/*/model/turbo.json` | [research 01](../../explorations/module-taxonomy/research/01-the-values-of-the-models.md) | done |
@@ -124,7 +124,7 @@ file in common.
 
 - **Thirteen layers.** The four of a context, and `kernel`, `driver`, `client`, `review`, `infra`, `ontology`,
   `tool`, `app` and `library`. A package's layer is read by `layerOf`: an app by its folder, then the `beep.layer` its
-  manifest says, then its family's. `packages/review` and `packages/ui` share a family, so each says its own
+  manifest says, then its family's. `packages/review` and `packages/foundation/ui-system/ui` share a family, so each says its own
   (`review`, `library`). Foundation's manifests are vendored and could not carry a new key; their family is enough.
 - **Twelve new rows, 63 in all**: the ten of decisions 26 to 28 (`service`, `errors`, `stack`, `browser`, `hook`,
   `data`, `component`, `vocab`, `layer`, `main`) and `check` and `task` of decisions 30 and 31, which no file has yet.
@@ -265,7 +265,7 @@ All six tools resolve a pattern key, and no package's `exports` was changed.
 - The rewrite leaves 27 files for the formatter, 23 mentions in 16 markdown files, and the expected sentence of
   `test/Findings.test.ts` (`ClosedKind`) for a hand.
 - A model's `package.json` is an input of `prove` and `verify`: each model's proofs and search run once more.
-- `laws exports` refuses any key with a `*`. Only `packages/ui` runs it today.
+- `laws exports` refuses any key with a `*`. Only `packages/foundation/ui-system/ui` runs it today.
 
 ## Choices made in step 9
 
@@ -456,7 +456,7 @@ All six tools resolve a pattern key, and no package's `exports` was changed.
   own ending. Its test has a screen load a port through `./*.port` and be refused.
 - **The law that refuses a key naming one file** lives in `laws boundaries` (`keysAgainstKinds`). In a model or a
   contract it refuses `OneFileKey`, and `NotAKindPattern`: a pattern that is not `./*.<kind>` to `./src/*.<kind>.ts`
-  or whose kind the registry does not open to that layer. `laws exports` still asks `packages/ui` for exact keys;
+  or whose kind the registry does not open to that layer. `laws exports` still asks `packages/foundation/ui-system/ui` for exact keys;
   its comment says which packages each law reads.
 - **768 specifiers in 243 code files rewritten**, and four files of `docs/`. Dated records under `explorations/`
   and `goals/` are as written. Merged with main afterwards: the review fold's three files read the old keys, 32

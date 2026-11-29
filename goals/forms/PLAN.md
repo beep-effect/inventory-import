@@ -12,8 +12,8 @@ from: explorations/ideal-architecture
 
 | Step | What | Finish and record | Status |
 | --- | --- | --- | --- |
-| 0. Benjamin reads the design | The experiment's pull request: the note, `Form.ts`, `ItemEdit.form.ts` | A rule's place is answered (round four of the note: a codec for each field, and `across`). Left: the pull request merged | Benjamin's |
-| 1. The kit moves | `git mv packages/ui packages/foundation/ui-system/ui`; the workspace globs, the lint profiles, the `@source` lines, the documents | `bun run check`; the app opened once in the browser | Open, after step 0 and after pull request 156 (it rewrites 52 files under `packages/ui`) |
+| 0. Benjamin reads the design | The experiment's pull request: the note, `Form.ts`, `ItemEdit.form.ts` | A rule's place is answered (round four of the note: a codec for each field, and `across`). Pull request 168 merged, 2026-11-29 | Done |
+| 1. The kit moves | `git mv packages/ui packages/foundation/ui-system/ui`; the workspace globs, the lint profiles, the `@source` lines, the documents | `bun run check`; the app opened once in the browser | Done: `forms/step-1-kit-move`. The tooling tests whose fixtures use `packages/ui` as a made-up path under `packages/*` keep it (`Boundaries`, `ConfigSync`, `Strict`) |
 | 2. `@inventory/form` | The experiment's `Form.ts` and `Form.screen.tsx` as a package at `packages/foundation/ui-system/form`, under the repository's lint (no React state hook of our own, imports by path); the lint's exception named; the kind `form` added to `Kinds.schema.ts` (module-taxonomy decision 37); `resolve.dedupe` not needed in a workspace package | Its tests; `bun run scratch:graduate effect-tanstack-react-form` | Open |
 | 3. Add person | The smallest form: two boxes in a dialog, a refusal as data | Seen on screen: a bad email on Save, the refusal on its box | Open |
 | 4. Sign-in and sign-up | Four boxes, two modes, Better Auth's failures through the words | Seen on screen in both modes | Open |
@@ -23,7 +23,8 @@ from: explorations/ideal-architecture
 
 ## Current blocker
 
-Step 0 is Benjamin's: nothing after it starts before the experiment's pull request is merged. Step 1 then waits for pull request 156.
+Step 0 is done: the experiment's pull request (168) merged on 2026-11-29, and so did pull request 156, which step 1
+waited for.
 
 ## Choices made along the way
 

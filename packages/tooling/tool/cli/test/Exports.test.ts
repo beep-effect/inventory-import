@@ -11,15 +11,15 @@ describe("laws exports", () => {
     Effect.gen(function* () {
       const report = yield* inTree(
         {
-          "packages/ui/package.json": manifest({
+          "packages/foundation/ui-system/ui/package.json": manifest({
             "./components/button": "./src/components/button.tsx",
             "./hooks/use-thing": "./src/hooks/use-thing.ts"
           }),
-          "packages/ui/src/components/button.tsx": "",
-          "packages/ui/src/hooks/use-thing.ts": ""
+          "packages/foundation/ui-system/ui/src/components/button.tsx": "",
+          "packages/foundation/ui-system/ui/src/hooks/use-thing.ts": ""
         },
         Effect.map(exactExports(), render(exportsSentence)),
-        "packages/ui"
+        "packages/foundation/ui-system/ui"
       )
       expect(printed(report)).toEqual(["out: check-exports OK  @inventory/ui: 2 exact entries"])
       expect(report.failed).toBe(false)
@@ -30,15 +30,15 @@ describe("laws exports", () => {
     Effect.gen(function* () {
       const report = yield* inTree(
         {
-          "packages/ui/package.json": manifest({
+          "packages/foundation/ui-system/ui/package.json": manifest({
             "./components/*": "./src/components/*.tsx",
             "./gone": "./src/gone.ts",
             "./odd": null
           }),
-          "packages/ui/src/components/nested/card.tsx": ""
+          "packages/foundation/ui-system/ui/src/components/nested/card.tsx": ""
         },
         Effect.map(exactExports(), render(exportsSentence)),
-        "packages/ui"
+        "packages/foundation/ui-system/ui"
       )
       expect(report.failed).toBe(true)
       expect(printed(report)).toEqual([

@@ -89,8 +89,8 @@ describe("laws fast-refresh", () => {
     Effect.gen(function* () {
       const said = yield* inTree(
         {
-          "packages/ui/src/components/button.tsx": mixed(1),
-          "packages/ui/src/hooks/use-x.tsx": mixed(1),
+          "packages/foundation/ui-system/ui/src/components/button.tsx": mixed(1),
+          "packages/foundation/ui-system/ui/src/hooks/use-x.tsx": mixed(1),
           "packages/catalog/domain/src/Rules.tsx": mixed(1)
         },
         inRepository()

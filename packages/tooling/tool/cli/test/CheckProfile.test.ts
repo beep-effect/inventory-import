@@ -339,7 +339,7 @@ layer(here)("on this repository", (it) => {
   )
   it.effect("a change to the ui package runs the screens, the slow tests and the fold, not the reasoner", () =>
     Effect.gen(function* () {
-      const files = ["packages/ui/src/components/button.tsx"]
+      const files = ["packages/foundation/ui-system/ui/src/components/button.tsx"]
       for (const job of ["rest", "web", "slow", "fold", "two-reviewers", "preview", "fallow"] as const) {
         const answer = yield* decide(job, files)
         expect(answer.run, `${job}: ${answer.sentence}`).toBe(true)

@@ -316,7 +316,7 @@ export const c = vi.fn((n: number, cause: unknown) => cause)
       // manifest hashes. Its local files are read.
       const read = yield* inTree(
         {
-          "packages/ui/src/hooks/use-x.ts": shapes,
+          "packages/foundation/ui-system/ui/src/hooks/use-x.ts": shapes,
           "vendor/a.ts": shapes,
           "packages/foundation/modeling/utils/vendor.json": json({
             files: [{ path: "src/a.ts", sha256: "0" }],
@@ -327,7 +327,7 @@ export const c = vi.fn((n: number, cause: unknown) => cause)
         },
         inRepository(readonlyProperties, readonlySentence)
       )
-      expect(read).toContain("err: packages/ui/src/hooks/use-x.ts:1  " + readonlySpec.instead)
+      expect(read).toContain("err: packages/foundation/ui-system/ui/src/hooks/use-x.ts:1  " + readonlySpec.instead)
       expect(
         A.filter(
           read,

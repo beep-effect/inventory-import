@@ -66,7 +66,10 @@ export const moduleHeadersSpec: ListedSpec = {
 }
 
 /** The vendored ui components and hooks, stage D of the type-check, which keep their upstream code (`docs/laws.md`). */
-const vendoredUi: ReadonlyArray<string> = ["packages/ui/src/components/", "packages/ui/src/hooks/"]
+const vendoredUi: ReadonlyArray<string> = [
+  "packages/foundation/ui-system/ui/src/components/",
+  "packages/foundation/ui-system/ui/src/hooks/"
+]
 
 /** What the native-array law is (ID-3). */
 export const nativeArraysSpec: ListedSpec = {

@@ -269,10 +269,10 @@ describe("laws try", () => {
         {
           "apps/inventory/scripts/start.mjs": script,
           "apps/inventory/scripts/old.cjs": script,
-          "packages/ui/src/components/old.jsx": script,
-          "packages/ui/src/View.tsx": script,
-          "packages/ui/src/tool.mts": script,
-          "packages/ui/src/tool.cts": script,
+          "packages/foundation/ui-system/ui/src/components/old.jsx": script,
+          "packages/foundation/ui-system/ui/src/View.tsx": script,
+          "packages/foundation/ui-system/ui/src/tool.mts": script,
+          "packages/foundation/ui-system/ui/src/tool.cts": script,
           "tools/loose.js": script,
           "tools/notes.md": script
         },
@@ -282,10 +282,10 @@ describe("laws try", () => {
         refused,
         `err: apps/inventory/scripts/old.cjs:2  ${caught}`,
         `err: apps/inventory/scripts/start.mjs:2  ${caught}`,
-        `err: packages/ui/src/View.tsx:2  ${caught}`,
-        `err: packages/ui/src/components/old.jsx:2  ${caught}`,
-        `err: packages/ui/src/tool.cts:2  ${caught}`,
-        `err: packages/ui/src/tool.mts:2  ${caught}`,
+        `err: packages/foundation/ui-system/ui/src/View.tsx:2  ${caught}`,
+        `err: packages/foundation/ui-system/ui/src/components/old.jsx:2  ${caught}`,
+        `err: packages/foundation/ui-system/ui/src/tool.cts:2  ${caught}`,
+        `err: packages/foundation/ui-system/ui/src/tool.mts:2  ${caught}`,
         `err: tools/loose.js:2  ${caught}`
       ])
     })

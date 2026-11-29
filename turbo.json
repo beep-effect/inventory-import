@@ -209,8 +209,8 @@
       "inputs": [
         "**/*.tsx",
         "!**/node_modules/**",
-        "!packages/ui/src/components/**",
-        "!packages/ui/src/hooks/**",
+        "!packages/foundation/ui-system/ui/src/components/**",
+        "!packages/foundation/ui-system/ui/src/hooks/**",
         "!.agents/**",
         "!scratchpad/**",
         "apps/**/package.json",
@@ -232,7 +232,7 @@
         "packages/**/test/**/*.{ts,tsx}",
         "packages/client/**/*.{ts,tsx}",
         "packages/review/**/*.{ts,tsx}",
-        "packages/ui/**/*.{ts,tsx}",
+        "packages/foundation/ui-system/ui/**/*.{ts,tsx}",
         "packages/**/vendor.json",
         "defaults-baseline.json",
         "packages/tooling/tool/cli/src/**"
@@ -249,7 +249,7 @@
         "packages/**/test/**/*.{ts,tsx}",
         "packages/client/**/*.{ts,tsx}",
         "packages/review/**/*.{ts,tsx}",
-        "packages/ui/**/*.{ts,tsx}",
+        "packages/foundation/ui-system/ui/**/*.{ts,tsx}",
         "packages/**/vendor.json",
         "packages/tooling/tool/cli/src/**"
       ],
@@ -414,7 +414,7 @@
         "!packages/**/{dist,.turbo}/**",
         "!.claude/worktrees/**",
         "!{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
-        "!packages/ui/src/{components,hooks}/**",
+        "!packages/foundation/ui-system/ui/src/{components,hooks}/**",
         "!packages/foundation/primitive/types/**",
         "!packages/foundation/modeling/{identity,schema,utils}/**",
         "!packages/foundation/testing/test-throw/src/throwInTest.ts",

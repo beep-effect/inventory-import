@@ -190,7 +190,7 @@ Benjamin chose; the agent recommended the same each time.
   field with the rule across fields said second.
 - **The file.** `<Name>.form.ts` is a new kind, `form`: decision 37 of `explorations/module-taxonomy`. Not chosen:
   the form split over `.state.ts` and `.atoms.ts`; the form inside `.atoms.ts`.
-- **When the kit moves.** After pull request 156, which rewrites 52 files under `packages/ui`. Not chosen: now,
+- **When the kit moves.** After pull request 156, which rewrites 52 files under `packages/foundation/ui-system/ui`. Not chosen: now,
   with 156 merging main; the form package first and the kit later.
 - **The words.** Field in code, as TanStack and the kit say it (`TextField`, `SwitchField`, `FieldProblem`); box
   in what a person reads and in comments. `use` becomes `useForm`: the hooks lint refuses a hook called in a

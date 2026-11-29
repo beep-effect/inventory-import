@@ -86,7 +86,7 @@ export interface DefaultsExemption {
  */
 export const exemptions: ReadonlyArray<DefaultsExemption> = [
   {
-    file: "packages/ui/src/Json.ts",
+    file: "packages/foundation/ui-system/ui/src/Json.ts",
     kinds: ["fallback"],
     why: "stringify is the synchronous edge a component's draw needs; its Effect.runSync encodes a value the codec cannot refuse (Benjamin, 2026-11-26)"
   },
@@ -127,7 +127,7 @@ export const exemptions: ReadonlyArray<DefaultsExemption> = [
   },
 
   {
-    file: "packages/ui/test/support/Storage.twin.ts",
+    file: "packages/foundation/ui-system/ui/test/support/Storage.twin.ts",
     kinds: ["fallback"],
     why: "Browser Storage.getItem returns null for any missing key; this test twin shares that browser API boundary across all test pages (Benjamin, 2026-11-26)"
   },
@@ -327,14 +327,14 @@ const ownCode = A.appendAll(
       "packages/client/**/*.tsx",
       "packages/review/**/*.ts",
       "packages/review/**/*.tsx",
-      "packages/ui/**/*.ts",
-      "packages/ui/**/*.tsx"
+      "packages/foundation/ui-system/ui/**/*.ts",
+      "packages/foundation/ui-system/ui/**/*.tsx"
     ],
     (pattern) => `:(glob)${pattern}`
   ),
   [
-    ":!packages/ui/src/components",
-    ":!packages/ui/src/hooks",
+    ":!packages/foundation/ui-system/ui/src/components",
+    ":!packages/foundation/ui-system/ui/src/hooks",
     ":!packages/tooling",
     ":!.agents",
     `:!${scratchpadFolder}`

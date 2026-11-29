@@ -24,7 +24,7 @@ const layout: Layout = {
         "./fixtures/*": "./test/fixtures/*.ts"
       }
     },
-    { name: "@x/ui", dir: "packages/ui", exports: { "./components/*": "./src/components/*.tsx" } },
+    { name: "@x/ui", dir: "packages/foundation/ui-system/ui", exports: { "./components/*": "./src/components/*.tsx" } },
     { name: "@x/shop", dir: "apps/shop", exports: { "./Main": "./src/Main.ts" } }
   ],
   files: HashSet.fromIterable([
@@ -32,7 +32,7 @@ const layout: Layout = {
     "packages/review/src/Item/ItemStore.port.ts",
     "packages/review/src/internal/sizing.ts",
     "packages/review/test/fixtures/jobs.ts",
-    "packages/ui/src/components/button.tsx",
+    "packages/foundation/ui-system/ui/src/components/button.tsx",
     "apps/shop/src/Main.ts",
     "apps/shop/src/web/Preload.browser.ts",
     "apps/shop/src/web/lib/Api.runtime.ts",
@@ -40,7 +40,7 @@ const layout: Layout = {
     "apps/shop/src/web/components/Shell.component.tsx"
   ]),
   web: "apps/shop/src/web",
-  aliased: ["packages/ui/src/components/"]
+  aliased: ["packages/foundation/ui-system/ui/src/components/"]
 }
 
 // The statements are put together from two halves, so the rule does not read this file's fixtures as its imports.
@@ -86,7 +86,10 @@ describe("laws imports, IM-5: inside a package, a relative path", () => {
 
   it("passes the shadcn components' aliases and a test's import of its package", () => {
     expect(
-      said("packages/ui/src/components/dialog.tsx", lines([from("{ Button }", "@x/ui/components/button")]))
+      said(
+        "packages/foundation/ui-system/ui/src/components/dialog.tsx",
+        lines([from("{ Button }", "@x/ui/components/button")])
+      )
     ).toEqual([])
     expect(said("packages/review/test/a.test.ts", lines([from("{ kept }", "@x/review/Kept")]))).toEqual([])
   })

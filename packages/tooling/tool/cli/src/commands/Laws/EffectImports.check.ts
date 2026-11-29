@@ -50,7 +50,10 @@ const codeRoots = ["apps", "packages", "scripts", "test"] as const
 /** The folder the app's `@/` names. */
 const web = "apps/inventory/src/web"
 /** The shadcn components of `@inventory/ui`, which keep the aliases `components.json` writes (IM-5). */
-const aliased = ["packages/ui/src/components/", "packages/ui/src/hooks/"] as const
+const aliased = [
+  "packages/foundation/ui-system/ui/src/components/",
+  "packages/foundation/ui-system/ui/src/hooks/"
+] as const
 const extensions = ["ts", "tsx", "mts", "mjs"] as const
 
 /**

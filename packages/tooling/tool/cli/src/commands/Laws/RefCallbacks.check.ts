@@ -152,7 +152,7 @@ export const refCallbacksSentence: (finding: RefCallbacksFinding) => Line = RefC
  * `src/hooks` folder, where the vendored kit keeps its hooks (`@inventory/ui/hooks/use-data-table`). Nothing else is
  * taken for a hook because of where it lives or what it is named.
  *
- * @example hookModulesOf([{ dir: "packages/ui", manifest: { name: "@inventory/ui", exports: { "./hooks/use-mobile": "./src/hooks/use-mobile.ts" } } }]) // ["@inventory/ui/hooks/use-mobile"]
+ * @example hookModulesOf([{ dir: "packages/foundation/ui-system/ui", manifest: { name: "@inventory/ui", exports: { "./hooks/use-mobile": "./src/hooks/use-mobile.ts" } } }]) // ["@inventory/ui/hooks/use-mobile"]
  * @category rules
  */
 export const hookModulesOf = (workspaces: ReadonlyArray<Pick<Workspace, "manifest">>): ReadonlyArray<string> =>

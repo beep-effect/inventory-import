@@ -34,7 +34,7 @@ describe("the stylesheet's sources", () => {
       entry: at("src/web/pages/gallery/JobsReview.screen.tsx"),
       root: web,
       alias: web,
-      packages: { "@inventory/review": at("../../packages/ui") }
+      packages: { "@inventory/review": at("../../packages/foundation/ui-system/ui") }
     })
     expect(reached.problem).toMatch(/^"@inventory\/review\/[^"]+" is not an export of @inventory\/review$/)
   })

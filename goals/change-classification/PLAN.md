@@ -92,7 +92,7 @@ Seen in this worktree, each with one untracked file and `HEAD` as the base:
 Before the step was committed every job answered "runs: … commands/Check/Check.command.ts changed …, and a skip is
 decided by packages/tooling/tool/cli/src/commands/Check/". `check profile lint origin/main` printed "No job is named
 lint" and exited 1. `check profile web 0000000000000000000000000000000000000000` printed "runs: HEAD has no merge
-base with 0000…, so the change could not be read", `run=true`, exit 0. A `packages/ui` file and one CLI law were
+base with 0000…, so the change could not be read", `run=true`, exit 0. A `packages/foundation/ui-system/ui` file and one CLI law were
 seen in tests on this repository's own graph only (`CheckProfile.test.ts`, "on this repository").
 
 Checked: `bun run check` after main was merged in, 134 of 134 tasks, the CLI's tests among them. Its first run

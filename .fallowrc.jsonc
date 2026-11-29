@@ -100,7 +100,7 @@
       "packages/review/tsconfig.test.json",
       "packages/tooling/tool/cli/tsconfig.json",
       "packages/tooling/tool/cli/tsconfig.test.json",
-      "packages/ui/tsconfig.json",
+      "packages/foundation/ui-system/ui/tsconfig.json",
       "packages/usage/contract/tsconfig.json",
       "packages/usage/contract/tsconfig.test.json",
       "packages/usage/domain/tsconfig.json",
@@ -124,6 +124,6 @@
     "complexity-file-lines": "warn",
     "introduced-clone-group": "warn"
   },
-  "duplicates": { "ignore": ["packages/ui/src/components/**"] },
-  "health": { "ignore": ["packages/ui/src/components/**"] }
+  "duplicates": { "ignore": ["packages/foundation/ui-system/ui/src/components/**"] },
+  "health": { "ignore": ["packages/foundation/ui-system/ui/src/components/**"] }
 }
