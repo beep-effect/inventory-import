@@ -20,6 +20,7 @@
 * [Reading the file](reading-files.md) - A .csv or .xlsx is read as it is, what the reader noticed reaches the person, and a refused file says what to do.
 * [Complete without an AI key](without-a-key.md) - The whole job works with no AI key, someone without a key still sees the AI path, a provider's outage falls back in order, and keys stay secret.
 * [Schema first](schema-first.md) - Data is an Effect Schema that decodes into canonical Effect values, normalises and defaults at the boundary, models every finite variant as a tagged union, annotates keys as keys, and generates only valid values.
+* [Schema-first development session prompt](schema-first-development-prompt.md) - Start a schema-heavy session with a task, the rules to read, and the checks that prove the change.
 * [Effect imports](effect-imports.md) - Every Effect module is imported whole from its own path under one fixed name, never through the "effect" barrel or a folder of modules, and a check holds it.
 * [Deprecated APIs](deprecated-apis.md) - No API marked deprecated is used, whether a library's or one of our own packages', and a check that reads every file's types holds it; with what that check cannot see.
 * [No try statement](no-try.md) - Code that can fail is an Effect, or a Result or an Option outside one, never a try statement, in every code file and in the examples of doc comments; a check that reads every file's syntax tree holds it, with the three paths it does not read and why.
