@@ -21,6 +21,7 @@ import { encodedSentence, encodedTests } from "./Encoded.check.ts"
 import { effectImports } from "./EffectImports.check.ts"
 import { effectImportsSentence } from "./EffectImports.schema.ts"
 import { exactExports, exportsSentence } from "./Exports.check.ts"
+import { fallowProjects, fallowProjectsSentence } from "./FallowProjects.check.ts"
 import { collections, collectionsSentence } from "./Collections.check.ts"
 import {
   emptyChecks,
@@ -38,6 +39,7 @@ import { privatePaths, privatePathsSentence } from "./PrivatePaths.check.ts"
 import { promises, promiseSentence } from "./Promises.check.ts"
 import { refCallbacks, refCallbacksSentence } from "./RefCallbacks.check.ts"
 import { screens, screensSentence } from "./Screens.check.ts"
+import { scripts, scriptsExceptions, scriptsHookMain, scriptsSentence } from "./Scripts.check.ts"
 import {
   dualGenerators,
   dualGeneratorsSentence,
@@ -90,6 +92,15 @@ export const deprecatedApisCommand = Command.make("deprecated-apis", {}, () =>
   Effect.flatMap(deprecatedApis(), emit(deprecatedApisSentence))
 ).pipe(Command.withDescription("No deprecated API is used, in any code file git would commit outside .agents"))
 
+/** `laws fallow-projects`: every TypeScript project that compiles files is named for fallow's type-aware pass. */
+export const fallowProjectsCommand = Command.make("fallow-projects", {}, () =>
+  Effect.flatMap(fallowProjects(), emit(fallowProjectsSentence))
+).pipe(
+  Command.withDescription(
+    "Every tsconfig git would commit that compiles files is named in typeAware.projects of .fallowrc.jsonc, and nothing else"
+  )
+)
+
 /** `laws keys`: no key-shaped string in any file git would commit. */
 export const keysCommand = Command.make("keys", {}, () => Effect.flatMap(keys(), emit(keysSentence))).pipe(
   Command.withDescription("No key-shaped string is in any file git would commit")
@@ -108,6 +119,25 @@ export const ontologyTermsCommand = Command.make("ontology-terms", {}, () =>
 export const privatePathsCommand = Command.make("private-paths", {}, () =>
   Effect.flatMap(privatePaths(), emit(privatePathsSentence))
 ).pipe(Command.withDescription("No home path or private folder is named in any file of the scratchpad"))
+
+/** `laws scripts`: every runnable thing is a command, but in the files its ledger names. */
+export const scriptsCommand = Command.make("scripts", {}, () =>
+  Effect.flatMap(scripts(scriptsExceptions), emit(scriptsSentence(scriptsExceptions)))
+).pipe(
+  Command.withDescription(
+    "Every runnable thing is a command on a CLI's bin.main.ts: no script file, interpreter line in a package.json or inline script in a workflow"
+  )
+)
+
+/**
+ * `laws scripts-hook`: Claude Code's `PreToolUse` hook on `Write`. Reads the payload from standard input and refuses,
+ * with exit 2, a file the scripts law would count as a new script file; says nothing otherwise.
+ */
+export const scriptsHookCommand = Command.make("scripts-hook", {}, () => scriptsHookMain(scriptsExceptions)).pipe(
+  Command.withDescription(
+    "The edit hook on Write: reads Claude Code's payload on standard input and refuses a new script file with exit 2"
+  )
+)
 
 /** `laws ref-callbacks`: every ref is a DOM ref or a callback that stays the same across draws. */
 export const refCallbacksCommand = Command.make("ref-callbacks", {}, () =>
@@ -333,6 +363,7 @@ export const lawsCommand = Command.make("laws").pipe(
     emptyChecksCommand,
     encodedCommand,
     exportsCommand,
+    fallowProjectsCommand,
     fastRefreshCommand,
     fnReturnCommand,
     keysCommand,
@@ -350,6 +381,8 @@ export const lawsCommand = Command.make("laws").pipe(
     refCallbacksCommand,
     schemaTypesCommand,
     screensCommand,
+    scriptsCommand,
+    scriptsHookCommand,
     serviceShapeCommand,
     tagsCommand,
     throwCommand,

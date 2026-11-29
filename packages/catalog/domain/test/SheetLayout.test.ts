@@ -14,11 +14,11 @@ import {
   numberText
 } from "../src/Reading/SheetLayout.rules.ts"
 import type { GridRow, SheetGrid } from "../src/Reading/SheetLayout.rules.ts"
-import type { Cell } from "../src/Reading/values/Cell.value.ts"
+import { Cell } from "../src/Reading/values/Cell.value.ts"
 import { WorkbookFormat } from "../src/Reading/values/WorkbookFormat.value.ts"
 
-const t = (text: string): Cell => (Str.isEmpty(text) ? emptyCell : { type: "text", text })
-const n = (value: number): Cell => ({ type: "number", text: numberText(value) })
+const t = (text: string): Cell => (Str.isEmpty(text) ? emptyCell : Cell.make({ type: "text", text }))
+const n = (value: number): Cell => Cell.make({ type: "number", text: numberText(value) })
 /** A sheet of `rows`, with what `extra` says Excel knows besides: merges and hidden columns. */
 const gridWith = (rows: ReadonlyArray<ReadonlyArray<Cell>>, extra: Partial<SheetGrid>): SheetGrid => ({
   rows: A.map(rows, (cells, i): GridRow => ({ rowNumber: i + 1, cells, hidden: false })),
@@ -108,7 +108,7 @@ describe("describeWorkbook", () => {
       const g = gridWith(
         [
           [t("Group"), t("SKU"), t("Qty")],
-          [t("Fasteners"), t("HB-M8-30"), { type: "empty", text: "", formula: "=B2*2" }],
+          [t("Fasteners"), t("HB-M8-30"), Cell.make({ type: "empty", text: "", formula: "=B2*2" })],
           [emptyCell, t("FW-M8"), n(3)]
         ],
         { hiddenColumns: [1], merges: [{ firstRow: 2, lastRow: 3, firstColumn: 0, lastColumn: 0 }] }

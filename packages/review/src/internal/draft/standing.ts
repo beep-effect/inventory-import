@@ -25,7 +25,7 @@ import type {
 import * as A from "effect/Array"
 import * as R from "effect/Record"
 import { identity } from "effect/Function"
-import { originText, totalCells } from "./totalCells.ts"
+import { originText, totalCells } from "../schema/totalCells.ts"
 
 /**
  * How a sentence names a row after "row": its label when the caller gave one ("8 · Feb", one of several records on

@@ -38,3 +38,34 @@ export const NoteKind = S.Literals([
 ]).annotate({ description: "What a Note is about, so the screen can group or filter notes." })
 /** One of the `NoteKind` names. */
 export type NoteKind = typeof NoteKind.Type
+/** `NoteKind` on the wire. */
+export declare namespace NoteKind {
+  export type Encoded =
+    | "rowsAboveHeader"
+    | "blankRows"
+    | "secondTable"
+    | "totalRow"
+    | "duplicateHeader"
+    | "emptyHeader"
+    | "headerSpaces"
+    | "cellSpaces"
+    | "shortRows"
+    | "extraCells"
+    | "formulas"
+    | "formulaWithoutResult"
+    | "errorCells"
+    | "unreadableCells"
+    | "formatNotShown"
+    | "dates"
+    | "leadingZeros"
+    | "longNumbers"
+    | "mergedCells"
+    | "hiddenRows"
+    | "hiddenColumns"
+    | "hiddenSheets"
+    | "delimiter"
+    | "notUtf8"
+    | "strayQuote"
+    | "wrongExtension"
+    | "notesNotKept"
+}

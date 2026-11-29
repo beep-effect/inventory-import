@@ -78,16 +78,39 @@ export const Patch = S.Union([
   .pipe(S.toTaggedUnion("kind"))
 /** The decoded value of `Patch`. */
 export type Patch = typeof Patch.Type
+/** `Patch` on the wire. */
+export declare namespace Patch {
+  export type Encoded =
+    | { readonly kind: "accept"; readonly column: string; readonly lift: boolean }
+    | { readonly kind: "edit"; readonly column: string; readonly value: string }
+    | { readonly kind: "leaveOut" }
+    | { readonly kind: "keep" }
+    | { readonly kind: "putBack" }
+    | { readonly kind: "revert"; readonly column: string }
+    | { readonly kind: "stored"; readonly choice: "keep" | "replace" }
+}
 
 /** A group's `patch` text: its distinct patches, as JSON. */
 export const GroupPatches = Patch.pipe(S.Array, S.fromJsonString).annotate({
   description: "A group's distinct patches, as the text the group holds"
 })
+/** The decoded value of `GroupPatches`. */
+export type GroupPatches = typeof GroupPatches.Type
+/** `GroupPatches` on the wire. */
+export declare namespace GroupPatches {
+  export type Encoded = string
+}
 
 /** A group's `rows` text: the rows that got each patch, in the order of `GroupPatches`, as JSON. */
 export const GroupRows = S.String.pipe(S.Array, S.Array, S.fromJsonString).annotate({
   description: "The rows that got each of a group's patches, as the text the group holds"
 })
+/** The decoded value of `GroupRows`. */
+export type GroupRows = typeof GroupRows.Type
+/** `GroupRows` on the wire. */
+export declare namespace GroupRows {
+  export type Encoded = string
+}
 
 /**
  * The rows one patch of a group names, as its text holds them: each once, in the order of their ids' text. A press
@@ -101,45 +124,81 @@ export const rowsOf = (rows: ReadonlyArray<string>): ReadonlyArray<string> =>
   A.dedupeAdjacent(A.sort(rows, Order.String))
 
 /** A row's own decision and the change that recorded it. */
-export const Own = S.Struct({
-  change: S.Int.annotateKey({ description: "The change that recorded the decision" }),
-  decision: RowDecision.annotateKey({ description: "The row's own decision, as its instance holds it" })
-}).annotate({ description: "A row's own decision and the change that recorded it" })
-/** The decoded value of `Own`. */
-export type Own = typeof Own.Type
+export class Own extends S.Opaque<Own, { readonly brand: unique symbol }>()(
+  S.Struct({
+    change: S.Int.annotateKey({ description: "The change that recorded the decision" }),
+    decision: RowDecision.annotateKey({ description: "The row's own decision, as its instance holds it" })
+  }).annotate({ description: "A row's own decision and the change that recorded it" })
+) {}
+/** `Own` on the wire. */
+export declare namespace Own {
+  export interface Encoded {
+    readonly change: number
+    readonly decision: RowDecision.Encoded
+  }
+}
 
 /** Some rows of a group and the one patch each of them got. */
-export const Part = S.Struct({
-  patch: Patch.annotateKey({ description: "The patch each of the rows got" }),
-  rows: S.Array(S.String.annotateKey({ description: "A row's id" })).annotateKey({
-    description: "The rows that got the patch"
-  })
-}).annotate({ description: "Some rows of a group and the one patch each of them got" })
-/** The decoded value of `Part`. */
-export type Part = typeof Part.Type
+export class Part extends S.Opaque<Part, { readonly brand: unique symbol }>()(
+  S.Struct({
+    patch: Patch.annotateKey({ description: "The patch each of the rows got" }),
+    rows: S.Array(S.String.annotateKey({ description: "A row's id" })).annotateKey({
+      description: "The rows that got the patch"
+    })
+  }).annotate({ description: "Some rows of a group and the one patch each of them got" })
+) {}
+/** `Part` on the wire. */
+export declare namespace Part {
+  export interface Encoded {
+    readonly patch: Patch.Encoded
+    readonly rows: ReadonlyArray<string>
+  }
+}
 
 /** One group act: its number, the change that took it back (0 while in force), and its parts. */
-export const GroupUnit = S.Struct({
-  change: S.Int.annotateKey({ description: "The group act's own change number" }),
-  undoneAt: S.Int.annotateKey({ description: "The change that took the group back; 0 while it is in force" }),
-  parts: S.Array(Part.annotateKey({ description: "Some rows and their one patch" })).annotateKey({
-    description: "The group's rows, split by the exact patch each got"
-  })
-}).annotate({ description: "One group act, as its instance holds it" })
-/** The decoded value of `GroupUnit`. */
-export type GroupUnit = typeof GroupUnit.Type
+export class GroupUnit extends S.Opaque<GroupUnit, { readonly brand: unique symbol }>()(
+  S.Struct({
+    change: S.Int.annotateKey({ description: "The group act's own change number" }),
+    undoneAt: S.Int.annotateKey({ description: "The change that took the group back; 0 while it is in force" }),
+    // `annotateKey` rebuilds a class into its plain struct; `S.Opaque` gives the annotated schema the class's type back.
+    parts: Part.annotateKey({ description: "Some rows and their one patch" })
+      .pipe(S.Opaque<Part>(), S.Array)
+      .annotateKey({
+        description: "The group's rows, split by the exact patch each got"
+      })
+  }).annotate({ description: "One group act, as its instance holds it" })
+) {}
+/** `GroupUnit` on the wire. */
+export declare namespace GroupUnit {
+  export interface Encoded {
+    readonly change: number
+    readonly undoneAt: number
+    readonly parts: ReadonlyArray<Part.Encoded>
+  }
+}
 
 /** The model's instances, decoded: each decided row's own decision, and every group act. */
-export const Instances = S.Struct({
-  own: S.Record(S.String, Own.annotateKey({ description: "One decided row's own decision" })).annotateKey({
-    description: "Each decided row's own decision, by row id"
-  }),
-  groups: S.Array(GroupUnit.annotateKey({ description: "One group act" })).annotateKey({
-    description: "Every group act of the import, in any order"
-  })
-}).annotate({ description: "The review's instances of one import, as the fold reads them" })
-/** The decoded value of `Instances`. */
-export type Instances = typeof Instances.Type
+export class Instances extends S.Opaque<Instances, { readonly brand: unique symbol }>()(
+  S.Struct({
+    // `annotateKey` rebuilds a class into its plain struct; `S.Opaque` gives the annotated schema the class's type back.
+    own: S.Record(
+      S.String,
+      S.Opaque<Own>()(Own.annotateKey({ description: "One decided row's own decision" }))
+    ).annotateKey({
+      description: "Each decided row's own decision, by row id"
+    }),
+    groups: GroupUnit.annotateKey({ description: "One group act" }).pipe(S.Opaque<GroupUnit>(), S.Array).annotateKey({
+      description: "Every group act of the import, in any order"
+    })
+  }).annotate({ description: "The review's instances of one import, as the fold reads them" })
+) {}
+/** `Instances` on the wire. */
+export declare namespace Instances {
+  export interface Encoded {
+    readonly own: { readonly [x: string]: Own.Encoded }
+    readonly groups: ReadonlyArray<GroupUnit.Encoded>
+  }
+}
 
 const without = (list: ReadonlyArray<string>, item: string): ReadonlyArray<string> =>
   A.filter(list, (entry) => entry !== item)
