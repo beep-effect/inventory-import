@@ -31,6 +31,18 @@ export class HookRefused extends S.TaggedError<HookRefused, { readonly brand: un
 ) {}
 
 /**
+ * `HookRefused` on the wire.
+ *
+ * @category errors
+ */
+export declare namespace HookRefused {
+  export interface Encoded {
+    readonly _tag: "HookRefused"
+    readonly message: string
+  }
+}
+
+/**
  * Where Better Auth hands work it does after answering (rate-limit updates, cleanup), so the platform keeps it alive:
  * a Worker passes its `waitUntil`. Named here so a host's settings need not name a Promise.
  *

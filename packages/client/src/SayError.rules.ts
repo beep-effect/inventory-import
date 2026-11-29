@@ -89,11 +89,19 @@ export const installRejectionSentences: {
 // The failures of other packages said here by their shape: this package holds no contract, so each is its schema's
 // shape, checked whole (its tag and every field read from it), never a tag looked at alone. The API's own problem
 // documents are Effect's classes, checked by class.
-const ModelTrouble = S.TaggedStruct("AiUnavailable", { kind: S.String })
-const DraftBusy = S.TaggedStruct("DraftBusy", {})
-const FileProblem = S.TaggedStruct("FileProblem", { problem: S.String, todo: S.String })
-const ReadFailed = S.TaggedStruct("ReadFailed", { message: S.String })
-const FileNotKept = S.TaggedStruct("FileNotKept", {})
+class ModelTrouble extends S.Opaque<ModelTrouble, { readonly brand: unique symbol }>()(
+  S.TaggedStruct("AiUnavailable", { kind: S.String })
+) {}
+class DraftBusy extends S.Opaque<DraftBusy, { readonly brand: unique symbol }>()(S.TaggedStruct("DraftBusy", {})) {}
+class FileProblem extends S.Opaque<FileProblem, { readonly brand: unique symbol }>()(
+  S.TaggedStruct("FileProblem", { problem: S.String, todo: S.String })
+) {}
+class ReadFailed extends S.Opaque<ReadFailed, { readonly brand: unique symbol }>()(
+  S.TaggedStruct("ReadFailed", { message: S.String })
+) {}
+class FileNotKept extends S.Opaque<FileNotKept, { readonly brand: unique symbol }>()(
+  S.TaggedStruct("FileNotKept", {})
+) {}
 
 const NonblankReason = S.String.check(S.isPattern(/\S/)).annotate({
   description: "A failure's sentence for the person, preserving its original whitespace when nonblank."
@@ -387,9 +395,11 @@ const metOf = (error: unknown): O.Option<Met> => {
  * The one defect the model's server sends in place of any failure its Api does not declare (a defect, an undeclared
  * error): node_modules/@alchemy.run/domain/src/internal.ts, `internalError`, read whole by its message.
  */
-const Undeclared = S.Struct({ message: S.Literal("Internal server error") }).annotate({
-  description: "The defect a model's server sends for a failure its Api does not declare."
-})
+class Undeclared extends S.Opaque<Undeclared, { readonly brand: unique symbol }>()(
+  S.Struct({ message: S.Literal("Internal server error") }).annotate({
+    description: "The defect a model's server sends for a failure its Api does not declare."
+  })
+) {}
 const isUndeclared = (error: unknown): boolean => error instanceof Error && S.is(Undeclared)(error)
 
 /**

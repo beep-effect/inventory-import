@@ -31,6 +31,11 @@ export const XlsxDateSystem = LiteralKit(["1900", "1904"]).pipe(
  */
 export type XlsxDateSystem = typeof XlsxDateSystem.Type
 
+/** `XlsxDateSystem` on the wire. */
+export declare namespace XlsxDateSystem {
+  export type Encoded = "1900" | "1904"
+}
+
 /**
  * The last moment Excel shows: the end of 31 December 9999.
  *
@@ -53,6 +58,11 @@ export const XlsxSerial = S.Finite.check(S.isBetween({ minimum: 0, maximum: MAX_
  * @category models
  */
 export type XlsxSerial = typeof XlsxSerial.Type
+
+/** `XlsxSerial` on the wire. */
+export declare namespace XlsxSerial {
+  export type Encoded = number
+}
 
 const field = (minimum: number, maximum: number, description: string) =>
   S.Int.check(S.isBetween({ minimum, maximum })).pipe(S.annotateKey({ description }))
@@ -120,5 +130,17 @@ export class XlsxCalendar extends S.Opaque<XlsxCalendar, { readonly brand: uniqu
       minutes: parts.minute,
       seconds: parts.second
     })
+  }
+}
+
+/** `XlsxCalendar` on the wire. */
+export declare namespace XlsxCalendar {
+  export interface Encoded {
+    readonly year: number
+    readonly month: number
+    readonly day: number
+    readonly hour: number
+    readonly minute: number
+    readonly second: number
   }
 }

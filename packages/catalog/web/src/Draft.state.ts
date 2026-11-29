@@ -34,11 +34,12 @@ import * as Eq from "effect/Equal"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import {
+  DecisionDelta,
   RowDecision as DecisionValue,
   decisionFromFlags,
   StaleAccept
 } from "@inventory/catalog-contract/Import/Decision.payload"
-import type { DecisionDelta, SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
 import {
   changesOf,
   flying,
@@ -550,7 +551,8 @@ export const deltaOf = (changes: RowChanges): DecisionDelta => {
     if (O.isSome(change)) set[rowId] = change.value
     else clear.push(rowId)
   }
-  return { set, clear }
+  // The screen's own rows, as they are: their keys are checked as the save is encoded, as before.
+  return DecisionDelta.make({ set, clear }, { disableChecks: true })
 }
 
 /**

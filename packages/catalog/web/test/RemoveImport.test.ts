@@ -13,6 +13,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { vi } from "vitest"
 import { AlreadyImported, ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
+import { OpenImports } from "@inventory/catalog-contract/Import/Import.read"
 import { draftOf } from "../src/Draft.atoms.ts"
 import { emptyDraft, startAgain } from "../src/Draft.state.ts"
 import type { Draft, Side } from "../src/Draft.state.ts"
@@ -37,7 +38,7 @@ const world = (remove: () => Effect.Effect<void, ImportNotFound | AlreadyImporte
       open: () =>
         Effect.sync(() => {
           asked.open++
-          return { views: [first, second], older: 0 }
+          return OpenImports.make({ views: [first, second], older: 0 })
         }),
       table: () =>
         Effect.sync(() => {

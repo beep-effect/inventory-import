@@ -8,8 +8,8 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
-import type { DecisionDelta, SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
+import { DecisionDelta, decisionFromFlags, StaleAccept } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
 import { DraftEffect, DraftEvent, emptyDraft, Keep, notSaved, Said, shown, step, waiting } from "../src/Draft.state.ts"
 import type { Draft, Side, Waiting } from "../src/Draft.state.ts"
 import {
@@ -476,7 +476,12 @@ describe("rows that wait, kept in the browser", () => {
     )
     expect(shown(found.draft)).toEqual({ a: out, b: kept })
     expect(A.filter(found.effects, DraftEffect.$is("Send"))).toEqual([
-      DraftEffect.Send({ id: 1, delta: { set: { a: out }, clear: [] }, madeOn: { a: 4 }, over: { a: [O.none()] } })
+      DraftEffect.Send({
+        id: 1,
+        delta: DecisionDelta.make({ set: { a: out }, clear: [] }, { disableChecks: true }),
+        madeOn: { a: 4 },
+        over: { a: [O.none()] }
+      })
     ])
   })
 
@@ -561,7 +566,12 @@ describe("a save that names what it was made on", () => {
   it("names the revision the earliest waiting row was decided on, whatever was read since", () => {
     const first = step(held, DraftEvent.Decided({ changes: { a: O.some(out) } }))
     expect(first.effects).toEqual([
-      DraftEffect.Send({ id: 1, delta: { set: { a: out }, clear: [] }, madeOn: { a: 5 }, over: {} })
+      DraftEffect.Send({
+        id: 1,
+        delta: DecisionDelta.make({ set: { a: out }, clear: [] }, { disableChecks: true }),
+        madeOn: { a: 5 },
+        over: {}
+      })
     ])
     // The save fails; a newer picture arrives (somebody matched a column): the row is sent again as made on 5.
     const failed = step(first.draft, DraftEvent.SaveFailed({ id: first.draft.lastId })).draft
@@ -580,7 +590,7 @@ describe("a save that names what it was made on", () => {
     expect(A.filter(newer.effects, DraftEffect.$is("Send"))).toEqual([
       DraftEffect.Send({
         id: 2,
-        delta: { set: { a: out }, clear: [] },
+        delta: DecisionDelta.make({ set: { a: out }, clear: [] }, { disableChecks: true }),
         madeOn: { a: 5 },
         over: { a: [O.none(), O.some(out)] }
       })
@@ -589,7 +599,7 @@ describe("a save that names what it was made on", () => {
 
   it("takes out the accepts the server did not apply, keeps the rest of the row, and says which", () => {
     const sent = step(held, DraftEvent.Decided({ changes: { a: O.some(accept) } })).draft
-    const stale = [{ rowId: "a", field: "unitCost", kind: "accept" as const }]
+    const stale = [StaleAccept.make({ rowId: "a", field: "unitCost", kind: "accept" }, { disableChecks: true })]
     const answered = step(
       sent,
       DraftEvent.SaveAnswered({ id: sent.lastId, revision: 6, changed: true, notApplied: stale, decidedSince: [] })
@@ -750,7 +760,7 @@ describe("what a save and a confirm name", () => {
     expect(A.filter(both.effects, DraftEffect.$is("Send"))).toEqual([
       DraftEffect.Send({
         id: 3,
-        delta: { set: { a: out, b: kept }, clear: [] },
+        delta: DecisionDelta.make({ set: { a: out, b: kept }, clear: [] }, { disableChecks: true }),
         madeOn: { a: 4, b: 5 },
         over: { a: [O.none(), O.some(out)] }
       })
@@ -779,14 +789,19 @@ describe("what a save and a confirm name", () => {
         id: behind.draft.lastId,
         revision: 5,
         changed: true,
-        notApplied: [{ rowId: "r", field: "unitCost", kind: "accept" as const }],
+        notApplied: [
+          StaleAccept.make({ rowId: "r", field: "unitCost", kind: "accept" as const }, { disableChecks: true })
+        ],
         decidedSince: []
       })
     )
     expect(A.filter(answered.effects, DraftEffect.$is("Send"))).toEqual([
       DraftEffect.Send({
         id: 2,
-        delta: { set: { r: decisionFromFlags({ edits: { name: "Bolt" } }) }, clear: [] },
+        delta: DecisionDelta.make(
+          { set: { r: decisionFromFlags({ edits: { name: "Bolt" } }) }, clear: [] },
+          { disableChecks: true }
+        ),
         madeOn: { r: 4 },
         over: {}
       })
@@ -860,7 +875,7 @@ describe("a confirm held back (the line that says nothing was imported)", () => 
       pressed.draft,
       DraftEvent.ConfirmStale({
         id: pressed.draft.lastId,
-        accepts: [{ rowId: "r", field: "unitCost", kind: "accept" as const }]
+        accepts: [StaleAccept.make({ rowId: "r", field: "unitCost", kind: "accept" as const }, { disableChecks: true })]
       })
     )
     // The server checked the revision before the accepts: the screen holds the picture the confirm named, so there is
@@ -890,7 +905,7 @@ describe("a confirm held back (the line that says nothing was imported)", () => 
       pressed.draft,
       DraftEvent.ConfirmStale({
         id: pressed.draft.lastId,
-        accepts: [{ rowId: "r", field: "unitCost", kind: "accept" as const }]
+        accepts: [StaleAccept.make({ rowId: "r", field: "unitCost", kind: "accept" as const }, { disableChecks: true })]
       })
     )
     // Sent again at once, without the accept.
@@ -1411,6 +1426,22 @@ describe("orderings the properties met, pinned", () => {
         Command.cases.Settle.make({ row: "b", which: "first" }),
         Command.cases.TakeUp.make({ row: "b", to: "accepted", beside: "no", as: "waiting" }),
         Command.cases.Decide.make({ row: "b", to: "acceptedOut" })
+      ])
+    ).toEqual(O.none())
+  })
+
+  it("a closed tab's decision taken up and sent, then refused in another closed tab taken up while it was out, is asked when somebody decided the row since: it is never let go as refused", () => {
+    // Found on a branch: somebody else leaves row a out; a closed tab's "kept" is taken up and sent, and another closed
+    // tab's same "kept", refused there, is taken up while it is out. The answer says the row was decided since, and the
+    // line took the refused one's word for both: deciding the row again let her "kept" go without a word.
+    expect(
+      broken([
+        Command.cases.SomeoneElse.make({ row: "a", to: "out" }),
+        Command.cases.TakeUp.make({ row: "a", to: "kept", beside: "no", as: "landed" }),
+        Command.cases.ServerTakesSave.make({ which: "last" }),
+        Command.cases.TakeUp.make({ row: "a", to: "kept", beside: "no", as: "refused" }),
+        Command.cases.SaveAnswers.make({ which: "last" }),
+        Command.cases.Decide.make({ row: "a", to: "empty" })
       ])
     ).toEqual(O.none())
   })

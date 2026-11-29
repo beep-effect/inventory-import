@@ -43,6 +43,11 @@ export const XlsxColumn = S.Int.check(S.isBetween({ minimum: 0, maximum: MAX_COL
  */
 export type XlsxColumn = typeof XlsxColumn.Type
 
+/** `XlsxColumn` on the wire. */
+export declare namespace XlsxColumn {
+  export type Encoded = number
+}
+
 /**
  * A row of a worksheet as Excel numbers it, from 1.
  *
@@ -58,6 +63,11 @@ export const XlsxRowNumber = S.Int.check(S.isBetween({ minimum: 1, maximum: MAX_
  * @category models
  */
 export type XlsxRowNumber = typeof XlsxRowNumber.Type
+
+/** `XlsxRowNumber` on the wire. */
+export declare namespace XlsxRowNumber {
+  export type Encoded = number
+}
 
 /**
  * The letters Excel shows for a column.
@@ -155,6 +165,14 @@ export class XlsxAddress extends S.Opaque<XlsxAddress, { readonly brand: unique 
     `${columnLetters(address.column)}${address.row}`
 }
 
+/** `XlsxAddress` on the wire. */
+export declare namespace XlsxAddress {
+  export interface Encoded {
+    readonly column: XlsxColumn.Encoded
+    readonly row: XlsxRowNumber.Encoded
+  }
+}
+
 /**
  * A rectangle of cells, named by two opposite corners. A range read from a file or parsed from a reference has its
  * top-left corner first; one built by hand may have its corners either way round, and `ordered` puts them right.
@@ -216,5 +234,13 @@ export class XlsxRange extends S.Opaque<XlsxRange, { readonly brand: unique symb
       address.row >= ordered.first.row &&
       address.row <= ordered.last.row
     )
+  }
+}
+
+/** `XlsxRange` on the wire. */
+export declare namespace XlsxRange {
+  export interface Encoded {
+    readonly first: XlsxAddress.Encoded
+    readonly last: XlsxAddress.Encoded
   }
 }

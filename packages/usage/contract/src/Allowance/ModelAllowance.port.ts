@@ -33,6 +33,21 @@ export const AllowanceAnswerKind = LiteralKit(["taken", "usedUp"]).pipe(
   $I.annoteSchema("AllowanceAnswerKind", { description: "A call was taken, or the day's calls are used up" })
 )
 
+/**
+ * The decoded value of `AllowanceAnswerKind`.
+ *
+ * @category models
+ */
+export type AllowanceAnswerKind = typeof AllowanceAnswerKind.Type
+/**
+ * `AllowanceAnswerKind` on the wire.
+ *
+ * @category models
+ */
+export declare namespace AllowanceAnswerKind {
+  export type Encoded = "taken" | "usedUp"
+}
+
 class Taken extends S.Opaque<Taken, { readonly brand: unique symbol }>()(
   S.Struct({ kind: S.tag("taken") }).pipe(
     $I.annoteSchema("Taken", { description: "One call was taken from the day's allowance: make the call" })
@@ -64,6 +79,29 @@ export const AllowanceAnswer = AllowanceAnswerKind.mapMembers(() => Tuple.make(T
  * @category models
  */
 export type AllowanceAnswer = typeof AllowanceAnswer.Type
+/**
+ * Each case of `AllowanceAnswer`, and `AllowanceAnswer` on the wire.
+ *
+ * @category models
+ */
+export declare namespace AllowanceAnswer {
+  /** One call was taken. */
+  export type Taken = Extract<AllowanceAnswer, { readonly kind: "taken" }>
+  export namespace Taken {
+    export interface Encoded {
+      readonly kind: "taken"
+    }
+  }
+  /** The day's calls are used. */
+  export type UsedUp = Extract<AllowanceAnswer, { readonly kind: "usedUp" }>
+  export namespace UsedUp {
+    export interface Encoded {
+      readonly kind: "usedUp"
+      readonly reason: Sentence.Encoded
+    }
+  }
+  export type Encoded = Taken.Encoded | UsedUp.Encoded
+}
 
 /** One call was taken. */
 export const taken: AllowanceAnswer = Taken.make({})
@@ -96,19 +134,36 @@ export class ModelCallsUsedUp extends S.TaggedError<ModelCallsUsedUp, { readonly
     httpApiStatus: 429
   })
 ) {}
+/**
+ * `ModelCallsUsedUp` on the wire.
+ *
+ * @category models
+ */
+export declare namespace ModelCallsUsedUp {
+  export interface Encoded {
+    readonly _tag: "ModelCallsUsedUp"
+    readonly reason: Sentence.Encoded
+  }
+}
+
+/**
+ * What the daily allowance of model calls does: take one call for a purpose.
+ *
+ * @category services
+ */
+export interface ModelAllowanceGatewayShape {
+  /**
+   * One call from the actor's organization's allowance, taken before the call is made, so a call that fails still
+   * counts. The day is a UTC day: the 40 come back together at midnight UTC.
+   */
+  readonly take: (purpose: ModelCallPurpose) => Effect.Effect<AllowanceAnswer, never, CurrentActor>
+}
 
 /**
  * The organization's daily allowance of model calls, shared by every feature that asks a model.
  *
  * @category services
  */
-export class ModelAllowanceGateway extends Context.Service<
-  ModelAllowanceGateway,
-  {
-    /**
-     * One call from the actor's organization's allowance, taken before the call is made, so a call that fails still
-     * counts. The day is a UTC day: the 40 come back together at midnight UTC.
-     */
-    readonly take: (purpose: ModelCallPurpose) => Effect.Effect<AllowanceAnswer, never, CurrentActor>
-  }
->()($I`ModelAllowanceGateway`) {}
+export class ModelAllowanceGateway extends Context.Service<ModelAllowanceGateway, ModelAllowanceGatewayShape>()(
+  $I`ModelAllowanceGateway`
+) {}

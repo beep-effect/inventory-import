@@ -16,16 +16,25 @@ import { ColumnCatalog } from "./values/ColumnCatalog.value.ts"
 const promptDescription = `What the person wants to see, in their words. Spaces around it are dropped; what is left is 1 to ${maxPrompt} characters`
 
 /** What the screen sends: the person's request and the table's columns, which every answer is checked against. */
-export const ViewRequest = S.Struct({
-  prompt: S.Trim.check(S.isNonEmpty(), S.isMaxLength(maxPrompt))
-    .pipe(S.annotateEncoded({ description: promptDescription, examples: ["only kilograms, cheapest first"] }))
-    .annotateKey({ description: promptDescription, messageMissingKey: "Type what you want to see in the table." }),
-  table: S.String.check(S.isMinLength(1), S.isMaxLength(40)).annotateKey({
-    description: 'Which table the request is about, as the person reads its name ("Items")',
-    examples: ["Items"]
-  }),
-  columns: ColumnCatalog,
-  searchable: S.Boolean.annotateKey({ description: "The table has a search box over every column" })
-}).annotate({ identifier: "ViewRequest", description: "A request for a view of a table, with the table's columns" })
-/** The decoded value of `ViewRequest`. */
-export type ViewRequest = typeof ViewRequest.Type
+export class ViewRequest extends S.Opaque<ViewRequest, { readonly brand: unique symbol }>()(
+  S.Struct({
+    prompt: S.Trim.check(S.isNonEmpty(), S.isMaxLength(maxPrompt))
+      .pipe(S.annotateEncoded({ description: promptDescription, examples: ["only kilograms, cheapest first"] }))
+      .annotateKey({ description: promptDescription, messageMissingKey: "Type what you want to see in the table." }),
+    table: S.String.check(S.isMinLength(1), S.isMaxLength(40)).annotateKey({
+      description: 'Which table the request is about, as the person reads its name ("Items")',
+      examples: ["Items"]
+    }),
+    columns: ColumnCatalog,
+    searchable: S.Boolean.annotateKey({ description: "The table has a search box over every column" })
+  }).annotate({ identifier: "ViewRequest", description: "A request for a view of a table, with the table's columns" })
+) {}
+/** `ViewRequest` on the wire. */
+export declare namespace ViewRequest {
+  export interface Encoded {
+    readonly prompt: string
+    readonly table: string
+    readonly columns: ColumnCatalog.Encoded
+    readonly searchable: boolean
+  }
+}

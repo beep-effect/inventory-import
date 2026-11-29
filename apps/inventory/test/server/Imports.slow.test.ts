@@ -13,10 +13,13 @@ import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import clean from "../../public/samples/items_clean.csv?raw"
 import messy from "../../public/samples/items_messy.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+import { decisionFromFlags, ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import { as, TypedApp } from "./support/app.ts"
 import { stage } from "./support/files.ts"
 import { upload } from "./support/upload.ts"
+import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
+import { ItemFilter, ItemSort } from "@inventory/catalog-contract/Item/ItemQuery.payload"
+import { ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
 
 layer(TypedApp)("an import of items", (it) => {
   it.effect(
@@ -46,15 +49,18 @@ layer(TypedApp)("an import of items", (it) => {
         // The person accepts the decimal comma on row 55 and undoes the rule's "bx" on row 18.
         const decisions = {
           params: { id: staged.id },
-          payload: {
-            over: {},
-            madeOn: { "row-55": staged.revision, "row-18": staged.revision },
-            set: {
-              "row-55": decisionFromFlags({ accepted: ["unitCost"] }),
-              "row-18": decisionFromFlags({ reverted: ["uom"] })
+          payload: SaveRequest.make(
+            {
+              over: {},
+              madeOn: { "row-55": staged.revision, "row-18": staged.revision },
+              set: {
+                "row-55": decisionFromFlags({ accepted: ["unitCost"] }),
+                "row-18": decisionFromFlags({ reverted: ["uom"] })
+              },
+              clear: []
             },
-            clear: []
-          }
+            { disableChecks: true }
+          )
         }
         const saved = yield* client.imports.decide(decisions).pipe(marcus)
         // The answer says this save moved the draft by one; the same save sent again changes nothing and says so.
@@ -64,7 +70,10 @@ layer(TypedApp)("an import of items", (it) => {
         const confirmed = yield* client.imports
           .commit({
             params: { id: staged.id },
-            payload: { revision: saved.revision, madeOn: {}, set: {}, clear: [] }
+            payload: ConfirmRequest.make(
+              { revision: saved.revision, madeOn: {}, set: {}, clear: [] },
+              { disableChecks: true }
+            )
           })
           .pipe(marcus)
         const resultOption = confirmed.result
@@ -115,17 +124,17 @@ layer(TypedApp)("an import of items", (it) => {
         // The Items table's questions run in SQL: a cost filter, a select, a search and the facets.
         const page = yield* client.items
           .page({
-            query: {
+            query: ItemQueryParams.make({
               page: 1,
               perPage: 10,
-              sort: [{ id: "unitCost", desc: true }],
+              sort: [ItemSort.make({ id: "unitCost", desc: true })],
               filters: [
-                { id: "unitCost", value: "500", variant: "number", operator: "gt" },
-                { id: "category", value: ["finished-goods"], variant: "select", operator: "inArray" }
+                ItemFilter.make({ id: "unitCost", value: "500", variant: "number", operator: "gt" }),
+                ItemFilter.make({ id: "category", value: ["finished-goods"], variant: "select", operator: "inArray" })
               ],
               joinOperator: "and",
               search: "oak"
-            }
+            })
           })
           .pipe(marcus)
         expect(page.total).toBeGreaterThan(0)
@@ -144,7 +153,10 @@ layer(TypedApp)("an import of items", (it) => {
         const second = yield* client.imports
           .commit({
             params: { id: again.id },
-            payload: { revision: again.revision, madeOn: {}, set: {}, clear: [] }
+            payload: ConfirmRequest.make(
+              { revision: again.revision, madeOn: {}, set: {}, clear: [] },
+              { disableChecks: true }
+            )
           })
           .pipe(marcus)
         const secondResultOption = second.result
@@ -161,7 +173,10 @@ layer(TypedApp)("an import of items", (it) => {
         yield* client.imports
           .commit({
             params: { id: first.id },
-            payload: { revision: first.revision, madeOn: {}, set: {}, clear: [] }
+            payload: ConfirmRequest.make(
+              { revision: first.revision, madeOn: {}, set: {}, clear: [] },
+              { disableChecks: true }
+            )
           })
           .pipe(marcus)
         const third = yield* upload({ client, table: changed }).pipe(marcus)
@@ -169,12 +184,15 @@ layer(TypedApp)("an import of items", (it) => {
         const replaced = yield* client.imports
           .commit({
             params: { id: third.id },
-            payload: {
-              revision: third.revision,
-              madeOn: { "row-2": third.revision },
-              set: { "row-2": decisionFromFlags({ stored: "replace" }) },
-              clear: []
-            }
+            payload: ConfirmRequest.make(
+              {
+                revision: third.revision,
+                madeOn: { "row-2": third.revision },
+                set: { "row-2": decisionFromFlags({ stored: "replace" }) },
+                clear: []
+              },
+              { disableChecks: true }
+            )
           })
           .pipe(marcus)
         const replacedResultOption = replaced.result
@@ -191,7 +209,7 @@ layer(TypedApp)("an import of items", (it) => {
         const edited = yield* client.items
           .edit({
             params: { id: crate.id },
-            payload: {
+            payload: ItemEdit.make({
               revision: crate.revision,
               name: "Fiberglass Crate, large",
               description: crate.description,
@@ -203,7 +221,7 @@ layer(TypedApp)("an import of items", (it) => {
               stocking: crate.stocking,
               lotTracked: crate.lotTracked,
               firstReceivedOn: crate.firstReceivedOn
-            }
+            })
           })
           .pipe(marcus)
         expect([edited.name, digits(edited.unitCost), edited.revision, edited.tags]).toEqual([

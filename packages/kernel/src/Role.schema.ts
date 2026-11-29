@@ -31,6 +31,15 @@ export const Role = LiteralKit(["viewer", "editor", "admin"]).pipe(
  */
 export type Role = typeof Role.Type
 
+/**
+ * `Role` on the wire.
+ *
+ * @category models
+ */
+export declare namespace Role {
+  export type Encoded = "viewer" | "editor" | "admin"
+}
+
 /** The role's place in `Role`'s list: 0 for a viewer, 2 for an admin. */
 const rank = (role: Role): number => Role.match(role, { viewer: () => 0, editor: () => 1, admin: () => 2 })
 

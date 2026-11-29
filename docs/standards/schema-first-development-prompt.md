@@ -55,7 +55,7 @@ Read and apply authority in this order:
 
 1. Applicable `AGENTS.md` files and `CLAUDE.md`, the index to the repository's
    standing rules. Follow the docs it links for the work in scope.
-2. The binding schema rules (SF-1 to SF-9) in `docs/standards/schema-first.md`,
+2. The binding schema rules (SF-1 to SF-10) in `docs/standards/schema-first.md`,
    the import rules in `docs/standards/effect-imports.md`, "Effect (version 4)"
    and "Tests" in `docs/building.md`, and "What the type-check enforces" in
    `docs/laws.md`. Use `docs/architecture.md` and `docs/laws.md` for model
@@ -225,7 +225,8 @@ complete. Report the exact commands and outcomes.
 - Distinguish constructor defaults, decoding defaults, and encoded/wire
   optionality. They are different contracts.
 - Apply a schema default only when one value is semantically canonical.
-- Follow SF-3 to SF-5 for normalization, absence, and defaults. Preserve
+- Follow SF-3 to SF-5 for normalization, absence, and defaults, and SF-10 for
+  a rule that data must not be empty. Preserve
   `null` in encoded persistence where the storage contract requires it.
 - For canonical Effect values (SF-2), look the wire type up before settling
   on a primitive or a custom check:
@@ -855,7 +856,7 @@ At minimum:
    `bun run format -- <files>` to repair it within the file fence;
 3. run the target package's TypeScript check with Effect diagnostics;
 4. run focused unit and property tests as described in `docs/building.md`;
-5. review against SF-1 to SF-9 and run the relevant law checks. Run
+5. review against SF-1 to SF-10 and run the relevant law checks. Run
    `bun run beep laws defaults` for defaults, absence, and normalization.
    The Effect import check is `bun run imports:check`. Repair imports in
    authorized files with `bun run imports:fix -- <files>`;

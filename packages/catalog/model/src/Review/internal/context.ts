@@ -147,10 +147,12 @@ export const makeContext = (input: {
     totals: A.filter(input.table.rows, (row) => A.contains(totalNumbers, row.rowNumber)),
     unusedColumns: A.map(
       A.filter(input.table.columns, (column) => !A.contains(used, column.index)),
-      (column) => ({
-        ...column,
-        filled: A.filter(fileRows, (row) => O.isSome(filledAt(row, column.index))).length
-      })
+      // A column of the table as it was staged: not checked again.
+      (column) =>
+        UnusedColumn.make(
+          { ...column, filled: A.filter(fileRows, (row) => O.isSome(filledAt(row, column.index))).length },
+          { disableChecks: true }
+        )
     )
   }
 }

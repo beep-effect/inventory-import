@@ -52,3 +52,12 @@ export const D1Instant = S.DateTimeUtcFromString.check(
  * @category models
  */
 export type D1Instant = typeof D1Instant.Type
+
+/**
+ * `D1Instant` as it is stored: its ISO 8601 text.
+ *
+ * @category models
+ */
+export declare namespace D1Instant {
+  export type Encoded = string
+}

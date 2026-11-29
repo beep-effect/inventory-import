@@ -144,18 +144,22 @@ export const readItemForm = (input: { readonly form: ItemForm; readonly revision
     return ItemFormReading.Problems({ problems: R.fromEntries(problems) })
   }
   return ItemFormReading.Edit({
-    edit: {
-      revision: input.revision,
-      name,
-      description: description === "" ? O.none() : O.some(description),
-      category: form.category,
-      uom: form.uom,
-      unitCost: read.value.cost,
-      quantityOnHand: read.value.quantity,
-      reorderPoint: read.value.reorder,
-      stocking: stockingOf({ isActive: form.isActive, discontinuedOn: read.value.discontinued }),
-      lotTracked: form.lotTracked,
-      firstReceivedOn: read.value.received
-    }
+    // The person's boxes as read: the server decodes the edit it is sent and refuses, in words, what breaks a check.
+    edit: ItemEdit.make(
+      {
+        revision: input.revision,
+        name,
+        description: description === "" ? O.none() : O.some(description),
+        category: form.category,
+        uom: form.uom,
+        unitCost: read.value.cost,
+        quantityOnHand: read.value.quantity,
+        reorderPoint: read.value.reorder,
+        stocking: stockingOf({ isActive: form.isActive, discontinuedOn: read.value.discontinued }),
+        lotTracked: form.lotTracked,
+        firstReceivedOn: read.value.received
+      },
+      { disableChecks: true }
+    )
   })
 }

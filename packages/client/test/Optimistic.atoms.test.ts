@@ -28,11 +28,13 @@ type Edit = Partial<Item>
 class Refused extends S.TaggedError<Refused, { readonly brand: unique symbol }>()("Refused", {}) {}
 
 /** A server that holds one item and answers each edit only when the test says so. */
-interface FakeServer {
+interface ServerShape {
+  /** The one item, as it is held now. */
   readonly read: Effect.Effect<Item>
+  /** One edit, answered only when the test says so. */
   readonly edit: (edit: Edit) => Effect.Effect<Item, Refused>
 }
-class Server extends Context.Service<Server, FakeServer>()("@inventory/client/test/Optimistic.atoms.test/Server") {}
+class Server extends Context.Service<Server, ServerShape>()("@inventory/client/test/Optimistic.atoms.test/Server") {}
 
 const memberOf = (organization: string) =>
   O.some(
@@ -55,18 +57,19 @@ const world = (overrides: Partial<typeof worldStart>) => {
   let reads = 0
   const signedIn = Atom.make(memberOf("org_prairie"))
   const answers: Array<Deferred.Deferred<void, Refused>> = []
-  const layer = Layer.succeed(Server, {
-    read: Effect.sync(() => {
+  const layer = Layer.sync(Server, () => {
+    const read: ServerShape["read"] = Effect.sync(() => {
       reads++
       return item
-    }),
-    edit: Effect.fnUntraced(function* (edit: Edit) {
+    })
+    const edit: ServerShape["edit"] = Effect.fnUntraced(function* (edit: Edit): Effect.fn.Return<Item, Refused> {
       const answer = Deferred.makeUnsafe<void, Refused>()
       answers.push(answer)
       yield* Deferred.await(answer)
       item = { ...item, ...edit }
       return item
     })
+    return Server.of({ read, edit })
   })
   const api = makeApiAtoms(Server)
   const itemShown = shown(api.query((server) => server.read, { keep: "unwatched", reactivityKeys: O.none() }))

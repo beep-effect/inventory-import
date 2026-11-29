@@ -5,95 +5,172 @@
  * @packageDocumentation
  */
 import { describe, expectTypeOf, it } from "vitest"
-import type * as M0 from "../src/Answer/values/AiProvider.value.ts"
-import type * as M1 from "../src/Answer/values/AiTrouble.value.ts"
-import type * as M2 from "../src/Assistant/values/CatalogColumn.value.ts"
-import type * as M3 from "../src/Assistant/values/ColumnCatalog.value.ts"
-import type * as M4 from "../src/Assistant/values/ColumnId.value.ts"
-import type * as M5 from "../src/Assistant/values/ColumnType.value.ts"
-import type * as M6 from "../src/Assistant/values/ViewOperator.value.ts"
-import type * as M7 from "../src/Import/values/ChangeSource.value.ts"
-import type * as M8 from "../src/Import/values/ColumnPick.value.ts"
-import type * as M9 from "../src/Import/values/Confidence.value.ts"
-import type * as M10 from "../src/Import/values/DecidedBy.value.ts"
-import type * as M11 from "../src/Import/values/MatchHow.value.ts"
-import type * as M12 from "../src/Import/values/OutcomeKind.value.ts"
-import type * as M13 from "../src/Import/values/RowPlace.value.ts"
-import type * as M14 from "../src/Import/values/StoredChoice.value.ts"
-import type * as M15 from "../src/Import/values/TakenBackKind.value.ts"
-import type * as M16 from "../src/Item/values/Count.value.ts"
-import type * as M17 from "../src/Item/values/Dimensions.value.ts"
-import type * as M18 from "../src/Item/values/FilterOperator.value.ts"
-import type * as M19 from "../src/Item/values/FilterVariant.value.ts"
-import type * as M20 from "../src/Item/values/IsoDate.value.ts"
-import type * as M21 from "../src/Item/values/ItemFilterColumn.value.ts"
-import type * as M22 from "../src/Item/values/ItemFilterVariant.value.ts"
-import type * as M23 from "../src/Item/values/ItemSearchText.value.ts"
-import type * as M24 from "../src/Item/values/ItemSortColumn.value.ts"
-import type * as M25 from "../src/Item/values/Stocking.value.ts"
-import type * as M26 from "../src/Item/values/TypedNumberText.value.ts"
-import type * as M27 from "../src/Item/values/UnitCost.value.ts"
-import type * as M28 from "../src/Item/values/Uom.value.ts"
-import type * as M29 from "../src/Item/values/Vendor.value.ts"
-import type * as M30 from "../src/Staging/values/FileProblem.value.ts"
-import type * as M31 from "../src/Staging/values/StagedCell.value.ts"
-import type * as M32 from "../src/Staging/values/StagedNote.value.ts"
-import type * as M33 from "../src/Suggestion/values/SuggestionBy.value.ts"
-import type * as M34 from "../src/Suggestion/values/SuggestionKind.value.ts"
-import type * as M35 from "../src/values/AnsweredBy.value.ts"
-import type * as M36 from "../src/values/Category.value.ts"
-import type * as M37 from "../src/values/Field.value.ts"
-import type * as M38 from "../src/values/RowId.id.ts"
-import type * as M39 from "../src/values/RowNumber.value.ts"
-import type * as M40 from "../src/values/StagedColumn.value.ts"
-import type * as M41 from "../src/values/UploadKey.id.ts"
-import type * as M42 from "../src/values/Uuid.value.ts"
+import type * as M0 from "../src/Answer/AiUnavailable.rejection.ts"
+import type * as M1 from "../src/Answer/values/AiProvider.value.ts"
+import type * as M2 from "../src/Answer/values/AiTrouble.value.ts"
+import type * as M3 from "../src/Assistant/View.payload.ts"
+import type * as M4 from "../src/Assistant/View.read.ts"
+import type * as M5 from "../src/Assistant/values/CatalogColumn.value.ts"
+import type * as M6 from "../src/Assistant/values/ColumnCatalog.value.ts"
+import type * as M7 from "../src/Assistant/values/ColumnId.value.ts"
+import type * as M8 from "../src/Assistant/values/ColumnType.value.ts"
+import type * as M9 from "../src/Assistant/values/ViewOperator.value.ts"
+import type * as M10 from "../src/Catalog.contract.ts"
+import type * as M11 from "../src/Import/Change.read.ts"
+import type * as M12 from "../src/Import/Decision.payload.ts"
+import type * as M13 from "../src/Import/Import.read.ts"
+import type * as M14 from "../src/Import/Import.rejection.ts"
+import type * as M15 from "../src/Import/Mapping.read.ts"
+import type * as M16 from "../src/Import/values/ChangeSource.value.ts"
+import type * as M17 from "../src/Import/values/ColumnPick.value.ts"
+import type * as M18 from "../src/Import/values/Confidence.value.ts"
+import type * as M19 from "../src/Import/values/DecidedBy.value.ts"
+import type * as M20 from "../src/Import/values/MatchHow.value.ts"
+import type * as M21 from "../src/Import/values/OutcomeKind.value.ts"
+import type * as M22 from "../src/Import/values/RowPlace.value.ts"
+import type * as M23 from "../src/Import/values/StoredChoice.value.ts"
+import type * as M24 from "../src/Import/values/TakenBackKind.value.ts"
+import type * as M25 from "../src/Item/Item.read.ts"
+import type * as M26 from "../src/Item/ItemQuery.payload.ts"
+import type * as M27 from "../src/Item/values/Count.value.ts"
+import type * as M28 from "../src/Item/values/Dimensions.value.ts"
+import type * as M29 from "../src/Item/values/FilterOperator.value.ts"
+import type * as M30 from "../src/Item/values/FilterVariant.value.ts"
+import type * as M31 from "../src/Item/values/IsoDate.value.ts"
+import type * as M32 from "../src/Item/values/ItemFilterColumn.value.ts"
+import type * as M33 from "../src/Item/values/ItemFilterVariant.value.ts"
+import type * as M34 from "../src/Item/values/ItemSearchText.value.ts"
+import type * as M35 from "../src/Item/values/ItemSortColumn.value.ts"
+import type * as M36 from "../src/Item/values/Stocking.value.ts"
+import type * as M37 from "../src/Item/values/TypedNumberText.value.ts"
+import type * as M38 from "../src/Item/values/UnitCost.value.ts"
+import type * as M39 from "../src/Item/values/Uom.value.ts"
+import type * as M40 from "../src/Item/values/Vendor.value.ts"
+import type * as M41 from "../src/Staging/Staged.read.ts"
+import type * as M42 from "../src/Staging/Upload.payload.ts"
+import type * as M43 from "../src/Staging/values/FileProblem.value.ts"
+import type * as M44 from "../src/Staging/values/StagedCell.value.ts"
+import type * as M45 from "../src/Staging/values/StagedNote.value.ts"
+import type * as M46 from "../src/Suggestion/values/SuggestionBy.value.ts"
+import type * as M47 from "../src/Suggestion/values/SuggestionKind.value.ts"
+import type * as M48 from "../src/internal/Described.ts"
+import type * as M49 from "../src/values/AnsweredBy.value.ts"
+import type * as M50 from "../src/values/Category.value.ts"
+import type * as M51 from "../src/values/Field.value.ts"
+import type * as M52 from "../src/values/RowId.id.ts"
+import type * as M53 from "../src/values/RowNumber.value.ts"
+import type * as M54 from "../src/values/StagedColumn.value.ts"
+import type * as M55 from "../src/values/UploadKey.id.ts"
+import type * as M56 from "../src/values/Uuid.value.ts"
 
 describe("each written-out Encoded", () => {
   it("is its schema's own encoded type", () => {
-    expectTypeOf<M0.AiProvider.Encoded>().toEqualTypeOf<typeof M0.AiProvider.Encoded>()
-    expectTypeOf<M1.AiTrouble.Encoded>().toEqualTypeOf<typeof M1.AiTrouble.Encoded>()
-    expectTypeOf<M2.CatalogColumn.Encoded>().toEqualTypeOf<typeof M2.CatalogColumn.Encoded>()
-    expectTypeOf<M3.ColumnCatalog.Encoded>().toEqualTypeOf<typeof M3.ColumnCatalog.Encoded>()
-    expectTypeOf<M4.ColumnId.Encoded>().toEqualTypeOf<typeof M4.ColumnId.Encoded>()
-    expectTypeOf<M5.ColumnType.Encoded>().toEqualTypeOf<typeof M5.ColumnType.Encoded>()
-    expectTypeOf<M6.ViewOperator.Encoded>().toEqualTypeOf<typeof M6.ViewOperator.Encoded>()
-    expectTypeOf<M7.ChangeSource.Encoded>().toEqualTypeOf<typeof M7.ChangeSource.Encoded>()
-    expectTypeOf<M8.ColumnPick.Encoded>().toEqualTypeOf<typeof M8.ColumnPick.Encoded>()
-    expectTypeOf<M9.Confidence.Encoded>().toEqualTypeOf<typeof M9.Confidence.Encoded>()
-    expectTypeOf<M10.DecidedByKind.Encoded>().toEqualTypeOf<typeof M10.DecidedByKind.Encoded>()
-    expectTypeOf<M11.MatchHow.Encoded>().toEqualTypeOf<typeof M11.MatchHow.Encoded>()
-    expectTypeOf<M12.OutcomeKind.Encoded>().toEqualTypeOf<typeof M12.OutcomeKind.Encoded>()
-    expectTypeOf<M13.RowPlaceKind.Encoded>().toEqualTypeOf<typeof M13.RowPlaceKind.Encoded>()
-    expectTypeOf<M14.StoredChoiceKind.Encoded>().toEqualTypeOf<typeof M14.StoredChoiceKind.Encoded>()
-    expectTypeOf<M15.TakenBackKind.Encoded>().toEqualTypeOf<typeof M15.TakenBackKind.Encoded>()
-    expectTypeOf<M16.Count.Encoded>().toEqualTypeOf<typeof M16.Count.Encoded>()
-    expectTypeOf<M17.Dimensions.Encoded>().toEqualTypeOf<typeof M17.Dimensions.Encoded>()
-    expectTypeOf<M18.FilterOperator.Encoded>().toEqualTypeOf<typeof M18.FilterOperator.Encoded>()
-    expectTypeOf<M19.FilterVariant.Encoded>().toEqualTypeOf<typeof M19.FilterVariant.Encoded>()
-    expectTypeOf<M20.IsoDate.Encoded>().toEqualTypeOf<typeof M20.IsoDate.Encoded>()
-    expectTypeOf<M21.ItemFilterColumn.Encoded>().toEqualTypeOf<typeof M21.ItemFilterColumn.Encoded>()
-    expectTypeOf<M22.ItemFilterVariant.Encoded>().toEqualTypeOf<typeof M22.ItemFilterVariant.Encoded>()
-    expectTypeOf<M23.ItemSearchText.Encoded>().toEqualTypeOf<typeof M23.ItemSearchText.Encoded>()
-    expectTypeOf<M24.ItemSortColumn.Encoded>().toEqualTypeOf<typeof M24.ItemSortColumn.Encoded>()
-    expectTypeOf<M25.StockingKind.Encoded>().toEqualTypeOf<typeof M25.StockingKind.Encoded>()
-    expectTypeOf<M26.TypedNumberText.Encoded>().toEqualTypeOf<typeof M26.TypedNumberText.Encoded>()
-    expectTypeOf<M27.UnitCost.Encoded>().toEqualTypeOf<typeof M27.UnitCost.Encoded>()
-    expectTypeOf<M28.Uom.Encoded>().toEqualTypeOf<typeof M28.Uom.Encoded>()
-    expectTypeOf<M29.Vendor.Encoded>().toEqualTypeOf<typeof M29.Vendor.Encoded>()
-    expectTypeOf<M30.FileProblem.Encoded>().toEqualTypeOf<typeof M30.FileProblem.Encoded>()
-    expectTypeOf<M30.FileProblemKind.Encoded>().toEqualTypeOf<typeof M30.FileProblemKind.Encoded>()
-    expectTypeOf<M31.StagedCell.Encoded>().toEqualTypeOf<typeof M31.StagedCell.Encoded>()
-    expectTypeOf<M32.StagedNote.Encoded>().toEqualTypeOf<typeof M32.StagedNote.Encoded>()
-    expectTypeOf<M33.SuggestionByKind.Encoded>().toEqualTypeOf<typeof M33.SuggestionByKind.Encoded>()
-    expectTypeOf<M34.SuggestionKind.Encoded>().toEqualTypeOf<typeof M34.SuggestionKind.Encoded>()
-    expectTypeOf<M35.AnsweredBy.Encoded>().toEqualTypeOf<typeof M35.AnsweredBy.Encoded>()
-    expectTypeOf<M36.Category.Encoded>().toEqualTypeOf<typeof M36.Category.Encoded>()
-    expectTypeOf<M37.Field.Encoded>().toEqualTypeOf<typeof M37.Field.Encoded>()
-    expectTypeOf<M38.RowId.Encoded>().toEqualTypeOf<typeof M38.RowId.Encoded>()
-    expectTypeOf<M39.RowNumber.Encoded>().toEqualTypeOf<typeof M39.RowNumber.Encoded>()
-    expectTypeOf<M40.StagedColumn.Encoded>().toEqualTypeOf<typeof M40.StagedColumn.Encoded>()
-    expectTypeOf<M41.UploadKey.Encoded>().toEqualTypeOf<typeof M41.UploadKey.Encoded>()
-    expectTypeOf<M42.Uuid.Encoded>().toEqualTypeOf<typeof M42.Uuid.Encoded>()
+    expectTypeOf<M0.AiUnavailable.Encoded>().toEqualTypeOf<typeof M0.AiUnavailable.Encoded>()
+    expectTypeOf<M1.AiProvider.Encoded>().toEqualTypeOf<typeof M1.AiProvider.Encoded>()
+    expectTypeOf<M2.AiTrouble.Encoded>().toEqualTypeOf<typeof M2.AiTrouble.Encoded>()
+    expectTypeOf<M3.ViewRequest.Encoded>().toEqualTypeOf<typeof M3.ViewRequest.Encoded>()
+    expectTypeOf<M4.ClearChange.Encoded>().toEqualTypeOf<typeof M4.ClearChange.Encoded>()
+    expectTypeOf<M4.FilterChange.Encoded>().toEqualTypeOf<typeof M4.FilterChange.Encoded>()
+    expectTypeOf<M4.HideChange.Encoded>().toEqualTypeOf<typeof M4.HideChange.Encoded>()
+    expectTypeOf<M4.SearchChange.Encoded>().toEqualTypeOf<typeof M4.SearchChange.Encoded>()
+    expectTypeOf<M4.ShowChange.Encoded>().toEqualTypeOf<typeof M4.ShowChange.Encoded>()
+    expectTypeOf<M4.SortChange.Encoded>().toEqualTypeOf<typeof M4.SortChange.Encoded>()
+    expectTypeOf<M4.ViewAnswer.Encoded>().toEqualTypeOf<typeof M4.ViewAnswer.Encoded>()
+    expectTypeOf<M4.ViewChangeKind.Encoded>().toEqualTypeOf<typeof M4.ViewChangeKind.Encoded>()
+    expectTypeOf<M4.ViewCommand.Encoded>().toEqualTypeOf<typeof M4.ViewCommand.Encoded>()
+    expectTypeOf<M4.ViewOutcome.Encoded>().toEqualTypeOf<typeof M4.ViewOutcome.Encoded>()
+    expectTypeOf<M4.ViewRefusal.Encoded>().toEqualTypeOf<typeof M4.ViewRefusal.Encoded>()
+    expectTypeOf<M5.CatalogColumn.Encoded>().toEqualTypeOf<typeof M5.CatalogColumn.Encoded>()
+    expectTypeOf<M6.ColumnCatalog.Encoded>().toEqualTypeOf<typeof M6.ColumnCatalog.Encoded>()
+    expectTypeOf<M7.ColumnId.Encoded>().toEqualTypeOf<typeof M7.ColumnId.Encoded>()
+    expectTypeOf<M8.ColumnType.Encoded>().toEqualTypeOf<typeof M8.ColumnType.Encoded>()
+    expectTypeOf<M9.ViewOperator.Encoded>().toEqualTypeOf<typeof M9.ViewOperator.Encoded>()
+    expectTypeOf<M10.ItemChanged.Encoded>().toEqualTypeOf<typeof M10.ItemChanged.Encoded>()
+    expectTypeOf<M10.ItemNotFound.Encoded>().toEqualTypeOf<typeof M10.ItemNotFound.Encoded>()
+    expectTypeOf<M10.ItemQueryParams.Encoded>().toEqualTypeOf<typeof M10.ItemQueryParams.Encoded>()
+    expectTypeOf<M11.ChangeHow.Encoded>().toEqualTypeOf<typeof M11.ChangeHow.Encoded>()
+    expectTypeOf<M12.ConfirmRequest.Encoded>().toEqualTypeOf<typeof M12.ConfirmRequest.Encoded>()
+    expectTypeOf<M12.DecidedSince.Encoded>().toEqualTypeOf<typeof M12.DecidedSince.Encoded>()
+    expectTypeOf<M12.DecisionDelta.Encoded>().toEqualTypeOf<typeof M12.DecisionDelta.Encoded>()
+    expectTypeOf<M12.RowDecisionFlags.Encoded>().toEqualTypeOf<typeof M12.RowDecisionFlags.Encoded>()
+    expectTypeOf<M12.SaveRequest.Encoded>().toEqualTypeOf<typeof M12.SaveRequest.Encoded>()
+    expectTypeOf<M12.SavedDecisions.Encoded>().toEqualTypeOf<typeof M12.SavedDecisions.Encoded>()
+    expectTypeOf<M12.StaleAccept.Encoded>().toEqualTypeOf<typeof M12.StaleAccept.Encoded>()
+    expectTypeOf<M13.ChangeRecord.Encoded>().toEqualTypeOf<typeof M13.ChangeRecord.Encoded>()
+    expectTypeOf<M13.ChangedItem.Encoded>().toEqualTypeOf<typeof M13.ChangedItem.Encoded>()
+    expectTypeOf<M13.ImportEvent.Encoded>().toEqualTypeOf<typeof M13.ImportEvent.Encoded>()
+    expectTypeOf<M13.ImportResult.Encoded>().toEqualTypeOf<typeof M13.ImportResult.Encoded>()
+    expectTypeOf<M13.ImportView.Encoded>().toEqualTypeOf<typeof M13.ImportView.Encoded>()
+    expectTypeOf<M13.MatchTakeBack.Encoded>().toEqualTypeOf<typeof M13.MatchTakeBack.Encoded>()
+    expectTypeOf<M13.OpenImports.Encoded>().toEqualTypeOf<typeof M13.OpenImports.Encoded>()
+    expectTypeOf<M13.PastImport.Encoded>().toEqualTypeOf<typeof M13.PastImport.Encoded>()
+    expectTypeOf<M13.PastImports.Encoded>().toEqualTypeOf<typeof M13.PastImports.Encoded>()
+    expectTypeOf<M13.SuggestOutcome.Encoded>().toEqualTypeOf<typeof M13.SuggestOutcome.Encoded>()
+    expectTypeOf<M13.TakeBackState.Encoded>().toEqualTypeOf<typeof M13.TakeBackState.Encoded>()
+    expectTypeOf<M14.AcceptsTakenBack.Encoded>().toEqualTypeOf<typeof M14.AcceptsTakenBack.Encoded>()
+    expectTypeOf<M14.AlreadyImported.Encoded>().toEqualTypeOf<typeof M14.AlreadyImported.Encoded>()
+    expectTypeOf<M14.ColumnNotFound.Encoded>().toEqualTypeOf<typeof M14.ColumnNotFound.Encoded>()
+    expectTypeOf<M14.DraftBusy.Encoded>().toEqualTypeOf<typeof M14.DraftBusy.Encoded>()
+    expectTypeOf<M14.DraftMoved.Encoded>().toEqualTypeOf<typeof M14.DraftMoved.Encoded>()
+    expectTypeOf<M14.ImportKept.Encoded>().toEqualTypeOf<typeof M14.ImportKept.Encoded>()
+    expectTypeOf<M14.ImportNotFound.Encoded>().toEqualTypeOf<typeof M14.ImportNotFound.Encoded>()
+    expectTypeOf<M14.RevisionAhead.Encoded>().toEqualTypeOf<typeof M14.RevisionAhead.Encoded>()
+    expectTypeOf<M14.UploadNotFound.Encoded>().toEqualTypeOf<typeof M14.UploadNotFound.Encoded>()
+    expectTypeOf<M15.ColumnMove.Encoded>().toEqualTypeOf<typeof M15.ColumnMove.Encoded>()
+    expectTypeOf<M15.MappingChoice.Encoded>().toEqualTypeOf<typeof M15.MappingChoice.Encoded>()
+    expectTypeOf<M15.UnusedColumn.Encoded>().toEqualTypeOf<typeof M15.UnusedColumn.Encoded>()
+    expectTypeOf<M16.ChangeSource.Encoded>().toEqualTypeOf<typeof M16.ChangeSource.Encoded>()
+    expectTypeOf<M17.ColumnPick.Encoded>().toEqualTypeOf<typeof M17.ColumnPick.Encoded>()
+    expectTypeOf<M18.Confidence.Encoded>().toEqualTypeOf<typeof M18.Confidence.Encoded>()
+    expectTypeOf<M19.DecidedByKind.Encoded>().toEqualTypeOf<typeof M19.DecidedByKind.Encoded>()
+    expectTypeOf<M20.MatchHow.Encoded>().toEqualTypeOf<typeof M20.MatchHow.Encoded>()
+    expectTypeOf<M21.OutcomeKind.Encoded>().toEqualTypeOf<typeof M21.OutcomeKind.Encoded>()
+    expectTypeOf<M22.RowPlaceKind.Encoded>().toEqualTypeOf<typeof M22.RowPlaceKind.Encoded>()
+    expectTypeOf<M23.StoredChoiceKind.Encoded>().toEqualTypeOf<typeof M23.StoredChoiceKind.Encoded>()
+    expectTypeOf<M24.TakenBackKind.Encoded>().toEqualTypeOf<typeof M24.TakenBackKind.Encoded>()
+    expectTypeOf<M25.ItemEdit.Encoded>().toEqualTypeOf<typeof M25.ItemEdit.Encoded>()
+    expectTypeOf<M25.ItemFields.Encoded>().toEqualTypeOf<typeof M25.ItemFields.Encoded>()
+    expectTypeOf<M25.StoredItem.Encoded>().toEqualTypeOf<typeof M25.StoredItem.Encoded>()
+    expectTypeOf<M26.ItemFacets.Encoded>().toEqualTypeOf<typeof M26.ItemFacets.Encoded>()
+    expectTypeOf<M26.ItemFilter.Encoded>().toEqualTypeOf<typeof M26.ItemFilter.Encoded>()
+    expectTypeOf<M26.ItemPage.Encoded>().toEqualTypeOf<typeof M26.ItemPage.Encoded>()
+    expectTypeOf<M26.ItemQuery.Encoded>().toEqualTypeOf<typeof M26.ItemQuery.Encoded>()
+    expectTypeOf<M26.ItemSort.Encoded>().toEqualTypeOf<typeof M26.ItemSort.Encoded>()
+    expectTypeOf<M27.Count.Encoded>().toEqualTypeOf<typeof M27.Count.Encoded>()
+    expectTypeOf<M28.Dimensions.Encoded>().toEqualTypeOf<typeof M28.Dimensions.Encoded>()
+    expectTypeOf<M29.FilterOperator.Encoded>().toEqualTypeOf<typeof M29.FilterOperator.Encoded>()
+    expectTypeOf<M30.FilterVariant.Encoded>().toEqualTypeOf<typeof M30.FilterVariant.Encoded>()
+    expectTypeOf<M31.IsoDate.Encoded>().toEqualTypeOf<typeof M31.IsoDate.Encoded>()
+    expectTypeOf<M32.ItemFilterColumn.Encoded>().toEqualTypeOf<typeof M32.ItemFilterColumn.Encoded>()
+    expectTypeOf<M33.ItemFilterVariant.Encoded>().toEqualTypeOf<typeof M33.ItemFilterVariant.Encoded>()
+    expectTypeOf<M34.ItemSearchText.Encoded>().toEqualTypeOf<typeof M34.ItemSearchText.Encoded>()
+    expectTypeOf<M35.ItemSortColumn.Encoded>().toEqualTypeOf<typeof M35.ItemSortColumn.Encoded>()
+    expectTypeOf<M36.StockingKind.Encoded>().toEqualTypeOf<typeof M36.StockingKind.Encoded>()
+    expectTypeOf<M37.TypedNumberText.Encoded>().toEqualTypeOf<typeof M37.TypedNumberText.Encoded>()
+    expectTypeOf<M38.UnitCost.Encoded>().toEqualTypeOf<typeof M38.UnitCost.Encoded>()
+    expectTypeOf<M39.Uom.Encoded>().toEqualTypeOf<typeof M39.Uom.Encoded>()
+    expectTypeOf<M40.Vendor.Encoded>().toEqualTypeOf<typeof M40.Vendor.Encoded>()
+    expectTypeOf<M41.StagedHead.Encoded>().toEqualTypeOf<typeof M41.StagedHead.Encoded>()
+    expectTypeOf<M41.StagedRow.Encoded>().toEqualTypeOf<typeof M41.StagedRow.Encoded>()
+    expectTypeOf<M41.StagedTable.Encoded>().toEqualTypeOf<typeof M41.StagedTable.Encoded>()
+    expectTypeOf<M41.UploadHead.Encoded>().toEqualTypeOf<typeof M41.UploadHead.Encoded>()
+    expectTypeOf<M42.UploadChunk.Encoded>().toEqualTypeOf<typeof M42.UploadChunk.Encoded>()
+    expectTypeOf<M42.UploadDiscardKind.Encoded>().toEqualTypeOf<typeof M42.UploadDiscardKind.Encoded>()
+    expectTypeOf<M42.UploadStart.Encoded>().toEqualTypeOf<typeof M42.UploadStart.Encoded>()
+    expectTypeOf<M43.FileProblem.Encoded>().toEqualTypeOf<typeof M43.FileProblem.Encoded>()
+    expectTypeOf<M43.FileProblemKind.Encoded>().toEqualTypeOf<typeof M43.FileProblemKind.Encoded>()
+    expectTypeOf<M44.StagedCell.Encoded>().toEqualTypeOf<typeof M44.StagedCell.Encoded>()
+    expectTypeOf<M45.StagedNote.Encoded>().toEqualTypeOf<typeof M45.StagedNote.Encoded>()
+    expectTypeOf<M46.SuggestionByKind.Encoded>().toEqualTypeOf<typeof M46.SuggestionByKind.Encoded>()
+    expectTypeOf<M47.SuggestionKind.Encoded>().toEqualTypeOf<typeof M47.SuggestionKind.Encoded>()
+    expectTypeOf<M48.reasonForPerson.Encoded>().toEqualTypeOf<typeof M48.reasonForPerson.Encoded>()
+    expectTypeOf<M49.AnsweredBy.Encoded>().toEqualTypeOf<typeof M49.AnsweredBy.Encoded>()
+    expectTypeOf<M50.Category.Encoded>().toEqualTypeOf<typeof M50.Category.Encoded>()
+    expectTypeOf<M51.Field.Encoded>().toEqualTypeOf<typeof M51.Field.Encoded>()
+    expectTypeOf<M52.RowId.Encoded>().toEqualTypeOf<typeof M52.RowId.Encoded>()
+    expectTypeOf<M53.RowNumber.Encoded>().toEqualTypeOf<typeof M53.RowNumber.Encoded>()
+    expectTypeOf<M54.StagedColumn.Encoded>().toEqualTypeOf<typeof M54.StagedColumn.Encoded>()
+    expectTypeOf<M55.UploadKey.Encoded>().toEqualTypeOf<typeof M55.UploadKey.Encoded>()
+    expectTypeOf<M56.Uuid.Encoded>().toEqualTypeOf<typeof M56.Uuid.Encoded>()
   })
 })

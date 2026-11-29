@@ -9,7 +9,7 @@
 /** What an answer says when there is no key; the panel says once what the rules read (`rulesRead`). */
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { ViewRequest } from "@inventory/catalog-contract/Assistant/View.payload"
-import { ViewOutcome, ViewCommand } from "@inventory/catalog-contract/Assistant/View.read"
+import { ViewOutcome, ViewCommand, ViewAnswer, ViewRefusal } from "@inventory/catalog-contract/Assistant/View.read"
 import { readByRules, checkCommand } from "./TableView.rules.ts"
 import { identity } from "effect/Function"
 import * as A from "effect/Array"
@@ -50,8 +50,8 @@ export const answerByRules = (input: { readonly request: ViewRequest; readonly w
     ? checkCommand({ changes: read.success, columns: request.columns, searchable: request.searchable })
     : read
   return Result.isSuccess(checked)
-    ? Result.succeed({ changes: checked.success, answeredBy: answeredByRules(why), note: O.none() })
-    : Result.fail({ reason: checked.failure, answeredBy: answeredByRules(why), note: O.none() })
+    ? Result.succeed(ViewAnswer.make({ changes: checked.success, answeredBy: answeredByRules(why), note: O.none() }))
+    : Result.fail(ViewRefusal.make({ reason: checked.failure, answeredBy: answeredByRules(why), note: O.none() }))
 }
 
 /** The agent that reads table requests. It changes a person's view only, so it never acts above a viewer. */
@@ -135,17 +135,19 @@ export const view = Effect.fn("TableAssistant.view")(function* (request: ViewReq
   )
   const cannot = command.cannot === "" ? O.none() : O.some(command.cannot)
   if (Result.isFailure(checked)) {
-    return Result.fail({ reason: checked.failure, answeredBy, note: cannot })
+    return Result.fail(ViewRefusal.make({ reason: checked.failure, answeredBy, note: cannot }))
   }
   if (A.isReadonlyArrayEmpty(checked.success)) {
-    return Result.fail({
-      // The model's own words for what it could not do, when it gave any.
-      reason: O.match(cannot, { onNone: () => nothingToChange, onSome: identity }),
-      answeredBy,
-      note: O.none()
-    })
+    return Result.fail(
+      ViewRefusal.make({
+        // The model's own words for what it could not do, when it gave any.
+        reason: O.match(cannot, { onNone: () => nothingToChange, onSome: identity }),
+        answeredBy,
+        note: O.none()
+      })
+    )
   }
-  return Result.succeed({ changes: checked.success, answeredBy, note: cannot })
+  return Result.succeed(ViewAnswer.make({ changes: checked.success, answeredBy, note: cannot }))
 })
 
 /** What the assistant group's one endpoint does. Any member may ask, because it changes only their own view. */

@@ -7,6 +7,7 @@
  *
  * @packageDocumentation
  */
+import type * as Domain from "@alchemy.run/domain"
 import { expect, layer } from "@effect/vitest"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import * as A from "effect/Array"
@@ -14,12 +15,27 @@ import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as O from "effect/Option"
 import * as Queue from "effect/Queue"
+import type { RpcClientError } from "effect/rpc/RpcClientError"
 import * as Stream from "effect/Stream"
 import { AllowanceNotFound } from "../src/Allowance/Allowance.rejection.ts"
-import { NotPermitted } from "../src/Allowance/commands/TakeCall.command.ts"
+import { DayUsedUp, NotPermitted } from "../src/Allowance/commands/TakeCall.command.ts"
 import { UsageServerApi } from "../src/Usage.api.ts"
 import { UsageMemberApi } from "../src/UsageMember.api.ts"
 import { ana, as, hal, Roster, UsageTest, vic } from "./session.ts"
+
+/** What a test of the Apis needs: a client of each, in process, and what those clients need. */
+type ApiClients =
+  | Effect.Services<typeof UsageServerApi.clientInProcess>
+  | Effect.Services<typeof UsageMemberApi.clientInProcess>
+
+/** What a call of either Api can fail with: the model's refusals, the session's, a read's wait and the transport. */
+type ApiCallError =
+  | AllowanceNotFound
+  | DayUsedUp
+  | NotPermitted
+  | NotSignedIn
+  | Domain.ConsistencyTimeout
+  | RpcClientError
 
 /**
  * What a call was refused with, or what it answered when it was taken, as a value a test compares. Here in place of
@@ -40,7 +56,7 @@ layer(UsageTest)("UsageServerApi and UsageMemberApi", (it) => {
 
   it.effect(
     "a member reads their organization's count after a call is taken, a viewer included",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ApiCallError, ApiClients> {
       const server = yield* UsageServerApi.clientInProcess
       const member = yield* UsageMemberApi.clientInProcess
       const first = yield* server.TakeCall({ organizationId: "org_prairie", purpose: "view" }, as(ana))
@@ -54,7 +70,7 @@ layer(UsageTest)("UsageServerApi and UsageMemberApi", (it) => {
 
   it.effect(
     "with no session nothing is taken and nothing is read: NotSignedIn",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, ApiClients> {
       const server = yield* UsageServerApi.clientInProcess
       const member = yield* UsageMemberApi.clientInProcess
       const take = yield* server.TakeCall({ organizationId: "org_prairie", purpose: "view" }).pipe(answerOf)
@@ -66,7 +82,7 @@ layer(UsageTest)("UsageServerApi and UsageMemberApi", (it) => {
 
   it.effect(
     "a viewer is refused the check's call NotPermitted, with the role it needs",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, ApiClients> {
       const server = yield* UsageServerApi.clientInProcess
       const refused = yield* server
         .TakeCall({ organizationId: "org_prairie", purpose: "check" }, as(vic))
@@ -78,7 +94,7 @@ layer(UsageTest)("UsageServerApi and UsageMemberApi", (it) => {
 
   it.effect(
     "a member of another organization is refused AllowanceNotFound: a take, a read and a watch of this organization's count",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ApiCallError, ApiClients> {
       const server = yield* UsageServerApi.clientInProcess
       const member = yield* UsageMemberApi.clientInProcess
       const taken = yield* server.TakeCall({ organizationId: "org_prairie", purpose: "view" }, as(ana))
@@ -96,7 +112,7 @@ layer(UsageTest)("UsageServerApi and UsageMemberApi", (it) => {
 
   it.effect(
     "a member removed while watching receives nothing more: the watch ends AllowanceNotFound at the next change",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ApiCallError, ApiClients | Roster> {
       const server = yield* UsageServerApi.clientInProcess
       const member = yield* UsageMemberApi.clientInProcess
       const roster = yield* Roster

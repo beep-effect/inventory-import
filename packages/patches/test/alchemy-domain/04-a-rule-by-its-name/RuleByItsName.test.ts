@@ -10,6 +10,8 @@ import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
+import type * as FileSystem from "effect/FileSystem"
+import type * as Path from "effect/Path"
 import { Loosened } from "./Loosened.aggregate.ts"
 import { Slipping } from "./Slipping.aggregate.ts"
 import { Tally } from "./Tally.aggregate.ts"
@@ -29,7 +31,11 @@ const refusal = (target: Parameters<typeof Verify.aggregate>[0], name: string) =
 layer(NodeServices.layer)("a rule an aggregate lists by name, held to a lock", (it) => {
   it.effect(
     "is the rule that was locked, when its text where it is declared is the locked text",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Verify.VerifyError | Verify.AggregateNotVerified,
+      FileSystem.FileSystem | Path.Path
+    > {
       const report = yield* Verify.aggregate(Tally, {
         source: new URL("./Tally.aggregate.ts", import.meta.url),
         lock: new URL("./Tally.lock.json", import.meta.url)
@@ -41,7 +47,7 @@ layer(NodeServices.layer)("a rule an aggregate lists by name, held to a lock", (
 
   it.effect(
     "is refused when a transition's text changed where it is declared",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Verify.AggregateReport, FileSystem.FileSystem | Path.Path> {
       const said = yield* refusal(Slipping, "Slipping")
       expect(said).toContain("ACountNeverFalls changed from the rule locked")
     }),
@@ -50,7 +56,7 @@ layer(NodeServices.layer)("a rule an aggregate lists by name, held to a lock", (
 
   it.effect(
     "is refused when an invariant read through a namespace says less than the locked one",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Verify.AggregateReport, FileSystem.FileSystem | Path.Path> {
       const said = yield* refusal(Loosened, "Loosened")
       expect(said).toContain("ACountIsNeverNegative says less than the rule locked")
     }),

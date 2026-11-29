@@ -52,6 +52,9 @@ profile, its copied tests included, with no override.
   main's, as the bans' ledgers are, so a count raised or a file added in the same commit is refused. In a Claude Code session the same law reads each
   file as it is edited and names the new line and what to write (`.claude/hooks/defaults.sh`). An old place in a file
   you are changing is not yours to clean unless the task says so; a new one is refused.
+  The dual and shape-rules laws are answered the same way (`.claude/hooks/shapes.sh`, `bun run beep laws shapes
+  <file…>`): a file edited past its number in a ledger or its exceptions is named with the law, its lines and what to
+  write instead.
   A second hook only advises (`.claude/hooks/schema-idiom.sh`, from beep-effect): after an `Edit` or a `Write` it
   names a schema field just written whose name reads as an instant, a duration, a byte size, a URL, a host, a port
   or a version while its schema decodes to a primitive, with the schema to use, once for a field in a session.
@@ -96,7 +99,9 @@ profile, its copied tests included, with no override.
   `.length` against zero or one, a `.length` as a condition or a comparison with `""` (`empty-checks:check`); and every
   module opens with a JSDoc header closed by `@packageDocumentation`, never a `//` comment, every source module with
   one (`module-headers:check`). Both read the vendored ui components too. Each ledger only falls, compared with main's;
-  goals/idiom-rules empties them.
+  goals/idiom-rules empties them. Given files (`bun run beep laws empty-checks <file>…`), each reads only those and
+  refuses only a new place, and in a Claude Code session both read each file as it is edited and name the new line
+  and what to write (`.claude/hooks/idioms.sh`, beside `defaults.sh`).
 - **Nothing that differs or throws on Workers**: no bare `fetch`, `JSON.parse`/`JSON.stringify`, `process.env`,
   `setTimeout`, and no Node built-in import. Use `Effect.tryPromise` at the edge of a Promise API.
 - **Numbers** in Schemas are `Schema.Finite` or `Schema.Int`, never `Schema.Number`. Decode inside an Effect with
