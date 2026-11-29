@@ -14,8 +14,9 @@ import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
 
 import { Repo } from "../src/Repo.service.ts"
-import type { SchemaIndexDrift } from "../src/commands/SchemaIdioms/SchemaIdioms.schema.ts"
-import { SchemaIndexEntry, SchemaIndexFile } from "../src/commands/SchemaIdioms/SchemaIdioms.schema.ts"
+import type { IdiomIndexDrift } from "../src/commands/IdiomIndex/IdiomIndex.schema.ts"
+import { IdiomIndexFile } from "../src/commands/IdiomIndex/IdiomIndex.schema.ts"
+import { SchemaIndexEntry } from "../src/commands/SchemaIdioms/SchemaIdioms.schema.ts"
 import {
   diffSchemaIndexFiles,
   hintSchemaIdiomsFile,
@@ -155,7 +156,7 @@ const entryView = (entry: SchemaIndexEntry): string =>
 const failureMessage = <A, R>(effect: Effect.Effect<A, { readonly message: string }, R>) =>
   Effect.map(Effect.flip(effect), (error) => error.message)
 
-const driftView = (drift: SchemaIndexDrift): string => `${drift.file} ${drift.change}`
+const driftView = (drift: IdiomIndexDrift): string => `${drift.file} ${drift.change}`
 
 describe("schema index text helpers", () => {
   it("shortens imported qualifiers and whitespace", () => {
@@ -248,9 +249,9 @@ layer(Repo.layer().pipe(Layer.provideMerge(NodeServices.layer), Layer.provide(Di
       const root = yield* fs.makeTempDirectoryScoped()
       const directory = path.join(root, SCHEMA_INDEX_DIRECTORY)
       const files = [
-        SchemaIndexFile.make({ file: "a.md", entries: 1, content: "# a\n" }),
-        SchemaIndexFile.make({ file: "b.md", entries: 1, content: "# b\n" }),
-        SchemaIndexFile.make({ file: "c.md", entries: 1, content: "# c\n" })
+        IdiomIndexFile.make({ file: "a.md", entries: 1, content: "# a\n" }),
+        IdiomIndexFile.make({ file: "b.md", entries: 1, content: "# b\n" }),
+        IdiomIndexFile.make({ file: "c.md", entries: 1, content: "# c\n" })
       ]
       const absent = yield* diffSchemaIndexFiles(root, files)
       expect(A.map(absent, driftView)).toEqual(["a.md missing", "b.md missing", "c.md missing"])
@@ -280,7 +281,7 @@ layer(Repo.layer().pipe(Layer.provideMerge(NodeServices.layer), Layer.provide(Di
         )(missing)
       ).toBe(true)
       yield* writeSchemaIndexFiles(root, [
-        SchemaIndexFile.make({ file: "wire-number.md", entries: 0, content: "# n\n" })
+        IdiomIndexFile.make({ file: "wire-number.md", entries: 0, content: "# n\n" })
       ])
       const slice = yield* readSchemaIndexSlice(root, "number")
       expect(slice).toBe("# n\n")

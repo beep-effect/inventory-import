@@ -33,7 +33,7 @@
  */
 
 import * as A from "effect/Array"
-import { constFalse, constTrue, pipe } from "effect/Function"
+import { constFalse, constTrue, dual, pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as Match from "effect/Match"
@@ -51,11 +51,13 @@ import type {
   ObjectExpression,
   ObjectProperty,
   ParamPattern,
+  ParseResult,
   Program,
   Statement
 } from "oxc-parser"
-import { Visitor, parseSync } from "oxc-parser"
+import { Visitor } from "oxc-parser"
 
+import { parseIdiomSource } from "../IdiomHook/IdiomHook.rules.ts"
 import type { SchemaIdiomHintInput, SchemaIdiomTell, SchemaPrimitiveHead } from "./SchemaIdiomHints.schema.ts"
 import { SchemaIdiomHint } from "./SchemaIdiomHints.schema.ts"
 import { SCHEMA_IDIOM_TELLS, SCHEMA_PRIMITIVE_HEADS } from "./SchemaIdiomTells.data.ts"
@@ -448,14 +450,30 @@ const covers =
  * @returns The advisory hints, in line order.
  * @category use-cases
  */
-export const schemaIdiomHints = (input: SchemaIdiomHintInput): ReadonlyArray<SchemaIdiomHint> => {
-  if (!isSchemaIdiomHintPath(input.file)) {
-    return A.empty()
-  }
-  const parsed = parseSync(input.file, input.text, {
-    sourceType: "module",
-    lang: Str.endsWith(".tsx")(input.file) ? "tsx" : "ts"
-  })
+export const schemaIdiomHints = (input: SchemaIdiomHintInput): ReadonlyArray<SchemaIdiomHint> =>
+  isSchemaIdiomHintPath(input.file)
+    ? schemaIdiomHintsOfParse(input, parseIdiomSource(input.file, input.text))
+    : A.empty()
+
+/**
+ * Compute the name-tell hints of one TypeScript file from its existing parse, so the idiom hook parses an edited file
+ * once for every scanner.
+ *
+ * **Details**
+ *
+ * The caller has already accepted the path with {@link isSchemaIdiomHintPath}; otherwise this behaves as
+ * {@link schemaIdiomHints}: a parse with errors, or a file that does not import `effect/Schema` as a namespace, has no
+ * hints.
+ *
+ * @param input - The file path, its full text and the optional just-written fragments.
+ * @param parsed - The `oxc-parser` result for exactly that text.
+ * @returns The advisory hints, in line order.
+ * @category use-cases
+ */
+export const schemaIdiomHintsOfParse: {
+  (parsed: ParseResult): (input: SchemaIdiomHintInput) => ReadonlyArray<SchemaIdiomHint>
+  (input: SchemaIdiomHintInput, parsed: ParseResult): ReadonlyArray<SchemaIdiomHint>
+} = dual(2, (input: SchemaIdiomHintInput, parsed: ParseResult): ReadonlyArray<SchemaIdiomHint> => {
   if (A.isReadonlyArrayNonEmpty(parsed.errors)) {
     return A.empty()
   }
@@ -545,4 +563,4 @@ export const schemaIdiomHints = (input: SchemaIdiomHintInput): ReadonlyArray<Sch
     )
   )
   return A.sort(hints, byLine)
-}
+})

@@ -1,0 +1,301 @@
+/**
+ * Schemas for the generated Effect module index: the needs a module answers,
+ * one installed public module, and the index of every installed module that
+ * answers at least one need.
+ *
+ * @packageDocumentation
+ */
+
+import type * as A from "effect/Array"
+import type * as O from "effect/Option"
+import * as S from "effect/Schema"
+import type * as SemVer from "effect/SemVer"
+
+import { $RepoCliId } from "@beep/identity/packages"
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+const $I = $RepoCliId.create("commands/EffectIdioms/EffectIdioms.schema")
+
+/**
+ * @category models
+ */
+export const EffectNeed = LiteralKit([
+  "time",
+  "resilience",
+  "concurrency",
+  "caching",
+  "collections",
+  "mutable-state",
+  "numbers",
+  "text",
+  "comparison",
+  "streaming",
+  "files-processes",
+  "network",
+  "storage",
+  "config",
+  "crypto",
+  "observability",
+  "cli",
+  "ai",
+  "distributed",
+  "modeling",
+  "wiring",
+  "testing"
+]).pipe(
+  $I.annoteSchema("EffectNeed", {
+    description:
+      "A need a program has that an installed Effect module answers, such as scheduling, resilience or storage; each need is one slice of the module index."
+  })
+)
+
+/**
+ * @category models
+ */
+export type EffectNeed = typeof EffectNeed.Type
+export declare namespace EffectNeed {
+  export type Encoded =
+    | "time"
+    | "resilience"
+    | "concurrency"
+    | "caching"
+    | "collections"
+    | "mutable-state"
+    | "numbers"
+    | "text"
+    | "comparison"
+    | "streaming"
+    | "files-processes"
+    | "network"
+    | "storage"
+    | "config"
+    | "crypto"
+    | "observability"
+    | "cli"
+    | "ai"
+    | "distributed"
+    | "modeling"
+    | "wiring"
+    | "testing"
+}
+
+/**
+ * @category models
+ */
+export class EffectInstalledModule extends S.Opaque<EffectInstalledModule, { readonly brand: unique symbol }>()(
+  S.Struct({
+    specifier: S.NonEmptyString.annotateKey({ description: "The public import specifier" }),
+    packageName: S.NonEmptyString.annotateKey({ description: "The owning package" }),
+    version: S.SemVer.annotateKey({ description: "The installed version of the owning package" }),
+    summary: S.Option(S.String).annotateKey({ description: "The summary shipped with the module, if any" })
+  }).pipe(
+    $I.annoteSchema("EffectInstalledModule", {
+      description:
+        "One public module of an installed Effect package: its import specifier, owning package and version, and the first sentence of its module documentation when it ships one."
+    })
+  )
+) {}
+
+/** EffectInstalledModule in its encoded form. */
+export declare namespace EffectInstalledModule {
+  export interface Encoded {
+    readonly specifier: string
+    readonly packageName: string
+    readonly version: SemVer.SemVer
+    readonly summary: O.Option<string>
+  }
+}
+
+/**
+ * @category models
+ */
+export class EffectModuleEntry extends S.Opaque<EffectModuleEntry, { readonly brand: unique symbol }>()(
+  S.Struct({
+    specifier: S.NonEmptyString.annotateKey({ description: "The public import specifier" }),
+    packageName: S.NonEmptyString.annotateKey({ description: "The owning package" }),
+    version: S.SemVer.annotateKey({ description: "The installed version of the owning package" }),
+    summary: S.Option(S.String).annotateKey({ description: "The summary shipped with the module, if any" }),
+    needs: S.NonEmptyArray(EffectNeed.annotateKey({ description: "One need the module answers" })).annotateKey({
+      description: "The needs this module answers"
+    }),
+    overlay: S.Option(S.NonEmptyString).annotateKey({
+      description: "The workspace package wrapping this module, if any"
+    })
+  }).pipe(
+    $I.annoteSchema("EffectModuleEntry", {
+      description:
+        "One row of the Effect module index: an installed module, the needs it answers, and the @beep/* workspace package that is the repo's chosen home for that need, when one is."
+    })
+  )
+) {}
+
+/** EffectModuleEntry in its encoded form. */
+export declare namespace EffectModuleEntry {
+  export interface Encoded {
+    readonly specifier: string
+    readonly packageName: string
+    readonly version: SemVer.SemVer
+    readonly summary: O.Option<string>
+    readonly needs: A.NonEmptyReadonlyArray<EffectNeed.Encoded>
+    readonly overlay: O.Option<string>
+  }
+}
+
+/**
+ * @category models
+ */
+export class EffectModuleExclusion extends S.Opaque<EffectModuleExclusion, { readonly brand: unique symbol }>()(
+  S.Struct({
+    specifier: S.NonEmptyString.annotateKey({ description: "The public import specifier" }),
+    reason: S.NonEmptyString.annotateKey({ description: "Why the module is excluded" })
+  }).pipe(
+    $I.annoteSchema("EffectModuleExclusion", {
+      description: "An installed module the index leaves out on purpose, with the one-line reason."
+    })
+  )
+) {}
+
+/** EffectModuleExclusion in its encoded form. */
+export declare namespace EffectModuleExclusion {
+  export interface Encoded {
+    readonly specifier: string
+    readonly reason: string
+  }
+}
+
+/**
+ * @category models
+ */
+export class EffectModuleIndex extends S.Opaque<EffectModuleIndex, { readonly brand: unique symbol }>()(
+  S.Struct({
+    effectVersion: S.SemVer.annotateKey({ description: "The installed effect version" }),
+    modules: S.Array(EffectModuleEntry).annotateKey({ description: "The listed modules in specifier order" }),
+    excluded: S.Array(EffectModuleExclusion).annotateKey({ description: "The excluded modules in specifier order" })
+  }).pipe(
+    $I.annoteSchema("EffectModuleIndex", {
+      description:
+        "Every installed Effect module the index lists, sorted by specifier, the modules it excludes, and the effect version they came from."
+    })
+  )
+) {}
+
+/** EffectModuleIndex in its encoded form. */
+export declare namespace EffectModuleIndex {
+  export interface Encoded {
+    readonly effectVersion: SemVer.SemVer
+    readonly modules: ReadonlyArray<EffectModuleEntry.Encoded>
+    readonly excluded: ReadonlyArray<EffectModuleExclusion.Encoded>
+  }
+}
+
+/**
+ * @category models
+ */
+export class EffectInstalledModules extends S.Opaque<EffectInstalledModules, { readonly brand: unique symbol }>()(
+  S.Struct({
+    effectVersion: S.SemVer.annotateKey({ description: "The installed effect version" }),
+    modules: S.Array(EffectInstalledModule).annotateKey({ description: "The public modules found in node_modules" })
+  }).pipe(
+    $I.annoteSchema("EffectInstalledModules", {
+      description:
+        "Every public leaf module of the installed effect package and one entry per installed @effect/* catalog package, sorted by specifier, before any need is assigned."
+    })
+  )
+) {}
+
+/** EffectInstalledModules in its encoded form. */
+export declare namespace EffectInstalledModules {
+  export interface Encoded {
+    readonly effectVersion: SemVer.SemVer
+    readonly modules: ReadonlyArray<EffectInstalledModule.Encoded>
+  }
+}
+
+/**
+ * @category models
+ */
+export class EffectModuleTables extends S.Opaque<EffectModuleTables, { readonly brand: unique symbol }>()(
+  S.Struct({
+    needs: S.Record(
+      S.String,
+      S.NonEmptyArray(EffectNeed.annotateKey({ description: "One need the module answers" })).annotateKey({
+        description: "Needs assigned to an import specifier"
+      })
+    ).annotateKey({ description: "Modules to list, keyed by specifier" }),
+    exclusions: S.Record(
+      S.String,
+      S.NonEmptyString.annotateKey({ description: "Why this module is excluded" })
+    ).annotateKey({ description: "Exclusions keyed by specifier" }),
+    overlay: S.Record(
+      S.String,
+      S.NonEmptyString.annotateKey({ description: "The wrapping workspace package name" })
+    ).annotateKey({ description: "Workspace overlays keyed by specifier" })
+  }).pipe(
+    $I.annoteSchema("EffectModuleTables", {
+      description:
+        "The curated tables the module index joins with what is installed: the needs of each listed module, the excluded modules with their reasons, and the @beep/* overlay of a listed module."
+    })
+  )
+) {}
+
+/** EffectModuleTables in its encoded form. */
+export declare namespace EffectModuleTables {
+  export interface Encoded {
+    readonly needs: Readonly<Record<string, A.NonEmptyReadonlyArray<EffectNeed.Encoded>>>
+    readonly exclusions: Readonly<Record<string, string>>
+    readonly overlay: Readonly<Record<string, string>>
+  }
+}
+
+/** The installed effect manifest fields that determine its public modules. */
+export class EffectRootManifest extends S.Opaque<EffectRootManifest, { readonly brand: unique symbol }>()(
+  S.Struct({
+    version: S.SemVerFromString.annotateKey({ description: "The package version in package.json" }),
+    exports: S.Record(
+      S.String,
+      S.OptionFromNullOr(S.String).annotateKey({ description: "The target path, or no target for a blocked export" })
+    ).annotateKey({ description: "Public export targets keyed by subpath or pattern" })
+  }).pipe(
+    $I.annoteSchema("EffectRootManifest", {
+      description: "The installed effect version and public export map."
+    })
+  )
+) {}
+export declare namespace EffectRootManifest {
+  export interface Encoded {
+    readonly version: string
+    readonly exports: Readonly<Record<string, string | null>>
+  }
+}
+
+/** The installed scoped package manifest fields used for its index entry. */
+export class EffectPackageManifest extends S.Opaque<EffectPackageManifest, { readonly brand: unique symbol }>()(
+  S.Struct({
+    version: S.SemVerFromString.annotateKey({ description: "The package version in package.json" }),
+    description: S.String.pipe(
+      S.annotateKey({ description: "The package description used when source has no summary" }),
+      S.OptionFromOptionalKey
+    ),
+    os: S.Array(S.String).pipe(
+      S.annotateKey({ description: "The operating systems a platform binary package installs on" }),
+      S.OptionFromOptionalKey
+    ),
+    cpu: S.Array(S.String).pipe(
+      S.annotateKey({ description: "The processor architectures a platform binary package installs on" }),
+      S.OptionFromOptionalKey
+    )
+  }).pipe(
+    $I.annoteSchema("EffectPackageManifest", {
+      description:
+        "The installed scoped package version, its optional description, and the os and cpu a platform binary names."
+    })
+  )
+) {}
+export declare namespace EffectPackageManifest {
+  export interface Encoded {
+    readonly version: string
+    readonly description?: string
+    readonly os?: ReadonlyArray<string>
+    readonly cpu?: ReadonlyArray<string>
+  }
+}

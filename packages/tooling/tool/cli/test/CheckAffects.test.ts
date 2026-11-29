@@ -49,18 +49,28 @@ describe("check affects, on a small graph", () => {
     const answer = verdict(["packages/other/src/Other.ts", "docs/guide.md"])
     expect(answer.run).toBe(false)
     expect(answer.sentence).toBe(
-      "skips: none of 2 changed files since 12345678 is in the 3 workspaces it reaches or in what every install reads."
+      "skips: none of 2 changed files since 12345678 is in the 3 workspaces it reaches or on the always-run list."
     )
   })
   it("reads a file as the innermost workspace's: a nested workspace is not its parent folder's", () => {
     expect(verdict(["packages/web/nested/src/Deep.ts"]).run).toBe(false)
     expect(verdict(["packages/web/nested/src/Deep.ts"], ["@x/nested"]).run).toBe(true)
   })
-  it("selects what every install reads: the lockfile, a kept package, a patch and the workflow itself", () => {
-    for (const file of ["bun.lock", "vendor/alchemy/a.tgz", "packages/patches/a.patch", ".github/workflows/ci.yml"]) {
+  it("selects what every install reads: the lockfile, a kept package, a patch and bun's settings", () => {
+    for (const file of ["bun.lock", "vendor/alchemy/a.tgz", "packages/patches/a.patch", "bunfig.toml"]) {
       expect(verdict([file]).matches[0]?.why).toMatch(/^every install reads /)
     }
     expect(verdict(["vendorish/file"]).run).toBe(false)
+  })
+  it("selects what decides a skip: a workspace's manifest, a workflow and the commands that answer", () => {
+    for (const file of [
+      "packages/other/package.json",
+      ".github/workflows/ci.yml",
+      ".github/workflows/deploy.yml",
+      "packages/tooling/tool/cli/src/commands/Check/CheckProfile.schema.ts"
+    ]) {
+      expect(verdict([file]).matches[0]?.why, file).toMatch(/^a skip is decided by /)
+    }
   })
   it("runs and says why when a subject names no workspace, so a rename never turns the job off", () => {
     const answer = verdict(["docs/guide.md"], ["@x/web", "@x/renamed"])

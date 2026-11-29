@@ -21,7 +21,7 @@ import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
 
-import { SchemaIdiomHookOutput } from "../src/commands/SchemaIdioms/SchemaIdiomsHook.schema.ts"
+import { IdiomHookOutput } from "../src/commands/IdiomHook/IdiomHook.schema.ts"
 import {
   SCHEMA_IDIOM_STATE_ENV,
   schemaIdiomHookMain,
@@ -65,9 +65,9 @@ const SHA256_HEX = /^[0-9a-f]{64}$/
 
 const OWNER_ONLY = 0o600
 
-const decodeHookOutput = S.decodeEffect(S.fromJsonString(SchemaIdiomHookOutput))
+const decodeHookOutput = S.decodeEffect(S.fromJsonString(IdiomHookOutput))
 
-const encodeHookOutput = S.encodeEffect(S.fromJsonString(SchemaIdiomHookOutput))
+const encodeHookOutput = S.encodeEffect(S.fromJsonString(IdiomHookOutput))
 
 const encodePayload = S.encodeEffect(S.fromJsonString(S.Unknown))
 
@@ -409,7 +409,7 @@ layer(NodeServices.layer.pipe(Layer.provideMerge(Digest.layerWebCrypto)), { time
 
   it.effect.prop(
     "a schema-derived hook output survives the JSON line round trip",
-    [Arbitrary.schema(SchemaIdiomHookOutput)],
+    [Arbitrary.schema(IdiomHookOutput)],
     Effect.fnUntraced(function* ([output]): Effect.fn.Return<void, S.SchemaError> {
       const line = yield* encodeHookOutput(output)
       const context = yield* contextOf(O.some(line))
