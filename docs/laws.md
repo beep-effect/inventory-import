@@ -1,7 +1,7 @@
 ---
 type: Standard
 title: "What the type-check and the laws enforce"
-description: "The one compiler profile, its two recorded exceptions, and what fails `bun run check`: absence and defaults, optional properties, indexing, assertions, typed failures, Workers, numbers, Effect 4 only and Effect's collections."
+description: "The one compiler profile, its two recorded exceptions, and what fails `bun run check`: absence and defaults, optional properties, indexing, assertions, typed failures, Workers, numbers, Effect 4 only, Effect's collections, and the shape laws on services, generators and schemas."
 ---
 
 # What the type-check and the laws enforce
@@ -99,3 +99,24 @@ profile, its copied tests included, with no override.
 - **Look up file content with `R.get(table, key)`** (an Option; `import * as R from "effect/Record"`, so
   TypeScript's `Record<K, V>` stays usable). A plain `table[key]` finds `constructor` and `toString` when a cell
   says so: that is an HTTP 500 the type-check does not see.
+
+## The shape laws
+
+Six rules Benjamin set on 2026-11-29 ([the shape-rules goal](../goals/shape-rules/SPEC.md), R1 to R6) on how services,
+generator functions and schemas are written. Each is held by a law in `bun run check`, with a ledger of today's files
+whose numbers only fall, compared with main's as the other ledgers are. **Only `dual:check` exists today**, in its
+narrower form; the others are step 3 of the goal, and until they land nothing fails the check for these rules. Write
+to them from the start anyway.
+
+| Law | Rule | Standard | Status |
+| --- | --- | --- | --- |
+| `service-shape:check` | R1: a service's shape is a named `XShape` interface, and every layer that builds it names each member as a `const` and ends `X.of({ member, … })` with shorthand properties | [SV-1](standards/services-and-functions.md) | not yet built |
+| `fn-return:check` | R2: every `Effect.fn` and `Effect.fnUntraced` generator states `Effect.fn.Return<A, E, R>` | [SV-2](standards/services-and-functions.md) | not yet built |
+| `dual:check` | R3: every named `Effect.fn` and `Effect.fnUntraced` of two values or more is `dual`, its subject first, whatever its values are called | [SV-3](standards/services-and-functions.md) | built for helpers naming `self`, `cause`, `error` or `input` and for service members; the widening is not yet built |
+| `schema-types:check` | R4, R5: an exported schema names its types under its own name (`X`, `X.Encoded`, a union's `X.Case`), and code that uses them never writes `typeof X.Type` | [SF-9](standards/schema-first.md) | not yet built |
+| `opaque-structs:check` | R6: every named `S.Struct` or `S.TaggedStruct` is an `S.Opaque` class | [SF-9](standards/schema-first.md) | not yet built |
+| the `Encoded` drift test | R4, R5: a generated type test per package, `Equals<X.Encoded, typeof X.Encoded>` for each exported schema and each case of a union | [SF-9](standards/schema-first.md) | not yet built |
+
+`dual:check` keeps one ledger (`packages/tooling/tool/cli/ledgers/dual.json`) for both its old and its widened reading:
+one rule on duals is read in one place. Each law leaves out what the shape laws leave out today: vendored code held
+byte for byte to its source, the agent skills (`.agents/`, `.codex/`) and the scratchpad.

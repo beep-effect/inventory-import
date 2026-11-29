@@ -1,7 +1,7 @@
 ---
 type: Standard
 title: Schema first
-description: Data is an Effect Schema that decodes into canonical Effect values, normalises and defaults at the boundary, models every finite variant as a tagged union, annotates keys as keys, and generates only valid values.
+description: Data is an Effect Schema that decodes into canonical Effect values, normalises and defaults at the boundary, models every finite variant as a tagged union, annotates keys as keys, generates only valid values, makes every named struct an Opaque class, and names its types under its own name.
 tags: [schema, effect, engineering]
 status: draft
 ---
@@ -36,6 +36,12 @@ export class Supplier extends S.Opaque<Supplier, { readonly brand: unique symbol
     )
   }).pipe($I.annoteSchema("Supplier", { description: "A company items are bought from" }))
 ) {}
+export declare namespace Supplier {
+  export interface Encoded {
+    readonly name: string
+    readonly codes: ReadonlyArray<string>
+  }
+}
 // S.resolveAnnotationsKey(Supplier.fields.name)?.description === "Name on the supplier's invoices"
 ```
 
@@ -70,11 +76,20 @@ Two things asked for have no schema in 4.1.4: a JSON patch is computed by the `e
 package names its encodings with a `LiteralKit`.
 
 ```ts
-export const Received = S.Struct({
-  at: S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "When the delivery arrived" })),
-  wait: S.DurationFromMillis.pipe(S.annotateKey({ description: "How long it waited" })),
-  size: S.ByteSizeFromNumber.pipe(S.annotateKey({ description: "File size" }))
-})
+export class Received extends S.Opaque<Received, { readonly brand: unique symbol }>()(
+  S.Struct({
+    at: S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "When the delivery arrived" })),
+    wait: S.DurationFromMillis.pipe(S.annotateKey({ description: "How long it waited" })),
+    size: S.ByteSizeFromNumber.pipe(S.annotateKey({ description: "File size" }))
+  }).pipe($I.annoteSchema("Received", { description: "One delivery as it arrived" }))
+) {}
+export declare namespace Received {
+  export interface Encoded {
+    readonly at: string
+    readonly wait: number
+    readonly size: number
+  }
+}
 ```
 
 Check: no field holding a time, duration, byte size, amount or secret is `S.String`, `S.Int` or `S.Finite`
@@ -92,6 +107,10 @@ export const Sku = S.String.pipe(
   S.decodeTo(S.Trimmed, SchemaTransformation.trim()),
   S.decodeTo(S.String, { decode: SchemaGetter.toUpperCase(), encode: SchemaGetter.passthrough() })
 )
+export type Sku = typeof Sku.Type
+export declare namespace Sku {
+  export type Encoded = string
+}
 // "  bolt-m8 " decodes to "BOLT-M8"
 ```
 
@@ -141,6 +160,13 @@ export class Line extends S.Opaque<Line, { readonly brand: unique symbol }>()(
     )
   }).pipe($I.annoteSchema("Line", { description: "One line" }))
 ) {}
+export declare namespace Line {
+  export interface Encoded {
+    readonly note?: string
+    readonly tags?: ReadonlyArray<string>
+    readonly active?: boolean
+  }
+}
 // Line.make({}) has note None, tags [], active true; decoding {} gives active true
 ```
 
@@ -171,6 +197,10 @@ export const DelimiterChoice = DelimiterChoiceKind.mapMembers(() => Tuple.make(D
   S.toTaggedUnion("kind"),
   $I.annoteSchema("DelimiterChoice", { description: "How the delimiter is chosen" })
 )
+export type DelimiterChoice = typeof DelimiterChoice.Type
+export declare namespace DelimiterChoice {
+  export type Encoded = { readonly kind: "detect" } | { readonly kind: "fixed"; readonly delimiter: "," | ";" }
+}
 export const describeChoice = DelimiterChoice.match({
   detect: () => "detected",
   fixed: ({ delimiter }) => `fixed ${delimiter}`
@@ -191,6 +221,10 @@ schema has the property "generates only valid values".
 
 ```ts
 export const Count = S.Int.check(S.isBetween({ minimum: 0, maximum: 1_000_000 }))
+export type Count = typeof Count.Type
+export declare namespace Count {
+  export type Encoded = number
+}
 
 it.prop("Count generates only valid values", [Arbitrary.schema(Count)], ([n]) => {
   expect(S.is(Count)(n)).toBe(true)
@@ -209,11 +243,98 @@ module and take the schema's types.
 Check: a business module's first lines read as intent; `rg -n 'const (is|decode)\w+ = S\.(is|decodeUnknown)'` finds no
 helper wall.
 
-## SF-9. Which schema form
+## SF-9. Which schema form, and how its types are named
 
-Plain data is `class X extends S.Opaque<X, { readonly brand: unique symbol }>()(S.Struct({...}).pipe($I.annoteSchema(...))) {}`,
-built with `X.make(...)`. A schema with instance members, an `.extend` chain or a stored entity is `S.Class` or
-`S.TaggedClass`; an error is `S.TaggedError`. Every class and Opaque carries the brand. A non-class schema exports a
-same-name type: `export type X = typeof X.Type`.
+Amended on 2026-11-29 by R4 to R6 of [the shape-rules goal](../../goals/shape-rules/SPEC.md), with my answers in
+`explorations/ideal-architecture/DECISIONS.md` ("2026-11-29 — shape rules" and its three rounds). Unlike SF-1 to SF-8,
+this rule's laws read every package and app, tests included, once they are built; vendored code, the agent skills and
+the scratchpad are left, as the other shape laws leave them.
 
-Check: `rg -n 'S\.Opaque<\w+>\(\)|S\.Class<\w+>\(' <package>/src` finds none without the brand.
+**The form.**
+
+- **Every named struct is an `S.Opaque` class** (R6):
+  `class X extends S.Opaque<X, { readonly brand: unique symbol }>()(S.Struct({...}).pipe($I.annoteSchema(...))) {}`,
+  built with `X.make(...)`. A named `const X = S.Struct({…})` or `S.TaggedStruct(…)` becomes one. The brand is a type,
+  not a runtime change, so what is decoded and encoded stays the same; but an object literal no longer type-checks
+  as `X`, so every place that builds one writes `X.make({…})`. A struct nested inside another schema stays as it is,
+  unless code outside that schema names its type: then it becomes a named Opaque.
+- **A schema with instance members, an `.extend` chain or a stored entity is `S.Class` or `S.TaggedClass`**; an error
+  is `S.TaggedError`. These stay what they are: none becomes `S.Opaque` because of R6.
+- **Every class and Opaque carries the brand.**
+
+**Its types**, for every schema its file exports (R4, R5).
+
+- **A schema that is not a class** (a brand, a `LiteralKit`, a union, a transformation, a template literal) exports its
+  decoded type and its encoded type under its own name (R4):
+
+  ```ts
+  export const Sku = S.String.pipe(S.brand("Sku"))
+  export type Sku = typeof Sku.Type
+  export declare namespace Sku {
+    export type Encoded = string
+  }
+  ```
+
+- **A class or `S.Opaque` schema**, an `S.TaggedError` included, exports only its encoded type: the class already names
+  the decoded type (R5).
+
+  ```ts
+  export class SomeStruct extends S.Opaque<SomeStruct, { readonly brand: unique symbol }>()(
+    S.Struct({ someField: S.String }).pipe($I.annoteSchema("SomeStruct", { description: "One example" }))
+  ) {}
+  export declare namespace SomeStruct {
+    export interface Encoded {
+      readonly someField: string
+    }
+  }
+  ```
+
+- **`Encoded` is written out**, never `typeof X.Encoded`, so a reader sees the wire shape where the schema is. A type
+  test generated for each package (`Equals<X.Encoded, typeof X.Encoded>` for each exported schema, and for each case
+  of a union below) fails `bun run check` when one drifts from its schema.
+- **A tagged union with inline cases** (`S.TaggedUnion({ … })`): its namespace also names each case, and each case's
+  encoded type in a namespace of the case, so every encoded type anywhere is `X.Encoded`. The case's own line is a
+  defining line, as `export type X` is.
+
+  ```ts
+  export const AnsweredBy = S.TaggedUnion({
+    Model: { provider: AiProvider, model: S.String, fallback: S.Boolean },
+    Rules: { reason: S.String }
+  }).pipe($I.annoteSchema("AnsweredBy", { description: "Which one answered: a model, or the rules" }))
+  export type AnsweredBy = typeof AnsweredBy.Type
+  export declare namespace AnsweredBy {
+    export type Model = typeof AnsweredBy.cases.Model.Type
+    export namespace Model {
+      export interface Encoded {
+        readonly _tag: "Model"
+        readonly provider: AiProvider.Encoded
+        readonly model: string
+        readonly fallback: boolean
+      }
+    }
+    export type Rules = typeof AnsweredBy.cases.Rules.Type
+    export namespace Rules {
+      export interface Encoded {
+        readonly _tag: "Rules"
+        readonly reason: string
+      }
+    }
+    export type Encoded = Model.Encoded | Rules.Encoded
+  }
+  ```
+
+- **A union whose case is its own class** (SF-6's `Detect` and `Fixed`) names that case by its class (`Fixed`,
+  `Fixed.Encoded`). The union's namespace holds only its own `Encoded`.
+- **A schema its file does not export** writes `type X = typeof X.Type`, unexported and with no namespace, when its
+  type is named. If its `Encoded` is needed elsewhere, the schema is exported and follows the rules above: the
+  generated test can only reach an exported schema.
+
+**Where the types are used.** Code that uses a schema's type writes `Sku`, `Sku.Encoded`, `SomeStruct.Encoded` or
+`AnsweredBy.Model`. It never writes `typeof Sku.Type`, `typeof SomeStruct.Encoded` or
+`typeof AnsweredBy.cases.Model.Type`. The defining lines above are the only places `typeof X.Type` is written.
+
+Check: two laws and a test, none built yet (goal step 3). The laws are `opaque-structs:check` (R6) and
+`schema-types:check` (R4 and R5, the uses included), each with a ledger of today's files whose numbers only fall; the
+test is the generated `Encoded` drift test. Until they are: `rg -n '^(export )?const \w+ = S\.(Struct|TaggedStruct)\(' <package>/src` finds none,
+`rg -n 'typeof \w+(\.cases\.\w+)?\.(Type|Encoded)\b' <package>/src` finds only defining lines, and
+`rg -n 'S\.Opaque<\w+>\(\)|S\.Class<\w+>\(' <package>/src` finds none without the brand.
