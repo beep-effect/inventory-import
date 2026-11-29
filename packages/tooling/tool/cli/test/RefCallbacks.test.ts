@@ -512,10 +512,11 @@ describe("laws ref-callbacks", () => {
     })
   )
 
-  it.effect("leaves the vendored kit to itself", () =>
+  // Since the kit's batch 4 (goals/atoms, 2026-11-29) the vendored kit is held like our own screens.
+  it.effect("reads the vendored kit too", () =>
     Effect.gen(function* () {
       const report = yield* inTree({ "packages/ui/src/components/list.tsx": perDraw }, inRepository)
-      expect(report.failed).toBe(false)
+      expect(report.failed).toBe(true)
     })
   )
 })

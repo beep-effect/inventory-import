@@ -4,7 +4,8 @@
  * that cell on screen, made for its `useId`; the pause before a long text is saved and the time an error shows are
  * `oneTimer`s (batch 1), cleared when the cell leaves the screen. What upstream did in an effect when the editing
  * started (focus the editor, select its value or put the caret after it, remember the value Escape puts back) is a ref
- * callback, kept by the cell's own atom, that changes exactly when that effect ran again. The handlers are plain
+ * callback, an atom's value for the cell on screen and what the callback was made from (`drawnRefs`), that changes
+ * exactly when that effect ran again. The handlers are plain
  * functions: every one goes to an element or a Radix part, none to a memo that compares it.
  * The rule this file protects: typing on a focused cell opens its editor and keeps the key that opened it, and what was
  * typed is what is stored (`bun run grid:keys` in apps/inventory types on each editor and reads what is stored).
@@ -78,6 +79,7 @@ import {
 // Local change: `Result`, for the same.
 import * as Result from "effect/Result"
 import { DataGridCell, useCellValue } from "@inventory/ui/components/data-grid/data-grid-cell"
+import { drawnRefs, refKey } from "@inventory/ui/components/data-grid/data-grid-state"
 import { Badge } from "@inventory/ui/components/badge"
 import { Button } from "@inventory/ui/components/button"
 import { Calendar } from "@inventory/ui/components/calendar"
@@ -122,15 +124,18 @@ export function LongTextCell<TData extends RowData>(props: DataGridCellProps<TDa
   })
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const containerRef = useRef<HTMLDivElement>(null)
-  const kept = useAtomValue(editorKept(useId()))
+  const instance = useId()
+  const kept = useAtomValue(editorKept(instance))
   const saveTimer = useAtomValue(oneTimer(useId()))
 
   const { table } = cell
   const rowId = cell.row.id
   const columnId = cell.column.id
   // Local change: the text box is drawn only while the popover is open, so it comes when the editing starts. The value
-  // then is what Escape puts back, and a new editing is not being cancelled: upstream's effect on `isEditing`.
-  const textareaRefCallback = kept.ref([table, rowId, columnId], () => (textarea: HTMLTextAreaElement | null) => {
+  // then is what Escape puts back, and a new editing is not being cancelled: upstream's effect on `isEditing`. The
+  // callback is the same function while the table, the row and the column are.
+  const textareaRefCallback = useAtomValue(textareaRefs(refKey([instance, table, rowId, columnId])))
+  textareaRefCallback.draw((textarea) => {
     textareaRef.current = textarea
     if (textarea === null) return
     kept.setStartValue(getTextCellValue(table.getRowModel().rowsById[rowId]?.getValue(columnId)))
@@ -219,7 +224,7 @@ export function LongTextCell<TData extends RowData>(props: DataGridCellProps<TDa
           aria-label={getColumnLabel(cell.column)}
           placeholder="Enter text..."
           className="max-h-75 min-h-37.5 resize-none overflow-y-auto rounded-none border-0 px-2 pt-1.75 shadow-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset dark:bg-transparent"
-          ref={textareaRefCallback}
+          ref={textareaRefCallback.ref}
           value={value}
           onBlur={onBlur}
           onChange={onChange}
@@ -241,7 +246,9 @@ export function NumberCell<TData extends RowData>(props: DataGridCellProps<TData
     enabled: isEditing
   })
   const inputRef = useRef<HTMLInputElement>(null)
-  const kept = useAtomValue(editorKept(useId()))
+  const instance = useId()
+  const kept = useAtomValue(editorKept(instance))
+  const inputRefCallback = useAtomValue(numberInputRefs(refKey([instance, cell.table])))
 
   const numberMeta = getColumnVariantOptions(cell.column, "number")
   const min = numberMeta?.min
@@ -288,8 +295,8 @@ export function NumberCell<TData extends RowData>(props: DataGridCellProps<TData
   // Local change: the input is drawn only while the cell is edited, so it comes when the editing starts: it takes the
   // focus, and a new editing is not being cancelled (upstream's effect on `isEditing`). The browser types the key over
   // the selection (see `typesInPlace` in data-grid-cell.tsx). Upstream's list also held `setDraftValue`, which its
-  // fallback called.
-  const inputRefCallback = kept.ref([cell.table], () => (input: HTMLInputElement | null) => {
+  // fallback called. The callback is the same function while the table is.
+  inputRefCallback.draw((input) => {
     inputRef.current = input
     if (input === null) return
     kept.setCancelling(false)
@@ -307,7 +314,7 @@ export function NumberCell<TData extends RowData>(props: DataGridCellProps<TData
           aria-label={getColumnLabel(cell.column)}
           type="number"
           inputMode={inputMode}
-          ref={inputRefCallback}
+          ref={inputRefCallback.ref}
           min={min}
           max={max}
           step={step}
@@ -1431,6 +1438,12 @@ const editorKept = Atom.family((_instance: string) =>
     }
   }).pipe(Atom.setIdleTTL(0))
 )
+
+/** The long text editor's ref callbacks, one for each editor on screen and the cell it edits. */
+const textareaRefs = drawnRefs<HTMLTextAreaElement>(0)
+
+/** The number editor's ref callbacks, one for each editor on screen and its table. */
+const numberInputRefs = drawnRefs<HTMLInputElement>(0)
 
 /** A draft typed into one cell: its value holds only while the cell's value it was typed over (its key) is the same. */
 interface CellDraft<TValue> {

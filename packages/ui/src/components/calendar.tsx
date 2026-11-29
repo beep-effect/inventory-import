@@ -132,19 +132,33 @@ function Calendar({
   )
 }
 
-// The focused day takes the focus: the ref changes from none to `focusDay` when a day becomes the focused one, and
-// React calls a new ref with the button, as upstream's effect on `modifiers.focused` did.
-const focusDay = (node: HTMLButtonElement | null) => node?.focus()
+/**
+ * The focused day takes the focus, as upstream's effect on `modifiers.focused` did. Every day's button has this one ref,
+ * and says on itself whether it is the focused day (`data-focused`): the ref focuses a button attached as the focused
+ * day (a month drawn anew), and watches the attribute so a button already on screen takes the focus when the keyboard
+ * moves the focused day to it. The watch ends when the button goes.
+ */
+function focusWhenFocused(node: HTMLButtonElement | null) {
+  if (node === null) return undefined
+  const focusIfFocused = () => {
+    if (node.dataset["focused"] === "true") node.focus()
+  }
+  focusIfFocused()
+  const observer = new MutationObserver(focusIfFocused)
+  observer.observe(node, { attributeFilter: ["data-focused"] })
+  return () => observer.disconnect()
+}
 
 function CalendarDayButton({ className, day, modifiers, ...props }: ComponentProps<typeof DayButton>) {
   const defaultClassNames = getDefaultClassNames()
 
   return (
     <Button
-      ref={modifiers.focused ? focusDay : undefined}
+      ref={focusWhenFocused}
       variant="ghost"
       size="icon"
       data-day={day.date.toLocaleDateString()}
+      data-focused={modifiers.focused}
       data-selected-single={
         modifiers.selected && !modifiers.range_start && !modifiers.range_end && !modifiers.range_middle
       }

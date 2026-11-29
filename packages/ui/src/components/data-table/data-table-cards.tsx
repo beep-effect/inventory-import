@@ -3,7 +3,6 @@
 import * as A from "effect/Array"
 import { FlexRender } from "@tanstack/react-table"
 import type { ReactTable, RowData } from "@tanstack/react-table"
-import * as React from "react"
 
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 
