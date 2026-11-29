@@ -154,7 +154,7 @@ export const patchesCarry = Effect.fn("PatchesCarry.patchesCarry")(function* ():
   const manifestFile = repo.join(repo.root, "package.json")
   const manifest = yield* repo.json(PatchedManifest)(manifestFile)
   const redirected = (name: string) =>
-    O.map(O.filter(R.get(manifest.overrides ?? {}, name), Str.startsWith("file:")), Str.slice(5))
+    O.map(O.filter(R.get(manifest.overrides, name), Str.startsWith("file:")), Str.slice(5))
 
   const judged = yield* Effect.forEach(
     sets,

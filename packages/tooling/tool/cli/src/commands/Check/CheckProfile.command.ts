@@ -86,7 +86,7 @@ const taskReadsOf = Effect.fn("Check.profile.taskReads")(function* (): Effect.fn
     workspaces,
     Effect.fnUntraced(function* ({ dir, manifest }): Effect.fn.Return<ReadonlyArray<TaskRead>, RepoError> {
       const inputs = yield* read(repo.join(dir, "turbo.json"))
-      return A.flatMap(O.toArray(O.fromUndefinedOr(manifest.name)), (reader) =>
+      return A.flatMap(O.toArray(manifest.name), (reader) =>
         A.map(inputs, ({ glob }): TaskRead => TaskRead.cases.One.make({ reader, glob }))
       )
     }),

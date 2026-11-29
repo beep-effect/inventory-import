@@ -11,7 +11,7 @@ import * as Str from "effect/String"
 
 import type { RepoError } from "../../Cli.errors.ts"
 import { scratchpadFolder } from "../../Repo.schema.ts"
-import { Repo } from "../../Repo.service.ts"
+import { Repo, toolDisplay } from "../../Repo.service.ts"
 
 const scratchpad = scratchpadFolder
 
@@ -22,7 +22,7 @@ export type Install = Effect.Effect<{ readonly code: number; readonly output: st
 export const bunTypes: Install = Effect.gen(function* () {
   const repo = yield* Repo
   const answer = yield* repo.run("bun", ["run", "types"], { cwd: repo.join(repo.root, scratchpad) })
-  return { code: answer.code, output: Str.trim(`${answer.stdout}\n${answer.stderr}`) }
+  return toolDisplay(answer)
 })
 
 /** The files the type-check reads, each absolute. A test gives its own. */
@@ -66,5 +66,5 @@ export type RunTests = (
 export const bunInstall: Install = Effect.gen(function* () {
   const repo = yield* Repo
   const answer = yield* repo.run("bun", ["install"], { cwd: repo.join(repo.root, scratchpad) })
-  return { code: answer.code, output: Str.trim(`${answer.stdout}\n${answer.stderr}`) }
+  return toolDisplay(answer)
 })

@@ -28,7 +28,15 @@ import { err, out } from "../../Report.schema.ts"
 import { blankComments } from "../../Sync.rules.ts"
 import { silencings } from "./internal/directives.ts"
 import type { AtBase } from "./internal/ledger.ts"
-import { atBase, ledgerAgainst, ledgersFolder, readLedger, standingOf, standingWords } from "./internal/ledger.ts"
+import {
+  atBase,
+  atBaseIs,
+  ledgerAgainst,
+  ledgersFolder,
+  readLedger,
+  standingOf,
+  standingWords
+} from "./internal/ledger.ts"
 import type { Node } from "./internal/tryCode.ts"
 import { children, isNode, parsedAs } from "./internal/tryCode.ts"
 
@@ -530,8 +538,8 @@ const unsafeBaseProblems = ({
   readonly ledger: Readonly<Record<string, Readonly<Record<string, number>>>>
 }): ReadonlyArray<string> => {
   const problems: Array<string> = []
-  if (O.isSome(base.problem)) problems.push(base.problem.value)
-  if (O.isNone(base.text)) return problems
+  if (atBaseIs.Refused(base)) return [base.problem]
+  if (atBaseIs.NoBase(base) || O.isNone(base.text)) return problems
   const before = S.decodeOption(UnsafeLedger)(base.text.value)
   if (O.isNone(before)) return A.append(problems, `${unsafeAssertionsLedger} at base could not be read`)
   for (const [file, reasons] of R.toEntries(ledger)) {

@@ -31,7 +31,6 @@ import * as HashSet from "effect/HashSet"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
-import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -44,6 +43,7 @@ import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import type { Mutant, VitestReport } from "./Mutants.schema.ts"
+import { classOf, noteOf, passThroughTrial, rulesOf, storiesOf, tookOf, whyOf } from "./Mutants.schema.ts"
 import {
   FailingVerdict,
   FileStatus,
@@ -567,16 +567,19 @@ const whyProof = (messages: ReadonlyArray<string>) => {
 }
 
 /** What one report says: what failed and how, a test that ran out of time kept apart from one that failed. */
-export interface Read {
-  readonly rules: ReadonlyArray<string>
-  readonly other: ReadonlyArray<string>
-  readonly stories: ReadonlyArray<string>
-  readonly timeouts: ReadonlyArray<string>
-  readonly unloaded: ReadonlyArray<string>
-  readonly missing: ReadonlyArray<string>
-  /** The files asked for that ran with no test passed: all skipped, or none at all. */
-  readonly nonePassed: ReadonlyArray<string>
-}
+class Read extends S.Opaque<Read, { readonly brand: unique symbol }>()(
+  S.Struct({
+    rules: S.Array(S.String).pipe(S.annotateKey({ description: "Rules that noticed the mutation" })),
+    other: S.Array(S.String).pipe(S.annotateKey({ description: "Other failures in the proof" })),
+    stories: S.Array(S.String).pipe(S.annotateKey({ description: "Failing story tests" })),
+    timeouts: S.Array(S.String).pipe(S.annotateKey({ description: "Tests that ran out of time" })),
+    unloaded: S.Array(S.String).pipe(S.annotateKey({ description: "Files that could not load" })),
+    missing: S.Array(S.String).pipe(S.annotateKey({ description: "Requested files absent from the report" })),
+    nonePassed: S.Array(S.String).pipe(S.annotateKey({ description: "Requested files with no passing test" }))
+  }).pipe($I.annoteSchema("Read", { description: "Evidence from a mutant proof and its stories" }))
+) {}
+
+export type { Read }
 
 /** A test file a run was given: its path in the copy, absolute and normalized, and as the mutants file names it. */
 interface Asked {
@@ -614,7 +617,7 @@ const readReport = (
         stories: []
       }
     }
-    const said = (test: (typeof failed)[number]) => A.filter(test.failureMessages, P.isString)
+    const said = (test: (typeof failed)[number]) => A.getSomes(test.failureMessages)
     const late = A.filter(failed, (test) => Str.includes(timedOut)(A.join(said(test), " ")))
     const real = A.filter(failed, (test) => !A.contains(late, test))
     const isProof = normalize(result.name) === proof.path
@@ -639,7 +642,7 @@ const readReport = (
       A.map(files, (file) => file.name),
       Order.String
     )
-  return {
+  return Read.make({
     rules: A.flatMap(perFile, (f) => f.rules),
     other: A.flatMap(perFile, (f) => f.other),
     stories: A.flatMap(perFile, (f) => f.stories),
@@ -647,7 +650,7 @@ const readReport = (
     unloaded: A.flatMap(perFile, (f) => f.unloaded),
     missing: names(A.filter(asked, (file) => !HashSet.has(ran, file.path))),
     nonePassed: names(A.filter(asked, (file) => HashSet.has(ran, file.path) && !HashSet.has(passedIn, file.path)))
-  }
+  })
 }
 
 /**
@@ -682,67 +685,6 @@ const trialOf = (name: string, took: Duration.Duration, read: Read, notes: Reado
   return t.Neither.make({ key: name, took, notes: noted })
 }
 
-/** The class a trial prints as. */
-export const classOf: (trial: Trial) => TrialClass = Trial.match({
-  Rule: () => TrialClass.Enum.rule,
-  Proof: () => TrialClass.Enum.proof,
-  Story: () => TrialClass.Enum.story,
-  Neither: () => TrialClass.Enum.neither,
-  TimedOut: () => TrialClass.Enum.timeout,
-  NotApplied: () => TrialClass.Enum.notapplied,
-  NoResult: () => TrialClass.Enum.error
-})
-
-const whyOf: (trial: Trial) => ReadonlyArray<string> = Trial.match({
-  Rule: (r) => r.why,
-  Proof: (r) => r.why,
-  Story: () => [],
-  Neither: () => [],
-  TimedOut: () => [],
-  NotApplied: () => [],
-  NoResult: () => []
-})
-
-const storiesOf: (trial: Trial) => ReadonlyArray<string> = Trial.match({
-  Rule: (r) => r.stories,
-  Proof: (r) => r.stories,
-  Story: (r) => r.stories,
-  Neither: () => [],
-  TimedOut: () => [],
-  NotApplied: () => [],
-  NoResult: () => []
-})
-
-const noteOf: (trial: Trial) => string = Trial.match({
-  Rule: (r) => A.join(r.notes, "; "),
-  Proof: (r) => A.join(r.notes, "; "),
-  Story: (r) => A.join(r.notes, "; "),
-  Neither: (r) => A.join(r.notes, "; "),
-  TimedOut: (r) => A.join(r.notes, "; "),
-  NotApplied: (r) => r.reason,
-  NoResult: (r) => A.join(r.notes, "; ")
-})
-
-const tookOf: (trial: Trial) => Duration.Duration = Trial.match({
-  Rule: (r) => r.took,
-  Proof: (r) => r.took,
-  Story: (r) => r.took,
-  Neither: (r) => r.took,
-  TimedOut: (r) => r.took,
-  NotApplied: () => Duration.zero,
-  NoResult: (r) => r.took
-})
-
-const rulesOf: (trial: Trial) => ReadonlyArray<string> = Trial.match({
-  Rule: (r) => r.rules,
-  Proof: () => [],
-  Story: () => [],
-  Neither: () => [],
-  TimedOut: () => [],
-  NotApplied: () => [],
-  NoResult: () => []
-})
-
 /**
  * The rules the first run saw this mutant break that the proof no longer names.
  *
@@ -766,10 +708,7 @@ export const verdictOf: {
   (mutant: Mutant, trial: Trial): Verdict
 } = dual(2, (mutant: Mutant, trial: Trial): Verdict =>
   Trial.match(trial, {
-    NotApplied: (): Verdict => "notapplied",
-    NoResult: (): Verdict => "error",
-    Neither: (): Verdict => "neither",
-    TimedOut: (): Verdict => "timeout",
+    ...passThroughTrial,
     Rule: (): Verdict =>
       mutant.expect === "rule"
         ? A.isReadonlyArrayEmpty(weakerRules(mutant, trial))
@@ -1066,13 +1005,15 @@ export const mutants: {
             if (Result.isFailure(changed)) return Trial.cases.NotApplied.make({ key: name, reason: changed.failure })
             yield* repo.write(target, changed.success)
           }
-          const answer = yield* vitest.run({
-            copy,
-            files: [proof, ...file.stories],
-            nice: flags.nice,
-            limit: flags.timeout
-          })
-          const notes = answer.stopped ? [`stopped after ${flags.timeout} s`] : []
+          const answer = yield* vitest.run(
+            Vitest.Request.make({
+              copy,
+              files: [proof, ...file.stories],
+              nice: flags.nice,
+              limit: flags.timeout
+            })
+          )
+          const notes = Vitest.Answer.guards.Stopped(answer) ? [`stopped after ${flags.timeout} s`] : []
           const ran = yield* took
           const asked = (path: string): Asked => ({ path: repo.normalize(repo.join(copy, path)), name: path })
           return O.match(answer.report, {
@@ -1093,13 +1034,12 @@ export const mutants: {
                 ...(A.isReadonlyArrayNonEmpty(read.nonePassed)
                   ? [`no test passed in ${A.join(read.nonePassed, ", ")}`]
                   : []),
-                ...(O.contains(answer.exit, 0)
+                ...(Vitest.Answer.guards.Completed(answer) && answer.exit === 0
                   ? []
                   : [
-                      O.match(answer.exit, {
-                        onNone: () => "vitest ended with no code",
-                        onSome: (code) => `vitest ended with code ${code}`
-                      })
+                      Vitest.Answer.guards.Completed(answer)
+                        ? `vitest ended with code ${answer.exit}`
+                        : "vitest ended with no code"
                     ])
               ]
               return A.isReadonlyArrayEmpty(unproven)

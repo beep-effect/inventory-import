@@ -1,3 +1,34 @@
+import * as NodeServices from "@effect/platform-node/NodeServices"
+import { describe, expect, it, layer } from "@effect/vitest"
+import { assertFailure } from "@effect/vitest/utils"
+import * as Arbitrary from "effect/Arbitrary"
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+import * as Command from "effect/cli/Command"
+import * as Digest from "effect/crypto/Digest"
+import * as TestConsole from "effect/testing/TestConsole"
+
+import { rootCommand } from "@beep/repo-cli/Root"
+
+import { RepoError } from "../src/Cli.errors.ts"
+import { Repo } from "../src/Repo.service.ts"
+import {
+  AffectsInput,
+  AffectsMatch,
+  AffectsPackage,
+  AffectsVerdict,
+  affectsVerdict
+} from "../src/commands/Check/CheckAffects.schema.ts"
+import { workspacePackages } from "../src/commands/Check/CheckChange.task.ts"
+import { jobs } from "../src/commands/Check/CheckProfile.schema.ts"
+import { Workstation } from "../src/commands/Infra/Workstation.service.ts"
+import { Vitest } from "../src/commands/Mutants/Vitest.service.ts"
+import { CheckedOutLive } from "../src/commands/Pr/CheckedOut.service.ts"
+import { GitHubLive } from "../src/commands/Pr/GitHub.service.ts"
 /**
  * `check affects`: which changes reach a set of workspaces. On a small graph, then on this repository's own
  * workspaces with the subjects of the two-reviewer job (goals/repository-acceptance, step 4), taken from the table of
@@ -7,20 +38,8 @@
  *
  * @packageDocumentation
  */
-
-import * as NodeServices from "@effect/platform-node/NodeServices"
-import { describe, expect, it, layer } from "@effect/vitest"
-import * as A from "effect/Array"
-import * as Effect from "effect/Effect"
-import * as Layer from "effect/Layer"
-import * as Digest from "effect/crypto/Digest"
-
-import type { RepoError } from "../src/Cli.errors.ts"
-import { Repo } from "../src/Repo.service.ts"
-import type { AffectsVerdict } from "../src/commands/Check/CheckAffects.schema.ts"
-import { AffectsInput, AffectsPackage, affectsVerdict } from "../src/commands/Check/CheckAffects.schema.ts"
-import { workspacePackages } from "../src/commands/Check/CheckChange.task.ts"
-import { jobs } from "../src/commands/Check/CheckProfile.schema.ts"
+import { SessionSourcesLive } from "../src/commands/Pr/SessionSources.service.ts"
+import { inTree, json, onMain } from "./support/tree.ts"
 
 const pkg = (name: string, dir: string, dependencies: ReadonlyArray<string> = []) =>
   AffectsPackage.make({ name, dir, dependencies })
@@ -33,16 +52,32 @@ const graph = [leaf, middle, web, nested, other]
 const verdict = (changedFiles: ReadonlyArray<string>, subjects: ReadonlyArray<string> = ["@x/web"]) =>
   affectsVerdict(AffectsInput.make({ base: "1234567890abcdef", subjects, packages: graph, changedFiles }))
 
+const matchesOf = (answer: AffectsVerdict) => answer.matches
+const unknownOf = (answer: AffectsVerdict) => answer.unknownSubjects
+
 describe("check affects, on a small graph", () => {
+  it.prop("AffectsPackage generates valid values", [Arbitrary.schema(AffectsPackage)], ([value]) => {
+    expect(S.is(AffectsPackage)(value)).toBe(true)
+  })
+  it.prop("AffectsInput generates valid values", [Arbitrary.schema(AffectsInput)], ([value]) => {
+    expect(S.is(AffectsInput)(value)).toBe(true)
+  })
+  it.prop("AffectsMatch generates valid values", [Arbitrary.schema(AffectsMatch)], ([value]) => {
+    expect(S.is(AffectsMatch)(value)).toBe(true)
+  })
+  it.prop("AffectsVerdict generates valid values", [Arbitrary.schema(AffectsVerdict)], ([value]) => {
+    expect(S.is(AffectsVerdict)(value)).toBe(true)
+  })
+
   it("selects a subject's own file", () => {
     const answer = verdict(["packages/web/src/Screen.tsx"])
     expect(answer.run).toBe(true)
-    expect(answer.matches[0]?.why).toBe("@x/web, a subject")
+    expect(matchesOf(answer)[0]?.why).toBe("@x/web, a subject")
   })
   it("selects a file of a workspace the subject depends on two steps down, and says so", () => {
     const answer = verdict(["packages/leaf/src/Rule.ts"])
     expect(answer.run).toBe(true)
-    expect(answer.matches[0]?.why).toBe("@x/leaf, which a subject depends on")
+    expect(matchesOf(answer)[0]?.why).toBe("@x/leaf, which a subject depends on")
     expect(answer.reached).toEqual(["@x/web", "@x/middle", "@x/leaf"])
   })
   it("skips a workspace that depends on a subject's dependency but is not one, and a file outside every workspace", () => {
@@ -73,9 +108,10 @@ describe("check affects, on a small graph", () => {
     }
   })
   it("runs and says why when a subject names no workspace, so a rename never turns the job off", () => {
-    const answer = verdict(["docs/guide.md"], ["@x/web", "@x/renamed"])
+    const answer = verdict(["packages/leaf/src/Rule.ts"], ["@x/web", "@x/renamed"])
     expect(answer.run).toBe(true)
-    expect(answer.unknownSubjects).toEqual(["@x/renamed"])
+    expect(unknownOf(answer)).toEqual(["@x/renamed"])
+    expect(matchesOf(answer)[0]?.file).toBe("packages/leaf/src/Rule.ts")
     expect(answer.sentence).toContain("no workspace is named @x/renamed")
   })
   it("skips an empty change", () => {
@@ -122,7 +158,7 @@ layer(here)("check affects, on this repository with the CI job's subjects", (it)
       ]) {
         const answer = yield* decide([file])
         expect(answer.run, file).toBe(true)
-        expect(answer.matches[0]?.why, file).toMatch(/, a subject$/)
+        expect(matchesOf(answer)[0]?.why, file).toMatch(/, a subject$/)
       }
     })
   )
@@ -130,7 +166,7 @@ layer(here)("check affects, on this repository with the CI job's subjects", (it)
     Effect.gen(function* () {
       const answer = yield* decide(["packages/foundation/primitive/types/src/index.ts"])
       expect(answer.run).toBe(true)
-      expect(answer.matches[0]?.why).toBe("@beep/types, which a subject depends on")
+      expect(matchesOf(answer)[0]?.why).toBe("@beep/types, which a subject depends on")
       const packages = yield* workspaces()
       // Transitive: no subject names it among its own dependencies.
       const direct = A.flatMap(
@@ -149,5 +185,140 @@ layer(here)("check affects, on this repository with the CI job's subjects", (it)
       ])
       expect(answer.run, answer.sentence).toBe(false)
     })
+  )
+})
+
+const root = Command.runWith(rootCommand, { version: "0.0.0" })
+const runRoot = Effect.gen(function* () {
+  const repo = yield* Repo
+  const services = Layer.mergeAll(Workstation.layer, Vitest.layer, GitHubLive, SessionSourcesLive, CheckedOutLive).pipe(
+    Layer.provideMerge(Repo.layer({ cwd: repo.root })),
+    Layer.provideMerge(NodeServices.layer),
+    Layer.provide(Digest.layerWebCrypto)
+  )
+  const context = yield* Layer.build(services)
+  return yield* root(["check", "affects", "origin/main", "@x/web"]).pipe(Effect.provideContext(context))
+}).pipe(Effect.scoped)
+const commandTree = {
+  "packages/web/package.json": json({ name: "@x/web", dependencies: { "@x/leaf": "workspace:*" } }),
+  "packages/leaf/package.json": json({ name: "@x/leaf" })
+}
+
+layer(TestConsole.layer)("check affects through the root command", (it) => {
+  it.effect.each([
+    { file: "packages/leaf/untracked.ts", decision: "run=true" },
+    { file: "unrelated.txt", decision: "run=false" }
+  ])("prints the decision for an untracked $file", ({ file, decision }) =>
+    inTree(
+      commandTree,
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        yield* onMain()
+        const base = yield* repo.run("git", ["update-ref", "refs/remotes/origin/main", "main"])
+        expect(base.code).toBe(0)
+        yield* repo.write(repo.join(repo.root, file), "fixture")
+        yield* runRoot
+        const logs = yield* TestConsole.logLines
+        expect(A.last(logs)).toEqual(O.some(decision))
+      })
+    )
+  )
+
+  it.effect("skips a subject dependency edit committed only on origin/main", () => {
+    const dependency = "packages/leaf/tracked.ts"
+    const unrelated = "unrelated.txt"
+    return inTree(
+      { ...commandTree, [dependency]: "export const value = 1\n", [unrelated]: "before\n" },
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        const git = (args: ReadonlyArray<string>) =>
+          Effect.tap(repo.run("git", args), (answer) => Effect.sync(() => expect(answer.code, answer.stderr).toBe(0)))
+        const commit = (file: string) =>
+          git([
+            "-c",
+            "user.name=Test",
+            "-c",
+            "user.email=test@example.test",
+            "-c",
+            "commit.gpgsign=false",
+            "commit",
+            "-qm",
+            "edit fixture",
+            "--",
+            file
+          ])
+        yield* onMain()
+        yield* git(["switch", "-q", "main"])
+        yield* repo.write(repo.join(repo.root, dependency), "export const value = 2\n")
+        yield* commit(dependency)
+        yield* git(["update-ref", "refs/remotes/origin/main", "main"])
+        yield* git(["switch", "-q", "work"])
+        yield* repo.write(repo.join(repo.root, unrelated), "after\n")
+        yield* commit(unrelated)
+        yield* runRoot
+        const logs = yield* TestConsole.logLines
+        expect(A.last(logs)).toEqual(O.some("run=false"))
+      })
+    )
+  })
+
+  it.effect("prints the dependency file changed in a commit after the base", () => {
+    const file = "packages/leaf/tracked.ts"
+    return inTree(
+      { ...commandTree, [file]: "export const before = 1\n" },
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        yield* onMain()
+        const base = yield* repo.run("git", ["update-ref", "refs/remotes/origin/main", "main"])
+        expect(base.code).toBe(0)
+        yield* repo.write(repo.join(repo.root, file), "export const after = 2\n")
+        const committed = yield* repo.run("git", [
+          "-c",
+          "user.name=Test",
+          "-c",
+          "user.email=test@example.test",
+          "-c",
+          "commit.gpgsign=false",
+          "commit",
+          "-qm",
+          "edit tracked dependency",
+          "--",
+          file
+        ])
+        expect(committed.code).toBe(0)
+        const before = yield* TestConsole.logLines
+        yield* runRoot
+        const lines = yield* TestConsole.logLines
+        const logs = A.drop(lines, before.length)
+        expect(A.some(A.map(logs, String), Str.includes(file))).toBe(true)
+        expect(A.last(logs)).toEqual(O.some("run=true"))
+      })
+    )
+  })
+
+  it.effect("fails without a base and prints no decision", () =>
+    inTree(
+      commandTree,
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        yield* onMain()
+        const head = yield* repo.run("git", ["log", "-1", "--format=%s", "HEAD"])
+        expect([head.code, Str.trim(head.stdout)]).toEqual([0, "main"])
+        const origin = yield* repo.run("git", ["show-ref", "--verify", "--quiet", "refs/remotes/origin/main"])
+        expect(origin.code).toBe(1)
+        const before = yield* TestConsole.logLines
+        const result = yield* Effect.result(runRoot)
+        assertFailure(
+          result,
+          RepoError.make({
+            path: "origin/main",
+            message:
+              "Cannot find a merge base of HEAD with origin/main: fetch it (CI needs fetch-depth: 0), then retry."
+          })
+        )
+        const logs = yield* TestConsole.logLines
+        expect(A.some(A.map(A.drop(logs, before.length), String), Str.startsWith("run="))).toBe(false)
+      })
+    )
   )
 })

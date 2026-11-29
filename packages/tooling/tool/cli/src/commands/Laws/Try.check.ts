@@ -42,6 +42,7 @@ import { err, out } from "../../Report.schema.ts"
 import { silencedBy } from "./internal/directives.ts"
 import { notReadOf, statementFindings, statementLawOf } from "./internal/statementLaw.ts"
 import type { TryForm } from "./internal/tryCode.ts"
+import { formField } from "./internal/tryCode.ts"
 import { readTry } from "./internal/tryCode.ts"
 
 const $I = $RepoCliId.create("commands/Laws/Try.rules")
@@ -75,9 +76,7 @@ export const TryFinding = S.TaggedUnion({
   ...statementFindings,
   At: {
     place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" })),
-    form: S.Literals(["catch", "finally", "both"]).pipe(
-      S.annotateKey({ description: "What the statement has beside its block: a catch, a finally, or both" })
-    ),
+    ...formField,
     inExample: S.Boolean.pipe(
       S.annotateKey({ description: "Whether it is in the code example of a doc comment, not in the code" })
     )

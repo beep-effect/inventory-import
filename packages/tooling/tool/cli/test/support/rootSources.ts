@@ -1,11 +1,20 @@
 /**
  * The files of other packages that the CLI's tests read from the repository itself, by their path from its root. The
  * CLI depends on none of these packages, so turbo knows of them only as inputs written for the CLI's test task in the
- * root's turbo.json; one left out there is a change the test exists to catch and turbo replays its cached pass
+ * root or package Turbo configuration; one left out there is a change the test exists to catch and turbo replays its cached pass
  * instead. `TurboCache.test.ts` holds each one there, so a test reads such a file only through this list.
  *
  * @packageDocumentation
  */
+
+import { SCHEMA_INDEX_DIRECTORY } from "../../src/commands/SchemaIdioms/SchemaIdiomsRender.rules.ts"
+
+/** Claude Code's pull request hook and its registration. */
+export const prHookSource = ".claude/hooks/bash-guard.sh"
+export const claudeSettingsSource = ".claude/settings.json"
+
+/** The compiler profile copied by the scratch template integration suite. */
+export const compilerProfileSource = "tsconfig.base.json"
 
 /** The app's stack: the plan guard's test reads the database's name and the model Worker's place in it. */
 export const stackSource = "packages/infra/src/Inventory.stack.ts"
@@ -19,10 +28,22 @@ export const backfillWaitSource = "apps/model/src/BackfillWait.data.ts"
 /** The workflows GitHub runs, which the deploy test reads by name. */
 export const workflowsFolder = ".github/workflows"
 
+/** Root lint profiles copied into the corresponding law's temporary checkout. */
+export const fastRefreshProfileSource = ".oxlintrc.fast-refresh.jsonc"
+export const promisesProfileSource = ".oxlintrc.promises.jsonc"
+
+/** Workspace manifests read when the CLI resolves the real checkout's CI subjects and dependency graph. */
+export const workspaceManifestGlobs = ["apps/**/package.json", "packages/**/package.json"] as const
+
 /** Each of them, a file or a folder, as an input of the CLI's test task must cover it. */
 export const rootSources = [
+  { path: fastRefreshProfileSource, folder: false },
+  { path: promisesProfileSource, folder: false },
   { path: stackSource, folder: false },
   { path: modelWorkerSource, folder: false },
   { path: backfillWaitSource, folder: false },
-  { path: workflowsFolder, folder: true }
+  { path: workflowsFolder, folder: true },
+  { path: prHookSource, folder: false },
+  { path: claudeSettingsSource, folder: false },
+  { path: SCHEMA_INDEX_DIRECTORY, folder: true }
 ] as const

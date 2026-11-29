@@ -12,6 +12,9 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Str from "effect/String"
 
+import { $RepoCliId } from "@beep/identity/packages"
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import type { Node, Statement, StatementsRead } from "./tryCode.ts"
 import { isNode, nodesIn, readStatements, scanWords } from "./tryCode.ts"
 
@@ -19,7 +22,13 @@ import { isNode, nodesIn, readStatements, scanWords } from "./tryCode.ts"
 export const throwHelper = "@beep/test-throw"
 
 /** What is found: a `throw` statement, or a module that names the helper (an import, a re-export, an `import()`). */
-export type ThrowForm = "throw" | "helper"
+const ThrowForm = LiteralKit(["throw", "helper"]).pipe(
+  $RepoCliId
+    .create("commands/Laws/internal/throwCode")
+    .annoteSchema("ThrowForm", { description: "The statement or helper reference found by the throw scanner" })
+)
+type ThrowForm = typeof ThrowForm.Type
+export type { ThrowForm }
 
 /** Whether a node names `throwHelper` as the module it reads from. */
 const namesHelper = (node: Node): boolean => {
