@@ -65,10 +65,9 @@ const pressed = Effect.fn("journey.gridKeys.pressed")(function* (input: {
 }): Effect.fn.Return<void, StepThrew> {
   const keyboard = input.page.keyboard
   // Letters are sent in one call, so with no pause the second follows the first inside the same frame.
-  yield* Effect.tryPromise({
-    try: () => (isNamedKey(input.key) ? keyboard.press(input.key) : keyboard.type(input.key, { delay: input.delay })),
-    catch: threw
-  })
+  yield* isNamedKey(input.key)
+    ? Effect.tryPromise({ try: () => keyboard.press(input.key), catch: threw })
+    : Effect.tryPromise({ try: () => keyboard.type(input.key, { delay: input.delay }), catch: threw })
   yield* Effect.sleep(Duration.millis(input.delay))
 })
 
