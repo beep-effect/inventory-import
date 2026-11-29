@@ -2,7 +2,7 @@
 type: Goal
 title: Shape rules
 description: "Six rules Benjamin set on 2026-11-29 for how services, generator functions and schemas are written, each stated in the standards, held by a law whose ledger only falls, and met by every package: a service's shape is a named interface, its members are named in its layer, every Effect.fn generator states its return type, every Effect.fn of two values or more is dual, every struct schema is an S.Opaque class, and every schema exports its types under its own name, with no change to what the code does."
-status: active
+status: done
 from: explorations/ideal-architecture
 ---
 
@@ -173,18 +173,18 @@ Round three, the same day, on gaps found while writing the standards (step 2); h
 
 ## Acceptance
 
-- [ ] `docs/standards/` states R1 to R6, each with its check. SF-9 is amended for R4 to R6. `docs/laws.md` names
+- [x] `docs/standards/` states R1 to R6, each with its check. SF-9 is amended for R4 to R6. `docs/laws.md` names
       each law. `bun run docs:check` passes.
-- [ ] `bun run beep laws` lists a law for R1, R2, R3 (the widened `dual:check`), R4/R5 and R6, each in `bun run check`.
+- [x] `bun run beep laws` lists a law for R1, R2, R3 (the widened `dual:check`), R4/R5 and R6, each in `bun run check`.
       Each has a test in `packages/tooling/tool/cli/test/` that refuses a broken case and passes a good one.
-- [ ] Every ledger for these laws is empty and deleted. `bun run check` passes with none of them.
-- [ ] A hand-written `Encoded` changed by one field fails `bun run check`, shown by doing it on a scratch branch.
-- [ ] `bun run check:full` passes. `git diff main -- '**/*.lock.json'` is empty.
-- [ ] The messy sample stores 155 items through Confirm, and the result screen, the Items table and the stored rows
+- [x] Every ledger for these laws is empty and deleted. `bun run check` passes with none of them.
+- [x] A hand-written `Encoded` changed by one field fails `bun run check`, shown by doing it on a scratch branch.
+- [x] `bun run check:full` passes. `git diff main -- '**/*.lock.json'` is empty.
+- [x] The messy sample stores 155 items through Confirm, and the result screen, the Items table and the stored rows
       agree, seen on screen. Nothing a person sees changed.
-- [ ] `.claude/agents/backend.md`, `effect-code-writer` and `domain` state the rules and name the laws. The edit hook
+- [x] `.claude/agents/backend.md`, `effect-code-writer` and `domain` state the rules and name the laws. The edit hook
       refuses a new break with the line to write.
-- [ ] PLAN.md says what was done, what was checked and what was not.
+- [x] PLAN.md says what was done, what was checked and what was not.
 
 ## Decisions
 

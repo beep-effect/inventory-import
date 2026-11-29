@@ -54,6 +54,10 @@ recommendation. The fallow audits of C2 and C3 named duplication and complexity 
 Checked on `shape-rules/wave-c4-inventory` after main's merge (#175, #176, #177, #179, #182):
 
 - `bun run check:full`: 147 of 147 tasks.
+- On a scratch branch (`scratch/encoded-drift`, deleted after), `StagedRow`'s written-out `Encoded` had `rowNumber`
+  changed from `number` to `string`. `packages/catalog/contract`'s check then failed in its generated drift test
+  (`rowNumber: "Expected: number, Actual: string"`).
+- `git diff origin/main -- '**/*.lock.json' bun.lock` is empty.
 - A scratch file holding one untyped generator failed `fn-return:check`, and the hook named it ("1 new breaks in 1
   files"). It was then removed.
 - The messy sample, seen on screen. The dev server ran from this worktree on port 5181 with its own fresh database
