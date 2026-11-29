@@ -7,7 +7,7 @@
 import * as Domain from "@alchemy.run/domain"
 import { Group } from "../Group/Group.aggregate.ts"
 import { Import } from "../Import/Import.aggregate.ts"
-import * as DecideGroup from "./DecideGroup.command.ts"
+import * as DecideGroup from "./commands/DecideGroup.command.ts"
 import {
   AGroupDecidedIsTheLastInForce,
   AGroupIsDecidedOnlyOnAnOpenImport,

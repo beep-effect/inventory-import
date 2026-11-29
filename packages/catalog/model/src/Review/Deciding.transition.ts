@@ -9,9 +9,9 @@ import { ImportEvent } from "../Import/events/ImportEvent.union.ts"
 import { CUT, MOST_BELOW, seal } from "../Row/Level.schema.ts"
 import * as RowState from "../Row/Row.state.ts"
 import { sawIt } from "../Row/Row.state.ts"
-import * as RowDecided from "../Row/RowDecided.event.ts"
-import * as DecideRow from "./DecideRow.command.ts"
-import { changesNothing } from "./DecideRow.command.ts"
+import * as RowDecided from "../Row/events/RowDecided.event.ts"
+import * as DecideRow from "./commands/DecideRow.command.ts"
+import { changesNothing } from "./commands/DecideRow.command.ts"
 
 /** What `Deciding` reads, before a step or after it: the import, and the row. */
 type States = { readonly life: ImportState.State; readonly row: RowState.State }

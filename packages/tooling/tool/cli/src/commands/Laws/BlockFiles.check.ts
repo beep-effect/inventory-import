@@ -58,9 +58,8 @@
  * module-taxonomy, decision 2), so three things hold of it: its block's tag is the file's stem, the block is exported
  * as `Event` or `Command`, and in a model `evolve` or `decide` is exported beside it; and no file of the four layers
  * picks `Event` or `Command` by name out of such a file, a type included. A model's or a contract's `.event.ts` holds
- * its event alone. A module's files of a kind that takes a folder (`commands/`, `events/`) sit beside the module's
- * own while they are five or fewer and in that folder when they are more (decision 8a); the union that joins them is
- * not counted.
+ * its event alone. A module's files of a kind that takes a folder (`commands/`, `events/`) sit in that folder whatever
+ * their count (decision 25a), with the union that joins them.
  *
  * The blocks are read from each file's syntax tree (`internal/blocksCode.ts`), never from its text, so a comment, a
  * string or a fixture that names one is not taken for it, and a callee is read through what only wraps it
@@ -76,7 +75,7 @@
 import { $RepoCliId } from "@beep/identity/packages"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { identity } from "effect/Function"
+import { identity, pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -197,9 +196,6 @@ const roles: Readonly<Record<string, { readonly block: string; readonly beside: 
   command: { block: "Command", beside: "decide" }
 }
 
-/** More files of one kind than this in a module, and the kind takes a folder (decision 8a). */
-const flatAtMost = 5
-
 /** The kinds that take a folder, each with the folder's name. */
 const folders: Readonly<Record<string, string>> = R.getSomes(R.map(kinds, (kind) => kind.folder))
 
@@ -286,6 +282,26 @@ const nameOf = (file: string, block: BlockAt): string =>
  */
 const stemFor = (file: string, block: BlockAt): string =>
   R.has(roles, block.kind) ? O.getOrElse(block.tag, () => nameOf(file, block)) : nameOf(file, block)
+
+/**
+ * Where a block's own file goes from the file that holds it now, as a refusal says it: beside it, or in the folder its
+ * kind takes (decision 25a), reached from a file that sits in another kind's folder by `../`.
+ */
+const placeFor = (file: string, stem: string, word: string, extension: string): string => {
+  const name = `${stem}.${word}.${extension}`
+  const here = pipe(
+    Str.split("/")(file),
+    A.dropRight(1),
+    A.last,
+    O.getOrElse(() => "")
+  )
+  const inAKindsFolder = A.contains(R.values(folders), here)
+  return O.match(R.get(folders, word), {
+    onNone: () => (inAKindsFolder ? `../${name}` : `${name}, beside this file`),
+    onSome: (folder) =>
+      here === folder ? `${name}, beside this file` : inAKindsFolder ? `../${folder}/${name}` : `${folder}/${name}`
+  })
+}
 
 /** What a file whose reserved ending is taken by something else is renamed to: a port's ending, or a payload's. */
 const freed = (file: string, blocks: ReadonlyArray<BlockAt>): string => {
@@ -449,8 +465,8 @@ const pickedByName = (file: string, read: BlocksRead): ReadonlyArray<BlockFilesF
   )
 
 /**
- * What decision 8a asks of a package's folders: a module's files of a kind that takes a folder sit beside the module's
- * own while they are five or fewer, and in a folder named for the kind when they are more.
+ * What decision 25a asks of a package's folders: a module's files of a kind that takes a folder sit in a folder named
+ * for the kind, whatever their count, with the union that joins them.
  */
 const foldered = (files: ReadonlyArray<string>, folderOf: (file: string) => string): ReadonlyArray<BlockFilesFinding> =>
   A.flatMap(R.toEntries(folders), ([ending, folder]) => {
@@ -458,25 +474,15 @@ const foldered = (files: ReadonlyArray<string>, folderOf: (file: string) => stri
     const dirs = A.sort(A.dedupe(A.map(ofKind, folderOf)), Order.String)
     return A.flatMap(dirs, (dir) => {
       const count = A.filter(ofKind, (file) => folderOf(file) === dir).length
-      const inItsFolder = baseOf(dir) === folder
-      const many = plural(count, `${ending} file`, `${ending} files`)
-      return inItsFolder && count <= flatAtMost
-        ? [
+      return baseOf(dir) === folder
+        ? []
+        : [
             BlockFilesFinding.cases.Unkind.make({
               file: dir,
-              says: `holds ${many}, and a folder is for more than ${flatAtMost}`,
-              write: "move them up, beside their module's own files"
+              says: `holds ${plural(count, `${ending} file`, `${ending} files`)} outside ${folder}/`,
+              write: `move them into ${dir}/${folder}/, with the union that joins them`
             })
           ]
-        : !inItsFolder && count > flatAtMost
-          ? [
-              BlockFilesFinding.cases.Unkind.make({
-                file: dir,
-                says: `holds ${many}, more than ${flatAtMost}`,
-                write: `move them into ${dir}/${folder}/, with the union that joins them`
-              })
-            ]
-          : []
     })
   })
 
@@ -497,7 +503,7 @@ const besideInModel = (
   const withItsCommand = O.map(
     commands.length === 1 ? A.head(commands) : O.none(),
     (command) =>
-      `move it to ${stemFor(file, command)}.command.${extension}, beside this file, with the command that records it`
+      `move it to ${placeFor(file, stemFor(file, command), "command", extension)}, with the command that records it`
   )
   return block.kind === "event"
     ? O.none()
@@ -541,7 +547,7 @@ const inModel = (
             onSome: identity,
             onNone: () =>
               O.match(homeOf(block.kind), {
-                onSome: (word) => `move it to ${stemFor(file, block)}.${word}.${extension}, beside this file`,
+                onSome: (word) => `move it to ${placeFor(file, stemFor(file, block), word, extension)}`,
                 onNone: () => "move it out"
               })
           })
@@ -616,12 +622,12 @@ const inContract = (
       write: A.contains(ofTheContract, block.kind)
         ? O.match(renamedTo, {
             onSome: (word) => `rename the file to ${stemOf(file)}.${word}.${extension}`,
-            onNone: () => `move it to ${stemFor(file, block)}.${block.kind}.${extension}, beside this file`
+            onNone: () => `move it to ${placeFor(file, stemFor(file, block), block.kind, extension)}`
           })
         : A.contains(besideItsCommand, block.kind)
           ? O.match(command, {
               onSome: (one) =>
-                `move it to ${stemFor(file, one)}.command.${extension}, beside this file, with the command that records it`,
+                `move it to ${placeFor(file, stemFor(file, one), "command", extension)}, with the command that records it`,
               onNone: () =>
                 `a contract declares a ${declarer} only beside its command, in .command.${extension}: move it to the file of the command that ${block.kind === "event" ? "records" : "refuses with"} it`
             })

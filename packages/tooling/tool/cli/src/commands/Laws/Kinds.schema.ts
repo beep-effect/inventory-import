@@ -111,7 +111,9 @@ export class Kind extends S.Opaque<Kind, { readonly brand: unique symbol }>()(
       S.withDecodingDefaultTypeKey(Effect.succeed(false))
     ),
     folder: S.String.pipe(
-      S.annotateKey({ description: "The folder a module's files of the kind take when it has more than five" }),
+      S.annotateKey({
+        description: "The folder a module's files of the kind take, whatever their count (decision 25a)"
+      }),
       S.OptionFromOptionalKey,
       S.withConstructorDefault(Effect.succeedNone)
     ),
