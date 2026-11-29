@@ -2905,3 +2905,25 @@ Answer: I chose each; the agent recommended the same each time.
   pull request 1's commits; leaving the merge to me.
 
 Reverse: `@alchemy.run`, add its custom group. react-dom, drop it from IM-7's check. Re-exports, nothing to reverse.
+
+### 2026-11-29 — import organization, round six: after #130, the edit hook, `@/` paths, oxfmt pinned
+
+Question: when pull request 1 starts, given #130 (449 files) moves `packages/{catalog,access,usage}/model` to
+`domain` and touches 128 test files whose imports pull request 1 rewrites; whether an agent's edit is formatted at
+once; whether an `@/` import names its file's extension (15 of 15 do not, as shadcn writes them; 3,503 of 3,608
+relative imports do); and whether oxfmt, `^0.80.0` in the root `package.json`, is pinned.
+Answer: I chose each; the agent recommended the same each time.
+
+- `laws imports` and its tests are built now, without rewrites; its `--write` runs once #130 is on `main`, so the
+  test imports are written once under the `domain` names. Rejected: rewriting now and renaming again on whichever
+  rebases second; folding the rewrites into #130, which another session owns.
+- The Edit/Write hook runs oxfmt on the `.ts` or `.tsx` file it was given, from pull request 2 on, when
+  `sortImports` turns on. Rejected: leaving the order to `format:check` before each commit.
+- An `@/` import has no extension, as a package path and as shadcn writes it (`@/lib/Api.runtime`); a relative path
+  keeps its own. The 13 `../` imports IM-8 converts drop theirs. Rejected: an extension on every path to a file,
+  which each shadcn add would undo.
+- oxfmt is pinned exactly in the catalog, as oxlint is; an upgrade is its own pull request that runs
+  `bun run format` and shows the reorder. Rejected: the caret, under which a lockfile refresh can bring a reorder.
+
+Reverse: timing, nothing to reverse. Hook, drop oxfmt from it. `@/`, add the extension and teach the law. Pin, put
+the caret back.

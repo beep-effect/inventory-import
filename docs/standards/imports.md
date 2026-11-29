@@ -45,7 +45,8 @@ import { Member } from "@inventory/kernel/Member"
 import { columnsOf } from "./internal/importColumns.ts"
 ```
 
-The layers read top to bottom are the dependency direction `laws boundaries` holds. Checked by `bun run format:check`
+The layers read top to bottom are the dependency direction `laws boundaries` holds. oxfmt is pinned exactly in the root catalog, so the
+order changes only in a pull request that upgrades it, and the Edit/Write hook formats each file an agent writes (both to build). Checked by `bun run format:check`
 (to build); `bun run format` repairs it.
 
 ## IM-2. A blank line after the module header
@@ -100,4 +101,5 @@ write it. Checked by `laws imports` (to build).
 ## IM-8. In the app, `@/` when an import leaves its folder
 
 In the app's web code (`apps/inventory/src/web`), an import that leaves its own folder is written from `@/`, as shadcn
-writes it (`apps/inventory/components.json`); a file beside it is `./`. Checked by `laws imports` (to build).
+writes it (`apps/inventory/components.json`), with no extension, as a package path is written (`@/lib/Api.runtime`);
+a file beside it is `./`, with its extension. Checked by `laws imports` (to build).

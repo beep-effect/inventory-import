@@ -55,7 +55,8 @@ Every own file meets IM-1 to IM-8, and `bun run check` fails on a file that does
 ## Acceptance
 
 - [ ] `docs/standards/imports.md` names a built check for each of IM-1 to IM-8 and no "to build" is left.
-- [ ] `bun run format:check` passes with `sortImports` in `.oxfmtrc.json` (IM-1).
+- [ ] `bun run format:check` passes with `sortImports` in `.oxfmtrc.json` and oxfmt pinned exactly (IM-1); an
+      agent's Edit or Write of a `.ts` file leaves its imports sorted.
 - [ ] `bun run module-headers:check` refuses a header with no blank line after it (IM-2), shown by its test.
 - [ ] The `sort-imports` check passes and refuses `{ OrganizationId, MemberId }` (IM-3), shown by its test.
 - [ ] The import law refuses a test's `../src/` import of an exported file, a package's import of its own name, a
@@ -71,3 +72,4 @@ Every own file meets IM-1 to IM-8, and `bun run check` fails on a file that does
 - [Round three: how it lands and where the rules live](../../explorations/ideal-architecture/DECISIONS.md#2026-11-29--import-organization-round-three-how-it-lands-and-where-the-rules-live)
 - [Round four: one law, the 55 lead comments, the fixtures, no ledger](../../explorations/ideal-architecture/DECISIONS.md#2026-11-29--import-organization-round-four-one-law-the-55-lead-comments-the-fixtures-no-ledger)
 - [Round five: `@alchemy.run`, react-dom, re-exports, merging the rules](../../explorations/ideal-architecture/DECISIONS.md#2026-11-29--import-organization-round-five-alchemyrun-react-dom-re-exports-merging-the-rules)
+- [Round six: after #130, the edit hook, `@/` paths, oxfmt pinned](../../explorations/ideal-architecture/DECISIONS.md#2026-11-29--import-organization-round-six-after-130-the-edit-hook--paths-oxfmt-pinned)

@@ -14,10 +14,10 @@ from: explorations/ideal-architecture
 | # | Step | Owner | Status |
 | --- | --- | --- | --- |
 | 0 | This packet, the standard `docs/standards/imports.md` (draft) and the three rounds in the decision log | agent | done |
-| 1 | Decisions, rounds one to five (2026-11-29) | Benjamin | done |
+| 1 | Decisions, rounds one to six (2026-11-29) | Benjamin | done |
 | 2 | Pull request 1, the checks, no ledger (round four): `laws effect-imports` becomes `laws imports` and adds IM-4, IM-5, IM-7 and IM-8 with tests and a `--write`; `laws boundaries` refuses a relative path out of a package (IM-6); the `sort-imports` `.oxlintrc` (IM-3). IM-2's rule in `laws module-headers` waits for step 4, where the tree is made to meet it | agent | todo |
-| 3 | Pull request 1, the rewrites, in the same commits as their checks: tests by name, own-name imports, React and react-dom whole, the app's `@/`, `@inventory/review`'s `"./fixtures/*"` export and the gallery's imports | agent | todo |
-| 4 | Pull request 2, once #130 and #139 are merged: the 55 `//` lead comments made JSDoc headers, the blank line after every header and IM-2's rule in `laws module-headers`, `sortImports` in `.oxfmtrc.json` (`vendor/**` ignored), `bun run format`, the names sorted with `--fix` | agent | todo |
+| 3 | Pull request 1, the rewrites, once #130 is on `main` (round six), in the same commits as their checks: tests by name, own-name imports, React and react-dom whole, the app's `@/`, `@inventory/review`'s `"./fixtures/*"` export and the gallery's imports | agent | todo |
+| 4 | Pull request 2, once #130 and #139 are merged: the 55 `//` lead comments made JSDoc headers, the blank line after every header and IM-2's rule in `laws module-headers`, oxfmt pinned exactly in the catalog, `sortImports` in `.oxfmtrc.json` (`vendor/**` ignored), `bun run format`, the names sorted with `--fix`, oxfmt in the Edit/Write hook | agent | todo |
 | 5 | Close: `bun run check:full`, `/gallery/review` and the messy sample seen on screen, the standard's status `accepted`, the closing note | agent | todo |
 | — | Merging each pull request | Benjamin | — |
 
@@ -26,7 +26,7 @@ import lines are sorted once, and a branch it conflicts with is repaired by `bun
 
 ## Current blocker
 
-None for steps 2 and 3. Step 4 waits on #130 and #139.
+None for step 2. Step 3 waits on #130, step 4 on #130 and #139.
 
 ## The trial configuration
 
