@@ -161,3 +161,9 @@ contains `effect-tsgo`; `bun run beep refs provision` provisions it from
 24. `bun run lint`
 25. `bun run test`
 26. `bun run docgen`
+
+## In this repository
+
+Everything above is beep-effect's skill as copied. What this repository adds, on failures, logs and telemetry, is in
+[references/observability-here.md](references/observability-here.md); its rules and checks are in
+`docs/standards/errors.md`.

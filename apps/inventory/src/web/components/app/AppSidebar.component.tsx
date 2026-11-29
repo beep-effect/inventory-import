@@ -6,7 +6,6 @@
  */
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
-import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import { pipe } from "effect/Function"
@@ -30,7 +29,7 @@ import {
 } from "lucide-react"
 import type { LucideIcon } from "lucide-react"
 import { toast } from "sonner"
-import { toastError } from "@inventory/client/SayError"
+import { toastCause, toastError } from "@inventory/client/SayError"
 import { Avatar, AvatarFallback } from "@inventory/ui/components/avatar"
 import {
   DropdownMenu,
@@ -121,7 +120,7 @@ const switchSaid = Atom.fn(
     const switching = toast.loading(`Switching to ${target.name}`)
     const exit = yield* Effect.exit(get.setResult(switchOrganization, target.id))
     toast.dismiss(switching)
-    if (Exit.isFailure(exit)) toastError(Cause.squash(exit.cause), { lead: O.some(`Still in ${target.from}.`) })
+    if (Exit.isFailure(exit)) toastCause(exit.cause, { lead: O.some(`Still in ${target.from}.`) })
   })
 )
 

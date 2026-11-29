@@ -18,6 +18,7 @@
  */
 import { $RepoCliId } from "@beep/identity/packages"
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import * as Formatter from "effect/Formatter"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -266,7 +267,9 @@ export const checkFull: ReleaseCheck<Repo | ChildProcessSpawner.ChildProcessSpaw
     return yield* handle.exitCode
   }).pipe(
     Effect.scoped,
-    Effect.mapError((cause) => RepoError.make({ path: "bun", message: `bun could not be run: ${String(cause)}` }))
+    Effect.mapError((cause) =>
+      RepoError.make({ path: "bun", message: `bun could not be run: ${Formatter.format(cause)}` })
+    )
   )
 }
 

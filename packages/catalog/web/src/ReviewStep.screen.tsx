@@ -8,7 +8,6 @@ import { refCallback } from "./internal/browser.ts"
 import { rowName } from "@inventory/review/ReviewDraft"
 import { useAtom, useAtomMount, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
-import * as Cause from "effect/Cause"
 import * as Exit from "effect/Exit"
 import * as O from "effect/Option"
 import * as Atom from "effect/reactivity/Atom"
@@ -67,7 +66,7 @@ import { DimensionsForm, VendorsForm } from "./internal/CellForms.tsx"
 import { heldBackSentence, notImportedColumn, reviewStepWords } from "./internal/format.tsx"
 import { totalText } from "./internal/itemText.ts"
 import { regionColumns, regionKinds, storedChoice, toRegionProblem, toRegionRows } from "./ImportReview.rules.ts"
-import { toastError } from "@inventory/client/SayError"
+import { toastCause } from "@inventory/client/SayError"
 import { offersSuggestions } from "@inventory/catalog-domain/Suggestion/Suggest.rules"
 
 const whole = new Intl.NumberFormat("en-US")
@@ -191,7 +190,7 @@ function ReviewBody(props: { readonly view: ImportView; readonly table: StagedTa
     void matchOne({ id: view.id, field: pick.field, column: O.some(pick.column) }).then((exit) => {
       happened(DraftEvent.MatchEnded())
       done()
-      if (Exit.isFailure(exit)) toastError(exit.cause.pipe(Cause.squash), { lead: O.none() })
+      if (Exit.isFailure(exit)) toastCause(exit.cause, { lead: O.none() })
     })
   }
   // Asks for suggestions where the rules have none. Nothing it returns changes a row: each waits for the person.
@@ -200,7 +199,7 @@ function ReviewBody(props: { readonly view: ImportView; readonly table: StagedTa
   const suggest = () =>
     void suggestNow(view.id).then((exit) => {
       if (Exit.isSuccess(exit)) setLocal((now) => ({ ...now, suggested: O.some(exit.value) }))
-      else toastError(exit.cause.pipe(Cause.squash), { lead: O.some("No suggestions were made.") })
+      else toastCause(exit.cause, { lead: O.some("No suggestions were made.") })
     })
   const suggested = local.suggested
 

@@ -4,9 +4,9 @@
  *
  * @packageDocumentation
  */
-import * as Cause from "effect/Cause"
 import * as O from "effect/Option"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
+import { failureOf } from "@inventory/client/SayError"
 
 /** What a screen draws from one read. */
 export interface Drawn<A> {
@@ -21,7 +21,7 @@ export interface Drawn<A> {
 
 /** One read as a screen draws it. */
 export const resultOf = <A, E>(result: AsyncResult.AsyncResult<A, E>): Drawn<A> => {
-  const error = AsyncResult.isFailure(result) && !result.waiting ? O.some(result.cause.pipe(Cause.squash)) : O.none()
+  const error = AsyncResult.isFailure(result) && !result.waiting ? failureOf(result.cause) : O.none()
   return {
     data: AsyncResult.value(result),
     error,
@@ -53,7 +53,7 @@ export const openedOf = <A, E>(input: {
 }): Opened<A> => {
   const { read } = input
   const held = AsyncResult.value(read)
-  const failed = AsyncResult.isFailure(read) ? O.some(read.cause.pipe(Cause.squash)) : O.none<unknown>()
+  const failed = AsyncResult.isFailure(read) ? failureOf(read.cause) : O.none<unknown>()
   const gone = O.exists(failed, input.isGone)
   return {
     data: gone ? O.none() : held,

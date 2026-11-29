@@ -55,8 +55,8 @@ export const followRemoval = perKey((id: ImportId) =>
         importViewShown(id),
         (result) => {
           if (!AsyncResult.isFailure(result) || result.waiting) return
-          const error = result.cause.pipe(Cause.squash)
-          if (S.is(ImportNotFound)(error)) removedHere({ registry, id, error })
+          const gone = result.cause.pipe(Cause.findErrorOption, O.filter(S.is(ImportNotFound)))
+          if (O.isSome(gone)) removedHere({ registry, id, error: gone.value })
         },
         { immediate: true }
       )

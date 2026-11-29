@@ -3,6 +3,7 @@
  *
  * @packageDocumentation
  */
+import * as Formatter from "effect/Formatter"
 import * as A from "effect/Array"
 import * as Console from "effect/Console"
 import * as Str from "effect/String"
@@ -61,7 +62,9 @@ export const checkRun = Effect.fn("Check.run")(function* (args: ReadonlyArray<st
       )
     )
     .pipe(
-      Effect.mapError((cause) => RepoError.make({ path: "turbo", message: `turbo could not be run: ${String(cause)}` }))
+      Effect.mapError((cause) =>
+        RepoError.make({ path: "turbo", message: `turbo could not be run: ${Formatter.format(cause)}` })
+      )
     )
   const code = yield* handle.exitCode
   const after = yield* checkRuns.pipe(

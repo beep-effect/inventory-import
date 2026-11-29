@@ -14,7 +14,6 @@ import * as S from "effect/Schema"
 import { PencilIcon } from "lucide-react"
 import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
-import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
@@ -52,7 +51,7 @@ import { categories, Category } from "@inventory/catalog-contract/values/Categor
 import { Uom, uoms } from "@inventory/catalog-contract/Item/values/Uom.value"
 import type { ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import { ItemChanged } from "@inventory/catalog-contract/Catalog.contract"
-import { sayError } from "@inventory/client/SayError"
+import { failureOf, sayError } from "@inventory/client/SayError"
 import { catalogKeys } from "./Catalog.data.ts"
 import { costOf, dimensionsText } from "./internal/itemText.ts"
 import { readItemForm } from "@inventory/catalog-domain/Item/ItemEdit.rules"
@@ -324,8 +323,7 @@ export function ItemEditor(props: {
   const saveResult = useAtomValue(editItem(itemId))
   // Read from what outlives the row: a save pressed before the row left and came back is still out.
   const saving = useAtomValue(saveOut(itemId))
-  const saveError =
-    AsyncResult.isFailure(saveResult) && !saving ? O.some(saveResult.cause.pipe(Cause.squash)) : O.none()
+  const saveError = AsyncResult.isFailure(saveResult) && !saving ? failureOf(saveResult.cause) : O.none()
   const save = useAtomSet(editItem(itemId))
 
   const draw = (editor: OpenEditor) => {

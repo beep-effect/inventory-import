@@ -31,6 +31,7 @@ import {
   nativeArrays,
   nativeArraysSentence
 } from "./IdiomRules.check.ts"
+import { causeString, causeStringSentence, squash, squashSentence } from "./Failures.check.ts"
 import { fastRefresh, fastRefreshSentence } from "./FastRefresh.check.ts"
 import { keys, keysSentence } from "./Keys.check.ts"
 import { modelInputs, modelInputsSentence } from "./ModelInputs.check.ts"
@@ -273,6 +274,24 @@ export const moduleHeadersCommand = Command.make("module-headers", { files }, (f
 )
 
 /**
+ * `laws squash [file...]`: a cause reaches words whole, never through `Cause.squash` (goals/failures-said). Given
+ * files it reads only those, which is how an edit is answered at once.
+ */
+export const squashCommand = Command.make("squash", { files }, (flags) =>
+  Effect.flatMap(squash(flags.files), emit(squashSentence))
+).pipe(
+  Command.withDescription("No Cause.squash outside a test: a cause is said through failureOf, sayCause or toastCause")
+)
+
+/**
+ * `laws cause-string [file...]`: a cause is made text by `Formatter.format`, never by `String(cause)` or a template
+ * (goals/failures-said). Given files it reads only those.
+ */
+export const causeStringCommand = Command.make("cause-string", { files }, (flags) =>
+  Effect.flatMap(causeString(flags.files), emit(causeStringSentence))
+).pipe(Command.withDescription("No String(cause) or ${cause} outside a test: a cause is made text by Formatter.format"))
+
+/**
  * `laws native-arrays [file...]`: every array method the type-check's preferEffectArray leaves alone is an
  * effect/Array call (ID-3). Given files it reads only those, which is how an edit is answered at once.
  */
@@ -371,6 +390,8 @@ export const lawsCommand = Command.make("laws").pipe(
     modelInputsCommand,
     moduleHeadersCommand,
     nativeArraysCommand,
+    squashCommand,
+    causeStringCommand,
     ontologyTermsCommand,
     placesCommand,
     shapesCommand,

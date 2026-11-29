@@ -15,6 +15,7 @@
  * @packageDocumentation
  */
 import { $RepoCliId } from "@beep/identity/packages"
+import * as Formatter from "effect/Formatter"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
@@ -155,7 +156,8 @@ export const vendorSync = Effect.fn("VendorSync.vendorSync")(function* (from: st
       show(`${pkg.dir}/package.json`).pipe(
         Effect.flatMap((bytes) => fromJson(decoder.decode(bytes))),
         Effect.mapBoth({
-          onFailure: (cause) => stop(`${pkg.dir}/package.json at ${commit} could not be read: ${String(cause)}`),
+          onFailure: (cause) =>
+            stop(`${pkg.dir}/package.json at ${commit} could not be read: ${Formatter.format(cause)}`),
           onSuccess: (manifest) => [pkg.name, manifest] as const
         })
       ),
