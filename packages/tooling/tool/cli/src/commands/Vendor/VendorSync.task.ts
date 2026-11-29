@@ -15,6 +15,7 @@
  * @packageDocumentation
  */
 import { $RepoCliId } from "@beep/identity/packages"
+import * as Formatter from "effect/Formatter"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
@@ -156,7 +157,8 @@ const upstreamManifests = Effect.fnUntraced(function* ({
       show(`${pkg.dir}/package.json`).pipe(
         Effect.flatMap((bytes) => fromJson(decoder.decode(bytes))),
         Effect.mapBoth({
-          onFailure: (cause) => stop(`${pkg.dir}/package.json at ${commit} could not be read: ${String(cause)}`),
+          onFailure: (cause) =>
+            stop(`${pkg.dir}/package.json at ${commit} could not be read: ${Formatter.format(cause)}`),
           onSuccess: (manifest): readonly [string, unknown] => [pkg.name, manifest]
         })
       ),

@@ -12,6 +12,7 @@
  * @packageDocumentation
  */
 import { dual } from "effect/Function"
+import * as Formatter from "effect/Formatter"
 import * as P from "effect/Predicate"
 import { $RepoCliId } from "@beep/identity/packages"
 import * as A from "effect/Array"
@@ -48,7 +49,7 @@ export interface Choice {
 export type Given = Readonly<Record<string, string>>
 
 const notStarted = (command: string) => (cause: unknown) =>
-  RepoError.make({ path: command, message: `${command} could not be run: ${String(cause)}` })
+  RepoError.make({ path: command, message: `${command} could not be run: ${Formatter.format(cause)}` })
 
 /** What the owner's terminal and tools do for `infra setup`. */
 export interface WorkstationShape {
