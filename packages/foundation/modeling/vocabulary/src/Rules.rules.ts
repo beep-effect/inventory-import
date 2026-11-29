@@ -61,12 +61,26 @@ export class ParentException extends S.Opaque<ParentException, { readonly brand:
   }).pipe($I.annoteSchema("ParentException", { description: "One class allowed no gist parent, and why" }))
 ) {}
 
+/** `ParentException` on the wire. */
+export declare namespace ParentException {
+  export interface Encoded {
+    readonly class: ClassKey.Encoded
+    readonly reason: Definition.Encoded
+    readonly ratification: Ratification.Encoded
+  }
+}
+
 /** The committed list of classes allowed no gist parent, in the order it is written. */
 export const ExceptionList = S.Array(
   ParentException.annotateKey({ description: "One class allowed no gist parent" })
 ).pipe($I.annoteSchema("ExceptionList", { description: "The classes allowed no gist parent" }))
 /** Runtime type of {@link ExceptionList}. */
 export type ExceptionList = typeof ExceptionList.Type
+
+/** `ExceptionList` on the wire. */
+export declare namespace ExceptionList {
+  export type Encoded = ReadonlyArray<ParentException.Encoded>
+}
 
 /**
  * The rules gate 4 runs, by their names in report 14 section 6.4, and C14 to C16 after them. C2 is not here (the
@@ -92,6 +106,26 @@ export const RuleId = LiteralKit([
 /** Runtime type of {@link RuleId}. */
 export type RuleId = typeof RuleId.Type
 
+/** `RuleId` on the wire. */
+export declare namespace RuleId {
+  export type Encoded =
+    | "C1"
+    | "C3"
+    | "C4"
+    | "C5"
+    | "C6"
+    | "C7"
+    | "C8"
+    | "C9"
+    | "C10"
+    | "C11"
+    | "C12"
+    | "C13"
+    | "C14"
+    | "C15"
+    | "C16"
+}
+
 /** Which table of the vocabulary the finding's key is a key of. */
 export const TermKind = LiteralKit([
   "class",
@@ -105,6 +139,19 @@ export const TermKind = LiteralKit([
 ]).pipe($I.annoteSchema("TermKind", { description: "The table of the vocabulary a finding's key belongs to" }))
 /** Runtime type of {@link TermKind}. */
 export type TermKind = typeof TermKind.Type
+
+/** `TermKind` on the wire. */
+export declare namespace TermKind {
+  export type Encoded =
+    | "class"
+    | "objectProperty"
+    | "datatypeProperty"
+    | "scheme"
+    | "concept"
+    | "gist"
+    | "exception"
+    | "vocabulary"
+}
 
 /**
  * One broken rule. `key` is the term's key in its table; a concept's is `<scheme>-<notation>`, an exception entry's
@@ -122,6 +169,16 @@ export class Finding extends S.Opaque<Finding, { readonly brand: unique symbol }
     )
   }).pipe($I.annoteSchema("Finding", { description: "One broken coherence rule, naming the term" }))
 ) {}
+
+/** `Finding` on the wire. */
+export declare namespace Finding {
+  export interface Encoded {
+    readonly rule: RuleId.Encoded
+    readonly kind: TermKind.Encoded
+    readonly key: string
+    readonly detail: string
+  }
+}
 
 /** What gate 4 reads: the decoded vocabulary, its exception list, and the decision numbers that have a heading. */
 export type CoherenceInput = {
