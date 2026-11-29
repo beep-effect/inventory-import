@@ -144,9 +144,9 @@ export const AsItsSenders: Asked = Effect.fn("DecidingGroup.AsItsSenders")(funct
  * @since 0.0.0
  */
 export const AGroupIsOneChange: Rule = ({ before, after }) =>
-  !ImportState.guards.Open(before.life) ||
-  !ImportState.guards.Open(after.life) ||
-  after.life.changes === before.life.changes + 1
+  !ImportState.guards.Open(before.life)
+  || !ImportState.guards.Open(after.life)
+  || after.life.changes === before.life.changes + 1
 
 /**
  * The group carries that same number: the change the import counted last.
@@ -155,9 +155,9 @@ export const AGroupIsOneChange: Rule = ({ before, after }) =>
  * @since 0.0.0
  */
 export const OnTheGroupToo: Rule = ({ after }) =>
-  !ImportState.guards.Open(after.life) ||
-  !GroupState.guards.Decided(after.group) ||
-  after.group.change === after.life.changes
+  !ImportState.guards.Open(after.life)
+  || !GroupState.guards.Decided(after.group)
+  || after.group.change === after.life.changes
 
 /**
  * The import holds it as its last act on a group: `lastGroup` is the change it counted last.
@@ -184,9 +184,9 @@ export const AGroupDecidedIsTheLastInForce: Rule = ({ after }) =>
  * @since 0.0.0
  */
 export const AndKeepsWhichOneWasBeforeIt: Rule = ({ before, after }) =>
-  !ImportState.guards.Open(before.life) ||
-  !GroupState.guards.Decided(after.group) ||
-  after.group.under === before.life.topGroup
+  !ImportState.guards.Open(before.life)
+  || !GroupState.guards.Decided(after.group)
+  || after.group.under === before.life.topGroup
 
 /**
  * The import's event says how many rows the group covers: the command's count.

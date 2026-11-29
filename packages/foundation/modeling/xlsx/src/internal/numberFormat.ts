@@ -11,6 +11,7 @@
  */
 
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -67,16 +68,22 @@ export const builtinFormats: { readonly [id: number]: string } = {
   49: "@"
 }
 
-const isGeneralAt = (code: string, at: number): boolean => Str.toLowerCase(Str.slice(at, at + 7)(code)) === "general"
+const isGeneralAt: {
+  (at: number): (code: string) => boolean
+  (code: string, at: number): boolean
+} = dual(2, (code: string, at: number): boolean => Str.toLowerCase(Str.slice(at, at + 7)(code)) === "general")
 const elapsed = /^\[(h+|m+|s+)\]$/i
 const numberRun = "0#?.,E+-%"
 
 /** The end of the bracketed block that opens at `at`, one past its `]`. */
-const blockEnd = (code: string, at: number): number => {
+const blockEnd: {
+  (at: number): (code: string) => number
+  (code: string, at: number): number
+} = dual(2, (code: string, at: number): number => {
   let i = at + 1
   while (i < code.length && code[i] !== "]") i += 1
   return i + 1
-}
+})
 
 /**
  * Whether a format code shows its number as a date or a time: it has a year, month, day, hour or second letter, an
@@ -116,7 +123,10 @@ const plain = /^(#,##0|0)(?:\.(0+))?(%?)$/
 const bareLiteral = "$-+/():!^&'~{}<>= €"
 
 /** Reads the literal text at the start of `code` from `at`: quoted, escaped, a currency block or bare signs. */
-const literalFrom = (code: string, at: number): readonly [text: string, next: number] => {
+const literalFrom: {
+  (at: number): (code: string) => readonly [text: string, next: number]
+  (code: string, at: number): readonly [text: string, next: number]
+} = dual(2, (code: string, at: number): readonly [text: string, next: number] => {
   let text = ""
   let i = at
   while (i < code.length) {
@@ -141,7 +151,7 @@ const literalFrom = (code: string, at: number): readonly [text: string, next: nu
     } else return [text, i]
   }
   return [text, i]
-}
+})
 
 /** What a format code is. A code with sections, colours, conditions, fractions or exponents is `Other`. */
 export const classify = (code: string): RawFormatKind => {
@@ -288,7 +298,10 @@ const firstSection = (code: string): readonly [section: string, sections: number
 }
 
 /** Reads quoted, escaped, spaced or bare text in a date section. */
-const dateTextFrom = (section: string, at: number, c: string): O.Option<readonly [text: string, next: number]> => {
+const dateTextFrom: {
+  (at: number, c: string): (section: string) => O.Option<readonly [text: string, next: number]>
+  (section: string, at: number, c: string): O.Option<readonly [text: string, next: number]>
+} = dual(3, (section: string, at: number, c: string): O.Option<readonly [text: string, next: number]> => {
   if (c === '"') {
     let end = at + 1
     while (end < section.length && section[end] !== '"') end += 1
@@ -298,34 +311,52 @@ const dateTextFrom = (section: string, at: number, c: string): O.Option<readonly
   if (c === "_") return O.some([" ", at + 2])
   if (Str.includes(c)(dateLiteral) || Str.includes(c)("cfijklopqrtuvwxzP")) return O.some([c, at + 1])
   return O.none()
-}
+})
 
 /** Reads a meridiem or the literal A that starts it. */
-const meridiemFrom = (section: string, at: number, c: string): readonly [token: DateToken, next: number] => {
+const meridiemFrom: {
+  (at: number, c: string): (section: string) => readonly [token: DateToken, next: number]
+  (section: string, at: number, c: string): readonly [token: DateToken, next: number]
+} = dual(3, (section: string, at: number, c: string): readonly [token: DateToken, next: number] => {
   const upper = Str.toUpperCase(Str.slice(at, at + 5)(section))
   if (upper === "AM/PM") return [DateToken.cases.ampm.make({ short: false, am: "AM", pm: "PM" }), at + 5]
   if (Str.startsWith("A/P")(upper)) {
     return [DateToken.cases.ampm.make({ short: true, am: c, pm: section[at + 2] ?? "P" }), at + 3]
   }
   return [DateToken.cases.text.make({ v: c }), at + 1]
-}
+})
 
 const isDateTokenLetter = (letter: string): letter is "a" | "y" | "m" | "d" | "h" | "s" =>
   letter === "a" || letter === "y" || letter === "m" || letter === "d" || letter === "h" || letter === "s"
 
 /** Reads a meridiem or a run of one calendar letter, treating a month after an hour as minutes. */
-const dateLetterFrom = (
-  section: string,
-  at: number,
-  letter: "a" | "y" | "m" | "d" | "h" | "s",
-  last: string
-): readonly [token: DateToken, next: number] => {
-  if (letter === "a") return meridiemFrom(section, at, Str.slice(at, at + 1)(section))
-  let end = at + 1
-  while (end < section.length && Str.toLowerCase(section[end] ?? "") === letter) end += 1
-  const field = letter === "m" && last === "h" ? "M" : letter
-  return [DateToken.cases[field].make({ n: end - at }), end]
-}
+const dateLetterFrom: {
+  (
+    at: number,
+    letter: "a" | "y" | "m" | "d" | "h" | "s",
+    last: string
+  ): (section: string) => readonly [token: DateToken, next: number]
+  (
+    section: string,
+    at: number,
+    letter: "a" | "y" | "m" | "d" | "h" | "s",
+    last: string
+  ): readonly [token: DateToken, next: number]
+} = dual(
+  4,
+  (
+    section: string,
+    at: number,
+    letter: "a" | "y" | "m" | "d" | "h" | "s",
+    last: string
+  ): readonly [token: DateToken, next: number] => {
+    if (letter === "a") return meridiemFrom(section, at, Str.slice(at, at + 1)(section))
+    let end = at + 1
+    while (end < section.length && Str.toLowerCase(section[end] ?? "") === letter) end += 1
+    const field = letter === "m" && last === "h" ? "M" : letter
+    return [DateToken.cases[field].make({ n: end - at }), end]
+  }
+)
 
 /** A month letter just before seconds is minutes, as in "mm:ss". */
 const resolveMinutes = (tokens: Array<DateToken>): void => {
@@ -373,7 +404,10 @@ const dateTokens = (section: string): O.Option<ReadonlyArray<DateToken>> => {
   return O.some(tokens)
 }
 
-const padded = (value: number, width: number): string => Str.padStart(width, "0")(String(value))
+const padded: {
+  (width: number): (value: number) => string
+  (value: number, width: number): string
+} = dual(2, (value: number, width: number): string => Str.padStart(width, "0")(String(value)))
 
 /**
  * A serial as a date format shows it, or None for a format this package does not render: elapsed time,

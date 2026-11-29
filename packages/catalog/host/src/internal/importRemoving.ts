@@ -13,8 +13,8 @@ import type * as Statement from "effect/sql/Statement"
 import { D1, NoRows } from "@beep/d1/D1"
 import type { D1Error } from "@beep/d1/D1Error"
 
-import type { Draft } from "@inventory/catalog-domain/Import/ImportStore.port"
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
+import type { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
 import type { Member } from "@inventory/kernel/Member"
 
 import type { ImportStoreKit } from "../ImportStore.adapter.ts"
