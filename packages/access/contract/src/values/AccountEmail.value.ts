@@ -25,3 +25,7 @@ export const AccountEmail = S.String.check(S.isMaxLength(254), S.isPattern(/^[^\
  * @category models
  */
 export type AccountEmail = typeof AccountEmail.Type
+/** The encoded value of `AccountEmail`, written out. */
+export declare namespace AccountEmail {
+  export type Encoded = string
+}

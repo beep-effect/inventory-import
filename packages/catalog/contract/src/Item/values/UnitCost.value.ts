@@ -10,10 +10,15 @@ export const decimalPattern = /^\d{1,12}(?:\.\d{1,4})?$/
 
 // A cost drawn for a test is built from its whole dollars and its ten-thousandths, so every draw is a cost: a decimal
 // drawn at random and then checked would almost never have four decimals or fewer, and the draw would run out.
-const CostParts = S.Struct({
-  dollars: S.Int.check(S.isBetween({ minimum: 0, maximum: 999_999_999_999 })),
-  tenThousandths: S.Int.check(S.isBetween({ minimum: 0, maximum: 9_999 }))
-})
+class CostParts extends S.Opaque<CostParts, { readonly brand: unique symbol }>()(
+  S.Struct({
+    dollars: S.Int.check(S.isBetween({ minimum: 0, maximum: 999_999_999_999 })),
+    tenThousandths: S.Int.check(S.isBetween({ minimum: 0, maximum: 9_999 }))
+  }).annotate({
+    identifier: "CostParts",
+    description: "A cost drawn for a test: its whole dollars and its ten-thousandths"
+  })
+) {}
 const isCost = (input: unknown): input is BigDecimal.BigDecimal =>
   BigDecimal.isBigDecimal(input) && decimalPattern.test(BigDecimal.format(input))
 const Cost = S.declare(isCost, {
@@ -22,7 +27,7 @@ const Cost = S.declare(isCost, {
   expected: "a cost of 0 or more with up to 4 decimals and 12 whole digits",
   toCodecArbitrary: () =>
     S.link<BigDecimal.BigDecimal>()(CostParts, {
-      decode: SchemaGetter.transform((parts: typeof CostParts.Type) =>
+      decode: SchemaGetter.transform((parts: CostParts) =>
         BigDecimal.normalize(BigDecimal.make(BigInt(parts.dollars) * 10_000n + BigInt(parts.tenThousandths), 4))
       ),
       encode: SchemaGetter.forbiddenEncoding
@@ -59,6 +64,10 @@ export const UnitCost = S.String.check(S.isPattern(decimalPattern))
   )
 /** The decoded value of `UnitCost`. */
 export type UnitCost = typeof UnitCost.Type
+/** The encoded value of `UnitCost`, written out. */
+export declare namespace UnitCost {
+  export type Encoded = string
+}
 
 /**
  * A cost as its shortest digits: what the wire and the database hold.

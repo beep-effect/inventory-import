@@ -1,14 +1,15 @@
 // The Items table's columns as a request for a view carries them: the catalog every answer is checked against.
-import type { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
+import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
 import type { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values/ColumnCatalog.value"
 
-const column = (input: Partial<CatalogColumn> & Pick<CatalogColumn, "id" | "label" | "type">): CatalogColumn => ({
-  sortable: true,
-  hideable: true,
-  operators: [],
-  values: [],
-  ...input
-})
+const column = (input: Partial<CatalogColumn> & Pick<CatalogColumn, "id" | "label" | "type">): CatalogColumn =>
+  CatalogColumn.make({
+    sortable: true,
+    hideable: true,
+    operators: [],
+    values: [],
+    ...input
+  })
 
 /** The Items table's columns, as the page hands them over. */
 export const items: ColumnCatalog = [

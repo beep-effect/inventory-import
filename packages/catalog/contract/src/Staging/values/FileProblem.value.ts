@@ -24,6 +24,10 @@ export const FileProblemKind = S.Literals([
 ]).annotate({ description: "Which way the file is wrong as a whole" })
 /** The decoded value of `FileProblemKind`: which way the file is wrong as a whole. */
 export type FileProblemKind = typeof FileProblemKind.Type
+/** The encoded value of `FileProblemKind`, written out. */
+export declare namespace FileProblemKind {
+  export type Encoded = "wrongType" | "empty" | "noHeaderRow" | "tooLarge" | "unreadable" | "incomplete"
+}
 
 /**
  * A file that cannot be staged, said for the person: what is wrong, naming the file, and what to do about it. Data,
@@ -40,6 +44,17 @@ export class FileProblem extends S.TaggedClass<FileProblem, { readonly brand: un
   },
   { description: "A file that cannot be staged, said for the person: what is wrong, and what to do about it" }
 ) {}
+
+/** The encoded value of `FileProblem`, written out. */
+export declare namespace FileProblem {
+  export interface Encoded {
+    readonly _tag: "FileProblem"
+    readonly kind: FileProblemKind.Encoded
+    readonly fileName: string
+    readonly problem: string
+    readonly todo: string
+  }
+}
 
 /**
  * The heading the screen gives each kind of problem, with what a row of the file is called on that screen (`noun`,
@@ -72,18 +87,28 @@ const again = "Choose the file again."
 
 // What to do, when the place that found the problem has nothing better to say: the usual sentence of each kind,
 // on the input's schema so a maker never falls back in code.
-const NotASpreadsheetInput = S.Struct({
-  fileName: S.String,
-  is: S.String,
-  todo: S.String.pipe(S.withConstructorDefault(Effect.succeed("Choose a .csv or .xlsx file.")))
-})
-const UnreadableInput = S.Struct({
-  fileName: S.String,
-  why: S.String,
-  todo: S.String.pipe(
-    S.withConstructorDefault(Effect.succeed("Open it in Excel and save it again, or save it as CSV UTF-8."))
-  )
-})
+class NotASpreadsheetInput extends S.Opaque<NotASpreadsheetInput, { readonly brand: unique symbol }>()(
+  S.Struct({
+    fileName: S.String,
+    is: S.String,
+    todo: S.String.pipe(S.withConstructorDefault(Effect.succeed("Choose a .csv or .xlsx file.")))
+  }).annotate({
+    identifier: "NotASpreadsheetInput",
+    description: "What a file that is not a spreadsheet is said with: its name, what it is, and what to do"
+  })
+) {}
+class UnreadableInput extends S.Opaque<UnreadableInput, { readonly brand: unique symbol }>()(
+  S.Struct({
+    fileName: S.String,
+    why: S.String,
+    todo: S.String.pipe(
+      S.withConstructorDefault(Effect.succeed("Open it in Excel and save it again, or save it as CSV UTF-8."))
+    )
+  }).annotate({
+    identifier: "UnreadableInput",
+    description: "What a file that could not be read is said with: its name, how it failed, and what to do"
+  })
+) {}
 
 /**
  * Each problem with its words, made in one place so the browser's reader and the server's staging word a kind the

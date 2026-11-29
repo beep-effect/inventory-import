@@ -12,6 +12,7 @@ import * as Str from "effect/String"
 import clean from "./fixtures/samples/items_clean.csv?raw"
 import messy from "./fixtures/samples/items_messy.csv?raw"
 import type { ItemFields } from "@inventory/catalog-contract/Item/Item.read"
+import { Vendor } from "@inventory/catalog-contract/Item/values/Vendor.value"
 import { noHistory, type Review, review } from "@inventory/catalog-model/Review/Review.rules"
 import { decisionFromFlags, type RowDecisionFlags } from "@inventory/catalog-contract/Import/Decision.payload"
 import { matchedColumn } from "@inventory/catalog-contract/Import/Mapping.read"
@@ -60,13 +61,16 @@ describe("items_clean.csv", () => {
         tags: ["fragile"],
         dimensions: O.some({ length: 78.8, width: 56.9, height: 2.6, unit: "cm" })
       })
-      expect(first?.vendors[0]).toEqual({
-        vendorName: "Tidewater Fasteners",
-        vendorSku: O.some("TI-12311"),
-        unitCost: cost("7.59"),
-        leadTimeDays: O.some(54),
-        isPreferred: false
-      })
+      // Built as the reader builds it: Vendor.make checks the cost, which keeps its normalized form on the value.
+      expect(first?.vendors[0]).toEqual(
+        Vendor.make({
+          vendorName: "Tidewater Fasteners",
+          vendorSku: O.some("TI-12311"),
+          unitCost: cost("7.59"),
+          leadTimeDays: O.some(54),
+          isPreferred: false
+        })
+      )
       // An empty quantity is the brief's default, 0, not a problem.
       const expectedSome3 = rowOf(result, 6).item
       assertTrue(O.isSome(expectedSome3), "expected rowOf(result, 6).item")

@@ -10,7 +10,14 @@ import { StagedTable, maxColumns, maxNotes, maxStagedRows } from "@inventory/cat
 import * as A from "effect/Array"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
+import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
+import { StagedNote } from "@inventory/catalog-contract/Staging/values/StagedNote.value"
+import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 import { FileProblem, fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+
+// Built unchecked, as the plain objects these were before their schemas became Opaque classes: a value past a bound
+// is not thrown here, and reaches the checks it reached before.
+const unchecked = { disableChecks: true } as const
 export const stageTable = (input: { readonly table: SpreadsheetTable }): StagedTable => {
   const { table } = input
   return {
@@ -21,14 +28,21 @@ export const stageTable = (input: { readonly table: SpreadsheetTable }): StagedT
       csv: () => O.none<string>()
     }),
     headerRowNumber: table.headerRowNumber,
-    columns: A.map(table.columns, (column) => ({ index: column.index, letter: column.letter, label: column.label })),
+    columns: A.map(table.columns, (column) =>
+      StagedColumn.make({ index: column.index, letter: column.letter, label: column.label }, unchecked)
+    ),
     rows: A.map(table.rows, (row) => ({
       rowNumber: row.rowNumber,
       // What Excel shows is kept only where it differs from the value.
-      cells: A.map(row.cells, (cell) => ({
-        text: cell.text,
-        shown: O.filter(shownOf(cell), (shown) => shown !== cell.text)
-      }))
+      cells: A.map(row.cells, (cell) =>
+        StagedCell.make(
+          {
+            text: cell.text,
+            shown: O.filter(shownOf(cell), (shown) => shown !== cell.text)
+          },
+          unchecked
+        )
+      )
     })),
     notes: keptNotes(table.notes)
   }
@@ -45,12 +59,17 @@ export const stageTable = (input: { readonly table: SpreadsheetTable }): StagedT
  * @example keptNotes(notes).length // at most maxNotes
  */
 const keptNotes = (notes: SpreadsheetTable["notes"]): StagedTable["notes"] => {
-  const staged = A.map(notes, (note) => ({
-    kind: note.kind,
-    level: note.level,
-    message: note.message,
-    rows: note.rows
-  }))
+  const staged = A.map(notes, (note) =>
+    StagedNote.make(
+      {
+        kind: note.kind,
+        level: note.level,
+        message: note.message,
+        rows: note.rows
+      },
+      unchecked
+    )
+  )
   if (staged.length <= maxNotes) return staged
   const warnings = A.filter(staged, isWarning)
   const room = maxNotes - 1
@@ -67,18 +86,24 @@ const keptNotes = (notes: SpreadsheetTable["notes"]): StagedTable["notes"] => {
   return A.append(
     kept,
     warningsLeft > 0
-      ? {
-          kind: "notesNotKept",
-          level: "warning",
-          message: `${left} more notes about how the file was read were not kept, ${warningsLeft} of them warnings: look the file over in Excel before importing it.`,
-          rows: []
-        }
-      : {
-          kind: "notesNotKept",
-          level: "info",
-          message: `${left} more notes about how the file was read were not kept.`,
-          rows: []
-        }
+      ? StagedNote.make(
+          {
+            kind: "notesNotKept",
+            level: "warning",
+            message: `${left} more notes about how the file was read were not kept, ${warningsLeft} of them warnings: look the file over in Excel before importing it.`,
+            rows: []
+          },
+          unchecked
+        )
+      : StagedNote.make(
+          {
+            kind: "notesNotKept",
+            level: "info",
+            message: `${left} more notes about how the file was read were not kept.`,
+            rows: []
+          },
+          unchecked
+        )
   )
 }
 

@@ -5,3 +5,7 @@ import * as S from "effect/Schema"
 export const Uuid = S.String.check(S.isUUID())
 /** The decoded value of `Uuid`: a UUID as text. */
 export type Uuid = typeof Uuid.Type
+/** The encoded value of `Uuid`, written out. */
+export declare namespace Uuid {
+  export type Encoded = string
+}

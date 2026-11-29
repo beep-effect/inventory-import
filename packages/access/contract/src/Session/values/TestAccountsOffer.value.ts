@@ -25,3 +25,11 @@ export class TestAccountsOffer extends S.Opaque<TestAccountsOffer, { readonly br
       .pipe(S.annotateKey({ description: "The test accounts this copy's database holds" }))
   }).pipe($I.annoteSchema("TestAccountsOffer", { description: "The test accounts to offer and their password." }))
 ) {}
+
+/** The encoded value of `TestAccountsOffer`, written out. */
+export declare namespace TestAccountsOffer {
+  export interface Encoded {
+    readonly password: string
+    readonly accounts: ReadonlyArray<TestAccount.Encoded>
+  }
+}

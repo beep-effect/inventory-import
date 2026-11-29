@@ -9,6 +9,7 @@ import * as Exit from "effect/Exit"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import { StagedRow } from "@inventory/catalog-contract/Staging/Staged.read"
+import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 
 const Chunk = S.Array(StagedRow)
 
@@ -17,11 +18,11 @@ const rows: ReadonlyArray<StagedRow> = [
   {
     rowNumber: 2,
     cells: [
-      { text: "BLT-0042", shown: O.none() },
-      { text: "45306", shown: O.some("2024-01-15") }
+      StagedCell.make({ text: "BLT-0042", shown: O.none() }),
+      StagedCell.make({ text: "45306", shown: O.some("2024-01-15") })
     ]
   },
-  { rowNumber: 3, cells: [{ text: "NUT-0007", shown: O.none() }] }
+  { rowNumber: 3, cells: [StagedCell.make({ text: "NUT-0007", shown: O.none() })] }
 ]
 
 describe("a chunk of rows crossing from the reader to the page", () => {

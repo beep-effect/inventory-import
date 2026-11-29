@@ -6,3 +6,9 @@ export const MatchHow = LiteralKit(["heading", "person", "none"]).annotate({
   identifier: "MatchHow",
   description: "Matched by its heading, chosen by a person, or not matched"
 })
+/** The decoded value of `MatchHow`. */
+export type MatchHow = typeof MatchHow.Type
+/** The encoded value of `MatchHow`, written out. */
+export declare namespace MatchHow {
+  export type Encoded = "heading" | "person" | "none"
+}

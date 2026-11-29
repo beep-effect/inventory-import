@@ -10,3 +10,9 @@ import * as S from "effect/Schema"
 export const TypedNumberText = S.Trim.annotate({
   description: "A number typed into a filter, without the spaces round it"
 })
+/** The decoded value of `TypedNumberText`. */
+export type TypedNumberText = typeof TypedNumberText.Type
+/** The encoded value of `TypedNumberText`, written out. */
+export declare namespace TypedNumberText {
+  export type Encoded = string
+}

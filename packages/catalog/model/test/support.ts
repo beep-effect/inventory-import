@@ -15,6 +15,8 @@ import * as R from "effect/Record"
 import { emptyText } from "@inventory/catalog-model/Review/CellReading.rules"
 import { columnLetter } from "@inventory/catalog-model/Reading/SheetLayout.rules"
 import { inject } from "vitest"
+import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
+import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 
 const member = (id: string, name: string, role: Role, organization: string): Member =>
   Member.make({
@@ -56,13 +58,13 @@ export const stagedTableOf = <H extends string>(input: {
     kind: "csv",
     sheet: O.none(),
     headerRowNumber: 1,
-    columns: A.map(input.headings, (label, index) => ({ index, letter: columnLetter(index), label })),
+    columns: A.map(input.headings, (label, index) => StagedColumn.make({ index, letter: columnLetter(index), label })),
     notes: [],
     rows: A.map(input.lines, (line, index) => {
       const cells = { ...blank, ...line }
       return {
         rowNumber: index + 2,
-        cells: A.map(input.headings, (heading) => ({ text: cells[heading], shown: O.none() }))
+        cells: A.map(input.headings, (heading) => StagedCell.make({ text: cells[heading], shown: O.none() }))
       }
     })
   }

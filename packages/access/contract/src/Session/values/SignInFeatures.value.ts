@@ -30,6 +30,10 @@ export const SignUpOffer = LiteralKit(["open", "invited", "closed"]).pipe(
  * @category models
  */
 export type SignUpOffer = typeof SignUpOffer.Type
+/** The encoded value of `SignUpOffer`, written out. */
+export declare namespace SignUpOffer {
+  export type Encoded = "open" | "invited" | "closed"
+}
 
 /**
  * What the settings turned on that the sign-in page must know before anyone signs in. Everything here is public: the
@@ -61,3 +65,12 @@ export class SignInFeatures extends S.Opaque<SignInFeatures, { readonly brand: u
     })
   )
 ) {}
+
+/** The encoded value of `SignInFeatures`, written out. */
+export declare namespace SignInFeatures {
+  export interface Encoded {
+    readonly testAccounts: TestAccountsOffer.Encoded | null
+    readonly pwnedPasswordCheck: boolean
+    readonly signUp?: SignUpOffer.Encoded
+  }
+}

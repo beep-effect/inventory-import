@@ -9,6 +9,12 @@ export const RowPlaceKind = LiteralKit(["open", "kept", "leftOut"]).annotate({
   identifier: "RowPlaceKind",
   description: "open: nothing said. kept: kept over the rows that share its SKU. leftOut: left out"
 })
+/** The decoded value of `RowPlaceKind`. */
+export type RowPlaceKind = typeof RowPlaceKind.Type
+/** The encoded value of `RowPlaceKind`, written out. */
+export declare namespace RowPlaceKind {
+  export type Encoded = "open" | "kept" | "leftOut"
+}
 
 class PlaceOpen extends S.Opaque<PlaceOpen, { readonly brand: unique symbol }>()(
   S.Struct({ kind: S.tag("open") }).annotate({

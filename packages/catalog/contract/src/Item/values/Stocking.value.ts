@@ -11,6 +11,12 @@ export const StockingKind = LiteralKit(["active", "inactive", "discontinued"]).a
   identifier: "StockingKind",
   description: "In use, not in use, or no longer stocked since a day"
 })
+/** The decoded value of `StockingKind`. */
+export type StockingKind = typeof StockingKind.Type
+/** The encoded value of `StockingKind`, written out. */
+export declare namespace StockingKind {
+  export type Encoded = "active" | "inactive" | "discontinued"
+}
 
 class Active extends S.Opaque<Active, { readonly brand: unique symbol }>()(
   S.Struct({ kind: S.tag("active") }).annotate({ identifier: "Active", description: "The item is in use" })

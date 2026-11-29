@@ -47,7 +47,7 @@ import { TableSearch } from "@inventory/ui/TableSearch"
 import { catalogKeys } from "./Catalog.data.ts"
 import { maxSearch, maxSearchWords } from "@inventory/catalog-contract/Item/values/ItemSearchText.value"
 import { operatorsFor } from "@inventory/catalog-contract/Assistant/View.read"
-import type { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
+import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
 import type { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values/ColumnCatalog.value"
 import { wordsLeftOut } from "@inventory/catalog-model/Item/ItemSearch.rules"
 // The sort and filter menus carry a calendar, a date library and drag-and-drop for reordering: more code than the
@@ -177,6 +177,10 @@ const quickFilters = ["category", "uom"] as const
 
 const col = createColumnHelper<DataTableFeatures, StoredItem>()
 
+// Built unchecked, as the plain objects these were before their schemas became Opaque classes: a value past a bound
+// is not thrown here, and reaches the checks it reached before.
+const unchecked = { disableChecks: true } as const
+
 // What the table assistant may use of this table: each column's heading, what it holds, and, for a list column, the
 // values the organization has. The comparisons are the ones the server answers for that kind of column.
 const catalogColumn = (
@@ -189,15 +193,19 @@ const catalogColumn = (
     readonly filterable: boolean
     readonly values: ReadonlyArray<string>
   }
-): CatalogColumn => ({
-  id,
-  label,
-  type,
-  sortable: options.sortable,
-  hideable: options.hideable,
-  operators: options.filterable ? operatorsFor[type] : [],
-  values: options.values
-})
+): CatalogColumn =>
+  CatalogColumn.make(
+    {
+      id,
+      label,
+      type,
+      sortable: options.sortable,
+      hideable: options.hideable,
+      operators: options.filterable ? operatorsFor[type] : [],
+      values: options.values
+    },
+    unchecked
+  )
 type Listed = O.Option<ReadonlyArray<{ readonly value: string }>>
 const valuesOf = (listed: Listed) =>
   A.take(
