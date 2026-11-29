@@ -12,6 +12,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
@@ -219,15 +220,21 @@ const functionNamespaces = (node: Node): ReadonlyArray<string> =>
     : []
 
 /** A named import of `cast`, under any alias, or a re-export of it, named or with `export *`. */
-const reachesCastDirectly = (node: Node, parent: Node | undefined): boolean => {
+const reachesCastDirectly: {
+  (parent: Node | undefined): (node: Node) => boolean
+  (node: Node, parent: Node | undefined): boolean
+} = dual(2, (node: Node, parent: Node | undefined): boolean => {
   if (node.type === "ExportAllDeclaration") return fromFunction(node) && node["exportKind"] !== "type"
   if (parent === undefined || !fromFunction(parent)) return false
   if (node.type === "ImportSpecifier") return parent.type === "ImportDeclaration" && isCast(node["imported"])
   return node.type === "ExportSpecifier" && parent.type === "ExportNamedDeclaration" && isCast(node["local"])
-}
+})
 
 /** A namespace's `.cast`, `["cast"]`, or `{ cast }` taken from it. */
-const reachesCastThrough = (node: Node, namespaces: ReadonlyArray<string>): boolean => {
+const reachesCastThrough: {
+  (namespaces: ReadonlyArray<string>): (node: Node) => boolean
+  (node: Node, namespaces: ReadonlyArray<string>): boolean
+} = dual(2, (node: Node, namespaces: ReadonlyArray<string>): boolean => {
   const isNamespace = (value: unknown) =>
     isNode(value) && value.type === "Identifier" && O.exists(nameOf(value), (name) => A.contains(namespaces, name))
   if (node.type === "MemberExpression") return isNamespace(node["object"]) && isCast(node["property"])
@@ -238,7 +245,7 @@ const reachesCastThrough = (node: Node, namespaces: ReadonlyArray<string>): bool
     isNode(id) &&
     A.some(children(id), (property) => isCast(property["key"]))
   )
-}
+})
 
 const isCode = (file: string) => Str.match(/\.[cm]?[jt]sx?$/)(file).pipe(O.isSome)
 const leftOut = [".agents/", ".codex/", `${scratchpadFolder}/`, "vendor/"]
