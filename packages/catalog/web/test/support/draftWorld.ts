@@ -14,26 +14,13 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
-import {
-  type DecisionDelta,
-  decisionFromFlags,
-  type SavedDecisions
-} from "@inventory/catalog-contract/Import/Decision.payload"
-import {
-  type Draft,
-  DraftEvent,
-  emptyDraft,
-  type MadeOn,
-  over,
-  type Picture,
-  type RowChanges,
-  sameDecision,
-  type Several,
-  shown,
-  type Waiting
-} from "../../src/Draft.state.ts"
+import { decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { DecisionDelta, SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
+import { DraftEvent, emptyDraft, over, sameDecision, shown } from "../../src/Draft.state.ts"
+import type { Draft, MadeOn, Picture, RowChanges, Several, Waiting } from "../../src/Draft.state.ts"
 import { dispatchIn, isPartOf, pending, placed, rows, saveOf } from "./draftWorldParts.ts"
-import { type Writer, runIn } from "./draftWorldCommands.ts"
+import { runIn } from "./draftWorldCommands.ts"
+import type { Writer } from "./draftWorldCommands.ts"
 
 export type Value = O.Option<SavedDecisions[string]>
 

@@ -20,9 +20,11 @@ import type * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
 import type { ModelPolicy, OpenRouterSettings } from "./OpenRouter.config.ts"
 import { ModelUnavailable } from "./OpenRouter.errors.ts"
-import { type ModelId, type ModelStatus, ModelStatus as Status, type OffReason } from "./OpenRouter.schema.ts"
+import { ModelStatus as Status } from "./OpenRouter.schema.ts"
+import type { ModelId, ModelStatus, OffReason } from "./OpenRouter.schema.ts"
 import { OpenRouter } from "./OpenRouter.service.ts"
-import { type AnswerSchema, ask } from "./internal/plan.ts"
+import { ask } from "./internal/plan.ts"
+import type { AnswerSchema } from "./internal/plan.ts"
 
 /**
  * One scripted reply: the text the model answers (JSON for a structured answer), no answer at all (`hang`, for the

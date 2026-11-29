@@ -7,7 +7,8 @@ import type { ColumnMove, MappingChoice } from "@inventory/catalog-contract/Impo
 import { StoredDecisions } from "../Import/values/StoredDecisions.value.ts"
 import type { DecisionDelta } from "@inventory/catalog-contract/Import/Decision.payload"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { StagedHeadJson, type StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import { StagedHeadJson } from "@inventory/catalog-contract/Staging/Staged.read"
+import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { Field } from "@inventory/catalog-contract/values/Field.value"
 import type { OrganizationId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
@@ -21,20 +22,17 @@ import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import type { ChoicesSaved } from "../Import/values/ChoicesSaved.value.ts"
 import {
-  type ComparedAt,
-  type Decided,
   decisionsClosed,
   decisionsItemsChanged,
   decisionsMoved,
   decisionsRematched,
   decisionsSaved,
-  type Draft,
   draftTries,
   ImportStore
 } from "../Import/ImportStore.port.ts"
+import type { ComparedAt, Decided, Draft } from "../Import/ImportStore.port.ts"
 import { DraftStatus } from "../Import/values/DraftStatus.value.ts"
 import {
-  type CompareAtMatch,
   stillAsRead,
   planMatch,
   takenBackOfMatch,
@@ -42,6 +40,7 @@ import {
   withTakeBacks,
   sameColumn
 } from "../Import/Rematch.rules.ts"
+import type { CompareAtMatch } from "../Import/Rematch.rules.ts"
 import type { ItemsAsRead } from "../Import/values/ItemsAsRead.value.ts"
 import { plural } from "../Words.rules.ts"
 import type { CatalogState } from "../Catalog.memory.ts"
@@ -56,9 +55,9 @@ import {
   MovesJson,
   readNow,
   sameDraft,
-  TakenBackJson,
-  type TwinParts
+  TakenBackJson
 } from "./memoryState.ts"
+import type { TwinParts } from "./memoryState.ts"
 import { withSaved } from "./memorySteps.ts"
 
 export const memoryDrafts = ({

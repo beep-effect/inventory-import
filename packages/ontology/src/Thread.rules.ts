@@ -19,7 +19,8 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import members from "../fixtures/cq/CQ-P06.members.json" with { type: "json" }
 import handWritten from "../fixtures/cq/CQ-P06.fixture.ttl?raw"
-import { lift, type LiftContext } from "./Lift.rules.ts"
+import { lift } from "./Lift.rules.ts"
+import type { LiftContext } from "./Lift.rules.ts"
 import { readTurtle } from "./Turtle.rules.ts"
 
 const strict = { onExcessProperty: "error", errors: "all" } as const

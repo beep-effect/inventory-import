@@ -24,7 +24,8 @@ import * as P from "effect/Predicate"
 import * as Str from "effect/String"
 import type { ListedSource } from "./listed.ts"
 import { nodesOf } from "./shapesCode.ts"
-import { isNode, type Node } from "./tryCode.ts"
+import { isNode } from "./tryCode.ts"
+import type { Node } from "./tryCode.ts"
 
 /** What `.length` is compared with to test for emptiness: every comparison. */
 const comparisons: ReadonlyArray<string> = ["===", "!==", "==", "!=", ">", "<", ">=", "<="]

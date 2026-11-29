@@ -19,11 +19,13 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import { Repo } from "../../Repo.service.ts"
 import { scratchpadFolder } from "../../Repo.schema.ts"
-import { err, type Line, out } from "../../Report.schema.ts"
+import { err, out } from "../../Report.schema.ts"
+import type { Line } from "../../Report.schema.ts"
 import { blankComments } from "../../Sync.rules.ts"
 import { silencings } from "./internal/directives.ts"
 import { atBase, ledgerAgainst, ledgersFolder, readLedger, standingOf, standingWords } from "./internal/ledger.ts"
-import { children, isNode, type Node, parsedAs } from "./internal/tryCode.ts"
+import { children, isNode, parsedAs } from "./internal/tryCode.ts"
+import type { Node } from "./internal/tryCode.ts"
 
 const $I = $RepoCliId.create("commands/Laws/Assertions.rules")
 

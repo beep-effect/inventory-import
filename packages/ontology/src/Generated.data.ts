@@ -10,7 +10,8 @@
  */
 import * as Effect from "effect/Effect"
 import type { Triple } from "./Graph.schema.ts"
-import { graphProjection, owlProjection, skosProjection, triplesOf, type Projection } from "./Project.rules.ts"
+import { graphProjection, owlProjection, skosProjection, triplesOf } from "./Project.rules.ts"
+import type { Projection } from "./Project.rules.ts"
 import type { FileKind } from "./Constructs.rules.ts"
 import { threadContext, threadGraph } from "./Thread.rules.ts"
 import { writeTurtle } from "./Write.rules.ts"

@@ -14,8 +14,10 @@ import * as Str from "effect/String"
 import { MAX_FORMAT_CHARS, XlsxNumberFormat } from "../XlsxCell.schema.ts"
 import { DamagedXml, LimitExceeded, MissingPart, NoSheets, NotAWorkbook } from "../XlsxDiagnostic.schema.ts"
 import type { XlsxDateSystem } from "../XlsxSerial.schema.ts"
-import { XlsxDroppedPart, XlsxSheetName, type XlsxDroppedKind, type XlsxSheetState } from "../XlsxWorkbook.schema.ts"
-import { census, collect, sniffContainer, stop, type Caps } from "./container.ts"
+import { XlsxDroppedPart, XlsxSheetName } from "../XlsxWorkbook.schema.ts"
+import type { XlsxDroppedKind, XlsxSheetState } from "../XlsxWorkbook.schema.ts"
+import { census, collect, sniffContainer, stop } from "./container.ts"
+import type { Caps } from "./container.ts"
 import { builtinFormats, classify, isDateFormat, renderDate } from "./numberFormat.ts"
 import {
   attribute,
@@ -27,10 +29,9 @@ import {
   relationshipsOf,
   relationshipsPath,
   rootOf,
-  unescaped,
-  type Relationship,
-  type XmlEvent
+  unescaped
 } from "./ooxml.ts"
+import type { Relationship, XmlEvent } from "./ooxml.ts"
 import { isXmlSafe } from "./text.ts"
 import { detached } from "./trusted.ts"
 

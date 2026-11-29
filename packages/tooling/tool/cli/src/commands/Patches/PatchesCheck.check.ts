@@ -24,7 +24,8 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import { Repo } from "../../Repo.service.ts"
-import { err, type Line, out } from "../../Report.schema.ts"
+import { err, out } from "../../Report.schema.ts"
+import type { Line } from "../../Report.schema.ts"
 import { decodeJsonc } from "../../Sync.rules.ts"
 import { notYetReported, PatchedManifest, patchesFolder } from "./Patches.schema.ts"
 import {
@@ -34,12 +35,11 @@ import {
   holdsPatches,
   inTempFolder,
   isKeptFile,
-  type PatchFile,
-  type PatchSet,
   readPatches,
   resolutionsOf,
   unpack
 } from "./PatchesRead.task.ts"
+import type { PatchFile, PatchSet } from "./PatchesRead.task.ts"
 
 const $I = $RepoCliId.create("commands/Patches/PatchesCheck.rules")
 

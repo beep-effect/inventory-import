@@ -26,9 +26,9 @@ import {
   XlsxDate,
   XlsxNumber,
   XlsxText,
-  XlsxUnreadable,
-  type XlsxValue
+  XlsxUnreadable
 } from "../XlsxCell.schema.ts"
+import type { XlsxValue } from "../XlsxCell.schema.ts"
 import {
   BadAddress,
   DeclaredExtentWrong,
@@ -39,19 +39,21 @@ import {
   RowOutOfOrder,
   UnknownStyle,
   UnreadableCell,
-  XlsxWarning,
-  type XlsxFatal,
-  type XlsxLimit
+  XlsxWarning
 } from "../XlsxDiagnostic.schema.ts"
+import type { XlsxFatal, XlsxLimit } from "../XlsxDiagnostic.schema.ts"
 import { MAX_SERIAL } from "../XlsxSerial.schema.ts"
 import { XlsxRow } from "../XlsxWorkbook.schema.ts"
-import { stop, type Caps } from "./container.ts"
+import { stop } from "./container.ts"
+import type { Caps } from "./container.ts"
 import { shifted } from "./formula.ts"
-import { isTrue, localName, unescaped, type XmlEvent } from "./ooxml.ts"
+import { isTrue, localName, unescaped } from "./ooxml.ts"
+import type { XmlEvent } from "./ooxml.ts"
 import { serialOf } from "./serial.ts"
 import { isXmlSafe } from "./text.ts"
 import { detached } from "./trusted.ts"
-import { styleOf, type StyleFormat } from "./workbookPart.ts"
+import { styleOf } from "./workbookPart.ts"
+import type { StyleFormat } from "./workbookPart.ts"
 
 /** A cell as a row holds it. */
 export type ReadCell = XlsxRow["cells"][number]

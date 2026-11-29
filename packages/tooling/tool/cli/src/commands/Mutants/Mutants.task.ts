@@ -36,20 +36,21 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import { RepoError } from "../../Cli.errors.ts"
-import { type Entry, Repo } from "../../Repo.service.ts"
-import { err, type Line, out } from "../../Report.schema.ts"
+import { Repo } from "../../Repo.service.ts"
+import type { Entry } from "../../Repo.service.ts"
+import { err, out } from "../../Report.schema.ts"
+import type { Line } from "../../Report.schema.ts"
 import {
   FailingVerdict,
   FileStatus,
-  type Mutant,
   MutantsFile,
   mutantsFile,
   TestStatus,
   Trial,
   TrialClass,
-  Verdict,
-  type VitestReport
+  Verdict
 } from "./Mutants.schema.ts"
+import type { Mutant, VitestReport } from "./Mutants.schema.ts"
 import { Vitest } from "./Vitest.service.ts"
 
 const $I = $RepoCliId.create("commands/Mutants/Mutants.rules")

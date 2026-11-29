@@ -12,7 +12,7 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import { firstDecisions, itemsOfRow, noHistory, review } from "@inventory/catalog-model/Review/Review.rules"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/Decision.payload"
-import { type StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { sourceLead, sourceWordsFor } from "@inventory/ui/ProposalSource"
 import {
   act,
@@ -31,7 +31,8 @@ import {
   viewRows,
   visible
 } from "@inventory/review/ReviewDraft"
-import { planColumns, type SizedColumn } from "../../../review/src/internal/sizing.ts"
+import { planColumns } from "../../../review/src/internal/sizing.ts"
+import type { SizedColumn } from "../../../review/src/internal/sizing.ts"
 import { Problem, ProblemKind, ReviewColumn, ReviewRow } from "@inventory/review/ReviewTypes"
 import { defaultReviewWords, reviewWords } from "@inventory/review/ReviewWords"
 import { readSpreadsheet } from "@inventory/catalog-web/Spreadsheet"

@@ -12,24 +12,21 @@ import * as R from "effect/Record"
 import * as Str from "effect/String"
 import type { DecisionDelta, SavedDecisions } from "@inventory/catalog-contract/Import/Decision.payload"
 import {
-  type Draft,
   DraftEffect,
   DraftEvent,
   Keep,
-  type LinePick,
   linesShown,
-  type Named,
   over,
-  type RowChanges,
   Said,
   sameDecision,
   shown,
-  type Side,
   step,
   waiting
 } from "../../src/Draft.state.ts"
+import type { Draft, LinePick, Named, RowChanges, Side } from "../../src/Draft.state.ts"
 import { lineGroups, lineWords } from "../../src/internal/leftOver.ts"
-import { type Save, type Snapshot, type Value, type World, type WorldState, updateWorld } from "./draftWorld.ts"
+import { updateWorld } from "./draftWorld.ts"
+import type { Save, Snapshot, Value, World, WorldState } from "./draftWorld.ts"
 import type { Writer } from "./draftWorldCommands.ts"
 
 /** A decision without its accept, as a match leaves it. */

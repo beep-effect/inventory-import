@@ -85,9 +85,12 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import { Repo } from "../../Repo.service.ts"
-import { err, type Line, out } from "../../Report.schema.ts"
-import { type BlockAt, type BlocksRead, readBlocks } from "./internal/blocksCode.ts"
-import { endingOf, isVendored, kinds, type Layer, layerOf, place, Placement } from "./Kinds.schema.ts"
+import { err, out } from "../../Report.schema.ts"
+import type { Line } from "../../Report.schema.ts"
+import { readBlocks } from "./internal/blocksCode.ts"
+import type { BlockAt, BlocksRead } from "./internal/blocksCode.ts"
+import { endingOf, isVendored, kinds, layerOf, place, Placement } from "./Kinds.schema.ts"
+import type { Layer } from "./Kinds.schema.ts"
 
 const $I = $RepoCliId.create("commands/Laws/BlockFiles.rules")
 

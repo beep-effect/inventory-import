@@ -30,9 +30,9 @@ import {
   CodexIndexLine,
   CodexThreadRow,
   LookupFailed,
-  T3ThreadShow,
-  type T3Thread
+  T3ThreadShow
 } from "./Sources.schema.ts"
+import type { T3Thread } from "./Sources.schema.ts"
 
 const $I = $RepoCliId.create("commands/Pr/SessionSources.service")
 

@@ -1,16 +1,5 @@
-import {
-  type ColumnFilter,
-  constructFilterFn,
-  constructRow,
-  type FilterFn,
-  makeObjectMap,
-  type Row,
-  type RowData,
-  type RowModel,
-  type Table,
-  type TableFeatures,
-  tableMemo
-} from "@tanstack/react-table"
+import { constructFilterFn, constructRow, makeObjectMap, tableMemo } from "@tanstack/react-table"
+import type { ColumnFilter, FilterFn, Row, RowData, RowModel, Table, TableFeatures } from "@tanstack/react-table"
 
 import type {
   ColumnFilterItem,

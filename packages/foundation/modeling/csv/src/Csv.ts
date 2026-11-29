@@ -25,8 +25,10 @@ import * as SchemaIssue from "effect/SchemaIssue"
 import * as Tuple from "effect/Tuple"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
-import { makeTextDecodeTo, type TextDecodeTo } from "@beep/utils/Schema"
-import { CsvFatal, InvalidUtf8, TooManyBytes, type CsvDiagnostic, type CsvWarning } from "./CsvDiagnostic.schema.ts"
+import { makeTextDecodeTo } from "@beep/utils/Schema"
+import type { TextDecodeTo } from "@beep/utils/Schema"
+import { CsvFatal, InvalidUtf8, TooManyBytes } from "./CsvDiagnostic.schema.ts"
+import type { CsvDiagnostic, CsvWarning } from "./CsvDiagnostic.schema.ts"
 import { CsvParseError } from "./CsvError.errors.ts"
 import {
   CsvCodecOptions,
@@ -58,14 +60,16 @@ import {
   CsvFromBytes,
   CsvFromText,
   CsvNoted,
-  CsvRead,
-  type CsvDelimiterFound,
-  type CsvEncodingFound
+  CsvRead
 } from "./CsvRead.schema.ts"
-import { CsvRecordSlice, CsvTable, type CsvRecord } from "./CsvTable.schema.ts"
+import type { CsvDelimiterFound, CsvEncodingFound } from "./CsvRead.schema.ts"
+import { CsvRecordSlice, CsvTable } from "./CsvTable.schema.ts"
+import type { CsvRecord } from "./CsvTable.schema.ts"
 import { bomOf, decodeBytes, encodeUtf8, firstInvalidUtf8 } from "./internal/encoding.ts"
-import { toHeaderRows, type HeaderRow } from "./internal/header.ts"
-import { end, MachineState, push, MachineConfig, type RawRecord, type Step } from "./internal/machine.ts"
+import { toHeaderRows } from "./internal/header.ts"
+import type { HeaderRow } from "./internal/header.ts"
+import { end, MachineState, push, MachineConfig } from "./internal/machine.ts"
+import type { RawRecord, Step } from "./internal/machine.ts"
 import { SNIFF_WINDOW, sniffDelimiter } from "./internal/sniff.ts"
 import { writeTable } from "./internal/writer.ts"
 import { LiteralKit } from "@beep/schema/LiteralKit"

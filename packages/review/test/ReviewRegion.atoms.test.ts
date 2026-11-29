@@ -8,7 +8,8 @@ import { assertDefined, assertTrue } from "@effect/vitest/utils"
 // back, a caller told twice or not at all, a second search that shows the first one's rows, a filled button on a
 // heading that is not on screen, and a region that has left the page still writing the decisions of the one that took
 // its place.
-import { constructTable, functionalUpdate, type SortingState, type Updater } from "@tanstack/react-table"
+import { constructTable, functionalUpdate } from "@tanstack/react-table"
+import type { SortingState, Updater } from "@tanstack/react-table"
 // The table's own store, driven as the table drives it: a devDependency for this test, refused in src by the atoms lint.
 // oxlint-disable-next-line no-restricted-imports
 import { batch, createAtom, shallow } from "@tanstack/store"
@@ -24,16 +25,8 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { describe, expect, it, vi } from "vitest"
 import { dataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
 import { choicesOf, proposing, saved, waitingGroups } from "@inventory/review/ReviewDraft"
-import {
-  Act,
-  type ActPart,
-  Entry,
-  type ProblemKind,
-  type ReviewRow,
-  type ReviewState,
-  type RowView,
-  Step
-} from "@inventory/review/ReviewTypes"
+import { Act, Entry, Step } from "@inventory/review/ReviewTypes"
+import type { ActPart, ProblemKind, ReviewRow, ReviewState, RowView } from "@inventory/review/ReviewTypes"
 import { gridAtom, reasonColumn } from "../src/internal/ReviewGrid.tsx"
 import { regionAtom, regionTableAtom, Wanted } from "../src/ReviewRegion.atoms.ts"
 import { columns, makeRows, problemKinds, recheck } from "./fixtures/fabrication.ts"
