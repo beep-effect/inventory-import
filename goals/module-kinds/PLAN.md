@@ -174,11 +174,17 @@ Not as the SPEC asked, and said here so the status does not hide it:
 - **The lock was written again once.** Verify, which runs in `check:full` only, was not run on steps 8 and 9; its
   first run after them, in the re-pin of the Alchemy packages (pull request 66), wrote eight rules in the text main
   now declares them in, having proved each says the same as the one locked. The constraint asked for byte for byte.
-- **Not seen on screen**: the messy sample through Confirm on a fresh database, 155 items.
 - **Not run**: the 92 mutants of the two row decisions and 73 of the import's after the move; `check:full` on steps
   1 to 9 as each merged. It ran in pull request 66, and on step 4: 130 tasks of 130, the lock untouched.
 - **Left for [module-kinds-everywhere](../module-kinds-everywhere/PLAN.md)**: `block-files`' allowance for an event
   or a command in its decider's file (its step 2), and the packages outside a context.
+
+Seen on screen on 2026-11-29, after the closing note was first written, on a second dev server over a fresh
+database (the worktree's own, from `.dev.vars.example`, no AI key), signed in as Dana Whitfield, Admin of Example
+Works (test): pressed "Use items_messy.csv" and Review read "200 rows read", Ready 155, Needs a decision 24, Cannot
+import 21, All 200; pressed "Import 155, skip 45" and the dialog read "Import 155 items?"; pressed "Import 155
+items" and Result read "Imported 155", "Not imported 45", "Already there 0", "All 200"; the Items page read
+"155 items".
 
 ## What the experiment left unchecked
 
