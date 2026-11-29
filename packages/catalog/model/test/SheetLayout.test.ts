@@ -1,4 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
@@ -72,7 +73,7 @@ describe("describeWorkbook", () => {
         sheet: O.none(),
         notes: []
       })
-      if (!S.is(WorkbookFormat)(table.format)) throw new Error("expected a workbook")
+      assertTrue(S.is(WorkbookFormat)(table.format), "expected a workbook")
       expect(table.format.chosen).toMatchObject({
         name: "Items",
         position: 2,
@@ -92,7 +93,7 @@ describe("describeWorkbook", () => {
         sheet: O.none(),
         notes: []
       })
-      if (!S.is(WorkbookFormat)(table.format)) throw new Error("expected a workbook")
+      assertTrue(S.is(WorkbookFormat)(table.format), "expected a workbook")
       expect(table.format.chosen).toMatchObject({
         name: "Items",
         reason: "mostData",

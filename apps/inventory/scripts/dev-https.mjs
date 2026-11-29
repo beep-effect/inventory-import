@@ -55,7 +55,10 @@ const installed = (path) => {
   for (let dir = dirname(fileURLToPath(import.meta.url)); ; dir = dirname(dir)) {
     const candidate = join(dir, "node_modules", path)
     if (existsSync(candidate)) return candidate
-    if (dirname(dir) === dir) throw new Error(`${path} is not installed: run \`bun install\` at the repository root.`)
+    if (dirname(dir) === dir) {
+      console.error(`${path} is not installed: run \`bun install\` at the repository root.`)
+      process.exit(1)
+    }
   }
 }
 

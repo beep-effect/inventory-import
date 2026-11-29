@@ -1,7 +1,8 @@
 /**
  * The `try` statements of one file: in its code, read from the syntax tree, and in the code examples of its doc
  * comments (an `@example`, or a fenced block of code), each parsed on its own, or, when it does not parse as a
- * module, scanned with the code's strings, regular expressions and comments skipped. It ends on any input: the scan
+ * module, scanned with the code's strings, regular expressions and comments skipped. The reading is shared
+ * (`readStatements`): the `throw` law (`throwCode.ts`) reads its statements the same way. It ends on any input: the scan
  * before parsing (`budget.ts`) refuses what the parser cannot survive; the walk keeps its own list, so no file nests
  * it past the stack, and visits each node once; the fragment scan moves forward at every turn. So it takes no step
  * budget: its work grows with the file's length and no faster. A file, or an example, that the scan or the parser
@@ -39,41 +40,70 @@ export const children = (node: Node): ReadonlyArray<Node> =>
 /** What a `try` statement has beside its block: a `catch`, a `finally`, or both. */
 export type TryForm = "catch" | "finally" | "both"
 
-/** One `try` statement: its line, from 1, its form, and whether it is in a doc comment's example. */
-export interface TryAt {
+/** One statement a law looks for: its line, from 1, its form, and whether it is in a doc comment's example. */
+export interface StatementAt<Form> {
   readonly line: number
-  readonly form: TryForm
+  readonly form: Form
   readonly inExample: boolean
 }
 
 /** What reading one file gives: the statements, or where and why the law stopped. */
-export interface TryRead {
+export interface StatementsRead<Form> {
   /** The statements, by line; none when the law stopped. */
-  readonly found: ReadonlyArray<TryAt>
+  readonly found: ReadonlyArray<StatementAt<Form>>
   /** Where the law stopped reading and why (`budget.ts`): then nothing else of the file is said. */
   readonly unread: O.Option<{ readonly line: number; readonly unread: Unread }>
 }
 
 /** One statement found in a piece of code: its offset there, and its form. */
-interface Statement {
+export interface Statement<Form> {
   readonly at: number
-  readonly form: TryForm
+  readonly form: Form
 }
 
-const formOf = (caught: boolean, final: boolean): TryForm => (caught && final ? "both" : final ? "finally" : "catch")
+/**
+ * How a law finds its statements: in a syntax tree, and in example code that does not parse, scanned. Each visits a
+ * node, or moves forward a character, at every turn, so neither needs a step budget.
+ */
+export interface Finder<Form> {
+  readonly inTree: (program: Node) => ReadonlyArray<Statement<Form>>
+  readonly inScan: (code: string) => ReadonlyArray<Statement<Form>>
+}
 
-/** Every `try` statement under `program`, each node visited once, from a list of its own rather than the stack. */
-const statementsIn = (program: Node): ReadonlyArray<Statement> => {
-  const found: Array<Statement> = []
+/** One `try` statement: its line, from 1, its form, and whether it is in a doc comment's example. */
+export type TryAt = StatementAt<TryForm>
+
+/** What reading one file for `try` gives: the statements, or where and why the law stopped. */
+export type TryRead = StatementsRead<TryForm>
+
+/**
+ * Every node under `program` that `pick` answers for, each node visited once, from a list of its own rather than the
+ * stack, in the order of the source.
+ */
+export const nodesIn = <Form>(input: {
+  readonly program: Node
+  readonly pick: (node: Node) => O.Option<Form>
+}): ReadonlyArray<Statement<Form>> => {
+  const { pick, program } = input
+  const found: Array<Statement<Form>> = []
   const left: Array<Node> = [program]
   for (let node = left.pop(); node !== undefined; node = left.pop()) {
-    if (node.type === "TryStatement") {
-      found.push({ at: node.start, form: formOf(isNode(node["handler"]), isNode(node["finalizer"])) })
-    }
+    const form = pick(node)
+    if (O.isSome(form)) found.push({ at: node.start, form: form.value })
     for (const next of A.reverse(children(node))) left.push(next)
   }
   return found
 }
+
+const formOf = (caught: boolean, final: boolean): TryForm => (caught && final ? "both" : final ? "finally" : "catch")
+
+/** Every `try` statement under `program`. */
+const statementsIn = (program: Node): ReadonlyArray<Statement<TryForm>> =>
+  nodesIn({
+    program,
+    pick: (node) =>
+      node.type === "TryStatement" ? O.some(formOf(isNode(node["handler"]), isNode(node["finalizer"]))) : O.none()
+  })
 
 /** The languages a fenced block is code in, by its first word; a fence with none is code too. */
 const codeFences = ["", "ts", "tsx", "js", "jsx", "mts", "mjs", "cts", "cjs", "typescript", "javascript"]
@@ -278,13 +308,20 @@ const wordsBeforeRegex = [
   "await"
 ]
 
+/** One word of scanned code: the word, its offset, what came before it ("." for a member), and its end. */
+export interface Word {
+  readonly word: string
+  readonly at: number
+  readonly before: string
+  readonly after: number
+}
+
 /**
- * Each `try` statement in example code that does not parse as a module: the word `try`, not a member's name
- * (`Effect.try`), with a `{` next, outside strings, templates, regular expressions and comments. Its form is told by
- * the `catch` and `finally` that follow it, before the next `try`. Each turn moves forward by a character at least.
+ * Hands `visit` each word of example code that does not parse as a module, outside strings, templates, regular
+ * expressions and comments. Each turn moves forward by a character at least.
  */
-const scanned = (code: string): ReadonlyArray<Statement> => {
-  const found: Array<{ readonly at: number; readonly caught: boolean; readonly final: boolean }> = []
+export const scanWords = (input: { readonly code: string; readonly visit: (word: Word) => void }): void => {
+  const { code, visit } = input
   const length = code.length
   const charAt = (offset: number): string => code[offset] ?? ""
   let at = 0
@@ -334,14 +371,7 @@ const scanned = (code: string): ReadonlyArray<Statement> => {
       let after = at
       while (after < length && isWordChar(charAt(after))) after += 1
       const word = Str.slice(at, after)(code)
-      const last = found[found.length - 1]
-      if (word === "try" && before !== ".") {
-        let ahead = after
-        while (ahead < length && isSpace(charAt(ahead))) ahead += 1
-        if (charAt(ahead) === "{") found.push({ at, caught: false, final: false })
-      } else if (last !== undefined && before !== "." && (word === "catch" || word === "finally")) {
-        found[found.length - 1] = { ...last, ...(word === "catch" ? { caught: true } : { final: true }) }
-      }
+      visit({ word, at, before, after })
       before = "w"
       lastWord = word
       at = after
@@ -356,6 +386,27 @@ const scanned = (code: string): ReadonlyArray<Statement> => {
     if (!isSpace(char)) before = char
     at += 1
   }
+}
+
+/**
+ * Each `try` statement in example code that does not parse as a module: the word `try`, not a member's name
+ * (`Effect.try`), with a `{` next. Its form is told by the `catch` and `finally` that follow it, before the next `try`.
+ */
+const scanned = (code: string): ReadonlyArray<Statement<TryForm>> => {
+  const found: Array<{ readonly at: number; readonly caught: boolean; readonly final: boolean }> = []
+  scanWords({
+    code,
+    visit: ({ after, at, before, word }) => {
+      const last = found[found.length - 1]
+      if (word === "try" && before !== ".") {
+        let ahead = after
+        while (ahead < code.length && isSpace(code[ahead] ?? "")) ahead += 1
+        if (code[ahead] === "{") found.push({ at, caught: false, final: false })
+      } else if (last !== undefined && before !== "." && (word === "catch" || word === "finally")) {
+        found[found.length - 1] = { ...last, ...(word === "catch" ? { caught: true } : { final: true }) }
+      }
+    }
+  })
   return A.map(found, ({ at: offset, caught, final }) => ({ at: offset, form: formOf(caught, final) }))
 }
 
@@ -388,17 +439,21 @@ const docComment = (comment: unknown): O.Option<{ readonly value: string; readon
     ? O.some({ value: comment["value"], start: comment["start"] })
     : O.none()
 
-const byLine: Order.Order<TryAt> = Order.mapInput(Order.Number, (found: TryAt) => found.line)
+const byLine = <Form>(): Order.Order<StatementAt<Form>> =>
+  Order.mapInput(Order.Number, (found: StatementAt<Form>) => found.line)
 
 /**
- * Every `try` statement of `source`, in its code and in its doc comments' examples, or where and why it was not read.
- *
- * @example readTry({ file: "Tab.atoms.ts", source: "try {\n  go()\n} catch {}" }).found // [{ line: 1, form: "catch", inExample: false }]
+ * Every statement `find` looks for in `source`, in its code and in its doc comments' examples, or where and why it was
+ * not read.
  */
-export const readTry = (input: { readonly file: string; readonly source: string }): TryRead => {
-  const { file, source } = input
+export const readStatements = <Form>(input: {
+  readonly file: string
+  readonly source: string
+  readonly find: Finder<Form>
+}): StatementsRead<Form> => {
+  const { file, find, source } = input
   const lineAt = linesOf(source)
-  const unreadAt = (stopped: Stopped, line = lineAt(stopped.at)): TryRead => ({
+  const unreadAt = (stopped: Stopped, line = lineAt(stopped.at)): StatementsRead<Form> => ({
     found: [],
     unread: O.some({ line, unread: stopped.unread })
   })
@@ -408,7 +463,7 @@ export const readTry = (input: { readonly file: string; readonly source: string 
   if (O.isSome(whole.failed)) return unreadAt(whole.failed.value)
   // The parser gives a program for any text; were it ever to give none, the file is refused, not passed.
   if (O.isNone(whole.program)) return unreadAt({ at: 0, unread: Unread.Unparsed({ message: "no program" }) })
-  const found: Array<TryAt> = A.map(statementsIn(whole.program.value), ({ at, form }) => ({
+  const found: Array<StatementAt<Form>> = A.map(find.inTree(whole.program.value), ({ at, form }) => ({
     line: lineAt(at),
     form,
     inExample: false
@@ -428,12 +483,20 @@ export const readTry = (input: { readonly file: string; readonly source: string 
       const statements = O.match(
         O.flatMap(module, (read) => read.program),
         {
-          onNone: () => scanned(example.code),
-          onSome: (program) => statementsIn(program)
+          onNone: () => find.inScan(example.code),
+          onSome: (program) => find.inTree(program)
         }
       )
       for (const { at, form } of statements) found.push({ line: lineOf(at), form, inExample: true })
     }
   }
-  return { found: A.sort(found, byLine), unread: O.none() }
+  return { found: A.sort(found, byLine<Form>()), unread: O.none() }
 }
+
+/**
+ * Every `try` statement of `source`, in its code and in its doc comments' examples, or where and why it was not read.
+ *
+ * @example readTry({ file: "Tab.atoms.ts", source: "try {\n  go()\n} catch {}" }).found // [{ line: 1, form: "catch", inExample: false }]
+ */
+export const readTry = (input: { readonly file: string; readonly source: string }): TryRead =>
+  readStatements({ ...input, find: { inTree: statementsIn, inScan: scanned } })

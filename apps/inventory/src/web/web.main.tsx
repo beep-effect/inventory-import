@@ -1,3 +1,4 @@
+import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import { StrictMode } from "react"
 import { createRoot } from "react-dom/client"
@@ -20,10 +21,11 @@ installTroubleSentences(modelSentences)
 // Traces and logs to a collector when the server says telemetry is on (@/lib/telemetry); off, one small request.
 void appRuntime.runPromise(startTelemetry)
 
-// The page, in its one atom registry (`Root`): this file makes none.
+// The page, in its one atom registry (`Root`): this file makes none. With no root there is nowhere to draw it: the
+// fault is logged as fatal, to the console and to the collector when telemetry is on.
 O.match(O.fromNullOr(document.getElementById("root")), {
   onNone: () => {
-    throw new Error("The page's root element is missing.")
+    void appRuntime.runPromise(Effect.logFatal("The page's root element is missing."))
   },
   onSome: (root) =>
     createRoot(root).render(
