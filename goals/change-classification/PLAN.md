@@ -12,13 +12,13 @@ and passing `bun run check`, and not yet seen on a run of CI. Benjamin said to b
 
 | # | Step | Returns | Waits on | Status |
 | --- | --- | --- | --- | --- |
-| 1 | The schema: `ChangeProfile` (the job, `documentsOnly`, `run`, the first file that decided it, the reason when everything runs), the documents table and the one always-run list, in `commands/Check/`; `check affects` and `check changed` read the shared list | closes `check changed`'s gap; nothing on CI yet | nothing | done ("Step 1" below) |
-| 2 | The pure classifier and `beep check profile <job> <base>`, each job's subjects in one table, the inputs a task reads outside its workspace counted as its own, with the tests in SPEC | the command every later step asks | step 1 | done ("Step 2" below) |
-| 3 | `beep check replay`: every merged pull request classified and compared with its run's job results; the table written below | the evidence; no skip is enforced before it reads 0 | step 2 | done ("Step 3" below) |
-| 4 | Documents only in `ci.yml`: `rest` runs the root laws alone, every other job skips its work | about 9 of 11 minutes on 14 of the last 60 pull requests | step 3 | built ("Step 4" below) |
-| 5 | Per-job relevance in `ci.yml`: `web`, `slow`, `prove`, `verify`, `fold`, `reason`; `two-reviewers` moves from `check affects` to `check profile` | the jobs a tooling-only or one-package change cannot reach | step 4 seen on CI | built ("Steps 5 and 6" below) |
-| 6 | `deploy.yml`'s preview and `fallow.yml`'s audit ask the profile and say why they skipped | a deploy and an audit on documents-only pull requests | step 4 seen on CI | built ("Steps 5 and 6" below) |
-| 7 | The acceptance runs (a `goals/` change, a `@inventory/ui` change, a tooling change, a change to the table, a red part), the documents, and ci-speed's pointer | the goal's closing note | steps 5 and 6 | the documents are written; the runs wait on the merges |
+| 1 | The schema: `ChangeProfile` (the job, `documentsOnly`, `run`, the first file that decided it, the reason when everything runs), the documents table and the one always-run list, in `commands/Check/`; `check affects` and `check changed` read the shared list | closes `check changed`'s gap; nothing on CI yet | nothing | done [notes](history/2026-11-29-status-notes.md) |
+| 2 | The pure classifier and `beep check profile <job> <base>`, each job's subjects in one table, the inputs a task reads outside its workspace counted as its own, with the tests in SPEC | the command every later step asks | step 1 | done [notes](history/2026-11-29-status-notes.md) |
+| 3 | `beep check replay`: every merged pull request classified and compared with its run's job results; the table written below | the evidence; no skip is enforced before it reads 0 | step 2 | done [notes](history/2026-11-29-status-notes.md) |
+| 4 | Documents only in `ci.yml`: `rest` runs the root laws alone, every other job skips its work | about 9 of 11 minutes on 14 of the last 60 pull requests | step 3 | doing [notes](history/2026-11-29-status-notes.md) |
+| 5 | Per-job relevance in `ci.yml`: `web`, `slow`, `prove`, `verify`, `fold`, `reason`; `two-reviewers` moves from `check affects` to `check profile` | the jobs a tooling-only or one-package change cannot reach | step 4 seen on CI | doing [notes](history/2026-11-29-status-notes.md) |
+| 6 | `deploy.yml`'s preview and `fallow.yml`'s audit ask the profile and say why they skipped | a deploy and an audit on documents-only pull requests | step 4 seen on CI | doing [notes](history/2026-11-29-status-notes.md) |
+| 7 | The acceptance runs (a `goals/` change, a `@inventory/ui` change, a tooling change, a change to the table, a red part), the documents, and ci-speed's pointer | the goal's closing note | steps 5 and 6 | doing [notes](history/2026-11-29-status-notes.md) |
 
 ## Blocker
 

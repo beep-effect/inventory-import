@@ -30,8 +30,9 @@ from its own branch (`idiom-rules/lane-<lane>`). Step 8 is on `idiom-rules/close
 | 6 | Lanes, one package each, for I2 read against I1 and for the 101 missing headers: catalog model, contract, host and web; review; ui (its own pieces, then the vendored components); foundation outside the hashed kit; ontology; client; usage; drivers; kernel; infra; patches; `apps/model`; `apps/inventory`; tooling last, since it holds the laws | volume pool, then agent | done |
 | 7 | Agents and hooks: `backend.md`, `frontend.md` and `domain.md` told the rules; the edit hook names a new break | agent | done |
 | 8 | Close: ledgers empty and deleted, `bun run check:full`, the messy sample seen on screen, the closing note | agent | done |
-| — | An I1 move that changes what a person sees, or a model's lock file | Benjamin | — |
-| — | Merging each pull request | Benjamin | — |
+
+Not steps, and Benjamin's throughout: an I1 move that changes what a person sees, or a model's lock file; merging each
+pull request.
 
 Step 3 comes before any sweep, so no count can rise while the sweep runs. Step 5 comes before step 6 so that a lane
 writing a missing header does not also convert one: after step 5, every header the ledger names is a missing one.
