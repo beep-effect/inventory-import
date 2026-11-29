@@ -30,7 +30,6 @@ import { ColumnMatch, MappingChoice, UnusedColumn } from "@inventory/catalog-con
 import { ItemFields } from "@inventory/catalog-contract/Item/Item.read"
 import { StagedHead } from "@inventory/catalog-contract/Staging/Staged.read"
 import { Suggestion } from "@inventory/catalog-contract/Suggestion/Suggestion.read"
-import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -43,8 +42,8 @@ import * as S from "effect/Schema"
 import { CurrentActor } from "../Actor/Actor.context.ts"
 import { Session } from "../Actor/Session.middleware.ts"
 import { Import } from "../Import/Import.aggregate.ts"
-import { ImportNotFound, NoImportThere, NotPermitted } from "../Import/Import.rejection.ts"
-import * as ImportState from "../Import/Import.state.ts"
+import { ImportNotFound, NotPermitted } from "../Import/Import.rejection.ts"
+import { mayRead, notThere, organizationOf } from "../Import/ImportReader.rules.ts"
 import { ColumnsAt, MatchingColumns } from "../Import/values/ColumnsAt.value.ts"
 import { ColumnsText } from "../Import/values/FieldColumns.value.ts"
 import { TakenBack } from "../Import/values/TakenBack.value.ts"
@@ -195,13 +194,6 @@ export class ImportReview extends Domain.Query(
   }
 ) {}
 
-/** What anybody outside the import's organization reads, and whoever names an import that was never staged. */
-const notThere = ImportNotFound.make({ reason: NoImportThere })
-
-/** The organization an import belongs to: none before a file was staged for it. */
-const organizationOf = (state: ImportState.State): O.Option<string> =>
-  ImportState.guards.Unstaged(state) ? O.none() : O.some(state.organizationId)
-
 const byMatching = Order.mapInput(Order.Number, (entry: MatchingColumns) => entry.matching)
 const readColumns = S.decodeOption(ColumnsText)
 
@@ -243,12 +235,7 @@ export const ImportReviewLive = ImportReview.toLayer(
     }): Effect.fn.Return<ImportReviewRead, ImportNotFound, CurrentActor> {
       const actor = yield* CurrentActor
       const life = yield* imports.get(Import.ref(importId))
-      if (!O.exists(organizationOf(life), (id) => id === actor.organizationId)) return yield* notThere
-      const stillIn = yield* sessions.memberNow({
-        id: MemberId.make(actor.memberId),
-        organizationId: OrganizationId.make(actor.organizationId)
-      })
-      if (O.isNone(stillIn)) return yield* notThere
+      if (!(yield* mayRead({ organization: organizationOf(life), actor, sessions }))) return yield* notThere
       const written = yield* store.read(importId)
       const facts = yield* store.facts(importId)
       const compared = yield* store.compared(importId)

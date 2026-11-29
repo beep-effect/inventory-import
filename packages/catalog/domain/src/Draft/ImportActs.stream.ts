@@ -6,10 +6,8 @@
  * @packageDocumentation
  */
 import * as Domain from "@alchemy.run/domain"
-import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import * as Effect from "effect/Effect"
-import * as O from "effect/Option"
 import { CurrentActor } from "../Actor/Actor.context.ts"
 import { Session } from "../Actor/Session.middleware.ts"
 import * as GroupDecided from "../Group/events/GroupDecided.event.ts"
@@ -22,6 +20,7 @@ import * as ImportReopened from "../Import/events/ImportReopened.event.ts"
 import * as ImportTakenBack from "../Import/events/ImportTakenBack.event.ts"
 import { Import } from "../Import/Import.aggregate.ts"
 import { NotPermitted } from "../Import/Import.rejection.ts"
+import { mayRead } from "../Import/ImportReader.rules.ts"
 import { DraftStore } from "./DraftStore.port.ts"
 
 /**
@@ -65,12 +64,7 @@ export const ImportActsLive = ImportActs.toLayer(
     return Effect.fn("ImportActs.validate")(function* (request): Effect.fn.Return<void, NotPermitted, CurrentActor> {
       const actor = yield* CurrentActor
       const organization = yield* drafts.organizationOf(request.key.id)
-      if (!O.exists(organization, (id) => id === actor.organizationId)) return yield* refused
-      const stillIn = yield* sessions.memberNow({
-        id: MemberId.make(actor.memberId),
-        organizationId: OrganizationId.make(actor.organizationId)
-      })
-      if (O.isNone(stillIn)) return yield* refused
+      if (!(yield* mayRead({ organization, actor, sessions }))) return yield* refused
     })
   })
 )
