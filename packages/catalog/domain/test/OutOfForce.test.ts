@@ -27,13 +27,14 @@ import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handl
 import {
   columnsAtOf,
   comparisonsChanged,
-  DecisionsMade,
   outOfForce,
   planMatch,
   takenBackAt,
   takenBackOfMatch
 } from "@inventory/catalog-domain/Import/Rematch.rules"
-import type { CompareAtMatch, GroupMade, OwnMade } from "@inventory/catalog-domain/Import/Rematch.rules"
+import type { CompareAtMatch } from "@inventory/catalog-domain/Import/Rematch.rules"
+import { DecisionsMade } from "@inventory/catalog-domain/Import/values/DecisionsMade.value"
+import type { GroupMade, OwnMade } from "@inventory/catalog-domain/Import/values/DecisionsMade.value"
 import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
 import { MatchingColumns, readAt } from "@inventory/catalog-domain/Import/values/ColumnsAt.value"
 import type { ColumnsAt } from "@inventory/catalog-domain/Import/values/ColumnsAt.value"
@@ -42,7 +43,7 @@ import * as ColumnMatched from "@inventory/catalog-domain/Import/events/ColumnMa
 import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
 import { matchColumns } from "@inventory/catalog-domain/Review/Mapping.rules"
 import { itemsOfRow } from "@inventory/catalog-domain/Review/Review.rules"
-import { Patch } from "@inventory/catalog-domain/Review/ReviewFold.rules"
+import { Patch } from "@inventory/catalog-domain/Review/values/Patch.value"
 import * as A from "effect/Array"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"

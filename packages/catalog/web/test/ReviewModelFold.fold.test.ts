@@ -45,7 +45,10 @@ import { Catalog, CatalogHandlers } from "@inventory/catalog-domain/Catalog.mode
 import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import * as ReviewFold from "@inventory/catalog-domain/Review/ReviewFold.rules"
+import { GroupPatches } from "@inventory/catalog-domain/Review/values/GroupPatches.value"
 import { GroupRows } from "@inventory/catalog-domain/Review/values/GroupRows.value"
+import { Part } from "@inventory/catalog-domain/Review/values/Part.value"
+import { Patch } from "@inventory/catalog-domain/Review/values/Patch.value"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import {
@@ -90,10 +93,8 @@ const reviewColumns: ReadonlyArray<ReviewColumn> = []
 // crosses with the two functions the Review step crosses with (`toServerDecisions`, `toRegionDecisions`), and two
 // decisions are the same when the server holds them as the same: a decision holds a field once, as accepted or as
 // undone, where the region can list a field under both.
-type Patch = ReviewFold.Patch
-type Part = ReviewFold.Part
 type GroupUnit = ReviewFold.GroupUnit
-const { Patch, GroupPatches, GroupUnit, Part } = ReviewFold
+const { GroupUnit } = ReviewFold
 const samePatch = S.toEquivalence(Patch)
 
 const undecided = ReviewDecision.make({})

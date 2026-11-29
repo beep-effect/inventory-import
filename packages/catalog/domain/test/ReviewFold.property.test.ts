@@ -17,14 +17,14 @@ import {
   coveredIn,
   fold,
   foldRow,
-  GroupPatches,
   GroupUnit,
   Instances,
   Own,
-  Part,
-  Patch,
   patchesOver
 } from "@inventory/catalog-domain/Review/ReviewFold.rules"
+import { GroupPatches } from "@inventory/catalog-domain/Review/values/GroupPatches.value"
+import { Part } from "@inventory/catalog-domain/Review/values/Part.value"
+import { Patch } from "@inventory/catalog-domain/Review/values/Patch.value"
 import { GroupRows } from "@inventory/catalog-domain/Review/values/GroupRows.value"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
