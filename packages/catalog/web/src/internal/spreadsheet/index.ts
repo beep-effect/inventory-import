@@ -1,6 +1,10 @@
-// The one door to the spreadsheet reader. Importing this costs the first page load nothing: the reader, @beep/csv
-// and @beep/xlsx are separate chunks fetched when a file is chosen. Import types from the domain, values from here.
-// The upload screen calls it inside a worker (packages/catalog/web/src/Upload.atoms.ts), so the read never holds up the page.
+/**
+ * The one door to the spreadsheet reader. Importing this costs the first page load nothing: the reader, @beep/csv
+ * and @beep/xlsx are separate chunks fetched when a file is chosen. Import types from the domain, values from here.
+ * The upload screen calls it inside a worker (packages/catalog/web/src/Upload.atoms.ts), so the read never holds up the page.
+ *
+ * @packageDocumentation
+ */
 import * as Effect from "effect/Effect"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import type { SpreadsheetTable } from "@inventory/catalog-model/values/SpreadsheetTable.value"

@@ -1,5 +1,9 @@
-// The pictures of the import a draft follows: one that arrives, one that closes the import, and letting go.
-// Its package's own: the events of `Draft.state.ts` (`draftEvents.ts`) follow a picture through it.
+/**
+ * The pictures of the import a draft follows: one that arrives, one that closes the import, and letting go.
+ * Its package's own: the events of `Draft.state.ts` (`draftEvents.ts`) follow a picture through it.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import * as Data from "effect/Data"
 import { dual, identity } from "effect/Function"

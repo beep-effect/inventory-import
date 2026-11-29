@@ -1,5 +1,9 @@
-// What each command does to the draft's test world: the one table `run` in `draftWorld.ts` plays.
-// Support code beside `draftWorld.ts`, which alone imports it for the tests.
+/**
+ * What each command does to the draft's test world: the one table `run` in `draftWorld.ts` plays.
+ * Support code beside `draftWorld.ts`, which alone imports it for the tests.
+ *
+ * @packageDocumentation
+ */
 import { expect } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"

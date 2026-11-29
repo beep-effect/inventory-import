@@ -1,5 +1,9 @@
-// The person's own presses on a draft: a row decided, a side of a line picked, kept decisions taken up.
-// Its package's own: the events of `Draft.state.ts` (`draftEvents.ts`) take a press through it.
+/**
+ * The person's own presses on a draft: a row decided, a side of a line picked, kept decisions taken up.
+ * Its package's own: the events of `Draft.state.ts` (`draftEvents.ts`) take a press through it.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import { dual, identity } from "effect/Function"
 import * as Eq from "effect/Equal"

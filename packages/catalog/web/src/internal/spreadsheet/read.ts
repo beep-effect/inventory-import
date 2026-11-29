@@ -1,5 +1,9 @@
-// Decides what a chosen file really is from its bytes, not its name, then hands it to the CSV or workbook reader.
-// Each reader is its own lazily loaded chunk, so choosing a CSV never downloads the workbook reader.
+/**
+ * Decides what a chosen file really is from its bytes, not its name, then hands it to the CSV or workbook reader.
+ * Each reader is its own lazily loaded chunk, so choosing a CSV never downloads the workbook reader.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"

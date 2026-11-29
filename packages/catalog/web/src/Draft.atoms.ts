@@ -1,13 +1,17 @@
-// Where one import's draft is held in the tab, and what of it this browser keeps: the machine's state
-// (`Draft.state.ts`), one per import; the member it belongs to; the person's waiting rows, kept under the key of
-// whoever decided them; and the question the browser asks before the page is left while rows wait. A file of its own so
-// that what removes an import can empty its draft and erase its kept rows without knowing how the Review step runs it.
-//
-// The one thing not to break: rows are kept, cleared and sent only under the member who decided them, whoever is signed
-// in when the server answers (a switch of organization, or someone else signing in on this page, can fall between the
-// two; Benjamin, 2026-11-20, G3); and under the tab that decided them ("Each tab keeps its own", G4): a tab keeps and
-// sends only its own, takes up rows only from a tab that is gone, and never writes over or erases another tab's entry.
-// Nothing here is a module-level variable a screen depends on: the tab, the owner and the counts are atoms.
+/**
+ * Where one import's draft is held in the tab, and what of it this browser keeps: the machine's state
+ * (`Draft.state.ts`), one per import; the member it belongs to; the person's waiting rows, kept under the key of
+ * whoever decided them; and the question the browser asks before the page is left while rows wait. A file of its own so
+ * that what removes an import can empty its draft and erase its kept rows without knowing how the Review step runs it.
+ *
+ * The one thing not to break: rows are kept, cleared and sent only under the member who decided them, whoever is signed
+ * in when the server answers (a switch of organization, or someone else signing in on this page, can fall between the
+ * two; Benjamin, 2026-11-20, G3); and under the tab that decided them ("Each tab keeps its own", G4): a tab keeps and
+ * sends only its own, takes up rows only from a tab that is gone, and never writes over or erases another tab's entry.
+ * Nothing here is a module-level variable a screen depends on: the tab, the owner and the counts are atoms.
+ *
+ * @packageDocumentation
+ */
 import { browserWindow, requestAvailable, storageText } from "@inventory/client/Storage"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"

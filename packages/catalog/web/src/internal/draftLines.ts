@@ -1,5 +1,9 @@
-// The lines of a draft: the one rule (`lined`) that draws every row's line after anything happens.
-// Its package's own: `step` in `Draft.state.ts` runs it after every event.
+/**
+ * The lines of a draft: the one rule (`lined`) that draws every row's line after anything happens.
+ * Its package's own: `step` in `Draft.state.ts` runs it after every event.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"

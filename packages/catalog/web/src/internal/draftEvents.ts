@@ -1,5 +1,9 @@
-// What each event does to a draft: the one table `step` in `Draft.state.ts` reads.
-// Its package's own: nothing but `Draft.state.ts` imports it.
+/**
+ * What each event does to a draft: the one table `step` in `Draft.state.ts` reads.
+ * Its package's own: nothing but `Draft.state.ts` imports it.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as Eq from "effect/Equal"

@@ -1,5 +1,9 @@
-// What a tab has to say of the person's unsaved decisions, as this browser keeps it, and in words. The one thing not to
-// break: every row is named, with the decision where it was let go and not only moved.
+/**
+ * What a tab has to say of the person's unsaved decisions, as this browser keeps it, and in words. The one thing not to
+ * break: every row is named, with the decision where it was let go and not only moved.
+ *
+ * @packageDocumentation
+ */
 import * as O from "effect/Option"
 import * as Effect from "effect/Effect"
 import { Named } from "../Draft.state.ts"

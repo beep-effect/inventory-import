@@ -1,8 +1,12 @@
-// The review's draft against a server and a network that answer in any order, as one world that commands are played in.
-// The server does what the real one does with a save: a row that waited is written only over what it names, a part made
-// before its column was matched again is not applied, and a closed import refuses. After every command the rules that a
-// wrong result would break are checked (`holds`): each decision the person made is on the server, waiting, a side of a
-// line, or named; and nothing somebody else decided is ever overwritten unasked.
+/**
+ * The review's draft against a server and a network that answer in any order, as one world that commands are played in.
+ * The server does what the real one does with a save: a row that waited is written only over what it names, a part made
+ * before its column was matched again is not applied, and a closed import refuses. After every command the rules that a
+ * wrong result would break are checked (`holds`): each decision the person made is on the server, waiting, a side of a
+ * line, or named; and nothing somebody else decided is ever overwritten unasked.
+ *
+ * @packageDocumentation
+ */
 import { expect } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"

@@ -1,5 +1,9 @@
-// A draft's confirm: what is sent with it, and what holds it back until a newer picture is read.
-// Its package's own: the events of `Draft.state.ts` (`draftEvents.ts`) confirm through it.
+/**
+ * A draft's confirm: what is sent with it, and what holds it back until a newer picture is read.
+ * Its package's own: the events of `Draft.state.ts` (`draftEvents.ts`) confirm through it.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"

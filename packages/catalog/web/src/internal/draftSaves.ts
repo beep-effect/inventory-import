@@ -1,5 +1,9 @@
-// A draft's saves: what is sent, and what each answer of the server does to the rows that were out.
-// Its package's own: the events of `Draft.state.ts` (`draftEvents.ts`) send and answer through it.
+/**
+ * A draft's saves: what is sent, and what each answer of the server does to the rows that were out.
+ * Its package's own: the events of `Draft.state.ts` (`draftEvents.ts`) send and answer through it.
+ *
+ * @packageDocumentation
+ */
 import * as A from "effect/Array"
 import * as Data from "effect/Data"
 import { dual, identity } from "effect/Function"
