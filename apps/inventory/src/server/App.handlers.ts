@@ -15,7 +15,6 @@ import type * as HttpApiGroup from "effect/http-api/HttpApiGroup"
 
 import { OpenRouter } from "@beep/openrouter/OpenRouter"
 
-import type { AuditTrailStore } from "@inventory/access-domain/Activity/AuditTrailStore.port"
 import { activityCount, activityEndpoints, identityEndpoints, peopleEndpoints } from "@inventory/access-host/Http"
 import type { AiUnavailable } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
 import { assistantEndpoints, importsEndpoints, itemsEndpoints } from "@inventory/catalog-host/Http"
@@ -35,48 +34,53 @@ type Implemented<Group extends HttpApiGroup.Constraint> = HttpApiBuilder.Handler
   keyof Group["endpoints"]
 >
 
+/** What each endpoint of the system group does: the app's own, so it is built here. */
+const systemEndpoints = Effect.gen(function* () {
+  const openRouter = yield* OpenRouter
+  const allowance = yield* ModelAllowanceGateway
+  const countActivity = yield* activityCount
+  const status = Effect.fn("system.status")(function* (): Effect.fn.Return<SystemStatus, never, CurrentActor> {
+    const count = yield* countActivity()
+    return SystemStatus.make({ database: { ok: true, activityCount: count }, ai: aiStatusOf(openRouter.status) })
+  })
+  const checkAi = Effect.fn("system.checkAi")(function* (): Effect.fn.Return<
+    AiCheck,
+    AiUnavailable | Forbidden | ModelCallsUsedUp,
+    CurrentActor
+  > {
+    // It spends the key: an editor or above, like any write, and one of the day's model calls.
+    yield* requireRole("editor")
+    if (modelIsOn(openRouter.status)) {
+      const call = yield* allowance.take("check")
+      if (call.kind === "usedUp") return yield* ModelCallsUsedUp.make({ reason: call.reason })
+    }
+    const started = yield* Clock.currentTimeMillis
+    const answer = yield* askModel(openRouter, {
+      name: "greeting",
+      prompt: "Reply with a five-word greeting.",
+      schema: S.Struct({ greeting: S.String })
+    })
+    const finished = yield* Clock.currentTimeMillis
+    return AiCheck.make({
+      model: answer.answeredBy.model,
+      reply: answer.value.greeting,
+      millis: Number(finished - started),
+      answeredBy: answer.answeredBy
+    })
+  })
+  return { status, checkAi }
+})
+
 const SystemHandlers = HttpApiBuilder.group(
   Api,
   "system",
   Effect.fn(function* (handlers): Effect.fn.Return<
     Implemented<(typeof Api.groups)["system"]>,
     never,
-    AuditTrailStore | OpenRouter | ModelAllowanceGateway
+    Effect.Services<typeof systemEndpoints>
   > {
-    const openRouter = yield* OpenRouter
-    const allowance = yield* ModelAllowanceGateway
-    const countActivity = yield* activityCount
-    return handlers.handleAll({
-      status: Effect.fn("system.status")(function* (): Effect.fn.Return<SystemStatus, never, CurrentActor> {
-        const count = yield* countActivity()
-        return SystemStatus.make({ database: { ok: true, activityCount: count }, ai: aiStatusOf(openRouter.status) })
-      }),
-      checkAi: Effect.fn("system.checkAi")(function* (): Effect.fn.Return<
-        AiCheck,
-        AiUnavailable | Forbidden | ModelCallsUsedUp,
-        CurrentActor
-      > {
-        // It spends the key: an editor or above, like any write, and one of the day's model calls.
-        yield* requireRole("editor")
-        if (modelIsOn(openRouter.status)) {
-          const call = yield* allowance.take("check")
-          if (call.kind === "usedUp") return yield* ModelCallsUsedUp.make({ reason: call.reason })
-        }
-        const started = yield* Clock.currentTimeMillis
-        const answer = yield* askModel(openRouter, {
-          name: "greeting",
-          prompt: "Reply with a five-word greeting.",
-          schema: S.Struct({ greeting: S.String })
-        })
-        const finished = yield* Clock.currentTimeMillis
-        return AiCheck.make({
-          model: answer.answeredBy.model,
-          reply: answer.value.greeting,
-          millis: Number(finished - started),
-          answeredBy: answer.answeredBy
-        })
-      })
-    })
+    const endpoints = yield* systemEndpoints
+    return handlers.handleAll(endpoints)
   })
 )
 

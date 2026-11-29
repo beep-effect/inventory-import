@@ -20,12 +20,9 @@ import { parseSync } from "oxc-parser"
 import type { Unread } from "./budget.ts"
 import { parseFailure, unreadable } from "./budget.ts"
 import { linesOf } from "./lines.ts"
+import type { Node } from "./tryCode.ts"
+import { isNode } from "./tryCode.ts"
 
-/** A node of the syntax tree. */
-type Node = Readonly<Record<string, unknown>> & { readonly type: string; readonly start: number; readonly end: number }
-
-const isNode = (value: unknown): value is Node =>
-  P.isObject(value) && P.isString(value["type"]) && P.isNumber(value["start"]) && P.isNumber(value["end"])
 const nodeAt = (node: Node, key: string): O.Option<Node> => O.liftPredicate(node[key], isNode)
 const nodesAt = (node: Node, key: string): ReadonlyArray<Node> => {
   const value = node[key]
