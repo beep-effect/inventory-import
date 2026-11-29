@@ -24,7 +24,7 @@ import * as Path from "effect/Path"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
-import { CloudflareId } from "./InfraSetup.rules.ts"
+import { CloudflareId } from "./InfraSetup.task.ts"
 import { Workstation } from "./Workstation.service.ts"
 
 const $I = $RepoCliId.create("commands/Infra/DatabaseDump.rules")

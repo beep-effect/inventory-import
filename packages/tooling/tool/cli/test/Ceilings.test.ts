@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
-import { ceilings, ceilingsSentence } from "../src/commands/Quality/Ceilings.rules.ts"
+import { ceilings, ceilingsSentence } from "../src/commands/Quality/Ceilings.check.ts"
 import { render } from "../src/Report.schema.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 

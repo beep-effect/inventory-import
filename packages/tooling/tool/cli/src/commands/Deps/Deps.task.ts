@@ -41,8 +41,8 @@ import { err, Line, out } from "../../Report.schema.ts"
 import { decodeJsonc, fits, type Found, lineAt, objectOf, stringsIn } from "../../Sync.rules.ts"
 import { Drift, type Mode, Plan, settle, type SyncFinding, syncSentence } from "../../Sync.schema.ts"
 import { patchesFolder } from "../Patches/Patches.schema.ts"
-import { headerOf, isKeptFile, readPatches } from "../Patches/PatchesRead.rules.ts"
-import { versionSyncPlan } from "../VersionSync/VersionSync.rules.ts"
+import { headerOf, isKeptFile, readPatches } from "../Patches/PatchesRead.task.ts"
+import { versionSyncPlan } from "../VersionSync/VersionSync.task.ts"
 
 const $I = $RepoCliId.create("commands/Deps/Deps.rules")
 

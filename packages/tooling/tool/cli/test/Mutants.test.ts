@@ -18,7 +18,7 @@ import {
   mutants,
   type MutantsFlags,
   mutantsSentence
-} from "../src/commands/Mutants/Mutants.rules.ts"
+} from "../src/commands/Mutants/Mutants.task.ts"
 import {
   Mutant,
   MutantKey,

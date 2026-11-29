@@ -7,8 +7,8 @@ import * as Effect from "effect/Effect"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 import { emit } from "../../Report.schema.ts"
-import { vendorCheck, vendorCheckSentence } from "./VendorCheck.rules.ts"
-import { vendorSync, vendorSyncSentence } from "./VendorSync.rules.ts"
+import { vendorCheck, vendorCheckSentence } from "./VendorCheck.check.ts"
+import { vendorSync, vendorSyncSentence } from "./VendorSync.task.ts"
 
 const source = Flag.Directory("source").pipe(
   Flag.withDescription("A beep-effect checkout: every recorded source hash is also compared with it"),

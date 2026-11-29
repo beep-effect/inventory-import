@@ -9,7 +9,7 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { CheckFinding, CheckRunFailed } from "./CheckSummary.schema.ts"
-import { checkRuns, checkSentence, checkSummary } from "./CheckSummary.rules.ts"
+import { checkRuns, checkSentence, checkSummary } from "./CheckSummary.task.ts"
 
 /** Runs turbo, retaining exactly its exit code even when the summary cannot be read. */
 export const checkRun = Effect.fn("Check.run")(function* (args: ReadonlyArray<string>) {

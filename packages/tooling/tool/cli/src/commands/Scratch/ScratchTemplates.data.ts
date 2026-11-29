@@ -392,7 +392,7 @@ const verify = (slug: string): ReadonlyArray<TemplateFile> => {
 
 /**
  * The files of a new experiment, by its template. `verify` is written only once the prover's package is pinned in
- * the repository (`Scratch.rules.ts` refuses it with a sentence until then).
+ * the repository (`Scratch.task.ts` refuses it with a sentence until then).
  *
  * @category rules
  */

@@ -6,9 +6,9 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
-import { OkfFinding, okfSentence } from "../src/commands/Docs/Okf.rules.ts"
-import { BoundariesFinding, boundariesSentence } from "../src/commands/Laws/Boundaries.rules.ts"
-import { DeprecatedApisFinding, deprecatedApisSentence } from "../src/commands/Laws/DeprecatedApis.rules.ts"
+import { OkfFinding, okfSentence } from "../src/commands/Docs/Okf.check.ts"
+import { BoundariesFinding, boundariesSentence } from "../src/commands/Laws/Boundaries.check.ts"
+import { DeprecatedApisFinding, deprecatedApisSentence } from "../src/commands/Laws/DeprecatedApis.check.ts"
 import {
   EffectImportsFinding,
   effectImportsSentence,
@@ -17,13 +17,13 @@ import {
   leftSentence,
   RepairLeft
 } from "../src/commands/Laws/EffectImports.schema.ts"
-import { ExportsFinding, exportsSentence } from "../src/commands/Laws/Exports.rules.ts"
-import { KeysFinding, keysSentence } from "../src/commands/Laws/Keys.rules.ts"
-import { ScreensFinding, screensSentence } from "../src/commands/Laws/Screens.rules.ts"
-import { CeilingsFinding, ceilingsSentence } from "../src/commands/Quality/Ceilings.rules.ts"
-import { StrictFinding, strictSentence } from "../src/commands/Quality/Strict.rules.ts"
-import { VendorCheckFinding, vendorCheckSentence } from "../src/commands/Vendor/VendorCheck.rules.ts"
-import { VendorSyncFinding, vendorSyncSentence } from "../src/commands/Vendor/VendorSync.rules.ts"
+import { ExportsFinding, exportsSentence } from "../src/commands/Laws/Exports.check.ts"
+import { KeysFinding, keysSentence } from "../src/commands/Laws/Keys.check.ts"
+import { ScreensFinding, screensSentence } from "../src/commands/Laws/Screens.check.ts"
+import { CeilingsFinding, ceilingsSentence } from "../src/commands/Quality/Ceilings.check.ts"
+import { StrictFinding, strictSentence } from "../src/commands/Quality/Strict.check.ts"
+import { VendorCheckFinding, vendorCheckSentence } from "../src/commands/Vendor/VendorCheck.check.ts"
+import { VendorSyncFinding, vendorSyncSentence } from "../src/commands/Vendor/VendorSync.task.ts"
 import type { Line } from "../src/Report.schema.ts"
 
 type Rows<F extends { readonly _tag: string }> = {

@@ -39,7 +39,7 @@ import {
   readPatches,
   resolutionsOf,
   unpack
-} from "./PatchesRead.rules.ts"
+} from "./PatchesRead.task.ts"
 
 const $I = $RepoCliId.create("commands/Patches/PatchesCheck.rules")
 

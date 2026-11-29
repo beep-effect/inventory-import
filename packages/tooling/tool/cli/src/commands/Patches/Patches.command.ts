@@ -7,11 +7,11 @@
 import * as Effect from "effect/Effect"
 import * as Command from "effect/cli/Command"
 import { emit } from "../../Report.schema.ts"
-import { patchesBuild, patchesBuildSentence } from "./PatchesBuild.rules.ts"
-import { patchesCarry, patchesCarrySentence } from "./PatchesCarry.rules.ts"
-import { patchesCheck, patchesCheckSentence } from "./PatchesCheck.rules.ts"
-import { patchesInstalled, patchesInstalledSentence } from "./PatchesInstalled.rules.ts"
-import { patchesProve, patchesProveSentence } from "./PatchesProve.rules.ts"
+import { patchesBuild, patchesBuildSentence } from "./PatchesBuild.task.ts"
+import { patchesCarry, patchesCarrySentence } from "./PatchesCarry.task.ts"
+import { patchesCheck, patchesCheckSentence } from "./PatchesCheck.check.ts"
+import { patchesInstalled, patchesInstalledSentence } from "./PatchesInstalled.check.ts"
+import { patchesProve, patchesProveSentence } from "./PatchesProve.task.ts"
 
 /** `patches check`: every patch has its header and test, is for what is installed, applies, and is installed. */
 export const patchesCheckCommand = Command.make("check", {}, () =>

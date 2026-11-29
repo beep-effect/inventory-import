@@ -10,7 +10,7 @@ import * as Str from "effect/String"
 import { pipe } from "effect/Function"
 import { checkRun } from "../src/commands/Check/Check.command.ts"
 import { Repo } from "../src/Repo.service.ts"
-import { checkSummary, checkSentence } from "../src/commands/Check/CheckSummary.rules.ts"
+import { checkSummary, checkSentence } from "../src/commands/Check/CheckSummary.task.ts"
 import { CheckFinding, TurboLogLine } from "../src/commands/Check/CheckSummary.schema.ts"
 import { inTree, json } from "./support/tree.ts"
 

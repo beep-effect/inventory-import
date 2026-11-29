@@ -8,7 +8,7 @@ import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 import { emit } from "../../Report.schema.ts"
 import { modeOf, syncSentence } from "../../Sync.schema.ts"
-import { versionSync } from "./VersionSync.rules.ts"
+import { versionSync } from "./VersionSync.task.ts"
 
 const write = Flag.Boolean("write").pipe(
   Flag.withDescription("Rewrite every place that differs from its source"),

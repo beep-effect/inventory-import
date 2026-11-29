@@ -7,7 +7,7 @@ import * as Effect from "effect/Effect"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 import { emit } from "../../Report.schema.ts"
-import { bun, depsSentence, depsUpdate } from "./Deps.rules.ts"
+import { bun, depsSentence, depsUpdate } from "./Deps.task.ts"
 
 const dryRun = Flag.Boolean("dry-run").pipe(
   Flag.withDescription("Say what would move and what is held, and write nothing"),

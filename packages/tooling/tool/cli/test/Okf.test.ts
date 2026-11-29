@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
-import { okf, okfSentence } from "../src/commands/Docs/Okf.rules.ts"
+import { okf, okfSentence } from "../src/commands/Docs/Okf.check.ts"
 import { render } from "../src/Report.schema.ts"
 import { inTree, printed } from "./support/tree.ts"
 

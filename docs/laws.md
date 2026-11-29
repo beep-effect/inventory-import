@@ -44,7 +44,7 @@ profile, its copied tests included, with no override.
   (`{ size = "sm" }`), never with `??` in the body. A strict `=== undefined` or `!== undefined`
   comparison on that component's own props in `.tsx` may distinguish omission from explicit null; `Option` is for data that came through a schema. And a cell of a
   file the person reviews keeps its reader: its trim or change of case is a proposal shown as before and after, so
-  code that reads a cell lives in a file the law names (`exemptions` in `Laws/Defaults.rules.ts`, each with its
+  code that reads a cell lives in a file the law names (`exemptions` in `Laws/Defaults.check.ts`, each with its
   kinds and its reason) and nowhere else. Adding a file to that list is Benjamin's decision.
   `bun run check` counts them in every src and test folder against `defaults-baseline.json` (`defaults:check`): a file
   may hold what the baseline names for it and no more, a file it does not name holds none, and the numbers only fall

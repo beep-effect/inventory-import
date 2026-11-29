@@ -131,7 +131,7 @@ real versions for the same reason: the command keeps them true.
 - Pairs that the registry and `deps:lint` already hold together (`react` and `react-dom`, `tailwindcss` and its Vite
   plugin), and values that are not versions: the model's name, ports, the ceilings' sum.
 
-To add a place, add its pattern beside its source in `VersionSync.rules.ts` and its file to the task's `inputs` in
+To add a place, add its pattern beside its source in `VersionSync.task.ts` and its file to the task's `inputs` in
 `turbo.json`.
 
 ## Configuration that follows from the workspaces: `config-sync`

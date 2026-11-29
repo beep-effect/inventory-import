@@ -22,7 +22,7 @@ import {
   scratchCheck,
   scratchNew,
   scratchSentence
-} from "../src/commands/Scratch/Scratch.rules.ts"
+} from "../src/commands/Scratch/Scratch.task.ts"
 import { diagnosticDirective } from "../src/commands/Scratch/ScratchTemplates.data.ts"
 import { render } from "../src/Report.schema.ts"
 import { Repo } from "../src/Repo.service.ts"

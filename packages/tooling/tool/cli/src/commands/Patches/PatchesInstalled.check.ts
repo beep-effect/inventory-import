@@ -19,7 +19,7 @@ import * as S from "effect/Schema"
 import { Repo } from "../../Repo.service.ts"
 import { err, type Line, out } from "../../Report.schema.ts"
 import { PatchedManifest } from "./Patches.schema.ts"
-import { holdsPatches } from "./PatchesRead.rules.ts"
+import { holdsPatches } from "./PatchesRead.task.ts"
 
 const $I = $RepoCliId.create("commands/Patches/PatchesInstalled.rules")
 

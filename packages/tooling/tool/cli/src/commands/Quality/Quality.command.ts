@@ -8,8 +8,8 @@ import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 import { emit } from "../../Report.schema.ts"
-import { ceilings, ceilingsSentence } from "./Ceilings.rules.ts"
-import { strict, strictSentence } from "./Strict.rules.ts"
+import { ceilings, ceilingsSentence } from "./Ceilings.check.ts"
+import { strict, strictSentence } from "./Strict.check.ts"
 
 /** `quality ceilings`: the packages' recorded ceilings add up to at most the cap. */
 export const ceilingsCommand = Command.make("ceilings", {}, () =>

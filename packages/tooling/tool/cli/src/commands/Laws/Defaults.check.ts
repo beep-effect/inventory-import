@@ -714,7 +714,7 @@ export const defaults = Effect.fn("Defaults.defaults")(function* (
     : A.map(
         A.filter(exempt, (one) => !A.contains(files, one.file)),
         (one) =>
-          `${one.file}  is named in the law's exemptions but is not a file the law reads: take it off the list (Defaults.rules.ts)`
+          `${one.file}  is named in the law's exemptions but is not a file the law reads: take it off the list (Defaults.check.ts)`
       )
   const read = yield* Effect.forEach(
     files,

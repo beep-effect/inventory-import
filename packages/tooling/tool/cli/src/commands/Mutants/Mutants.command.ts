@@ -1,6 +1,6 @@
 /**
  * `mutants <package>`: a model package's mutants, each one change to its source that its proof or its stories must
- * notice, run in copies of the package (`Mutants.rules.ts`; the catalog's `packages/catalog/model/mutants/README.md`).
+ * notice, run in copies of the package (`Mutants.task.ts`; the catalog's `packages/catalog/model/mutants/README.md`).
  *
  * @packageDocumentation
  */
@@ -10,7 +10,7 @@ import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 import { emit } from "../../Report.schema.ts"
-import { mutants, mutantsSentence, type MutantsFinding } from "./Mutants.rules.ts"
+import { mutants, mutantsSentence, type MutantsFinding } from "./Mutants.task.ts"
 
 const folder = Argument.String("package").pipe(
   Argument.withDescription("The model package's folder, from where the command is run: packages/catalog/model, or .")
