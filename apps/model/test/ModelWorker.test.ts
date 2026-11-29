@@ -1,14 +1,18 @@
-// The model Worker's wiring with no deploy: the usage model hosted on the memory host behind the Worker's own `fetch`,
-// and its two Apis called over HTTP through that `fetch`, as the site's Worker will call them over the service
-// binding. What it holds: `TakeCall` is taken at the server prefix only, a member's read answers at the member prefix,
-// a path that names neither is a 404 (each behind a test session, on the usage model as the Worker hosts it); the
-// Worker's own composition (`workerOn`, which the Worker runs on Durable Objects and this test on `Domain.InMemory`),
-// on the Worker's own session lookup (`sessionsOver`) over its own Better Auth, acts as the member whose cookie the
-// site's Worker forwards, role included (a viewer's check is refused `NotPermitted`), and lets nobody else in; and the
-// Worker's address props keep it off `workers.dev` and off the site's port. What it does not hold: the Durable Objects
-// host, the D1 database (the sign-in store and the member directory are in memory here), the bindings the stack hands
-// the Worker and `alchemy dev`, all of which the harness test beside the stack test holds (`apps/inventory/test/stack`;
-// Benjamin, 2026-11-26, "Beside the stack test"), and the site's Worker forwarding the cookie, which is not built yet.
+/**
+ * The model Worker's wiring with no deploy: the usage model hosted on the memory host behind the Worker's own `fetch`,
+ * and its two Apis called over HTTP through that `fetch`, as the site's Worker will call them over the service
+ * binding. What it holds: `TakeCall` is taken at the server prefix only, a member's read answers at the member prefix,
+ * a path that names neither is a 404 (each behind a test session, on the usage model as the Worker hosts it); the
+ * Worker's own composition (`workerOn`, which the Worker runs on Durable Objects and this test on `Domain.InMemory`),
+ * on the Worker's own session lookup (`sessionsOver`) over its own Better Auth, acts as the member whose cookie the
+ * site's Worker forwards, role included (a viewer's check is refused `NotPermitted`), and lets nobody else in; and the
+ * Worker's address props keep it off `workers.dev` and off the site's port. What it does not hold: the Durable Objects
+ * host, the D1 database (the sign-in store and the member directory are in memory here), the bindings the stack hands
+ * the Worker and `alchemy dev`, all of which the harness test beside the stack test holds (`apps/inventory/test/stack`;
+ * Benjamin, 2026-11-26, "Beside the stack test"), and the site's Worker forwarding the cookie, which is not built yet.
+ *
+ * @packageDocumentation
+ */
 import { Memory } from "@alchemy.run/better-auth/Memory"
 import * as Domain from "@alchemy.run/domain"
 import { describe, expect, it, layer } from "@effect/vitest"

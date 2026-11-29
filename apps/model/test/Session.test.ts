@@ -1,9 +1,13 @@
-// The usage model's `Session` on the one session lookup (access-01, access-02): the verdict's end is the call's expiry,
-// so a pushed read is judged again within a minute at most and never past the session's end, and a refusal is the
-// lookup's own. What it holds: the expiry a live read is given, and that a command, which has none, is judged all the
-// same; the actor a call is run as is the verdict's member, role included; its spans and log lines carry ids and the
-// role only; and a refused call runs nothing. What it does not hold: the socket a live read is pushed over (the
-// Durable Objects host closes it at that expiry), which runs only on a deploy or under `alchemy dev`.
+/**
+ * The usage model's `Session` on the one session lookup (access-01, access-02): the verdict's end is the call's expiry,
+ * so a pushed read is judged again within a minute at most and never past the session's end, and a refusal is the
+ * lookup's own. What it holds: the expiry a live read is given, and that a command, which has none, is judged all the
+ * same; the actor a call is run as is the verdict's member, role included; its spans and log lines carry ids and the
+ * role only; and a refused call runs nothing. What it does not hold: the socket a live read is pushed over (the
+ * Durable Objects host closes it at that expiry), which runs only on a deploy or under `alchemy dev`.
+ *
+ * @packageDocumentation
+ */
 import { CurrentExpiry, type Expiry } from "@alchemy.run/domain/RequestContext"
 import { describe, expect, it } from "@effect/vitest"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
