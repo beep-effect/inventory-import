@@ -47,7 +47,7 @@ import { TableSearch } from "@inventory/ui/TableSearch"
 import { catalogKeys } from "./Catalog.data.ts"
 import { maxSearch, maxSearchWords } from "@inventory/catalog-contract/Item/values/ItemSearchText.value"
 import { operatorsFor } from "@inventory/catalog-contract/Assistant/View.read"
-import type { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
+import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
 import type { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values/ColumnCatalog.value"
 import { wordsLeftOut } from "@inventory/catalog-model/Item/ItemSearch.rules"
 // The sort and filter menus carry a calendar, a date library and drag-and-drop for reordering: more code than the
@@ -189,15 +189,19 @@ const catalogColumn = (
     readonly filterable: boolean
     readonly values: ReadonlyArray<string>
   }
-): CatalogColumn => ({
-  id,
-  label,
-  type,
-  sortable: options.sortable,
-  hideable: options.hideable,
-  operators: options.filterable ? operatorsFor[type] : [],
-  values: options.values
-})
+): CatalogColumn =>
+  CatalogColumn.make(
+    {
+      id,
+      label,
+      type,
+      sortable: options.sortable,
+      hideable: options.hideable,
+      operators: options.filterable ? operatorsFor[type] : [],
+      values: options.values
+    },
+    { disableChecks: true }
+  )
 type Listed = O.Option<ReadonlyArray<{ readonly value: string }>>
 const valuesOf = (listed: Listed) =>
   A.take(

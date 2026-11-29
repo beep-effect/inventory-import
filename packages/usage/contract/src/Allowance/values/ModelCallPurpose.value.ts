@@ -35,3 +35,7 @@ export const ModelCallPurpose = LiteralKit(["view", "check", "suggest"]).pipe(
  * @category models
  */
 export type ModelCallPurpose = typeof ModelCallPurpose.Type
+/** `ModelCallPurpose` as it is written and sent. */
+export declare namespace ModelCallPurpose {
+  export type Encoded = "view" | "check" | "suggest"
+}

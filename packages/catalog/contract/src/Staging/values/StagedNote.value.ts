@@ -3,25 +3,34 @@ import * as S from "effect/Schema"
 import { maxRowNumber, RowNumber } from "../../values/RowNumber.value.ts"
 
 /** Something the reader did, skipped or noticed, as the sentence it wrote. */
-export const StagedNote = S.Struct({
-  kind: S.String.check(S.isPattern(/^[a-z][A-Za-z0-9]{0,39}$/)).annotateKey({
-    description:
-      "What kind of note it is, as the reader names it: one word in camel case (blankRows). Not a closed list, so a note a later reader writes still stages",
-    examples: ["blankRows"]
-  }),
-  level: S.Literals(["info", "warning"]).annotateKey({ description: "warning: something the person should look at" }),
-  message: S.String.check(S.isMinLength(1), S.isMaxLength(4000)).annotateKey({
-    description: "The sentence the reader wrote: never empty"
-  }),
-  // A note names rows of the file, not only rows of data: blank rows, a second table, a merge down the sheet. Each is
-  // named once, so the list is never longer than a file can number rows, however few of them are data.
-  rows: S.Array(RowNumber).check(S.isMaxLength(maxRowNumber)).annotateKey({
-    description:
-      "The rows of the file it is about, each once, as Excel numbers them, data or not; empty when it is about the whole file"
+export class StagedNote extends S.Opaque<StagedNote, { readonly brand: unique symbol }>()(
+  S.Struct({
+    kind: S.String.check(S.isPattern(/^[a-z][A-Za-z0-9]{0,39}$/)).annotateKey({
+      description:
+        "What kind of note it is, as the reader names it: one word in camel case (blankRows). Not a closed list, so a note a later reader writes still stages",
+      examples: ["blankRows"]
+    }),
+    level: S.Literals(["info", "warning"]).annotateKey({ description: "warning: something the person should look at" }),
+    message: S.String.check(S.isMinLength(1), S.isMaxLength(4000)).annotateKey({
+      description: "The sentence the reader wrote: never empty"
+    }),
+    // A note names rows of the file, not only rows of data: blank rows, a second table, a merge down the sheet. Each is
+    // named once, so the list is never longer than a file can number rows, however few of them are data.
+    rows: S.Array(RowNumber).check(S.isMaxLength(maxRowNumber)).annotateKey({
+      description:
+        "The rows of the file it is about, each once, as Excel numbers them, data or not; empty when it is about the whole file"
+    })
+  }).annotate({
+    identifier: "StagedNote",
+    description: "Something the reader did, skipped or noticed, as the sentence it wrote"
   })
-}).annotate({
-  identifier: "StagedNote",
-  description: "Something the reader did, skipped or noticed, as the sentence it wrote"
-})
-/** The decoded value of `StagedNote`: something the reader did, skipped or noticed, as the sentence it wrote. */
-export type StagedNote = typeof StagedNote.Type
+) {}
+/** `StagedNote` as it is written and sent. */
+export declare namespace StagedNote {
+  export interface Encoded {
+    readonly kind: string
+    readonly level: "info" | "warning"
+    readonly message: string
+    readonly rows: ReadonlyArray<RowNumber.Encoded>
+  }
+}

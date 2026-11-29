@@ -1,3 +1,5 @@
+import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
+import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import { assertTrue } from "@effect/vitest/utils"
 // Rows of a save that waited, on the real handlers and SQL, a fresh D1 for each rule (Benjamin, 2026-11-20: "Hold it,
 // show both, ask"): such a row is written only while what is stored of it is one of the decisions the sender knows the
@@ -36,11 +38,11 @@ const tableOf = (fileName: string, lines: ReadonlyArray<Line>): StagedTable => (
   kind: "csv",
   sheet: O.none(),
   headerRowNumber: 1,
-  columns: A.map(A.zip(headings, letters), ([label, letter], index) => ({ index, letter, label })),
+  columns: A.map(A.zip(headings, letters), ([label, letter], index) => StagedColumn.make({ index, letter, label })),
   notes: [],
   rows: A.map(lines, (line, index) => ({
     rowNumber: index + 2,
-    cells: A.map(headings, (heading) => ({ text: line[heading], shown: O.none() }))
+    cells: A.map(headings, (heading) => StagedCell.make({ text: line[heading], shown: O.none() }))
   }))
 })
 const item = {

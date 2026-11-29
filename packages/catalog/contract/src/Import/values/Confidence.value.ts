@@ -7,3 +7,7 @@ export const Confidence = S.Literals(["high", "medium", "low"]).annotate({
 })
 /** The decoded value of `Confidence`: how sure a proposal's source is, in a word. */
 export type Confidence = typeof Confidence.Type
+/** `Confidence` as it is written and sent. */
+export declare namespace Confidence {
+  export type Encoded = "high" | "medium" | "low"
+}

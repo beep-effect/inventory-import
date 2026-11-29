@@ -1,3 +1,4 @@
+import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
 import { dual, pipe } from "effect/Function"
 import { assertTrue } from "@effect/vitest/utils"
 // The catalog's endpoints over its in-memory twins: what the screens rely on, with no SQL and no HTTP. The same
@@ -310,8 +311,16 @@ describe("suggestions, over the twins", () => {
 })
 
 const columns: ColumnCatalog = [
-  { id: "name", label: "Name", type: "text", sortable: true, hideable: false, operators: ["iLike"], values: [] },
-  {
+  CatalogColumn.make({
+    id: "name",
+    label: "Name",
+    type: "text",
+    sortable: true,
+    hideable: false,
+    operators: ["iLike"],
+    values: []
+  }),
+  CatalogColumn.make({
     id: "unit",
     label: "Unit",
     type: "select",
@@ -319,7 +328,7 @@ const columns: ColumnCatalog = [
     hideable: true,
     operators: ["inArray"],
     values: ["EA", "KG"]
-  }
+  })
 ]
 const request = (prompt: string) => ({ payload: { prompt, table: "Items", columns, searchable: false } })
 

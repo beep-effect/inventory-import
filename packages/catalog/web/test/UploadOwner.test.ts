@@ -1,3 +1,4 @@
+import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 import { uploadDiscard } from "@inventory/catalog-contract/Staging/Upload.payload"
 import * as MutableRef from "effect/MutableRef"
 import { assertTrue } from "@effect/vitest/utils"
@@ -80,7 +81,7 @@ const head = {
   kind: "csv",
   headerRowNumber: 1,
   sheet: null,
-  columns: [{ index: 0, letter: "A", label: "SKU" }],
+  columns: [StagedColumn.make({ index: 0, letter: "A", label: "SKU" })],
   notes: []
 } satisfies PlainHead
 

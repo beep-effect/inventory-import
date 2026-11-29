@@ -1,3 +1,4 @@
+import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 import { assertTrue } from "@effect/vitest/utils"
 // D1 binds at most 100 values to a statement, and a file may have 50,000 rows (`maxStagedRows`). A save, a match and a
 // confirm check, inside their own batch, everything the judgement of a Replace across a re-match read: every SKU of the
@@ -95,7 +96,7 @@ const head: StagedHead = {
   kind: "csv",
   sheet: O.none(),
   headerRowNumber: 1,
-  columns: A.map(A.zip(labels, letters), ([label, letter], index) => ({ index, letter, label })),
+  columns: A.map(A.zip(labels, letters), ([label, letter], index) => StagedColumn.make({ index, letter, label })),
   notes: []
 }
 const choices: ReadonlyArray<MappingChoice> = [{ field: "unitCost", column: O.some(listCost), by: "person", at: 1 }]
