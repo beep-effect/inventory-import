@@ -160,10 +160,12 @@ export class GroupUnit extends S.Opaque<GroupUnit, { readonly brand: unique symb
   S.Struct({
     change: S.Int.annotateKey({ description: "The group act's own change number" }),
     undoneAt: S.Int.annotateKey({ description: "The change that took the group back; 0 while it is in force" }),
-    // Each part is given as the class itself, which an annotation would rebuild into a plain struct.
-    parts: S.Array(Part).annotateKey({
-      description: "The group's rows, split by the exact patch each got"
-    })
+    // `annotateKey` rebuilds a class into its plain struct; `S.Opaque` gives the annotated schema the class's type back.
+    parts: Part.annotateKey({ description: "Some rows and their one patch" })
+      .pipe(S.Opaque<Part>(), S.Array)
+      .annotateKey({
+        description: "The group's rows, split by the exact patch each got"
+      })
   }).annotate({ description: "One group act, as its instance holds it" })
 ) {}
 /** `GroupUnit` on the wire. */
@@ -178,12 +180,14 @@ export declare namespace GroupUnit {
 /** The model's instances, decoded: each decided row's own decision, and every group act. */
 export class Instances extends S.Opaque<Instances, { readonly brand: unique symbol }>()(
   S.Struct({
-    // Each decision and each group act are given as the class itself, which an annotation would rebuild into a plain
-    // struct.
-    own: S.Record(S.String, Own).annotateKey({
+    // `annotateKey` rebuilds a class into its plain struct; `S.Opaque` gives the annotated schema the class's type back.
+    own: S.Record(
+      S.String,
+      S.Opaque<Own>()(Own.annotateKey({ description: "One decided row's own decision" }))
+    ).annotateKey({
       description: "Each decided row's own decision, by row id"
     }),
-    groups: S.Array(GroupUnit).annotateKey({
+    groups: GroupUnit.annotateKey({ description: "One group act" }).pipe(S.Opaque<GroupUnit>(), S.Array).annotateKey({
       description: "Every group act of the import, in any order"
     })
   }).annotate({ description: "The review's instances of one import, as the fold reads them" })
