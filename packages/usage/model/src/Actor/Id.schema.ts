@@ -1,7 +1,8 @@
 // The ids the usage model takes: the texts of the kernel's `OrganizationId` and `MemberId`, which the model compares
-// and never reads inside. One schema for both, read by who acts (`Actor.context.ts`) and by the allowance
-// (`Allowance.aggregate.ts`). The one thing not to break: an id is never empty, so the prover tries only ids a real
-// request can carry, and a counterexample names a real organization.
+// and never reads inside. One schema for both, read by who acts (`Actor.context.ts`) and by the allowance's state,
+// event and command (`Allowance.state.ts`, `CallTaken.event.ts`, `TakeCall.command.ts`). The one thing not to break:
+// an id is never empty, so the prover tries only ids a real request can carry, and a counterexample names a real
+// organization.
 import * as S from "effect/Schema"
 
 /** The text of a kernel id: one to 64 characters, as the kernel bounds it. */

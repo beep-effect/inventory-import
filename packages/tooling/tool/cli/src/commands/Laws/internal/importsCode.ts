@@ -37,19 +37,33 @@ const writtenOf = (source: Node): O.Option<string> =>
       : O.none()
     : O.liftPredicate(source["value"], P.isString)
 
+/** One import as written: the module it names, and whether it is `import type`, which loads nothing. */
+export interface WrittenImport {
+  readonly specifier: string
+  readonly typeOnly: boolean
+}
+
+/** `import type … from`, `export type … from` and the type `import("x")`: read by the type-checker, never run. */
+const isTypeOnly = (node: Node): boolean =>
+  node.type === "TSImportType" || node["importKind"] === "type" || node["exportKind"] === "type"
+
 /**
- * Every module specifier `source` imports or re-exports, in the order written.
+ * Every import or re-export of `source`, in the order written, each with whether it is type-only. An import that
+ * marks each name `type` (`import { type A } from "x"`) is not: the module is still loaded.
  *
- * @example readImports({ file: "a.ts", source: 'import * as A from "effect/Array"' }) // ["effect/Array"]
+ * @example readWrittenImports({ file: "a.ts", source: 'import type { A } from "x"' }) // [{ specifier: "x", typeOnly: true }]
  */
-export const readImports = (input: { readonly file: string; readonly source: string }): ReadonlyArray<string> => {
+export const readWrittenImports = (input: {
+  readonly file: string
+  readonly source: string
+}): ReadonlyArray<WrittenImport> => {
   const { program } = parseSync(input.file, input.source)
   if (!isNode(program)) return []
-  const found: Array<string> = []
+  const found: Array<WrittenImport> = []
   const walk = (node: Node): void => {
     if (A.contains(importing, node.type)) {
       const named = O.liftPredicate(node["source"], isNode).pipe(O.flatMap(writtenOf))
-      if (O.isSome(named)) found.push(named.value)
+      if (O.isSome(named)) found.push({ specifier: named.value, typeOnly: isTypeOnly(node) })
     }
     // `import x = require("x")`: TypeScript's own form, the module named inside its external reference.
     if (node.type === "TSImportEqualsDeclaration") {
@@ -58,10 +72,18 @@ export const readImports = (input: { readonly file: string; readonly source: str
         O.flatMap((reference) => O.liftPredicate(reference["expression"], isNode)),
         O.flatMap((literal) => O.liftPredicate(literal["value"], P.isString))
       )
-      if (O.isSome(required)) found.push(required.value)
+      if (O.isSome(required)) found.push({ specifier: required.value, typeOnly: isTypeOnly(node) })
     }
     for (const next of children(node)) walk(next)
   }
   walk(program)
   return found
 }
+
+/**
+ * Every module specifier `source` imports or re-exports, in the order written.
+ *
+ * @example readImports({ file: "a.ts", source: 'import * as A from "effect/Array"' }) // ["effect/Array"]
+ */
+export const readImports = (input: { readonly file: string; readonly source: string }): ReadonlyArray<string> =>
+  A.map(readWrittenImports(input), (written) => written.specifier)

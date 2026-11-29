@@ -14,9 +14,13 @@ const schema = 'import * as S from "effect/Schema"\n'
 // A model package and a contract package, every block in the file its kind is kept in.
 const placed = {
   "packages/shop/model/package.json": json({ name: "@x/shop-model", beep: { layer: "model" } }),
-  // An aggregate, a decision and a command each hold their commands, events and rejections.
-  "packages/shop/model/src/Basket/Basket.aggregate.ts": `${domain}export class Open extends Domain.Command("Open", {}) {}\nexport class Opened extends Domain.Event("Opened", {}) {}\nexport class Closed extends Domain.Rejection("Closed", {}) {}\nexport class Basket extends Domain.Aggregate("Basket", {}) {}\n`,
-  "packages/shop/model/src/Basket/Checkout.decision.ts": `${domain}export class Pay extends Domain.Command("Pay", {}) {}\nexport class Paid extends Domain.Event("Paid", {}) {}\nexport class Short extends Domain.Rejection("Short", {}) {}\nexport class Checkout extends Domain.Decision(Pay, {}) {}\n`,
+  // An aggregate and a decision each hold a rejection beside them; a command and an event have files of their own.
+  "packages/shop/model/src/Basket/Basket.aggregate.ts": `${domain}export class Closed extends Domain.Rejection("Closed", {}) {}\nexport class Basket extends Domain.Aggregate("Basket", {}) {}\n`,
+  "packages/shop/model/src/Basket/Open.command.ts": `${domain}export class Command extends Domain.Command("Open", {}) {}\nexport const decide = () => []\n`,
+  "packages/shop/model/src/Basket/Opened.event.ts": `${domain}export class Event extends Domain.Event("Opened", {}) {}\nexport const evolve = () => ({})\n`,
+  "packages/shop/model/src/Basket/Checkout.decision.ts": `${domain}import * as Pay from "./Pay.command.ts"\nexport class Short extends Domain.Rejection("Short", {}) {}\nexport class Checkout extends Domain.Decision(Pay.Command, {}) {}\n`,
+  "packages/shop/model/src/Basket/Pay.command.ts": `${domain}export class Command extends Domain.Command("Pay", {}) {}\nexport const decide = () => []\n`,
+  "packages/shop/model/src/Basket/Paid.event.ts": `${domain}export class Event extends Domain.Event("Paid", {}) {}\nexport const evolve = () => ({})\n`,
   "packages/shop/model/src/Basket/Add.command.ts": `${domain}export class Command extends Domain.Command("Add", {}) {}\nexport class Added extends Domain.Event("Added", {}) {}\nexport class Full extends Domain.Rejection("Full", {}) {}\nexport const decide = () => []\n`,
   "packages/shop/model/src/Basket/NotOpen.rejection.ts": `${domain}export class NotOpen extends Domain.Rejection("NotOpen", {}) {}\n`,
   "packages/shop/model/src/Basket/BasketStore.port.ts": `${context}export class BasketStore extends Context.Service<BasketStore, {}>()("BasketStore") {}\n`,
@@ -45,7 +49,7 @@ describe("laws block-files", () => {
     Effect.gen(function* () {
       const report = yield* inTree(placed, Effect.map(blockFiles(), render(blockFilesSentence)))
       expect(printed(report)).toEqual([
-        "out: block-files:check OK  15 files in 2 packages of a context, each ending a kind its layer holds and each block in the file its ending names"
+        "out: block-files:check OK  19 files in 2 packages of a context, each ending a kind its layer holds and each block in the file its ending names"
       ])
     })
   )
@@ -375,6 +379,27 @@ describe("laws block-files", () => {
     })
   )
 
+  // Both passed until every model's events and commands had files of their own: usage's `Allowance` was the last
+  // aggregate that declared its event and its command inline (goals/module-kinds-everywhere, step 2).
+  it.effect("refuses an event or a command in the file of the aggregate or decision that decides it", () =>
+    Effect.gen(function* () {
+      const report = yield* inTree(
+        {
+          ...placed,
+          "packages/shop/model/src/Basket/Till.aggregate.ts": `${domain}export class Ring extends Domain.Command("Ring", {}) {}\nexport class Rung extends Domain.Event("Rung", {}) {}\nexport class Jammed extends Domain.Rejection("Jammed", {}) {}\nexport class Till extends Domain.Aggregate("Till", {}) {}\n`,
+          "packages/shop/model/src/Basket/Refund.decision.ts": `${domain}export class Return extends Domain.Command("Return", {}) {}\nexport class Returned extends Domain.Event("Returned", {}) {}\nexport class TooLate extends Domain.Rejection("TooLate", {}) {}\nexport class Refund extends Domain.Decision(Return, {}) {}\n`
+        },
+        Effect.map(blockFiles(), render(blockFilesSentence))
+      )
+      expect(printed(report).slice(1)).toEqual([
+        "err:   packages/shop/model/src/Basket/Refund.decision.ts:2 declares Return with Domain.Command: move it to Return.command.ts, beside this file",
+        "err:   packages/shop/model/src/Basket/Refund.decision.ts:3 declares Returned with Domain.Event: move it to Returned.event.ts, beside this file",
+        "err:   packages/shop/model/src/Basket/Till.aggregate.ts:2 declares Ring with Domain.Command: move it to Ring.command.ts, beside this file",
+        "err:   packages/shop/model/src/Basket/Till.aggregate.ts:3 declares Rung with Domain.Event: move it to Rung.event.ts, beside this file"
+      ])
+    })
+  )
+
   it.effect("keeps an event beside the view or stream that emits it, and a rejection beside its saga", () =>
     Effect.gen(function* () {
       const report = yield* inTree(
@@ -387,7 +412,7 @@ describe("laws block-files", () => {
         Effect.map(blockFiles(), render(blockFilesSentence))
       )
       expect(printed(report)).toEqual([
-        "out: block-files:check OK  18 files in 2 packages of a context, each ending a kind its layer holds and each block in the file its ending names"
+        "out: block-files:check OK  22 files in 2 packages of a context, each ending a kind its layer holds and each block in the file its ending names"
       ])
     })
   )
@@ -517,7 +542,7 @@ describe("laws block-files", () => {
       }
       const report = yield* inTree(held, Effect.map(blockFiles(), render(blockFilesSentence)))
       expect(printed(report)).toEqual([
-        "out: block-files:check OK  19 files in 4 packages of a context, each ending a kind its layer holds and each block in the file its ending names"
+        "out: block-files:check OK  23 files in 4 packages of a context, each ending a kind its layer holds and each block in the file its ending names"
       ])
       const refused = yield* inTree(
         {
@@ -553,7 +578,7 @@ describe("laws block-files", () => {
       }
       const held = yield* inTree(shaped, Effect.map(blockFiles(), render(blockFilesSentence)))
       expect(printed(held)).toEqual([
-        "out: block-files:check OK  17 files in 2 packages of a context, each ending a kind its layer holds and each block in the file its ending names"
+        "out: block-files:check OK  19 files in 2 packages of a context, each ending a kind its layer holds and each block in the file its ending names"
       ])
       const refused = yield* inTree(
         {

@@ -13,7 +13,7 @@ not hold up, with the reason). The packet was written on 2026-11-28 and step 1 b
 | # | Step | Built on | Needs first | Status |
 | --- | --- | --- | --- | --- |
 | 1 | The uptake goal aligned: its SPEC's constraint, the domain agent's instructions, the domain brief's "Homes" note, the renamed paths rewritten across the inventory | `goals/alchemy-domain-uptake`, `.claude/agents/domain.md`, `explorations/alchemy-domain/BRIEF.md` | nothing | done |
-| 2 | `Allowance` of the usage model in files of its kind; `block-files`' allowance for an inline event or command taken out | `packages/usage/model/src/Allowance/Allowance.aggregate.ts`; module-kinds' steps 8 and 9; `BlockFiles.rules.ts` | nothing | todo |
+| 2 | `Allowance` of the usage model in files of its kind; `block-files`' allowance for an inline event or command taken out | `packages/usage/model/src/Allowance/Allowance.aggregate.ts`; module-kinds' steps 8 and 9; `BlockFiles.rules.ts` | nothing | done |
 | 3 | The census: every code file of every package by layer and kind, the `.rules.ts` files read one by one, each unknown ending with its proposal | `scratchpad/experiments/kind-registry/KindRegistry.test.ts`, widened; NET-NEW report in `explorations/module-taxonomy/research/` | nothing | done |
 | 4 | **Benjamin's**: the new kinds the census asks for, one batch for each family; one rule for each group of `.rules.ts` files | the census | step 3 | todo |
 | 5 | The registry's layers for every package, a library's layer among them; `block-files` asks every package | `Kinds.schema.ts` (its `Layer`), `BlockFiles.rules.ts` | step 4 for the kinds; the layers can land first with each package's unknown files listed by path | todo |
@@ -50,6 +50,37 @@ common.
 - **The domain agent's table of blocks** now gives an event, a rejection and a command the homes of decisions 1 and
   2, and says the registry wins where the page and the registry differ.
 - **`docs/building.md`** allows `@category` and `@since` on a model's block files and nowhere else (decision 18).
+
+## Choices made in step 2
+
+- **`Allowance` is six files where one was**: `Allowance.aggregate.ts` (the listing), `Allowance.state.ts`,
+  `Allowance.transition.ts`, `Allowance.rejection.ts`, `CallTaken.event.ts` and `TakeCall.command.ts`. No kind passes
+  five, so the module stays flat (decision 8a), and one event needs no `.union.ts`.
+- **The state file imports itself as `AllowanceState`.** The lock keeps the invariant as
+  `AllowanceState.guards.Fresh(s) || ...`, written when the union had that name in the aggregate's file. The brief
+  puts an invariant in its state's file, where the union is `State`; so that the text is the locked text, the file
+  reads itself under the name every other file reads it by. The catalog's invariants never met this: their locked
+  text says `State.guards`. The other way to keep the lock was the invariant in `Allowance.transition.ts`, which is
+  not a rule of a step. His to overturn.
+- **The state's cases are branded classes**, `Fresh` and `Counting`, as the catalog's are (decision 12). Neither has
+  a starting value beyond its tag, so `initial` and `evolve` write every field as before.
+- **`AllowanceNotFound` is `Allowance.rejection.ts`**, since the command and the view both return it. `DayUsedUp` and
+  `NotPermitted` are in `TakeCall.command.ts`: only that command returns them.
+- **`dayMs` is in `Allowance.state.ts`**, beside the `day` it measures. `decide` reads it as `AllowanceState.dayMs`
+  and `AllowanceLeft.rules.ts` by name.
+- **Three export entries are new**, each for a test of another package that builds these values:
+  `./AllowanceRejection`, `./CallTaken` and `./TakeCall`. No key changed (decision 5); five test files of the two
+  apps read the new keys.
+- **The 29 mutants that named the aggregate's file are carried across by a script** (not kept): 23 to
+  `TakeCall.command.ts`, 6 to `CallTaken.event.ts`, each text found exactly once after its anchors. All 39 were run:
+  every one `same` (16 held by a rule, 6 by the proof, 17 by a story).
+- **The model's `turbo.json` inputs read the six endings** the catalog's read (`command`, `event`, `state`,
+  `transition`, `union`, `rejection`), in `prove`, `verify` and both mutant tasks.
+- **The allowance that came out is for a command and an event.** An aggregate's and a decision's row of the registry
+  now hold a rejection beside their block and nothing else; a rejection there is still kept, since no decision asks
+  it out and the law's fixtures have one. The refusal sends each to `<Tag>.command.ts` or `<Tag>.event.ts`.
+- **The lock**: `bun run --cwd packages/usage/model verify` passes, under `CI=1` and without it, and
+  `git diff --stat origin/main -- packages/usage/model/test/Usage.lock.json` prints nothing.
 
 ## Choices made in step 3
 

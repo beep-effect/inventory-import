@@ -37,7 +37,7 @@ About twenty endings outside the contexts are used by one or two files each (`.p
 still declares its event and its command in the aggregate's file, which is why `laws block-files` still allows that
 anywhere. These are a first count, made with a shell loop;
 [the census](../../explorations/module-taxonomy/research/02-the-census.md) replaced them on 2026-11-29 (105 and 54
-in the second and fourth rows, 19 unknown endings on 52 files, and step 2 has since split `Allowance`).
+in the second and fourth rows, 19 unknown endings on 52 files).
 
 ## Objective
 
@@ -88,10 +88,10 @@ what it did before.
 - [x] `goals/alchemy-domain-uptake/SPEC.md` and `.claude/agents/domain.md` say a file's home is the registry's, the
       domain brief has its "Homes" note, and the inventory names no path that was renamed
       (`python3` over its paths and bare file names, step 1: 188 mentions of 16 files rewritten).
-- [ ] `packages/usage/model` has an event, a command, a state and a transition file for `Allowance`,
+- [x] `packages/usage/model` has an event, a command, a state and a transition file for `Allowance`,
       `bun run --cwd packages/usage/model verify` passes, and
       `git diff --stat main -- packages/usage/model/test/Usage.lock.json` prints nothing.
-- [ ] `laws block-files` refuses an event or a command declared in an aggregate's or a decision's file, with a test.
+- [x] `laws block-files` refuses an event or a command declared in an aggregate's or a decision's file, with a test.
 - [x] The census is a research report in `explorations/module-taxonomy/research/`: every code file of every package
       with its layer and kind (a file under `internal/` listed as such), each of the `.rules.ts` files with what it declares, and each ending the registry does
       not know with the kind it is or the row it asks for
