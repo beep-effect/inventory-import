@@ -3175,49 +3175,6 @@ Answer: I chose each; the agent recommended the same each time.
 
 Reverse: drop the exceptions and the `.guards` clause from `nativeArraysSpec` and `nativeArrayCalls`.
 
-### 2026-11-29 — forms: TanStack Form replaces react-hook-form (A4, in part)
-
-A4 kept react-hook-form. Nothing outside the kit imports its `form.tsx`, and no screen uses a form library: the five
-real forms hold their boxes in atoms and read them with rules written by hand. I asked for TanStack Form, joined to
-Effect by one layer, tried first in `scratchpad/experiments/effect-tanstack-react-form`. Four questions. I chose; the
-agent recommended the same each time.
-
-- Who owns a form's state? Options: "React owns, atoms bridge (Recommended)"; "An atom owns the FormApi"; "Try both,
-  compare"; "Plain useForm, no bridge". Answer: TanStack's `createFormHook` owns it; the submit runs as an `Atom.fn`
-  and a readable atom mirrors the form's store. `@tanstack/store` stays refused everywhere but the integration module,
-  which is named as the one exception when the layer leaves the scratchpad.
-- Which version? Options: "v1 stable (Recommended)"; "v2 alpha"; "v1 now, probe v2 too". Answer: 1.33.6. The layer
-  decodes once more at submit, in one place.
-- Which screens move? Options: "The 5 real forms (Recommended)"; "Real forms + single-input actions"; "Everything with
-  validation". Answer: sign-in and sign-up, Add person, the item editor, the Dimensions and Vendors popovers. A one-box
-  action, an edit in a cell and a search box stay on atoms.
-- What is the experiment proved on? Options: "Item editor shape, on screen (Recommended)"; "Add person, on screen";
-  "Types and tests only". Answer: a copy of the item editor's eleven fields, seen on screen.
-
-TanStack Table and TanStack Virtual stay, as A4 says. Reverse: drop the experiment; the forms stay as they are.
-
-### 2026-11-29 — the kit moves to `packages/foundation/ui-system`
-
-In beep-effect the generic components live under `packages/foundation/ui-system`. I asked for `packages/ui` to move
-there unless the agent opposed; it did not, and named what the move must not change: a package's family is read from
-its manifest (`beep.family`), not its folder, and every package may import the foundation family, while only a
-context's web package and the app may import the ui-system family. Three questions. I chose; the agent recommended the
-same each time.
-
-- Which import rule does the moved kit get? Options: "Move the folder, keep the rule (Recommended)"; "Move and join the
-  foundation family"; "Leave packages/ui where it is". Answer: the folder moves and the manifest keeps family
-  `ui-system`, so a domain, a host, a driver and the kernel still cannot import a component. Its name stays
-  `@inventory/ui`.
-- Which packages go in the folder? Options: "ui and the new form package (Recommended)"; "ui, form and review"; "ui
-  only". Answer: `packages/foundation/ui-system/ui`, and `packages/foundation/ui-system/form` when the form experiment
-  graduates. `@inventory/review` stays at `packages/review`: it is the import's review region, with this product's
-  outcomes and words.
-- When? Options: "Its own pull request, after the experiment (Recommended)"; "Now, before the experiment"; "Together
-  with the form package". Answer: one mechanical pull request from main (`git mv`, the path mentions, `bun run check`),
-  the first step of `goals/forms`, so the form package is made in its final place.
-
-Reverse: `git mv` back; no code names the folder but lint profiles, `@source` lines and documents.
-
 ### 2026-11-29 — the push guard: agents push their own branches without asking
 
 Question: an agent stopped for Benjamin's approval on every `git push`. The project's `.claude/settings.json` held

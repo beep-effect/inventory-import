@@ -196,4 +196,5 @@ Benjamin chose; the agent recommended the same each time.
   in what a person reads and in comments. `use` becomes `useForm`: the hooks lint refuses a hook called in a
   function named `use`. Not chosen: box everywhere; values and controls.
 
-This replaces decision A4 of `explorations/ideal-architecture/DECISIONS.md` for react-hook-form, recorded there.
+This replaces decision A4 of `explorations/ideal-architecture/DECISIONS.md` for react-hook-form, recorded in
+`explorations/ideal-architecture/decisions/2026-11-29-forms-tanstack-form-replaces-react-hook-form-a4-in-part.md`.

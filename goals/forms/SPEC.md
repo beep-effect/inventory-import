@@ -52,7 +52,10 @@ it is an alpha. `@inventory/review` does not move. No rule of an import changes,
 
 ## Decisions
 
-[TanStack Form replaces react-hook-form, and the kit moves](../../explorations/ideal-architecture/DECISIONS.md)
-(both entries of 2026-11-29). The rounds of the experiment are in
-[its note](../../scratchpad/experiments/effect-tanstack-react-form/NOTE.md). The two the person feels are in the
-root [DECISIONS.md](../../DECISIONS.md): when a box shows its problem, and what "Edit again" opens.
+[TanStack Form replaces react-hook-form](../../explorations/ideal-architecture/decisions/2026-11-29-forms-tanstack-form-replaces-react-hook-form-a4-in-part.md),
+[the kit moves](../../explorations/ideal-architecture/decisions/2026-11-29-the-kit-moves-to-packages-foundation-ui-system.md)
+and [a kind for a form](../../explorations/module-taxonomy/decisions/2026-11-29-decision-37-a-kind-for-a-form.md).
+The rounds of the experiment are in [its note](../../scratchpad/experiments/effect-tanstack-react-form/NOTE.md).
+The two the person feels are in the root `decisions/`:
+[when a box shows its problem](../../decisions/2026-11-29-when-a-form-field-shows-its-problem.md) and
+[what "Edit again" opens](../../decisions/2026-11-29-what-edit-again-opens-after-a-refused-save.md).
