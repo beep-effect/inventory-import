@@ -33,11 +33,12 @@ The result: imported and not imported add up to the rows in the file, each row l
 
 ## Run it
 
-Needs Bun and Node 22 or newer. Nothing else: no Docker, no accounts, no keys. In a fresh clone, one command installs
-and starts it:
+Needs Bun 1.4.4 (`packageManager` in `package.json`, and `.bun-version`) and Node 22 or newer (`.tool-versions` pins
+22.23.4); mise reads both pins. Nothing else: no Docker, no accounts, no keys. In a fresh clone, one command installs
+exactly what `bun.lock` says and starts it:
 
 ```bash
-bun install && bun run dev
+bun install --frozen-lockfile && bun run dev
 ```
 
 Open http://localhost:5173. In development the app opens already signed in, as the first test account, Dana
@@ -45,7 +46,8 @@ Whitfield, admin of Example Works (test); the others are one click away in the m
 database is a local SQLite file created on first run. bun is the only package manager (`packageManager` in
 `package.json`, one `bun.lock`).
 
-What to try first, on the brief's messy file (`public/samples/items_messy.csv`, 200 items):
+Both sample files are in [`apps/inventory/public/samples/`](apps/inventory/public/samples/). What to try first, on
+the brief's messy file (`apps/inventory/public/samples/items_messy.csv`, 200 items):
 
 1. On Import, press "Use items_messy.csv". The review opens: 200 rows read, 20 values fixed for you (press
    "auto-fixed" to see each one, with "Why?" and an undo), and the views Needs a decision 24, Cannot import 21,
@@ -57,7 +59,8 @@ What to try first, on the brief's messy file (`public/samples/items_messy.csv`, 
    Items, search "Fiberglass Crate": two items. Load the same file again: nothing is created twice, and the rows still open wait. Back on
    the result, take the import back.
 
-`items_clean.csv` (25 items) imports as it is: all 25 Ready, nothing to decide.
+`apps/inventory/public/samples/items_clean.csv` (25 items, "Use items_clean.csv") imports as it is: all 25 Ready,
+nothing to decide.
 
 AI features are optional. To turn them on, copy `apps/inventory/.dev.vars.example` to `apps/inventory/.dev.vars` and add an OpenRouter key. Without a key the app says so and uses its non-AI path.
 
