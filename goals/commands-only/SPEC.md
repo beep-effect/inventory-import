@@ -61,7 +61,7 @@ replace a workflow's inline script.
 | `apps/inventory/scripts/grid-keys.mjs` | 268 | app CLI `journey grid-keys` | 3 |
 | `apps/inventory/scripts/two-reviewers.mjs`, `TwoReviewers.errors.ts` | 428 | app CLI `journey two-reviewers` (`--expect`) | 3 |
 | `apps/inventory/scripts/tsconfig.json` | 23 | deleted with the folder; the CLI is type-checked under the full profile | 3 |
-| `.claude/hooks/defaults.sh`, `gh-pr.sh`, `idioms.sh`, `schema-idiom.sh`, `shapes.sh` | 132 | `beep hook <name>`, called from `.claude/settings.json`; `python3` no longer reads the hook's JSON | 4 |
+| `.claude/hooks/defaults.sh`, `bash-guard.sh`, `idioms.sh`, `schema-idiom.sh`, `shapes.sh` | 137 | `beep hook <name>`, called from `.claude/settings.json`; `python3` no longer reads the hook's JSON | 4 |
 | `packages/ontology/scripts/write.ts`, `reason.ts` | 236 | `packages/ontology/src/bin.main.ts` with `write` and `reason` | 5 |
 | Workflow places over the limit (`ci.yml`, `deploy.yml`, `fallow.yml`, `proofs-nightly.yml`) | — | `beep ci <step>` commands | 6 |
 | `packages/patches/mutants/run.py` | 142 | `beep mutants patches` beside the existing `Mutants` group | 7 |

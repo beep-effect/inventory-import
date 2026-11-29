@@ -1,6 +1,6 @@
 {
   ".claude/hooks/defaults.sh": 1,
-  ".claude/hooks/gh-pr.sh": 1,
+  ".claude/hooks/bash-guard.sh": 1,
   ".claude/hooks/idioms.sh": 1,
   ".claude/hooks/schema-idiom.sh": 1,
   ".claude/hooks/shapes.sh": 1,
